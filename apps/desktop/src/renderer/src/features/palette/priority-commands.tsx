@@ -1,6 +1,6 @@
+import { PRIORITY_DIGIT, priorityTitle } from '@relay/client';
 import { TASK_PRIORITIES, type ThreadSummary } from '@relay/shared';
 import { PriorityIcon } from '@relay/ui';
-import { PRIORITY_DIGIT, priorityTitle } from '../tasks/priority-labels';
 import type { SetThreadPriority } from '../tasks/use-set-task-priority';
 import type { Command } from './use-commands';
 

@@ -1,5 +1,6 @@
 import type { Address } from '@relay/shared';
-import { EMAIL_PATTERN } from '../use-known-contacts';
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 export interface RecipientEntry {
   readonly address: Address;

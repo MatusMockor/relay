@@ -1,3 +1,4 @@
+import { sendQueue } from '@relay/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -7,7 +8,6 @@ import {
 } from './data/hooks/services-context';
 import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
-import { sendQueue } from './features/mail/send-queue';
 import { AppShell } from './features/shell/AppShell';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';

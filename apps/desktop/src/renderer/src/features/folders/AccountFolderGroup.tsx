@@ -1,8 +1,8 @@
+import { accountHue } from '@relay/client';
 import type { Label, MailAccount, Mailbox } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { useMemo } from 'react';
 import { toggleCollapsed, useUiStore } from '../../state/ui-store';
-import { accountHue } from '../colors/name-colors';
 import { FOLDER_COPY } from './edit/folder-copy';
 import { type FolderKind, setFolderEdit } from './edit/folder-edit-store';
 import { CreateEditor } from './edit/FolderEditors';

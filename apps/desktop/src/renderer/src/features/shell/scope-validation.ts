@@ -1,7 +1,8 @@
+import type { AccountScope } from '@relay/client';
 import { useAccounts } from '@relay/client/react';
 import type { MailAccount } from '@relay/shared';
 import { useEffect } from 'react';
-import { type AccountScope, type Folder, INBOX } from '../../state/folders';
+import { type Folder, INBOX } from '../../state/folders';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { appHistory } from '../history/app-history';
 import { selectFolder, selectScope } from '../mail/navigation';

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { DeferredQueue, remindPresets } from '@relay/client';
+import { hasRemoteImages } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_ACCOUNT_FORM,
@@ -6,9 +8,6 @@ import {
   withGuessedServers,
 } from '../src/features/accounts/account-form';
 import { highlightRanges } from '../src/features/list/Highlight';
-import { DeferredQueue } from '../src/features/mail/send-queue';
-import { remindPresets } from '../src/features/reminders/presets';
-import { hasRemoteImages } from '../src/features/thread/html-mail';
 import { isAutomated } from '../src/features/thread/automated';
 import { gate, pause } from './features-support';
 

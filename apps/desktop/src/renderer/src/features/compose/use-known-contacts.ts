@@ -1,11 +1,9 @@
-import { fuzzyScore } from '@relay/client';
+import { EMAIL_PATTERN, fuzzyScore } from '@relay/client';
 import { queryKeys } from '@relay/client/react';
 import type { Address, ThreadPage } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { collectKnownContacts } from './known-contacts';
-
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 export const useKnownContacts = () => {
   const queryClient = useQueryClient();

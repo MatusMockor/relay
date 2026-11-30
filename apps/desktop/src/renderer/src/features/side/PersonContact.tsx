@@ -1,10 +1,9 @@
 import { composeOverlay } from '../../state/compose-overlay';
-import { listTimeLabel, plural } from '@relay/client';
+import { jiraActorOf, listTimeLabel, plural } from '@relay/client';
 import { useTasks, useUserSettings } from '@relay/client/react';
 import { type Address, displaySubject, type Task, type ThreadSummary } from '@relay/shared';
 import { Button, Icon, Spark } from '@relay/ui';
 import { setUi, useUiStore } from '../../state/ui-store';
-import { jiraActorOf } from '../mail/jira-display';
 import { openRight, openThread } from '../mail/navigation';
 import { useChat } from './chat-store';
 import { jiraTasksFor, matchesContact, openTasksFor, RECENT_LIMIT } from './contact-model';

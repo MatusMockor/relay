@@ -1,10 +1,6 @@
+import { type CompletionGateway, restoreAction, revertChange } from '@relay/client';
 import type { ThreadAction } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  type CompletionGateway,
-  restoreAction,
-  revertChange,
-} from '../src/features/mail/task-completion';
 import { serverThread } from './support/thread-fixtures';
 
 const NOW = Date.parse('2026-11-19T10:00:00.000Z');

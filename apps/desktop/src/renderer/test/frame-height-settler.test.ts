@@ -1,5 +1,5 @@
+import { createFrameHeightSettler } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
-import { createFrameHeightSettler } from '../src/features/thread/frame-height-settler';
 
 describe('frame height settler', () => {
   it('follows the measured height while it keeps changing', () => {

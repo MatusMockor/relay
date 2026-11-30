@@ -1,3 +1,4 @@
+import { jiraActorOf, priorityTitle } from '@relay/client';
 import {
   displaySubject,
   type FolderView,
@@ -6,11 +7,9 @@ import {
   type TaskPriority,
 } from '@relay/shared';
 import { AccountSquare, cx, PriorityIcon } from '@relay/ui';
-import { jiraActorOf } from '../mail/jira-display';
 import type { ListItem } from '../mail/list-items';
 import { accountLike } from '../mail/use-accounts-model';
 import { RowActions } from '../shell/RowActions';
-import { priorityTitle } from '../tasks/priority-labels';
 import { Highlight } from './Highlight';
 import { LabelChips } from './LabelChips';
 import { useThreadMenu } from './use-thread-menu';

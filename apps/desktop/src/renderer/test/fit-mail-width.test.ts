@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
+import { fitMailWidth } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
-import { fitMailWidth } from '../src/features/thread/fit-mail-width';
 
 const withCssZoom = (style: CSSStyleDeclaration): void => {
   const values = new Map<string, string>();

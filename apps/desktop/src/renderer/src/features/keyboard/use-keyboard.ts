@@ -1,3 +1,4 @@
+import { splitsInScope } from '@relay/client';
 import { composeOverlay } from '../../state/compose-overlay';
 import { queryKeys, useSplits } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
@@ -21,7 +22,7 @@ import { useOpenItem } from '../mail/use-open-item';
 import { openSearchPalette } from '../search/search-actions';
 import { isSearchShortcut } from '../search/search-shortcut';
 import { useAccountsModel } from '../mail/use-accounts-model';
-import { splitGKey, splitsInScope } from '../shell/SplitTabs';
+import { splitGKey } from '../shell/SplitTabs';
 import { useLayout } from '../shell/use-layout';
 import { useStepThread } from '../shell/use-step-thread';
 import { PRIORITY_CHORD_KEY } from '../tasks/priority-keys';

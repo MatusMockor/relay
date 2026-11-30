@@ -1,3 +1,4 @@
+import { splitsInScope } from '@relay/client';
 import { composeOverlay } from '../../state/compose-overlay';
 import { useSplits } from '@relay/client/react';
 import { FolderIcon, Icon, Spark } from '@relay/ui';
@@ -11,7 +12,7 @@ import { useMailActions } from '../mail/MailActionsProvider';
 import { openRight, selectFolder, toggleRight } from '../mail/navigation';
 import { openSearchPalette } from '../search/search-actions';
 import { useAccountsModel } from '../mail/use-accounts-model';
-import { splitGKey, splitsInScope } from '../shell/SplitTabs';
+import { splitGKey } from '../shell/SplitTabs';
 import { useLayout } from '../shell/use-layout';
 import { useSetTaskPriority } from '../tasks/use-set-task-priority';
 import { priorityCommands } from './priority-commands';

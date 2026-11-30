@@ -1,8 +1,8 @@
-import { describeError } from '@relay/client';
+import { type AccountScope, describeError } from '@relay/client';
 import { queryKeys, useClient } from '@relay/client/react';
 import { type MarkFolderReadBody, MarkFolderReadBodySchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { type AccountScope, type Folder, listParamsOf } from '../../state/folders';
+import { type Folder, listParamsOf } from '../../state/folders';
 import { showToast } from '../../state/toast-store';
 
 const bodyOf = (folder: Folder, scope: AccountScope): MarkFolderReadBody | null => {

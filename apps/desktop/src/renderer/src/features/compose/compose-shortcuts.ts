@@ -1,4 +1,4 @@
-import type { RecipientKind } from './recipients/compose-recipients';
+import type { RecipientKind } from '@relay/client';
 import type { ComposeAi } from './use-compose-ai';
 
 export interface ComposeShortcutActions {

@@ -1,6 +1,6 @@
+import { DeferredQueue } from '@relay/client';
 import { describe, expect, it } from 'vitest';
 import { canonicalServerUrl } from '../src/data/remote/TokenStore';
-import { DeferredQueue } from '../src/features/mail/send-queue';
 import { tokens } from './support/fixtures';
 import { DEFAULT_DEVICE_SETTINGS } from '@relay/shared';
 import { createBrowserPlatform } from '../src/platform/BrowserPlatform';

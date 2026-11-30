@@ -1,6 +1,6 @@
-import type { ThreadListParams } from '@relay/client';
+import type { AccountScope, ThreadListParams } from '@relay/client';
 import type { ServerSearchRequest } from '@relay/shared';
-import { type AccountScope, type Folder, listParamsOf } from '../../state/folders';
+import { type Folder, listParamsOf } from '../../state/folders';
 import type { SearchFilters } from '../../state/search-filters';
 
 export type SearchChip = 'everywhere' | 'from' | 'subject' | 'hasAttachment' | 'unread' | 'folder';

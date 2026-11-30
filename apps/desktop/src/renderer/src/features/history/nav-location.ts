@@ -1,5 +1,6 @@
+import type { AccountScope } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
-import { type AccountScope, type Folder, folderKey } from '../../state/folders';
+import { type Folder, folderKey } from '../../state/folders';
 import type { AutomationView, OverlayState, SettingsSection, UiState } from '../../state/ui-store';
 
 export interface SettingsLocation {

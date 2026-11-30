@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
+import { buildMailDocument, mailCsp } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 import { RENDERER_CSP } from '../../renderer-csp';
-import { buildMailDocument, mailCsp } from '../../src/renderer/src/features/thread/html-mail';
 
 const sourcesOf = (policy: string, directive: string): string[] => {
   const entry = policy

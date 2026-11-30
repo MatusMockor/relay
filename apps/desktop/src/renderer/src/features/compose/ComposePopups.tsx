@@ -1,8 +1,8 @@
+import { schedulePresets } from '@relay/client';
 import type { AccountId } from '@relay/shared';
 import { type AnchorRect, ConfirmDialog } from '@relay/ui';
 import { AccountMenu } from '../folders/AccountMenu';
 import { useAccountsModel } from '../mail/use-accounts-model';
-import { schedulePresets } from '../reminders/presets';
 import { WhenPicker } from '../reminders/WhenPicker';
 
 export type Popup =

@@ -1,4 +1,12 @@
-import { describeError } from '@relay/client';
+import {
+  type ChangeResult,
+  completeThread,
+  type CompletionGateway,
+  describeError,
+  listOpenThreadTasks,
+  revertChange,
+  type ThreadChange,
+} from '@relay/client';
 import { queryKeys, removeThreadFromView, useClient, useThreadAction } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,14 +14,6 @@ import { showToast } from '../../state/toast-store';
 import type { ListItem } from './list-items';
 import { usePendingCompletions } from './pending-completions';
 import { retire } from './retire';
-import {
-  type ChangeResult,
-  type CompletionGateway,
-  completeThread,
-  revertChange,
-  type ThreadChange,
-} from './task-completion';
-import { listOpenThreadTasks } from './thread-open-tasks';
 
 export const useCompleteTask = (items: readonly ListItem[]) => {
   const client = useClient();

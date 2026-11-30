@@ -1,8 +1,8 @@
+import { NEUTRAL } from '@relay/client';
 import { useLabels } from '@relay/client/react';
 import { FolderIcon } from '@relay/ui';
 import { folderIconOf } from '../folders/folder-icons';
 import { useFolderMailbox } from '../folders/use-folder-mailbox';
-import { NEUTRAL } from '../colors/name-colors';
 import { useLabelColor } from '../labels/use-label-color';
 import { VIEW_META, viewOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';

@@ -1,3 +1,4 @@
+import type { AccountScope } from '@relay/client';
 import type {
   AccountId,
   Address,
@@ -8,7 +9,7 @@ import type {
 } from '@relay/shared';
 import { create } from 'zustand';
 import type { AnchorRect } from '@relay/ui';
-import { type AccountScope, type Folder, INBOX } from './folders';
+import { type Folder, INBOX } from './folders';
 import type { SearchFilters } from './search-filters';
 
 export type RightTab = 'contact' | 'ai' | 'calendar';

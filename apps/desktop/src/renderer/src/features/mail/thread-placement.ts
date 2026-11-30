@@ -1,5 +1,6 @@
+import type { AccountScope } from '@relay/client';
 import type { ThreadSummary } from '@relay/shared';
-import { type AccountScope, type Folder, INBOX } from '../../state/folders';
+import { type Folder, INBOX } from '../../state/folders';
 
 export interface ThreadPlacement {
   readonly folder: Folder;

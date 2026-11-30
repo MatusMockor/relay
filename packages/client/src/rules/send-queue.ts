@@ -1,3 +1,5 @@
+export const DEFAULT_UNDO_SEND_MS = 5_000;
+
 export interface PendingSend {
   cancel(): boolean;
 }

@@ -1,6 +1,7 @@
+import { MAIN_TAB_LABEL, splitsInScope } from '@relay/client';
 import { useSplits, useThreadList } from '@relay/client/react';
 import type { SplitEntry, SplitId } from '@relay/shared';
-import { type Folder, MAIN_TAB_LABEL, VIEW_META } from '../../state/folders';
+import { type Folder, VIEW_META } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { selectFolder } from '../mail/navigation';
 
@@ -37,11 +38,6 @@ function SplitTab({ label, folder, active, hint, splitId, view = 'inbox' }: TabP
     </button>
   );
 }
-
-export const splitsInScope = (splits: readonly SplitEntry[], scope: string): SplitEntry[] =>
-  [...splits]
-    .filter((split) => scope === 'all' || split.accountId === null || split.accountId === scope)
-    .sort((a, b) => a.order - b.order);
 
 const RESERVED_G = new Set(['I', 'U', 'H', 'E', 'T', 'S', 'D', 'N', 'P', 'K']);
 

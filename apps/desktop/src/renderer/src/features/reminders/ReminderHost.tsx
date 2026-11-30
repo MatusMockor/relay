@@ -1,10 +1,10 @@
+import { remindPresets } from '@relay/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { findCachedThread, queryKeys } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { showToast } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';
-import { remindPresets } from './presets';
 import { WhenPicker } from './WhenPicker';
 
 export function ReminderHost() {

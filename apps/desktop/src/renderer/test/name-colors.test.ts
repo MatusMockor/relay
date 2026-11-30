@@ -1,11 +1,5 @@
+import { ACCENT_STAND_IN, accountHue, createNameColors, NAME_HUES, NEUTRAL } from '@relay/client';
 import { describe, expect, it } from 'vitest';
-import {
-  ACCENT_STAND_IN,
-  accountHue,
-  createNameColors,
-  NAME_HUES,
-  NEUTRAL,
-} from '../src/features/colors/name-colors';
 
 const accounts = [
   { name: 'eFabrica', color: '#6aa8ff' },

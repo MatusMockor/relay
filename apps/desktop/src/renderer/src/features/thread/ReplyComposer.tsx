@@ -1,4 +1,4 @@
-import { describeError } from '@relay/client';
+import { describeError, replyRecipients, replySubject } from '@relay/client';
 import { useClient } from '@relay/client/react';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { AccountSquare, type AnchorRect, Avatar, Button, ConfirmDialog, Spark } from '@relay/ui';
@@ -13,7 +13,6 @@ import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { useBackGuard } from '../mail/use-back-guard';
-import { replyRecipients, replySubject } from '../mail/reply-draft';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
 const patchReply = (patch: Partial<ReplyState>) => {

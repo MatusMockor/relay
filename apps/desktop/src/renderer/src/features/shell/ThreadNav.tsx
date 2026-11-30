@@ -1,7 +1,8 @@
+import { MAIN_TAB_LABEL } from '@relay/client';
 import { useLabels, useSplits } from '@relay/client/react';
 import { Icon, TooltipButton } from '@relay/ui';
 import { useFolderMailbox } from '../folders/use-folder-mailbox';
-import { MAIN_TAB_LABEL, VIEW_META } from '../../state/folders';
+import { VIEW_META } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useTaskSystemConnections } from '../../data/hooks/use-task-systems';
 import { useMailActions } from '../mail/MailActionsProvider';

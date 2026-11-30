@@ -1,6 +1,6 @@
+import type { AccountScope } from '@relay/client';
 import type { SplitEntry, ThreadDetail } from '@relay/shared';
-import { type Folder, folderKey, MAIN_TAB_LABEL } from '../../state/folders';
-import type { AccountScope } from '../../state/folders';
+import { type Folder, folderKey } from '../../state/folders';
 import { ALL_ACCOUNTS_DIGIT } from '../folders/account-shortcut';
 
 const isElement = (target: EventTarget | null): target is HTMLElement =>
@@ -58,5 +58,3 @@ export const scopeForDigit = (
 
 export const suggestionAt = (detail: ThreadDetail | undefined, index: number): string | null =>
   detail?.replySuggestions[index]?.body ?? null;
-
-export const MAIN_LABEL = MAIN_TAB_LABEL;
