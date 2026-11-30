@@ -1,6 +1,6 @@
 # Mobilná aplikácia: prvá verzia s ukážkovými dátami
 
-Stav: návrh čaká na schválenie.
+Stav: schválený 2026-11-30, začína sa iPhonom.
 
 Značky: **[zadanie]** povedal alebo vybral vlastník projektu, **[návrh]** je doplnené rozhodnutie, ktoré môže pri schvaľovaní zmeniť.
 
