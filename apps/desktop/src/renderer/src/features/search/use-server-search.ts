@@ -1,7 +1,7 @@
 import type { MailClient } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import type { ServerSearchStatus, ThreadSummary } from '@relay/shared';
 import { useEffect, useRef, useState } from 'react';
-import { useClient } from '../../data/hooks/services-context';
 import { useUiStore } from '../../state/ui-store';
 import type { SearchFilters } from '../../state/search-filters';
 import { serverSearchRequest } from './search-filters';

@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
-import { useDrafts, useScheduled, useThreadList } from '../../data/hooks/use-mail-queries';
 import {
   type ListPaging,
   NO_PAGING,
+  useDrafts,
+  useScheduled,
+  useThreadList,
   useThreadListPaging,
-} from '../../data/hooks/use-thread-list-paging';
+} from '@relay/client/react';
 import { usesThreadList } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { orderTaskItems, priorityOfItem } from '../tasks/thread-priorities';

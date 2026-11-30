@@ -1,5 +1,5 @@
+import { useDrafts, useScheduled, useThreadList } from '@relay/client/react';
 import type { FolderView, ThreadSummary } from '@relay/shared';
-import { useDrafts, useScheduled, useThreadList } from '../../data/hooks/use-mail-queries';
 import { useUiStore } from '../../state/ui-store';
 import { draftItems } from '../mail/list-items';
 

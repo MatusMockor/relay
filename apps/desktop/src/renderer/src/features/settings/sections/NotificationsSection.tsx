@@ -1,6 +1,6 @@
+import { useUserSettings } from '@relay/client/react';
 import { Segmented } from '@relay/ui';
 import type { NotificationMode } from '@relay/shared';
-import { useUserSettings } from '../../../data/hooks/use-mail-queries';
 import { setUi } from '../../../state/ui-store';
 import { SettingsGroup } from '../SettingsGroup';
 import { useUpdateSettings } from '../use-update-settings';

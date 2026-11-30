@@ -1,8 +1,8 @@
+import { useClient } from '@relay/client/react';
 import type { NotificationRequest } from '@relay/shared';
 import { useEffect } from 'react';
 import { sessionKeyOf } from '../../session/session-key';
 import { showToast } from '../../state/toast-store';
-import { useClient } from './services-context';
 
 export interface AutomationNotificationSink {
   showNotification(notification: NotificationRequest): Promise<void>;

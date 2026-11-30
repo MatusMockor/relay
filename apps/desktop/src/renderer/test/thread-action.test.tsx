@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
+import { queryKeys, useThreadAction, useThreadDetail } from '@relay/client/react';
 import { type ThreadSummary, ThreadIdSchema } from '@relay/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { queryKeys } from '../src/data/hooks/query-keys';
 import { ServicesProvider } from '../src/data/hooks/services-context';
-import { useThreadDetail } from '../src/data/hooks/use-mail-queries';
-import { useThreadAction } from '../src/data/hooks/use-thread-action';
 import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';
 import { createRemoteMailClient } from '../src/data/remote/RemoteMailClient';

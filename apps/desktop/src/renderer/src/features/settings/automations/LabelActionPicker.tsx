@@ -1,5 +1,5 @@
+import { useLabels } from '@relay/client/react';
 import type { AccountId, LabelId } from '@relay/shared';
-import { useLabels } from '../../../data/hooks/use-mail-queries';
 import { OptionList } from './OptionList';
 
 export interface LabelActionPickerProps {

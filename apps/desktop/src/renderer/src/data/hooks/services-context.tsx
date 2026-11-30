@@ -1,5 +1,5 @@
+import { ClientProvider } from '@relay/client/react';
 import { createContext, type ReactNode, useContext } from 'react';
-import type { MailClient } from '@relay/client';
 import type { Platform } from '../../platform/Platform';
 import type { AppServices } from '../../session/services';
 import type { SessionController } from '../../session/SessionController';
@@ -31,7 +31,11 @@ export function ServicesProvider({
   readonly services: AppServices;
   readonly children: ReactNode;
 }) {
-  return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
+  return (
+    <ServicesContext.Provider value={services}>
+      <ClientProvider client={services.client}>{children}</ClientProvider>
+    </ServicesContext.Provider>
+  );
 }
 
 export const useAppContext = (): AppContextValue => {
@@ -49,5 +53,3 @@ export const useServices = (): AppServices => {
   }
   return value;
 };
-
-export const useClient = (): MailClient => useServices().client;

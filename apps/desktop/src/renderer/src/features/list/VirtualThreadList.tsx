@@ -1,5 +1,5 @@
+import type { ListPaging } from '@relay/client/react';
 import { cx } from '@relay/ui';
-import type { ListPaging } from '../../data/hooks/use-thread-list-paging';
 import { dayGroupName } from '../../lib/day-groups';
 import type { ListItem } from '../mail/list-items';
 import { GroupHeader } from './GroupHeader';

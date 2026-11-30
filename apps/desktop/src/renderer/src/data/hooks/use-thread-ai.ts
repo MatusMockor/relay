@@ -1,11 +1,9 @@
+import { queryKeys, reconcileAiJobs, useClient } from '@relay/client/react';
 import type { ThreadAiKind, ThreadSummary } from '@relay/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { systemTimeZone } from '../../features/calendar/calendar-time';
-import { reconcileAiJobs } from './ai-job-cache';
 import { withOnDemandJobs } from './on-demand-ai-jobs';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 const NOTHING: readonly ThreadAiKind[] = [];
 

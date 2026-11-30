@@ -1,6 +1,6 @@
 import { describeError } from '@relay/client';
+import { useThreadAction } from '@relay/client/react';
 import type { LabelId, ThreadSummary } from '@relay/shared';
-import { useThreadAction } from '../../data/hooks/use-thread-action';
 import { showToast } from '../../state/toast-store';
 
 export type LabelToggle = (thread: ThreadSummary, labelId: LabelId, on: boolean) => void;

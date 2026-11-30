@@ -1,6 +1,6 @@
+import { taskSystemKeys } from '@relay/client/react';
 import type { ExternalTaskList, TaskSystemConnection, TaskSystemConnectionId } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { taskSystemKeys } from '../../data/hooks/task-system-keys';
 import { useTaskSystemConnection, useTaskSystemTasks } from '../../data/hooks/use-task-systems';
 import { type TaskListView, taskListViewOf } from './task-list-view';
 

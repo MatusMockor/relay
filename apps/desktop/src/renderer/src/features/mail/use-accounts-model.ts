@@ -1,6 +1,6 @@
+import { useAccounts } from '@relay/client/react';
 import { type AccountId, type MailAccount, oldestAccount } from '@relay/shared';
 import { useMemo } from 'react';
-import { useAccounts } from '../../data/hooks/use-mail-queries';
 import { useUiStore } from '../../state/ui-store';
 import { accountHue } from '../colors/name-colors';
 

@@ -1,8 +1,7 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import type { Draft, DraftContent, DraftId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
 import { withoutAttachments } from './compose-start';
 
 export const AUTOSAVE_DELAY_MS = 1_200;

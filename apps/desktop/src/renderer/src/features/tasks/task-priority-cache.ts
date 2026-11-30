@@ -1,6 +1,6 @@
+import { queryKeys } from '@relay/client/react';
 import type { TaskId, TaskPage, TaskPriority, ThreadPage } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
 
 const writeTaskLists = (client: QueryClient, taskId: TaskId, priority: TaskPriority): void => {
   client.setQueriesData<TaskPage>({ queryKey: queryKeys.taskLists() }, (page) =>

@@ -1,9 +1,8 @@
 import type { MailClient } from '@relay/client';
+import { taskSystemKeys, useClient } from '@relay/client/react';
 import type { ExternalTaskList, TaskSystemConnection, TaskSystemConnectionId } from '@relay/shared';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useClient } from './services-context';
 import { shouldRetryTasks } from './task-system-retry';
-import { taskSystemKeys } from './task-system-keys';
 
 const TASKS_STALE_MS = 60_000;
 const TASKS_REFETCH_MS = 5 * 60_000;

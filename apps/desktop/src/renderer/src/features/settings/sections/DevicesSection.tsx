@@ -1,8 +1,8 @@
 import { describeError, listTimeLabel } from '@relay/client';
+import { queryKeys } from '@relay/client/react';
 import type { DeviceId } from '@relay/shared';
 import { Button, Status } from '@relay/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../../data/hooks/query-keys';
 import { useServices } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
 import { SettingRow } from '../SettingRow';

@@ -1,3 +1,4 @@
+import { useThreadList } from '@relay/client/react';
 import { Toast } from '@relay/ui';
 import { undoLast, useToastStore } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
@@ -13,7 +14,6 @@ import { RuleFromMailHost } from '../rule-from-mail/RuleFromMailHost';
 import { SearchPalette } from '../search/SearchPalette';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { ShortcutsSheet } from '../shortcuts/ShortcutsSheet';
-import { useThreadList } from '../../data/hooks/use-mail-queries';
 
 function AccountsPopover() {
   const overlay = useUiStore((state) => state.overlay);

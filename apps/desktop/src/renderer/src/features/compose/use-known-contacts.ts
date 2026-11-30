@@ -1,7 +1,7 @@
 import { fuzzyScore } from '@relay/client';
+import { queryKeys } from '@relay/client/react';
 import type { Address, ThreadPage } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { collectKnownContacts } from './known-contacts';
 

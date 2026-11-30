@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
 import {
+  applyRealtimeEvent,
+  INVALIDATION_WINDOW_MS,
+  queryKeys,
+  useRealtimeSync,
+  useThreadDetail,
+  useThreadList,
+} from '@relay/client/react';
+import {
   AccountIdSchema,
   MailboxSchema,
   type RealtimeEvent,
@@ -14,12 +22,7 @@ import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react
 import { cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { queryKeys } from '../src/data/hooks/query-keys';
-import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
-import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
 import { ServicesProvider } from '../src/data/hooks/services-context';
-import { useThreadDetail, useThreadList } from '../src/data/hooks/use-mail-queries';
-import { useRealtimeSync } from '../src/data/hooks/use-realtime-sync';
 import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';
 import { createRemoteMailClient } from '../src/data/remote/RemoteMailClient';

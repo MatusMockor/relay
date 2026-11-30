@@ -1,4 +1,10 @@
 import {
+  applyRealtimeEvent,
+  INVALIDATION_WINDOW_MS,
+  queryKeys,
+  THREADS_CHANGED_THROTTLE_MS,
+} from '@relay/client/react';
+import {
   AccountIdSchema,
   type RealtimeEvent,
   type ThreadDetail,
@@ -7,10 +13,6 @@ import {
 } from '@relay/shared';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
-import { THREADS_CHANGED_THROTTLE_MS } from '../src/data/hooks/keyed-throttle';
-import { queryKeys } from '../src/data/hooks/query-keys';
-import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
 import { serverDetail, serverThread } from './support/thread-fixtures';
 
 const ACCOUNT = AccountIdSchema.parse('acc-1');

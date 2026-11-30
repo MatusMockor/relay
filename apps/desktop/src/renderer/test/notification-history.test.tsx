@@ -2,7 +2,7 @@
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoIds } from '@relay/client/demo';
-import { removeThreadFromLists } from '../src/data/hooks/thread-cache';
+import { removeThreadFromLists } from '@relay/client/react';
 import { appHistory } from '../src/features/history/app-history';
 import { selectFolder, selectScope } from '../src/features/mail/navigation';
 import { INBOX } from '../src/state/folders';

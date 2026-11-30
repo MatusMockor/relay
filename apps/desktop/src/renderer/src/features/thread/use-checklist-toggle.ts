@@ -1,8 +1,7 @@
 import { describeError } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import type { ChecklistItem, ThreadDetail, ThreadId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
 import { checklistMutationsFor } from './checklist-mutations';
 

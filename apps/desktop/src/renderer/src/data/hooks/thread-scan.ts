@@ -1,9 +1,7 @@
 import type { MailClient, ThreadListParams } from '@relay/client';
+import { LIST_LIMIT, queryKeys, useClient } from '@relay/client/react';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
-import { LIST_LIMIT } from './use-mail-queries';
 
 export const SCAN_PAGE_LIMIT = 10;
 export const SCAN_THREAD_LIMIT = 500;

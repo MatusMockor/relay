@@ -1,5 +1,5 @@
+import { useMessageBody } from '@relay/client/react';
 import { hasMessageBody, type Message } from '@relay/shared';
-import { useMessageBody } from '../../data/hooks/use-message-body';
 import { MessageBody } from './MessageBody';
 import { TextBody } from './TextBody';
 

@@ -1,5 +1,5 @@
+import type { ListPaging } from '@relay/client/react';
 import { Button } from '@relay/ui';
-import type { ListPaging } from '../../data/hooks/use-thread-list-paging';
 
 export function ListFooter({ paging }: { readonly paging: ListPaging }) {
   if (paging.failed) {

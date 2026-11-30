@@ -1,5 +1,5 @@
+import { useUserSettings } from '@relay/client/react';
 import { Button, Segmented, Switch } from '@relay/ui';
-import { useUserSettings } from '../../../data/hooks/use-mail-queries';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { ALT } from '../../../lib/platform-keys';
 import { type RightTab, setUi, useUiStore } from '../../../state/ui-store';

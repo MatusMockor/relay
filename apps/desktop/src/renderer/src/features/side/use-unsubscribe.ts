@@ -1,10 +1,10 @@
 import { composeOverlay } from '../../state/compose-overlay';
 import { describeError, MailClientError } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import { NO_UNSUBSCRIBE, type ThreadId, type UnsubscribeUrl } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useAppContext, useClient } from '../../data/hooks/services-context';
+import { useAppContext } from '../../data/hooks/services-context';
 import { useUnsubscribeOptions } from '../../data/hooks/use-unsubscribe-options';
 import { showToast } from '../../state/toast-store';
 import { setUi } from '../../state/ui-store';

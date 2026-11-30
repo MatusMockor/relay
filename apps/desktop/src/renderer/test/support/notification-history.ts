@@ -1,11 +1,11 @@
 import type { MailClient } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
+import { removeThreadFromLists } from '@relay/client/react';
 import type { AccountId, ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { expect } from 'vitest';
 import { type Folder, INBOX } from '../../src/state/folders';
 import { useUiStore } from '../../src/state/ui-store';
-import { removeThreadFromLists } from '../../src/data/hooks/thread-cache';
 import { selectFolder, selectScope } from '../../src/features/mail/navigation';
 import { demoClient, gate, settle } from '../features-support';
 import { notifyingPlatform } from './notifying-platform';

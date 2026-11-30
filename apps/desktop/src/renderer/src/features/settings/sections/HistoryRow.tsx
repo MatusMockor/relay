@@ -1,5 +1,5 @@
+import { useHistoryProgress } from '@relay/client/react';
 import { Button } from '@relay/ui';
-import { useHistoryProgress } from '../../../data/hooks/use-history-progress';
 import { SettingRow } from '../SettingRow';
 import { summarizeHistory } from './history-summary';
 

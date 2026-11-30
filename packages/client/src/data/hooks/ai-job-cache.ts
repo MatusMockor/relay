@@ -1,4 +1,4 @@
-import type { MailClient } from '@relay/client';
+import type { MailClient } from '../MailClient';
 import type { AiJob, AiJobId, ThreadAiJobRef, ThreadAiState } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from './query-keys';

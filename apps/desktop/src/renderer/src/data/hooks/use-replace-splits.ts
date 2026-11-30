@@ -1,3 +1,4 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import {
   isKeepSplitInput,
   isUnsupportedSplit,
@@ -6,8 +7,6 @@ import {
   type SplitReplaceItem,
 } from '@relay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 export const withKeptUnsupportedSplits = (
   inputs: readonly SplitInput[],

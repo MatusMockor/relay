@@ -1,6 +1,6 @@
+import { useAccounts } from '@relay/client/react';
 import type { GoogleCalendarOverview, MailAccount } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { useAccounts } from '../../../../data/hooks/use-mail-queries';
 import { useGoogleCalendarOverview } from '../../../../data/hooks/use-google-calendar';
 import { useGoogleCalendarConnect } from '../../../calendar/google/use-google-calendar-connect';
 import { GoogleConnectionCard } from './GoogleConnectionCard';

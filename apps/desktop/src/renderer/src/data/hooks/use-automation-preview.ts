@@ -1,7 +1,6 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import type { AutomationPreviewBody } from '@relay/shared';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 export const useAutomationPreview = (body: AutomationPreviewBody | null) => {
   const client = useClient();

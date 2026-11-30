@@ -1,7 +1,7 @@
+import { useAccounts, useClient } from '@relay/client/react';
 import { MAX_REPORTED_ACCOUNTS, type MailAccount, type ReportedAccount } from '@relay/shared';
 import { useEffect, useMemo } from 'react';
-import { useAccounts } from '../../data/hooks/use-mail-queries';
-import { useAppContext, useClient } from '../../data/hooks/services-context';
+import { useAppContext } from '../../data/hooks/services-context';
 import { sessionKeyOf } from '../../session/session-key';
 import { useUiStore } from '../../state/ui-store';
 

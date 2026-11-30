@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describeError } from '@relay/client';
-import { useClient } from '../../data/hooks/services-context';
+import { useClient } from '@relay/client/react';
 import { showToast } from '../../state/toast-store';
 import { composeText, rewriteText } from '../ai/run-ai';
 import type { AiBarProps } from './AiBar';

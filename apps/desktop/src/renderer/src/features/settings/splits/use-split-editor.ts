@@ -1,4 +1,5 @@
 import { describeError } from '@relay/client';
+import { useSplits } from '@relay/client/react';
 import {
   isUnsupportedSplit,
   type Split,
@@ -7,7 +8,6 @@ import {
   type UnsupportedSplit,
 } from '@relay/shared';
 import { useState } from 'react';
-import { useSplits } from '../../../data/hooks/use-mail-queries';
 import { useReplaceSplits } from '../../../data/hooks/use-replace-splits';
 import { showToast } from '../../../state/toast-store';
 import { canMove, moveRule } from '../automations/rule-order';

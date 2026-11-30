@@ -1,9 +1,8 @@
+import { queryKeys, useAiRunners, useUserSettings } from '@relay/client/react';
 import type { AiFeatures, AiRunnerLocation } from '@relay/shared';
 import { Segmented, Status, Switch } from '@relay/ui';
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from '../../../data/hooks/query-keys';
 import { useAppContext, useServices } from '../../../data/hooks/services-context';
-import { useAiRunners, useUserSettings } from '../../../data/hooks/use-mail-queries';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { useUpdateSettings } from '../use-update-settings';

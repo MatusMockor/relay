@@ -1,4 +1,4 @@
-import { useThreadList } from '../../data/hooks/use-mail-queries';
+import { useThreadList } from '@relay/client/react';
 import { usesThreadList } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useListParams } from '../mail/use-list-params';

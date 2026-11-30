@@ -1,5 +1,5 @@
+import { useLabels } from '@relay/client/react';
 import type { Label, LabelId } from '@relay/shared';
-import { useLabels } from '../../data/hooks/use-mail-queries';
 
 export const useLabelsOf = (labelIds: readonly LabelId[]): Label[] => {
   const labels = useLabels().data ?? [];

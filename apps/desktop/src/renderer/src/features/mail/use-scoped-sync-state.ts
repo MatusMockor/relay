@@ -1,5 +1,5 @@
+import { type SyncProgress, useSyncProgresses } from '@relay/client/react';
 import type { MailAccount } from '@relay/shared';
-import { type SyncProgress, useSyncProgresses } from '../../data/hooks/use-sync-progress';
 import { summarizeSyncProgress } from '../settings/sections/sync-progress-summary';
 import { useAccountsModel } from './use-accounts-model';
 

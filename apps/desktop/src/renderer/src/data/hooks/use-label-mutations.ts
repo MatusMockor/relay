@@ -1,7 +1,6 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import type { CreateLabelBody, Label, LabelId, UpdateLabelBody } from '@relay/shared';
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 const writeLabels = (
   queryClient: QueryClient,

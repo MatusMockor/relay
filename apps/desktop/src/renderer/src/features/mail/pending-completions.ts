@@ -1,7 +1,7 @@
+import { isThreadInView, removeThreadFromView } from '@relay/client/react';
 import type { FolderView, ThreadId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { isThreadInView, removeThreadFromView } from '../../data/hooks/thread-cache';
 
 export interface PendingCompletions {
   readonly add: (threadId: ThreadId) => void;

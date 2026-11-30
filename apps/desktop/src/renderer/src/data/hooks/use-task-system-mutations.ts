@@ -1,3 +1,4 @@
+import { taskSystemKeys, useClient } from '@relay/client/react';
 import type {
   ConnectTaskSystemInput,
   TaskSystemConnection,
@@ -5,8 +6,6 @@ import type {
 } from '@relay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useClient } from './services-context';
-import { taskSystemKeys } from './task-system-keys';
 
 const upsert = (
   connections: readonly TaskSystemConnection[] | undefined,

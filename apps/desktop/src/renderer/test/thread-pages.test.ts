@@ -1,6 +1,6 @@
+import { appendPage } from '@relay/client/react';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { appendPage } from '../src/data/hooks/thread-pages';
 import { bulkThread } from './support/bulk-demo-threads';
 
 const NEWEST = new Date(2026, 10, 19, 12, 0);

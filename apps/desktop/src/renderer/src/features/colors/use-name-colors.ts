@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useAccounts, useLabels } from '../../data/hooks/use-mail-queries';
+import { useAccounts, useLabels } from '@relay/client/react';
 import { createNameColors, type NameColors } from './name-colors';
 
 let remembered: ReadonlyMap<string, string> = new Map();

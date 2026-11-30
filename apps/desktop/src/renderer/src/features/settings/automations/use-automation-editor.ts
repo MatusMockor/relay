@@ -1,3 +1,4 @@
+import { useAutomations } from '@relay/client/react';
 import {
   type AiRunnerKind,
   type Automation,
@@ -7,7 +8,6 @@ import {
   isUnsupportedAutomation,
 } from '@relay/shared';
 import { useEffect, useState } from 'react';
-import { useAutomations } from '../../../data/hooks/use-mail-queries';
 import {
   editableOf,
   type EditableRule,

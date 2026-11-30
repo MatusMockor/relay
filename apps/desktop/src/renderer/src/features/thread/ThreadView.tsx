@@ -1,8 +1,8 @@
 import { describeWhen, plural } from '@relay/client';
+import { useThreadDetail } from '@relay/client/react';
 import { displaySubject, type Message, type ThreadDetail } from '@relay/shared';
 import { AccountSquare } from '@relay/ui';
 import { Fragment } from 'react';
-import { useThreadDetail } from '../../data/hooks/use-mail-queries';
 import { useThreadAiPending } from '../../data/hooks/use-thread-ai';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';

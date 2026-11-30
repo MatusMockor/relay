@@ -1,10 +1,5 @@
-import {
-  lastPositionOf,
-  type MailClient,
-  sortsAfter,
-  type ThreadListParams,
-  type ThreadPosition,
-} from '@relay/client';
+import type { MailClient, ThreadListParams } from '../MailClient';
+import { lastPositionOf, sortsAfter, type ThreadPosition } from '../thread-order';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 
 export const RANGE_PAGE_LIMIT = 50;

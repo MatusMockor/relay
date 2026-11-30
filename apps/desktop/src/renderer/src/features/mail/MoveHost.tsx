@@ -1,8 +1,6 @@
+import { findCachedThread, queryKeys, useLabels, useMailboxes } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { findCachedThread } from '../../data/hooks/thread-cache';
-import { useLabels, useMailboxes } from '../../data/hooks/use-mail-queries';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { useMailActions } from './MailActionsProvider';
 import { moveTargetsOf } from './move-targets';

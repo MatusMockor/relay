@@ -1,7 +1,6 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
 import type { SearchFilters } from '../../state/search-filters';
 import { useUiStore } from '../../state/ui-store';
 import { searchListParams } from './search-filters';

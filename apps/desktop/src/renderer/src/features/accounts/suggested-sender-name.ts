@@ -1,5 +1,5 @@
+import { useAccounts } from '@relay/client/react';
 import { type MailAccount, oldestAccount } from '@relay/shared';
-import { useAccounts } from '../../data/hooks/use-mail-queries';
 import { useSessionStore } from '../../session/session-store';
 
 export const optionalText = (value: string): string | null => {

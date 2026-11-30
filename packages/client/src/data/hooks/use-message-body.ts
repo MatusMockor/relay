@@ -1,8 +1,8 @@
-import type { MailClient } from '@relay/client';
+import type { MailClient } from '../MailClient';
 import { isBodyLocal, type Message, type MessageBodyResult, type MessageId } from '@relay/shared';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
+import { useClient } from './client-context';
 
 const BODY_GC_MS = 5 * 60_000;
 

@@ -1,10 +1,9 @@
 import { describeError } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import type { TestConnectionResponse } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
 import {
   type AccountFormValues,

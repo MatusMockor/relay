@@ -1,6 +1,6 @@
+import { useUserSettings } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { Kbd, Spark } from '@relay/ui';
-import { useUserSettings } from '../../data/hooks/use-mail-queries';
 import { viewOf } from '../../state/folders';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { centerRect } from '../folders/rect';

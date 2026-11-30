@@ -1,10 +1,7 @@
 import { describeError } from '@relay/client';
+import { queryKeys, removeThreadFromView, useClient, useThreadAction } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
-import { removeThreadFromView } from '../../data/hooks/thread-cache';
-import { useThreadAction } from '../../data/hooks/use-thread-action';
 import { showToast } from '../../state/toast-store';
 import type { ListItem } from './list-items';
 import { usePendingCompletions } from './pending-completions';

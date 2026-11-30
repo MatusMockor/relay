@@ -1,10 +1,9 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { queryKeys, useSplits } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { hasOpenLayer } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useSplits } from '../../data/hooks/use-mail-queries';
 import { undoLast } from '../../state/toast-store';
 import { type RightTab, setUi, useUiStore } from '../../state/ui-store';
 import { centerRect, rectOf } from '../folders/rect';

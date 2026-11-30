@@ -1,6 +1,6 @@
+import { findCachedThread } from '@relay/client/react';
 import type { ThreadId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { findCachedThread } from '../../data/hooks/thread-cache';
 import { openThread } from '../mail/navigation';
 import { parseAnswer } from './answer-links';
 

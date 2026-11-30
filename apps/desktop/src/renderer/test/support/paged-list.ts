@@ -1,12 +1,10 @@
 import type { MailClient, ThreadListParams } from '@relay/client';
 import type { DemoState } from '@relay/client/demo';
+import { applyRealtimeEvent, queryKeys, threadListParams } from '@relay/client/react';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import type { QueryClient } from '@tanstack/react-query';
 import { expect } from 'vitest';
-import { queryKeys } from '../../src/data/hooks/query-keys';
-import { applyRealtimeEvent } from '../../src/data/hooks/realtime-cache';
-import { threadListParams } from '../../src/data/hooks/use-mail-queries';
 import type { Folder } from '../../src/state/folders';
 import { useUiStore } from '../../src/state/ui-store';
 import { bulkDemoState, type CountingClient, countingListClient } from './bulk-demo-threads';

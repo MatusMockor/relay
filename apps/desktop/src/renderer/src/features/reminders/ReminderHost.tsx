@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { findCachedThread, queryKeys } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { findCachedThread } from '../../data/hooks/thread-cache';
 import { showToast } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';

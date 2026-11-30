@@ -1,3 +1,4 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import {
   type Automation,
   type AutomationEntry,
@@ -7,8 +8,6 @@ import {
   isUnsupportedAutomation,
 } from '@relay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 export const toAutomationInput = (automation: Automation): AutomationInput => ({
   id: automation.id,

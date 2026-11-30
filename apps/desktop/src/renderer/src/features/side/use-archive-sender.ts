@@ -1,9 +1,8 @@
 import { describeError, type MailClient, plural } from '@relay/client';
+import { useClient, useThreadAction } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useState } from 'react';
-import { useClient } from '../../data/hooks/services-context';
 import { scanThreads } from '../../data/hooks/thread-scan';
-import { useThreadAction } from '../../data/hooks/use-thread-action';
 import { showToast } from '../../state/toast-store';
 import { useUiStore } from '../../state/ui-store';
 import { backToList } from '../mail/navigation';

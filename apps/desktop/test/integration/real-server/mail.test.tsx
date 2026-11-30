@@ -3,6 +3,13 @@ import '../support/node-abort-globals';
 import { randomUUID } from 'node:crypto';
 import type { MailClient } from '@relay/client';
 import {
+  useAccounts,
+  useRealtimeSync,
+  useThreadAction,
+  useThreadDetail,
+  useThreadList,
+} from '@relay/client/react';
+import {
   type RealtimeEvent,
   ThreadIdSchema,
   type ThreadPage,
@@ -10,13 +17,6 @@ import {
 } from '@relay/shared';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  useAccounts,
-  useThreadDetail,
-  useThreadList,
-} from '../../../src/renderer/src/data/hooks/use-mail-queries';
-import { useRealtimeSync } from '../../../src/renderer/src/data/hooks/use-realtime-sync';
-import { useThreadAction } from '../../../src/renderer/src/data/hooks/use-thread-action';
 import {
   createGreenMailAccount,
   type GreenMailAccount,

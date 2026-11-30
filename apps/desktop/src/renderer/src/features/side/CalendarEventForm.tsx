@@ -1,8 +1,8 @@
 import { describeError } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import { type GoogleCalendar, type GoogleCalendarId, isWritableAccessRole } from '@relay/shared';
 import { Button, Field, Switch } from '@relay/ui';
 import { useState } from 'react';
-import { useClient } from '../../data/hooks/services-context';
 import { useRefreshCalendar } from '../../data/hooks/use-calendar';
 import { useGoogleCalendarOverview } from '../../data/hooks/use-google-calendar';
 import { showToast } from '../../state/toast-store';

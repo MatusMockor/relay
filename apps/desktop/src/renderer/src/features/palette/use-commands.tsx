@@ -1,8 +1,8 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { useSplits } from '@relay/client/react';
 import { FolderIcon, Icon, Spark } from '@relay/ui';
 import type { ThreadState } from '@relay/shared';
 import type { ReactNode } from 'react';
-import { useSplits } from '../../data/hooks/use-mail-queries';
 import { ALT, MOD } from '../../lib/platform-keys';
 import { NAV_VIEWS, VIEW_META, viewOf } from '../../state/folders';
 import { setUi, useUiStore } from '../../state/ui-store';

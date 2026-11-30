@@ -1,4 +1,4 @@
-import type { TaskListParams, ThreadListParams } from '@relay/client';
+import type { TaskListParams, ThreadListParams } from '../MailClient';
 import type {
   AccountId,
   AutomationId,

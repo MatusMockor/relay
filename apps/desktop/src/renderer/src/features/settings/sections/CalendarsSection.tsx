@@ -1,7 +1,7 @@
 import { describeError, listTimeLabel, plural } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import type { CalendarSubscription } from '@relay/shared';
 import { Button, Status } from '@relay/ui';
-import { useClient } from '../../../data/hooks/services-context';
 import { useCalendarSubscriptions, useRefreshCalendar } from '../../../data/hooks/use-calendar';
 import { useSessionStore } from '../../../session/session-store';
 import { showToast } from '../../../state/toast-store';

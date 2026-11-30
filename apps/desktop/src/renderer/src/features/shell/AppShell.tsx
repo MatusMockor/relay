@@ -1,9 +1,8 @@
+import { useRealtimeSync, useUserSettings } from '@relay/client/react';
 import { cx, ResizeHandle } from '@relay/ui';
 import { type CSSProperties, useEffect } from 'react';
-import { useRealtimeSync } from '../../data/hooks/use-realtime-sync';
 import { useRemoteAutomationNotifications } from '../../data/hooks/use-remote-automation-notifications';
 import { useAppContext } from '../../data/hooks/services-context';
-import { useUserSettings } from '../../data/hooks/use-mail-queries';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { ContextMenuHost } from '../context-menu/ContextMenuHost';
 import { FolderSidebar } from '../folders/FolderSidebar';

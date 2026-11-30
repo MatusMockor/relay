@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
+import { findKnownThread, removeThreadFromLists } from '@relay/client/react';
 import type { AccountId, SplitId, ThreadSummary } from '@relay/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findKnownThread, removeThreadFromLists } from '../src/data/hooks/thread-cache';
 import { backToList, selectScope } from '../src/features/mail/navigation';
 import { INBOX } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';

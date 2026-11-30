@@ -1,6 +1,6 @@
+import { useSplits } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useThreadScan, useThreadScans } from '../../data/hooks/thread-scan';
-import { useSplits } from '../../data/hooks/use-mail-queries';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { newestFirst } from './contact-model';
 import { inboxThreadsOf, senderInboxScans, uniqueThreads } from './sender-inbox-scans';

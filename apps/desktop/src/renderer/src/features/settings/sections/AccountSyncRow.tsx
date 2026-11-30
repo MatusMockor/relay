@@ -1,7 +1,7 @@
 import { listTimeLabel } from '@relay/client';
+import { useSyncProgress } from '@relay/client/react';
 import type { MailAccount } from '@relay/shared';
 import { Status, type StatusTone } from '@relay/ui';
-import { useSyncProgress } from '../../../data/hooks/use-sync-progress';
 import { SettingRow } from '../SettingRow';
 import { summarizeSyncProgress } from './sync-progress-summary';
 

@@ -1,9 +1,9 @@
 import { describeError } from '@relay/client';
+import { queryKeys } from '@relay/client/react';
 import type { Draft, DraftContent, DraftId } from '@relay/shared';
 import { Sheet } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { queryKeys } from '../../data/hooks/query-keys';
 import { MOD } from '../../lib/platform-keys';
 import { showToast } from '../../state/toast-store';
 import type { AccountScope } from '../../state/folders';

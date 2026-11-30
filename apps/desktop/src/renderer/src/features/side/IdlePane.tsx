@@ -1,8 +1,8 @@
-import { useTasks, useThreadList } from '../../data/hooks/use-mail-queries';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { openThread, selectScope } from '../mail/navigation';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { capitalize, describeWhen, dm, WEEKDAYS } from '@relay/client';
+import { useTasks, useThreadList } from '@relay/client/react';
 import { AccountSquare, Icon } from '@relay/ui';
 import { accountLike } from '../mail/use-accounts-model';
 import { MiniSection } from './Mini';

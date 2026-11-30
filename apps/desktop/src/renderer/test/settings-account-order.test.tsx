@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MailClient } from '@relay/client';
 import { buildDemoState, createDemoMailClient, demoIds, dropAccountData } from '@relay/client/demo';
-import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
+import { INVALIDATION_WINDOW_MS } from '@relay/client/react';
 import { MOD } from '../src/lib/platform-keys';
 import { useToastStore } from '../src/state/toast-store';
 import { setUi, useUiStore } from '../src/state/ui-store';

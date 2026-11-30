@@ -1,6 +1,6 @@
+import { useTasks, useUserSettings } from '@relay/client/react';
 import type { Task, ThreadSummary } from '@relay/shared';
 import { useMemo } from 'react';
-import { useTasks, useUserSettings } from '../../data/hooks/use-mail-queries';
 import { viewOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { itemAccountId, type ListItem } from '../mail/list-items';

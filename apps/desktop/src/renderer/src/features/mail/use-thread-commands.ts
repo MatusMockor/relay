@@ -1,9 +1,7 @@
 import { describeError, describeWhen, type ProjectionHint } from '@relay/client';
+import { queryKeys, useClient, useThreadAction } from '@relay/client/react';
 import type { LabelId, ThreadAction, ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
-import { useThreadAction } from '../../data/hooks/use-thread-action';
 import { viewOf } from '../../state/folders';
 import { dropUndo, showToast } from '../../state/toast-store';
 import { useUiStore } from '../../state/ui-store';
