@@ -11,7 +11,7 @@ export const subjectsOf = (threads: readonly ThreadSummary[]): string[] => threa
 
 export const rows = (): HTMLElement[] => {
   const list = screen.queryByRole('list', LIST);
-  return list === null ? [] : within(list).getAllByRole('button');
+  return list === null ? [] : [...list.querySelectorAll<HTMLElement>('.m-row')];
 };
 
 export const rowSubjects = (): string[] =>
@@ -33,7 +33,7 @@ export const expectRows = async (threads: readonly ThreadSummary[]): Promise<voi
 export const tap = (name: string | RegExp): void => {
   const control = screen.getByRole('button', { name });
   fireEvent.pointerDown(control);
-  fireEvent.click(control);
+  fireEvent.click(control, { detail: 1 });
 };
 
 export const splitButtons = (): HTMLElement[] =>

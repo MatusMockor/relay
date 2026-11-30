@@ -1,11 +1,12 @@
 import { jiraActorOf } from '@relay/client';
-import { displaySubject, type ThreadSummary } from '@relay/shared';
+import type { ThreadSummary } from '@relay/shared';
 import { AccountSquare, cx } from '@relay/ui';
 import { useId } from 'react';
 import { useDependencies } from '../composition/dependencies-context';
 import { accountLabel, accountLike } from './account-display';
 import { rowTimeOf } from './row-time';
 import { useRowView } from './row-view';
+import { subjectOf, subjectWithKeyOf } from './thread-subject';
 import { useAccountScope } from './use-account-scope';
 
 export interface ThreadRowProps {
@@ -16,11 +17,6 @@ export interface ThreadRowProps {
 const senderOf = (thread: ThreadSummary): string => {
   const first = thread.participants[0];
   return jiraActorOf(thread) ?? first?.name ?? first?.email ?? 'Neznámy';
-};
-
-const subjectOf = ({ subject, jiraKey }: ThreadSummary): string => {
-  const shown = displaySubject(subject, jiraKey);
-  return shown === '' ? '(bez predmetu)' : shown;
 };
 
 export function ThreadRow({ thread, onOpen }: ThreadRowProps) {
@@ -34,7 +30,7 @@ export function ThreadRow({ thread, onOpen }: ThreadRowProps) {
   const label = [
     thread.unread ? 'Neprečítané' : null,
     sender,
-    [thread.jiraKey, subject].filter((part) => part !== null).join(' '),
+    subjectWithKeyOf(thread),
     time.spoken,
     account === undefined ? null : `účet ${accountLabel(account, accounts)}`,
   ];

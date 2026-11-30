@@ -227,6 +227,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.m-choice-detail {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-read);
+  font-variant-numeric: tabular-nums;
+}
 .m-choice[aria-pressed='true'] {
   color: var(--fg);
   font-weight: var(--w-semibold);
@@ -234,4 +240,12 @@
 .m-choice > svg {
   flex: none;
   color: var(--accent);
+}
+.m-sheet-subject {
+  margin: 0 12px 8px 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-read);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
