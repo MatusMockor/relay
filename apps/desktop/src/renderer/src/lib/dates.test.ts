@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { agoLabel } from './dates';
+import { agoLabel, truncate } from '@relay/client';
 import { dayGroupOf } from './day-groups';
-import { truncate } from './text';
 
 describe('dayGroupOf across a daylight saving change', () => {
   const zone = process.env.TZ;

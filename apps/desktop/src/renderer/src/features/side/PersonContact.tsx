@@ -1,9 +1,8 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { listTimeLabel, plural } from '@relay/client';
 import { type Address, displaySubject, type Task, type ThreadSummary } from '@relay/shared';
 import { Button, Icon, Spark } from '@relay/ui';
 import { useTasks, useUserSettings } from '../../data/hooks/use-mail-queries';
-import { listTimeLabel } from '../../lib/dates';
-import { plural } from '../../lib/text';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { jiraActorOf } from '../mail/jira-display';
 import { openRight, openThread } from '../mail/navigation';

@@ -1,4 +1,4 @@
-import { atDay } from '../../lib/dates';
+import { atDay } from '@relay/client';
 
 export interface WhenPreset {
   readonly label: string;

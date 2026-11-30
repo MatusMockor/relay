@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
+import type { MailClient, MailEventListener } from '@relay/client';
 import type { ThreadDetail } from '@relay/shared';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailClient, MailEventListener } from '../src/data/MailClient';
 import { TextBody } from '../src/features/thread/TextBody';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
 import { renderApp, resetStores } from './support/render-app';

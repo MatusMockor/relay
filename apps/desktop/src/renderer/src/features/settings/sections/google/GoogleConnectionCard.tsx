@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { GoogleCalendarConnection } from '@relay/shared';
 import { Button, Status } from '@relay/ui';
 import { useState } from 'react';
-import { describeError } from '../../../../data/errors';
 import { useClient } from '../../../../data/hooks/services-context';
 import { useRefreshCalendar } from '../../../../data/hooks/use-calendar';
 import { showToast } from '../../../../state/toast-store';

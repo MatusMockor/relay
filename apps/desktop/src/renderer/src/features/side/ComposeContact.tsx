@@ -1,6 +1,6 @@
+import { listTimeLabel } from '@relay/client';
 import { type Address, displaySubject } from '@relay/shared';
 import { Avatar, Button, Spark } from '@relay/ui';
-import { listTimeLabel } from '../../lib/dates';
 import { openThread } from '../mail/navigation';
 import { ChatAnswer } from './ChatAnswer';
 import { involvesContact, RECENT_LIMIT } from './contact-model';

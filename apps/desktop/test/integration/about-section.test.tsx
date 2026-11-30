@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
+import { hm } from '@relay/client';
 import type { MenuCommand } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,7 +14,6 @@ import {
 } from '../../src/renderer/src/platform/BrowserPlatform';
 import { createElectronPlatform } from '../../src/renderer/src/platform/ElectronPlatform';
 import type { Platform } from '../../src/renderer/src/platform/Platform';
-import { hm } from '../../src/renderer/src/lib/dates';
 import { useSessionStore } from '../../src/renderer/src/session/session-store';
 import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
 import {

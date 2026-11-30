@@ -1,5 +1,5 @@
+import type { ThreadListParams } from '@relay/client';
 import type { ServerSearchRequest } from '@relay/shared';
-import type { ThreadListParams } from '../../data/MailClient';
 import { type AccountScope, type Folder, listParamsOf } from '../../state/folders';
 import type { SearchFilters } from '../../state/search-filters';
 

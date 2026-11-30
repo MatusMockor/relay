@@ -1,5 +1,5 @@
+import { listTimeLabel } from '@relay/client';
 import type { UpdateDisabledReason, UpdateStatus } from '@relay/shared';
-import { listTimeLabel } from '../../lib/dates';
 
 export interface UpdateStatusView {
   readonly title: string;

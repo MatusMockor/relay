@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { foldText } from '../../lib/text';
+import { foldText } from '@relay/client';
 
 const RECENT_KEY = 'relay.search.recent';
 export const MAX_RECENT_SEARCHES = 8;

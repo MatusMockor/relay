@@ -1,3 +1,4 @@
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import {
   type AutomationCondition,
   type AutomationInput,
@@ -7,8 +8,6 @@ import {
 } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
 import { toAutomationInput } from '../src/data/hooks/use-replace-automations';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
 
 const NOW = new Date(2026, 10, 19, 9, 41);
 

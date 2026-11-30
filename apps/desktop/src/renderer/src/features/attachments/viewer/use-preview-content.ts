@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import type { AttachmentMeta } from '@relay/shared';
 import { useEffect, useState } from 'react';
-import { describeError } from '../../../data/errors';
 import { readBlobBytes } from '../../../lib/read-blob';
 import type { BlobLoader } from '../use-blob-action';
 import { decodeText } from './decode-text';

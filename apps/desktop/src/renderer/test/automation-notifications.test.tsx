@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import type { RealtimeEvent } from '@relay/shared';
 import { cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -10,7 +11,6 @@ import {
   useRemoteAutomationNotifications,
 } from '../src/data/hooks/use-remote-automation-notifications';
 import { resetToasts, useToastStore } from '../src/state/toast-store';
-import type { MailClient } from '../src/data/MailClient';
 import type { AppServices } from '../src/session/services';
 import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';

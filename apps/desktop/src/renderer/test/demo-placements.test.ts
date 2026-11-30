@@ -1,10 +1,13 @@
+import {
+  buildDemoState,
+  createDemoMailClient,
+  demoIds,
+  demoRoleOf,
+  type DemoState,
+  withPlacementMoved,
+} from '@relay/client/demo';
 import type { Mailbox, MailboxId, Message } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { demoRoleOf, withPlacementMoved } from '../src/data/demo/demo-message-location';
-import type { DemoState } from '../src/data/demo/demo-state';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
-import { demoIds } from '../src/data/demo/seed/ids';
 import { present } from './support/present';
 
 const NOW = new Date(2026, 10, 19, 9, 41);

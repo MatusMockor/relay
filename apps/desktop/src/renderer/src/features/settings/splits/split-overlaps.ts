@@ -1,5 +1,5 @@
+import { plural } from '@relay/client';
 import type { SplitOverlap } from '@relay/shared';
-import { plural } from '../../../lib/text';
 
 const mails = (count: number): string =>
   `${String(count)} ${plural(count, 'mail', 'maily', 'mailov')}`;

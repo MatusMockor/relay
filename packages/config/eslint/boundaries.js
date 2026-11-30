@@ -1,5 +1,5 @@
 const appsRestriction = {
-  regex: '^@relay/(desktop|server)(/|$)|(^|/)apps/',
+  regex: '^@relay/(desktop|server|mobile)(/|$)|(^|/)apps/',
   message: 'Packages must never import from apps.',
 };
 

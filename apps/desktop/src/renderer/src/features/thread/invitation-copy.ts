@@ -1,6 +1,5 @@
+import { capitalize, dm, plural, WEEKDAYS } from '@relay/client';
 import type { CalendarInvitation, CalendarRsvpResponse } from '@relay/shared';
-import { dm, WEEKDAYS } from '../../lib/dates';
-import { capitalize, plural } from '../../lib/text';
 import { spanLabel } from '../calendar/calendar-time';
 
 export const RESPONSES: readonly (readonly [CalendarRsvpResponse, string])[] = [

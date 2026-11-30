@@ -1,5 +1,5 @@
+import type { MailClient } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
-import type { MailClient } from '../MailClient';
 
 const chains = new WeakMap<MailClient, Map<ThreadId, Promise<unknown>>>();
 

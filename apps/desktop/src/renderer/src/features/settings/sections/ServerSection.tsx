@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import { Button, Status } from '@relay/ui';
 import { useQuery } from '@tanstack/react-query';
-import { describeError } from '../../../data/errors';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { useSessionStore } from '../../../session/session-store';
 import { showToast } from '../../../state/toast-store';

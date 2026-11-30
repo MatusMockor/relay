@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { CalendarInvitation, CalendarRsvpResponse } from '@relay/shared';
 import { Button, Icon } from '@relay/ui';
 import { useState } from 'react';
-import { describeError } from '../../data/errors';
 import { useRsvp } from '../../data/hooks/use-calendar';
 import { showToast } from '../../state/toast-store';
 import { systemTimeZone } from '../calendar/calendar-time';

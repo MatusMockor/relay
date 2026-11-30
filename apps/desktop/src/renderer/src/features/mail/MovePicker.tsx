@@ -1,6 +1,6 @@
+import { fuzzyScore } from '@relay/client';
 import { FolderIcon, Icon, Kbd, Overlay } from '@relay/ui';
 import { useState } from 'react';
-import { fuzzyScore } from '../../lib/text';
 import { isControlTarget } from '../keyboard/focus-target';
 import { Highlight } from '../list/Highlight';
 import type { MoveTarget } from './move-targets';

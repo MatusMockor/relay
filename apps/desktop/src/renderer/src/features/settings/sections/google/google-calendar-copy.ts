@@ -1,9 +1,9 @@
+import { listTimeLabel } from '@relay/client';
 import type {
   CalendarConnectionStatus,
   GoogleCalendar,
   GoogleCalendarConnection,
 } from '@relay/shared';
-import { listTimeLabel } from '../../../../lib/dates';
 
 type Tone = 'ok' | 'bad' | 'busy';
 

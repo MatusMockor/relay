@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
+import { type MailClient, MailClientError, type MailEventListener } from '@relay/client';
+import { demoConnectionId } from '@relay/client/demo';
 import type { RealtimeEvent, ThreadId } from '@relay/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoConnectionId } from '../src/data/demo/demo-task-system-data';
-import { MailClientError } from '../src/data/errors';
-import type { MailClient, MailEventListener } from '../src/data/MailClient';
 import { folderKey } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { press } from './features-support';

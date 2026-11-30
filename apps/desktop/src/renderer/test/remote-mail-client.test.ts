@@ -1,3 +1,4 @@
+import type { MailClient } from '@relay/client';
 import {
   AccountIdSchema,
   type AiEvent,
@@ -11,7 +12,6 @@ import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';
 import { createRemoteMailClient } from '../src/data/remote/RemoteMailClient';
 import { MemoryTokenStore } from '../src/data/remote/TokenStore';
-import type { MailClient } from '../src/data/MailClient';
 import { type ContractServer, startContractServer } from './support/contract-server';
 import { tokens } from './support/fixtures';
 

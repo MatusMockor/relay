@@ -1,6 +1,6 @@
+import { type ProjectionHint, projectThreadAction } from '@relay/client';
 import type { ThreadAction, ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ProjectionHint, projectThreadAction } from '../thread-projection';
 import { queryKeys } from './query-keys';
 import { serializedThreadAction } from './thread-action-queue';
 import { useClient } from './services-context';

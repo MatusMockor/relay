@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { AccountSquare, type AnchorRect, Avatar, Button, ConfirmDialog, Spark } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
-import { describeError } from '../../data/errors';
 import { useClient } from '../../data/hooks/services-context';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';

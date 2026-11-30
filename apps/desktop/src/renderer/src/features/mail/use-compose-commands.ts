@@ -1,4 +1,5 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { describeError, describeWhen } from '@relay/client';
 import type {
   AccountId,
   DraftContent,
@@ -8,10 +9,8 @@ import type {
   ThreadId,
 } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { describeError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useAppContext, useClient } from '../../data/hooks/services-context';
-import { describeWhen } from '../../lib/dates';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';

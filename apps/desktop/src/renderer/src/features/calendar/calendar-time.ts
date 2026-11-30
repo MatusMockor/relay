@@ -1,5 +1,5 @@
+import { hm } from '@relay/client';
 import type { CalendarOccurrence, CalendarWindowQuery } from '@relay/shared';
-import { hm } from '../../lib/dates';
 
 export const systemTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 

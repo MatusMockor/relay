@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import { replyAllRecipients } from '../src/features/mail/reply-all-draft';
 import { openThreadBySubject, press, settle } from './features-support';
 import { renderApp, resetStores } from './support/render-app';

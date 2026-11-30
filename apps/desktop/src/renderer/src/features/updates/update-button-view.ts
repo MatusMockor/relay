@@ -1,5 +1,5 @@
+import { agoLabel } from '@relay/client';
 import type { UpdateStatus } from '@relay/shared';
-import { agoLabel } from '../../lib/dates';
 import { UP_TO_DATE } from './check-feedback';
 import type { SettledCheck } from './update-check-state';
 import { failureTitle } from './update-status-view';

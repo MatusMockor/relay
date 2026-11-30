@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import type { ThreadPage } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { QueryClient } from '@tanstack/react-query';
@@ -6,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '../src/data/hooks/query-keys';
 import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
 import { threadListParams } from '../src/data/hooks/use-mail-queries';
-import type { MailClient } from '../src/data/MailClient';
 import { addDemoThread, bulkThread, type CountingClient } from './support/bulk-demo-threads';
 import { LIST_ROW_HEIGHT } from './support/list-geometry';
 import { scrollElementOf, scrollListTo, scrollListToEnd } from './support/list-scroll';

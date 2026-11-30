@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import {
   type AccountId,
   AccountIdSchema,
@@ -9,15 +11,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
 import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
 import { queryKeys } from '../src/data/hooks/query-keys';
 import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
 import { ServicesProvider } from '../src/data/hooks/services-context';
 import { useAccounts } from '../src/data/hooks/use-mail-queries';
 import { useReorderAccounts } from '../src/data/hooks/use-reorder-accounts';
-import type { MailClient } from '../src/data/MailClient';
 import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';
 import { createRemoteMailClient } from '../src/data/remote/RemoteMailClient';

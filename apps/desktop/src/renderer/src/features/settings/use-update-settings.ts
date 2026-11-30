@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import { mergeUserSettings, type UserSettings, type UserSettingsPatch } from '@relay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { describeError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useClient } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';

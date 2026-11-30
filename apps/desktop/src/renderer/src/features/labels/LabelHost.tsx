@@ -1,5 +1,5 @@
+import { describeError } from '@relay/client';
 import type { Label, ThreadSummary } from '@relay/shared';
-import { describeError } from '../../data/errors';
 import { useCreateLabel } from '../../data/hooks/use-label-mutations';
 import { useLabels } from '../../data/hooks/use-mail-queries';
 import { showToast } from '../../state/toast-store';

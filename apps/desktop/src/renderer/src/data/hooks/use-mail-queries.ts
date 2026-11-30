@@ -1,6 +1,6 @@
+import type { TaskListParams, ThreadListParams } from '@relay/client';
 import type { AccountId, ThreadId, ThreadPage } from '@relay/shared';
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { TaskListParams, ThreadListParams } from '../MailClient';
 import { queryKeys } from './query-keys';
 import { useClient } from './services-context';
 import { reconcilePage, whileWatchingChanges } from './thread-changes';

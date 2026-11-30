@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
+import { demoIds, type DemoState } from '@relay/client/demo';
 import type { ThreadId } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DemoState } from '../src/data/demo/demo-state';
-import { demoIds } from '../src/data/demo/seed/ids';
-import type { MailClient } from '../src/data/MailClient';
 import {
   cloneThread,
   demoTask,

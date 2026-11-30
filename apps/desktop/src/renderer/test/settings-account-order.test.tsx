@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient, demoIds, dropAccountData } from '@relay/client/demo';
 import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
-import { dropAccountData } from '../src/data/demo/demo-drafts';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
-import { demoIds } from '../src/data/demo/seed/ids';
 import { MOD } from '../src/lib/platform-keys';
 import { useToastStore } from '../src/state/toast-store';
 import { setUi, useUiStore } from '../src/state/ui-store';

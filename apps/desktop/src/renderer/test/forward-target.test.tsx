@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import { AttachmentIdSchema, type Message, MessageIdSchema } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
 import { forwardTarget } from '../src/features/mail/forward-draft';
 import { openThreadBySubject, press } from './features-support';
 import { renderApp, resetStores } from './support/render-app';

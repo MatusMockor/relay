@@ -1,6 +1,6 @@
+import { parseRuleSentence } from '@relay/client/demo';
 import { RuleProposalSchema } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { parseRuleSentence } from '../src/data/demo/demo-rule-parser';
 
 describe('demo rule parser', () => {
   it('reads the invoice example and reports the sender it cannot map', () => {

@@ -1,5 +1,5 @@
+import type { GoogleCalendarClient } from '@relay/client';
 import { api } from '@relay/shared';
-import type { GoogleCalendarClient } from '../GoogleCalendarClient';
 import type { HttpApi } from './HttpApi';
 
 export const createRemoteGoogleCalendarClient = (http: HttpApi): GoogleCalendarClient => ({

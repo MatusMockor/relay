@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { foldText } from '../../lib/text';
+import { foldText } from '@relay/client';
 
 export const highlightRanges = (text: string, query: string): boolean[] => {
   const needle = foldText(query.trim());

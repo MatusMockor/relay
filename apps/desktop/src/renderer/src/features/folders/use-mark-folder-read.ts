@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import { type MarkFolderReadBody, MarkFolderReadBodySchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { describeError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useClient } from '../../data/hooks/services-context';
 import { type AccountScope, type Folder, listParamsOf } from '../../state/folders';

@@ -1,3 +1,4 @@
+import { type AttachmentFile, MailClientError } from '@relay/client';
 import {
   ApiErrorResponseSchema,
   DRAFT_ATTACHMENT_UPLOAD_CONTENT_TYPE,
@@ -7,8 +8,6 @@ import {
   type EndpointResponse,
   parseEndpointResponse,
 } from '@relay/shared';
-import { MailClientError } from '../errors';
-import type { AttachmentFile } from '../MailClient';
 import type { SessionTokens } from './SessionTokens';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;

@@ -1,10 +1,10 @@
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient } from '@relay/client/demo';
 import { DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from '@relay/shared';
 import { resetLayers } from '@relay/ui';
 import { QueryClient } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
 import { App } from '../../src/App';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { MailClient } from '../../src/data/MailClient';
 import {
   createBrowserPlatform,
   DEVICE_SETTINGS_KEY,

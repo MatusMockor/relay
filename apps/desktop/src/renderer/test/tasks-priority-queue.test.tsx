@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
-import { MailClientError } from '../src/data/errors';
+import { type MailClient, MailClientError } from '@relay/client';
 import { demoClient, press } from './features-support';
 import { type Gate, gate } from './support/gate';
 import { chord, CSV_SUBJECT, groupOfRow, selectRow } from './support/priority-view';

@@ -1,6 +1,5 @@
+import { type GoogleCalendarClient, MailClientError } from '@relay/client';
 import type { IpcResult, RelayBridge } from '@relay/shared';
-import { MailClientError } from '../errors';
-import type { GoogleCalendarClient } from '../GoogleCalendarClient';
 
 const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
   const settled = await result;

@@ -1,6 +1,6 @@
+import type { MailClient } from '@relay/client';
 import { type Split, supportedSplits } from '@relay/shared';
 import { act, screen, within } from '@testing-library/react';
-import type { MailClient } from '../../src/data/MailClient';
 import { setUi } from '../../src/state/ui-store';
 import { click } from './automations';
 import { renderApp } from './render-app';

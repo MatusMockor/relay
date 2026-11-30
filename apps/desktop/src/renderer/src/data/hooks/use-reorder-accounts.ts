@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { MailAccount } from '@relay/shared';
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 import { showToast } from '../../state/toast-store';
-import { describeError } from '../errors';
 import { settleAccountReorders } from './account-list-refresh';
 import { accountReorderMutationKey, queryKeys } from './query-keys';
 import { useClient } from './services-context';

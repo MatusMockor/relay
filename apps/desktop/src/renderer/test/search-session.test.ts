@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
+import { buildDemoState, demoIds } from '@relay/client/demo';
 import type { ThreadSummary } from '@relay/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
-import { demoIds } from '../src/data/demo/seed/ids';
 import {
   MAX_RECENT_SEARCHES,
   readRecentSearches,

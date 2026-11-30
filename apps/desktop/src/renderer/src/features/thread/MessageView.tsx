@@ -1,6 +1,6 @@
+import { messageTimeLabel } from '@relay/client';
 import { isBodyLocal, type Message } from '@relay/shared';
 import { Avatar, Icon, IconButton } from '@relay/ui';
-import { messageTimeLabel } from '../../lib/dates';
 import { AttachmentList } from '../attachments/AttachmentList';
 import { MessageBody } from './MessageBody';
 import { MessageCopies } from './MessageCopies';

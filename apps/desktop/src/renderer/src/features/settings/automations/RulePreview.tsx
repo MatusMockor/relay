@@ -1,6 +1,5 @@
+import { MailClientError, plural } from '@relay/client';
 import type { AutomationPreviewResponse } from '@relay/shared';
-import { MailClientError } from '../../../data/errors';
-import { plural } from '../../../lib/text';
 import { PreviewSampleList } from './PreviewSampleList';
 import { useRulePreview } from './use-rule-preview';
 import type { RuleInput } from './editable-rule';

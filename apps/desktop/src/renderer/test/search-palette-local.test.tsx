@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
+import type { MailClient } from '@relay/client';
 import { useUiStore } from '../src/state/ui-store';
 import { type Gate, gate } from './support/gate';
 import { resetStores } from './support/render-app';

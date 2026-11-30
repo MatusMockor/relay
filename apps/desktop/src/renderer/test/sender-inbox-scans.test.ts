@@ -1,6 +1,6 @@
+import { demoIds } from '@relay/client/demo';
 import type { Split } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { demoIds } from '../src/data/demo/seed/ids';
 import { inboxThreadsOf, senderInboxScans } from '../src/features/side/sender-inbox-scans';
 import { serverThread } from './support/thread-fixtures';
 

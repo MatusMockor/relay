@@ -1,6 +1,6 @@
+import type { MailClient } from '@relay/client';
 import { isBodyLocal, type Message, type MessageBodyResult, type MessageId } from '@relay/shared';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import type { MailClient } from '../MailClient';
 import { queryKeys } from './query-keys';
 import { useClient } from './services-context';
 

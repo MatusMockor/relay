@@ -1,10 +1,10 @@
+import { describeError } from '@relay/client';
 import {
   type AutomationAction,
   type AutomationId,
   MAIL_AUTOMATION_ACTION_TYPES,
 } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { describeError } from '../../../data/errors';
 import { useApplyAutomation } from '../../../data/hooks/use-apply-automation';
 import { showToast } from '../../../state/toast-store';
 import { applyResultMessage } from './apply-result';

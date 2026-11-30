@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoConnectionId } from '../src/data/demo/demo-task-system-data';
+import { demoConnectionId } from '@relay/client/demo';
 import { press } from './features-support';
 import { resetStores } from './support/render-app';
 import {

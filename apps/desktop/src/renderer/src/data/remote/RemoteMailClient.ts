@@ -1,4 +1,12 @@
 import {
+  type CalendarClient,
+  EventBus,
+  type GoogleCalendarClient,
+  type MailClient,
+  type MailEventListener,
+  type TaskSystemClient,
+} from '@relay/client';
+import {
   type AccountId,
   api,
   type DraftId,
@@ -6,8 +14,6 @@ import {
   type TaskId,
   type ThreadId,
 } from '@relay/shared';
-import { EventBus } from '../event-bus';
-import type { MailClient, MailEventListener } from '../MailClient';
 import { unsupportedServerSearch } from '../server-search';
 import { outdatedPreview, replaceAutomationsChecked } from './automation-compatibility';
 import { outdatedSplitPreview, replaceSplitsChecked } from './split-compatibility';
@@ -18,9 +24,6 @@ import { RemoteAiRuns } from './RemoteAiRuns';
 import { createRemoteCalendarClient } from './remote-calendar-client';
 import { createRemoteGoogleCalendarClient } from './remote-google-calendar-client';
 import { createRemoteTaskSystemClient } from './remote-task-system-client';
-import type { CalendarClient } from '../CalendarClient';
-import type { GoogleCalendarClient } from '../GoogleCalendarClient';
-import type { TaskSystemClient } from '../TaskSystemClient';
 
 export interface RemoteMailClientOptions {
   readonly http: HttpApi;

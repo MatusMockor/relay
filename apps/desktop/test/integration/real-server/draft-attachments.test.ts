@@ -1,8 +1,8 @@
 import '../support/node-abort-globals';
+import type { MailClient } from '@relay/client';
 import { extractAttachment } from '@relay/mail-core';
 import type { MailAccount } from '@relay/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../../../src/renderer/src/data/MailClient';
 import {
   createGreenMailAccount,
   type GreenMailAccount,

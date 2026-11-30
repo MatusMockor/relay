@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openThread, selectFolder } from '../src/features/mail/navigation';
 import { INBOX } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
+import type { MailClient } from '@relay/client';
 import type { ThreadSummary } from '@relay/shared';
 import { removeThreadFromLists } from '../src/data/hooks/thread-cache';
-import type { MailClient } from '../src/data/MailClient';
 import { demoClient, settle } from './features-support';
 import { type Gate, gate } from './support/gate';
 import {

@@ -1,6 +1,6 @@
+import { isNotFound } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
 import { useEffect } from 'react';
-import { isNotFound } from '../../data/errors';
 import { setUi } from '../../state/ui-store';
 import { appHistory } from '../history/app-history';
 

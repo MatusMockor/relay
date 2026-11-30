@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { TaskSystemConnection } from '@relay/shared';
 import { Button, ConfirmDialog } from '@relay/ui';
 import { useState } from 'react';
-import { describeError } from '../../../data/errors';
 import { useDisconnectTaskSystem } from '../../../data/hooks/use-task-system-mutations';
 import { useTaskSystemConnections } from '../../../data/hooks/use-task-systems';
 import { showToast } from '../../../state/toast-store';

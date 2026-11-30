@@ -1,10 +1,9 @@
+import { fuzzyScore, listTimeLabel } from '@relay/client';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 import { Avatar, Icon, Kbd, Overlay } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { queryKeys } from '../../data/hooks/query-keys';
-import { listTimeLabel } from '../../lib/dates';
-import { fuzzyScore } from '../../lib/text';
 import { setUi } from '../../state/ui-store';
 import { isControlTarget } from '../keyboard/focus-target';
 import { Highlight } from '../list/Highlight';

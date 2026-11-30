@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '../support/node-abort-globals';
 import { randomUUID } from 'node:crypto';
+import type { MailClient } from '@relay/client';
 import {
   type RealtimeEvent,
   ThreadIdSchema,
@@ -16,7 +17,6 @@ import {
 } from '../../../src/renderer/src/data/hooks/use-mail-queries';
 import { useRealtimeSync } from '../../../src/renderer/src/data/hooks/use-realtime-sync';
 import { useThreadAction } from '../../../src/renderer/src/data/hooks/use-thread-action';
-import type { MailClient } from '../../../src/renderer/src/data/MailClient';
 import {
   createGreenMailAccount,
   type GreenMailAccount,

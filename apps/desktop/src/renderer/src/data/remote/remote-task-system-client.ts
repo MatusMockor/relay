@@ -1,5 +1,5 @@
+import type { TaskSystemClient } from '@relay/client';
 import { api } from '@relay/shared';
-import type { TaskSystemClient } from '../TaskSystemClient';
 import type { HttpApi } from './HttpApi';
 
 export const createRemoteTaskSystemClient = (http: HttpApi): TaskSystemClient => ({

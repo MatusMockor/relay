@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { describeError } from '../../../data/errors';
+import { describeError } from '@relay/client';
 import { useAppContext, useServices } from '../../../data/hooks/services-context';
 import { useRefreshCalendar } from '../../../data/hooks/use-calendar';
 import { showToast } from '../../../state/toast-store';

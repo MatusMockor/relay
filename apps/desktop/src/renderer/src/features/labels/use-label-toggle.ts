@@ -1,5 +1,5 @@
+import { describeError } from '@relay/client';
 import type { LabelId, ThreadSummary } from '@relay/shared';
-import { describeError } from '../../data/errors';
 import { useThreadAction } from '../../data/hooks/use-thread-action';
 import { showToast } from '../../state/toast-store';
 

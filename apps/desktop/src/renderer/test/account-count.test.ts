@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountCount } from '../src/lib/text';
+import { accountCount } from '@relay/client';
 
 describe('account count', () => {
   it('declines the Slovak noun by count', () => {

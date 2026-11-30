@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeWhen } from './dates';
+import { describeWhen } from '@relay/client';
 import { parseWhen } from './parse-when';
 
 const NOW = new Date(2026, 10, 19, 9, 41);

@@ -1,5 +1,5 @@
+import { describeError } from '@relay/client';
 import type { AccountId } from '@relay/shared';
-import { describeError } from '../../../data/errors';
 import { useCreateLabel } from '../../../data/hooks/use-label-mutations';
 import { showToast } from '../../../state/toast-store';
 import { FOLDER_COPY } from './folder-copy';

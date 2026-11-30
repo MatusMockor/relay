@@ -1,8 +1,8 @@
+import { describeError } from '@relay/client';
 import type { MailAccount, UpdateAccountBody } from '@relay/shared';
 import { AccountSquare, Button, ConfirmDialog, Segmented, Switch } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { describeError } from '../../../data/errors';
 import { refreshAccountsNow } from '../../../data/hooks/account-list-refresh';
 import { queryKeys } from '../../../data/hooks/query-keys';
 import { useClient } from '../../../data/hooks/services-context';

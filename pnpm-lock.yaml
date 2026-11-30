@@ -66,6 +66,9 @@ importers:
       '@electron/rebuild':
         specifier: 4.2.1
         version: 4.2.1
+      '@relay/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@relay/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -327,6 +330,31 @@ importers:
       eslint:
         specifier: 9.39.5
         version: 9.39.5
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(jsdom@26.1.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/client:
+    dependencies:
+      '@relay/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@relay/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5
+      jsdom:
+        specifier: 26.1.0
+        version: 26.1.0
       typescript:
         specifier: 5.9.3
         version: 5.9.3

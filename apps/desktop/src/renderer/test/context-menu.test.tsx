@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
+import { createDemoMailClient } from '@relay/client/demo';
 import type { ContextMenuItem } from '@relay/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
 import { AppContextProvider } from '../src/data/hooks/services-context';
 import { openContextMenu } from '../src/features/context-menu/context-menu-store';
 import { ContextMenuHost } from '../src/features/context-menu/ContextMenuHost';

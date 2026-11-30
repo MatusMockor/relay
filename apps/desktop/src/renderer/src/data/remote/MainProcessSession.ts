@@ -1,5 +1,5 @@
+import { MailClientError } from '@relay/client';
 import type { IpcResult, RelayBridge, SessionAccess, TokenPair } from '@relay/shared';
-import { MailClientError } from '../errors';
 import type { SessionHooks, SessionTokens } from './SessionTokens';
 
 const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {

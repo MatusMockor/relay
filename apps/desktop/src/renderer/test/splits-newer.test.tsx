@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import {
   isKeepSplitInput,
   type SplitEntry,
@@ -8,7 +9,6 @@ import {
 } from '@relay/shared';
 import { act, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
 import { demoClient, settle } from './features-support';
 import { resetStores } from './support/render-app';
 import { openSplits, splitNames } from './support/splits';

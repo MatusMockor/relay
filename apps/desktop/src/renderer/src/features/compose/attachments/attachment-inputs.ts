@@ -1,10 +1,10 @@
+import type { AttachmentUploadInput } from '@relay/client';
 import {
   AttachmentContentTypeSchema,
   AttachmentFilenameSchema,
   contentTypeForFilename,
   type PickedFiles,
 } from '@relay/shared';
-import type { AttachmentUploadInput } from '../../../data/MailClient';
 
 const PASTED_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/png': 'png',

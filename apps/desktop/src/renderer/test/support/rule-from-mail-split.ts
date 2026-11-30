@@ -1,8 +1,8 @@
+import type { MailClient } from '@relay/client';
+import { demoIds } from '@relay/client/demo';
 import { supportedSplits } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
-import { demoIds } from '../../src/data/demo/seed/ids';
-import type { MailClient } from '../../src/data/MailClient';
 import { setUi } from '../../src/state/ui-store';
 import { click } from './automations';
 import { present } from './present';

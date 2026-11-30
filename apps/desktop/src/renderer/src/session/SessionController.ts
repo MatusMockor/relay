@@ -1,5 +1,5 @@
+import type { MailClient } from '@relay/client';
 import { api, type AuthSession, ServerUrlSchema } from '@relay/shared';
-import type { MailClient } from '../data/MailClient';
 import { checkServerHealth } from '../data/remote/ServerApi';
 import { deviceRegistrationOf, type Platform } from '../platform/Platform';
 import {

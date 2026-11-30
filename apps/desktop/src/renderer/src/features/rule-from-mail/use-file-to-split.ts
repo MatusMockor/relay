@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { SplitEntry, SplitInput } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { describeError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useClient } from '../../data/hooks/services-context';
 import { useReplaceSplits } from '../../data/hooks/use-replace-splits';

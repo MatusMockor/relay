@@ -1,8 +1,7 @@
+import { leavesList, type ThreadListParams } from '@relay/client';
 import type { ThreadId, ThreadPage, ThreadSummary } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { leavesList } from '../list-membership';
 import { keepActiveTask } from './keep-active-task';
-import type { ThreadListParams } from '../MailClient';
 
 export type ThreadChanges = ReadonlyMap<ThreadId, ThreadSummary | null>;
 

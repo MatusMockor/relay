@@ -1,8 +1,8 @@
+import { describeError } from '@relay/client';
 import type { TestConnectionResponse } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { describeError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useClient } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';

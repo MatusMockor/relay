@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import {
   AutomationEntriesSchema,
   type AutomationEntry,
@@ -10,7 +11,6 @@ import {
 } from '@relay/shared';
 import { within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
 import { toAutomationInput, withKeptUnsupported } from '../src/data/hooks/use-replace-automations';
 import { demoClient, settle } from './features-support';
 import { present } from './support/present';

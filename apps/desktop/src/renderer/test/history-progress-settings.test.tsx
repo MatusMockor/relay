@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import type { MailClient } from '../src/data/MailClient';
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient } from '@relay/client/demo';
 import { firstRunning, historyClient, historyText, openSync } from './support/history-settings';
 import { present } from './support/present';
 import { renderApp, resetStores } from './support/render-app';

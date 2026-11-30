@@ -1,3 +1,4 @@
+import { automationId, createDemoMailClient, demoIds } from '@relay/client/demo';
 import {
   type AccountId,
   AutomationActivityIdSchema,
@@ -5,9 +6,6 @@ import {
   supportedAutomations,
 } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { automationId } from '../src/data/demo/seed/automations';
-import { demoIds } from '../src/data/demo/seed/ids';
 
 const NOW = new Date(2026, 10, 19, 9, 41);
 const GITLAB: AutomationId = automationId('gitlab');

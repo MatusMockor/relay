@@ -1,6 +1,6 @@
+import { messageTimeLabel } from '@relay/client';
 import { type AutomationActivity, isUndoableActivity } from '@relay/shared';
 import { Button, cx } from '@relay/ui';
-import { messageTimeLabel } from '../../../../lib/dates';
 import type { ActionTargets } from '../action-targets';
 import { historyChipsOf } from './history-chips';
 

@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import { type AutomationActivity, type AutomationId, isUndoableActivity } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { describeError } from '../../../../data/errors';
 import { useAutomationHistory } from '../../../../data/hooks/use-automation-history';
 import {
   useUndoAutomationActivity,

@@ -1,11 +1,8 @@
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient, demoIds, type DemoState } from '@relay/client/demo';
 import type { Task, TaskState, ThreadId, ThreadSummary } from '@relay/shared';
 import { act, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { DemoState } from '../../src/data/demo/demo-state';
-import { buildDemoState } from '../../src/data/demo/seed/build-state';
-import { demoIds } from '../../src/data/demo/seed/ids';
-import type { MailClient } from '../../src/data/MailClient';
 import { setUi } from '../../src/state/ui-store';
 
 export const sidePane = () => screen.getByRole('complementary', { name: 'Pravý panel' });

@@ -1,9 +1,8 @@
+import { describeError, listTimeLabel } from '@relay/client';
 import { Button } from '@relay/ui';
 import { useState } from 'react';
-import { describeError } from '../../../data/errors';
 import { useClient } from '../../../data/hooks/services-context';
 import { useAccounts } from '../../../data/hooks/use-mail-queries';
-import { listTimeLabel } from '../../../lib/dates';
 import { showToast } from '../../../state/toast-store';
 import { setUi } from '../../../state/ui-store';
 import { SettingRow } from '../SettingRow';

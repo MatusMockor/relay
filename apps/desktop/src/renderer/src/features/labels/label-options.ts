@@ -1,5 +1,5 @@
+import { fuzzyScore } from '@relay/client';
 import type { Label } from '@relay/shared';
-import { fuzzyScore } from '../../lib/text';
 
 export type LabelOption =
   | { readonly kind: 'label'; readonly label: Label }

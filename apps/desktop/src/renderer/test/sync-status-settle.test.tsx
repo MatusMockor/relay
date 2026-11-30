@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
+import { DemoHistory } from '@relay/client/demo';
 import type { HistoryState } from '@relay/shared';
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DemoHistory } from '../src/data/demo/demo-history';
 import { historyText, openSync } from './support/history-settings';
 import { renderApp, resetStores } from './support/render-app';
 import { barValue, openAccounts, statusText, syncingClient } from './support/sync-progress';

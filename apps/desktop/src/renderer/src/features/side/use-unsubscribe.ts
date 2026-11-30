@@ -1,8 +1,8 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { describeError, MailClientError } from '@relay/client';
 import { NO_UNSUBSCRIBE, type ThreadId, type UnsubscribeUrl } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { describeError, MailClientError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useAppContext, useClient } from '../../data/hooks/services-context';
 import { useUnsubscribeOptions } from '../../data/hooks/use-unsubscribe-options';

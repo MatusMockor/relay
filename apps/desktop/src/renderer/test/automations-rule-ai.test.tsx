@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
+import type { MailClient } from '@relay/client';
 import type { AiRunRequest } from '@relay/shared';
 import { demoClient, heldAi, settle } from './features-support';
 import { gate } from './support/gate';

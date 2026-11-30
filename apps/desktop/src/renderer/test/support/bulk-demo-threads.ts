@@ -1,9 +1,6 @@
+import type { MailClient, ThreadListParams } from '@relay/client';
+import { buildDemoState, createDemoMailClient, demoIds, type DemoState } from '@relay/client/demo';
 import type { Message, ThreadPage, ThreadSummary } from '@relay/shared';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { DemoState } from '../../src/data/demo/demo-state';
-import { buildDemoState } from '../../src/data/demo/seed/build-state';
-import { demoIds } from '../../src/data/demo/seed/ids';
-import type { MailClient, ThreadListParams } from '../../src/data/MailClient';
 
 const MINUTE = 60_000;
 

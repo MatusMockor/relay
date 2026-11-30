@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useContext } from 'react';
+import type { MailClient } from '@relay/client';
 import type { Platform } from '../../platform/Platform';
 import type { AppServices } from '../../session/services';
 import type { SessionController } from '../../session/SessionController';
-import type { MailClient } from '../MailClient';
 
 export interface AppContextValue {
   readonly platform: Platform;

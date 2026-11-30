@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
-import { demoIds } from '../src/data/demo/seed/ids';
+import type { MailClient } from '@relay/client';
+import { demoIds } from '@relay/client/demo';
 import { useToastStore } from '../src/state/toast-store';
 import { demoClient, settle } from './features-support';
 import { click, openAutomations, openRule } from './support/automations';

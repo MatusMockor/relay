@@ -1,8 +1,8 @@
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient } from '@relay/client/demo';
 import type { AiRunRequest } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { MailClient } from '../../src/data/MailClient';
 
 export const recordingClient = (requests: AiRunRequest[]): MailClient => {
   const base = createDemoMailClient({ aiStepMs: 0 });

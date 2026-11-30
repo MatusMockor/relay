@@ -1,8 +1,8 @@
+import type { MailClient } from '@relay/client';
+import { demoIds } from '@relay/client/demo';
 import type { AccountId, ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { expect } from 'vitest';
-import { demoIds } from '../../src/data/demo/seed/ids';
-import type { MailClient } from '../../src/data/MailClient';
 import { type Folder, INBOX } from '../../src/state/folders';
 import { useUiStore } from '../../src/state/ui-store';
 import { removeThreadFromLists } from '../../src/data/hooks/thread-cache';

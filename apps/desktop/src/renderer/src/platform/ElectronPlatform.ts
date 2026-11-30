@@ -1,3 +1,4 @@
+import { MailClientError } from '@relay/client';
 import {
   DEFAULT_DEVICE_SETTINGS,
   type IpcResult,
@@ -6,7 +7,6 @@ import {
   type RelayBridge,
   TrackpadScrollEventSchema,
 } from '@relay/shared';
-import { MailClientError } from '../data/errors';
 import { IS_MAC } from '../lib/platform-keys';
 import { MainProcessSession } from '../data/remote/MainProcessSession';
 import { createElectronAttachmentOpener } from './electron-attachment-opener';

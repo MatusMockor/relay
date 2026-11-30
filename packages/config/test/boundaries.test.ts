@@ -42,6 +42,7 @@ describe('import boundaries', () => {
   it('forbids packages from importing apps', async () => {
     const config = boundaryConfig('package');
     expect(await lint(config, "import { x } from '@relay/server';\n", 'src/x.ts')).toHaveLength(1);
+    expect(await lint(config, "import { x } from '@relay/mobile';\n", 'src/x.ts')).toHaveLength(1);
     const relative = "import { x } from '../../../apps/desktop/src/main';\n";
     expect(await lint(config, relative, 'src/x.ts')).toHaveLength(1);
     expect(await lint(config, "import { x } from '@relay/engine';\n", 'src/x.ts')).toEqual([]);

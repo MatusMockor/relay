@@ -1,7 +1,6 @@
+import { messageTimeLabel, plural } from '@relay/client';
 import type { Address, ThreadSummary } from '@relay/shared';
 import { Button, ConfirmDialog, Icon } from '@relay/ui';
-import { messageTimeLabel } from '../../lib/dates';
-import { plural } from '../../lib/text';
 import { mailCount, matchesContact, newestFirst } from './contact-model';
 import { ContactHeader } from './ContactHeader';
 import { UnsubscribeButton } from './UnsubscribeButton';

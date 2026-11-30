@@ -1,5 +1,13 @@
-import { capitalize } from './text';
-import { MONTHS, WEEKDAYS, dayDiff, dm, hm, listTimeLabel, startOfWeek } from './dates';
+import {
+  capitalize,
+  dayDiff,
+  dm,
+  hm,
+  listTimeLabel,
+  MONTHS,
+  startOfWeek,
+  WEEKDAYS,
+} from '@relay/client';
 
 export interface DayGroup {
   readonly label: string;

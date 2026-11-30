@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import {
   AccountIdSchema,
   MailboxSchema,
@@ -19,7 +20,6 @@ import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
 import { ServicesProvider } from '../src/data/hooks/services-context';
 import { useThreadDetail, useThreadList } from '../src/data/hooks/use-mail-queries';
 import { useRealtimeSync } from '../src/data/hooks/use-realtime-sync';
-import type { MailClient } from '../src/data/MailClient';
 import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';
 import { createRemoteMailClient } from '../src/data/remote/RemoteMailClient';

@@ -1,11 +1,11 @@
+import type { ThreadListParams } from '@relay/client';
+import { demoIds } from '@relay/client/demo';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { demoIds } from '../src/data/demo/seed/ids';
 import { queryKeys } from '../src/data/hooks/query-keys';
 import { writeThreadToLists } from '../src/data/hooks/thread-cache';
 import { threadListParams } from '../src/data/hooks/use-mail-queries';
-import type { ThreadListParams } from '../src/data/MailClient';
 import { bulkThread } from './support/bulk-demo-threads';
 
 const NOW = new Date(2026, 10, 19, 12, 0);

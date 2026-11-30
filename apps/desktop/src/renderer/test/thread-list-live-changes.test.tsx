@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import type { ThreadListParams } from '@relay/client';
+import type { DemoState } from '@relay/client/demo';
 import type { ThreadSummary } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DemoState } from '../src/data/demo/demo-state';
-import type { ThreadListParams } from '../src/data/MailClient';
 import { useUiStore } from '../src/state/ui-store';
 import { addDemoThread, bulkThread } from './support/bulk-demo-threads';
 import { scrollListToEnd } from './support/list-scroll';

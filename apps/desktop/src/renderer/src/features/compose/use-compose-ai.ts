@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describeError } from '../../data/errors';
+import { describeError } from '@relay/client';
 import { useClient } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
 import { composeText, rewriteText } from '../ai/run-ai';

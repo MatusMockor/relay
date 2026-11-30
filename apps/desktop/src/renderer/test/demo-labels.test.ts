@@ -1,7 +1,6 @@
+import { createDemoMailClient, demoIds } from '@relay/client/demo';
 import type { RealtimeEvent } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { demoIds } from '../src/data/demo/seed/ids';
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 

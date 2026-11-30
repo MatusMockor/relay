@@ -1,7 +1,6 @@
+import { createDemoMailClient, DemoHistory, type DemoHistorySeed } from '@relay/client/demo';
 import type { HistoryProgress, MailAccount } from '@relay/shared';
 import { act, screen, within } from '@testing-library/react';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import { DemoHistory, type DemoHistorySeed } from '../../src/data/demo/demo-history';
 import { setUi } from '../../src/state/ui-store';
 import { present } from './present';
 

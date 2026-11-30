@@ -1,5 +1,5 @@
+import type { CalendarClient } from '@relay/client';
 import { api } from '@relay/shared';
-import type { CalendarClient } from '../CalendarClient';
 import type { HttpApi } from './HttpApi';
 
 export const createRemoteCalendarClient = (http: HttpApi): CalendarClient => ({

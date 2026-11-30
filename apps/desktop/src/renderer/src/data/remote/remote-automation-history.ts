@@ -1,6 +1,5 @@
+import { MailClientError, type Organizer } from '@relay/client';
 import { api } from '@relay/shared';
-import { MailClientError } from '../errors';
-import type { Organizer } from '../MailClient';
 import type { HttpApi } from './HttpApi';
 
 export const OUTDATED_HISTORY =

@@ -1,7 +1,7 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { describeError } from '@relay/client';
 import type { MessageId, ThreadDetail, ThreadId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { describeError } from '../../data/errors';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useClient } from '../../data/hooks/services-context';
 import { messageBodyQuery } from '../../data/hooks/use-message-body';

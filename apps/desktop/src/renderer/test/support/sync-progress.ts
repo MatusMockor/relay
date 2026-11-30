@@ -1,8 +1,7 @@
+import type { MailClient, MailEventListener } from '@relay/client';
+import { createDemoMailClient, type DemoHistory } from '@relay/client/demo';
 import type { AccountStatus, MailAccount, RealtimeEvent, SyncStage } from '@relay/shared';
 import { act, screen, within } from '@testing-library/react';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { DemoHistory } from '../../src/data/demo/demo-history';
-import type { MailClient, MailEventListener } from '../../src/data/MailClient';
 import { setUi } from '../../src/state/ui-store';
 import { present } from './present';
 

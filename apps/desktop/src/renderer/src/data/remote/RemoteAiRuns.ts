@@ -1,6 +1,5 @@
+import { type AiEventListener, describeError, type Unsubscribe } from '@relay/client';
 import { type AiEvent, type AiJob, type AiJobId, type AiRunRequest, api } from '@relay/shared';
-import { describeError } from '../errors';
-import type { AiEventListener, Unsubscribe } from '../MailClient';
 import type { HttpApi } from './HttpApi';
 
 const POLL_MS = 1_500;

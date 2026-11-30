@@ -1,7 +1,7 @@
+import type { MailClient } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import type { MailClient } from '../../data/MailClient';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { findKnownThread } from '../../data/hooks/thread-cache';
 import { useAppContext, useClient } from '../../data/hooks/services-context';

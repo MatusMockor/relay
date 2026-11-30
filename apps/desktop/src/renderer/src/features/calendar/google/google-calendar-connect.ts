@@ -1,5 +1,5 @@
+import { MailClientError } from '@relay/client';
 import { EmailAddressSchema, type GoogleCalendarConnection } from '@relay/shared';
-import { MailClientError } from '../../../data/errors';
 import type { Platform } from '../../../platform/Platform';
 import type { AppServices } from '../../../session/services';
 

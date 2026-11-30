@@ -1,6 +1,6 @@
+import type { MailClient, ThreadListParams } from '@relay/client';
 import type { ThreadPage, ThreadSummary } from '@relay/shared';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import type { MailClient, ThreadListParams } from '../MailClient';
 import { queryKeys } from './query-keys';
 import { useClient } from './services-context';
 import { LIST_LIMIT } from './use-mail-queries';

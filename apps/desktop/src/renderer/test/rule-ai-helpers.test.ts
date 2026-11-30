@@ -1,7 +1,7 @@
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient } from '@relay/client/demo';
 import { type AiEvent, type RuleSuggestion, RuleSuggestRequestSchema } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import type { MailClient } from '../src/data/MailClient';
 import type { RuleInput } from '../src/features/settings/automations/editable-rule';
 import { applySuggestion } from '../src/features/settings/automations/rule-ai/apply-suggestion';
 import { runRuleSuggest } from '../src/features/settings/automations/rule-ai/run-rule-suggest';

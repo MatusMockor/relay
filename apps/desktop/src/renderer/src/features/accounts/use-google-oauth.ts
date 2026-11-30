@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { describeError } from '../../data/errors';
+import { describeError } from '@relay/client';
 import { queryKeys } from '../../data/hooks/query-keys';
 import { useAppContext, useServices } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
