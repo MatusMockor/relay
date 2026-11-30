@@ -1,4 +1,6 @@
 import { useRealtimeSync } from '@relay/client/react';
+import { MailScreen } from '../mail/MailScreen';
+import { useScopeFallback } from '../mail/use-account-scope';
 import { useMobileUi } from '../state/mobile-ui-store';
 import { DemoBadge } from './DemoBadge';
 import { useModalSurface } from './modal-surfaces';
@@ -9,6 +11,7 @@ import { ToastHost } from './ToastHost';
 
 export function MobileShell() {
   useRealtimeSync();
+  useScopeFallback();
   const selected = useMobileUi((state) => state.tab);
   const background = useModalSurface();
   return (
@@ -18,9 +21,13 @@ export function MobileShell() {
         <main className="m-screens">
           {MOBILE_TABS.map(({ key, label }) => (
             <TabPanel key={key} tab={key} active={key === selected}>
-              <header className="m-head">
-                <h1>{label}</h1>
-              </header>
+              {key === 'mail' ? (
+                <MailScreen />
+              ) : (
+                <header className="m-head">
+                  <h1>{label}</h1>
+                </header>
+              )}
             </TabPanel>
           ))}
         </main>

@@ -8,15 +8,18 @@ import { MemoryPlatform } from './support/memory-platform';
 import { renderMobile, testDependencies } from './support/render-mobile';
 
 const TABS = ['Pošta', 'Úlohy', 'Hľadať'];
+const HEADINGS = ['Doručená pošta', 'Úlohy', 'Hľadať'];
 
 describe('mobile shell', () => {
   it('shows three tabs and the demo label', () => {
     renderMobile();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(TABS);
-    TABS.forEach((name) => {
+    TABS.forEach((name, index) => {
       fireEvent.click(screen.getByRole('tab', { name }));
       expect(screen.getByRole('tab', { name, selected: true })).toBeDefined();
-      expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([name]);
+      expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+        HEADINGS[index],
+      ]);
       expect(getComputedStyle(screen.getByText('Ukážkové dáta')).visibility).toBe('visible');
     });
     expect(screen.queryByText('Kalendár')).toBeNull();
@@ -89,7 +92,7 @@ describe('mobile shell', () => {
 
   it('renders the app from its dependencies', () => {
     render(<App dependencies={testDependencies()} />);
-    expect(screen.getByRole('heading', { name: 'Pošta' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Doručená pošta' })).toBeDefined();
   });
 
   it('reports dependencies used outside their provider', () => {
