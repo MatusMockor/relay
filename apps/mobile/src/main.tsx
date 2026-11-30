@@ -1,0 +1,16 @@
+import '@relay/ui/styles.css';
+import './styles/index.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { createAppDependencies } from './composition/create-app-dependencies';
+
+const container = document.getElementById('root');
+
+if (container !== null) {
+  createRoot(container).render(
+    <StrictMode>
+      <App dependencies={createAppDependencies()} />
+    </StrictMode>,
+  );
+}

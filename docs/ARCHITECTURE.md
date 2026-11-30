@@ -22,6 +22,9 @@ apps/desktop (Electron)
                                               └── LocalMailClient  ── IPC ──► main process
   main process: LocalEngine = @relay/engine + @relay/store-sqlite + @relay/mail-core + @relay/ai (local runner)
 
+apps/mobile (React + Vite + Capacitor, iPhone)
+  MailClient interface ── demo client from @relay/client/demo (in memory, no network)
+
 apps/server (NestJS, Docker Compose on the owner's Linux, optional Cloudflare Tunnel)
   auth/devices · mail accounts · sync scheduler (pg-boss) · REST API · WS gateway · AI worker
   = @relay/engine + Postgres repositories + @relay/mail-core + @relay/ai (server runner) + @relay/mcp-mail (HTTP)
@@ -32,6 +35,7 @@ apps/server (NestJS, Docker Compose on the owner's Linux, optional Cloudflare Tu
 ```
 apps/
   desktop/        Electron app: main, preload, renderer (React)
+  mobile/         iPhone app: React + Vite in a Capacitor shell, demo data only
   server/         NestJS API + workers
 packages/
   shared/         domain types, zod schemas, API contract, WS events (no runtime deps besides zod)
@@ -56,7 +60,7 @@ shared  ◄── engine ◄── store-sqlite
    │           ▲  ◄── task-systems (implements engine TaskSystemAdapter)
    ├── client (React and TanStack Query are peer dependencies)
    ├── ui
-   └── apps/* may depend on any package; packages never depend on apps
+   └── apps/* may depend on any package; packages never depend on apps, and apps never import each other
 ```
 
 `engine` depends only on `shared`. Everything with I/O lives outside `engine` and is injected.
@@ -313,6 +317,36 @@ External task systems are read-only views of the user's own open tickets next to
 - The main process is bundled as ESM with the workspace packages and their CommonJS dependencies inlined. Every main chunk starts with electron-vite's own CommonJS shim (`require` via `createRequire`, `__filename`, `__dirname`, `main-chunk-banner.ts`), because electron-vite inserts that shim after the last line that looks like an `import`, which in this bundle is inside a JSDoc comment. Without it a bundled `require('stream')` (iconv-lite) fails silently and mailparser stops decoding non-UTF-8 charsets.
 - Messages stored by builds with that bug have U+FFFD in their bodies. SQLite migration `0027` queues one `body-repair` pending work per mailbox holding such mail, and the `MessageBodyRepair` sync backfill refetches those messages (at most 50 per sync, resumable by UID), re-parses them and rewrites only text, HTML and snippet (the FTS triggers follow). The thread refresh is journaled before the body is rewritten, so a crash in between never leaves a repaired message with a stale thread. A mailbox whose current UIDVALIDITY differs from its stored sync state (or has none) is dropped from the repair. A message without a stored Message-ID, one that is gone, or one whose Message-ID no longer matches is skipped; a failed fetch skips that message and ends the batch. Postgres is not affected because the server runs mailparser unbundled.
 - UI follows the approved prototype `design/prototype/app-a.html` (dark tokens, Inter + JetBrains Mono, split inbox, folder sidebar, right panel with Kontakt / AI / Kalendár, resizable panels, multiple accounts, command palette, keyboard-first).
+
+## Mobile (`apps/mobile`)
+
+- React 19 + Vite + TanStack Query + Zustand in a Capacitor 8 shell for iPhone (portrait, dark theme, iOS 16.4 or later). Keep the Xcode deployment target and the Vite target (`safari16.4`) the same. The demo data is kept in memory: returning from the background keeps its state, and it resets when the app process ends. It has no AI, accounts or server connection.
+- Screens know only `MailClient` and `MobilePlatform`. The composition root is `src/composition`: `createAppDependencies()` is the only non-test code that creates the demo client and `CapacitorMobilePlatform`, the only file that imports Capacitor plugins. `App` receives `AppDependencies`, and screens read them through `useDependencies()`.
+- Queries and mutations use `networkMode: 'always'`, so the demo works offline. The production build adds `MOBILE_CSP` (`mobile-csp.ts`) with `connect-src 'none'`. `assetsInlineLimit: 0` keeps fonts as bundled files, because the CSP does not allow `data:` fonts.
+- `MobileShell` keeps all three tabs (Pošta, Úlohy, Hľadať) mounted. Inactive tabs use `visibility: hidden` and `inert`, so they keep their scroll position.
+- `Sheet` renders in `document.body`. `useModalSurface` (`modal-surfaces.ts`) stacks the app background and the open sheets and makes all but the top one `inert`. The toast region is outside the background, so it never becomes inert. iOS does not focus a tapped button, so `pressed-control.ts` remembers the control from the latest press, click, key press or focus move. A closed sheet returns focus to it. If it is gone or disabled, the shared focus trap decides.
+- `ios/` is the Xcode project (Swift Package Manager, no CocoaPods). Copied web files, `DerivedData`, user data and signing teams are not committed. `cap sync` writes `ios/App/CapApp-SPM/Package.swift` with relative plugin paths that include the pnpm folder and plugin versions. After changing a Capacitor version, run `cap sync ios` and commit that file.
+
+Build and run in a simulator, with a simulator id from `xcrun simctl list devices available`:
+
+```bash
+SIMULATOR_ID="paste-simulator-id"
+pnpm --filter @relay/mobile exec vite build
+pnpm --filter @relay/mobile exec cap sync ios
+xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  -derivedDataPath apps/mobile/ios/DerivedData \
+  -packageAuthorizationProvider netrc CODE_SIGNING_ALLOWED=NO build
+xcrun simctl boot "$SIMULATOR_ID"
+xcrun simctl bootstatus "$SIMULATOR_ID"
+xcrun simctl install "$SIMULATOR_ID" apps/mobile/ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl launch "$SIMULATOR_ID" app.relay.mobile.dev
+xcrun simctl shutdown "$SIMULATOR_ID"
+```
+
+`-packageAuthorizationProvider netrc` keeps Swift Package Manager from reading a saved github.com login from the macOS keychain. The Capacitor packages are public and need no login.
+
+`CODE_SIGNING_ALLOWED=NO` leaves the app resources unsealed, so iOS shows a black launch screen instead of the `#0b0d12` storyboard. A signed build shows the storyboard.
 
 ## AI (`@relay/ai`)
 
