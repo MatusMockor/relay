@@ -1,8 +1,7 @@
+import { describeError } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import type { AccountId, MailboxId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { describeError } from '../../../data/errors';
-import { queryKeys } from '../../../data/hooks/query-keys';
-import { useClient } from '../../../data/hooks/services-context';
 import { INBOX } from '../../../state/folders';
 import { showToast } from '../../../state/toast-store';
 import { useUiStore } from '../../../state/ui-store';

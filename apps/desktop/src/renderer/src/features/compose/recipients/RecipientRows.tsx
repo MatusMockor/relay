@@ -1,10 +1,6 @@
+import type { ComposeRecipients, RecipientEntry, RecipientKind } from '@relay/client';
 import { MOD } from '../../../lib/platform-keys';
-import type { RecipientEntry } from './address-parsing';
-import {
-  type ComposeRecipients,
-  RECIPIENT_INPUT_IDS,
-  type RecipientKind,
-} from './compose-recipients';
+import { RECIPIENT_INPUT_IDS } from './compose-recipients';
 import { RecipientInput } from './RecipientInput';
 
 export interface RecipientRowsProps {

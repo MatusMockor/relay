@@ -1,6 +1,7 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import { accountCount } from '@relay/client';
+import { useLabels } from '@relay/client/react';
 import { AccountSquare, FolderIcon, Icon, Kbd, Status, TooltipButton } from '@relay/ui';
-import { useLabels } from '../../data/hooks/use-mail-queries';
 import { useSessionStore } from '../../session/session-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
@@ -9,7 +10,6 @@ import { FolderEditHost } from './edit/FolderEditHost';
 import { SystemFolders } from './SystemFolders';
 import { TaskSystemFolders } from './TaskSystemFolders';
 import { rectOf } from './rect';
-import { accountCount } from '../../lib/text';
 import { SidebarUpdateControl } from '../updates/SidebarUpdateControl';
 import { VersionButton } from '../updates/VersionButton';
 

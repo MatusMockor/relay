@@ -1,5 +1,5 @@
+import type { AccountScope } from '@relay/client';
 import { AccountScopeSchema } from '@relay/shared/ipc';
-import type { AccountScope } from '../../state/folders';
 
 const SCOPE_KEY = 'relay.scope';
 

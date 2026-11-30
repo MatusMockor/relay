@@ -1,5 +1,5 @@
+import type { MailClient } from '@relay/client';
 import type { RendererSessionKey } from '@relay/shared';
-import type { MailClient } from '../data/MailClient';
 
 const keys = new WeakMap<MailClient, RendererSessionKey>();
 

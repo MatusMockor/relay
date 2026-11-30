@@ -1,10 +1,8 @@
+import { createDemoMailClient } from '@relay/client/demo';
+import { applyRealtimeEvent, INVALIDATION_WINDOW_MS, queryKeys } from '@relay/client/react';
 import type { HistoryProgress, MailAccount, RealtimeEvent } from '@relay/shared';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
-import { queryKeys } from '../src/data/hooks/query-keys';
-import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
 import { present } from './support/present';
 
 const AT = '2026-11-15T08:00:00.000Z';

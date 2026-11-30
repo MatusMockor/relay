@@ -1,4 +1,4 @@
-import { useClient } from '../../data/hooks/services-context';
+import { useClient } from '@relay/client/react';
 import type { BlobLoader } from './use-blob-action';
 
 export const useAttachmentLoader = (): BlobLoader => {

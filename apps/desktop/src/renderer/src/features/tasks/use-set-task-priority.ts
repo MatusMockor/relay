@@ -1,10 +1,9 @@
+import { priorityTitle } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import type { TaskId, TaskPriority, ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useClient } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
 import { usePendingPriorityStore } from './pending-priorities';
-import { priorityTitle } from './priority-labels';
 import { type PriorityGateway, UNSUPPORTED_PRIORITY, writePriority } from './priority-write';
 import { confirmTaskPriority } from './task-priority-cache';
 import { threadPriority } from './thread-priorities';

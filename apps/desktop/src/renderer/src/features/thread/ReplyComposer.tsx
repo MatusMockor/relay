@@ -1,8 +1,8 @@
+import { describeError, replyRecipients, replySubject } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { AccountSquare, type AnchorRect, Avatar, Button, ConfirmDialog, Spark } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
-import { describeError } from '../../data/errors';
-import { useClient } from '../../data/hooks/services-context';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';
 import { showToast } from '../../state/toast-store';
@@ -13,7 +13,6 @@ import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { useBackGuard } from '../mail/use-back-guard';
-import { replyRecipients, replySubject } from '../mail/reply-draft';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
 const patchReply = (patch: Partial<ReplyState>) => {

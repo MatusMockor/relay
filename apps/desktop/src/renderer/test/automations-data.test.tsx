@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient } from '@relay/client/demo';
+import { useAutomations } from '@relay/client/react';
 import { supportedAutomations } from '@relay/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import type { MailClient } from '../src/data/MailClient';
 import { ServicesProvider } from '../src/data/hooks/services-context';
-import { useAutomations } from '../src/data/hooks/use-mail-queries';
 import {
   toAutomationInput,
   useReplaceAutomations,

@@ -1,4 +1,4 @@
-import { dm, listTimeLabel } from '../../lib/dates';
+import { dm, listTimeLabel } from '@relay/client';
 
 export const searchDateLabel = (iso: string, now: Date): string => {
   const date = new Date(iso);

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSplits, useUserSettings } from '../../data/hooks/use-mail-queries';
+import { useSplits, useUserSettings } from '@relay/client/react';
 import { folderKey, viewOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';

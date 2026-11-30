@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient, demoIds } from '@relay/client/demo';
 import type { AccountId } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { demoIds } from '../src/data/demo/seed/ids';
-import type { MailClient } from '../src/data/MailClient';
 import { setUi } from '../src/state/ui-store';
 import { gate } from './support/gate';
 import { renderApp, resetStores } from './support/render-app';

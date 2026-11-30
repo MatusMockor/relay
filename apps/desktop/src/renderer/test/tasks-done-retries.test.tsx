@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
+import { type MailClient, MailClientError } from '@relay/client';
 import type { Task, ThreadSummary } from '@relay/shared';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MailClientError } from '../src/data/errors';
-import type { MailClient } from '../src/data/MailClient';
 import { demoClient, gate, press, settle } from './features-support';
 import { renderApp, resetStores } from './support/render-app';
 import {

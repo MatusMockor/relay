@@ -1,11 +1,10 @@
+import { describeError } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { systemTimeZone } from '../../features/calendar/calendar-time';
-import { describeError } from '../errors';
 import { showToast } from '../../state/toast-store';
 import { recordOnDemandJobs } from './on-demand-ai-jobs';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 export interface ThreadSummaryRequest {
   readonly request: () => void;

@@ -1,3 +1,4 @@
+import type { AccountScope, ThreadListParams } from '@relay/client';
 import type {
   AccountId,
   FolderView,
@@ -6,9 +7,7 @@ import type {
   SplitId,
   TaskSystemConnectionId,
 } from '@relay/shared';
-import type { ThreadListParams } from '../data/MailClient';
 
-export type AccountScope = AccountId | 'all';
 export type SecondaryView = Exclude<FolderView, 'inbox' | 'mailbox' | 'label'>;
 export type NavView = 'inbox' | SecondaryView;
 
@@ -131,5 +130,3 @@ export const NAV_VIEWS: readonly NavView[] = [
   'spam',
   'trash',
 ];
-
-export const MAIN_TAB_LABEL = 'Dôležité';

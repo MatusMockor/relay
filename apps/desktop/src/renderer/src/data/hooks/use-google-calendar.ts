@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { calendarKeys } from './calendar-keys';
-import { useClient } from './services-context';
+import { calendarKeys, useClient } from '@relay/client/react';
 
 export const useGoogleCalendarOverview = () => {
   const client = useClient();

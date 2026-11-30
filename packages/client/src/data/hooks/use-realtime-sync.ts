@@ -5,7 +5,7 @@ import { reconcileCachedAiJobs } from './ai-job-cache';
 import { invalidateBatched } from './invalidation-batch';
 import { queryKeys } from './query-keys';
 import { applyRealtimeEvent } from './realtime-cache';
-import { useClient } from './services-context';
+import { useClient } from './client-context';
 import { taskSystemKeys } from './task-system-keys';
 
 const RECONNECT_KEYS = [

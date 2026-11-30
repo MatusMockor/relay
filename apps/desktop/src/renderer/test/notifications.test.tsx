@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import type { SplitId, ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
 import { INBOX } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { demoClient } from './features-support';

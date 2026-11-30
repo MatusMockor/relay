@@ -1,6 +1,6 @@
+import { hm } from '@relay/client';
 import type { CalendarOccurrence } from '@relay/shared';
 import { Fragment } from 'react';
-import { hm } from '../../lib/dates';
 import { AgendaRow } from './AgendaRow';
 import { GoogleEventActions } from './GoogleEventActions';
 

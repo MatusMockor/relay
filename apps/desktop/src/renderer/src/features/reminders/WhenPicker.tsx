@@ -1,10 +1,8 @@
+import { capitalize, describeWhen, type WhenPreset } from '@relay/client';
 import { type AnchorRect, Popover } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
-import { describeWhen } from '../../lib/dates';
 import { parseWhen } from '../../lib/parse-when';
-import { capitalize } from '../../lib/text';
 import { isControlTarget } from '../keyboard/focus-target';
-import type { WhenPreset } from './presets';
 
 export interface WhenPickerProps {
   readonly anchor: AnchorRect;

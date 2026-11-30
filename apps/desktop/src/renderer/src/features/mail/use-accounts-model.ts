@@ -1,8 +1,8 @@
-import { type AccountId, type MailAccount, oldestAccount } from '@relay/shared';
+import { accountHue, primaryAccountOf } from '@relay/client';
+import { useAccounts } from '@relay/client/react';
+import type { AccountId, MailAccount } from '@relay/shared';
 import { useMemo } from 'react';
-import { useAccounts } from '../../data/hooks/use-mail-queries';
 import { useUiStore } from '../../state/ui-store';
-import { accountHue } from '../colors/name-colors';
 
 export interface AccountsModel {
   readonly accounts: readonly MailAccount[];
@@ -32,7 +32,7 @@ export const useAccountsModel = (): AccountsModel => {
       multi: accounts.length > 1,
       unified: scope === 'all' && accounts.length > 1,
       current,
-      primary: accounts.find((account) => account.isPrimary) ?? oldestAccount(accounts) ?? null,
+      primary: primaryAccountOf(accounts),
       accountName: (id) => byId.get(id)?.displayName ?? '',
     };
   }, [data, scope]);

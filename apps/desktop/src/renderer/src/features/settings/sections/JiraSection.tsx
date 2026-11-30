@@ -1,6 +1,6 @@
+import { useUserSettings } from '@relay/client/react';
 import { DEFAULT_JIRA_TASK_EVENTS, type JiraEventKind } from '@relay/shared';
 import { Switch } from '@relay/ui';
-import { useUserSettings } from '../../../data/hooks/use-mail-queries';
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';

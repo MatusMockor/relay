@@ -1,5 +1,5 @@
+import type { MailClient } from '@relay/client';
 import type { ChecklistItem, ThreadId } from '@relay/shared';
-import type { MailClient } from '../../data/MailClient';
 
 interface PendingItem {
   version: number;

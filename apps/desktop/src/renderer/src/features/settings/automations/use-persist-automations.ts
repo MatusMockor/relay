@@ -1,5 +1,5 @@
+import { describeError } from '@relay/client';
 import { type Automation, type AutomationInput, supportedAutomations } from '@relay/shared';
-import { describeError } from '../../../data/errors';
 import { useReplaceAutomations } from '../../../data/hooks/use-replace-automations';
 import { showToast } from '../../../state/toast-store';
 

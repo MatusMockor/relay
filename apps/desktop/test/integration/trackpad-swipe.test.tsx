@@ -2,7 +2,7 @@
 import './support/node-abort-globals';
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoIds } from '../../src/renderer/src/data/demo/seed/ids';
+import { demoIds } from '@relay/client/demo';
 import { openThread } from '../../src/renderer/src/features/mail/navigation';
 import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
 import { openThreadBySubject, pause, settle } from '../../src/renderer/test/features-support';

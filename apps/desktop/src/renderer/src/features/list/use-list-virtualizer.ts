@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import type { ListPaging } from '../../data/hooks/use-thread-list-paging';
+import type { ListPaging } from '@relay/client/react';
 import type { ListLayout } from './list-entries';
 import { rememberedOffset, rememberOffset } from './scroll-memory';
 import { useScrollAnchor } from './use-scroll-anchor';

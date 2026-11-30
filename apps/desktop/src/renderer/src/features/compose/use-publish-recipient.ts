@@ -1,6 +1,6 @@
+import type { RecipientEntry } from '@relay/client';
 import { useEffect } from 'react';
 import { setComposeRecipient } from '../../state/compose-recipient-store';
-import type { RecipientEntry } from './recipients/address-parsing';
 
 export const usePublishRecipient = (to: readonly RecipientEntry[]): void => {
   const first = to[0];

@@ -1,5 +1,5 @@
+import { MailClientError } from '@relay/client';
 import type { IpcResult, RelayBridge } from '@relay/shared';
-import { MailClientError } from '../data/errors';
 import { readBlobBytes } from '../lib/read-blob';
 import type { AttachmentOpener } from './attachment-opener';
 

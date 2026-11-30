@@ -1,4 +1,4 @@
-import { dayDiff, dm } from '../../lib/dates';
+import { dayDiff, dm } from '@relay/client';
 
 export interface DueLabel {
   readonly text: string;

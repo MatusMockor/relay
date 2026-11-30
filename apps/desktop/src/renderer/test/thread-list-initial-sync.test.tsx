@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
+import { applyRealtimeEvent, queryKeys } from '@relay/client/react';
 import { AccountIdSchema } from '@relay/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
-import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
-import { queryKeys } from '../src/data/hooks/query-keys';
 import { renderApp, resetStores, testQueryClient } from './support/render-app';
 
 describe('ThreadList initial sync UX', () => {

@@ -1,5 +1,5 @@
+import { MailClientError } from '@relay/client';
 import type { IpcResult, PickedFiles, RelayBridge } from '@relay/shared';
-import { MailClientError } from '../../../data/errors';
 
 const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
   const settled = await result;

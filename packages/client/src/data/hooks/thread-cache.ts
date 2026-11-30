@@ -1,8 +1,8 @@
+import { leavesList } from '../list-membership';
+import type { ThreadListParams } from '../MailClient';
 import type { FolderView, ThreadDetail, ThreadId, ThreadPage, ThreadSummary } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { keepActiveTask } from './keep-active-task';
-import type { ThreadListParams } from '../MailClient';
-import { leavesList } from '../list-membership';
 import { queryKeys } from './query-keys';
 import { recordThreadChange } from './thread-changes';
 

@@ -1,5 +1,5 @@
+import { accountCount } from '@relay/client';
 import { AccountSquare } from '@relay/ui';
-import { accountCount } from '../../lib/text';
 import { accountShortcutKeys } from '../folders/account-shortcut';
 import { selectScope } from '../mail/navigation';
 import { accountLike, type AccountsModel } from '../mail/use-accounts-model';

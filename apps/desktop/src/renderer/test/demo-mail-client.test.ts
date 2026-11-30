@@ -1,3 +1,4 @@
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import {
   AccountIdSchema,
   type AiEvent,
@@ -9,8 +10,6 @@ import {
   ThreadIdSchema,
 } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
 
 const NOW = new Date(2026, 10, 19, 9, 41);
 const EFA = AccountIdSchema.parse('acc-efa');

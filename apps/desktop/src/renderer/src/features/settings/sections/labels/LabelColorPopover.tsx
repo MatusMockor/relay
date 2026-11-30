@@ -1,5 +1,5 @@
+import { NAME_HUES } from '@relay/client';
 import { type AnchorRect, Popover } from '@relay/ui';
-import { NAME_HUES } from '../../../colors/name-colors';
 
 export interface LabelColorPopoverProps {
   readonly anchor: AnchorRect;

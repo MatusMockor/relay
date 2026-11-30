@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
+import { MailClientError } from '@relay/client';
 import type { SplitReplaceItem } from '@relay/shared';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MailClientError } from '../src/data/errors';
 import { demoClient, settle } from './features-support';
 import { click } from './support/automations';
 import { resetStores } from './support/render-app';

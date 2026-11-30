@@ -1,4 +1,12 @@
 import { composeOverlay } from '../../state/compose-overlay';
+import {
+  buildReplyDraft,
+  DEFAULT_UNDO_SEND_MS,
+  describeError,
+  describeWhen,
+  sendQueue,
+} from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
 import type {
   AccountId,
   DraftContent,
@@ -8,21 +16,14 @@ import type {
   ThreadId,
 } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { describeError } from '../../data/errors';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useAppContext, useClient } from '../../data/hooks/services-context';
-import { describeWhen } from '../../lib/dates';
+import { useAppContext } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { backToList, openThread } from './navigation';
 import { withoutAttachments } from '../compose/compose-start';
-import { buildReplyDraft } from './reply-draft';
 import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
-import { sendQueue } from './send-queue';
-
-export const DEFAULT_UNDO_SEND_MS = 5_000;
 
 export interface ReplySendInput {
   readonly detail: ThreadDetail;

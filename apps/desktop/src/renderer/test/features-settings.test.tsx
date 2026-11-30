@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import {
   DEFAULT_USER_SETTINGS,
   type DeviceSettings,
@@ -7,7 +8,6 @@ import {
 } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
 import { createBrowserPlatform } from '../src/platform/BrowserPlatform';
 import type { Platform } from '../src/platform/Platform';
 import { type SettingsSection, setUi, useUiStore } from '../src/state/ui-store';

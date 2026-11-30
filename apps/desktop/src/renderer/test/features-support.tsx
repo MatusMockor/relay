@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient } from '@relay/client/demo';
 import type { AiRunRequest } from '@relay/shared';
-import type { MailClient } from '../src/data/MailClient';
 import type { Gate } from './support/gate';
 
 export { type Gate, gate } from './support/gate';

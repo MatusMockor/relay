@@ -1,3 +1,4 @@
+import { MailClientError } from '@relay/client';
 import type {
   AppInfo,
   ContextMenuRequest,
@@ -5,7 +6,6 @@ import type {
   DeviceSettingsPatch,
   UpdateStatus,
 } from '@relay/shared';
-import { MailClientError } from '../data/errors';
 import { RendererTokenSession } from '../data/remote/RendererTokenSession';
 import { canonicalServerUrl, MemoryTokenStore, type TokenStore } from '../data/remote/TokenStore';
 import { mergeDeviceSettings, parseStoredDeviceSettings } from './device-settings';

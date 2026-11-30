@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import { supportedAutomations } from '@relay/shared';
 import type { AutomationInput } from '@relay/shared';
 import { act, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { toAutomationInput } from '../src/data/hooks/use-replace-automations';
-import type { MailClient } from '../src/data/MailClient';
 import { demoClient, gate, settle } from './features-support';
 import {
   backToList,

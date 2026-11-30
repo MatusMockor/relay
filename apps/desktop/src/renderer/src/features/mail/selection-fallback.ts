@@ -1,4 +1,4 @@
-import { sortsAfter } from '../../data/thread-order';
+import { sortsAfter } from '@relay/client';
 import type { ListItem } from './list-items';
 
 export interface ListState {

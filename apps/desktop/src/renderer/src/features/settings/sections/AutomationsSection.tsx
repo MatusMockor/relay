@@ -1,6 +1,6 @@
+import { useUserSettings } from '@relay/client/react';
 import type { RuleSuggestion } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { useUserSettings } from '../../../data/hooks/use-mail-queries';
 import { useAccountsModel } from '../../mail/use-accounts-model';
 import { AutomationDetail } from '../automations/AutomationDetail';
 import { AutomationList } from '../automations/AutomationList';

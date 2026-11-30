@@ -1,7 +1,6 @@
+import { fetchThreadRange, RANGE_PAGE_LIMIT, threadListParams } from '@relay/client/react';
 import type { ThreadPage } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { fetchThreadRange, RANGE_PAGE_LIMIT } from '../src/data/hooks/thread-range';
-import { threadListParams } from '../src/data/hooks/use-mail-queries';
 import {
   addDemoThread,
   bulkDemoState,

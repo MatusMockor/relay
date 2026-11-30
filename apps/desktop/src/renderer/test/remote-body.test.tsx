@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
+import { buildDemoState, createDemoMailClient, type DemoRemoteBody } from '@relay/client/demo';
 import type { MessageBodyResult, MessageId, ThreadDetail } from '@relay/shared';
 import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import type { DemoRemoteBody } from '../src/data/demo/demo-message-bodies';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
 import { withForwardBody } from '../src/features/mail/forward-body';
 import { GONE_NOTICE, OFFLINE_NOTICE } from '../src/features/thread/RemoteBody';
 import { openThreadBySubject, press } from './features-support';

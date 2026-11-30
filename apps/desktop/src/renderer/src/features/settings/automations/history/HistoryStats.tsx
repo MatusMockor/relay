@@ -1,5 +1,5 @@
+import { messageTimeLabel } from '@relay/client';
 import type { AutomationHistoryStats } from '@relay/shared';
-import { messageTimeLabel } from '../../../../lib/dates';
 
 export function HistoryStats({ stats }: { readonly stats: AutomationHistoryStats }) {
   return (

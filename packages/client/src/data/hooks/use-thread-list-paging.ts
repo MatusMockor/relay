@@ -1,9 +1,9 @@
+import type { ThreadListParams } from '../MailClient';
 import type { ThreadPage } from '@relay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import type { ThreadListParams } from '../MailClient';
 import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
+import { useClient } from './client-context';
 import { appendPage } from './thread-pages';
 import { reconcilePage, whileWatchingChanges } from './thread-changes';
 import { threadListParams } from './use-mail-queries';

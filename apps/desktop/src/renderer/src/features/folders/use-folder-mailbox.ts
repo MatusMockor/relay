@@ -1,5 +1,5 @@
+import { useMailboxes } from '@relay/client/react';
 import type { Mailbox } from '@relay/shared';
-import { useMailboxes } from '../../data/hooks/use-mail-queries';
 import type { Folder } from '../../state/folders';
 
 export const useFolderMailbox = (folder: Folder): Mailbox | null => {

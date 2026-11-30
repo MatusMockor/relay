@@ -1,5 +1,4 @@
-import { dayDiff } from './dates';
-import { foldText } from './text';
+import { dayDiff, foldText } from '@relay/client';
 
 const WEEKDAY_STEMS: readonly (readonly [string, number])[] = [
   ['nedel', 0],

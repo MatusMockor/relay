@@ -1,5 +1,5 @@
+import { describeError } from '@relay/client';
 import type { Label, UpdateLabelBody } from '@relay/shared';
-import { describeError } from '../../../../data/errors';
 import { useDeleteLabel, useUpdateLabel } from '../../../../data/hooks/use-label-mutations';
 import { showToast } from '../../../../state/toast-store';
 

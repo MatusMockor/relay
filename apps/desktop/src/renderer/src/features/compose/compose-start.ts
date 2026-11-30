@@ -1,7 +1,11 @@
+import {
+  type ComposeRecipients,
+  entriesOf,
+  type RecipientKind,
+  validAddresses,
+} from '@relay/client';
 import type { AccountId, Address, Draft, DraftAttachment, DraftContent } from '@relay/shared';
 import type { ComposeInit } from '../../state/ui-store';
-import { entriesOf, validAddresses } from './recipients/address-parsing';
-import type { ComposeRecipients, RecipientKind } from './recipients/compose-recipients';
 
 export interface ComposeStart {
   readonly recipients: ComposeRecipients;

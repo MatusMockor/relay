@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
 import { supportedAutomations } from '@relay/shared';
 import { waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
 import { demoClient, settle } from './features-support';
 import { click, openAutomations, openRule } from './support/automations';
 import { resetStores } from './support/render-app';

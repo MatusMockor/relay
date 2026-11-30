@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
+import { buildMailDocument, withBlockedImagePlaceholders } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
-import { withBlockedImagePlaceholders } from '../src/features/thread/blocked-images';
-import { buildMailDocument } from '../src/features/thread/html-mail';
 
 const imagesOf = (html: string): HTMLImageElement[] => [
   ...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('img'),

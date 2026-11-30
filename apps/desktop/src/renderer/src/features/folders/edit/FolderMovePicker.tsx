@@ -1,6 +1,6 @@
+import { useMailboxes } from '@relay/client/react';
 import { type AnchorRect, FolderIcon, Popover } from '@relay/ui';
 import { useState } from 'react';
-import { useMailboxes } from '../../../data/hooks/use-mail-queries';
 import { isControlTarget } from '../../keyboard/focus-target';
 import { type FolderDestination, folderDestinations } from './folder-destinations';
 import { type FolderTarget, setFolderEdit } from './folder-edit-store';

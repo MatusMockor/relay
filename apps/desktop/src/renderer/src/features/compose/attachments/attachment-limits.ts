@@ -1,10 +1,10 @@
+import type { AttachmentUploadInput } from '@relay/client';
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_DRAFT_ATTACHMENT_COUNT,
   MAX_DRAFT_ATTACHMENTS_BYTES,
   type RejectedFile,
 } from '@relay/shared';
-import type { AttachmentUploadInput } from '../../../data/MailClient';
 
 export interface Admission {
   readonly accepted: AttachmentUploadInput[];

@@ -1,6 +1,6 @@
+import { useUserSettings } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { Spark } from '@relay/ui';
-import { useUserSettings } from '../../data/hooks/use-mail-queries';
 import { useThreadSummaryRequest } from '../../data/hooks/use-thread-summary-request';
 import { SummaryChecklist } from './SummaryChecklist';
 import { SummaryRequestButton } from './SummaryRequestButton';

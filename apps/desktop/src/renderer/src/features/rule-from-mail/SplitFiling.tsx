@@ -1,6 +1,6 @@
+import { useSplits } from '@relay/client/react';
 import type { AccountId, AutomationCondition } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { useSplits } from '../../data/hooks/use-mail-queries';
 import { SplitFilingForm } from './SplitFilingForm';
 
 export const SPLITS_LOADING = 'Načítavam splity…';

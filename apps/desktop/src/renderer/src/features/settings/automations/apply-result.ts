@@ -1,5 +1,5 @@
+import { plural } from '@relay/client';
 import type { ApplyAutomationResponse } from '@relay/shared';
-import { plural } from '../../../lib/text';
 
 const threads = (count: number): string =>
   `${String(count)} ${plural(count, 'konverzáciu', 'konverzácie', 'konverzácií')}`;

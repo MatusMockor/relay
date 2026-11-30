@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
-import type { MailClient } from '../src/data/MailClient';
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import { renderApp, resetStores } from './support/render-app';
 
 const NOW = new Date(2026, 10, 19, 12, 0);

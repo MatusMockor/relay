@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
+import type { ListPaging } from '@relay/client/react';
 import { folderKey } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
-import type { ListPaging } from '../../data/hooks/use-thread-list-paging';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
 import { replacementKeyOf } from './selection-fallback';

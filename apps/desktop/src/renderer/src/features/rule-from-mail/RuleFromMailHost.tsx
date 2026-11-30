@@ -1,9 +1,5 @@
+import { useAutomations, useThreadDetail, useUserSettings } from '@relay/client/react';
 import { supportedAutomations, type ThreadId } from '@relay/shared';
-import {
-  useAutomations,
-  useThreadDetail,
-  useUserSettings,
-} from '../../data/hooks/use-mail-queries';
 import { useUnsubscribeOptions } from '../../data/hooks/use-unsubscribe-options';
 import { useUiStore } from '../../state/ui-store';
 import { useAccountsModel } from '../mail/use-accounts-model';

@@ -1,12 +1,14 @@
+import type { MailClient } from '@relay/client';
+import {
+  buildDemoState,
+  createDemoMailClient,
+  demoIds,
+  type DemoServerSearchOptions,
+  type DemoState,
+} from '@relay/client/demo';
 import type { ServerSearchRequest, ThreadId, ThreadState } from '@relay/shared';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { expect, vi } from 'vitest';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { DemoServerSearchOptions } from '../../src/data/demo/demo-server-search';
-import type { DemoState } from '../../src/data/demo/demo-state';
-import { buildDemoState } from '../../src/data/demo/seed/build-state';
-import { demoIds } from '../../src/data/demo/seed/ids';
-import type { MailClient } from '../../src/data/MailClient';
 import { setUi } from '../../src/state/ui-store';
 import { renderApp } from './render-app';
 

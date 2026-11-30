@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
+import type { MailClient } from '@relay/client';
 import { demoClient, gate, settle } from './features-support';
 import { click, openAutomations, stored } from './support/automations';
 import { resetStores } from './support/render-app';

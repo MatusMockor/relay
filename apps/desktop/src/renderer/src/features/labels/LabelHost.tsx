@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
+import { useLabels } from '@relay/client/react';
 import type { Label, ThreadSummary } from '@relay/shared';
-import { describeError } from '../../data/errors';
 import { useCreateLabel } from '../../data/hooks/use-label-mutations';
-import { useLabels } from '../../data/hooks/use-mail-queries';
 import { showToast } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { useCachedThread } from '../mail/use-cached-thread';

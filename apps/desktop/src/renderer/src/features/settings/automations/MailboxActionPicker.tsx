@@ -1,5 +1,5 @@
+import { useMailboxes } from '@relay/client/react';
 import type { AccountId, MailboxId } from '@relay/shared';
-import { useMailboxes } from '../../../data/hooks/use-mail-queries';
 import { moveTargetsOf } from '../../mail/move-targets';
 import { moveChoiceLabel } from './action-targets';
 import { OptionList } from './OptionList';

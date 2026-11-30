@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import type { AttachmentMeta } from '@relay/shared';
 import { useState } from 'react';
-import { describeError } from '../../data/errors';
 import { showToast } from '../../state/toast-store';
 import { nameOf } from './attachment-kind';
 

@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
+import { createDemoMailClient } from '@relay/client/demo';
 import { withLocalNetworkMode } from '../src/data/local-network-mode';
 import type { AppServices, SessionMode } from '../src/session/services';
 

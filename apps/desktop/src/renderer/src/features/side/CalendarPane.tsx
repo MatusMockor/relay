@@ -1,11 +1,10 @@
 import { useOccurrences } from '../../data/hooks/use-calendar';
-import { dm, WEEKDAYS, WEEKDAYS_SHORT } from '../../lib/dates';
-import { capitalize, plural } from '../../lib/text';
 import { useSessionStore } from '../../session/session-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { onDay, startOfDay, weekWindow } from '../calendar/calendar-time';
 import { useNow } from '../calendar/use-now';
 import { useState } from 'react';
+import { capitalize, dm, plural, WEEKDAYS, WEEKDAYS_SHORT } from '@relay/client';
 import { IconButton, Icon } from '@relay/ui';
 import { AgendaList } from './AgendaList';
 import { CalendarEventForm } from './CalendarEventForm';

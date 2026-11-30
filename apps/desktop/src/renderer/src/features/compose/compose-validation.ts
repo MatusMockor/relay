@@ -1,9 +1,5 @@
+import { type ComposeRecipients, messageProblem } from '@relay/client';
 import type { ComposeAttachment } from './attachments/compose-attachment';
-import {
-  type ComposeRecipients,
-  hasRecipient,
-  invalidEntry,
-} from './recipients/compose-recipients';
 
 export interface ComposeCheck {
   readonly recipients: ComposeRecipients;
@@ -18,15 +14,9 @@ export const composeProblem = ({
   attachments,
   removing,
 }: ComposeCheck): string | null => {
-  const invalid = invalidEntry(recipients);
-  if (invalid !== undefined) {
-    return `Oprav neplatnú adresu ${invalid.address.email}`;
-  }
-  if (!hasRecipient(recipients)) {
-    return 'Doplň, komu správu posielaš';
-  }
-  if (body.trim() === '') {
-    return 'Správa je prázdna';
+  const problem = messageProblem({ recipients, body });
+  if (problem !== null) {
+    return problem;
   }
   if (removing || attachments.some((item) => item.kind === 'uploading')) {
     return 'Počkaj, kým sa dokončia zmeny príloh';

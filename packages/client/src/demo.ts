@@ -1,0 +1,14 @@
+export { dropAccountData } from './data/demo/demo-drafts';
+export { DemoHistory, type DemoHistorySeed } from './data/demo/demo-history';
+export type { DemoRemoteBody } from './data/demo/demo-message-bodies';
+export { demoRoleOf, withPlacementMoved } from './data/demo/demo-message-location';
+export { parseRuleSentence } from './data/demo/demo-rule-parser';
+export type { DemoServerSearchOptions } from './data/demo/demo-server-search';
+export type { DemoState } from './data/demo/demo-state';
+export { demoConnectionId } from './data/demo/demo-task-system-data';
+export type { DemoTaskSystemsOptions } from './data/demo/demo-task-systems';
+export { createDemoMailClient } from './data/demo/DemoMailClient';
+export { automationId } from './data/demo/seed/automations';
+export { buildDemoState } from './data/demo/seed/build-state';
+export { demoIds } from './data/demo/seed/ids';
+export type { DemoAccountKey } from './data/demo/seed/types';

@@ -1,5 +1,5 @@
+import { groupByPriorityOf, type PriorityGroup } from '@relay/client';
 import type { ExternalTask, ExternalTaskList } from '@relay/shared';
-import { groupByPriorityOf, type PriorityGroup } from '../tasks/priority-groups';
 
 export const taskKeyOf = (task: ExternalTask): string => task.externalId;
 

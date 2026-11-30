@@ -1,7 +1,7 @@
+import { describeError } from '@relay/client';
 import type { TaskSystemProvider } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { type ChangeEvent, useState } from 'react';
-import { describeError } from '../../../data/errors';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { useConnectTaskSystem } from '../../../data/hooks/use-task-system-mutations';
 import { showToast } from '../../../state/toast-store';

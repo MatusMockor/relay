@@ -1,9 +1,5 @@
-import {
-  compareTaskPriority,
-  DEFAULT_TASK_PRIORITY,
-  type TaskPriority,
-  type ThreadSummary,
-} from '@relay/shared';
+import { compareTaskRows, type TaskRow } from '@relay/client';
+import { DEFAULT_TASK_PRIORITY, type TaskPriority, type ThreadSummary } from '@relay/shared';
 import type { ListItem } from '../mail/list-items';
 import type { PendingPriorities } from './pending-priorities';
 
@@ -31,10 +27,14 @@ export const priorityOfItem =
 const lastMessageTime = (item: ListItem): number =>
   item.kind === 'thread' ? Date.parse(item.thread.lastMessageAt) : 0;
 
+const taskRowOf = (item: ListItem, priorityOf: PriorityOf): TaskRow => ({
+  priority: priorityOf(item),
+  lastMessageTime: lastMessageTime(item),
+  key: item.key,
+});
+
 export const orderTaskItems = (items: readonly ListItem[], priorityOf: PriorityOf): ListItem[] =>
-  [...items].sort(
-    (left, right) =>
-      compareTaskPriority(priorityOf(left), priorityOf(right)) ||
-      lastMessageTime(right) - lastMessageTime(left) ||
-      right.key.localeCompare(left.key),
-  );
+  items
+    .map((item) => ({ item, row: taskRowOf(item, priorityOf) }))
+    .sort((left, right) => compareTaskRows(left.row, right.row))
+    .map(({ item }) => item);

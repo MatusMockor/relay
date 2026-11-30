@@ -1,8 +1,8 @@
+import { describeError } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import { CalendarFeedUrlSchema } from '@relay/shared';
 import { Button, Field } from '@relay/ui';
 import { useState } from 'react';
-import { describeError } from '../../../data/errors';
-import { useClient } from '../../../data/hooks/services-context';
 import { useRefreshCalendar } from '../../../data/hooks/use-calendar';
 import { showToast } from '../../../state/toast-store';
 import { CALENDAR_COLORS, normalizeFeedUrl } from './calendar-colors';

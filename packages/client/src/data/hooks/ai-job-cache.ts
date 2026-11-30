@@ -1,6 +1,6 @@
+import type { MailClient } from '../MailClient';
 import type { AiJob, AiJobId, ThreadAiJobRef, ThreadAiState } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import type { MailClient } from '../MailClient';
 import { queryKeys } from './query-keys';
 
 type ThreadAiJob = AiJob & { readonly kind: 'summary' | 'replySuggestions' };

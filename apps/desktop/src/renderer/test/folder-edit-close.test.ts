@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoIds } from '../src/data/demo/seed/ids';
+import { demoIds } from '@relay/client/demo';
 import {
   closeFolderEdit,
   type FolderEdit,

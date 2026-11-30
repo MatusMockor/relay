@@ -1,6 +1,6 @@
+import { plural } from '@relay/client';
 import type { AutomationPreviewResponse } from '@relay/shared';
 import { useState } from 'react';
-import { plural } from '../../lib/text';
 import type { RuleInput } from '../settings/automations/editable-rule';
 import { PreviewSampleList } from '../settings/automations/PreviewSampleList';
 import { previewErrorLabel } from '../settings/automations/RulePreview';

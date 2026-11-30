@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
+import { queryKeys, useClient } from '@relay/client/react';
 
 export const useOfflineStats = () => {
   const client = useClient();

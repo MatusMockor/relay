@@ -1,8 +1,7 @@
+import type { Unsubscribe } from '@relay/client';
+import { useAccountsMailboxes, useClient, useLabels } from '@relay/client/react';
 import type { AccountId, MailAccount, Mailbox, RuleSuggestion } from '@relay/shared';
 import { useEffect, useRef, useState } from 'react';
-import { useClient } from '../../../../data/hooks/services-context';
-import { useAccountsMailboxes, useLabels } from '../../../../data/hooks/use-mail-queries';
-import type { Unsubscribe } from '../../../../data/MailClient';
 import { runRuleSuggest } from './run-rule-suggest';
 import { suggestCatalog } from './suggest-catalog';
 

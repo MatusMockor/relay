@@ -1,8 +1,7 @@
+import { describeWhen, groupByPriorityOf, listTimeLabel } from '@relay/client';
 import type { FolderView, TaskPriority } from '@relay/shared';
-import { describeWhen, listTimeLabel } from '../../lib/dates';
 import { type DayGroup, dayGroupOf, sameDayGroup, threadTimeLabel } from '../../lib/day-groups';
 import type { ListItem } from '../mail/list-items';
-import { groupByPriorityOf } from '../tasks/priority-groups';
 import type { PriorityOf } from '../tasks/thread-priorities';
 
 const plainGroup = (label: string): DayGroup => ({ label, date: null });

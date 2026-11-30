@@ -1,5 +1,5 @@
 import type { Task, ThreadId } from '@relay/shared';
-import type { MailClient } from '../../data/MailClient';
+import type { MailClient } from '../data/MailClient';
 
 export const listOpenThreadTasks = async (
   client: Pick<MailClient, 'listTasks'>,

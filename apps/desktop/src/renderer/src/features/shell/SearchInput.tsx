@@ -1,6 +1,6 @@
+import { resultCount } from '@relay/client';
 import { Icon, TooltipButton } from '@relay/ui';
 import { type RefObject, useEffect, useRef } from 'react';
-import { resultCount } from '../../lib/text';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { closeSearch } from '../mail/navigation';
 import { SearchKey } from './SearchKey';

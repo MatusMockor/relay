@@ -1,11 +1,6 @@
+import type { AccountScope } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
-import {
-  type AccountScope,
-  type Folder,
-  folderKey,
-  INBOX,
-  isAccountFolder,
-} from '../../state/folders';
+import { type Folder, folderKey, INBOX, isAccountFolder } from '../../state/folders';
 import { type RightTab, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';

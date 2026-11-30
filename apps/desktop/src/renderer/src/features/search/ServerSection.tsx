@@ -1,6 +1,6 @@
+import { resultCount } from '@relay/client';
 import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
-import { resultCount } from '../../lib/text';
 import type { SearchResult } from './search-session';
 import type { ServerSearchState } from './use-server-search';
 

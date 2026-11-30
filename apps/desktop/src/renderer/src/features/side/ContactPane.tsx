@@ -1,8 +1,8 @@
+import { jiraActorOf } from '@relay/client';
+import { useThreadDetail } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
-import { useThreadDetail } from '../../data/hooks/use-mail-queries';
 import { useComposeRecipient } from '../../state/compose-recipient-store';
 import { useUiStore } from '../../state/ui-store';
-import { jiraActorOf } from '../mail/jira-display';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { isAutomated } from '../thread/automated';
 import { AutomatedContact } from './AutomatedContact';

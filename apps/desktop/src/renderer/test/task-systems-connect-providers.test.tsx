@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { MailClient } from '@relay/client';
 import type { ConnectTaskSystemInput } from '@relay/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { MailClient } from '../src/data/MailClient';
 import { setUi } from '../src/state/ui-store';
 import { press } from './features-support';
 import { resetStores } from './support/render-app';

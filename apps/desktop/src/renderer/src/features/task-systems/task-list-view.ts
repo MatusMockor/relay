@@ -1,5 +1,5 @@
+import { describeError, MailClientError } from '@relay/client';
 import type { ExternalTask, ExternalTaskList, TaskSystemConnection } from '@relay/shared';
-import { describeError, MailClientError } from '../../data/errors';
 import { orderedOpenTasks } from './open-tasks';
 
 export interface TaskQueryState {

@@ -62,6 +62,7 @@ Tests read these values through `@relay/config/test-infra` (`testInfra`), which 
 | --------------------- | ----------------------------------------------------------------------------------------------- | -------------------- |
 | `@relay/shared`       | zod contracts: domain, REST API (`/api`), WebSocket events (`/realtime`), Electron IPC (`/ipc`) | `zod` only           |
 | `@relay/engine`       | Ports (interfaces), port tokens, engine errors, application services                            | `@relay/shared` only |
+| `@relay/client`       | Client contracts, demo client, React query hooks, mail rules and safe HTML mail                 | packages, never apps |
 | `@relay/store-sqlite` | SQLite (better-sqlite3 + Drizzle) repositories for local mode                                   | packages, never apps |
 | `@relay/mail-core`    | IMAP / Gmail providers, SMTP sender, MIME parsing, threading, Jira classifier                   | packages, never apps |
 | `@relay/ai`           | Claude Code / Codex CLI runners, CLI detection, prompts                                         | packages, never apps |

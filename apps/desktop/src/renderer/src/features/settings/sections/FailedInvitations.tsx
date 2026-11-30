@@ -1,11 +1,9 @@
+import { describeError, listTimeLabel, plural } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import type { FailedInvitation } from '@relay/shared';
 import { Button, Status } from '@relay/ui';
 import { useState } from 'react';
-import { describeError } from '../../../data/errors';
-import { useClient } from '../../../data/hooks/services-context';
 import { useFailedInvitations, useRefreshCalendar } from '../../../data/hooks/use-calendar';
-import { listTimeLabel } from '../../../lib/dates';
-import { plural } from '../../../lib/text';
 import { showToast } from '../../../state/toast-store';
 import { SettingRow } from '../SettingRow';
 

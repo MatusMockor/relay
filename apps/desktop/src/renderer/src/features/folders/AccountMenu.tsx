@@ -1,10 +1,10 @@
+import { accountCount } from '@relay/client';
 import type { MailAccount } from '@relay/shared';
 import { AccountSquare, type AnchorRect, Icon, Kbd, Popover } from '@relay/ui';
 import { useState } from 'react';
 import { isControlTarget } from '../keyboard/focus-target';
 import { accountLike } from '../mail/use-accounts-model';
 import { accountShortcutKeys } from './account-shortcut';
-import { accountCount } from '../../lib/text';
 
 export interface AccountMenuProps {
   readonly anchor: AnchorRect;

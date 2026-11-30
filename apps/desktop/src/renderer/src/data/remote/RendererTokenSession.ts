@@ -1,5 +1,5 @@
+import { MailClientError } from '@relay/client';
 import { api, type TokenPair } from '@relay/shared';
-import { MailClientError } from '../errors';
 import { type FetchLike, HttpApi } from './HttpApi';
 import { NO_SESSION, type SessionHooks, type SessionTokens } from './SessionTokens';
 import type { TokenStore } from './TokenStore';

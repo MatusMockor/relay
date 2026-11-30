@@ -1,8 +1,7 @@
+import { type AttachmentUploadInput, describeError } from '@relay/client';
+import { useClient } from '@relay/client/react';
 import type { DraftAttachment, DraftId, MessageId } from '@relay/shared';
 import { useRef, useState } from 'react';
-import { describeError } from '../../../data/errors';
-import { useClient } from '../../../data/hooks/services-context';
-import type { AttachmentUploadInput } from '../../../data/MailClient';
 import { showToast } from '../../../state/toast-store';
 import { admit } from './attachment-limits';
 import { type ComposeAttachment, nextAttachmentKey, readyOf, usage } from './compose-attachment';

@@ -1,5 +1,5 @@
+import type { MailClient } from '@relay/client';
 import type { AiOutput, AiRunRequest } from '@relay/shared';
-import type { MailClient } from '../../data/MailClient';
 import { systemTimeZone } from '../calendar/calendar-time';
 
 export const runAiToCompletion = (client: MailClient, request: AiRunRequest): Promise<AiOutput> =>

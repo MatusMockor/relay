@@ -1,8 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import type { DemoTaskSystemsOptions } from '../../src/data/demo/demo-task-systems';
-import type { MailClient } from '../../src/data/MailClient';
+import type { MailClient } from '@relay/client';
+import { createDemoMailClient, type DemoTaskSystemsOptions } from '@relay/client/demo';
 import { openContextMenu } from '../../src/features/context-menu/context-menu-store';
 import { createBrowserPlatform } from '../../src/platform/BrowserPlatform';
 import { setUi } from '../../src/state/ui-store';

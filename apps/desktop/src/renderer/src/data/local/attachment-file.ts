@@ -1,5 +1,5 @@
+import type { AttachmentFile } from '@relay/client';
 import type { LocalAttachmentContent } from '@relay/shared';
-import type { AttachmentFile } from '../MailClient';
 
 const decodeBase64 = (value: string): Uint8Array<ArrayBuffer> => {
   const binary = atob(value);

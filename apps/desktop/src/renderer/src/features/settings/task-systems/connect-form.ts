@@ -1,10 +1,10 @@
+import { MailClientError } from '@relay/client';
 import {
   type ApiErrorIssue,
   type ConnectTaskSystemInput,
   ConnectTaskSystemInputSchema,
   type TaskSystemProvider,
 } from '@relay/shared';
-import { MailClientError } from '../../../data/errors';
 import {
   type ConnectField,
   type ConnectFormErrors,

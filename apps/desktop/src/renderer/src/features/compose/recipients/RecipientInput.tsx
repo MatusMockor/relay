@@ -1,7 +1,7 @@
+import { mergeEntries, parseRecipients, type RecipientEntry } from '@relay/client';
 import type { Address } from '@relay/shared';
 import { type ReactNode, useState } from 'react';
 import { useKnownContacts } from '../use-known-contacts';
-import { mergeEntries, parseRecipients, type RecipientEntry } from './address-parsing';
 import { ContactSuggestions } from './ContactSuggestions';
 import { RecipientChip } from './RecipientChip';
 

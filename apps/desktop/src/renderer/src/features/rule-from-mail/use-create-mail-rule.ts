@@ -1,6 +1,6 @@
+import { describeError } from '@relay/client';
 import { type Automation, supportedAutomations } from '@relay/shared';
 import { useRef } from 'react';
-import { describeError } from '../../data/errors';
 import { useApplyAutomation } from '../../data/hooks/use-apply-automation';
 import { toAutomationInput, useReplaceAutomations } from '../../data/hooks/use-replace-automations';
 import { showToast } from '../../state/toast-store';

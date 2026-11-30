@@ -1,5 +1,5 @@
+import { describeError } from '@relay/client';
 import type { Task, TaskId, TaskPriority } from '@relay/shared';
-import { describeError } from '../../data/errors';
 import {
   beginPriorityWrite,
   finishPriorityWrite,

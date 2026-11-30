@@ -1,3 +1,5 @@
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import {
   type Task,
   type TaskId,
@@ -8,9 +10,6 @@ import {
 } from '@relay/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
-import { createDemoMailClient } from '../../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../../src/data/demo/seed/build-state';
-import type { MailClient } from '../../src/data/MailClient';
 import { press } from '../features-support';
 
 export const TASK_TITLE = 'Export CSV: zlé kódovanie diakritiky';

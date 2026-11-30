@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import { queryKeys } from '@relay/client/react';
 import { type ThreadAiState, type ThreadDetail, type ThreadSummary } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { queryKeys } from '../src/data/hooks/query-keys';
 import { type ContractServer, startContractServer } from './support/contract-server';
 import { resetStores, testQueryClient } from './support/render-app';
 import {

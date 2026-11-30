@@ -1,7 +1,7 @@
+import type { MailClient } from '@relay/client';
 import { supportedAutomations } from '@relay/shared';
 import type { Automation } from '@relay/shared';
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import type { MailClient } from '../../src/data/MailClient';
 import { setUi } from '../../src/state/ui-store';
 import { renderApp } from './render-app';
 

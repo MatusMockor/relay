@@ -1,7 +1,7 @@
+import { useLabels } from '@relay/client/react';
 import type { Label } from '@relay/shared';
 import { ConfirmDialog } from '@relay/ui';
 import { useState } from 'react';
-import { useLabels } from '../../../data/hooks/use-mail-queries';
 import { useLabelColor } from '../../labels/use-label-color';
 import { useAccountsModel } from '../../mail/use-accounts-model';
 import { SectionHeader } from '../SectionHeader';

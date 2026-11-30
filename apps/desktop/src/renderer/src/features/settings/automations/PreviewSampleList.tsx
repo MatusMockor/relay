@@ -1,5 +1,5 @@
+import { listTimeLabel } from '@relay/client';
 import type { AutomationPreviewSample } from '@relay/shared';
-import { listTimeLabel } from '../../../lib/dates';
 
 const senderOf = (sample: AutomationPreviewSample): string =>
   sample.from?.name ?? sample.from?.email ?? 'Neznámy odosielateľ';

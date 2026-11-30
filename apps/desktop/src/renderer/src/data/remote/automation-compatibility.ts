@@ -1,3 +1,4 @@
+import { MailClientError } from '@relay/client';
 import {
   api,
   type Automation,
@@ -8,7 +9,6 @@ import {
   replaceInputsOf,
   supportedAutomations,
 } from '@relay/shared';
-import { MailClientError } from '../errors';
 import type { HttpApi } from './HttpApi';
 
 export const OUTDATED_AUTOMATIONS =

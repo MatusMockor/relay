@@ -1,5 +1,5 @@
+import { useLabels, useMailboxes } from '@relay/client/react';
 import type { AccountId, MailAccount } from '@relay/shared';
-import { useLabels, useMailboxes } from '../../../data/hooks/use-mail-queries';
 import { type ActionTargets, isGmailAccount } from './action-targets';
 
 export const useActionTargets = (

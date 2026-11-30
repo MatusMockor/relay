@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { MailClientError } from '@relay/client';
 import { shouldRetryTasks } from '../src/data/hooks/task-system-retry';
-import { MailClientError } from '../src/data/errors';
 
 const failure = (code: 'rate_limited' | 'forbidden' | 'provider_error') =>
   new MailClientError({ code, message: 'Zlyhalo' });

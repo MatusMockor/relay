@@ -1,10 +1,9 @@
+import type { MailClient } from '@relay/client';
+import { findKnownThread, queryKeys, useClient } from '@relay/client/react';
 import type { ThreadId } from '@relay/shared';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import type { MailClient } from '../../data/MailClient';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { findKnownThread } from '../../data/hooks/thread-cache';
-import { useAppContext, useClient } from '../../data/hooks/services-context';
+import { useAppContext } from '../../data/hooks/services-context';
 import { type OverlayState, useUiStore } from '../../state/ui-store';
 import { openThreadAt, relocateOpenedThread } from './place-thread';
 import { placementOf, type ThreadPlacement } from './thread-placement';

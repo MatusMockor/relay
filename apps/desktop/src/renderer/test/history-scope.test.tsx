@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoIds } from '../src/data/demo/seed/ids';
+import { demoIds } from '@relay/client/demo';
 import { centerRect } from '../src/features/folders/rect';
 import { selectFolder } from '../src/features/mail/navigation';
 import { INBOX } from '../src/state/folders';

@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import { AttachmentIdSchema } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
-import type { MailClient } from '../src/data/MailClient';
 import { AUTOSAVE_DELAY_MS } from '../src/features/compose/use-compose-draft';
 import { gate, openThreadBySubject, press, settle } from './features-support';
 import { renderApp, resetStores } from './support/render-app';

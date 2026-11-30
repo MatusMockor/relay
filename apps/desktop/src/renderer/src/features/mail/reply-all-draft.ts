@@ -1,6 +1,6 @@
+import { replySubject } from '@relay/client';
 import type { Address, MailAccount, Message, ThreadDetail } from '@relay/shared';
 import type { ComposeInit } from '../../state/ui-store';
-import { replySubject } from './reply-draft';
 
 const keyOf = (address: Address): string => address.email.trim().toLowerCase();
 

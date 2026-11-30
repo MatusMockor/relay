@@ -1,5 +1,5 @@
+import type { SyncProgress } from '@relay/client/react';
 import type { SyncStage } from '@relay/shared';
-import type { SyncProgress } from '../../../data/hooks/use-sync-progress';
 import { formatCount } from './history-summary';
 
 export interface SyncProgressSummary {

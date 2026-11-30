@@ -1,5 +1,5 @@
+import { useAccountsMailboxes } from '@relay/client/react';
 import type { Label } from '@relay/shared';
-import { useAccountsMailboxes } from '../../data/hooks/use-mail-queries';
 import { useUiStore } from '../../state/ui-store';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { AccountFolderGroup } from './AccountFolderGroup';

@@ -1,8 +1,8 @@
+import { priorityTitle } from '@relay/client';
 import type { ExternalTask } from '@relay/shared';
 import { cx, PriorityIcon } from '@relay/ui';
 import { useEffect } from 'react';
 import { scrollOptionIntoView } from '../search/use-active-option-scroll';
-import { priorityTitle } from '../tasks/priority-labels';
 import { dueLabelOf } from './due-date';
 import { taskKeyOf } from './open-tasks';
 import { TaskKey } from './TaskKey';

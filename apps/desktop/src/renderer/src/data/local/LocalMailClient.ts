@@ -1,7 +1,5 @@
+import { EventBus, type MailClient, MailClientError } from '@relay/client';
 import type { IpcResult, RealtimeEvent, RelayBridge } from '@relay/shared';
-import { EventBus } from '../event-bus';
-import { MailClientError } from '../errors';
-import type { MailClient } from '../MailClient';
 import { attachmentFileOf } from './attachment-file';
 import { createLocalCalendarClient } from './local-calendar-client';
 import { createLocalGoogleCalendarClient } from './local-google-calendar-client';

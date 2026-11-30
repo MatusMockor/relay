@@ -1,9 +1,8 @@
+import { queryKeys, useThreadDetail, useUserSettings } from '@relay/client/react';
 import { DEFAULT_MODEL_SELECTION } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { queryKeys } from '../../data/hooks/query-keys';
-import { useThreadDetail, useUserSettings } from '../../data/hooks/use-mail-queries';
 import { useUiStore } from '../../state/ui-store';
 import type { ModelChoice } from '../ai/model-choice/model-choice';
 import { RUNNER_LABELS } from '../ai/model-choice/model-labels';

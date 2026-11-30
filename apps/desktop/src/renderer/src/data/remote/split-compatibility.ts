@@ -1,3 +1,4 @@
+import { MailClientError } from '@relay/client';
 import {
   api,
   type Split,
@@ -9,7 +10,6 @@ import {
   supportedSplits,
 } from '@relay/shared';
 import { z } from 'zod';
-import { MailClientError } from '../errors';
 import type { HttpApi } from './HttpApi';
 
 export const OUTDATED_SPLITS =

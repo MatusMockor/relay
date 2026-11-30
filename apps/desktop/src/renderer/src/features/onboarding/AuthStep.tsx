@@ -1,7 +1,7 @@
+import { MailClientError } from '@relay/client';
 import { EmailAddressSchema, PASSWORD_MIN_LENGTH } from '@relay/shared';
 import { Button, Field, Segmented } from '@relay/ui';
 import { useState } from 'react';
-import { MailClientError } from '../../data/errors';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useSessionStore } from '../../session/session-store';
 import { OnboardingFrame } from './OnboardingFrame';

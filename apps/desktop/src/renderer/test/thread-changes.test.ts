@@ -1,13 +1,13 @@
+import {
+  reconcilePage,
+  recordThreadChange,
+  type ThreadChanges,
+  threadListParams,
+  whileWatchingChanges,
+} from '@relay/client/react';
 import type { ThreadPage } from '@relay/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import {
-  type ThreadChanges,
-  reconcilePage,
-  recordThreadChange,
-  whileWatchingChanges,
-} from '../src/data/hooks/thread-changes';
-import { threadListParams } from '../src/data/hooks/use-mail-queries';
 import { bulkThread } from './support/bulk-demo-threads';
 
 const NOW = new Date(2026, 10, 19, 12, 0);

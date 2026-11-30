@@ -1,5 +1,5 @@
+import type { RecipientEntry } from '@relay/client';
 import { Avatar, Icon } from '@relay/ui';
-import type { RecipientEntry } from './address-parsing';
 
 export function RecipientChip({
   entry,

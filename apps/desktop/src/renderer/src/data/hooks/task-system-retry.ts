@@ -1,4 +1,4 @@
-import { MailClientError } from '../errors';
+import { MailClientError } from '@relay/client';
 
 const FINAL_CODES = new Set(['forbidden', 'not_found', 'validation_failed', 'rate_limited']);
 

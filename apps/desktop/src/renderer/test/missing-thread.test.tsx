@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoIds } from '../src/data/demo/seed/ids';
-import { INVALIDATION_WINDOW_MS } from '../src/data/hooks/invalidation-batch';
-import { queryKeys } from '../src/data/hooks/query-keys';
-import { applyRealtimeEvent } from '../src/data/hooks/realtime-cache';
+import { demoIds } from '@relay/client/demo';
+import { applyRealtimeEvent, INVALIDATION_WINDOW_MS, queryKeys } from '@relay/client/react';
 import { useUiStore } from '../src/state/ui-store';
 import { demoClient, openThreadBySubject, press, settle } from './features-support';
 import { renderApp, resetStores, testQueryClient } from './support/render-app';

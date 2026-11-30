@@ -1,8 +1,6 @@
+import { createDemoMailClient, type DemoAccountKey, demoIds } from '@relay/client/demo';
 import type { MailAccount, Mailbox } from '@relay/shared';
 import { assert, describe, expect, it } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { demoIds } from '../src/data/demo/seed/ids';
-import type { DemoAccountKey } from '../src/data/demo/seed/types';
 import { sectionKey, sidebarSections } from '../src/features/folders/sidebar-sections';
 
 interface DemoAccount {

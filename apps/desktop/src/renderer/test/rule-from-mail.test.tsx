@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { MailClient } from '@relay/client';
+import { demoIds } from '@relay/client/demo';
 import { MessageSchema } from '@relay/shared';
-import { demoIds } from '../src/data/demo/seed/ids';
-import type { MailClient } from '../src/data/MailClient';
 import { setUi } from '../src/state/ui-store';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
 import { seededClient } from './support/contact-pane';

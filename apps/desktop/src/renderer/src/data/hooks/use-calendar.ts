@@ -1,3 +1,4 @@
+import { calendarKeys, useClient } from '@relay/client/react';
 import type {
   CalendarEventId,
   CalendarRsvpResponse,
@@ -5,8 +6,6 @@ import type {
   ThreadId,
 } from '@relay/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { calendarKeys } from './calendar-keys';
-import { useClient } from './services-context';
 
 export const useOccurrences = (window: CalendarWindowQuery) => {
   const client = useClient();

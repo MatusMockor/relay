@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { MailClient } from '@relay/client';
 import { type AuthSession, type TokenPair, TokenPairSchema } from '@relay/shared/api';
 import { sessionSecretKey } from '../../../../src/main/ai/remote/server-session-key';
 import { ServerSessions } from '../../../../src/main/ai/remote/server-sessions';
@@ -8,7 +9,6 @@ import { NamespacedSecretStore } from '../../../../src/main/secure/namespaced-se
 import type { SecretStore } from '../../../../src/main/secure/secret-store';
 import { DeviceSettingsStore } from '../../../../src/main/settings/device-settings-store';
 import { createRelayBridge } from '../../../../src/preload/create-bridge';
-import type { MailClient } from '../../../../src/renderer/src/data/MailClient';
 import type { RealtimeStatus } from '../../../../src/renderer/src/data/remote/RealtimeConnection';
 import { createElectronPlatform } from '../../../../src/renderer/src/platform/ElectronPlatform';
 import {

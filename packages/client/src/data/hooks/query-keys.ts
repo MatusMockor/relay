@@ -1,3 +1,4 @@
+import type { TaskListParams, ThreadListParams } from '../MailClient';
 import type {
   AccountId,
   AutomationId,
@@ -6,7 +7,6 @@ import type {
   SplitPreviewBody,
   ThreadId,
 } from '@relay/shared';
-import type { TaskListParams, ThreadListParams } from '../MailClient';
 
 export const accountReorderMutationKey = ['accounts', 'reorder'] as const;
 

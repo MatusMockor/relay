@@ -1,7 +1,6 @@
+import { queryKeys, useClient } from '@relay/client/react';
 import type { SplitPreviewBody } from '@relay/shared';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-import { useClient } from './services-context';
 
 export const useSplitPreview = (body: SplitPreviewBody | null) => {
   const client = useClient();

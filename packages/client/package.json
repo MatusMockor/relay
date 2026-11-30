@@ -1,0 +1,39 @@
+{
+  "name": "@relay/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./demo": "./src/demo.ts",
+    "./mail-html": "./src/mail-html.ts",
+    "./react": "./src/react.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@relay/shared": "workspace:*"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "5.90.21",
+    "react": "19.2.9"
+  },
+  "devDependencies": {
+    "@relay/config": "workspace:*",
+    "@tanstack/react-query": "5.90.21",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "22.20.5",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "eslint": "9.39.5",
+    "jsdom": "26.1.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

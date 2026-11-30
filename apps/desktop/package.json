@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",
+    "@relay/client": "workspace:*",
     "@relay/config": "workspace:*",
     "@relay/ui": "workspace:*",
     "@tanstack/react-query": "5.90.21",

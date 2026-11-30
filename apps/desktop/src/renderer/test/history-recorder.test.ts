@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { demoIds } from '@relay/client/demo';
 import { type HistoryEntry, HistoryRecorder } from '../src/features/history/history-recorder';
 import type { NavLocation } from '../src/features/history/nav-location';
 import { NavigationHistory } from '../src/features/history/navigation-history';
 import { uiLocationStore } from '../src/features/history/ui-location-store';
 import { closeSearch, openSearch, selectFolder } from '../src/features/mail/navigation';
-import { demoIds } from '../src/data/demo/seed/ids';
 import { INITIAL_UI, setUi, useUiStore } from '../src/state/ui-store';
 
 const SENT = { kind: 'view', view: 'sent' } as const;

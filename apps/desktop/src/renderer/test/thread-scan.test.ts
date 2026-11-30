@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { MailClient } from '@relay/client';
 import { SCAN_THREAD_LIMIT, scanThreads } from '../src/data/hooks/thread-scan';
-import type { MailClient } from '../src/data/MailClient';
 import { cloneThread, seededClient } from './support/contact-pane';
 
 const countingPages = (base: MailClient) => {

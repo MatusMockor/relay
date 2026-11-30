@@ -1,5 +1,5 @@
+import { jiraActorOf } from '@relay/client';
 import type { Address, Task, ThreadId, ThreadSummary } from '@relay/shared';
-import { jiraActorOf } from '../mail/jira-display';
 
 export const OPEN_TASK_LIMIT = 3;
 export const RECENT_LIMIT = 4;

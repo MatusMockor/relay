@@ -1,5 +1,5 @@
+import type { MailClient } from '@relay/client';
 import type { DraftContent, DraftId, SendResponse } from '@relay/shared';
-import type { MailClient } from '../../data/MailClient';
 import { withoutAttachments } from '../compose/compose-start';
 
 export const deliver = async (

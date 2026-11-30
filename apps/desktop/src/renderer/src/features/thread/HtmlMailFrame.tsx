@@ -1,7 +1,11 @@
+import {
+  buildMailDocument,
+  hasRemoteImages,
+  MAIL_FRAME_SANDBOX,
+  useFrameHeight,
+} from '@relay/client/mail-html';
 import { Icon } from '@relay/ui';
 import { useRef, useState } from 'react';
-import { buildMailDocument, hasRemoteImages } from './html-mail';
-import { useFrameHeight } from './use-frame-height';
 import { useFrameHistoryInputs } from './use-frame-history-inputs';
 
 export function HtmlMailFrame({ html, title }: { readonly html: string; readonly title: string }) {
@@ -31,7 +35,7 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
       <iframe
         ref={ref}
         title={title}
-        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        sandbox={MAIL_FRAME_SANDBOX}
         referrerPolicy="no-referrer"
         srcDoc={buildMailDocument(html, allowRemote)}
         style={{ height }}

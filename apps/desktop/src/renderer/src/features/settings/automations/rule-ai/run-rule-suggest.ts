@@ -1,5 +1,5 @@
+import type { MailClient, Unsubscribe } from '@relay/client';
 import type { AiEvent, RuleSuggestion, RuleSuggestRequest } from '@relay/shared';
-import type { MailClient, Unsubscribe } from '../../../../data/MailClient';
 
 export interface RuleSuggestHandlers {
   readonly onDone: (suggestion: RuleSuggestion) => void;

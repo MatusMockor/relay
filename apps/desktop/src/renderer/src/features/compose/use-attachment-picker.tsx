@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { describeError } from '../../data/errors';
+import { describeError } from '@relay/client';
 import { useAppContext } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
 import { filesOf, inputsFromFiles, inputsFromPicked } from './attachments/attachment-inputs';

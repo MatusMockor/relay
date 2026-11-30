@@ -1,7 +1,6 @@
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import { ServerSearchResponseSchema, type ServerSearchStatus, ThreadIdSchema } from '@relay/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDemoMailClient } from '../src/data/demo/DemoMailClient';
-import { buildDemoState } from '../src/data/demo/seed/build-state';
 
 const NOW = new Date(2026, 10, 19, 9, 41);
 const DPH_09 = ThreadIdSchema.parse('ar-dph-09');

@@ -1,4 +1,4 @@
-import type { ThreadListParams } from '../../data/MailClient';
+import type { ThreadListParams } from '@relay/client';
 import { listParamsOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { searchListParams } from '../search/search-filters';

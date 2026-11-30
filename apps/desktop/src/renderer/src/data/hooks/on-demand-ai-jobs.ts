@@ -1,7 +1,6 @@
+import { queryKeys, withoutSettledJobs } from '@relay/client/react';
 import type { ThreadAiKind, ThreadAiState, ThreadId } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { withoutSettledJobs } from './ai-job-cache';
-import { queryKeys } from './query-keys';
 
 const ON_DEMAND_KINDS: readonly ThreadAiKind[] = ['summary'];
 
