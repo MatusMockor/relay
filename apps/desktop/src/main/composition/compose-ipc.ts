@@ -1,6 +1,11 @@
 import { type EngineServices, isEngineError, type Logger } from '@relay/engine';
 import type { UserId } from '@relay/shared/domain';
-import type { NotificationRequest, PreviewKeyEvent, TrackpadScrollEvent } from '@relay/shared/ipc';
+import type {
+  IpcInvokeChannel,
+  NotificationRequest,
+  PreviewKeyEvent,
+  TrackpadScrollEvent,
+} from '@relay/shared/ipc';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import type { EventHub } from '../events/event-hub';
 import {
@@ -131,14 +136,21 @@ const optional = <Deps, Handlers>(
   create: (deps: Deps) => Handlers,
 ): Handlers | Record<string, never> => (deps === undefined ? {} : create(deps));
 
+const SEND_CHANNEL: IpcInvokeChannel = 'local.send';
+
 const errorReporter =
   (logger: Logger | undefined) =>
   (channel: string, error: unknown): void => {
-    if (isEngineError(error) && error.code !== 'internal') {
-      logger?.debug('IPC call failed', { channel, code: error.code, message: error.message });
+    if (!isEngineError(error) || error.code === 'internal') {
+      logger?.error('IPC call failed unexpectedly', { channel, error });
       return;
     }
-    logger?.error('IPC call failed unexpectedly', { channel, error });
+    const details = { channel, code: error.code, message: error.message };
+    if (channel === SEND_CHANNEL && error.code === 'provider_error') {
+      logger?.warn('IPC call failed', details);
+      return;
+    }
+    logger?.debug('IPC call failed', details);
   };
 
 export const composeIpc = (context: MainProcessContext): IpcRouters => ({
