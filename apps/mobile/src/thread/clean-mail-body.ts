@@ -5,15 +5,18 @@ import { REMOVED_ATTRIBUTES, REMOVED_ELEMENTS, UNWRAPPED_ELEMENTS } from './mail
 const SVG = 'http://www.w3.org/2000/svg';
 const MATHML = 'http://www.w3.org/1998/Math/MathML';
 
+export const MAX_ATTRIBUTES = 1_000;
+
 const RAW_TEXT: ReadonlySet<string> = new Set(['style', 'xmp', 'plaintext']);
 const SVG_IMAGES: ReadonlySet<string> = new Set(['image', 'feimage']);
 
 const ADDRESSES = ['href', 'xlink:href'];
-const SCRIPT_START = /<+(?=script)/gi;
+const ANGLE_RUN = /<+(script)?/gi;
 
 const nameOf = ({ localName }: Element): string => localName.toLowerCase();
 
-const withoutScriptStart = (text: string): string => text.replace(SCRIPT_START, '');
+const withoutScriptStart = (text: string): string =>
+  text.replace(ANGLE_RUN, (run: string, script?: string) => script ?? run);
 
 const removeAttributes = (element: Element, names: readonly string[]): void => {
   names.forEach((name) => {
@@ -59,6 +62,12 @@ const cleanAttributes = (element: Element): void => {
   });
 };
 
+const checkAttributes = (element: Element): void => {
+  if (element.attributes.length > MAX_ATTRIBUTES) {
+    throw new Error('Mail element has too many attributes');
+  }
+};
+
 const unwrap = (element: Element): void => {
   const content = element.ownerDocument.createDocumentFragment();
   while (element.firstChild !== null) {
@@ -68,6 +77,7 @@ const unwrap = (element: Element): void => {
 };
 
 const cleanElement = (element: Element): void => {
+  checkAttributes(element);
   if (REMOVED_ELEMENTS.has(nameOf(element)) || element.matches('meta[http-equiv]')) {
     element.remove();
     return;
@@ -91,6 +101,9 @@ const removeComments = (document: Document): void => {
 };
 
 const cleanText = (element: Element): void => {
+  if (!element.isConnected) {
+    return;
+  }
   const first = element.firstChild;
   if (RAW_TEXT.has(nameOf(element))) {
     const text = withoutScriptStart(element.textContent);
@@ -104,6 +117,7 @@ const cleanText = (element: Element): void => {
 };
 
 export const cleanMailBody = (document: Document): void => {
+  checkAttributes(document.body);
   removeComments(document);
   [document.documentElement, ...document.body.querySelectorAll('*')].forEach(cleanElement);
   cleanAttributes(document.body);

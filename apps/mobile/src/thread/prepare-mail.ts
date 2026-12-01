@@ -1,6 +1,8 @@
 import { buildMailDocument, hasRemoteImages } from '@relay/client/mail-html';
 import { hasVisibleContent, type SafeMailHtml, safeMailHtml } from './safe-mail-html';
 
+export const MAX_HTML_LENGTH = 5_000_000;
+
 export interface ReadyMail {
   readonly status: 'ready';
   readonly html: SafeMailHtml;
@@ -24,7 +26,13 @@ const prepare = (rawHtml: string): PreparedMail => {
 };
 
 export const prepareMail = (rawHtml: string | null): PreparedMail => {
-  if (rawHtml === null || rawHtml.trim() === '') {
+  if (rawHtml === null) {
+    return { status: 'empty' };
+  }
+  if (rawHtml.length > MAX_HTML_LENGTH) {
+    return { status: 'failed' };
+  }
+  if (rawHtml.trim() === '') {
     return { status: 'empty' };
   }
   try {

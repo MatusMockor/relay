@@ -1,7 +1,7 @@
 import { withBlockedImagePlaceholders } from './blocked-images';
 import { isRemoteUrl, parseSrcset } from './srcset';
 
-const REMOTE_CSS_PATTERN = /url\(\s*["']?\s*(?:https?:)?\/\//i;
+const REMOTE_CSS_PATTERN = /url\(\s*(?:["']\s*)?(?:https?:)?\/\//i;
 
 const hasRemoteCandidate = (element: Element): boolean =>
   parseSrcset(element.getAttribute('srcset') ?? '').some((candidate) => isRemoteUrl(candidate.url));
