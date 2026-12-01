@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SessionController } from '../src/session/SessionController';
 import { useToastStore } from '../src/state/toast-store';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
-import { openComposer, UNDO_WINDOW_MS } from './support/composer';
+import { deliverQueuedSends, openComposer, UNDO_WINDOW_MS } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const PRIVATE_TEXT = 'Súkromná správa prvého používateľa';
@@ -229,6 +229,7 @@ describe('sends after the session changed', () => {
     await settle();
 
     await expectNothingPrivate(second);
+    await deliverQueuedSends();
     expect(sent).toEqual([]);
     expect((await base.listDrafts()).map((draft) => draft.body)).toContain(PRIVATE_TEXT);
   });

@@ -16,3 +16,9 @@ export const UNDO_WINDOW_MS = 60_000;
 export const deliverQueuedSends = async (): Promise<void> => {
   await act(() => sendQueue.flushAll());
 };
+
+export const startQueuedSends = (): void => {
+  act(() => {
+    void sendQueue.flushAll();
+  });
+};

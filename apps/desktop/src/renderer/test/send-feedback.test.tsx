@@ -3,7 +3,12 @@ import type { MailClient } from '@relay/client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
-import { deliverQueuedSends, openComposer, UNDO_WINDOW_MS } from './support/composer';
+import {
+  deliverQueuedSends,
+  openComposer,
+  startQueuedSends,
+  UNDO_WINDOW_MS,
+} from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const FAILURE = 'Odoslanie zlyhalo: SMTP neodpovedá. Správa ostala v Konceptoch.';
@@ -144,23 +149,28 @@ describe('send feedback', () => {
     const base = demoClient();
     const first = gate();
     const second = gate();
-    await start({
-      ...base,
-      send: async (body) => {
-        const toFirst = body.source === 'inline' && body.draft.to[0]?.email === 'prva@firma.sk';
-        await (toFirst ? first : second).wait();
-        return toFirst ? Promise.reject(new Error('SMTP neodpovedá')) : base.send(body);
+    await start(
+      {
+        ...base,
+        send: async (body) => {
+          const toFirst = body.source === 'inline' && body.draft.to[0]?.email === 'prva@firma.sk';
+          await (toFirst ? first : second).wait();
+          return toFirst ? Promise.reject(new Error('SMTP neodpovedá')) : base.send(body);
+        },
       },
-    });
+      UNDO_WINDOW_MS,
+    );
     writeTo('prva@firma.sk');
-    await settle(80);
+    startQueuedSends();
     writeTo('druha@firma.sk');
     first.open();
     await waitFor(() => {
       expect(toasts()[0]).toBe(FAILURE);
     });
     expect(toasts()[1]).toContain('Odosiela sa druha@firma.sk');
+    expect(undoButton()).not.toBeNull();
     second.open();
+    await deliverQueuedSends();
     await waitFor(() => {
       expect(toasts()).toEqual([FAILURE, 'Odoslané druha@firma.sk']);
     });
@@ -172,21 +182,25 @@ describe('send feedback', () => {
     const first = gate();
     const second = gate();
     const delivered: string[] = [];
-    await start({
-      ...base,
-      send: async (body) => {
-        const to = body.source === 'inline' ? (body.draft.to[0]?.email ?? '') : '';
-        const isFirst = to === 'prva@firma.sk';
-        if (isFirst) {
-          firstStarted.open();
-        }
-        await (isFirst ? first : second).wait();
-        const response = await base.send(body);
-        delivered.push(to);
-        return response;
+    await start(
+      {
+        ...base,
+        send: async (body) => {
+          const to = body.source === 'inline' ? (body.draft.to[0]?.email ?? '') : '';
+          const isFirst = to === 'prva@firma.sk';
+          if (isFirst) {
+            firstStarted.open();
+          }
+          await (isFirst ? first : second).wait();
+          const response = await base.send(body);
+          delivered.push(to);
+          return response;
+        },
       },
-    });
+      UNDO_WINDOW_MS,
+    );
     writeTo('prva@firma.sk');
+    startQueuedSends();
     await act(() => firstStarted.wait());
     writeTo('druha@firma.sk');
     first.open();
@@ -196,7 +210,9 @@ describe('send feedback', () => {
     await settle();
     expect(toasts()).toHaveLength(1);
     expect(toasts()[0]).toContain('Odosiela sa druha@firma.sk');
+    expect(undoButton()).not.toBeNull();
     second.open();
+    await deliverQueuedSends();
     await waitFor(() => {
       expect(toasts()).toEqual(['Odoslané druha@firma.sk']);
     });
