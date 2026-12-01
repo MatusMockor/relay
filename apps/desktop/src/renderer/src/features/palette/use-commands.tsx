@@ -128,7 +128,7 @@ export const useCommands = (): Command[] => {
     {
       id: 'compose',
       label: 'Napísať novú správu',
-      keys: ['C'],
+      keys: [`${MOD}N`],
       icon: <Icon name="pen" />,
       alias: 'compose nova sprava mail napisat',
       run: () => {

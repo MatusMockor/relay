@@ -136,7 +136,6 @@
 }
 .nm {
   width: min(680px, 100%);
-  display: grid;
 }
 .nm-h {
   display: flex;
@@ -234,7 +233,7 @@
   padding: 14px 20px 6px;
 }
 .nm textarea {
-  min-height: 230px;
+  min-height: 0;
   max-height: 45vh;
   overflow: auto;
 }

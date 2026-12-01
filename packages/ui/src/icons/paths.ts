@@ -27,6 +27,8 @@ export const STROKE_ICONS = {
   pen: '<path d="M3 13l.7-2.8L11 2.9l2.1 2.1-7.3 7.3z"/>',
   trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/>',
   x: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
+  expand: '<path d="M9.5 3H13v3.5M13 3L9.2 6.8M6.5 13H3V9.5M3 13l3.8-3.8"/>',
+  shrink: '<path d="M12.7 6.8H9.2V3.3M9.2 6.8L13 3M3.3 9.2h3.5v3.5M6.8 9.2L3 13"/>',
   panelLeft: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/>',
   info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.3V11M8 5h.01"/>',
   lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>',

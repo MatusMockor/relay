@@ -2,6 +2,7 @@ import { composeOverlay } from '../../state/compose-overlay';
 import { accountCount } from '@relay/client';
 import { useLabels } from '@relay/client/react';
 import { AccountSquare, FolderIcon, Icon, Kbd, Status, TooltipButton } from '@relay/ui';
+import { MOD } from '../../lib/platform-keys';
 import { useSessionStore } from '../../session/session-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
@@ -99,7 +100,7 @@ export function FolderSidebar({ width }: { readonly width: number }) {
       >
         <FolderIcon name="pen" />
         Napísať
-        <Kbd keys={['C']} />
+        <Kbd keys={[`${MOD}N`]} />
       </button>
       <SystemFolders />
       <TaskSystemFolders />

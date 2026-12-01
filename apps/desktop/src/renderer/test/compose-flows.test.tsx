@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDemoMailClient } from '@relay/client/demo';
+import { openComposer } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const key = (
@@ -37,8 +38,7 @@ describe('composing', () => {
   it('sends a new message only after confirmation and shows it in Odoslané', async () => {
     renderApp();
     await screen.findByRole('listbox', { name: 'Konverzácie' });
-    key('c');
-    const dialog = screen.getByRole('dialog', { name: 'Nová správa' });
+    const dialog = openComposer();
     const to = within(dialog).getByRole('textbox', { name: 'Komu' });
     act(() => {
       fireEvent.focus(to);
@@ -58,7 +58,7 @@ describe('composing', () => {
     expect(within(confirm).getByText('Ahoj Ondro, ideme v sobotu?')).toBeDefined();
     key('Enter');
     expect(screen.queryByRole('dialog', { name: 'Nová správa' })).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('Odoslané ondrej@example.sk');
+    expect(screen.getByRole('status').textContent).toContain('Odosiela sa ondrej@example.sk');
     await new Promise((resolve) => setTimeout(resolve, 80));
     key('g');
     key('t');
@@ -78,7 +78,7 @@ describe('composing', () => {
     expect(screen.getByRole('textbox', { name: 'Odpoveď' })).toBeDefined();
     key('Enter', { ctrlKey: true }, screen.getByRole('textbox', { name: 'Odpoveď' }));
     key('Enter');
-    expect(screen.getByRole('status').textContent).toContain('Odoslané z meno@efabrica.sk');
+    expect(screen.getByRole('status').textContent).toContain('Odosiela sa z meno@efabrica.sk');
     expect(screen.queryByRole('textbox', { name: 'Odpoveď' })).toBeNull();
     key('z');
     const restored = await screen.findByRole('textbox', { name: 'Odpoveď' });

@@ -1,22 +1,20 @@
 import type { FeedRules } from './feed-rules.ts';
 import type { UpdateManifest } from './update-manifest.ts';
-import { zipArch } from './zip-arch.ts';
 
-export const REQUIRED_MAC_ARCHS = ['arm64', 'x64'] as const;
+const expectedZip = (manifest: UpdateManifest): string => `relay-${manifest.version}-arm64-mac.zip`;
 
-const coveredArchs = (manifest: UpdateManifest): string[] => {
-  const found = new Set(manifest.files.map((entry) => zipArch(entry.url)));
-  return REQUIRED_MAC_ARCHS.filter((arch) => found.has(arch));
+const foreignEntries = (manifest: UpdateManifest): string[] =>
+  manifest.files
+    .filter((entry) => entry.url !== expectedZip(manifest))
+    .map((entry) => `${entry.url}: not the arm64 ZIP of ${manifest.version}`);
+
+const zipProblems = (manifest: UpdateManifest): string[] => {
+  const name = expectedZip(manifest);
+  const count = manifest.files.filter((entry) => entry.url === name).length;
+  return count === 1 ? [] : [`expected one ${name} entry, found ${count}`];
 };
 
 export const macFeedRules: FeedRules = {
-  archs: coveredArchs,
-  problems: (manifest) => {
-    const archs = coveredArchs(manifest);
-    if (archs.length === REQUIRED_MAC_ARCHS.length) {
-      return [];
-    }
-    const found = archs.join(', ') || 'none';
-    return [`expected zip entries for ${REQUIRED_MAC_ARCHS.join(' and ')}, found: ${found}`];
-  },
+  archs: (manifest) => (zipProblems(manifest).length === 0 ? ['arm64'] : []),
+  problems: (manifest) => [...foreignEntries(manifest), ...zipProblems(manifest)],
 };

@@ -12,6 +12,7 @@ import {
   sidePane,
   threadIdOf,
 } from './support/contact-pane';
+import { openComposer } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const recordingAi = (base: MailClient, requests: AiRunRequest[]): MailClient => ({
@@ -38,8 +39,7 @@ describe('contact pane while composing', () => {
       expect(contactHeading()?.textContent).toBe('Tomáš Baláž');
     });
 
-    press('c', {}, document.body);
-    const dialog = screen.getByRole('dialog', { name: 'Nová správa' });
+    const dialog = openComposer();
     expect(contactHeading()?.textContent).toBe('Tomáš Baláž');
     expect(sidePane().closest('.app')?.classList.contains('composing')).toBe(true);
     expect(dialog.contains(sidePane())).toBe(false);
@@ -100,8 +100,7 @@ describe('contact pane while composing', () => {
     renderApp({ demo: () => client });
     await screen.findByRole('listbox', { name: 'Konverzácie' });
 
-    press('c', {}, document.body);
-    const dialog = screen.getByRole('dialog', { name: 'Nová správa' });
+    const dialog = openComposer();
     act(() => {
       fireEvent.change(within(dialog).getByRole('textbox', { name: 'Komu' }), {
         target: { value: 'lucia.hruba@firma.sk, ' },
@@ -122,9 +121,7 @@ describe('contact pane while composing', () => {
       expect(contactHeading()?.textContent).toBe('Tomáš Baláž');
     });
 
-    press('c', {}, document.body);
-
-    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBeDefined();
+    expect(openComposer()).toBeDefined();
     expect(contactHeading()?.textContent).toBe('Tomáš Baláž');
     expect(within(sidePane()).queryByText('· adresát')).toBeNull();
   });

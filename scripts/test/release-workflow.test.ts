@@ -100,6 +100,20 @@ describe('release.yml', () => {
     expect(JSON.stringify(linux)).not.toMatch(SECRET);
   });
 
+  it('builds macOS only for arm64', () => {
+    expect(archEntries(job('build-mac'))).toEqual(['arm64']);
+  });
+
+  it('downloads the macOS artifact by name and the Linux artifacts by pattern', () => {
+    const downloads = (job('publish')?.steps ?? [])
+      .filter((step) => step.uses?.startsWith('actions/download-artifact@'))
+      .map((step) => step.with);
+    expect(downloads).toEqual([
+      { name: 'mac-arm64', path: 'artifacts/mac-arm64' },
+      { pattern: 'linux-*', path: 'artifacts' },
+    ]);
+  });
+
   it('gates publish on every parallel check job and both platform builds', () => {
     const checkJobNames = jobs
       .map(([name]) => name)
@@ -110,7 +124,6 @@ describe('release.yml', () => {
     const checksNeeds = Array.isArray(checksGate?.needs) ? [...checksGate.needs].sort() : [];
     expect(checksNeeds).toEqual(checkJobNames);
     const publish = job('publish');
-    expect(archEntries(job('build-mac'))).toEqual(['arm64', 'x64']);
     expect(publish?.if).toBe("github.event_name == 'push'");
     expect(publish?.needs).toEqual(['version', 'checks', 'build-mac', 'build-linux']);
   });

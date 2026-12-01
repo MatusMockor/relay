@@ -3,6 +3,7 @@ import { describeError } from '@relay/client';
 import { messageBodyQuery, queryKeys, useClient } from '@relay/client/react';
 import type { MessageId, ThreadDetail, ThreadId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import { guardSession } from '../../session/session-guard';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi } from '../../state/ui-store';
 import { withForwardBody } from './forward-body';
@@ -12,6 +13,7 @@ import { useAccountsModel } from './use-accounts-model';
 
 export const useThreadCompose = () => {
   const client = useClient();
+  const sameSession = guardSession(client);
   const queryClient = useQueryClient();
   const model = useAccountsModel();
   const loadBody = (messageId: MessageId) =>
@@ -28,7 +30,7 @@ export const useThreadCompose = () => {
       })
       .then(build)
       .then((init) => {
-        if (init !== null) {
+        if (init !== null && sameSession()) {
           setUi({ reply: null, overlay: composeOverlay(init) });
         }
       })

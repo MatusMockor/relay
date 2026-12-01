@@ -59,6 +59,7 @@ function ComposeForm({
   const [body, setBody] = useState(start.body);
   const [saving, setSaving] = useState(false);
   const [popup, setPopup] = useState<Popup>(null);
+  const expanded = useUiStore((state) => state.composeExpanded);
   const draft = useComposeDraft((init.draftId ?? null) as DraftId | null);
   const contentWith = (attachments: Draft['attachments']): DraftContent | null =>
     account === undefined
@@ -177,7 +178,12 @@ function ComposeForm({
   const recipientName = first?.name ?? first?.email ?? '';
   const more = recipients.to.length + recipients.cc.length + recipients.bcc.length - 1;
   return (
-    <Sheet label="Nová správa" className="nm" onClose={saveAndClose} onKey={onKey}>
+    <Sheet
+      label="Nová správa"
+      className={expanded ? 'nm full' : 'nm'}
+      onClose={saveAndClose}
+      onKey={onKey}
+    >
       <div
         className="nm-drop"
         {...drop.handlers}
