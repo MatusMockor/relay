@@ -170,23 +170,35 @@ describe('send feedback', () => {
 
   it('does not let an older success hide the undo of a newer send', async () => {
     const base = demoClient();
-    const held = gate();
-    let sends = 0;
+    const firstStarted = gate();
+    const first = gate();
+    const second = gate();
+    const delivered: string[] = [];
     await start({
       ...base,
       send: async (body) => {
-        sends += 1;
-        await held.wait();
-        return base.send(body);
+        const to = body.source === 'inline' ? (body.draft.to[0]?.email ?? '') : '';
+        const isFirst = to === 'prva@firma.sk';
+        if (isFirst) {
+          firstStarted.open();
+        }
+        await (isFirst ? first : second).wait();
+        const response = await base.send(body);
+        delivered.push(to);
+        return response;
       },
     });
     writeTo('prva@firma.sk');
-    await settle(80);
-    expect(sends).toBe(1);
+    await act(() => firstStarted.wait());
     writeTo('druha@firma.sk');
-    held.open();
-    await act(() => Promise.resolve());
+    first.open();
+    await waitFor(() => {
+      expect(delivered).toEqual(['prva@firma.sk']);
+    });
+    await settle();
+    expect(toasts()).toHaveLength(1);
     expect(toasts()[0]).toContain('Odosiela sa druha@firma.sk');
+    second.open();
     await waitFor(() => {
       expect(toasts()).toEqual(['Odoslané druha@firma.sk']);
     });
