@@ -1,5 +1,5 @@
 import { DeferredQueue } from '@relay/client';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalServerUrl } from '../src/data/remote/TokenStore';
 import { tokens } from './support/fixtures';
 import { DEFAULT_DEVICE_SETTINGS } from '@relay/shared';
@@ -33,6 +33,27 @@ describe('browser device settings', () => {
 });
 
 describe('DeferredQueue', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('never commits a cancelled send, even after its undo window', async () => {
+    vi.useFakeTimers();
+    const queue = new DeferredQueue();
+    const commits: string[] = [];
+    const commit = (name: string) => () => {
+      commits.push(name);
+      return Promise.resolve();
+    };
+    const cancelled = queue.enqueue(5_000, commit('cancelled'));
+    queue.enqueue(5_000, commit('kept'));
+
+    expect(cancelled.cancel()).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(commits).toEqual(['kept']);
+  });
+
   it('commits pending sends immediately on flush and never twice', async () => {
     const queue = new DeferredQueue();
     const commits: string[] = [];
