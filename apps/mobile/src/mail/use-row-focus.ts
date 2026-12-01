@@ -1,6 +1,7 @@
 import type { ThreadId, ThreadSummary } from '@relay/shared';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { isUsingPointer } from '../shell/pressed-control';
+import { useMobileUi } from '../state/mobile-ui-store';
 
 export interface RowFocus {
   readonly list: RefObject<HTMLUListElement | null>;
@@ -17,7 +18,7 @@ const neighbourIndex = (
   after: readonly ThreadSummary[],
 ): number => {
   const index = before.findIndex((thread) => thread.id === id);
-  const candidates = [...before.slice(index + 1), ...before.slice(0, index).reverse()];
+  const candidates = [...before.slice(index), ...before.slice(0, index).reverse()];
   const indexes = candidates.map((candidate) => after.findIndex(({ id }) => id === candidate.id));
   return indexes.find((position) => position !== -1) ?? -1;
 };
@@ -35,11 +36,19 @@ export const useRowFocus = (items: readonly ThreadSummary[]): RowFocus => {
   const status = useRef<HTMLParagraphElement>(null);
   const focused = useRef<ThreadId | null>(null);
   const shown = useRef(items);
+  const covered = useMobileUi((state) => state.opened !== null);
+  const wasCovered = useRef(covered);
   useLayoutEffect(() => {
+    if (covered) {
+      wasCovered.current = true;
+      return;
+    }
+    const uncovered = wasCovered.current;
     const before = shown.current;
     const id = focused.current;
+    wasCovered.current = false;
     shown.current = items;
-    if (id === null || items.some((thread) => thread.id === id)) {
+    if (id === null || (!uncovered && items.some((thread) => thread.id === id))) {
       return;
     }
     focused.current = null;
@@ -53,7 +62,7 @@ export const useRowFocus = (items: readonly ThreadSummary[]): RowFocus => {
       return;
     }
     focusText(status.current ?? list.current);
-  }, [items]);
+  }, [items, covered]);
   return {
     list,
     status,
@@ -62,6 +71,9 @@ export const useRowFocus = (items: readonly ThreadSummary[]): RowFocus => {
         focused.current = id;
       },
       onBlur: () => {
+        if (covered) {
+          return;
+        }
         focused.current = null;
       },
     }),

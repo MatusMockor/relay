@@ -1,27 +1,14 @@
 import { Icon, Sheet as ModalSheet } from '@relay/ui';
-import { type ReactNode, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalSurface } from './modal-surfaces';
-import { currentControl } from './pressed-control';
+import { useReturnToOpener } from './use-return-to-opener';
 
 export interface SheetProps {
   readonly title: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }
-
-const useReturnToOpener = (): void => {
-  const [opener] = useState(currentControl);
-  useEffect(
-    () => () => {
-      if (opener?.isConnected !== true || document.activeElement !== document.body) {
-        return;
-      }
-      opener.focus({ preventScroll: true });
-    },
-    [opener],
-  );
-};
 
 export function Sheet({ title, onClose, children }: SheetProps) {
   useReturnToOpener();

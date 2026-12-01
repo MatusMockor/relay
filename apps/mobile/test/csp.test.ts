@@ -26,6 +26,14 @@ it('keeps the remaining desktop restrictions', () => {
   );
 });
 
+it('keeps remote fonts out of mails, whose frames inherit the policy', () => {
+  expect(directives).toContain("default-src 'self'");
+  const fonts = directives.filter((directive) => /^font-src\b/i.test(directive));
+  fonts.forEach((directive) => {
+    expect(directive).toMatch(/^font-src(?: (?:'self'|'none'))+$/);
+  });
+});
+
 it('leaves the development server without a policy', () => {
   expect(mobileCspPlugin().apply).toBe('build');
 });

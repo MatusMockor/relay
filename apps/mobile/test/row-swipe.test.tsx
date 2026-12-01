@@ -158,7 +158,7 @@ describe('row swipe', () => {
     releaseBy(row, 117);
     pointerClick(row);
     expect(opened()).toBeNull();
-    await expectFinished(queryClient, ['done']);
+    await expectFinished(queryClient, ['markRead', 'done']);
     await expectRows(items.slice(1));
   });
 
@@ -199,7 +199,7 @@ describe('row swipe', () => {
     expect(opened()).toBeNull();
     swipe(row, 60);
     fireEvent.click(screen.getByRole('button', { name: `Hotovo: ${subjectOf(first)}` }));
-    await expectFinished(queryClient, ['done']);
+    await expectFinished(queryClient, ['markRead', 'done']);
   });
 
   it('captures the pointer only after the horizontal lock', async () => {

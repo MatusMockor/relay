@@ -1,0 +1,82 @@
+import { describeError } from '@relay/client';
+import { useMessageBody } from '@relay/client/react';
+import { hasMessageBody, isBodyLocal, type Message } from '@relay/shared';
+import { useMemo } from 'react';
+import { HtmlMail } from './HtmlMail';
+import { PlainTextMail } from './PlainTextMail';
+import { prepareMail } from './prepare-mail';
+
+const OFFLINE_NOTICE = 'Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.';
+const GONE_NOTICE = 'Správu sa nepodarilo načítať zo servera.';
+const FAILED_NOTICE = 'Formátovanú správu sa nepodarilo bezpečne zobraziť.';
+const EMPTY_NOTICE = 'Táto správa nemá žiadny text.';
+const LOADING_NOTICE = 'Načítavam správu…';
+
+interface BodyProps {
+  readonly message: Message;
+  readonly textBody: string | null;
+  readonly htmlBody: string | null;
+}
+
+const isBlank = (text: string | null): boolean => (text ?? '').trim() === '';
+
+function Notice({ text, onRetry }: { readonly text: string; readonly onRetry?: () => void }) {
+  return (
+    <div className="m-note">
+      <p role="status">{text}</p>
+      {onRetry === undefined ? null : (
+        <button type="button" className="m-text-button" onClick={onRetry}>
+          Skúsiť znova
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Body({ message, textBody, htmlBody }: BodyProps) {
+  const mail = useMemo(() => prepareMail(htmlBody), [htmlBody]);
+  if (mail.status === 'ready') {
+    return <HtmlMail mail={mail} title={`Obsah správy: ${message.subject}`} />;
+  }
+  const failed = mail.status === 'failed';
+  const text = [textBody, message.snippet].find((candidate) => !isBlank(candidate)) ?? null;
+  return (
+    <>
+      {text === null ? null : <PlainTextMail text={text} />}
+      {failed || text === null ? <Notice text={failed ? FAILED_NOTICE : EMPTY_NOTICE} /> : null}
+    </>
+  );
+}
+
+const noticeOf = (status: 'offline' | 'gone' | undefined, error: unknown): string => {
+  if (status === undefined) {
+    return error === null ? LOADING_NOTICE : describeError(error);
+  }
+  return status === 'offline' ? OFFLINE_NOTICE : GONE_NOTICE;
+};
+
+function RemoteBody({ message }: { readonly message: Message }) {
+  const { data, error, refetch } = useMessageBody(message);
+  if (data !== undefined && hasMessageBody(data)) {
+    return <Body message={message} textBody={data.textBody} htmlBody={data.htmlBody} />;
+  }
+  const retry = () => {
+    void refetch();
+  };
+  return (
+    <div aria-busy={data === undefined && error === null}>
+      {isBlank(message.snippet) ? null : <PlainTextMail text={message.snippet} />}
+      <Notice
+        text={noticeOf(data?.status, error)}
+        onRetry={data === undefined && error !== null ? retry : undefined}
+      />
+    </div>
+  );
+}
+
+export function MessageContent({ message }: { readonly message: Message }) {
+  if (!isBodyLocal(message)) {
+    return <RemoteBody message={message} />;
+  }
+  return <Body message={message} textBody={message.textBody} htmlBody={message.htmlBody} />;
+}

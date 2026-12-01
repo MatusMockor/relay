@@ -10,13 +10,16 @@ export interface SwipeEnd {
   readonly result: SwipeResult | null;
 }
 
-const EDGE_PX = 24;
-const LOCK_PX = 10;
+export const EDGE_PX = 24;
+export const LOCK_PX = 10;
 const HORIZONTAL_RATIO = 1.5;
 const MIN_COMMIT_PX = 96;
 const COMMIT_RATIO = 0.3;
 
 const IDLE: SwipeState = { phase: 'idle', dx: 0 };
+
+export const isMostlyHorizontal = (dx: number, dy: number): boolean =>
+  Math.abs(dx) > HORIZONTAL_RATIO * Math.abs(dy);
 
 export const swipeResult = (dx: number, width: number): SwipeResult | null => {
   if (Math.abs(dx) < Math.max(MIN_COMMIT_PX, COMMIT_RATIO * width)) {
@@ -35,12 +38,10 @@ export const moveSwipe = (state: SwipeState, dx: number, dy: number): SwipeState
   if (state.phase !== 'pending') {
     return state;
   }
-  const horizontal = Math.abs(dx);
-  const vertical = Math.abs(dy);
-  if (horizontal > LOCK_PX && horizontal > HORIZONTAL_RATIO * vertical) {
+  if (Math.abs(dx) > LOCK_PX && isMostlyHorizontal(dx, dy)) {
     return { phase: 'swiping', dx };
   }
-  return vertical > LOCK_PX ? { phase: 'scrolling', dx: 0 } : state;
+  return Math.abs(dy) > LOCK_PX ? { phase: 'scrolling', dx: 0 } : state;
 };
 
 export const endSwipe = ({ phase, dx }: SwipeState, width: number): SwipeEnd => ({
