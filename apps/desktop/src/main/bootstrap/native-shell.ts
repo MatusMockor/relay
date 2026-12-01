@@ -16,6 +16,7 @@ import { SessionNotificationRelay } from '../native/session-notification-relay';
 import { SystemNotificationPresenter } from '../native/system-notification-presenter';
 import type { ThreadOpenRequests } from '../native/thread-open-requests';
 import { createUpdateCheckCommand, type UpdateChecker } from '../native/update-check-command';
+import { createWindowCommand } from '../native/window-command';
 import { systemTimers } from '../platform/timers';
 import type { MainWindowController } from './main-window-controller';
 import { startTrayShell } from './tray-shell';
@@ -57,11 +58,20 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     },
     logger,
   });
+  const sendToWindow = createWindowCommand({
+    showWindow: focus,
+    requestCommand: (command) => {
+      menuCommands.request(command);
+    },
+  });
   installAboutPanel();
   installAppMenu({
     platform: process.platform,
     appName: app.getName(),
     isDevelopment: !app.isPackaged,
+    onCompose: () => {
+      sendToWindow({ command: 'compose' });
+    },
     onCheckForUpdates: checkForUpdates,
   });
   const { hub, clock } = runtime.infrastructure;
@@ -71,9 +81,7 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     rendererView: deps.rendererView,
     pause,
     showWindow: focus,
-    requestCommand: (command) => {
-      menuCommands.request(command);
-    },
+    sendToWindow,
     checkForUpdates,
     logger,
   });

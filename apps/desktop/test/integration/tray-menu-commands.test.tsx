@@ -51,24 +51,32 @@ describe('tray menu commands in the renderer', () => {
     });
   });
 
-  it('opens a new message and the asked settings section', async () => {
+  it('opens a new message', async () => {
     const { menuCommands } = await renderTrayDesktop(startTrayDesktop());
-    act(() => {
-      menuCommands.request({ command: 'open-settings', section: 'notifications' });
-    });
-    await waitFor(() => {
-      expect(useUiStore.getState().overlay).toEqual({
-        kind: 'settings',
-        section: 'notifications',
-        adding: false,
-      });
-    });
     act(() => {
       menuCommands.request({ command: 'compose' });
     });
     await waitFor(() => {
       expect(useUiStore.getState().overlay).toEqual({ kind: 'compose', init: {}, scope: 'all' });
     });
+  });
+
+  it('opens the asked settings section and keeps it when a new message is asked', async () => {
+    const { menuCommands, delivered } = await renderTrayDesktop(startTrayDesktop());
+    const settings = { kind: 'settings', section: 'notifications', adding: false };
+    act(() => {
+      menuCommands.request({ command: 'open-settings', section: 'notifications' });
+    });
+    await waitFor(() => {
+      expect(useUiStore.getState().overlay).toEqual(settings);
+    });
+    act(() => {
+      menuCommands.request({ command: 'compose' });
+    });
+    await waitFor(() => {
+      expect(delivered).toHaveLength(2);
+    });
+    expect(useUiStore.getState().overlay).toEqual(settings);
   });
 
   it('keeps a message being written when the tray asks for settings or compose', async () => {

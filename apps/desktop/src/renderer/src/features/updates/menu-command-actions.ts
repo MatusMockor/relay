@@ -1,6 +1,9 @@
 import { composeOverlay } from '../../state/compose-overlay';
 import type { MenuCommand, SettingsSection } from '@relay/shared';
+import { hasOpenLayer } from '@relay/ui';
+import { useFolderEdit } from '../folders/edit/folder-edit-store';
 import { pressHistory } from '../history/step-history';
+import { isTyping } from '../keyboard/key-handlers';
 import { selectScope } from '../mail/navigation';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { openAboutUnlessBusy } from './open-about';
@@ -14,8 +17,11 @@ const openSettingsUnlessComposing = (section: SettingsSection): void => {
   setUi({ overlay: { kind: 'settings', section, adding: false } });
 };
 
-const composeUnlessComposing = (): void => {
-  if (composing()) {
+const namingFolder = (): boolean =>
+  useFolderEdit.getState().edit !== null && isTyping(document.activeElement);
+
+const composeUnlessBusy = (): void => {
+  if (composing() || hasOpenLayer() || namingFolder()) {
     return;
   }
   setUi({ overlay: composeOverlay({}) });
@@ -28,7 +34,7 @@ export const menuCommandAction = (command: MenuCommand): (() => void) => {
     };
   }
   if (command.command === 'compose') {
-    return composeUnlessComposing;
+    return composeUnlessBusy;
   }
   if (command.command === 'select-scope') {
     return () => {

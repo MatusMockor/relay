@@ -50,7 +50,7 @@ function AccountsPopover() {
 
 export function OverlayHost() {
   const overlay = useUiStore((state) => state.overlay);
-  const toast = useToastStore((state) => state.toast);
+  const { toast, failure } = useToastStore();
   return (
     <>
       {overlay?.kind === 'palette' ? <CommandPalette /> : null}
@@ -65,9 +65,16 @@ export function OverlayHost() {
       <LabelHost />
       <RuleFromMailHost />
       <AccountsPopover />
-      {toast === null ? null : (
-        <Toast key={toast.id} message={toast.message} onUndo={toast.undo ? undoLast : undefined} />
-      )}
+      <div className="toasts">
+        {failure === null ? null : <Toast key={failure.id} message={failure.message} />}
+        {toast === null ? null : (
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            onUndo={toast.undo ? undoLast : undefined}
+          />
+        )}
+      </div>
     </>
   );
 }

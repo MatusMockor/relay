@@ -3,6 +3,7 @@ import { describeError } from '@relay/client';
 import { queryKeys, useClient } from '@relay/client/react';
 import type { Draft } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import { guardSession } from '../../session/session-guard';
 import { showToast } from '../../state/toast-store';
 import { setUi } from '../../state/ui-store';
 import type { ListItem } from './list-items';
@@ -12,6 +13,7 @@ import { openThread } from './navigation';
 export const useOpenItem = () => {
   const actions = useMailActions();
   const client = useClient();
+  const sameSession = guardSession(client);
   const queryClient = useQueryClient();
   const openDraft = (draft: Draft) => {
     const simpleReply =
@@ -59,6 +61,9 @@ export const useOpenItem = () => {
     }
     void client.cancelScheduled(item.scheduled.id).then(
       () => {
+        if (!sameSession()) {
+          return;
+        }
         void queryClient.invalidateQueries({ queryKey: queryKeys.scheduled() });
         showToast('Odoslanie pozastavené, správa je zatiaľ v Konceptoch');
         openDraft(draft);

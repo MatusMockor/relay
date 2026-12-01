@@ -1,8 +1,9 @@
 import type { ServerEndpoint } from '@relay/shared/domain';
 import { createTransport, type Transporter } from 'nodemailer';
-import type SMTPTransport from 'nodemailer/lib/smtp-transport';
+import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { ConnectionOptions } from 'node:tls';
 import type { MailAuth } from '../auth/mail-auth';
+import { openTcpConnection } from './tcp-connection';
 
 export interface SmtpTimeouts {
   readonly connectionMs: number;
@@ -31,10 +32,30 @@ const toSmtpAuth = (auth: MailAuth): SMTPTransport.Options['auth'] => {
   return { type: 'OAuth2', user: auth.user, accessToken: auth.accessToken };
 };
 
+const connectDirectly =
+  (
+    { endpoint, timeouts }: SmtpTransportSettings,
+    signal: AbortSignal,
+  ): SMTPTransport.Options['getSocket'] =>
+  (_options, callback) => {
+    openTcpConnection(
+      { host: endpoint.host, port: endpoint.port, timeoutMs: timeouts.connectionMs, signal },
+      {
+        connected: (connection) => {
+          callback(null, { connection });
+        },
+        failed: (error) => {
+          callback(error, null);
+        },
+      },
+    );
+  };
+
 export const createSmtpTransport = (
   settings: SmtpTransportSettings,
-): Transporter<SMTPTransport.SentMessageInfo> =>
-  createTransport({
+): Transporter<SMTPTransport.SentMessageInfo> => {
+  const closed = new AbortController();
+  const transport = new SMTPTransport({
     host: settings.endpoint.host,
     port: settings.endpoint.port,
     secure: settings.endpoint.secure,
@@ -44,4 +65,10 @@ export const createSmtpTransport = (
     connectionTimeout: settings.timeouts.connectionMs,
     greetingTimeout: settings.timeouts.greetingMs,
     socketTimeout: settings.timeouts.socketMs,
+    getSocket: connectDirectly(settings, closed.signal),
   });
+  transport.once('close', () => {
+    closed.abort();
+  });
+  return createTransport(transport);
+};

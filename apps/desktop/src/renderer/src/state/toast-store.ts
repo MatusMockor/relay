@@ -7,39 +7,85 @@ export interface ToastEntry {
 }
 
 interface UndoEntry {
+  readonly id: number;
   readonly run: () => void;
-  readonly until: number;
+  until: number;
 }
 
 interface ToastState {
   readonly toast: ToastEntry | null;
+  readonly failure: ToastEntry | null;
 }
 
-export const useToastStore = create<ToastState>(() => ({ toast: null }));
+export const FAILURE_TOAST_MS = 15_000;
+const PLAIN_TOAST_MS = 3_000;
+const UNDO_TOAST_MS = 5_000;
+
+export const useToastStore = create<ToastState>(() => ({ toast: null, failure: null }));
 
 const undoStack: UndoEntry[] = [];
 let sequence = 0;
-let timer: ReturnType<typeof setTimeout> | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let failureTimer: ReturnType<typeof setTimeout> | undefined;
 
 export interface ToastOptions {
   readonly undo?: () => void;
-  readonly ms?: number;
+  readonly ms?: number | null;
   readonly undoMs?: number;
 }
 
-export const showToast = (message: string, options: ToastOptions = {}): void => {
-  sequence += 1;
-  const ms = options.ms ?? (options.undo === undefined ? 3_000 : 5_000);
-  if (options.undo !== undefined) {
-    undoStack.push({ run: options.undo, until: Date.now() + (options.undoMs ?? 60 * 60_000) });
-  }
-  useToastStore.setState({ toast: { id: sequence, message, undo: options.undo !== undefined } });
-  if (timer !== null) {
-    clearTimeout(timer);
+const present = (toast: ToastEntry, ms: number | null): void => {
+  useToastStore.setState({ toast });
+  clearTimeout(timer);
+  if (ms === null) {
+    return;
   }
   timer = setTimeout(() => {
     useToastStore.setState({ toast: null });
   }, ms);
+};
+
+export const showToast = (message: string, options: ToastOptions = {}): number => {
+  sequence += 1;
+  const id = sequence;
+  const { undo } = options;
+  if (undo !== undefined) {
+    undoStack.push({ id, run: undo, until: Date.now() + (options.undoMs ?? 60 * 60_000) });
+  }
+  const { ms = undo === undefined ? PLAIN_TOAST_MS : UNDO_TOAST_MS } = options;
+  present({ id, message, undo: undo !== undefined }, ms);
+  return id;
+};
+
+export const settleToast = (id: number, message: string): void => {
+  const { toast } = useToastStore.getState();
+  if (toast !== null && toast.id !== id) {
+    return;
+  }
+  present({ id, message, undo: false }, PLAIN_TOAST_MS);
+};
+
+export const dismissToast = (id: number): void => {
+  useToastStore.setState(({ toast }) => (toast?.id === id ? { toast: null } : {}));
+};
+
+export const showFailure = (message: string): void => {
+  sequence += 1;
+  useToastStore.setState({ failure: { id: sequence, message, undo: false } });
+  clearTimeout(failureTimer);
+  failureTimer = setTimeout(() => {
+    useToastStore.setState({ failure: null });
+  }, FAILURE_TOAST_MS);
+};
+
+export const closeUndo = (id: number): void => {
+  const entry = undoStack.find((item) => item.id === id);
+  if (entry !== undefined) {
+    entry.until = 0;
+  }
+  useToastStore.setState(({ toast }) =>
+    toast?.id === id ? { toast: { ...toast, undo: false } } : {},
+  );
 };
 
 export const undoLast = (): void => {
@@ -66,5 +112,7 @@ export const dropUndo = (run: () => void): void => {
 
 export const resetToasts = (): void => {
   undoStack.length = 0;
-  useToastStore.setState({ toast: null });
+  clearTimeout(timer);
+  clearTimeout(failureTimer);
+  useToastStore.setState({ toast: null, failure: null });
 };

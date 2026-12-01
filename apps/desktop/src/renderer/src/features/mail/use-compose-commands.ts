@@ -1,11 +1,5 @@
 import { composeOverlay } from '../../state/compose-overlay';
-import {
-  buildReplyDraft,
-  DEFAULT_UNDO_SEND_MS,
-  describeError,
-  describeWhen,
-  sendQueue,
-} from '@relay/client';
+import { buildReplyDraft, DEFAULT_UNDO_SEND_MS, describeError, describeWhen } from '@relay/client';
 import { queryKeys, useClient } from '@relay/client/react';
 import type {
   AccountId,
@@ -17,13 +11,18 @@ import type {
 } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '../../data/hooks/services-context';
-import { showToast } from '../../state/toast-store';
+import { guardSession } from '../../session/session-guard';
+import { showFailure, showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { backToList, openThread } from './navigation';
 import { withoutAttachments } from '../compose/compose-start';
 import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
+import { returnCancelledSend } from './cancelled-send';
+import { queueSend } from './queue-send';
+
+const UNSENT_BEFORE_LOGOUT = 'Správu sa nepodarilo odoslať pred odhlásením';
 
 export interface ReplySendInput {
   readonly detail: ThreadDetail;
@@ -36,6 +35,7 @@ export interface ReplySendInput {
 export const useComposeCommands = (items: readonly ListItem[]) => {
   const client = useClient();
   const queryClient = useQueryClient();
+  const sameSession = guardSession(client);
   const undoMs = useAppContext().undoSendMs ?? DEFAULT_UNDO_SEND_MS;
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
@@ -47,8 +47,12 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       () => true,
       () => false,
     );
+    if (!sameSession()) {
+      showFailure(UNSENT_BEFORE_LOGOUT);
+      return;
+    }
     refresh();
-    showToast(
+    showFailure(
       `Odoslanie zlyhalo: ${describeError(error)}${kept ? '. Správa ostala v Konceptoch.' : ''}`,
     );
   };
@@ -117,33 +121,46 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     if (next?.kind !== 'thread') {
       backToList();
     }
-    const pending = sendQueue.enqueue(undoMs, async () => {
-      const sent = await deliver(client, content, draftId).then(() => true, fail(content, draftId));
-      if (sent !== true) {
-        return;
-      }
-      await client.applyThreadAction(threadId, { type: 'archive' }).catch(() => undefined);
-      refresh();
-    });
     const via = accounts.length > 1 ? ` z ${account.email}` : '';
-    showToast(`Odoslané${via}`, {
+    queueSend({
       undoMs,
-      undo: () => {
-        if (!pending.cancel()) {
-          return;
-        }
-        openThread(threadId);
-        setUi({
-          reply: { threadId, accountId: account.id, text, draftId, aiOpen: false, busy: false },
+      sameSession,
+      sending: `Odosiela sa${via}`,
+      sent: `Odoslané${via}`,
+      send: () => deliver(client, content, draftId),
+      afterSent: async () => {
+        await client.applyThreadAction(threadId, { type: 'archive' }).catch(() => undefined);
+        refresh();
+      },
+      onFailure: fail(content, draftId),
+      onUndo: () => {
+        returnCancelledSend(client, refresh, {
+          content,
+          draftId,
+          sameSession,
+          editorBusy: () => useUiStore.getState().reply !== null,
+          reopen: () => {
+            openThread(threadId);
+            setUi({
+              reply: { threadId, accountId: account.id, text, draftId, aiOpen: false, busy: false },
+            });
+          },
         });
       },
     });
   };
   const sendNew = (content: DraftContent, init: ComposeInit, scheduledAt: Date | null) => {
+    if (!sameSession()) {
+      showFailure(UNSENT_BEFORE_LOGOUT);
+      return;
+    }
     const name = content.to[0]?.name ?? content.to[0]?.email ?? '';
     if (scheduledAt !== null) {
       void deliver(client, content, init.draftId ?? null, scheduledAt)
         .then((result) => {
+          if (!sameSession()) {
+            return;
+          }
           refresh();
           showToast(`Odošle sa ${describeWhen(scheduledAt, new Date()).phrase}`, {
             undo: () => {
@@ -156,29 +173,37 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
         .catch(fail(content, init.draftId ?? null));
       return;
     }
-    const pending = sendQueue.enqueue(undoMs, () =>
-      deliver(client, content, init.draftId ?? null).then(
-        refresh,
-        fail(content, init.draftId ?? null),
-      ),
-    );
-    showToast(`Odoslané ${name}`.trim(), {
+    const draftId = init.draftId ?? null;
+    queueSend({
       undoMs,
-      undo: () => {
-        if (pending.cancel()) {
-          setUi({
-            overlay: composeOverlay({
-              ...init,
-              to: content.to,
-              cc: content.cc,
-              bcc: content.bcc,
-              forward: undefined,
-              subject: content.subject,
-              body: content.body,
-              accountId: content.accountId,
-            }),
-          });
-        }
+      sameSession,
+      sending: `Odosiela sa ${name}`.trim(),
+      sent: `Odoslané ${name}`.trim(),
+      send: () => deliver(client, content, draftId),
+      afterSent: refresh,
+      onFailure: fail(content, draftId),
+      onUndo: () => {
+        returnCancelledSend(client, refresh, {
+          content,
+          draftId,
+          sameSession,
+          editorBusy: () => useUiStore.getState().overlay?.kind === 'compose',
+          reopen: () => {
+            setUi({
+              overlay: composeOverlay({
+                ...init,
+                to: content.to,
+                cc: content.cc,
+                bcc: content.bcc,
+                forward: undefined,
+                subject: content.subject,
+                body: content.body,
+                attachments: content.attachments,
+                accountId: content.accountId,
+              }),
+            });
+          },
+        });
       },
     });
   };

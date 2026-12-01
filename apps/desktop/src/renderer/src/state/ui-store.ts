@@ -2,6 +2,7 @@ import type { AccountScope } from '@relay/client';
 import type {
   AccountId,
   Address,
+  DraftAttachment,
   MessageId,
   SettingsSection,
   TaskSystemProvider,
@@ -24,6 +25,7 @@ export interface ComposeInit {
   readonly bcc?: readonly Address[];
   readonly subject?: string;
   readonly body?: string;
+  readonly attachments?: readonly DraftAttachment[];
   readonly accountId?: AccountId;
   readonly inReplyToThreadId?: ThreadId;
   readonly inReplyToMessageId?: MessageId;
@@ -84,6 +86,7 @@ export interface UiState {
   readonly rightTab: RightTab;
   readonly widths: { readonly sidebar: number; readonly rightPanel: number };
   readonly overlay: OverlayState | null;
+  readonly composeExpanded: boolean;
   readonly reply: ReplyState | null;
   readonly expanded: Readonly<Record<string, boolean>>;
   readonly collapsed: Readonly<Record<string, boolean>>;
@@ -103,6 +106,7 @@ export const INITIAL_UI: UiState = {
   rightTab: 'contact',
   widths: { sidebar: 214, rightPanel: 300 },
   overlay: null,
+  composeExpanded: false,
   reply: null,
   expanded: {},
   collapsed: {},

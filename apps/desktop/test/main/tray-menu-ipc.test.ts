@@ -3,6 +3,7 @@ import type { MenuCommand } from '@relay/shared/ipc';
 import type { MenuItemConstructorOptions } from 'electron';
 import { describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
+import { buildAppMenuTemplate } from '../../src/main/native/app-menu-template';
 import { MenuCommandRequests } from '../../src/main/native/menu-command-requests';
 import { NotificationPause } from '../../src/main/native/notification-pause';
 import { RendererView } from '../../src/main/native/renderer-view';
@@ -10,6 +11,7 @@ import { createTrayActionHandler } from '../../src/main/native/tray-actions';
 import { TrayMenu } from '../../src/main/native/tray-menu';
 import { trayMenuFeaturesOf } from '../../src/main/native/tray-menu-features';
 import { buildTrayTemplate } from '../../src/main/native/tray-menu-template';
+import { createWindowCommand } from '../../src/main/native/window-command';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { InMemoryIpc } from './in-memory-ipc';
 import { accountOverview, reportedAccount } from './support/account-overviews';
@@ -54,11 +56,16 @@ const setup = () => {
   );
   const menu = new TrayMenu({ appName: 'Relay', clock: time, view, pause });
   const effects: string[] = [];
-  const dispatch = createTrayActionHandler({
-    showWindow: () => effects.push('show'),
+  const showWindow = () => effects.push('show');
+  const sendToWindow = createWindowCommand({
+    showWindow,
     requestCommand: (command) => {
       menuCommands.request(command);
     },
+  });
+  const dispatch = createTrayActionHandler({
+    showWindow,
+    sendToWindow,
     syncNow: () => effects.push('sync'),
     pause,
     checkForUpdates: () => effects.push('check'),
@@ -89,6 +96,7 @@ const setup = () => {
     template,
     effects,
     menuCommands,
+    sendToWindow,
     changes: () => changes,
   };
 };
@@ -229,6 +237,26 @@ describe('tray menu over IPC', () => {
       { command: 'open-about' },
     ]);
     expect(effects).toEqual(['show', 'show', 'show', 'show', 'show']);
+  });
+
+  it('shows the window and asks for a new message from the app menu like the tray does', async () => {
+    const { bridge, effects, sendToWindow } = setup();
+    const menu = buildAppMenuTemplate({
+      platform: 'darwin',
+      appName: 'Relay',
+      isDevelopment: false,
+      onCompose: () => {
+        sendToWindow({ command: 'compose' });
+      },
+      onCheckForUpdates: () => undefined,
+    });
+    press(find(menu, 'Nová správa'));
+    expect(effects).toEqual(['show']);
+    const received = await receiveCommands(bridge, () => {
+      press(find(menu, 'Nová správa'));
+    });
+    expect(received).toEqual([{ command: 'compose' }, { command: 'compose' }]);
+    expect(effects).toEqual(['show', 'show']);
   });
 
   it('runs the main process actions without bothering the renderer', async () => {

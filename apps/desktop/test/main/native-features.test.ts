@@ -5,6 +5,7 @@ import { EventHub } from '../../src/main/events/event-hub';
 import {
   buildAppMenuTemplate,
   CHECK_FOR_UPDATES_ID,
+  COMPOSE_ID,
 } from '../../src/main/native/app-menu-template';
 import { totalUnread } from '../../src/main/native/account-overview';
 import { AccountOverviewUpdater } from '../../src/main/native/account-overview-updater';
@@ -51,6 +52,7 @@ describe('buildAppMenuTemplate', () => {
       platform: 'darwin',
       appName: 'Relay',
       isDevelopment: false,
+      onCompose: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     const items = template.flatMap((item) => (Array.isArray(item.submenu) ? item.submenu : []));
@@ -63,6 +65,7 @@ describe('buildAppMenuTemplate', () => {
       platform: 'darwin',
       appName: 'Relay',
       isDevelopment: false,
+      onCompose: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     expect(template[0]?.label).toBe('Relay');
@@ -85,6 +88,7 @@ describe('buildAppMenuTemplate', () => {
       platform: 'linux',
       appName: 'Relay',
       isDevelopment: true,
+      onCompose: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     expect(roles(template, 'Súbor')).toEqual(['quit']);
@@ -106,11 +110,14 @@ describe('buildAppMenuTemplate', () => {
   };
 
   const menuWithCheck = (platform: NodeJS.Platform) => {
-    const calls = { count: 0 };
+    const calls = { count: 0, compose: 0 };
     const template = buildAppMenuTemplate({
       platform,
       appName: 'Relay',
       isDevelopment: false,
+      onCompose: () => {
+        calls.compose += 1;
+      },
       onCheckForUpdates: () => {
         calls.count += 1;
       },
@@ -136,13 +143,37 @@ describe('buildAppMenuTemplate', () => {
     const { template, calls } = menuWithCheck('linux');
     const items = submenuOf(template, 'Súbor');
     expect(items.map((item) => item.id ?? item.role ?? item.type)).toEqual([
+      COMPOSE_ID,
+      'separator',
       CHECK_FOR_UPDATES_ID,
       'separator',
       'quit',
     ]);
-    const check = items[0];
-    press(check);
+    press(items.find((item) => item.id === CHECK_FOR_UPDATES_ID));
     expect(calls.count).toBe(1);
+  });
+
+  it.each(['darwin', 'linux', 'win32'] as const)(
+    'starts the file menu with a new message on CmdOrCtrl+N on %s',
+    (platform) => {
+      const { template, calls } = menuWithCheck(platform);
+      const compose = submenuOf(template, 'Súbor')[0];
+      expect(compose).toMatchObject({
+        id: COMPOSE_ID,
+        label: 'Nová správa',
+        accelerator: 'CmdOrCtrl+N',
+      });
+      press(compose);
+      expect(calls).toEqual({ count: 0, compose: 1 });
+    },
+  );
+
+  it.each(['darwin', 'linux'] as const)('uses every shortcut only once on %s', (platform) => {
+    const { template } = menuWithCheck(platform);
+    const shortcuts = template
+      .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+      .flatMap((item) => (item.accelerator === undefined ? [] : [item.accelerator]));
+    expect(new Set(shortcuts).size).toBe(shortcuts.length);
   });
 });
 

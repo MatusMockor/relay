@@ -17,10 +17,16 @@ const isSelectable = (candidate: SrcsetCandidate): boolean =>
 export const selectableCandidates = (element: Element): number =>
   parseSrcset(element.getAttribute('srcset') ?? '').filter(isSelectable).length;
 
-const pictureHasSelectableSource = (picture: Element): boolean =>
-  [...picture.children].some(
-    (child) => child.localName === 'source' && selectableCandidates(child) > 0,
-  );
+const isSelectableSource = (element: Element): boolean =>
+  element.localName === 'source' && selectableCandidates(element) > 0;
+
+const pictureHasSelectableSource = (picture: Element): boolean => {
+  let child = picture.firstElementChild;
+  while (child !== null && !isSelectableSource(child)) {
+    child = child.nextElementSibling;
+  }
+  return child !== null;
+};
 
 export type SourceLookup = (image: Element) => boolean;
 

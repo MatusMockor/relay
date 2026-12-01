@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import { replyAllRecipients } from '../src/features/mail/reply-all-draft';
 import { openThreadBySubject, press, settle } from './features-support';
+import { openComposer } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const openCompose = async () => {
   renderApp();
   await screen.findByRole('listbox', { name: 'Konverzácie' });
-  press('c', {}, document.body);
-  return screen.getByRole('dialog', { name: 'Nová správa' });
+  return openComposer();
 };
 
 const chipsOf = (dialog: HTMLElement) =>
@@ -58,8 +58,7 @@ describe('compose recipients', () => {
       await session.boot();
     });
     await settle();
-    press('c', {}, document.body);
-    const dialog = screen.getByRole('dialog', { name: 'Nová správa' });
+    const dialog = openComposer();
 
     expect(within(dialog).getByRole('listbox', { name: 'Návrhy kontaktov' })).toBeDefined();
   });
@@ -88,8 +87,7 @@ describe('compose recipients', () => {
     const client = createDemoMailClient({ aiStepMs: 0 });
     renderApp({ demo: () => client });
     await screen.findByRole('listbox', { name: 'Konverzácie' });
-    press('c', {}, document.body);
-    const dialog = screen.getByRole('dialog', { name: 'Nová správa' });
+    const dialog = openComposer();
     expect(within(dialog).queryByRole('textbox', { name: 'Kópia' })).toBeNull();
 
     press('c', { ctrlKey: true, shiftKey: true }, dialog);

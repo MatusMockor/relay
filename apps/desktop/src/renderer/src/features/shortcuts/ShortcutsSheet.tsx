@@ -55,7 +55,7 @@ export const SHORTCUT_GROUPS: readonly (readonly [
   [
     'Písanie',
     [
-      ['Nová správa', ['C']],
+      ['Nová správa', [`${MOD}N`]],
       ['Odoslať', [`${MOD}↵`]],
       ['Naplánovať odoslanie', [`${MOD}⇧↵`]],
       ['Napísať alebo upraviť s AI', [`${MOD}J`]],

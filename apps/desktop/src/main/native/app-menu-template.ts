@@ -4,10 +4,21 @@ export interface AppMenuOptions {
   readonly platform: NodeJS.Platform;
   readonly appName: string;
   readonly isDevelopment: boolean;
+  readonly onCompose: () => void;
   readonly onCheckForUpdates: () => void;
 }
 
+export const COMPOSE_ID = 'compose';
 export const CHECK_FOR_UPDATES_ID = 'check-for-updates';
+
+const composeItem = (onCompose: () => void): MenuItemConstructorOptions => ({
+  id: COMPOSE_ID,
+  label: 'Nová správa',
+  accelerator: 'CmdOrCtrl+N',
+  click: () => {
+    onCompose();
+  },
+});
 
 const checkForUpdatesItem = (onCheck: () => void): MenuItemConstructorOptions => ({
   id: CHECK_FOR_UPDATES_ID,
@@ -89,7 +100,14 @@ export const buildAppMenuTemplate = (options: AppMenuOptions): MenuItemConstruct
   if (options.platform === 'darwin') {
     return [
       macAppMenu(options.appName, options.onCheckForUpdates),
-      { label: 'Súbor', submenu: [{ role: 'close', label: 'Zavrieť okno' }] },
+      {
+        label: 'Súbor',
+        submenu: [
+          composeItem(options.onCompose),
+          { type: 'separator' },
+          { role: 'close', label: 'Zavrieť okno' },
+        ],
+      },
       ...common,
     ];
   }
@@ -97,6 +115,8 @@ export const buildAppMenuTemplate = (options: AppMenuOptions): MenuItemConstruct
     {
       label: 'Súbor',
       submenu: [
+        composeItem(options.onCompose),
+        { type: 'separator' },
         checkForUpdatesItem(options.onCheckForUpdates),
         { type: 'separator' },
         { role: 'quit', label: 'Ukončiť' },

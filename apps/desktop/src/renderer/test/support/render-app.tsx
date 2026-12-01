@@ -81,6 +81,7 @@ export const renderApp = (
     readonly queryClient?: QueryClient;
     readonly now?: () => Date;
     readonly theme?: ThemeController;
+    readonly undoSendMs?: number;
   } = {},
 ): RenderedApp => {
   const platform =
@@ -93,7 +94,7 @@ export const renderApp = (
     <App
       platform={platform}
       session={session}
-      undoSendMs={40}
+      undoSendMs={options.undoSendMs ?? 40}
       now={options.now}
       createQueryClient={() => options.queryClient ?? testQueryClient()}
       {...(options.theme === undefined ? {} : { theme: options.theme })}
