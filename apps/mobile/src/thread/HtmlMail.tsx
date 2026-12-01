@@ -1,6 +1,7 @@
-import { buildMailDocument, MAIL_FRAME_SANDBOX, useFrameHeight } from '@relay/client/mail-html';
+import { MAIL_FRAME_SANDBOX, useFrameHeight } from '@relay/client/mail-html';
 import { Icon } from '@relay/ui';
 import { useMemo, useRef, useState } from 'react';
+import { buildMailPage } from './mail-page';
 import type { ReadyMail } from './prepare-mail';
 
 export interface HtmlMailProps {
@@ -8,12 +9,14 @@ export interface HtmlMailProps {
   readonly title: string;
 }
 
+const MIN_MAIL_ZOOM = 0.2;
+
 export function HtmlMail({ mail, title }: HtmlMailProps) {
   const [allowRemote, setAllowRemote] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
-  const { height, onLoad } = useFrameHeight(frame);
+  const { height, onLoad } = useFrameHeight(frame, MIN_MAIL_ZOOM);
   const page = useMemo(
-    () => (allowRemote ? buildMailDocument(mail.html, true) : mail.blockedPage),
+    () => (allowRemote ? buildMailPage(mail.html, true) : mail.blockedPage),
     [mail, allowRemote],
   );
   return (

@@ -1,4 +1,5 @@
-import { buildMailDocument, hasRemoteImages } from '@relay/client/mail-html';
+import { hasRemoteImages } from '@relay/client/mail-html';
+import { buildMailPage } from './mail-page';
 import { hasVisibleContent, type SafeMailHtml, safeMailHtml } from './safe-mail-html';
 
 export const MAX_HTML_LENGTH = 5_000_000;
@@ -20,7 +21,7 @@ const prepare = (rawHtml: string): PreparedMail => {
   return {
     status: 'ready',
     html,
-    blockedPage: buildMailDocument(html, false),
+    blockedPage: buildMailPage(html, false),
     remote: hasRemoteImages(html),
   };
 };

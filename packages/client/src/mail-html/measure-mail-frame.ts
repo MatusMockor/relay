@@ -13,8 +13,12 @@ const contentHeightOf = (frame: HTMLIFrameElement, document: Document): number =
   return height;
 };
 
-export const measureMailFrame = (frame: HTMLIFrameElement, document: Document): number => {
-  fitMailWidth(document);
+export const measureMailFrame = (
+  frame: HTMLIFrameElement,
+  document: Document,
+  minZoom?: number,
+): number => {
+  fitMailWidth(document, minZoom);
   const scrollbar = scrollbarOf(document);
   return Math.max(MIN_HEIGHT, contentHeightOf(frame, document) + scrollbar);
 };

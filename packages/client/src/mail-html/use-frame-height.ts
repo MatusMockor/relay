@@ -4,7 +4,7 @@ import { measureMailFrame } from './measure-mail-frame';
 
 const INITIAL_HEIGHT = 160;
 
-export function useFrameHeight(ref: RefObject<HTMLIFrameElement | null>) {
+export function useFrameHeight(ref: RefObject<HTMLIFrameElement | null>, minZoom?: number) {
   const [height, setHeight] = useState(INITIAL_HEIGHT);
   const observer = useRef<ResizeObserver | null>(null);
 
@@ -25,7 +25,7 @@ export function useFrameHeight(ref: RefObject<HTMLIFrameElement | null>) {
     }
     const settle = createFrameHeightSettler();
     const measure = () => {
-      setHeight(settle(frame.clientWidth, measureMailFrame(frame, document)));
+      setHeight(settle(frame.clientWidth, measureMailFrame(frame, document, minZoom)));
     };
     measure();
     if (typeof ResizeObserver === 'undefined') {
@@ -34,7 +34,7 @@ export function useFrameHeight(ref: RefObject<HTMLIFrameElement | null>) {
     observer.current = new ResizeObserver(measure);
     observer.current.observe(document.body);
     observer.current.observe(frame);
-  }, [ref]);
+  }, [ref, minZoom]);
 
   return { height, onLoad };
 }

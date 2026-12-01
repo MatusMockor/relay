@@ -1,4 +1,4 @@
-import { describeWhen, remindPresets } from '@relay/client';
+import { describeWhen, listTimeLabel, remindPresets } from '@relay/client';
 import type { ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -257,7 +257,8 @@ describe('mail actions', () => {
       const row = rowOf(thread);
       const sender = row.querySelector('.m-row-sender')?.textContent ?? '';
       const account = accounts.find(({ id }) => id === thread.accountId)?.displayName ?? '';
-      const context = `${subjectOf(thread)}, od ${sender}, účet ${account}`;
+      const time = listTimeLabel(thread.lastMessageAt, NOW);
+      const context = `${subjectOf(thread)}, od ${sender}, ${time}, účet ${account}`;
       const buttons = [...surfaceOf(row).querySelectorAll<HTMLElement>('button')];
       expect(buttons.slice(1).map((button) => button.getAttribute('aria-label'))).toEqual([
         `Hotovo: ${context}`,

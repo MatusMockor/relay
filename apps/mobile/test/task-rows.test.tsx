@@ -1,6 +1,6 @@
 import { describeError, listTimeLabel } from '@relay/client';
 import { buildDemoState, demoIds } from '@relay/client/demo';
-import type { TaskPriority } from '@relay/shared';
+import type { TaskPriority, ThreadId } from '@relay/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useMobileUi } from '../src/state/mobile-ui-store';
@@ -99,14 +99,44 @@ describe('task rows', () => {
       within(panel())
         .getAllByRole('button', { name: /^Dokončiť úlohy: \(bez predmetu\)/ })
         .map((button) => button.getAttribute('aria-label'));
+    const timeOf = (id: ThreadId) =>
+      listTimeLabel(state.threads.get(id)?.summary.lastMessageAt ?? '', NOW);
     expect(names()).toEqual([
-      'Dokončiť úlohy: (bez predmetu), od Mária Hollá, účet Freelance',
-      'Dokončiť úlohy: (bez predmetu), od Ondrej Bielik, účet Osobný',
+      `Dokončiť úlohy: (bez predmetu), od Mária Hollá, ${timeOf(second)}, účet Freelance`,
+      `Dokončiť úlohy: (bez predmetu), od Ondrej Bielik, ${timeOf(first)}, účet Osobný`,
     ]);
     tap('Účet: Všetky účty');
     tap(/^Freelance/);
     await waitFor(() => {
-      expect(names()).toEqual(['Dokončiť úlohy: (bez predmetu), od Mária Hollá']);
+      expect(names()).toEqual([
+        `Dokončiť úlohy: (bez predmetu), od Mária Hollá, ${timeOf(second)}`,
+      ]);
+    });
+  });
+
+  it('tells apart threads that differ only in their time', async () => {
+    const state = buildDemoState(NOW);
+    const ids = [demoIds.thread('os-chata'), demoIds.thread('fl-dph')];
+    const source = state.threads.get(demoIds.thread('os-chata'))?.summary;
+    expect(source?.subject).toBe('Chata v Terchovej tento víkend');
+    ids.forEach((id, index) => {
+      const record = state.threads.get(id);
+      if (record !== undefined && source !== undefined) {
+        const lastMessageAt = new Date(2026, 11, 1, 8 + index).toISOString();
+        record.summary = { ...source, id, lastMessageAt };
+      }
+    });
+    renderMobile({ now, client: taskClient({ now, state }).client });
+    openTasks();
+    const context = 'Dokončiť úlohy: Chata v Terchovej tento víkend, od Ondrej Bielik';
+    await waitFor(() => {
+      const names = within(panel())
+        .getAllByRole('button', { name: /^Dokončiť úlohy: Chata/ })
+        .map((button) => button.getAttribute('aria-label'));
+      expect(names.sort()).toEqual([
+        `${context}, 8:00, účet Osobný`,
+        `${context}, 9:00, účet Osobný`,
+      ]);
     });
   });
 
@@ -178,6 +208,9 @@ describe('task rows', () => {
       'prio-urgent',
       'prio-low',
     ]);
+    headings.forEach((heading) => {
+      expect(heading.querySelectorAll(':scope > :not([aria-hidden="true"])')).toHaveLength(1);
+    });
     titles.forEach((name) => {
       expect(within(panel()).getByRole('list', { name })).toBeDefined();
     });

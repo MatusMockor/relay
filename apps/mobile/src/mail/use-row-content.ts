@@ -27,8 +27,8 @@ const senderOf = (thread: ThreadSummary): string => {
 export const rowLabel = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null).join(', ');
 
-export const rowActionLabel = (action: string, { sender, spoken }: RowContent): string =>
-  rowLabel([`${action}: ${spoken.subject}`, `od ${sender}`, spoken.account]);
+export const rowActionLabel = (action: string, { sender, time, spoken }: RowContent): string =>
+  rowLabel([`${action}: ${spoken.subject}`, `od ${sender}`, time.spoken, spoken.account]);
 
 export const useRowContent = (thread: ThreadSummary): RowContent => {
   const { now } = useDependencies();

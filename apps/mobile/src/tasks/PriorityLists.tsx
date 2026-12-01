@@ -25,7 +25,7 @@ export function PriorityLists({ threads, renderItems }: PriorityListsProps) {
         >
           <PriorityIcon priority={priority} />
           <span>{label}</span>
-          <small>{items.length}</small>
+          <small aria-hidden="true">{items.length}</small>
         </h2>
         <ul role="list" aria-labelledby={titleId}>
           {renderItems(items)}

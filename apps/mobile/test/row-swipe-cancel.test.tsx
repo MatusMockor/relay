@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMobileUi } from '../src/state/mobile-ui-store';
+import { freezeEventClock } from './support/frozen-clock';
 import { expectRows } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { renderInbox } from './support/render-inbox';
@@ -49,7 +50,10 @@ const expectNoAction = async ({ row, items, calls }: Inbox): Promise<void> => {
 };
 
 describe('interrupted row swipe', () => {
-  beforeEach(stubRowWidth);
+  beforeEach(() => {
+    stubRowWidth();
+    freezeEventClock();
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();

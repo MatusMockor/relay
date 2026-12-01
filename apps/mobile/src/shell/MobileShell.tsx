@@ -4,6 +4,7 @@ import { ComposerScreen } from '../compose/ComposerScreen';
 import { UnsentMails } from '../compose/UnsentMails';
 import { MailScreen } from '../mail/MailScreen';
 import { useScopeFallback } from '../mail/use-account-scope';
+import { SearchScreen } from '../search/SearchScreen';
 import { type MobileTab, useMobileUi } from '../state/mobile-ui-store';
 import { TasksScreen } from '../tasks/TasksScreen';
 import { ThreadScreen } from '../thread/ThreadScreen';
@@ -25,11 +26,7 @@ const keepFocus = (event: MouseEvent): void => {
 const SCREENS: Readonly<Record<MobileTab, ReactNode>> = {
   mail: <MailScreen />,
   tasks: <TasksScreen />,
-  search: (
-    <header className="m-head">
-      <h1>Hľadať</h1>
-    </header>
-  ),
+  search: <SearchScreen />,
 };
 
 export function MobileShell() {

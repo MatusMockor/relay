@@ -10,29 +10,34 @@ const currentZoom = (body: HTMLElement): number => {
 const overflows = (root: HTMLElement): boolean =>
   root.clientWidth > 0 && root.scrollWidth - root.clientWidth > TOLERANCE_PX;
 
-const fittedZoom = (zoom: number, root: HTMLElement): number =>
-  Math.max(MIN_ZOOM, Math.floor(((zoom * root.clientWidth) / root.scrollWidth) * 1000) / 1000);
+const fittedZoom = (zoom: number, root: HTMLElement, minZoom: number): number =>
+  Math.max(minZoom, Math.floor(((zoom * root.clientWidth) / root.scrollWidth) * 1000) / 1000);
 
-const shrinkToFit = (root: HTMLElement, body: HTMLElement): void => {
+const shrinkInPasses = (root: HTMLElement, body: HTMLElement, minZoom: number): void => {
   for (let pass = 0; pass < MAX_PASSES && overflows(root); pass += 1) {
     const zoom = currentZoom(body);
-    if (zoom <= MIN_ZOOM) {
+    if (zoom <= minZoom) {
       return;
     }
-    body.style.setProperty('zoom', String(fittedZoom(zoom, root)));
+    body.style.setProperty('zoom', String(fittedZoom(zoom, root, minZoom)));
   }
-  if (overflows(root)) {
+};
+
+const shrinkToFit = (root: HTMLElement, body: HTMLElement): void => {
+  shrinkInPasses(root, body, MIN_ZOOM);
+  if (overflows(root) && currentZoom(body) > MIN_ZOOM) {
     body.style.setProperty('zoom', String(MIN_ZOOM));
   }
 };
 
-export const fitMailWidth = (document: Document): void => {
+export const fitMailWidth = (document: Document, minZoom = MIN_ZOOM): void => {
   const root = document.documentElement;
   const body = document.body;
   root.style.setProperty('overflow', 'hidden', 'important');
   body.style.setProperty('overflow', 'visible', 'important');
   body.style.removeProperty('zoom');
   shrinkToFit(root, body);
+  shrinkInPasses(root, body, minZoom);
   if (overflows(root)) {
     root.style.setProperty('overflow-x', 'auto', 'important');
   }

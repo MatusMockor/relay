@@ -162,6 +162,14 @@ Server a AI sú odložené **[zadanie]**. Poradie je **[návrh]**. Každý bod d
 
 1. **Server**: spustiť ho, bezpečne sprístupniť mimo domácej siete a prepnúť Mac na synchronizáciu.
 2. **Mobil so serverom**: presunúť `RemoteMailClient` do spoločného balíka, pridať iOS medzi typy zariadení (`DevicePlatform`), doplniť prihlásenie, uložiť tokeny do Keychainu, napojiť skutočnú poštu a rozhodnúť o offline režime.
+   Ukážkové dáta odpovedajú hneď, preto sa tieto situácie v prvej verzii neprejavia alebo ich nemožno overiť. Pri napojení skutočnej pošty treba vyriešiť:
+   - [ ] **Správy a Späť:** naraz sa zobrazuje len jedna správa, takže nová môže nahradiť staršiu aj s jej tlačidlom Späť. Treba určiť, ktorá má prednosť a ako sa správa Späť, keď medzitým iná akcia zlyhá.
+   - [ ] **Súbežné obnovovanie:** `markRead` môže zrušiť práve bežiace obnovenie vlákna, pri pomalej požiadavke sa v zozname môže znovu objaviť už vybavený riadok a po presune sa vlákno môže omylom zobraziť ako neexistujúce.
+   - [ ] **Účty, splity a stránkovanie:** ošetriť odstránenie účtu alebo splitu počas načítavania, zabrániť dvojitému načítaniu tej istej stránky a umožniť zopakovať načítanie účtov a splitov, keď zlyhá.
+   - [ ] **Časový limit požiadaviek:** požiadavka, ktorá sa nikdy neskončí, nesmie blokovať aplikáciu. Napríklad dokončenie úlohy čaká na staršiu akciu s tým istým vláknom. Ak sa tá neskončí, riadok zostane skrytý až do reštartu aplikácie.
+   - [ ] **Skutočné newslettery:** overiť interaktívne maily, náhľadové obrázky videí, maily s obrázkami len v SVG a HTML, ktoré sa ani po opakovanom čistení neustáli. Bezpečné čistenie môže časť obsahu odstrániť, nechať obrázky zablokované bez otázky na súhlas alebo namiesto formátovaného mailu zobraziť obyčajný text. Veľmi široké maily sa zmenšia tak, že majú veľmi malý text. Treba rozhodnúť, ako ho bude možné zväčšiť.
+   - [ ] **Príprava mailu:** čistiť a pripravovať HTML mimo hlavného vlákna a s časovým limitom, aby veľký mail nezasekol aplikáciu.
+   - [ ] **Účty pred odoslaním:** pred každým odoslaním sa znovu načítajú účty, aby sa overilo, že účet odosielateľa stále existuje. Na serveri je to požiadavka navyše pri každom maile. Treba rozhodnúť, či ju ponechať, alebo nechať overenie na server.
 3. **Upozornenia**: posielať ich zo servera s akciami Hotovo, Pripomenúť a Odpovedať. Vyžaduje platený Apple Developer účet.
 4. **AI na serveri**: zhrnutie vlákna len po kliknutí, nikdy automaticky. Claude Code ani Codex CLI v mobile nebežia.
 5. **Ďalšie možnosti**: Android (vrátane vývojových nástrojov a typu zariadenia), kalendár, koncepty, prílohy, úprava úloh, ďalšie témy a App Store.

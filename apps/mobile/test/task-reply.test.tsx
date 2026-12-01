@@ -1,4 +1,4 @@
-import { within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advance, field, openReply, send, UNDO_MS, write } from './support/composer';
 import { tap } from './support/mail-list';
@@ -74,7 +74,7 @@ describe('completion and a reply to the same thread', () => {
     tap('Zahodiť');
     vi.useRealTimers();
     await within(layer()).findByRole('button', { name: 'Hotovo' });
-    pointerClick(within(layer()).getByRole('button', { name: 'Hotovo' }));
+    fireEvent.click(within(layer()).getByRole('button', { name: 'Hotovo' }));
     expect(queryLayer()).toBeNull();
     await expectFinished(queryClient, ['markRead', 'done']);
     expect(await stored()).toMatchObject({ id: thread.id, state: 'done', markedDone: true });

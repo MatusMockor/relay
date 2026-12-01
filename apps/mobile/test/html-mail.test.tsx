@@ -73,6 +73,19 @@ describe('HTML mail', () => {
     expect(within(layer()).getByText(NOTICE)).toBeDefined();
   });
 
+  it('keeps iOS from enlarging the text, before and after consent', async () => {
+    const htmlBody = '<style>html{color:red}</style><p>Ahoj</p><img src="https://relay.sk/a.png">';
+    await renderThread(NEWSLETTER, { wrap: withBody(() => ({ htmlBody })) });
+    const headRules = () =>
+      [...frameDocument().head.querySelectorAll('style')].map(({ textContent }) => textContent);
+    const rule = 'html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}';
+    expect(headRules()).toContain(rule);
+    expect(sources()).not.toContain('https://relay.sk/a.png');
+    tap('Zobraziť obrázky');
+    expect(sources()).toEqual(['https://relay.sk/a.png']);
+    expect(headRules()).toContain(rule);
+  });
+
   it('asks again for every message', async () => {
     const htmlBody = '<p>Ahoj</p><img src="https://relay.sk/a.png">';
     const { detail } = await renderThread(demoIds.thread('c-mr412'), {
