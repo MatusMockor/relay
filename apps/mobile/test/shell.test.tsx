@@ -8,7 +8,7 @@ import { MemoryPlatform } from './support/memory-platform';
 import { renderMobile, testDependencies } from './support/render-mobile';
 
 const TABS = ['Pošta', 'Úlohy', 'Hľadať'];
-const HEADINGS = ['Doručená pošta', 'Úlohy', 'Hľadať'];
+const HEADINGS = ['Doručená pošta', 'Moje úlohy', 'Hľadať'];
 
 describe('mobile shell', () => {
   it('shows three tabs and the demo label', () => {

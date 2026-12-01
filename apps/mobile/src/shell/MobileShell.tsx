@@ -1,10 +1,11 @@
 import { useRealtimeSync } from '@relay/client/react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ComposerScreen } from '../compose/ComposerScreen';
 import { UnsentMails } from '../compose/UnsentMails';
 import { MailScreen } from '../mail/MailScreen';
 import { useScopeFallback } from '../mail/use-account-scope';
-import { useMobileUi } from '../state/mobile-ui-store';
+import { type MobileTab, useMobileUi } from '../state/mobile-ui-store';
+import { TasksScreen } from '../tasks/TasksScreen';
 import { ThreadScreen } from '../thread/ThreadScreen';
 import { DemoBadge } from './DemoBadge';
 import { useModalSurface } from './modal-surfaces';
@@ -21,6 +22,16 @@ const keepFocus = (event: MouseEvent): void => {
   event.preventDefault();
 };
 
+const SCREENS: Readonly<Record<MobileTab, ReactNode>> = {
+  mail: <MailScreen />,
+  tasks: <TasksScreen />,
+  search: (
+    <header className="m-head">
+      <h1>Hľadať</h1>
+    </header>
+  ),
+};
+
 export function MobileShell() {
   useRealtimeSync();
   useScopeFallback();
@@ -35,15 +46,9 @@ export function MobileShell() {
         <DemoBadge />
         <UnsentMails />
         <main className="m-screens">
-          {MOBILE_TABS.map(({ key, label }) => (
+          {MOBILE_TABS.map(({ key }) => (
             <TabPanel key={key} tab={key} active={key === selected}>
-              {key === 'mail' ? (
-                <MailScreen />
-              ) : (
-                <header className="m-head">
-                  <h1>{label}</h1>
-                </header>
-              )}
+              {SCREENS[key]}
             </TabPanel>
           ))}
         </main>

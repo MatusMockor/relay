@@ -16,6 +16,7 @@ import {
   moveBy,
   press,
   release,
+  rowAction,
   rowOf,
   stubRowWidth,
   surfaceOf,
@@ -250,12 +251,17 @@ describe('mail actions', () => {
     renderMobile({ client, now });
     await expectRows(items);
     expect(items.some(({ jiraKey }) => jiraKey !== null)).toBe(true);
+    const accounts = await base.listAccounts();
+    expect(accounts.length).toBeGreaterThan(1);
     items.forEach((thread) => {
       const row = rowOf(thread);
+      const sender = row.querySelector('.m-row-sender')?.textContent ?? '';
+      const account = accounts.find(({ id }) => id === thread.accountId)?.displayName ?? '';
+      const context = `${subjectOf(thread)}, od ${sender}, účet ${account}`;
       const buttons = [...surfaceOf(row).querySelectorAll<HTMLElement>('button')];
       expect(buttons.slice(1).map((button) => button.getAttribute('aria-label'))).toEqual([
-        `Hotovo: ${subjectOf(thread)}`,
-        `Pripomenúť: ${subjectOf(thread)}`,
+        `Hotovo: ${context}`,
+        `Pripomenúť: ${context}`,
       ]);
       buttons.slice(1).forEach((button) => {
         expect(button.parentElement).toBe(row.parentElement);
@@ -264,10 +270,8 @@ describe('mail actions', () => {
     });
 
     const [first, second] = items;
-    const name = (label: string, thread: ThreadSummary | undefined) =>
-      `${label}: ${thread === undefined ? '' : subjectOf(thread)}`;
-    const button = screen.getByRole('button', { name: name('Pripomenúť', second) });
-    const other = screen.getByRole('button', { name: name('Hotovo', first) });
+    const button = rowAction('Pripomenúť', rowOf(second));
+    const other = rowAction('Hotovo', rowOf(first));
     act(() => {
       other.focus();
     });

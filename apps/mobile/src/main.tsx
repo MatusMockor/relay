@@ -5,6 +5,7 @@ import './styles/swipe.css';
 import './styles/thread.css';
 import './styles/compose.css';
 import './styles/recipients.css';
+import './styles/tasks.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

@@ -2,7 +2,7 @@ import { describeError, describeWhen } from '@relay/client';
 import { useThreadAction } from '@relay/client/react';
 import type { ThreadAction, ThreadId, ThreadSummary } from '@relay/shared';
 import { useDependencies } from '../../composition/dependencies-context';
-import { showToast } from '../../state/toast-store';
+import { showToast, showToastLater } from '../../state/toast-store';
 import { startActionRun } from './action-runs';
 import { type MailActionType, undoActionOf } from './undo-action';
 
@@ -22,18 +22,22 @@ export const useMailActions = (): MailActions => {
   const { client, now } = useDependencies();
   const { mutateAsync } = useThreadAction();
 
-  const send = async (threadId: ThreadId, action: ThreadAction): Promise<boolean> => {
+  const send = async (
+    threadId: ThreadId,
+    action: ThreadAction,
+    showError: (message: string) => void = showToast,
+  ): Promise<boolean> => {
     try {
       await mutateAsync({ threadId, action });
       return true;
     } catch (error) {
-      showToast(describeError(error));
+      showError(describeError(error));
       return false;
     }
   };
 
   const restoreUnread = async ({ id }: ThreadSummary): Promise<void> => {
-    await send(id, { type: 'markUnread' });
+    await send(id, { type: 'markUnread' }, showToastLater);
   };
 
   const apply = (before: ThreadSummary, action: MailAction, message: string): void => {
@@ -44,6 +48,7 @@ export const useMailActions = (): MailActions => {
     const currentUndo = () => undoActionOf(before, action.type, now());
     const undoable = currentUndo() !== null;
     const applied = send(before.id, action).finally(run.allowRepeat);
+    run.track(applied);
     if (!undoable) {
       showToast(message);
       return;
@@ -64,7 +69,14 @@ export const useMailActions = (): MailActions => {
       }
       await restoreUnread(before);
     };
-    showToast(message, { action: { label: UNDO_LABEL, run: () => void revert() } });
+    showToast(message, {
+      action: {
+        label: UNDO_LABEL,
+        run: () => {
+          run.track(revert());
+        },
+      },
+    });
   };
 
   return {

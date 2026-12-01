@@ -5,8 +5,9 @@ import { AppProviders } from '../src/composition/AppProviders';
 import { SwipeRow } from '../src/mail/SwipeRow';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient } from './support/action-client';
+import { freezeEventClock, freezeTapClock } from './support/frozen-clock';
 import { hold } from './support/list-clients';
-import { expectRows, subjectOf, tap } from './support/mail-list';
+import { expectRows, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { renderInbox } from './support/render-inbox';
 import { testDependencies, testQueryClient } from './support/render-mobile';
@@ -19,6 +20,7 @@ import {
   press,
   release,
   releaseBy,
+  rowAction,
   rowOf,
   secondFinger,
   stubRowWidth,
@@ -36,7 +38,10 @@ const tapRow = (row: HTMLElement): void => {
 };
 
 describe('row swipe', () => {
-  beforeEach(stubRowWidth);
+  beforeEach(() => {
+    stubRowWidth();
+    freezeEventClock();
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -192,13 +197,14 @@ describe('row swipe', () => {
     swipe(row, 60);
     fireEvent.click(row);
     expect(opened()).toBe(first.id);
+    freezeTapClock();
     act(() => {
       useMobileUi.getState().closeThread();
     });
     pointerClick(row);
     expect(opened()).toBeNull();
     swipe(row, 60);
-    fireEvent.click(screen.getByRole('button', { name: `Hotovo: ${subjectOf(first)}` }));
+    fireEvent.click(rowAction('Hotovo', row));
     await expectFinished(queryClient, ['markRead', 'done']);
   });
 
@@ -233,8 +239,10 @@ describe('row swipe', () => {
       </AppProviders>,
     );
     expect(document.querySelector('.m-row-subject')?.textContent).toBe('(bez predmetu)');
-    expect(screen.getByRole('button', { name: 'Hotovo: (bez predmetu)' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Pripomenúť: (bez predmetu)' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Hotovo: \(bez predmetu\), od / })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: /^Pripomenúť: \(bez predmetu\), od / }),
+    ).toBeDefined();
   });
 
   it('keeps a committed row in place until it leaves the list', async () => {
@@ -245,7 +253,9 @@ describe('row swipe', () => {
       looks.push(row.isConnected ? swipeLook(row) : 'removed');
     });
     observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+    vi.useFakeTimers();
     swipe(row, 200);
+    vi.useRealTimers();
     expect(swipeLook(row)).toEqual({ x: '200px', side: 'done', armed: true });
     await expectRows(items.slice(1));
     observer.disconnect();

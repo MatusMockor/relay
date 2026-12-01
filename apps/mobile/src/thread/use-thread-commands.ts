@@ -3,7 +3,9 @@ import type { MailAccount, ThreadDetail, ThreadId, ThreadSummary } from '@relay/
 import { type Mutation, useQueryClient } from '@tanstack/react-query';
 import { replySession } from '../compose/composer-session';
 import { useMailActions } from '../mail/actions/use-mail-actions';
-import { useMobileUi } from '../state/mobile-ui-store';
+import { isCompletionBusy } from '../state/completion-store';
+import { type MobileTab, useMobileUi } from '../state/mobile-ui-store';
+import { useCompleteThread } from '../tasks/use-complete-thread';
 import { type ThreadActionId, threadActions } from './thread-actions';
 
 export interface ThreadCommands {
@@ -22,12 +24,17 @@ const marksRead =
 
 export const useThreadCommands = (
   threadId: ThreadId,
+  origin: MobileTab,
   ownEmails: ReadonlySet<string>,
 ): ThreadCommands => {
   const queryClient = useQueryClient();
   const mail = useMailActions();
+  const completeThread = useCompleteThread();
 
   const detailFor = (action: ThreadActionId): ThreadDetail | null => {
+    if (isCompletionBusy(threadId)) {
+      return null;
+    }
     const { opened } = useMobileUi.getState();
     const detail = queryClient.getQueryData<ThreadDetail>(queryKeys.thread(threadId));
     if (opened?.threadId !== threadId || detail === undefined) {
@@ -57,7 +64,7 @@ export const useThreadCommands = (
 
   return {
     done: () => {
-      finish('done', mail.done);
+      finish('done', origin === 'tasks' ? completeThread : mail.done);
     },
     returnToInbox: () => {
       finish('return', mail.returnToInbox);

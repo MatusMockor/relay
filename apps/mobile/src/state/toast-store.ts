@@ -19,6 +19,8 @@ export interface ToastEntry {
 const DEFAULT_DURATION_MS = 5_000;
 
 let sequence = 0;
+let later: readonly string[] = [];
+let shownLaterId: number | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export const useToastStore = create<{ readonly toast: ToastEntry | null }>(() => ({
@@ -30,6 +32,23 @@ const closeToast = (): void => {
   useToastStore.setState({ toast: null });
 };
 
+const showNextLater = (): void => {
+  const [message] = later;
+  if (message === undefined) {
+    return;
+  }
+  showToast(message);
+  shownLaterId = sequence;
+};
+
+const expireToast = (): void => {
+  if (useToastStore.getState().toast?.id === shownLaterId) {
+    later = later.slice(1);
+  }
+  closeToast();
+  showNextLater();
+};
+
 export const showToast = (
   message: string,
   { action, durationMs = DEFAULT_DURATION_MS }: ToastOptions = {},
@@ -37,7 +56,16 @@ export const showToast = (
   clearTimeout(timer);
   sequence += 1;
   useToastStore.setState({ toast: { id: sequence, message, action: action ?? null } });
-  timer = setTimeout(closeToast, durationMs);
+  timer = setTimeout(expireToast, durationMs);
+};
+
+export const showToastLater = (message: string): void => {
+  const { toast } = useToastStore.getState();
+  later = [...later, message];
+  if (toast !== null && (toast.action !== null || toast.id === shownLaterId)) {
+    return;
+  }
+  showNextLater();
 };
 
 export const runToastAction = (id: number): void => {
@@ -47,6 +75,14 @@ export const runToastAction = (id: number): void => {
   }
   closeToast();
   toast.action.run();
+  if (useToastStore.getState().toast !== null) {
+    return;
+  }
+  showNextLater();
 };
 
-export const resetToasts = closeToast;
+export const resetToasts = (): void => {
+  later = [];
+  shownLaterId = null;
+  closeToast();
+};

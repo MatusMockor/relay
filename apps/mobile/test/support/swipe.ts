@@ -83,6 +83,14 @@ export const surfaceOf = (row: HTMLElement): HTMLElement => {
   return surface ?? document.body;
 };
 
+export const rowAction = (label: string, row: HTMLElement): HTMLElement => {
+  const button = surfaceOf(row).querySelector<HTMLElement>(
+    `.m-row-action[aria-label^="${label}: "]`,
+  );
+  expect(button).toBeInstanceOf(HTMLButtonElement);
+  return button ?? document.body;
+};
+
 export const swipeLook = (row: HTMLElement) => {
   const { dataset, style } = surfaceOf(row);
   return {

@@ -2,8 +2,9 @@ import { queryKeys } from '@relay/client/react';
 import type { ThreadAction, ThreadDetail } from '@relay/shared';
 import { MailClientError } from '@relay/client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionClient } from './support/action-client';
+import { advanceTapClock, freezeTapClock } from './support/frozen-clock';
 import { hold } from './support/list-clients';
 import { expectRows, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
@@ -17,6 +18,10 @@ const toastText = (): string | undefined =>
   document.querySelector('.m-toast span')?.textContent ?? undefined;
 
 describe('thread actions on the screen', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('acts once on a double tap', async () => {
     const { thread } = await inboxThread(false);
     const { queryClient, types } = await renderThread(thread.id);
@@ -51,18 +56,22 @@ describe('thread actions on the screen', () => {
   it('keeps the second tap away from the screen below, but not from Späť', async () => {
     const { thread } = await inboxThread(false);
     const { queryClient } = await renderThread(thread.id);
+    freezeTapClock();
     tap('Hotovo');
     const tasks = screen.getByRole('tab', { name: 'Úlohy' });
+    advanceTapClock(349);
     fireEvent.click(tasks, { detail: 1 });
     expect(tasks.getAttribute('aria-selected')).toBe('false');
     tap('Späť');
     await expectFinished(queryClient, ['done', 'undone']);
     fireEvent.click(tasks, { detail: 0 });
     expect(tasks.getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => {
-      fireEvent.click(screen.getByRole('tab', { name: 'Pošta' }), { detail: 1 });
-      expect(tasks.getAttribute('aria-selected')).toBe('false');
-    });
+    const mail = screen.getByRole('tab', { name: 'Pošta' });
+    fireEvent.click(mail, { detail: 1 });
+    expect(tasks.getAttribute('aria-selected')).toBe('true');
+    advanceTapClock(1);
+    fireEvent.click(mail, { detail: 1 });
+    expect(tasks.getAttribute('aria-selected')).toBe('false');
   });
 
   it('follows the thread when it changes or leaves its list', async () => {

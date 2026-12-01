@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionClient } from './support/action-client';
 import {
   editor,
@@ -15,6 +15,7 @@ import {
   send,
   write,
 } from './support/composer';
+import { freezeTapClock } from './support/frozen-clock';
 import { tap } from './support/mail-list';
 import { findInbox, layer, queryLayer } from './support/thread-screen';
 
@@ -24,6 +25,10 @@ const anyThread = async () =>
   (await findInbox(actionClient(), ({ thread }) => !thread.unread)).thread.id;
 
 describe('focus in the composer', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('starts new mail in Komu and returns to the compose button', async () => {
     await renderCompose();
     openNewMail();
@@ -110,6 +115,7 @@ describe('focus in the composer', () => {
   it('keeps a second tap away from the list after sending', async () => {
     await renderCompose();
     fillNewMail();
+    freezeTapClock();
     send();
     tap(/^Účet: /);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -120,6 +126,7 @@ describe('focus in the composer', () => {
   it('keeps a second tap away from the thread below', async () => {
     await renderReply(await anyThread());
     openReply();
+    freezeTapClock();
     tap('Zavrieť');
     expect(queryEditor()).toBeNull();
     tap('Späť na Doručenú poštu');

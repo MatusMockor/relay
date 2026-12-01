@@ -29,18 +29,20 @@ export const listClient = (
   };
 };
 
+const isMailList = ({ view }: ThreadListParams): boolean => view !== 'tasks';
+
 export const pagedBy =
-  (limit: number) =>
+  (limit: number, pages: (params: ThreadListParams) => boolean = isMailList) =>
   (list: ListThreads): ListThreads =>
   (params) =>
-    list({ ...params, limit });
+    list(pages(params) ? { ...params, limit } : params);
 
 export interface Gate {
   open: boolean;
 }
 
 export const failingUntil =
-  (gate: Gate, message: string, fails: (params: ThreadListParams) => boolean = () => true) =>
+  (gate: Gate, message: string, fails: (params: ThreadListParams) => boolean = isMailList) =>
   (list: ListThreads): ListThreads =>
   (params) =>
     !gate.open && fails(params) ? Promise.reject(new Error(message)) : list(params);

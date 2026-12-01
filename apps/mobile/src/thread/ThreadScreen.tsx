@@ -59,7 +59,7 @@ export function ThreadScreen({ threadId, origin }: OpenedThread) {
           }
         />
       ) : (
-        <ThreadContent detail={detail} heading={heading} />
+        <ThreadContent detail={detail} origin={origin} heading={heading} />
       )}
       <EdgeBack layer={layer} onBack={closeThread} />
     </div>

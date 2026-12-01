@@ -1,5 +1,5 @@
 import type { MailClient } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
+import { createDemoMailClient, type DemoState } from '@relay/client/demo';
 import type { ThreadAction, ThreadId } from '@relay/shared';
 
 export interface RecordedAction {
@@ -16,14 +16,16 @@ export interface ActionClient {
 
 export interface ActionClientOptions {
   readonly now?: () => Date;
+  readonly state?: DemoState;
   readonly intercept?: (action: ThreadAction) => Promise<void>;
 }
 
 export const actionClient = ({
   now = () => new Date(),
+  state,
   intercept = () => Promise.resolve(),
 }: ActionClientOptions = {}): ActionClient => {
-  const base = createDemoMailClient({ now });
+  const base = createDemoMailClient({ now, state });
   const calls: RecordedAction[] = [];
   return {
     base,
