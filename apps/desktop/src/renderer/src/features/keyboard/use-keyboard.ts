@@ -1,5 +1,4 @@
 import { splitsInScope } from '@relay/client';
-import { composeOverlay } from '../../state/compose-overlay';
 import { queryKeys, useSplits } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { hasOpenLayer } from '@relay/ui';
@@ -218,9 +217,6 @@ export const useKeyboard = (): void => {
       '/': openSearchPalette,
       '?': () => {
         setUi({ overlay: { kind: 'shortcuts' } });
-      },
-      c: () => {
-        setUi({ overlay: composeOverlay({}) });
       },
       '#': () => {
         actions.thread.trash(current);

@@ -6,7 +6,7 @@ import { SectionHeader } from '../SectionHeader';
 
 const ROWS: readonly (readonly [string, readonly string[]])[] = [
   ['Príkazy a hľadanie konverzácií', [`${MOD}K`]],
-  ['Napísať novú správu', ['C']],
+  ['Napísať novú správu', [`${MOD}N`]],
   ['Spýtať sa AI v pravom paneli', ['A']],
   ['Hotovo / Pripomenúť / Odpovedať', ['E', 'H', 'R']],
   ['Prepnúť účet', [`${MOD}1`, '…', `${MOD}9`]],

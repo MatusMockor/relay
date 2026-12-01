@@ -1,10 +1,11 @@
 import type { MenuCommand } from '@relay/shared/ipc';
 import type { NotificationPause } from './notification-pause';
 import type { TrayAction } from './tray-menu-items';
+import type { SendToWindow } from './window-command';
 
 export interface TrayActionDeps {
   readonly showWindow: () => void;
-  readonly requestCommand: (command: MenuCommand) => void;
+  readonly sendToWindow: SendToWindow;
   readonly syncNow: () => void;
   readonly pause: Pick<NotificationPause, 'pause' | 'resume'>;
   readonly checkForUpdates: () => void;
@@ -32,8 +33,7 @@ export const createTrayActionHandler =
   (action: TrayAction): void => {
     const command = rendererCommandOf(action);
     if (command !== null) {
-      deps.showWindow();
-      deps.requestCommand(command);
+      deps.sendToWindow(command);
       return;
     }
     if (action.type === 'show-window') {

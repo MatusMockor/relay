@@ -84,6 +84,7 @@ export interface UiState {
   readonly rightTab: RightTab;
   readonly widths: { readonly sidebar: number; readonly rightPanel: number };
   readonly overlay: OverlayState | null;
+  readonly composeExpanded: boolean;
   readonly reply: ReplyState | null;
   readonly expanded: Readonly<Record<string, boolean>>;
   readonly collapsed: Readonly<Record<string, boolean>>;
@@ -103,6 +104,7 @@ export const INITIAL_UI: UiState = {
   rightTab: 'contact',
   widths: { sidebar: 214, rightPanel: 300 },
   overlay: null,
+  composeExpanded: false,
   reply: null,
   expanded: {},
   collapsed: {},

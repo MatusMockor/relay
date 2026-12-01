@@ -1,6 +1,7 @@
 import type { MailAccount } from '@relay/shared';
 import { AccountSquare, Icon, IconButton, Kbd } from '@relay/ui';
 import { accountLike } from '../mail/use-accounts-model';
+import { ComposeSizeToggle } from './ComposeSizeToggle';
 
 export interface ComposeHeaderProps {
   readonly title: string;
@@ -18,6 +19,7 @@ export function ComposeHeader({ title, account, onClose, onPickAccount }: Compos
         <span className="nm-hint">
           <Kbd keys={['Esc']} /> uloží do Konceptov
         </span>
+        <ComposeSizeToggle />
         <IconButton label="Zavrieť a uložiť" onClick={onClose}>
           <Icon name="x" />
         </IconButton>

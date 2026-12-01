@@ -1,0 +1,84 @@
+.nm {
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+.nm > *,
+.nm > .nm-drop > * {
+  flex: none;
+}
+.nm > .nm-drop > .cmp-b {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 0 1 auto;
+  min-height: 88px;
+}
+.nm > .nm-drop > .cmp-b::before {
+  content: '';
+  grid-area: 1 / 1;
+  height: 230px;
+  pointer-events: none;
+}
+.nm textarea {
+  grid-area: 1 / 1;
+}
+.app.composing .ov.mid:has(> .nm.full) {
+  align-items: stretch;
+  padding-block: 16px;
+}
+.app.composing .ov.mid:has(> .nm.full),
+.app.composing .nm.full .ov.mid {
+  padding-left: 16px;
+}
+.mac-inset:not(.fullscreen) .app.composing .ov.mid:has(> .nm.full) {
+  padding-top: 40px;
+}
+.nm.full {
+  --nm-gutter: max(20px, calc((100% - 760px) / 2));
+  width: 100%;
+  max-height: none;
+  overflow-y: auto;
+}
+.nm.full .nm-h,
+.nm.full .cmp-f {
+  position: sticky;
+  z-index: 2;
+  background: var(--panel);
+}
+.nm.full .nm-h {
+  top: 0;
+}
+.nm.full .cmp-f {
+  bottom: 0;
+}
+.nm.full .nm-f {
+  margin-inline: var(--nm-gutter);
+}
+.nm.full > .nm-drop > .cmp-b {
+  flex: 1 1 0;
+  padding-inline: 0;
+}
+.nm.full > .nm-drop > .cmp-b::before {
+  display: none;
+}
+.nm.full textarea {
+  max-height: none;
+  padding-inline: var(--nm-gutter);
+  field-sizing: fixed;
+}
+.nm.full .att-chips {
+  max-height: 78px;
+  margin-inline: var(--nm-gutter);
+  overflow-y: auto;
+}
+.nm.full .cmp-ai {
+  margin-inline: calc(var(--nm-gutter) - 6px);
+}
+.nm.full .cmp-f {
+  flex-wrap: wrap;
+  padding-inline: calc(var(--nm-gutter) - 6px);
+}
+.app.composing:has(.nm.full) .toasts {
+  left: calc((100% - var(--side-w, 0px)) / 2);
+  bottom: 100px;
+}

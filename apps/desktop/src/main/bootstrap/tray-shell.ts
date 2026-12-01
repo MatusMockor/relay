@@ -1,5 +1,4 @@
 import type { Logger } from '@relay/engine';
-import type { MenuCommand } from '@relay/shared/ipc';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import { app } from 'electron';
 import type { LocalRuntime } from '../composition/local-runtime';
@@ -15,6 +14,7 @@ import { createTrayActionHandler } from '../native/tray-actions';
 import { TrayMenu } from '../native/tray-menu';
 import { trayMenuFeaturesOf } from '../native/tray-menu-features';
 import { buildTrayTemplate } from '../native/tray-menu-template';
+import type { SendToWindow } from '../native/window-command';
 import { systemTimers } from '../platform/timers';
 
 const MENU_REFRESH_MS = 60_000;
@@ -24,7 +24,7 @@ export interface TrayShellDeps {
   readonly rendererView: RendererView;
   readonly pause: NotificationPause;
   readonly showWindow: () => void;
-  readonly requestCommand: (command: MenuCommand) => void;
+  readonly sendToWindow: SendToWindow;
   readonly checkForUpdates: () => void;
   readonly logger: Logger;
 }
@@ -53,7 +53,7 @@ export const startTrayShell = (deps: TrayShellDeps): TrayShell => {
     icons: new ElectronDotIcons(),
     dispatch: createTrayActionHandler({
       showWindow: deps.showWindow,
-      requestCommand: deps.requestCommand,
+      sendToWindow: deps.sendToWindow,
       syncNow: () => {
         runtime.sync.syncNow().catch((error: unknown) => {
           logger.warn('Manual sync from the tray failed', { error });

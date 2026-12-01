@@ -4,13 +4,13 @@ import type { AiRunRequest } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoClient, gate, heldAi, press, settle } from './features-support';
+import { openComposer } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const openCompose = async (client: MailClient) => {
   renderApp({ demo: () => client });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
-  press('c', {}, document.body);
-  return screen.getByRole('dialog', { name: 'Nová správa' });
+  return openComposer();
 };
 
 const field = (dialog: HTMLElement, name: string) => within(dialog).getByRole('textbox', { name });
