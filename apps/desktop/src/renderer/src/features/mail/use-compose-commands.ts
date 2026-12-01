@@ -11,6 +11,7 @@ import type {
 } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '../../data/hooks/services-context';
+import { guardSession } from '../../session/session-guard';
 import { showFailure, showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
@@ -20,6 +21,8 @@ import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
 import { returnCancelledSend } from './cancelled-send';
 import { queueSend } from './queue-send';
+
+const UNSENT_BEFORE_LOGOUT = 'Správu sa nepodarilo odoslať pred odhlásením';
 
 export interface ReplySendInput {
   readonly detail: ThreadDetail;
@@ -32,6 +35,7 @@ export interface ReplySendInput {
 export const useComposeCommands = (items: readonly ListItem[]) => {
   const client = useClient();
   const queryClient = useQueryClient();
+  const sameSession = guardSession(client);
   const undoMs = useAppContext().undoSendMs ?? DEFAULT_UNDO_SEND_MS;
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
@@ -43,6 +47,10 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       () => true,
       () => false,
     );
+    if (!sameSession()) {
+      showFailure(UNSENT_BEFORE_LOGOUT);
+      return;
+    }
     refresh();
     showFailure(
       `Odoslanie zlyhalo: ${describeError(error)}${kept ? '. Správa ostala v Konceptoch.' : ''}`,
@@ -116,6 +124,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     const via = accounts.length > 1 ? ` z ${account.email}` : '';
     queueSend({
       undoMs,
+      sameSession,
       sending: `Odosiela sa${via}`,
       sent: `Odoslané${via}`,
       send: () => deliver(client, content, draftId),
@@ -128,6 +137,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
         returnCancelledSend(client, refresh, {
           content,
           draftId,
+          sameSession,
           editorBusy: () => useUiStore.getState().reply !== null,
           reopen: () => {
             openThread(threadId);
@@ -140,10 +150,17 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     });
   };
   const sendNew = (content: DraftContent, init: ComposeInit, scheduledAt: Date | null) => {
+    if (!sameSession()) {
+      showFailure(UNSENT_BEFORE_LOGOUT);
+      return;
+    }
     const name = content.to[0]?.name ?? content.to[0]?.email ?? '';
     if (scheduledAt !== null) {
       void deliver(client, content, init.draftId ?? null, scheduledAt)
         .then((result) => {
+          if (!sameSession()) {
+            return;
+          }
           refresh();
           showToast(`Odošle sa ${describeWhen(scheduledAt, new Date()).phrase}`, {
             undo: () => {
@@ -159,6 +176,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     const draftId = init.draftId ?? null;
     queueSend({
       undoMs,
+      sameSession,
       sending: `Odosiela sa ${name}`.trim(),
       sent: `Odoslané ${name}`.trim(),
       send: () => deliver(client, content, draftId),
@@ -168,6 +186,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
         returnCancelledSend(client, refresh, {
           content,
           draftId,
+          sameSession,
           editorBusy: () => useUiStore.getState().overlay?.kind === 'compose',
           reopen: () => {
             setUi({

@@ -15,6 +15,7 @@ import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
 import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
+import { resetToasts } from './state/toast-store';
 import { createDocumentThemeController } from './theme/document-theme';
 import { ThemeProvider } from './theme/theme-context';
 import type { ThemeController } from './theme/theme-controller';
@@ -83,6 +84,7 @@ export function App({ createQueryClient = defaultQueryClient, theme, ...context 
       context.session.addTeardown(async () => {
         resetChat();
         resetContextMenu();
+        resetToasts();
         await sendQueue.flushAll();
       }),
     [context.session],

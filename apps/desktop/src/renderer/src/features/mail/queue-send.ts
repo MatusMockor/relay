@@ -1,8 +1,10 @@
 import { sendQueue } from '@relay/client';
+import type { SessionGuard } from '../../session/session-guard';
 import { closeUndo, dismissToast, settleToast, showToast } from '../../state/toast-store';
 
 export interface QueuedSend {
   readonly undoMs: number;
+  readonly sameSession: SessionGuard;
   readonly sending: string;
   readonly sent: string;
   readonly send: () => Promise<unknown>;
@@ -26,7 +28,9 @@ export const queueSend = (message: QueuedSend): void => {
       dismissToast(toastId);
       return;
     }
-    settleToast(toastId, message.sent);
+    if (message.sameSession()) {
+      settleToast(toastId, message.sent);
+    }
     await message.afterSent();
   });
   const toastId = showToast(message.sending, {
