@@ -61,6 +61,7 @@ import {
 import { createWindowStreamHandlers } from '../handlers/window-handlers';
 import { type IpcInvokeHandlers, IpcInvokeRouter } from '../ipc/invoke-router';
 import type { IpcRouters } from '../ipc/register-ipc';
+import { transportFailureOf } from '../ipc/transport-failure';
 import { IpcStreamRouter } from '../ipc/stream-router';
 import type { ServerSessions } from '../ai/remote/server-sessions';
 import type { AttachmentLauncher } from '../files/attachment-launcher';
@@ -145,12 +146,11 @@ const errorReporter =
       logger?.error('IPC call failed unexpectedly', { channel, error });
       return;
     }
-    const details = { channel, code: error.code, message: error.message };
     if (channel === SEND_CHANNEL && error.code === 'provider_error') {
-      logger?.warn('IPC call failed', details);
+      logger?.warn('IPC call failed', { channel, code: error.code, ...transportFailureOf(error) });
       return;
     }
-    logger?.debug('IPC call failed', details);
+    logger?.debug('IPC call failed', { channel, code: error.code, message: error.message });
   };
 
 export const composeIpc = (context: MainProcessContext): IpcRouters => ({
