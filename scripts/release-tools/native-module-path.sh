@@ -6,10 +6,10 @@ native_module_dir() {
 
 native_prebuild_name() {
   local arch="$1" platform
-  case "$(uname -s)" in
-    Darwin) platform=darwin ;;
-    Linux) platform=linux ;;
-    *) echo "unsupported platform $(uname -s)" >&2; return 1 ;;
+  case "$(uname -s)-$arch" in
+    Darwin-arm64) platform=darwin ;;
+    Linux-*) platform=linux ;;
+    *) echo "unsupported platform $(uname -s)-$arch" >&2; return 1 ;;
   esac
   echo "$platform-$arch.node"
 }

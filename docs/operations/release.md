@@ -10,17 +10,16 @@ Workflow: `.github/workflows/release.yml`. Tools: `scripts/release-tools/` (work
 | `check-*` / `checks`  | `ubuntu-latest`    | -           | parallel lint, typecheck, package tests, mail-core, sharded server, sharded desktop renderer and desktop main/integration tests (same split as `ci.yml`, using `docker-compose.test.yml`); runs in parallel with packaging and gates `publish` |
 | `bundle`              | `ubuntu-latest`    | `release`   | `electron-vite build` once, with the Google OAuth client baked in, uploads `apps/desktop/out` as the artifact `bundle`                                                                                                                         |
 | `build-mac` (arm64)   | `macos-15`         | `release`   | package from `bundle`, sign with Developer ID, notarize, staple, build DMG and ZIP, notarize and staple the DMG, gates on what ships, upload `mac-arm64`                                                                                       |
-| `build-mac` (x64)     | `macos-15`         | `release`   | the same for Intel (cross-packaged on Apple Silicon with Rosetta 2 verification of the x64 Electron binary and native module), upload `mac-x64`                                                                                                |
 | `build-linux` (x64)   | `ubuntu-24.04`     | -           | package AppImage and deb from `bundle`, no signing, no secrets, `SHA256SUMS-linux-x64`, verify `latest-linux.yml`, upload `linux-x64`                                                                                                          |
 | `build-linux` (arm64) | `ubuntu-24.04-arm` | -           | the same for arm64 with `latest-linux-arm64.yml`, upload `linux-arm64`                                                                                                                                                                         |
-| `publish`             | `ubuntu-latest`    | `release`   | tag pushes only: merge `latest-mac.yml`, add the Linux packages and manifests, verify every manifest and checksum, draft the release, re-verify every asset, publish                                                                           |
+| `publish`             | `ubuntu-latest`    | `release`   | tag pushes only: assemble the macOS feed, add the Linux packages and manifests, verify every manifest and checksum, draft the release, re-verify every asset, publish                                                                          |
 
 Triggers:
 
-- Tag push `v*.*.*`: full release. `publish` runs only after both `build-mac` and both `build-linux` jobs succeeded, so a release always ships macOS and Linux together.
-- Manual run (`workflow_dispatch`, no inputs): a dry run from `main` only (the `version` job is skipped for any other ref, so nothing else runs). It builds, signs, notarizes and verifies both mac architectures, builds both Linux architectures and keeps everything as run artifacts for 14 days. It never publishes.
+- Tag push `v*.*.*`: full release. `publish` runs only after `build-mac` and both `build-linux` jobs succeeded, so a release always ships macOS and Linux together.
+- Manual run (`workflow_dispatch`, no inputs): a dry run from `main` only (the `version` job is skipped for any other ref, so nothing else runs). It builds, signs, notarizes and verifies the macOS arm64 app, builds both Linux architectures and keeps everything as run artifacts for 14 days. It never publishes.
 
-The JavaScript bundle is built once in `bundle` and every packaging job uses that same `out/`, so all six packages ship identical code. The packaging jobs only add Electron, the native module and the signature.
+The JavaScript bundle is built once in `bundle` and every packaging job uses that same `out/`, so all five packages ship identical code. The packaging jobs only add Electron, the native module and the signature.
 
 ## Signing protection
 
@@ -77,11 +76,11 @@ gh secret set RELAY_GOOGLE_CLIENT_SECRET --repo "$repo" --env release
 5. Approve the `release` environment when asked (`bundle`, then `build-mac`, then `publish`) and watch the run (`gh run watch`). Notary submission IDs are in each `build-mac` job summary.
 6. The release appears once `publish` finishes. A version with a pre-release suffix is published as a GitHub pre-release.
 
-A tag that does not match the package version fails in `version` before anything is built. `publish-github-release.sh` refuses to run when a release for the tag already exists: delete the leftover draft (`gh release delete v0.2.0`) and re-run the failed job. "Re-run failed jobs" re-runs a failed `build-mac` or `build-linux` architecture together with `publish`; a re-run of `build-mac` signs and submits again.
+A tag that does not match the package version fails in `version` before anything is built. `publish-github-release.sh` refuses to run when a release for the tag already exists: delete the leftover draft (`gh release delete v0.2.0`) and re-run the failed job. "Re-run failed jobs" re-runs a failed `build-mac` job or `build-linux` architecture together with `publish`; a re-run of `build-mac` signs and submits again.
 
 ## macOS packaging steps
 
-One `build-mac` job per architecture (`fail-fast: false`, 360 minutes):
+macOS ships for Apple Silicon only. `build-mac` has one job, arm64 (360 minutes), and the macOS scripts refuse any other `<arch>`:
 
 1. `verify-build-ref.sh`, `pnpm install`, download `bundle` into `apps/desktop/out`.
 2. `import-certificate.sh`.
@@ -90,11 +89,11 @@ One `build-mac` job per architecture (`fail-fast: false`, 360 minutes):
 5. `package-distributables.sh <arch> <version>`: `electron-builder --mac dmg zip --prepackaged <stapled app>` into `apps/desktop/release/dist/<arch>`. `--prepackaged` does not re-sign the app, so the DMG and ZIP contain the stapled app. `dmg.writeUpdateInfo: false` keeps `latest-mac.yml` to the ZIP.
 6. `notarize-dmg.sh`: submits, waits, staples and validates the signed DMG.
 7. `verify-shipped.sh <arch> <version>`: gates on what ships, not on the stage app. It extracts the ZIP and mounts the DMG read-only and on both copies runs `verify-signature.sh` (deep strict `codesign --verify`, identifier `sk.relay.desktop`, team, hardened runtime, timestamp, the `allow-jit` entitlement, and the team signature of `better_sqlite3.node`), `verify-native-module.sh`, `verify-fuses.ts` (fuse wire against `electronFuses` in `electron-builder.yml`), `app-update.yml` and `stapler validate`, then `verify-notarization.sh` (`spctl` must say `source=Notarized Developer ID`, stapled app and DMG).
-8. Upload DMG, ZIP, ZIP blockmap and the per-arch `latest-mac.yml` as `mac-<arch>`, delete the keychain.
+8. Upload DMG, ZIP, ZIP blockmap and `latest-mac.yml` as `mac-arm64`, delete the keychain.
 
 Apple network calls go through `retry.sh` (transient network and CloudKit errors, 6 attempts with backoff, never a second notary submission once Apple returned an ID). Signing in `package-app.sh` also goes through `retry.sh timestamp`: when `codesign` gets no answer from Apple's timestamp service (`A timestamp was expected but was not found`), electron-builder runs again after 1, 2, 4, 8 and 10 minutes. `notary-wait.sh` re-runs `notarytool wait` after a dropped connection within the remaining budget, fails on `Invalid` / `Rejected` with the notary log, and exits with 75 when Apple is still `In Progress` after the budget. Whisper's resume of a pending submission across job attempts is not ported yet; a re-run submits again.
 
-Artifact names: `relay-<version>-<arch>-mac.{dmg,zip}`. The arch token is what MacUpdater uses to pick the right ZIP, and x64 names never contain `arm64`.
+Artifact names: `relay-<version>-arm64-mac.{dmg,zip}`. Keep `arm64` in the ZIP name: MacUpdater on an Intel Mac skips only names that contain `arm64`, so without it an old Intel install would download the arm64 app.
 
 ## Entitlements and fuses
 
@@ -108,11 +107,11 @@ Artifact names: `relay-<version>-<arch>-mac.{dmg,zip}`. The arch token is what M
 
 ## Update feed
 
-Each `build-mac` job writes its own `latest-mac.yml` with only its ZIP, so `publish` merges them (`merge-latest-mac.ts`): different versions, entries without `url` / `sha512` / integer `size` and a result without a ZIP are refused, entries are de-duplicated by `url`, and the legacy top-level `path` / `sha512` point to the x64 ZIP. Linux needs no merge: `latest-linux.yml` (x64) and `latest-linux-arm64.yml` (arm64) each list the AppImage and the deb of their architecture.
+`build-mac` writes `latest-mac.yml` with only the arm64 ZIP, and the legacy top-level `path` / `sha512` point to the same ZIP. `publish` downloads `mac-arm64` by name into `artifacts/mac-arm64`: with a `pattern` that matches one artifact, `download-artifact` adds no folder for it. `assemble-mac-feed.sh` copies exactly the DMG, ZIP, ZIP blockmap and the unchanged manifest, and refuses another `mac-*` artifact or any other DMG, ZIP or blockmap. Linux: `latest-linux.yml` (x64) and `latest-linux-arm64.yml` (arm64) each list the AppImage and the deb of their architecture.
 
-`verify-feed.ts` (rules per manifest name in `feed-manifests.ts`) checks the release version, re-hashes every listed file (size and sha512), rejects URLs that are not plain file names and a legacy `path` that does not match a listed file, requires a ZIP for both `arm64` and `x64` in `latest-mac.yml`, and exactly the AppImage and the deb of the right architecture and version (`relay-<version>-{x86_64,arm64}-linux.AppImage`, `relay-<version>-{amd64,arm64}-linux.deb`) in the Linux manifests. `verify-checksums.ts` re-hashes the `SHA256SUMS-linux-<arch>` files. `publish-github-release.sh` creates a draft with every file of `feed/`, downloads the draft again and requires the same file list and the same sha256 for every asset (`verify-release-assets.ts`) before it publishes. Publishing the draft is the single switch that makes the version visible to clients.
+`verify-feed.ts` (rules per manifest name in `feed-manifests.ts`) checks the release version, re-hashes every listed file (size and sha512), rejects URLs that are not plain file names and a legacy `path` that does not match a listed file, requires exactly `relay-<version>-arm64-mac.zip` and no other entry in `latest-mac.yml`, and exactly the AppImage and the deb of the right architecture and version (`relay-<version>-{x86_64,arm64}-linux.AppImage`, `relay-<version>-{amd64,arm64}-linux.deb`) in the Linux manifests. `verify-checksums.ts` re-hashes the `SHA256SUMS-linux-<arch>` files. `publish-github-release.sh` creates a draft with every file of `feed/`, downloads the draft again and requires the same file list and the same sha256 for every asset (`verify-release-assets.ts`) before it publishes. Publishing the draft is the single switch that makes the version visible to clients.
 
-Assets of a release `vX.Y.Z` (14 files): `relay-X.Y.Z-{arm64,x64}-mac.{dmg,zip,zip.blockmap}`, `latest-mac.yml`, `relay-X.Y.Z-{x86_64,arm64}-linux.AppImage`, `relay-X.Y.Z-{amd64,arm64}-linux.deb`, `latest-linux.yml`, `latest-linux-arm64.yml`, `SHA256SUMS-linux-{x64,arm64}`.
+Assets of a release `vX.Y.Z` (12 files): `relay-X.Y.Z-arm64-mac.{dmg,zip,zip.blockmap}`, `latest-mac.yml`, `relay-X.Y.Z-{x86_64,arm64}-linux.AppImage`, `relay-X.Y.Z-{amd64,arm64}-linux.deb`, `latest-linux.yml`, `latest-linux-arm64.yml`, `SHA256SUMS-linux-{x64,arm64}`.
 
 Local check of a downloaded feed: `node scripts/release-tools/verify-feed.ts <dir>/latest-mac.yml [version]`, `node scripts/release-tools/verify-checksums.ts <dir>/SHA256SUMS-linux-x64`.
 
@@ -122,6 +121,7 @@ Code: `apps/desktop/src/main/updates/` (`AppUpdater` port, `ElectronUpdaterAdapt
 
 - Feed: electron-updater with the GitHub provider from `app-update.yml` (`owner: MatusMockor`, `repo: relay`, written from `publish` in `electron-builder.yml`). Only published releases are visible, drafts are not.
 - Policy: packaged macOS and the Linux AppImage (`APPIMAGE` set and no `resources/package-type`) update in the app. The deb (electron-builder writes `deb` into `resources/package-type`) is left to the package manager, so updates are off there, also when `APPIMAGE` happens to be set. Development builds and other platforms never contact the feed and never load electron-updater.
+- Intel Macs: versions up to 0.1.29 still find newer versions, but the download fails (`ERR_UPDATER_NO_FILES_PROVIDED`, "Aktualizáciu sa nepodarilo stiahnuť") because the feed has only the arm64 ZIP. The installed app keeps working and is not changed. An Intel build running under Rosetta on Apple Silicon updates to the arm64 app.
 - Schedule: first check 30 seconds after start, then every hour. electron-updater is loaded on the first check.
 - A check that finds a newer version downloads it in the background right away (`autoDownload` is off, the service starts the download). Then the renderer shows "Nová verzia je pripravená" with "Reštartovať" (`quitAndInstall`) and "Neskôr". `autoInstallOnAppQuit` is on, so a downloaded update is also installed when the user quits Relay normally.
 - macOS installs through Squirrel.Mac (`quitAndInstall(false, true)`), which requires the signed app, checks the downloaded bundle against the running app's designated requirement and relaunches Relay after the old process has exited.

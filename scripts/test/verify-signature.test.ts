@@ -39,8 +39,8 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const verify = (allowJit: string) =>
-  spawnSync('bash', [script, app, 'arm64'], {
+const verify = (allowJit: string, arch = 'arm64') =>
+  spawnSync('bash', [script, app, arch], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -67,5 +67,14 @@ describe.skipIf(process.platform !== 'darwin')('verify-signature.sh', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('allow-jit entitlement is not true');
     expect(run.stdout).toBe('');
+  });
+
+  it('rejects x64 even when the app ships an x64 native module', () => {
+    const prebuilds = 'app.asar.unpacked/node_modules/better-sqlite3/prebuilds';
+    writeFileSync(join(app, 'Contents/Resources', prebuilds, 'darwin-x64.node'), 'native');
+    const run = verify('<key>com.apple.security.cs.allow-jit</key><true/>', 'x64');
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('unsupported platform Darwin-x64');
+    expect(run.stdout).not.toContain('ok better_sqlite3.node');
   });
 });

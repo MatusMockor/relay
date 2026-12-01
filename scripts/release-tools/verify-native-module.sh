@@ -18,7 +18,6 @@ foreign="$(find "$prebuilds" -name '*.node' ! -name "$expected")"
 
 case "$(uname -s)-$arch" in
   Darwin-arm64) lipo "$module" -verify_arch arm64 ;;
-  Darwin-x64) lipo "$module" -verify_arch x86_64 ;;
   Linux-arm64) file -b "$module" | grep -q 'ARM aarch64' ;;
   Linux-x64) file -b "$module" | grep -q 'x86-64' ;;
   *) false ;;

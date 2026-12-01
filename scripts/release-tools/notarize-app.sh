@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-arch="${1:?usage: scripts/release-tools/notarize-app.sh <arm64|x64>}"
+arch="${1:?usage: scripts/release-tools/notarize-app.sh <arm64>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/mac-app-path.sh"
 app="$(mac_app_path "$(mac_release_dir stage "$arch")" "$arch")"
