@@ -18,6 +18,7 @@ import { backToList, openThread } from './navigation';
 import { withoutAttachments } from '../compose/compose-start';
 import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
+import { returnCancelledSend } from './cancelled-send';
 import { queueSend } from './queue-send';
 
 export interface ReplySendInput {
@@ -45,17 +46,6 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     refresh();
     showFailure(
       `Odoslanie zlyhalo: ${describeError(error)}${kept ? '. Správa ostala v Konceptoch.' : ''}`,
-    );
-  };
-  const park = (content: DraftContent, draftId: string | null): void => {
-    void keepAsDraft(client, content, draftId).then(
-      () => {
-        refresh();
-        showToast('Odoslanie zrušené, správa je v Konceptoch');
-      },
-      (error: unknown) => {
-        showFailure(`Zrušenú správu sa nepodarilo uložiť: ${describeError(error)}`);
-      },
     );
   };
   const startReply = (threadId: ThreadId, accountId: AccountId, text?: string) => {
@@ -135,13 +125,16 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       },
       onFailure: fail(content, draftId),
       onUndo: () => {
-        if (useUiStore.getState().reply !== null) {
-          park(content, draftId);
-          return;
-        }
-        openThread(threadId);
-        setUi({
-          reply: { threadId, accountId: account.id, text, draftId, aiOpen: false, busy: false },
+        returnCancelledSend(client, refresh, {
+          content,
+          draftId,
+          editorBusy: () => useUiStore.getState().reply !== null,
+          reopen: () => {
+            openThread(threadId);
+            setUi({
+              reply: { threadId, accountId: account.id, text, draftId, aiOpen: false, busy: false },
+            });
+          },
         });
       },
     });
@@ -172,21 +165,24 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       afterSent: refresh,
       onFailure: fail(content, draftId),
       onUndo: () => {
-        if (useUiStore.getState().overlay?.kind === 'compose') {
-          park(content, draftId);
-          return;
-        }
-        setUi({
-          overlay: composeOverlay({
-            ...init,
-            to: content.to,
-            cc: content.cc,
-            bcc: content.bcc,
-            forward: undefined,
-            subject: content.subject,
-            body: content.body,
-            accountId: content.accountId,
-          }),
+        returnCancelledSend(client, refresh, {
+          content,
+          draftId,
+          editorBusy: () => useUiStore.getState().overlay?.kind === 'compose',
+          reopen: () => {
+            setUi({
+              overlay: composeOverlay({
+                ...init,
+                to: content.to,
+                cc: content.cc,
+                bcc: content.bcc,
+                forward: undefined,
+                subject: content.subject,
+                body: content.body,
+                accountId: content.accountId,
+              }),
+            });
+          },
         });
       },
     });

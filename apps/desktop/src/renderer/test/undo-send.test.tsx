@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { MailClient } from '@relay/client';
+import type { Draft } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composeStart } from '../src/features/compose/compose-start';
@@ -9,8 +11,9 @@ import { renderApp, resetStores } from './support/render-app';
 
 const PARKED = 'Odoslanie zrušené, správa je v Konceptoch';
 
-const start = async () => {
-  const client = demoClient();
+const UNSAVED = /Zrušená správa nie je uložená: disk je plný/;
+
+const start = async (client: MailClient = demoClient()) => {
   renderApp({ demo: () => client, undoSendMs: 2_000 });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
   return client;
@@ -39,17 +42,37 @@ const writeReply = async (subject: string, text: string) => {
   return area;
 };
 
+const failingFirstDraft = (base: MailClient, body: string): MailClient => {
+  let failed = false;
+  const save = (saved: string | undefined, run: () => Promise<Draft>): Promise<Draft> => {
+    if (saved !== body || failed) {
+      return run();
+    }
+    failed = true;
+    return Promise.reject(new Error('disk je plný'));
+  };
+  return {
+    ...base,
+    createDraft: (content) => save(content.body, () => base.createDraft(content)),
+    updateDraft: (id, patch) => save(patch.body, () => base.updateDraft(id, patch)),
+  };
+};
+
+const sendNewMessage = (text: string) => {
+  const dialog = openComposer();
+  change(within(dialog).getByRole('textbox', { name: 'Komu' }), 'prva@firma.sk, ');
+  change(bodyOf(dialog), text);
+  press('Enter', { ctrlKey: true }, bodyOf(dialog));
+  press('Enter');
+};
+
 describe('undoing a send', () => {
   beforeEach(resetStores);
   afterEach(resetStores);
 
   it('keeps the undone message in drafts when another composer is open', async () => {
     const client = await start();
-    const first = openComposer();
-    change(within(first).getByRole('textbox', { name: 'Komu' }), 'prva@firma.sk, ');
-    change(bodyOf(first), 'Prvá správa');
-    press('Enter', { ctrlKey: true }, bodyOf(first));
-    press('Enter');
+    sendNewMessage('Prvá správa');
 
     const second = openComposer();
     change(bodyOf(second), 'Druhá správa');
@@ -79,6 +102,55 @@ describe('undoing a send', () => {
     });
     expect(useUiStore.getState().reply?.text).toBe('Druhá odpoveď');
     expect(useUiStore.getState().openThreadId).toBe(threadId);
+    expect((await client.listDrafts()).map((draft) => draft.body)).toContain('Prvá odpoveď');
+  });
+
+  it('saves the undone message on retry when the first save fails', async () => {
+    const client = await start(failingFirstDraft(demoClient(), 'Prvá správa'));
+    sendNewMessage('Prvá správa');
+    const second = openComposer();
+    change(bodyOf(second), 'Druhá správa');
+    clickUndo();
+    await screen.findByText(UNSAVED);
+
+    clickUndo();
+
+    await screen.findByText(PARKED);
+    expect(bodyOf(second)).toHaveProperty('value', 'Druhá správa');
+    expect((await client.listDrafts()).map((draft) => draft.body)).toContain('Prvá správa');
+  });
+
+  it('reopens the unsaved message once the other composer is closed', async () => {
+    await start(failingFirstDraft(demoClient(), 'Prvá správa'));
+    sendNewMessage('Prvá správa');
+    const second = openComposer();
+    clickUndo();
+    await screen.findByText(UNSAVED);
+    press('Escape', {}, bodyOf(second));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Nová správa' })).toBeNull();
+    });
+
+    clickUndo();
+
+    const restored = await screen.findByRole('dialog', { name: 'Nová správa' });
+    expect(bodyOf(restored)).toHaveProperty('value', 'Prvá správa');
+  });
+
+  it('saves the undone reply on retry when the first save fails', async () => {
+    const client = await start(failingFirstDraft(demoClient(), 'Prvá odpoveď'));
+    const area = await writeReply('Obed v piatok?', 'Prvá odpoveď');
+    press('Enter', { ctrlKey: true }, area);
+    press('Enter');
+    press('r', {}, document.body);
+    change(await screen.findByRole('textbox', { name: 'Odpoveď' }), 'Druhá odpoveď');
+    clickUndo();
+    await screen.findByText(UNSAVED);
+
+    clickUndo();
+
+    await screen.findByText(PARKED);
+    expect(useUiStore.getState().reply?.text).toBe('Druhá odpoveď');
     expect((await client.listDrafts()).map((draft) => draft.body)).toContain('Prvá odpoveď');
   });
 

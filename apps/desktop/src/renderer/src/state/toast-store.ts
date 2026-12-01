@@ -30,13 +30,16 @@ let failureTimer: ReturnType<typeof setTimeout> | undefined;
 
 export interface ToastOptions {
   readonly undo?: () => void;
-  readonly ms?: number;
+  readonly ms?: number | null;
   readonly undoMs?: number;
 }
 
-const present = (toast: ToastEntry, ms: number): void => {
+const present = (toast: ToastEntry, ms: number | null): void => {
   useToastStore.setState({ toast });
   clearTimeout(timer);
+  if (ms === null) {
+    return;
+  }
   timer = setTimeout(() => {
     useToastStore.setState({ toast: null });
   }, ms);
@@ -49,10 +52,8 @@ export const showToast = (message: string, options: ToastOptions = {}): number =
   if (undo !== undefined) {
     undoStack.push({ id, run: undo, until: Date.now() + (options.undoMs ?? 60 * 60_000) });
   }
-  present(
-    { id, message, undo: undo !== undefined },
-    options.ms ?? (undo === undefined ? PLAIN_TOAST_MS : UNDO_TOAST_MS),
-  );
+  const { ms = undo === undefined ? PLAIN_TOAST_MS : UNDO_TOAST_MS } = options;
+  present({ id, message, undo: undo !== undefined }, ms);
   return id;
 };
 

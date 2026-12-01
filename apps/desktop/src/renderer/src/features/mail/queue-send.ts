@@ -1,8 +1,6 @@
 import { sendQueue } from '@relay/client';
 import { closeUndo, dismissToast, settleToast, showToast } from '../../state/toast-store';
 
-const SENDING_TOAST_MS = 60_000;
-
 export interface QueuedSend {
   readonly undoMs: number;
   readonly sending: string;
@@ -32,7 +30,7 @@ export const queueSend = (message: QueuedSend): void => {
     await message.afterSent();
   });
   const toastId = showToast(message.sending, {
-    ms: SENDING_TOAST_MS,
+    ms: null,
     undoMs: message.undoMs,
     undo: () => {
       if (pending.cancel()) {

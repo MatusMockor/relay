@@ -56,6 +56,22 @@ describe('toast store', () => {
     expect(message()).toBe('Odoslané A');
   });
 
+  it('keeps a pending toast until it is settled and then expires it', () => {
+    const sending = showToast('Odosiela sa', { ms: null });
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(message()).toBe('Odosiela sa');
+    settleToast(sending, 'Odoslané');
+    vi.advanceTimersByTime(3_000);
+    expect(message()).toBeNull();
+  });
+
+  it('does not let the timer of an older toast remove a pending one', () => {
+    showToast('Hotovo');
+    showToast('Odosiela sa', { ms: null });
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(message()).toBe('Odosiela sa');
+  });
+
   it('stops offering a closed undo without falling back to an older action', () => {
     const undone: string[] = [];
     showToast('Hotovo', { undo: () => undone.push('older') });
