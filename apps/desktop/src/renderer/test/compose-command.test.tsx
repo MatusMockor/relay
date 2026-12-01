@@ -42,6 +42,16 @@ describe('new message command', () => {
     },
   );
 
+  it('keeps the composer that was requested while the app was still starting', async () => {
+    renderApp();
+    expect(screen.queryByRole('listbox', { name: 'Konverzácie' })).toBeNull();
+    requestComposer();
+
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+
+    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBeDefined();
+  });
+
   it('keeps the message being written when asked again', async () => {
     await start();
     const body = within(openComposer()).getByRole('textbox', { name: 'Text správy' });

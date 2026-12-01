@@ -4,8 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SessionController } from '../src/session/SessionController';
 import { useToastStore } from '../src/state/toast-store';
-import { useUiStore } from '../src/state/ui-store';
-import { demoClient, gate, press, settle } from './features-support';
+import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
 import { openComposer } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
@@ -45,7 +44,6 @@ const signInAsSomeoneElse = async (session: SessionController) => {
   await act(() => session.continueOffline());
   act(() => {
     session.finishOnboarding();
-    useUiStore.setState({ overlay: null, reply: null });
   });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
 };
@@ -65,6 +63,64 @@ const expectNothingPrivate = async (second: MailClient) => {
 describe('sends after the session changed', () => {
   beforeEach(resetStores);
   afterEach(resetStores);
+
+  it('closes a reopened message when the session expires', async () => {
+    const { session, second } = await start(demoClient(), 2_000);
+    sendPrivateMessage();
+    clickUndo();
+    const reopened = await screen.findByRole('dialog', { name: 'Nová správa' });
+    expect(within(reopened).getByRole('textbox', { name: 'Text správy' })).toHaveProperty(
+      'value',
+      PRIVATE_TEXT,
+    );
+
+    act(() => {
+      session.goTo('auth');
+    });
+    await signInAsSomeoneElse(session);
+
+    expect(screen.queryByRole('dialog', { name: 'Nová správa' })).toBeNull();
+    await expectNothingPrivate(second);
+  });
+
+  it('does not open a forward that finished loading in the next session', async () => {
+    const base = demoClient();
+    const requested = gate();
+    const loading = gate();
+    let hold = false;
+    const first: MailClient = {
+      ...base,
+      getMessageBody: async (id) => {
+        if (hold) {
+          requested.open();
+          await loading.wait();
+        }
+        return base.getMessageBody(id);
+      },
+      getThread: async (id) => {
+        if (hold) {
+          requested.open();
+          await loading.wait();
+        }
+        return base.getThread(id);
+      },
+    };
+    const { session } = await start(first, 2_000);
+    await openThreadBySubject('Obed v piatok?');
+    hold = true;
+    press('j', {}, document.body);
+    press('f', {}, document.body);
+    await act(() => requested.wait());
+
+    act(() => {
+      session.goTo('auth');
+    });
+    await signInAsSomeoneElse(session);
+    loading.open();
+    await settle(60);
+
+    expect(screen.queryByRole('dialog', { name: 'Nová správa' })).toBeNull();
+  });
 
   it('forgets an unsaved cancelled message on logout', async () => {
     const first: MailClient = {

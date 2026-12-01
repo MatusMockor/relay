@@ -16,6 +16,7 @@ import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
 import { resetToasts } from './state/toast-store';
+import { setUi } from './state/ui-store';
 import { createDocumentThemeController } from './theme/document-theme';
 import { ThemeProvider } from './theme/theme-context';
 import type { ThemeController } from './theme/theme-controller';
@@ -34,6 +35,13 @@ const defaultQueryClient = () =>
   new QueryClient({
     defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
   });
+
+const closeSessionViews = (): void => {
+  if (useSessionStore.getState().services === null) {
+    return;
+  }
+  setUi({ overlay: null, openThreadId: null });
+};
 
 function Root({ createQueryClient }: { readonly createQueryClient: () => QueryClient }) {
   const phase = useSessionStore((state) => state.phase);
@@ -85,6 +93,7 @@ export function App({ createQueryClient = defaultQueryClient, theme, ...context 
         resetChat();
         resetContextMenu();
         resetToasts();
+        closeSessionViews();
         await sendQueue.flushAll();
       }),
     [context.session],
