@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composeStart } from '../src/features/compose/compose-start';
 import { useUiStore } from '../src/state/ui-store';
 import { demoClient, openThreadBySubject, press } from './features-support';
-import { openComposer } from './support/composer';
+import { deliverQueuedSends, openComposer, UNDO_WINDOW_MS } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const PARKED = 'Odoslanie zrušené, správa je v Konceptoch';
@@ -15,8 +15,8 @@ const UNSAVED = /Zrušená správa nie je uložená: disk je plný/;
 
 const REMOVE_ATTACHMENT = 'Odstrániť prílohu zmluva.pdf';
 
-const start = async (client: MailClient = demoClient(), undoSendMs = 2_000) => {
-  renderApp({ demo: () => client, undoSendMs });
+const start = async (client: MailClient = demoClient()) => {
+  renderApp({ demo: () => client, undoSendMs: UNDO_WINDOW_MS });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
   return client;
 };
@@ -177,7 +177,6 @@ describe('undoing a send', () => {
             return base.send(body);
           },
         }),
-        100,
       );
       const dialog = openComposer();
       act(() => {
@@ -201,9 +200,8 @@ describe('undoing a send', () => {
     const resend = async (dialog: HTMLElement, sent: string[][]) => {
       press('Enter', { ctrlKey: true }, bodyOf(dialog));
       press('Enter');
-      await waitFor(() => {
-        expect(sent).toHaveLength(1);
-      });
+      await deliverQueuedSends();
+      expect(sent).toHaveLength(1);
     };
 
     it('shows and resends the attachment after undo', async () => {

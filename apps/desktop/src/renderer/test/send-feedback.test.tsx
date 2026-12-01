@@ -3,12 +3,10 @@ import type { MailClient } from '@relay/client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
-import { openComposer } from './support/composer';
+import { deliverQueuedSends, openComposer, UNDO_WINDOW_MS } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const FAILURE = 'Odoslanie zlyhalo: SMTP neodpovedá. Správa ostala v Konceptoch.';
-
-const UNDO_WINDOW_MS = 2_000;
 
 const start = async (client: MailClient, undoSendMs?: number) => {
   renderApp({ demo: () => client, undoSendMs });
@@ -123,7 +121,7 @@ describe('send feedback', () => {
         'value',
         'Správa pre eva@firma.sk',
       );
-      await settle(UNDO_WINDOW_MS + 100);
+      await deliverQueuedSends();
       expect(sends).toBe(0);
     },
   );
