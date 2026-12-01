@@ -17,12 +17,22 @@ const isSelectable = (candidate: SrcsetCandidate): boolean =>
 export const selectableCandidates = (element: Element): number =>
   parseSrcset(element.getAttribute('srcset') ?? '').filter(isSelectable).length;
 
-export const hasSelectableSource = (image: Element): boolean => {
-  const picture = image.parentElement;
-  if (picture?.tagName !== 'PICTURE') {
-    return false;
-  }
-  return [...picture.querySelectorAll(':scope > source')].some(
-    (source) => selectableCandidates(source) > 0,
+const pictureHasSelectableSource = (picture: Element): boolean =>
+  [...picture.children].some(
+    (child) => child.localName === 'source' && selectableCandidates(child) > 0,
   );
+
+export type SourceLookup = (image: Element) => boolean;
+
+export const createSourceLookup = (): SourceLookup => {
+  const results = new WeakMap<Element, boolean>();
+  return (image) => {
+    const picture = image.parentElement;
+    if (picture?.tagName !== 'PICTURE') {
+      return false;
+    }
+    const result = results.get(picture) ?? pictureHasSelectableSource(picture);
+    results.set(picture, result);
+    return result;
+  };
 };

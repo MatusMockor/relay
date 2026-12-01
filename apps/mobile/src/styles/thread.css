@@ -1,0 +1,230 @@
+:root {
+  --edge-w: 24px;
+  --action-bar-h: 68px;
+}
+@keyframes m-thread-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes m-hold {
+  from,
+  to {
+    pointer-events: none;
+  }
+}
+.m-thread {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--bg);
+  transform: translateX(var(--back-x, 0px));
+  transition: transform 0.2s ease-out;
+  animation:
+    m-thread-in 0.22s ease-out,
+    m-hold 0.35s;
+}
+.ov {
+  animation:
+    ovin 0.12s ease-out,
+    m-hold 0.35s;
+}
+.m-thread:focus,
+.m-thread-subject:focus {
+  outline: none;
+}
+.m-thread[data-dragging] {
+  box-shadow: 0 0 24px rgb(0 0 0 / 45%);
+  transition: none;
+}
+.m-thread ~ .m-toasts {
+  bottom: calc(var(--action-bar-h) + var(--safe-bottom) + 12px);
+}
+.m-edge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--edge-w);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.m-thread-head {
+  flex: none;
+  padding: 2px 16px 2px var(--edge-w);
+}
+.m-back {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center start;
+  color: var(--fg2);
+}
+.m-thread-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 16px calc(24px + var(--safe-bottom)) var(--edge-w);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.m-thread-subject {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.m-thread-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.m-messages {
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.m-message + .m-message {
+  border-top: 1px solid var(--line-soft);
+}
+.m-message-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+}
+.m-message-head:focus-visible {
+  outline-offset: -2px;
+}
+.m-message-head .av {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.m-message-head time {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.m-message-who {
+  flex: 1;
+  min-width: 0;
+}
+.m-message-who b,
+.m-message-who small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-message-who b {
+  font-size: var(--fs-lg);
+}
+.m-message-who small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.m-text {
+  padding: 4px 14px 14px;
+  color: var(--fg2);
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.m-text p {
+  margin: 0 0 11px;
+}
+.m-text > p:last-child,
+.m-text blockquote p:last-child {
+  margin-bottom: 0;
+}
+.m-text a {
+  color: var(--accent);
+}
+.m-text blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+.m-text-button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: var(--fs-read);
+  font-weight: var(--w-medium);
+}
+.m-note {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  padding: 4px 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.m-note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.m-note > svg {
+  margin-right: 10px;
+}
+.m-note > :not(svg) {
+  grid-column: 2;
+}
+.m-html iframe {
+  display: block;
+  width: 100%;
+  min-height: 80px;
+  border: 0;
+  background: var(--mail-paper);
+}
+.m-thread-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  height: calc(var(--action-bar-h) + var(--safe-bottom));
+  padding: 8px 16px calc(8px + var(--safe-bottom)) var(--edge-w);
+  border-top: 1px solid var(--line-soft);
+  background: var(--panel);
+}
+.m-thread-actions button {
+  flex: 1;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  font-size: var(--fs-read);
+  font-weight: var(--w-semibold);
+}
+.m-thread-actions .done svg {
+  color: var(--ok);
+}
+.m-thread-actions .remind svg {
+  color: var(--warn);
+}
+.m-thread-actions .return svg {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-thread,
+  .ov {
+    animation-duration: 0.01ms, 0.35s !important;
+  }
+}

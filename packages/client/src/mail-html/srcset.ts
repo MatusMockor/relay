@@ -15,7 +15,7 @@ const nextCandidate = (rest: string): readonly [SrcsetCandidate | null, string] 
   }
   const after = start.slice(url.length);
   if (url.endsWith(',')) {
-    return [{ url: url.replace(/,+$/, ''), descriptor: '' }, after];
+    return [{ url: url.replace(/(?<!,),+$/, ''), descriptor: '' }, after];
   }
   const descriptor = /^[^,]*/.exec(after)?.[0] ?? '';
   return [{ url, descriptor: descriptor.trim() }, after.slice(descriptor.length)];

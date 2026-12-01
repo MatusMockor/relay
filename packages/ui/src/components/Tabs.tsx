@@ -14,6 +14,7 @@ export interface TabsProps<K extends string> {
   readonly active: K;
   readonly label: string;
   readonly className?: string;
+  readonly idsOf?: (key: K) => { readonly tab: string; readonly panel: string };
   readonly onSelect: (key: K) => void;
   readonly trailing?: ReactNode;
 }
@@ -23,6 +24,7 @@ export function Tabs<K extends string>({
   active,
   label,
   className,
+  idsOf,
   onSelect,
   trailing,
 }: TabsProps<K>) {
@@ -50,6 +52,8 @@ export function Tabs<K extends string>({
           key={item.key}
           type="button"
           role="tab"
+          id={idsOf?.(item.key).tab}
+          aria-controls={idsOf?.(item.key).panel}
           aria-selected={item.key === active}
           tabIndex={rovingTabIndex(index, selected)}
           title={item.hint}

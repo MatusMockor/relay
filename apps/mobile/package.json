@@ -1,0 +1,40 @@
+{
+  "name": "@relay/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2",
+    "@capacitor/keyboard": "8.0.6",
+    "@relay/client": "workspace:*",
+    "@relay/shared": "workspace:*",
+    "@relay/ui": "workspace:*",
+    "@tanstack/react-query": "5.90.21",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "zustand": "5.0.16"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2",
+    "@relay/config": "workspace:*",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "22.20.5",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "5.2.0",
+    "eslint": "9.39.5",
+    "jsdom": "26.1.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  }
+}

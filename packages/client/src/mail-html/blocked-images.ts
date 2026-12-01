@@ -1,4 +1,8 @@
-import { hasSelectableSource, selectableCandidates } from './selectable-candidates';
+import {
+  createSourceLookup,
+  selectableCandidates,
+  type SourceLookup,
+} from './selectable-candidates';
 import { isRemoteUrl, parseSrcset, serializeSrcset } from './srcset';
 
 const MAX_SIDE = 4_000;
@@ -62,7 +66,7 @@ const replaceBlockedSrc = (image: Element, hasPermittedCandidate: boolean): void
   image.setAttribute('data-relay-blocked', 'hidden');
 };
 
-const blockImage = (image: Element): boolean => {
+const blockImage = (image: Element, hasSelectableSource: SourceLookup): boolean => {
   const src = (image.getAttribute('src') ?? '').trim();
   const remoteSrc = isRemoteUrl(src);
   const { removed } = stripRemoteCandidates(image);
@@ -81,7 +85,10 @@ const blockImage = (image: Element): boolean => {
 export const withBlockedImagePlaceholders = (html: string): string => {
   const document = new DOMParser().parseFromString(html, 'text/html');
   const sources = [...document.querySelectorAll('picture source')].map(blockSource);
-  const images = [...document.querySelectorAll('img')].map(blockImage);
+  const hasSelectableSource = createSourceLookup();
+  const images = [...document.querySelectorAll('img')].map((image) =>
+    blockImage(image, hasSelectableSource),
+  );
   if (![...sources, ...images].includes(true)) {
     return html;
   }

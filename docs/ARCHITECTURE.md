@@ -22,6 +22,9 @@ apps/desktop (Electron)
                                               └── LocalMailClient  ── IPC ──► main process
   main process: LocalEngine = @relay/engine + @relay/store-sqlite + @relay/mail-core + @relay/ai (local runner)
 
+apps/mobile (React + Vite + Capacitor, iPhone)
+  MailClient interface ── demo client from @relay/client/demo (in memory, no network)
+
 apps/server (NestJS, Docker Compose on the owner's Linux, optional Cloudflare Tunnel)
   auth/devices · mail accounts · sync scheduler (pg-boss) · REST API · WS gateway · AI worker
   = @relay/engine + Postgres repositories + @relay/mail-core + @relay/ai (server runner) + @relay/mcp-mail (HTTP)
@@ -32,6 +35,7 @@ apps/server (NestJS, Docker Compose on the owner's Linux, optional Cloudflare Tu
 ```
 apps/
   desktop/        Electron app: main, preload, renderer (React)
+  mobile/         iPhone app: React + Vite in a Capacitor shell, demo data only
   server/         NestJS API + workers
 packages/
   shared/         domain types, zod schemas, API contract, WS events (no runtime deps besides zod)
@@ -56,7 +60,7 @@ shared  ◄── engine ◄── store-sqlite
    │           ▲  ◄── task-systems (implements engine TaskSystemAdapter)
    ├── client (React and TanStack Query are peer dependencies)
    ├── ui
-   └── apps/* may depend on any package; packages never depend on apps
+   └── apps/* may depend on any package; packages never depend on apps, and apps never import each other
 ```
 
 `engine` depends only on `shared`. Everything with I/O lives outside `engine` and is injected.
@@ -313,6 +317,56 @@ External task systems are read-only views of the user's own open tickets next to
 - The main process is bundled as ESM with the workspace packages and their CommonJS dependencies inlined. Every main chunk starts with electron-vite's own CommonJS shim (`require` via `createRequire`, `__filename`, `__dirname`, `main-chunk-banner.ts`), because electron-vite inserts that shim after the last line that looks like an `import`, which in this bundle is inside a JSDoc comment. Without it a bundled `require('stream')` (iconv-lite) fails silently and mailparser stops decoding non-UTF-8 charsets.
 - Messages stored by builds with that bug have U+FFFD in their bodies. SQLite migration `0027` queues one `body-repair` pending work per mailbox holding such mail, and the `MessageBodyRepair` sync backfill refetches those messages (at most 50 per sync, resumable by UID), re-parses them and rewrites only text, HTML and snippet (the FTS triggers follow). The thread refresh is journaled before the body is rewritten, so a crash in between never leaves a repaired message with a stale thread. A mailbox whose current UIDVALIDITY differs from its stored sync state (or has none) is dropped from the repair. A message without a stored Message-ID, one that is gone, or one whose Message-ID no longer matches is skipped; a failed fetch skips that message and ends the batch. Postgres is not affected because the server runs mailparser unbundled.
 - UI follows the approved prototype `design/prototype/app-a.html` (dark tokens, Inter + JetBrains Mono, split inbox, folder sidebar, right panel with Kontakt / AI / Kalendár, resizable panels, multiple accounts, command palette, keyboard-first).
+
+## Mobile (`apps/mobile`)
+
+- React 19 + Vite + TanStack Query + Zustand in a Capacitor 8 shell for iPhone (portrait, dark theme, iOS 16.4 or later). Keep the Xcode deployment target and the Vite target (`safari16.4`) the same. The demo data is kept in memory: returning from the background keeps its state, and it resets when the app process ends. It has no AI, accounts or server connection.
+- Screens know only `MailClient` and `MobilePlatform`. The composition root is `src/composition`: `createAppDependencies()` is the only non-test code that creates the demo client and `CapacitorMobilePlatform`, the only file that imports Capacitor plugins. `App` receives `AppDependencies`, and screens read them through `useDependencies()`.
+- Queries and mutations use `networkMode: 'always'`, so the demo works offline. The production build adds `MOBILE_CSP` (`mobile-csp.ts`) with `connect-src 'none'`. `assetsInlineLimit: 0` keeps fonts as bundled files, because the CSP does not allow `data:` fonts.
+- `MobileShell` keeps all three tabs (Pošta, Úlohy, Hľadať) mounted. Inactive tabs use `visibility: hidden` and `inert`, so they keep their scroll position.
+- Mail list (`src/mail`): `MailScreen` combines the header (folder and account sheets), the inbox tabs and `ThreadRows`. `mailListParams` builds the list parameters and sends the split only for the inbox. The tabs are pressed buttons. They follow the desktop split rules, but Dôležité is always visible and there is no Moje úlohy tab. A split whose first load failed also stays visible, so its list can be retried. Rows show `thread.snippet`, never AI text. They show the last message time, but in Pripomenuté the reminder time, as on desktop. `MailScreen` passes its view to its rows through `RowViewProvider`, so rows outside Pošta always show the last message time.
+- Account and split fallback: `useValidScope` and `useInboxSplit` check the stored account and split against the loaded accounts and splits during rendering. A missing account becomes all accounts and a split outside the scope becomes Dôležité, so no frame shows an invalid choice. Layout effects then correct the store. `MobileShell` runs the account correction for all tabs.
+- Paging: `ThreadRows` has its own scroll container and is remounted when its parameters change. The new list starts at the top, without placeholder rows or paging state from the old list. An `IntersectionObserver` (if available) and the Načítať ďalšie button share one guarded loader (`use-page-loader.ts`), so a page never starts twice. A failed page keeps the rows, and only its Skúsiť znova button loads it again.
+- Mail actions and undo (`src/mail/actions`): `useMailActions` uses the promises of `useThreadAction`, so an action and its Späť finish even after the row or screen unmounts. The caller passes the current thread, and `undoActionOf` picks the undo from its state before the action (`null` means no Späť). Späť waits for the original action and does nothing if that action failed or a newer one has started on the thread. It then picks the undo again, and if the reminder time has passed, it sends nothing and says so. If the thread was unread, it then sends `markUnread`. If only that fails, the thread stays restored and the error is shown. The same action cannot start twice on a thread while it runs, unless Späť was used in between (`action-runs.ts`). `InboxReminder` keeps only the thread id. It closes the reminder sheet as soon as the thread is not in the current, loaded inbox list, and a pick reads the thread from the query cache.
+- Row swipes (`src/mail/swipe`, only in Doručená pošta): `swipe-gesture.ts` holds the pure rules, and `use-row-swipe.ts` owns the pointer events and writes the position to the row element without rendering. The first 24 px from the left edge belong to the back gesture. Vertical scrolling belongs to the browser (`touch-action: pan-y`), and a touch that started scrolling never becomes a swipe. The release counts as the last move, also for a touch that has not locked yet, so the release position decides. A second finger, `pointercancel`, or the row losing its pointer capture cancels the swipe. So does an `inert` or `hidden` panel, a hidden page, or a window `blur` (`swipe-interruptions.ts`). Only the pointer click after a swipe is ignored. Keyboard and assistive activation (`event.detail === 0`) always works. A row committed to Hotovo stays in place until it leaves the list, and returns after 400 ms if it is still there. Each row also has native Hotovo and Pripomenúť buttons, which are visually hidden until focused.
+- Row focus: when a focused row leaves the list, `useRowFocus` focuses the next row, then the previous one, then the status or the list. It does nothing if the last input came from a pointer. `pressed-control.ts` tracks this: a press or a pointer click counts as pointer input, and a key or a click with `detail` 0 does not.
+- Thread (`src/thread`): `ThreadScreen` is a layer over the whole app with its own demo label. `MobileShell` renders it between the background and the toasts, with the thread id as its key. It uses `useModalSurface`, so the lists stay mounted and `inert`, and sheets and toasts stay above it. `threadActions` is pure and depends only on the thread state and own addresses (compared without case). Trash and spam have no actions. The bar appears only after the accounts have loaded, so it stays hidden if loading fails, and it does not show `reply` yet. Each action reads the current thread from the query cache, checks that the action is still allowed, and closes the thread at once. The reminder sheet closes when reminding is no longer allowed. `useMarkRead` sends `markRead` at once if the cached detail or the list row is unread when the thread opens. Otherwise the first finished load decides. It sends it at most once per opening. The action cancels a load that is running, so `useThreadLoad` starts an interrupted first load again. While `markRead` is still being sent, an action treats the thread as read, so Späť keeps it read. A missing thread replaces the content even if older data is cached. The last message is always open, and a message that was last stays open when a newer one arrives.
+- Taps around a thread: after the thread closes, `useTapGuard` ignores pointer clicks on the screen below for 350 ms, so a double tap cannot reach the tab bar. A new thread or sheet ignores touches for its first 350 ms (CSS `pointer-events`, also with reduced motion).
+- Thread focus: opening focuses the subject, and closing focuses the control that opened the thread (`use-return-to-opener.ts`, shared with `Sheet`). While a thread is open, `useRowFocus` waits. After closing, it focuses the same thread's new row, or a neighbour if the thread left the list, with the same pointer rule.
+- Mail size and speed: patterns that run on mail content must take linear time, because a crafted mail could freeze the app otherwise (`prepare-mail-limits.test.ts`, and `mail-html-speed.test.ts` in `@relay/client` for the code shared with desktop). `prepareMail` does not parse HTML over `MAX_HTML_LENGTH` (5,000,000 characters), so the message shows its plain text or snippet with a notice. The same happens when one element has more than `MAX_ATTRIBUTES` (1,000) attributes.
+- HTML mail links: Capacitor opens any URL scheme of a new-window link with `UIApplication.open` and lets navigation inside a frame through. So `prepareMail` cleans the mail with `safeMailHtml` before `hasRemoteImages` and `buildMailDocument`, and `HtmlMail` accepts only its result. If any of this throws, the message shows its text or snippet with a notice, never the original HTML. The lists of removed elements and attributes are in `mail-rules.ts`.
+  - Only absolute `http:`, `https:` and `mailto:` links on `a`, `area` and SVG `a` keep their address. They always get `target="_blank"` and `rel="noopener noreferrer"`. Other links keep only their text. MathML loses every address, because WebKit opens MathML links in the same frame. Other SVG elements keep only `#` references, and SVG images keep their source, which the CSP controls.
+  - It removes scripts, comments, `base`, `link`, `meta http-equiv`, `template` (it can become a shadow root), nested documents, SVG animations (they can change `href`), `ping`, `download` and `formaction`. `noscript` and `object` are replaced by their content. Content is moved one node at a time and never spread into a call, because engines limit the number of arguments.
+  - After consent, a mail must not learn a choice the reader makes: CSS could load a different image for each state. So form controls, `details`, `dialog`, `audio`, `video` and MathML `maction` (which a tap can switch) are removed or replaced by their content. The attributes `popover`, `popovertarget`, `contenteditable`, `tabindex`, `accesskey` and `autofocus` are removed. So is the CSS property `user-modify`, also when it is escaped, because it makes text editable without any attribute (`editable-css.ts`). Known limit: after consent, CSS such as `:hover` or `:active`, focus on a link, or effects tied to scrolling can still tell the sender that the reader touched or scrolled the mail.
+  - It parses the mail in the same standards mode and position as the final document, and repeats until parsing and cleaning change nothing. The result never contains `<script`, so the script removal in `buildMailDocument` cannot join separate parts into new HTML. A mail that does not meet these rules within five passes is shown as plain text.
+  - Never add `allow-scripts` or `allow-top-navigation` to the sandbox, and never handle links with a listener in the frame: WebKit does not run it without `allow-scripts`.
+- Remote images load only after consent, all at once, and the mail stays usable while they load. Consent applies to one message, is kept only in `HtmlMail` state, and is forgotten when the message or thread closes. Plain text links are only absolute `http:` and `https:` URLs, and they open through `platform.openExternal`.
+- Mail frames inherit `MOBILE_CSP`. Its `default-src 'self'` without `font-src` blocks remote fonts even after consent. Do not add a `font-src` that allows remote addresses (`csp.test.ts` checks this).
+- Edge back: `EdgeBack` is a 24 px strip above the content, which stays clear of it. `edge-gesture.ts` adds its rules to the row swipe functions: the drag must move right, stay mostly horizontal, and end at least 96 px from its start. Like rows, it is cancelled by a second finger, `pointercancel`, lost pointer capture, an inert or hidden screen, or window `blur`.
+- Checked on the iPhone 18 Pro simulator (iOS WebKit) with real taps: going back with the button and from the edge, row swipes, scrolling, and the newsletter link, which opens Safari and leaves the mail open. The Capacitor default handles the link, so there is no Swift code for it. Browser tests and macOS WebKit checked the rewritten HTML. VoiceOver speech, a real device, and CSP messages in the iOS web view are not verified.
+- `Sheet` renders in `document.body`. `useModalSurface` (`modal-surfaces.ts`) stacks the app background and the open sheets and makes all but the top one `inert`. The toast region is outside the background, so it never becomes inert. iOS does not focus a tapped button, so `pressed-control.ts` remembers the control from the latest press, click, key press or focus move. A closed sheet returns focus to it. If it is gone or disabled, the shared focus trap decides.
+- `ios/` is the Xcode project (Swift Package Manager, no CocoaPods). Copied web files, `DerivedData`, user data and signing teams are not committed. `cap sync` writes `ios/App/CapApp-SPM/Package.swift` with relative plugin paths that include the pnpm folder and plugin versions. After changing a Capacitor version, run `cap sync ios` and commit that file.
+
+Build and run in a simulator, with a simulator id from `xcrun simctl list devices available`:
+
+```bash
+SIMULATOR_ID="paste-simulator-id"
+pnpm --filter @relay/mobile exec vite build
+pnpm --filter @relay/mobile exec cap sync ios
+xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  -derivedDataPath apps/mobile/ios/DerivedData \
+  -packageAuthorizationProvider netrc CODE_SIGNING_ALLOWED=NO build
+xcrun simctl boot "$SIMULATOR_ID"
+xcrun simctl bootstatus "$SIMULATOR_ID"
+xcrun simctl install "$SIMULATOR_ID" apps/mobile/ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl launch "$SIMULATOR_ID" app.relay.mobile.dev
+xcrun simctl shutdown "$SIMULATOR_ID"
+```
+
+`-packageAuthorizationProvider netrc` keeps Swift Package Manager from reading a saved github.com login from the macOS keychain. The Capacitor packages are public and need no login.
+
+`CODE_SIGNING_ALLOWED=NO` leaves the app resources unsealed, so iOS shows a black launch screen instead of the `#0b0d12` storyboard. A signed build shows the storyboard.
 
 ## AI (`@relay/ai`)
 
