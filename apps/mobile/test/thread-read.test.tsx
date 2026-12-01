@@ -79,7 +79,7 @@ describe('marking a thread read', () => {
     });
     await expectFinished(queryClient, ['markRead']);
     expect(toastText()).toBe('Neoznačené');
-    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     await expectFinished(queryClient, ['markRead']);
     expect(types()).toEqual(['markRead']);
   });

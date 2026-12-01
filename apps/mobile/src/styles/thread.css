@@ -202,16 +202,25 @@
   background: var(--panel);
 }
 .m-thread-actions button {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 0 6px;
   border-radius: var(--radius-lg);
   background: var(--raised);
-  font-size: var(--fs-read);
+  font-size: 14px;
   font-weight: var(--w-semibold);
+  line-height: 1.2;
+}
+.m-thread-actions svg {
+  flex: none;
+}
+.m-thread-actions .reply {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .m-thread-actions .done svg {
   color: var(--ok);

@@ -1,6 +1,7 @@
 import { queryKeys, type ThreadActionInput } from '@relay/client/react';
-import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
+import type { MailAccount, ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import { type Mutation, useQueryClient } from '@tanstack/react-query';
+import { replySession } from '../compose/composer-session';
 import { useMailActions } from '../mail/actions/use-mail-actions';
 import { useMobileUi } from '../state/mobile-ui-store';
 import { type ThreadActionId, threadActions } from './thread-actions';
@@ -9,6 +10,7 @@ export interface ThreadCommands {
   readonly done: () => void;
   readonly returnToInbox: () => void;
   readonly remind: (at: Date) => void;
+  readonly reply: () => void;
 }
 
 const marksRead =
@@ -25,18 +27,32 @@ export const useThreadCommands = (
   const queryClient = useQueryClient();
   const mail = useMailActions();
 
-  const finish = (action: ThreadActionId, apply: (thread: ThreadSummary) => void): void => {
-    const { opened, closeThread } = useMobileUi.getState();
+  const detailFor = (action: ThreadActionId): ThreadDetail | null => {
+    const { opened } = useMobileUi.getState();
     const detail = queryClient.getQueryData<ThreadDetail>(queryKeys.thread(threadId));
     if (opened?.threadId !== threadId || detail === undefined) {
-      return;
+      return null;
     }
-    if (!threadActions(detail, ownEmails).includes(action)) {
+    return threadActions(detail, ownEmails).includes(action) ? detail : null;
+  };
+
+  const finish = (action: ThreadActionId, apply: (thread: ThreadSummary) => void): void => {
+    const detail = detailFor(action);
+    if (detail === null) {
       return;
     }
     const markingRead = queryClient.isMutating({ predicate: marksRead(threadId) }) > 0;
     apply(markingRead ? { ...detail.thread, unread: false } : detail.thread);
-    closeThread();
+    useMobileUi.getState().closeThread();
+  };
+
+  const reply = (): void => {
+    const detail = detailFor('reply');
+    const accounts = queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts()) ?? [];
+    if (detail === null || accounts.length === 0) {
+      return;
+    }
+    useMobileUi.getState().openComposer(replySession(detail, accounts));
   };
 
   return {
@@ -51,5 +67,6 @@ export const useThreadCommands = (
         mail.remind(thread, at);
       });
     },
+    reply,
   };
 };

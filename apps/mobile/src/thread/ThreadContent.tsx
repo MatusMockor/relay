@@ -45,7 +45,8 @@ export function ThreadContent({ detail, heading }: ThreadContentProps) {
   const { isOpen, toggle } = useOpenMessages(messages);
   const commands = useThreadCommands(thread.id, emails);
   const [reminding, setReminding] = useState(false);
-  const actions = ready ? threadActions(detail, emails) : NO_ACTIONS;
+  const allowed = ready ? threadActions(detail, emails) : NO_ACTIONS;
+  const actions = allowed.filter((action) => action !== 'reply' || emails.size > 0);
   const canRemind = actions.includes('remind');
   if (reminding && !canRemind) {
     setReminding(false);
@@ -56,7 +57,7 @@ export function ThreadContent({ detail, heading }: ThreadContentProps) {
     remind: () => {
       setReminding(true);
     },
-    reply: () => undefined,
+    reply: commands.reply,
   };
   const last = messages.at(-1);
   return (

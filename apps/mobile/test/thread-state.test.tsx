@@ -43,7 +43,7 @@ describe('thread actions on the screen', () => {
     expect(queryLayer()).not.toBeNull();
     expect(toastText()).toBeUndefined();
     await waitFor(() => {
-      expect(barLabels()).toEqual(['Vrátiť do Doručenej pošty']);
+      expect(barLabels()).toEqual(['Vrátiť do Doručenej pošty', 'Odpovedať']);
     });
     expect(calls).toEqual([]);
   });
@@ -76,10 +76,10 @@ describe('thread actions on the screen', () => {
       });
       expect(queryLayer()).not.toBeNull();
     };
-    await change({ type: 'done' }, ['Vrátiť do Doručenej pošty']);
-    await change({ type: 'undone' }, ['Hotovo', 'Pripomenúť']);
+    await change({ type: 'done' }, ['Vrátiť do Doručenej pošty', 'Odpovedať']);
+    await change({ type: 'undone' }, ['Hotovo', 'Pripomenúť', 'Odpovedať']);
     const at = new Date(Date.now() + 86_400_000).toISOString();
-    await change({ type: 'remind', at }, ['Vrátiť do Doručenej pošty']);
+    await change({ type: 'remind', at }, ['Vrátiť do Doručenej pošty', 'Odpovedať']);
     expect(layer().querySelector('.m-thread-meta')?.textContent).toContain('pripomenie sa zajtra');
     await change({ type: 'trash' }, []);
     expect(layer().querySelector('.m-thread-actions')).toBeNull();
@@ -113,7 +113,7 @@ describe('thread actions on the screen', () => {
     expect(calls).toEqual([]);
   });
 
-  it('has no action bar when the thread is only own messages', async () => {
+  it('offers only the reply when the thread is only own messages', async () => {
     const { base, detail } = await renderFirst({
       wrap: (client) => ({
         ...client,
@@ -129,8 +129,7 @@ describe('thread actions on the screen', () => {
     await waitFor(() => {
       expect(layer().textContent).toContain('Ty');
     });
-    expect(barLabels()).toEqual([]);
-    expect(layer().querySelector('.m-thread-actions')).toBeNull();
+    expect(barLabels()).toEqual(['Odpovedať']);
   });
 
   it('waits for the accounts before it offers actions', async () => {
@@ -147,7 +146,7 @@ describe('thread actions on the screen', () => {
     expect(barLabels()).toEqual([]);
     gate.release();
     await waitFor(() => {
-      expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+      expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     });
   });
 });
@@ -198,7 +197,7 @@ describe('missing thread', () => {
     state.missing = false;
     tap('Skúsiť znova');
     expect(await within(layer()).findByRole('heading')).toBeDefined();
-    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     expect(screen.queryByText('Konverzácia neexistuje')).toBeNull();
     tap('Späť na Doručenú poštu');
     expect(queryLayer()).toBeNull();

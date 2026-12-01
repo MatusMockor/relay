@@ -1,8 +1,10 @@
 import { runToastAction, type ToastEntry, useToastStore } from '../state/toast-store';
+import { useToastHeight } from './use-toast-height';
 
 function ToastCard({ toast }: { readonly toast: ToastEntry }) {
+  const card = useToastHeight();
   return (
-    <div className="m-toast">
+    <div ref={card} className="m-toast">
       <span>{toast.message}</span>
       {toast.action === null ? null : (
         <button

@@ -233,7 +233,7 @@ describe('thread screen', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(heading);
     });
-    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     expect(screen.queryByText('Nejde to')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { DEFAULT_UNDO_SEND_MS, type MailClient } from '@relay/client';
+import { DEFAULT_UNDO_SEND_MS, type MailClient, sendQueue } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
 import { resetLayers } from '@relay/ui';
 import type { QueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { MobileShell } from '../../src/shell/MobileShell';
 import { forgetPressedControl } from '../../src/shell/pressed-control';
 import { resetMobileUi } from '../../src/state/mobile-ui-store';
 import { resetToasts } from '../../src/state/toast-store';
+import { resetUnsentMails } from '../../src/state/unsent-store';
 import { MemoryPlatform } from './memory-platform';
 
 const queryClients = new Set<QueryClient>();
@@ -17,12 +18,14 @@ const queryClients = new Set<QueryClient>();
 const resetStores = (): void => {
   resetMobileUi();
   resetToasts();
+  resetUnsentMails();
   resetLayers();
   forgetPressedControl();
 };
 
-export const resetMobile = (): void => {
+export const resetMobile = async (): Promise<void> => {
   cleanup();
+  await sendQueue.flushAll();
   queryClients.forEach((queryClient) => {
     queryClient.clear();
   });

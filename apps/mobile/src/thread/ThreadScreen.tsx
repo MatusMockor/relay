@@ -5,6 +5,7 @@ import { ListStatus } from '../mail/ListStatus';
 import { DemoBadge } from '../shell/DemoBadge';
 import { useModalSurface } from '../shell/modal-surfaces';
 import { useReturnToOpener } from '../shell/use-return-to-opener';
+import { useTapGuard } from '../shell/use-tap-guard';
 import { type OpenedThread, useMobileUi } from '../state/mobile-ui-store';
 import { backTarget } from './back-target';
 import { EdgeBack } from './EdgeBack';
@@ -18,6 +19,7 @@ export function ThreadScreen({ threadId, origin }: OpenedThread) {
   const closeThread = useMobileUi((state) => state.closeThread);
   const heading = useRef<HTMLHeadingElement>(null);
   const layer = useModalSurface();
+  const guardTap = useTapGuard(useMobileUi((state) => state.composer !== null));
   const { data, error, isFetching, refetch } = useThreadLoad(threadId);
   const detail = isNotFound(error) ? null : (data ?? null);
   useReturnToOpener();
@@ -25,7 +27,14 @@ export function ThreadScreen({ threadId, origin }: OpenedThread) {
   useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null));
   const failed = error !== null && !isFetching;
   return (
-    <div ref={layer} className="m-thread" role="region" aria-label="Konverzácia" tabIndex={-1}>
+    <div
+      ref={layer}
+      className="m-thread"
+      role="region"
+      aria-label="Konverzácia"
+      tabIndex={-1}
+      onClickCapture={guardTap}
+    >
       <DemoBadge />
       <header className="m-thread-head">
         <button

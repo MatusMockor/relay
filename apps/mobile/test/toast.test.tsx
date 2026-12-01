@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { runToastAction, showToast, useToastStore } from '../src/state/toast-store';
+import { resetToasts, runToastAction, showToast, useToastStore } from '../src/state/toast-store';
 import { renderMobile } from './support/render-mobile';
 
 const show = (...args: Parameters<typeof showToast>): void => {
@@ -17,6 +17,7 @@ const advance = (ms: number): void => {
 
 describe('toasts', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -73,6 +74,20 @@ describe('toasts', () => {
     expect(screen.getByText('Druhá').closest('[aria-live="polite"]')).not.toBeNull();
     advance(1);
     expect(screen.queryByText('Druhá')).toBeNull();
+  });
+
+  it('shares its height with the layout only while it is shown', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(54);
+    const shared = () => document.documentElement.style.getPropertyValue('--toast-h');
+    renderMobile();
+    expect(shared()).toBe('');
+    show('Prvá');
+    expect(shared()).toBe('54px');
+    height.mockReturnValue(96);
+    show('Druhá');
+    expect(shared()).toBe('96px');
+    act(resetToasts);
+    expect(shared()).toBe('');
   });
 
   it('uses the requested duration', () => {

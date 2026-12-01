@@ -3,6 +3,8 @@ import './styles/index.css';
 import './styles/mail.css';
 import './styles/swipe.css';
 import './styles/thread.css';
+import './styles/compose.css';
+import './styles/recipients.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

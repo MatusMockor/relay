@@ -4,6 +4,10 @@ export class MemoryPlatform implements MobilePlatform {
   readonly opened: string[] = [];
   private readonly listeners = new Set<() => void>();
 
+  get listenerCount(): number {
+    return this.listeners.size;
+  }
+
   openExternal(url: string): void {
     this.opened.push(url);
   }
