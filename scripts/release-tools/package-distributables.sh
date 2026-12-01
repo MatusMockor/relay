@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-arch="${1:?usage: scripts/release-tools/package-distributables.sh <arm64|x64> <version>}"
-version="${2:?usage: scripts/release-tools/package-distributables.sh <arm64|x64> <version>}"
+arch="${1:?usage: scripts/release-tools/package-distributables.sh <arm64> <version>}"
+version="${2:?usage: scripts/release-tools/package-distributables.sh <arm64> <version>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 desktop="$(cd "$here/../../apps/desktop" && pwd)"
 source "$here/mac-app-path.sh"

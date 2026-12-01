@@ -16,7 +16,7 @@ function write(dir: string, files: Record<string, string>): void {
 const FEED = {
   'a-arm64-mac.zip': 'arm zip',
   'a-arm64-mac.zip.blockmap': 'arm map',
-  'a-x64-mac.dmg': 'x dmg',
+  'a-arm64-mac.dmg': 'arm dmg',
   'latest-mac.yml': 'version: 1.2.0',
 };
 
@@ -40,9 +40,9 @@ describe('compareAssetDirs', () => {
 
   it('reports an asset that differs in content', async () => {
     write(expected, FEED);
-    write(actual, { ...FEED, 'a-x64-mac.dmg': 'x dmg tampered' });
+    write(actual, { ...FEED, 'a-arm64-mac.dmg': 'arm dmg tampered' });
 
-    expect(await compareAssetDirs(expected, actual)).toEqual(['a-x64-mac.dmg: sha256 differs']);
+    expect(await compareAssetDirs(expected, actual)).toEqual(['a-arm64-mac.dmg: sha256 differs']);
   });
 
   it('reports a missing and an unexpected asset', async () => {

@@ -54,18 +54,15 @@ afterEach(() => {
 });
 
 describe('verifyFeed', () => {
-  it('accepts a feed with matching zips for both architectures', async () => {
-    const x64 = asset(X64_ZIP, 'x64 zip');
-    const report = await verifyFeed(writeManifest([asset(ARM64_ZIP, 'arm64 zip'), x64], x64));
+  it('accepts a feed with exactly the arm64 zip', async () => {
+    const report = await verifyFeed(writeManifest([asset(ARM64_ZIP, 'arm64 zip')]), '1.2.0');
 
     expect(report.problems).toEqual([]);
-    expect(report.archs).toEqual(['arm64', 'x64']);
+    expect(report.archs).toEqual(['arm64']);
   });
 
   it('reports a file with a wrong sha512', async () => {
-    const arm64 = asset(ARM64_ZIP, 'arm64 zip');
-    const x64 = asset(X64_ZIP, 'x64 zip');
-    const file = writeManifest([arm64, x64], x64);
+    const file = writeManifest([asset(ARM64_ZIP, 'arm64 zip')]);
     writeFileSync(join(feedDir, ARM64_ZIP), 'arm64 zap');
 
     const report = await verifyFeed(file);
@@ -74,71 +71,77 @@ describe('verifyFeed', () => {
   });
 
   it('reports a file with a wrong size', async () => {
-    const x64 = asset(X64_ZIP, 'x64 zip');
-    const report = await verifyFeed(
-      writeManifest([{ ...asset(ARM64_ZIP, 'arm64 zip'), size: 3 }, x64], x64),
-    );
+    const report = await verifyFeed(writeManifest([{ ...asset(ARM64_ZIP, 'arm64 zip'), size: 3 }]));
 
     expect(report.problems).toEqual([`${ARM64_ZIP}: size 9 != 3`]);
   });
 
   it('reports a missing file', async () => {
-    const x64 = asset(X64_ZIP, 'x64 zip');
     const report = await verifyFeed(
-      writeManifest([{ url: ARM64_ZIP, sha512: sha512('gone'), size: 4 }, x64], x64),
+      writeManifest([{ url: ARM64_ZIP, sha512: sha512('gone'), size: 4 }]),
     );
 
     expect(report.problems).toEqual([`${ARM64_ZIP}: missing`]);
   });
 
-  it('requires a zip per architecture', async () => {
-    const report = await verifyFeed(writeManifest([asset(ARM64_ZIP, 'arm64 zip')]));
+  it('rejects a feed without the arm64 zip', async () => {
+    const report = await verifyFeed(writeManifest([asset(X64_ZIP, 'x64 zip')]));
 
-    expect(report.problems).toEqual(['expected zip entries for arm64 and x64, found: arm64']);
+    expect(report.problems).toEqual([
+      `${X64_ZIP}: not the arm64 ZIP of 1.2.0`,
+      `expected one ${ARM64_ZIP} entry, found 0`,
+    ]);
+    expect(report.archs).toEqual([]);
   });
 
-  it('does not count an x64 name that contains arm64', async () => {
-    const tricky = asset('relay-1.2.0-x64-arm64-mac.zip', 'tricky');
-    const report = await verifyFeed(writeManifest([asset(ARM64_ZIP, 'arm64 zip'), tricky], tricky));
+  it.each([
+    X64_ZIP,
+    'relay-1.2.0-universal-mac.zip',
+    'relay-1.2.0-mac.zip',
+    'relay-1.2.0-x64-arm64-mac.zip',
+    'relay-1.1.0-arm64-mac.zip',
+    'relay-1.2.0-x64-mac.dmg',
+  ])('rejects %s next to the arm64 zip', async (name) => {
+    const report = await verifyFeed(
+      writeManifest([asset(ARM64_ZIP, 'arm64 zip'), asset(name, 'other')]),
+    );
 
-    expect(report.archs).toEqual(['arm64']);
+    expect(report.problems).toEqual([`${name}: not the arm64 ZIP of 1.2.0`]);
+  });
+
+  it('rejects an arm64 zip listed twice', async () => {
+    const arm64 = asset(ARM64_ZIP, 'arm64 zip');
+    const report = await verifyFeed(writeManifest([arm64, arm64]));
+
+    expect(report.problems).toEqual([`expected one ${ARM64_ZIP} entry, found 2`]);
   });
 
   it('reports a manifest version other than the release version', async () => {
-    const x64 = asset(X64_ZIP, 'x64 zip');
-    const report = await verifyFeed(
-      writeManifest([asset(ARM64_ZIP, 'arm64 zip'), x64], x64),
-      '1.3.0',
-    );
+    const report = await verifyFeed(writeManifest([asset(ARM64_ZIP, 'arm64 zip')]), '1.3.0');
 
     expect(report.problems).toEqual(['manifest version 1.2.0 != release version 1.3.0']);
   });
 
   it('rejects a url that leaves the feed directory', async () => {
-    const x64 = asset(X64_ZIP, 'x64 zip');
     const report = await verifyFeed(
-      writeManifest(
-        [
-          asset(ARM64_ZIP, 'arm64 zip'),
-          x64,
-          { url: '../secret.zip', sha512: sha512('x'), size: 1 },
-        ],
-        x64,
-      ),
-    );
-
-    expect(report.problems).toEqual(['../secret.zip: not a plain file name']);
-  });
-
-  it('reports a legacy path that is not one of the files', async () => {
-    const arm64 = asset(ARM64_ZIP, 'arm64 zip');
-    const x64 = asset(X64_ZIP, 'x64 zip');
-    const report = await verifyFeed(
-      writeManifest([arm64, x64], { ...x64, url: 'relay-1.1.0-x64-mac.zip' }),
+      writeManifest([
+        asset(ARM64_ZIP, 'arm64 zip'),
+        { url: '../secret.zip', sha512: sha512('x'), size: 1 },
+      ]),
     );
 
     expect(report.problems).toEqual([
-      'path relay-1.1.0-x64-mac.zip does not match a listed file with the same sha512',
+      '../secret.zip: not a plain file name',
+      '../secret.zip: not the arm64 ZIP of 1.2.0',
+    ]);
+  });
+
+  it('reports a legacy path that is not the arm64 zip', async () => {
+    const arm64 = asset(ARM64_ZIP, 'arm64 zip');
+    const report = await verifyFeed(writeManifest([arm64], { ...arm64, url: X64_ZIP }));
+
+    expect(report.problems).toEqual([
+      `path ${X64_ZIP} does not match a listed file with the same sha512`,
     ]);
   });
 

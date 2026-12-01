@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 
+require_mac_arch() {
+  [ "$1" = "arm64" ] || { echo "unsupported macOS arch: $1, only arm64 is shipped" >&2; return 1; }
+}
+
 mac_app_path() {
   local output="$1" arch="$2"
-  case "$arch" in
-    arm64) echo "$output/mac-arm64/Relay.app" ;;
-    x64) echo "$output/mac/Relay.app" ;;
-    *) echo "unsupported arch: $arch" >&2; return 1 ;;
-  esac
+  require_mac_arch "$arch" || return 1
+  echo "$output/mac-$arch/Relay.app"
 }
 
 mac_release_dir() {
   local kind="$1" arch="$2" desktop
+  require_mac_arch "$arch" || return 1
   desktop="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../apps/desktop" && pwd)"
   echo "$desktop/release/$kind/$arch"
 }

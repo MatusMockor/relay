@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app="${1:?usage: scripts/release-tools/verify-signature.sh <path/to/Relay.app> <arm64|x64>}"
-arch="${2:?usage: scripts/release-tools/verify-signature.sh <path/to/Relay.app> <arm64|x64>}"
+app="${1:?usage: scripts/release-tools/verify-signature.sh <path/to/Relay.app> <arm64>}"
+arch="${2:?usage: scripts/release-tools/verify-signature.sh <path/to/Relay.app> <arm64>}"
 : "${APPLE_TEAM_ID:?APPLE_TEAM_ID must be set}"
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/native-module-path.sh"
