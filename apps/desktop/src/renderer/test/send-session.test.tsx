@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SessionController } from '../src/session/SessionController';
 import { useToastStore } from '../src/state/toast-store';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
-import { openComposer } from './support/composer';
+import { deliverQueuedSends, openComposer, UNDO_WINDOW_MS } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 const PRIVATE_TEXT = 'Súkromná správa prvého používateľa';
@@ -65,7 +65,7 @@ describe('sends after the session changed', () => {
   afterEach(resetStores);
 
   it('closes a reopened message when the session expires', async () => {
-    const { session, second } = await start(demoClient(), 2_000);
+    const { session, second } = await start(demoClient(), UNDO_WINDOW_MS);
     sendPrivateMessage();
     clickUndo();
     const reopened = await screen.findByRole('dialog', { name: 'Nová správa' });
@@ -105,7 +105,7 @@ describe('sends after the session changed', () => {
         return base.getThread(id);
       },
     };
-    const { session } = await start(first, 2_000);
+    const { session } = await start(first, UNDO_WINDOW_MS);
     await openThreadBySubject('Obed v piatok?');
     hold = true;
     press('j', {}, document.body);
@@ -127,7 +127,7 @@ describe('sends after the session changed', () => {
       ...demoClient(),
       createDraft: () => Promise.reject(new Error('disk je plný')),
     };
-    const { session, second } = await start(first, 2_000);
+    const { session, second } = await start(first, UNDO_WINDOW_MS);
     sendPrivateMessage();
     openComposer();
     clickUndo();
@@ -148,7 +148,7 @@ describe('sends after the session changed', () => {
         return Promise.reject(new Error('relácia vypršala'));
       },
     };
-    const { session, second } = await start(first, 2_000);
+    const { session, second } = await start(first, UNDO_WINDOW_MS);
     sendPrivateMessage();
     openComposer();
     clickUndo();
@@ -206,7 +206,7 @@ describe('sends after the session changed', () => {
         return base.send(body);
       },
     };
-    const { session, second } = await start(first, 2_000);
+    const { session, second } = await start(first, UNDO_WINDOW_MS);
     const dialog = openComposer();
     const body = within(dialog).getByRole('textbox', { name: 'Text správy' });
     act(() => {
@@ -229,6 +229,7 @@ describe('sends after the session changed', () => {
     await settle();
 
     await expectNothingPrivate(second);
+    await deliverQueuedSends();
     expect(sent).toEqual([]);
     expect((await base.listDrafts()).map((draft) => draft.body)).toContain(PRIVATE_TEXT);
   });
