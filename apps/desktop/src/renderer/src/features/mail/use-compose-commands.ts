@@ -198,6 +198,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
                 forward: undefined,
                 subject: content.subject,
                 body: content.body,
+                attachments: content.attachments,
                 accountId: content.accountId,
               }),
             });

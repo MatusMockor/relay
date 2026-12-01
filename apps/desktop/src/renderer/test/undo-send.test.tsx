@@ -13,8 +13,10 @@ const PARKED = 'Odoslanie zrušené, správa je v Konceptoch';
 
 const UNSAVED = /Zrušená správa nie je uložená: disk je plný/;
 
-const start = async (client: MailClient = demoClient()) => {
-  renderApp({ demo: () => client, undoSendMs: 2_000 });
+const REMOVE_ATTACHMENT = 'Odstrániť prílohu zmluva.pdf';
+
+const start = async (client: MailClient = demoClient(), undoSendMs = 2_000) => {
+  renderApp({ demo: () => client, undoSendMs });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
   return client;
 };
@@ -152,6 +154,83 @@ describe('undoing a send', () => {
     await screen.findByText(PARKED);
     expect(useUiStore.getState().reply?.text).toBe('Druhá odpoveď');
     expect((await client.listDrafts()).map((draft) => draft.body)).toContain('Prvá odpoveď');
+  });
+
+  describe.each([
+    ['with live draft updates', (base: MailClient): MailClient => base],
+    [
+      'before draft updates arrive',
+      (base: MailClient): MailClient => ({ ...base, subscribe: () => () => undefined }),
+    ],
+  ])('with an attachment, %s', (_name, withUpdates) => {
+    const undoSendWithAttachment = async () => {
+      const base = demoClient();
+      const sent: string[][] = [];
+      const client = await start(
+        withUpdates({
+          ...base,
+          send: async (body) => {
+            const draft = (await base.listDrafts()).find(
+              (item) => body.source === 'draft' && item.id === body.draftId,
+            );
+            sent.push((draft?.attachments ?? []).map((item) => item.filename));
+            return base.send(body);
+          },
+        }),
+        100,
+      );
+      const dialog = openComposer();
+      act(() => {
+        fireEvent.paste(bodyOf(dialog), {
+          clipboardData: {
+            files: [new File([new Uint8Array(2048)], 'zmluva.pdf', { type: 'application/pdf' })],
+            getData: () => '',
+          },
+        });
+      });
+      await within(dialog).findByRole('button', { name: REMOVE_ATTACHMENT });
+      change(within(dialog).getByRole('textbox', { name: 'Komu' }), 'prva@firma.sk, ');
+      change(bodyOf(dialog), 'Posielam zmluvu');
+      press('Enter', { ctrlKey: true }, bodyOf(dialog));
+      press('Enter');
+      clickUndo();
+      const restored = await screen.findByRole('dialog', { name: 'Nová správa' });
+      return { client, restored, sent };
+    };
+
+    const resend = async (dialog: HTMLElement, sent: string[][]) => {
+      press('Enter', { ctrlKey: true }, bodyOf(dialog));
+      press('Enter');
+      await waitFor(() => {
+        expect(sent).toHaveLength(1);
+      });
+    };
+
+    it('shows and resends the attachment after undo', async () => {
+      const { restored, sent } = await undoSendWithAttachment();
+      expect(bodyOf(restored)).toHaveProperty('value', 'Posielam zmluvu');
+      expect(within(restored).getByText('zmluva.pdf')).toBeDefined();
+
+      await resend(restored, sent);
+
+      expect(sent).toEqual([['zmluva.pdf']]);
+    });
+
+    it('does not resend an attachment that was removed after undo', async () => {
+      const { client, restored, sent } = await undoSendWithAttachment();
+      act(() => {
+        fireEvent.click(within(restored).getByRole('button', { name: REMOVE_ATTACHMENT }));
+      });
+      await waitFor(async () => {
+        const saved = (await client.listDrafts()).flatMap((draft) => draft.attachments);
+        expect(saved.map((item) => item.filename)).not.toContain('zmluva.pdf');
+      });
+      await act(() => Promise.resolve());
+
+      await resend(restored, sent);
+
+      expect(sent).toEqual([[]]);
+    });
   });
 
   it('restores the recipients that were sent, not the older saved draft', async () => {

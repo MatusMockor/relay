@@ -2,6 +2,7 @@ import type { AccountScope } from '@relay/client';
 import type {
   AccountId,
   Address,
+  DraftAttachment,
   MessageId,
   SettingsSection,
   TaskSystemProvider,
@@ -24,6 +25,7 @@ export interface ComposeInit {
   readonly bcc?: readonly Address[];
   readonly subject?: string;
   readonly body?: string;
+  readonly attachments?: readonly DraftAttachment[];
   readonly accountId?: AccountId;
   readonly inReplyToThreadId?: ThreadId;
   readonly inReplyToMessageId?: MessageId;

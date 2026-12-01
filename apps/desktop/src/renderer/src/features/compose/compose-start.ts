@@ -32,7 +32,7 @@ export const composeStart = (init: ComposeInit, draft: Draft | undefined): Compo
     visible,
     subject: init.subject ?? draft?.subject ?? '',
     body: init.body ?? draft?.body ?? '',
-    attachments: draft?.attachments ?? [],
+    attachments: init.attachments ?? draft?.attachments ?? [],
   };
 };
 
