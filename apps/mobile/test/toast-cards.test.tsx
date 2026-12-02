@@ -22,6 +22,9 @@ import { rowAction, rowOf, stubRowWidth, swipe } from './support/swipe';
 import { layer, openThread } from './support/thread-screen';
 import { hasUndoOf, toastTexts, undo, undoButtons, undoOf } from './support/toasts';
 
+const NOW = new Date(2026, 10, 30, 10, 15);
+const now = (): Date => NOW;
+
 const doneByButton = (thread: ThreadSummary | undefined): void => {
   fireEvent.click(rowAction('Hotovo', rowOf(thread)));
 };
@@ -35,7 +38,7 @@ describe('a card for every Späť', () => {
   });
 
   it('keeps Späť of a waiting mail for its whole time after Hotovo on a thread', async () => {
-    const { base, sent } = await renderCompose();
+    const { base, sent } = await renderCompose({ now });
     const [thread] = (await base.listThreads({ view: 'inbox' })).items;
     fillNewMail();
     const written = values();
@@ -56,7 +59,7 @@ describe('a card for every Späť', () => {
   });
 
   it('undoes the first and then the second action, each with its own name', async () => {
-    const { base, items, queryClient } = await renderInbox();
+    const { base, items, queryClient } = await renderInbox({ now });
     const [first, second] = items;
     doneByButton(first);
     swipe(rowOf(second), 200);
@@ -78,7 +81,7 @@ describe('a card for every Späť', () => {
   });
 
   it('leaves one Späť for a thread, next to the Späť of its waiting reply', async () => {
-    const { base } = await renderInbox();
+    const { base } = await renderInbox({ now });
     const thread = (await base.listThreads({ view: 'inbox' })).items[0] as ThreadSummary;
     const subject = subjectOf(thread);
     openThread(thread.id);
@@ -101,6 +104,7 @@ describe('a card for every Späť', () => {
   it('closes only the card of the action that failed', async () => {
     const gate = hold();
     const { items, queryClient, types } = await renderInbox({
+      now,
       intercept: async (action) => {
         if (action.type !== 'done') {
           return;
@@ -128,7 +132,7 @@ describe('a card for every Späť', () => {
   });
 
   it('gives every waiting mail its own Späť and never closes one to make room', async () => {
-    const { base, sent } = await renderCompose();
+    const { base, sent } = await renderCompose({ now });
     const threads = (await base.listThreads({ view: 'inbox' })).items;
     const subjects = ['Prvý', 'Druhý', 'Tretí', 'Štvrtý'];
     vi.useFakeTimers();
@@ -151,7 +155,7 @@ describe('a card for every Späť', () => {
   });
 
   it('closes the oldest Späť that is not a waiting mail when a fourth arrives', async () => {
-    const { base } = await renderCompose();
+    const { base } = await renderCompose({ now });
     const threads = (await base.listThreads({ view: 'inbox' })).items;
     vi.useFakeTimers();
     doneByButton(threads[0]);
@@ -173,7 +177,7 @@ describe('a card for every Späť', () => {
   });
 
   it('reopens a mail once, although its card was tapped twice', async () => {
-    const { sent } = await renderCompose();
+    const { sent } = await renderCompose({ now });
     fillNewMail();
     vi.useFakeTimers();
     send();
@@ -194,7 +198,8 @@ describe('a card for every Späť', () => {
 
   it('keeps the newer card when an older action of the thread fails late', async () => {
     const gate = hold();
-    const { first, queryClient, types } = await renderInbox({
+    const { base, items, queryClient, types } = await renderInbox({
+      now,
       intercept: async (action) => {
         if (action.type !== 'remind') {
           return;
@@ -203,6 +208,8 @@ describe('a card for every Späť', () => {
         await failingOn('remind', 'Server neodpovedá')(action);
       },
     });
+    const tasks = (await base.listThreads({ view: 'tasks' })).items.map(({ id }) => id);
+    const first = items.find(({ id }) => !tasks.includes(id)) as ThreadSummary;
     swipe(rowOf(first), -200);
     fireEvent.click(screen.getByRole('button', { name: /^Zajtra ráno/ }));
     await waitFor(() => {

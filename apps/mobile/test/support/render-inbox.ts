@@ -10,7 +10,8 @@ export const renderInbox = async (options: ActionClientOptions = {}) => {
   const { items } = await recorded.base.listThreads({ view: 'inbox' });
   const first = items[0] as ThreadSummary;
   expect(first).toBeDefined();
-  const mobile = renderMobile({ client: recorded.client });
+  const now = options.now ?? (() => new Date());
+  const mobile = renderMobile({ now, client: recorded.client });
   await expectRows(items);
   return { ...recorded, ...mobile, items, first, row: rowOf(first) };
 };
