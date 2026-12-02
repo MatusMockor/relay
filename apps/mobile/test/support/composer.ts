@@ -67,7 +67,8 @@ export const renderCompose = async ({
 }: SendOptions & ActionClientOptions = {}) => {
   const recorder = sendRecorder(onSend);
   const recorded = actionClient(options);
-  const mobile = renderMobile({ client: recorder.wrap(recorded.client), undoSendMs });
+  const now = options.now ?? (() => new Date());
+  const mobile = renderMobile({ now, client: recorder.wrap(recorded.client), undoSendMs });
   const accounts = await recorded.base.listAccounts();
   expect(accounts.length).toBeGreaterThan(1);
   await screen.findByRole('button', { name: 'Napísať mail' });

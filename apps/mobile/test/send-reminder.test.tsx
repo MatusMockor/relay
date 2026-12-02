@@ -17,8 +17,11 @@ import { stubRowWidth } from './support/swipe';
 import { layer, openThread } from './support/thread-screen';
 import { undo } from './support/toasts';
 
+const NOW = new Date(2026, 10, 30, 10, 15);
+const now = (): Date => NOW;
+
 const remindedThread = async (): Promise<ThreadSummary> => {
-  const [thread] = (await actionClient().base.listThreads({ view: 'reminders' })).items;
+  const [thread] = (await actionClient({ now }).base.listThreads({ view: 'reminders' })).items;
   expect(thread).toMatchObject({ state: 'reminder' });
   expect(thread?.remindAt).not.toBeNull();
   return thread as ThreadSummary;
@@ -37,8 +40,8 @@ describe('a reminder and a waiting reply', () => {
   });
 
   it('keeps a reminder set after the reply was queued', async () => {
-    const thread = await inboxThread();
-    const { base, types, stored, replies } = await sendReply(thread);
+    const thread = await inboxThread({ now });
+    const { base, types, stored, replies } = await sendReply(thread, { now });
     remindFromRow(thread);
     await advance(100);
     const { remindAt } = await stored();
@@ -53,8 +56,8 @@ describe('a reminder and a waiting reply', () => {
 
   it('keeps the reminder when the app goes to the background', async () => {
     const { sendQueue } = await import('@relay/client');
-    const thread = await inboxThread();
-    const { types, stored, replies } = await sendReply(thread);
+    const thread = await inboxThread({ now });
+    const { types, stored, replies } = await sendReply(thread, { now });
     remindFromRow(thread);
     await act(() => sendQueue.flushAll());
     expect(await replies()).toHaveLength(1);
@@ -64,7 +67,7 @@ describe('a reminder and a waiting reply', () => {
 
   it('clears a reminder that was already set', async () => {
     const thread = await remindedThread();
-    const { types, stored, replies } = await sendReply(thread);
+    const { types, stored, replies } = await sendReply(thread, { now });
     await advance(UNDO_MS + 100);
     expect(await replies()).toHaveLength(1);
     expect(await stored()).toMatchObject({ state: 'done', remindAt: null });
@@ -73,7 +76,7 @@ describe('a reminder and a waiting reply', () => {
 
   it('keeps a reminder that was changed after the reply was queued', async () => {
     const thread = await remindedThread();
-    const { types, stored } = await sendReply(thread);
+    const { types, stored } = await sendReply(thread, { now });
     openThread(thread.id);
     tapInThread('Vrátiť do Doručenej pošty');
     await advance(400);
@@ -90,7 +93,7 @@ describe('a reminder and a waiting reply', () => {
 
   it('keeps a reminder that was cancelled and set to the same time again', async () => {
     const thread = await remindedThread();
-    const { types, stored } = await sendReply(thread);
+    const { types, stored } = await sendReply(thread, { now });
     openThread(thread.id);
     tapInThread('Vrátiť do Doručenej pošty');
     await advance(100);
@@ -104,8 +107,8 @@ describe('a reminder and a waiting reply', () => {
   });
 
   it('archives after a reminder that was set and undone', async () => {
-    const thread = await inboxThread();
-    const { types, stored } = await sendReply(thread);
+    const thread = await inboxThread({ now });
+    const { types, stored } = await sendReply(thread, { now });
     remindFromRow(thread);
     await advance(100);
     undo(subjectOf(thread));
@@ -116,8 +119,9 @@ describe('a reminder and a waiting reply', () => {
 
   it('waits for an undo that is still running, then archives', async () => {
     const gate = hold();
-    const thread = await inboxThread();
+    const thread = await inboxThread({ now });
     const { types, stored, sent } = await sendReply(thread, {
+      now,
       intercept: waitingFor('cancelReminder', gate.released),
     });
     remindFromRow(thread);
@@ -134,8 +138,9 @@ describe('a reminder and a waiting reply', () => {
 
   it('waits for a slow reminder and keeps it', async () => {
     const gate = hold();
-    const thread = await inboxThread();
+    const thread = await inboxThread({ now });
     const { types, stored, sent } = await sendReply(thread, {
+      now,
       intercept: waitingFor('remind', gate.released),
     });
     remindFromRow(thread);
@@ -151,8 +156,9 @@ describe('a reminder and a waiting reply', () => {
 
   it('archives after a slow reminder that fails', async () => {
     const gate = hold();
-    const thread = await inboxThread();
+    const thread = await inboxThread({ now });
     const { types, stored, sent } = await sendReply(thread, {
+      now,
       intercept: waitingFor('remind', gate.released, 'Pripomienka zlyhala'),
     });
     remindFromRow(thread);

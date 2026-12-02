@@ -21,8 +21,8 @@ export const remindFromRow = (thread: ThreadSummary): void => {
   pick(TOMORROW);
 };
 
-export const inboxThread = async (): Promise<ThreadSummary> =>
-  (await findInbox(actionClient(), ({ thread }) => !thread.unread)).thread;
+export const inboxThread = async (options: ActionClientOptions = {}): Promise<ThreadSummary> =>
+  (await findInbox(actionClient(options), ({ thread }) => !thread.unread)).thread;
 
 export const sendReply = async (
   thread: ThreadSummary,

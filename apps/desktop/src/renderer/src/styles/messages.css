@@ -141,6 +141,7 @@ button.mh-main {
   gap: 16px;
 }
 .html-mail iframe {
+  color-scheme: light;
   width: 100%;
   border: 0;
   border-radius: 12px;
