@@ -41,8 +41,17 @@ const declarationOf = (part: string): Declaration[] => {
   return [{ property: part.slice(0, colon).trim(), value: part.slice(colon + 1).trim() }];
 };
 
-export const parseDeclarations = (text: string): Declaration[] | null =>
-  splitTopLevel(withoutCssComments(text), (char) => char === ';')?.flatMap(declarationOf) ?? null;
+const hasEscapedProperty = (declarations: readonly Declaration[]): boolean =>
+  declarations.some(({ property }) => property.includes('\\'));
+
+export const parseDeclarations = (text: string): Declaration[] | null => {
+  const declarations =
+    splitTopLevel(withoutCssComments(text), (char) => char === ';')?.flatMap(declarationOf) ?? null;
+  if (declarations === null || hasEscapedProperty(declarations)) {
+    return null;
+  }
+  return declarations;
+};
 
 export const serializeDeclarations = (declarations: readonly Declaration[]): string =>
   declarations.map(({ property, value }) => `${property}:${value}`).join(';');

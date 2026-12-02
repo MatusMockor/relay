@@ -43,7 +43,7 @@ export interface MailDocumentOptions {
 
 const documentOf = (html: string, { allowRemote, look }: MailDocumentOptions): string =>
   [
-    '<!doctype html><html><head><meta charset="utf-8">',
+    `<!doctype html><html style="color-scheme:${look.palette.scheme}!important"><head><meta charset="utf-8">`,
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(mailCsp(allowRemote))}">`,
     '<base target="_blank">',
     `<style>${mailBaseStyle(look)}</style>`,

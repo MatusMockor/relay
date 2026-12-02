@@ -1,4 +1,4 @@
-import { withoutImportant } from './color-policy';
+import { isPaintlessToken, withoutImportant } from './color-policy';
 import { isDarkSurface } from './color-tone';
 import { parseCssColor } from './css-color';
 import { type Declaration, parseDeclarations, valueTokens } from './css-text';
@@ -9,8 +9,6 @@ const BACKGROUNDS: ReadonlySet<string> = new Set([
   'background-color',
   'background-image',
 ]);
-const PAINTED_IMAGE =
-  /^(?:url|image-set|(?:-webkit-)?(?:repeating-)?(?:linear|radial|conic)-gradient)\(/i;
 const INHERITED: ReadonlySet<string> = new Set([
   'inherit',
   'initial',
@@ -19,17 +17,17 @@ const INHERITED: ReadonlySet<string> = new Set([
   'currentcolor',
 ]);
 
-const isLightPaint = (token: string): boolean => {
-  if (PAINTED_IMAGE.test(token)) {
+const isDarkPaint = (token: string): boolean => {
+  if (isPaintlessToken(token)) {
     return true;
   }
   const color = parseCssColor(token.toLowerCase());
-  return color !== null && color.a > 0 && !isDarkSurface(color);
+  return color !== null && (color.a === 0 || isDarkSurface(color));
 };
 
 const isSafeBackground = (value: string): boolean => {
   const tokens = valueTokens(withoutImportant(value));
-  return tokens !== null && !tokens.some(isLightPaint);
+  return tokens !== null && tokens.every(isDarkPaint);
 };
 
 const isSafeText = (value: string): boolean => {

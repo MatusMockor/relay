@@ -11,10 +11,9 @@ export const renderFrame = (html: string, palette: MailPalette): RenderedFrame =
   document.body.append(frame);
   const view = frame.contentWindow ?? window;
   const inner = frame.contentDocument ?? document;
-  inner.documentElement.innerHTML = buildMailDocument(html, {
-    allowRemote: true,
-    look: mailLook(html, palette),
-  });
+  const page = buildMailDocument(html, { allowRemote: true, look: mailLook(html, palette) });
+  const parsed = new DOMParser().parseFromString(page, 'text/html');
+  inner.replaceChild(inner.importNode(parsed.documentElement, true), inner.documentElement);
   const styleOf = (element: Element | null): CSSStyleDeclaration =>
     view.getComputedStyle(element ?? inner.body);
   return {

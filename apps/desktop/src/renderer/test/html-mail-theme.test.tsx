@@ -37,9 +37,7 @@ describe('mail frame theme', () => {
     renderFrame(PLAIN);
 
     expect(frame().dataset).toMatchObject({ kind: 'plain', scheme: 'dark' });
-    expect(frame().srcdoc).toContain(
-      'html:root:root{color-scheme:dark!important}html{margin:0;padding:0;background:#101319;',
-    );
+    expect(frame().srcdoc).toContain('html{margin:0;padding:0;background:#101319;');
     expect(frame().srcdoc).toContain('color:#f1f3f8;');
     expect(frame().srcdoc).not.toContain('#242424');
   });
@@ -48,9 +46,7 @@ describe('mail frame theme', () => {
     renderFrame(DESIGNED);
 
     expect(frame().dataset).toMatchObject({ kind: 'designed', scheme: 'light' });
-    expect(frame().srcdoc).toContain(
-      'html:root:root{color-scheme:light!important}html{margin:0;padding:0;background:#f3f4f6;',
-    );
+    expect(frame().srcdoc).toContain('html{margin:0;padding:0;background:#f3f4f6;');
   });
 
   it('repaints a plain mail when the app theme changes', async () => {

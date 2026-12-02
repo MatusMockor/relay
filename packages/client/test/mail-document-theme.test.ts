@@ -17,9 +17,7 @@ describe('themed mail document', () => {
     const style = baseStyleOf(document);
 
     expect(mailLook(OUTLOOK_INVITE, DARK)).toEqual({ kind: 'plain', palette: DARK });
-    expect(style).toContain(
-      'html:root:root{color-scheme:dark!important}html{margin:0;padding:0;background:#101319;',
-    );
+    expect(style).toContain('html{margin:0;padding:0;background:#101319;');
     expect(style).toContain('body{display:flow-root;margin:0;padding:16px;color:#f1f3f8;');
     expect(style).toContain('a{color:#8ea2ff;');
     expect(style).toContain('--relay-mail-muted:#9096a6');
@@ -32,7 +30,7 @@ describe('themed mail document', () => {
 
     expect(mailLook(NEWSLETTER, DARK)).toEqual({ kind: 'designed', palette: MAIL_PAPER });
     expect(baseStyleOf(document)).toContain(
-      'html:root:root{color-scheme:light!important}html{margin:0;padding:0;background:#f3f4f6;overflow:hidden!important}',
+      'html{margin:0;padding:0;background:#f3f4f6;overflow:hidden!important}',
     );
     expect(baseStyleOf(document)).toContain('color:#1b1d23;');
     expect(baseStyleOf(document)).toContain(
@@ -45,9 +43,7 @@ describe('themed mail document', () => {
     const document = frameOf(GOOGLE_CALENDAR, DARK);
 
     expect(mailLook(GOOGLE_CALENDAR, DARK).kind).toBe('adaptive');
-    expect(baseStyleOf(document)).toContain(
-      'html:root:root{color-scheme:dark!important}html{margin:0;padding:0;background:#101319;',
-    );
+    expect(baseStyleOf(document)).toContain('html{margin:0;padding:0;background:#101319;');
     expect(document.body.querySelector('style')?.textContent).toContain(
       '@media (prefers-color-scheme: dark)',
     );
@@ -56,7 +52,7 @@ describe('themed mail document', () => {
 
   it('renders an adaptive mail light in a light theme', () => {
     expect(baseStyleOf(frameOf(GOOGLE_CALENDAR, LIGHT))).toContain(
-      'html:root:root{color-scheme:light!important}html{margin:0;padding:0;background:#fcfcfd;',
+      'html{margin:0;padding:0;background:#fcfcfd;',
     );
   });
 });

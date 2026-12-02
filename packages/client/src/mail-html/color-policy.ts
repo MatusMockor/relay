@@ -71,9 +71,14 @@ export const textColorVerdict = (value: string): TextColorVerdict => {
   return tone === 'vivid' && color.a === 1 && readsOnBothSchemes(color) ? 'keep' : 'foreign';
 };
 
+export const isPaintlessToken = (token: string): boolean => {
+  const lower = token.toLowerCase();
+  return NO_PAINT.has(lower) || LENGTH.test(lower);
+};
+
 const isNoPaintToken = (token: string): boolean => {
   const lower = token.toLowerCase();
-  if (NO_PAINT.has(lower) || LENGTH.test(lower)) {
+  if (isPaintlessToken(lower)) {
     return true;
   }
   const color = parseCssColor(lower);

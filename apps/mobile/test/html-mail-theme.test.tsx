@@ -41,9 +41,7 @@ describe('HTML mail theme', () => {
     await renderMail(PLAIN);
 
     expect(frame().dataset).toMatchObject({ kind: 'plain', scheme: 'dark' });
-    expect(frame().srcdoc).toContain(
-      'html:root:root{color-scheme:dark!important}html{margin:0;padding:0;background:#101319;',
-    );
+    expect(frame().srcdoc).toContain('html{margin:0;padding:0;background:#101319;');
     expect(frame().srcdoc).toContain('color:#c4c8d3;');
     expect(frame().srcdoc).not.toContain('#242424');
   });

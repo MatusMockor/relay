@@ -80,6 +80,12 @@ describe('adaptive mail in a dark theme', () => {
     expect(mailLook(html, DARK).kind).toBe('designed');
   });
 
+  it('falls back to the light paper when a dark media rule paints an unknown background', () => {
+    const html = `${ADAPTIVE}<style>@media (prefers-color-scheme: dark){.card{background:hsl(0 0% 100%)}}</style><p class="card" style="color:#111">A</p>`;
+
+    expect(mailLook(html, DARK).kind).toBe('designed');
+  });
+
   it('falls back to the light paper when a dark media rule paints dark text', () => {
     const html = `${ADAPTIVE}<style>@media (prefers-color-scheme: dark){.a{color:#3c4043}}</style><p class="a">A</p>`;
 

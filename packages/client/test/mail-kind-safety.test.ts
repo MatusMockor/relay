@@ -29,9 +29,10 @@ describe('mail kind safety', () => {
     vi.spyOn(DOMParser.prototype, 'parseFromString').mockReturnValue(undefined as never);
 
     expect(look.kind).toBe('plain');
-    expect(buildMailDocument('<p>Ahoj</p>', { allowRemote: true, look })).toContain(
-      'color-scheme:light!important}html{margin:0;padding:0;background:#f3f4f6;',
-    );
+    const page = buildMailDocument('<p>Ahoj</p>', { allowRemote: true, look });
+
+    expect(page).toContain('<html style="color-scheme:light!important">');
+    expect(page).toContain('html{margin:0;padding:0;background:#f3f4f6;');
   });
 
   it('judges -webkit-text-fill-color like color', () => {
@@ -70,23 +71,20 @@ describe('mail kind safety', () => {
     expect(classifyMail(html, 'dark')).toBe('plain');
   });
 
-  it('enforces the frame scheme above any sender rule on the root', () => {
-    const html = '<style>html{color-scheme:light!important}</style><p>A</p>';
-    const frame = renderFrame(html, DARK);
-    const rules = [...frame.document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
-    const schemes = rules
-      .filter((rule): rule is CSSStyleRule => 'selectorText' in rule)
-      .map(({ selectorText, style }) => [
-        selectorText,
-        style.getPropertyValue('color-scheme'),
-        style.getPropertyPriority('color-scheme'),
-      ])
-      .filter(([, scheme]) => scheme !== '');
+  it('enforces the frame scheme on the root element above sender stylesheets', () => {
+    const html = '<style>@layer sender{html{color-scheme:light!important}}</style><p>A</p>';
+    const root = renderFrame(html, DARK).document.documentElement;
 
-    expect(schemes).toEqual([
-      ['html:root:root', 'dark', 'important'],
-      ['html', 'light', 'important'],
-    ]);
+    expect(root.style.getPropertyValue('color-scheme')).toBe('dark');
+    expect(root.style.getPropertyPriority('color-scheme')).toBe('important');
+  });
+
+  it('treats an escaped property name as designed', () => {
+    expect(classifyMail('<p style="c\\6flor:#000">A</p>', 'dark')).toBe('designed');
+  });
+
+  it('keeps a plain color declaration eligible for the rewrite', () => {
+    expect(classifyMail('<p style="color:#000">A</p>', 'dark')).toBe('plain');
   });
 
   it.each(['rgba(255,0,0,.5)', 'rgb(255 0 0 / 50%)', 'rgba(0,0,0,.6)'])(
