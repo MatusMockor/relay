@@ -1,9 +1,8 @@
 import { hasRemoteImages, MAIL_FRAME_SANDBOX } from '@relay/client/mail-html';
 import { demoIds } from '@relay/client/demo';
-import type { MailClient } from '@relay/client';
-import type { Message, ThreadDetail } from '@relay/shared';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { withBody } from './support/thread-body';
 import { closeThread, layer, openThread, renderThread } from './support/thread-screen';
 import { tap } from './support/mail-list';
 
@@ -29,19 +28,6 @@ const csp = (): string[] =>
 
 const sources = (): string[] =>
   [...frameDocument().images].map((image) => image.getAttribute('src') ?? '');
-
-const withBody =
-  (change: (message: Message) => Partial<Message>) =>
-  (client: MailClient): MailClient => ({
-    ...client,
-    getThread: async (id): Promise<ThreadDetail> => {
-      const detail = await client.getThread(id);
-      return {
-        ...detail,
-        messages: detail.messages.map((message) => ({ ...message, ...change(message) })),
-      };
-    },
-  });
 
 describe('HTML mail', () => {
   it('blocks remote images until the reader allows them', async () => {

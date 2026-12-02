@@ -191,6 +191,12 @@
   width: 100%;
   min-height: 80px;
   border: 0;
+  background: transparent;
+}
+.m-html iframe[data-scheme='dark'] {
+  color-scheme: dark;
+}
+.m-html iframe[data-kind='designed'] {
   background: var(--mail-paper);
 }
 .m-thread-actions {

@@ -2,10 +2,13 @@ import {
   buildMailDocument,
   hasRemoteImages,
   MAIL_FRAME_SANDBOX,
+  mailLook,
   useFrameHeight,
+  useMailPalette,
 } from '@relay/client/mail-html';
 import { Icon } from '@relay/ui';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { MAIL_PALETTE_TOKENS } from './mail-palette-tokens';
 import { useFrameHistoryInputs } from './use-frame-history-inputs';
 
 export function HtmlMailFrame({ html, title }: { readonly html: string; readonly title: string }) {
@@ -14,6 +17,12 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
   const { height, onLoad } = useFrameHeight(ref);
   const listenForHistory = useFrameHistoryInputs(ref);
   const remote = hasRemoteImages(html);
+  const palette = useMailPalette(MAIL_PALETTE_TOKENS);
+  const look = useMemo(() => mailLook(html, palette), [html, palette]);
+  const page = useMemo(
+    () => buildMailDocument(html, { allowRemote, look }),
+    [html, allowRemote, look],
+  );
   return (
     <div className="html-mail">
       {remote && !allowRemote ? (
@@ -37,7 +46,9 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
         title={title}
         sandbox={MAIL_FRAME_SANDBOX}
         referrerPolicy="no-referrer"
-        srcDoc={buildMailDocument(html, allowRemote)}
+        srcDoc={page}
+        data-kind={look.kind}
+        data-scheme={look.palette.scheme}
         style={{ height }}
         onLoad={() => {
           onLoad();

@@ -99,10 +99,10 @@ describe('safe HTML mail', () => {
   it('keeps styles from the head, body attributes and text in attributes', () => {
     const result = finalDocument(
       '<!doctype html><html lang="sk"><head><title>Číslo</title><style>.a > b { color: red }</style></head>' +
-        '<body bgcolor="#ffffff"><p class="a" title="Značka <script> a <b>"><b>Ahoj</b> &lt;svet&gt; &amp; spol.</p></body></html>',
+        '<body bgcolor="#ffeecc"><p class="a" title="Značka <script> a <b>"><b>Ahoj</b> &lt;svet&gt; &amp; spol.</p></body></html>',
     );
     expect(result.body.querySelector('style')?.textContent).toBe('.a > b { color: red }');
-    expect(result.body.getAttribute('bgcolor')).toBe('#ffffff');
+    expect(result.body.getAttribute('bgcolor')).toBe('#ffeecc');
     expect(result.querySelector('p')?.textContent).toBe('Ahoj <svet> & spol.');
     expect(result.querySelector('p')?.title).toBe('Značka script> a <b>');
     expect(result.querySelector('b')?.parentElement?.className).toBe('a');

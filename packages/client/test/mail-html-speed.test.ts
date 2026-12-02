@@ -1,9 +1,19 @@
-import { buildMailDocument, hasRemoteImages, parseSrcset } from '@relay/client/mail-html';
+import {
+  buildMailDocument,
+  classifyMail,
+  hasRemoteImages,
+  MAIL_PAPER,
+  mailLook,
+  parseSrcset,
+} from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 
 const LENGTH = 200_000;
 const PICTURE_ITEMS = 4_000;
 const LIMIT_MS = 4_000;
+
+const blockedDocument = (html: string): string =>
+  buildMailDocument(html, { allowRemote: false, look: mailLook(html, MAIL_PAPER) });
 
 const durationOf = (work: () => unknown): number => {
   const start = performance.now();
@@ -19,6 +29,20 @@ describe('mail HTML speed', () => {
     expect(durationOf(() => hasRemoteImages(`<style>${css}</style>`))).toBeLessThan(LIMIT_MS);
   });
 
+  it.each([
+    ['comments', '/*'.repeat(LENGTH)],
+    ['braces', '{'.repeat(LENGTH)],
+    ['declarations', `p{color:${' '.repeat(LENGTH)}!${' '.repeat(LENGTH)}`],
+    ['parentheses', `p{background:${'('.repeat(LENGTH)}`],
+    ['quotes and comments', `p{content:${'"/*'.repeat(LENGTH)}}`],
+    ['escaped quotes', `p{content:"${'\\"/*'.repeat(LENGTH)}"}`],
+    ['open comments in a string', `p{content:'${'/*'.repeat(LENGTH)}'}`],
+  ])('classifies a style with a long run of %s in linear time', (_name, css) => {
+    expect(
+      durationOf(() => classifyMail(`<style>${css}</style><p style="${css}">A</p>`, 'dark')),
+    ).toBeLessThan(LIMIT_MS);
+  });
+
   it('parses a candidate with a long run of commas in linear time', () => {
     const srcset = `a${','.repeat(LENGTH)}x,`;
 
@@ -30,13 +54,13 @@ describe('mail HTML speed', () => {
     const images = '<img src="https://example.invalid/x">'.repeat(PICTURE_ITEMS);
     const html = `<picture>${sources}${images}</picture>`;
 
-    expect(durationOf(() => buildMailDocument(html, false))).toBeLessThan(LIMIT_MS);
+    expect(durationOf(() => blockedDocument(html))).toBeLessThan(LIMIT_MS);
   });
 
   it('ignores sources that are not direct children of the picture', () => {
     const image = '<img src="https://example.invalid/x">';
     const html = `<picture><span><source srcset="cid:logo"></span>${image}</picture>`;
-    const page = new DOMParser().parseFromString(buildMailDocument(html, false), 'text/html');
+    const page = new DOMParser().parseFromString(blockedDocument(html), 'text/html');
 
     expect(page.querySelector('img')?.getAttribute('data-relay-blocked')).toBe('hidden');
   });
@@ -47,7 +71,7 @@ describe('mail HTML speed', () => {
       `<picture id="local"><source srcset="cid:logo">${image}${image}</picture>`,
       `<picture id="remote"><source srcset="https://example.invalid/y">${image}</picture>`,
     ].join('');
-    const page = new DOMParser().parseFromString(buildMailDocument(html, false), 'text/html');
+    const page = new DOMParser().parseFromString(blockedDocument(html), 'text/html');
     const marksIn = (id: string) =>
       [...page.querySelectorAll(`#${id} img`)].map((item) =>
         item.getAttribute('data-relay-blocked'),

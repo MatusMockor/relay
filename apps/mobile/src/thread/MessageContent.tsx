@@ -1,8 +1,10 @@
 import { describeError } from '@relay/client';
+import { useMailPalette } from '@relay/client/mail-html';
 import { useMessageBody } from '@relay/client/react';
 import { hasMessageBody, isBodyLocal, type Message } from '@relay/shared';
 import { useMemo } from 'react';
 import { HtmlMail } from './HtmlMail';
+import { MAIL_PALETTE_TOKENS } from './mail-palette-tokens';
 import { PlainTextMail } from './PlainTextMail';
 import { prepareMail } from './prepare-mail';
 
@@ -34,7 +36,8 @@ function Notice({ text, onRetry }: { readonly text: string; readonly onRetry?: (
 }
 
 function Body({ message, textBody, htmlBody }: BodyProps) {
-  const mail = useMemo(() => prepareMail(htmlBody), [htmlBody]);
+  const palette = useMailPalette(MAIL_PALETTE_TOKENS);
+  const mail = useMemo(() => prepareMail(htmlBody, palette), [htmlBody, palette]);
   if (mail.status === 'ready') {
     return <HtmlMail mail={mail} title={`Obsah správy: ${message.subject}`} />;
   }

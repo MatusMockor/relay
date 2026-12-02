@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { buildMailDocument, withBlockedImagePlaceholders } from '@relay/client/mail-html';
+import {
+  buildMailDocument,
+  MAIL_PAPER,
+  mailLook,
+  withBlockedImagePlaceholders,
+} from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 
 const imagesOf = (html: string): HTMLImageElement[] => [
@@ -119,8 +124,14 @@ describe('blocked remote images', () => {
   it('shows the original images once remote images are allowed', () => {
     const html = '<img src="https://cdn.example.com/a.png">';
 
-    expect(buildMailDocument(html, true)).toContain('https://cdn.example.com/a.png');
-    expect(buildMailDocument(html, false)).not.toContain('https://cdn.example.com/a.png');
+    const look = mailLook(html, MAIL_PAPER);
+
+    expect(buildMailDocument(html, { allowRemote: true, look })).toContain(
+      'https://cdn.example.com/a.png',
+    );
+    expect(buildMailDocument(html, { allowRemote: false, look })).not.toContain(
+      'https://cdn.example.com/a.png',
+    );
   });
 
   it('keeps an unsized image visible when it still has a permitted candidate', () => {
