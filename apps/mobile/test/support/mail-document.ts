@@ -1,4 +1,4 @@
-import { buildMailDocument } from '@relay/client/mail-html';
+import { buildMailPage } from '../../src/thread/mail-page';
 import { safeMailHtml } from '../../src/thread/safe-mail-html';
 
 const BLANK = { target: '_blank', rel: 'noopener noreferrer' };
@@ -7,7 +7,7 @@ const MATHML = 'http://www.w3.org/1998/Math/MathML';
 const LINK_ATTRIBUTES = ['href', 'xlink:href'];
 
 export const finalDocument = (html: string, allowRemote = false): Document =>
-  new DOMParser().parseFromString(buildMailDocument(safeMailHtml(html), allowRemote), 'text/html');
+  new DOMParser().parseFromString(buildMailPage(safeMailHtml(html), allowRemote), 'text/html');
 
 const rootsOf = (root: ParentNode): ParentNode[] => [
   root,

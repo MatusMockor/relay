@@ -5,8 +5,10 @@ import { AppProviders } from '../src/composition/AppProviders';
 import { SwipeRow } from '../src/mail/SwipeRow';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient } from './support/action-client';
+import { advance } from './support/composer';
+import { advanceTapClock, freezeEventClock, freezeTapClock } from './support/frozen-clock';
 import { hold } from './support/list-clients';
-import { expectRows, subjectOf, tap } from './support/mail-list';
+import { expectRows, rowSubjects, subjectsOf, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { renderInbox } from './support/render-inbox';
 import { testDependencies, testQueryClient } from './support/render-mobile';
@@ -19,6 +21,7 @@ import {
   press,
   release,
   releaseBy,
+  rowAction,
   rowOf,
   secondFinger,
   stubRowWidth,
@@ -26,6 +29,10 @@ import {
   swipe,
   swipeLook,
 } from './support/swipe';
+import { closeThread } from './support/thread-screen';
+
+const HOLD_MS = 400;
+const TAP_GUARD_MS = 350;
 
 const opened = () => useMobileUi.getState().opened?.threadId ?? null;
 
@@ -36,7 +43,10 @@ const tapRow = (row: HTMLElement): void => {
 };
 
 describe('row swipe', () => {
-  beforeEach(stubRowWidth);
+  beforeEach(() => {
+    stubRowWidth();
+    freezeEventClock();
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -143,9 +153,9 @@ describe('row swipe', () => {
     releaseBy(row, 10);
     pointerClick(row);
     expect(opened()).toBe(first.id);
-    act(() => {
-      useMobileUi.getState().closeThread();
-    });
+    freezeTapClock();
+    closeThread();
+    advanceTapClock(TAP_GUARD_MS);
     press(row);
     releaseBy(row, 117, 90);
     expect(swipeLook(row)).toEqual(AT_REST);
@@ -192,13 +202,13 @@ describe('row swipe', () => {
     swipe(row, 60);
     fireEvent.click(row);
     expect(opened()).toBe(first.id);
-    act(() => {
-      useMobileUi.getState().closeThread();
-    });
+    freezeTapClock();
+    closeThread();
+    advanceTapClock(TAP_GUARD_MS);
     pointerClick(row);
     expect(opened()).toBeNull();
     swipe(row, 60);
-    fireEvent.click(screen.getByRole('button', { name: `Hotovo: ${subjectOf(first)}` }));
+    fireEvent.click(rowAction('Hotovo', row));
     await expectFinished(queryClient, ['markRead', 'done']);
   });
 
@@ -233,8 +243,10 @@ describe('row swipe', () => {
       </AppProviders>,
     );
     expect(document.querySelector('.m-row-subject')?.textContent).toBe('(bez predmetu)');
-    expect(screen.getByRole('button', { name: 'Hotovo: (bez predmetu)' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Pripomenúť: (bez predmetu)' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Hotovo: \(bez predmetu\), od / })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: /^Pripomenúť: \(bez predmetu\), od / }),
+    ).toBeDefined();
   });
 
   it('keeps a committed row in place until it leaves the list', async () => {
@@ -245,12 +257,15 @@ describe('row swipe', () => {
       looks.push(row.isConnected ? swipeLook(row) : 'removed');
     });
     observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+    vi.useFakeTimers();
     swipe(row, 200);
     expect(swipeLook(row)).toEqual({ x: '200px', side: 'done', armed: true });
-    await expectRows(items.slice(1));
+    await advance(HOLD_MS - 1);
     observer.disconnect();
+    expect(row.isConnected).toBe(false);
     expect(looks).toContain('removed');
     expect(looks).not.toContainEqual(AT_REST);
+    expect(rowSubjects()).toEqual(subjectsOf(items.slice(1)));
     act(gate.release);
   });
 
@@ -267,9 +282,12 @@ describe('row swipe', () => {
     expect(swipeLook(again)).toEqual(AT_REST);
     vi.useFakeTimers();
     swipe(again, 200);
-    expect(swipeLook(again).armed).toBe(true);
     act(() => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(HOLD_MS - 1);
+    });
+    expect(swipeLook(again)).toEqual({ x: '200px', side: 'done', armed: true });
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
     expect(swipeLook(again)).toEqual(AT_REST);
     vi.useRealTimers();

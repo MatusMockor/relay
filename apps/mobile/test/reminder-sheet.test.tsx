@@ -10,6 +10,7 @@ import { expectRows, rowSubjects, subjectsOf, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { renderMobile } from './support/render-mobile';
 import { rowOf, stubRowWidth, swipe } from './support/swipe';
+import { UNDO } from './support/toasts';
 
 type ListThreads = MailClient['listThreads'];
 
@@ -51,7 +52,7 @@ describe('inbox reminder sheet', () => {
     });
     fireEvent.click(preset());
     await expectFinished(queryClient, ['remind']);
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['remind', 'cancelReminder']);
     await expectRows(items);
   });

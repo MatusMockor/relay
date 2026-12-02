@@ -4,8 +4,10 @@ import { type RefObject, useState } from 'react';
 import { useDependencies } from '../composition/dependencies-context';
 import { accountLabel, accountLike } from '../mail/account-display';
 import { ReminderSheet } from '../mail/ReminderSheet';
-import { subjectOf } from '../mail/thread-subject';
+import { ThreadSubject } from '../mail/ThreadSubject';
 import { useAccountScope } from '../mail/use-account-scope';
+import { useCompletions } from '../state/completion-store';
+import type { MobileTab } from '../state/mobile-ui-store';
 import { MessageCard } from './MessageCard';
 import { useOwnEmails } from './own-emails';
 import { type ThreadActionId, threadActions } from './thread-actions';
@@ -16,6 +18,7 @@ import { useThreadCommands } from './use-thread-commands';
 
 export interface ThreadContentProps {
   readonly detail: ThreadDetail;
+  readonly origin: MobileTab;
   readonly heading: RefObject<HTMLHeadingElement | null>;
 }
 
@@ -39,13 +42,15 @@ function ThreadMeta({ detail: { thread, messages } }: Pick<ThreadContentProps, '
   );
 }
 
-export function ThreadContent({ detail, heading }: ThreadContentProps) {
+export function ThreadContent({ detail, origin, heading }: ThreadContentProps) {
   const { thread, messages } = detail;
   const { emails, ready } = useOwnEmails();
   const { isOpen, toggle } = useOpenMessages(messages);
-  const commands = useThreadCommands(thread.id, emails);
+  const commands = useThreadCommands(thread.id, origin, emails);
+  const busy = useCompletions(({ phases }) => phases.has(thread.id));
   const [reminding, setReminding] = useState(false);
-  const actions = ready ? threadActions(detail, emails) : NO_ACTIONS;
+  const allowed = ready && !busy ? threadActions(detail, emails) : NO_ACTIONS;
+  const actions = allowed.filter((action) => action !== 'reply' || emails.size > 0);
   const canRemind = actions.includes('remind');
   if (reminding && !canRemind) {
     setReminding(false);
@@ -56,15 +61,14 @@ export function ThreadContent({ detail, heading }: ThreadContentProps) {
     remind: () => {
       setReminding(true);
     },
-    reply: () => undefined,
+    reply: commands.reply,
   };
   const last = messages.at(-1);
   return (
     <>
       <div className="m-thread-scroll">
         <h1 ref={heading} tabIndex={-1} className="m-thread-subject">
-          {thread.jiraKey === null ? null : <span className="m-row-key">{thread.jiraKey} </span>}
-          {subjectOf(thread)}
+          <ThreadSubject thread={thread} />
         </h1>
         <ThreadMeta detail={detail} />
         <div className="m-messages">

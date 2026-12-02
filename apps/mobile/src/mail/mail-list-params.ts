@@ -8,8 +8,11 @@ export interface MailListInput {
   readonly splitId: SplitId | null;
 }
 
+export const scopeParams = (scope: AccountScope): Pick<ThreadListParams, 'accountId'> =>
+  scope === 'all' ? {} : { accountId: scope };
+
 export const mailListParams = ({ view, scope, splitId }: MailListInput): ThreadListParams => ({
   view,
-  ...(scope === 'all' ? {} : { accountId: scope }),
+  ...scopeParams(scope),
   ...(view !== 'inbox' || splitId === null ? {} : { splitId }),
 });

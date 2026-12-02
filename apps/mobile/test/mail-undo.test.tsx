@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/composition/AppProviders';
 import { type MailActions, useMailActions } from '../src/mail/actions/use-mail-actions';
-import { useToastStore } from '../src/state/toast-store';
+import { runToastAction, showToast, useToastStore } from '../src/state/toast-store';
 import { type ActionClientOptions, actionClient, failingOn } from './support/action-client';
 import { hold } from './support/list-clients';
 import { expectRows, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { renderMobile, testDependencies, testQueryClient } from './support/render-mobile';
 import { rowOf, stubRowWidth, swipe } from './support/swipe';
+import { latestToast, toastText, UNDO } from './support/toasts';
 
 const NOW = new Date(2026, 10, 30, 10, 15);
 const LATER = new Date(2026, 11, 1, 8);
@@ -63,14 +64,12 @@ const first = async (
 };
 
 const undo = (): void => {
-  const action = useToastStore.getState().toast?.action;
-  expect(action?.label).toBe('Späť');
+  const toast = latestToast();
+  expect(toast?.action?.label).toBe('Späť');
   act(() => {
-    action?.run();
+    runToastAction(toast?.id ?? 0);
   });
 };
-
-const toastText = () => useToastStore.getState().toast?.message;
 
 describe('mail undo', () => {
   beforeEach(stubRowWidth);
@@ -85,7 +84,7 @@ describe('mail undo', () => {
     });
     swipe(rowOf(thread), 200);
     expect(await screen.findByText('Server neodpovedá')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     await expectRows(items);
     expect((await base.listThreads({ view: 'inbox' })).items).toEqual(items);
     expect(types()).toEqual(['done']);
@@ -101,7 +100,7 @@ describe('mail undo', () => {
     });
     swipe(rowOf(thread), 200);
     await expectRows(rest);
-    tap('Späť');
+    tap(UNDO);
     act(gate.release);
     expect(await screen.findByText('Server neodpovedá')).toBeDefined();
     await expectRows(items);
@@ -115,7 +114,7 @@ describe('mail undo', () => {
     });
     swipe(rowOf(thread), 200);
     await expectRows(rest);
-    tap('Späť');
+    tap(UNDO);
     expect(await screen.findByText('Vrátenie zlyhalo')).toBeDefined();
     await expectFinished(queryClient, ['done', 'undone']);
     expect(types()).toEqual(['done', 'undone']);
@@ -133,11 +132,12 @@ describe('mail undo', () => {
       done(thread);
       done(thread);
     });
-    const toast = useToastStore.getState().toast;
+    const { toasts } = useToastStore.getState();
+    expect(toasts).toHaveLength(1);
     run(({ done }) => {
       done(thread);
     });
-    expect(useToastStore.getState().toast).toBe(toast);
+    expect(useToastStore.getState().toasts).toBe(toasts);
     act(gate.release);
     await expectFinished(queryClient, ['done']);
     expect(types()).toEqual(['done']);
@@ -247,13 +247,14 @@ describe('mail undo', () => {
     const { base, run, types, queryClient } = renderActions();
     const inbox = await first(base, 'inbox');
     const past = new Date(NOW.getTime() - 60_000).toISOString();
+    const action = { label: 'Späť', about: 'Hotovo', run: () => undefined };
+    showToast('Hotovo', { key: inbox.id, action });
     run(({ returnToInbox }) => {
       returnToInbox({ ...inbox, state: 'reminder', remindAt: past });
     });
-    expect(useToastStore.getState().toast).toMatchObject({
-      message: 'Vrátené do Doručenej pošty',
-      action: null,
-    });
+    expect(useToastStore.getState().toasts).toMatchObject([
+      { message: 'Vrátené do Doručenej pošty', action: null },
+    ]);
     await expectFinished(queryClient, ['cancelReminder']);
     expect(types()).toEqual(['cancelReminder']);
   });
@@ -285,7 +286,7 @@ describe('mail undo', () => {
       await waitFor(() => {
         expect(toastText()).toBe('Čas pripomienky už uplynul, mail zostal v Doručenej pošte');
       });
-      expect(useToastStore.getState().toast?.action).toBeNull();
+      expect(latestToast()?.action).toBeNull();
       await expectFinished(queryClient, ['cancelReminder']);
       expect(await stored(inbox)).toMatchObject({ state: 'inbox', remindAt: null });
     },

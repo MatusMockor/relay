@@ -21,6 +21,7 @@ import {
   queryLayer,
   renderThread,
 } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const inboxThread = (unread: boolean) =>
   findInbox(actionClient(), (detail) => detail.thread.unread === unread);
@@ -79,7 +80,7 @@ describe('marking a thread read', () => {
     });
     await expectFinished(queryClient, ['markRead']);
     expect(toastText()).toBe('Neoznačené');
-    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     await expectFinished(queryClient, ['markRead']);
     expect(types()).toEqual(['markRead']);
   });
@@ -89,7 +90,7 @@ describe('marking a thread read', () => {
     const { base, queryClient } = await renderThread(thread.id);
     await expectFinished(queryClient, ['markRead']);
     tap('Hotovo');
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['markRead', 'done', 'undone']);
     expect((await base.getThread(thread.id)).thread).toMatchObject({
       state: 'inbox',
@@ -190,7 +191,7 @@ describe('what is known when the thread opens', () => {
       openThread(id);
       pointerClick(await screen.findByRole('button', { name: 'Hotovo' }));
       expect(queryLayer()).toBeNull();
-      tap('Späť');
+      tap(UNDO);
       send.release();
       await expectFinished(queryClient, ['markRead', 'done', 'undone']);
       expect(types()).toEqual(['markRead', 'done', 'undone']);

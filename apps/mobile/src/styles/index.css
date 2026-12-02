@@ -103,8 +103,18 @@ body {
   left: calc(16px + var(--safe-left));
   z-index: 60;
   display: flex;
-  justify-content: center;
+  flex-direction: column-reverse;
+  max-height: clamp(60px, 100dvh - var(--safe-top) - 270px, 40dvh);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   pointer-events: none;
+}
+.m-toast-stack {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 .m-toast {
   display: flex;
@@ -120,6 +130,11 @@ body {
   font-size: var(--fs-read);
   pointer-events: auto;
   animation: fadein 0.15s ease-out;
+}
+.m-toast > span {
+  max-height: 30dvh;
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
 }
 .m-toast button {
   flex: none;
@@ -142,6 +157,13 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
   cursor: auto;
+}
+body:has(> :not([inert]) > .ov) .m-toasts {
+  top: calc(var(--safe-top) + 12px);
+  bottom: auto;
+}
+body:has(.m-toast) .m-sheet {
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 36px - var(--toast-h));
 }
 .m-sheet-head {
   display: flex;

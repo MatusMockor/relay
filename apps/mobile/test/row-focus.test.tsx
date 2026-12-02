@@ -5,9 +5,17 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient } from './support/action-client';
-import { expectRows, subjectOf, tap } from './support/mail-list';
+import { expectRows, rows, tap } from './support/mail-list';
 import { renderMobile } from './support/render-mobile';
-import { pointerClick, press, release, rowOf, stubRowWidth, swipe } from './support/swipe';
+import {
+  pointerClick,
+  press,
+  release,
+  rowAction,
+  rowOf,
+  stubRowWidth,
+  swipe,
+} from './support/swipe';
 
 const NOW = new Date(2026, 10, 30, 10, 15);
 const now = () => NOW;
@@ -21,11 +29,8 @@ const renderInbox = async () => {
   return { base, items };
 };
 
-const actionButton = (label: string, thread: ThreadSummary | undefined): HTMLElement => {
-  expect(thread).toBeDefined();
-  const subject = thread === undefined ? '' : subjectOf(thread);
-  return screen.getByRole('button', { name: `${label}: ${subject}` });
-};
+const actionButton = (label: string, thread: ThreadSummary | undefined): HTMLElement =>
+  rowAction(label, rowOf(thread));
 
 const pressEnter = (button: HTMLElement): void => {
   act(() => {
@@ -108,7 +113,7 @@ describe('focus after a row leaves the list', () => {
     for (const [index, thread] of items.entries()) {
       pressEnter(actionButton('Hotovo', thread));
       await waitFor(() => {
-        expect(document.querySelectorAll('.m-row')).toHaveLength(items.length - index - 1);
+        expect(rows()).toHaveLength(items.length - index - 1);
       });
     }
     const status = await screen.findByText('V splite Jira je všetko vybavené.');

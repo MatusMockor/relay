@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient } from './support/action-client';
+import { freezeTapClock } from './support/frozen-clock';
 import { tap } from './support/mail-list';
 import { AT_REST, rowOf, stubRowWidth, swipeLook } from './support/swipe';
 import {
@@ -43,6 +44,7 @@ describe('going back from the left edge', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     Reflect.deleteProperty(document, 'visibilityState');
   });
 
@@ -173,6 +175,7 @@ describe('going back from the left edge', () => {
   });
 
   it('blocks the click that follows on the screen below', () => {
+    freezeTapClock();
     dragEdge(200);
     expect(queryLayer()).toBeNull();
     fireEvent.click(rowOf(thread), { detail: 1 });

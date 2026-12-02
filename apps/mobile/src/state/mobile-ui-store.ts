@@ -1,6 +1,7 @@
 import type { AccountScope } from '@relay/client';
 import type { SplitId, ThreadId } from '@relay/shared';
 import { create } from 'zustand';
+import type { ComposerSession } from '../compose/composer-session';
 
 export type MobileTab = 'mail' | 'tasks' | 'search';
 export type MailView = 'inbox' | 'reminders' | 'done' | 'archive' | 'sent';
@@ -16,6 +17,7 @@ interface MobileUiValues {
   readonly view: MailView;
   readonly splitId: SplitId | null;
   readonly opened: OpenedThread | null;
+  readonly composer: ComposerSession | null;
 }
 
 export interface MobileUiState extends MobileUiValues {
@@ -25,6 +27,8 @@ export interface MobileUiState extends MobileUiValues {
   readonly selectSplit: (splitId: SplitId | null) => void;
   readonly openThread: (threadId: ThreadId, origin: MobileTab) => void;
   readonly closeThread: () => void;
+  readonly openComposer: (session: ComposerSession) => void;
+  readonly closeComposer: () => void;
 }
 
 const INITIAL: MobileUiValues = {
@@ -33,6 +37,7 @@ const INITIAL: MobileUiValues = {
   view: 'inbox',
   splitId: null,
   opened: null,
+  composer: null,
 };
 
 export const useMobileUi = create<MobileUiState>((set) => ({
@@ -54,6 +59,12 @@ export const useMobileUi = create<MobileUiState>((set) => ({
   },
   closeThread: () => {
     set({ opened: null });
+  },
+  openComposer: (session) => {
+    set(({ composer }) => ({ composer: composer ?? session }));
+  },
+  closeComposer: () => {
+    set({ composer: null });
   },
 }));
 

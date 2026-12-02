@@ -1,13 +1,17 @@
 import type { ThreadId, ThreadSummary } from '@relay/shared';
-import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { type FocusEvent, type RefObject, useLayoutEffect, useRef } from 'react';
 import { isUsingPointer } from '../shell/pressed-control';
 import { useMobileUi } from '../state/mobile-ui-store';
 
+interface FocusedRow {
+  readonly id: ThreadId;
+  readonly control: Element;
+}
+
 export interface RowFocus {
-  readonly list: RefObject<HTMLUListElement | null>;
   readonly status: RefObject<HTMLParagraphElement | null>;
   readonly rowProps: (id: ThreadId) => {
-    readonly onFocus: () => void;
+    readonly onFocus: (event: FocusEvent) => void;
     readonly onBlur: () => void;
   };
 }
@@ -31,10 +35,12 @@ const focusText = (element: HTMLElement | null): void => {
   element.focus({ preventScroll: true });
 };
 
-export const useRowFocus = (items: readonly ThreadSummary[]): RowFocus => {
-  const list = useRef<HTMLUListElement>(null);
+export const useRowFocus = (
+  items: readonly ThreadSummary[],
+  scroller: RefObject<HTMLElement | null>,
+): RowFocus => {
   const status = useRef<HTMLParagraphElement>(null);
-  const focused = useRef<ThreadId | null>(null);
+  const focused = useRef<FocusedRow | null>(null);
   const shown = useRef(items);
   const covered = useMobileUi((state) => state.opened !== null);
   const wasCovered = useRef(covered);
@@ -45,30 +51,33 @@ export const useRowFocus = (items: readonly ThreadSummary[]): RowFocus => {
     }
     const uncovered = wasCovered.current;
     const before = shown.current;
-    const id = focused.current;
+    const row = focused.current;
     wasCovered.current = false;
     shown.current = items;
-    if (id === null || (!uncovered && items.some((thread) => thread.id === id))) {
+    if (row === null) {
+      return;
+    }
+    const kept = row.control.isConnected && items.some(({ id }) => id === row.id);
+    if (kept && !uncovered) {
       return;
     }
     focused.current = null;
     if (isUsingPointer() || document.activeElement !== document.body) {
       return;
     }
-    const row = list.current?.children[neighbourIndex(id, before, items)];
-    const control = row?.querySelector('button') ?? null;
-    if (control !== null) {
-      control.focus();
+    const rows = scroller.current?.querySelectorAll<HTMLElement>('li .m-row');
+    const next = rows?.[neighbourIndex(row.id, before, items)];
+    if (next !== undefined) {
+      next.focus();
       return;
     }
-    focusText(status.current ?? list.current);
-  }, [items, covered]);
+    focusText(status.current ?? scroller.current?.querySelector('ul') ?? scroller.current);
+  }, [items, covered, scroller]);
   return {
-    list,
     status,
     rowProps: (id) => ({
-      onFocus: () => {
-        focused.current = id;
+      onFocus: ({ target }) => {
+        focused.current = { id, control: target };
       },
       onBlur: () => {
         if (covered) {

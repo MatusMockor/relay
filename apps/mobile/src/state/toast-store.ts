@@ -1,52 +1,98 @@
 import { create } from 'zustand';
-
-export interface ToastAction {
-  readonly label: string;
-  readonly run: () => void;
-}
+import { addToast, findPlain, type ToastAction, type ToastList } from './toast-list';
 
 export interface ToastOptions {
   readonly action?: ToastAction;
   readonly durationMs?: number;
-}
-
-export interface ToastEntry {
-  readonly id: number;
-  readonly message: string;
-  readonly action: ToastAction | null;
+  readonly key?: string;
+  readonly pinned?: boolean;
 }
 
 const DEFAULT_DURATION_MS = 5_000;
 
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
 let sequence = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
+let later: readonly string[] = [];
+let shownLaterId: number | null = null;
 
-export const useToastStore = create<{ readonly toast: ToastEntry | null }>(() => ({
-  toast: null,
-}));
+export const useToastStore = create<{ readonly toasts: ToastList }>(() => ({ toasts: [] }));
 
-const closeToast = (): void => {
-  clearTimeout(timer);
-  useToastStore.setState({ toast: null });
+const shownToasts = (): ToastList => useToastStore.getState().toasts;
+
+const setToasts = (toasts: ToastList): void => {
+  shownToasts().forEach((shown) => {
+    if (toasts.includes(shown)) {
+      return;
+    }
+    clearTimeout(timers.get(shown.id));
+    timers.delete(shown.id);
+  });
+  useToastStore.setState({ toasts });
+  if (findPlain(toasts) !== undefined) {
+    return;
+  }
+  showNextLater();
+};
+
+const showNextLater = (): void => {
+  const [message] = later;
+  if (message === undefined) {
+    return;
+  }
+  shownLaterId = showToast(message);
+};
+
+const expireToast = (id: number): void => {
+  if (id === shownLaterId) {
+    later = later.slice(1);
+  }
+  closeToast(id);
 };
 
 export const showToast = (
   message: string,
-  { action, durationMs = DEFAULT_DURATION_MS }: ToastOptions = {},
-): void => {
-  clearTimeout(timer);
+  { action, durationMs = DEFAULT_DURATION_MS, key, pinned = false }: ToastOptions = {},
+): number => {
   sequence += 1;
-  useToastStore.setState({ toast: { id: sequence, message, action: action ?? null } });
-  timer = setTimeout(closeToast, durationMs);
+  const id = sequence;
+  timers.set(
+    id,
+    setTimeout(() => {
+      expireToast(id);
+    }, durationMs),
+  );
+  const next = { id, message, action: action ?? null, key: key ?? null, pinned };
+  setToasts(addToast(shownToasts(), next));
+  return id;
+};
+
+export const closeToast = (id: number): void => {
+  setToasts(shownToasts().filter((shown) => shown.id !== id));
+};
+
+export const closeToastOf = (key: string): void => {
+  setToasts(shownToasts().filter((shown) => shown.key !== key));
+};
+
+export const showToastLater = (message: string): void => {
+  later = [...later, message];
+  if (findPlain(shownToasts())?.id === shownLaterId) {
+    return;
+  }
+  showNextLater();
 };
 
 export const runToastAction = (id: number): void => {
-  const { toast } = useToastStore.getState();
-  if (toast?.id !== id || toast.action === null) {
+  const action = shownToasts().find((shown) => shown.id === id)?.action ?? null;
+  if (action === null) {
     return;
   }
-  closeToast();
-  toast.action.run();
+  closeToast(id);
+  action.run();
 };
 
-export const resetToasts = closeToast;
+export const resetToasts = (): void => {
+  later = [];
+  shownLaterId = null;
+  setToasts([]);
+};

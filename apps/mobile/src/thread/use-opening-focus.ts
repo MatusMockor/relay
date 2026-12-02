@@ -7,8 +7,11 @@ export const useOpeningFocus = (
 ): void => {
   useEffect(() => {
     const surface = layer.current;
+    if (surface === null || surface.hasAttribute('inert')) {
+      return;
+    }
     const active = document.activeElement;
-    if (surface === null || (active !== surface && surface.contains(active))) {
+    if (active !== surface && surface.contains(active)) {
       return;
     }
     (heading.current ?? surface).focus({ preventScroll: true });

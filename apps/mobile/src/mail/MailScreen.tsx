@@ -2,6 +2,7 @@ import type { SplitEntry, ThreadId, ThreadSummary } from '@relay/shared';
 import { useCallback, useState } from 'react';
 import { type MailView, useMobileUi } from '../state/mobile-ui-store';
 import { useMailActions } from './actions/use-mail-actions';
+import { ComposeButton } from './ComposeButton';
 import { InboxReminder } from './InboxReminder';
 import { InboxTabs } from './InboxTabs';
 import { mailListParams } from './mail-list-params';
@@ -55,6 +56,7 @@ export function MailScreen() {
     <RowViewProvider value={view}>
       <MailHeader />
       {view === 'inbox' ? <InboxTabs scope={scope} splits={splits} selected={splitId} /> : null}
+      <ComposeButton />
       <ThreadRows params={params} emptyText={emptyTextOf(view, split)} renderRow={renderRow} />
       {reminding === null ? null : (
         <InboxReminder

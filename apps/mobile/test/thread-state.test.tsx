@@ -2,13 +2,15 @@ import { queryKeys } from '@relay/client/react';
 import type { ThreadAction, ThreadDetail } from '@relay/shared';
 import { MailClientError } from '@relay/client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionClient } from './support/action-client';
+import { advanceTapClock, freezeTapClock } from './support/frozen-clock';
 import { hold } from './support/list-clients';
 import { expectRows, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { pointerClick } from './support/swipe';
 import { barLabels, findInbox, layer, queryLayer, renderThread } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const inboxThread = (unread: boolean) =>
   findInbox(actionClient(), (detail) => detail.thread.unread === unread);
@@ -17,6 +19,10 @@ const toastText = (): string | undefined =>
   document.querySelector('.m-toast span')?.textContent ?? undefined;
 
 describe('thread actions on the screen', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('acts once on a double tap', async () => {
     const { thread } = await inboxThread(false);
     const { queryClient, types } = await renderThread(thread.id);
@@ -43,7 +49,7 @@ describe('thread actions on the screen', () => {
     expect(queryLayer()).not.toBeNull();
     expect(toastText()).toBeUndefined();
     await waitFor(() => {
-      expect(barLabels()).toEqual(['Vrátiť do Doručenej pošty']);
+      expect(barLabels()).toEqual(['Vrátiť do Doručenej pošty', 'Odpovedať']);
     });
     expect(calls).toEqual([]);
   });
@@ -51,18 +57,22 @@ describe('thread actions on the screen', () => {
   it('keeps the second tap away from the screen below, but not from Späť', async () => {
     const { thread } = await inboxThread(false);
     const { queryClient } = await renderThread(thread.id);
+    freezeTapClock();
     tap('Hotovo');
     const tasks = screen.getByRole('tab', { name: 'Úlohy' });
+    advanceTapClock(349);
     fireEvent.click(tasks, { detail: 1 });
     expect(tasks.getAttribute('aria-selected')).toBe('false');
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone']);
     fireEvent.click(tasks, { detail: 0 });
     expect(tasks.getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => {
-      fireEvent.click(screen.getByRole('tab', { name: 'Pošta' }), { detail: 1 });
-      expect(tasks.getAttribute('aria-selected')).toBe('false');
-    });
+    const mail = screen.getByRole('tab', { name: 'Pošta' });
+    fireEvent.click(mail, { detail: 1 });
+    expect(tasks.getAttribute('aria-selected')).toBe('true');
+    advanceTapClock(1);
+    fireEvent.click(mail, { detail: 1 });
+    expect(tasks.getAttribute('aria-selected')).toBe('false');
   });
 
   it('follows the thread when it changes or leaves its list', async () => {
@@ -76,10 +86,10 @@ describe('thread actions on the screen', () => {
       });
       expect(queryLayer()).not.toBeNull();
     };
-    await change({ type: 'done' }, ['Vrátiť do Doručenej pošty']);
-    await change({ type: 'undone' }, ['Hotovo', 'Pripomenúť']);
+    await change({ type: 'done' }, ['Vrátiť do Doručenej pošty', 'Odpovedať']);
+    await change({ type: 'undone' }, ['Hotovo', 'Pripomenúť', 'Odpovedať']);
     const at = new Date(Date.now() + 86_400_000).toISOString();
-    await change({ type: 'remind', at }, ['Vrátiť do Doručenej pošty']);
+    await change({ type: 'remind', at }, ['Vrátiť do Doručenej pošty', 'Odpovedať']);
     expect(layer().querySelector('.m-thread-meta')?.textContent).toContain('pripomenie sa zajtra');
     await change({ type: 'trash' }, []);
     expect(layer().querySelector('.m-thread-actions')).toBeNull();
@@ -113,7 +123,7 @@ describe('thread actions on the screen', () => {
     expect(calls).toEqual([]);
   });
 
-  it('has no action bar when the thread is only own messages', async () => {
+  it('offers only the reply when the thread is only own messages', async () => {
     const { base, detail } = await renderFirst({
       wrap: (client) => ({
         ...client,
@@ -129,8 +139,7 @@ describe('thread actions on the screen', () => {
     await waitFor(() => {
       expect(layer().textContent).toContain('Ty');
     });
-    expect(barLabels()).toEqual([]);
-    expect(layer().querySelector('.m-thread-actions')).toBeNull();
+    expect(barLabels()).toEqual(['Odpovedať']);
   });
 
   it('waits for the accounts before it offers actions', async () => {
@@ -147,7 +156,7 @@ describe('thread actions on the screen', () => {
     expect(barLabels()).toEqual([]);
     gate.release();
     await waitFor(() => {
-      expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+      expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     });
   });
 });
@@ -198,7 +207,7 @@ describe('missing thread', () => {
     state.missing = false;
     tap('Skúsiť znova');
     expect(await within(layer()).findByRole('heading')).toBeDefined();
-    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     expect(screen.queryByText('Konverzácia neexistuje')).toBeNull();
     tap('Späť na Doručenú poštu');
     expect(queryLayer()).toBeNull();

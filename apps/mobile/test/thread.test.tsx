@@ -20,6 +20,7 @@ import {
   queryLayer,
   renderThread,
 } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const NOW = new Date(2026, 10, 30, 10, 15);
 const now = () => NOW;
@@ -138,12 +139,12 @@ describe('thread screen', () => {
         opened: null,
       });
       expect(selectedSplits()).toEqual(['Jira']);
-      expect(screen.getByRole('button', { name: 'Späť' })).toBeDefined();
+      expect(screen.getByRole('button', { name: UNDO })).toBeDefined();
       await expectRows(items.filter(({ id }) => id !== thread.id));
       await waitFor(() => {
         expect(queryClient.isMutating()).toBe(0);
       });
-      tap('Späť');
+      tap(UNDO);
       await expectRows(items);
     });
 
@@ -165,7 +166,7 @@ describe('thread screen', () => {
       await expectFinished(queryClient, expected);
       expect(types()).toEqual(expected);
       expect((await base.getThread(thread.id)).thread.state).toBe('inbox');
-      tap('Späť');
+      tap(UNDO);
       await expectRows(items);
     });
   });
@@ -233,7 +234,7 @@ describe('thread screen', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(heading);
     });
-    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť']);
+    expect(barLabels()).toEqual(['Hotovo', 'Pripomenúť', 'Odpovedať']);
     expect(screen.queryByText('Nejde to')).toBeNull();
   });
 });

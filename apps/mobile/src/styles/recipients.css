@@ -1,0 +1,59 @@
+.m-recipients-scroll {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: max(100px, 24dvh);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.m-chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 4px;
+  padding: 2px 0;
+}
+.m-chips input {
+  flex: 1 0 200px;
+  width: 0;
+  height: 44px;
+}
+.m-chips input:placeholder-shown {
+  flex-basis: 64px;
+}
+.m-chip {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  font-size: var(--fs-read);
+  line-height: 18px;
+}
+.m-chip.invalid {
+  border-color: var(--bad);
+}
+.m-chip-text {
+  min-width: 0;
+}
+.m-chip-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-chip-text > small {
+  color: var(--bad);
+  font-size: var(--fs-sm);
+}
+.m-chip button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}

@@ -2,8 +2,8 @@ import type { ThreadSummary } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import type { SwipeResult } from './swipe/swipe-gesture';
 import { useRowSwipe } from './swipe/use-row-swipe';
-import { subjectWithKeyOf } from './thread-subject';
 import { ThreadRow } from './ThreadRow';
+import { rowActionLabel, useRowContent } from './use-row-content';
 
 export interface SwipeRowProps {
   readonly thread: ThreadSummary;
@@ -20,7 +20,7 @@ export function SwipeRow({ thread, onOpen, onDone, onRemind }: SwipeRowProps) {
   const surface = useRowSwipe((result) => {
     actions[result]();
   });
-  const subject = subjectWithKeyOf(thread);
+  const content = useRowContent(thread);
   return (
     <div ref={surface} className="m-swipe">
       <div className="m-swipe-side done" aria-hidden="true">
@@ -35,7 +35,7 @@ export function SwipeRow({ thread, onOpen, onDone, onRemind }: SwipeRowProps) {
       <button
         type="button"
         className="m-row-action"
-        aria-label={`${DONE_LABEL}: ${subject}`}
+        aria-label={rowActionLabel(DONE_LABEL, content)}
         onClick={onDone}
       >
         {DONE_LABEL}
@@ -43,7 +43,7 @@ export function SwipeRow({ thread, onOpen, onDone, onRemind }: SwipeRowProps) {
       <button
         type="button"
         className="m-row-action"
-        aria-label={`${REMIND_LABEL}: ${subject}`}
+        aria-label={rowActionLabel(REMIND_LABEL, content)}
         aria-haspopup="dialog"
         onClick={onRemind}
       >
