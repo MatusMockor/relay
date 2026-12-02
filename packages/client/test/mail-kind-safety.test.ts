@@ -83,6 +83,13 @@ describe('mail kind safety', () => {
     expect(classifyMail('<p style="c\\6flor:#000">A</p>', 'dark')).toBe('designed');
   });
 
+  it('does not let an escaped parenthesis hide a declaration', () => {
+    expect(classifyMail('<p style="font-family:a\\(;color:#123456;margin:\\)">A</p>', 'dark')).toBe(
+      'designed',
+    );
+    expect(classifyMail('<p style="font-family:a\\(;color:#000">A</p>', 'dark')).toBe('plain');
+  });
+
   it('keeps a plain color declaration eligible for the rewrite', () => {
     expect(classifyMail('<p style="color:#000">A</p>', 'dark')).toBe('plain');
   });

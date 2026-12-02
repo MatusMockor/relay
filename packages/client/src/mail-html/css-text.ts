@@ -19,6 +19,10 @@ const splitTopLevel = (text: string, isSeparator: (char: string) => boolean): st
       quote = char === quote ? null : quote;
       continue;
     }
+    if (char === '\\') {
+      index += 1;
+      continue;
+    }
     if (char === '"' || char === "'") {
       quote = char;
       continue;
