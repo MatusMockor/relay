@@ -1,4 +1,9 @@
-import { hasRemoteImages } from '@relay/client/mail-html';
+import {
+  hasRemoteImages,
+  type MailLook,
+  mailLook,
+  type MailPalette,
+} from '@relay/client/mail-html';
 import { buildMailPage } from './mail-page';
 import { hasVisibleContent, type SafeMailHtml, safeMailHtml } from './safe-mail-html';
 
@@ -9,24 +14,27 @@ export interface ReadyMail {
   readonly html: SafeMailHtml;
   readonly blockedPage: string;
   readonly remote: boolean;
+  readonly look: MailLook;
 }
 
 export type PreparedMail = ReadyMail | { readonly status: 'empty' | 'failed' };
 
-const prepare = (rawHtml: string): PreparedMail => {
+const prepare = (rawHtml: string, palette: MailPalette): PreparedMail => {
   const html = safeMailHtml(rawHtml);
   if (!hasVisibleContent(html)) {
     return { status: 'empty' };
   }
+  const look = mailLook(html, palette);
   return {
     status: 'ready',
     html,
-    blockedPage: buildMailPage(html, false),
+    blockedPage: buildMailPage(html, { allowRemote: false, look }),
     remote: hasRemoteImages(html),
+    look,
   };
 };
 
-export const prepareMail = (rawHtml: string | null): PreparedMail => {
+export const prepareMail = (rawHtml: string | null, palette: MailPalette): PreparedMail => {
   if (rawHtml === null) {
     return { status: 'empty' };
   }
@@ -37,7 +45,7 @@ export const prepareMail = (rawHtml: string | null): PreparedMail => {
     return { status: 'empty' };
   }
   try {
-    return prepare(rawHtml);
+    return prepare(rawHtml, palette);
   } catch {
     return { status: 'failed' };
   }

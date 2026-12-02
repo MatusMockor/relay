@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { buildMailDocument, mailCsp } from '@relay/client/mail-html';
+import { buildMailDocument, MAIL_PAPER, mailCsp, mailLook } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 import { RENDERER_CSP } from '../../renderer-csp';
 
@@ -36,7 +36,11 @@ describe('remote images in the Electron renderer', () => {
   });
 
   it('embeds the stricter mail policy into the sandboxed document', () => {
-    const document = buildMailDocument('<img src="https://cdn.example.com/a.png">', false);
+    const html = '<img src="https://cdn.example.com/a.png">';
+    const document = buildMailDocument(html, {
+      allowRemote: false,
+      look: mailLook(html, MAIL_PAPER),
+    });
     expect(document).toContain('http-equiv="Content-Security-Policy"');
     expect(document).toContain('img-src data: cid:;');
   });

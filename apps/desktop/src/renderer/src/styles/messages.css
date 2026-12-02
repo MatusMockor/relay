@@ -142,12 +142,21 @@ button.mh-main {
 }
 .html-mail iframe {
   color-scheme: light;
-  width: 100%;
+  width: calc(100% + 16px);
+  margin-left: -16px;
   border: 0;
-  border-radius: 12px;
-  background: var(--mail-paper);
   min-height: 80px;
   display: block;
+  background: transparent;
+}
+.html-mail iframe[data-scheme='dark'] {
+  color-scheme: dark;
+}
+.html-mail iframe[data-kind='designed'] {
+  width: 100%;
+  margin-left: 0;
+  border-radius: 12px;
+  background: var(--mail-paper);
   box-shadow: 0 0 0 1px var(--overlay-5);
 }
 .img-note {

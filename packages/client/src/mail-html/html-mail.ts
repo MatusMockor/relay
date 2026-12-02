@@ -1,4 +1,8 @@
 import { withBlockedImagePlaceholders } from './blocked-images';
+import { mailBaseStyle } from './mail-base-style';
+import { DESIGNED_LOOK, type MailLook } from './mail-palette';
+import { withoutInlineSchemes } from './inline-schemes';
+import { withNeutralColors } from './neutral-colors';
 import { isRemoteUrl, parseSrcset } from './srcset';
 
 const REMOTE_CSS_PATTERN = /url\(\s*(?:["']\s*)?(?:https?:)?\/\//i;
@@ -32,24 +36,48 @@ export const mailCsp = (allowRemote: boolean): string =>
 const escapeAttribute = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
-const BASE_STYLE = [
-  'html{color-scheme:light;margin:0;padding:0;background:#f3f4f6;overflow:hidden!important}',
-  'body{display:flow-root;margin:0;padding:16px;color:#1b1d23;font:14px/1.5 -apple-system,"Segoe UI",Inter,sans-serif;overflow-wrap:anywhere}',
-  'img{max-width:100%;height:auto}',
-  'a{color:#3d4fc7;text-decoration-thickness:1px;text-underline-offset:2px}',
-  'body>*{max-width:680px;margin-left:auto;margin-right:auto}',
-].join('');
+export interface MailDocumentOptions {
+  readonly allowRemote: boolean;
+  readonly look: MailLook;
+}
 
-const documentOf = (html: string, allowRemote: boolean): string =>
+const documentOf = (html: string, { allowRemote, look }: MailDocumentOptions): string =>
   [
-    '<!doctype html><html><head><meta charset="utf-8">',
+    `<!doctype html><html style="color-scheme:${look.palette.scheme}!important"><head><meta charset="utf-8">`,
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(mailCsp(allowRemote))}">`,
     '<base target="_blank">',
-    `<style>${BASE_STYLE}</style>`,
+    `<style>${mailBaseStyle(look)}</style>`,
     '</head><body>',
     html.replace(/<script\b[\s\S]*?<\/script>/gi, ''),
     '</body></html>',
   ].join('');
 
-export const buildMailDocument = (html: string, allowRemote: boolean): string =>
-  documentOf(allowRemote ? html : withBlockedImagePlaceholders(html), allowRemote);
+interface ThemedMail {
+  readonly html: string;
+  readonly look: MailLook;
+}
+
+const needsRewrite = ({ kind, palette }: MailLook): boolean =>
+  kind === 'plain' || (kind === 'adaptive' && palette.scheme === 'dark');
+
+const neutralHtml = (html: string): string | null => {
+  try {
+    return withNeutralColors(html);
+  } catch {
+    return null;
+  }
+};
+
+const themed = (html: string, look: MailLook): ThemedMail => {
+  const neutral = needsRewrite(look) ? neutralHtml(html) : html;
+  return neutral === null ? { html, look: DESIGNED_LOOK } : { html: neutral, look };
+};
+
+export const buildMailDocument = (
+  html: string,
+  { allowRemote, look }: MailDocumentOptions,
+): string => {
+  const safe = withoutInlineSchemes(allowRemote ? html : withBlockedImagePlaceholders(html));
+  const mail = themed(safe, look);
+  return documentOf(mail.html, { allowRemote, look: mail.look });
+};

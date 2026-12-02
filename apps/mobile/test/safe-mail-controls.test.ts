@@ -1,3 +1,4 @@
+import { MAIL_PAPER } from '@relay/client/mail-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prepareMail } from '../src/thread/prepare-mail';
 import { safeMailHtml } from '../src/thread/safe-mail-html';
@@ -90,11 +91,11 @@ describe('controls in an HTML mail', () => {
     '<video src="https://relay.sk/a.mp4" poster="https://relay.sk/a.png" controls>Text</video>',
     '<button></button>',
   ])('treats a mail with only controls as empty: %s', (html) => {
-    expect(prepareMail(html)).toEqual({ status: 'empty' });
+    expect(prepareMail(html, MAIL_PAPER)).toEqual({ status: 'empty' });
   });
 
   it('is visible when a control had text', () => {
-    expect(prepareMail('<button>Text</button>').status).toBe('ready');
+    expect(prepareMail('<button>Text</button>', MAIL_PAPER).status).toBe('ready');
   });
 });
 
@@ -152,8 +153,8 @@ describe('very large and broken mails', () => {
 
   it('reports a mail that cannot be cleaned instead of failing', () => {
     vi.spyOn(DOMParser.prototype, 'parseFromString').mockReturnValue(undefined as never);
-    expect(prepareMail('<p>Text</p>')).toEqual({ status: 'failed' });
+    expect(prepareMail('<p>Text</p>', MAIL_PAPER)).toEqual({ status: 'failed' });
     vi.restoreAllMocks();
-    expect(prepareMail('<p>Text</p>').status).toBe('ready');
+    expect(prepareMail('<p>Text</p>', MAIL_PAPER).status).toBe('ready');
   });
 });

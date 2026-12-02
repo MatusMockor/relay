@@ -16,7 +16,8 @@ export function HtmlMail({ mail, title }: HtmlMailProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const { height, onLoad } = useFrameHeight(frame, MIN_MAIL_ZOOM);
   const page = useMemo(
-    () => (allowRemote ? buildMailPage(mail.html, true) : mail.blockedPage),
+    () =>
+      allowRemote ? buildMailPage(mail.html, { allowRemote, look: mail.look }) : mail.blockedPage,
     [mail, allowRemote],
   );
   return (
@@ -43,6 +44,8 @@ export function HtmlMail({ mail, title }: HtmlMailProps) {
         sandbox={MAIL_FRAME_SANDBOX}
         referrerPolicy="no-referrer"
         srcDoc={page}
+        data-kind={mail.look.kind}
+        data-scheme={mail.look.palette.scheme}
         style={{ height }}
         onLoad={onLoad}
       />
