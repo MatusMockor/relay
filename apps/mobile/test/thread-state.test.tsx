@@ -10,6 +10,7 @@ import { expectRows, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { pointerClick } from './support/swipe';
 import { barLabels, findInbox, layer, queryLayer, renderThread } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const inboxThread = (unread: boolean) =>
   findInbox(actionClient(), (detail) => detail.thread.unread === unread);
@@ -62,7 +63,7 @@ describe('thread actions on the screen', () => {
     advanceTapClock(349);
     fireEvent.click(tasks, { detail: 1 });
     expect(tasks.getAttribute('aria-selected')).toBe('false');
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone']);
     fireEvent.click(tasks, { detail: 0 });
     expect(tasks.getAttribute('aria-selected')).toBe('true');

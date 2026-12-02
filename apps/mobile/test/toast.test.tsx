@@ -1,33 +1,18 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  closeToast,
+  closeToastOf,
   resetToasts,
   runToastAction,
   showToast,
-  showToastLater,
-  useToastStore,
 } from '../src/state/toast-store';
 import { renderMobile } from './support/render-mobile';
+import { advanceToasts, latestToast, show, toastCards, toastTexts, undo } from './support/toasts';
 
-const show = (...args: Parameters<typeof showToast>): void => {
-  act(() => {
-    showToast(...args);
-  });
-};
-
-const advance = (ms: number): void => {
-  act(() => {
-    vi.advanceTimersByTime(ms);
-  });
-};
-
-const showLater = (...messages: readonly string[]): void => {
-  act(() => {
-    messages.forEach(showToastLater);
-  });
-};
-
-const message = (): string | null => useToastStore.getState().toast?.message ?? null;
+const back = (about: string, run: () => void = () => undefined) => ({
+  action: { label: 'Späť', about: `Hotovo, ${about}`, run },
+});
 
 describe('toasts', () => {
   afterEach(() => {
@@ -38,188 +23,188 @@ describe('toasts', () => {
   it('runs a toast action once', () => {
     renderMobile();
     const run = vi.fn();
-    show('Hotovo', { action: { label: 'Späť', run } });
-    const button = screen.getByRole('button', { name: 'Späť' });
+    show('Hotovo', back('A', run));
+    const button = screen.getByRole('button', { name: 'Späť: Hotovo, A' });
+    expect(button.textContent).toBe('Späť');
     act(() => {
       button.click();
       button.click();
     });
     expect(run).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Hotovo')).toBeNull();
+    expect(toastTexts()).toEqual([]);
   });
 
-  it('never runs the action of a replaced toast', () => {
+  it('keeps cards with a button in order, the newest last, each with its own time', () => {
+    vi.useFakeTimers();
+    renderMobile();
+    show('Prvá', back('A'));
+    advanceToasts(2_000);
+    show('Druhá', { ...back('B'), durationMs: 10_000 });
+    advanceToasts(1_000);
+    show('Správa');
+    expect(toastTexts()).toEqual(['Prvá', 'Druhá', 'Správa']);
+    advanceToasts(1_999);
+    expect(toastTexts()).toEqual(['Prvá', 'Druhá', 'Správa']);
+    advanceToasts(1);
+    expect(toastTexts()).toEqual(['Druhá', 'Správa']);
+    advanceToasts(3_000);
+    expect(toastTexts()).toEqual(['Druhá']);
+    advanceToasts(3_999);
+    expect(toastTexts()).toEqual(['Druhá']);
+    advanceToasts(1);
+    expect(toastTexts()).toEqual([]);
+  });
+
+  it('runs only the action that was tapped, in any order', () => {
+    renderMobile();
+    const runs: string[] = [];
+    ['A', 'B', 'C'].forEach((about) => {
+      show(
+        about,
+        back(about, () => {
+          runs.push(about);
+        }),
+      );
+    });
+    undo('B');
+    undo('A');
+    expect(runs).toEqual(['B', 'A']);
+    expect(toastTexts()).toEqual(['C']);
+  });
+
+  it('never runs the action of a replaced or closed toast', () => {
     renderMobile();
     const oldRun = vi.fn();
-    const newRun = vi.fn();
-    show('Prvá', { action: { label: 'Späť', run: oldRun } });
-    const oldId = useToastStore.getState().toast?.id;
-    expect(oldId).toBeDefined();
-    const oldButton = screen.getByRole('button', { name: 'Späť' });
+    show('Prvá', { ...back('A', oldRun), key: 'vlákno' });
+    const id = latestToast()?.id ?? 0;
+    expect(id).toBeGreaterThan(0);
+    const oldButton = screen.getByRole('button', { name: 'Späť: Hotovo, A' });
     act(() => {
-      showToast('Druhá', { action: { label: 'Späť', run: newRun } });
+      showToast('Druhá', { ...back('B'), key: 'vlákno' });
       oldButton.click();
-      runToastAction(oldId ?? 0);
+      runToastAction(id);
+      closeToast(id);
     });
     expect(oldRun).not.toHaveBeenCalled();
-    expect(newRun).not.toHaveBeenCalled();
-    expect(screen.queryByText('Prvá')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }));
-    expect(newRun).toHaveBeenCalledTimes(1);
+    expect(toastTexts()).toEqual(['Druhá']);
   });
 
-  it('keeps a toast that its own action shows', () => {
+  it('replaces only the card with the same key, also without a button', () => {
     renderMobile();
-    const run = () => {
-      showToast('Vrátené');
-    };
-    show('Hotovo', { action: { label: 'Späť', run } });
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }));
-    expect(screen.getByText('Vrátené')).toBeDefined();
+    show('Prvá', { ...back('A'), key: 'a' });
+    show('Druhá', { ...back('B'), key: 'b' });
+    show('Mail', back('C'));
+    show('Vrátené', { key: 'a' });
+    expect(toastTexts()).toEqual(['Druhá', 'Mail', 'Vrátené']);
+    show('Hotovo', { ...back('A'), key: 'a' });
+    expect(toastTexts()).toEqual(['Druhá', 'Mail', 'Hotovo']);
+    act(() => {
+      closeToastOf('b');
+    });
+    expect(toastTexts()).toEqual(['Mail', 'Hotovo']);
   });
 
-  it('closes after five seconds and restarts the time for a new toast', () => {
+  it('keeps at most three cards with a button, but never closes a pinned one', () => {
+    renderMobile();
+    const pinned = { pinned: true } as const;
+    ['1', '2', '3'].forEach((name) => {
+      show(name, back(name));
+    });
+    show('Správa');
+    expect(toastTexts()).toEqual(['1', '2', '3', 'Správa']);
+    show('Mail 1', { ...back('m1'), ...pinned });
+    expect(toastTexts()).toEqual(['2', '3', 'Správa', 'Mail 1']);
+    show('4', back('4'));
+    show('5', back('5'));
+    expect(toastTexts()).toEqual(['Správa', 'Mail 1', '4', '5']);
+    ['Mail 2', 'Mail 3', 'Mail 4'].forEach((name) => {
+      show(name, { ...back(name), ...pinned });
+    });
+    expect(toastTexts()).toEqual(['Správa', 'Mail 1', 'Mail 2', 'Mail 3', 'Mail 4']);
+    show('6', back('6'));
+    show('7', back('7'));
+    expect(toastTexts()).toEqual(['Správa', 'Mail 1', 'Mail 2', 'Mail 3', 'Mail 4', '7']);
+  });
+
+  it('adds a card without touching the other ones', () => {
+    renderMobile();
+    show('Prvá', back('A'));
+    show('Druhá', back('B'));
+    const region = document.querySelector('.m-toasts');
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+    expect(region?.getAttribute('aria-atomic')).toBe('false');
+    expect(region?.getAttribute('aria-relevant')).toBe('additions');
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver(() => undefined);
+    const cards = toastCards();
+    observer.observe(region ?? document.body, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    show('Tretia');
+    changes.push(...observer.takeRecords());
+    observer.disconnect();
+    expect(toastCards().slice(0, 2)).toEqual(cards);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.removedNodes).toHaveLength(0);
+    expect([...(changes[0]?.addedNodes ?? [])]).toEqual([toastCards()[2]]);
+  });
+
+  it('closes after five seconds and restarts the time for a new toast without a button', () => {
     vi.useFakeTimers();
     renderMobile();
     show('Prvá');
-    advance(4_000);
+    advanceToasts(4_000);
     show('Druhá');
-    advance(4_999);
+    expect(toastTexts()).toEqual(['Druhá']);
+    advanceToasts(4_999);
     expect(screen.getByText('Druhá').closest('[aria-live="polite"]')).not.toBeNull();
-    advance(1);
-    expect(screen.queryByText('Druhá')).toBeNull();
+    advanceToasts(1);
+    expect(toastTexts()).toEqual([]);
   });
 
-  it('shares its height with the layout only while it is shown', () => {
-    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(54);
+  it('shares the height of the whole stack only while it is shown', () => {
+    const measured: Element[] = [];
+    const height = { value: 54 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      measured.push(this);
+      return height.value;
+    });
     const shared = () => document.documentElement.style.getPropertyValue('--toast-h');
     renderMobile();
     expect(shared()).toBe('');
-    show('Prvá');
+    show('Prvá', back('A'));
     expect(shared()).toBe('54px');
-    height.mockReturnValue(96);
-    show('Druhá');
-    expect(shared()).toBe('96px');
+    height.value = 116;
+    show('Druhá', back('B'));
+    expect(shared()).toBe('116px');
+    expect(new Set(measured)).toEqual(new Set([document.querySelector('.m-toasts')]));
+    height.value = 54;
+    undo('A');
+    expect(shared()).toBe('54px');
     act(resetToasts);
     expect(shared()).toBe('');
   });
 
-  it('uses the requested duration', () => {
-    vi.useFakeTimers();
-    renderMobile();
-    show('Krátka', { durationMs: 1_000 });
-    advance(1_000);
-    expect(screen.queryByText('Krátka')).toBeNull();
-  });
-
-  it('shows a later message at once when no toast has an action', () => {
-    renderMobile();
-    show('Prvá');
-    act(() => {
-      showToastLater('Druhá');
-    });
-    expect(useToastStore.getState().toast?.message).toBe('Druhá');
-  });
-
-  it('shows several later messages in order after a toast with a button expires', () => {
-    vi.useFakeTimers();
-    renderMobile();
-    show('Prvá', { action: { label: 'Späť', run: vi.fn() } });
-    showLater('Neskôr 1', 'Neskôr 2');
-    advance(4_999);
-    expect(message()).toBe('Prvá');
-    advance(1);
-    expect(message()).toBe('Neskôr 1');
-    advance(3_000);
-    showLater('Neskôr 3');
-    expect(message()).toBe('Neskôr 1');
-    advance(2_000);
-    expect(message()).toBe('Neskôr 2');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 3');
-    advance(5_000);
-    expect(message()).toBeNull();
-  });
-
-  it('waits while a toast with a button is replaced by another one', () => {
-    vi.useFakeTimers();
-    renderMobile();
-    const action = { label: 'Späť', run: vi.fn() };
-    show('Prvá', { action });
-    showLater('Neskôr 1', 'Neskôr 2');
-    show('Druhá', { action });
-    expect(message()).toBe('Druhá');
-    show('Tretia');
-    expect(message()).toBe('Tretia');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 1');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 2');
-    expect(action.run).not.toHaveBeenCalled();
-  });
-
-  it('shows the next later message when the action shows nothing', () => {
+  it('forgets everything on a reset, and an old time closes nothing', () => {
     vi.useFakeTimers();
     renderMobile();
     const run = vi.fn();
-    show('Prvá', { action: { label: 'Späť', run } });
-    showLater('Neskôr');
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }));
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(message()).toBe('Neskôr');
-  });
-
-  it.each([
-    ['without a button', undefined],
-    ['with a button', { label: 'Otvoriť', run: () => undefined }],
-  ])('keeps later messages when the action shows a toast %s', (_name, action) => {
-    vi.useFakeTimers();
-    renderMobile();
-    const run = () => {
-      showToast('Z akcie', action === undefined ? {} : { action });
-    };
-    show('Prvá', { action: { label: 'Späť', run } });
-    showLater('Neskôr 1', 'Neskôr 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }));
-    expect(message()).toBe('Z akcie');
-    advance(4_999);
-    expect(message()).toBe('Z akcie');
-    advance(1);
-    expect(message()).toBe('Neskôr 1');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 2');
-    advance(5_000);
-    expect(message()).toBeNull();
-  });
-
-  it('shows a later message again when another toast interrupts it', () => {
-    vi.useFakeTimers();
-    renderMobile();
-    show('Prvá', { action: { label: 'Späť', run: vi.fn() } });
-    showLater('Neskôr 1', 'Neskôr 2');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 1');
-    advance(200);
-    show('Chyba akcie', { action: { label: 'Späť', run: vi.fn() } });
-    showLater('Neskôr 3');
-    expect(message()).toBe('Chyba akcie');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 1');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 2');
-    advance(5_000);
-    expect(message()).toBe('Neskôr 3');
-    advance(5_000);
-    expect(message()).toBeNull();
-  });
-
-  it('forgets later messages on a reset', () => {
-    renderMobile();
-    show('Prvá', { action: { label: 'Späť', run: vi.fn() } });
-    act(() => {
-      showToastLater('Neskôr');
-      resetToasts();
-    });
-    expect(useToastStore.getState().toast).toBeNull();
+    show('Prvá', { ...back('A', run), pinned: true });
+    const button = screen.getByRole('button', { name: 'Späť: Hotovo, A' });
+    advanceToasts(3_000);
+    act(resetToasts);
+    expect(vi.getTimerCount()).toBe(0);
+    show('Druhá', back('B'));
+    fireEvent.click(button);
+    advanceToasts(4_999);
+    expect(run).not.toHaveBeenCalled();
+    expect(toastTexts()).toEqual(['Druhá']);
+    advanceToasts(1);
+    expect(toastTexts()).toEqual([]);
   });
 });

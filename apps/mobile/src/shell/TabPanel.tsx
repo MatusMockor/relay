@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MobileTab } from '../state/mobile-ui-store';
+import { TabActivityProvider } from './tab-activity';
 import { tabIds } from './tab-ids';
 
 export interface TabPanelProps {
@@ -20,7 +21,7 @@ export function TabPanel({ tab, active, children }: TabPanelProps) {
       inert={!active}
       style={{ visibility: active ? undefined : 'hidden' }}
     >
-      {children}
+      <TabActivityProvider value={active}>{children}</TabActivityProvider>
     </section>
   );
 }

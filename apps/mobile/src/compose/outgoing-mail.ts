@@ -6,6 +6,11 @@ export interface OutgoingMail {
   readonly thread: OpenedThread | null;
 }
 
+export const mailSubjectOf = ({ session }: OutgoingMail): string => {
+  const { subject } = session.content;
+  return subject.trim() === '' ? '(bez predmetu)' : subject;
+};
+
 export const outgoingMailOf = (session: ComposerSession): OutgoingMail => {
   const { opened, tab } = useMobileUi.getState();
   const threadId = session.content.inReplyToThreadId;

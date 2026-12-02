@@ -17,6 +17,7 @@ import {
   without,
 } from './support/tasks';
 import { layer, openThread } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 describe('a completion after an older mail action', () => {
   beforeEach(stubRowWidth);
@@ -63,7 +64,7 @@ describe('a completion after an older mail action', () => {
   type Done = Awaited<ReturnType<typeof renderDone>>;
 
   const startOlderUndo = ({ types }: Done): Promise<void> => {
-    tap('Späť');
+    tap(UNDO);
     return waitFor(() => {
       expect(types()).toEqual(['done', 'undone']);
     });
@@ -107,7 +108,7 @@ describe('a completion after an older mail action', () => {
       expect(await taskStates(base)).toEqual(allDone(states));
       act(showLists);
       await expectTaskRows(without(items, thread));
-      tap('Späť');
+      tap(UNDO);
       const restored = unread ? ['undone', 'markUnread'] : ['undone'];
       await expectFinished(queryClient, [...older, 'done', ...restored] as never);
       expect(await taskStates(base)).toEqual(states);
@@ -145,7 +146,7 @@ describe('a completion after an older mail action', () => {
       const done = await renderDone({ gate, error });
       const { base, queryClient, log, states, stored } = done;
       await startOlderReturn(done);
-      tap('Späť');
+      tap(UNDO);
       await complete(done);
       act(gate.release);
       await waitFor(() => {
@@ -173,7 +174,7 @@ describe('a completion after an older mail action', () => {
       expect(toastText()).toBe('Úloha zlyhala');
     });
     expect(Object.values(await taskStates(base))).toContain('done');
-    tap('Späť');
+    tap(UNDO);
     await waitFor(async () => {
       expect(await taskStates(base)).toEqual(states);
     });

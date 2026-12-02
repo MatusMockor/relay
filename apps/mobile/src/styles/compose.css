@@ -47,7 +47,7 @@
 .m-composer ~ .m-toasts {
   bottom: calc(var(--safe-bottom) + 12px);
 }
-.m-composer:has(~ .m-toasts > .m-toast) {
+.m-composer:has(~ .m-toasts .m-toast) {
   padding-bottom: calc(var(--toast-h) + var(--safe-bottom) + 24px);
 }
 .m-composer-head {

@@ -17,6 +17,7 @@ import {
   taskStates,
 } from './support/tasks';
 import { barLabels, layer, openThread } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 describe('a busy thread in Úlohy', () => {
   afterEach(() => {
@@ -34,7 +35,7 @@ describe('a busy thread in Úlohy', () => {
       },
     });
     pointerClick(checkOf(thread));
-    tap('Späť');
+    tap(UNDO);
     await expectTaskRows(items);
     await waitFor(() => {
       expect(types()).toEqual(['done', 'undone', 'markUnread']);
@@ -63,7 +64,7 @@ describe('a busy thread in Úlohy', () => {
     });
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
-    tap('Späť');
+    tap(UNDO);
     await expectToast('Úlohu sa nepodarilo vrátiť');
     await waitFor(() => {
       expect(types()).toEqual(['done', 'undone', 'markUnread']);
@@ -75,7 +76,7 @@ describe('a busy thread in Úlohy', () => {
       changes.push(button.disabled);
     });
     observer.observe(button, { attributes: true });
-    tap('Späť');
+    tap(UNDO);
     expect(button.disabled).toBe(true);
     expect(updates).toHaveLength(4);
     act(gate.release);
@@ -102,7 +103,7 @@ describe('a busy thread in Úlohy', () => {
     });
     const { queryClient, items, thread } = rendered;
     check(thread);
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     await expectTaskRows(items);
     await waitFor(() => {
@@ -133,7 +134,7 @@ describe('a busy thread in Úlohy', () => {
     act(() => {
       button.focus();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }), { detail: 0 });
+    fireEvent.click(screen.getByRole('button', { name: UNDO }), { detail: 0 });
     expect(button.disabled).toBe(true);
     expect(document.activeElement).toBe(row);
     act(gate.release);
@@ -158,10 +159,10 @@ describe('a busy thread in Úlohy', () => {
       (input === 'touch' ? button : row).focus();
     });
     if (input === 'touch') {
-      tap('Späť');
+      tap(UNDO);
     }
     if (input === 'keyboard') {
-      fireEvent.click(screen.getByRole('button', { name: 'Späť' }), { detail: 0 });
+      fireEvent.click(screen.getByRole('button', { name: UNDO }), { detail: 0 });
     }
     expect(button.disabled).toBe(true);
     expect(document.activeElement === row).toBe(input === 'keyboard');
@@ -177,7 +178,7 @@ describe('a busy thread in Úlohy', () => {
     act(() => {
       other.focus();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }), { detail: 0 });
+    fireEvent.click(screen.getByRole('button', { name: UNDO }), { detail: 0 });
     expect(checkOf(thread).disabled).toBe(true);
     expect(document.activeElement).toBe(other);
     act(gate.release);
@@ -195,7 +196,7 @@ describe('a busy thread in Úlohy', () => {
       button.blur();
     });
     expect(document.activeElement).toBe(document.body);
-    fireEvent.click(screen.getByRole('button', { name: 'Späť' }), { detail: 0 });
+    fireEvent.click(screen.getByRole('button', { name: UNDO }), { detail: 0 });
     expect(button.disabled).toBe(true);
     expect(document.activeElement).toBe(document.body);
     act(gate.release);

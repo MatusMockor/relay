@@ -19,6 +19,7 @@ import {
   taskStates,
 } from './support/tasks';
 import { barLabels, layer, openThread, queryLayer } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const pickReminder = (): void => {
   const sheet = within(screen.getByRole('dialog', { name: 'Pripomenúť' }));
@@ -57,10 +58,10 @@ const ACTIONS: readonly (readonly [string, (thread: ThreadSummary) => void])[] =
 ];
 
 const expectBlocked = (start: () => void, types: () => string[]): void => {
-  const { toast } = useToastStore.getState();
+  const { toasts } = useToastStore.getState();
   const sent = types().length;
   start();
-  expect(useToastStore.getState().toast).toBe(toast);
+  expect(useToastStore.getState().toasts).toBe(toasts);
   expect(types()).toHaveLength(sent);
 };
 
@@ -90,7 +91,7 @@ describe('mail actions on a thread that is being completed', () => {
     expect(await stored()).toMatchObject({ state: 'done' });
     expect(await taskStates(base)).toEqual(allDone(states));
     expect(toastText()).toBe('Hotovo');
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     expect(await taskStates(base)).toEqual(states);
     expect(await stored()).toEqual(before);
@@ -105,7 +106,7 @@ describe('mail actions on a thread that is being completed', () => {
     });
     const before = await stored();
     check(thread);
-    tap('Späť');
+    tap(UNDO);
     await waitFor(() => {
       expect(types()).toEqual(['done', 'undone', 'markUnread']);
     });
@@ -156,7 +157,7 @@ describe('mail actions on a thread that is being completed', () => {
     const returns = await within(layer()).findByRole('button', {
       name: 'Vrátiť do Doručenej pošty',
     });
-    const undo = screen.getByRole('button', { name: 'Späť' });
+    const undo = screen.getByRole('button', { name: UNDO });
     act(() => {
       undo.click();
       returns.click();

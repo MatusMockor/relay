@@ -24,6 +24,7 @@ import { hold } from './support/list-clients';
 import { tap } from './support/mail-list';
 import { renderMobile } from './support/render-mobile';
 import { barLabels, findInbox } from './support/thread-screen';
+import { OPEN } from './support/toasts';
 
 const personal = demoIds.account('os');
 
@@ -138,7 +139,7 @@ describe('sender', () => {
     expect(sent).toEqual([]);
     expect(toastText()).toBe('Odoslanie zlyhalo: Účet odosielateľa už neexistuje');
     expect(screen.getByRole('button', UNSENT)).toBeDefined();
-    tap('Otvoriť');
+    tap(OPEN);
     expect(values()).toMatchObject({ recipientText: 'a@b.sk', body: 'Ahoj' });
   });
 

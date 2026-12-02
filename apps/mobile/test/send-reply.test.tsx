@@ -31,6 +31,7 @@ import {
   openThread,
   queryLayer,
 } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const REPLY = 'Pozriem sa na to zajtra';
 
@@ -44,7 +45,7 @@ describe('undoing and replying', () => {
     fillNewMail();
     vi.useFakeTimers();
     send();
-    tap('Späť');
+    tap(UNDO);
     write('Komu', '');
     tap('Odstrániť príjemcu a@b.sk');
     write('Predmet', '');
@@ -65,7 +66,7 @@ describe('undoing and replying', () => {
     expect(queryLayer()).toBeNull();
     expect(useMobileUi.getState().opened).toBeNull();
     queryClient.removeQueries({ queryKey: queryKeys.thread(thread.id) });
-    tap('Späť');
+    tap(UNDO);
     expect(within(layer()).queryByRole('heading')).toBeNull();
     expect(useMobileUi.getState()).toMatchObject({
       tab: 'tasks',

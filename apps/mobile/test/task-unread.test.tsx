@@ -17,6 +17,7 @@ import {
   taskStates,
   undoButton,
 } from './support/tasks';
+import { toastTexts, UNDO } from './support/toasts';
 
 describe('restoring unread after an undo', () => {
   it('keeps a read thread read', async () => {
@@ -24,7 +25,7 @@ describe('restoring unread after an undo', () => {
     const read = items.find(({ unread }) => !unread);
     pointerClick(checkOf(read));
     await expectFinished(queryClient, ['done']);
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone']);
     expect(types()).toEqual(['done', 'undone']);
     expect(await stored(read?.id)).toMatchObject({ state: 'inbox', unread: false });
@@ -37,7 +38,7 @@ describe('restoring unread after an undo', () => {
     });
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
-    tap('Späť');
+    tap(UNDO);
     await expectToast('Neprečítané sa neobnovilo');
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     expect(undoButton()).toBeNull();
@@ -54,11 +55,11 @@ describe('restoring unread after an undo', () => {
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
     await expectFinished(queryClient, ['done']);
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
-    expect(toastText()).toBe('Úlohu sa nepodarilo vrátiť');
-    tap('Späť');
-    expect(toastText()).toBe('Neprečítané sa neobnovilo');
+    expect(toastTexts()).toEqual(['Úlohu sa nepodarilo vrátiť', 'Neprečítané sa neobnovilo']);
+    tap(UNDO);
+    expect(toastTexts()).toEqual(['Neprečítané sa neobnovilo']);
     await waitFor(async () => {
       expect(await taskStates(base)).toEqual(states);
     });
@@ -76,16 +77,16 @@ describe('restoring unread after an undo', () => {
     });
     const other = items.find(({ unread }) => !unread);
     check(thread);
-    tap('Späť');
+    tap(UNDO);
     await waitFor(() => {
       expect(types()).toEqual(['done', 'undone', 'markUnread']);
     });
     check(other);
     act(gate.release);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread', 'done']);
-    expect(toastText()).toBe('Hotovo');
-    tap('Späť');
-    expect(toastText()).toBe('Neprečítané sa neobnovilo');
+    expect(toastTexts()).toEqual(['Hotovo', 'Neprečítané sa neobnovilo']);
+    tap(UNDO);
+    expect(toastTexts()).toEqual(['Neprečítané sa neobnovilo']);
     await expectTaskRows(items);
     expect(Object.values(await taskStates(base, other?.id))).not.toContain('done');
     act(() => {

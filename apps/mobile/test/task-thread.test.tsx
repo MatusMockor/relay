@@ -18,6 +18,7 @@ import {
   without,
 } from './support/tasks';
 import { barLabels, layer, openThread, queryLayer } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 describe('a thread opened in Úlohy', () => {
   it('completes once on a double tap and closes at once', async () => {
@@ -100,7 +101,7 @@ describe('a thread opened in Úlohy', () => {
     expect(queryLayer()).toBeNull();
     await expectFinished(queryClient, ['markRead', 'remind']);
     await expectTaskRows(without(items, thread));
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['markRead', 'remind', 'cancelReminder']);
     openTasks();
     await expectTaskRows(items);

@@ -24,6 +24,7 @@ import {
   without,
 } from './support/tasks';
 import { layer, openThread, queryLayer } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const visibleText = (): string => {
   const names = [...panel().querySelectorAll('[aria-label]')].map((element) =>
@@ -117,7 +118,7 @@ describe('tasks', () => {
     );
     await expectTaskRows(without(items, thread));
 
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     expect(await taskStates(base)).toEqual(states);
     expect(await stored()).toEqual(before);
@@ -139,7 +140,7 @@ describe('tasks', () => {
     const before = await stored();
     pointerClick(checkOf(thread));
     expect(await screen.findByText('Server neodpovedá')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     expect(updates.slice(0, 2).map(({ state }) => state)).toEqual(['done', 'done']);
     expect(await taskStates(base)).toEqual(states);
     expect(Object.values(states)).not.toContain('done');
@@ -161,7 +162,7 @@ describe('tasks', () => {
     expect(taskSubjects()).not.toContain(subjectOf(thread));
     await expectFinished(queryClient, ['markRead', 'done']);
     expect(await taskStates(base)).toEqual(allDone(states));
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['markRead', 'done', 'undone']);
     expect(await taskStates(base)).toEqual(states);
     expect(await stored()).toMatchObject({ state: 'inbox', unread: false });

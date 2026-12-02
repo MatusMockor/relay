@@ -2,7 +2,9 @@ import { describeError, describeWhen } from '@relay/client';
 import { useThreadAction } from '@relay/client/react';
 import type { ThreadAction, ThreadId, ThreadSummary } from '@relay/shared';
 import { useDependencies } from '../../composition/dependencies-context';
-import { showToast, showToastLater } from '../../state/toast-store';
+import { closeToast, showToast, showToastLater } from '../../state/toast-store';
+import { subjectWithKeyOf } from '../thread-subject';
+import type { ToastAction } from '../../state/toast-list';
 import { startActionRun } from './action-runs';
 import { type MailActionType, undoActionOf } from './undo-action';
 
@@ -47,12 +49,12 @@ export const useMailActions = (): MailActions => {
     }
     const currentUndo = () => undoActionOf(before, action.type, now());
     const undoable = currentUndo() !== null;
-    const applied = send(before.id, action).finally(run.allowRepeat);
+    const showFailure = (error: string): void => {
+      closeToast(card);
+      showToast(error);
+    };
+    const applied = send(before.id, action, showFailure).finally(run.allowRepeat);
     run.track(applied);
-    if (!undoable) {
-      showToast(message);
-      return;
-    }
     const revert = async (): Promise<void> => {
       run.allowRepeat();
       if (!(await applied) || !run.isLatest()) {
@@ -69,14 +71,14 @@ export const useMailActions = (): MailActions => {
       }
       await restoreUnread(before);
     };
-    showToast(message, {
-      action: {
-        label: UNDO_LABEL,
-        run: () => {
-          run.track(revert());
-        },
+    const undoButton: ToastAction = {
+      label: UNDO_LABEL,
+      about: `${message}, ${subjectWithKeyOf(before)}`,
+      run: () => {
+        run.track(revert());
       },
-    });
+    };
+    const card = showToast(message, { key: before.id, action: undoable ? undoButton : undefined });
   };
 
   return {

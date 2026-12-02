@@ -103,8 +103,18 @@ body {
   left: calc(16px + var(--safe-left));
   z-index: 60;
   display: flex;
-  justify-content: center;
+  flex-direction: column-reverse;
+  max-height: clamp(60px, 100dvh - var(--safe-top) - 270px, 40dvh);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   pointer-events: none;
+}
+.m-toast-stack {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 .m-toast {
   display: flex;

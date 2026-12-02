@@ -1,13 +1,7 @@
-import { sendQueue } from '@relay/client';
-import { demoIds } from '@relay/client/demo';
-import { act, renderHook, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppProviders } from '../src/composition/AppProviders';
-import { type ComposerSession, newMailSession } from '../src/compose/composer-session';
-import { useSendMail } from '../src/compose/use-send-mail';
 import { useMobileUi } from '../src/state/mobile-ui-store';
-import { showToast, useToastStore } from '../src/state/toast-store';
+import { showToast } from '../src/state/toast-store';
 import { actionClient } from './support/action-client';
 import {
   advance,
@@ -27,13 +21,18 @@ import {
 } from './support/composer';
 import { hold } from './support/list-clients';
 import { tap } from './support/mail-list';
-import { testDependencies, testQueryClient } from './support/render-mobile';
-import { failingWhile, sendRecorder } from './support/send-recorder';
+import { failingWhile } from './support/send-recorder';
 import { findInbox, queryLayer } from './support/thread-screen';
+import { latestToast, OPEN, toastTexts, UNDO, undoButtons } from './support/toasts';
 
 const FAILURE_MS = 10_000;
 
 const unsent = () => screen.queryAllByRole('button', UNSENT);
+
+const openNames = () =>
+  screen
+    .queryAllByRole('button', { name: OPEN })
+    .map((button) => button.getAttribute('aria-label'));
 
 const unsentNames = () => unsent().map((button) => button.getAttribute('aria-label'));
 
@@ -57,7 +56,7 @@ describe('recovery after sending', () => {
     vi.useRealTimers();
   });
 
-  it('sends a mail whose toast was replaced', async () => {
+  it('keeps Späť and the time of a mail when other toasts appear', async () => {
     const { sent } = await renderCompose();
     fillNewMail();
     vi.useFakeTimers();
@@ -65,10 +64,12 @@ describe('recovery after sending', () => {
     act(() => {
       showToast('Hotovo');
     });
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    expect(toastTexts()).toEqual([SENT_TOAST, 'Hotovo']);
     await advance(UNDO_MS - 1);
+    expect(undoButtons()).toHaveLength(1);
     expect(sent).toEqual([]);
     await advance(1);
+    expect(undoButtons()).toEqual([]);
     expect(sent).toHaveLength(1);
   });
 
@@ -78,7 +79,7 @@ describe('recovery after sending', () => {
     fillNewMail();
     vi.useFakeTimers();
     send();
-    const undo = useToastStore.getState().toast?.action?.run;
+    const undo = latestToast()?.action?.run;
     expect(undo).toBeDefined();
     await advance(UNDO_MS);
     expect(sent).toHaveLength(1);
@@ -105,7 +106,7 @@ describe('recovery after sending', () => {
     send();
     openNewMail();
     write('Text', 'Novší text');
-    tap('Späť');
+    tap(UNDO);
     expect(toastText()).toBe('Mail sa neodoslal a čaká ako Neodoslaný mail');
     expect(values().body).toBe('Novší text');
     await advance(FAILURE_MS);
@@ -138,7 +139,7 @@ describe('recovery after sending', () => {
     write('Text', 'Novší text');
     await advance(UNDO_MS);
     expect(toastText()).toBe('Odoslanie zlyhalo: Nejde to');
-    tap('Otvoriť');
+    tap(OPEN);
     expect(toastText()).toBe('Najprv zatvor rozpísaný mail. Neodoslaný mail zostáva uložený.');
     expect(values().body).toBe('Novší text');
     discard();
@@ -157,7 +158,7 @@ describe('recovery after sending', () => {
     await renderFailing();
     await advance(UNDO_MS);
     await advance(FAILURE_MS - 1);
-    expect(screen.getByRole('button', { name: 'Otvoriť' })).toBeDefined();
+    expect(screen.getByRole('button', { name: OPEN })).toBeDefined();
     await advance(1);
     expect(toastText()).toBeNull();
     for (const name of ['Úlohy', 'Pošta']) {
@@ -172,7 +173,7 @@ describe('recovery after sending', () => {
     expect(useMobileUi.getState().composer?.recipientText).toBe('Jana <jana@b.sk>');
   });
 
-  it('keeps every failed mail when their toasts replace each other', async () => {
+  it('keeps every failed mail with its own card and entry', async () => {
     const { sent } = await renderFailing();
     fillNewMail('Druhý');
     send();
@@ -182,10 +183,34 @@ describe('recovery after sending', () => {
       'Neodoslaný mail, Prvý, Otvoriť',
       'Neodoslaný mail, Druhý, Otvoriť',
     ]);
-    tap('Otvoriť');
+    expect(openNames()).toEqual([
+      'Otvoriť: Neodoslaný mail, Prvý',
+      'Otvoriť: Neodoslaný mail, Druhý',
+    ]);
+    tap('Otvoriť: Neodoslaný mail, Druhý');
     expect(values().subject).toBe('Druhý');
+    expect(openNames()).toEqual(['Otvoriť: Neodoslaný mail, Prvý']);
     discard();
-    expect(unsent()).toHaveLength(1);
+    expect(unsentNames()).toEqual(['Neodoslaný mail, Prvý, Otvoriť']);
+    unsent()[0]?.click();
+    await advance(0);
+    expect(values().subject).toBe('Prvý');
+    expect(openNames()).toEqual([]);
+  });
+
+  it('keeps failed mails as entries when their cards make room', async () => {
+    await renderFailing();
+    for (const subject of ['Druhý', 'Tretí', 'Štvrtý']) {
+      fillNewMail(subject);
+      send();
+    }
+    await advance(UNDO_MS);
+    expect(openNames()).toEqual(
+      ['Druhý', 'Tretí', 'Štvrtý'].map((subject) => `Otvoriť: Neodoslaný mail, ${subject}`),
+    );
+    expect(unsentNames()).toEqual(
+      ['Prvý', 'Druhý', 'Tretí', 'Štvrtý'].map((subject) => `Neodoslaný mail, ${subject}, Otvoriť`),
+    );
   });
 
   it('reopens the thread of a failed reply from the entry', async () => {
@@ -212,66 +237,9 @@ describe('recovery after sending', () => {
     act(() => {
       useMobileUi.getState().openThread(thread.id, 'mail');
     });
-    tap('Späť');
+    tap(UNDO);
     expect(queryLayer()).not.toBeNull();
     send();
     expect(useMobileUi.getState().opened?.threadId).toBe(thread.id);
-  });
-});
-
-describe('useSendMail', () => {
-  const setup = async () => {
-    const recorder = sendRecorder();
-    const { base } = actionClient();
-    const dependencies = testDependencies({ client: recorder.wrap(base) });
-    const queryClient = testQueryClient();
-    const hook = renderHook(useSendMail, {
-      wrapper: ({ children }: { readonly children: ReactNode }) => (
-        <AppProviders dependencies={dependencies} queryClient={queryClient}>
-          {children}
-        </AppProviders>
-      ),
-    });
-    const [account] = await base.listAccounts();
-    const start = newMailSession(account ?? ({} as never));
-    const session: ComposerSession = {
-      ...start,
-      content: { ...start.content, body: 'Ahoj' },
-      recipientText: 'jana@b.sk',
-    };
-    const run = (next: ComposerSession) => {
-      act(() => {
-        hook.result.current(next);
-      });
-    };
-    return { ...hook, ...recorder, session, run };
-  };
-
-  it('sends one session once, also after another edit, and after the unmount', async () => {
-    const { drafts, session, run, result, unmount } = await setup();
-    const latest = result.current;
-    run(session);
-    run({ ...session, content: { ...session.content, body: 'Iné' } });
-    unmount();
-    latest(session);
-    await sendQueue.flushAll();
-    expect(drafts().map(({ body }) => body)).toEqual(['Ahoj']);
-  });
-
-  it('sends nothing with a problem and can send after it is fixed', async () => {
-    const { drafts, session, run } = await setup();
-    run({ ...session, recipientText: '' });
-    expect(toastText()).toBeNull();
-    run(session);
-    expect(toastText()).toBe(SENT_TOAST);
-    await act(() => sendQueue.flushAll());
-    expect(drafts()).toHaveLength(1);
-  });
-
-  it('uses the account from the session', async () => {
-    const { drafts, session, run } = await setup();
-    run({ ...session, content: { ...session.content, accountId: demoIds.account('fl') } });
-    await act(() => sendQueue.flushAll());
-    expect(drafts().map(({ accountId }) => accountId)).toEqual([demoIds.account('fl')]);
   });
 });

@@ -1,7 +1,7 @@
 import { fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advance, field, openReply, send, UNDO_MS, write } from './support/composer';
-import { tap } from './support/mail-list';
+import { subjectOf, tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
 import { pointerClick } from './support/swipe';
 import {
@@ -14,6 +14,7 @@ import {
   without,
 } from './support/tasks';
 import { layer, queryLayer } from './support/thread-screen';
+import { undo, UNDO, undoButtons } from './support/toasts';
 
 describe('completion and a reply to the same thread', () => {
   afterEach(() => {
@@ -38,7 +39,8 @@ describe('completion and a reply to the same thread', () => {
     checkOf(thread).click();
     await advance(100);
     expect(await taskStates(base)).toEqual(allDone(states));
-    tap('Späť');
+    undo(subjectOf(thread));
+    expect(undoButtons()).toHaveLength(1);
     await advance(100);
     expect(await taskStates(base)).toEqual(states);
     expect(await stored()).toMatchObject({ state: 'inbox' });
@@ -57,7 +59,7 @@ describe('completion and a reply to the same thread', () => {
     await advance(1_000);
     expect(types()).toEqual(['markRead', 'done', 'archive']);
     expect(await stored()).toMatchObject({ state: 'done' });
-    tap('Späť');
+    tap(UNDO);
     await advance(100);
     expect(await taskStates(base)).toEqual(states);
     expect(await stored()).toMatchObject({ state: 'inbox' });
@@ -67,7 +69,7 @@ describe('completion and a reply to the same thread', () => {
 
   it('keeps Späť of a reply that was tapped before the completion', async () => {
     const { base, queryClient, thread, stored } = await replyFromTasks();
-    tap('Späť');
+    tap(UNDO);
     expect(field('Text').value).toBe('Pozriem sa na to');
     expect(queryLayer()).not.toBeNull();
     tap('Zavrieť');

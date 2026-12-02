@@ -1,19 +1,20 @@
-import { runToastAction, type ToastEntry, useToastStore } from '../state/toast-store';
+import type { ToastEntry } from '../state/toast-list';
+import { runToastAction, useToastStore } from '../state/toast-store';
 import { useToastHeight } from './use-toast-height';
 
-function ToastCard({ toast }: { readonly toast: ToastEntry }) {
-  const card = useToastHeight();
+function ToastCard({ toast: { id, message, action } }: { readonly toast: ToastEntry }) {
   return (
-    <div ref={card} className="m-toast">
-      <span>{toast.message}</span>
-      {toast.action === null ? null : (
+    <div className="m-toast">
+      <span>{message}</span>
+      {action === null ? null : (
         <button
           type="button"
+          aria-label={`${action.label}: ${action.about}`}
           onClick={() => {
-            runToastAction(toast.id);
+            runToastAction(id);
           }}
         >
-          {toast.action.label}
+          {action.label}
         </button>
       )}
     </div>
@@ -21,10 +22,21 @@ function ToastCard({ toast }: { readonly toast: ToastEntry }) {
 }
 
 export function ToastHost() {
-  const toast = useToastStore((state) => state.toast);
+  const toasts = useToastStore((state) => state.toasts);
+  const region = useToastHeight(toasts);
   return (
-    <div className="m-toasts" aria-live="polite">
-      {toast === null ? null : <ToastCard key={toast.id} toast={toast} />}
+    <div
+      ref={region}
+      className="m-toasts"
+      aria-live="polite"
+      aria-atomic="false"
+      aria-relevant="additions"
+    >
+      <div className="m-toast-stack">
+        {toasts.map((toast) => (
+          <ToastCard key={toast.id} toast={toast} />
+        ))}
+      </div>
     </div>
   );
 }

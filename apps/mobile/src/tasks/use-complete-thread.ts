@@ -14,10 +14,12 @@ import { useDependencies } from '../composition/dependencies-context';
 import { runningActionOf } from '../mail/actions/action-runs';
 import { refreshMail } from '../mail/actions/refresh-mail';
 import { useMailActions } from '../mail/actions/use-mail-actions';
+import { subjectWithKeyOf } from '../mail/thread-subject';
 import { isCompletionBusy, setCompletionPhase } from '../state/completion-store';
-import { showToast } from '../state/toast-store';
+import { closeToastOf, showToast } from '../state/toast-store';
 
 const UNDO_LABEL = 'Späť';
+const DONE = 'Hotovo';
 const NOTHING: ThreadChange = { closed: [], moved: false };
 
 const isEmpty = ({ closed, moved }: ThreadChange): boolean => closed.length === 0 && !moved;
@@ -51,6 +53,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
       }
       const message = describeError(failure.error);
       if (undoWanted || isEmpty(change)) {
+        closeToastOf(id);
         showToast(message);
         return;
       }
@@ -78,8 +81,10 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
 
     const offerUndo = (message: string): void => {
       showToast(message, {
+        key: id,
         action: {
           label: UNDO_LABEL,
+          about: `${DONE}, ${subjectWithKeyOf(thread)}`,
           run: () => {
             undoWanted = true;
             if (isCompletionBusy(id)) {
@@ -102,7 +107,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
     };
 
     setCompletionPhase(id, 'completing');
-    offerUndo('Hotovo');
+    offerUndo(DONE);
     void complete();
   };
 };

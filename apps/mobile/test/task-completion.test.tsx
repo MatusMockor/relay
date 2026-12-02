@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/composition/AppProviders';
 import { useMobileUi } from '../src/state/mobile-ui-store';
-import { useToastStore } from '../src/state/toast-store';
+import { runToastAction, useToastStore } from '../src/state/toast-store';
 import { useCompleteThread } from '../src/tasks/use-complete-thread';
 import { failingOn } from './support/action-client';
 import { toastText } from './support/composer';
@@ -30,6 +30,7 @@ import {
   UNREAD_TASK,
   without,
 } from './support/tasks';
+import { undo, UNDO } from './support/toasts';
 
 const recordPresence = (thread: ThreadSummary): (() => boolean[]) => {
   const isShown = () => taskSubjects().includes(subjectOf(thread));
@@ -100,7 +101,7 @@ describe('completing a thread', () => {
     await refetch(queryClient);
     act(gate.release);
     await screen.findByText('Presun zlyhal');
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     await expectTaskRows(items);
     expect(await taskStates(base)).toEqual(states);
     expect(await stored()).toMatchObject({ state: 'inbox', unread: true });
@@ -143,7 +144,7 @@ describe('completing a thread', () => {
     expect(taskSubjects()).toEqual(without(items, other, thread).map(subjectOf));
     await refetch(queryClient);
     expect(taskSubjects()).toEqual(without(items, other, thread).map(subjectOf));
-    tap('Späť');
+    undo(subjectOf(thread));
     act(gate.release);
     await expectTaskRows(without(items, other));
     await waitFor(async () => {
@@ -195,7 +196,7 @@ describe('completing a thread', () => {
     await expectTaskRows([last as ThreadSummary]);
     pointerClick(checkOf(last));
     expect(panel().querySelector('[role="status"]')?.textContent).toBe(EMPTY_TASKS);
-    tap('Späť');
+    tap(UNDO);
     await expectTaskRows([last as ThreadSummary]);
   });
 
@@ -217,14 +218,15 @@ describe('completing a thread', () => {
     });
     first.unmount();
     const second = renderHook(useCompleteThread, { wrapper });
-    const toast = useToastStore.getState().toast;
+    const { toasts } = useToastStore.getState();
+    expect(toasts).toHaveLength(1);
     act(() => {
       second.result.current(thread);
     });
-    expect(useToastStore.getState().toast).toBe(toast);
+    expect(useToastStore.getState().toasts).toBe(toasts);
     second.unmount();
     act(() => {
-      toast?.action?.run();
+      runToastAction(toasts[0]?.id ?? 0);
     });
     act(gate.release);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
@@ -236,6 +238,6 @@ describe('completing a thread', () => {
     ]);
     expect(await taskStates(recorded.base)).toEqual(states);
     expect((await recorded.base.getThread(thread.id)).thread).toEqual(thread);
-    expect(toastText()).toBe('Hotovo');
+    expect(toastText()).toBeNull();
   });
 });

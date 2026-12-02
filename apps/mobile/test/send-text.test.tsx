@@ -17,6 +17,7 @@ import {
 } from './support/composer';
 import { tap } from './support/mail-list';
 import { findInbox } from './support/thread-screen';
+import { OPEN, UNDO } from './support/toasts';
 
 const EXACT = '\n    const a = 1;\n      const b = 2;\n\n\t \n';
 
@@ -72,13 +73,13 @@ describe('exact text', () => {
     const before = values();
     vi.useFakeTimers();
     send();
-    tap('Späť');
+    tap(UNDO);
     expect(values()).toEqual(before);
     expect(values()).toMatchObject({ subject: '  Kód  ', body: EXACT });
     send();
     await advance(UNDO_MS);
     expect(drafts().map(({ body }) => body)).toEqual([EXACT]);
-    tap('Otvoriť');
+    tap(OPEN);
     expect(values()).toEqual(before);
   });
 
@@ -92,7 +93,7 @@ describe('exact text', () => {
     const before = values();
     vi.useFakeTimers();
     send();
-    tap('Späť');
+    tap(UNDO);
     expect(values()).toEqual(before);
     send();
     await advance(UNDO_MS * 3);

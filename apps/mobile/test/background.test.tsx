@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advance, send, toastText, UNDO_MS, values } from './support/composer';
 import { tap } from './support/mail-list';
 import { renderWrittenMail } from './support/render-app';
+import { OPEN } from './support/toasts';
 
 describe('going to the background', () => {
   afterEach(() => {
@@ -14,7 +15,7 @@ describe('going to the background', () => {
     await background();
     await advance(0);
     expect(toastText()).toBe('Odoslanie zlyhalo: Nejde to');
-    tap('Otvoriť');
+    tap(OPEN);
     expect(values()).toMatchObject({ subject: 'Víkend', body: 'Ahoj, prídeš?' });
   });
 

@@ -1,12 +1,13 @@
 import type { ThreadId } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, vi } from 'vitest';
-import { useToastStore } from '../../src/state/toast-store';
 import { actionClient, type ActionClientOptions } from './action-client';
 import { tap } from './mail-list';
 import { renderMobile } from './render-mobile';
 import { sendRecorder } from './send-recorder';
 import { renderThread, type ThreadOptions } from './thread-screen';
+
+export { toastText } from './toasts';
 
 const EDITOR = { name: /^(Nový mail|Odpoveď)$/ };
 
@@ -53,8 +54,6 @@ export const errorOf = (label: string): string | null => {
   expect(note?.getAttribute('role') ?? 'alert').toBe('alert');
   return note?.textContent ?? null;
 };
-
-export const toastText = (): string | null => useToastStore.getState().toast?.message ?? null;
 
 export const advance = (ms: number): Promise<void> =>
   act(async () => {

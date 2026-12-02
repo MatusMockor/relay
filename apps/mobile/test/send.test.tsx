@@ -20,6 +20,7 @@ import {
 import { tap } from './support/mail-list';
 import { renderWrittenMail } from './support/render-app';
 import { findInbox, layer } from './support/thread-screen';
+import { OPEN, toastTexts, UNDO, undoButtons } from './support/toasts';
 
 const idsIn = async (
   { listThreads }: Pick<ReturnType<typeof actionClient>['base'], 'listThreads'>,
@@ -54,10 +55,10 @@ describe('sending', () => {
     vi.useFakeTimers();
     send();
     expect(toastText()).toBe(SENT_TOAST);
-    expect(screen.getByRole('button', { name: 'Späť' })).toBeDefined();
+    expect(screen.getByRole('button', { name: UNDO })).toBeDefined();
     await advance(UNDO_MS - 1);
     expect(sent).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Späť' })).toBeDefined();
+    expect(screen.getByRole('button', { name: UNDO })).toBeDefined();
     await advance(1);
     expect(sent).toHaveLength(1);
     expect(toastText()).toBeNull();
@@ -86,7 +87,7 @@ describe('sending', () => {
     vi.useFakeTimers();
     send();
     await advance(UNDO_MS - 1);
-    tap('Späť');
+    tap(UNDO);
     expect(values()).toEqual(before);
     expect(toastText()).toBeNull();
     await advance(UNDO_MS);
@@ -166,7 +167,7 @@ describe('sending', () => {
     await advance(UNDO_MS);
     expect(sent).toHaveLength(1);
     expect(toastText()).toBe('Odoslanie zlyhalo: Server neodpovedá');
-    tap('Otvoriť');
+    tap(OPEN);
     expect(values()).toEqual(before);
     expect(useMobileUi.getState()).toMatchObject({
       tab: 'search',
@@ -181,10 +182,14 @@ describe('sending', () => {
   it('sends pending mail when the app goes to the background', async () => {
     const { sent, background } = await renderWrittenMail();
     send();
+    const [undo] = undoButtons();
+    expect(undo).toBeDefined();
     await background();
-    await advance(0);
+    expect(toastTexts()).toEqual([]);
     expect(sent).toHaveLength(1);
-    tap('Späť');
+    act(() => {
+      undo?.click();
+    });
     expect(queryEditor()).toBeNull();
     await background();
     await advance(UNDO_MS);

@@ -2,7 +2,6 @@ import { queryKeys } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useToastStore } from '../src/state/toast-store';
 import { toastText } from './support/composer';
 import { hold } from './support/list-clients';
 import { tap } from './support/mail-list';
@@ -20,6 +19,7 @@ import {
   UNREAD_TASK,
   without,
 } from './support/tasks';
+import { latestToast, UNDO } from './support/toasts';
 
 describe('undoing a completion', () => {
   it('waits for the completion and reverts it once', async () => {
@@ -30,8 +30,8 @@ describe('undoing a completion', () => {
     const states = await taskStates(base);
     const before = await stored();
     pointerClick(checkOf(thread));
-    const run = useToastStore.getState().toast?.action?.run;
-    tap('Späť');
+    const run = latestToast()?.action?.run;
+    tap(UNDO);
     expect(undoButton()).toBeNull();
     await waitFor(() => {
       expect(updates).toHaveLength(2);
@@ -58,7 +58,7 @@ describe('undoing a completion', () => {
       }),
     });
     pointerClick(checkOf(thread));
-    tap('Späť');
+    tap(UNDO);
     act(gate.release);
     await expectToast('Úlohy sa nenačítali');
     expect(undoButton()).toBeNull();
@@ -74,7 +74,7 @@ describe('undoing a completion', () => {
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
     await expectFinished(queryClient, ['done']);
-    tap('Späť');
+    tap(UNDO);
     await expectToast('Úlohu sa nepodarilo vrátiť');
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     const left = updates[3]?.taskId;
@@ -83,7 +83,7 @@ describe('undoing a completion', () => {
     expect(await stored()).toMatchObject({ state: 'inbox', unread: true });
     expect(toastText()).toBe('Úlohu sa nepodarilo vrátiť');
 
-    tap('Späť');
+    tap(UNDO);
     await waitFor(async () => {
       expect(await taskStates(base)).toEqual(states);
     });
@@ -108,12 +108,12 @@ describe('undoing a completion', () => {
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
     await expectFinished(queryClient, ['done']);
-    tap('Späť');
+    tap(UNDO);
     await expectToast('Vrátenie zlyhalo');
     expect(await taskStates(base)).toEqual(states);
     expect(types()).toEqual(['done', 'undone']);
     await expectTaskRows(without(items, thread));
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone', 'undone', 'markUnread']);
     expect(updates).toHaveLength(4);
     expect(await stored()).toMatchObject({ state: 'inbox', unread: true });
@@ -131,7 +131,7 @@ describe('undoing a completion', () => {
     const left = updates[2]?.taskId;
     expect(await taskStates(base)).toEqual({ ...states, [left ?? '']: 'done' });
     expect(types()).toEqual([]);
-    tap('Späť');
+    tap(UNDO);
     await waitFor(async () => {
       expect(await taskStates(base)).toEqual(states);
     });
@@ -150,7 +150,7 @@ describe('undoing a completion', () => {
     });
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
-    tap('Späť');
+    tap(UNDO);
     act(gate.release);
     await expectToast('Server neodpovedá');
     expect(undoButton()).toBeNull();
@@ -174,10 +174,10 @@ describe('undoing a completion', () => {
     const states = await taskStates(base);
     pointerClick(checkOf(thread));
     await expectFinished(queryClient, ['done']);
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     await expectTaskRows(items);
-    tap('Späť');
+    tap(UNDO);
     await waitFor(() => {
       expect(updates).toHaveLength(5);
     });
@@ -223,12 +223,12 @@ describe('undoing a completion', () => {
     pointerClick(checkOf(thread));
     await expectRefreshed();
     await load();
-    tap('Späť');
+    tap(UNDO);
     await expectToast('Úlohu sa nepodarilo vrátiť');
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     await expectRefreshed();
     await load();
-    tap('Späť');
+    tap(UNDO);
     await expectRefreshed();
   });
 });

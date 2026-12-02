@@ -23,6 +23,7 @@ import {
   swipe,
   swipeLook,
 } from './support/swipe';
+import { UNDO } from './support/toasts';
 
 const NOW = new Date(2026, 10, 30, 10, 15);
 const now = () => NOW;
@@ -61,8 +62,8 @@ describe('mail actions', () => {
     expect((await base.listThreads({ view: 'done' })).items).toContainEqual(
       expect.objectContaining({ id: thread?.id, state: 'done', markedDone: true, unread: false }),
     );
-    tap('Späť');
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    tap(UNDO);
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     await expectRows(items);
     const restored = (await base.listThreads({ view: 'inbox' })).items;
@@ -122,7 +123,7 @@ describe('mail actions', () => {
     expect((await base.listThreads({ view: 'reminders' })).items).toContainEqual(
       expect.objectContaining({ id: thread?.id, remindAt: at.toISOString() }),
     );
-    tap('Späť');
+    tap(UNDO);
     await expectFinished(queryClient, ['remind', 'cancelReminder', 'markUnread']);
     await expectRows(items);
     expect(types()).toEqual(['remind', 'cancelReminder', 'markUnread']);
@@ -184,7 +185,7 @@ describe('mail actions', () => {
     await expectRows(items);
     swipe(rowOf(thread), 200);
     await expectRows(without(items, thread));
-    tap('Späť');
+    tap(UNDO);
     expect(await screen.findByText('Neprečítané sa nepodarilo obnoviť')).toBeDefined();
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);
     await expectRows(items);
@@ -194,7 +195,7 @@ describe('mail actions', () => {
       unread: false,
     });
     expect(types()).toEqual(['done', 'undone', 'markUnread']);
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
   });
 
   it('undoes once and only after the action finishes', async () => {
@@ -209,12 +210,12 @@ describe('mail actions', () => {
     await expectRows(items);
     swipe(rowOf(thread), 200);
     await expectRows(without(items, thread));
-    const undo = screen.getByRole('button', { name: 'Späť' });
+    const undo = screen.getByRole('button', { name: UNDO });
     act(() => {
       undo.click();
       undo.click();
     });
-    expect(screen.queryByRole('button', { name: 'Späť' })).toBeNull();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
     expect(mutations()).toEqual(['submitted done']);
     act(first.release);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);

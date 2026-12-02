@@ -12,6 +12,7 @@ import { findThreads, searchField, searchPanel, searchWithFakeClock } from './su
 import { rowAction, rowOf } from './support/swipe';
 import { panel as tasksPanel, taskRows } from './support/tasks';
 import { closeThread, layer, openThread } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const NOW = new Date(2026, 10, 30, 10, 15);
 const now = () => NOW;
@@ -183,8 +184,10 @@ describe('accessibility', () => {
     press('Pokračovať v písaní');
     press('Odstrániť neplatnú adresu zle');
     send();
-    expectNamed(document.querySelector<HTMLElement>('.m-toasts') ?? document.body, ['Späť']);
-    tap('Späť');
+    expectNamed(document.querySelector<HTMLElement>('.m-toasts') ?? document.body, [
+      'Späť: Odoslanie mailu, (bez predmetu)',
+    ]);
+    tap(UNDO);
     expectNamed(editor(), [CLOSE, 'Odoslať', 'Odstrániť príjemcu a@b.sk']);
   });
 });

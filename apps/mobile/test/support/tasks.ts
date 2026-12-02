@@ -14,6 +14,7 @@ import { type ActionClient, type ActionClientOptions, actionClient } from './act
 import { toastText } from './composer';
 import { subjectOf, subjectsOf } from './mail-list';
 import { renderMobile, type TestDependencies } from './render-mobile';
+import { UNDO } from './toasts';
 
 export const TASKS = { view: 'tasks' } as const;
 export const UNREAD_TASK = demoIds.thread('c-web482');
@@ -186,7 +187,7 @@ export const failingUpdate =
   (_update: unknown, index: number): Promise<void> =>
     failed(index) ? Promise.reject(new Error(message)) : Promise.resolve();
 
-export const undoButton = () => screen.queryByRole('button', { name: 'Späť' });
+export const undoButton = () => screen.queryByRole('button', { name: UNDO });
 
 export const expectToast = async (text: string): Promise<void> => {
   await waitFor(() => {

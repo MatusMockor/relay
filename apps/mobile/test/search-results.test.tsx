@@ -20,6 +20,7 @@ import {
 } from './support/search';
 import { rowOf } from './support/swipe';
 import { barLabels, closeThread, layer } from './support/thread-screen';
+import { UNDO } from './support/toasts';
 
 const open = async (thread: ThreadSummary | undefined): Promise<void> => {
   fireEvent.click(rowOf(thread));
@@ -27,7 +28,7 @@ const open = async (thread: ThreadSummary | undefined): Promise<void> => {
   expect(within(layer()).getByRole('heading', { level: 1 })).toBeDefined();
 };
 
-const press = async (name: string): Promise<void> => {
+const press = async (name: string | RegExp): Promise<void> => {
   fireEvent.click(screen.getByRole('button', { name }));
   await settle();
 };
@@ -85,7 +86,7 @@ describe('search results', () => {
     expect(barLabels()).toEqual(['Vrátiť do Doručenej pošty', 'Odpovedať']);
     act(closeThread);
     searches.length = 0;
-    await press('Späť');
+    await press(UNDO);
     await expectRefreshed(false);
     expect(types()).toEqual(['markRead', 'done', 'undone']);
     await open(thread);
