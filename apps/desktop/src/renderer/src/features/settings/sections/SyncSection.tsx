@@ -1,9 +1,9 @@
-import { describeError, listTimeLabel } from '@relay/client';
+import { listTimeLabel } from '@relay/client';
 import { useAccounts, useClient } from '@relay/client/react';
 import { Button } from '@relay/ui';
 import { useState } from 'react';
-import { showToast } from '../../../state/toast-store';
 import { setUi } from '../../../state/ui-store';
+import { syncMail } from '../../mail/sync-mail';
 import { SettingRow } from '../SettingRow';
 import { SectionHeader } from '../SectionHeader';
 import { HistoryRow } from './HistoryRow';
@@ -56,19 +56,9 @@ export function SyncSection() {
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            client
-              .syncNow()
-              .then(() => {
-                showToast(
-                  client.kind === 'remote' ? 'Server kontroluje poštu…' : 'Pošta je skontrolovaná',
-                );
-              })
-              .catch((error: unknown) => {
-                showToast(describeError(error));
-              })
-              .finally(() => {
-                setBusy(false);
-              });
+            void syncMail().finally(() => {
+              setBusy(false);
+            });
           }}
         >
           {busy ? 'Kontrolujem…' : 'Skontrolovať teraz'}

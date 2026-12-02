@@ -6,10 +6,12 @@ export interface AppMenuOptions {
   readonly isDevelopment: boolean;
   readonly onCompose: () => void;
   readonly onCheckForUpdates: () => void;
+  readonly onSyncMail: () => void;
 }
 
 export const COMPOSE_ID = 'compose';
 export const CHECK_FOR_UPDATES_ID = 'check-for-updates';
+export const SYNC_MAIL_ID = 'sync-mail';
 
 const composeItem = (onCompose: () => void): MenuItemConstructorOptions => ({
   id: COMPOSE_ID,
@@ -45,12 +47,21 @@ const editMenu = (platform: NodeJS.Platform): MenuItemConstructorOptions => ({
   ],
 });
 
-const viewMenu = (isDevelopment: boolean): MenuItemConstructorOptions => ({
+const viewMenu = (options: AppMenuOptions): MenuItemConstructorOptions => ({
   label: 'Zobraziť',
   submenu: [
-    ...(isDevelopment
+    {
+      id: SYNC_MAIL_ID,
+      label: 'Synchronizovať poštu',
+      accelerator: 'CmdOrCtrl+R',
+      click: () => {
+        options.onSyncMail();
+      },
+    },
+    { type: 'separator' },
+    ...(options.isDevelopment
       ? ([
-          { role: 'reload', label: 'Obnoviť' },
+          { role: 'reload', label: 'Obnoviť okno', accelerator: 'CmdOrCtrl+Shift+R' },
           { role: 'toggleDevTools', label: 'Vývojárske nástroje' },
           { type: 'separator' },
         ] as const)
@@ -92,11 +103,7 @@ const windowMenu = (platform: NodeJS.Platform): MenuItemConstructorOptions => ({
 });
 
 export const buildAppMenuTemplate = (options: AppMenuOptions): MenuItemConstructorOptions[] => {
-  const common = [
-    editMenu(options.platform),
-    viewMenu(options.isDevelopment),
-    windowMenu(options.platform),
-  ];
+  const common = [editMenu(options.platform), viewMenu(options), windowMenu(options.platform)];
   if (options.platform === 'darwin') {
     return [
       macAppMenu(options.appName, options.onCheckForUpdates),

@@ -29,6 +29,7 @@ export const MenuCommandSchema = z.discriminatedUnion('command', [
   z.object({ command: z.literal('open-about') }),
   z.object({ command: z.literal('open-settings'), section: SettingsSectionSchema }),
   z.object({ command: z.literal('compose') }),
+  z.object({ command: z.literal('sync-mail') }),
   z.object({ command: z.literal('select-scope'), scope: AccountScopeSchema }),
   z.object({ command: z.literal('navigate-back') }),
   z.object({ command: z.literal('navigate-forward') }),

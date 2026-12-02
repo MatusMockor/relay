@@ -72,6 +72,9 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     onCompose: () => {
       sendToWindow({ command: 'compose' });
     },
+    onSyncMail: () => {
+      sendToWindow({ command: 'sync-mail' });
+    },
     onCheckForUpdates: checkForUpdates,
   });
   const { hub, clock } = runtime.infrastructure;

@@ -6,6 +6,7 @@ import {
   buildAppMenuTemplate,
   CHECK_FOR_UPDATES_ID,
   COMPOSE_ID,
+  SYNC_MAIL_ID,
 } from '../../src/main/native/app-menu-template';
 import { totalUnread } from '../../src/main/native/account-overview';
 import { AccountOverviewUpdater } from '../../src/main/native/account-overview-updater';
@@ -53,6 +54,7 @@ describe('buildAppMenuTemplate', () => {
       appName: 'Relay',
       isDevelopment: false,
       onCompose: () => undefined,
+      onSyncMail: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     const items = template.flatMap((item) => (Array.isArray(item.submenu) ? item.submenu : []));
@@ -66,6 +68,7 @@ describe('buildAppMenuTemplate', () => {
       appName: 'Relay',
       isDevelopment: false,
       onCompose: () => undefined,
+      onSyncMail: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     expect(template[0]?.label).toBe('Relay');
@@ -89,6 +92,7 @@ describe('buildAppMenuTemplate', () => {
       appName: 'Relay',
       isDevelopment: true,
       onCompose: () => undefined,
+      onSyncMail: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     expect(roles(template, 'Súbor')).toEqual(['quit']);
@@ -118,6 +122,7 @@ describe('buildAppMenuTemplate', () => {
       onCompose: () => {
         calls.compose += 1;
       },
+      onSyncMail: () => undefined,
       onCheckForUpdates: () => {
         calls.count += 1;
       },
@@ -175,6 +180,25 @@ describe('buildAppMenuTemplate', () => {
       .flatMap((item) => (item.accelerator === undefined ? [] : [item.accelerator]));
     expect(new Set(shortcuts).size).toBe(shortcuts.length);
   });
+
+  it.each(['darwin', 'linux'] as const)(
+    'reserves CmdOrCtrl+R for mail sync on %s in development',
+    (platform) => {
+      const template = buildAppMenuTemplate({
+        platform,
+        appName: 'Relay',
+        isDevelopment: true,
+        onCompose: () => undefined,
+        onSyncMail: () => undefined,
+        onCheckForUpdates: () => undefined,
+      });
+      const view = submenuOf(template, 'Zobraziť');
+      expect(view.filter((item) => item.accelerator === 'CmdOrCtrl+R')).toEqual([
+        expect.objectContaining({ id: SYNC_MAIL_ID }),
+      ]);
+      expect(view.find((item) => item.role === 'reload')?.accelerator).toBe('CmdOrCtrl+Shift+R');
+    },
+  );
 });
 
 describe('AccountOverviewUpdater', () => {

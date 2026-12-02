@@ -8,6 +8,7 @@ import type { IpcRouters } from '../../../src/main/ipc/register-ipc';
 import { resolveLocalPaths } from '../../../src/main/composition/local-paths';
 import { createLocalRuntime, type LocalRuntime } from '../../../src/main/composition/local-runtime';
 import { systemClock } from '../../../src/main/infra/system-clock';
+import type { MenuCommandRequests } from '../../../src/main/native/menu-command-requests';
 import type { HistoryCadence } from '../../../src/main/background/history/history-cadence';
 import { systemTimers, type Timers } from '../../../src/main/platform/timers';
 import { createRelayBridge } from '../../../src/preload/create-bridge';
@@ -38,6 +39,7 @@ export interface LocalRuntimeHarnessOptions {
   readonly cipher?: AesTestCipher;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;
+  readonly menuCommands?: MenuCommandRequests;
 }
 
 export const startLocalRuntime = (
@@ -74,6 +76,7 @@ export const startLocalRuntime = (
       electronVersion: '45.3.2',
     },
     ...runtime.ipc,
+    ...(options.menuCommands === undefined ? {} : { menuCommands: options.menuCommands }),
   });
   const bridge = createRelayBridge(new InMemoryIpc(routers), () => {
     streamSequence += 1;

@@ -248,6 +248,7 @@ describe('tray menu over IPC', () => {
       onCompose: () => {
         sendToWindow({ command: 'compose' });
       },
+      onSyncMail: () => undefined,
       onCheckForUpdates: () => undefined,
     });
     press(find(menu, 'Nová správa'));
