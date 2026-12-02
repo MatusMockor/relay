@@ -88,6 +88,21 @@ describe('a reminder and a waiting reply', () => {
     expect(types()).not.toContain('archive');
   });
 
+  it('keeps a reminder that was cancelled and set to the same time again', async () => {
+    const thread = await remindedThread();
+    const { types, stored } = await sendReply(thread);
+    openThread(thread.id);
+    tapInThread('Vrátiť do Doručenej pošty');
+    await advance(100);
+    expect(await stored()).toMatchObject({ state: 'inbox' });
+    undo(subjectOf(thread));
+    await advance(100);
+    expect(await stored()).toMatchObject({ state: 'reminder', remindAt: thread.remindAt });
+    await advance(UNDO_MS);
+    expect(types()).toEqual(['cancelReminder', 'remind']);
+    expect(await stored()).toMatchObject({ state: 'reminder', remindAt: thread.remindAt });
+  });
+
   it('archives after a reminder that was set and undone', async () => {
     const thread = await inboxThread();
     const { types, stored } = await sendReply(thread);

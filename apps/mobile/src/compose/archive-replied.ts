@@ -47,7 +47,7 @@ const readSettled = async (
 
 const checkReminder = async (
   client: MailClient,
-  { id, remindAt }: RepliedThread,
+  { id, remindAt, actionStarts }: RepliedThread,
 ): Promise<ReminderCheck> => {
   try {
     const thread = await readSettled(client, id, MAX_THREAD_READS);
@@ -55,7 +55,10 @@ const checkReminder = async (
       return 'unknown';
     }
     const current = reminderOf(thread);
-    return current !== null && current !== remindAt ? 'new' : 'none';
+    if (current === null) {
+      return 'none';
+    }
+    return current !== remindAt || actionStartsOf(client, id) !== actionStarts ? 'new' : 'none';
   } catch {
     return 'unknown';
   }
