@@ -1,8 +1,9 @@
 import { remindPresets } from '@relay/client';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { toastText } from './support/composer';
+import { advanceTapClock, freezeTapClock } from './support/frozen-clock';
 import { hold } from './support/list-clients';
 import { tap } from './support/mail-list';
 import { expectFinished } from './support/mutation-log';
@@ -20,8 +21,14 @@ import {
 import { barLabels, layer, openThread, queryLayer } from './support/thread-screen';
 import { UNDO } from './support/toasts';
 
+const TAP_GUARD_MS = 350;
+
 describe('a thread opened in Úlohy', () => {
-  it('completes once on a double tap and closes at once', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('completes once on a pointer double tap, closes at once and keeps the tab', async () => {
     const gate = hold();
     const { queryClient, thread, updates, types } = await renderTasks({
       onUpdate: () => gate.released,
@@ -29,12 +36,15 @@ describe('a thread opened in Úlohy', () => {
     pointerClick(taskRow(thread));
     const done = await within(layer()).findByRole('button', { name: 'Hotovo' });
     await expectFinished(queryClient, ['markRead']);
-    act(() => {
-      done.click();
-      done.click();
-    });
+    freezeTapClock();
+    pointerClick(done);
     expect(queryLayer()).toBeNull();
+    pointerClick(screen.getByRole('tab', { name: 'Pošta' }));
+    expect(useMobileUi.getState().tab).toBe('tasks');
     expect(toastText()).toBe('Hotovo');
+    advanceTapClock(TAP_GUARD_MS);
+    pointerClick(screen.getByRole('tab', { name: 'Pošta' }));
+    expect(useMobileUi.getState().tab).toBe('mail');
     act(gate.release);
     await expectFinished(queryClient, ['markRead', 'done']);
     expect(updates).toHaveLength(2);

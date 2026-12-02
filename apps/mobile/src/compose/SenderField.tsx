@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { accountLike } from '../mail/account-display';
 import { SheetChoice } from '../mail/SheetChoice';
 import { Sheet } from '../shell/Sheet';
-import { FieldNote } from './FieldNote';
+import { FieldNote, type FieldNoteProps } from './FieldNote';
 
 export interface SenderFieldProps {
   readonly accounts: readonly MailAccount[];
@@ -17,13 +17,22 @@ const LABEL = 'Od';
 
 const fullName = ({ displayName, email }: MailAccount): string => `${displayName} (${email})`;
 
-const noteOf = (sender: MailAccount | null, accountId: AccountId): string | null => {
+interface SenderNote {
+  readonly text: string;
+  readonly role: FieldNoteProps['role'];
+}
+
+const noteOf = (sender: MailAccount | null, accountId: AccountId): SenderNote | null => {
   if (sender === null) {
-    return 'Nie je účet, z ktorého sa dá mail odoslať.';
+    return { text: 'Nie je účet, z ktorého sa dá mail odoslať.', role: 'alert' };
   }
-  return sender.id === accountId
-    ? null
-    : `Vybraný účet už neexistuje. Mail odíde z účtu ${fullName(sender)}.`;
+  if (sender.id === accountId) {
+    return null;
+  }
+  return {
+    text: `Vybraný účet už neexistuje. Mail odíde z účtu ${fullName(sender)}.`,
+    role: 'status',
+  };
 };
 
 function SenderName({ id, sender }: { readonly id?: string; readonly sender: MailAccount }) {
@@ -67,7 +76,9 @@ export function SenderField({ accounts, accountId, sender, onChange }: SenderFie
           <SenderName sender={sender} />
         </div>
       ) : null}
-      {note === null ? null : <FieldNote className="m-sender-note" text={note} />}
+      {note === null ? null : (
+        <FieldNote className="m-sender-note" text={note.text} role={note.role} />
+      )}
       {open ? (
         <Sheet title={LABEL} onClose={close}>
           {accounts.map((account) => (

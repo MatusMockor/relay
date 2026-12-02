@@ -127,18 +127,24 @@ describe('a completion after an older mail action', () => {
     await startOlder(done);
     await complete(done);
     act(gate.release);
-    await expectFinished(queryClient, ['done', 'undone', 'done']);
-    expect(log).toEqual(['done', 'task done', 'task done', 'done']);
+    await expectFinished(queryClient, ['done', 'undone']);
+    expect(log).toEqual(['done', 'task done', 'task done']);
     expect(toastText()).toBe('Vrátenie zlyhalo');
     expect(await stored()).toMatchObject({ state: 'done', markedDone: true });
     expect(await taskStates(base)).toEqual(allDone(states));
     act(showLists);
     await expectTaskRows(without(items, thread));
+    tap(UNDO);
+    await waitFor(async () => {
+      expect(await taskStates(base)).toEqual(states);
+    });
+    await expectFinished(queryClient, ['done', 'undone']);
+    expect(await stored()).toMatchObject({ state: 'done', markedDone: true });
   });
 
   it.each([
-    ['succeeds', null, ['done', 'undone', 'done', 'task done', 'task done', 'done']],
-    ['fails', 'Vrátenie zlyhalo', ['done', 'task done', 'task done', 'done']],
+    ['succeeds', null, ['done', 'undone', 'done', 'task done', 'task done']],
+    ['fails', 'Vrátenie zlyhalo', ['done', 'task done', 'task done']],
   ] as const)(
     'lets a pending Späť of a return that %s finish before any task closes',
     async (_name, error, order) => {

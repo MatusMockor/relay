@@ -30,7 +30,7 @@ export const useSendMail = (): ((session: ComposerSession) => void) => {
     submitted.add(session.initial);
     const mail = outgoingMailOf(session);
     const threadId = session.content.inReplyToThreadId;
-    const replied = threadId === null ? null : repliedThread(queryClient, threadId);
+    const replied = threadId === null ? null : repliedThread(queryClient, client, threadId);
     closeMail(mail);
     const pending = sendQueue.enqueue(undoSendMs, () => {
       closeToast(card);

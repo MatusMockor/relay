@@ -24,6 +24,14 @@ const NOTHING: ThreadChange = { closed: [], moved: false };
 
 const isEmpty = ({ closed, moved }: ThreadChange): boolean => closed.length === 0 && !moved;
 
+const settledThread = (thread: ThreadSummary, known: ThreadSummary | null): ThreadSummary => {
+  if (known === null) {
+    return thread;
+  }
+  const { unread, state, remindAt } = known;
+  return { ...thread, unread, state, remindAt };
+};
+
 export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
   const { client, now } = useDependencies();
   const queryClient = useQueryClient();
@@ -100,7 +108,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
       const older = runningActionOf(client, id);
       if (older !== null) {
         await older;
-        before = { ...thread, unread: findKnownThread(queryClient, id)?.unread ?? thread.unread };
+        before = settledThread(thread, findKnownThread(queryClient, id));
       }
       report(await completeThread(gateway, before));
       await finish();

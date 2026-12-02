@@ -62,7 +62,7 @@ describe('sender', () => {
         `Vybraný účet už neexistuje. Mail odíde z účtu ${primary?.displayName ?? ''} (${primary?.email ?? ''}).`,
       );
     });
-    expect(editor().querySelector('.m-sender-note')?.getAttribute('role')).toBe('alert');
+    expect(editor().querySelector('.m-sender-note')?.getAttribute('role')).toBe('status');
     expect(values().sender).toContain(primary?.email);
     expect(values()).toMatchObject({ recipientText: 'a@b.sk', body: 'Ahoj' });
     send();
