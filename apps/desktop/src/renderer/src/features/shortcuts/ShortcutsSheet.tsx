@@ -13,6 +13,7 @@ export const SHORTCUT_GROUPS: readonly (readonly [
       ['Otvoriť konverzáciu', ['↵']],
       ['Ďalší split', ['Tab']],
       ['Predchádzajúci split', ['⇧', 'Tab']],
+      ['Synchronizovať poštu', [`${MOD}R`]],
       ['Hľadať v pošte', [`${MOD}F`, '/']],
       ['Všetky výsledky v zozname', [`${MOD}↵`]],
     ],
