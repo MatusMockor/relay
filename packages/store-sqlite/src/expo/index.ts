@@ -4,4 +4,10 @@ export { migrateBundled, type MigrateBundledOptions } from '../database/migrate-
 export { bundledMigrations } from '../migrations/bundled-migrations';
 export { createSqliteLocalStore, type SqliteLocalStore } from '../sqlite-local-store';
 export type * from './expo-sqlite-like';
-export { openExpoDatabase } from './open-expo-database';
+export { openExpoDatabase, type OpenExpoDatabaseOptions } from './open-expo-database';
+export {
+  DEFAULT_STALL_AFTER_MS,
+  type QueueStall,
+  type QueueStallOptions,
+  type QueueWorkKind,
+} from '../database/queue-stall';

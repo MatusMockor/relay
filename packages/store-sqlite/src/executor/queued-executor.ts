@@ -10,6 +10,6 @@ export class QueuedExecutor implements SqliteExecutor {
     if (this.database.transactions.current() !== null) {
       return runInOpenTransaction(this.database, operation);
     }
-    return this.database.queue.enqueue(() => runAtomically(this.database, operation));
+    return this.database.queue.enqueue(() => runAtomically(this.database, operation), 'operation');
   }
 }
