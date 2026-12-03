@@ -1,11 +1,21 @@
 import { fileURLToPath } from 'node:url';
+import { ConflictError, ValidationError } from '@relay/engine';
+import { LabelIdSchema } from '@relay/shared/domain';
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createExpoTestStore } from '../support/expo-test-database';
 import { walkImportGraph } from '../support/import-graph';
 import { createTestStore } from '../support/test-database';
 import { defineUnitOfWorkScopeCases, type ScopeStore } from '../support/unit-of-work-scope-cases';
 import { repositoryRoundTrip } from '../support/repository-round-trip';
-import { accountId, buildAccount } from '../support/fixtures';
+import {
+  accountId,
+  buildAccount,
+  buildMessage,
+  buildThread,
+  NO_HEADERS,
+} from '../support/fixtures';
+import { seedAccount } from '../support/seed';
 import { LOCAL_USER_ID } from '../../src';
 
 const EXPO_ENTRY = fileURLToPath(new URL('../../src/expo/index.ts', import.meta.url));
@@ -13,6 +23,11 @@ const FORBIDDEN_PACKAGES = [
   'better-sqlite3',
   'drizzle-orm/better-sqlite3',
   'drizzle-orm/better-sqlite3/migrator',
+];
+
+const DRIVERS: readonly (readonly [string, () => ScopeStore])[] = [
+  ['expo', () => createExpoTestStore()],
+  ['better-sqlite3', () => createTestStore()],
 ];
 
 const isForbidden = (specifier: string): boolean =>
@@ -40,7 +55,7 @@ describe('SqliteUnitOfWork on the expo driver', () => {
         await repositories.accounts.create(buildAccount());
         await expect(
           repositories.accounts.create(buildAccount({ id: accountId('acc-2') })),
-        ).rejects.toThrow();
+        ).rejects.toBeInstanceOf(ConflictError);
         await repositories.accounts.create(
           buildAccount({ id: accountId('acc-3'), email: 'c@firma.sk' }),
         );
@@ -49,6 +64,50 @@ describe('SqliteUnitOfWork on the expo driver', () => {
     });
 
     expect(ids).toEqual(['acc-1', 'acc-3']);
+  });
+});
+
+describe.each(DRIVERS)('constraint failures on the %s driver', (_driver, create) => {
+  it('rejects a duplicate account with a ConflictError', async () => {
+    await withStore(create, async (store) => {
+      await store.repositories.accounts.create(buildAccount());
+
+      await expect(store.repositories.accounts.create(buildAccount())).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+    });
+  });
+
+  it('rejects a message with an unknown label with a ValidationError', async () => {
+    await withStore(create, async (store) => {
+      const { account, inbox } = await seedAccount(store.repositories);
+      await store.repositories.threads.upsert(buildThread({ accountId: account.id }));
+
+      await expect(
+        store.repositories.messages.upsert(
+          buildMessage({ mailboxId: inbox.id, labelIds: [LabelIdSchema.parse('nope')] }),
+          NO_HEADERS,
+        ),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
+  it('refuses atomic work that returns a promise and rolls it back', async () => {
+    await withStore(create, async (store) => {
+      const { client } = store.database;
+      client.exec('create temp table probes (id integer primary key)');
+
+      expect(() =>
+        client.atomically(() => {
+          client.exec('insert into probes values (1)');
+          return Promise.resolve(1);
+        }),
+      ).toThrow(TypeError);
+
+      expect(client.inTransaction).toBe(false);
+      expect(store.database.db.all(sql`select id from probes`)).toEqual([]);
+      return Promise.resolve();
+    });
   });
 });
 

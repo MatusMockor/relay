@@ -15,6 +15,12 @@ const SAVEPOINT: AtomicBoundary = {
   rollback: ['ROLLBACK TO relay_atomically', 'RELEASE relay_atomically'],
 };
 
+const isThenable = (value: unknown): boolean =>
+  (typeof value === 'object' || typeof value === 'function') &&
+  value !== null &&
+  'then' in value &&
+  typeof value.then === 'function';
+
 export class ExpoSqliteClient implements SqliteClient {
   constructor(private readonly sqlite: ExpoSqliteLike) {}
 
@@ -31,6 +37,9 @@ export class ExpoSqliteClient implements SqliteClient {
     this.exec(boundary.begin);
     try {
       const result = work();
+      if (isThenable(result)) {
+        throw new TypeError('Transaction function cannot return a promise');
+      }
       this.exec(boundary.commit);
       return result;
     } catch (error) {
