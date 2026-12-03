@@ -2,7 +2,7 @@ import { NotImplementedError, ValidationError } from '@relay/engine';
 import { ThreadListQuerySchema } from '@relay/shared/api';
 import type { AttachmentId, ThreadId } from '@relay/shared/domain';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { noUploadAttachments } from '../../src/composition/no-upload-attachments';
 import { unavailableUnsubscribeSender } from '../../src/composition/unavailable-unsubscribe-sender';
 import { CountingAttachmentExtractor } from '../support/counting-attachment-extractor';
@@ -32,7 +32,9 @@ describe('createLocalCore overrides', () => {
       ThreadListQuerySchema.parse({ view: 'inbox' }),
     );
     expect(page.items).toHaveLength(1);
-    return page.items[0]?.id as ThreadId;
+    const [thread] = page.items;
+    assert(thread !== undefined, 'the synced thread is missing');
+    return thread.id;
   };
 
   beforeEach(async () => {
@@ -74,16 +76,14 @@ describe('createLocalCore overrides', () => {
     const threadId = await syncedThread({ attachmentExtractor: extractor });
     const [message] =
       (await harness?.core.repositories.messages.listByThread(LOCAL_USER_ID, threadId)) ?? [];
-    const attachmentId = message?.attachments[0]?.id;
-    expect(attachmentId).toBeDefined();
+    expect(message?.attachments).toHaveLength(1);
+    const [attachment] = message?.attachments ?? [];
+    assert(attachment !== undefined, 'the received attachment is missing');
 
-    const content = await harness?.core.services.attachments.content(
-      LOCAL_USER_ID,
-      attachmentId as NonNullable<typeof attachmentId>,
-    );
+    const content = await harness?.core.services.attachments.content(LOCAL_USER_ID, attachment.id);
 
     expect(new TextDecoder().decode(content?.content)).toBe('Suma: 120 EUR');
-    expect(extractor.extractCalls).toBe(1);
+    expect(extractor.calls).toBe(1);
   });
 });
 

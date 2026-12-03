@@ -1,6 +1,6 @@
 import { ThreadListQuerySchema } from '@relay/shared/api';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGreenMailAccount, deliverMail, type GreenMailAccount } from '../support/greenmail';
 import { imapAccountBody } from '../support/imap-account-body';
 import { type LocalCoreHarness, startLocalCore } from '../support/local-core-harness';
@@ -8,24 +8,17 @@ import { type LocalCoreHarness, startLocalCore } from '../support/local-core-har
 const TEN_MINUTES_MS = 10 * 60 * 1_000;
 
 describe('LocalCore lifecycle', () => {
-  let harness: LocalCoreHarness;
-
-  beforeEach(() => {
-    harness = startLocalCore();
-  });
-
-  afterEach(async () => {
-    await harness.close();
-  });
-
   describe('with a GreenMail mailbox', () => {
+    let harness: LocalCoreHarness;
     let mailbox: GreenMailAccount;
 
     beforeEach(async () => {
+      harness = startLocalCore();
       mailbox = await createGreenMailAccount();
     });
 
     afterEach(async () => {
+      await harness.close();
       await mailbox.remove();
     });
 
@@ -53,15 +46,14 @@ describe('LocalCore lifecycle', () => {
 
       await core.background.start();
       await time.advance(0);
+      await core.background.scheduler.idle();
 
-      await vi.waitFor(async () => {
-        expect(await inboxSubjects()).toEqual(['Porada v pondelok']);
-      });
+      expect(await inboxSubjects()).toEqual(['Porada v pondelok']);
     });
   });
 
   it('close leaves the store open for the caller', async () => {
-    const { core, store } = harness;
+    const { core, store } = startLocalCore();
     await core.start();
     await core.background.start();
 
