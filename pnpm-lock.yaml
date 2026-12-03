@@ -538,6 +538,9 @@ importers:
       nodemailer:
         specifier: 7.0.13
         version: 7.0.13
+      tr46:
+        specifier: 5.1.1
+        version: 5.1.1
       zod:
         specifier: 4.1.13
         version: 4.1.13
@@ -557,6 +560,9 @@ importers:
       '@types/nodemailer':
         specifier: 7.0.12
         version: 7.0.12
+      '@types/tr46':
+        specifier: 5.0.1
+        version: 5.0.1
       eslint:
         specifier: 9.39.5
         version: 9.39.5
@@ -2122,6 +2128,9 @@ packages:
 
   '@types/slice-ansi@4.0.0':
     resolution: {integrity: sha512-+OpjSaq85gvlZAYINyzKpLeiFkSC4EsC6IIiT6v6TLSU5k5U83fHGj9Lel8oKEXM0HqgrMVCjXPDPVICtxF7EQ==}
+
+  '@types/tr46@5.0.1':
+    resolution: {integrity: sha512-/nNLTzy884WMMjksAFsrazXpwKcipQn1FltlXu4PycQFD8t6a4aq/z+F7mw05UI7p5O8MUvXLTPbISOoQtaugg==}
 
   '@types/verror@1.10.11':
     resolution: {integrity: sha512-RlDm9K7+o5stv0Co8i8ZRGxDbrTxhJtgjqjFyVh/tXQyl/rYtTKlnTvZ88oSTeYREWurwx20Js4kTuKCsFkUtg==}
@@ -6440,6 +6449,8 @@ snapshots:
       '@types/node': 22.20.5
 
   '@types/slice-ansi@4.0.0': {}
+
+  '@types/tr46@5.0.1': {}
 
   '@types/verror@1.10.11':
     optional: true
