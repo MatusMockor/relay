@@ -1,3 +1,4 @@
+import './process-global';
 import util from 'util/util.js';
 import { isDeepStrictEqual } from './deep-strict-equal';
 

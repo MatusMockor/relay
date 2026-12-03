@@ -1,4 +1,4 @@
-import { build, type Plugin } from 'esbuild';
+import { build, type BuildOptions, type Plugin } from 'esbuild';
 import { nodeAliases } from '../../src/metro/node-aliases.cjs';
 
 const metroAliasPlugin = (aliases: Record<string, string>): Plugin => ({
@@ -18,18 +18,33 @@ const metroAliasPlugin = (aliases: Record<string, string>): Plugin => ({
   },
 });
 
+const PACKAGE_ROOT = new URL('../..', import.meta.url).pathname;
+
+const sharedOptions: BuildOptions = {
+  bundle: true,
+  write: false,
+  platform: 'browser',
+  mainFields: ['react-native', 'browser', 'main'],
+  logLevel: 'silent',
+  plugins: [metroAliasPlugin(nodeAliases())],
+};
+
+export const bundleScript = async (contents: string): Promise<string> => {
+  const result = await build({
+    ...sharedOptions,
+    stdin: { contents, resolveDir: PACKAGE_ROOT, loader: 'ts' },
+    format: 'iife',
+  });
+  return (result.outputFiles ?? []).map((file) => file.text).join('\n');
+};
+
 export const bundleInputs = async (entryPoints: string[]): Promise<string[]> => {
   const result = await build({
+    ...sharedOptions,
     entryPoints,
-    bundle: true,
-    write: false,
     metafile: true,
     outdir: 'out',
-    platform: 'browser',
     format: 'esm',
-    mainFields: ['react-native', 'browser', 'main'],
-    logLevel: 'silent',
-    plugins: [metroAliasPlugin(nodeAliases())],
   });
   return Object.keys(result.metafile.inputs);
 };

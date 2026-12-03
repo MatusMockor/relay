@@ -1,6 +1,7 @@
 import { hmac } from '@noble/hashes/hmac.js';
 import { md5, sha1 } from '@noble/hashes/legacy.js';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
+import { createRandomUUID } from '../globals/secure-random';
 import { Buffer } from './buffer';
 
 type BinaryInput = string | Uint8Array;
@@ -61,32 +62,38 @@ const randomFill = (bytes: Buffer): Buffer => {
   return bytes;
 };
 
-export function randomBytes(size: number): Buffer;
-export function randomBytes(
-  size: number,
-  callback: (error: Error | null, bytes: Buffer) => void,
-): undefined;
-export function randomBytes(
-  size: number,
-  callback?: (error: Error | null, bytes: Buffer) => void,
-): Buffer | undefined {
-  const bytes = randomFill(Buffer.alloc(size));
-  if (callback === undefined) {
-    return bytes;
+type RandomBytesCallback = (error: Error | null, bytes?: Buffer) => void;
+
+const asError = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(String(error));
+
+const deliverRandomBytes = (size: number, callback: RandomBytesCallback): void => {
+  try {
+    const bytes = randomFill(Buffer.alloc(size));
+    setTimeout(() => {
+      callback(null, bytes);
+    }, 0);
+  } catch (error) {
+    setTimeout(() => {
+      callback(asError(error));
+    }, 0);
   }
-  setTimeout(() => {
-    callback(null, bytes);
-  }, 0);
+};
+
+export function randomBytes(size: number): Buffer;
+export function randomBytes(size: number, callback: RandomBytesCallback): undefined;
+export function randomBytes(size: number, callback?: RandomBytesCallback): Buffer | undefined {
+  if (callback === undefined) {
+    return randomFill(Buffer.alloc(size));
+  }
+  deliverRandomBytes(size, callback);
   return undefined;
 }
 
-export const randomUUID = (): string => {
-  const bytes = randomFill(Buffer.alloc(16));
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = bytes.toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-};
+export const randomUUID = createRandomUUID((view) => {
+  getRandomValues(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+  return view;
+});
 
 export const timingSafeEqual = (left: Uint8Array, right: Uint8Array): boolean => {
   if (left.byteLength !== right.byteLength) {

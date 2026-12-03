@@ -145,6 +145,21 @@ describe('installWorkerGlobals', () => {
     expect(() => new worker.TextDecoder('koi8-r')).toThrow(RangeError);
   });
 
+  it('carries split utf-8 sequences across streamed chunks', () => {
+    const worker = installInto({ getRandomValues: countingRandom() });
+    const decoder = new worker.TextDecoder('utf-8', { fatal: true });
+    const bytes = new worker.TextEncoder().encode('\uFEFFkôň 😀!');
+    const chunks = [bytes.subarray(0, 1), bytes.subarray(1, 5), bytes.subarray(5, 10)];
+
+    const streamed = chunks.map((chunk) => decoder.decode(chunk, { stream: true }));
+    const rest = decoder.decode(bytes.subarray(10));
+
+    expect(streamed.join('') + rest).toBe('kôň 😀!');
+    expect(streamed).toEqual(['', 'k', 'ôň ']);
+    expect(new worker.TextDecoder().decode(new Uint8Array([0xc3]), { stream: true })).toBe('');
+    expect(() => decoder.decode(new Uint8Array([0xf0, 0x9f]))).toThrow(TypeError);
+  });
+
   it('encodes and decodes base64 like the web', () => {
     const worker = installInto({ getRandomValues: countingRandom() });
 

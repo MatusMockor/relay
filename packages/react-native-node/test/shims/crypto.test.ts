@@ -64,13 +64,25 @@ describe('crypto shim', () => {
   });
 
   it('delivers random bytes to a callback', async () => {
-    const bytes = await new Promise<Buffer>((resolve) => {
-      randomBytes(8, (_error, result) => {
-        resolve(result);
+    const delivered = await new Promise<[Error | null, Buffer | undefined]>((resolve) => {
+      randomBytes(8, (error, result) => {
+        resolve([error, result]);
       });
     });
 
-    expect(bytes).toHaveLength(8);
+    expect(delivered[0]).toBeNull();
+    expect(delivered[1]).toHaveLength(8);
+  });
+
+  it('passes failures to the callback instead of throwing', async () => {
+    const delivered = await new Promise<[Error | null, Buffer | undefined]>((resolve) => {
+      randomBytes(-1, (error, result) => {
+        resolve([error, result]);
+      });
+    });
+
+    expect(delivered[0]).toBeInstanceOf(RangeError);
+    expect(delivered[1]).toBeUndefined();
   });
 
   it('creates version 4 UUIDs', () => {

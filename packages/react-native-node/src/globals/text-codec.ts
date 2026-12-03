@@ -1,10 +1,15 @@
 import { Buffer } from '../shims/buffer';
+import { Utf8StreamDecoder } from './utf8-stream-decoder';
 
 type Encoding = 'utf-8' | 'latin1';
 
 interface TextDecoderOptions {
   fatal?: boolean;
   ignoreBOM?: boolean;
+}
+
+interface TextDecodeOptions {
+  stream?: boolean;
 }
 
 const LABELS: Record<string, Encoding> = {
@@ -25,8 +30,8 @@ const encodingOf = (label: string): Encoding => {
   return encoding;
 };
 
-const viewOf = (bytes: ArrayBufferView, skip = 0): Buffer =>
-  Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset + skip, bytes.byteLength - skip);
+const viewOf = (bytes: ArrayBufferView): Buffer =>
+  Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
 
 const bufferOf = (input?: ArrayBuffer | ArrayBufferView): Buffer => {
   if (input === undefined) {
@@ -38,31 +43,25 @@ const bufferOf = (input?: ArrayBuffer | ArrayBufferView): Buffer => {
   return viewOf(input);
 };
 
-const hasBom = (bytes: Buffer): boolean =>
-  bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
-
 export class RelayTextDecoder {
   readonly encoding: Encoding;
   readonly fatal: boolean;
   readonly ignoreBOM: boolean;
+  private readonly utf8: Utf8StreamDecoder;
 
   constructor(label = 'utf-8', options: TextDecoderOptions = {}) {
     this.encoding = encodingOf(label);
     this.fatal = options.fatal === true;
     this.ignoreBOM = options.ignoreBOM === true;
+    this.utf8 = new Utf8StreamDecoder(this.fatal, this.ignoreBOM);
   }
 
-  decode(input?: ArrayBuffer | ArrayBufferView): string {
+  decode(input?: ArrayBuffer | ArrayBufferView, options: TextDecodeOptions = {}): string {
     const bytes = bufferOf(input);
     if (this.encoding === 'latin1') {
       return bytes.toString('latin1');
     }
-    const body = !this.ignoreBOM && hasBom(bytes) ? viewOf(bytes, 3) : bytes;
-    const text = body.toString('utf8');
-    if (this.fatal && !Buffer.from(text, 'utf8').equals(body)) {
-      throw new TypeError('The encoded data was not valid for encoding utf-8');
-    }
-    return text;
+    return this.utf8.decode(bytes, options.stream === true);
   }
 }
 

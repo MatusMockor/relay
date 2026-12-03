@@ -1,5 +1,6 @@
 import punycode from 'punycode/punycode.js';
 import legacyUrl from 'url/url.js';
+import { currentGlobal, lazyGlobalConstructor } from './lazy-global';
 
 const FILE_PREFIX = 'file://';
 
@@ -29,8 +30,10 @@ export const fileURLToPath = (value: string | { href: string }): string => {
   return decodeURIComponent(href.slice(FILE_PREFIX.length).replace(/[?#].*$/, ''));
 };
 
-export const URL = globalThis.URL;
-export const URLSearchParams = globalThis.URLSearchParams;
+export const URL = lazyGlobalConstructor('URL') as typeof globalThis.URL;
+export const URLSearchParams = lazyGlobalConstructor(
+  'URLSearchParams',
+) as typeof globalThis.URLSearchParams;
 
 export default {
   parse,
@@ -41,6 +44,10 @@ export default {
   domainToASCII,
   domainToUnicode,
   fileURLToPath,
-  URL,
-  URLSearchParams,
+  get URL(): unknown {
+    return currentGlobal('URL');
+  },
+  get URLSearchParams(): unknown {
+    return currentGlobal('URLSearchParams');
+  },
 };
