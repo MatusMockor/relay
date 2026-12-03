@@ -1,9 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { domainToASCII } from 'node:url';
-import { fileURLToPath } from 'node:url';
+import { domainToASCII, fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createPunycodeDomainToAscii } from '../../src/parser/punycode-domain-to-ascii';
+import {
+  bidiRuleViolations,
+  forbiddenCodePoints,
+  hostParserEdgeCases,
+} from '../support/domain-fixtures';
 
 const SRC_DIR = fileURLToPath(new URL('../../src', import.meta.url));
 const PACKAGE_JSON = fileURLToPath(new URL('../../package.json', import.meta.url));
@@ -26,9 +30,16 @@ const domains = [
   '例え。テスト',
 ];
 
+const domainsWithParity = [
+  ...domains,
+  ...hostParserEdgeCases,
+  ...forbiddenCodePoints,
+  ...bidiRuleViolations,
+];
+
 const KNOWN_DIFFERENCES: ReadonlyArray<{ input: string; expected: string; nodeUrl: string }> = [
-  { input: 'a­b.com', expected: '', nodeUrl: 'ab.com' },
-  { input: '⒈.com', expected: '1..com', nodeUrl: '' },
+  { input: 'a\u00adb.com', expected: '', nodeUrl: 'ab.com' },
+  { input: '\u2488.com', expected: '1..com', nodeUrl: '' },
 ];
 
 const punycodeDomainToAscii = createPunycodeDomainToAscii(URL);
@@ -47,9 +58,12 @@ const isWhatwgUrl = (specifier: string): boolean =>
   specifier === 'whatwg-url' || specifier.startsWith('whatwg-url/');
 
 describe('createPunycodeDomainToAscii', () => {
-  it.each(domains)('matches node:url domainToASCII through the punycode path for %j', (input) => {
-    expect(punycodeDomainToAscii(input)).toBe(domainToASCII(input));
-  });
+  it.each(domainsWithParity)(
+    'matches node:url domainToASCII through the punycode path for %j',
+    (input) => {
+      expect(punycodeDomainToAscii(input)).toBe(domainToASCII(input));
+    },
+  );
 
   it.each(KNOWN_DIFFERENCES)(
     'differs from node:url UTS 46 mapping for $input',
