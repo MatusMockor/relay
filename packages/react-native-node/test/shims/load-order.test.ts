@@ -39,6 +39,9 @@ describe('shims loaded before the worker globals', () => {
 
     expect(loaded.url.URL).toBeUndefined();
     expect(() => new loaded.NamedURL('http://example.com')).toThrow('URL is not installed');
+    expect(typeof loaded.NamedURL.prototype).toBe('object');
+    expect({} instanceof loaded.NamedURL).toBe(false);
+    expect('canParse' in loaded.NamedURL).toBe(false);
     expect(loaded.url.parse('smtp://Mail.Example.com:25').hostname).toBe('mail.example.com');
 
     loaded.installWorkerGlobals({ getRandomValues: undefined, log });
@@ -47,6 +50,25 @@ describe('shims loaded before the worker globals', () => {
     expect(typeof loaded.url.URL).toBe('function');
     expect(named.hostname).toBe('xn--bcher-kva.example');
     expect(named instanceof loaded.NamedURL).toBe(true);
+    expect(loaded.NamedURL.prototype).toBe(Object.getPrototypeOf(named));
+    expect(() => {
+      Reflect.apply(loaded.NamedURL, undefined, ['http://a.example']);
+    }).toThrow("Please use the 'new' operator");
     expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it('constructs subclasses of the lazy URL with their own prototype', async () => {
+    const { loaded } = await loadIntoBareRuntime();
+    loaded.installWorkerGlobals({ getRandomValues: undefined, log: vi.fn() });
+    class MailUrl extends loaded.NamedURL {
+      get mailHost(): string {
+        return this.hostname;
+      }
+    }
+    const subclassed = new MailUrl('http://bücher.example');
+
+    expect(subclassed instanceof MailUrl).toBe(true);
+    expect(subclassed instanceof loaded.NamedURL).toBe(true);
+    expect(subclassed.mailHost).toBe('xn--bcher-kva.example');
   });
 });

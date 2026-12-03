@@ -203,6 +203,20 @@ describe('installWorkerGlobals', () => {
     expect(ticks).toEqual(['immediate', 'tick', 'tick']);
   });
 
+  it('completes the bare process Metro defines without replacing it', () => {
+    const metroProcess = { env: { NODE_ENV: 'production' } };
+    const worker = installInto({ getRandomValues: countingRandom() }, { process: metroProcess });
+
+    expect(worker.process).toBe(metroProcess);
+    expect(worker.process.env).toEqual({ NODE_ENV: 'production' });
+    expect(worker.process.nextTick).toBe(process.nextTick);
+    expect(worker.process.platform).toBe('ios');
+    expect(worker.process.version).toBe('v22.0.0');
+    expect(worker.process.versions).toEqual({ node: '22.0.0' });
+    expect(worker.process.cwd()).toBe(process.cwd());
+    expect(worker.process.emitWarning).toBe(process.emitWarning);
+  });
+
   it('keeps an existing global', () => {
     const existingUrl = { existing: true };
     const existingRandom = vi.fn((view: Uint8Array) => view.fill(0xab));

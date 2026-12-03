@@ -2,7 +2,7 @@ import structuredClone from '@ungap/structured-clone';
 import { Event, EventTarget } from 'event-target-shim';
 import { URL, URLSearchParams } from 'whatwg-url-without-unicode';
 import { Buffer } from '../shims/buffer';
-import process from '../shims/process';
+import { installProcess } from '../shims/install-process';
 import { atob, btoa } from './base64-globals';
 import {
   createRandomUUID,
@@ -65,7 +65,7 @@ export const installWorkerGlobals = (
   target: object = globalThis,
 ): void => {
   defineMissing(target, 'Buffer', () => Buffer);
-  defineMissing(target, 'process', () => process);
+  installProcess(target);
   installTimers(target);
   defineMissing(target, 'URL', () => URL);
   defineMissing(target, 'URLSearchParams', () => URLSearchParams);
