@@ -19,7 +19,7 @@ import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
 import type { FromCore } from '../protocol/from-core';
 import { CORE_CLOSING, CORE_NOT_BOOTED } from './boot-error';
 
-interface ServedCore {
+export interface ServedCore {
   readonly invokes: IpcInvokeRouter;
   readonly streams: IpcStreamRouter;
 }
@@ -29,7 +29,7 @@ export interface CoreRequestsDeps {
   readonly logger: Logger;
 }
 
-const serve = (core: LocalCore, logger: Logger): ServedCore => ({
+export const serveCore = (core: LocalCore, logger: Logger): ServedCore => ({
   invokes: new IpcInvokeRouter(
     createLocalMailHandlers({
       userId: LOCAL_USER_ID,
@@ -51,11 +51,11 @@ export class CoreRequests {
   private stopping = false;
 
   constructor(
-    core: Promise<LocalCore | null>,
+    served: Promise<ServedCore | null>,
     private readonly deps: CoreRequestsDeps,
   ) {
-    this.served = core.then((booted) => (booted === null ? null : serve(booted, deps.logger)));
-    this.booted = this.served.then(() => undefined);
+    this.served = served;
+    this.booted = served.then(() => undefined);
   }
 
   invoke(id: number, envelope: unknown): void {

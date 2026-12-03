@@ -1,7 +1,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { systemTimers, type Timers } from '@relay/local-runtime';
+import { createLocalCore, type Timers } from '@relay/local-runtime';
+import { ManualTime } from '@relay/local-runtime/testing';
 import { createSocketLink } from '@relay/react-native-node/sockets';
 import { openDatabase } from '@relay/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,9 +15,6 @@ import {
   plainSnippet,
   startCoreHostHarness,
 } from './support/core-host-harness';
-
-const collapseRepeats = (entries: readonly string[]): string[] =>
-  entries.filter((entry, index) => entry !== entries[index - 1]);
 
 describe('core host boot and shutdown', () => {
   const cleanups: (() => Promise<void> | void)[] = [];
@@ -37,7 +35,7 @@ describe('core host boot and shutdown', () => {
 
   const rawHost = (
     openDatabaseFor: Parameters<typeof startCoreHost>[0]['openDatabase'],
-    { answerPlatform = true } = {},
+    { answerPlatform = true, timers }: { answerPlatform?: boolean; timers?: Timers } = {},
   ) => {
     const pair = createInProcessChannelPair<FromCore, unknown>({ clone: structuredClone });
     const received: FromCore[] = [];
@@ -61,6 +59,7 @@ describe('core host boot and shutdown', () => {
       openDatabase: openDatabaseFor,
       snippetBuilder: plainSnippet,
       sockets: createSocketLink(() => undefined),
+      ...(timers === undefined ? {} : { timers }),
     });
     cleanups.push(() => host.close());
     const types = () => received.map((message) => message.type);
@@ -98,7 +97,9 @@ describe('core host boot and shutdown', () => {
 
     it('answers requests with internal and confirms the shutdown after boot.failed', async () => {
       const path = await notSqliteFile();
-      const core = rawHost(() => openDatabase(path, { readonly: true }));
+      const core = rawHost(() =>
+        openDatabase(path, { transactionScope: 'explicit', readonly: true }),
+      );
       await core.host.ready;
 
       core.app.post({
@@ -109,9 +110,9 @@ describe('core host boot and shutdown', () => {
       core.app.post({ type: 'shutdown' });
 
       await vi.waitFor(() => {
-        expect(core.types()).toEqual(['log', 'boot.failed', 'invoke.result', 'closed']);
+        expect(core.types()).toEqual(['boot.failed', 'log', 'invoke.result', 'closed']);
       });
-      expect(core.received[1]).toMatchObject({ error: { code: 'internal' } });
+      expect(core.received[0]).toMatchObject({ error: { code: 'internal' } });
       expect(core.received[2]).toMatchObject({ id: 7, result: { ok: false } });
       expect(rejections).toEqual([]);
     });
@@ -136,24 +137,41 @@ describe('core host boot and shutdown', () => {
     );
   });
 
+  it('rejects a platform call that gets no answer within the deadline', async () => {
+    const time = new ManualTime();
+    const core = rawHost(openMemoryDatabase, { answerPlatform: false, timers: time });
+    await vi.waitFor(() => {
+      expect(core.types()).toContain('platform.call');
+    });
+    const call = core.received.find((message) => message.type === 'platform.call');
+
+    await time.advance(14_999);
+    const beforeDeadline = core.types();
+    await time.advance(1);
+    await core.host.ready;
+
+    expect(beforeDeadline).not.toContain('ready');
+    expect(core.received).toContainEqual({
+      type: 'log',
+      level: 'warn',
+      line: `A platform call timed out {"call":"${call?.type === 'platform.call' ? call.call.type : ''}","timeoutMs":15000}`,
+    });
+    expect(core.types().at(-1)).toBe('ready');
+  });
+
   it('closes the core before the store', async () => {
     const order: string[] = [];
-    const recording = { active: false };
-    const timers: Timers = {
-      after: (delayMs, callback) => {
-        const handle = systemTimers.after(delayMs, callback);
+    const harness = startCoreHostHarness({
+      createCore: (input) => {
+        const core = createLocalCore(input);
         return {
-          cancel: () => {
-            if (recording.active) {
-              order.push('core');
-            }
-            handle.cancel();
+          ...core,
+          close: async () => {
+            await core.close();
+            order.push('core');
           },
         };
       },
-    };
-    const harness = startCoreHostHarness({
-      timers,
       openDatabase: (onStall) => {
         const database = openMemoryDatabase(onStall);
         return {
@@ -167,11 +185,10 @@ describe('core host boot and shutdown', () => {
     });
     await harness.connection.ready;
 
-    recording.active = true;
     await harness.connection.shutdown();
     await harness.host.close();
 
-    expect(collapseRepeats(order)).toEqual(['core', 'store']);
+    expect(order).toEqual(['core', 'store']);
   });
 
   it('ignores a second shutdown', async () => {

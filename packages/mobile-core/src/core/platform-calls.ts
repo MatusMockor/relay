@@ -1,11 +1,21 @@
-import { EngineError } from '@relay/engine';
+import { EngineError, type Logger } from '@relay/engine';
+import type { TimerHandle, Timers } from '@relay/local-runtime';
 import { safePost } from '../channel/safe-post';
 import type { FromCore } from '../protocol/from-core';
 import type { PlatformCall, PlatformResult } from '../protocol/platform-call';
 
+export const PLATFORM_CALL_TIMEOUT_MS = 15_000;
+
+export interface PlatformCallsOptions {
+  readonly timers: Timers;
+  readonly logger: Logger;
+  readonly timeoutMs?: number;
+}
+
 interface PendingCall {
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
+  readonly deadline: TimerHandle;
 }
 
 const UNDELIVERABLE = 'Platform call could not be sent to the app';
@@ -15,7 +25,10 @@ export class PlatformCalls {
   private nextId = 1;
   private stopped: Error | null = null;
 
-  constructor(private readonly post: (message: FromCore) => void) {}
+  constructor(
+    private readonly post: (message: FromCore) => void,
+    private readonly options: PlatformCallsOptions,
+  ) {}
 
   call(call: PlatformCall): Promise<unknown> {
     if (this.stopped !== null) {
@@ -23,11 +36,14 @@ export class PlatformCalls {
     }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const deadline = this.options.timers.after(this.timeoutMs(), () => {
+        this.expire(id, call);
+      });
+      this.pending.set(id, { resolve, reject, deadline });
       if (safePost(this.post, { type: 'platform.call', id, call })) {
         return;
       }
-      this.pending.delete(id);
+      this.take(id);
       reject(new EngineError('internal', UNDELIVERABLE));
     });
   }
@@ -50,16 +66,35 @@ export class PlatformCalls {
 
   stop(error: Error): void {
     this.stopped = error;
-    const pending = [...this.pending.values()];
-    this.pending.clear();
-    pending.forEach((call) => {
-      call.reject(error);
+    [...this.pending.keys()].forEach((id) => {
+      this.refuse(id, error);
     });
+  }
+
+  private expire(id: number, call: PlatformCall): void {
+    const pending = this.take(id);
+    if (pending === undefined) {
+      return;
+    }
+    pending.reject(new EngineError('internal', `Platform call ${call.type} timed out`));
+    try {
+      this.options.logger.warn('A platform call timed out', {
+        call: call.type,
+        timeoutMs: this.timeoutMs(),
+      });
+    } catch {
+      return;
+    }
+  }
+
+  private timeoutMs(): number {
+    return this.options.timeoutMs ?? PLATFORM_CALL_TIMEOUT_MS;
   }
 
   private take(id: number): PendingCall | undefined {
     const pending = this.pending.get(id);
     this.pending.delete(id);
+    pending?.deadline.cancel();
     return pending;
   }
 }

@@ -1,4 +1,4 @@
-import type { LogLevel, Timers } from '@relay/local-runtime';
+import type { LocalCore, LocalCoreInput, LogLevel, Timers } from '@relay/local-runtime';
 import {
   createDevTrust,
   createSocketLink,
@@ -31,6 +31,7 @@ export interface CoreHostHarnessOptions {
   readonly timers?: Timers;
   readonly logLevel?: LogLevel;
   readonly trust?: DevTrust;
+  readonly createCore?: (input: LocalCoreInput) => LocalCore;
 }
 
 export interface CoreHostHarness {
@@ -81,6 +82,7 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     sockets: link,
     ...(options.timers === undefined ? {} : { timers: options.timers }),
     ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
+    ...(options.createCore === undefined ? {} : { createCore: options.createCore }),
   });
   return {
     connection,
