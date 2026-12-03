@@ -1,6 +1,6 @@
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const PAD = 61;
-const CHUNK = 0x8000;
+const CHUNK = 0x2000;
 
 const ENCODE = Uint8Array.from(ALPHABET, (char) => char.charCodeAt(0));
 

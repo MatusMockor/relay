@@ -1,6 +1,6 @@
 import { ThreadListQuerySchema } from '@relay/shared/api';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import {
   createLocalInvokeHandlers,
   createLocalMailHandlers,
@@ -161,13 +161,10 @@ describe('local IPC handlers', () => {
         ThreadListQuerySchema.parse({ view: 'inbox' }),
       );
       const threadId = page.items[0]?.id;
-      expect(threadId).toBeDefined();
-      const thread =
-        threadId === undefined
-          ? undefined
-          : await deps.services.threads.getDetail(LOCAL_USER_ID, threadId);
-      const attachmentId = thread?.messages[0]?.attachments[0]?.id;
-      expect(attachmentId).toBeDefined();
+      assert(threadId !== undefined, 'the synced thread is missing');
+      const thread = await deps.services.threads.getDetail(LOCAL_USER_ID, threadId);
+      const attachmentId = thread.messages[0]?.attachments[0]?.id;
+      assert(attachmentId !== undefined, 'the received attachment is missing');
 
       const content = await router.dispatch({
         channel: 'local.attachments.content',
