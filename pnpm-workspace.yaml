@@ -16,3 +16,4 @@ ignoredBuiltDependencies:
 patchedDependencies:
   imapflow@1.7.8: patches/imapflow@1.7.8.patch
   mailparser@3.7.5: patches/mailparser@3.7.5.patch
+  whatwg-url-without-unicode@8.0.0: patches/whatwg-url-without-unicode@8.0.0.patch

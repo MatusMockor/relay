@@ -1,0 +1,29 @@
+diff --git a/lib/url-state-machine.js b/lib/url-state-machine.js
+index 2b87b0582017dc03950cc37dae942d20c0e4c756..2ff650f621da77825970ef7239055fa8f99d567c 100644
+--- a/lib/url-state-machine.js
++++ b/lib/url-state-machine.js
+@@ -452,13 +452,20 @@ function serializeHost(host) {
+   return host;
+ }
+ 
+-function domainToASCII(domain) {
+-  const result = domain;
++const relayIdeographicFullStops = /[\u3002\uFF0E\uFF61]/g;
+ 
+-  if (result === null) {
++function domainToASCII(domain) {
++  try {
++    return domain
++      .toLowerCase()
++      .normalize("NFKC")
++      .replace(relayIdeographicFullStops, ".")
++      .split(".")
++      .map(label => punycode.toASCII(label))
++      .join(".");
++  } catch (error) {
+     return failure;
+   }
+-  return result;
+ }
+ 
+ function trimControlChars(url) {
