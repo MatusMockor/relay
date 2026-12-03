@@ -25,6 +25,15 @@ Test z 3. 12. 2026 (worktree vetva `worktree-agent-a56abc195214ce7d7`, priečino
 
 Nájdené problémy, ktoré rieši tento návrh: STARTTLS na iOS zamŕza, Hermes nevie čítať IMAP dátumy, rozdiely balíka `buffer` voči Node, chýba `Intl.Segmenter` a `AsyncLocalStorage`, ovládač Drizzle pre expo-sqlite neuvoľňuje pripravené príkazy, synchronizácia blokuje JS vlákno až 0,6 s a Android verzia socket modulu nekontroluje meno servera v certifikáte.
 
+Druhý test z 3. 12. 2026 (vetva `spike/off-ui-thread`, priečinok `spikes/rn-offthread-spike`) overil na tom istom simulátore v Release builde, či jadro pošty môže bežať mimo hlavného JS vlákna. Skutočné `createLocalCore` z `@relay/local-runtime` synchronizovalo 500 správ z GreenMail, výsledky sú medián 3 behov:
+
+- Jadro vo worker runtime: synchronizácia 5618 ms, najdlhší blok hlavného JS vlákna 47 ms, 0 medzier nad 50 ms, najviac 370 MB pamäte (max RSS).
+- Jadro na hlavnom JS vlákne: synchronizácia 5633 ms, najdlhší blok 500 ms, 14 medzier nad 50 ms, najviac 478 MB.
+- Delenie času na hlavnom vlákne (`Scheduler.yield()` po každej správe) nepomohlo. Celkový čas blokovania klesol, ale bloky okolo 500 ms zostali, lebo `imapflow` spracuje celú dávku odpovede naraz.
+- Prenos dát socketov medzi vláknami je lacný: 692 KB za 9 ms na hlavnom JS vlákne.
+
+Druhý test našiel ďalšie problémy: z worker runtime nie sú dostupné natívne moduly (ani expo-sqlite, ani socket modul), nezachytená výnimka vo workeri ukončí Release aplikáciu, workeru chýbajú webové globály (`URL`, `EventTarget`, `structuredClone`, `crypto.getRandomValues`), `whatwg-url` pod Hermes padá už pri načítaní a op-sqlite ukončí aplikáciu, keď GC uvoľní zatvorenú databázu vo workeri.
+
 ## Ciele
 
 - Aplikácia pre iPhone, ktorá zobrazí a spracuje skutočnú poštu z IMAP/SMTP účtov a Gmailu bez servera Relay **[zadanie]**.
@@ -50,7 +59,7 @@ Nájdené problémy, ktoré rieši tento návrh: STARTTLS na iOS zamŕza, Hermes
 
 - Server codevo, ktorý vidí poštu, heslá alebo tokeny používateľov.
 - Druhá kópia pravidiel pošty, synchronizácie alebo databázy pre mobil.
-- Vypnutá kontrola certifikátov. GreenMail so self-signed certifikátom sa povolí len v testoch a vo vývojovom builde.
+- Vypnutá kontrola certifikátov. Testovacie certifikáty (GreenMail, STARTTLS server) pozná len samostatná varianta aplikácie `e2e`, nikdy produkčná konfigurácia (pozri Overenie).
 - Zásahy do `@relay/engine` kvôli mobilu, ak problém patrí adaptéru alebo platforme. Povolené sú dve zmeny, ktoré sú nové prípady použitia, nie úpravy pre jednu platformu: ručné vytvorenie úlohy z vlákna a port na uvoľnenie vlákna počas synchronizácie (desktop ho dostane s prázdnou implementáciou).
 - Natívny kód s logikou. Malé natívne moduly (Swift, neskôr Kotlin) sú povolené len ako tenké spojky tam, kde JS knižnica neexistuje **[zadanie]**.
 
@@ -70,8 +79,9 @@ Nájdené problémy, ktoré rieši tento návrh: STARTTLS na iOS zamŕza, Hermes
 
 ### Databáza v telefóne
 
-1. **expo-sqlite so synchrónnym Drizzle ovládačom (vybrané, [návrh])**: zodpovedá synchrónnemu prístupu `store-sqlite` (asi 260 volaní). Treba opraviť uvoľňovanie pripravených príkazov.
-2. op-sqlite: Drizzle má preň hotový ovládač, ale je asynchrónny, takže by bolo treba prepísať všetky volania repozitárov na asynchrónne.
+1. **op-sqlite 19.0.5 za portom `ExpoSqliteLike` (vybrané, [návrh])**: natívna knižnica op-sqlite sa dá nainštalovať do worker runtime, expo-sqlite nie. `store-sqlite` si ponechá port `ExpoSqliteLike` a synchrónny Drizzle ovládač, takže synchrónny prístup repozitárov (asi 260 volaní) sa nemení. Adaptér nad op-sqlite nedrží pripravené príkazy, každé volanie spustí príkaz znova, preto netreba opravu Drizzle ovládača. Pri otvorení nastaví pragmy `journal_mode = WAL`, `synchronous = NORMAL`, `busy_timeout = 5000` a `foreign_keys = ON`.
+2. expo-sqlite so synchrónnym Drizzle ovládačom: pôvodná voľba. Z worker runtime nie je dostupné a jeho Drizzle ovládač neuvoľňuje pripravené príkazy. Jadro expo-sqlite nepoužíva.
+3. op-sqlite s asynchrónnym Drizzle ovládačom: hotový ovládač, ale všetky volania repozitárov by sa museli prepísať na asynchrónne.
 
 ### Ako mobil zloží lokálny režim
 
@@ -82,40 +92,63 @@ Nájdené problémy, ktoré rieši tento návrh: STARTTLS na iOS zamŕza, Hermes
 
 ```
 apps/mobile-native (Expo, React Native)
-  UI vlákno: obrazovky, gestá (Reanimated), TanStack Query z @relay/client
-      |  MailClient (rozhranie z @relay/client)
+  UI runtime: gestá a animácie (Reanimated, Gesture Handler)
+  RN runtime (hlavné JS vlákno): obrazovky, TanStack Query z @relay/client
+      LocalMailClient (@relay/client/local) nad TransportRelayBridge (@relay/mobile-core)
+      PlatformHost: Keychain, súbory, stav aplikácie, otváranie odkazov
+      hostiteľ socketov (@relay/react-native-node) nad react-native-tcp-socket
+      |  IPC obálky, volania platformy a sockety cez Channel
+      |  (worker: scheduleOnRuntime / scheduleOnRN, alebo v procese)
       v
-  jadro pošty: @relay/local-runtime
-      = @relay/engine + @relay/store-sqlite (expo-sqlite) + @relay/mail-core
-      nad @relay/react-native-node (net, tls, stream, buffer ... nad react-native-tcp-socket)
+  worker runtime relay-core (react-native-worklets, Bundle Mode)
+      CoreHost (@relay/mobile-core) so smerovačmi IPC z @relay/local-runtime
+      = @relay/engine + @relay/store-sqlite (op-sqlite) + @relay/mail-core
+      nad @relay/react-native-node (net, tls, stream, buffer ..., sockety cez relé)
+      natívna spojka modules/relay-worker-glue: op-sqlite, logovanie, náhoda
 
 apps/desktop (Electron main) --> @relay/local-runtime (better-sqlite3, Node)
 ```
 
 ### Balíky
 
-- **`@relay/local-runtime` (nový)**: zloženie lokálneho režimu presunuté z `apps/desktop/src/main/composition` a súvisiacich priečinkov: zapojenie engine a adaptérov pošty, plánovač synchronizácie a sledovania účtov, odložené úlohy (pripomienky, odložené odoslanie), udalosti pre klienta, ukladanie tajomstiev do menných priestorov a pripojenie Google účtu. Platformu dostane cez porty: úložisko tajomstiev, súbory príloh, časovače, stav aplikácie (popredie, pozadie, spánok), otvorenie OAuth prihlásenia, databázu a zdroj Google klienta. Desktop ho použije bez zmeny správania. AI, MCP, task systémy a kalendár môžu zostať v desktope alebo byť voliteľné časti balíka **[builder]**, mobil ich nezapína.
-- **`@relay/react-native-node` (nový)**: náhrady modulov Node pre React Native zo spiku (`net` a `tls` nad `react-native-tcp-socket`, `stream`, `buffer` s opravou `subarray` a base64url, `process.nextTick` cez mikroúlohy, `crypto` nad `@noble/hashes`, `events`, `util`, `url` a prázdne náhrady). Metro konfigurácia ich namapuje. Importuje ho len mobilná aplikácia.
-- **`@relay/store-sqlite`**: dostane voľbu ovládača (better-sqlite3 na desktope, expo-sqlite na mobile) s rovnakými repozitármi a migráciami. `TransactionContext` prestane závisieť od `AsyncLocalStorage`. Nové riešenie musí byť správne aj pri súbežných operáciách a overí sa testami na oboch platformách **[builder: tvar riešenia]**.
-- **`@relay/mail-core`**: malé úpravy prenositeľnosti: náhrada za `Intl.Segmenter`, náhrada `domainToASCII` z `node:url` a možnosť dodať vlastné otvorenie TCP spojenia pre SMTP. Desktop sa správa rovnako.
-- **Opravy knižníc tretích strán** cez `pnpm patch`: STARTTLS v `react-native-tcp-socket` na iOS, čítanie IMAP dátumov v `imapflow` (namiesto globálnej úpravy `Date`) a uvoľňovanie príkazov v Drizzle ovládači pre expo-sqlite. Ak je oprava vhodná pre autorov knižnice, pošle sa im aj návrh opravy **[návrh]**.
-- **`@relay/client`**: mobil používa rozhrania, TanStack Query hooky a pravidlá ako doteraz. Predvoľby serverov pošty (`guessSettings`, dnes v `apps/desktop/src/renderer/src/lib/provider-presets`) a validácia formulára účtu sa presunú sem, aby ich mobil nekopíroval.
+- **`@relay/local-runtime` (nový)**: zloženie lokálneho režimu presunuté z `apps/desktop/src/main/composition` a súvisiacich priečinkov: zapojenie engine a adaptérov pošty, plánovač synchronizácie a sledovania účtov, odložené úlohy (pripomienky, odložené odoslanie), udalosti pre klienta, ukladanie tajomstiev do menných priestorov a pripojenie Google účtu. Platformu dostane cez porty: úložisko tajomstiev, súbory príloh, časovače, stav aplikácie (popredie, pozadie, spánok), otvorenie OAuth prihlásenia, databázu a zdroj Google klienta. Desktop ho použije bez zmeny správania. AI, MCP, task systémy a kalendár môžu zostať v desktope alebo byť voliteľné časti balíka **[builder]**, mobil ich nezapína. Z `apps/desktop/src/main` sa sem presunú aj IPC smerovače (`IpcInvokeRouter`, `IpcStreamRouter`) a lokálne handlery, aby nimi mobil obsluhoval tie isté požiadavky ako desktop. Balík je platformovo nezávislý: bez `node:*`, React Native a Expo.
+- **`@relay/mobile-core` (nový)**: platformovo nezávislé spojenie UI a jadra. Obsahuje protokol správ medzi runtime (zod schémy), `Channel` (rozhranie kanála), `CoreHost` (otvorí SQLite, spustí migrácie, zloží `createLocalCore` a obsluhuje požiadavky smerovačmi z `@relay/local-runtime`), `TransportRelayBridge` (`RelayBridge`, ktorý posiela desktopové IPC obálky cez kanál) a `PlatformHost` (na RN runtime odpovedá na volania platformy z workera). Nepozná worklets ani natívne moduly, tie dodá aplikácia.
+- **`@relay/react-native-node` (nový)**: náhrady modulov Node pre React Native zo spikov (`net` a `tls`, `stream`, `buffer` s opravou `subarray` a base64url, `process.nextTick` cez mikroúlohy, `crypto` nad `@noble/hashes` a natívnym zdrojom náhody, `events`, `util`, `url` a prázdne náhrady), webové globály pre worker runtime (`URL`, `EventTarget`, `structuredClone`, `crypto.getRandomValues`) a relé socketov: worker posiela príkazy socketu cez kanál a hostiteľ socketov na RN runtime ich vykoná nad `react-native-tcp-socket`. STARTTLS rieši tento hostiteľ socketov, nie oprava `react-native-tcp-socket`. Metro konfigurácia namapuje moduly Node na náhrady. Importuje ho len mobilná aplikácia.
+- **`@relay/store-sqlite`**: dostane voľbu ovládača (better-sqlite3 na desktope, op-sqlite na mobile cez port `ExpoSqliteLike`) s rovnakými repozitármi a migráciami. `TransactionContext` prestane závisieť od `AsyncLocalStorage`. Nové riešenie musí byť správne aj pri súbežných operáciách a overí sa testami na oboch platformách **[builder: tvar riešenia]**.
+- **`@relay/mail-core`**: malé úpravy prenositeľnosti: náhrada za `Intl.Segmenter`, náhrada `domainToASCII` z `node:url` a možnosť dodať vlastné otvorenie TCP spojenia pre SMTP. `whatwg-url` sa nahradí knižnicou `punycode`, ktorá prevedie každú časť domény zvlášť, lebo `whatwg-url` pod Hermes padá už pri načítaní. `smtp-transport` importuje `node:net` už pri načítaní. Metro alias ho na mobile mapuje na náhradu socketov, kód sa nemení. Desktop sa správa rovnako.
+- **Opravy knižníc tretích strán** cez `pnpm patch`: čítanie dátumov v `imapflow` a `mailparser` (namiesto globálnej úpravy `Date`). STARTTLS rieši hostiteľ socketov v `@relay/react-native-node` a adaptér nad op-sqlite nedrží pripravené príkazy, takže opravy `react-native-tcp-socket` ani Drizzle ovládača netreba. Ak je oprava vhodná pre autorov knižnice, pošle sa im aj návrh opravy **[návrh]**.
+- **`@relay/client`**: mobil používa rozhrania, TanStack Query hooky a pravidlá ako doteraz. Desktopový `LocalMailClient` sa presunie do `@relay/client/local` a mobil ho použije nad `TransportRelayBridge`. Predvoľby serverov pošty (`guessSettings`, dnes v `apps/desktop/src/renderer/src/lib/provider-presets`) a pravidlá formulára účtu sa presunú sem, aby ich mobil nekopíroval.
 - **`@relay/ui`** je postavené na DOM, mobil ho nepoužije. Farby, písmo a rozmery z neho môže mobil prevziať, ak sú v obyčajnom TypeScripte, inak sa vyčlenia do formy použiteľnej v oboch **[builder]**.
 
 ### Aplikácia
 
 - Nová aplikácia vzniká v `apps/mobile-native` (balík `@relay/mobile-native`) **[návrh]**. Capacitor aplikácia `apps/mobile` zostane ako vzor správania, kým ju nová nenahradí. Odstráni sa v poslednom PR. Nebola vydaná, nikto o ňu nepríde.
-- Expo s development buildom a generovanými natívnymi priečinkami (prebuild). Natívne nastavenia patria do Expo konfigurácie a config pluginov. Priečinky `ios` a `android` sa necommitujú **[návrh]**.
+- Expo development build s CNG (Continuous Native Generation): natívne priečinky generuje prebuild. Natívne nastavenia patria do Expo konfigurácie a config pluginov, natívna spojka je lokálny Expo modul v `modules/`. Priečinky `ios` a `android` sa necommitujú **[návrh]**.
 - Iba composition root aplikácie vytvára runtime, klientov a natívne závislosti. Obrazovky volajú `MailClient` a malé rozhrania platformy (otvorenie odkazu, stav aplikácie), nie natívne moduly priamo.
-- Mobilná implementácia `MailClient` volá služby z `@relay/local-runtime`. Rovnako ako desktopový `LocalMailClient` mapuje chyby na chyby z `@relay/client` a posiela udalosti, z ktorých TanStack Query obnovuje cache.
+- Mobil používa ten istý `LocalMailClient` z `@relay/client/local` ako desktop, len nad `TransportRelayBridge` namiesto Electron IPC. Mapuje chyby na chyby z `@relay/client` a posiela udalosti, z ktorých TanStack Query obnovuje cache.
+- Testy obrazoviek používajú Jest (jest-expo) a React Native Testing Library, len v tejto aplikácii. Balíky zostávajú na Vitest.
 
 ### Jadro mimo UI vlákna
 
-Spike ukázal, že synchronizácia na hlavnom JS vlákne blokuje rozhranie až 0,6 s. Gestá a animácie preto bežia cez Reanimated a Gesture Handler na UI vlákne. Jadro má bežať v samostatnom JS runtime, ktorý má prístup k `react-native-tcp-socket` a expo-sqlite **[návrh]**.
+Spike ukázal, že synchronizácia na hlavnom JS vlákne blokuje rozhranie až 0,6 s. Gestá a animácie preto bežia cez Reanimated a Gesture Handler na UI vlákne a jadro beží v samostatnom JS runtime **[návrh]**.
 
-Toto nie je overené. Prvá úloha druhého PR je krátky test, či to ide (napríklad cez react-native-worklets s vlastným runtime). Ak hotové moduly nestačia, smie vzniknúť tenká natívna spojka, ktorá sprístupní sockety a SQLite druhému runtime **[zadanie: malé natívne moduly povolené]** **[builder: výber knižnice a tvar spojky]**.
+Overené druhým testom (pozri Overenie realizovateľnosti). Jadro beží vo worker runtime z react-native-worklets 0.13.1 v Bundle Mode. Ten vyhodnotí celý balík aplikácie, takže worker importuje skutočné `engine`, `mail-core`, `store-sqlite` a `local-runtime`. Natívne moduly z workera dostupné nie sú, preto natívna spojka ako lokálny Expo modul (`modules/relay-worker-glue`) nainštaluje do worker runtime op-sqlite, natívne logovanie a kryptograficky bezpečný zdroj náhody **[zadanie: malé natívne moduly povolené]**. Sockety a platformové služby (Keychain, súbory, stav aplikácie, otváranie odkazov) zostávajú na RN runtime a worker ich volá cez ten istý kanál ako požiadavky z UI.
 
-Ak to nepôjde ani tak, jadro zostane na hlavnom JS vlákne. Synchronizácia sa rozdelí na menšie dávky a medzi nimi uvoľní vlákno cez nový port engine (napríklad `Scheduler.yield()`), aby žiadna práca netrvala dlhšie ako približne 50 ms. Výsledok testu sa nahlási vlastníkovi pred pokračovaním.
+Sú dva transporty: worker (predvolený) a v procese, keď jadro beží na hlavnom JS runtime, napríklad na ladenie. Prepína ich jedno nastavenie v kompozícii aplikácie, obrazovky ani `LocalMailClient` o transporte nevedia.
+
+Z workera nesmie vyhodiť výnimku nič, lebo nezachytená výnimka vo workeri ukončí Release aplikáciu. Každý vstupný bod workera validuje správu cez zod a každú chybu pošle späť ako obálku (neúspešný výsledok požiadavky, chybová správa streamu, zlyhaný štart jadra alebo záznam logu).
+
+Delenie synchronizácie na hlavnom vlákne cez port `Scheduler` v engine sa ako náhradné riešenie neosvedčilo (bloky okolo 500 ms zostali). Port zostáva, desktop má prázdnu implementáciu.
+
+### Android dvojča
+
+Android sa v tomto projekte neimplementuje, ale natívna spojka a sockety budú mať na Androide dvojča **[zadanie: Android neskôr]**:
+
+- JNI/C++ modul, ktorý zavolá `opsqlite::install` na worker runtime, rovnako ako iOS spojka.
+- CMake prepojenie s knižnicou RNWorklets, aby modul dostal worker runtime.
+- Zdroj náhody cez `SecureRandom`, logovanie cez `__android_log_write`.
+- `react-native-tcp-socket` na Androide nekontroluje SNI ani meno servera v certifikáte. Pred vydaním na Android treba vlastnú opravu alebo iný socket modul.
+- Keystore namiesto Keychainu cez expo-secure-store funguje bez zmeny.
 
 ### Účty a prihlásenie
 
@@ -161,24 +194,31 @@ Navigácia, vzhľad prvkov a animácie sú na builderovi, v štýle makety `desi
 
 - `pnpm lint`, `pnpm typecheck` a `pnpm test` pre celý projekt. CI spúšťa kontroly aj pre nové balíky a aplikáciu, bez iOS buildu.
 - Desktop prejde všetkými existujúcimi testami po presune do `@relay/local-runtime` a `store-sqlite` zmenách bez úpravy ich očakávaní.
-- Testy `store-sqlite` bežia proti better-sqlite3 aj proti expo-sqlite rozhraniu (v Node cez SQLite s rovnakým synchrónnym rozhraním) **[builder: presný spôsob]**.
-- End-to-end na simulátore iPhonu proti GreenMail (IMAPS a SMTPS): pridanie účtu, prvý sync, otvorenie vlákna, Hotovo, pripomienka, Späť, odpoveď s archivovaním, nový mail, Úlohy, Hľadať, odobratie účtu, reštart aplikácie s dátami. Nástroj na automatizáciu (napríklad Maestro) zvolí builder **[builder]**.
-- Výkon v Release builde na simulátore: prvý sync 500 mailov, posúvanie a gestá počas synchronizácie bez viditeľného zaseknutia. Výsledky v PR.
+- Testy `store-sqlite` bežia proti better-sqlite3 aj proti op-sqlite rozhraniu (v Node cez SQLite s rovnakým synchrónnym rozhraním) **[builder: presný spôsob]**.
+- End-to-end na simulátore iPhonu cez Maestro proti GreenMail (IMAPS a SMTPS), v oboch režimoch jadra (worker aj v procese): pridanie účtu, prvý sync, otvorenie vlákna, Hotovo, pripomienka, Späť, odpoveď s archivovaním, nový mail, Úlohy, Hľadať, odobratie účtu, reštart aplikácie s dátami. Každý PR pokryje svoju časť.
+- Testovacie certifikáty (GreenMail, STARTTLS server) pozná iba samostatná varianta aplikácie `e2e` s iným bundle id. Platia len pre loopback adresy a sú pripnuté podľa portu. Produkčná konfigurácia ich nemá a test to overuje.
+- GreenMail 2.1.15 STARTTLS neponúka, preto STARTTLS overuje malý lokálny testovací server.
+- Kontrola reloadu: opakovaný štart jadra a reload aplikácie nesmú ukončiť aplikáciu (op-sqlite pri uvoľnení databázy cez GC).
+- Výkon v Release builde na simulátore: prvý sync 500 mailov, najdlhší blok hlavného JS vlákna, posúvanie a gestá počas synchronizácie bez viditeľného zaseknutia. Výsledky v PR.
 - Skutočný IMAP účet a Gmail overí vlastník na vlastnom iPhone.
 
 ## Poradie práce
 
-Veľký projekt v štyroch PR **[návrh]**:
+Veľký projekt v štyroch krokoch, druhý je rozdelený na dva PR **[návrh]**:
 
 1. **Spoločný lokálny runtime**: `@relay/local-runtime` presunutý z desktopu, voľba ovládača a nové `TransactionContext` v `store-sqlite`, úpravy prenositeľnosti v `mail-core`, port na uvoľnenie vlákna a ručná úloha v engine. Desktop bez zmeny správania. Ďalší PR začne, až keď desktop prejde všetkými kontrolami.
-2. **Základ React Native aplikácie a skutočná pošta**: `apps/mobile-native`, `@relay/react-native-node`, opravy knižníc, test jadra mimo UI vlákna, pridanie IMAP/SMTP účtu, zoznam a vlákno so skutočnými dátami vrátane príloh a vložených obrázkov.
+2. **Základ React Native aplikácie a skutočná pošta**:
+   - **2a, základ**: `apps/mobile-native`, `@relay/mobile-core`, `@relay/react-native-node`, opravy knižníc, op-sqlite, jadro vo worker runtime s natívnou spojkou, presun IPC smerovačov a `LocalMailClient` do balíkov, pridanie IMAP/SMTP účtu a jednoduchá Doručená pošta. Overený na simulátore cez Maestro.
+   - **2b, zoznam a vlákno**: plný zoznam (stav synchronizácie, chyba účtu, výber priečinka a účtu, stránkovanie) a vlákno so skutočnými dátami vrátane príloh a vložených obrázkov (`cid:`).
 3. **Akcie a zvyšok rozsahu**: gestá, Späť, odpoveď a nový mail, Úlohy s ručným pridaním, Hľadať vrátane servera pošty, obrazovka Účty a prístupnosť.
 4. **Gmail a dokončenie**: Gmail prihlásenie, synchronizácia na pozadí, odstránenie `apps/mobile`, aktualizácia `docs/ARCHITECTURE.md`.
 
 ## Riziká
 
-- **Jadro mimo UI vlákna** nie je overené. Náhradné riešenie je opísané vyššie.
-- **Android**: `react-native-tcp-socket` na Androide nekontroluje meno servera v certifikáte ani neposiela SNI. Pred vydaním pre Android treba opravu alebo fork modulu (Java kód). Do tej doby sa Android nevydáva.
+- **Bundle Mode** v react-native-worklets je podľa knižnice experimentálny a jeho rozhranie sa medzi verziami mení. Verzia je pripnutá presne a pri aktualizácii treba počítať s opravami. Delenie času na hlavnom vlákne ako náhrada nestačí.
+- **Výnimky vo workeri** ukončia Release aplikáciu. Pomáhajú chybové obálky na každom vstupnom bode a natívne logovanie.
+- **op-sqlite pri GC** ukončí aplikáciu, keď Hermes uvoľní zatvorenú databázu vo workeri. Jadro drží jedno dlhodobé spojenie a reload aplikácie overuje samostatná kontrola.
+- **Android**: `react-native-tcp-socket` na Androide nekontroluje meno servera v certifikáte ani neposiela SNI. Pred vydaním pre Android treba opravu alebo iný socket modul, pozri Android dvojča. Do tej doby sa Android nevydáva.
 - **iOS TLS**: modul používa staršie Apple rozhranie s TLS 1.2 a dáta prechádzajú do JS ako base64 text. Pre prvú verziu stačí. Rýchlejší JSI modul je možný neskôr.
 - **Rozdiely Hermes a Node**: niektoré chyby sú tiché (napríklad dátumy, kvôli ktorým sa neimportoval žiadny mail). End-to-end testy na simulátore preto overujú aj obsah, nie len to, že nič nespadlo.
 - **Gmail overenie u Googlu** platí rovnako ako pre desktop.
@@ -194,6 +234,6 @@ Veľký projekt v štyroch PR **[návrh]**:
 
 - Presné rozdelenie súborov a exportov v `@relay/local-runtime` a `@relay/react-native-node`, ak platia uvedené závislosti a desktop sa nezmení.
 - Tvar nového `TransactionContext`.
-- Knižnica pre jadro mimo UI vlákna, navigácia, vzhľad, animácie a texty.
-- Nástroj na end-to-end testy a spôsob testovania `store-sqlite` s oboma ovládačmi.
+- Navigácia, vzhľad, animácie a texty.
+- Spôsob testovania `store-sqlite` s oboma ovládačmi.
 - Predvolené limity offline pošty v telefóne.
