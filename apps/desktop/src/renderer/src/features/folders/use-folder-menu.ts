@@ -39,6 +39,9 @@ export const useFolderMenu = (): ShowFolderMenu => {
     if (folder.kind !== 'label' || !exceptions.loaded) {
       return null;
     }
+    if (!exceptions.writable) {
+      return 'saving';
+    }
     return exceptions.folderMuted(folder.labelId) ? 'muted' : 'audible';
   };
   return (event, folder, target) => {
@@ -50,7 +53,7 @@ export const useFolderMenu = (): ShowFolderMenu => {
         void markRead(folder, scope);
         return;
       }
-      if (id === 'toggle-mute' && folder.kind === 'label') {
+      if (id === 'toggle-mute' && folder.kind === 'label' && mute !== 'saving') {
         exceptions.setFolderMuted(folder.labelId, mute !== 'muted');
         return;
       }

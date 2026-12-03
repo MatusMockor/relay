@@ -40,6 +40,7 @@ export function NotificationExceptions() {
               key={exception.id}
               exception={exception}
               display={exceptionDisplay(exception.target, catalog)}
+              disabled={!exceptions.writable}
               onMode={(mode) => {
                 exceptions.put(exception.target, mode);
               }}
@@ -50,7 +51,12 @@ export function NotificationExceptions() {
           ))}
         </ul>
       ) : null}
-      <NotificationExceptionAdd catalog={catalog} onAdd={exceptions.put} />
+      <NotificationExceptionAdd
+        catalog={catalog}
+        ready={exceptions.loaded}
+        writable={exceptions.writable}
+        onAdd={exceptions.put}
+      />
     </section>
   );
 }

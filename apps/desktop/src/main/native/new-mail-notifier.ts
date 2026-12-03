@@ -98,9 +98,9 @@ export class NewMailNotifier {
     if (delivery === 'immediate') {
       this.leaveDigest(thread.id);
       this.deps.presenter.show({
-        title: senderOf(current),
-        body: current.subject,
-        threadId: current.id,
+        title: senderOf(thread),
+        body: thread.subject,
+        threadId: thread.id,
       });
       return;
     }

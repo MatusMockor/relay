@@ -6,6 +6,7 @@ import type { ExceptionDisplay } from './exception-display';
 export interface NotificationExceptionRowProps {
   readonly exception: NotificationException;
   readonly display: ExceptionDisplay;
+  readonly disabled: boolean;
   readonly onMode: (mode: NotificationExceptionMode) => void;
   readonly onRemove: () => void;
 }
@@ -22,6 +23,7 @@ const MODE_OPTIONS = EXCEPTION_MODES.map((value) => ({ value, label: MODE_LABELS
 export function NotificationExceptionRow({
   exception,
   display,
+  disabled,
   onMode,
   onRemove,
 }: NotificationExceptionRowProps) {
@@ -39,9 +41,14 @@ export function NotificationExceptionRow({
           label={`Notifikácie pre ${display.name}`}
           value={exception.mode}
           options={MODE_OPTIONS}
+          disabled={disabled}
           onChange={onMode}
         />
-        <IconButton label={`Odstrániť výnimku ${display.name}`} onClick={onRemove}>
+        <IconButton
+          label={`Odstrániť výnimku ${display.name}`}
+          disabled={disabled}
+          onClick={onRemove}
+        >
           <Icon name="trash" />
         </IconButton>
       </div>

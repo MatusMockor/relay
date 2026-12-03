@@ -2,13 +2,13 @@ import type { ContextMenuItem } from '@relay/shared';
 import { FOLDER_COPY } from './edit/folder-copy';
 import type { FolderTarget } from './edit/folder-edit-store';
 
-export type FolderMute = 'muted' | 'audible' | null;
+export type FolderMute = 'muted' | 'audible' | 'saving' | null;
 
-const entry = (id: string, label: string): ContextMenuItem => ({
+const entry = (id: string, label: string, enabled = true): ContextMenuItem => ({
   type: 'item',
   id,
   label,
-  enabled: true,
+  enabled,
 });
 
 const editItems = (target: FolderTarget): ContextMenuItem[] => [
@@ -22,6 +22,9 @@ const editItems = (target: FolderTarget): ContextMenuItem[] => [
 const muteItems = (mute: FolderMute): ContextMenuItem[] => {
   if (mute === null) {
     return [];
+  }
+  if (mute === 'saving') {
+    return [entry('toggle-mute', 'Ukladám notifikácie…', false)];
   }
   return [entry('toggle-mute', mute === 'muted' ? 'Zapnúť notifikácie' : 'Stlmiť notifikácie')];
 };

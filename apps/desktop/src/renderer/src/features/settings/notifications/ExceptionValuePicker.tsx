@@ -5,6 +5,7 @@ export interface ExceptionValuePickerProps {
   readonly kind: ExceptionKind;
   readonly value: string;
   readonly catalog: ExceptionCatalog;
+  readonly disabled: boolean;
   readonly onChange: (value: string) => void;
 }
 
@@ -24,6 +25,7 @@ export function ExceptionValuePicker({
   kind,
   value,
   catalog,
+  disabled,
   onChange,
 }: ExceptionValuePickerProps) {
   if (kind === 'sender') {
@@ -36,6 +38,7 @@ export function ExceptionValuePicker({
         autoComplete="off"
         spellCheck={false}
         value={value}
+        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -49,6 +52,7 @@ export function ExceptionValuePicker({
       className="au-in ntf-value"
       aria-label={label}
       value={value}
+      disabled={disabled}
       onChange={(event) => {
         onChange(event.target.value);
       }}

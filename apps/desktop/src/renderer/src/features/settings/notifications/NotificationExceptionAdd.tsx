@@ -16,6 +16,8 @@ import { ExceptionValuePicker } from './ExceptionValuePicker';
 
 export interface NotificationExceptionAddProps {
   readonly catalog: ExceptionCatalog;
+  readonly ready: boolean;
+  readonly writable: boolean;
   readonly onAdd: (
     target: NotificationExceptionTarget,
     mode: NotificationExceptionMode,
@@ -23,19 +25,28 @@ export interface NotificationExceptionAddProps {
   ) => void;
 }
 
-export function NotificationExceptionAdd({ catalog, onAdd }: NotificationExceptionAddProps) {
+export function NotificationExceptionAdd({
+  catalog,
+  ready,
+  writable,
+  onAdd,
+}: NotificationExceptionAddProps) {
   const [kind, setKind] = useState<ExceptionKind>('folder');
   const [value, setValue] = useState('');
   const [mode, setMode] = useState<NotificationExceptionMode>('never');
   const target = exceptionTargetOf(kind, value, catalog);
   const draft = kind === 'sender' || target !== null ? value : '';
   const add = () => {
+    if (!writable) {
+      return;
+    }
     if (target === null) {
       showToast(INVALID_TARGET_TEXT[kind]);
       return;
     }
+    const submitted = value;
     onAdd(target, mode, () => {
-      setValue('');
+      setValue((latest) => (latest === submitted ? '' : latest));
     });
   };
   return (
@@ -45,22 +56,30 @@ export function NotificationExceptionAdd({ catalog, onAdd }: NotificationExcepti
         value={kind}
         options={EXCEPTION_KINDS}
         labels={KIND_LABELS}
-        disabled={false}
+        disabled={!ready}
         onChange={(next) => {
           setKind(next);
           setValue('');
         }}
       />
-      <ExceptionValuePicker kind={kind} value={draft} catalog={catalog} onChange={setValue} />
+      <ExceptionValuePicker
+        kind={kind}
+        value={draft}
+        catalog={catalog}
+        disabled={!ready}
+        onChange={setValue}
+      />
       <ConditionSelect<NotificationExceptionMode>
         label="Režim výnimky"
         value={mode}
         options={EXCEPTION_MODES}
         labels={MODE_LABELS}
-        disabled={false}
+        disabled={!ready}
         onChange={setMode}
       />
-      <Button onClick={add}>Pridať</Button>
+      <Button onClick={add} disabled={!writable}>
+        Pridať
+      </Button>
     </div>
   );
 }

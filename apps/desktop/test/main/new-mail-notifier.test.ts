@@ -181,4 +181,35 @@ describe('NewMailNotifier', () => {
     await time.advance(0);
     expect(shown.map((notification) => notification.title)).toEqual(['Peter Kováč']);
   });
+
+  it('shows each arrival with its own content when both wait for the lookup', async () => {
+    const waiting: (() => void)[] = [];
+    const { time, hub, shown } = setupWith(
+      () =>
+        new Promise((resolve) => {
+          waiting.push(() => {
+            resolve('urgent');
+          });
+        }),
+    );
+    const first = thread('thr', '2026-11-15T08:01:00.000Z');
+    hub.publish(upserted(first));
+    hub.publish(
+      upserted({
+        ...first,
+        subject: 'Re: Predmet thr',
+        lastMessageAt: '2026-11-15T08:02:00.000Z',
+        lastSender: { name: 'Peter Kováč', email: 'peter@example.com' },
+      }),
+    );
+    await time.advance(0);
+    waiting.forEach((release) => {
+      release();
+    });
+    await time.advance(0);
+    expect(shown.map(({ title, body }) => [title, body])).toEqual([
+      ['Jana Nováková', 'Predmet thr'],
+      ['Peter Kováč', 'Re: Predmet thr'],
+    ]);
+  });
 });

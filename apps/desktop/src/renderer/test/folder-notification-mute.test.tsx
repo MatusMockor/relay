@@ -6,6 +6,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi } from '../src/state/ui-store';
 import { choose, group, menuLabels, rightClick } from './support/folder-menu';
+import { settle } from './features-support';
+import { gate } from './support/gate';
 import { renderApp, resetStores } from './support/render-app';
 
 const MARK_ALL = 'Označiť všetko ako prečítané';
@@ -88,5 +90,35 @@ describe('muting notifications from the folder menu', () => {
       expect(await exceptions()).toEqual([jiraRule('never')]);
     });
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('disables muting while another notification change is saving', async () => {
+    const base = client;
+    const save = gate();
+    client = {
+      ...base,
+      updateSettings: async (patch) => {
+        await save.wait();
+        return base.updateSettings(patch);
+      },
+    };
+    const jira = await jiraRow();
+    rightClick(jira);
+    await choose('Stlmiť notifikácie');
+    await settle();
+
+    rightClick(jira);
+    const item = within(screen.getByRole('menu')).getByRole('menuitem', {
+      name: 'Ukladám notifikácie…',
+    });
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+
+    await act(async () => {
+      save.open();
+      await Promise.resolve();
+    });
+    await waitFor(async () => {
+      expect(await exceptions()).toEqual([jiraRule('never')]);
+    });
   });
 });

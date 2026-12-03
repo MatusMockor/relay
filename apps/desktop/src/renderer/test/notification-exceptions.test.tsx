@@ -1,32 +1,15 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setUi } from '../src/state/ui-store';
 import { demoClient, gate } from './features-support';
-import { renderApp, resetStores } from './support/render-app';
-
-const openSheet = async (client: MailClient) => {
-  renderApp({ demo: () => client });
-  await screen.findByRole('listbox', { name: 'Konverzácie' });
-  act(() => {
-    setUi({ overlay: { kind: 'settings', section: 'notifications', adding: false } });
-  });
-  return within(screen.getByRole('region', { name: 'Výnimky' }));
-};
-
-const select = (element: HTMLElement, value: string) => {
-  act(() => {
-    fireEvent.change(element, { target: { value } });
-  });
-};
-
-const toastText = () =>
-  screen
-    .getAllByRole('status')
-    .map((element) => element.textContent)
-    .join(' ');
+import {
+  changeValue as select,
+  openExceptions as openSheet,
+  toastText,
+} from './support/notification-exceptions';
+import { resetStores } from './support/render-app';
 
 describe('notification exceptions', () => {
   let client: MailClient;
