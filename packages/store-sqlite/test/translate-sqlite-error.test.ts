@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { ConflictError, ValidationError } from '@relay/engine';
+import { ConflictError, NotFoundError, ValidationError } from '@relay/engine';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { translateSqliteError } from '../src/executor/translate-sqlite-error';
@@ -101,6 +101,18 @@ describe('translateSqliteError', () => {
 
     expect(translateSqliteError(wrapped)).toBeInstanceOf(ValidationError);
     expect(translateSqliteError(message)).toBeInstanceOf(ConflictError);
+  });
+
+  it('leaves engine errors untouched even when a SQLite constraint failure caused them', () => {
+    const taken = new ConflictError('Štítok s týmto názvom už existuje', {
+      cause: new ConflictError('The record conflicts with an existing record', {
+        cause: nodeSqliteError(DUPLICATE_UNIQUE),
+      }),
+    });
+    const missing = new NotFoundError('Label', 'UNIQUE constraint failed');
+
+    expect(translateSqliteError(taken)).toBe(taken);
+    expect(translateSqliteError(missing)).toBe(missing);
   });
 
   it('returns other errors unchanged', () => {

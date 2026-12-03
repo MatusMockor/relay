@@ -72,6 +72,22 @@ describe('SqliteUnitOfWork', () => {
     expect(await accountIds(store)).toEqual(['acc-1', 'acc-3']);
   });
 
+  it('passes an engine error raised from a constraint failure through unchanged', async () => {
+    const failure = store.unitOfWork.run(async (repositories) => {
+      await repositories.accounts.create(buildAccount());
+      const duplicate = await repositories.accounts
+        .create(buildAccount({ id: accountId('acc-2') }))
+        .catch((error: unknown) => error);
+      throw new ConflictError('Účet s týmto e-mailom už existuje', { cause: duplicate });
+    });
+
+    const error = await failure.catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error).toMatchObject({ message: 'Účet s týmto e-mailom už existuje' });
+    expect(await accountIds(store)).toEqual([]);
+  });
+
   it('serializes concurrent units so read-modify-write cycles never interleave', async () => {
     await store.repositories.accounts.create(buildAccount({ syncIntervalSeconds: 30 }));
     const increment = () =>
