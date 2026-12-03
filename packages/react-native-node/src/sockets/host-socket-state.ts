@@ -1,6 +1,13 @@
 import type { RawSocket } from './raw-socket';
 import type { SocketTarget } from './socket-errors';
-import { type ReplyProgress, type StartTlsCommand, StartTlsWatch } from './starttls-watch';
+import { type StartTlsCommand, StartTlsWatch } from './starttls-watch';
+
+export interface ReceivedChunk {
+  readonly forward: Uint8Array;
+  readonly invalid: boolean;
+}
+
+const MAX_QUEUED_BYTES = 262_144;
 
 export class HostSocketState {
   bytesReceived = 0;
@@ -10,6 +17,8 @@ export class HostSocketState {
   private upgradeHold = false;
   private flowPaused = false;
   private readPending = true;
+  private queuedWrites: Uint8Array[] | undefined;
+  private queuedBytes = 0;
 
   constructor(
     readonly target: SocketTarget,
@@ -31,9 +40,34 @@ export class HostSocketState {
 
   replaceRaw(raw: RawSocket): void {
     this.raw = raw;
+    this.readPending = true;
+    this.beginTls();
+  }
+
+  beginTls(): void {
+    this.watch = undefined;
     this.secure = true;
     this.handshaking = true;
-    this.readPending = true;
+    this.queuedWrites = [];
+  }
+
+  send(bytes: Uint8Array): boolean {
+    if (this.queuedWrites === undefined) {
+      this.raw.write(bytes);
+      return true;
+    }
+    this.queuedBytes += bytes.byteLength;
+    this.queuedWrites.push(bytes);
+    return this.queuedBytes <= MAX_QUEUED_BYTES;
+  }
+
+  encryptedWrites(): void {
+    const queued = this.queuedWrites ?? [];
+    this.queuedWrites = undefined;
+    this.queuedBytes = 0;
+    queued.forEach((bytes) => {
+      this.raw.write(bytes);
+    });
   }
 
   holdForUpgrade(command: StartTlsCommand): void {
@@ -44,25 +78,18 @@ export class HostSocketState {
     this.upgradeHold = true;
   }
 
-  received(chunk: Uint8Array): ReplyProgress | undefined {
+  received(chunk: Uint8Array): ReceivedChunk {
     this.bytesReceived += chunk.byteLength;
     this.handshaking = false;
     this.readPending = !this.readsHeld;
     if (this.watch === undefined) {
-      return undefined;
+      return { forward: chunk, invalid: false };
     }
-    const progress = this.watch.feed(chunk);
+    const { progress, replyBytes } = this.watch.feed(chunk);
     if (progress === 'incomplete') {
       this.readNextUnlessPaused();
     }
-    return progress;
-  }
-
-  startedTls(): void {
-    this.watch = undefined;
-    this.secure = true;
-    this.handshaking = true;
-    this.releaseUpgradeHold();
+    return { forward: chunk.subarray(0, replyBytes), invalid: progress === 'invalid' };
   }
 
   refusedUpgrade(): void {
@@ -102,7 +129,7 @@ export class HostSocketState {
     this.readPending = true;
   }
 
-  private releaseUpgradeHold(): void {
+  releaseUpgradeHold(): void {
     this.upgradeHold = false;
     if (this.flowPaused) {
       return;

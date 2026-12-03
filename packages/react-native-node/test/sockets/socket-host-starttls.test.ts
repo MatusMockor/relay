@@ -75,6 +75,10 @@ describe('SocketHost STARTTLS', () => {
       'startTls',
       'releaseReads',
     ]);
+    expect(types()).not.toContain('secured');
+
+    raw.secureNow();
+
     expect(types().at(-1)).toBe('secured');
   });
 
@@ -91,6 +95,7 @@ describe('SocketHost STARTTLS', () => {
 
     expect(raw.methods().filter((method) => method === 'readNext')).toHaveLength(1);
     expect(raw.methods()).toContain('startTls');
+    raw.secureNow();
     expect(types()).toEqual(['connected', 'data', 'data', 'secured']);
   });
 
@@ -110,10 +115,72 @@ describe('SocketHost STARTTLS', () => {
     const { raw, posted, write } = setup();
     write('A1 STARTTLS\r\n');
 
-    raw.push('A1 OK Begin TLS\r\n* injected\r\n');
+    raw.push('* CAPABILITY IMAP4rev1\r\nA1 OK Begin TLS\r\n* injected\r\n');
 
-    expect(posted).toContainEqual(expect.objectContaining({ type: 'error', code: 'EPROTO' }));
+    expect(textOf(posted)).toBe('* CAPABILITY IMAP4rev1\r\nA1 OK Begin TLS\r\n');
+    expect(posted.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'error', code: 'EPROTO' }),
+      { type: 'closed', id: 1 },
+    ]);
     expect(raw.methods()).toContain('destroy');
+  });
+
+  it('refuses plaintext that arrives after the complete STARTTLS reply', () => {
+    const { raw, posted, write } = setup();
+    write('A1 STARTTLS\r\n');
+    raw.push('A1 OK Begin TLS\r\n');
+
+    raw.push('* injected\r\n');
+
+    expect(textOf(posted)).toBe('A1 OK Begin TLS\r\n');
+    expect(posted.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'error', code: 'EPROTO' }),
+      { type: 'closed', id: 1 },
+    ]);
+  });
+
+  it('completes an SMTP reply that is a bare status code', () => {
+    const { raw, write, send } = setup({ port: 3025 });
+    write('STARTTLS\r\n');
+
+    raw.push('220\r\n');
+    send('upgrade');
+
+    expect(raw.methods()).toContain('startTls');
+  });
+
+  it('queues worker writes until the TLS handshake protects them', () => {
+    const { raw, write, send, types } = setup();
+    write('A1 STARTTLS\r\n');
+    raw.push('A1 OK Begin TLS\r\n');
+    send('upgrade');
+
+    write('A2 LOGIN user secret\r\n');
+
+    expect(raw.calls.filter((call) => call.method === 'write')).toHaveLength(1);
+
+    raw.secureNow();
+
+    expect(raw.calls.at(-1)).toEqual({ method: 'write', text: 'A2 LOGIN user secret\r\n' });
+    expect(types().at(-1)).toBe('secured');
+  });
+
+  it('drops queued writes when the TLS handshake fails', () => {
+    const { raw, posted, write, send } = setup();
+    write('A1 STARTTLS\r\n');
+    raw.push('A1 OK Begin TLS\r\n');
+    send('upgrade');
+    write('A2 LOGIN user secret\r\n');
+
+    raw.fail('The certificate for this server is invalid');
+    raw.close();
+    raw.secureNow();
+
+    expect(raw.calls.filter((call) => call.method === 'write')).toHaveLength(1);
+    expect(posted.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'error', code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }),
+      { type: 'closed', id: 1 },
+    ]);
   });
 
   it('resumes plain reading when the server refuses STARTTLS', () => {
@@ -136,7 +203,7 @@ describe('SocketHost STARTTLS', () => {
     raw.fail('The certificate for this server is invalid');
     raw.close();
 
-    const tail = posted.slice(posted.findIndex((message) => message.type === 'secured') + 1);
+    const tail = posted.slice(posted.findIndex((message) => message.type === 'data') + 1);
     expect(tail).toEqual([
       expect.objectContaining({ type: 'error', code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }),
       { type: 'closed', id: 1 },

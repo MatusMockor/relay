@@ -4,8 +4,15 @@ export type StartTlsCommand =
 
 export type ReplyProgress = 'incomplete' | 'complete' | 'invalid';
 
+export interface ReplyFeed {
+  readonly progress: ReplyProgress;
+  readonly replyBytes: number;
+}
+
+const LINE_END = '\r\n';
+
 const STARTTLS_LINE = /^(?:(\S+) )?STARTTLS\r\n$/i;
-const SMTP_FINAL_LINE = /^\d{3} /;
+const SMTP_FINAL_LINE = /^\d{3}(?: |$)/;
 const MAX_COMMAND_BYTES = 128;
 const MAX_LINE_LENGTH = 8192;
 
@@ -42,21 +49,34 @@ export class StartTlsWatch {
     return this.progress;
   }
 
-  feed(chunk: Uint8Array): ReplyProgress {
+  feed(chunk: Uint8Array): ReplyFeed {
     if (this.progress !== 'incomplete') {
-      return this.progress;
-    }
-    const lines = `${this.partial}${latin1(chunk)}`.split('\r\n');
-    this.partial = lines.pop() ?? '';
-    const final = lines.findIndex((line) => isFinalLine(this.command, line));
-    if (final !== -1) {
-      const trailing = final < lines.length - 1 || this.partial !== '';
-      this.progress = trailing ? 'invalid' : 'complete';
-      return this.progress;
-    }
-    if (this.partial.length > MAX_LINE_LENGTH) {
       this.progress = 'invalid';
+      return { progress: this.progress, replyBytes: 0 };
     }
-    return this.progress;
+    const text = `${this.partial}${latin1(chunk)}`;
+    const replyEnd = this.finalLineEnd(text);
+    if (replyEnd !== undefined) {
+      this.progress = replyEnd === text.length ? 'complete' : 'invalid';
+      return { progress: this.progress, replyBytes: replyEnd - this.partial.length };
+    }
+    const lastLineEnd = text.lastIndexOf(LINE_END);
+    this.partial = lastLineEnd === -1 ? text : text.slice(lastLineEnd + LINE_END.length);
+    this.progress = this.partial.length > MAX_LINE_LENGTH ? 'invalid' : 'incomplete';
+    return {
+      progress: this.progress,
+      replyBytes: this.progress === 'invalid' ? 0 : chunk.byteLength,
+    };
+  }
+
+  private finalLineEnd(text: string): number | undefined {
+    let start = 0;
+    for (let end = text.indexOf(LINE_END); end !== -1; end = text.indexOf(LINE_END, start)) {
+      if (isFinalLine(this.command, text.slice(start, end))) {
+        return end + LINE_END.length;
+      }
+      start = end + LINE_END.length;
+    }
+    return undefined;
   }
 }

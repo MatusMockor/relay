@@ -132,6 +132,10 @@ export class RelaySocket extends Duplex {
       callback(nodeSocketError('EPROTO', 'This socket was upgraded to TLS'));
       return;
     }
+    if (this.hostClosed) {
+      callback(nodeSocketError('EPIPE', 'write EPIPE'));
+      return;
+    }
     const bytes = chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk), encoding);
     this.bytesWritten += bytes.byteLength;
     this.idle.touch();

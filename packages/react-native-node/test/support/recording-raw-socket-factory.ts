@@ -31,9 +31,9 @@ export const recordingRawSocketFactory = (inner: RawSocketFactory): RecordingRaw
         releaseReads: () => {
           raw.releaseReads();
         },
-        startTls: (tlsOptions) => {
+        startTls: (tlsOptions, onEncryptedWrites) => {
           upgrades.push(tlsOptions);
-          raw.startTls(tlsOptions);
+          raw.startTls(tlsOptions, onEncryptedWrites);
         },
         end: () => {
           raw.end();

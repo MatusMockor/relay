@@ -1,16 +1,13 @@
+import { connectRawSocket, type RawSocketListener } from './connect-raw-socket';
 import { HostSocketState } from './host-socket-state';
-import type {
-  RawConnectOptions,
-  RawSocket,
-  RawSocketEvent,
-  RawSocketFactory,
-  RawTlsOptions,
-} from './raw-socket';
+import type { RawConnectOptions, RawSocket, RawSocketFactory, RawTlsOptions } from './raw-socket';
 import { type NodeSocketError, type SocketTarget, toNodeSocketError } from './socket-errors';
 import type { SocketLog, SocketToWorker } from './socket-protocol';
 
 const RESET: NodeSocketError = { code: 'ECONNRESET', message: 'read ECONNRESET' };
 const BAD_REPLY = 'Unexpected data in the STARTTLS reply';
+
+type SocketHandler = (state: HostSocketState, value: unknown) => void;
 
 const copyOf = (bytes: Uint8Array): ArrayBuffer => new Uint8Array(bytes).buffer;
 
@@ -28,15 +25,39 @@ export class HostConnections {
   }
 
   open(id: number, target: SocketTarget, tls: RawTlsOptions | undefined): void {
-    const connected: SocketToWorker = { type: 'connected', id, authorized: tls !== undefined };
-    const raw = this.connect(id, target, tls, connected);
-    this.sockets.set(id, new HostSocketState(target, raw, tls !== undefined));
+    const secure = tls !== undefined;
+    try {
+      this.connect(id, target, tls, this.reportConnected(id, secure), (raw) => {
+        this.sockets.set(id, new HostSocketState(target, raw, secure));
+      });
+    } catch (error) {
+      this.post({ type: 'error', id, ...toNodeSocketError(error, target) });
+      this.post({ type: 'closed', id });
+    }
   }
 
   reconnectWithTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
     const previous = state.raw;
-    state.replaceRaw(this.connect(id, state.target, tls, { type: 'secured', id }));
+    const onConnect = (current: HostSocketState): void => {
+      current.handshaking = false;
+      this.encrypted(id, current);
+    };
+    this.connect(id, state.target, tls, onConnect, (raw) => {
+      state.replaceRaw(raw);
+    });
     this.destroyQuietly(previous);
+  }
+
+  startTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
+    const raw = state.raw;
+    state.beginTls();
+    const onEncrypted = this.guarded(id, (current) => {
+      this.encrypted(id, current);
+    });
+    raw.startTls(tls, () => {
+      onEncrypted(raw);
+    });
+    state.releaseUpgradeHold();
   }
 
   destroy(id: number, state: HostSocketState): void {
@@ -63,57 +84,52 @@ export class HostConnections {
     id: number,
     target: SocketTarget,
     tls: RawTlsOptions | undefined,
-    connected: SocketToWorker,
-  ): RawSocket {
+    onConnect: SocketHandler,
+    install: (raw: RawSocket) => void,
+  ): void {
     const options: RawConnectOptions = tls === undefined ? target : { ...target, tls };
-    const owned =
-      (handle: (state: HostSocketState, value: unknown) => void) =>
-      (value?: unknown): void => {
-        const state = this.sockets.get(id);
-        if (state?.raw === raw) {
-          handle(state, value);
-        }
-      };
-    const raw = this.factory.connect(
-      options,
-      owned((state) => {
-        state.handshaking = false;
-        this.post(connected);
+    const on = (handle: SocketHandler): RawSocketListener => this.guarded(id, handle);
+    const events = {
+      data: on((state, value) => {
+        this.onData(id, state, value);
       }),
-    );
-    const handlers: readonly (readonly [
-      RawSocketEvent,
-      (state: HostSocketState, value: unknown) => void,
-    ])[] = [
-      [
-        'data',
-        (state, value) => {
-          this.onData(id, state, value);
-        },
-      ],
-      [
-        'error',
-        (state, value) => {
-          this.onError(id, state, value);
-        },
-      ],
-      [
-        'close',
-        (state) => {
-          this.onClose(id, state);
-        },
-      ],
-      [
-        'drain',
-        () => {
-          this.post({ type: 'drain', id });
-        },
-      ],
-    ];
-    handlers.forEach(([event, handle]) => {
-      raw.on(event, owned(handle));
-    });
-    return raw;
+      error: on((state, value) => {
+        this.onError(id, state, value);
+      }),
+      close: on((state) => {
+        this.onClose(id, state);
+      }),
+      drain: on(() => {
+        this.post({ type: 'drain', id });
+      }),
+    };
+    connectRawSocket(this.factory, options, { connect: on(onConnect), events }, install);
+  }
+
+  private guarded(id: number, handle: SocketHandler): RawSocketListener {
+    return (raw, value) => {
+      const state = this.sockets.get(id);
+      if (state?.raw !== raw) {
+        return;
+      }
+      try {
+        handle(state, value);
+      } catch (error) {
+        this.fail(id, state, toNodeSocketError(error, state.target));
+      }
+    };
+  }
+
+  private reportConnected(id: number, authorized: boolean): SocketHandler {
+    return (state) => {
+      state.handshaking = false;
+      this.post({ type: 'connected', id, authorized });
+    };
+  }
+
+  private encrypted(id: number, state: HostSocketState): void {
+    state.encryptedWrites();
+    this.post({ type: 'secured', id });
   }
 
   private onData(id: number, state: HostSocketState, value: unknown): void {
@@ -121,8 +137,11 @@ export class HostConnections {
       this.fail(id, state, { code: 'EPROTO', message: 'Unexpected socket data' });
       return;
     }
-    this.post({ type: 'data', id, data: copyOf(value) });
-    if (state.received(value) === 'invalid') {
+    const { forward, invalid } = state.received(value);
+    if (forward.byteLength > 0) {
+      this.post({ type: 'data', id, data: copyOf(forward) });
+    }
+    if (invalid) {
       this.fail(id, state, { code: 'EPROTO', message: BAD_REPLY });
     }
   }

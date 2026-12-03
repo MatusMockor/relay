@@ -18,6 +18,7 @@ export interface ScriptedRawSocket extends RawSocketFactory {
   readonly calls: ScriptedCall[];
   methods(): string[];
   connectNow(): void;
+  secureNow(): void;
   push(text: string): void;
   fail(error: unknown): void;
   close(): void;
@@ -31,6 +32,7 @@ interface ScriptedConnection {
 export const scriptedRawSocket = (): ScriptedRawSocket => {
   const calls: ScriptedCall[] = [];
   const connections: ScriptedConnection[] = [];
+  const secureCallbacks: (() => void)[] = [];
   const emit = (event: RawSocketEvent, value?: unknown): void => {
     const latest = connections.at(-1);
     (latest?.listeners.get(event) ?? []).forEach((listener) => {
@@ -55,8 +57,9 @@ export const scriptedRawSocket = (): ScriptedRawSocket => {
         holdReads: record('holdReads'),
         readNext: record('readNext'),
         releaseReads: record('releaseReads'),
-        startTls: (tlsOptions) => {
+        startTls: (tlsOptions, onEncryptedWrites) => {
           calls.push({ method: 'startTls', options: tlsOptions });
+          secureCallbacks.push(onEncryptedWrites);
         },
         end: record('end'),
         destroy: record('destroy'),
@@ -67,6 +70,9 @@ export const scriptedRawSocket = (): ScriptedRawSocket => {
     },
     connectNow: () => {
       connections.at(-1)?.onConnect();
+    },
+    secureNow: () => {
+      secureCallbacks.at(-1)?.();
     },
     push: (text) => {
       emit('data', Buffer.from(text, 'latin1'));

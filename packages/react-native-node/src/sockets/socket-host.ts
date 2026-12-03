@@ -14,6 +14,7 @@ import { startTlsCommandOf } from './starttls-watch';
 
 type ConnectCommand = Extract<SocketToHost, { type: 'connect' }>;
 
+const QUEUE_FULL = 'Too much data written before the TLS handshake finished';
 const EARLY_UPGRADE = 'STARTTLS upgrade requested before the server accepted it';
 
 export class SocketHost {
@@ -21,7 +22,7 @@ export class SocketHost {
 
   constructor(
     factory: RawSocketFactory,
-    private readonly post: (message: SocketToWorker) => void,
+    post: (message: SocketToWorker) => void,
     private readonly trust: DevTrust,
     private readonly log: SocketLog = () => undefined,
   ) {
@@ -56,7 +57,7 @@ export class SocketHost {
     }
     switch (message.type) {
       case 'write':
-        this.write(state, new Uint8Array(message.data));
+        this.write(message.id, state, new Uint8Array(message.data));
         return;
       case 'upgrade':
         this.upgrade(message.id, state, message.servername);
@@ -87,7 +88,7 @@ export class SocketHost {
     );
   }
 
-  private write(state: HostSocketState, bytes: Uint8Array): void {
+  private write(id: number, state: HostSocketState, bytes: Uint8Array): void {
     if (state.awaitingUpgrade) {
       state.refusedUpgrade();
     }
@@ -95,7 +96,9 @@ export class SocketHost {
     if (command !== undefined) {
       state.holdForUpgrade(command);
     }
-    state.raw.write(bytes);
+    if (!state.send(bytes)) {
+      this.connections.fail(id, state, { code: 'ENOBUFS', message: QUEUE_FULL });
+    }
   }
 
   private upgrade(id: number, state: HostSocketState, servername: string): void {
@@ -108,9 +111,7 @@ export class SocketHost {
       this.connections.fail(id, state, { code: 'EPROTO', message: EARLY_UPGRADE });
       return;
     }
-    state.raw.startTls(tls);
-    state.startedTls();
-    this.post({ type: 'secured', id });
+    this.connections.startTls(id, state, tls);
   }
 
   private failOnException(id: number, error: unknown): void {

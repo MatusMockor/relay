@@ -5,12 +5,14 @@ export interface RawTlsOptions {
 
 export type RawSocketEvent = 'data' | 'error' | 'close' | 'drain';
 
+export type OnHandshakeDoneOrWritesQueuedBehindIt = () => void;
+
 export interface RawSocket {
   write(data: Uint8Array): void;
   holdReads(): void;
   readNext(): void;
   releaseReads(): void;
-  startTls(options: RawTlsOptions): void;
+  startTls(options: RawTlsOptions, onEncryptedWrites: OnHandshakeDoneOrWritesQueuedBehindIt): void;
   end(): void;
   destroy(): void;
   on(event: RawSocketEvent, listener: (value?: unknown) => void): void;

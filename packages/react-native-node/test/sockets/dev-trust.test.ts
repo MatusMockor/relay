@@ -27,4 +27,13 @@ describe('dev trust', () => {
     expect(() => createDevTrust([{ port: 3993, certificatePem: twoCertificates }])).toThrow();
     expect(() => createDevTrust([{ port: 0, certificatePem: GREENMAIL_CERT_PEM }])).toThrow();
   });
+
+  it('rejects a PEM block without a DER certificate body', () => {
+    const block = (body: string): string =>
+      `-----BEGIN CERTIFICATE-----\n${body}-----END CERTIFICATE-----\n`;
+
+    expect(() => createDevTrust([{ port: 3993, certificatePem: block('\n') }])).toThrow();
+    expect(() => createDevTrust([{ port: 3993, certificatePem: block('anVuaw==\n') }])).toThrow();
+    expect(() => createDevTrust([{ port: 3993, certificatePem: block('AAAA\n') }])).toThrow();
+  });
 });
