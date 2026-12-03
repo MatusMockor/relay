@@ -9,6 +9,14 @@ export interface RawSocketListeners {
 
 const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close', 'drain'];
 
+const destroyAfterFailedWiring = (raw: RawSocket): void => {
+  try {
+    raw.destroy();
+  } catch {
+    return;
+  }
+};
+
 export const connectRawSocket = (
   factory: RawSocketFactory,
   options: RawConnectOptions,
@@ -34,10 +42,15 @@ export const connectRawSocket = (
       run();
     };
   const raw = factory.connect(options, deliver(listeners.connect));
-  EVENTS.forEach((event) => {
-    raw.on(event, deliver(listeners.events[event]));
-  });
-  install(raw);
+  try {
+    EVENTS.forEach((event) => {
+      raw.on(event, deliver(listeners.events[event]));
+    });
+    install(raw);
+  } catch (error) {
+    destroyAfterFailedWiring(raw);
+    throw error;
+  }
   slot.raw = raw;
   slot.early.splice(0).forEach((run) => {
     run();

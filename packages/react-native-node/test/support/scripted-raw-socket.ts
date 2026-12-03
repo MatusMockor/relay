@@ -24,12 +24,32 @@ export interface ScriptedRawSocket extends RawSocketFactory {
   close(): void;
 }
 
+export type ScriptedFailure = 'connect' | 'on' | 'readNext';
+
+export interface ScriptedRawSocketOptions {
+  readonly throwOn?: ScriptedFailure;
+}
+
 interface ScriptedConnection {
   readonly listeners: Map<RawSocketEvent, Listener[]>;
   readonly onConnect: () => void;
 }
 
-export const scriptedRawSocket = (): ScriptedRawSocket => {
+const NATIVE_FAILURES: Readonly<Record<ScriptedFailure, string>> = {
+  connect: 'Connection refused',
+  on: 'Socket is closed',
+  readNext: 'Socket is closed',
+};
+
+const failNatively = (throwOn: ScriptedFailure | undefined, method: ScriptedFailure): void => {
+  if (throwOn === method) {
+    throw new Error(NATIVE_FAILURES[method]);
+  }
+};
+
+export const scriptedRawSocket = ({
+  throwOn,
+}: ScriptedRawSocketOptions = {}): ScriptedRawSocket => {
   const calls: ScriptedCall[] = [];
   const connections: ScriptedConnection[] = [];
   const secureCallbacks: (() => void)[] = [];
@@ -48,6 +68,7 @@ export const scriptedRawSocket = (): ScriptedRawSocket => {
     methods: () => calls.map((call) => call.method),
     connect: (options, onConnect): RawSocket => {
       calls.push({ method: 'connect', options });
+      failNatively(throwOn, 'connect');
       const listeners = new Map<RawSocketEvent, Listener[]>();
       connections.push({ listeners, onConnect });
       return {
@@ -55,7 +76,10 @@ export const scriptedRawSocket = (): ScriptedRawSocket => {
           calls.push({ method: 'write', text: Buffer.from(data).toString('latin1') });
         },
         holdReads: record('holdReads'),
-        readNext: record('readNext'),
+        readNext: () => {
+          failNatively(throwOn, 'readNext');
+          calls.push({ method: 'readNext' });
+        },
         releaseReads: record('releaseReads'),
         startTls: (tlsOptions, onEncryptedWrites) => {
           calls.push({ method: 'startTls', options: tlsOptions });
@@ -64,6 +88,7 @@ export const scriptedRawSocket = (): ScriptedRawSocket => {
         end: record('end'),
         destroy: record('destroy'),
         on: (event, listener) => {
+          failNatively(throwOn, 'on');
           listeners.set(event, [...(listeners.get(event) ?? []), listener]);
         },
       };

@@ -21,11 +21,7 @@ const hostOver = (factory: RawSocketFactory) => {
 
 describe('SocketHost lifecycle', () => {
   it('reports a native connect that throws', () => {
-    const { host, posted } = hostOver({
-      connect: () => {
-        throw new Error('Connection refused');
-      },
-    });
+    const { host, posted } = hostOver(scriptedRawSocket({ throwOn: 'connect' }));
 
     host.receive(CONNECT);
 
@@ -76,15 +72,8 @@ describe('SocketHost lifecycle', () => {
   });
 
   it('fails the socket when a native call inside an event handler throws', () => {
-    const raw = scriptedRawSocket();
-    const { host, posted } = hostOver({
-      connect: (options, onConnect) => ({
-        ...raw.connect(options, onConnect),
-        readNext: () => {
-          throw new Error('Socket is closed');
-        },
-      }),
-    });
+    const raw = scriptedRawSocket({ throwOn: 'readNext' });
+    const { host, posted } = hostOver(raw);
     host.receive(CONNECT);
     raw.connectNow();
     host.receive({
@@ -97,6 +86,19 @@ describe('SocketHost lifecycle', () => {
 
     expect(posted.map((message) => message.type)).toEqual(['connected', 'error', 'closed']);
     expect(raw.methods()).toContain('destroy');
+  });
+
+  it('destroys the native socket when wiring its listeners fails', () => {
+    const raw = scriptedRawSocket({ throwOn: 'on' });
+    const { host, posted } = hostOver(raw);
+
+    host.receive(CONNECT);
+
+    expect(raw.methods()).toEqual(['connect', 'destroy']);
+    expect(posted).toEqual([
+      expect.objectContaining({ type: 'error', id: 7 }),
+      { type: 'closed', id: 7 },
+    ]);
   });
 
   it('logs a malformed host command', () => {

@@ -128,6 +128,9 @@ export class HostConnections {
   }
 
   private encrypted(id: number, state: HostSocketState): void {
+    if (state.errored) {
+      return;
+    }
     state.encryptedWrites();
     this.post({ type: 'secured', id });
   }

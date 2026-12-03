@@ -165,6 +165,23 @@ describe('SocketHost STARTTLS', () => {
     expect(types().at(-1)).toBe('secured');
   });
 
+  it('ignores a late encrypted-writes signal after a native error', () => {
+    const { raw, posted, write, send, types } = setup();
+    write('A1 STARTTLS\r\n');
+    raw.push('A1 OK Begin TLS\r\n');
+    send('upgrade');
+    write('A2 LOGIN user secret\r\n');
+
+    raw.fail('The certificate for this server is invalid');
+    raw.secureNow();
+
+    expect(raw.calls.filter((call) => call.method === 'write')).toHaveLength(1);
+    expect(types()).not.toContain('secured');
+    expect(posted.at(-1)).toEqual(
+      expect.objectContaining({ type: 'error', code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }),
+    );
+  });
+
   it('drops queued writes when the TLS handshake fails', () => {
     const { raw, posted, write, send } = setup();
     write('A1 STARTTLS\r\n');
