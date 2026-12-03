@@ -3,6 +3,7 @@ import { createSqliteRepositories, SqliteUnitOfWork } from '../../src';
 import { bundledMigrations, migrateBundled } from '../../src/expo';
 import {
   type OpSqliteDatabaseLike,
+  type OpSqliteScalar,
   opSqliteAsExpo,
   openOpSqliteDatabase,
 } from '../../src/op-sqlite';
@@ -11,9 +12,15 @@ import { nodeOpSqlite } from '../support/node-op-sqlite';
 import { repositoryRoundTrip } from '../support/repository-round-trip';
 import { createTestStore } from '../support/test-database';
 import { defineUnitOfWorkScopeCases, type ScopeStore } from '../support/unit-of-work-scope-cases';
+import { withStore } from '../support/with-store';
 
-interface CountingDatabase {
-  readonly calls: string[];
+interface RecordedCall {
+  readonly method: string;
+  readonly params?: OpSqliteScalar[];
+}
+
+interface RecordingDatabase {
+  readonly calls: RecordedCall[];
   readonly database: OpSqliteDatabaseLike;
 }
 
@@ -27,37 +34,25 @@ const createOpSqliteTestStore = (): ScopeStore => {
   };
 };
 
-const withStore = async <Result>(
-  create: () => ScopeStore,
-  work: (store: ScopeStore) => Promise<Result>,
-): Promise<Result> => {
-  const store = create();
-  try {
-    return await work(store);
-  } finally {
-    store.database.close();
-  }
-};
-
-const counting = (inner: OpSqliteDatabaseLike): CountingDatabase => {
-  const calls: string[] = [];
+const recording = (inner: OpSqliteDatabaseLike): RecordingDatabase => {
+  const calls: RecordedCall[] = [];
   return {
     calls,
     database: {
       executeSync: (query, params) => {
-        calls.push('executeSync');
+        calls.push({ method: 'executeSync', params });
         return inner.executeSync(query, params);
       },
       executeRawSync: (query, params) => {
-        calls.push('executeRawSync');
+        calls.push({ method: 'executeRawSync', params });
         return inner.executeRawSync(query, params);
       },
       inTransaction: () => {
-        calls.push('inTransaction');
+        calls.push({ method: 'inTransaction' });
         return inner.inTransaction?.() ?? false;
       },
       close: () => {
-        calls.push('close');
+        calls.push({ method: 'close' });
         inner.close();
       },
     },
@@ -82,7 +77,8 @@ describe('opSqliteAsExpo', () => {
   });
 
   it('binds booleans as integers and returns blobs as Uint8Array', () => {
-    const sqlite = opSqliteAsExpo(nodeOpSqlite(':memory:'));
+    const { calls, database } = recording(nodeOpSqlite(':memory:'));
+    const sqlite = opSqliteAsExpo(database);
     sqlite.execSync('create table probes (id integer primary key, flag integer, data blob)');
     const insert = sqlite.prepareSync('insert into probes (flag, data) values (?, ?)');
 
@@ -93,6 +89,10 @@ describe('opSqliteAsExpo', () => {
     const rawRows = select.executeForRawResultSync([]).getAllSync();
     sqlite.closeSync();
 
+    expect(calls.slice(1, 3)).toStrictEqual([
+      { method: 'executeSync', params: [1, new Uint8Array([1, 2, 3])] },
+      { method: 'executeSync', params: [0, null] },
+    ]);
     expect(second.changes).toBe(1);
     expect(second.lastInsertRowId).toBe(2);
     expect(rows).toStrictEqual([
@@ -103,6 +103,19 @@ describe('opSqliteAsExpo', () => {
       [1, new Uint8Array([1, 2, 3])],
       [0, null],
     ]);
+  });
+
+  it('reports insert id 0 when op-sqlite omits it', () => {
+    const sqlite = opSqliteAsExpo(nodeOpSqlite(':memory:'));
+    sqlite.execSync('create table probes (id integer primary key, flag integer)');
+
+    const result = sqlite
+      .prepareSync('update probes set flag = ? where id = ?')
+      .executeSync([1, 7]);
+    sqlite.closeSync();
+
+    expect(result.changes).toBe(0);
+    expect(result.lastInsertRowId).toBe(0);
   });
 
   it('rejects named parameters', () => {
@@ -117,7 +130,7 @@ describe('opSqliteAsExpo', () => {
   });
 
   it('holds no prepared statement between calls', () => {
-    const { calls, database } = counting(nodeOpSqlite(':memory:'));
+    const { calls, database } = recording(nodeOpSqlite(':memory:'));
     const statement = opSqliteAsExpo(database).prepareSync('select ? as value');
 
     const values = Array.from({ length: 1000 }, (_, index) =>
@@ -125,7 +138,7 @@ describe('opSqliteAsExpo', () => {
     );
 
     expect(calls).toHaveLength(1000);
-    expect(new Set(calls)).toEqual(new Set(['executeSync']));
+    expect(new Set(calls.map(({ method }) => method))).toEqual(new Set(['executeSync']));
     expect(values.at(-1)).toEqual({ value: 999 });
   });
 

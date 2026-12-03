@@ -3,7 +3,7 @@ import type { OpSqliteDatabaseLike, OpSqliteScalar } from '../../src/op-sqlite';
 
 interface ChangesRow {
   readonly rowsAffected: number;
-  readonly insertId: number;
+  readonly insertId?: number;
 }
 
 const toInput = (value: OpSqliteScalar): SQLInputValue => {
@@ -65,13 +65,21 @@ class NodeOpSqlite implements OpSqliteDatabaseLike {
 
   private run(query: string, params: OpSqliteScalar[], arrays: boolean): unknown[] {
     const statement = this.database.prepare(query);
+    if (params.length === 0 && statement.columns().length === 0) {
+      this.database.exec(query);
+      return [];
+    }
     statement.setReturnArrays(arrays);
     return statement.all(...params.map(toInput));
   }
 
   private readChanges(): ChangesRow {
     const row = this.changes.get();
-    return { rowsAffected: Number(row?.rowsAffected ?? 0), insertId: Number(row?.insertId ?? 0) };
+    const rowsAffected = Number(row?.rowsAffected ?? 0);
+    if (rowsAffected === 0) {
+      return { rowsAffected };
+    }
+    return { rowsAffected, insertId: Number(row?.insertId ?? 0) };
   }
 }
 
