@@ -23,3 +23,12 @@ export const TaskSchema = z.object({
   updatedAt: IsoDateTimeSchema,
 });
 export type Task = z.infer<typeof TaskSchema>;
+
+export const MANUAL_TASK_FALLBACK_TITLE = 'Úloha';
+
+export const ManualTaskInputSchema = z.object({
+  threadId: ThreadIdSchema,
+  title: z.string().trim().max(500).optional(),
+  priority: TaskPrioritySchema.optional(),
+});
+export type ManualTaskInput = z.infer<typeof ManualTaskInputSchema>;

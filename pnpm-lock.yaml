@@ -41,6 +41,9 @@ importers:
       '@relay/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@relay/local-runtime':
+        specifier: workspace:*
+        version: link:../../packages/local-runtime
       '@relay/mail-core':
         specifier: workspace:*
         version: link:../../packages/mail-core
@@ -512,6 +515,46 @@ importers:
         specifier: 3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(jsdom@26.1.0)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/local-runtime:
+    dependencies:
+      '@relay/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@relay/mail-core':
+        specifier: workspace:*
+        version: link:../mail-core
+      '@relay/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 4.1.13
+        version: 4.1.13
+    devDependencies:
+      '@relay/config':
+        specifier: workspace:*
+        version: link:../config
+      '@relay/store-sqlite':
+        specifier: workspace:*
+        version: link:../store-sqlite
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      '@types/nodemailer':
+        specifier: 7.0.12
+        version: 7.0.12
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5
+      nodemailer:
+        specifier: 7.0.13
+        version: 7.0.13
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(jsdom@26.1.0)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/mail-core:
     dependencies:
       '@eslint-community/regexpp':
@@ -538,6 +581,9 @@ importers:
       nodemailer:
         specifier: 7.0.13
         version: 7.0.13
+      whatwg-url:
+        specifier: 14.2.0
+        version: 14.2.0
       zod:
         specifier: 4.1.13
         version: 4.1.13
@@ -557,6 +603,9 @@ importers:
       '@types/nodemailer':
         specifier: 7.0.12
         version: 7.0.12
+      '@types/whatwg-url':
+        specifier: 13.0.0
+        version: 13.0.0
       eslint:
         specifier: 9.39.5
         version: 9.39.5
@@ -2125,6 +2174,12 @@ packages:
 
   '@types/verror@1.10.11':
     resolution: {integrity: sha512-RlDm9K7+o5stv0Co8i8ZRGxDbrTxhJtgjqjFyVh/tXQyl/rYtTKlnTvZ88oSTeYREWurwx20Js4kTuKCsFkUtg==}
+
+  '@types/webidl-conversions@7.0.3':
+    resolution: {integrity: sha512-CiJJvcRtIgzadHCYXw7dqEnMNRjhGZlYK05Mj9OyktqV8uVT8fD2BFOB7S1uwBE3Kj2Z+4UyPmFw/Ixgw/LAlA==}
+
+  '@types/whatwg-url@13.0.0':
+    resolution: {integrity: sha512-N8WXpbE6Wgri7KUSvrmQcqrMllKZ9uxkYWMt+mCSGwNc0Hsw9VQTW7ApqI4XNrx6/SaM2QQJCzMPDEXE058s+Q==}
 
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
@@ -6443,6 +6498,12 @@ snapshots:
 
   '@types/verror@1.10.11':
     optional: true
+
+  '@types/webidl-conversions@7.0.3': {}
+
+  '@types/whatwg-url@13.0.0':
+    dependencies:
+      '@types/webidl-conversions': 7.0.3
 
   '@types/ws@8.18.1':
     dependencies:

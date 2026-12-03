@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { OAuthFlowError } from '@relay/local-runtime';
 import { FAILURE_PAGE, SUCCESS_PAGE } from './callback-page';
-import { OAuthFlowError } from './oauth-errors';
 
 const CALLBACK_PATH = '/oauth/callback';
 const LOOPBACK_HOST = '127.0.0.1';

@@ -5,9 +5,9 @@ import {
   jobModelFor,
   type Logger,
 } from '@relay/engine';
+import type { Timers } from '@relay/local-runtime';
 import { AI_WORKER_ERROR_MAX_LENGTH, api, type ClaimedAiJob } from '@relay/shared/api';
 import type { AiFailureCode, AiOutput, AiRunnerKind } from '@relay/shared/domain';
-import type { Timers } from '../../platform/timers';
 import { startLeaseHeartbeat } from './lease-heartbeat';
 import { canonicalServerUrl } from './server-session-key';
 import { type WorkerApi, WorkerApiError } from './worker-api';

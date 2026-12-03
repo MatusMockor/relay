@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { migrate, openDatabase, type SqliteDatabase } from '../src';
+import { migrate, openDatabase, type NodeSqliteDatabase } from '../src';
 import { createTempDirectory, tempDatabasePath, type TempDirectory } from './support/test-database';
 
-const tableNames = (database: SqliteDatabase): string[] =>
+const tableNames = (database: NodeSqliteDatabase): string[] =>
   database.sqlite
     .prepare<[], { name: string }>(
       "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name",
@@ -11,7 +11,7 @@ const tableNames = (database: SqliteDatabase): string[] =>
     .map((row) => row.name);
 
 describe('openDatabase and migrate', () => {
-  const opened: SqliteDatabase[] = [];
+  const opened: NodeSqliteDatabase[] = [];
   const directories: TempDirectory[] = [];
 
   afterEach(() => {

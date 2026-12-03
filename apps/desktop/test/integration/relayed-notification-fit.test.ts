@@ -1,8 +1,8 @@
+import { EventHub } from '@relay/local-runtime';
 import type { NotificationRequest } from '@relay/shared/ipc';
 import { NOTIFICATION_BODY_MAX, NOTIFICATION_TITLE_MAX } from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { EventHub } from '../../src/main/events/event-hub';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { createElectronPlatform } from '../../src/renderer/src/platform/ElectronPlatform';
 import { InMemoryIpc } from '../main/in-memory-ipc';

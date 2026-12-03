@@ -1,9 +1,11 @@
 import { ConflictError } from '@relay/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LOCAL_USER_ID } from '../src';
+import { LOCAL_USER_ID, resolveTransactionScopeKind } from '../src';
 import { createDeferred, nextTick } from './support/deferred';
 import { accountId, buildAccount, buildMailbox } from './support/fixtures';
 import { createTestStore, type TestStore } from './support/test-database';
+
+const joinsOpenTransaction = resolveTransactionScopeKind() === 'async-local';
 
 const accountIds = async (store: TestStore): Promise<string[]> =>
   (await store.repositories.accounts.listByUser(LOCAL_USER_ID)).map((account) => account.id);
@@ -70,6 +72,22 @@ describe('SqliteUnitOfWork', () => {
     expect(await accountIds(store)).toEqual(['acc-1', 'acc-3']);
   });
 
+  it('passes an engine error raised from a constraint failure through unchanged', async () => {
+    const failure = store.unitOfWork.run(async (repositories) => {
+      await repositories.accounts.create(buildAccount());
+      const duplicate = await repositories.accounts
+        .create(buildAccount({ id: accountId('acc-2') }))
+        .catch((error: unknown) => error);
+      throw new ConflictError('Účet s týmto e-mailom už existuje', { cause: duplicate });
+    });
+
+    const error = await failure.catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error).toMatchObject({ message: 'Účet s týmto e-mailom už existuje' });
+    expect(await accountIds(store)).toEqual([]);
+  });
+
   it('serializes concurrent units so read-modify-write cycles never interleave', async () => {
     await store.repositories.accounts.create(buildAccount({ syncIntervalSeconds: 30 }));
     const increment = () =>
@@ -122,23 +140,26 @@ describe('SqliteUnitOfWork', () => {
     await expect(succeeding).resolves.toMatchObject({ id: 'acc-1' });
   });
 
-  it('joins nested units and plain repository calls into the open transaction', async () => {
-    await expect(
-      store.unitOfWork.run(async (repositories) => {
-        await repositories.accounts.create(buildAccount());
-        await store.unitOfWork.run((nested) =>
-          nested.accounts.create(buildAccount({ id: accountId('acc-2'), email: 'b@firma.sk' })),
-        );
-        await store.repositories.accounts.create(
-          buildAccount({ id: accountId('acc-3'), email: 'c@firma.sk' }),
-        );
-        expect(await repositories.accounts.listByUser(LOCAL_USER_ID)).toHaveLength(3);
-        throw new Error('rollback all');
-      }),
-    ).rejects.toThrow('rollback all');
+  it.skipIf(!joinsOpenTransaction)(
+    'joins nested units and plain repository calls into the open transaction',
+    async () => {
+      await expect(
+        store.unitOfWork.run(async (repositories) => {
+          await repositories.accounts.create(buildAccount());
+          await store.unitOfWork.run((nested) =>
+            nested.accounts.create(buildAccount({ id: accountId('acc-2'), email: 'b@firma.sk' })),
+          );
+          await store.repositories.accounts.create(
+            buildAccount({ id: accountId('acc-3'), email: 'c@firma.sk' }),
+          );
+          expect(await repositories.accounts.listByUser(LOCAL_USER_ID)).toHaveLength(3);
+          throw new Error('rollback all');
+        }),
+      ).rejects.toThrow('rollback all');
 
-    expect(await accountIds(store)).toEqual([]);
-  });
+      expect(await accountIds(store)).toEqual([]);
+    },
+  );
 
   it('rejects transaction-bound repositories used after the unit finished', async () => {
     const leaked = await store.unitOfWork.run((repositories) => Promise.resolve(repositories));
@@ -148,34 +169,37 @@ describe('SqliteUnitOfWork', () => {
     );
   });
 
-  it('refuses writes after SQLite rolled the unit back on its own', async () => {
-    store.database.sqlite.exec(
-      "CREATE TEMP TRIGGER fail_mailboxes BEFORE INSERT ON mailboxes BEGIN SELECT RAISE(ROLLBACK, 'disk full'); END",
-    );
-    const later: PromiseSettledResult<unknown>[] = [];
+  it.skipIf(!joinsOpenTransaction)(
+    'refuses writes after SQLite rolled the unit back on its own',
+    async () => {
+      store.database.sqlite.exec(
+        "CREATE TEMP TRIGGER fail_mailboxes BEFORE INSERT ON mailboxes BEGIN SELECT RAISE(ROLLBACK, 'disk full'); END",
+      );
+      const later: PromiseSettledResult<unknown>[] = [];
 
-    await expect(
-      store.unitOfWork.run(async (repositories) => {
-        await repositories.accounts.create(buildAccount());
-        await repositories.mailboxes
-          .upsertMany(accountId('acc-1'), [buildMailbox()])
-          .catch(() => undefined);
-        later.push(
-          ...(await Promise.allSettled([
-            repositories.accounts.create(
-              buildAccount({ id: accountId('acc-2'), email: 'second@relay.test' }),
-            ),
-          ])),
-          ...(await Promise.allSettled([
-            store.repositories.accounts.create(
-              buildAccount({ id: accountId('acc-3'), email: 'third@relay.test' }),
-            ),
-          ])),
-        );
-      }),
-    ).rejects.toThrow();
+      await expect(
+        store.unitOfWork.run(async (repositories) => {
+          await repositories.accounts.create(buildAccount());
+          await repositories.mailboxes
+            .upsertMany(accountId('acc-1'), [buildMailbox()])
+            .catch(() => undefined);
+          later.push(
+            ...(await Promise.allSettled([
+              repositories.accounts.create(
+                buildAccount({ id: accountId('acc-2'), email: 'second@relay.test' }),
+              ),
+            ])),
+            ...(await Promise.allSettled([
+              store.repositories.accounts.create(
+                buildAccount({ id: accountId('acc-3'), email: 'third@relay.test' }),
+              ),
+            ])),
+          );
+        }),
+      ).rejects.toThrow();
 
-    expect(later.map((result) => result.status)).toEqual(['rejected', 'rejected']);
-    expect(await accountIds(store)).toEqual([]);
-  });
+      expect(later.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+      expect(await accountIds(store)).toEqual([]);
+    },
+  );
 });

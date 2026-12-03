@@ -1,4 +1,5 @@
 import type { Logger } from '@relay/engine';
+import { systemTimers } from '@relay/local-runtime';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import { app } from 'electron';
 import type { LocalRuntime } from '../composition/local-runtime';
@@ -15,7 +16,6 @@ import { TrayMenu } from '../native/tray-menu';
 import { trayMenuFeaturesOf } from '../native/tray-menu-features';
 import { buildTrayTemplate } from '../native/tray-menu-template';
 import type { SendToWindow } from '../native/window-command';
-import { systemTimers } from '../platform/timers';
 
 const MENU_REFRESH_MS = 60_000;
 

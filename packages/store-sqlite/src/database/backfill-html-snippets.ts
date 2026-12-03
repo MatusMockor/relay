@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, like } from 'drizzle-orm';
+import { and, asc, eq, gt, like, sql } from 'drizzle-orm';
 import { messages } from '../schema';
 import type { SqliteDatabase } from './sqlite-database';
 
@@ -54,7 +54,7 @@ const backfillMessageSnippets = (database: SqliteDatabase, build: SnippetBuilder
     const changes = rows
       .map((row) => ({ seq: row.seq, before: row.snippet, snippet: rebuiltSnippet(row, build) }))
       .filter((change) => change.snippet !== change.before);
-    database.sqlite.transaction(() => {
+    database.client.atomically(() => {
       changes.forEach((change) => {
         database.db
           .update(messages)
@@ -62,19 +62,20 @@ const backfillMessageSnippets = (database: SqliteDatabase, build: SnippetBuilder
           .where(eq(messages.seq, change.seq))
           .run();
       });
-    })();
+    });
     updated += changes.length;
   }
 };
 
+const THREAD_SNIPPET_REPAIR = `update threads set snippet = ${LATEST_THREAD_SNIPPET}
+  where snippet like '${MARKUP_PREFIX}'
+    and snippet <> coalesce(${LATEST_THREAD_SNIPPET}, snippet)`;
+
 const backfillThreadSnippets = (database: SqliteDatabase): number =>
-  database.sqlite
-    .prepare(
-      `update threads set snippet = ${LATEST_THREAD_SNIPPET}
-       where snippet like '${MARKUP_PREFIX}'
-         and snippet <> coalesce(${LATEST_THREAD_SNIPPET}, snippet)`,
-    )
-    .run().changes;
+  database.client.atomically(() => {
+    database.db.run(sql.raw(THREAD_SNIPPET_REPAIR));
+    return database.db.get<{ changes: number }>(sql`select changes() as changes`).changes;
+  });
 
 export interface HtmlSnippetBackfill {
   readonly messages: number;

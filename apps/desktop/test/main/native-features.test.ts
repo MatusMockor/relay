@@ -1,7 +1,7 @@
+import { EventHub } from '@relay/local-runtime';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import type { MenuItemConstructorOptions } from 'electron';
 import { describe, expect, it } from 'vitest';
-import { EventHub } from '../../src/main/events/event-hub';
 import {
   buildAppMenuTemplate,
   CHECK_FOR_UPDATES_ID,

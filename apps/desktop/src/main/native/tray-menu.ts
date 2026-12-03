@@ -1,5 +1,5 @@
 import type { Clock } from '@relay/engine';
-import { EventHub } from '../events/event-hub';
+import { EventHub } from '@relay/local-runtime';
 import type { AccountOverview } from './account-overview';
 import type { AccountOverviewView } from './account-overview-updater';
 import type { RendererView } from './renderer-view';

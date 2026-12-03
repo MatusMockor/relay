@@ -1,10 +1,12 @@
+import { DeviceSettingsStore } from '@relay/local-runtime';
+import { DeviceSettingsSchema } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   type NativeThemePort,
   NativeThemeSync,
   type ThemedWindows,
 } from '../../src/main/native/native-theme-sync';
-import { DeviceSettingsStore } from '../../src/main/settings/device-settings-store';
+import { JsonFile } from '../../src/main/storage/json-file';
 import type { NativeThemeSource } from '../../src/main/window/window-theme';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
@@ -56,7 +58,9 @@ describe('NativeThemeSync', () => {
 
   beforeEach(async () => {
     dir = await createTempDir();
-    store = new DeviceSettingsStore(dir.file('device-settings.json'));
+    store = new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    );
   });
 
   afterEach(async () => {

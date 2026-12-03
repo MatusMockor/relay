@@ -1,5 +1,5 @@
+import type { UrlOpener } from '@relay/local-runtime';
 import { shell } from 'electron';
-import type { UrlOpener } from './url-opener';
 
 export class ElectronUrlOpener implements UrlOpener {
   async open(url: string): Promise<void> {

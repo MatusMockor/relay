@@ -1,5 +1,5 @@
+import type { EventHub } from '@relay/local-runtime';
 import type { NotificationRequest } from '@relay/shared/ipc';
-import type { EventHub } from '../events/event-hub';
 import type { IpcInvokeHandlers } from '../ipc/invoke-router';
 import type { IpcStreamHandlers } from '../ipc/stream-router';
 import type { ThreadOpenRequests } from '../native/thread-open-requests';

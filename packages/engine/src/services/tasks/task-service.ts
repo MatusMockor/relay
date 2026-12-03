@@ -1,5 +1,11 @@
 import type { TaskListQuery, TaskPage, UpdateTaskBody } from '@relay/shared/api';
-import { DEFAULT_TASK_PRIORITY, type Task, type TaskId, type UserId } from '@relay/shared/domain';
+import {
+  DEFAULT_TASK_PRIORITY,
+  type ManualTaskInput,
+  type Task,
+  type TaskId,
+  type UserId,
+} from '@relay/shared/domain';
 import { NotFoundError } from '../../errors';
 import type { Clock } from '../../ports/clock';
 import type { IdGenerator } from '../../ports/id-generator';
@@ -10,6 +16,7 @@ import type { UserSettingsReader } from '../shared/user-settings-reader';
 import type { JiraTaskEvent } from '../sync/jira-task-sink';
 import { AiTaskBuilder, type AiTaskInput } from './ai-task-builder';
 import { jiraTaskTitle, routesJiraEventToTasks } from './jira-task-planner';
+import { ManualTaskBuilder } from './manual-task-builder';
 
 export interface TaskServiceDeps {
   readonly tasks: TaskRepository;
@@ -22,9 +29,11 @@ export interface TaskServiceDeps {
 
 export class TaskService {
   private readonly aiTasks: AiTaskBuilder;
+  private readonly manualTasks: ManualTaskBuilder;
 
   constructor(private readonly deps: TaskServiceDeps) {
     this.aiTasks = new AiTaskBuilder(deps.clock, deps.ids);
+    this.manualTasks = new ManualTaskBuilder(deps.clock, deps.ids);
   }
 
   list(userId: UserId, query: TaskListQuery): Promise<TaskPage> {
@@ -77,6 +86,10 @@ export class TaskService {
 
   async createFromAi(userId: UserId, input: AiTaskInput): Promise<Task> {
     return this.save(userId, await this.aiTasks.build(this.deps.threads, userId, input));
+  }
+
+  async createManual(userId: UserId, input: ManualTaskInput): Promise<Task> {
+    return this.save(userId, await this.manualTasks.build(this.deps.threads, userId, input));
   }
 
   private async change(userId: UserId, taskId: TaskId, changes: TaskChanges): Promise<Task> {

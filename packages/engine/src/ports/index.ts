@@ -45,6 +45,7 @@ export type * from './pending-work-repository';
 export type * from './reminder-repository';
 export type * from './repositories';
 export type * from './scheduled-send-repository';
+export type * from './scheduler';
 export type * from './settings-repository';
 export type * from './split-matcher';
 export type * from './split-pattern-policy';

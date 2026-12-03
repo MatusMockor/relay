@@ -1,8 +1,8 @@
+import { systemTimers } from '@relay/local-runtime';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { systemClock } from '../../src/main/infra/system-clock';
 import { type MailNotification, NewMailNotifier } from '../../src/main/native/new-mail-notifier';
-import { systemTimers } from '../../src/main/platform/timers';
 import { createGreenMailAccount, type GreenMailAccount, withImap } from './support/greenmail';
 import { type LocalRuntimeHarness, startLocalRuntime } from './support/local-runtime-harness';
 import { createTestLogger } from './support/memory-log-sink';

@@ -1,5 +1,5 @@
 import type { AiRunnerRegistry, Clock, Logger } from '@relay/engine';
-import type { Timers } from '../../platform/timers';
+import type { Timers } from '@relay/local-runtime';
 import { connectRemoteAi, type RemoteAiConnectionDeps } from './remote-ai-connection';
 import { type DeviceSettingsSource, RemoteAiSupervisor } from './remote-ai-supervisor';
 import type { ServerSessions } from './server-sessions';

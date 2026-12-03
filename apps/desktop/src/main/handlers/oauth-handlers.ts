@@ -1,5 +1,5 @@
+import type { GoogleOAuthCoordinator } from '@relay/local-runtime';
 import type { IpcInvokeHandlers } from '../ipc/invoke-router';
-import type { GoogleOAuthCoordinator } from '../oauth/google-oauth-coordinator';
 
 export const createOAuthHandlers = (coordinator: GoogleOAuthCoordinator): IpcInvokeHandlers => ({
   'oauth.google.authorize': (input) => coordinator.authorize(input),

@@ -11,12 +11,14 @@ import { CredentialsMailAuthResolver } from '../auth/credentials-mail-auth-resol
 import type { OAuthTokenProvider } from '../auth/oauth-token-provider';
 import { composeMime } from './compose-mime';
 import { createSmtpTransport, DEFAULT_SMTP_TIMEOUTS, type SmtpTimeouts } from './smtp-transport';
+import type { TcpOpener } from './tcp-connection';
 
 export interface SmtpMailSenderOptions {
   readonly tokens: OAuthTokenProvider;
   readonly timeouts?: SmtpTimeouts;
   readonly tls?: ConnectionOptions;
   readonly allowPlaintext?: boolean;
+  readonly openTcp?: TcpOpener;
 }
 
 const toAddressList = (values: readonly (string | { address: string })[]): string[] =>
@@ -78,6 +80,7 @@ export class SmtpMailSender implements MailSender {
       timeouts: this.options.timeouts ?? DEFAULT_SMTP_TIMEOUTS,
       tls: this.options.tls,
       allowPlaintext: this.options.allowPlaintext,
+      openTcp: this.options.openTcp,
     });
   }
 }

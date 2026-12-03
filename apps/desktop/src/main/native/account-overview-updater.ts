@@ -1,7 +1,6 @@
 import type { Logger } from '@relay/engine';
+import type { EventHub, TimerHandle, Timers } from '@relay/local-runtime';
 import type { RealtimeEvent } from '@relay/shared/realtime';
-import type { EventHub } from '../events/event-hub';
-import type { TimerHandle, Timers } from '../platform/timers';
 import type { AccountOverview } from './account-overview';
 
 export interface AccountOverviewSource {

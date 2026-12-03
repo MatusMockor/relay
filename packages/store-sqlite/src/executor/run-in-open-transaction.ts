@@ -6,7 +6,7 @@ export const runInOpenTransaction = <Result>(
   database: SqliteDatabase,
   operation: SqliteOperation<Result>,
 ): Promise<Result> => {
-  if (!database.sqlite.inTransaction) {
+  if (!database.client.inTransaction) {
     return Promise.reject(new Error('The unit of work transaction was rolled back'));
   }
   return runAtomicallyNow(database, operation);

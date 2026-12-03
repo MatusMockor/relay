@@ -1,11 +1,11 @@
-import { FileGoogleClientConfig } from './file-google-client-config';
-import { FirstAvailableGoogleClientConfigSource } from './first-available-google-client-config-source';
-import type { GoogleClientConfigSource } from './google-client-config-source';
-import { OAuthNotConfiguredError } from './oauth-errors';
 import {
+  FirstAvailableGoogleClientConfigSource,
+  type GoogleClientConfigSource,
   type GoogleClientValues,
+  OAuthNotConfiguredError,
   ProvidedGoogleClientConfig,
-} from './provided-google-client-config';
+} from '@relay/local-runtime';
+import { FileGoogleClientConfig } from './file-google-client-config';
 
 type Env = Readonly<Record<string, string | undefined>>;
 

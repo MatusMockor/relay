@@ -1,10 +1,10 @@
+import { EventHub } from '@relay/local-runtime';
 import type {
   AccountScope,
   RendererSessionKey,
   ReportedAccount,
   TrayReport,
 } from '@relay/shared/ipc';
-import { EventHub } from '../events/event-hub';
 
 const EMPTY: TrayReport = { session: null, scope: 'all', accounts: [] };
 

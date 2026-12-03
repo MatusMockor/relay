@@ -10,7 +10,7 @@ import {
   openDatabase,
   SQLITE_MIGRATIONS_FOLDER,
 } from '../src';
-import type { SqliteDatabase } from '../src';
+import type { NodeSqliteDatabase } from '../src';
 import { threadId, userId } from './support/fixtures';
 import {
   createTempDirectory,
@@ -43,7 +43,7 @@ const claimAt = (now: string, owner = 'worker-a'): AiJobClaim => ({
 });
 
 describe('SqliteAiJobRepository queue', () => {
-  const opened: SqliteDatabase[] = [];
+  const opened: NodeSqliteDatabase[] = [];
   const directories: TempDirectory[] = [];
 
   afterEach(() => {

@@ -1,4 +1,4 @@
-import type { TimerHandle, Timers } from '../platform/timers';
+import type { TimerHandle, Timers } from '@relay/local-runtime';
 
 export const repeatEvery = (timers: Timers, intervalMs: number, tick: () => void): (() => void) => {
   let handle: TimerHandle | null = null;

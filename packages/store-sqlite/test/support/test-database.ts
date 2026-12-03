@@ -5,19 +5,23 @@ import type { Repositories } from '@relay/engine';
 import {
   createSqliteRepositories,
   migrate,
+  type NodeSqliteDatabase,
   openDatabase,
-  type SqliteDatabase,
+  type OpenDatabaseOptions,
   SqliteUnitOfWork,
 } from '../../src';
 
 export interface TestStore {
-  readonly database: SqliteDatabase;
+  readonly database: NodeSqliteDatabase;
   readonly repositories: Repositories;
   readonly unitOfWork: SqliteUnitOfWork;
 }
 
-export const createTestStore = (path = ':memory:'): TestStore => {
-  const database = openDatabase(path);
+export const createTestStore = (
+  path = ':memory:',
+  options: OpenDatabaseOptions = {},
+): TestStore => {
+  const database = openDatabase(path, options);
   migrate(database);
   return {
     database,

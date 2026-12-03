@@ -1,6 +1,7 @@
 import type { EngineDeps } from '../../engine-deps';
 import type { ProviderOpReplayer } from '../actions/provider-op-replayer';
 import type { EngineEvents } from '../shared/engine-events';
+import { immediateScheduler } from '../shared/immediate-scheduler';
 import type { MailProviderSessions } from '../shared/mail-provider-sessions';
 import { SplitMembershipEvaluator } from '../splits/split-membership-evaluator';
 import { SplitSnapshotGuard } from '../splits/split-snapshot-guard';
@@ -86,6 +87,7 @@ export const createSyncComponents = (
     reporter,
     clock,
     logger,
+    scheduler: deps.scheduler ?? immediateScheduler,
     options,
   });
   const scans = new ReconcileScans({

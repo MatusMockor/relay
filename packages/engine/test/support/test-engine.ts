@@ -12,6 +12,7 @@ import {
   type OfflineBodyOptions,
   type OfflineWindowPolicy,
   type Repositories,
+  type Scheduler,
   type SearchOptions,
   type SettingsOptions,
   type SplitMatcher,
@@ -68,6 +69,7 @@ export interface TestEngineOptions {
   readonly historyBackfills?: ((db: MemoryDatabase) => HistoryBackfillRepository) | null;
   readonly messageBodies?: (db: MemoryDatabase) => MessageBodyStore;
   readonly offlineBodies?: Partial<OfflineBodyOptions>;
+  readonly scheduler?: Scheduler;
 }
 
 export interface TestEngine {
@@ -132,6 +134,7 @@ export const createTestEngine = (options: TestEngineOptions = {}): TestEngine =>
     ...(options.offlineWindow === undefined ? {} : { offlineWindow: options.offlineWindow }),
     ...receivedAttachmentsOf(options, db),
     ...(options.messageBodies === undefined ? {} : { messageBodies: options.messageBodies(db) }),
+    ...(options.scheduler === undefined ? {} : { scheduler: options.scheduler }),
     threadResolver: new HeaderThreadResolver(repositories.messages, ids),
     jiraClassifier: new SubjectJiraClassifier(),
     splitMatcher: options.splitMatcher ?? new RuleSplitMatcher(),

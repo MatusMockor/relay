@@ -1,6 +1,6 @@
 import type { Logger } from '@relay/engine';
+import type { TimerHandle, Timers } from '@relay/local-runtime';
 import { api, type ClaimedAiJob } from '@relay/shared/api';
-import type { TimerHandle, Timers } from '../../platform/timers';
 import { type WorkerApi, WorkerApiError } from './worker-api';
 
 export interface LeaseHeartbeatDeps {

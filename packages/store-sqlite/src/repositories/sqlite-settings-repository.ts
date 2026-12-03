@@ -1,10 +1,10 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { SettingsRepository } from '@relay/engine';
 import { type UserId, type UserSettings, UserSettingsSchema } from '@relay/shared/domain';
 import { eq } from 'drizzle-orm';
 import type { RelayDb } from '../database/sqlite-database';
 import type { SqliteExecutor } from '../executor/sqlite-executor';
 import { settings } from '../schema';
+import { deepEqual } from './deep-equal';
 
 const read = (db: RelayDb, userId: UserId): UserSettings | null => {
   const row = db.select().from(settings).where(eq(settings.userId, userId)).get();
@@ -34,7 +34,7 @@ export class SqliteSettingsRepository implements SettingsRepository {
     next: UserSettings,
   ): Promise<boolean> {
     return this.executor.execute((db) => {
-      if (!isDeepStrictEqual(read(db, userId), expected)) {
+      if (!deepEqual(read(db, userId), expected)) {
         return false;
       }
       db.insert(settings)

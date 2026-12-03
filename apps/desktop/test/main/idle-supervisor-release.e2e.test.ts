@@ -1,6 +1,6 @@
+import { IdleSupervisor } from '@relay/local-runtime';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { IdleSupervisor } from '../../src/main/background/idle-supervisor';
 import { type GatedTcpProxy, startGatedTcpProxy } from './support/gated-tcp-proxy';
 import { createGreenMailAccount, type GreenMailAccount } from './support/greenmail';
 import { type LocalRuntimeHarness, startLocalRuntime } from './support/local-runtime-harness';

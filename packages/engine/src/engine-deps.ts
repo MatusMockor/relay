@@ -24,6 +24,7 @@ import type { MessageParser } from './ports/message-parser';
 import type { MessageUidLookup } from './ports/message-uid-lookup';
 import type { OfflineWindowPolicy } from './ports/offline-window-policy';
 import type { Repositories } from './ports/repositories';
+import type { Scheduler } from './ports/scheduler';
 import type { SplitMatcher } from './ports/split-matcher';
 import type { TaskSystemAdapters } from './ports/task-system-adapters';
 import type { SplitPatternPolicy } from './ports/split-pattern-policy';
@@ -107,6 +108,7 @@ export interface EngineDeps {
   readonly clock: Clock;
   readonly idGenerator: IdGenerator;
   readonly intervalTimer?: IntervalTimer;
+  readonly scheduler?: Scheduler;
   readonly logger: Logger;
   readonly options: EngineOptions;
 }

@@ -1,9 +1,9 @@
 import { writeFile } from 'node:fs/promises';
+import type { GoogleClientValues } from '@relay/local-runtime';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bakedMainDefines } from '../../build-time-env';
 import { bakedGoogleClient } from '../../src/main/oauth/baked-google-client';
 import { createGoogleClientConfigSource } from '../../src/main/oauth/create-google-client-config-source';
-import type { GoogleClientValues } from '../../src/main/oauth/provided-google-client-config';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
 const NOTHING_BAKED: GoogleClientValues = { clientId: undefined, clientSecret: undefined };

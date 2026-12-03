@@ -1,24 +1,15 @@
-import { ConflictError, ValidationError } from '@relay/engine';
-
-const CONFLICT_CODES = new Set(['SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_CONSTRAINT_PRIMARYKEY']);
-const FOREIGN_KEY_CODE = 'SQLITE_CONSTRAINT_FOREIGNKEY';
-
-const sqliteCodeOf = (error: unknown): string | null => {
-  if (!(error instanceof Error)) {
-    return null;
-  }
-  if ('code' in error && typeof error.code === 'string') {
-    return error.code;
-  }
-  return sqliteCodeOf(error.cause);
-};
+import { ConflictError, isEngineError, ValidationError } from '@relay/engine';
+import { sqliteConstraintOf } from './sqlite-constraint';
 
 export const translateSqliteError = (error: unknown): unknown => {
-  const code = sqliteCodeOf(error);
-  if (code !== null && CONFLICT_CODES.has(code)) {
+  if (isEngineError(error)) {
+    return error;
+  }
+  const constraint = sqliteConstraintOf(error);
+  if (constraint === 'conflict') {
     return new ConflictError('The record conflicts with an existing record', { cause: error });
   }
-  if (code === FOREIGN_KEY_CODE) {
+  if (constraint === 'foreign-key') {
     return new ValidationError('The record references a missing entity', { cause: error });
   }
   return error;

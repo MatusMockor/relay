@@ -1,7 +1,7 @@
+import { EventHub } from '@relay/local-runtime';
 import { type NotificationMode, ThreadIdSchema } from '@relay/shared/domain';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import { describe, expect, it } from 'vitest';
-import { EventHub } from '../../src/main/events/event-hub';
 import { type MailNotification, NewMailNotifier } from '../../src/main/native/new-mail-notifier';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';

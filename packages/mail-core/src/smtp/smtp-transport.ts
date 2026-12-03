@@ -3,7 +3,7 @@ import { createTransport, type Transporter } from 'nodemailer';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { ConnectionOptions } from 'node:tls';
 import type { MailAuth } from '../auth/mail-auth';
-import { openTcpConnection } from './tcp-connection';
+import { openTcpConnection, type TcpOpener } from './tcp-connection';
 
 export interface SmtpTimeouts {
   readonly connectionMs: number;
@@ -23,6 +23,7 @@ export interface SmtpTransportSettings {
   readonly timeouts: SmtpTimeouts;
   readonly tls?: ConnectionOptions;
   readonly allowPlaintext?: boolean;
+  readonly openTcp?: TcpOpener;
 }
 
 const toSmtpAuth = (auth: MailAuth): SMTPTransport.Options['auth'] => {
@@ -34,11 +35,11 @@ const toSmtpAuth = (auth: MailAuth): SMTPTransport.Options['auth'] => {
 
 const connectDirectly =
   (
-    { endpoint, timeouts }: SmtpTransportSettings,
+    { endpoint, timeouts, openTcp = openTcpConnection }: SmtpTransportSettings,
     signal: AbortSignal,
   ): SMTPTransport.Options['getSocket'] =>
   (_options, callback) => {
-    openTcpConnection(
+    openTcp(
       { host: endpoint.host, port: endpoint.port, timeoutMs: timeouts.connectionMs, signal },
       {
         connected: (connection) => {

@@ -6,7 +6,7 @@ import {
   createSqliteRepositories,
   migrate,
   openDatabase,
-  type SqliteDatabase,
+  type NodeSqliteDatabase,
 } from '../src';
 import { buildMessage, messageId, NO_HEADERS, threadId } from './support/fixtures';
 import { insertLegacyMessage } from './support/legacy-message';
@@ -40,7 +40,7 @@ const storeMessage = (
     NO_HEADERS,
   );
 
-const ftsMatches = (database: SqliteDatabase, term: string): number =>
+const ftsMatches = (database: NodeSqliteDatabase, term: string): number =>
   database.sqlite
     .prepare<
       [string],

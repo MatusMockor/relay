@@ -6,7 +6,7 @@ import {
   LOCAL_USER_ID,
   migrate,
   openDatabase,
-  type SqliteDatabase,
+  type NodeSqliteDatabase,
 } from '../src';
 import { insertLegacyAccount } from './support/legacy-account';
 import { writeMigrationsBefore } from './support/partial-migrations';
@@ -39,7 +39,7 @@ interface LegacyRow {
   readonly ics?: string;
 }
 
-const insertLegacyRow = (database: SqliteDatabase, account: MailAccount, row: LegacyRow) => {
+const insertLegacyRow = (database: NodeSqliteDatabase, account: MailAccount, row: LegacyRow) => {
   const starts = row.recurrenceId ?? '2026-11-02T09:00:00.000Z';
   database.sqlite
     .prepare(

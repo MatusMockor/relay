@@ -1,6 +1,6 @@
 import type { AiRunnerRegistry } from '@relay/engine';
+import type { AiLocationGate } from '@relay/local-runtime';
 import type { AiEvent } from '@relay/shared/domain';
-import type { AiLocationGate } from '../ai/ai-location-gate';
 import type { LocalAiRuns } from '../ai/local-ai-runs';
 import type { IpcInvokeHandlers } from '../ipc/invoke-router';
 import type { IpcStreamHandlers } from '../ipc/stream-router';

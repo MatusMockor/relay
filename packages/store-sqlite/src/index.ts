@@ -9,4 +9,5 @@ export {
 } from './create-sqlite-repositories';
 export * from './database';
 export * from './local-user';
+export * from './sqlite-local-store';
 export * from './sqlite-unit-of-work';

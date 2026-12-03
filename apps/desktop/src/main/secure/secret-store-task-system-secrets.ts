@@ -1,12 +1,11 @@
 import type { TaskSystemSecretStore } from '@relay/engine';
+import { parseJsonOrNull, type SecretStore } from '@relay/local-runtime';
 import {
   type TaskSystemConnectionId,
   type TaskSystemCredentials,
   TaskSystemCredentialsSchema,
   type UserId,
 } from '@relay/shared/domain';
-import { parseJsonOrNull } from '../storage/parse-json';
-import type { SecretStore } from './secret-store';
 
 const keyOf = (userId: UserId, connectionId: TaskSystemConnectionId): string =>
   `${userId}/${connectionId}`;

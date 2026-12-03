@@ -7,7 +7,7 @@ export const runAtomically = <Result>(
   operation: SqliteOperation<Result>,
 ): Result => {
   try {
-    return database.sqlite.transaction(() => operation(database.db))();
+    return database.client.atomically(() => operation(database.db));
   } catch (error) {
     throw translateSqliteError(error);
   }

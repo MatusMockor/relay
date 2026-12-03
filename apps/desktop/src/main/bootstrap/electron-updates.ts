@@ -1,8 +1,8 @@
 import type { Logger } from '@relay/engine';
+import { systemTimers } from '@relay/local-runtime';
 import { app, autoUpdater as nativeUpdater } from 'electron';
 import { type AppUpdates, createAppUpdates } from '../composition/app-updates';
 import { systemClock } from '../infra/system-clock';
-import { systemTimers } from '../platform/timers';
 import type { AppUpdater } from '../updates/app-updater';
 import { ElectronUpdaterAdapter, type UpdaterLike } from '../updates/electron-updater-adapter';
 import { DOWNLOAD_IS_READY, type InstallReadiness } from '../updates/install-readiness';

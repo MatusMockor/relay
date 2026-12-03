@@ -1,6 +1,6 @@
+import { ModeAwareBackground } from '@relay/local-runtime';
 import { SocketMailToolBackend } from '@relay/mcp-mail';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ModeAwareBackground } from '../../src/main/background/mode-aware-background';
 import { createGreenMailAccount, deliverMail, type GreenMailAccount } from './support/greenmail';
 import { type LocalRuntimeHarness, startLocalRuntime } from './support/local-runtime-harness';
 import { createTestLogger } from './support/memory-log-sink';

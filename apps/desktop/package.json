@@ -33,6 +33,7 @@
     "@relay/ai": "workspace:*",
     "@relay/calendar": "workspace:*",
     "@relay/engine": "workspace:*",
+    "@relay/local-runtime": "workspace:*",
     "@relay/mail-core": "workspace:*",
     "@relay/mcp-mail": "workspace:*",
     "@relay/shared": "workspace:*",

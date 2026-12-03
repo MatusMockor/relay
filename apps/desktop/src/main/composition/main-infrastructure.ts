@@ -1,17 +1,21 @@
 import type { Clock, IdGenerator, Logger } from '@relay/engine';
+import {
+  DeviceSettingsStore,
+  type EventHub,
+  type LocalCore,
+  NamespacedSecretStore,
+  type SecretStore,
+  type SecretStoreCredentialVault,
+} from '@relay/local-runtime';
+import { DeviceSettingsSchema } from '@relay/shared/domain';
 import type { RealtimeEvent } from '@relay/shared/realtime';
-import { EventHub } from '../events/event-hub';
-import { HubEventPublisher } from '../events/hub-event-publisher';
 import { RandomIdGenerator } from '../infra/random-id-generator';
 import type { SecretCipher } from '../platform/secret-cipher';
 import { EncryptedFileSecretStore } from '../secure/encrypted-file-secret-store';
-import { NamespacedSecretStore } from '../secure/namespaced-secret-store';
-import type { SecretStore } from '../secure/secret-store';
 import { SecretStoreCalendarFeedSecrets } from '../secure/secret-store-calendar-feed-secrets';
-import { SecretStoreCredentialVault } from '../secure/secret-store-credential-vault';
 import { SecretStoreGoogleCalendarCredentials } from '../secure/secret-store-google-calendar-credentials';
 import { SecretStoreTaskSystemSecrets } from '../secure/secret-store-task-system-secrets';
-import { DeviceSettingsStore } from '../settings/device-settings-store';
+import { JsonFile } from '../storage/json-file';
 import type { LocalPaths } from './local-paths';
 
 export interface MainInfrastructureInput {
@@ -21,33 +25,35 @@ export interface MainInfrastructureInput {
   readonly logger: Logger;
 }
 
-export interface MainInfrastructure {
+export interface PlatformInfrastructure {
   readonly paths: LocalPaths;
   readonly clock: Clock;
   readonly logger: Logger;
   readonly ids: IdGenerator;
-  readonly hub: EventHub<RealtimeEvent>;
-  readonly publisher: HubEventPublisher;
+  readonly secrets: SecretStore;
   readonly rendererSecrets: SecretStore;
-  readonly vault: SecretStoreCredentialVault;
   readonly calendarFeeds: SecretStoreCalendarFeedSecrets;
   readonly googleCalendarCredentials: SecretStoreGoogleCalendarCredentials;
   readonly taskSystemSecrets: SecretStoreTaskSystemSecrets;
   readonly deviceSettings: DeviceSettingsStore;
 }
 
-export const createMainInfrastructure = (input: MainInfrastructureInput): MainInfrastructure => {
-  const hub = new EventHub<RealtimeEvent>();
+export interface MainInfrastructure extends Omit<PlatformInfrastructure, 'secrets'> {
+  readonly hub: EventHub<RealtimeEvent>;
+  readonly vault: SecretStoreCredentialVault;
+}
+
+export const createPlatformInfrastructure = (
+  input: MainInfrastructureInput,
+): PlatformInfrastructure => {
   const secrets = new EncryptedFileSecretStore(input.paths.secrets, input.cipher);
   return {
     paths: input.paths,
     clock: input.clock,
     logger: input.logger,
     ids: new RandomIdGenerator(),
-    hub,
-    publisher: new HubEventPublisher(hub),
+    secrets,
     rendererSecrets: new NamespacedSecretStore(secrets, 'renderer'),
-    vault: new SecretStoreCredentialVault(new NamespacedSecretStore(secrets, 'credentials')),
     calendarFeeds: new SecretStoreCalendarFeedSecrets(
       new NamespacedSecretStore(secrets, 'calendar-feeds'),
     ),
@@ -57,6 +63,25 @@ export const createMainInfrastructure = (input: MainInfrastructureInput): MainIn
     taskSystemSecrets: new SecretStoreTaskSystemSecrets(
       new NamespacedSecretStore(secrets, 'task-systems'),
     ),
-    deviceSettings: new DeviceSettingsStore(input.paths.deviceSettings),
+    deviceSettings: new DeviceSettingsStore(
+      new JsonFile(input.paths.deviceSettings, DeviceSettingsSchema),
+    ),
   };
 };
+
+export const createMainInfrastructure = (
+  platform: PlatformInfrastructure,
+  core: Pick<LocalCore, 'hub' | 'vault'>,
+): MainInfrastructure => ({
+  paths: platform.paths,
+  clock: platform.clock,
+  logger: platform.logger,
+  ids: platform.ids,
+  hub: core.hub,
+  rendererSecrets: platform.rendererSecrets,
+  vault: core.vault,
+  calendarFeeds: platform.calendarFeeds,
+  googleCalendarCredentials: platform.googleCalendarCredentials,
+  taskSystemSecrets: platform.taskSystemSecrets,
+  deviceSettings: platform.deviceSettings,
+});

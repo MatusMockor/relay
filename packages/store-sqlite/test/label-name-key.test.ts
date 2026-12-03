@@ -1,7 +1,7 @@
 import { ConflictError } from '@relay/engine';
 import { AccountIdSchema, LabelIdSchema } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createSqliteRepositories, migrate, openDatabase, type SqliteDatabase } from '../src';
+import { createSqliteRepositories, migrate, openDatabase, type NodeSqliteDatabase } from '../src';
 import { repairLabelNameKeys } from '../src/database/repair-label-name-keys';
 import { insertLegacyAccount } from './support/legacy-account';
 import { writeMigrationsBefore } from './support/partial-migrations';
@@ -58,7 +58,7 @@ describe('case-insensitive label names in SQLite', () => {
     return { database, account };
   };
 
-  const keysOf = (database: SqliteDatabase) =>
+  const keysOf = (database: NodeSqliteDatabase) =>
     database.sqlite.prepare(`select id, name_key from labels order by id`).all() as {
       id: string;
       name_key: string;

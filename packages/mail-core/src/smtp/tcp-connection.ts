@@ -14,6 +14,8 @@ export interface TcpConnectionObserver {
   readonly failed: (error: Error) => void;
 }
 
+export type TcpOpener = (request: TcpConnectionRequest, observer: TcpConnectionObserver) => void;
+
 const closedError = (): Error => new Error('SMTP transport is closed');
 
 const toConnectError = (error: Error): Error => {
@@ -26,10 +28,7 @@ const toConnectError = (error: Error): Error => {
   return new Error(reasons.join('; '), { cause: error });
 };
 
-export const openTcpConnection = (
-  { host, port, timeoutMs, signal }: TcpConnectionRequest,
-  observer: TcpConnectionObserver,
-): void => {
+export const openTcpConnection: TcpOpener = ({ host, port, timeoutMs, signal }, observer) => {
   if (signal.aborted) {
     observer.failed(closedError());
     return;

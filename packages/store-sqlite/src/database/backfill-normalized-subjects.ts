@@ -1,14 +1,13 @@
 import { normalizeSubject } from '@relay/engine';
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { messages } from '../schema';
 import type { SqliteDatabase } from './sqlite-database';
 
 const BATCH_SIZE = 500;
 
 const hasNormalizedSubject = (database: SqliteDatabase): boolean =>
-  database.sqlite
-    .prepare<[], { name: string }>("select name from pragma_table_info('messages')")
-    .all()
+  database.db
+    .all<{ name: string }>(sql`select name from pragma_table_info('messages')`)
     .some((column) => column.name === 'normalized_subject');
 
 export const backfillNormalizedSubjects = (database: SqliteDatabase): number => {
@@ -29,7 +28,7 @@ export const backfillNormalizedSubjects = (database: SqliteDatabase): number => 
       return updated;
     }
     lastSeq = rows[rows.length - 1]?.seq ?? lastSeq;
-    database.sqlite.transaction(() => {
+    database.client.atomically(() => {
       rows.forEach((row) => {
         database.db
           .update(messages)
@@ -37,7 +36,7 @@ export const backfillNormalizedSubjects = (database: SqliteDatabase): number => 
           .where(eq(messages.seq, row.seq))
           .run();
       });
-    })();
+    });
     updated += rows.length;
   }
 };

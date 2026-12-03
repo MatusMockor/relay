@@ -1,4 +1,4 @@
-import type { UrlOpener } from '../platform/url-opener';
+import type { UrlOpener } from '@relay/local-runtime';
 import { isSafeExternalUrl } from './external-links';
 import { isPdfViewerUrl } from './pdf-viewer-frame';
 

@@ -1,6 +1,6 @@
 import { EmailAddressSchema, type Address } from '@relay/shared/domain';
 import type { AddressObject, EmailAddress } from 'mailparser';
-import { domainToASCII } from 'node:url';
+import { domainToAscii } from './domain-to-ascii';
 
 const flatten = (entries: readonly EmailAddress[]): EmailAddress[] =>
   entries.flatMap((entry) => (entry.group ? flatten(entry.group) : [entry]));
@@ -10,7 +10,7 @@ const toAsciiDomain = (address: string): string => {
   if (at < 0) {
     return address;
   }
-  const domain = domainToASCII(address.slice(at + 1));
+  const domain = domainToAscii(address.slice(at + 1));
   return domain === '' ? address : `${address.slice(0, at)}@${domain}`;
 };
 

@@ -1,4 +1,4 @@
-import type { Timers } from '../platform/timers';
+import type { Timers } from '@relay/local-runtime';
 
 export interface QuitEvent {
   preventDefault(): void;

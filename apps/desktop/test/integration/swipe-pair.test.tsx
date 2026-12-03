@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
+import { EventHub } from '@relay/local-runtime';
 import type { TrackpadScrollEvent } from '@relay/shared/ipc';
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { EventHub } from '../../src/main/events/event-hub';
 import { MenuCommandRequests } from '../../src/main/native/menu-command-requests';
 import { type SwipeWindow, trackSwipeCommands } from '../../src/main/window/track-swipe-commands';
 import { trackTrackpadScroll } from '../../src/main/window/track-trackpad-scroll';

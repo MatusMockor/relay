@@ -1,7 +1,7 @@
 import type { Logger } from '@relay/engine';
+import type { TimerHandle, Timers } from '@relay/local-runtime';
 import { API_VERSION } from '@relay/shared/api';
 import { REALTIME_PATH, ServerMessageSchema, type ServerMessage } from '@relay/shared/realtime';
-import type { TimerHandle, Timers } from '../../platform/timers';
 import type { ServerSession } from './server-session';
 import { canonicalServerUrl } from './server-session-key';
 

@@ -1,8 +1,7 @@
+import { NamespacedSecretStore, SecretStoreCredentialVault } from '@relay/local-runtime';
 import { AccountIdSchema, type AccountCredentials } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
-import { NamespacedSecretStore } from '../../src/main/secure/namespaced-secret-store';
-import { SecretStoreCredentialVault } from '../../src/main/secure/secret-store-credential-vault';
 import { AesTestCipher } from './support/aes-test-cipher';
 import { createTempDir, type TempDir } from './support/temp-dir';
 

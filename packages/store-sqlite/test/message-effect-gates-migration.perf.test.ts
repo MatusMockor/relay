@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { AccountIdSchema, type Mailbox, MailboxIdSchema } from '@relay/shared/domain';
 import { afterAll, describe, expect, it } from 'vitest';
-import { migrate, openDatabase, type SqliteDatabase } from '../src';
+import { migrate, openDatabase, type NodeSqliteDatabase } from '../src';
 import { buildMailbox } from './support/fixtures';
 import { insertLegacyAccount } from './support/legacy-account';
 import { insertLegacyMailbox } from './support/legacy-mailbox';
@@ -21,7 +21,7 @@ const LEGACY_SQL = `insert into messages (
   1714550400000, 'Faktúra', ?, 0, 0, 0, '[]', '[]')`;
 
 const seedLegacyRows = (
-  database: SqliteDatabase,
+  database: NodeSqliteDatabase,
   userId: string,
   mailboxes: readonly Mailbox[],
 ): void => {

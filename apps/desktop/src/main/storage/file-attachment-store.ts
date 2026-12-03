@@ -6,6 +6,7 @@ import type {
   StoredAttachment,
 } from '@relay/engine';
 import { ValidationError } from '@relay/engine';
+import { parseJsonOrNull } from '@relay/local-runtime';
 import {
   type AttachmentId,
   type DraftAttachment,
@@ -16,7 +17,6 @@ import {
 } from '@relay/shared/domain';
 import { z } from 'zod';
 import { attachmentFilePaths } from './attachment-files';
-import { parseJsonOrNull } from './parse-json';
 
 const AttachmentMetaSchema = z.object({ userId: UserIdSchema, attachment: DraftAttachmentSchema });
 

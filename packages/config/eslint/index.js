@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { boundaryConfig } from './boundaries.js';
 
-export { boundaryKinds } from './boundaries.js';
+export { boundaryConfig, boundaryKinds } from './boundaries.js';
 
 export const codeStyleRules = {
   'no-else-return': ['error', { allowElseIf: false }],
