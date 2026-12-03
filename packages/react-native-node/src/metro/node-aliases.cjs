@@ -11,8 +11,6 @@ const SHIMS = {
   'dns/promises': 'dns-promises.ts',
   async_hooks: 'async-hooks.ts',
   assert: 'assert.ts',
-  net: 'empty.ts',
-  tls: 'empty.ts',
   fs: 'empty.ts',
   child_process: 'empty.ts',
   http: 'empty.ts',
@@ -28,6 +26,11 @@ const PACKAGES = {
   zlib: 'browserify-zlib',
   string_decoder: 'string_decoder',
   punycode: 'punycode',
+};
+
+const SOCKET_SHIMS = {
+  net: 'net-shim.ts',
+  tls: 'tls-shim.ts',
 };
 
 const NON_BUILTIN_SHIMS = {
@@ -49,11 +52,14 @@ const withNodePrefix = (aliases) =>
 const mapValues = (record, toTarget) =>
   Object.fromEntries(Object.entries(record).map(([name, value]) => [name, toTarget(value)]));
 
+const SOCKETS_ROOT = `${parentOf(__dirname)}/sockets`;
+
 const nodeAliases = (shimRoot = `${parentOf(__dirname)}/shims`) => {
   const root = shimRoot.replace(/[\\/]+$/, '');
   const shim = (file) => `${root}/${file}`;
   return {
     ...withNodePrefix(mapValues(SHIMS, shim)),
+    ...withNodePrefix(mapValues(SOCKET_SHIMS, (file) => `${SOCKETS_ROOT}/${file}`)),
     ...withNodePrefix(mapValues(PACKAGES, packageRoot)),
     ...mapValues(NON_BUILTIN_SHIMS, shim),
   };

@@ -739,6 +739,9 @@ importers:
       whatwg-url-without-unicode:
         specifier: 8.0.0
         version: 8.0.0(patch_hash=87fde9810f53e1c2ecc9f2fda0482f19f034b9ebf060a5141ce362de0289fbe7)
+      zod:
+        specifier: 4.1.13
+        version: 4.1.13
     devDependencies:
       '@relay/config':
         specifier: workspace:*
@@ -746,6 +749,9 @@ importers:
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
+      '@types/nodemailer':
+        specifier: 7.0.12
+        version: 7.0.12
       '@types/punycode':
         specifier: 2.1.4
         version: 2.1.4
@@ -755,6 +761,9 @@ importers:
       eslint:
         specifier: 9.39.5
         version: 9.39.5
+      nodemailer:
+        specifier: 7.0.13
+        version: 7.0.13
       typescript:
         specifier: 5.9.3
         version: 5.9.3

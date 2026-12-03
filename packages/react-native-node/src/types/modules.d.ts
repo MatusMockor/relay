@@ -72,3 +72,48 @@ declare module 'event-target-shim' {
   export const Event: typeof globalThis.Event;
   export const EventTarget: typeof globalThis.EventTarget;
 }
+
+declare module 'readable-stream' {
+  type StreamCallback = (error?: Error | null) => void;
+  type StreamListener = (...args: never[]) => void;
+
+  export interface DuplexOptions {
+    allowHalfOpen?: boolean;
+    emitClose?: boolean;
+    autoDestroy?: boolean;
+    decodeStrings?: boolean;
+    highWaterMark?: number;
+  }
+
+  export class Duplex {
+    constructor(options?: DuplexOptions);
+    readonly destroyed: boolean;
+    readonly readable: boolean;
+    readonly writable: boolean;
+    readonly readableLength: number;
+    readonly writableLength: number;
+    push(chunk: Uint8Array | null): boolean;
+    read(size?: number): unknown;
+    pause(): this;
+    resume(): this;
+    pipe<Destination>(destination: Destination, options?: { end?: boolean }): Destination;
+    unpipe(destination?: unknown): this;
+    setEncoding(encoding: string): this;
+    write(chunk: Uint8Array | string, callback?: StreamCallback): boolean;
+    write(chunk: Uint8Array | string, encoding: string, callback?: StreamCallback): boolean;
+    end(callback?: () => void): this;
+    end(chunk: Uint8Array | string, callback?: () => void): this;
+    destroy(error?: Error): this;
+    emit(event: string | symbol, ...args: unknown[]): boolean;
+    on(event: string | symbol, listener: StreamListener): this;
+    once(event: string | symbol, listener: StreamListener): this;
+    off(event: string | symbol, listener: StreamListener): this;
+    removeListener(event: string | symbol, listener: StreamListener): this;
+    removeAllListeners(event?: string | symbol): this;
+    listenerCount(event: string | symbol): number;
+    _read(size: number): void;
+    _write(chunk: unknown, encoding: string, callback: StreamCallback): void;
+    _final(callback: StreamCallback): void;
+    _destroy(error: Error | null, callback: StreamCallback): void;
+  }
+}

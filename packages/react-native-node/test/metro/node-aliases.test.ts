@@ -22,6 +22,11 @@ describe('nodeAliases', () => {
     expect(aliases['better-sqlite3']).toBe(aliases.fs);
   });
 
+  it('maps net and tls to the socket relay shims', () => {
+    expect(aliases.net).toMatch(/[\\/]src[\\/]sockets[\\/]net-shim\.ts$/);
+    expect(aliases['node:tls']).toMatch(/[\\/]src[\\/]sockets[\\/]tls-shim\.ts$/);
+  });
+
   it('maps streams and events to the browser packages', () => {
     expect(realpathSync(aliases.stream ?? '')).toMatch(/readable-stream@4\.8\.0/);
     expect(realpathSync(aliases.events ?? '')).toMatch(/events@3\.3\.0/);
