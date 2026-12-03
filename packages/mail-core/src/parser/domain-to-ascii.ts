@@ -1,14 +1,16 @@
-import { tr46DomainToAscii } from './tr46-domain-to-ascii';
-import { urlDomainToAscii } from './url-domain-to-ascii';
+import { createUrlDomainToAscii } from './url-domain-to-ascii';
+import { whatwgDomainToAscii } from './whatwg-domain-to-ascii';
 
-const urlSupportsIdna = (): boolean => {
+const runtimeDomainToAscii = createUrlDomainToAscii(URL);
+
+const runtimeUrlSupportsIdna = (): boolean => {
   try {
-    return urlDomainToAscii('bücher.example') === 'xn--bcher-kva.example';
+    return runtimeDomainToAscii('bücher.example') === 'xn--bcher-kva.example';
   } catch {
     return false;
   }
 };
 
-export const domainToAscii: (domain: string) => string = urlSupportsIdna()
-  ? urlDomainToAscii
-  : tr46DomainToAscii;
+export const domainToAscii: (domain: string) => string = runtimeUrlSupportsIdna()
+  ? runtimeDomainToAscii
+  : whatwgDomainToAscii;
