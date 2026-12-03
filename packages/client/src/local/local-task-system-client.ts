@@ -1,5 +1,6 @@
-import { MailClientError, type TaskSystemClient } from '@relay/client';
 import type { IpcResult, RelayBridge } from '@relay/shared';
+import { MailClientError } from '../data/errors';
+import type { TaskSystemClient } from '../data/TaskSystemClient';
 
 const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
   const settled = await result;

@@ -1,5 +1,7 @@
-import type { AttachmentFile } from '@relay/client';
 import type { LocalAttachmentContent } from '@relay/shared';
+import type { AttachmentFile } from '../data/MailClient';
+
+export type AttachmentFileFactory = (content: LocalAttachmentContent) => AttachmentFile;
 
 const decodeBase64 = (value: string): Uint8Array<ArrayBuffer> => {
   const binary = atob(value);
@@ -10,7 +12,7 @@ const decodeBase64 = (value: string): Uint8Array<ArrayBuffer> => {
   return bytes;
 };
 
-export const attachmentFileOf = (content: LocalAttachmentContent): AttachmentFile => ({
+export const blobAttachmentFile: AttachmentFileFactory = (content) => ({
   contentType: content.contentType,
   blob: new Blob([decodeBase64(content.contentBase64)], { type: content.contentType }),
 });

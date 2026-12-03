@@ -1,6 +1,8 @@
-import { EventBus, type MailClient, MailClientError } from '@relay/client';
 import type { IpcResult, RealtimeEvent, RelayBridge } from '@relay/shared';
-import { attachmentFileOf } from './attachment-file';
+import { MailClientError } from '../data/errors';
+import { EventBus } from '../data/event-bus';
+import type { MailClient } from '../data/MailClient';
+import { type AttachmentFileFactory, blobAttachmentFile } from './attachment-file';
 import { createLocalCalendarClient } from './local-calendar-client';
 import { createLocalGoogleCalendarClient } from './local-google-calendar-client';
 import { createLocalTaskSystemClient } from './local-task-system-client';
@@ -17,7 +19,10 @@ const ignore = async (result: Promise<IpcResult<unknown>>): Promise<void> => {
   await unwrap(result);
 };
 
-export const createLocalMailClient = (bridge: RelayBridge): MailClient => {
+export const createLocalMailClient = (
+  bridge: RelayBridge,
+  attachmentFiles: AttachmentFileFactory = blobAttachmentFile,
+): MailClient => {
   const bus = new EventBus<RealtimeEvent>();
   const stopEvents = bridge.subscribe('local.events', {
     onEvent: (event) => {
@@ -50,7 +55,7 @@ export const createLocalMailClient = (bridge: RelayBridge): MailClient => {
       unwrap(bridge.invoke('local.labels.update', { labelId, patch })),
     deleteLabel: (labelId) => ignore(bridge.invoke('local.labels.delete', { labelId })),
     downloadAttachment: async (attachmentId) =>
-      attachmentFileOf(await unwrap(bridge.invoke('local.attachments.content', { attachmentId }))),
+      attachmentFiles(await unwrap(bridge.invoke('local.attachments.content', { attachmentId }))),
     listAccounts: () => unwrap(bridge.invoke('local.accounts.list')),
     listMailboxes: (accountId) => unwrap(bridge.invoke('local.accounts.mailboxes', { accountId })),
     createFolder: (accountId, body) =>

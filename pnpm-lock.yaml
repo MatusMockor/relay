@@ -433,6 +433,12 @@ importers:
       '@relay/config':
         specifier: workspace:*
         version: link:../config
+      '@relay/local-runtime':
+        specifier: workspace:*
+        version: link:../local-runtime
+      '@relay/store-sqlite':
+        specifier: workspace:*
+        version: link:../store-sqlite
       '@tanstack/react-query':
         specifier: 5.90.21
         version: 5.90.21(react@19.2.9)
