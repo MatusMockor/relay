@@ -1,5 +1,9 @@
 import { EventHub } from '@relay/local-runtime';
-import { AutomationIdSchema, ThreadIdSchema } from '@relay/shared/domain';
+import {
+  AutomationIdSchema,
+  resolveNotificationDelivery,
+  ThreadIdSchema,
+} from '@relay/shared/domain';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import { describe, expect, it } from 'vitest';
 import { AutomationNotifier } from '../../src/main/native/automation-notifier';
@@ -70,7 +74,8 @@ const setup = () => {
   const mail = new NewMailNotifier({
     hub,
     presenter,
-    mode: () => Promise.resolve('urgent'),
+    preferences: () => Promise.resolve({ notifications: 'urgent', notificationExceptions: [] }),
+    policy: resolveNotificationDelivery,
     clock: time,
     timers: time,
     logger: createTestLogger().logger,

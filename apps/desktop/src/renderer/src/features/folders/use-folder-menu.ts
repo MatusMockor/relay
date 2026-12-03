@@ -3,8 +3,9 @@ import type { MouseEvent } from 'react';
 import type { Folder } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useContextMenu } from '../context-menu/use-context-menu';
+import { useNotificationExceptions } from '../settings/notifications/use-notification-exceptions';
 import { type FolderEdit, type FolderTarget, setFolderEdit } from './edit/folder-edit-store';
-import { folderMenuItems } from './folder-menu-items';
+import { type FolderMute, folderMenuItems } from './folder-menu-items';
 import { useMarkFolderRead } from './use-mark-folder-read';
 
 const pointOf = (event: MouseEvent): AnchorRect => ({
@@ -33,12 +34,23 @@ export type ShowFolderMenu = (
 export const useFolderMenu = (): ShowFolderMenu => {
   const showMenu = useContextMenu();
   const markRead = useMarkFolderRead();
+  const exceptions = useNotificationExceptions();
+  const muteOf = (folder: Folder): FolderMute => {
+    if (folder.kind !== 'label' || !exceptions.loaded) {
+      return null;
+    }
+    return exceptions.folderMuted(folder.labelId) ? 'muted' : 'audible';
+  };
   return (event, folder, target) => {
     const anchor = pointOf(event);
     const { scope } = useUiStore.getState();
-    void showMenu(event, folderMenuItems(target)).then((id) => {
+    void showMenu(event, folderMenuItems(target, muteOf(folder))).then((id) => {
       if (id === 'mark-all-read') {
         void markRead(folder, scope);
+        return;
+      }
+      if (id === 'toggle-mute' && folder.kind === 'label') {
+        exceptions.toggleFolderMute(folder.labelId);
         return;
       }
       if (id === null || target === null) {

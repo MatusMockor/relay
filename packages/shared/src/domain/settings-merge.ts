@@ -5,6 +5,7 @@ export const mergeUserSettings = (
   patch: UserSettingsPatch,
 ): UserSettings => ({
   notifications: patch.notifications ?? current.notifications,
+  notificationExceptions: patch.notificationExceptions ?? current.notificationExceptions,
   density: patch.density ?? current.density,
   ai: {
     location: patch.ai?.location ?? current.ai.location,

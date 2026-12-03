@@ -1,5 +1,6 @@
 import type { Logger } from '@relay/engine';
 import { type EventHub, systemTimers } from '@relay/local-runtime';
+import { resolveNotificationDelivery } from '@relay/shared/domain';
 import type { NotificationRequest } from '@relay/shared/ipc';
 import { app } from 'electron';
 import type { LocalRuntime } from '../composition/local-runtime';
@@ -94,7 +95,8 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
   const notifier = new NewMailNotifier({
     hub,
     presenter,
-    mode: async () => (await runtime.userSettings()).notifications,
+    preferences: () => runtime.userSettings(),
+    policy: resolveNotificationDelivery,
     clock,
     timers: systemTimers,
     logger,

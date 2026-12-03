@@ -1,5 +1,11 @@
 import { ConflictError, ForbiddenError } from '@relay/engine';
-import type { AiJob, Split, UserId } from '@relay/shared/domain';
+import {
+  type AiJob,
+  LabelIdSchema,
+  type Split,
+  type UserId,
+  type UserSettings,
+} from '@relay/shared/domain';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { at, buildUser, defaultSettings, newId, seedAccount, seedThread } from './support/fixtures';
@@ -28,12 +34,33 @@ describe('PgSettingsRepository', () => {
 
     const stored = await context.repositories.settings.find(user.id);
 
-    expect(stored).toEqual({ ...legacy, jira: { taskEvents: ['mention', 'assigned'] } });
+    expect(stored).toEqual({
+      ...legacy,
+      notificationExceptions: [],
+      jira: { taskEvents: ['mention', 'assigned'] },
+    });
     const next = { ...defaultSettings(), jira: { taskEvents: ['comment' as const] } };
     await expect(
       context.repositories.settings.saveIfUnchanged(user.id, stored, next),
     ).resolves.toBe(true);
     await expect(context.repositories.settings.find(user.id)).resolves.toEqual(next);
+  });
+
+  it('round-trips notification exceptions', async () => {
+    const user = await context.repositories.users.create(buildUser(), 'hash');
+    const settings: UserSettings = {
+      ...defaultSettings(),
+      notificationExceptions: [
+        {
+          id: 'folder:lbl_sentry',
+          target: { kind: 'folder', labelId: LabelIdSchema.parse('lbl_sentry') },
+          mode: 'never',
+        },
+        { id: 'sender:a@b.sk', target: { kind: 'sender', email: 'a@b.sk' }, mode: 'always' },
+      ],
+    };
+    await context.repositories.settings.save(user.id, settings);
+    await expect(context.repositories.settings.find(user.id)).resolves.toEqual(settings);
   });
 
   it('upgrades settings stored with the legacy default runner', async () => {

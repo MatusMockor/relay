@@ -299,12 +299,38 @@ describe('folder context menu', () => {
     expect(document.activeElement).toBe(row);
   });
 
-  it('offers only mark all read on a non-Gmail label', async () => {
+  it('offers only mark all read and muting on a non-Gmail label', async () => {
     renderApp({ demo: () => client });
     const efabrica = await waitFor(() => group('eFabrica'));
 
     rightClick(await within(efabrica).findByRole('button', { name: 'Jira' }));
 
-    expect(menuLabels()).toEqual([MARK_ALL]);
+    expect(menuLabels()).toEqual([MARK_ALL, 'Stlmiť notifikácie']);
+  });
+
+  it('mutes and unmutes notifications for a label from its menu', async () => {
+    renderApp({ demo: () => client });
+    const efabrica = await waitFor(() => group('eFabrica'));
+    const jira = await within(efabrica).findByRole('button', { name: 'Jira' });
+
+    rightClick(jira);
+    await choose('Stlmiť notifikácie');
+
+    await waitFor(async () => {
+      expect((await client.getSettings()).notificationExceptions).toEqual([
+        {
+          id: `folder:${demoIds.label('jira')}`,
+          target: { kind: 'folder', labelId: demoIds.label('jira') },
+          mode: 'never',
+        },
+      ]);
+    });
+    rightClick(jira);
+    expect(menuLabels()).toEqual([MARK_ALL, 'Zapnúť notifikácie']);
+    await choose('Zapnúť notifikácie');
+
+    await waitFor(async () => {
+      expect((await client.getSettings()).notificationExceptions).toEqual([]);
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { systemTimers } from '@relay/local-runtime';
+import { resolveNotificationDelivery } from '@relay/shared/domain';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { systemClock } from '../../src/main/infra/system-clock';
@@ -71,7 +72,8 @@ describe('local history backfill and new mail notifications (SQLite + GreenMail)
     const notifier = new NewMailNotifier({
       hub: runtime.infrastructure.hub,
       presenter: { show: (notification) => shown.push(notification) },
-      mode: () => Promise.resolve('urgent'),
+      preferences: () => Promise.resolve({ notifications: 'urgent', notificationExceptions: [] }),
+      policy: resolveNotificationDelivery,
       clock: systemClock,
       timers: systemTimers,
       logger: createTestLogger().logger,

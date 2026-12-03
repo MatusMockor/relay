@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AiSettingsPatchSchema, AiSettingsSchema, DEFAULT_AI_SETTINGS } from './ai-settings';
 import { AccountIdSchema } from './ids';
 import { type JiraEventKind, JiraTaskEventsSchema } from './jira-event';
+import { NotificationExceptionsSchema } from './notification-exception';
 import { DEFAULT_OFFLINE_WINDOW, OfflineWindowSchema } from './offline-window';
 import { ServerUrlSchema } from './primitives';
 import { DEFAULT_THEME, ThemePreferenceSchema } from './theme';
@@ -23,6 +24,7 @@ const defaultJiraSettings = (): JiraSettings => ({ taskEvents: [...DEFAULT_JIRA_
 
 export const UserSettingsSchema = z.object({
   notifications: NotificationModeSchema,
+  notificationExceptions: NotificationExceptionsSchema.default(() => []),
   density: DensitySchema,
   ai: AiSettingsSchema,
   jira: JiraSettingsSchema.default(defaultJiraSettings),
@@ -31,6 +33,7 @@ export type UserSettings = z.infer<typeof UserSettingsSchema>;
 
 export const UserSettingsPatchSchema = z.object({
   notifications: NotificationModeSchema.optional(),
+  notificationExceptions: NotificationExceptionsSchema.optional(),
   density: DensitySchema.optional(),
   ai: AiSettingsPatchSchema.optional(),
   jira: JiraSettingsSchema.partial().optional(),
@@ -39,6 +42,7 @@ export type UserSettingsPatch = z.infer<typeof UserSettingsPatchSchema>;
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   notifications: 'off',
+  notificationExceptions: [],
   density: 'normal',
   ai: DEFAULT_AI_SETTINGS,
   jira: defaultJiraSettings(),

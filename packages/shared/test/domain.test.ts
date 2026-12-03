@@ -82,6 +82,33 @@ describe('domain schemas', () => {
     expect(parse([])).toBe(true);
   });
 
+  it('reads settings stored before notification exceptions as having none', () => {
+    const legacy = { notifications: 'urgent', density: 'normal', ai: DEFAULT_USER_SETTINGS.ai };
+    expect(UserSettingsSchema.parse(legacy).notificationExceptions).toEqual([]);
+  });
+
+  it('accepts notification exception patches and rejects invalid targets', () => {
+    const exceptions = [
+      { id: 'folder:lbl_1', target: { kind: 'folder', labelId: 'lbl_1' }, mode: 'never' },
+      { id: 'split:spl_1', target: { kind: 'split', splitId: 'spl_1' }, mode: 'digest' },
+      { id: 'sender:a@b.sk', target: { kind: 'sender', email: 'a@b.sk' }, mode: 'always' },
+    ];
+    expect(UserSettingsPatchSchema.parse({ notificationExceptions: exceptions })).toEqual({
+      notificationExceptions: exceptions,
+    });
+    const parse = (exception: unknown) =>
+      UserSettingsPatchSchema.safeParse({ notificationExceptions: [exception] }).success;
+    expect(
+      parse({ id: 'x', target: { kind: 'sender', email: 'nie-je-email' }, mode: 'never' }),
+    ).toBe(false);
+    expect(parse({ id: 'x', target: { kind: 'mailbox', mailboxId: 'm' }, mode: 'never' })).toBe(
+      false,
+    );
+    expect(parse({ id: 'x', target: { kind: 'split', splitId: 'spl_1' }, mode: 'sometimes' })).toBe(
+      false,
+    );
+  });
+
   it('rejects empty ids', () => {
     expect(ThreadIdSchema.safeParse('').success).toBe(false);
   });
