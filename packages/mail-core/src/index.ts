@@ -56,6 +56,7 @@ export {
 
 export { SmtpMailSender, type SmtpMailSenderOptions } from './smtp/smtp-mail-sender';
 export { DEFAULT_SMTP_TIMEOUTS, type SmtpTimeouts } from './smtp/smtp-transport';
+export type { TcpConnectionObserver, TcpConnectionRequest, TcpOpener } from './smtp/tcp-connection';
 export { composeMime, type ComposedMime } from './smtp/compose-mime';
 
 export {

@@ -21,6 +21,7 @@ import {
   RuleJiraClassifier,
   RuleSplitMatcher,
   SmtpMailSender,
+  type TcpOpener,
 } from '@relay/mail-core';
 import type { GoogleClientConfigSource } from '../oauth/google-client-config-source';
 import { LazyGoogleTokenRefresher } from '../oauth/lazy-google-token-refresher';
@@ -32,6 +33,7 @@ export interface MailAdaptersInput {
   readonly messages: MessageRepository;
   readonly googleClient: GoogleClientConfigSource;
   readonly allowPlaintext: boolean;
+  readonly openTcp?: TcpOpener;
 }
 
 export interface MailAdapters {
@@ -55,7 +57,11 @@ export const createMailAdapters = (input: MailAdaptersInput): MailAdapters => {
       tokens,
       allowPlaintext: input.allowPlaintext,
     }),
-    mailSender: new SmtpMailSender({ tokens, allowPlaintext: input.allowPlaintext }),
+    mailSender: new SmtpMailSender({
+      tokens,
+      allowPlaintext: input.allowPlaintext,
+      ...(input.openTcp === undefined ? {} : { openTcp: input.openTcp }),
+    }),
     messageParser: new MailparserMessageParser(input.clock),
     threadResolver: new ReferencesThreadResolver(
       new MessageRepositoryThreadLookup(input.messages),
