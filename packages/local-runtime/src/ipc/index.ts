@@ -8,3 +8,4 @@ export { mergeInvokeHandlers, mergeStreamHandlers } from '../handlers/merge-hand
 export * from './invoke-router';
 export * from './ipc-error-reporter';
 export * from './stream-router';
+export * from './to-api-error';

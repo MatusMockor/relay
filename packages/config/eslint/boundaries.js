@@ -11,7 +11,7 @@ const bareBuiltinNames = [
 const bareBuiltinRegex = `^(${bareBuiltinNames.map(escapeRegex).join('|')})(/|$)`;
 
 const appsRestriction = {
-  regex: '^@relay/(desktop|server|mobile)(/|$)|(^|/)apps/',
+  regex: '^@relay/(desktop|server|mobile|mobile-native)(/|$)|(^|/)apps/',
   message: 'Packages must never import from apps.',
 };
 

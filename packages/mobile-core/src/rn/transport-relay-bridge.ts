@@ -1,0 +1,144 @@
+import type { ApiErrorBody } from '@relay/shared/api';
+import type {
+  IpcInvokeArgs,
+  IpcInvokeChannel,
+  IpcInvokeEnvelope,
+  IpcInvokeOutput,
+  IpcResult,
+  IpcStreamArgs,
+  IpcStreamChannel,
+  IpcStreamEvent,
+  IpcStreamHandlers,
+  IpcStreamMessage,
+  IpcUnsubscribe,
+  RelayBridge,
+} from '@relay/shared/ipc';
+import type { ToCore } from '../protocol/to-core';
+
+export const CORE_NOT_RUNNING: ApiErrorBody = {
+  code: 'internal',
+  message: 'Jadro aplikácie nebeží.',
+};
+
+const POST_FAILED: ApiErrorBody = {
+  code: 'internal',
+  message: 'Požiadavku sa nepodarilo odoslať jadru aplikácie.',
+};
+
+type AnyHandlers = IpcStreamHandlers<unknown>;
+type Settle = (result: IpcResult<unknown>) => void;
+
+const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
+
+const failLater = (handlers: AnyHandlers, error: ApiErrorBody): IpcUnsubscribe => {
+  queueMicrotask(() => {
+    handlers.onError?.(error);
+  });
+  return () => undefined;
+};
+
+export class TransportRelayBridge implements RelayBridge {
+  private readonly pending = new Map<number, Settle>();
+  private readonly streams = new Map<string, AnyHandlers>();
+  private nextId = 1;
+  private halted = false;
+
+  constructor(private readonly post: (message: ToCore) => void) {}
+
+  invoke<C extends IpcInvokeChannel>(
+    channel: C,
+    ...args: IpcInvokeArgs<C>
+  ): Promise<IpcResult<IpcInvokeOutput<C>>> {
+    return this.request({ channel, input: args[0] }) as Promise<IpcResult<IpcInvokeOutput<C>>>;
+  }
+
+  subscribe<C extends IpcStreamChannel>(
+    channel: C,
+    handlers: IpcStreamHandlers<IpcStreamEvent<C>>,
+    ...args: IpcStreamArgs<C>
+  ): IpcUnsubscribe {
+    return this.open(channel, handlers as AnyHandlers, args[0]);
+  }
+
+  settle(id: number, result: IpcResult<unknown>): void {
+    const resolve = this.pending.get(id);
+    if (resolve === undefined) {
+      return;
+    }
+    this.pending.delete(id);
+    resolve(result);
+  }
+
+  deliver(message: IpcStreamMessage): void {
+    const handlers = this.streams.get(message.streamId);
+    if (handlers === undefined) {
+      return;
+    }
+    if (message.kind === 'event') {
+      handlers.onEvent(message.event);
+      return;
+    }
+    this.streams.delete(message.streamId);
+    if (message.kind === 'end') {
+      handlers.onEnd?.();
+      return;
+    }
+    handlers.onError?.(message.error);
+  }
+
+  halt(): void {
+    this.halted = true;
+    const pending = [...this.pending.values()];
+    const streams = [...this.streams.values()];
+    this.pending.clear();
+    this.streams.clear();
+    pending.forEach((resolve) => {
+      resolve(failure(CORE_NOT_RUNNING));
+    });
+    streams.forEach((handlers) => {
+      handlers.onError?.(CORE_NOT_RUNNING);
+    });
+  }
+
+  private request(envelope: IpcInvokeEnvelope): Promise<IpcResult<unknown>> {
+    if (this.halted) {
+      return Promise.resolve(failure(CORE_NOT_RUNNING));
+    }
+    const id = this.nextId++;
+    return new Promise((resolve) => {
+      this.pending.set(id, resolve);
+      if (this.send({ type: 'invoke', id, envelope })) {
+        return;
+      }
+      this.pending.delete(id);
+      resolve(failure(POST_FAILED));
+    });
+  }
+
+  private open(channel: string, handlers: AnyHandlers, input: unknown): IpcUnsubscribe {
+    if (this.halted) {
+      return failLater(handlers, CORE_NOT_RUNNING);
+    }
+    const streamId = `stream-${String(this.nextId++)}`;
+    this.streams.set(streamId, handlers);
+    if (!this.send({ type: 'stream.start', envelope: { streamId, channel, input } })) {
+      this.streams.delete(streamId);
+      return failLater(handlers, POST_FAILED);
+    }
+    return () => {
+      if (!this.streams.delete(streamId)) {
+        return;
+      }
+      this.send({ type: 'stream.cancel', envelope: { streamId } });
+    };
+  }
+
+  private send(message: ToCore): boolean {
+    try {
+      this.post(message);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

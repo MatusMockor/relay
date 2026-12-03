@@ -1,0 +1,30 @@
+import type { ApiErrorBody } from '@relay/shared/api';
+import { z } from 'zod';
+import type { FromCore } from './from-core';
+import { describeMalformed } from './malformed-message';
+import { MessageIdSchema, type ToCore, ToCoreSchema } from './to-core';
+
+const MALFORMED_REQUEST: ApiErrorBody = {
+  code: 'validation_failed',
+  message: 'Malformed core request',
+};
+
+const InvokeHeadSchema = z.object({ type: z.literal('invoke'), id: MessageIdSchema });
+
+export type ToCoreReading =
+  | { readonly kind: 'message'; readonly message: ToCore }
+  | { readonly kind: 'reply'; readonly reply: FromCore };
+
+export const readToCore = (raw: unknown): ToCoreReading => {
+  const parsed = ToCoreSchema.safeParse(raw);
+  if (parsed.success) {
+    return { kind: 'message', message: parsed.data };
+  }
+  const invoke = InvokeHeadSchema.safeParse(raw);
+  if (invoke.success) {
+    const result = { ok: false, error: MALFORMED_REQUEST } as const;
+    return { kind: 'reply', reply: { type: 'invoke.result', id: invoke.data.id, result } };
+  }
+  const line = describeMalformed('to the core', raw);
+  return { kind: 'reply', reply: { type: 'log', level: 'warn', line } };
+};

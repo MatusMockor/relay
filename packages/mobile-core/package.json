@@ -1,0 +1,27 @@
+{
+  "name": "@relay/mobile-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@relay/local-runtime": "workspace:*",
+    "@relay/shared": "workspace:*",
+    "zod": "4.1.13"
+  },
+  "devDependencies": {
+    "@relay/config": "workspace:*",
+    "@relay/store-sqlite": "workspace:*",
+    "@types/node": "22.20.5",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
