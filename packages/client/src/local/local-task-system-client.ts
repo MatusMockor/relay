@@ -1,14 +1,6 @@
-import type { IpcResult, RelayBridge } from '@relay/shared';
-import { MailClientError } from '../data/errors';
+import type { RelayBridge } from '@relay/shared';
 import type { TaskSystemClient } from '../data/TaskSystemClient';
-
-const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
-  const settled = await result;
-  if (!settled.ok) {
-    throw new MailClientError(settled.error);
-  }
-  return settled.data;
-};
+import { unwrap } from './unwrap';
 
 export const createLocalTaskSystemClient = (bridge: RelayBridge): TaskSystemClient => ({
   listTaskSystems: () => unwrap(bridge.invoke('local.taskSystems.list')),

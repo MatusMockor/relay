@@ -1,14 +1,6 @@
-import type { IpcResult, RelayBridge } from '@relay/shared';
+import type { RelayBridge } from '@relay/shared';
 import type { CalendarClient } from '../data/CalendarClient';
-import { MailClientError } from '../data/errors';
-
-const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
-  const settled = await result;
-  if (!settled.ok) {
-    throw new MailClientError(settled.error);
-  }
-  return settled.data;
-};
+import { unwrap } from './unwrap';
 
 export const createLocalCalendarClient = (bridge: RelayBridge): CalendarClient => ({
   listOccurrences: async (window) =>

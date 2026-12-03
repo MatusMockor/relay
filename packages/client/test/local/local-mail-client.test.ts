@@ -86,10 +86,11 @@ describe('local mail client', () => {
   });
 
   it('forwards realtime events from local.events', async () => {
+    const baseline = harness.core.hub.listenerCount;
     client = createLocalMailClient(bridge);
     const received: RealtimeEvent[] = [];
     client.subscribe((event) => received.push(event));
-    await expect.poll(() => harness.core.hub.listenerCount).toBeGreaterThan(1);
+    await expect.poll(() => harness.core.hub.listenerCount).toBeGreaterThan(baseline);
 
     harness.core.hub.publish(accountStatus);
 

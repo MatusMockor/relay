@@ -1,19 +1,11 @@
 import type { IpcResult, RealtimeEvent, RelayBridge } from '@relay/shared';
-import { MailClientError } from '../data/errors';
 import { EventBus } from '../data/event-bus';
 import type { MailClient } from '../data/MailClient';
 import { type AttachmentFileFactory, blobAttachmentFile } from './attachment-file';
 import { createLocalCalendarClient } from './local-calendar-client';
 import { createLocalGoogleCalendarClient } from './local-google-calendar-client';
 import { createLocalTaskSystemClient } from './local-task-system-client';
-
-const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
-  const settled = await result;
-  if (!settled.ok) {
-    throw new MailClientError(settled.error);
-  }
-  return settled.data;
-};
+import { unwrap } from './unwrap';
 
 const ignore = async (result: Promise<IpcResult<unknown>>): Promise<void> => {
   await unwrap(result);

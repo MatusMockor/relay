@@ -1,14 +1,7 @@
-import type { IpcResult, RelayBridge } from '@relay/shared';
+import type { RelayBridge } from '@relay/shared';
 import { MailClientError } from '../data/errors';
 import type { GoogleCalendarClient } from '../data/GoogleCalendarClient';
-
-const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
-  const settled = await result;
-  if (!settled.ok) {
-    throw new MailClientError(settled.error);
-  }
-  return settled.data;
-};
+import { unwrap } from './unwrap';
 
 export const createLocalGoogleCalendarClient = (bridge: RelayBridge): GoogleCalendarClient => ({
   googleCalendarOverview: () => unwrap(bridge.invoke('local.calendar.google.overview')),
