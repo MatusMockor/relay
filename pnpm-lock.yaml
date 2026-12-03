@@ -6,10 +6,10 @@ settings:
 
 patchedDependencies:
   imapflow@1.7.8:
-    hash: b7611b0d0bb8c44d9402d83b42d46e08a15a7190be685b485f975ef8e4c19660
+    hash: 1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3
     path: patches/imapflow@1.7.8.patch
   mailparser@3.7.5:
-    hash: 2d392083414e550266cc70955ad0923e6ed56e3fbe5ecee78f3c6018ba16a3b0
+    hash: 621180b6c9a2fa2e3bd0e1f8597b13ac013b1b24e71fe657a68432df6bbe0e50
     path: patches/mailparser@3.7.5.patch
 
 importers:
@@ -133,7 +133,7 @@ importers:
         version: 9.39.5
       imapflow:
         specifier: 1.7.8
-        version: 1.7.8(patch_hash=b7611b0d0bb8c44d9402d83b42d46e08a15a7190be685b485f975ef8e4c19660)
+        version: 1.7.8(patch_hash=1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3)
       imapkit:
         specifier: 5.3.1
         version: 5.3.1
@@ -345,7 +345,7 @@ importers:
         version: 9.39.5
       imapflow:
         specifier: 1.7.8
-        version: 1.7.8(patch_hash=b7611b0d0bb8c44d9402d83b42d46e08a15a7190be685b485f975ef8e4c19660)
+        version: 1.7.8(patch_hash=1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -582,10 +582,10 @@ importers:
         version: 0.7.0
       imapflow:
         specifier: 1.7.8
-        version: 1.7.8(patch_hash=b7611b0d0bb8c44d9402d83b42d46e08a15a7190be685b485f975ef8e4c19660)
+        version: 1.7.8(patch_hash=1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3)
       mailparser:
         specifier: 3.7.5
-        version: 3.7.5(patch_hash=2d392083414e550266cc70955ad0923e6ed56e3fbe5ecee78f3c6018ba16a3b0)
+        version: 3.7.5(patch_hash=621180b6c9a2fa2e3bd0e1f8597b13ac013b1b24e71fe657a68432df6bbe0e50)
       nodemailer:
         specifier: 7.0.13
         version: 7.0.13
@@ -8024,7 +8024,7 @@ snapshots:
 
   imap-handler@1.4.0: {}
 
-  imapflow@1.7.8(patch_hash=b7611b0d0bb8c44d9402d83b42d46e08a15a7190be685b485f975ef8e4c19660):
+  imapflow@1.7.8(patch_hash=1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3):
     dependencies:
       '@zone-eu/mailsplit': 5.4.16
       encoding-japanese: 2.3.0
@@ -8353,7 +8353,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  mailparser@3.7.5(patch_hash=2d392083414e550266cc70955ad0923e6ed56e3fbe5ecee78f3c6018ba16a3b0):
+  mailparser@3.7.5(patch_hash=621180b6c9a2fa2e3bd0e1f8597b13ac013b1b24e71fe657a68432df6bbe0e50):
     dependencies:
       encoding-japanese: 2.2.0
       he: 1.2.0

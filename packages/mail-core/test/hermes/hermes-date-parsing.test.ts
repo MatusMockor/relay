@@ -19,6 +19,7 @@ const { parser } = loadModule('imapflow/lib/handler/imap-handler.js') as ImapHan
 
 const RealDate = Date;
 const NOW = '2026-12-03T12:00:00.000Z';
+const COMMENTED = 'Tue, 1 Dec 2026 10:00:00 +0100 ';
 const LOCAL_NO_ZONE = new RealDate(2026, 11, 2, 23, 20, 42).toISOString();
 
 const internalDateOf = async (value: string): Promise<unknown> => {
@@ -134,6 +135,47 @@ describe('mail date parsing on Hermes', () => {
     expect(describeValue(await headerDateOf('Tue, 1 Dec 2026 10:00:00 +0100 ((CET))'))).toBe(
       'date:2026-12-01T09:00:00.000Z',
     );
+  });
+
+  it('strips deeply nested comments up to the length limit', async () => {
+    stubHermes();
+    const value = `${COMMENTED}${'('.repeat(100)}CET${')'.repeat(100)}`;
+
+    expect(value.length).toBeLessThanOrEqual(256);
+    expect(describeValue(envelopeDateOf(value))).toBe('date:2026-12-01T09:00:00.000Z');
+    expect(describeValue(await headerDateOf(value))).toBe('date:2026-12-01T09:00:00.000Z');
+  });
+
+  it('treats escaped parentheses inside comments as literal', async () => {
+    stubHermes();
+    const value = `${COMMENTED}(CET \\) note)`;
+
+    expect(describeValue(envelopeDateOf(value))).toBe('date:2026-12-01T09:00:00.000Z');
+    expect(describeValue(await headerDateOf(value))).toBe('date:2026-12-01T09:00:00.000Z');
+  });
+
+  it('leaves unbalanced comments invalid', () => {
+    stubHermes();
+
+    expect(describeValue(envelopeDateOf(`${COMMENTED}(CET`))).toBe(`raw:${COMMENTED}(CET`);
+    expect(describeValue(tools.toValidDate(`${COMMENTED}CET)`))).toBe('null');
+  });
+
+  it('gives up quickly on oversized nested comments', async () => {
+    stubHermes();
+    const value = `${COMMENTED}${'('.repeat(5000)}${')'.repeat(5000)}`;
+    const before = RealDate.now();
+
+    expect(describeValue(envelopeDateOf(value))).toBe(`raw:${value}`);
+    expect(describeValue(tools.toValidDate(value))).toBe('null');
+    const headerDate = await headerDateOf(value);
+    const after = RealDate.now();
+
+    expect(headerDate).toBeInstanceOf(RealDate);
+    expect(headerDate).toSatisfy(
+      (date: Date) => date.getTime() >= before && date.getTime() <= after,
+    );
+    expect(after - before).toBeLessThan(1000);
   });
 
   it('keeps the envelope date', () => {
