@@ -6,7 +6,18 @@ import {
 
 const FALLBACK_FILENAME = 'príloha';
 const MAX_FILENAME_LENGTH = 255;
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+const codePoints = (value: string): readonly string[] => Array.from(value);
+
+const graphemeSplitter = (): ((value: string) => readonly string[]) => {
+  if (typeof Intl.Segmenter !== 'function') {
+    return codePoints;
+  }
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  return (value) => Array.from(segmenter.segment(value), ({ segment }) => segment);
+};
+
+const graphemes = graphemeSplitter();
 
 const printable = (value: string): string =>
   Array.from(value)
@@ -15,9 +26,8 @@ const printable = (value: string): string =>
     .trim();
 
 const truncated = (value: string): string =>
-  Array.from(graphemes.segment(value)).reduce(
-    (kept, { segment }) =>
-      kept.length + segment.length > MAX_FILENAME_LENGTH ? kept : kept + segment,
+  graphemes(value).reduce(
+    (kept, segment) => (kept.length + segment.length > MAX_FILENAME_LENGTH ? kept : kept + segment),
     '',
   );
 

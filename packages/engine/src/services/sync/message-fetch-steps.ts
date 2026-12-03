@@ -3,6 +3,7 @@ import type { RawMessage, RemoteMessageMeta } from '../../model/remote-mail';
 import type { InitialSyncWindow } from '../../model/sync-state';
 import type { Clock } from '../../ports/clock';
 import type { Logger } from '../../ports/logger';
+import type { Scheduler } from '../../ports/scheduler';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
 import type { ChangeFlusher } from './change-flusher';
 import type { IngestTarget, MessageIngestor } from './message-ingestor';
@@ -17,6 +18,7 @@ export interface MessageFetchStepsDeps {
   readonly reporter: SyncReporter;
   readonly clock: Clock;
   readonly logger: Logger;
+  readonly scheduler: Scheduler;
 }
 
 export interface IngestMode {
@@ -46,6 +48,16 @@ export class MessageFetchSteps {
   constructor(private readonly deps: MessageFetchStepsDeps) {}
 
   async ingest(
+    context: SyncContext,
+    pass: MailboxPass,
+    raw: RawMessage,
+    mode: IngestMode,
+  ): Promise<void> {
+    await this.record(context, pass, raw, mode);
+    await this.deps.scheduler.yield();
+  }
+
+  private async record(
     context: SyncContext,
     pass: MailboxPass,
     raw: RawMessage,
