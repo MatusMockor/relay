@@ -1,3 +1,15 @@
+import { builtinModules } from 'node:module';
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const bareBuiltinNames = [
+  ...new Set(
+    builtinModules.filter((name) => !name.startsWith('node:')).map((name) => name.split('/')[0]),
+  ),
+];
+
+const bareBuiltinRegex = `^(${bareBuiltinNames.map(escapeRegex).join('|')})(/|$)`;
+
 const appsRestriction = {
   regex: '^@relay/(desktop|server|mobile)(/|$)|(^|/)apps/',
   message: 'Packages must never import from apps.',
@@ -5,6 +17,7 @@ const appsRestriction = {
 
 const portableRestrictions = [
   { regex: '^node:', message: 'Portable packages must not import Node built-ins.' },
+  { regex: bareBuiltinRegex, message: 'Portable packages must not import Node built-ins.' },
   { regex: '^electron', message: 'Portable packages must not import Electron.' },
   { regex: '^better-sqlite3', message: 'Portable packages must not import better-sqlite3.' },
   {

@@ -67,6 +67,29 @@ describe('import boundaries', () => {
     expect(await lint(config, allowed, 'src/x.ts')).toEqual([]);
   });
 
+  it('forbids portable packages from importing bare Node built-ins', async () => {
+    const config = boundaryConfig('portable');
+    const forbidden = [
+      "import { readFile } from 'fs';\n",
+      "import { readFile } from 'fs/promises';\n",
+      "import { randomUUID } from 'crypto';\n",
+      "import { EventEmitter } from 'events';\n",
+    ];
+    for (const code of forbidden) {
+      const messages = await lint(config, code, 'src/x.ts');
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('Portable packages must not import Node built-ins.');
+    }
+    const allowed = [
+      "import { x } from '@relay/engine';\n",
+      "import { z } from 'zod';\n",
+      "import { y } from 'fsevents-like';\n",
+    ];
+    for (const code of allowed) {
+      expect(await lint(config, code, 'src/x.ts')).toEqual([]);
+    }
+  });
+
   it('does not restrict test files', async () => {
     const config = boundaryConfig('shared');
     expect(await lint(config, "import { it } from 'vitest';\n", 'src/x.test.ts')).toEqual([]);
