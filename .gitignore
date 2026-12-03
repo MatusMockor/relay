@@ -12,3 +12,5 @@ coverage
 *.sqlite
 *.sqlite-journal
 *.db
+
+.superpowers/
