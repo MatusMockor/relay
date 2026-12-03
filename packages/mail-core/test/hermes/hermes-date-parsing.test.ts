@@ -117,6 +117,25 @@ describe('mail date parsing on Hermes', () => {
     );
   });
 
+  it('keeps a space-padded INTERNALDATE day', async () => {
+    stubHermes();
+
+    expect(describeValue(await internalDateOf(' 2-Dec-2026 23:20:42 +0000'))).toBe(
+      'date:2026-12-02T23:20:42.000Z',
+    );
+  });
+
+  it('strips nested comments', async () => {
+    stubHermes();
+
+    expect(describeValue(envelopeDateOf('Tue, 1 Dec 2026 10:00:00 +0100 ((CET))'))).toBe(
+      'date:2026-12-01T09:00:00.000Z',
+    );
+    expect(describeValue(await headerDateOf('Tue, 1 Dec 2026 10:00:00 +0100 ((CET))'))).toBe(
+      'date:2026-12-01T09:00:00.000Z',
+    );
+  });
+
   it('keeps the envelope date', () => {
     stubHermes();
 

@@ -1,8 +1,8 @@
 diff --git a/lib/tools.js b/lib/tools.js
-index a27ce24cd506555d2db959de705512f78b4e54f7..e07be1fb8376a2f239a0c7e8a395e3c2a53b3503 100644
+index a27ce24cd506555d2db959de705512f78b4e54f7..bc26e384d739e982f1edef4473cdd99bd7c9bd5d 100644
 --- a/lib/tools.js
 +++ b/lib/tools.js
-@@ -9,6 +9,76 @@ const { createHash } = require('crypto');
+@@ -9,6 +9,81 @@ const { createHash } = require('crypto');
  const { JPDecoder } = require('./jp-decoder');
  const iconv = require('iconv-lite');
  
@@ -47,11 +47,16 @@ index a27ce24cd506555d2db959de705512f78b4e54f7..e07be1fb8376a2f239a0c7e8a395e3c2
 +    return RELAY_ZONES[zone.toLowerCase()];
 +}
 +
++function relayStripComments(value) {
++    const stripped = value.replace(/\([^()]*\)/g, ' ');
++    if (stripped === value) {
++        return value;
++    }
++    return relayStripComments(stripped);
++}
++
 +function relayToIsoDate(value) {
-+    const text = value
-+        .replace(/\([^()]*\)/g, ' ')
-+        .replace(/\s+/g, ' ')
-+        .trim();
++    const text = relayStripComments(value).replace(/\s+/g, ' ').trim();
 +    const match = RELAY_IMAP_DATE.exec(text) || RELAY_RFC_DATE.exec(text);
 +    if (!match) {
 +        return null;
@@ -79,7 +84,7 @@ index a27ce24cd506555d2db959de705512f78b4e54f7..e07be1fb8376a2f239a0c7e8a395e3c2
  const FLAG_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'grey'];
  
  // Error codes that only mean the connection is no longer usable. See logConnectionError().
-@@ -777,7 +847,7 @@ const tools = {
+@@ -777,7 +852,7 @@ const tools = {
  
                  case 'internaldate': {
                      let value = getString(attribute);
@@ -88,7 +93,7 @@ index a27ce24cd506555d2db959de705512f78b4e54f7..e07be1fb8376a2f239a0c7e8a395e3c2
                      if (date.toString() === 'Invalid Date') {
                          map.internalDate = value;
                      } else {
-@@ -937,7 +1007,7 @@ const tools = {
+@@ -937,7 +1012,7 @@ const tools = {
              envelope = {};
  
          if (entry[0] && entry[0].value) {
@@ -97,7 +102,7 @@ index a27ce24cd506555d2db959de705512f78b4e54f7..e07be1fb8376a2f239a0c7e8a395e3c2
              if (date.toString() === 'Invalid Date') {
                  envelope.date = getStrValue(entry[0]);
              } else {
-@@ -1306,7 +1376,7 @@ const tools = {
+@@ -1306,7 +1381,7 @@ const tools = {
              return null;
          }
          if (typeof value === 'string') {

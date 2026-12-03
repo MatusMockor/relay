@@ -1,8 +1,8 @@
 diff --git a/lib/mail-parser.js b/lib/mail-parser.js
-index a307ac8dffee78b2020d74219b513e72cdef9c04..f9ec80cc9d85d37df7c808fc6a1f4130919ca8fa 100644
+index a307ac8dffee78b2020d74219b513e72cdef9c04..b7f5410d07518fa936e321d1340907bf3a764c64 100644
 --- a/lib/mail-parser.js
 +++ b/lib/mail-parser.js
-@@ -16,6 +16,76 @@ const linkify = require('linkify-it')();
+@@ -16,6 +16,81 @@ const linkify = require('linkify-it')();
  const tlds = require('tlds');
  const encodingJapanese = require('encoding-japanese');
  
@@ -47,11 +47,16 @@ index a307ac8dffee78b2020d74219b513e72cdef9c04..f9ec80cc9d85d37df7c808fc6a1f4130
 +    return RELAY_ZONES[zone.toLowerCase()];
 +}
 +
++function relayStripComments(value) {
++    const stripped = value.replace(/\([^()]*\)/g, ' ');
++    if (stripped === value) {
++        return value;
++    }
++    return relayStripComments(stripped);
++}
++
 +function relayToIsoDate(value) {
-+    const text = value
-+        .replace(/\([^()]*\)/g, ' ')
-+        .replace(/\s+/g, ' ')
-+        .trim();
++    const text = relayStripComments(value).replace(/\s+/g, ' ').trim();
 +    const match = RELAY_IMAP_DATE.exec(text) || RELAY_RFC_DATE.exec(text);
 +    if (!match) {
 +        return null;
@@ -79,7 +84,7 @@ index a307ac8dffee78b2020d74219b513e72cdef9c04..f9ec80cc9d85d37df7c808fc6a1f4130
  linkify
      .tlds(tlds) // Reload with full tlds list
      .tlds('onion', true) // Add unofficial `.onion` domain
-@@ -327,7 +397,7 @@ class MailParser extends Transform {
+@@ -327,7 +402,7 @@ class MailParser extends Transform {
                      });
                      break;
                  case 'date': {
