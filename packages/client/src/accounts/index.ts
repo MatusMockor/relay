@@ -23,7 +23,6 @@ export {
 export { domainOf, guessSettings, presetFor, type PresetHint } from './preset-hints';
 export {
   findPresetByDomain,
-  type GuessedSettings,
   listProviderPresets,
   providerPresets,
   type ProviderPreset,

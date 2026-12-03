@@ -21,7 +21,7 @@ const KIND_PATTERNS: readonly (readonly [RegExp, ConnectionProblemKind])[] = [
     'certificate',
   ],
   [
-    /invalid credentials|authenticationfailed|authentication failed|\b535\b|invalid login|\bEAUTH\b/i,
+    /invalid credentials|authenticationfailed|authentication failed|(?:^|\s)535[ -]|invalid login|\bEAUTH\b/i,
     'login',
   ],
   [
@@ -40,15 +40,15 @@ const kindOf = (error: string): ConnectionProblemKind =>
 
 const unreachableText = (host: string | null): string =>
   host === null
-    ? 'Server je nedostupný. Skontrolujte adresu a port.'
-    : `Server ${host} je nedostupný. Skontrolujte adresu a port.`;
+    ? 'Server je nedostupný. Skontroluj adresu a port.'
+    : `Server ${host} je nedostupný. Skontroluj adresu a port.`;
 
 const textOf = (kind: ConnectionProblemKind, host: string | null): string => {
   if (kind === 'unreachable') {
     return unreachableText(host);
   }
   if (kind === 'login') {
-    return 'Prihlásenie zlyhalo. Skontrolujte e-mail a heslo.';
+    return 'Prihlásenie zlyhalo. Skontroluj e-mail a heslo.';
   }
   if (kind === 'certificate') {
     return 'Certifikát servera nie je dôveryhodný.';

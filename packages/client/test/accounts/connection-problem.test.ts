@@ -23,6 +23,8 @@ describe('connection problems', () => {
     ['Connection timeout', 'unreachable'],
     ['IMAP connect failed: connect ECONNREFUSED 127.0.0.1:3993', 'unreachable'],
     ['IMAP authentication failed', 'login'],
+    ['connect ECONNREFUSED 1.2.3.4:535', 'unreachable'],
+    ['535-5.7.8 Username and Password not accepted', 'login'],
     ['Invalid credentials (Failure)', 'login'],
     ['Command failed: [AUTHENTICATIONFAILED] Authentication failed.', 'login'],
     ['Invalid login: 535 Authentication failed', 'login'],
@@ -49,11 +51,11 @@ describe('connection problems', () => {
       {
         kind: 'unreachable',
         protocol: 'imap',
-        message: 'Server imap.neexistuje.sk je nedostupný. Skontrolujte adresu a port.',
+        message: 'Server imap.neexistuje.sk je nedostupný. Skontroluj adresu a port.',
       },
     ]);
     expect(classifyConnectionTest(failedImap('Invalid credentials'))[0]?.message).toBe(
-      'Prihlásenie zlyhalo. Skontrolujte e-mail a heslo.',
+      'Prihlásenie zlyhalo. Skontroluj e-mail a heslo.',
     );
     expect(classifyConnectionTest(failedImap('self-signed certificate'))[0]?.message).toBe(
       'Certifikát servera nie je dôveryhodný.',
@@ -69,7 +71,7 @@ describe('connection problems', () => {
     expect(
       classifyConnectionTest(failedImap('connect ECONNREFUSED 127.0.0.1:3993'), settings)[0]
         ?.message,
-    ).toBe('Server localhost je nedostupný. Skontrolujte adresu a port.');
+    ).toBe('Server localhost je nedostupný. Skontroluj adresu a port.');
   });
 
   it('prefixes the protocol when both checks fail', () => {
@@ -85,12 +87,12 @@ describe('connection problems', () => {
       {
         kind: 'unreachable',
         protocol: 'imap',
-        message: 'IMAP: Server localhost je nedostupný. Skontrolujte adresu a port.',
+        message: 'IMAP: Server localhost je nedostupný. Skontroluj adresu a port.',
       },
       {
         kind: 'login',
         protocol: 'smtp',
-        message: 'SMTP: Prihlásenie zlyhalo. Skontrolujte e-mail a heslo.',
+        message: 'SMTP: Prihlásenie zlyhalo. Skontroluj e-mail a heslo.',
       },
     ]);
   });
@@ -103,7 +105,7 @@ describe('connection problems', () => {
       {
         kind: 'login',
         protocol: 'imap',
-        message: 'IMAP: Prihlásenie zlyhalo. Skontrolujte e-mail a heslo.',
+        message: 'IMAP: Prihlásenie zlyhalo. Skontroluj e-mail a heslo.',
       },
       {
         kind: 'certificate',
@@ -122,7 +124,7 @@ describe('connection problems', () => {
       {
         kind: 'unreachable',
         protocol: 'smtp',
-        message: 'Server smtp.firma.sk je nedostupný. Skontrolujte adresu a port.',
+        message: 'Server smtp.firma.sk je nedostupný. Skontroluj adresu a port.',
       },
     ]);
   });

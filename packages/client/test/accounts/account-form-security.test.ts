@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   type AccountFormValues,
-  type ConnectionSecurity,
   DEFAULT_SERVER_SECURITY,
   EMPTY_ACCOUNT_FORM,
   guessSettings,
   securityOfSettings,
+  type ServerSecurity,
   validateAccountForm,
 } from '../../src/accounts';
 
@@ -19,11 +19,7 @@ const form = (imapPort: string, smtpPort: string): AccountFormValues => ({
   smtpPort,
 });
 
-const secureFlags = (
-  imapPort: string,
-  smtpPort: string,
-  security?: { imap: ConnectionSecurity; smtp: ConnectionSecurity },
-) => {
+const secureFlags = (imapPort: string, smtpPort: string, security?: ServerSecurity) => {
   const result = validateAccountForm(form(imapPort, smtpPort), security);
   return result.ok
     ? { imap: result.settings.imap.secure, smtp: result.settings.smtp.secure }

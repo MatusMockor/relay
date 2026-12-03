@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
+import { suggestSenderName } from '@relay/client/accounts';
 import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import {
   applyRealtimeEvent,
@@ -23,7 +24,6 @@ import { HttpApi } from '../src/data/remote/HttpApi';
 import { RendererTokenSession } from '../src/data/remote/RendererTokenSession';
 import { createRemoteMailClient } from '../src/data/remote/RemoteMailClient';
 import { MemoryTokenStore } from '../src/data/remote/TokenStore';
-import { suggestSenderName } from '@relay/client/accounts';
 import { useAccountsModel } from '../src/features/mail/use-accounts-model';
 import { type Gate, gate } from './features-support';
 import {
