@@ -1,9 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { migrate as runDrizzleMigrations } from 'drizzle-orm/better-sqlite3/migrator';
-import { backfillHtmlSnippets, type SnippetBuilder } from './backfill-html-snippets';
-import { backfillNormalizedSubjects } from './backfill-normalized-subjects';
-import { repairLabelNameKeys } from './repair-label-name-keys';
+import type { SnippetBuilder } from './backfill-html-snippets';
 import type { NodeSqliteDatabase } from './open-database';
+import { runPostMigrationSteps } from './run-post-migration-steps';
 
 export const SQLITE_MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
@@ -16,9 +15,5 @@ export const migrate = (database: NodeSqliteDatabase, options: MigrateOptions = 
   runDrizzleMigrations(database.db, {
     migrationsFolder: options.migrationsFolder ?? SQLITE_MIGRATIONS_FOLDER,
   });
-  backfillNormalizedSubjects(database);
-  repairLabelNameKeys(database);
-  if (options.snippetBuilder !== undefined) {
-    backfillHtmlSnippets(database, options.snippetBuilder);
-  }
+  runPostMigrationSteps(database, options.snippetBuilder);
 };

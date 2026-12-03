@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./expo": "./src/expo/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
+    "db:bundle": "node scripts/bundle-migrations.ts && prettier --write src/migrations/bundled-migrations.ts",
     "perf:copy-merge": "RELAY_PERF=1 RELAY_PERF_SIZE=500 vitest run copy-merge.perf && RELAY_PERF=1 RELAY_PERF_SIZE=10000 vitest run copy-merge.perf && RELAY_PERF=1 RELAY_PERF_SIZE=100000 vitest run copy-merge.perf"
   },
   "dependencies": {
