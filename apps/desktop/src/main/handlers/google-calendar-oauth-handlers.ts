@@ -1,4 +1,4 @@
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
+import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
 import type { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
 
 export const createGoogleCalendarOAuthHandlers = (

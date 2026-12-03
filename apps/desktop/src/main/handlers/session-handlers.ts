@@ -1,5 +1,5 @@
 import type { ServerSessions } from '../ai/remote/server-sessions';
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
+import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
 
 export const createSessionHandlers = (sessions: ServerSessions): IpcInvokeHandlers => ({
   'session.getAccessToken': ({ serverUrl, rejected }) => {

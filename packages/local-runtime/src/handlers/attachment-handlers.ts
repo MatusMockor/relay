@@ -1,6 +1,7 @@
 import type { EngineServices } from '@relay/engine';
 import type { UserId } from '@relay/shared/domain';
-import type { IpcInvokeHandlers } from '../../ipc/invoke-router';
+import { encodeBase64 } from '../encoding/base64';
+import type { IpcInvokeHandlers } from '../ipc/invoke-router';
 
 export const createAttachmentHandlers = (
   services: Pick<EngineServices, 'attachments'>,
@@ -11,7 +12,7 @@ export const createAttachmentHandlers = (
     return {
       filename: found.filename,
       contentType: found.contentType,
-      contentBase64: Buffer.from(found.content).toString('base64'),
+      contentBase64: encodeBase64(found.content),
     };
   },
 });

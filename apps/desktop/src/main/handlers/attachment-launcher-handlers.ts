@@ -1,5 +1,5 @@
 import type { AttachmentLauncher } from '../files/attachment-launcher';
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
+import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
 
 export const createAttachmentLauncherHandlers = (
   launcher: AttachmentLauncher,

@@ -1,7 +1,7 @@
 import { NotFoundError } from '@relay/engine';
 import { DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { IpcInvokeRouter } from '../../src/main/ipc/invoke-router';
+import { IpcInvokeRouter } from '../../src/ipc/invoke-router';
 
 describe('IpcInvokeRouter', () => {
   const settings: DeviceSettings = DEFAULT_DEVICE_SETTINGS;

@@ -1,6 +1,6 @@
-import type { HistoryProgressList, SyncTrigger } from '@relay/local-runtime';
+import type { HistoryProgressList, SyncTrigger } from '../sync/sync-trigger';
 import type { OfflineStats } from '@relay/shared/domain';
-import type { IpcInvokeHandlers } from '../../ipc/invoke-router';
+import type { IpcInvokeHandlers } from '../ipc/invoke-router';
 
 export interface OfflineStatsSource {
   stats(): Promise<OfflineStats>;

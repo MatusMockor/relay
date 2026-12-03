@@ -39,7 +39,7 @@ export const createGreenMailAccount = async (): Promise<GreenMailAccount> => {
 
 export interface GreenMailAttachment {
   readonly filename: string;
-  readonly content: string;
+  readonly content: string | Buffer;
 }
 
 export interface GreenMailMessage {

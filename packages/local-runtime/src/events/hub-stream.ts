@@ -1,4 +1,4 @@
-import type { EventHub } from '@relay/local-runtime';
+import type { EventHub } from './event-hub';
 
 const DEFAULT_MAX_BUFFERED = 1_000;
 

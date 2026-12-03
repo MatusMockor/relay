@@ -1,5 +1,5 @@
 import type { DeviceSettingsStore } from '@relay/local-runtime';
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
+import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
 
 export const createDeviceSettingsHandlers = (store: DeviceSettingsStore): IpcInvokeHandlers => ({
   'settings.device.get': () => store.get(),
