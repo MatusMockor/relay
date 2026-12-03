@@ -1,6 +1,6 @@
+import type { UrlOpener } from '@relay/local-runtime';
 import type { ThemePreference } from '@relay/shared/domain';
 import { BrowserWindow } from 'electron';
-import type { UrlOpener } from '../platform/url-opener';
 import type { WindowState } from '../native/window-bounds';
 import { routeExternalLinks } from './route-external-links';
 import { titleBarOptions } from './title-bar-options';

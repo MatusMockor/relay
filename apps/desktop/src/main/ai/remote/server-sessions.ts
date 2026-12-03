@@ -1,5 +1,5 @@
 import type { Clock } from '@relay/engine';
-import type { SecretStore } from '../../secure/secret-store';
+import type { SecretStore } from '@relay/local-runtime';
 import { type FetchLike, ServerSession } from './server-session';
 import { canonicalServerUrl } from './server-session-key';
 

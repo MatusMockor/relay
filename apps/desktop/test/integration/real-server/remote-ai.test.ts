@@ -1,12 +1,12 @@
 import '../support/node-abort-globals';
 import { CliDetector, CliLocator, createCliRunnerRegistry } from '@relay/ai';
 import type { MailClient } from '@relay/client';
+import { systemTimers } from '@relay/local-runtime';
 import type { AiEvent, ThreadSummary } from '@relay/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createRemoteAiSupervisor } from '../../../src/main/ai/remote/create-remote-ai-supervisor';
 import type { RemoteAiSupervisor } from '../../../src/main/ai/remote/remote-ai-supervisor';
 import { systemClock } from '../../../src/main/infra/system-clock';
-import { systemTimers } from '../../../src/main/platform/timers';
 import { createGreenMailAccount, type GreenMailAccount } from '../../main/support/greenmail';
 import { createTestLogger } from '../../main/support/memory-log-sink';
 import { installStubClaude, type StubClaude } from '../../main/support/stub-claude';

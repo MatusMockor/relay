@@ -1,6 +1,6 @@
+import { EventHub } from '@relay/local-runtime';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import { describe, expect, it } from 'vitest';
-import { EventHub } from '../../src/main/events/event-hub';
 import { type AccountOverview, totalUnread } from '../../src/main/native/account-overview';
 import { AccountOverviewUpdater } from '../../src/main/native/account-overview-updater';
 import { ManualTime } from './support/manual-time';

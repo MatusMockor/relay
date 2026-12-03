@@ -6,7 +6,7 @@ import {
   DeviceSettingsSchema,
 } from '@relay/shared/domain';
 import { EventHub } from '../events/event-hub';
-import { type JsonDocument, JsonFile } from '../storage/json-file';
+import type { JsonDocument } from './json-document';
 
 const applyPatch = (current: DeviceSettings, patch: DeviceSettingsPatch): DeviceSettings => ({
   savedServers: patch.savedServers ?? current.savedServers,
@@ -21,15 +21,12 @@ const applyPatch = (current: DeviceSettings, patch: DeviceSettingsPatch): Device
 });
 
 export class DeviceSettingsStore {
-  private readonly file: JsonDocument<DeviceSettings>;
   private cached: DeviceSettings | null = null;
   private loading: Promise<DeviceSettings> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
   private readonly changes = new EventHub<DeviceSettings>();
 
-  constructor(source: string | JsonDocument<DeviceSettings>) {
-    this.file = typeof source === 'string' ? new JsonFile(source, DeviceSettingsSchema) : source;
-  }
+  constructor(private readonly file: JsonDocument<DeviceSettings>) {}
 
   get(): Promise<DeviceSettings> {
     if (this.cached !== null) {

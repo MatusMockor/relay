@@ -1,17 +1,21 @@
 import type { Clock, IdGenerator, Logger } from '@relay/engine';
+import {
+  DeviceSettingsStore,
+  EventHub,
+  HubEventPublisher,
+  NamespacedSecretStore,
+  type SecretStore,
+  SecretStoreCredentialVault,
+} from '@relay/local-runtime';
+import { DeviceSettingsSchema } from '@relay/shared/domain';
 import type { RealtimeEvent } from '@relay/shared/realtime';
-import { EventHub } from '../events/event-hub';
-import { HubEventPublisher } from '../events/hub-event-publisher';
 import { RandomIdGenerator } from '../infra/random-id-generator';
 import type { SecretCipher } from '../platform/secret-cipher';
 import { EncryptedFileSecretStore } from '../secure/encrypted-file-secret-store';
-import { NamespacedSecretStore } from '../secure/namespaced-secret-store';
-import type { SecretStore } from '../secure/secret-store';
 import { SecretStoreCalendarFeedSecrets } from '../secure/secret-store-calendar-feed-secrets';
-import { SecretStoreCredentialVault } from '../secure/secret-store-credential-vault';
 import { SecretStoreGoogleCalendarCredentials } from '../secure/secret-store-google-calendar-credentials';
 import { SecretStoreTaskSystemSecrets } from '../secure/secret-store-task-system-secrets';
-import { DeviceSettingsStore } from '../settings/device-settings-store';
+import { JsonFile } from '../storage/json-file';
 import type { LocalPaths } from './local-paths';
 
 export interface MainInfrastructureInput {
@@ -57,6 +61,8 @@ export const createMainInfrastructure = (input: MainInfrastructureInput): MainIn
     taskSystemSecrets: new SecretStoreTaskSystemSecrets(
       new NamespacedSecretStore(secrets, 'task-systems'),
     ),
-    deviceSettings: new DeviceSettingsStore(input.paths.deviceSettings),
+    deviceSettings: new DeviceSettingsStore(
+      new JsonFile(input.paths.deviceSettings, DeviceSettingsSchema),
+    ),
   };
 };

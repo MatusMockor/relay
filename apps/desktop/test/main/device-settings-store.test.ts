@@ -1,12 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { DeviceSettingsStore, type JsonDocument } from '@relay/local-runtime';
 import {
   DEFAULT_DEVICE_SETTINGS,
   type DeviceSettings,
   DeviceSettingsSchema,
 } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DeviceSettingsStore } from '../../src/main/settings/device-settings-store';
-import { type JsonDocument, JsonFile } from '../../src/main/storage/json-file';
+import { JsonFile } from '../../src/main/storage/json-file';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
 class SlowFirstReadDocument implements JsonDocument<DeviceSettings> {
@@ -49,13 +49,15 @@ describe('DeviceSettingsStore', () => {
   });
 
   it('returns defaults when no file exists yet', async () => {
-    const store = new DeviceSettingsStore(dir.file('device-settings.json'));
+    const store = new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    );
     expect(await store.get()).toEqual(DEFAULT_DEVICE_SETTINGS);
   });
 
   it('merges patches, persists them and reloads them in a new instance', async () => {
     const path = dir.file('device-settings.json');
-    const store = new DeviceSettingsStore(path);
+    const store = new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema));
     await store.update({ mode: 'synced', panelWidths: { sidebar: 300 } });
     const updated = await store.update({
       savedServers: [{ name: 'Domov', url: 'https://relay.example.com' }],
@@ -68,7 +70,9 @@ describe('DeviceSettingsStore', () => {
       savedServers: [{ name: 'Domov', url: 'https://relay.example.com' }],
       activeServerUrl: 'https://relay.example.com',
     });
-    expect(await new DeviceSettingsStore(path).get()).toEqual(updated);
+    expect(await new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema)).get()).toEqual(
+      updated,
+    );
     const raw = JSON.parse(await readFile(path, 'utf8')) as { mode: string };
     expect(raw.mode).toBe('synced');
   });
@@ -91,19 +95,25 @@ describe('DeviceSettingsStore', () => {
   });
 
   it('serializes concurrent updates without losing any field', async () => {
-    const store = new DeviceSettingsStore(dir.file('device-settings.json'));
+    const store = new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    );
     await Promise.all([
       store.update({ mode: 'local' }),
       store.update({ panelWidths: { list: 500 } }),
       store.update({ panelWidths: { rightPanel: 400 } }),
     ]);
-    const reloaded = await new DeviceSettingsStore(dir.file('device-settings.json')).get();
+    const reloaded = await new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    ).get();
     expect(reloaded.mode).toBe('local');
     expect(reloaded.panelWidths).toEqual({ sidebar: 232, list: 500, rightPanel: 400 });
   });
 
   it('rejects a patch that produces invalid settings and keeps the previous state', async () => {
-    const store = new DeviceSettingsStore(dir.file('device-settings.json'));
+    const store = new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    );
     await store.update({ mode: 'local' });
     await expect(
       store.update({ activeServerUrl: 'https://relay.example.com/?token=1' }),
@@ -122,7 +132,7 @@ describe('DeviceSettingsStore', () => {
     };
     await writeFile(path, JSON.stringify(legacy));
 
-    expect(await new DeviceSettingsStore(path).get()).toEqual({
+    expect(await new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema)).get()).toEqual({
       ...legacy,
       theme: 'dark',
       offlineWindow: '6m',
@@ -131,11 +141,11 @@ describe('DeviceSettingsStore', () => {
 
   it('persists the chosen theme and keeps it across other updates', async () => {
     const path = dir.file('device-settings.json');
-    const store = new DeviceSettingsStore(path);
+    const store = new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema));
     await store.update({ theme: 'paper' });
     await store.update({ mode: 'local' });
 
-    const reloaded = await new DeviceSettingsStore(path).get();
+    const reloaded = await new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema)).get();
     expect(reloaded.theme).toBe('paper');
     expect(reloaded.mode).toBe('local');
   });
@@ -143,6 +153,8 @@ describe('DeviceSettingsStore', () => {
   it('falls back to defaults when the file is corrupt', async () => {
     const path = dir.file('device-settings.json');
     await writeFile(path, '{ not json');
-    expect(await new DeviceSettingsStore(path).get()).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(await new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema)).get()).toEqual(
+      DEFAULT_DEVICE_SETTINGS,
+    );
   });
 });

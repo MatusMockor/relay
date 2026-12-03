@@ -1,5 +1,4 @@
-import { EventHub } from '../../../src/main/events/event-hub';
-import type { PowerEvents, PowerListener } from '../../../src/main/platform/power-events';
+import { EventHub, type PowerEvents, type PowerListener } from '@relay/local-runtime';
 
 export class TestPowerEvents implements PowerEvents {
   private readonly suspend = new EventHub<null>();

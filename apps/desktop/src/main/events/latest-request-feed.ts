@@ -1,4 +1,4 @@
-import { EventHub } from './event-hub';
+import { EventHub } from '@relay/local-runtime';
 import { streamHub } from './hub-stream';
 
 export class LatestRequestFeed<Request> {

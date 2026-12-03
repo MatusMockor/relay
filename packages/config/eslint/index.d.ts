@@ -1,6 +1,6 @@
 import type { Linter } from 'eslint';
 
-export type BoundaryKind = 'shared' | 'engine' | 'package' | 'app';
+export type BoundaryKind = 'shared' | 'engine' | 'package' | 'portable' | 'app';
 
 export interface RelayConfigOptions {
   tsconfigRootDir: string;
@@ -10,5 +10,6 @@ export interface RelayConfigOptions {
 }
 
 export declare const boundaryKinds: BoundaryKind[];
+export declare function boundaryConfig(kind: BoundaryKind): Linter.Config[];
 export declare const codeStyleRules: Record<string, Linter.RuleEntry>;
 export declare function relayConfig(options: RelayConfigOptions): Linter.Config[];

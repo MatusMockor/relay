@@ -1,8 +1,8 @@
+import { EventHub } from '@relay/local-runtime';
 import { type ThreadId, ThreadIdSchema } from '@relay/shared/domain';
 import type { NotificationRequest, TrayReport } from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { EventHub } from '../../src/main/events/event-hub';
 import { NotificationPause } from '../../src/main/native/notification-pause';
 import { RendererView } from '../../src/main/native/renderer-view';
 import { SessionNotificationRelay } from '../../src/main/native/session-notification-relay';

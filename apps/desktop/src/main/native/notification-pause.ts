@@ -1,6 +1,5 @@
 import type { Clock } from '@relay/engine';
-import { EventHub } from '../events/event-hub';
-import type { TimerHandle, Timers } from '../platform/timers';
+import { EventHub, type TimerHandle, type Timers } from '@relay/local-runtime';
 import { type PauseDuration, pauseEnd } from './pause-end';
 
 export type NotificationPauseState =

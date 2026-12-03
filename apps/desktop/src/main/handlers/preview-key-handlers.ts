@@ -1,5 +1,5 @@
+import type { EventHub } from '@relay/local-runtime';
 import type { PreviewKeyEvent } from '@relay/shared/ipc';
-import type { EventHub } from '../events/event-hub';
 import { streamHub } from '../events/hub-stream';
 import type { IpcStreamHandlers } from '../ipc/stream-router';
 

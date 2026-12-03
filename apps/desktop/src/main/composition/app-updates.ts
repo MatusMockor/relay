@@ -1,6 +1,5 @@
 import type { Clock, Logger } from '@relay/engine';
-import { PeriodicRunner } from '../background/periodic-runner';
-import type { Timers } from '../platform/timers';
+import { PeriodicRunner, type Timers } from '@relay/local-runtime';
 import type { AppUpdater } from '../updates/app-updater';
 import { LazyAppUpdater } from '../updates/lazy-app-updater';
 import type { UpdateAvailability } from '../updates/update-availability';

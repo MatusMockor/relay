@@ -1,6 +1,6 @@
 import type { EngineServices } from '@relay/engine';
 import type { UserId } from '@relay/shared/domain';
-import { assertSynced, type SyncTrigger } from '../handlers/local/sync-handlers';
+import { assertSynced, type SyncTrigger } from '../sync/sync-trigger';
 
 export const createLocalSyncTrigger = (
   services: Pick<EngineServices, 'sync'>,

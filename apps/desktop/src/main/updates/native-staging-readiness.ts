@@ -1,4 +1,4 @@
-import type { TimerHandle, Timers } from '../platform/timers';
+import type { TimerHandle, Timers } from '@relay/local-runtime';
 import type { InstallReadiness, ReadinessWatch } from './install-readiness';
 
 type SignalListener = () => void;

@@ -1,7 +1,7 @@
+import { EventHub } from '@relay/local-runtime';
 import type { PreviewKey, PreviewKeyEvent } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { EventHub } from '../../src/main/events/event-hub';
 import {
   type FocusedFrame,
   type KeyInput,

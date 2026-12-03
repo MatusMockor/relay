@@ -1,6 +1,6 @@
 import type { CalendarFeedSecrets } from '@relay/engine';
+import type { SecretStore } from '@relay/local-runtime';
 import type { CalendarSubscriptionId } from '@relay/shared/domain';
-import type { SecretStore } from './secret-store';
 
 export class SecretStoreCalendarFeedSecrets implements CalendarFeedSecrets {
   constructor(private readonly store: SecretStore) {}

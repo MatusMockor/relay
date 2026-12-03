@@ -1,5 +1,5 @@
 import type { AiRunnerRegistry, Clock, Logger } from '@relay/engine';
-import type { Timers } from '../../platform/timers';
+import type { Timers } from '@relay/local-runtime';
 import { InstalledRunners } from './installed-runners';
 import { RealtimeWakeups } from './realtime-wakeups';
 import { RemoteAiJobRun } from './remote-ai-job-run';

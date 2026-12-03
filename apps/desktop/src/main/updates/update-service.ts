@@ -1,7 +1,6 @@
 import { type Clock, ConflictError, type Logger } from '@relay/engine';
+import { EventHub, type TimerHandle, type Timers } from '@relay/local-runtime';
 import type { UpdateStatus } from '@relay/shared/ipc';
-import { EventHub } from '../events/event-hub';
-import type { TimerHandle, Timers } from '../platform/timers';
 import type { AppUpdater } from './app-updater';
 import type { UpdateAvailability } from './update-availability';
 

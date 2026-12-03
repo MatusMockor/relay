@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import type { MailClient } from '@relay/client';
+import { DeviceSettingsStore, NamespacedSecretStore, type SecretStore } from '@relay/local-runtime';
 import { type AuthSession, type TokenPair, TokenPairSchema } from '@relay/shared/api';
+import { DeviceSettingsSchema } from '@relay/shared/domain';
 import { sessionSecretKey } from '../../../../src/main/ai/remote/server-session-key';
 import { ServerSessions } from '../../../../src/main/ai/remote/server-sessions';
 import { composeIpc } from '../../../../src/main/composition/compose-ipc';
 import { EncryptedFileSecretStore } from '../../../../src/main/secure/encrypted-file-secret-store';
-import { NamespacedSecretStore } from '../../../../src/main/secure/namespaced-secret-store';
-import type { SecretStore } from '../../../../src/main/secure/secret-store';
-import { DeviceSettingsStore } from '../../../../src/main/settings/device-settings-store';
+import { JsonFile } from '../../../../src/main/storage/json-file';
 import { createRelayBridge } from '../../../../src/preload/create-bridge';
 import type { RealtimeStatus } from '../../../../src/renderer/src/data/remote/RealtimeConnection';
 import { createElectronPlatform } from '../../../../src/renderer/src/platform/ElectronPlatform';
@@ -62,7 +62,9 @@ export const startSyncedDesktop = async (serverUrl: string): Promise<SyncedDeskt
     'renderer',
   );
   const sessions = new ServerSessions({ secrets, clock });
-  const deviceSettings = new DeviceSettingsStore(dir.file('device-settings.json'));
+  const deviceSettings = new DeviceSettingsStore(
+    new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+  );
   await deviceSettings.update({ mode: 'synced', activeServerUrl: serverUrl });
   let streams = 0;
   const bridge = createRelayBridge(

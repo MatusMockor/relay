@@ -1,6 +1,6 @@
+import { parseJsonOrNull } from '@relay/local-runtime';
 import { z } from 'zod';
 import { AtomicFile } from '../storage/atomic-file';
-import { parseJsonOrNull } from '../storage/parse-json';
 import type {
   GoogleClientConfig,
   GoogleClientConfigCandidate,

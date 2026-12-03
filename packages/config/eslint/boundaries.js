@@ -3,6 +3,16 @@ const appsRestriction = {
   message: 'Packages must never import from apps.',
 };
 
+const portableRestrictions = [
+  { regex: '^node:', message: 'Portable packages must not import Node built-ins.' },
+  { regex: '^electron', message: 'Portable packages must not import Electron.' },
+  { regex: '^better-sqlite3', message: 'Portable packages must not import better-sqlite3.' },
+  {
+    regex: '^@relay/(ai|mcp-mail|task-systems|calendar)(/|$)',
+    message: 'Portable packages must not import Node-only workspace packages.',
+  },
+];
+
 const boundaryRules = {
   shared: [
     {
@@ -17,6 +27,7 @@ const boundaryRules = {
     },
   ],
   package: [appsRestriction],
+  portable: [appsRestriction, ...portableRestrictions],
   app: [],
 };
 

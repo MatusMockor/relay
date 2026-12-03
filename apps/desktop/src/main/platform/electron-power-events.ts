@@ -1,5 +1,5 @@
+import type { PowerEvents, PowerListener } from '@relay/local-runtime';
 import { powerMonitor } from 'electron';
-import type { PowerEvents, PowerListener } from './power-events';
 
 export class ElectronPowerEvents implements PowerEvents {
   onSuspend(listener: PowerListener): () => void {

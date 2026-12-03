@@ -1,8 +1,8 @@
+import type { SecretStore } from '@relay/local-runtime';
 import { z } from 'zod';
 import type { SecretCipher } from '../platform/secret-cipher';
 import { AtomicFile } from '../storage/atomic-file';
 import { resolveWithin } from './resolve-within';
-import type { SecretStore } from './secret-store';
 import { SecureStorageUnavailableError } from './secure-storage-unavailable-error';
 
 const SecretFileSchema = z.object({

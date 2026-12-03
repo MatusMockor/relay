@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AccountSyncScheduler,
   type SyncableAccount,
-} from '../../src/main/background/account-sync-scheduler';
+} from '../src/background/account-sync-scheduler';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
 

@@ -1,3 +1,4 @@
+import { NamespacedSecretStore } from '@relay/local-runtime';
 import {
   TaskSystemConnectionIdSchema,
   type TaskSystemCredentials,
@@ -6,7 +7,6 @@ import {
 import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
-import { NamespacedSecretStore } from '../../src/main/secure/namespaced-secret-store';
 import { SecretStoreTaskSystemSecrets } from '../../src/main/secure/secret-store-task-system-secrets';
 import { AesTestCipher } from './support/aes-test-cipher';
 import { createTempDir, type TempDir } from './support/temp-dir';

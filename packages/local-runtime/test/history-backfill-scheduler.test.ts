@@ -2,8 +2,8 @@ import type { HistorySliceReport } from '@relay/engine';
 import { ProviderError } from '@relay/engine';
 import { type AccountId, AccountIdSchema, MailboxIdSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { HistoryBackfillScheduler } from '../../src/main/background/history-backfill-scheduler';
-import type { HistoryLoopState } from '../../src/main/background/history/history-cadence';
+import { HistoryBackfillScheduler } from '../src/background/history-backfill-scheduler';
+import type { HistoryLoopState } from '../src/background/history/history-cadence';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
 

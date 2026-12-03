@@ -1,6 +1,6 @@
+import type { UrlOpener } from '@relay/local-runtime';
 import { buildGoogleAuthUrl, createOAuthState, createPkcePair } from '@relay/mail-core';
 import type { OAuthGrant } from '@relay/shared/api';
-import type { UrlOpener } from '../platform/url-opener';
 import type { GoogleClientConfig, GoogleClientConfigSource } from './google-client-config-source';
 import { startLoopbackReceiver } from './loopback-receiver';
 

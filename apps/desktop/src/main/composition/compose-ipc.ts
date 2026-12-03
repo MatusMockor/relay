@@ -1,4 +1,11 @@
 import { type EngineServices, isEngineError, type Logger } from '@relay/engine';
+import type {
+  DeviceSettingsStore,
+  EventHub,
+  HistoryProgressList,
+  SecretStore,
+  SyncTrigger,
+} from '@relay/local-runtime';
 import type { UserId } from '@relay/shared/domain';
 import type {
   IpcInvokeChannel,
@@ -7,7 +14,6 @@ import type {
   TrackpadScrollEvent,
 } from '@relay/shared/ipc';
 import type { RealtimeEvent } from '@relay/shared/realtime';
-import type { EventHub } from '../events/event-hub';
 import {
   type AiHandlerDeps,
   createAiInvokeHandlers,
@@ -31,11 +37,7 @@ import { createEventStreamHandlers } from '../handlers/local/event-stream-handle
 import { createLabelHandlers } from '../handlers/local/label-handlers';
 import { createSettingsHandlers } from '../handlers/local/settings-handlers';
 import { createAutomationHistoryHandlers } from '../handlers/local/automation-history-handlers';
-import {
-  createSyncHandlers,
-  type HistoryProgressList,
-  type SyncTrigger,
-} from '../handlers/local/sync-handlers';
+import { createSyncHandlers } from '../handlers/local/sync-handlers';
 import { createTaskHandlers } from '../handlers/local/task-handlers';
 import { createTaskSystemHandlers } from '../handlers/local/task-system-handlers';
 import { createMessageHandlers } from '../handlers/local/message-handlers';
@@ -72,8 +74,6 @@ import type { RendererView } from '../native/renderer-view';
 import type { ThreadOpenRequests } from '../native/thread-open-requests';
 import type { GoogleOAuthCoordinator } from '../oauth/google-oauth-coordinator';
 import type { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
-import type { SecretStore } from '../secure/secret-store';
-import type { DeviceSettingsStore } from '../settings/device-settings-store';
 import type { UpdateService } from '../updates/update-service';
 import type { FullScreenState } from '../window/full-screen-state';
 

@@ -1,9 +1,9 @@
 import type { EvictionReport } from '@relay/engine';
 import type { DeviceSettings } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { OfflineWindowReactor } from '../../src/main/background/offline-window-reactor';
-import { DeviceSettingsStore } from '../../src/main/settings/device-settings-store';
-import type { JsonDocument } from '../../src/main/storage/json-file';
+import { OfflineWindowReactor } from '../src/background/offline-window-reactor';
+import { DeviceSettingsStore } from '../src/settings/device-settings-store';
+import type { JsonDocument } from '../src/settings/json-document';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
 

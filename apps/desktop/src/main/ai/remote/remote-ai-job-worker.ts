@@ -1,8 +1,7 @@
 import type { Logger } from '@relay/engine';
+import { PeriodicRunner, type Timers } from '@relay/local-runtime';
 import { api } from '@relay/shared/api';
 import type { AiRunnerKind } from '@relay/shared/domain';
-import { PeriodicRunner } from '../../background/periodic-runner';
-import type { Timers } from '../../platform/timers';
 import type { InstalledRunners } from './installed-runners';
 import type { RemoteAiJobRun } from './remote-ai-job-run';
 import type { RemoteAiStatusListener, RemoteAiWorkerStatus } from './remote-ai-worker-status';

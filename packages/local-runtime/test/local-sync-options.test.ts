@@ -1,6 +1,6 @@
 import { DEFAULT_HISTORY_OPTIONS, DEFAULT_SYNC_OPTIONS } from '@relay/engine';
 import { describe, expect, it } from 'vitest';
-import { localSyncOptions } from '../../src/main/composition/local-sync-options';
+import { localSyncOptions } from '../src/composition/local-sync-options';
 
 describe('local sync options', () => {
   it('uses a 14-day initial window because history backfill imports the older mail', () => {

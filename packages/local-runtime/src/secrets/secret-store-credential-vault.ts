@@ -4,7 +4,7 @@ import {
   AccountCredentialsSchema,
   type AccountId,
 } from '@relay/shared/domain';
-import { parseJsonOrNull } from '../storage/parse-json';
+import { parseJsonOrNull } from '../json/parse-json';
 import type { SecretStore } from './secret-store';
 
 const parse = (raw: string): AccountCredentials | null => {

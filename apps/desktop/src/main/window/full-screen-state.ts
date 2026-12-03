@@ -1,5 +1,5 @@
+import { EventHub } from '@relay/local-runtime';
 import type { FullScreenStatus } from '@relay/shared/ipc';
-import { EventHub } from '../events/event-hub';
 
 export interface FullScreenWindow {
   isFullScreen(): boolean;

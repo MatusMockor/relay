@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { UrlOpener } from '../../../src/main/platform/url-opener';
+import type { UrlOpener } from '@relay/local-runtime';
 
 export interface StubGoogle {
   readonly tokenEndpoint: string;

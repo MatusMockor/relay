@@ -5,12 +5,25 @@ import {
   type Logger,
   type TaskSystemAdapterRegistry,
 } from '@relay/engine';
+import {
+  AiLocationGate,
+  createLocalBackground,
+  createLocalDueJobs,
+  createLocalSyncTrigger,
+  type HistoryCadence,
+  HistoryProgressSource,
+  type LocalBackground,
+  type PowerEvents,
+  relayHistoryState,
+  type SyncTrigger,
+  type Timers,
+  type UrlOpener,
+} from '@relay/local-runtime';
 import { createTaskSystemRegistry } from '@relay/task-systems';
 import { createCliRunnerRegistry } from '@relay/ai';
 import { engineMailToolBackend } from '@relay/mcp-mail';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import type { UserSettings } from '@relay/shared/domain';
-import { AiLocationGate } from '../ai/ai-location-gate';
 import { DeferredMailToolBackend } from '../ai/deferred-mail-tool-backend';
 import { deviceTimeZone } from '../ai/device-time-zone';
 import { EngineLocalAiRuns } from '../ai/engine-local-ai-runs';
@@ -22,21 +35,13 @@ import {
   type MailToolsEndpoint,
   type McpEntryCommand,
 } from '../ai/local-mail-tools-server';
-import type { HistoryCadence } from '../background/history/history-cadence';
-import { HistoryProgressSource } from '../background/history/history-progress-source';
-import { relayHistoryState } from '../background/history/history-state-relay';
-import { createLocalBackground, type LocalBackground } from '../background/local-background';
 import { createGoogleClientConfigSource } from '../oauth/create-google-client-config-source';
 import { GoogleLoopbackFlow } from '../oauth/google-loopback-flow';
 import { GoogleOAuthCoordinator } from '../oauth/google-oauth-coordinator';
 import { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
 import { SingleFlightOAuth } from '../oauth/single-flight-oauth';
 import type { GoogleClientValues } from '../oauth/provided-google-client-config';
-import type { PowerEvents } from '../platform/power-events';
 import type { SecretCipher } from '../platform/secret-cipher';
-import type { Timers } from '../platform/timers';
-import type { UrlOpener } from '../platform/url-opener';
-import type { SyncTrigger } from '../handlers/local/sync-handlers';
 import type { MainProcessContext } from './compose-ipc';
 import { createLocalEngine, type LocalEngine } from './local-engine';
 import type { LocalPaths } from './local-paths';
@@ -46,8 +51,6 @@ import { EngineGoogleCalendarConnector } from './google-calendar-connector';
 import { createGoogleCalendarAdapters } from './google-calendar-adapters';
 import { calendarFetchEnv } from './calendar-fetch-env';
 import { googleCalendarEnv } from './google-calendar-env';
-import { createLocalDueJobs } from './local-due-jobs';
-import { createLocalSyncTrigger } from './local-sync-trigger';
 
 export interface LocalRuntimeInput {
   readonly paths: LocalPaths;

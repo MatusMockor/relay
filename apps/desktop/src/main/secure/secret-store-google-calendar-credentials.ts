@@ -1,4 +1,5 @@
 import type { GoogleCalendarCredentials } from '@relay/engine';
+import { parseJsonOrNull, type SecretStore } from '@relay/local-runtime';
 import type { KeyedCredentialStore } from '@relay/mail-core';
 import {
   type AccountCredentials,
@@ -6,8 +7,6 @@ import {
   type CalendarConnectionId,
   type OAuthCredentials,
 } from '@relay/shared/domain';
-import { parseJsonOrNull } from '../storage/parse-json';
-import type { SecretStore } from './secret-store';
 
 const parse = (raw: string): AccountCredentials | null => {
   const parsed = AccountCredentialsSchema.safeParse(parseJsonOrNull(raw));

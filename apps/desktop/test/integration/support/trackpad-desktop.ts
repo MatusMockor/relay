@@ -1,7 +1,7 @@
+import { EventHub } from '@relay/local-runtime';
 import type { TrackpadScrollEvent } from '@relay/shared/ipc';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { composeIpc } from '../../../src/main/composition/compose-ipc';
-import { EventHub } from '../../../src/main/events/event-hub';
 import {
   type InputEventSource,
   trackTrackpadScroll,

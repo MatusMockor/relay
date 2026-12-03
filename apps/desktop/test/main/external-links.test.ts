@@ -1,5 +1,5 @@
+import type { UrlOpener } from '@relay/local-runtime';
 import { describe, expect, it } from 'vitest';
-import type { UrlOpener } from '../../src/main/platform/url-opener';
 import {
   type FrameNavigation,
   type LinkRoutingContents,

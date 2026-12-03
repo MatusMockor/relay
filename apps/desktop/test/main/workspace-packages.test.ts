@@ -30,6 +30,7 @@ describe('workspace packages bundled into the main process', () => {
     ];
 
     expect(bundled).toContain('@relay/calendar');
+    expect(bundled).toContain('@relay/local-runtime');
     expect(imported.filter((name) => !bundled.includes(name))).toEqual([]);
   });
 });

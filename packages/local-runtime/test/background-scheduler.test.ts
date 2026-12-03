@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AccountSyncScheduler,
   type SyncableAccount,
-} from '../../src/main/background/account-sync-scheduler';
-import { DueWorkTicker } from '../../src/main/background/due-work-ticker';
-import { PowerAwareLifecycle } from '../../src/main/background/power-aware-lifecycle';
+} from '../src/background/account-sync-scheduler';
+import { DueWorkTicker } from '../src/background/due-work-ticker';
+import { PowerAwareLifecycle } from '../src/background/power-aware-lifecycle';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
 import { TestPowerEvents } from './support/test-power-events';

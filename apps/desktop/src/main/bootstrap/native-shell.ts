@@ -1,6 +1,6 @@
 import type { Logger } from '@relay/engine';
+import { type EventHub, systemTimers } from '@relay/local-runtime';
 import type { NotificationRequest } from '@relay/shared/ipc';
-import type { EventHub } from '../events/event-hub';
 import { app } from 'electron';
 import type { LocalRuntime } from '../composition/local-runtime';
 import { aboutPanelOptions } from '../native/about-panel';
@@ -17,7 +17,6 @@ import { SystemNotificationPresenter } from '../native/system-notification-prese
 import type { ThreadOpenRequests } from '../native/thread-open-requests';
 import { createUpdateCheckCommand, type UpdateChecker } from '../native/update-check-command';
 import { createWindowCommand } from '../native/window-command';
-import { systemTimers } from '../platform/timers';
 import type { MainWindowController } from './main-window-controller';
 import { startTrayShell } from './tray-shell';
 

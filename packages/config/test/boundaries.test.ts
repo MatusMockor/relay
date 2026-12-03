@@ -48,6 +48,25 @@ describe('import boundaries', () => {
     expect(await lint(config, "import { x } from '@relay/engine';\n", 'src/x.ts')).toEqual([]);
   });
 
+  it('forbids portable packages from importing Node, Electron and Node-only packages', async () => {
+    const config = boundaryConfig('portable');
+    const forbidden = [
+      "import { readFile } from 'node:fs';\n",
+      "import { app } from 'electron';\n",
+      "import Database from 'better-sqlite3';\n",
+      "import { x } from '@relay/ai';\n",
+      "import { x } from '@relay/mcp-mail/server';\n",
+      "import { x } from '@relay/task-systems';\n",
+      "import { x } from '@relay/calendar';\n",
+      "import { x } from '@relay/desktop';\n",
+    ];
+    for (const code of forbidden) {
+      expect(await lint(config, code, 'src/x.ts')).toHaveLength(1);
+    }
+    const allowed = "import { x } from '@relay/engine';\nimport { y } from '@relay/mail-core';\n";
+    expect(await lint(config, allowed, 'src/x.ts')).toEqual([]);
+  });
+
   it('does not restrict test files', async () => {
     const config = boundaryConfig('shared');
     expect(await lint(config, "import { it } from 'vitest';\n", 'src/x.test.ts')).toEqual([]);

@@ -41,6 +41,9 @@ importers:
       '@relay/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@relay/local-runtime':
+        specifier: workspace:*
+        version: link:../../packages/local-runtime
       '@relay/mail-core':
         specifier: workspace:*
         version: link:../../packages/mail-core
@@ -495,6 +498,37 @@ importers:
       '@relay/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      '@relay/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(jsdom@26.1.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/local-runtime:
+    dependencies:
+      '@relay/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@relay/mail-core':
+        specifier: workspace:*
+        version: link:../mail-core
+      '@relay/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 4.1.13
+        version: 4.1.13
     devDependencies:
       '@relay/config':
         specifier: workspace:*

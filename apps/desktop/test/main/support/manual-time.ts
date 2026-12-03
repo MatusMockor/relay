@@ -1,5 +1,5 @@
 import type { Clock } from '@relay/engine';
-import type { TimerHandle, Timers } from '../../../src/main/platform/timers';
+import type { TimerHandle, Timers } from '@relay/local-runtime';
 
 interface PendingTimer {
   readonly id: number;

@@ -1,18 +1,21 @@
 import { access } from 'node:fs/promises';
 import { CliDetector, CliLocator, createCliRunnerRegistry } from '@relay/ai';
 import type { AiRunnerRegistry } from '@relay/engine';
-import { type AiJob, AiJobSchema } from '@relay/shared/domain';
+import {
+  DeviceSettingsStore,
+  NamespacedSecretStore,
+  type SecretStore,
+  systemTimers,
+} from '@relay/local-runtime';
+import { type AiJob, AiJobSchema, DeviceSettingsSchema } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRemoteAiSupervisor } from '../../src/main/ai/remote/create-remote-ai-supervisor';
 import type { RemoteAiSupervisor } from '../../src/main/ai/remote/remote-ai-supervisor';
 import { sessionSecretKey } from '../../src/main/ai/remote/server-session-key';
 import { ServerSessions } from '../../src/main/ai/remote/server-sessions';
 import { systemClock } from '../../src/main/infra/system-clock';
-import { systemTimers } from '../../src/main/platform/timers';
 import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
-import { NamespacedSecretStore } from '../../src/main/secure/namespaced-secret-store';
-import type { SecretStore } from '../../src/main/secure/secret-store';
-import { DeviceSettingsStore } from '../../src/main/settings/device-settings-store';
+import { JsonFile } from '../../src/main/storage/json-file';
 import { serverDetail, serverThread } from '../../src/renderer/test/support/thread-fixtures';
 import { AesTestCipher } from './support/aes-test-cipher';
 import { createTestLogger } from './support/memory-log-sink';
@@ -60,7 +63,9 @@ describe('remote AI worker in synced mode', () => {
       new EncryptedFileSecretStore(dir.file('secrets.bin'), new AesTestCipher()),
       'renderer',
     );
-    settings = new DeviceSettingsStore(dir.file('device-settings.json'));
+    settings = new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    );
     await settings.update({ mode: 'synced', activeServerUrl: server.url });
     await secrets.set(sessionSecretKey(server.url), JSON.stringify(server.tokens));
     supervisor = null;

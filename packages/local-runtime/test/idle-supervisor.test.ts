@@ -1,7 +1,7 @@
 import { type AccountId, AccountIdSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { IdleSupervisor } from '../../src/main/background/idle-supervisor';
-import type { MailboxWatcher, StopWatching } from '../../src/main/background/mailbox-watcher';
+import { IdleSupervisor } from '../src/background/idle-supervisor';
+import type { MailboxWatcher, StopWatching } from '../src/background/mailbox-watcher';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
 

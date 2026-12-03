@@ -1,7 +1,7 @@
 import type { Clock } from '@relay/engine';
+import type { SecretStore } from '@relay/local-runtime';
 import { type TokenPair, TokenPairSchema } from '@relay/shared/api';
 import type { SessionAccess } from '@relay/shared/ipc';
-import type { SecretStore } from '../../secure/secret-store';
 import { type RefreshOutcome, TokenRefreshRequest } from './token-refresh-request';
 import { sessionSecretKey } from './server-session-key';
 

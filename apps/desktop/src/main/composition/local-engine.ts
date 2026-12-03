@@ -8,6 +8,7 @@ import {
   type Repositories,
   type TaskSystemAdapterRegistry,
 } from '@relay/engine';
+import { DeviceOfflineWindow, localSyncOptions } from '@relay/local-runtime';
 import {
   createSqliteAttachmentReferences,
   createSqliteHistoryBackfills,
@@ -29,12 +30,10 @@ import {
   MailparserAttachmentExtractor,
 } from '@relay/mail-core';
 import type { GoogleClientConfigSource } from '../oauth/google-client-config-source';
-import { DeviceOfflineWindow } from '../settings/device-offline-window';
 import { FileAttachmentBlobCatalog } from '../storage/file-attachment-blob-catalog';
 import { FileAttachmentStore } from '../storage/file-attachment-store';
 import { createCalendarAdapters } from './calendar-adapters';
 import { createMailAdapters, type MailAdapters } from './mail-adapters';
-import { localSyncOptions } from './local-sync-options';
 import type { MainInfrastructure } from './main-infrastructure';
 
 export interface LocalEngineInput {
