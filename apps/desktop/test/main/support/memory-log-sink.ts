@@ -1,6 +1,4 @@
-import { StructuredLogger } from '../../../src/main/infra/structured-logger';
-import type { LogRecord, LogSink } from '../../../src/main/infra/log-sink';
-import { systemClock } from '../../../src/main/infra/system-clock';
+import { type LogRecord, type LogSink, StructuredLogger, systemClock } from '@relay/local-runtime';
 
 export class MemoryLogSink implements LogSink {
   readonly records: LogRecord[] = [];

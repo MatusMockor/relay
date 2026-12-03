@@ -1,6 +1,6 @@
 import { DefaultAiRunnerRegistry } from '@relay/ai';
 import type { AiRunnerRegistry, HistoryOptions, TaskSystemAdapterRegistry } from '@relay/engine';
-import { type HistoryCadence, systemTimers, type Timers } from '@relay/local-runtime';
+import { type HistoryCadence, systemClock, systemTimers, type Timers } from '@relay/local-runtime';
 import { SQLITE_MIGRATIONS_FOLDER } from '@relay/store-sqlite';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import type { RelayBridge } from '@relay/shared/ipc';
@@ -8,7 +8,6 @@ import { composeIpc } from '../../../src/main/composition/compose-ipc';
 import type { IpcRouters } from '../../../src/main/ipc/register-ipc';
 import { resolveLocalPaths } from '../../../src/main/composition/local-paths';
 import { createLocalRuntime, type LocalRuntime } from '../../../src/main/composition/local-runtime';
-import { systemClock } from '../../../src/main/infra/system-clock';
 import type { MenuCommandRequests } from '../../../src/main/native/menu-command-requests';
 import { createRelayBridge } from '../../../src/preload/create-bridge';
 import { AesTestCipher } from './aes-test-cipher';

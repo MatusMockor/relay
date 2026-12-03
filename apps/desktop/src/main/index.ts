@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { EventHub, ModeAwareBackground, systemTimers } from '@relay/local-runtime';
+import { EventHub, ModeAwareBackground, systemClock, systemTimers } from '@relay/local-runtime';
 import type { NotificationRequest, PreviewKeyEvent, TrackpadScrollEvent } from '@relay/shared/ipc';
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import appIcon from '../../resources/icon.png?asset';
@@ -20,7 +20,6 @@ import { bakedGoogleClient } from './oauth/baked-google-client';
 import { AttachmentPicker } from './files/attachment-picker';
 import { ElectronFileDialog } from './files/electron-file-dialog';
 import { PickedFileReader } from './files/picked-file-reader';
-import { systemClock } from './infra/system-clock';
 import { registerIpc } from './ipc/register-ipc';
 import { createTrustedSenderPredicate } from './ipc/trusted-sender';
 import { electronContextMenuFactory } from './native/context-menu';

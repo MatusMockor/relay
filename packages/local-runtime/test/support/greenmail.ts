@@ -37,9 +37,22 @@ export const createGreenMailAccount = async (): Promise<GreenMailAccount> => {
   };
 };
 
+export interface GreenMailAttachment {
+  readonly filename: string;
+  readonly content: string;
+}
+
+export interface GreenMailMessage {
+  readonly from: string;
+  readonly subject: string;
+  readonly text: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly attachments?: readonly GreenMailAttachment[];
+}
+
 export const deliverMail = async (
   account: GreenMailAccount,
-  mail: { readonly from: string; readonly subject: string; readonly text: string },
+  mail: GreenMailMessage,
 ): Promise<void> => {
   const transport = createTransport({
     host: account.host,
@@ -47,6 +60,11 @@ export const deliverMail = async (
     secure: false,
     auth: { user: account.email, pass: account.password },
   });
-  await transport.sendMail({ ...mail, to: account.email });
+  await transport.sendMail({
+    ...mail,
+    headers: { ...mail.headers },
+    attachments: [...(mail.attachments ?? [])],
+    to: account.email,
+  });
   transport.close();
 };

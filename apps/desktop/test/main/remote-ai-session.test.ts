@@ -1,4 +1,4 @@
-import { NamespacedSecretStore, type SecretStore } from '@relay/local-runtime';
+import { NamespacedSecretStore, type SecretStore, systemClock } from '@relay/local-runtime';
 import type { TokenPair } from '@relay/shared/api';
 import type { SessionAccess } from '@relay/shared/ipc';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +6,6 @@ import type { FetchLike } from '../../src/main/ai/remote/server-session';
 import { sessionSecretKey } from '../../src/main/ai/remote/server-session-key';
 import { ServerSessions } from '../../src/main/ai/remote/server-sessions';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { systemClock } from '../../src/main/infra/system-clock';
 import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
 import { AesTestCipher } from './support/aes-test-cipher';
 import { startStubRelayServer, type StubRelayServer } from './support/stub-relay-server';

@@ -26,7 +26,10 @@ export class DeviceSettingsStore {
   private pending: Promise<unknown> = Promise.resolve();
   private readonly changes = new EventHub<DeviceSettings>();
 
-  constructor(private readonly file: JsonDocument<DeviceSettings>) {}
+  constructor(
+    private readonly file: JsonDocument<DeviceSettings>,
+    private readonly defaults: DeviceSettings = DEFAULT_DEVICE_SETTINGS,
+  ) {}
 
   get(): Promise<DeviceSettings> {
     if (this.cached !== null) {
@@ -49,7 +52,7 @@ export class DeviceSettingsStore {
   }
 
   private async load(): Promise<DeviceSettings> {
-    const loaded = (await this.file.read()) ?? DEFAULT_DEVICE_SETTINGS;
+    const loaded = (await this.file.read()) ?? this.defaults;
     this.cached ??= loaded;
     return this.cached;
   }

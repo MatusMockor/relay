@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { IdGenerator } from '@relay/engine';
 import type { EntityIdMap, EntityKind } from '@relay/shared/domain';
 
@@ -29,6 +28,7 @@ const PREFIXES: Readonly<Record<EntityKind, string>> = {
 
 export class RandomIdGenerator implements IdGenerator {
   generate<Kind extends EntityKind>(kind: Kind): EntityIdMap[Kind] {
-    return `${PREFIXES[kind]}_${randomUUID().replaceAll('-', '')}` as EntityIdMap[Kind];
+    const uuid = globalThis.crypto.randomUUID().replaceAll('-', '');
+    return `${PREFIXES[kind]}_${uuid}` as EntityIdMap[Kind];
   }
 }

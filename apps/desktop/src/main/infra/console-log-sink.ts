@@ -1,4 +1,4 @@
-import type { LogRecord, LogSink } from './log-sink';
+import type { LogRecord, LogSink } from '@relay/local-runtime';
 
 export const consoleLogSink: LogSink = {
   write: (record: LogRecord) => {

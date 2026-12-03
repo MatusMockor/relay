@@ -8,7 +8,7 @@ import { AttachmentTempFiles } from '../../src/main/files/attachment-temp-files'
 import { execFileRunner } from '../../src/main/files/exec-file-runner';
 import type { FileViewer } from '../../src/main/files/file-viewer';
 import { XattrFileQuarantine } from '../../src/main/files/xattr-file-quarantine';
-import { systemClock } from '../../src/main/infra/system-clock';
+import { systemClock } from '@relay/local-runtime';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { createElectronPlatform } from '../../src/renderer/src/platform/ElectronPlatform';
 import { InMemoryIpc } from '../main/in-memory-ipc';

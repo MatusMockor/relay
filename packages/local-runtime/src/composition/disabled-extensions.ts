@@ -5,6 +5,7 @@ import type {
   CalendarFeedSecrets,
 } from '@relay/engine';
 import type { AiRunnerInfo } from '@relay/shared/domain';
+import type { LocalEngineExtensions } from './local-core-input';
 
 const noFeedSecrets: CalendarFeedSecrets = {
   get: () => Promise.resolve(null),
@@ -27,3 +28,9 @@ export const disabledCalendar: CalendarAdapters = {
   },
   feedSecrets: noFeedSecrets,
 };
+
+export const disabledExtensions = (): LocalEngineExtensions => ({
+  aiRunnerRegistry: noAiRunners,
+  calendar: disabledCalendar,
+  mailTools: null,
+});

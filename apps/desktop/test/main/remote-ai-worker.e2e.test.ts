@@ -5,6 +5,7 @@ import {
   DeviceSettingsStore,
   NamespacedSecretStore,
   type SecretStore,
+  systemClock,
   systemTimers,
 } from '@relay/local-runtime';
 import { type AiJob, AiJobSchema, DeviceSettingsSchema } from '@relay/shared/domain';
@@ -13,7 +14,6 @@ import { createRemoteAiSupervisor } from '../../src/main/ai/remote/create-remote
 import type { RemoteAiSupervisor } from '../../src/main/ai/remote/remote-ai-supervisor';
 import { sessionSecretKey } from '../../src/main/ai/remote/server-session-key';
 import { ServerSessions } from '../../src/main/ai/remote/server-sessions';
-import { systemClock } from '../../src/main/infra/system-clock';
 import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
 import { JsonFile } from '../../src/main/storage/json-file';
 import { serverDetail, serverThread } from '../../src/renderer/test/support/thread-fixtures';
