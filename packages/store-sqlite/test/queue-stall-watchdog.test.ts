@@ -100,6 +100,58 @@ describe('SerialQueue stall watchdog', () => {
     await expect(waiter).resolves.toBe('done');
   });
 
+  it('re-arms for the next unit of work after an earlier one finishes in time', async () => {
+    const { queue, stalls } = watchedQueue();
+    const releaseFirst = createDeferred();
+    const releaseSecond = createDeferred();
+    const first = queue.enqueue(() => releaseFirst.promise, 'unit-of-work');
+    const second = queue.enqueue(() => releaseSecond.promise, 'unit-of-work');
+    const operation = queue.enqueue(() => 'done');
+    await flushMicrotasks();
+
+    vi.advanceTimersByTime(10);
+    releaseFirst.resolve();
+    await first;
+    await flushMicrotasks();
+    vi.advanceTimersByTime(STALL_AFTER_MS - 1);
+    expect(stalls).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    expect(stalls).toHaveLength(1);
+    expect(stalls[0]).toMatchObject({
+      heldMs: STALL_AFTER_MS,
+      waiting: 1,
+      waiterKind: 'operation',
+    });
+    expect(stalls[0]?.waiterStack).toContain('queue-stall-watchdog.test');
+    releaseSecond.resolve();
+    await second;
+    await expect(operation).resolves.toBe('done');
+  });
+
+  it('drops a failing stall callback and keeps the queue working', async () => {
+    let calls = 0;
+    const queue = new SerialQueue({
+      onStall: () => {
+        calls += 1;
+        JSON.parse('');
+      },
+      stallAfterMs: STALL_AFTER_MS,
+    });
+    const release = createDeferred();
+    const unit = queue.enqueue(() => release.promise, 'unit-of-work');
+    const operation = queue.enqueue(() => 'done');
+    await flushMicrotasks();
+
+    expect(() => vi.advanceTimersByTime(STALL_AFTER_MS)).not.toThrow();
+
+    expect(calls).toBe(1);
+    release.resolve();
+    await unit;
+    await expect(operation).resolves.toBe('done');
+    await expect(queue.enqueue(() => 'after')).resolves.toBe('after');
+  });
+
   it('reports the global repository deadlock pattern', async () => {
     const stalls: QueueStall[] = [];
     const database = openExpoDatabase(nodeExpoSqlite(':memory:'), {
@@ -125,6 +177,7 @@ describe('SerialQueue stall watchdog', () => {
 
     expect(stalls).toHaveLength(1);
     expect(stalls[0]?.waiterKind).toBe('operation');
+    expect(stalls[0]?.waiterStack).toContain('queue-stall-watchdog.test');
     release.resolve();
     await unit;
     await globalWrite;

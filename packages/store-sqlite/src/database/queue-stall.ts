@@ -22,26 +22,20 @@ interface QueuedWork {
 
 export class QueueStallWatchdog {
   private readonly works: QueuedWork[] = [];
-  private queuedUnits = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private watched: QueuedWork | undefined;
 
   constructor(private readonly options: QueueStallOptions) {}
 
   enqueued(kind: QueueWorkKind): void {
-    const stack = this.queuedUnits > 0 ? new Error().stack : undefined;
+    const behindUnit = this.works.at(-1)?.kind === 'unit-of-work';
+    const stack = behindUnit ? new Error().stack : undefined;
     this.works.push({ kind, stack, startedAt: Date.now() });
-    if (kind === 'unit-of-work') {
-      this.queuedUnits += 1;
-    }
     this.watchRunning();
   }
 
   settled(): void {
-    const finished = this.works.shift();
-    if (finished?.kind === 'unit-of-work') {
-      this.queuedUnits -= 1;
-    }
+    this.works.shift();
     this.stopWatching();
     const next = this.works[0];
     if (next === undefined) {
@@ -68,12 +62,17 @@ export class QueueStallWatchdog {
     if (this.works[0] !== unit || waiter === undefined) {
       return;
     }
-    this.options.onStall({
+    const stall: QueueStall = {
       heldMs: Date.now() - unit.startedAt,
       waiting: this.works.length - 1,
       waiterKind: waiter.kind,
       waiterStack: waiter.stack,
-    });
+    };
+    try {
+      this.options.onStall(stall);
+    } catch {
+      return;
+    }
   }
 
   private stopWatching(): void {

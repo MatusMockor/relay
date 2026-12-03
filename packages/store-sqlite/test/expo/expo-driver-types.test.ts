@@ -1,14 +1,19 @@
 import { drizzle } from 'drizzle-orm/expo-sqlite/driver';
 import { describe, expectTypeOf, it } from 'vitest';
-import { openExpoDatabase } from '../../src/expo';
-import { nodeExpoSqlite } from '../support/node-expo-sqlite';
+import type { SqliteRunResult } from '../../src/database/sqlite-database';
+import type { ExpoSqliteLike } from '../../src/expo';
+
+type ExpoDriverDatabase = ReturnType<typeof drizzle>;
 
 describe('expo driver types', () => {
-  it('keeps the drizzle database typed', () => {
-    const database = openExpoDatabase(nodeExpoSqlite(':memory:'));
+  it('types the drizzle driver client as the expo sqlite shape', () => {
+    expectTypeOf<ExpoDriverDatabase['$client']>().not.toBeAny();
+    expectTypeOf<ExpoDriverDatabase['$client']>().toEqualTypeOf<ExpoSqliteLike>();
+  });
 
-    expectTypeOf(database.db).not.toBeAny();
-    database.close();
+  it('types the drizzle driver run result', () => {
+    expectTypeOf<ReturnType<ExpoDriverDatabase['run']>>().not.toBeAny();
+    expectTypeOf<ReturnType<ExpoDriverDatabase['run']>>().toExtend<SqliteRunResult>();
   });
 
   it('rejects a client that is not shaped like expo-sqlite', () => {

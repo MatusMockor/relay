@@ -1,3 +1,5 @@
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="./expo-sqlite-module.d.ts" />
 import { drizzle } from 'drizzle-orm/expo-sqlite/driver';
 import { explicitTransactionScope } from '../database/explicit-transaction-scope';
 import type { QueueStall, QueueStallOptions } from '../database/queue-stall';
