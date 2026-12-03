@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LOCAL_USER_ID, openDatabase, type SqliteDatabase } from '../src';
+import { LOCAL_USER_ID, openDatabase, type NodeSqliteDatabase } from '../src';
 import { createDeferred } from './support/deferred';
 import { buildAccount } from './support/fixtures';
 import {
@@ -10,13 +10,13 @@ import {
   type TestStore,
 } from './support/test-database';
 
-const countAccounts = (database: SqliteDatabase): unknown =>
+const countAccounts = (database: NodeSqliteDatabase): unknown =>
   database.sqlite.prepare('select count(*) as count from accounts').get();
 
 describe('SqliteUnitOfWork on a file database', () => {
   let directory: TempDirectory;
   let store: TestStore;
-  let reader: SqliteDatabase;
+  let reader: NodeSqliteDatabase;
 
   beforeEach(() => {
     directory = createTempDirectory();

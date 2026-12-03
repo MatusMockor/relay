@@ -1,14 +1,13 @@
 import { repairedLabelNameKeys } from '@relay/shared/domain';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { labels } from '../schema';
 import type { SqliteDatabase } from './sqlite-database';
 
 const PARKED = '\u0002';
 
 const hasNameKey = (database: SqliteDatabase): boolean =>
-  database.sqlite
-    .prepare<[], { name: string }>("select name from pragma_table_info('labels')")
-    .all()
+  database.db
+    .all<{ name: string }>(sql`select name from pragma_table_info('labels')`)
     .some((column) => column.name === 'name_key');
 
 export const repairLabelNameKeys = (database: SqliteDatabase): number => {
@@ -28,7 +27,7 @@ export const repairLabelNameKeys = (database: SqliteDatabase): number => {
   if (changes.length === 0) {
     return 0;
   }
-  database.sqlite.transaction(() => {
+  database.client.atomically(() => {
     changes.forEach(({ id }) => {
       database.db
         .update(labels)
@@ -39,6 +38,6 @@ export const repairLabelNameKeys = (database: SqliteDatabase): number => {
     changes.forEach(({ id, nameKey }) => {
       database.db.update(labels).set({ nameKey }).where(eq(labels.id, id)).run();
     });
-  })();
+  });
   return changes.length;
 };

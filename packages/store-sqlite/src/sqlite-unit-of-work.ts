@@ -18,20 +18,20 @@ export class SqliteUnitOfWork implements UnitOfWork {
   private async runInTransaction<Result>(
     work: (repositories: Repositories) => Promise<Result>,
   ): Promise<Result> {
-    const { sqlite, transactions } = this.database;
+    const { client, transactions } = this.database;
     const executor = new TransactionExecutor(this.database);
     const repositories = createRepositoriesWith(executor);
-    sqlite.exec('BEGIN IMMEDIATE');
+    client.exec('BEGIN IMMEDIATE');
     try {
       const result = await transactions.runWithin(
         { repositories, isOpen: () => executor.isOpen() },
         () => work(repositories),
       );
-      sqlite.exec('COMMIT');
+      client.exec('COMMIT');
       return result;
     } catch (error) {
-      if (sqlite.inTransaction) {
-        sqlite.exec('ROLLBACK');
+      if (client.inTransaction) {
+        client.exec('ROLLBACK');
       }
       throw translateSqliteError(error);
     } finally {

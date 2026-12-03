@@ -1,14 +1,18 @@
-import type Database from 'better-sqlite3';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 import type { SerialQueue } from './serial-queue';
-import type { TransactionContext } from './transaction-context';
+import type { SqliteClient } from './sqlite-client';
+import type { TransactionScope } from './transaction-scope';
 
-export type RelayDb = BetterSQLite3Database;
+export interface SqliteRunResult {
+  readonly changes: number;
+}
+
+export type RelayDb = BaseSQLiteDatabase<'sync', SqliteRunResult>;
 
 export interface SqliteDatabase {
-  readonly sqlite: Database.Database;
+  readonly client: SqliteClient;
   readonly db: RelayDb;
   readonly queue: SerialQueue;
-  readonly transactions: TransactionContext;
+  readonly transactions: TransactionScope;
   close(): void;
 }

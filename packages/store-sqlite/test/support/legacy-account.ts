@@ -1,10 +1,10 @@
 import type { MailAccount, Mailbox } from '@relay/shared/domain';
-import type { SqliteDatabase } from '../../src';
+import type { NodeSqliteDatabase } from '../../src';
 import { buildAccount, buildMailbox, mailboxId } from './fixtures';
 import type { SeededAccount } from './seed';
 
 export const insertLegacyAccount = (
-  database: SqliteDatabase,
+  database: NodeSqliteDatabase,
   overrides: Partial<MailAccount> = {},
 ): MailAccount => {
   const account = buildAccount(overrides);
@@ -28,7 +28,7 @@ export const insertLegacyAccount = (
   return account;
 };
 
-const insertLegacyMailbox = (database: SqliteDatabase, mailbox: Mailbox): Mailbox => {
+const insertLegacyMailbox = (database: NodeSqliteDatabase, mailbox: Mailbox): Mailbox => {
   database.sqlite
     .prepare(
       `insert into mailboxes (id, account_id, name, path, delimiter, role, unread_count, total_count) values (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -46,7 +46,7 @@ const insertLegacyMailbox = (database: SqliteDatabase, mailbox: Mailbox): Mailbo
   return mailbox;
 };
 
-export const seedLegacyAccount = (database: SqliteDatabase): Promise<SeededAccount> => {
+export const seedLegacyAccount = (database: NodeSqliteDatabase): Promise<SeededAccount> => {
   const account = insertLegacyAccount(database);
   const inbox = insertLegacyMailbox(
     database,

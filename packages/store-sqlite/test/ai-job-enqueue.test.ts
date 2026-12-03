@@ -1,7 +1,7 @@
 import { type AiJob, AiJobIdSchema } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSqliteRepositories, LOCAL_USER_ID, migrate, openDatabase } from '../src';
-import type { SqliteDatabase } from '../src';
+import type { NodeSqliteDatabase } from '../src';
 import { messageId, threadId, userId } from './support/fixtures';
 import {
   createTempDirectory,
@@ -26,7 +26,7 @@ const buildJob = (id: string, overrides: Partial<AiJob> = {}): AiJob => ({
 });
 
 describe('SqliteAiJobRepository.enqueueIfAbsent', () => {
-  const opened: SqliteDatabase[] = [];
+  const opened: NodeSqliteDatabase[] = [];
   const directories: TempDirectory[] = [];
 
   afterEach(() => {

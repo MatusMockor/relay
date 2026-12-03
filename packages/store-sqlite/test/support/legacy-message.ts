@@ -1,5 +1,5 @@
 import type { Mailbox, UserId } from '@relay/shared/domain';
-import type { SqliteDatabase } from '../../src';
+import type { NodeSqliteDatabase } from '../../src';
 
 export interface LegacyMessage {
   readonly id: string;
@@ -17,7 +17,7 @@ const LEGACY_MESSAGE_SQL = `insert into messages (
 ) values (?, ?, ?, ?, ?, ?, ?, '[]', '[]', '[]', '[]', '[]', 'Stará pošta', ?, ?, 'Starý mail',
   ?, 0, 0, 0, '[]', '[]')`;
 
-export const insertLegacyMessage = (database: SqliteDatabase, message: LegacyMessage): void => {
+export const insertLegacyMessage = (database: NodeSqliteDatabase, message: LegacyMessage): void => {
   const date = message.date ?? '2024-05-01T08:00:00.000Z';
   database.sqlite
     .prepare(LEGACY_MESSAGE_SQL)

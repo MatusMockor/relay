@@ -1,6 +1,6 @@
 import { AccountIdSchema } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
-import { migrate, openDatabase, type SqliteDatabase } from '../src';
+import { migrate, openDatabase, type NodeSqliteDatabase } from '../src';
 import { insertLegacyAccount } from './support/legacy-account';
 import { writeMigrationsBefore } from './support/partial-migrations';
 import { createTempDirectory, type TempDirectory } from './support/test-database';
@@ -15,7 +15,7 @@ interface WorkRow {
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-const copyMergeRows = (database: SqliteDatabase): WorkRow[] =>
+const copyMergeRows = (database: NodeSqliteDatabase): WorkRow[] =>
   database.sqlite
     .prepare<[], WorkRow>(
       `select account_id as accountId, ref, payload, revision, created_at as createdAt

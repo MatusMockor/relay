@@ -6,7 +6,7 @@ import {
   createSqliteRepositories,
   migrate,
   openDatabase,
-  type SqliteDatabase,
+  type NodeSqliteDatabase,
 } from '../src';
 import { buildMessage, messageId, NO_HEADERS, threadId } from './support/fixtures';
 import { insertLegacyMessage } from './support/legacy-message';
@@ -40,12 +40,12 @@ const storeUids = async (repositories: Repositories, mailbox: Mailbox, uids: rea
   }
 };
 
-const bodyStateColumn = (database: SqliteDatabase, id: string): string | undefined =>
+const bodyStateColumn = (database: NodeSqliteDatabase, id: string): string | undefined =>
   database.sqlite
     .prepare<[string], { body_state: string }>('select body_state from messages where id = ?')
     .get(id)?.body_state;
 
-const ftsMatches = (database: SqliteDatabase, term: string): number =>
+const ftsMatches = (database: NodeSqliteDatabase, term: string): number =>
   database.sqlite
     .prepare<
       [string],

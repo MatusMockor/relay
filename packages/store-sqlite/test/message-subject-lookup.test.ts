@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrate, openDatabase } from '../src';
-import type { SqliteDatabase } from '../src';
+import type { NodeSqliteDatabase } from '../src';
 import { buildMessage, messageId, NO_HEADERS, threadId } from './support/fixtures';
 import { seedAccount, type SeededAccount } from './support/seed';
 import {
@@ -111,7 +111,7 @@ describe('SqliteMessageRepository.findThreadIdBySubject', () => {
 });
 
 describe('normalized subject backfill', () => {
-  const opened: SqliteDatabase[] = [];
+  const opened: NodeSqliteDatabase[] = [];
   const directories: TempDirectory[] = [];
 
   afterEach(() => {

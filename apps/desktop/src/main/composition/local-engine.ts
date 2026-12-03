@@ -18,7 +18,7 @@ import {
   createSqliteRepositories,
   migrate,
   openDatabase,
-  type SqliteDatabase,
+  type NodeSqliteDatabase,
   SqliteUnitOfWork,
 } from '@relay/store-sqlite';
 import type { FeedFetchOptions } from '@relay/calendar';
@@ -54,7 +54,7 @@ export interface LocalEngine {
   readonly services: EngineServices;
   readonly repositories: Repositories;
   readonly mail: MailAdapters;
-  readonly database: SqliteDatabase;
+  readonly database: NodeSqliteDatabase;
   close(): void;
 }
 

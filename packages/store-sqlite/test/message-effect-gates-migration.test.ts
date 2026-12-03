@@ -1,6 +1,6 @@
 import { AccountIdSchema, type Mailbox, MailboxIdSchema } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
-import { migrate, openDatabase, type SqliteDatabase } from '../src';
+import { migrate, openDatabase, type NodeSqliteDatabase } from '../src';
 import { buildMailbox } from './support/fixtures';
 import { insertLegacyAccount } from './support/legacy-account';
 import { insertLegacyMailbox } from './support/legacy-mailbox';
@@ -18,13 +18,13 @@ interface GateRow {
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-const place = (database: SqliteDatabase, id: string, mailbox: Mailbox, uid: number): void => {
+const place = (database: NodeSqliteDatabase, id: string, mailbox: Mailbox, uid: number): void => {
   database.sqlite
     .prepare('insert into message_placements (message_id, mailbox_id, uid) values (?, ?, ?)')
     .run(id, mailbox.id, uid);
 };
 
-const ftsHits = (database: SqliteDatabase): number =>
+const ftsHits = (database: NodeSqliteDatabase): number =>
   database.sqlite
     .prepare<
       [],
@@ -32,7 +32,9 @@ const ftsHits = (database: SqliteDatabase): number =>
     >("select count(*) as hits from messages_fts where messages_fts match 'Vianoce'")
     .get()?.hits ?? 0;
 
-const gatesOf = (database: SqliteDatabase): Record<string, { jira: boolean; invite: boolean }> =>
+const gatesOf = (
+  database: NodeSqliteDatabase,
+): Record<string, { jira: boolean; invite: boolean }> =>
   Object.fromEntries(
     database.sqlite
       .prepare<[], GateRow>(

@@ -1,6 +1,6 @@
 import { AccountIdSchema, MailboxIdSchema } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createSqliteRepositories, migrate, openDatabase, type SqliteDatabase } from '../src';
+import { createSqliteRepositories, migrate, openDatabase, type NodeSqliteDatabase } from '../src';
 import { buildMailbox, messageId } from './support/fixtures';
 import { insertLegacyAccount } from './support/legacy-account';
 import { insertLegacyMailbox } from './support/legacy-mailbox';
@@ -10,7 +10,7 @@ import { createTempDirectory, type TempDirectory } from './support/test-database
 
 const ROLES = ['inbox', 'archive', 'sent', 'drafts', 'spam', 'custom'] as const;
 
-const ftsHits = (database: SqliteDatabase, term: string): number =>
+const ftsHits = (database: NodeSqliteDatabase, term: string): number =>
   database.sqlite
     .prepare<
       [string],
