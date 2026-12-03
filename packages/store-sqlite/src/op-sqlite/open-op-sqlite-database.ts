@@ -1,0 +1,22 @@
+import type { SqliteDatabase } from '../database/sqlite-database';
+import { openExpoDatabase, type OpenExpoDatabaseOptions } from '../expo/open-expo-database';
+import { opSqliteAsExpo } from './op-sqlite-as-expo';
+import type { OpSqliteDatabaseLike } from './op-sqlite-database-like';
+
+export const MOBILE_PRAGMAS = [
+  'PRAGMA journal_mode = WAL',
+  'PRAGMA synchronous = NORMAL',
+  'PRAGMA busy_timeout = 5000',
+  'PRAGMA foreign_keys = ON',
+] as const;
+
+export const openOpSqliteDatabase = (
+  db: OpSqliteDatabaseLike,
+  options?: OpenExpoDatabaseOptions,
+): SqliteDatabase => {
+  const sqlite = opSqliteAsExpo(db);
+  MOBILE_PRAGMAS.forEach((pragma) => {
+    sqlite.execSync(pragma);
+  });
+  return openExpoDatabase(sqlite, options);
+};
