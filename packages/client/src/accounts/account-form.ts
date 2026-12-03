@@ -1,5 +1,6 @@
 import { EmailAddressSchema, type ImapSmtpSettings } from '@relay/shared';
-import { guessSettings } from '../../lib/provider-presets';
+import type { ConnectionSecurity, ServerSecurity } from './connection-security';
+import { guessSettings } from './preset-hints';
 
 export interface AccountFormValues {
   readonly email: string;
@@ -74,7 +75,21 @@ const portOf = (value: string): number | null => {
   return port >= 1 && port <= 65_535 ? port : null;
 };
 
-export const validateAccountForm = (values: AccountFormValues): FormResult => {
+const isSecure = (
+  port: number,
+  implicitTlsPort: number,
+  chosen: ConnectionSecurity | undefined,
+): boolean => {
+  if (chosen !== undefined) {
+    return chosen === 'tls';
+  }
+  return port === implicitTlsPort;
+};
+
+export const validateAccountForm = (
+  values: AccountFormValues,
+  security?: ServerSecurity,
+): FormResult => {
   if (!EmailAddressSchema.safeParse(values.email.trim()).success) {
     return {
       ok: false,
@@ -103,8 +118,16 @@ export const validateAccountForm = (values: AccountFormValues): FormResult => {
   return {
     ok: true,
     settings: {
-      imap: { host: values.imapHost.trim(), port: imapPort, secure: imapPort === 993 },
-      smtp: { host: values.smtpHost.trim(), port: smtpPort, secure: smtpPort === 465 },
+      imap: {
+        host: values.imapHost.trim(),
+        port: imapPort,
+        secure: isSecure(imapPort, 993, security?.imap),
+      },
+      smtp: {
+        host: values.smtpHost.trim(),
+        port: smtpPort,
+        secure: isSecure(smtpPort, 465, security?.smtp),
+      },
       username: values.email.trim(),
     },
   };

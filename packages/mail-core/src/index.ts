@@ -103,5 +103,3 @@ export { extractJiraActor } from './jira/jira-actor';
 export { RuleAutomationMatcher } from './splits/rule-automation-matcher';
 export { RuleSplitMatcher } from './splits/rule-split-matcher';
 export { isUnsafeRegex, MAX_MATCH_INPUT_LENGTH } from './splits/regex-safety';
-
-export * from './presets';

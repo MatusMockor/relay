@@ -4,7 +4,7 @@ import {
   guessSettings as guessPresetSettings,
   type ProviderPreset,
   type ProviderPresetId,
-} from '@relay/mail-core/presets';
+} from './provider-presets';
 
 export interface PresetHint {
   readonly preset: ProviderPreset;

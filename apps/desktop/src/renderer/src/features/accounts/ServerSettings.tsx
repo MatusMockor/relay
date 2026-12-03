@@ -1,6 +1,5 @@
+import { type AccountFormValues, serverSummaryOf } from '@relay/client/accounts';
 import { Field, Icon } from '@relay/ui';
-import type { AccountFormValues } from './account-form';
-import { serverSummaryOf } from './server-summary';
 
 type ServerField = 'imapHost' | 'imapPort' | 'smtpHost' | 'smtpPort';
 

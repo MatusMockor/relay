@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessSettings, presetFor } from './provider-presets';
+import { guessSettings, presetFor } from '../../src/accounts/preset-hints';
 
 describe('provider presets', () => {
   it('uses the mail-core presets and adds Slovak notes', () => {

@@ -3,7 +3,7 @@ import {
   EMPTY_ACCOUNT_FORM,
   validateAccountForm,
   type AccountFormValues,
-} from '../src/features/accounts/account-form';
+} from '../../src/accounts/account-form';
 
 const formWith = (host: string): AccountFormValues => ({
   ...EMPTY_ACCOUNT_FORM,

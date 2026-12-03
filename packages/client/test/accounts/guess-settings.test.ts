@@ -1,6 +1,10 @@
 import { ImapSmtpSettingsSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { guessSettings, listProviderPresets, providerPresets } from '../../src';
+import {
+  guessSettings,
+  listProviderPresets,
+  providerPresets,
+} from '../../src/accounts/provider-presets';
 
 describe('provider presets', () => {
   it('defines valid IMAP/SMTP endpoints for every preset', () => {
@@ -113,7 +117,7 @@ describe('provider presets', () => {
 
 describe('browser-safe presets entry', () => {
   it('exposes the presets without the IMAP and SMTP adapters', async () => {
-    const presets = await import('@relay/mail-core/presets');
+    const presets = await import('../../src/accounts/provider-presets');
 
     expect(presets.findPresetByDomain('post.sk')?.id).toBe('azet');
     expect(presets.guessSettings('jana@atlas.sk')).toMatchObject({

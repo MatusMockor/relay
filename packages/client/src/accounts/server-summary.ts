@@ -1,4 +1,4 @@
-import { guessSettings, presetFor } from '../../lib/provider-presets';
+import { guessSettings, presetFor } from './preset-hints';
 import { type AccountFormValues, SERVER_FIELDS, serverFieldsOf } from './account-form';
 
 export interface ServerSummary {
