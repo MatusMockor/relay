@@ -12,3 +12,7 @@ onlyBuiltDependencies:
 ignoredBuiltDependencies:
   - '@swc/core'
   - electron-winstaller
+
+patchedDependencies:
+  imapflow@1.7.8: patches/imapflow@1.7.8.patch
+  mailparser@3.7.5: patches/mailparser@3.7.5.patch

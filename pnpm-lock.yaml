@@ -4,6 +4,14 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  imapflow@1.7.8:
+    hash: 0ad52e3bc55b4259a4953961f8cc081d82b667f6f167cf911ee151fc4008d869
+    path: patches/imapflow@1.7.8.patch
+  mailparser@3.7.5:
+    hash: 8e99cc236f5c9d88e89a451408a3337339d6a333937a3d529de55dccdb224a04
+    path: patches/mailparser@3.7.5.patch
+
 importers:
 
   .:
@@ -125,7 +133,7 @@ importers:
         version: 9.39.5
       imapflow:
         specifier: 1.7.8
-        version: 1.7.8
+        version: 1.7.8(patch_hash=0ad52e3bc55b4259a4953961f8cc081d82b667f6f167cf911ee151fc4008d869)
       imapkit:
         specifier: 5.3.1
         version: 5.3.1
@@ -337,7 +345,7 @@ importers:
         version: 9.39.5
       imapflow:
         specifier: 1.7.8
-        version: 1.7.8
+        version: 1.7.8(patch_hash=0ad52e3bc55b4259a4953961f8cc081d82b667f6f167cf911ee151fc4008d869)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -574,10 +582,10 @@ importers:
         version: 0.7.0
       imapflow:
         specifier: 1.7.8
-        version: 1.7.8
+        version: 1.7.8(patch_hash=0ad52e3bc55b4259a4953961f8cc081d82b667f6f167cf911ee151fc4008d869)
       mailparser:
         specifier: 3.7.5
-        version: 3.7.5
+        version: 3.7.5(patch_hash=8e99cc236f5c9d88e89a451408a3337339d6a333937a3d529de55dccdb224a04)
       nodemailer:
         specifier: 7.0.13
         version: 7.0.13
@@ -8016,7 +8024,7 @@ snapshots:
 
   imap-handler@1.4.0: {}
 
-  imapflow@1.7.8:
+  imapflow@1.7.8(patch_hash=0ad52e3bc55b4259a4953961f8cc081d82b667f6f167cf911ee151fc4008d869):
     dependencies:
       '@zone-eu/mailsplit': 5.4.16
       encoding-japanese: 2.3.0
@@ -8345,7 +8353,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  mailparser@3.7.5:
+  mailparser@3.7.5(patch_hash=8e99cc236f5c9d88e89a451408a3337339d6a333937a3d529de55dccdb224a04):
     dependencies:
       encoding-japanese: 2.2.0
       he: 1.2.0
