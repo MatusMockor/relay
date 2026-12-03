@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
 import { DocumentNameSchema, PlatformCallSchema } from '../src/protocol/platform-call';
+import { readToCore } from '../src/protocol/read-to-core';
 import { ToCoreSchema } from '../src/protocol/to-core';
 
 const failure = { code: 'internal', message: 'Zlyhanie' } as const;
@@ -63,5 +64,12 @@ describe('core protocol', () => {
 
   it('rejects unknown document names', () => {
     expect(DocumentNameSchema.safeParse('keychain').success).toBe(false);
+  });
+
+  it('reads a malformed platform result with a valid id for the core to settle', () => {
+    expect(readToCore({ type: 'platform.result', id: 4, result: { ok: 'maybe' } })).toEqual({
+      kind: 'malformed-platform-result',
+      id: 4,
+    });
   });
 });

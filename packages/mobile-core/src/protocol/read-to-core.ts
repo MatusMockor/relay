@@ -10,9 +10,14 @@ const MALFORMED_REQUEST: ApiErrorBody = {
 };
 
 const InvokeHeadSchema = z.object({ type: z.literal('invoke'), id: MessageIdSchema });
+const PlatformResultHeadSchema = z.object({
+  type: z.literal('platform.result'),
+  id: MessageIdSchema,
+});
 
 export type ToCoreReading =
   | { readonly kind: 'message'; readonly message: ToCore }
+  | { readonly kind: 'malformed-platform-result'; readonly id: number }
   | { readonly kind: 'reply'; readonly reply: FromCore };
 
 export const readToCore = (raw: unknown): ToCoreReading => {
@@ -24,6 +29,10 @@ export const readToCore = (raw: unknown): ToCoreReading => {
   if (invoke.success) {
     const result = { ok: false, error: MALFORMED_REQUEST } as const;
     return { kind: 'reply', reply: { type: 'invoke.result', id: invoke.data.id, result } };
+  }
+  const platformResult = PlatformResultHeadSchema.safeParse(raw);
+  if (platformResult.success) {
+    return { kind: 'malformed-platform-result', id: platformResult.data.id };
   }
   const line = describeMalformed('to the core', raw);
   return { kind: 'reply', reply: { type: 'log', level: 'warn', line } };

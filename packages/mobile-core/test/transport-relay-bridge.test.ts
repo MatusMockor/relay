@@ -127,6 +127,8 @@ describe('TransportRelayBridge', () => {
 
   it('settles pending calls after boot.failed', async () => {
     const pending = connection.bridge.invoke('local.accounts.list');
+    const onError = vi.fn();
+    connection.bridge.subscribe('local.events', { onEvent: () => undefined, onError });
 
     pair.core.post({
       type: 'boot.failed',
@@ -134,10 +136,20 @@ describe('TransportRelayBridge', () => {
     });
 
     expect(await pending).toEqual(NOT_RUNNING);
+    expect(onError).toHaveBeenCalledWith(NOT_RUNNING.error);
     await expect(connection.ready).rejects.toBeInstanceOf(CoreBootError);
     await expect(connection.ready).rejects.toMatchObject({
       error: { code: 'internal', message: 'Migrácia zlyhala' },
     });
     expect(await connection.bridge.invoke('local.accounts.list')).toEqual(NOT_RUNNING);
+  });
+
+  it('fails a call whose input cannot cross the channel', async () => {
+    const input = { view: 'inbox', toString: () => 'not cloneable' } as never;
+
+    expect(await connection.bridge.invoke('local.threads.list', input)).toEqual({
+      ok: false,
+      error: { code: 'internal', message: 'Požiadavku sa nepodarilo odoslať jadru aplikácie.' },
+    });
   });
 });

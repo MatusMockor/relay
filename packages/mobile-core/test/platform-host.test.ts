@@ -108,4 +108,29 @@ describe('PlatformHost', () => {
       ]),
     );
   });
+
+  it('answers with an error when the platform value cannot cross the channel', async () => {
+    const platform = createTestPlatform(secrets);
+    const { core, results } = connect(platform);
+    platform.documents.values.set('device-settings', { read: () => 'not cloneable' });
+
+    core.post({
+      type: 'platform.call',
+      id: 5,
+      call: { type: 'document.read', name: 'device-settings' },
+    });
+
+    await vi.waitFor(() => {
+      expect(results).toEqual([
+        {
+          type: 'platform.result',
+          id: 5,
+          result: {
+            ok: false,
+            error: { code: 'internal', message: 'Platform result could not be sent to the core' },
+          },
+        },
+      ]);
+    });
+  });
 });

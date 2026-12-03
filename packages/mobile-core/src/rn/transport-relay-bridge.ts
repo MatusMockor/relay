@@ -13,6 +13,7 @@ import type {
   IpcUnsubscribe,
   RelayBridge,
 } from '@relay/shared/ipc';
+import { safePost } from '../channel/safe-post';
 import type { ToCore } from '../protocol/to-core';
 
 export const CORE_NOT_RUNNING: ApiErrorBody = {
@@ -30,9 +31,19 @@ type Settle = (result: IpcResult<unknown>) => void;
 
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
 
+const callSafely = (callback: () => void): void => {
+  try {
+    callback();
+  } catch {
+    return;
+  }
+};
+
 const failLater = (handlers: AnyHandlers, error: ApiErrorBody): IpcUnsubscribe => {
   queueMicrotask(() => {
-    handlers.onError?.(error);
+    callSafely(() => {
+      handlers.onError?.(error);
+    });
   });
   return () => undefined;
 };
@@ -75,15 +86,21 @@ export class TransportRelayBridge implements RelayBridge {
       return;
     }
     if (message.kind === 'event') {
-      handlers.onEvent(message.event);
+      callSafely(() => {
+        handlers.onEvent(message.event);
+      });
       return;
     }
     this.streams.delete(message.streamId);
     if (message.kind === 'end') {
-      handlers.onEnd?.();
+      callSafely(() => {
+        handlers.onEnd?.();
+      });
       return;
     }
-    handlers.onError?.(message.error);
+    callSafely(() => {
+      handlers.onError?.(message.error);
+    });
   }
 
   halt(): void {
@@ -96,7 +113,9 @@ export class TransportRelayBridge implements RelayBridge {
       resolve(failure(CORE_NOT_RUNNING));
     });
     streams.forEach((handlers) => {
-      handlers.onError?.(CORE_NOT_RUNNING);
+      callSafely(() => {
+        handlers.onError?.(CORE_NOT_RUNNING);
+      });
     });
   }
 
@@ -134,11 +153,6 @@ export class TransportRelayBridge implements RelayBridge {
   }
 
   private send(message: ToCore): boolean {
-    try {
-      this.post(message);
-      return true;
-    } catch {
-      return false;
-    }
+    return safePost(this.post, message);
   }
 }

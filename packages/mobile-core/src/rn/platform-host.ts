@@ -1,6 +1,7 @@
 import type { SecretStore, UrlOpener } from '@relay/local-runtime';
 import { toApiError } from '@relay/local-runtime/ipc';
 import type { ApiErrorBody } from '@relay/shared/api';
+import { safePost } from '../channel/safe-post';
 import type { DocumentName, PlatformCall, PlatformResult } from '../protocol/platform-call';
 import type { ToCore } from '../protocol/to-core';
 
@@ -62,18 +63,13 @@ export class PlatformHost {
   }
 
   private reply(id: number, result: PlatformResult): void {
-    if (this.send({ type: 'platform.result', id, result })) {
+    if (safePost(this.post, { type: 'platform.result', id, result })) {
       return;
     }
-    this.send({ type: 'platform.result', id, result: { ok: false, error: UNDELIVERABLE } });
-  }
-
-  private send(message: ToCore): boolean {
-    try {
-      this.post(message);
-      return true;
-    } catch {
-      return false;
-    }
+    safePost(this.post, {
+      type: 'platform.result',
+      id,
+      result: { ok: false, error: UNDELIVERABLE },
+    });
   }
 }

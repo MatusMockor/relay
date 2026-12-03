@@ -1,5 +1,6 @@
 export * from './channel/channel';
 export * from './channel/in-process-channel';
+export * from './channel/safe-post';
 export * from './protocol/from-core';
 export * from './protocol/platform-call';
 export * from './protocol/read-from-core';

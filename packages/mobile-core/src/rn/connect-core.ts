@@ -1,13 +1,17 @@
 import type { ApiErrorBody } from '@relay/shared/api';
 import type { RelayBridge } from '@relay/shared/ipc';
 import type { Channel } from '../channel/channel';
+import { safePost } from '../channel/safe-post';
 import type { CoreLogLevel, FromCore } from '../protocol/from-core';
 import { readFromCore } from '../protocol/read-from-core';
 import type { CorePowerEvent, ToCore } from '../protocol/to-core';
+import { answerMalformed } from './answer-malformed';
 import { CoreBootError } from './core-boot-error';
 import { deferred } from './deferred';
 import { PlatformHost, type PlatformServices } from './platform-host';
 import { CORE_NOT_RUNNING, TransportRelayBridge } from './transport-relay-bridge';
+
+export const CORE_SHUTDOWN_TIMEOUT_MS = 3_000;
 
 export interface CoreSockets {
   receive(message: unknown): void;
@@ -19,6 +23,7 @@ export interface CoreConnectionInput {
   readonly platform: PlatformServices;
   readonly sockets: CoreSockets;
   readonly log: (level: CoreLogLevel, line: string) => void;
+  readonly shutdownTimeoutMs?: number;
 }
 
 export interface CoreConnection {
@@ -28,12 +33,6 @@ export interface CoreConnection {
   postSocket(message: unknown): void;
   shutdown(): Promise<void>;
 }
-
-const MALFORMED_CALL: ApiErrorBody = {
-  code: 'validation_failed',
-  message: 'Malformed platform call',
-};
-const MALFORMED_REPLY: ApiErrorBody = { code: 'internal', message: 'Malformed core reply' };
 
 export const connectCore = (input: CoreConnectionInput): CoreConnection => {
   const { channel, platform, sockets } = input;
@@ -48,13 +47,11 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
     channel.post(message);
   };
   const send = (message: ToCore): boolean => {
-    try {
-      post(message);
+    if (safePost(post, message)) {
       return true;
-    } catch {
-      log('error', `Failed to post ${message.type} to the core`);
-      return false;
     }
+    log('error', `Failed to post ${message.type} to the core`);
+    return false;
   };
   const bridge = new TransportRelayBridge(post);
   const host = new PlatformHost(platform, post);
@@ -96,35 +93,35 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
     }
   };
 
-  const receive = (raw: unknown) => {
-    const reading = readFromCore(raw);
-    switch (reading.kind) {
-      case 'message':
-        route(reading.message);
-        return;
-      case 'malformed-call':
-        host.refuse(reading.id, MALFORMED_CALL);
-        return;
-      case 'malformed-result':
-        bridge.settle(reading.id, { ok: false, error: MALFORMED_REPLY });
-        return;
-      case 'malformed':
-        log('warn', reading.line);
-    }
-  };
-
   const stopListening = channel.onMessage((raw) => {
     try {
-      receive(raw);
+      const reading = readFromCore(raw);
+      if (reading.kind === 'message') {
+        route(reading.message);
+        return;
+      }
+      answerMalformed(reading, { bridge, host, log });
     } catch {
       log('error', 'Failed to handle a message from the core');
     }
   });
 
+  const waitForClosed = () =>
+    new Promise<void>((resolve) => {
+      const timeout = setTimeout(() => {
+        log('warn', 'The core did not confirm the shutdown in time');
+        resolve();
+      }, input.shutdownTimeoutMs ?? CORE_SHUTDOWN_TIMEOUT_MS);
+      void closed.promise.then(() => {
+        clearTimeout(timeout);
+        resolve();
+      });
+    });
+
   const close = async () => {
-    bridge.halt();
+    stop(CORE_NOT_RUNNING);
     if (send({ type: 'shutdown' })) {
-      await closed.promise;
+      await waitForClosed();
     }
     stopListening();
     try {

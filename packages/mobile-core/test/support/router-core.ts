@@ -62,6 +62,9 @@ export const serveRouterCore = (channel: Channel<FromCore>): RouterCore => {
       channel.post(reading.reply);
       return;
     }
+    if (reading.kind === 'malformed-platform-result') {
+      return;
+    }
     handle(reading.message);
   });
 
