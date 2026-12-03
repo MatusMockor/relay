@@ -28,6 +28,7 @@ export const threads = pgTable(
       .references(() => mailAccounts.id, { onDelete: 'cascade' }),
     subject: text('subject').notNull(),
     participants: jsonb('participants').$type<Address[]>().notNull(),
+    lastSender: jsonb('last_sender').$type<Address>(),
     lastMessageAt: timestampTz('last_message_at').notNull(),
     messageCount: integer('message_count').notNull(),
     unread: boolean('unread').notNull(),

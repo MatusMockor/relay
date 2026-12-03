@@ -4,7 +4,7 @@ import { demoIds } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi } from '../src/state/ui-store';
-import { demoClient } from './features-support';
+import { demoClient, gate } from './features-support';
 import { renderApp, resetStores } from './support/render-app';
 
 const openSheet = async (client: MailClient) => {
@@ -123,5 +123,67 @@ describe('notification exceptions', () => {
     expect(within(row).getByRole('radio', { name: 'Nikdy' }).getAttribute('aria-checked')).toBe(
       'true',
     );
+  });
+
+  it('keeps the typed sender until the save succeeds', async () => {
+    const base = client;
+    const save = gate();
+    client = {
+      ...base,
+      updateSettings: async (patch) => {
+        await save.wait();
+        return base.updateSettings(patch);
+      },
+    };
+    const group = await openSheet(client);
+    select(group.getByRole('combobox', { name: 'Druh výnimky' }), 'sender');
+    const email = group.getByRole('textbox', { name: 'E-mail odosielateľa' });
+    select(email, 'alerts@sentry.io');
+    act(() => {
+      fireEvent.click(group.getByRole('button', { name: 'Pridať' }));
+    });
+    expect((email as HTMLInputElement).value).toBe('alerts@sentry.io');
+
+    await act(async () => {
+      save.open();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect((email as HTMLInputElement).value).toBe('');
+    });
+  });
+
+  it('keeps the typed sender when the save fails', async () => {
+    client = {
+      ...client,
+      updateSettings: () => Promise.reject(new Error('Server neodpovedá')),
+    };
+    const group = await openSheet(client);
+    select(group.getByRole('combobox', { name: 'Druh výnimky' }), 'sender');
+    const email = group.getByRole('textbox', { name: 'E-mail odosielateľa' });
+    select(email, 'alerts@sentry.io');
+    act(() => {
+      fireEvent.click(group.getByRole('button', { name: 'Pridať' }));
+    });
+
+    await waitFor(() => {
+      expect(toastText()).toContain('Server neodpovedá');
+    });
+    expect((email as HTMLInputElement).value).toBe('alerts@sentry.io');
+  });
+
+  it('clears the folder choice when the folder disappears', async () => {
+    const group = await openSheet(client);
+    const picker = group.getByRole<HTMLSelectElement>('combobox', { name: 'Priečinok' });
+    select(picker, demoIds.label('jira'));
+    expect(picker.value).toBe(demoIds.label('jira'));
+
+    await act(async () => {
+      await client.deleteLabel(demoIds.label('jira'));
+    });
+
+    await waitFor(() => {
+      expect(picker.value).toBe('');
+    });
   });
 });

@@ -1,11 +1,11 @@
 import type { ThreadSummary } from '@relay/shared/domain';
 
 export const senderOf = (thread: ThreadSummary): string => {
-  const [first] = thread.participants;
-  if (first === undefined) {
+  const sender = thread.lastSender ?? thread.participants[0];
+  if (sender === undefined) {
     return 'Nová správa';
   }
-  return first.name ?? first.email;
+  return sender.name ?? sender.email;
 };
 
 export const digestBody = (count: number): string => {

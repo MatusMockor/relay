@@ -57,6 +57,7 @@ export const projectThreadSummary = (projection: ThreadProjection): ThreadSummar
     accountId: projection.accountId,
     subject: first.subject,
     participants: participantsOf(messages),
+    lastSender: last.from,
     lastMessageAt: last.date,
     messageCount: messages.length,
     unread: projection.messages.some((message) => !message.flags.seen),

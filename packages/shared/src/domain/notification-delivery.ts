@@ -33,7 +33,7 @@ const RANK: Readonly<Record<NotificationDelivery, number>> = {
 };
 
 const notificationSenderOf = (thread: ThreadSummary): string | null =>
-  thread.participants[0]?.email.toLowerCase() ?? null;
+  (thread.lastSender ?? thread.participants[0])?.email.toLowerCase() ?? null;
 
 const matchesNotificationException = (
   thread: ThreadSummary,
@@ -49,7 +49,9 @@ const matchesNotificationException = (
   return notificationSenderOf(thread) === target.email.toLowerCase();
 };
 
-const mostRestrictive = (deliveries: readonly NotificationDelivery[]): NotificationDelivery =>
+export const mostRestrictiveDelivery = (
+  deliveries: readonly NotificationDelivery[],
+): NotificationDelivery =>
   deliveries.reduce((left, right) => (RANK[right] < RANK[left] ? right : left));
 
 export const resolveNotificationDelivery: NotificationPolicy = (thread, preferences) => {
@@ -60,7 +62,7 @@ export const resolveNotificationDelivery: NotificationPolicy = (thread, preferen
     .filter((exception) => matchesNotificationException(thread, exception))
     .map((exception) => EXCEPTION_DELIVERY[exception.mode]);
   if (matched.length > 0) {
-    return mostRestrictive(matched);
+    return mostRestrictiveDelivery(matched);
   }
   if (thread.splitIds.length > 0) {
     return 'silent';

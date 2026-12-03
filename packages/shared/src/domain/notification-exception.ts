@@ -14,17 +14,6 @@ export const NotificationExceptionTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type NotificationExceptionTarget = z.infer<typeof NotificationExceptionTargetSchema>;
 
-export const NotificationExceptionSchema = z.object({
-  id: z.string().min(1).max(400),
-  target: NotificationExceptionTargetSchema,
-  mode: NotificationExceptionModeSchema,
-});
-export type NotificationException = z.infer<typeof NotificationExceptionSchema>;
-
-export const NotificationExceptionsSchema = z
-  .array(NotificationExceptionSchema)
-  .max(NOTIFICATION_EXCEPTIONS_MAX);
-
 export const notificationExceptionId = (target: NotificationExceptionTarget): string => {
   if (target.kind === 'folder') {
     return `folder:${target.labelId}`;
@@ -34,3 +23,22 @@ export const notificationExceptionId = (target: NotificationExceptionTarget): st
   }
   return `sender:${target.email.toLowerCase()}`;
 };
+
+export const NotificationExceptionSchema = z
+  .object({
+    id: z.string().min(1).max(400),
+    target: NotificationExceptionTargetSchema,
+    mode: NotificationExceptionModeSchema,
+  })
+  .refine((exception) => exception.id === notificationExceptionId(exception.target), {
+    message: 'Výnimka má nesprávne id',
+    path: ['id'],
+  });
+export type NotificationException = z.infer<typeof NotificationExceptionSchema>;
+
+export const NotificationExceptionsSchema = z
+  .array(NotificationExceptionSchema)
+  .max(NOTIFICATION_EXCEPTIONS_MAX)
+  .refine((exceptions) => new Set(exceptions.map((item) => item.id)).size === exceptions.length, {
+    message: 'Každá výnimka môže byť v zozname len raz',
+  });

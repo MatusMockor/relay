@@ -5,44 +5,24 @@ import type { AccountId } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi } from '../src/state/ui-store';
+import { choose, group, menuLabels, rightClick, sidebar } from './support/folder-menu';
 import { gate } from './support/gate';
 import { renderApp, resetStores } from './support/render-app';
 
 const MARK_ALL = 'Označiť všetko ako prečítané';
 
-const sidebar = () => screen.getByRole('navigation', { name: 'Priečinky' });
-const group = (name: string) => within(sidebar()).getByRole('region', { name });
 const navButton = (name: RegExp) => within(sidebar()).getByRole('button', { name });
 const rows = () =>
   within(screen.getByRole('listbox', { name: 'Konverzácie' })).getAllByRole('option');
-const menuLabels = () =>
-  within(screen.getByRole('menu'))
-    .getAllByRole('menuitem')
-    .map((entry) => entry.textContent);
 const toastText = () =>
   screen
     .getAllByRole('status')
     .map((element) => element.textContent)
     .join(' ');
 
-const rightClick = (element: HTMLElement): boolean => {
-  let notPrevented = true;
-  act(() => {
-    notPrevented = fireEvent.contextMenu(element, { clientX: 40, clientY: 200 });
-  });
-  return notPrevented;
-};
-
 const pressKey = (key: string) => {
   act(() => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key });
-  });
-};
-
-const choose = async (label: string) => {
-  await act(async () => {
-    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: label }));
-    await Promise.resolve();
   });
 };
 
@@ -297,40 +277,5 @@ describe('folder context menu', () => {
 
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(row);
-  });
-
-  it('offers only mark all read and muting on a non-Gmail label', async () => {
-    renderApp({ demo: () => client });
-    const efabrica = await waitFor(() => group('eFabrica'));
-
-    rightClick(await within(efabrica).findByRole('button', { name: 'Jira' }));
-
-    expect(menuLabels()).toEqual([MARK_ALL, 'Stlmiť notifikácie']);
-  });
-
-  it('mutes and unmutes notifications for a label from its menu', async () => {
-    renderApp({ demo: () => client });
-    const efabrica = await waitFor(() => group('eFabrica'));
-    const jira = await within(efabrica).findByRole('button', { name: 'Jira' });
-
-    rightClick(jira);
-    await choose('Stlmiť notifikácie');
-
-    await waitFor(async () => {
-      expect((await client.getSettings()).notificationExceptions).toEqual([
-        {
-          id: `folder:${demoIds.label('jira')}`,
-          target: { kind: 'folder', labelId: demoIds.label('jira') },
-          mode: 'never',
-        },
-      ]);
-    });
-    rightClick(jira);
-    expect(menuLabels()).toEqual([MARK_ALL, 'Zapnúť notifikácie']);
-    await choose('Zapnúť notifikácie');
-
-    await waitFor(async () => {
-      expect((await client.getSettings()).notificationExceptions).toEqual([]);
-    });
   });
 });

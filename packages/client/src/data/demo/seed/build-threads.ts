@@ -63,6 +63,7 @@ const buildSummary = (seed: DemoThread, messages: Message[], now: Date): ThreadS
       addressOf(seed.from),
       ...participants.filter((a) => a.email !== addressOf(seed.from).email),
     ],
+    lastSender: last?.from ?? null,
     lastMessageAt: last?.date ?? now.toISOString(),
     messageCount: Math.max(1, messages.length),
     unread: seed.unread ?? false,

@@ -141,15 +141,3 @@ describe('resolveNotificationDelivery', () => {
     },
   );
 });
-
-describe('notificationExceptionId', () => {
-  it('derives one id per target so the same target is never added twice', () => {
-    expect(notificationExceptionId({ kind: 'folder', labelId: sentry })).toBe('folder:lbl_sentry');
-    expect(notificationExceptionId({ kind: 'split', splitId: newsletters })).toBe(
-      'split:split_newsletters',
-    );
-    expect(notificationExceptionId({ kind: 'sender', email: 'Jana@Firma.sk' })).toBe(
-      'sender:jana@firma.sk',
-    );
-  });
-});

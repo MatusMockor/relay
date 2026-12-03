@@ -11,6 +11,7 @@ export const threads = sqliteTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     subject: text('subject').notNull(),
     participants: text('participants', { mode: 'json' }).notNull(),
+    lastSender: text('last_sender', { mode: 'json' }),
     lastMessageAt: text('last_message_at').notNull(),
     lastMessageTs: integer('last_message_ts').notNull(),
     messageCount: integer('message_count').notNull(),

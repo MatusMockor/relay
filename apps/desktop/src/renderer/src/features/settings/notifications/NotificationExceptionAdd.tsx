@@ -16,21 +16,27 @@ import { ExceptionValuePicker } from './ExceptionValuePicker';
 
 export interface NotificationExceptionAddProps {
   readonly catalog: ExceptionCatalog;
-  readonly onAdd: (target: NotificationExceptionTarget, mode: NotificationExceptionMode) => void;
+  readonly onAdd: (
+    target: NotificationExceptionTarget,
+    mode: NotificationExceptionMode,
+    onSaved: () => void,
+  ) => void;
 }
 
 export function NotificationExceptionAdd({ catalog, onAdd }: NotificationExceptionAddProps) {
   const [kind, setKind] = useState<ExceptionKind>('folder');
   const [value, setValue] = useState('');
   const [mode, setMode] = useState<NotificationExceptionMode>('never');
+  const target = exceptionTargetOf(kind, value, catalog);
+  const draft = kind === 'sender' || target !== null ? value : '';
   const add = () => {
-    const target = exceptionTargetOf(kind, value, catalog);
     if (target === null) {
       showToast(INVALID_TARGET_TEXT[kind]);
       return;
     }
-    onAdd(target, mode);
-    setValue('');
+    onAdd(target, mode, () => {
+      setValue('');
+    });
   };
   return (
     <div className="ntf-add" role="group" aria-label="Nová výnimka">
@@ -45,7 +51,7 @@ export function NotificationExceptionAdd({ catalog, onAdd }: NotificationExcepti
           setValue('');
         }}
       />
-      <ExceptionValuePicker kind={kind} value={value} catalog={catalog} onChange={setValue} />
+      <ExceptionValuePicker kind={kind} value={draft} catalog={catalog} onChange={setValue} />
       <ConditionSelect<NotificationExceptionMode>
         label="Režim výnimky"
         value={mode}

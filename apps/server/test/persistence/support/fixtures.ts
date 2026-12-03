@@ -98,6 +98,7 @@ export const buildThread = (
   accountId,
   subject: 'Stretnutie',
   participants: [{ name: 'Eva', email: 'eva@firma.sk' }],
+  lastSender: { name: 'Eva', email: 'eva@firma.sk' },
   lastMessageAt: at(10),
   messageCount: 1,
   unread: true,

@@ -1,21 +1,34 @@
-import { useUserSettings } from '@relay/client/react';
+import { queryKeys, useUserSettings } from '@relay/client/react';
 import {
   type LabelId,
   type NotificationException,
   type NotificationExceptionMode,
   type NotificationExceptionTarget,
   notificationExceptionId,
+  type UserSettings,
 } from '@relay/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useUpdateSettings } from '../use-update-settings';
+
+type Saved = () => void;
 
 export interface NotificationExceptions {
   readonly items: readonly NotificationException[];
   readonly loaded: boolean;
-  readonly put: (target: NotificationExceptionTarget, mode: NotificationExceptionMode) => void;
+  readonly put: (
+    target: NotificationExceptionTarget,
+    mode: NotificationExceptionMode,
+    onSaved?: Saved,
+  ) => void;
   readonly remove: (id: string) => void;
   readonly folderMuted: (labelId: LabelId) => boolean;
-  readonly toggleFolderMute: (labelId: LabelId) => void;
+  readonly setFolderMuted: (labelId: LabelId, muted: boolean) => void;
 }
+
+const folderId = (labelId: LabelId): string => notificationExceptionId({ kind: 'folder', labelId });
+
+const isMuted = (items: readonly NotificationException[], labelId: LabelId): boolean =>
+  items.some((item) => item.id === folderId(labelId) && item.mode === 'never');
 
 const upsert = (
   items: readonly NotificationException[],
@@ -29,29 +42,39 @@ const upsert = (
 
 export const useNotificationExceptions = (): NotificationExceptions => {
   const settings = useUserSettings();
+  const queryClient = useQueryClient();
   const update = useUpdateSettings();
   const items = settings.data?.notificationExceptions ?? [];
-  const save = (next: readonly NotificationException[]) => {
-    update.mutate({ notificationExceptions: [...next] });
+  const current = (): readonly NotificationException[] =>
+    queryClient.getQueryData<UserSettings>(queryKeys.settings())?.notificationExceptions ?? items;
+  const save = (next: readonly NotificationException[], onSaved?: Saved) => {
+    update.mutate({ notificationExceptions: [...next] }, { onSuccess: onSaved });
   };
-  const put = (target: NotificationExceptionTarget, mode: NotificationExceptionMode) => {
-    save(upsert(items, { id: notificationExceptionId(target), target, mode }));
+  const put = (
+    target: NotificationExceptionTarget,
+    mode: NotificationExceptionMode,
+    onSaved?: Saved,
+  ) => {
+    save(upsert(current(), { id: notificationExceptionId(target), target, mode }), onSaved);
   };
   const remove = (id: string) => {
-    save(items.filter((item) => item.id !== id));
+    save(current().filter((item) => item.id !== id));
   };
-  const folderMuted = (labelId: LabelId) =>
-    items.some(
-      (item) =>
-        item.id === notificationExceptionId({ kind: 'folder', labelId }) && item.mode === 'never',
-    );
-  const toggleFolderMute = (labelId: LabelId) => {
-    const target: NotificationExceptionTarget = { kind: 'folder', labelId };
-    if (folderMuted(labelId)) {
-      remove(notificationExceptionId(target));
+  const setFolderMuted = (labelId: LabelId, muted: boolean) => {
+    if (muted) {
+      put({ kind: 'folder', labelId }, 'never');
       return;
     }
-    put(target, 'never');
+    if (isMuted(current(), labelId)) {
+      remove(folderId(labelId));
+    }
   };
-  return { items, loaded: settings.data !== undefined, put, remove, folderMuted, toggleFolderMute };
+  return {
+    items,
+    loaded: settings.data !== undefined,
+    put,
+    remove,
+    folderMuted: (labelId) => isMuted(items, labelId),
+    setFolderMuted,
+  };
 };

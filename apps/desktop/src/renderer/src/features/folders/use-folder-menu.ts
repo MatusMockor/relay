@@ -44,13 +44,14 @@ export const useFolderMenu = (): ShowFolderMenu => {
   return (event, folder, target) => {
     const anchor = pointOf(event);
     const { scope } = useUiStore.getState();
-    void showMenu(event, folderMenuItems(target, muteOf(folder))).then((id) => {
+    const mute = muteOf(folder);
+    void showMenu(event, folderMenuItems(target, mute)).then((id) => {
       if (id === 'mark-all-read') {
         void markRead(folder, scope);
         return;
       }
       if (id === 'toggle-mute' && folder.kind === 'label') {
-        exceptions.toggleFolderMute(folder.labelId);
+        exceptions.setFolderMuted(folder.labelId, mute !== 'muted');
         return;
       }
       if (id === null || target === null) {
