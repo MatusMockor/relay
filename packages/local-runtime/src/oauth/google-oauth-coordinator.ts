@@ -1,7 +1,7 @@
 import { googleScopesFor } from '@relay/mail-core';
 import type { MailAccount } from '@relay/shared/domain';
 import type { GoogleAuthorizeInput, GoogleAuthorizeOutput } from '@relay/shared/ipc';
-import type { GoogleAuthorization, GoogleLoopbackFlow } from './google-loopback-flow';
+import type { GoogleAuthorization, GoogleAuthorizer } from './google-authorizer';
 import { OAuthFlowError } from './oauth-errors';
 import { SingleFlightOAuth } from './single-flight-oauth';
 
@@ -15,7 +15,7 @@ export interface GoogleAccountConnector {
 
 export class GoogleOAuthCoordinator {
   constructor(
-    private readonly flow: GoogleLoopbackFlow,
+    private readonly flow: GoogleAuthorizer,
     private readonly localConnector: GoogleAccountConnector,
     private readonly flights: SingleFlightOAuth = new SingleFlightOAuth(),
   ) {}

@@ -2,6 +2,7 @@ import { type EngineServices, isEngineError, type Logger } from '@relay/engine';
 import type {
   DeviceSettingsStore,
   EventHub,
+  GoogleOAuthCoordinator,
   HistoryProgressList,
   SecretStore,
   SyncTrigger,
@@ -72,7 +73,6 @@ import type { ContextMenuPresenter } from '../native/context-menu-presenter';
 import type { MenuCommandRequests } from '../native/menu-command-requests';
 import type { RendererView } from '../native/renderer-view';
 import type { ThreadOpenRequests } from '../native/thread-open-requests';
-import type { GoogleOAuthCoordinator } from '../oauth/google-oauth-coordinator';
 import type { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
 import type { UpdateService } from '../updates/update-service';
 import type { FullScreenState } from '../window/full-screen-state';

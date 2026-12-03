@@ -1,10 +1,10 @@
 import { writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
+import { GoogleOAuthCoordinator } from '@relay/local-runtime';
 import { createPkceChallenge, exchangeGoogleCode } from '@relay/mail-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGoogleClientConfigSource } from '../../src/main/oauth/create-google-client-config-source';
 import { GoogleLoopbackFlow } from '../../src/main/oauth/google-loopback-flow';
-import { GoogleOAuthCoordinator } from '../../src/main/oauth/google-oauth-coordinator';
 import { startStubGoogleTokenEndpoint, StubBrowser, type StubGoogle } from './support/stub-google';
 import { createTempDir, type TempDir } from './support/temp-dir';
 

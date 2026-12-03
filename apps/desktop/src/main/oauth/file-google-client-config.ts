@@ -1,11 +1,11 @@
-import { parseJsonOrNull } from '@relay/local-runtime';
+import {
+  type GoogleClientConfig,
+  type GoogleClientConfigCandidate,
+  OAuthConfigInvalidError,
+  parseJsonOrNull,
+} from '@relay/local-runtime';
 import { z } from 'zod';
 import { AtomicFile } from '../storage/atomic-file';
-import type {
-  GoogleClientConfig,
-  GoogleClientConfigCandidate,
-} from './google-client-config-source';
-import { OAuthConfigInvalidError } from './oauth-errors';
 
 const GoogleClientFileSchema = z.object({
   clientId: z.string().min(1),

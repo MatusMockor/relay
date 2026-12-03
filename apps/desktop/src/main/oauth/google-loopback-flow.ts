@@ -1,24 +1,16 @@
-import type { UrlOpener } from '@relay/local-runtime';
+import type {
+  GoogleAuthorization,
+  GoogleAuthorizeOptions,
+  GoogleAuthorizer,
+  GoogleClientConfigSource,
+  UrlOpener,
+} from '@relay/local-runtime';
 import { buildGoogleAuthUrl, createOAuthState, createPkcePair } from '@relay/mail-core';
-import type { OAuthGrant } from '@relay/shared/api';
-import type { GoogleClientConfig, GoogleClientConfigSource } from './google-client-config-source';
 import { startLoopbackReceiver } from './loopback-receiver';
 
 export const DEFAULT_OAUTH_TIMEOUT_MS = 5 * 60_000;
 
-export interface GoogleAuthorization {
-  readonly grant: OAuthGrant & { readonly codeVerifier: string };
-  readonly config: GoogleClientConfig;
-}
-
-export interface GoogleAuthorizeOptions {
-  readonly loginHint?: string;
-  readonly signal?: AbortSignal;
-  readonly scopes?: readonly string[];
-  readonly includeGrantedScopes?: boolean;
-}
-
-export class GoogleLoopbackFlow {
+export class GoogleLoopbackFlow implements GoogleAuthorizer {
   constructor(
     private readonly configSource: GoogleClientConfigSource,
     private readonly opener: UrlOpener,

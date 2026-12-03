@@ -2,7 +2,7 @@ import type { EngineServices } from '@relay/engine';
 import { grantsGoogleCalendar, ValidationError } from '@relay/engine';
 import { exchangeGoogleCode } from '@relay/mail-core';
 import type { MailAccount, UserId } from '@relay/shared/domain';
-import type { GoogleAuthorization } from '../oauth/google-loopback-flow';
+import type { GoogleAuthorization } from '../oauth/google-authorizer';
 import { OAuthFlowError } from '../oauth/oauth-errors';
 import type { GoogleAccountConnector } from '../oauth/google-oauth-coordinator';
 

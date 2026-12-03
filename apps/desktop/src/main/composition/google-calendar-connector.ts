@@ -1,10 +1,9 @@
 import type { EngineServices } from '@relay/engine';
 import { ValidationError } from '@relay/engine';
+import { type GoogleAuthorization, OAuthFlowError } from '@relay/local-runtime';
 import { exchangeGoogleCode } from '@relay/mail-core';
 import type { GoogleCalendarConnection, UserId } from '@relay/shared/domain';
 import type { GoogleCalendarConnector } from '../oauth/google-calendar-oauth-coordinator';
-import type { GoogleAuthorization } from '../oauth/google-loopback-flow';
-import { OAuthFlowError } from '../oauth/oauth-errors';
 
 export class EngineGoogleCalendarConnector implements GoogleCalendarConnector {
   constructor(

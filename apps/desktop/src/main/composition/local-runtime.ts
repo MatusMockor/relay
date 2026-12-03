@@ -10,11 +10,15 @@ import {
   createLocalBackground,
   createLocalDueJobs,
   createLocalSyncTrigger,
+  EngineGoogleAccountConnector,
+  GoogleOAuthCoordinator,
+  type GoogleClientValues,
   type HistoryCadence,
   HistoryProgressSource,
   type LocalBackground,
   type PowerEvents,
   relayHistoryState,
+  SingleFlightOAuth,
   type SyncTrigger,
   type Timers,
   type UrlOpener,
@@ -37,16 +41,12 @@ import {
 } from '../ai/local-mail-tools-server';
 import { createGoogleClientConfigSource } from '../oauth/create-google-client-config-source';
 import { GoogleLoopbackFlow } from '../oauth/google-loopback-flow';
-import { GoogleOAuthCoordinator } from '../oauth/google-oauth-coordinator';
 import { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
-import { SingleFlightOAuth } from '../oauth/single-flight-oauth';
-import type { GoogleClientValues } from '../oauth/provided-google-client-config';
 import type { SecretCipher } from '../platform/secret-cipher';
 import type { MainProcessContext } from './compose-ipc';
 import { createLocalEngine, type LocalEngine } from './local-engine';
 import type { LocalPaths } from './local-paths';
 import { createMainInfrastructure, type MainInfrastructure } from './main-infrastructure';
-import { EngineGoogleAccountConnector } from './google-account-connector';
 import { EngineGoogleCalendarConnector } from './google-calendar-connector';
 import { createGoogleCalendarAdapters } from './google-calendar-adapters';
 import { calendarFetchEnv } from './calendar-fetch-env';
