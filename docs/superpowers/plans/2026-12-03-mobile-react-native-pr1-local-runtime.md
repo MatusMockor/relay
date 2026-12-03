@@ -72,10 +72,10 @@
 - Produces: `domainToAscii(domain: string): string` (same contract as `node:url` `domainToASCII`, returns `''` for invalid input); `type TcpOpener = (request: TcpConnectionRequest, observer: TcpConnectionObserver) => void`; `SmtpMailSenderDeps.openTcp?: TcpOpener` (default `openTcpConnection`), passed down to the SMTP transport.
 
 - [ ] **Step 1: Write failing tests**
-  - `domain-to-ascii.test.ts`: for each of `['example.com', 'bücher.example', 'BÜCHER.example', '例え.テスト', 'xn--bcher-kva.example', 'a..b', '', 'ex ample.com', 'faß.de', 'straße.de', '-lead.example', 'ab--c.example']`, `expect(domainToAscii(input)).toBe(domainToASCII(input))` with `domainToASCII` imported from `node:url` in the test only.
+  - `domain-to-ascii.test.ts`: for each of `['example.com', '127.1', 'a\tb.com', 'a%41.com', 'bücher.example', 'BÜCHER.example', '例え.テスト', 'xn--bcher-kva.example', 'a..b', '', 'ex ample.com', 'faß.de', 'straße.de', '-lead.example', 'ab--c.example']`, `expect(domainToAscii(input)).toBe(domainToASCII(input))` with `domainToASCII` imported from `node:url` in the test only.
   - `custom-tcp-opener.test.ts`: send one mail to GreenMail SMTP through `SmtpMailSender` with an `openTcp` that records the request and delegates to `openTcpConnection`; expect one recorded request with GreenMail host and port, and the mail arrives in GreenMail IMAP.
 - [ ] **Step 2: Run** `pnpm --filter @relay/mail-core test -- domain-to-ascii custom-tcp-opener`. Expected: FAIL.
-- [ ] **Step 3: Implement** `domainToAscii` with `tr46` `toASCII` (pure JS, the algorithm Node uses), options `{ checkBidi: true, checkHyphens: false, checkJoiners: true, useSTD3ASCIIRules: false, verifyDNSLength: false, transitionalProcessing: false }`, mapping `null` to `''`. Pin the `tr46` version already resolved in `pnpm-lock.yaml` if one is present. Replace the `node:url` import in `addresses.ts`. Thread `openTcp` from `SmtpMailSender` to the transport's `getSocket`.
+- [ ] **Step 3: Implement** `domainToAscii` with the runtime's own WHATWG `URL` host parser when it supports IDNA (detected once at module load, e.g. `new URL('http://bücher.example').hostname === 'xn--bcher-kva.example'`), which is what Node's `domainToASCII` does, so desktop keeps Node's exact behavior including inputs like `127.1` -> `127.0.0.1`. Fall back to `tr46` `toASCII` (pure JS) only when the runtime `URL` has no IDNA (Hermes), with options `{ checkBidi: true, checkHyphens: false, checkJoiners: true, useSTD3ASCIIRules: false, verifyDNSLength: false, transitionalProcessing: false }`, mapping `null` to `''`. Pin the `tr46` version already resolved in `pnpm-lock.yaml` if one is present. Replace the `node:url` import in `addresses.ts`. Thread `openTcp` from `SmtpMailSender` to the transport's `getSocket`.
 - [ ] **Step 4: Run** the same command and `pnpm --filter @relay/mail-core test`. Expected: PASS.
 - [ ] **Step 5: Commit** `refactor(mail-core): drop node:url and allow a custom SMTP socket opener`
 
@@ -108,9 +108,10 @@ Why explicit is correct: the unit of work already passes transaction-bound repos
   - `keeps an outside write out of a rolled back transaction`: start a unit of work that writes, awaits a deferred promise, then rejects; meanwhile call a global repository write; release the deferred; expect the outside write persisted and the inside write absent.
   - `runs outside operations after the transaction commits`: record order; expect `['inside', 'outside']`.
   - Explicit only: `does not expose the transaction to concurrent callers`: `database.transactions.current()` is `null` inside `work`.
+  - Contract difference: under the explicit scope a nested `unitOfWork.run` or a global repository call made inside `work` is not joined, it waits for the unit and therefore deadlocks. The existing `unit-of-work.test.ts` case `joins nested units and plain repository calls into the open transaction` asserts the async-local contract, so it runs only under the async-local scope (`it.skipIf` on the scope). No other existing assertion changes.
 - [ ] **Step 2: Run** `pnpm --filter @relay/store-sqlite test -- unit-of-work-scopes`. Expected: FAIL (module missing).
 - [ ] **Step 3: Implement** the interfaces. All direct better-sqlite3 calls move behind `SqliteClient` (`BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK` via `exec`, `sqlite.transaction(...)()` via `atomically`, pragmas stay in `openDatabase`). Only `better-sqlite-client.ts`, `open-database.ts` and `async-local-transaction-scope.ts` may import `better-sqlite3`, `drizzle-orm/better-sqlite3` or `node:*`.
-- [ ] **Step 4: Run** `pnpm --filter @relay/store-sqlite test`, then the same suite with `RELAY_SQLITE_TX_SCOPE=explicit`. Expected: PASS both. Run `pnpm --filter @relay/desktop test`. Expected: PASS.
+- [ ] **Step 4: Run** `pnpm --filter @relay/store-sqlite test`, then the same suite with `RELAY_SQLITE_TX_SCOPE=explicit`. Expected: PASS both (the join case skipped under explicit). Run `pnpm --filter @relay/desktop test`. Expected: PASS.
 - [ ] **Step 5: Commit** `refactor(store-sqlite): add a driver port and a transaction scope without AsyncLocalStorage`
 
 ## Task 4: store-sqlite expo driver and bundled migrations
@@ -127,13 +128,13 @@ Why explicit is correct: the unit of work already passes transaction-bound repos
 - Consumes: `SqliteClient`, `SqliteDatabase`, `explicitTransactionScope` (Task 3).
 - Produces:
   - `interface ExpoSqliteLike` = the subset of expo-sqlite `SQLiteDatabase` that `drizzle-orm/expo-sqlite` and our client call (`execSync`, `prepareSync`, `getAllSync`, `getFirstSync`, `runSync`, `closeSync`, plus whatever the Drizzle session uses; derive the list from `node_modules/drizzle-orm/expo-sqlite/session.js`).
-  - `openExpoDatabase(client: ExpoSqliteLike): SqliteDatabase`: Drizzle expo driver, `PRAGMA foreign_keys = ON`, `explicitTransactionScope()`, `atomically` via `SAVEPOINT`/`RELEASE`/`ROLLBACK TO` when `inTransaction`, otherwise `BEGIN`/`COMMIT`/`ROLLBACK`. `inTransaction` is tracked by the client because expo-sqlite has no such flag.
+  - `openExpoDatabase(client: ExpoSqliteLike): SqliteDatabase`: Drizzle expo driver, `PRAGMA foreign_keys = ON`, `explicitTransactionScope()`, `atomically` via `SAVEPOINT`/`RELEASE`/`ROLLBACK TO` when `inTransaction`, otherwise `BEGIN`/`COMMIT`/`ROLLBACK`. `inTransaction` reads SQLite's real state through `isInTransactionSync()` (expo-sqlite has it; the `node:sqlite` adapter maps it to `DatabaseSync.isTransaction`), never a flag the client keeps, because SQLite can roll a transaction back on its own after an error.
   - `migrateBundled(database: SqliteDatabase, options: { migrations: BundledMigrations; snippetBuilder: SnippetBuilder }): void` running the same post-migration backfills and repairs as `migrate`.
   - `bundledMigrations: BundledMigrations` (`{ journal, migrations: Record<string, string> }`, the shape `drizzle-kit` generates for `driver: 'expo'`).
   - `@relay/store-sqlite/expo` exports `openExpoDatabase`, `migrateBundled`, `bundledMigrations`, `type ExpoSqliteLike`. Nothing reachable from it imports `better-sqlite3`, `drizzle-orm/better-sqlite3`, `drizzle-orm/better-sqlite3/migrator` or `node:*`.
 - [ ] **Step 1: Write failing tests**
   - `test/support/node-expo-sqlite.ts`: implements `ExpoSqliteLike` over `node:sqlite` `DatabaseSync` (test support, a working adapter, not a mock).
-  - `expo-driver.test.ts`: open with `openExpoDatabase(nodeExpoSqlite(':memory:'))`, `migrateBundled`, then run the Task 3 scope suite cases (commit, rollback, outside write) and a repository round trip for accounts, threads with messages, and tasks; expect the same values as on better-sqlite3.
+  - `expo-driver.test.ts`: open with `openExpoDatabase(nodeExpoSqlite(':memory:'))`, `migrateBundled`, then run the Task 3 scope suite cases (commit, rollback, outside write) and a repository round trip for accounts, threads with messages, and tasks; expect the same values as on better-sqlite3. Include the existing `refuses writes after SQLite rolled the unit back on its own` case (a `RAISE(ROLLBACK)` trigger, then a later write inside the unit is refused and nothing persists).
   - `expo-driver.test.ts`: `has no node-only imports`: walk the import graph of `src/expo/index.ts` with a regex over source files and expect no forbidden specifier.
   - `bundled-migrations.test.ts`: `matches the migrations folder` (every SQL file and journal entry equal to `drizzle/`), and a database migrated with `migrateBundled` has the same `sqlite_master` schema as one migrated with `migrate`.
 - [ ] **Step 2: Run** `pnpm --filter @relay/store-sqlite test -- expo`. Expected: FAIL.
@@ -179,7 +180,7 @@ Paths: `D/` = `apps/desktop/src/main`, `L/` = `packages/local-runtime/src`, `DT/
 - [ ] **Step 1: Write the failing test** `LT/portable-boundary.test.ts`: run ESLint programmatically on a fixture file under `LT/fixtures/` that imports `node:fs` with the `portable` config and expect one `no-restricted-imports` error. Fixture is excluded from typecheck and the package lint run.
 - [ ] **Step 2: Run** `pnpm --filter @relay/local-runtime test`. Expected: FAIL (package missing).
 - [ ] **Step 3: Scaffold the package**, add the boundary kind, then do the moves. Keep code identical apart from imports and the two constructor/`unref` changes above.
-- [ ] **Step 4: Run** `pnpm --filter @relay/local-runtime lint typecheck test` and `pnpm --filter @relay/desktop lint typecheck test`. Expected: PASS. `grep -rn "node:\|electron" packages/local-runtime/src` prints nothing.
+- [ ] **Step 4: Run** `pnpm --filter @relay/local-runtime lint`, `pnpm --filter @relay/local-runtime typecheck`, `pnpm --filter @relay/local-runtime test`, and the same three for `@relay/desktop`. Expected: PASS. `grep -rn "node:\|electron" packages/local-runtime/src` prints nothing.
 - [ ] **Step 5: Commit** `refactor(local-runtime): move platform-neutral local mode modules out of desktop`
 
 ## Task 7: `createLocalCore` composition

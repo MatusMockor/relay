@@ -71,7 +71,7 @@ Nájdené problémy, ktoré rieši tento návrh: STARTTLS na iOS zamŕza, Hermes
 ### Databáza v telefóne
 
 1. **expo-sqlite so synchrónnym Drizzle ovládačom (vybrané, [návrh])**: zodpovedá synchrónnemu prístupu `store-sqlite` (asi 260 volaní). Treba opraviť uvoľňovanie pripravených príkazov.
-2. op-sqlite: vyžaduje prepísať všetky volania na asynchrónne a vlastný adaptér pre Drizzle.
+2. op-sqlite: Drizzle má preň hotový ovládač, ale je asynchrónny, takže by bolo treba prepísať všetky volania repozitárov na asynchrónne.
 
 ### Ako mobil zloží lokálny režim
 
@@ -128,7 +128,7 @@ Ak to nepôjde ani tak, jadro zostane na hlavnom JS vlákne. Synchronizácia sa 
 ### Synchronizácia a práca na pozadí
 
 - V popredí: synchronizácia pri otvorení aplikácie a pri potiahnutí zoznamu nadol, IDLE na otvorenom účte, kým je aplikácia v popredí **[návrh]**.
-- Pri prechode do pozadia sa dokončí čakajúce odoslanie a spojenia sa zatvoria. Pri návrate sa synchronizuje znova. Na dokončenie odoslania si aplikácia vypýta od iOS čas navyše (`beginBackgroundTask`) cez malý natívny modul, ak na to nie je hotová knižnica.
+- Pri prechode do pozadia sa dokončí čakajúce odoslanie a spojenia sa zatvoria. Pri návrate sa synchronizuje znova. Na dokončenie odoslania si aplikácia vypýta od iOS čas navyše (`beginBackgroundTask`) cez malý natívny modul, ak na to nie je hotová knižnica. iOS čas navyše nemusí dať alebo ho môže skrátiť. Prerušené odoslanie preto zostane uložené ako čakajúce s neistým výsledkom a používateľ ho uvidí. Pred ďalším pokusom aplikácia overí podľa Message-ID v priečinku Odoslané, či mail už odišiel, aby nevznikol duplikát **[builder: presný spôsob overenia]**.
 - Občasná synchronizácia na pozadí cez `BGAppRefreshTask` (expo-background-task), ak ju systém povolí. Bez notifikácií **[návrh]**.
 - Pošta sa sťahuje s rovnakými pravidlami ako na desktope. Predvolené okno offline pošty a limity na telefóne zvolí builder s ohľadom na miesto v telefóne **[builder]**.
 
