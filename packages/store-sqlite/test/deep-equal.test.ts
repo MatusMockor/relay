@@ -30,4 +30,32 @@ describe('deepEqual', () => {
     expect(deepEqual(left, right)).toBe(isDeepStrictEqual(left, right));
     expect(deepEqual(right, left)).toBe(isDeepStrictEqual(right, left));
   });
+
+  it('treats dates with different times as different', () => {
+    const earlier = new Date('2026-12-01T08:00:00.000Z');
+    const later = new Date('2026-12-02T08:00:00.000Z');
+
+    expect(deepEqual(earlier, later)).toBe(false);
+  });
+
+  it('treats the same object reference as equal', () => {
+    const shared = new Date('2026-12-01T08:00:00.000Z');
+
+    expect(deepEqual(shared, shared)).toBe(true);
+  });
+
+  it('compares objects without a prototype structurally', () => {
+    const left = Object.assign(Object.create(null) as Record<string, unknown>, { a: 1 });
+    const right = Object.assign(Object.create(null) as Record<string, unknown>, { a: 1 });
+
+    expect(deepEqual(left, right)).toBe(true);
+  });
+
+  it('compares class instances by identity', () => {
+    class Box {
+      constructor(readonly value: number) {}
+    }
+
+    expect(deepEqual(new Box(1), new Box(1))).toBe(false);
+  });
 });
