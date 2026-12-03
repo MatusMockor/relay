@@ -26,3 +26,32 @@
   background: var(--accent);
   transition: width 0.3s ease;
 }
+.ntf-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ntf-row .lbl-row-l > svg {
+  flex: none;
+  color: var(--muted);
+}
+.ntf-row .r .ibtn {
+  opacity: 0;
+}
+.ntf-row:hover .r .ibtn,
+.ntf-row:focus-within .r .ibtn {
+  opacity: 1;
+}
+.ntf-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ntf-add .ntf-value {
+  flex: 1 1 200px;
+}
+.ntf-add .btn {
+  height: 32px;
+}

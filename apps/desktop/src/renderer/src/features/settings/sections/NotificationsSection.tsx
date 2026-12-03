@@ -2,6 +2,7 @@ import { useUserSettings } from '@relay/client/react';
 import { Segmented } from '@relay/ui';
 import type { NotificationMode } from '@relay/shared';
 import { setUi } from '../../../state/ui-store';
+import { NotificationExceptions } from '../notifications/NotificationExceptions';
 import { SettingsGroup } from '../SettingsGroup';
 import { useUpdateSettings } from '../use-update-settings';
 import { SectionHeader } from '../SectionHeader';
@@ -44,13 +45,14 @@ export function NotificationsSection() {
         }}
       />
       <p className="sh-note">
-        Platí pre všetky účty. Chceš notifikácie len od konkrétnych ľudí alebo pri zmienke v Jire?
-        Nastav si pravidlo v{' '}
+        Platí pre všetky účty okrem výnimiek nižšie. Chceš notifikácie pri zmienke v Jire alebo
+        podľa iných podmienok? Nastav si pravidlo v{' '}
         <button type="button" className="link" onClick={openAutomations}>
           Automatizáciách
         </button>
         .
       </p>
+      <NotificationExceptions />
     </>
   );
 }

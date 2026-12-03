@@ -33,6 +33,8 @@ export * from './mailbox';
 export * from './message';
 export * from './message-placements';
 export * from './message-body';
+export * from './notification-delivery';
+export * from './notification-exception';
 export * from './offline-window';
 export * from './primitives';
 export * from './reminder';

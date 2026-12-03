@@ -57,6 +57,7 @@ export const buildThread = (overrides: Partial<ThreadSummary> = {}): ThreadSumma
   accountId: accountId('acc-1'),
   subject: 'Faktúra za október',
   participants: [{ name: 'Jana Nováková', email: 'jana@klient.sk' }],
+  lastSender: { name: 'Jana Nováková', email: 'jana@klient.sk' },
   lastMessageAt: '2026-11-10T10:00:00.000Z',
   messageCount: 1,
   unread: true,

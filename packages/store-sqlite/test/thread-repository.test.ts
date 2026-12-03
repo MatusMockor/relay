@@ -39,6 +39,18 @@ describe('SqliteThreadRepository', () => {
     expect(await threads.findById(userId('intruder'), thread.id)).toBeNull();
   });
 
+  it('reads a thread stored before the last sender as having none', async () => {
+    const { threads } = store.repositories;
+    const thread = buildThread();
+    await threads.upsert(thread);
+    store.database.sqlite.prepare('update threads set last_sender = null').run();
+
+    expect(await threads.findById(LOCAL_USER_ID, thread.id)).toEqual({
+      ...thread,
+      lastSender: null,
+    });
+  });
+
   it('replaces the thread on upsert', async () => {
     const { threads } = store.repositories;
     await threads.upsert(buildThread({ splitIds: [SplitIdSchema.parse('spl-a')] }));

@@ -26,6 +26,7 @@ export const ThreadSummarySchema = z.object({
   accountId: AccountIdSchema,
   subject: z.string(),
   participants: z.array(AddressSchema),
+  lastSender: AddressSchema.nullable().optional(),
   lastMessageAt: IsoDateTimeSchema,
   messageCount: z.number().int().positive(),
   unread: z.boolean(),

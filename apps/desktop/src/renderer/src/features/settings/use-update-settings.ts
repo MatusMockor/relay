@@ -4,7 +4,7 @@ import { mergeUserSettings, type UserSettings, type UserSettingsPatch } from '@r
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { showToast } from '../../state/toast-store';
 
-const MUTATION_KEY = ['settings', 'update'] as const;
+export const SETTINGS_MUTATION_KEY = ['settings', 'update'] as const;
 
 interface SettingsSnapshot {
   readonly previous: UserSettings | undefined;
@@ -15,7 +15,7 @@ export const useUpdateSettings = () => {
   const queryClient = useQueryClient();
   const key = queryKeys.settings();
   return useMutation<UserSettings, Error, UserSettingsPatch, SettingsSnapshot>({
-    mutationKey: MUTATION_KEY,
+    mutationKey: SETTINGS_MUTATION_KEY,
     scope: { id: 'user-settings' },
     mutationFn: (patch) => client.updateSettings(patch),
     onMutate: async (patch) => {
@@ -27,7 +27,7 @@ export const useUpdateSettings = () => {
       return { previous };
     },
     onSuccess: (settings) => {
-      if (queryClient.isMutating({ mutationKey: MUTATION_KEY }) > 1) {
+      if (queryClient.isMutating({ mutationKey: SETTINGS_MUTATION_KEY }) > 1) {
         return;
       }
       queryClient.setQueryData(key, settings);

@@ -1,4 +1,9 @@
-import { type AiJobId, DEFAULT_USER_SETTINGS, type ThreadId } from '@relay/shared/domain';
+import {
+  type AiJobId,
+  DEFAULT_USER_SETTINGS,
+  LabelIdSchema,
+  type ThreadId,
+} from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { createTestEngine, OTHER_USER_ID, TEST_NOW, USER_ID } from '../support/test-engine';
 
@@ -14,6 +19,7 @@ describe('SettingsService', () => {
 
     expect(updated).toEqual({
       notifications: 'off',
+      notificationExceptions: [],
       density: 'compact',
       ai: {
         location: 'server',
@@ -47,6 +53,35 @@ describe('SettingsService', () => {
       'comment',
       'status',
     ]);
+  });
+});
+
+describe('SettingsService notification exceptions', () => {
+  it('replaces the whole exception list and keeps the notification mode', async () => {
+    const engine = createTestEngine();
+    await engine.services.settings.update(USER_ID, { notifications: 'urgent' });
+    const muted = {
+      id: 'folder:lbl_sentry',
+      target: { kind: 'folder', labelId: LabelIdSchema.parse('lbl_sentry') },
+      mode: 'never',
+    } as const;
+    const vip = {
+      id: 'sender:sef@firma.sk',
+      target: { kind: 'sender', email: 'sef@firma.sk' },
+      mode: 'always',
+    } as const;
+
+    await engine.services.settings.update(USER_ID, { notificationExceptions: [muted, vip] });
+    const updated = await engine.services.settings.update(USER_ID, {
+      notificationExceptions: [vip],
+    });
+
+    expect(updated).toEqual({
+      ...DEFAULT_USER_SETTINGS,
+      notifications: 'urgent',
+      notificationExceptions: [vip],
+    });
+    expect(await engine.services.settings.get(USER_ID)).toEqual(updated);
   });
 });
 

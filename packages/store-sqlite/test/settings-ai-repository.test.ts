@@ -4,6 +4,8 @@ import {
   type AiResult,
   AiResultIdSchema,
   DEFAULT_USER_SETTINGS,
+  SplitIdSchema,
+  type UserSettings,
 } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_USER_ID } from '../src';
@@ -82,10 +84,31 @@ describe('SqliteSettingsRepository', () => {
 
     const stored = await settings.find(LOCAL_USER_ID);
 
-    expect(stored).toEqual({ ...legacy, jira: { taskEvents: ['mention', 'assigned'] } });
+    expect(stored).toEqual({
+      ...legacy,
+      notificationExceptions: [],
+      jira: { taskEvents: ['mention', 'assigned'] },
+    });
     const changed = { ...DEFAULT_USER_SETTINGS, density: 'normal' as const };
     expect(await settings.saveIfUnchanged(LOCAL_USER_ID, stored, changed)).toBe(true);
     expect(await settings.find(LOCAL_USER_ID)).toEqual(changed);
+  });
+
+  it('round-trips notification exceptions', async () => {
+    const { settings } = store.repositories;
+    const value: UserSettings = {
+      ...DEFAULT_USER_SETTINGS,
+      notificationExceptions: [
+        {
+          id: 'split:spl_1',
+          target: { kind: 'split', splitId: SplitIdSchema.parse('spl_1') },
+          mode: 'digest',
+        },
+        { id: 'sender:a@b.sk', target: { kind: 'sender', email: 'a@b.sk' }, mode: 'never' },
+      ],
+    };
+    await settings.save(LOCAL_USER_ID, value);
+    expect(await settings.find(LOCAL_USER_ID)).toEqual(value);
   });
 });
 

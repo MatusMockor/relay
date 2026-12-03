@@ -218,6 +218,13 @@ export const bundledMigrations: BundledMigrations = {
         when: 1795645105503,
         breakpoints: true,
       },
+      {
+        idx: 41,
+        tag: '0041_thread_last_sender',
+        version: '6',
+        when: 1796338102676,
+        breakpoints: true,
+      },
     ],
     version: '7',
     dialect: 'sqlite',
@@ -298,5 +305,6 @@ export const bundledMigrations: BundledMigrations = {
       "CREATE INDEX `message_aliases_message_idx` ON `message_aliases` (`message_id`);--> statement-breakpoint\nINSERT INTO `pending_work` (`account_id`, `kind`, `ref`, `payload`, `revision`, `created_at`)\nSELECT `id`, 'copy-merge', 'account', json_object(), lower(hex(randomblob(16))), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\nFROM `accounts` WHERE true\nON CONFLICT (`account_id`, `kind`, `ref`) DO NOTHING;\n",
     m0040:
       'ALTER TABLE `accounts` ADD `sort_order` integer DEFAULT 0 NOT NULL;--> statement-breakpoint\nUPDATE `accounts` SET `sort_order` = (\n  SELECT count(*) FROM `accounts` AS `earlier`\n  WHERE `earlier`.`user_id` = `accounts`.`user_id`\n    AND (\n      `earlier`.`created_at` < `accounts`.`created_at`\n      OR (`earlier`.`created_at` = `accounts`.`created_at` AND `earlier`.`id` < `accounts`.`id`)\n    )\n);\n',
+    m0041: 'ALTER TABLE `threads` ADD `last_sender` text;',
   },
 };
