@@ -12,7 +12,7 @@ Relay sľubuje na `relay.codevo.app`, že codevo neprevádzkuje servery, ktoré 
 
 Každé zariadenie je samostatné. V iPhone si človek nastaví účty, aké chce. Údaje Relay (úlohy, Hotovo, pripomienky, splity) sa medzi Macom a telefónom nesynchronizujú **[zadanie]**. Stav, ktorý pozná IMAP (prečítané, priečinky, vlajky), sa zosynchronizuje cez poštový server sám.
 
-Mobil prechádza z Capacitoru na React Native, lebo príde aj Android a všetko má byť v jednom jazyku, TypeScripte **[zadanie]**. Lokálny režim tomu pomáha: React Native má hotové moduly na TCP/TLS sockety a SQLite, takže jadro pošty nepotrebuje vlastný Swift ani Kotlin.
+Mobil prechádza z Capacitoru na React Native, lebo príde aj Android a všetko má byť v jednom jazyku, TypeScripte **[zadanie]**. Lokálny režim tomu pomáha: React Native má hotové moduly na TCP/TLS sockety a SQLite, takže jadro pošty potrebuje len tenkú natívnu spojku bez logiky.
 
 ## Overenie realizovateľnosti (hotové)
 
@@ -59,9 +59,9 @@ Druhý test našiel ďalšie problémy: z worker runtime nie sú dostupné natí
 
 - Server codevo, ktorý vidí poštu, heslá alebo tokeny používateľov.
 - Druhá kópia pravidiel pošty, synchronizácie alebo databázy pre mobil.
-- Vypnutá kontrola certifikátov. Testovacie certifikáty (GreenMail, STARTTLS server) pozná len samostatná varianta aplikácie `e2e`, nikdy produkčná konfigurácia (pozri Overenie).
+- Vypnutá kontrola certifikátov. Testovacie certifikáty (GreenMail, STARTTLS server) pozná len samostatný variant aplikácie `e2e`, nikdy produkčná konfigurácia (pozri Overenie).
 - Zásahy do `@relay/engine` kvôli mobilu, ak problém patrí adaptéru alebo platforme. Povolené sú dve zmeny, ktoré sú nové prípady použitia, nie úpravy pre jednu platformu: ručné vytvorenie úlohy z vlákna a port na uvoľnenie vlákna počas synchronizácie (desktop ho dostane s prázdnou implementáciou).
-- Natívny kód s logikou. Malé natívne moduly (Swift, neskôr Kotlin) sú povolené len ako tenké spojky tam, kde JS knižnica neexistuje **[zadanie]**.
+- Natívny kód s logikou. Malé natívne moduly (Swift alebo Objective-C++, neskôr Kotlin alebo C++) sú povolené len ako tenké spojky tam, kde JS knižnica neexistuje **[zadanie]**.
 
 ## Prístupy
 
@@ -134,7 +134,7 @@ Spike ukázal, že synchronizácia na hlavnom JS vlákne blokuje rozhranie až 0
 
 Overené druhým testom (pozri Overenie realizovateľnosti). Jadro beží vo worker runtime z react-native-worklets 0.13.1 v Bundle Mode. Ten vyhodnotí celý balík aplikácie, takže worker importuje skutočné `engine`, `mail-core`, `store-sqlite` a `local-runtime`. Natívne moduly z workera dostupné nie sú, preto natívna spojka ako lokálny Expo modul (`modules/relay-worker-glue`) nainštaluje do worker runtime op-sqlite, natívne logovanie a kryptograficky bezpečný zdroj náhody **[zadanie: malé natívne moduly povolené]**. Sockety a platformové služby (Keychain, súbory, stav aplikácie, otváranie odkazov) zostávajú na RN runtime a worker ich volá cez ten istý kanál ako požiadavky z UI.
 
-Sú dva transporty: worker (predvolený) a v procese, keď jadro beží na hlavnom JS runtime, napríklad na ladenie. Prepína ich jedno nastavenie v kompozícii aplikácie, obrazovky ani `LocalMailClient` o transporte nevedia.
+Sú dva transporty: worker (predvolený) a v procese, keď jadro beží na RN runtime (hlavnom JS vlákne), napríklad na ladenie. Prepína ich jedno nastavenie v kompozícii aplikácie, obrazovky ani `LocalMailClient` o transporte nevedia.
 
 Z workera nesmie vyhodiť výnimku nič, lebo nezachytená výnimka vo workeri ukončí Release aplikáciu. Každý vstupný bod workera validuje správu cez zod a každú chybu pošle späť ako obálku (neúspešný výsledok požiadavky, chybová správa streamu, zlyhaný štart jadra alebo záznam logu).
 
@@ -196,7 +196,7 @@ Navigácia, vzhľad prvkov a animácie sú na builderovi, v štýle makety `desi
 - Desktop prejde všetkými existujúcimi testami po presune do `@relay/local-runtime` a `store-sqlite` zmenách bez úpravy ich očakávaní.
 - Testy `store-sqlite` bežia proti better-sqlite3 aj proti op-sqlite rozhraniu (v Node cez SQLite s rovnakým synchrónnym rozhraním) **[builder: presný spôsob]**.
 - End-to-end na simulátore iPhonu cez Maestro proti GreenMail (IMAPS a SMTPS), v oboch režimoch jadra (worker aj v procese): pridanie účtu, prvý sync, otvorenie vlákna, Hotovo, pripomienka, Späť, odpoveď s archivovaním, nový mail, Úlohy, Hľadať, odobratie účtu, reštart aplikácie s dátami. Každý PR pokryje svoju časť.
-- Testovacie certifikáty (GreenMail, STARTTLS server) pozná iba samostatná varianta aplikácie `e2e` s iným bundle id. Platia len pre loopback adresy a sú pripnuté podľa portu. Produkčná konfigurácia ich nemá a test to overuje.
+- Testovacie certifikáty (GreenMail, STARTTLS server) pozná iba samostatný variant aplikácie `e2e` s iným bundle id. Platia len pre loopback adresy a sú pripnuté podľa portu. Produkčná konfigurácia ich nemá a test to overuje.
 - GreenMail 2.1.15 STARTTLS neponúka, preto STARTTLS overuje malý lokálny testovací server.
 - Kontrola reloadu: opakovaný štart jadra a reload aplikácie nesmú ukončiť aplikáciu (op-sqlite pri uvoľnení databázy cez GC).
 - Výkon v Release builde na simulátore: prvý sync 500 mailov, najdlhší blok hlavného JS vlákna, posúvanie a gestá počas synchronizácie bez viditeľného zaseknutia. Výsledky v PR.
