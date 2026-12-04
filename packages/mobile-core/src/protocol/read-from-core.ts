@@ -5,7 +5,10 @@ import { describeMalformed } from './malformed-message';
 import { MessageIdSchema } from './to-core';
 
 const PlatformCallHeadSchema = z.object({ type: z.literal('platform.call'), id: MessageIdSchema });
-const InvokeResultHeadSchema = z.object({ type: z.literal('invoke.result'), id: MessageIdSchema });
+const ResultHeadSchema = z.object({
+  type: z.enum(['invoke.result', 'mobile.result']),
+  id: MessageIdSchema,
+});
 const StreamMessageHeadSchema = z.object({
   type: z.literal('stream.message'),
   message: z.object({ streamId: IpcStreamIdSchema }),
@@ -29,7 +32,7 @@ export const readFromCore = (raw: unknown): FromCoreReading => {
   if (call.success) {
     return { kind: 'malformed-call', id: call.data.id };
   }
-  const result = InvokeResultHeadSchema.safeParse(raw);
+  const result = ResultHeadSchema.safeParse(raw);
   if (result.success) {
     return { kind: 'malformed-result', id: result.data.id };
   }

@@ -817,6 +817,9 @@ importers:
 
   packages/mobile-core:
     dependencies:
+      '@relay/client':
+        specifier: workspace:*
+        version: link:../client
       '@relay/engine':
         specifier: workspace:*
         version: link:../engine
@@ -836,9 +839,6 @@ importers:
         specifier: 4.1.13
         version: 4.1.13
     devDependencies:
-      '@relay/client':
-        specifier: workspace:*
-        version: link:../client
       '@relay/config':
         specifier: workspace:*
         version: link:../config
@@ -848,6 +848,9 @@ importers:
       eslint:
         specifier: 9.39.5
         version: 9.39.5
+      imapflow:
+        specifier: 1.7.8
+        version: 1.7.8(patch_hash=1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3)
       typescript:
         specifier: 5.9.3
         version: 5.9.3

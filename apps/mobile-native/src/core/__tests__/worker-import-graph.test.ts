@@ -24,6 +24,10 @@ describe('worker entry import graph', () => {
       graph.files.some((file) => file.endsWith('mobile-core/src/core/start-core-host.ts')),
     ).toBe(true);
     expect(graph.bareSpecifiers).toContain('react-native-worklets');
+    expect(graph.bareSpecifiers).toContain('linkedom/worker');
+    expect(
+      graph.files.some((file) => file.endsWith('mobile-core/src/mail/mail-page-service.ts')),
+    ).toBe(true);
   });
 
   it('never loads native-module packages on the worker runtime', () => {

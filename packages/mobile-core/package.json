@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@relay/client": "workspace:*",
     "@relay/engine": "workspace:*",
     "@relay/local-runtime": "workspace:*",
     "@relay/react-native-node": "workspace:*",
@@ -20,10 +21,10 @@
     "zod": "4.1.13"
   },
   "devDependencies": {
-    "@relay/client": "workspace:*",
     "@relay/config": "workspace:*",
     "@types/node": "22.20.5",
     "eslint": "9.39.5",
+    "imapflow": "1.7.8",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
   }

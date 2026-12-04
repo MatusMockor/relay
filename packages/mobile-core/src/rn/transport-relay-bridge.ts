@@ -2,7 +2,6 @@ import type { ApiErrorBody } from '@relay/shared/api';
 import type {
   IpcInvokeArgs,
   IpcInvokeChannel,
-  IpcInvokeEnvelope,
   IpcInvokeOutput,
   IpcResult,
   IpcStreamArgs,
@@ -14,6 +13,8 @@ import type {
   RelayBridge,
 } from '@relay/shared/ipc';
 import { safePost } from '../channel/safe-post';
+import type { MailPageResult } from '../mail/mail-page-result';
+import type { MobileRequest } from '../protocol/mobile-request';
 import type { ToCore } from '../protocol/to-core';
 
 export const CORE_NOT_RUNNING: ApiErrorBody = {
@@ -33,7 +34,11 @@ const POST_FAILED: ApiErrorBody = {
 
 type AnyHandlers = IpcStreamHandlers<unknown>;
 
-const CARRIES_CALLER_INPUT: ReadonlySet<ToCore['type']> = new Set(['invoke', 'stream.start']);
+const CARRIES_CALLER_INPUT: ReadonlySet<ToCore['type']> = new Set([
+  'invoke',
+  'mobile.invoke',
+  'stream.start',
+]);
 type Settle = (result: IpcResult<unknown>) => void;
 
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
@@ -67,7 +72,17 @@ export class TransportRelayBridge implements RelayBridge {
     channel: C,
     ...args: IpcInvokeArgs<C>
   ): Promise<IpcResult<IpcInvokeOutput<C>>> {
-    return this.request({ channel, input: args[0] }) as Promise<IpcResult<IpcInvokeOutput<C>>>;
+    return this.call((id) => ({
+      type: 'invoke',
+      id,
+      envelope: { channel, input: args[0] },
+    })) as Promise<IpcResult<IpcInvokeOutput<C>>>;
+  }
+
+  request(request: MobileRequest): Promise<IpcResult<MailPageResult>> {
+    return this.call((id) => ({ type: 'mobile.invoke', id, request })) as Promise<
+      IpcResult<MailPageResult>
+    >;
   }
 
   subscribe<C extends IpcStreamChannel>(
@@ -150,14 +165,14 @@ export class TransportRelayBridge implements RelayBridge {
     });
   }
 
-  private request(envelope: IpcInvokeEnvelope): Promise<IpcResult<unknown>> {
+  private call(message: (id: number) => ToCore): Promise<IpcResult<unknown>> {
     if (this.halted) {
       return Promise.resolve(failure(CORE_NOT_RUNNING));
     }
     const id = this.nextId++;
     return new Promise((resolve) => {
       this.pending.set(id, resolve);
-      if (this.send({ type: 'invoke', id, envelope })) {
+      if (this.send(message(id))) {
         return;
       }
       this.pending.delete(id);

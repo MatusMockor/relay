@@ -24,6 +24,9 @@ const route = (message: ToCore, targets: CoreReceiverTargets): void => {
     case 'invoke':
       targets.requests.invoke(message.id, message.envelope);
       return;
+    case 'mobile.invoke':
+      targets.requests.request(message.id, message.request);
+      return;
     case 'stream.start':
       targets.requests.startStream(message.envelope);
       return;

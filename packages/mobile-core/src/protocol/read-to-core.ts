@@ -10,7 +10,10 @@ const MALFORMED_REQUEST: ApiErrorBody = {
   message: 'Malformed core request',
 };
 
+const REFUSED = { ok: false, error: MALFORMED_REQUEST } as const;
+
 const InvokeHeadSchema = z.object({ type: z.literal('invoke'), id: MessageIdSchema });
+const MobileInvokeHeadSchema = z.object({ type: z.literal('mobile.invoke'), id: MessageIdSchema });
 const StreamStartHeadSchema = z.object({
   type: z.literal('stream.start'),
   envelope: z.object({ streamId: IpcStreamIdSchema }),
@@ -32,8 +35,11 @@ export const readToCore = (raw: unknown): ToCoreReading => {
   }
   const invoke = InvokeHeadSchema.safeParse(raw);
   if (invoke.success) {
-    const result = { ok: false, error: MALFORMED_REQUEST } as const;
-    return { kind: 'reply', reply: { type: 'invoke.result', id: invoke.data.id, result } };
+    return { kind: 'reply', reply: { type: 'invoke.result', id: invoke.data.id, result: REFUSED } };
+  }
+  const mobile = MobileInvokeHeadSchema.safeParse(raw);
+  if (mobile.success) {
+    return { kind: 'reply', reply: { type: 'mobile.result', id: mobile.data.id, result: REFUSED } };
   }
   const streamStart = StreamStartHeadSchema.safeParse(raw);
   if (streamStart.success) {

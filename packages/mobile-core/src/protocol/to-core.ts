@@ -4,6 +4,7 @@ import {
   IpcStreamStartEnvelopeSchema,
 } from '@relay/shared/ipc';
 import { z } from 'zod';
+import { MobileRequestSchema } from './mobile-request';
 import { PlatformResultSchema } from './platform-call';
 
 export const MessageIdSchema = z.number().int().nonnegative();
@@ -13,6 +14,7 @@ export type CorePowerEvent = z.infer<typeof CorePowerEventSchema>;
 
 export const ToCoreSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('invoke'), id: MessageIdSchema, envelope: IpcInvokeEnvelopeSchema }),
+  z.object({ type: z.literal('mobile.invoke'), id: MessageIdSchema, request: MobileRequestSchema }),
   z.object({ type: z.literal('stream.start'), envelope: IpcStreamStartEnvelopeSchema }),
   z.object({ type: z.literal('stream.cancel'), envelope: IpcStreamCancelEnvelopeSchema }),
   z.object({

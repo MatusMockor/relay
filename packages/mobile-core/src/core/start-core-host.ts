@@ -25,9 +25,10 @@ import type { FromCore } from '../protocol/from-core';
 import { bootFailed } from './boot-error';
 import { HostLogSink, queueStallLogger, RemotePowerEvents } from './core-ports';
 import { createCoreReceiver } from './core-receiver';
-import { CoreRequests, type ServedCore, serveCore } from './core-requests';
+import { CoreRequests } from './core-requests';
 import { mobileCoreInput } from './mobile-core-input';
 import { PlatformCalls } from './platform-calls';
+import { type ServedCore, serveCore } from './serve-core';
 import { startBackgroundWhenActive, type StopWaitingForResume } from './start-background';
 
 export interface CoreHostInput {
