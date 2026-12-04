@@ -7,6 +7,7 @@ import {
   bidiRuleViolations,
   forbiddenCodePoints,
   hostParserEdgeCases,
+  uts46ParityCases,
 } from '../support/domain-fixtures';
 
 const SRC_DIR = fileURLToPath(new URL('../../src', import.meta.url));
@@ -35,10 +36,10 @@ const domainsWithParity = [
   ...hostParserEdgeCases,
   ...forbiddenCodePoints,
   ...bidiRuleViolations,
+  ...uts46ParityCases,
 ];
 
 const KNOWN_DIFFERENCES: ReadonlyArray<{ input: string; expected: string; nodeUrl: string }> = [
-  { input: 'a\u00adb.com', expected: '', nodeUrl: 'ab.com' },
   { input: '\u2488.com', expected: '1..com', nodeUrl: '' },
 ];
 

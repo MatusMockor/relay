@@ -5,6 +5,7 @@ import {
   bidiRuleViolations,
   forbiddenCodePoints,
   hostParserEdgeCases,
+  uts46ParityCases,
 } from '../support/domain-fixtures';
 
 const commonDomains = [
@@ -22,7 +23,12 @@ const commonDomains = [
   'ab--c.example',
 ];
 
-const parityInputs = [...commonDomains, ...hostParserEdgeCases, ...forbiddenCodePoints];
+const parityInputs = [
+  ...commonDomains,
+  ...hostParserEdgeCases,
+  ...forbiddenCodePoints,
+  ...uts46ParityCases,
+];
 
 describe('domainToAscii', () => {
   it('uses the native URL path on Node so desktop output stays byte-identical', () => {

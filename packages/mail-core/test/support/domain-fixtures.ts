@@ -21,3 +21,37 @@ export const forbiddenCodePoints = [
 ];
 
 export const bidiRuleViolations = ['ࡰx.com', '٠.com', '123.ישראל'];
+
+export const uts46IgnoredCodePoints = [
+  'a\u00adb.com',
+  'a\u034fb.com',
+  'a\u180bb.com',
+  'a\u200bb.com',
+  'a\u2060b.com',
+  'a\ufe0fb.com',
+  'a\ufeffb.com',
+  'a\u{E0100}b.com',
+];
+
+export const uts46CaseMapping = [
+  'ΟΣ1.example',
+  'ος1.example',
+  '\u03D2.example',
+  'ς.example',
+  'İ.example',
+];
+
+export const aLabelValidation = [
+  'xn--iñvalid.com',
+  'xn--zz.com',
+  'xn--ab-5da.com',
+  'xn--.com',
+  'XN--BCHER-KVA.example',
+  'a.xn--p1ai',
+];
+
+export const uts46ParityCases = [
+  ...uts46IgnoredCodePoints,
+  ...uts46CaseMapping,
+  ...aLabelValidation,
+];

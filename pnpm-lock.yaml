@@ -21,7 +21,7 @@ patchedDependencies:
     hash: bd0fdcc273020a75f5f909b5d478aec29b0664a778d9437270728c880a6b43d3
     path: patches/react-native-tcp-socket@6.4.3.patch
   whatwg-url-without-unicode@8.0.0:
-    hash: 87fde9810f53e1c2ecc9f2fda0482f19f034b9ebf060a5141ce362de0289fbe7
+    hash: 6f56cba71136b14b5655fe4d9f7244c4e7a3b46e053a8cca14aa7f616a3169df
     path: patches/whatwg-url-without-unicode@8.0.0.patch
 
 importers:
@@ -892,7 +892,7 @@ importers:
         version: 0.12.5
       whatwg-url-without-unicode:
         specifier: 8.0.0
-        version: 8.0.0(patch_hash=87fde9810f53e1c2ecc9f2fda0482f19f034b9ebf060a5141ce362de0289fbe7)
+        version: 8.0.0(patch_hash=6f56cba71136b14b5655fe4d9f7244c4e7a3b46e053a8cca14aa7f616a3169df)
       zod:
         specifier: 4.1.13
         version: 4.1.13
@@ -16919,7 +16919,7 @@ snapshots:
 
   whatwg-url-minimum@0.2.0: {}
 
-  whatwg-url-without-unicode@8.0.0(patch_hash=87fde9810f53e1c2ecc9f2fda0482f19f034b9ebf060a5141ce362de0289fbe7):
+  whatwg-url-without-unicode@8.0.0(patch_hash=6f56cba71136b14b5655fe4d9f7244c4e7a3b46e053a8cca14aa7f616a3169df):
     dependencies:
       lodash.sortby: 4.7.0
       webidl-conversions: 5.0.0

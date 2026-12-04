@@ -1,14 +1,16 @@
 import punycode from 'punycode/punycode.js';
 import legacyUrl from 'url/url.js';
 import { currentGlobal, lazyGlobalConstructor } from './lazy-global';
+import { uts46DomainToAscii } from './uts46-domain';
 
-const FILE_PREFIX = 'file://';
+const FILE_URL = /^file:\/\/([^/?#]*)(\/[^?#]*)?/i;
+const ENCODED_SLASH = /%2f/i;
 
 export const { parse, resolve, resolveObject, format, Url } = legacyUrl;
 
 export const domainToASCII = (domain: string): string => {
   try {
-    return punycode.toASCII(domain.toLowerCase());
+    return uts46DomainToAscii(domain);
   } catch {
     return '';
   }
@@ -24,10 +26,18 @@ export const domainToUnicode = (domain: string): string => {
 
 export const fileURLToPath = (value: string | { href: string }): string => {
   const href = typeof value === 'string' ? value : value.href;
-  if (!href.startsWith(FILE_PREFIX)) {
+  const match = FILE_URL.exec(href);
+  if (match === null) {
     throw new TypeError('The URL must be of scheme file');
   }
-  return decodeURIComponent(href.slice(FILE_PREFIX.length).replace(/[?#].*$/, ''));
+  const [, host = '', path = '/'] = match;
+  if (host !== '' && host.toLowerCase() !== 'localhost') {
+    throw new TypeError('File URL host must be "localhost" or empty');
+  }
+  if (ENCODED_SLASH.test(path)) {
+    throw new TypeError('File URL path must not include encoded / characters');
+  }
+  return decodeURIComponent(path);
 };
 
 export const URL = lazyGlobalConstructor('URL') as typeof globalThis.URL;

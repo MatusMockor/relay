@@ -60,7 +60,11 @@ describe('url shim', () => {
 
   it('turns file URLs into paths', () => {
     expect(url.fileURLToPath('file:///var/mobile/a%20b.sqlite')).toBe('/var/mobile/a b.sqlite');
+    expect(url.fileURLToPath('file://localhost/tmp/a.txt')).toBe('/tmp/a.txt');
+    expect(url.fileURLToPath('file:///tmp/a.txt?x=1#y')).toBe('/tmp/a.txt');
     expect(() => url.fileURLToPath('https://example.com/a')).toThrow(TypeError);
+    expect(() => url.fileURLToPath('file://server/share/a')).toThrow(TypeError);
+    expect(() => url.fileURLToPath('file:///a%2Fb')).toThrow(TypeError);
   });
 
   it('exposes the URL globals', () => {

@@ -1,13 +1,9 @@
 import punycode from 'punycode/punycode.js';
 import { createUrlDomainToAscii, type HostnameUrlConstructor } from './url-domain-to-ascii';
-
-const IDEOGRAPHIC_FULL_STOPS = /[。．｡]/g;
+import { mapUts46Domain } from './uts46-mapping';
 
 const labelsToAscii = (domain: string): string =>
-  domain
-    .toLowerCase()
-    .normalize('NFKC')
-    .replace(IDEOGRAPHIC_FULL_STOPS, '.')
+  mapUts46Domain(domain)
     .split('.')
     .map((label) => punycode.toASCII(label))
     .join('.');
