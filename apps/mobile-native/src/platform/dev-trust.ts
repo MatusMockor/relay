@@ -9,6 +9,9 @@ const E2eTrustExtraSchema = z.object({
   }),
 });
 
+const hasE2eTrust = (extra: unknown): boolean =>
+  typeof extra === 'object' && extra !== null && Reflect.get(extra, 'e2eTrust') !== undefined;
+
 const warnOnConsole = (line: string): void => {
   console.warn(line);
 };
@@ -18,6 +21,10 @@ export const devTrust = (
   warn: (line: string) => void = warnOnConsole,
 ): DevTrust => {
   const configured = E2eTrustExtraSchema.safeParse(extra);
+  if (!configured.success && hasE2eTrust(extra)) {
+    warn(`Ignoring the e2e trust configuration: ${configured.error.message}`);
+    return NO_DEV_TRUST;
+  }
   if (!configured.success) {
     return NO_DEV_TRUST;
   }

@@ -27,7 +27,7 @@ describe('devTrust', () => {
     expect(warnings).toEqual([expect.stringContaining('Ignoring the e2e trust pins')]);
   });
 
-  it('refuses pins with a port that is not a positive integer', () => {
+  it('refuses pins with a port that is not a positive integer and warns', () => {
     const warnings: string[] = [];
     const ports = [0, -1, 3993.5, 65_536];
 
@@ -38,6 +38,26 @@ describe('devTrust', () => {
       );
       expect(trust.pinFor('127.0.0.1', port)).toBeUndefined();
     });
+    expect(warnings).toHaveLength(ports.length);
+    warnings.forEach((line) => {
+      expect(line).toContain('Ignoring the e2e trust configuration');
+    });
+  });
+
+  it('warns when the e2e trust has the wrong shape', () => {
+    const warnings: string[] = [];
+
+    devTrust({ e2eTrust: 'pins' }, (line) => warnings.push(line));
+
+    expect(warnings).toEqual([expect.stringContaining('Ignoring the e2e trust configuration')]);
+  });
+
+  it('stays silent without an e2e trust configuration', () => {
+    const warnings: string[] = [];
+    const configurations: unknown[] = [undefined, {}, { coreRuntime: 'worker' }];
+
+    configurations.forEach((extra) => devTrust(extra, (line) => warnings.push(line)));
+
     expect(warnings).toEqual([]);
   });
 
