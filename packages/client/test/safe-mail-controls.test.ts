@@ -1,7 +1,5 @@
-import { MAIL_PAPER } from '@relay/client/mail-html';
+import { MAIL_PAPER, prepareMail, safeMailHtml } from '@relay/client/mail-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { prepareMail } from '../src/thread/prepare-mail';
-import { safeMailHtml } from '../src/thread/safe-mail-html';
 import { elementsOf, finalDocument, unsafeLinks } from './support/mail-document';
 
 const CONTROLS = [

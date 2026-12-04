@@ -1,7 +1,7 @@
 import { App as CapacitorApp } from '@capacitor/app';
+import { isExternalUrl } from '@relay/client/mail-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CapacitorMobilePlatform } from '../src/platform/CapacitorMobilePlatform';
-import { isExternalUrl } from '../src/platform/external-url';
 
 const sendToBackground = (): void => {
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);

@@ -1,11 +1,10 @@
 import { messageTimeLabel } from '@relay/client';
+import { isOwnMessage, recipientsLabel, senderLabel } from '@relay/client/mobile';
 import type { Message } from '@relay/shared';
 import { Avatar } from '@relay/ui';
 import { useId } from 'react';
 import { useDependencies } from '../composition/dependencies-context';
-import { recipientsLabel, senderLabel } from './message-people';
 import { MessageContent } from './MessageContent';
-import { isOwnMessage } from './own-emails';
 
 export interface MessageCardProps {
   readonly message: Message;

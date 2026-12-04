@@ -1,4 +1,4 @@
-import { buildMailDocument, type MailDocumentOptions } from '@relay/client/mail-html';
+import { buildMailDocument, type MailDocumentOptions } from './html-mail';
 import type { SafeMailHtml } from './safe-mail-html';
 
 const TEXT_SIZE_STYLE =

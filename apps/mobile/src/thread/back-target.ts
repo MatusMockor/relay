@@ -1,4 +1,5 @@
-import type { MailView, MobileTab } from '../state/mobile-ui-store';
+import type { MailView } from '@relay/client/mobile';
+import type { MobileTab } from '../state/mobile-ui-store';
 
 const MAIL_TARGETS: Readonly<Record<MailView, string>> = {
   inbox: 'Doručenú poštu',

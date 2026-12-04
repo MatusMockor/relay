@@ -1,9 +1,5 @@
-import {
-  hasRemoteImages,
-  type MailLook,
-  mailLook,
-  type MailPalette,
-} from '@relay/client/mail-html';
+import { hasRemoteImages } from './html-mail';
+import { type MailLook, mailLook, type MailPalette } from './mail-palette';
 import { buildMailPage } from './mail-page';
 import { hasVisibleContent, type SafeMailHtml, safeMailHtml } from './safe-mail-html';
 

@@ -1,5 +1,5 @@
+import { subjectOf } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
-import { subjectOf } from './thread-subject';
 
 export function ThreadSubject({ thread }: { readonly thread: ThreadSummary }) {
   return (

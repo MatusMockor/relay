@@ -1,5 +1,5 @@
 import { App as CapacitorApp } from '@capacitor/app';
-import { isExternalUrl } from './external-url';
+import { isExternalUrl } from '@relay/client/mail-html';
 import type { MobilePlatform } from './MobilePlatform';
 
 export class CapacitorMobilePlatform implements MobilePlatform {

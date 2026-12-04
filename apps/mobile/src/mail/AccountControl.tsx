@@ -1,6 +1,6 @@
+import { accountLabel, ALL_ACCOUNTS_LABEL } from '@relay/client/mobile';
 import { Icon } from '@relay/ui';
 import { useState } from 'react';
-import { accountLabel, ALL_ACCOUNTS_LABEL } from './account-display';
 import { AccountSheet } from './AccountSheet';
 import { AccountSquares } from './AccountSquares';
 import { useAccountScope } from './use-account-scope';

@@ -1,11 +1,15 @@
-import { jiraActorOf } from '@relay/client';
+import {
+  accountLabel,
+  type RowTime,
+  rowTimeOf,
+  subjectWithKeyOf,
+  summarySenderOf,
+} from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import type { AccountLike } from '@relay/ui';
 import { useDependencies } from '../composition/dependencies-context';
-import { accountLabel, accountLike } from './account-display';
-import { type RowTime, rowTimeOf } from './row-time';
+import { accountLike } from './account-display';
 import { useRowView } from './row-view';
-import { subjectWithKeyOf } from './thread-subject';
 import { useAccountScope } from './use-account-scope';
 
 export interface RowContent {
@@ -19,11 +23,6 @@ export interface RowContent {
   };
 }
 
-const senderOf = (thread: ThreadSummary): string => {
-  const first = thread.participants[0];
-  return jiraActorOf(thread) ?? first?.name ?? first?.email ?? 'Neznámy';
-};
-
 export const rowLabel = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null).join(', ');
 
@@ -35,7 +34,7 @@ export const useRowContent = (thread: ThreadSummary): RowContent => {
   const { accounts, unified } = useAccountScope();
   const account = unified ? accounts.find(({ id }) => id === thread.accountId) : undefined;
   return {
-    sender: senderOf(thread),
+    sender: summarySenderOf(thread),
     account: account === undefined ? null : accountLike(account),
     time: rowTimeOf(thread, useRowView(), now()),
     spoken: {

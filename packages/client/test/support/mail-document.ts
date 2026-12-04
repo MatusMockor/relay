@@ -1,6 +1,4 @@
-import { MAIL_PAPER, mailLook } from '@relay/client/mail-html';
-import { buildMailPage } from '../../src/thread/mail-page';
-import { safeMailHtml } from '../../src/thread/safe-mail-html';
+import { buildMailPage, MAIL_PAPER, mailLook, safeMailHtml } from '@relay/client/mail-html';
 
 const BLANK = { target: '_blank', rel: 'noopener noreferrer' };
 const SVG = 'http://www.w3.org/2000/svg';

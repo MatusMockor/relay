@@ -1,4 +1,5 @@
 import { cleanMailBody } from './clean-mail-body';
+import { withHtml5Shape } from './html5-shape';
 
 export type SafeMailHtml = string & { readonly safeMailHtml: true };
 
@@ -12,7 +13,7 @@ const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '
 const pageOf = (body: string): string => `${DOCTYPE}<html><head></head><body>${body}`;
 
 const parse = (html: string): Document =>
-  new DOMParser().parseFromString(pageOf(html), 'text/html');
+  withHtml5Shape(new DOMParser().parseFromString(pageOf(html), 'text/html'));
 
 const serialize = (document: Document): string => `${DOCTYPE}${document.documentElement.outerHTML}`;
 

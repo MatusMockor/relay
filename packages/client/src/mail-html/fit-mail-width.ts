@@ -1,6 +1,14 @@
-const MIN_ZOOM = 0.5;
-const MAX_PASSES = 3;
-const TOLERANCE_PX = 1;
+export interface FitMailRules {
+  readonly minZoom: number;
+  readonly maxPasses: number;
+  readonly tolerancePx: number;
+}
+
+export const FIT_MAIL_RULES: FitMailRules = { minZoom: 0.5, maxPasses: 3, tolerancePx: 1 };
+
+const MIN_ZOOM = FIT_MAIL_RULES.minZoom;
+const MAX_PASSES = FIT_MAIL_RULES.maxPasses;
+const TOLERANCE_PX = FIT_MAIL_RULES.tolerancePx;
 
 const currentZoom = (body: HTMLElement): number => {
   const value = Number.parseFloat(body.style.getPropertyValue('zoom'));

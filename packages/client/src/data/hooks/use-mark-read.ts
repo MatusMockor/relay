@@ -1,9 +1,10 @@
-import { describeError } from '@relay/client';
-import { findCachedThread, queryKeys, useThreadAction } from '@relay/client/react';
 import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { showToast } from '../state/toast-store';
+import { describeError } from '../errors';
+import { queryKeys } from './query-keys';
+import { findCachedThread } from './thread-cache';
+import { useThreadAction } from './use-thread-action';
 
 const isKnownUnread = (queryClient: QueryClient, threadId: ThreadId): boolean => {
   const detail = queryClient.getQueryData<ThreadDetail>(queryKeys.thread(threadId));
@@ -11,7 +12,11 @@ const isKnownUnread = (queryClient: QueryClient, threadId: ThreadId): boolean =>
   return detail?.thread.unread === true || row?.unread === true;
 };
 
-export const useMarkRead = (threadId: ThreadId, refreshed: ThreadSummary | null): void => {
+export const useMarkRead = (
+  threadId: ThreadId,
+  refreshed: ThreadSummary | null,
+  onError: (message: string) => void,
+): void => {
   const queryClient = useQueryClient();
   const { mutateAsync } = useThreadAction();
   const [knownUnread] = useState(() => isKnownUnread(queryClient, threadId));
@@ -25,7 +30,7 @@ export const useMarkRead = (threadId: ThreadId, refreshed: ThreadSummary | null)
       return;
     }
     mutateAsync({ threadId, action: { type: 'markRead' } }).catch((error: unknown) => {
-      showToast(describeError(error));
+      onError(describeError(error));
     });
-  }, [threadId, knownUnread, refreshed, mutateAsync]);
+  }, [threadId, knownUnread, refreshed, mutateAsync, onError]);
 };

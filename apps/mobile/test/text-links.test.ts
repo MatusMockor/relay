@@ -1,5 +1,5 @@
+import { textParts } from '@relay/client/mobile';
 import { describe, expect, it } from 'vitest';
-import { textParts } from '../src/thread/text-links';
 
 const linksIn = (text: string): string[] =>
   textParts(text).flatMap(({ text: part, link }) => (link ? [part] : []));

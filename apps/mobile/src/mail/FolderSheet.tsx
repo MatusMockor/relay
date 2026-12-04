@@ -1,7 +1,8 @@
+import { MAIL_VIEWS, type MailView } from '@relay/client/mobile';
 import { FolderIcon } from '@relay/ui';
 import { Sheet } from '../shell/Sheet';
-import { type MailView, useMobileUi } from '../state/mobile-ui-store';
-import { MAIL_VIEW_META, MAIL_VIEWS } from './mail-views';
+import { useMobileUi } from '../state/mobile-ui-store';
+import { MAIL_VIEW_META } from './mail-views';
 import { SheetChoice } from './SheetChoice';
 
 export function FolderSheet({ onClose }: { readonly onClose: () => void }) {

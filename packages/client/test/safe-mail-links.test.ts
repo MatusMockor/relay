@@ -1,5 +1,5 @@
+import { safeMailHtml } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
-import { safeMailHtml } from '../src/thread/safe-mail-html';
 import { activeContent, finalDocument, unsafeLinks } from './support/mail-document';
 
 const XLINK = 'http://www.w3.org/1999/xlink';

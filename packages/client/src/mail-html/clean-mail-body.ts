@@ -1,6 +1,8 @@
-import { isExternalUrl } from '../platform/external-url';
+import { SHOW_COMMENT, TEXT_NODE } from './dom-constants';
 import { withoutEditableText } from './editable-css';
+import { isExternalUrl } from './external-url';
 import { REMOVED_ATTRIBUTES, REMOVED_ELEMENTS, UNWRAPPED_ELEMENTS } from './mail-rules';
+import { unwrapElement } from './unwrap-element';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MATHML = 'http://www.w3.org/1998/Math/MathML';
@@ -11,6 +13,7 @@ const RAW_TEXT: ReadonlySet<string> = new Set(['style', 'xmp', 'plaintext']);
 const SVG_IMAGES: ReadonlySet<string> = new Set(['image', 'feimage']);
 
 const ADDRESSES = ['href', 'xlink:href'];
+const EVENT_HANDLER = /^on/i;
 const ANGLE_RUN = /<+(script)?/gi;
 
 const nameOf = ({ localName }: Element): string => localName.toLowerCase();
@@ -49,7 +52,11 @@ const cleanAddress = (element: Element): void => {
   element.setAttribute('rel', 'noopener noreferrer');
 };
 
+const eventHandlersOf = (element: Element): string[] =>
+  [...element.attributes].map(({ name }) => name).filter((name) => EVENT_HANDLER.test(name));
+
 const cleanAttributes = (element: Element): void => {
+  removeAttributes(element, eventHandlersOf(element));
   removeAttributes(element, REMOVED_ATTRIBUTES);
   cleanAddress(element);
   [...element.attributes].forEach((attribute) => {
@@ -68,14 +75,6 @@ const checkAttributes = (element: Element): void => {
   }
 };
 
-const unwrap = (element: Element): void => {
-  const content = element.ownerDocument.createDocumentFragment();
-  while (element.firstChild !== null) {
-    content.appendChild(element.firstChild);
-  }
-  element.replaceWith(content);
-};
-
 const cleanElement = (element: Element): void => {
   checkAttributes(element);
   if (REMOVED_ELEMENTS.has(nameOf(element)) || element.matches('meta[http-equiv]')) {
@@ -83,7 +82,7 @@ const cleanElement = (element: Element): void => {
     return;
   }
   if (UNWRAPPED_ELEMENTS.has(nameOf(element))) {
-    unwrap(element);
+    unwrapElement(element);
     return;
   }
   cleanAttributes(element);
@@ -91,7 +90,7 @@ const cleanElement = (element: Element): void => {
 
 const removeComments = (document: Document): void => {
   const comments: Node[] = [];
-  const walker = document.createTreeWalker(document, NodeFilter.SHOW_COMMENT);
+  const walker = document.createTreeWalker(document, SHOW_COMMENT);
   while (walker.nextNode() !== null) {
     comments.push(walker.currentNode);
   }
@@ -110,7 +109,7 @@ const cleanText = (element: Element): void => {
     element.textContent = nameOf(element) === 'style' ? withoutEditableText(text) : text;
     return;
   }
-  if (first?.nodeType !== Node.TEXT_NODE || !element.matches('pre, listing')) {
+  if (first?.nodeType !== TEXT_NODE || !element.matches('pre, listing')) {
     return;
   }
   first.textContent = (first.textContent ?? '').replace(/^\n+/, '');

@@ -1,11 +1,11 @@
+import { mailListParams, type MailView } from '@relay/client/mobile';
 import type { SplitEntry, ThreadId, ThreadSummary } from '@relay/shared';
 import { useCallback, useState } from 'react';
-import { type MailView, useMobileUi } from '../state/mobile-ui-store';
+import { useMobileUi } from '../state/mobile-ui-store';
 import { useMailActions } from './actions/use-mail-actions';
 import { ComposeButton } from './ComposeButton';
 import { InboxReminder } from './InboxReminder';
 import { InboxTabs } from './InboxTabs';
-import { mailListParams } from './mail-list-params';
 import { MAIL_VIEW_META } from './mail-views';
 import { MailHeader } from './MailHeader';
 import { RowViewProvider } from './row-view';

@@ -1,8 +1,11 @@
-import { MAIL_PAPER } from '@relay/client/mail-html';
+import {
+  MAIL_PAPER,
+  MAX_ATTRIBUTES,
+  MAX_HTML_LENGTH,
+  prepareMail,
+  safeMailHtml,
+} from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
-import { MAX_ATTRIBUTES } from '../src/thread/clean-mail-body';
-import { MAX_HTML_LENGTH, prepareMail } from '../src/thread/prepare-mail';
-import { safeMailHtml } from '../src/thread/safe-mail-html';
 
 const LENGTH = 100_000;
 const LIMIT_MS = 5_000;

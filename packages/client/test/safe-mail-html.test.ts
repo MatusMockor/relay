@@ -1,6 +1,5 @@
-import { hasRemoteImages } from '@relay/client/mail-html';
+import { hasRemoteImages, safeMailHtml } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
-import { safeMailHtml } from '../src/thread/safe-mail-html';
 import { activeContent, finalDocument, unsafeLinks } from './support/mail-document';
 
 const BAD = '<a href="tel:112" target="_self">zle</a>';

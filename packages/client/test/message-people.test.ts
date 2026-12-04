@@ -1,7 +1,7 @@
 import { createDemoMailClient, demoIds } from '@relay/client/demo';
 import type { Address, Message } from '@relay/shared';
+import { recipientsLabel, senderLabel } from '@relay/client/mobile';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { recipientsLabel, senderLabel } from '../src/thread/message-people';
 
 const OWN = new Set(['meno@efabrica.sk', 'Meno@gmail.com']);
 const jana: Address = { name: 'Jana Kováčová', email: 'jana@firma.sk' };

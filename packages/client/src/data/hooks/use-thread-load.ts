@@ -1,4 +1,4 @@
-import { useThreadDetail } from '@relay/client/react';
+import { useThreadDetail } from './use-mail-queries';
 import type { ThreadId } from '@relay/shared';
 import { useEffect } from 'react';
 

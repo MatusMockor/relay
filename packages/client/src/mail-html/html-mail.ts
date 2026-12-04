@@ -39,12 +39,16 @@ const escapeAttribute = (value: string): string =>
 export interface MailDocumentOptions {
   readonly allowRemote: boolean;
   readonly look: MailLook;
+  readonly csp?: (allowRemote: boolean) => string;
 }
 
-const documentOf = (html: string, { allowRemote, look }: MailDocumentOptions): string =>
+const documentOf = (
+  html: string,
+  { allowRemote, look, csp = mailCsp }: MailDocumentOptions,
+): string =>
   [
     `<!doctype html><html style="color-scheme:${look.palette.scheme}!important"><head><meta charset="utf-8">`,
-    `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(mailCsp(allowRemote))}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(csp(allowRemote))}">`,
     '<base target="_blank">',
     `<style>${mailBaseStyle(look)}</style>`,
     '</head><body>',
@@ -75,9 +79,9 @@ const themed = (html: string, look: MailLook): ThemedMail => {
 
 export const buildMailDocument = (
   html: string,
-  { allowRemote, look }: MailDocumentOptions,
+  { allowRemote, look, csp }: MailDocumentOptions,
 ): string => {
   const safe = withoutInlineSchemes(allowRemote ? html : withBlockedImagePlaceholders(html));
   const mail = themed(safe, look);
-  return documentOf(mail.html, { allowRemote, look: mail.look });
+  return documentOf(mail.html, { allowRemote, look: mail.look, csp });
 };

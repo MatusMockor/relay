@@ -1,9 +1,10 @@
 import { sendQueue } from '@relay/client';
+import type { MailView } from '@relay/client/mobile';
 import { queryKeys } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type MailView, useMobileUi } from '../src/state/mobile-ui-store';
+import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient, failingOn } from './support/action-client';
 import {
   advance,

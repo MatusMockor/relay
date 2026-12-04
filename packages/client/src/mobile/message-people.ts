@@ -1,4 +1,4 @@
-import { plural } from '@relay/client';
+import { plural } from '../lib/text';
 import type { Address, Message } from '@relay/shared';
 import { emailKey, isOwnAddress, isOwnMessage } from './own-emails';
 

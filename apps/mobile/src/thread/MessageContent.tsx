@@ -1,12 +1,11 @@
 import { describeError } from '@relay/client';
-import { useMailPalette } from '@relay/client/mail-html';
+import { prepareMail, useMailPalette } from '@relay/client/mail-html';
 import { useMessageBody } from '@relay/client/react';
 import { hasMessageBody, isBodyLocal, type Message } from '@relay/shared';
 import { useMemo } from 'react';
 import { HtmlMail } from './HtmlMail';
 import { MAIL_PALETTE_TOKENS } from './mail-palette-tokens';
 import { PlainTextMail } from './PlainTextMail';
-import { prepareMail } from './prepare-mail';
 
 const OFFLINE_NOTICE = 'Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.';
 const GONE_NOTICE = 'Správu sa nepodarilo načítať zo servera.';

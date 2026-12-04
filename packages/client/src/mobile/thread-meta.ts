@@ -1,4 +1,5 @@
-import { describeWhen, plural } from '@relay/client';
+import { describeWhen } from '../lib/dates';
+import { plural } from '../lib/text';
 import type { ThreadSummary } from '@relay/shared';
 
 export const messageCountLabel = (count: number): string =>

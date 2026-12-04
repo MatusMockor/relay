@@ -1,6 +1,6 @@
 import { demoIds } from '@relay/client/demo';
+import { mailListParams } from '@relay/client/mobile';
 import { expect, it } from 'vitest';
-import { mailListParams } from '../src/mail/mail-list-params';
 
 const splitId = demoIds.split('jira');
 const scope = demoIds.account('efa');

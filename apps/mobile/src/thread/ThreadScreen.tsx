@@ -1,4 +1,5 @@
 import { describeError, isNotFound } from '@relay/client';
+import { useMarkRead, useThreadLoad } from '@relay/client/react';
 import { Icon } from '@relay/ui';
 import { useRef } from 'react';
 import { ListStatus } from '../mail/ListStatus';
@@ -7,12 +8,11 @@ import { useModalSurface } from '../shell/modal-surfaces';
 import { useReturnToOpener } from '../shell/use-return-to-opener';
 import { useTapGuard } from '../shell/use-tap-guard';
 import { type OpenedThread, useMobileUi } from '../state/mobile-ui-store';
+import { showToast } from '../state/toast-store';
 import { backTarget } from './back-target';
 import { EdgeBack } from './EdgeBack';
 import { ThreadContent } from './ThreadContent';
-import { useMarkRead } from './use-mark-read';
 import { useOpeningFocus } from './use-opening-focus';
-import { useThreadLoad } from './use-thread-load';
 
 export function ThreadScreen({ threadId, origin }: OpenedThread) {
   const view = useMobileUi((state) => state.view);
@@ -24,7 +24,7 @@ export function ThreadScreen({ threadId, origin }: OpenedThread) {
   const detail = isNotFound(error) ? null : (data ?? null);
   useReturnToOpener();
   useOpeningFocus(layer, heading, detail !== null);
-  useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null));
+  useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null), showToast);
   const failed = error !== null && !isFetching;
   return (
     <div

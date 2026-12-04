@@ -1,7 +1,6 @@
+import { type Paragraph, paragraphsOf, textParts } from '@relay/client/mobile';
 import { useState } from 'react';
 import { useDependencies } from '../composition/dependencies-context';
-import { textParts } from './text-links';
-import { type Paragraph, paragraphsOf } from './text-paragraphs';
 
 function TextLink({ url }: { readonly url: string }) {
   const { platform } = useDependencies();

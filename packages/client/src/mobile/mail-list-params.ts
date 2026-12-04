@@ -1,6 +1,7 @@
-import type { AccountScope, ThreadListParams } from '@relay/client';
 import type { SplitId } from '@relay/shared';
-import type { MailView } from '../state/mobile-ui-store';
+import type { ThreadListParams } from '../data/MailClient';
+import type { AccountScope } from '../rules/accounts';
+import type { MailView } from './mail-view';
 
 export interface MailListInput {
   readonly view: MailView;

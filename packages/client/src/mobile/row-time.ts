@@ -1,6 +1,6 @@
-import { describeWhen, listTimeLabel } from '@relay/client';
+import { describeWhen, listTimeLabel } from '../lib/dates';
 import type { ThreadSummary } from '@relay/shared';
-import type { MailView } from '../state/mobile-ui-store';
+import type { MailView } from './mail-view';
 
 export interface RowTime {
   readonly at: string;
