@@ -10,6 +10,7 @@ import {
   isIpcStreamChannel,
 } from '@relay/shared/ipc';
 import type { IpcErrorReporter } from './invoke-router';
+import { safeReporter } from './safe-reporter';
 import { toApiError } from './to-api-error';
 
 export type IpcStreamHandler<C extends IpcStreamChannel> = (
@@ -35,11 +36,14 @@ interface ActiveStream {
 
 export class IpcStreamRouter {
   private readonly active = new Map<string, ActiveStream>();
+  private readonly reportError: IpcErrorReporter;
 
   constructor(
     private readonly handlers: IpcStreamHandlers,
-    private readonly reportError: IpcErrorReporter = () => undefined,
-  ) {}
+    reportError: IpcErrorReporter = () => undefined,
+  ) {
+    this.reportError = safeReporter(reportError);
+  }
 
   start(envelope: unknown, sink: IpcStreamSink, ownerId = 'default'): StartResult {
     const parsed = IpcStreamStartEnvelopeSchema.safeParse(envelope);

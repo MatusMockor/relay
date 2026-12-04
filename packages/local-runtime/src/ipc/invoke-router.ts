@@ -8,6 +8,7 @@ import {
   type IpcResult,
   isIpcInvokeChannel,
 } from '@relay/shared/ipc';
+import { safeReporter } from './safe-reporter';
 import { toApiError } from './to-api-error';
 
 export type IpcInvokeHandler<C extends IpcInvokeChannel> = (
@@ -23,10 +24,14 @@ export type IpcErrorReporter = (channel: string, error: unknown) => void;
 const ignoreErrors: IpcErrorReporter = () => undefined;
 
 export class IpcInvokeRouter {
+  private readonly reportError: IpcErrorReporter;
+
   constructor(
     private readonly handlers: IpcInvokeHandlers,
-    private readonly reportError: IpcErrorReporter = ignoreErrors,
-  ) {}
+    reportError: IpcErrorReporter = ignoreErrors,
+  ) {
+    this.reportError = safeReporter(reportError);
+  }
 
   async dispatch(envelope: unknown): Promise<IpcResult<unknown>> {
     const parsedEnvelope = IpcInvokeEnvelopeSchema.safeParse(envelope);

@@ -50,7 +50,25 @@ describe('IpcInvokeRouter', () => {
     });
     expect(await router.dispatch({ channel: 'local.settings.get', input: undefined })).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Unexpected error in the main process' },
+      error: { code: 'internal', message: 'Unexpected internal error' },
+    });
+  });
+
+  it('keeps the error envelope when the error reporter throws', async () => {
+    const router = new IpcInvokeRouter(
+      {
+        'local.threads.get': ({ threadId }) =>
+          Promise.reject(new NotFoundError('Thread', threadId)),
+      },
+      () => {
+        JSON.parse('log sink down');
+      },
+    );
+    expect(
+      await router.dispatch({ channel: 'local.threads.get', input: { threadId: 't1' } }),
+    ).toEqual({
+      ok: false,
+      error: { code: 'not_found', message: 'Thread t1 was not found' },
     });
   });
 

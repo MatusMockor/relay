@@ -5,5 +5,5 @@ export const toApiError = (error: unknown): ApiErrorBody => {
   if (isEngineError(error)) {
     return { code: error.code, message: error.message };
   }
-  return { code: 'internal', message: 'Unexpected error in the main process' };
+  return { code: 'internal', message: 'Unexpected internal error' };
 };

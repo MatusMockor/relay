@@ -120,7 +120,7 @@ describe('stream lifecycle', () => {
       new Promise((resolve) => {
         bridge.subscribe('local.events', { onEvent: () => undefined, onError: resolve });
       });
-    const expected = { code: 'internal', message: 'Unexpected error in the main process' };
+    const expected = { code: 'internal', message: 'Unexpected internal error' };
     expect(await subscribeOnce()).toEqual(expected);
     expect(await subscribeOnce()).toEqual(expected);
   });
