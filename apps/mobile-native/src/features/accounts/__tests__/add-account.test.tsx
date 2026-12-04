@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { renderApp } from '../../../../test/support/render-app';
 
 const ChangeTextSchema = z.custom<(text: string) => void>((value) => typeof value === 'function');
+const SubmitSchema = z.custom<() => void>((value) => typeof value === 'function');
 
 const clientWithoutAccounts = (): MailClient =>
   createDemoMailClient({ state: { ...buildDemoState(new Date()), accounts: [] } });
@@ -55,6 +56,34 @@ describe('add account', () => {
     expect(screen.getByLabelText('Heslo')).toHaveDisplayValue('tajne-heslo');
     expect(screen.getByLabelText('IMAP server')).toHaveDisplayValue('imap.firma.sk');
     expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('3993');
+  });
+
+  it('validates the latest values when submit follows a change before a render', async () => {
+    const client = clientWithoutAccounts();
+    const calls: string[] = [];
+    const recording: MailClient = {
+      ...client,
+      testConnection: (body) => {
+        calls.push('testConnection');
+        return client.testConnection(body);
+      },
+    };
+    await startAddingAccount(recording);
+    await fillAccount('jana@firma.sk', 'tajne-heslo');
+    const changeEmail = ChangeTextSchema.parse(screen.getByLabelText('E-mail').props.onChangeText);
+    const submitFromKeyboard = SubmitSchema.parse(
+      screen.getByLabelText('Meno odosielateľa').props.onSubmitEditing,
+    );
+
+    await act(() => {
+      changeEmail('jana@');
+      submitFromKeyboard();
+    });
+
+    expect(
+      await screen.findByText('Zadaj platnú e-mailovú adresu, napríklad meno@firma.sk.'),
+    ).toBeTruthy();
+    expect(calls).toEqual([]);
   });
 
   it('shows field errors and does not call the server for an invalid e-mail', async () => {

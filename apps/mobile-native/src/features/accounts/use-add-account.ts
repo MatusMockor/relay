@@ -38,6 +38,7 @@ export const useAddAccount = (client: MailClient) => {
   const latest = useRef(values);
   const touched = useRef<ReadonlySet<ServerField>>(new Set());
   const [security, setSecurity] = useState<ServerSecurity>(DEFAULT_SERVER_SECURITY);
+  const latestSecurity = useRef(security);
   const securityTouched = useRef<ReadonlySet<Protocol>>(new Set());
   const [serversOpen, setServersOpen] = useState(false);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
@@ -58,6 +59,11 @@ export const useAddAccount = (client: MailClient) => {
     setValues(next);
   };
 
+  const updateSecurity = (next: ServerSecurity) => {
+    latestSecurity.current = next;
+    setSecurity(next);
+  };
+
   const change = (field: keyof AccountFormValues, text: string) => {
     setFieldError(null);
     setProblems([]);
@@ -68,14 +74,16 @@ export const useAddAccount = (client: MailClient) => {
       updateValues({ ...latest.current, [field]: text });
       return;
     }
-    const next = withGuessedServers({ ...latest.current, email: text }, touched.current);
+    const touchedFields = touched.current;
+    const touchedSecurity = securityTouched.current;
+    const next = withGuessedServers({ ...latest.current, email: text }, touchedFields);
     updateValues(next);
-    setSecurity((current) =>
+    updateSecurity(
       securityAfterGuess({
-        current,
+        current: latestSecurity.current,
         values: next,
-        touchedFields: touched.current,
-        touchedSecurity: securityTouched.current,
+        touchedFields,
+        touchedSecurity,
       }),
     );
     setServersOpen((open) => open || guessFailed(text));
@@ -84,14 +92,15 @@ export const useAddAccount = (client: MailClient) => {
   const chooseSecurity = (protocol: Protocol, next: ConnectionSecurity) => {
     setProblems([]);
     securityTouched.current = new Set([...securityTouched.current, protocol]);
-    setSecurity((current) => ({ ...current, [protocol]: next }));
+    updateSecurity({ ...latestSecurity.current, [protocol]: next });
   };
 
   const submit = async () => {
     if (submitting.current) {
       return;
     }
-    const result = validateAccountForm(values, security);
+    const submitted = latest.current;
+    const result = validateAccountForm(submitted, latestSecurity.current);
     setProblems([]);
     if (!result.ok) {
       setFieldError({ field: result.field, message: result.error });
@@ -101,7 +110,7 @@ export const useAddAccount = (client: MailClient) => {
     setFieldError(null);
     submitting.current = true;
     setBusy(true);
-    const found = await addAccountProblems(client, values, result.settings);
+    const found = await addAccountProblems(client, submitted, result.settings);
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
       navigation.reset({ index: 0, routes: [{ name: 'Inbox' }] });

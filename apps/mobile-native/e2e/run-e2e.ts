@@ -78,11 +78,15 @@ const main = async (): Promise<number> => {
     );
     return 1;
   }
-  const user = await createGreenMailUser();
+  const created = await createGreenMailUser();
+  if (!created.ok) {
+    console.error(`[e2e] ${created.reason}`);
+    return 1;
+  }
   try {
-    return await runFlows(user);
+    return await runFlows(created.user);
   } finally {
-    await user.remove();
+    await created.user.remove();
   }
 };
 

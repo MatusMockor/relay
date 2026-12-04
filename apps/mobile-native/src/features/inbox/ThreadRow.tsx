@@ -12,9 +12,15 @@ export interface ThreadRowProps {
 
 const NO_SUBJECT = '(bez predmetu)';
 
+const UNKNOWN_SENDER = 'Neznámy odosielateľ';
+
 const senderOf = (thread: ThreadSummary): string => {
   const first = thread.participants[0];
-  return first?.name ?? first?.email ?? 'Neznámy odosielateľ';
+  if (first === undefined) {
+    return UNKNOWN_SENDER;
+  }
+  const name = first.name?.trim() ?? '';
+  return name === '' ? first.email : name;
 };
 
 const subjectOf = (thread: ThreadSummary): string =>

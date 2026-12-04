@@ -1,8 +1,9 @@
 import type { ThreadListParams } from '@relay/client';
 import { useClient, useRealtimeSync, useThreadList } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, type ListRenderItem, RefreshControl, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Screen } from '../../ui/Screen';
@@ -34,9 +35,12 @@ function InboxList() {
   const refetch = list.refetch;
   const { refreshing, refresh } = usePullToRefresh(refetch);
   const page = list.isPlaceholderData ? undefined : list.data;
-  const now = new Date();
-  const renderItem: ListRenderItem<ThreadSummary> = ({ item }) => (
-    <ThreadRow thread={item} now={now} />
+  const insets = useSafeAreaInsets();
+  const updatedAt = list.dataUpdatedAt;
+  const now = useMemo(() => new Date(updatedAt), [updatedAt]);
+  const renderItem = useCallback<ListRenderItem<ThreadSummary>>(
+    ({ item }) => <ThreadRow thread={item} now={now} />,
+    [now],
   );
   if (page === undefined && list.isError) {
     return <ListState kind="error" onRetry={() => void refetch()} />;
@@ -51,7 +55,10 @@ function InboxList() {
       data={page.items}
       keyExtractor={keyOf}
       renderItem={renderItem}
-      contentContainerStyle={page.items.length === 0 ? styles.emptyContent : null}
+      contentContainerStyle={[
+        { paddingBottom: insets.bottom },
+        page.items.length === 0 ? styles.emptyContent : null,
+      ]}
       ListEmptyComponent={<ListState kind="empty" />}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.fg2} />
