@@ -1,4 +1,4 @@
-import { cidKey, decodedSize, isBase64 } from './cid-key';
+import { cidKey, compactBase64, decodedSize, isBase64 } from './cid-key';
 import type { SafeMailHtml } from './safe-mail-html';
 
 export interface CidImage {
@@ -42,11 +42,11 @@ interface Budget {
 
 const contentTypeOf = (image: CidImage): string => image.contentType.trim().toLowerCase();
 
-const fits = (image: CidImage, budget: Budget, caps: CidCaps): boolean => {
-  if (!CID_IMAGE_TYPES.has(contentTypeOf(image)) || !isBase64(image.base64)) {
+const fits = (contentType: string, data: string, budget: Budget, caps: CidCaps): boolean => {
+  if (!CID_IMAGE_TYPES.has(contentType) || !isBase64(data)) {
     return false;
   }
-  const size = decodedSize(image.base64);
+  const size = decodedSize(data);
   return (
     budget.inlined < caps.maxImages &&
     size <= caps.maxBytesEach &&
@@ -61,13 +61,19 @@ const inlineImage = (
   caps: CidCaps,
 ): void => {
   const image = images.get(cidKey(element.getAttribute('src') ?? ''));
-  if (image === undefined || !fits(image, budget, caps)) {
+  if (image === undefined) {
     budget.skipped += 1;
     return;
   }
-  element.setAttribute('src', `data:${contentTypeOf(image)};base64,${image.base64}`);
+  const contentType = contentTypeOf(image);
+  const data = compactBase64(image.base64);
+  if (!fits(contentType, data, budget, caps)) {
+    budget.skipped += 1;
+    return;
+  }
+  element.setAttribute('src', `data:${contentType};base64,${data}`);
   budget.inlined += 1;
-  budget.bytes += decodedSize(image.base64);
+  budget.bytes += decodedSize(data);
 };
 
 const inline = (

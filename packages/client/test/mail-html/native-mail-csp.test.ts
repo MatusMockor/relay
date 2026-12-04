@@ -29,11 +29,13 @@ describe('native mail CSP', () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("script-src 'none'");
     expect(csp).toContain("form-action 'none'");
+    expect(csp).toContain("base-uri 'none'");
   });
 
   it('blocks remote images before consent', () => {
     expect(directive(nativeMailCsp(false), 'img-src')).toBe('img-src data: cid:');
     expect(directive(nativeMailCsp(false), 'font-src')).toBe('font-src data:');
+    expect(directive(nativeMailCsp(false), 'base-uri')).toBe("base-uri 'none'");
   });
 
   it.each([false, true])('puts the native CSP on the page when remote is %s', (allowRemote) => {
@@ -44,6 +46,7 @@ describe('native mail CSP', () => {
   });
 
   it('keeps the desktop CSP unchanged', () => {
+    expect(mailCsp(true)).not.toContain('base-uri');
     expect(directive(mailCsp(true), 'font-src')).toBe('font-src data: https:');
     expect(directive(mailCsp(false), 'font-src')).toBe('font-src data:');
   });

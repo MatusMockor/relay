@@ -50,7 +50,19 @@ const flattenWrapper = (document: Document, element: Element): void => {
   unwrapElement(element);
 };
 
+const flattenUnparsedMath = (document: Document): void => {
+  [...document.body.querySelectorAll('math')]
+    .filter((element) => element.namespaceURI === XHTML)
+    .forEach((element) => {
+      if (!element.isConnected) {
+        return;
+      }
+      element.replaceWith(document.createTextNode(element.textContent));
+    });
+};
+
 export const withHtml5Shape = (document: Document): Document => {
+  flattenUnparsedMath(document);
   document.querySelectorAll('*').forEach(lowerCaseAttributes);
   document.body.querySelectorAll(WRAPPERS).forEach((element) => {
     flattenWrapper(document, element);

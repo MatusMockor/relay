@@ -84,6 +84,28 @@ describe('inline cid images', () => {
     expect(result).toMatchObject({ inlined: 2, skipped: 0 });
   });
 
+  it('accepts base64 wrapped across lines', () => {
+    const result = inlineCidImages(
+      safeMailHtml('<img src="cid:a">'),
+      new Map([['a', { contentType: 'image/png', base64: 'iVBO\r\nRw0K\nGgo=' }]]),
+      MOBILE_CID_CAPS,
+    );
+
+    expect(result).toMatchObject({ inlined: 1, skipped: 0 });
+    expect(sources(result.html)).toEqual(['data:image/png;base64,iVBORw0KGgo=']);
+  });
+
+  it('measures a wrapped payload by its decoded bytes', () => {
+    const lines = imageOfBytes(1_500_000).base64.match(/.{1,76}/g) ?? [];
+    const result = inlineCidImages(
+      safeMailHtml('<img src="cid:a">'),
+      new Map([['a', { contentType: 'image/jpeg', base64: lines.join('\r\n') }]]),
+      { ...MOBILE_CID_CAPS, maxBytesEach: 1_500_000 },
+    );
+
+    expect(result).toMatchObject({ inlined: 1, skipped: 0 });
+  });
+
   it('skips a payload that is not base64', () => {
     const result = inlineCidImages(
       safeMailHtml('<img src="cid:a">'),

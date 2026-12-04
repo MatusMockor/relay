@@ -121,3 +121,52 @@ export const HOSTILE_MAIL_CORPUS: readonly HostileMail[] = [
       '<!doctype html><html lang="sk"><head></head><body bgcolor="#fff"><title>Novinky</title><style>p{color:red}</style><p>Text</p></body></html>',
   },
 ];
+
+export interface ParserBreakout {
+  readonly name: string;
+  readonly input: string;
+}
+
+const PAYLOAD = [
+  'x<img src="x" onerror="alert(1)">',
+  '<a href="javascript:alert(2)">j</a>',
+  '<base href="https://evil.example/">',
+  '<meta http-equiv="refresh" content="0;url=https://evil.example/">',
+  '<link rel="preconnect" href="https://evil.example/">',
+  '<link rel="dns-prefetch" href="https://evil.example/">',
+  '<form action="https://evil.example/"><button>Odoslať</button></form>',
+  '<iframe src="https://evil.example/"></iframe>',
+].join('');
+
+export const PARSER_BREAKOUTS: readonly ParserBreakout[] = [
+  { name: 'a style in MathML', input: `<math><style>${PAYLOAD}</style></math>` },
+  { name: 'a title in MathML', input: `<math><title>${PAYLOAD}</title></math>` },
+  {
+    name: 'a style in MathML semantics',
+    input: `<math><semantics><style>${PAYLOAD}</style></semantics></math>`,
+  },
+  {
+    name: 'a style in annotation-xml without an encoding',
+    input: `<math><annotation-xml><style>${PAYLOAD}</style></annotation-xml></math>`,
+  },
+  {
+    name: 'a style in an mglyph inside mtext',
+    input: `<math><mtext><mglyph><style>${PAYLOAD}</style></mglyph></mtext></math>`,
+  },
+  {
+    name: 'a style in malignmark',
+    input: `<math><malignmark><style>${PAYLOAD}</style></malignmark></math>`,
+  },
+  { name: 'an uppercase MATH with a STYLE', input: `<MATH><STYLE>${PAYLOAD}</STYLE></MATH>` },
+  { name: 'a link in MathML', input: '<math><a href="https://relay.sk/"><mi>x</mi></a></math>' },
+  { name: 'a style in SVG', input: `<svg><style>${PAYLOAD}</style></svg>` },
+  { name: 'MathML inside SVG', input: `<svg><math><style>${PAYLOAD}</style></math></svg>` },
+  {
+    name: 'MathML in an SVG foreignObject',
+    input: `<svg><foreignObject><math><style>${PAYLOAD}</style></math></foreignObject></svg>`,
+  },
+  { name: 'a title in SVG', input: `<svg><title>${PAYLOAD}</title></svg>` },
+  { name: 'a noscript', input: `<noscript>${PAYLOAD}</noscript>` },
+  { name: 'a template', input: `<template>${PAYLOAD}</template>` },
+  { name: 'a comment closed by --!>', input: `<!-- a --!>${PAYLOAD}-->` },
+];

@@ -1,10 +1,17 @@
 // @vitest-environment node
 import { installMailDom } from '@relay/client/mail-dom';
-import { MAIL_PAPER, prepareMail, safeMailHtml, SHOW_COMMENT } from '@relay/client/mail-html';
+import {
+  buildNativeMailPage,
+  MAIL_PAPER,
+  mailLook,
+  prepareMail,
+  safeMailHtml,
+} from '@relay/client/mail-html';
 import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canonicalHtml } from '../support/canonical-html';
-import { HOSTILE_MAIL_CORPUS } from '../support/hostile-mail-corpus';
+import { HOSTILE_MAIL_CORPUS, PARSER_BREAKOUTS } from '../support/hostile-mail-corpus';
+import { dangerIn, NO_DANGER } from '../support/mail-danger';
 import { GOOGLE_CALENDAR, NEWSLETTER, OUTLOOK_INVITE } from '../support/mail-fixtures';
 
 const FIXTURES: readonly (readonly [string, string])[] = [
@@ -14,6 +21,11 @@ const FIXTURES: readonly (readonly [string, string])[] = [
   ['a remote image', '<p>Ahoj</p><img src="https://tracker.example/p.gif" width="10" height="10">'],
   ['an empty body', '<div>   </div>'],
   ...HOSTILE_MAIL_CORPUS.map(({ name, input }) => [name, input] as const),
+];
+
+const ALL_INPUTS: readonly (readonly [string, string])[] = [
+  ...HOSTILE_MAIL_CORPUS.map(({ name, input }) => [name, input] as const),
+  ...PARSER_BREAKOUTS.map(({ name, input }) => [name, input] as const),
 ];
 
 const JSDOM_PARSER: unknown = new JSDOM('').window.DOMParser;
@@ -29,32 +41,6 @@ const withJsdom = <T>(work: () => T): T => {
   }
 };
 
-const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
-
-const commentsIn = (document: Document): number => {
-  const walker = document.createTreeWalker(document, SHOW_COMMENT);
-  let count = 0;
-  while (walker.nextNode() !== null) {
-    count += 1;
-  }
-  return count;
-};
-
-const dangerIn = (html: string) => {
-  const document = parse(html);
-  const elements = [...document.querySelectorAll('*')];
-  return {
-    handlers: elements.flatMap((element) =>
-      [...element.attributes].map(({ name }) => name).filter((name) => /^on/i.test(name)),
-    ),
-    active: document.querySelectorAll('script, iframe, object, form, meta[http-equiv]').length,
-    comments: commentsIn(document),
-    links: elements
-      .map((element) => element.getAttribute('href') ?? '')
-      .filter((href) => /^(?:javascript|data):/i.test(href.trim())),
-  };
-};
-
 const summaryOf = (html: string) => {
   const prepared = prepareMail(html, MAIL_PAPER);
   return prepared.status === 'ready'
@@ -64,6 +50,12 @@ const summaryOf = (html: string) => {
         blockedPage: canonicalHtml(prepared.blockedPage),
       }
     : { status: prepared.status };
+};
+
+const nativePages = (input: string): string[] => {
+  const html = safeMailHtml(input);
+  const look = mailLook(html, MAIL_PAPER);
+  return [false, true].map((allowRemote) => buildNativeMailPage(html, { allowRemote, look }));
 };
 
 describe('mail sanitizer under the worker DOM', () => {
@@ -90,9 +82,27 @@ describe('mail sanitizer under the worker DOM', () => {
       const output = safeMailHtml(input);
       expect(canonicalHtml(output)).toBe(canonicalHtml(jsdom));
       expect(withJsdom(() => safeMailHtml(input))).toBe(jsdom);
-      expect(dangerIn(output)).toStrictEqual({ handlers: [], active: 0, comments: 0, links: [] });
+      expect(dangerIn(output)).toStrictEqual(NO_DANGER);
     },
   );
+
+  it.each(ALL_INPUTS)('builds a native page with nothing live from %s', (_name, input) => {
+    expect(dangerIn(safeMailHtml(input))).toStrictEqual(NO_DANGER);
+    nativePages(input).forEach((page) => {
+      expect(dangerIn(page)).toStrictEqual(NO_DANGER);
+    });
+    withJsdom(() => nativePages(input)).forEach((page) => {
+      expect(dangerIn(page)).toStrictEqual(NO_DANGER);
+    });
+  });
+
+  it('turns MathML into plain text under the worker DOM', () => {
+    const output = safeMailHtml('<math><mi>x</mi><mo>+</mo><style>a<b</style></math><p>Text</p>');
+
+    expect(output).toBe(
+      '<!doctype html><html><head></head><body>x+a&lt;b<p>Text</p></body></html>',
+    );
+  });
 
   it.each(FIXTURES)('prepares %s the same under linkedom and jsdom', (_name, html) => {
     expect(summaryOf(html)).toStrictEqual(withJsdom(() => summaryOf(html)));

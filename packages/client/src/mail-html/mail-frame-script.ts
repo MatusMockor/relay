@@ -7,6 +7,19 @@ export const MAIL_FRAME_SCRIPT = `(function () {
   var MAX_PASSES = ${String(maxPasses)};
   var TOLERANCE = ${String(tolerancePx)};
   var lastHeight = -1;
+  var pending = false;
+  var page = document;
+  var pageProto = Document.prototype;
+  var listen = EventTarget.prototype.addEventListener;
+  var nextFrame =
+    typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : function (callback) {
+          return setTimeout(callback, 16);
+        };
+  function read(name) {
+    return Object.getOwnPropertyDescriptor(pageProto, name).get.call(page);
+  }
   function zoomOf(body) {
     var value = parseFloat(body.style.getPropertyValue('zoom'));
     return isFinite(value) && value > 0 ? value : 1;
@@ -39,12 +52,13 @@ export const MAIL_FRAME_SCRIPT = `(function () {
     }
   }
   function report() {
-    var root = document.documentElement;
+    var root = read('documentElement');
+    var body = read('body');
     var bridge = window.ReactNativeWebView;
-    if (!document.body || !bridge) {
+    if (!body || !bridge || typeof bridge.postMessage !== 'function') {
       return;
     }
-    fit(root, document.body);
+    fit(root, body);
     var height = Math.ceil(root.scrollHeight);
     if (height === lastHeight) {
       return;
@@ -52,23 +66,33 @@ export const MAIL_FRAME_SCRIPT = `(function () {
     lastHeight = height;
     bridge.postMessage(JSON.stringify({ type: 'height', value: height }));
   }
+  function schedule() {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    nextFrame(function () {
+      pending = false;
+      report();
+    });
+  }
   function watchImages() {
-    var images = document.images;
+    var images = read('images');
     for (var index = 0; index < images.length; index += 1) {
-      images[index].addEventListener('load', report);
-      images[index].addEventListener('error', report);
+      listen.call(images[index], 'load', schedule);
+      listen.call(images[index], 'error', schedule);
     }
   }
   function start() {
     watchImages();
     if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(report).observe(document.documentElement);
+      new ResizeObserver(schedule).observe(read('documentElement'));
     }
     report();
   }
-  window.addEventListener('load', report);
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start);
+  listen.call(read('defaultView'), 'load', schedule);
+  if (read('readyState') === 'loading') {
+    listen.call(page, 'DOMContentLoaded', start);
     return;
   }
   start();
