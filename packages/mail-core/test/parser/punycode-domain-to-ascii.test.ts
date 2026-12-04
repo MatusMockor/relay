@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createPunycodeDomainToAscii } from '../../src/parser/punycode-domain-to-ascii';
 import {
   arabicNumberLeadingLabels,
+  invalidALabels,
   bidiRuleViolations,
   forbiddenCodePoints,
   hostParserEdgeCases,
@@ -73,6 +74,10 @@ describe('createPunycodeDomainToAscii', () => {
       expect(punycodeDomainToAscii(input)).toBe('');
     },
   );
+
+  it.each(invalidALabels)('rejects the invalid A-label %j', (input) => {
+    expect(punycodeDomainToAscii(input)).toBe('');
+  });
 
   it.each(KNOWN_DIFFERENCES)(
     'differs from node:url UTS 46 mapping for $input',

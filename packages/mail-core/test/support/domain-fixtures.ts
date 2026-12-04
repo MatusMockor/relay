@@ -43,14 +43,9 @@ export const uts46CaseMapping = [
   'İ.example',
 ];
 
-export const aLabelValidation = [
-  'xn--iñvalid.com',
-  'xn--zz.com',
-  'xn--ab-5da.com',
-  'xn--.com',
-  'XN--BCHER-KVA.example',
-  'a.xn--p1ai',
-];
+export const invalidALabels = ['xn--iñvalid.com', 'xn--zz.com', 'xn--ab-5da.com', 'xn--.com'];
+
+export const aLabelValidation = ['XN--BCHER-KVA.example', 'a.xn--p1ai'];
 
 export const uts46ParityCases = [
   ...uts46IgnoredCodePoints,
