@@ -127,6 +127,9 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
       (resources.store ?? resources.database)?.close();
     });
     calls.stop(new EngineError('internal', 'The core is closed'));
+    await attempt('sockets', () => {
+      input.sockets.closeAll();
+    });
     stopListening();
     post({ type: 'closed' });
   };

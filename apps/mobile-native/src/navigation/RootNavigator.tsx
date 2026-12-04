@@ -33,20 +33,21 @@ function AccountsFailed({ onRetry }: { readonly onRetry: () => void }) {
 
 export function RootNavigator() {
   const accounts = useAccounts();
-  if (accounts.isPending) {
+  const loaded = accounts.data;
+  if (loaded === undefined && accounts.isError) {
+    return <AccountsFailed onRetry={() => void accounts.refetch()} />;
+  }
+  if (loaded === undefined) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={palette.fg} />
       </View>
     );
   }
-  if (accounts.isError) {
-    return <AccountsFailed onRetry={() => void accounts.refetch()} />;
-  }
   return (
     <NavigationContainer theme={navigationTheme}>
       <Stack.Navigator
-        initialRouteName={accounts.data.length === 0 ? 'Welcome' : 'Inbox'}
+        initialRouteName={loaded.length === 0 ? 'Welcome' : 'Inbox'}
         screenOptions={{ headerShown: false, contentStyle: styles.content }}
       >
         <Stack.Screen name="Welcome" component={WelcomeScreen} />

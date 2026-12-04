@@ -5,10 +5,11 @@ import { App } from '../../src/app/App';
 
 const queryClients: QueryClient[] = [];
 
-export const renderApp = async (client: MailClient): Promise<void> => {
-  const queryClient = new QueryClient();
+export const renderApp = async (client: MailClient): Promise<QueryClient> => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClients.push(queryClient);
   await render(<App client={client} queryClient={queryClient} />);
+  return queryClient;
 };
 
 export const releaseRenderedApps = async (): Promise<void> => {

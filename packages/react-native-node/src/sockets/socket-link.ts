@@ -14,7 +14,10 @@ export interface SocketLink {
   open(listener: SocketListener): number;
   listen(id: number, listener: SocketListener): void;
   forget(id: number): void;
+  closeAll(): void;
 }
+
+const LINK_CLOSED = 'The socket link was closed';
 
 const consoleLog: SocketLog = (level, line) => {
   console.warn(`[sockets:${level}] ${line}`);
@@ -50,6 +53,17 @@ export const createSocketLink = (
     },
     forget: (id) => {
       listeners.delete(id);
+    },
+    closeAll: () => {
+      const open = [...listeners.entries()];
+      listeners.clear();
+      open.forEach(([id, listener]) => {
+        try {
+          listener({ type: 'error', id, code: 'ECONNRESET', message: LINK_CLOSED });
+        } catch (error) {
+          log('error', `Socket listener failed: ${String(error)}`);
+        }
+      });
     },
   };
 };

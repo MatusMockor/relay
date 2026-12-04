@@ -1,6 +1,7 @@
 import type { MailClient } from '@relay/client';
 import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import {
   fillAccount,
   fillServers,
@@ -110,5 +111,36 @@ describe('add account', () => {
     await typeInto('Port SMTP', '587');
 
     expect(securityOption('SMTP', 'TLS')).toBeChecked();
+  });
+
+  it('keeps the security of servers the user customised when the e-mail changes', async () => {
+    await startAddingAccount(clientWithoutAccounts());
+
+    await typeInto('E-mail', 'jana@firma.sk');
+    await openServerSettings();
+    await typeInto('SMTP server', 'mail.firma.sk');
+    await typeInto('Port SMTP', '465');
+    await typeInto('E-mail', 'jana@outlook.com');
+
+    expect(screen.getByLabelText('SMTP server')).toHaveDisplayValue('mail.firma.sk');
+    expect(securityOption('SMTP', 'TLS')).toBeChecked();
+    expect(screen.getByLabelText('IMAP server')).toHaveDisplayValue('outlook.office365.com');
+    expect(securityOption('IMAP', 'TLS')).toBeChecked();
+  });
+
+  it('reveals and announces the invalid server field after a failed submit', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await startAddingAccount(clientWithoutAccounts());
+
+    await fillAccount('jana@firma.sk', 'tajne-heslo');
+    await openServerSettings();
+    await typeInto('Port IMAP', 'abc');
+    await fireEvent.press(screen.getByLabelText('Nastavenia servera'));
+    await submitAccount();
+
+    const message = 'Port musí byť číslo, zvyčajne 993 pre IMAP a 465 alebo 587 pre SMTP.';
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('abc');
+    expect(announce).toHaveBeenCalledWith(message);
   });
 });

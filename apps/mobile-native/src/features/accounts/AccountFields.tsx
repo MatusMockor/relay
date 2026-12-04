@@ -1,9 +1,9 @@
 import { type AccountFormValues, presetFor } from '@relay/client/accounts';
-import { useRef } from 'react';
-import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { TextField } from '../../ui/TextField';
+import { type FieldRefs, focusField } from './field-refs';
 
 type AccountField = 'email' | 'password' | 'senderName';
 
@@ -12,15 +12,15 @@ export interface AccountFieldsProps {
   readonly onChange: (field: AccountField, text: string) => void;
   readonly errorOf: (field: AccountField) => string | null;
   readonly onSubmit: () => void;
+  readonly refs: FieldRefs;
 }
 
-export function AccountFields({ values, onChange, errorOf, onSubmit }: AccountFieldsProps) {
-  const password = useRef<TextInputInstance>(null);
-  const senderName = useRef<TextInputInstance>(null);
+export function AccountFields({ values, onChange, errorOf, onSubmit, refs }: AccountFieldsProps) {
   const note = presetFor(values.email)?.note;
   return (
     <View style={styles.fields}>
       <TextField
+        ref={refs.email}
         label="E-mail"
         testID="field-email"
         value={values.email}
@@ -34,11 +34,11 @@ export function AccountFields({ values, onChange, errorOf, onSubmit }: AccountFi
         textContentType="emailAddress"
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => password.current?.focus()}
+        onSubmitEditing={focusField(refs, 'password')}
         error={errorOf('email')}
       />
       <TextField
-        ref={password}
+        ref={refs.password}
         label="Heslo"
         testID="field-password"
         value={values.password}
@@ -52,12 +52,12 @@ export function AccountFields({ values, onChange, errorOf, onSubmit }: AccountFi
         textContentType="password"
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => senderName.current?.focus()}
+        onSubmitEditing={focusField(refs, 'senderName')}
         error={errorOf('password')}
       />
       {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
       <TextField
-        ref={senderName}
+        ref={refs.senderName}
         label="Meno odosielateľa"
         testID="field-senderName"
         value={values.senderName}

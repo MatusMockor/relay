@@ -47,7 +47,9 @@ export function TextField({
   const invalid = error !== undefined && error !== null;
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label} accessible={false}>
+        {label}
+      </Text>
       <TextInput
         {...input}
         ref={ref}
@@ -68,11 +70,15 @@ export function TextField({
         style={[styles.input, focused && styles.focused, invalid && styles.invalid]}
       />
       {invalid ? (
-        <Text style={styles.error} accessibilityRole="alert">
+        <Text style={styles.error} accessible={false}>
           {error}
         </Text>
       ) : null}
-      {!invalid && hint !== undefined ? <Text style={styles.hint}>{hint}</Text> : null}
+      {!invalid && hint !== undefined ? (
+        <Text style={styles.hint} accessible={false}>
+          {hint}
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -23,4 +23,20 @@ describe('RelaySocket', () => {
     expect(errors).toEqual([failure]);
     expect(sent.filter((message) => message.type === 'write')).toEqual([]);
   });
+
+  it('destroys open sockets when the link closes', async () => {
+    const link = createSocketLink(() => undefined);
+    installSocketLink(link);
+    const socket = netShim.connect(465, '127.0.0.1');
+    socket.setTimeout(60_000);
+    link.receive({ type: 'connected', id: 1, authorized: false });
+    const closed = new Promise<unknown>((resolve) => {
+      socket.once('error', resolve);
+    });
+
+    link.closeAll();
+
+    expect(await closed).toMatchObject({ code: 'ECONNRESET' });
+    expect(socket.destroyed).toBe(true);
+  });
 });
