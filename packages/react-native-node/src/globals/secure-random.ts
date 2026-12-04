@@ -9,6 +9,13 @@ export type RandomValues = <View extends ArrayBufferView>(view: View) => View;
 const MAX_BYTES = 65_536;
 const UNAVAILABLE = 'Secure random source is not available';
 
+const OPTIONAL_INTEGER_ARRAYS = ['BigInt64Array', 'BigUint64Array'];
+
+const optionalConstructor = (name: string): (new () => ArrayBufferView) | undefined => {
+  const value: unknown = Reflect.get(globalThis, name);
+  return typeof value === 'function' ? (value as new () => ArrayBufferView) : undefined;
+};
+
 const INTEGER_ARRAYS = [
   Int8Array,
   Uint8Array,
@@ -17,8 +24,9 @@ const INTEGER_ARRAYS = [
   Uint16Array,
   Int32Array,
   Uint32Array,
-  BigInt64Array,
-  BigUint64Array,
+  ...OPTIONAL_INTEGER_ARRAYS.map(optionalConstructor).filter(
+    (ArrayType) => ArrayType !== undefined,
+  ),
 ];
 
 const namedError = (name: string, message: string): Error => {
