@@ -1,0 +1,43 @@
+import { buildSnippet } from '@relay/mail-core';
+import {
+  type Channel,
+  type CoreHost,
+  type CoreHostInput,
+  CoreLogLevelSchema,
+  type FromCore,
+  safePost,
+  startCoreHost,
+} from '@relay/mobile-core';
+import { createSocketLink, installSocketLink } from '@relay/react-native-node/sockets';
+import type { CoreRuntime } from './core-runtime-setting';
+
+const SocketLogLevelSchema = CoreLogLevelSchema.catch('warn');
+
+const bootDescription = (runtime: CoreRuntime): string =>
+  JSON.stringify({
+    runtime,
+    hermes: typeof Reflect.get(globalThis, 'HermesInternal') === 'object',
+  });
+
+export const bootCore = (
+  channel: Channel<FromCore>,
+  openDatabase: CoreHostInput['openDatabase'],
+  runtime: CoreRuntime,
+): CoreHost => {
+  const post = (message: FromCore): void => {
+    safePost((outgoing: FromCore) => {
+      channel.post(outgoing);
+    }, message);
+  };
+  const link = createSocketLink(
+    (message) => {
+      post({ type: 'socket', message });
+    },
+    (level, line) => {
+      post({ type: 'log', level: SocketLogLevelSchema.parse(level), line: `[sockets] ${line}` });
+    },
+  );
+  installSocketLink(link);
+  post({ type: 'log', level: 'info', line: `relay-core boot ${bootDescription(runtime)}` });
+  return startCoreHost({ channel, openDatabase, snippetBuilder: buildSnippet, sockets: link });
+};

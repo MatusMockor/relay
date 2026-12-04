@@ -1,5 +1,8 @@
 import { relayConfig } from '@relay/config/eslint';
 
+const TEST_ONLY_MESSAGE =
+  'Test support and fixtures (certificates, fake sockets) must never reach the app bundle.';
+
 export default [
   ...relayConfig({
     tsconfigRootDir: import.meta.dirname,
@@ -11,5 +14,28 @@ export default [
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    files: ['index.ts', 'src/**/*.{ts,tsx}', 'modules/**/*.ts'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@relay/react-native-node/testing',
+                '@relay/store-sqlite/testing',
+                '@relay/local-runtime/testing',
+                '**/fixtures/**',
+                '**/test/support/**',
+              ],
+              message: TEST_ONLY_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
   },
 ];

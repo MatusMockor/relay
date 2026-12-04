@@ -1,0 +1,16 @@
+import type { CoreConnection } from '@relay/mobile-core';
+import { installWorkerGlobals } from '@relay/react-native-node';
+import { installMainRuntimeGlue } from '../../modules/relay-worker-glue';
+import type { MobilePlatform } from './mobile-platform';
+import { nativeLogOf, nativeRandomOf } from './native-globals';
+import { openInProcessDatabase } from './open-in-process-database';
+import { runInProcessCore } from './run-in-process-core';
+
+export const startInProcessCore = (platform: MobilePlatform): CoreConnection => {
+  installMainRuntimeGlue();
+  installWorkerGlobals({
+    getRandomValues: nativeRandomOf(globalThis),
+    log: nativeLogOf(globalThis),
+  });
+  return runInProcessCore(platform, openInProcessDatabase);
+};

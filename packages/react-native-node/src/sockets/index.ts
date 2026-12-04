@@ -6,6 +6,7 @@ export {
   NO_DEV_TRUST,
 } from './dev-trust';
 export type {
+  OnHandshakeDoneOrWritesQueuedBehindIt,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,

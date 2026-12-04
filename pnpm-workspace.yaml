@@ -3,18 +3,22 @@ packages:
   - packages/*
   - scripts
 
+ignoredBuiltDependencies:
+  - '@swc/core'
+  - electron-winstaller
+  - '@parcel/watcher'
+
 onlyBuiltDependencies:
   - argon2
   - better-sqlite3
   - electron
   - esbuild
 
-ignoredBuiltDependencies:
-  - '@swc/core'
-  - electron-winstaller
-  - '@parcel/watcher'
+overrides:
+  expo-file-system: 58.0.14
 
 patchedDependencies:
   imapflow@1.7.8: patches/imapflow@1.7.8.patch
   mailparser@3.7.5: patches/mailparser@3.7.5.patch
+  metro@0.88.1: patches/metro@0.88.1.patch
   whatwg-url-without-unicode@8.0.0: patches/whatwg-url-without-unicode@8.0.0.patch

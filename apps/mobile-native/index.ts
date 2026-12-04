@@ -1,8 +1,12 @@
-import { createDemoMailClient } from '@relay/client/demo';
 import { registerRootComponent } from 'expo';
 import { createElement } from 'react';
 import { App } from './src/app/App';
+import { BootGate } from './src/session/BootGate';
+import { composeMobileClient } from './src/session/compose-mobile-client';
 
-const client = createDemoMailClient();
-
-registerRootComponent(() => createElement(App, { client }));
+registerRootComponent(() =>
+  createElement(BootGate, {
+    compose: composeMobileClient,
+    children: (client) => createElement(App, { client }),
+  }),
+);

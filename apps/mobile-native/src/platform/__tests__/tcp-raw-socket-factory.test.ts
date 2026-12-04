@@ -1,0 +1,156 @@
+import TcpSocket from 'react-native-tcp-socket';
+import { NativeModules } from 'react-native';
+import { TcpRawSocketFactory } from '../tcp-raw-socket-factory';
+
+jest.mock('react-native-tcp-socket', () => ({
+  __esModule: true,
+  default: { createConnection: jest.fn(), connectTLS: jest.fn(), TLSSocket: jest.fn() },
+}));
+
+type Listener = (value?: unknown) => void;
+
+interface FakeJsSocket {
+  readonly _id: number;
+  readonly pause: jest.Mock;
+  readonly resume: jest.Mock;
+  readonly write: jest.Mock;
+  readonly end: jest.Mock;
+  readonly destroy: jest.Mock;
+  on(event: string, listener: Listener): void;
+  emit(event: string, value?: unknown): void;
+}
+
+const fakeJsSocket = (): FakeJsSocket => {
+  const listeners = new Map<string, Listener[]>();
+  return {
+    _id: 7,
+    pause: jest.fn(),
+    resume: jest.fn(),
+    write: jest.fn(),
+    end: jest.fn(),
+    destroy: jest.fn(),
+    on: (event, listener) => {
+      listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+    },
+    emit: (event, value) => {
+      (listeners.get(event) ?? []).forEach((listener) => {
+        listener(value);
+      });
+    },
+  };
+};
+
+const PEM = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
+
+describe('TcpRawSocketFactory', () => {
+  const library = jest.mocked(TcpSocket);
+  const native = { pause: jest.fn(), resume: jest.fn(), startTLS: jest.fn() };
+  let js: FakeJsSocket;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    js = fakeJsSocket();
+    library.createConnection.mockReturnValue(
+      js as unknown as ReturnType<typeof library.createConnection>,
+    );
+    library.connectTLS.mockReturnValue(js as unknown as ReturnType<typeof library.connectTLS>);
+    Reflect.set(NativeModules, 'TcpSockets', native);
+  });
+
+  const connectPlain = () =>
+    new TcpRawSocketFactory().connect({ host: 'imap.example.com', port: 143 }, () => undefined);
+
+  it('holds reads through the native module without the JS pause buffer', () => {
+    const raw = connectPlain();
+    const received: unknown[] = [];
+    raw.on('data', (value) => received.push(value));
+
+    raw.holdReads();
+    js.emit('data', new Uint8Array([1, 2]));
+
+    expect(native.pause).toHaveBeenCalledWith(7);
+    expect(js.pause).not.toHaveBeenCalled();
+    expect(received).toEqual([new Uint8Array([1, 2])]);
+  });
+
+  it('reads exactly one more chunk', () => {
+    const raw = connectPlain();
+    raw.holdReads();
+    js.emit('data', new Uint8Array([1]));
+    native.pause.mockClear();
+
+    raw.readNext();
+
+    expect(native.resume.mock.calls).toEqual([[7]]);
+    expect(native.pause.mock.calls).toEqual([[7]]);
+    expect(native.resume.mock.invocationCallOrder[0]).toBeLessThan(
+      native.pause.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(js.resume).not.toHaveBeenCalled();
+  });
+
+  it('never queues a second native read while one is pending', () => {
+    const raw = connectPlain();
+    raw.holdReads();
+
+    raw.readNext();
+    raw.releaseReads();
+
+    expect(native.resume).not.toHaveBeenCalled();
+    js.emit('data', new Uint8Array([1]));
+    expect(native.resume.mock.calls).toEqual([[7]]);
+  });
+
+  it('starts TLS on the same socket id with the pin as ca', () => {
+    const raw = connectPlain();
+    const encrypted = jest.fn();
+
+    raw.startTls({ servername: 'imap.example.com', pinnedCertificatePem: PEM }, encrypted);
+
+    expect(native.startTLS).toHaveBeenCalledWith(7, { ca: PEM });
+    expect(library.TLSSocket).not.toHaveBeenCalled();
+    expect(encrypted).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts TLS without a pin against the system trust store', () => {
+    connectPlain().startTls({ servername: 'imap.example.com' }, () => undefined);
+
+    expect(native.startTLS).toHaveBeenCalledWith(7, {});
+  });
+
+  it('connects TLS with the pin', () => {
+    const onConnect = jest.fn();
+
+    new TcpRawSocketFactory().connect(
+      {
+        host: '127.0.0.1',
+        port: 3993,
+        tls: { servername: '127.0.0.1', pinnedCertificatePem: PEM },
+      },
+      onConnect,
+    );
+
+    expect(library.connectTLS).toHaveBeenCalledWith(
+      { host: '127.0.0.1', port: 3993, ca: PEM },
+      onConnect,
+    );
+    expect(library.createConnection).not.toHaveBeenCalled();
+  });
+
+  it('connects plain TCP without TLS options', () => {
+    const onConnect = jest.fn();
+
+    new TcpRawSocketFactory().connect({ host: 'imap.example.com', port: 143 }, onConnect);
+
+    expect(library.createConnection).toHaveBeenCalledWith(
+      { host: 'imap.example.com', port: 143 },
+      onConnect,
+    );
+  });
+
+  it('fails the connect when the native module is missing', () => {
+    Reflect.set(NativeModules, 'TcpSockets', undefined);
+
+    expect(() => connectPlain()).toThrow(TypeError);
+  });
+});
