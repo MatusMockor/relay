@@ -3,18 +3,28 @@ import { z } from 'zod';
 
 const E2eTrustExtraSchema = z.object({
   e2eTrust: z.object({
-    pins: z.array(z.object({ port: z.number(), certificatePem: z.string() })),
+    pins: z.array(
+      z.object({ port: z.number().int().positive().max(65_535), certificatePem: z.string() }),
+    ),
   }),
 });
 
-export const devTrust = (extra: unknown): DevTrust => {
+const warnOnConsole = (line: string): void => {
+  console.warn(line);
+};
+
+export const devTrust = (
+  extra: unknown,
+  warn: (line: string) => void = warnOnConsole,
+): DevTrust => {
   const configured = E2eTrustExtraSchema.safeParse(extra);
   if (!configured.success) {
     return NO_DEV_TRUST;
   }
   try {
     return createDevTrust(configured.data.e2eTrust.pins);
-  } catch {
+  } catch (error) {
+    warn(`Ignoring the e2e trust pins: ${String(error)}`);
     return NO_DEV_TRUST;
   }
 };

@@ -16,6 +16,10 @@ export default [
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
+    files: ['src/session/core-transports.ts'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     files: ['index.ts', 'src/**/*.{ts,tsx}', 'modules/**/*.ts'],
     ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
     rules: {

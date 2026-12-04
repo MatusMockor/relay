@@ -3,7 +3,7 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "types": ["jest", "node"],
-    "lib": ["ES2023", "DOM", "DOM.Iterable", "ESNext.Disposable"]
+    "lib": ["ES2023"]
   },
   "include": ["src", "test", "modules", "index.ts", "app.config.ts", "app-variant.ts"]
 }

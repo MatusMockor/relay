@@ -1,5 +1,7 @@
 import TcpSocket from 'react-native-tcp-socket';
 import { NativeModules } from 'react-native';
+import { toNodeSocketError } from '@relay/react-native-node/sockets';
+import { ServernameIsNotTheIosVerifiedConnectHostError } from '../ios-tls-peer-name';
 import { TcpRawSocketFactory } from '../tcp-raw-socket-factory';
 
 jest.mock('react-native-tcp-socket', () => ({
@@ -44,7 +46,11 @@ const PEM = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
 
 describe('TcpRawSocketFactory', () => {
   const library = jest.mocked(TcpSocket);
-  const native = { pause: jest.fn(), resume: jest.fn(), startTLS: jest.fn() };
+  const native = {
+    pause: jest.fn<undefined, [number]>(),
+    resume: jest.fn<undefined, [number]>(),
+    startTLS: jest.fn<undefined, [number, object]>(),
+  };
   let js: FakeJsSocket;
 
   beforeEach(() => {
@@ -145,6 +151,69 @@ describe('TcpRawSocketFactory', () => {
     expect(library.createConnection).toHaveBeenCalledWith(
       { host: 'imap.example.com', port: 143 },
       onConnect,
+    );
+  });
+
+  it('refuses a TLS connect whose servername is not the connect host iOS verifies', () => {
+    const connect = () =>
+      new TcpRawSocketFactory().connect(
+        { host: '203.0.113.7', port: 993, tls: { servername: 'imap.example.com' } },
+        () => undefined,
+      );
+
+    expect(connect).toThrow(ServernameIsNotTheIosVerifiedConnectHostError);
+    expect(connect).toThrow(/imap\.example\.com/);
+    expect(library.connectTLS).not.toHaveBeenCalled();
+  });
+
+  it('accepts a servername that differs from the connect host only by case or a trailing dot', () => {
+    new TcpRawSocketFactory().connect(
+      { host: 'IMAP.Example.com', port: 993, tls: { servername: 'imap.example.com.' } },
+      () => undefined,
+    );
+
+    expect(library.connectTLS).toHaveBeenCalledWith(
+      { host: 'IMAP.Example.com', port: 993 },
+      expect.any(Function),
+    );
+  });
+
+  it('refuses STARTTLS whose servername is not the connect host iOS verifies', () => {
+    const raw = connectPlain();
+    const encrypted = jest.fn();
+
+    expect(() => {
+      raw.startTls({ servername: 'mail.other.example' }, encrypted);
+    }).toThrow(ServernameIsNotTheIosVerifiedConnectHostError);
+    expect(native.startTLS).not.toHaveBeenCalled();
+    expect(encrypted).not.toHaveBeenCalled();
+  });
+
+  it('never turns off certificate verification', () => {
+    new TcpRawSocketFactory().connect(
+      { host: 'imap.example.com', port: 993, tls: { servername: 'imap.example.com' } },
+      () => undefined,
+    );
+    connectPlain().startTls(
+      { servername: 'imap.example.com', pinnedCertificatePem: PEM },
+      () => undefined,
+    );
+
+    const tlsOptions = [library.connectTLS.mock.calls[0]?.[0], native.startTLS.mock.calls[0]?.[1]];
+    expect(tlsOptions.map((options) => Object.keys(options ?? {}))).toEqual([
+      ['host', 'port'],
+      ['ca'],
+    ]);
+  });
+
+  it('reports a servername mismatch as a certificate name error', () => {
+    const error = new ServernameIsNotTheIosVerifiedConnectHostError(
+      '203.0.113.7',
+      'imap.example.com',
+    );
+
+    expect(toNodeSocketError(error, { host: '203.0.113.7', port: 993 }).code).toBe(
+      'ERR_TLS_CERT_ALTNAME_INVALID',
     );
   });
 

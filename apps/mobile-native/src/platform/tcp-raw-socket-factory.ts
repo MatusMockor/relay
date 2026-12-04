@@ -6,15 +6,10 @@ import type {
   RawSocketFactory,
   RawTlsOptions,
 } from '@relay/react-native-node/sockets';
-import { NativeModules } from 'react-native';
 import TcpSocket from 'react-native-tcp-socket';
 import { z } from 'zod';
-
-interface TcpNativeReadControl {
-  pause(id: number): void;
-  resume(id: number): void;
-  startTLS(id: number, options: { ca?: string }): void;
-}
+import { type IosExactLeafPin, iosExactLeafPinOf, iosTlsVerifiedPeer } from './ios-tls-peer-name';
+import { readTcpNativeReadControl, type TcpNativeReadControl } from './tcp-native-read-control';
 
 interface TcpEventSocket {
   on(event: string, listener: (value?: unknown) => void): unknown;
@@ -23,38 +18,9 @@ interface TcpEventSocket {
   destroy(): unknown;
 }
 
-const nativeFunction = z.custom<(...args: never[]) => unknown>(
-  (value) => typeof value === 'function',
-);
-
-const TcpNativeReadControlSchema = z.object({
-  pause: nativeFunction,
-  resume: nativeFunction,
-  startTLS: nativeFunction,
-});
+type TcpTlsConnectOptions = { readonly host: string; readonly port: number } & IosExactLeafPin;
 
 const SocketIdSchema = z.object({ _id: z.number().int() });
-
-const readNativeControl = (): TcpNativeReadControl => {
-  const parsed = TcpNativeReadControlSchema.safeParse(Reflect.get(NativeModules, 'TcpSockets'));
-  if (!parsed.success) {
-    throw new TypeError('The react-native-tcp-socket native module is not available');
-  }
-  const native = parsed.data;
-  return {
-    pause: (id) => {
-      Reflect.apply(native.pause, native, [id]);
-    },
-    resume: (id) => {
-      Reflect.apply(native.resume, native, [id]);
-    },
-    startTLS: (id, options) => {
-      Reflect.apply(native.startTLS, native, [id, options]);
-    },
-  };
-};
-
-const caOf = (pin: string | undefined): { ca?: string } => (pin === undefined ? {} : { ca: pin });
 
 const writesAlreadyQueueBehindTheTlsHandshake = (
   onEncryptedWrites: OnHandshakeDoneOrWritesQueuedBehindIt,
@@ -71,6 +37,7 @@ class TcpRawSocket implements RawSocket {
     private readonly socket: TcpEventSocket,
     private readonly native: TcpNativeReadControl,
     private readonly id: number,
+    private readonly connectHost: string,
   ) {
     socket.on('data', () => {
       this.nativeReadCompleted();
@@ -106,7 +73,8 @@ class TcpRawSocket implements RawSocket {
   }
 
   startTls(options: RawTlsOptions, onEncryptedWrites: OnHandshakeDoneOrWritesQueuedBehindIt): void {
-    this.native.startTLS(this.id, caOf(options.pinnedCertificatePem));
+    iosTlsVerifiedPeer(this.connectHost, options.servername);
+    this.native.startTLS(this.id, iosExactLeafPinOf(options.pinnedCertificatePem));
     writesAlreadyQueueBehindTheTlsHandshake(onEncryptedWrites);
   }
 
@@ -139,14 +107,32 @@ class TcpRawSocket implements RawSocket {
   }
 }
 
+const tlsConnectOptions = (
+  host: string,
+  port: number,
+  tls: RawTlsOptions,
+): TcpTlsConnectOptions => {
+  const peer = iosTlsVerifiedPeer(host, tls.servername);
+  return {
+    host: peer.connectHostIsThePeerName,
+    port,
+    ...iosExactLeafPinOf(tls.pinnedCertificatePem),
+  };
+};
+
+const openSocket = (
+  { host, port, tls }: RawConnectOptions,
+  onConnect: () => void,
+): TcpEventSocket =>
+  tls === undefined
+    ? TcpSocket.createConnection({ host, port }, onConnect)
+    : TcpSocket.connectTLS(tlsConnectOptions(host, port, tls), onConnect);
+
 export class TcpRawSocketFactory implements RawSocketFactory {
-  connect({ host, port, tls }: RawConnectOptions, onConnect: () => void): RawSocket {
-    const native = readNativeControl();
-    const socket: TcpEventSocket =
-      tls === undefined
-        ? TcpSocket.createConnection({ host, port }, onConnect)
-        : TcpSocket.connectTLS({ host, port, ...caOf(tls.pinnedCertificatePem) }, onConnect);
+  connect(options: RawConnectOptions, onConnect: () => void): RawSocket {
+    const native = readTcpNativeReadControl();
+    const socket = openSocket(options, onConnect);
     const { _id: id } = SocketIdSchema.parse(socket);
-    return new TcpRawSocket(socket, native, id);
+    return new TcpRawSocket(socket, native, id, options.host);
   }
 }

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace jsi = facebook::jsi;
@@ -149,9 +150,17 @@ jsi::Function createWorkerInstaller(jsi::Runtime &rt, const std::string &basePat
       });
 }
 
-std::string libraryPath() {
+std::optional<std::string> libraryPath() {
   NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES);
-  return std::string([paths.firstObject UTF8String]);
+  NSString *path = paths.firstObject;
+  if (path == nil) {
+    return std::nullopt;
+  }
+  const char *utf8 = [path UTF8String];
+  if (utf8 == nullptr) {
+    return std::nullopt;
+  }
+  return std::string(utf8);
 }
 
 }
@@ -180,10 +189,15 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
   if (runtime == nullptr) {
     return @false;
   }
+  auto databaseBasePath = libraryPath();
+  if (!databaseBasePath) {
+    writeLog("error", "RelayWorkerGlue could not find the Library directory");
+    return @false;
+  }
   jsi::Runtime &rt = *runtime;
   rt.global().setProperty(rt, "__relayNativeLog", createNativeLog(rt));
   rt.global().setProperty(rt, "__relayGetRandomValues", createRandomValues(rt));
-  rt.global().setProperty(rt, "__relayInstallOnWorker", createWorkerInstaller(rt, libraryPath()));
+  rt.global().setProperty(rt, "__relayInstallOnWorker", createWorkerInstaller(rt, *databaseBasePath));
   return @true;
 }
 
