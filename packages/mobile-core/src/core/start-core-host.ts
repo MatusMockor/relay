@@ -122,8 +122,8 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
   };
 
   const shutdown = async (): Promise<void> => {
-    await attempt('requests', () => requests.stop());
     resources.stopWaitingForResume?.();
+    await attempt('requests', () => requests.stop());
     await attempt('core', () => resources.core?.close());
     await attempt('store', () => {
       (resources.store ?? resources.database)?.close();
