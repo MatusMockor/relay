@@ -2,6 +2,7 @@ import type { AttachmentFileFactory } from '@relay/client/local';
 import { createLocalMailClient } from '@relay/client/local';
 import type { CoreConnection, CoreLogLevel } from '@relay/mobile-core';
 import Constants from 'expo-constants';
+import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
 import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { AppStatePower } from '../platform/app-state-power';
@@ -30,7 +31,7 @@ const mobilePlatform = (): MobilePlatform => ({
     urls: new LinkingUrlOpener(),
   },
   sockets: new TcpRawSocketFactory(),
-  trust: devTrust(Constants.expoConfig?.extra),
+  trust: devTrust(Constants.expoConfig?.extra, nativeBundleIdentifier()),
   log: logToConsole,
 });
 
@@ -49,12 +50,14 @@ export const composeMobileClient = (): MobileSession => {
   const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform());
   reportBoot(connection);
   const stopPower = new AppStatePower(connection).start();
+  const client = createLocalMailClient(connection.bridge, refusingAttachmentFile);
   return {
-    client: createLocalMailClient(connection.bridge, refusingAttachmentFile),
+    client,
     connection: {
       ...connection,
       shutdown: () => {
         stopPower();
+        client.dispose();
         return connection.shutdown();
       },
     },

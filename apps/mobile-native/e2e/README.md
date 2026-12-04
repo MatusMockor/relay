@@ -41,6 +41,8 @@ For the other transport, restart Metro with `EXPO_PUBLIC_RELAY_CORE_RUNTIME=in-p
 
 ## Production variant rejects the test certificate
 
+Stop the e2e Metro server first (Ctrl+C in its terminal, or `lsof -ti tcp:8081 | xargs kill`), so `pnpm ios` does not reuse a server that still serves the e2e config. The app also ignores the e2e trust unless its native bundle identifier is `sk.relay.mobile.e2e`.
+
 ```bash
 cd apps/mobile-native
 unset RELAY_APP_VARIANT

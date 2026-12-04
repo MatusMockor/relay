@@ -3,6 +3,7 @@ import { installWorkerGlobals } from '@relay/react-native-node';
 import { nativeLogOf, nativeRandomOf } from './native-globals';
 
 const SETUP_FAILURE = '__relayWorkerSetupFailure';
+const NO_NATIVE_RANDOM = 'The native random source is not installed on the worker';
 
 const failureMessageOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -20,17 +21,21 @@ const reportBootFailure = (post: (message: FromCore) => void, message: string): 
   }
 };
 
+const recordSetupFailure = (message: string): void => {
+  logError(message);
+  Reflect.set(globalThis, SETUP_FAILURE, message);
+};
+
 export const prepareWorkerGlobals = (target: object = globalThis): void => {
   Reflect.deleteProperty(globalThis, SETUP_FAILURE);
   try {
-    installWorkerGlobals(
-      { getRandomValues: nativeRandomOf(target), log: nativeLogOf(target) },
-      target,
-    );
+    const getRandomValues = nativeRandomOf(target);
+    installWorkerGlobals({ getRandomValues, log: nativeLogOf(target) }, target);
+    if (getRandomValues === undefined) {
+      recordSetupFailure(NO_NATIVE_RANDOM);
+    }
   } catch (error) {
-    const message = `The worker globals failed to install: ${String(error)}`;
-    logError(message);
-    Reflect.set(globalThis, SETUP_FAILURE, message);
+    recordSetupFailure(`The worker globals failed to install: ${String(error)}`);
   }
 };
 

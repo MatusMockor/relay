@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ExpoConfig } from 'expo/config';
 import { z } from 'zod';
-import { type AppVariant, appVariantOf } from './app-variant.ts';
+import {
+  type AppVariant,
+  appVariantOf,
+  E2E_BUNDLE_IDENTIFIER,
+  PRODUCTION_BUNDLE_IDENTIFIER,
+} from './app-variant.ts';
 
 interface VariantIdentity {
   readonly name: string;
@@ -10,8 +15,8 @@ interface VariantIdentity {
 }
 
 const VARIANT_IDENTITIES: Record<AppVariant, VariantIdentity> = {
-  production: { name: 'Relay', bundleIdentifier: 'sk.relay.mobile' },
-  e2e: { name: 'Relay E2E', bundleIdentifier: 'sk.relay.mobile.e2e' },
+  production: { name: 'Relay', bundleIdentifier: PRODUCTION_BUNDLE_IDENTIFIER },
+  e2e: { name: 'Relay E2E', bundleIdentifier: E2E_BUNDLE_IDENTIFIER },
 };
 
 const coreRuntimeSchema = z.enum(['worker', 'in-process']).catch('worker');

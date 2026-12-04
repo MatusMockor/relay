@@ -7,6 +7,12 @@ import { bootWorkerCore, prepareWorkerGlobals } from '../worker-boot';
 
 const SETUP_FAILURE = '__relayWorkerSetupFailure';
 
+const withNativeRandom = (): object => ({
+  __relayGetRandomValues: (buffer: ArrayBuffer, offset: number, length: number) => {
+    new Uint8Array(buffer, offset, length).fill(7);
+  },
+});
+
 const revokedTarget = (): object => {
   const { proxy, revoke } = Proxy.revocable({}, {});
   revoke();
@@ -22,7 +28,7 @@ describe('worker boot', () => {
     const posted: FromCore[] = [];
     const boot = jest.fn();
 
-    prepareWorkerGlobals({});
+    prepareWorkerGlobals(withNativeRandom());
     bootWorkerCore((message) => posted.push(message), boot);
 
     expect(boot).toHaveBeenCalledTimes(1);
@@ -52,7 +58,7 @@ describe('worker boot', () => {
     const boot = jest.fn();
 
     prepareWorkerGlobals(revokedTarget());
-    prepareWorkerGlobals({});
+    prepareWorkerGlobals(withNativeRandom());
     bootWorkerCore(() => undefined, boot);
 
     expect(boot).toHaveBeenCalledTimes(1);
@@ -61,7 +67,7 @@ describe('worker boot', () => {
   it('reports boot.failed when the core cannot start', () => {
     const posted: FromCore[] = [];
 
-    prepareWorkerGlobals({});
+    prepareWorkerGlobals(withNativeRandom());
     bootWorkerCore(
       (message) => posted.push(message),
       () => {
@@ -91,5 +97,24 @@ describe('worker boot', () => {
 
     await expect(connection.ready).rejects.toThrow(/The worker globals failed to install/);
     await connection.shutdown();
+  });
+
+  it('reports boot.failed when the native random source is missing', () => {
+    const posted: FromCore[] = [];
+    const boot = jest.fn();
+
+    prepareWorkerGlobals({});
+    bootWorkerCore((message) => posted.push(message), boot);
+
+    expect(boot).not.toHaveBeenCalled();
+    expect(posted).toEqual([
+      {
+        type: 'boot.failed',
+        error: {
+          code: 'internal',
+          message: expect.stringContaining('native random source') as unknown,
+        },
+      },
+    ]);
   });
 });

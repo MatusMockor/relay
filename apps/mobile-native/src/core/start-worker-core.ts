@@ -10,12 +10,24 @@ import type { MobilePlatform } from './mobile-platform';
 import { installWorkerEnvironment, workerMain } from './worker-entry';
 import { createWorkerAppChannel } from './worklets-channel';
 
-const runtimesKeptForTheAppLifetime: WorkletRuntime[] = [];
+interface AppLifetimeWorker {
+  readonly runtime: WorkletRuntime;
+  glued: boolean;
+}
+
+let appLifetimeWorker: AppLifetimeWorker | undefined;
+
+const gluedWorkerRuntime = (): WorkletRuntime => {
+  appLifetimeWorker ??= { runtime: createWorkletRuntime({ name: 'relay-core' }), glued: false };
+  if (!appLifetimeWorker.glued) {
+    installWorkerGlue(appLifetimeWorker.runtime);
+    appLifetimeWorker.glued = true;
+  }
+  return appLifetimeWorker.runtime;
+};
 
 export const startWorkerCore = (platform: MobilePlatform): CoreConnection => {
-  const runtime = createWorkletRuntime({ name: 'relay-core' });
-  runtimesKeptForTheAppLifetime.push(runtime);
-  installWorkerGlue(runtime);
+  const runtime = gluedWorkerRuntime();
   const app = createWorkerAppChannel(runtime);
   const connection = connectAppSide(app.channel, platform);
   scheduleOnRuntime(runtime, installWorkerEnvironment);

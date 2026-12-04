@@ -1,11 +1,11 @@
 import type { CorePowerEvent } from '@relay/mobile-core';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 
 export interface PowerTarget {
   postPower(event: CorePowerEvent): void;
 }
 
-const powerEventOf = (state: AppStateStatus): CorePowerEvent | null => {
+const powerEventOf = (state: string | null | undefined): CorePowerEvent | null => {
   if (state === 'background') {
     return 'suspend';
   }
@@ -21,6 +21,7 @@ export class AppStatePower {
   constructor(private readonly target: PowerTarget) {}
 
   start(): () => void {
+    this.forward(AppState.currentState);
     const subscription = AppState.addEventListener('change', (state) => {
       this.forward(state);
     });
@@ -29,7 +30,7 @@ export class AppStatePower {
     };
   }
 
-  private forward(state: AppStateStatus): void {
+  private forward(state: string | null | undefined): void {
     const event = powerEventOf(state);
     if (event === null || event === this.last) {
       return;

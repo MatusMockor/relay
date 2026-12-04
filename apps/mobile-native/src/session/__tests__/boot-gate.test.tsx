@@ -2,74 +2,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MailClient } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
-import type { SecretStore } from '@relay/local-runtime';
 import {
   createInProcessChannelPair,
   type CoreHostInput,
-  type DocumentName,
   type FromCore,
   type ToCore,
 } from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
-import { nodeRawSocketFactory } from '@relay/react-native-node/testing';
 import { openDatabase } from '@relay/store-sqlite';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
+import { memoryPlatform } from '../../../test/support/memory-platform';
 import { connectAppSide } from '../../core/connect-app-side';
 import type { MobilePlatform } from '../../core/mobile-platform';
 import { runInProcessCore } from '../../core/run-in-process-core';
 import { BootGate } from '../BootGate';
 import type { MobileSession } from '../mobile-session';
 
-class MemorySecrets implements SecretStore {
-  private readonly values = new Map<string, string>();
-
-  get(key: string): Promise<string | null> {
-    return Promise.resolve(this.values.get(key) ?? null);
-  }
-
-  set(key: string, value: string): Promise<void> {
-    this.values.set(key, value);
-    return Promise.resolve();
-  }
-
-  delete(key: string): Promise<void> {
-    this.values.delete(key);
-    return Promise.resolve();
-  }
-
-  replace(key: string, expected: string, next: string): Promise<boolean> {
-    if (this.values.get(key) !== expected) {
-      return Promise.resolve(false);
-    }
-    this.values.set(key, next);
-    return Promise.resolve(true);
-  }
-}
-
-class MemoryDocuments {
-  private readonly values = new Map<DocumentName, unknown>();
-
-  read(name: DocumentName): Promise<unknown> {
-    return Promise.resolve(this.values.get(name) ?? null);
-  }
-
-  write(name: DocumentName, value: unknown): Promise<void> {
-    this.values.set(name, value);
-    return Promise.resolve();
-  }
-}
-
-const testPlatform = (logs: string[]): MobilePlatform => ({
-  services: {
-    secrets: new MemorySecrets(),
-    documents: new MemoryDocuments(),
-    urls: { open: () => Promise.resolve() },
-  },
-  sockets: nodeRawSocketFactory,
-  trust: NO_DEV_TRUST,
-  log: (level, line) => logs.push(`${level}: ${line}`),
-});
+const testPlatform = (logs: string[]): MobilePlatform => memoryPlatform(NO_DEV_TRUST, logs);
 
 const missingDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(join(tmpdir(), 'relay-missing-directory', 'relay.sqlite'), {

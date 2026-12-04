@@ -178,6 +178,11 @@ RCT_EXPORT_MODULE()
   return NO;
 }
 
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(bundleIdentifier) {
+  NSString *identifier = [[NSBundle mainBundle] bundleIdentifier];
+  return identifier == nil ? @"" : identifier;
+}
+
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
   jsi::Runtime *runtime = nullptr;
   @try {
