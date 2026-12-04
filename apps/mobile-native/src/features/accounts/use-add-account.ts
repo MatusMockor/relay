@@ -113,6 +113,9 @@ export const useAddAccount = (client: MailClient) => {
     const found = await addAccountProblems(client, submitted, result.settings);
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
+      if (!mounted.current) {
+        return;
+      }
       navigation.reset({ index: 0, routes: [{ name: 'Inbox' }] });
       return;
     }

@@ -15,12 +15,12 @@ const NO_SUBJECT = '(bez predmetu)';
 const UNKNOWN_SENDER = 'Neznámy odosielateľ';
 
 const senderOf = (thread: ThreadSummary): string => {
-  const first = thread.participants[0];
-  if (first === undefined) {
+  const sender = thread.lastSender ?? thread.participants[0];
+  if (sender === undefined) {
     return UNKNOWN_SENDER;
   }
-  const name = first.name?.trim() ?? '';
-  return name === '' ? first.email : name;
+  const name = sender.name?.trim() ?? '';
+  return name === '' ? sender.email : name;
 };
 
 const subjectOf = (thread: ThreadSummary): string =>

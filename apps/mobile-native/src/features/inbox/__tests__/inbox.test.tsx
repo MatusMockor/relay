@@ -27,6 +27,10 @@ import { ThreadRow } from '../ThreadRow';
 
 const NOW = new Date('2026-12-04T10:00:00.000Z');
 
+const EndReachedSchema = z.object({
+  onEndReached: z.custom<() => void>((value) => typeof value === 'function'),
+});
+
 const RefreshControlSchema = z.object({
   props: z.object({ onRefresh: z.custom<() => void>((value) => typeof value === 'function') }),
 });
@@ -84,7 +88,8 @@ describe('inbox', () => {
     if (first === undefined) {
       return;
     }
-    const thread = { ...first, participants: [{ name: '   ', email: 'jana@firma.sk' }] };
+    const blank = { name: '   ', email: 'jana@firma.sk' };
+    const thread = { ...first, participants: [blank], lastSender: blank };
 
     await render(<ThreadRow thread={thread} now={NOW} />);
 
@@ -154,6 +159,82 @@ describe('inbox', () => {
 
     await waitFor(() => {
       expect(calls.slice(before)).toEqual(['sync:all', 'list']);
+    });
+  });
+
+  it('names the latest sender and falls back to the first participant', async () => {
+    const { items } = await createDemoMailClient({ now: () => NOW }).listThreads({
+      view: 'inbox',
+      limit: 1,
+    });
+    const first = items[0];
+    expect(first).toBeDefined();
+    if (first === undefined) {
+      return;
+    }
+    const me = { name: 'Ja', email: 'ja@firma.sk' };
+    const replied = {
+      ...first,
+      participants: [me, { name: 'Jana', email: 'jana@firma.sk' }],
+      lastSender: { name: 'Jana', email: 'jana@firma.sk' },
+    };
+
+    await render(<ThreadRow thread={replied} now={NOW} />);
+    expect(screen.getByText('Jana')).toBeTruthy();
+
+    await render(<ThreadRow thread={{ ...replied, lastSender: null }} now={NOW} />);
+    expect(screen.getByText('Ja')).toBeTruthy();
+  });
+
+  it('loads the next range when the list reaches its end', async () => {
+    const demo = createDemoMailClient({ now: () => NOW });
+    const client: MailClient = {
+      ...demo,
+      listThreads: (params) => demo.listThreads({ ...params, limit: 2 }),
+    };
+
+    await renderApp(client);
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(2);
+    });
+
+    await act(() => {
+      EndReachedSchema.parse(screen.getByTestId('thread-list').props).onEndReached();
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(4);
+    });
+  });
+
+  it('offers a retry when the next range fails to load', async () => {
+    const demo = createDemoMailClient({ now: () => NOW });
+    const state = { failNext: true };
+    const client: MailClient = {
+      ...demo,
+      listThreads: (params) => {
+        if (params.cursor !== undefined && state.failNext) {
+          state.failNext = false;
+          return Promise.reject(new Error('offline'));
+        }
+        return demo.listThreads({ ...params, limit: 2 });
+      },
+    };
+
+    await renderApp(client);
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(2);
+    });
+    await act(() => {
+      EndReachedSchema.parse(screen.getByTestId('thread-list').props).onEndReached();
+    });
+
+    expect(await screen.findByText('Ďalšie správy sa nepodarilo načítať')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Skúsiť znova'));
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(4);
     });
   });
 });

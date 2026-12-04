@@ -1,14 +1,21 @@
 import type { ThreadListParams } from '@relay/client';
-import { useClient, useRealtimeSync, useThreadList } from '@relay/client/react';
+import {
+  useClient,
+  useRealtimeSync,
+  useThreadList,
+  useThreadListPaging,
+} from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, type ListRenderItem, RefreshControl, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Screen } from '../../ui/Screen';
+import { ListFooter } from './ListFooter';
 import { ListState } from './ListState';
 import { ThreadRow } from './ThreadRow';
+import { useWallClock } from './use-wall-clock';
 
 const INBOX: ThreadListParams = { view: 'inbox' };
 
@@ -35,9 +42,9 @@ function InboxList() {
   const refetch = list.refetch;
   const { refreshing, refresh } = usePullToRefresh(refetch);
   const page = list.isPlaceholderData ? undefined : list.data;
+  const paging = useThreadListPaging(INBOX, page);
   const insets = useSafeAreaInsets();
-  const updatedAt = list.dataUpdatedAt;
-  const now = useMemo(() => new Date(updatedAt), [updatedAt]);
+  const now = useWallClock();
   const renderItem = useCallback<ListRenderItem<ThreadSummary>>(
     ({ item }) => <ThreadRow thread={item} now={now} />,
     [now],
@@ -60,6 +67,9 @@ function InboxList() {
         page.items.length === 0 ? styles.emptyContent : null,
       ]}
       ListEmptyComponent={<ListState kind="empty" />}
+      ListFooterComponent={<ListFooter paging={paging} />}
+      onEndReached={paging.loadMore}
+      onEndReachedThreshold={0.5}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.fg2} />
       }
