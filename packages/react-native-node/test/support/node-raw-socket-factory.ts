@@ -12,6 +12,7 @@ import type {
 type ReadMode = 'flowing' | 'held' | 'next';
 
 const connectTls = tls.connect;
+const connectNet = net.connect;
 
 const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close', 'drain'];
 
@@ -112,7 +113,7 @@ export const nodeRawSocketFactory: RawSocketFactory = {
     onConnect: () => void,
   ): RawSocket => {
     if (tlsOptions === undefined) {
-      return new NodeRawSocket(host, net.connect({ host, port }, onConnect));
+      return new NodeRawSocket(host, connectNet({ host, port }, onConnect));
     }
     const socket = connectTls({ port, ...verification(host, tlsOptions) }, onConnect);
     return new NodeRawSocket(host, socket);

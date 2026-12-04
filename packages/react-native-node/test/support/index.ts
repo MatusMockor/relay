@@ -21,4 +21,4 @@ export {
   STARTTLS_KEY_PEM,
   TEST_TRUST_PINS,
 } from './test-certificates';
-export { routeNodeSocketsToShims } from './node-socket-routing';
+export { routeCommonJsSocketsToShims, routeNodeSocketsToShims } from './node-socket-routing';

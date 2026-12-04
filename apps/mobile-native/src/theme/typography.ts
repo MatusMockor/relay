@@ -18,4 +18,5 @@ export const typography = {
   title: { fontFamily: fontFamily.semiBold, fontSize: 28, lineHeight: 34 },
   body: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 22 },
   label: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20 },
+  caption: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18 },
 } as const;

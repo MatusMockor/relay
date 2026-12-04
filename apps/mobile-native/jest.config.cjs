@@ -13,5 +13,7 @@ const TRANSFORMED_PACKAGES = [
 module.exports = {
   preset: 'jest-expo/ios',
   resolver: require.resolve('./jest.resolver.cjs'),
+  setupFilesAfterEnv: ['<rootDir>/test/support/jest-setup.ts'],
+  moduleNameMapper: { '^vitest$': '<rootDir>/test/support/vitest-on-jest.cjs' },
   transformIgnorePatterns: [`node_modules/(?!(${TRANSFORMED_PACKAGES.join('|')})/)`],
 };

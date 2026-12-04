@@ -1,0 +1,114 @@
+import type { MailClient } from '@relay/client';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
+import { screen } from '@testing-library/react-native';
+import {
+  fillAccount,
+  fillServers,
+  openAddAccount,
+  openServerSettings,
+  securityOption,
+  submitAccount,
+  typeInto,
+} from '../../../../test/support/account-form-driver';
+import { renderApp } from '../../../../test/support/render-app';
+
+const clientWithoutAccounts = (): MailClient =>
+  createDemoMailClient({ state: { ...buildDemoState(new Date()), accounts: [] } });
+
+const startAddingAccount = async (client: MailClient): Promise<void> => {
+  await renderApp(client);
+  await openAddAccount();
+};
+
+describe('add account', () => {
+  it('prefills servers from the e-mail domain', async () => {
+    await startAddingAccount(clientWithoutAccounts());
+
+    await typeInto('E-mail', 'jana@firma.sk');
+    await openServerSettings();
+
+    expect(screen.getByLabelText('IMAP server')).toHaveDisplayValue('imap.firma.sk');
+    expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('993');
+    expect(screen.getByLabelText('SMTP server')).toHaveDisplayValue('smtp.firma.sk');
+    expect(screen.getByLabelText('Port SMTP')).toHaveDisplayValue('465');
+  });
+
+  it('shows field errors and does not call the server for an invalid e-mail', async () => {
+    const client = clientWithoutAccounts();
+    const calls: string[] = [];
+    const recording: MailClient = {
+      ...client,
+      testConnection: (body) => {
+        calls.push('testConnection');
+        return client.testConnection(body);
+      },
+    };
+    await startAddingAccount(recording);
+
+    await fillAccount('jana@', 'tajne-heslo');
+    await submitAccount();
+
+    expect(
+      await screen.findByText('Zadaj platnú e-mailovú adresu, napríklad meno@firma.sk.'),
+    ).toBeTruthy();
+    expect(calls).toEqual([]);
+    expect(await client.listAccounts()).toEqual([]);
+  });
+
+  it('navigates to the inbox after the account is created', async () => {
+    const client = clientWithoutAccounts();
+    await startAddingAccount(client);
+
+    await fillAccount('jana@firma.sk', 'tajne-heslo');
+    await typeInto('Meno odosielateľa', 'Jana Nováková');
+    await submitAccount();
+
+    expect(await screen.findByText('Doručená pošta')).toBeTruthy();
+    const accounts = await client.listAccounts();
+    expect(accounts.map((account) => [account.email, account.senderName])).toEqual([
+      ['jana@firma.sk', 'Jana Nováková'],
+    ]);
+  });
+
+  it('sends the chosen security', async () => {
+    const client = clientWithoutAccounts();
+    await startAddingAccount(client);
+
+    await fillAccount('jana@firma.sk', 'tajne-heslo');
+    await fillServers(
+      { host: 'mail.firma.sk', port: '3993', security: 'TLS' },
+      { host: 'mail.firma.sk', port: '3587', security: 'STARTTLS' },
+    );
+    await submitAccount();
+
+    await screen.findByText('Doručená pošta');
+    const [account] = await client.listAccounts();
+    expect(account?.settings.imap).toEqual({ host: 'mail.firma.sk', port: 3993, secure: true });
+    expect(account?.settings.smtp).toEqual({ host: 'mail.firma.sk', port: 3587, secure: false });
+  });
+
+  it('takes the security from the preset', async () => {
+    await startAddingAccount(clientWithoutAccounts());
+
+    await typeInto('E-mail', 'jana@gmail.com');
+    await openServerSettings();
+
+    expect(securityOption('IMAP', 'TLS')).toBeChecked();
+    expect(securityOption('SMTP', 'TLS')).toBeChecked();
+
+    await typeInto('E-mail', 'jana@outlook.com');
+
+    expect(securityOption('IMAP', 'TLS')).toBeChecked();
+    expect(securityOption('SMTP', 'STARTTLS')).toBeChecked();
+  });
+
+  it('keeps the chosen security when the port changes', async () => {
+    await startAddingAccount(clientWithoutAccounts());
+
+    await typeInto('E-mail', 'jana@firma.sk');
+    await openServerSettings();
+    await typeInto('Port SMTP', '587');
+
+    expect(securityOption('SMTP', 'TLS')).toBeChecked();
+  });
+});

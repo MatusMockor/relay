@@ -14,6 +14,7 @@ export type { StartTlsProtocol } from './starttls-dialects';
 export interface StartTlsServerOptions {
   readonly protocol: StartTlsProtocol;
   readonly port?: number;
+  readonly acceptsCredentials?: boolean;
 }
 
 export interface ReceivedCommand {
@@ -27,7 +28,12 @@ export interface StartTlsServer {
   close(): Promise<void>;
 }
 
-const serve = (plain: net.Socket, dialect: Dialect, commands: ReceivedCommand[]): void => {
+const serve = (
+  plain: net.Socket,
+  dialect: Dialect,
+  commands: ReceivedCommand[],
+  acceptsCredentials: boolean,
+): void => {
   let socket: net.Socket = plain;
   let secure = false;
   let buffered = '';
@@ -37,6 +43,7 @@ const serve = (plain: net.Socket, dialect: Dialect, commands: ReceivedCommand[])
   };
   const session = (): Session => ({
     secure,
+    acceptsCredentials,
     reply: write,
     upgrade: () => {
       socket.off('data', onData);
@@ -79,6 +86,7 @@ const serve = (plain: net.Socket, dialect: Dialect, commands: ReceivedCommand[])
 export const startStartTlsServer = async ({
   protocol,
   port = 0,
+  acceptsCredentials = true,
 }: StartTlsServerOptions): Promise<StartTlsServer> => {
   const commands: ReceivedCommand[] = [];
   const sockets = new Set<net.Socket>();
@@ -86,7 +94,7 @@ export const startStartTlsServer = async ({
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.write(`${GREETINGS[protocol]}\r\n`);
-    serve(socket, DIALECTS[protocol], commands);
+    serve(socket, DIALECTS[protocol], commands, acceptsCredentials);
   });
   await new Promise<void>((resolve) => {
     server.listen(port, '127.0.0.1', resolve);

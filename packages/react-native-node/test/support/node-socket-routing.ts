@@ -23,3 +23,14 @@ export const routeNodeSocketsToShims = (): (() => void) => {
     restoreNet();
   };
 };
+
+export const routeCommonJsSocketsToShims = (): (() => void) => {
+  const originalNetConnect: unknown = Reflect.get(nodeNet, 'connect');
+  const originalTlsConnect: unknown = Reflect.get(nodeTls, 'connect');
+  Reflect.set(nodeNet, 'connect', netShim.connect);
+  Reflect.set(nodeTls, 'connect', tlsShim.connect);
+  return () => {
+    Reflect.set(nodeNet, 'connect', originalNetConnect);
+    Reflect.set(nodeTls, 'connect', originalTlsConnect);
+  };
+};

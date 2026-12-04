@@ -2,6 +2,7 @@ export type StartTlsProtocol = 'smtp' | 'imap';
 
 export interface Session {
   readonly secure: boolean;
+  readonly acceptsCredentials: boolean;
   reply(lines: readonly string[]): void;
   upgrade(): void;
   quit(lines: readonly string[]): void;
@@ -22,13 +23,16 @@ const smtp: Dialect = (line, session) => {
     session.upgrade();
     return;
   }
+  const authReply = session.acceptsCredentials
+    ? '235 Authentication successful'
+    : '535 5.7.8 Authentication credentials invalid';
   if (/^AUTH LOGIN$/i.test(line)) {
     session.reply(['334 VXNlcm5hbWU6']);
-    session.expectContinuation(['334 UGFzc3dvcmQ6', '235 Authentication successful'], 2);
+    session.expectContinuation(['334 UGFzc3dvcmQ6', authReply], 2);
     return;
   }
   if (/^AUTH PLAIN/i.test(line)) {
-    session.reply(['235 Authentication successful']);
+    session.reply([authReply]);
     return;
   }
   const simple: Readonly<Record<string, string>> = { NOOP: '250 OK', RSET: '250 OK' };
@@ -56,13 +60,19 @@ const imap: Dialect = (line, session) => {
     session.quit(['* BYE Logging out', `${tag} OK LOGOUT completed`]);
     return;
   }
+  const loginReply = session.acceptsCredentials
+    ? `${tag} OK ${command} completed`
+    : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials`;
   if (command === 'AUTHENTICATE') {
     session.reply(['+ ']);
-    session.expectContinuation([`${tag} OK AUTHENTICATE completed`], 1);
+    session.expectContinuation([loginReply], 1);
     return;
   }
-  const known = ['LOGIN', 'NOOP'].includes(command);
-  session.reply([known ? `${tag} OK ${command} completed` : `${tag} BAD Unknown command`]);
+  if (command === 'LOGIN') {
+    session.reply([loginReply]);
+    return;
+  }
+  session.reply([command === 'NOOP' ? `${tag} OK NOOP completed` : `${tag} BAD Unknown command`]);
 };
 
 export const GREETINGS: Readonly<Record<StartTlsProtocol, string>> = {
