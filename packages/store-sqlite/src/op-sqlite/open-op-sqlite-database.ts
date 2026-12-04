@@ -10,13 +10,26 @@ export const MOBILE_PRAGMAS = [
   'PRAGMA foreign_keys = ON',
 ] as const;
 
+const closeQuietly = (db: OpSqliteDatabaseLike): void => {
+  try {
+    db.close();
+  } catch {
+    return;
+  }
+};
+
 export const openOpSqliteDatabase = (
   db: OpSqliteDatabaseLike,
   options?: OpenExpoDatabaseOptions,
 ): SqliteDatabase => {
-  const sqlite = opSqliteAsExpo(db);
-  MOBILE_PRAGMAS.forEach((pragma) => {
-    sqlite.execSync(pragma);
-  });
-  return openExpoDatabase(sqlite, options);
+  try {
+    const sqlite = opSqliteAsExpo(db);
+    MOBILE_PRAGMAS.forEach((pragma) => {
+      sqlite.execSync(pragma);
+    });
+    return openExpoDatabase(sqlite, options);
+  } catch (error) {
+    closeQuietly(db);
+    throw error;
+  }
 };
