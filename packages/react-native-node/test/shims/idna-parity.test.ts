@@ -1,7 +1,10 @@
 import { domainToASCII as nodeDomainToASCII } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createUrlDomainToAscii } from '../../../mail-core/src/parser/url-domain-to-ascii';
-import { uts46ParityCases } from '../../../mail-core/test/support/domain-fixtures';
+import {
+  arabicNumberLeadingLabels,
+  uts46ParityCases,
+} from '../../../mail-core/test/support/domain-fixtures';
 import { installWorkerGlobals } from '../../src';
 import url from '../../src/shims/url';
 
@@ -24,5 +27,9 @@ describe('worker IDNA parity with node:url', () => {
 
   it.each(uts46ParityCases)('maps %j through the url shim like node:url', (input) => {
     expect(url.domainToASCII(input)).toBe(nodeDomainToASCII(input));
+  });
+
+  it.each(arabicNumberLeadingLabels)('rejects %j in the url shim', (input) => {
+    expect(url.domainToASCII(input)).toBe('');
   });
 });

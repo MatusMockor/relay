@@ -20,7 +20,9 @@ export const forbiddenCodePoints = [
   'ex\u007fample.com',
 ];
 
-export const bidiRuleViolations = ['ࡰx.com', '٠.com', '123.ישראל'];
+export const arabicNumberLeadingLabels = ['٠.com', '\u0661\u0662.example'];
+
+export const bidiRuleViolations = ['ࡰx.com', '123.ישראל', ...arabicNumberLeadingLabels];
 
 export const uts46IgnoredCodePoints = [
   'a\u00adb.com',

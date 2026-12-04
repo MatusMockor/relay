@@ -4,6 +4,7 @@ import { domainToASCII, fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createPunycodeDomainToAscii } from '../../src/parser/punycode-domain-to-ascii';
 import {
+  arabicNumberLeadingLabels,
   bidiRuleViolations,
   forbiddenCodePoints,
   hostParserEdgeCases,
@@ -35,7 +36,7 @@ const domainsWithParity = [
   ...domains,
   ...hostParserEdgeCases,
   ...forbiddenCodePoints,
-  ...bidiRuleViolations,
+  ...bidiRuleViolations.filter((input) => !arabicNumberLeadingLabels.includes(input)),
   ...uts46ParityCases,
 ];
 
@@ -63,6 +64,13 @@ describe('createPunycodeDomainToAscii', () => {
     'matches node:url domainToASCII through the punycode path for %j',
     (input) => {
       expect(punycodeDomainToAscii(input)).toBe(domainToASCII(input));
+    },
+  );
+
+  it.each(arabicNumberLeadingLabels)(
+    'rejects a label that starts with an Arabic number like current node:url for %j',
+    (input) => {
+      expect(punycodeDomainToAscii(input)).toBe('');
     },
   );
 

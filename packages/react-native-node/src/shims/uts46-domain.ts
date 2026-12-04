@@ -1,4 +1,5 @@
 import punycode from 'punycode/punycode.js';
+import { startsWithArabicNumber } from './bidi-arabic-number';
 
 const UTS46_IGNORED: readonly (readonly [number, number])[] = [
   [0x00ad, 0x00ad],
@@ -48,8 +49,15 @@ const checkedALabel = (label: string): string => {
   return label;
 };
 
-const labelToAscii = (label: string): string =>
-  label.startsWith(A_LABEL_PREFIX) ? checkedALabel(label) : punycode.toASCII(label);
+const labelToAscii = (label: string): string => {
+  if (label.startsWith(A_LABEL_PREFIX)) {
+    return checkedALabel(label);
+  }
+  if (startsWithArabicNumber(label)) {
+    throw new RangeError(`Bidi rule violation in "${label}"`);
+  }
+  return punycode.toASCII(label);
+};
 
 export const uts46DomainToAscii = (domain: string): string =>
   mapUts46Domain(domain).split('.').map(labelToAscii).join('.');
