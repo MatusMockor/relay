@@ -1,7 +1,7 @@
 import { AttachmentIdSchema, MessageIdSchema } from '@relay/shared/domain';
 import { z } from 'zod';
 
-const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FUNCTION_COLOR = /^(?:rgba?|hsla?)\(\s*[0-9.%\s,/+-]+\)$/i;
 const NAMED_COLOR = /^[a-z]+$/i;
 

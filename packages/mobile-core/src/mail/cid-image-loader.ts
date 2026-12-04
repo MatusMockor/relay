@@ -89,7 +89,7 @@ export class CidImageLoader implements CidImageSource {
       }
       if (read.kind === 'image') {
         used += read.content.byteLength;
-        images.set(candidate.key, {
+        images.set(candidate.part.contentId, {
           contentType: read.contentType,
           base64: this.deps.encodeBase64(read.content),
         });

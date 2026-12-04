@@ -170,6 +170,7 @@ describe('core protocol', () => {
 
   it.each([
     '#abc',
+    '#0008',
     '#0b0d12',
     '#0b0d12cc',
     'rgb(1, 2, 3)',
