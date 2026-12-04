@@ -46,14 +46,15 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
   const post = (message: ToCore) => {
     channel.post(message);
   };
+  const bridge = new TransportRelayBridge(post);
   const send = (message: ToCore): boolean => {
     if (safePost(post, message)) {
       return true;
     }
     log('error', `Failed to post ${message.type} to the core`);
+    bridge.transportLost();
     return false;
   };
-  const bridge = new TransportRelayBridge(post);
   const host = new PlatformHost(platform, post);
   const boot = deferred<undefined>();
   const closed = deferred<undefined>();

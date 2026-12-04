@@ -28,6 +28,7 @@ import { createCoreReceiver } from './core-receiver';
 import { CoreRequests, type ServedCore, serveCore } from './core-requests';
 import { mobileCoreInput } from './mobile-core-input';
 import { PlatformCalls } from './platform-calls';
+import { startBackgroundWhenActive, type StopWaitingForResume } from './start-background';
 
 export interface CoreHostInput {
   readonly channel: Channel<FromCore>;
@@ -51,14 +52,14 @@ interface CoreResources {
   database?: SqliteDatabase;
   store?: LocalStore;
   core?: LocalCore;
+  stopWaitingForResume?: StopWaitingForResume;
 }
 
 export const startCoreHost = (input: CoreHostInput): CoreHost => {
-  const post = (message: FromCore): void => {
+  const post = (message: FromCore): boolean =>
     safePost((outgoing: FromCore) => {
       input.channel.post(outgoing);
     }, message);
-  };
   const clock = input.clock ?? systemClock;
   const timers = input.timers ?? systemTimers;
   const logger = new StructuredLogger([new HostLogSink(post)], clock, input.logLevel);
@@ -93,7 +94,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
     const core = createCore(mobileCoreInput({ store, calls, power, logger, clock, timers }));
     resources.core = core;
     await core.start();
-    await core.background.start();
+    resources.stopWaitingForResume = await startBackgroundWhenActive(core, power, logger);
     return serveCore(core, logger);
   };
 
@@ -110,7 +111,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
         return null;
       },
     );
-  const requests = new CoreRequests(booting, { post, logger });
+  const requests = new CoreRequests(booting, { post, logger, timers });
 
   const attempt = async (step: string, work: () => Promise<void> | void): Promise<void> => {
     try {
@@ -122,6 +123,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
 
   const shutdown = async (): Promise<void> => {
     await attempt('requests', () => requests.stop());
+    resources.stopWaitingForResume?.();
     await attempt('core', () => resources.core?.close());
     await attempt('store', () => {
       (resources.store ?? resources.database)?.close();

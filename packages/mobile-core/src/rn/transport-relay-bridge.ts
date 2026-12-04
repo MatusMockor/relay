@@ -21,12 +21,19 @@ export const CORE_NOT_RUNNING: ApiErrorBody = {
   message: 'Jadro aplikácie nebeží.',
 };
 
+export const TRANSPORT_LOST: ApiErrorBody = {
+  code: 'internal',
+  message: 'Spojenie s jadrom aplikácie sa prerušilo.',
+};
+
 const POST_FAILED: ApiErrorBody = {
   code: 'internal',
   message: 'Požiadavku sa nepodarilo odoslať jadru aplikácie.',
 };
 
 type AnyHandlers = IpcStreamHandlers<unknown>;
+
+const CARRIES_CALLER_INPUT: ReadonlySet<ToCore['type']> = new Set(['invoke', 'stream.start']);
 type Settle = (result: IpcResult<unknown>) => void;
 
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
@@ -103,18 +110,38 @@ export class TransportRelayBridge implements RelayBridge {
     });
   }
 
+  dropStream(streamId: string, error: ApiErrorBody): void {
+    const handlers = this.streams.get(streamId);
+    if (handlers === undefined) {
+      return;
+    }
+    this.streams.delete(streamId);
+    this.send({ type: 'stream.cancel', envelope: { streamId } });
+    callSafely(() => {
+      handlers.onError?.(error);
+    });
+  }
+
+  transportLost(): void {
+    this.stop(TRANSPORT_LOST);
+  }
+
   halt(): void {
+    this.stop(CORE_NOT_RUNNING);
+  }
+
+  private stop(error: ApiErrorBody): void {
     this.halted = true;
     const pending = [...this.pending.values()];
     const streams = [...this.streams.values()];
     this.pending.clear();
     this.streams.clear();
     pending.forEach((resolve) => {
-      resolve(failure(CORE_NOT_RUNNING));
+      resolve(failure(error));
     });
     streams.forEach((handlers) => {
       callSafely(() => {
-        handlers.onError?.(CORE_NOT_RUNNING);
+        handlers.onError?.(error);
       });
     });
   }
@@ -153,6 +180,12 @@ export class TransportRelayBridge implements RelayBridge {
   }
 
   private send(message: ToCore): boolean {
-    return safePost(this.post, message);
+    if (safePost(this.post, message)) {
+      return true;
+    }
+    if (!CARRIES_CALLER_INPUT.has(message.type)) {
+      this.transportLost();
+    }
+    return false;
   }
 }

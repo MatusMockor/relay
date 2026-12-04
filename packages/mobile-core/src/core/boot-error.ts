@@ -12,6 +12,11 @@ export const CORE_CLOSING: ApiErrorBody = {
   message: 'Jadro aplikácie sa vypína.',
 };
 
+export const REPLY_UNDELIVERABLE: ApiErrorBody = {
+  code: 'internal',
+  message: 'Odpoveď jadra aplikácie sa nepodarilo doručiť.',
+};
+
 export const bootFailed = (error: unknown): FromCore => ({
   type: 'boot.failed',
   error: toApiError(error),

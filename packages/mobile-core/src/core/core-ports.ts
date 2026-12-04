@@ -70,6 +70,11 @@ export class RemoteJsonDocument<Value> implements JsonDocument<Value> {
 export class RemotePowerEvents implements PowerEvents {
   private readonly suspend = new EventHub<null>();
   private readonly resume = new EventHub<null>();
+  private latest: CorePowerEvent | undefined;
+
+  get suspended(): boolean {
+    return this.latest === 'suspend';
+  }
 
   onSuspend(listener: PowerListener): () => void {
     return this.suspend.subscribe(listener);
@@ -80,6 +85,7 @@ export class RemotePowerEvents implements PowerEvents {
   }
 
   emit(event: CorePowerEvent): void {
+    this.latest = event;
     const hub = event === 'suspend' ? this.suspend : this.resume;
     hub.publish(null);
   }

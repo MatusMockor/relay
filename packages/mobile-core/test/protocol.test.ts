@@ -72,4 +72,20 @@ describe('core protocol', () => {
       id: 4,
     });
   });
+
+  it('answers a malformed stream start with a recoverable stream id on that stream', () => {
+    expect(
+      readToCore({ type: 'stream.start', envelope: { streamId: 's-1', channel: '' } }),
+    ).toEqual({
+      kind: 'reply',
+      reply: {
+        type: 'stream.message',
+        message: {
+          streamId: 's-1',
+          kind: 'error',
+          error: { code: 'validation_failed', message: 'Malformed core request' },
+        },
+      },
+    });
+  });
 });

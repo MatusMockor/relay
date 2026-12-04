@@ -26,7 +26,7 @@ export const answerMalformed = (reading: MalformedFromCore, targets: MalformedTa
       targets.bridge.settle(reading.id, { ok: false, error: MALFORMED_REPLY });
       return;
     case 'malformed-stream':
-      targets.bridge.deliver({ streamId: reading.streamId, kind: 'error', error: MALFORMED_REPLY });
+      targets.bridge.dropStream(reading.streamId, MALFORMED_REPLY);
       return;
     case 'malformed':
       targets.log('warn', reading.line);

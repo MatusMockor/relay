@@ -4,8 +4,8 @@ import {
   type InProcessChannelPair,
 } from '../src/channel/in-process-channel';
 import { connectCore, type CoreConnection } from '../src/rn/connect-core';
-import { CoreBootError } from '../src/rn/core-boot-error';
 import { ManualCore } from './support/manual-core';
+import { startCoreHostHarness } from './support/core-host-harness';
 import { createTestPlatform } from './support/platform-services';
 import { RecordingSockets } from './support/recording-sockets';
 
@@ -31,12 +31,13 @@ describe('connectCore', () => {
     logs = [];
   });
 
-  it('settles calls and streams when the core confirms the shutdown', async () => {
-    const core = new ManualCore(pair.core);
-    const connection = connect();
+  it('settles calls and streams when the real core confirms the shutdown', async () => {
+    const harness = startCoreHostHarness();
+    const { connection } = harness;
+    await connection.ready;
     const onError = vi.fn();
-    const pending = connection.bridge.invoke('local.accounts.list');
     connection.bridge.subscribe('local.events', { onEvent: () => undefined, onError });
+    const pending = connection.bridge.invoke('local.accounts.list');
 
     const first = connection.shutdown();
     const second = connection.shutdown();
@@ -45,9 +46,12 @@ describe('connectCore', () => {
     expect(await pending).toEqual({ ok: false, error: NOT_RUNNING });
     expect(onError).toHaveBeenCalledWith(NOT_RUNNING);
     await first;
-    expect(core.types()).toEqual(['invoke', 'stream.start', 'shutdown']);
-    expect(sockets.closed).toBe(1);
-    await expect(connection.ready).rejects.toBeInstanceOf(CoreBootError);
+    await harness.host.close();
+    expect(harness.logs).not.toContain('warn: The core did not confirm the shutdown in time');
+    expect(await connection.bridge.invoke('local.accounts.list')).toEqual({
+      ok: false,
+      error: NOT_RUNNING,
+    });
   });
 
   it('finishes the shutdown when the core never confirms it', async () => {
@@ -121,11 +125,46 @@ describe('connectCore', () => {
     await vi.waitFor(() => {
       expect(onError).toHaveBeenCalledWith({ code: 'internal', message: 'Malformed core reply' });
     });
+    await vi.waitFor(() => {
+      expect(core.received.at(-1)).toEqual({ type: 'stream.cancel', envelope: { streamId } });
+    });
   });
 
-  it('keeps shutting down when a stream handler fails', async () => {
-    new ManualCore(pair.core);
-    const connection = connect();
+  it('fails pending invokes when the transport to the core is lost', async () => {
+    const core = new ManualCore(pair.core);
+    const transport = { broken: false };
+    const connection = connectCore({
+      channel: {
+        post: (message) => {
+          if (transport.broken) {
+            JSON.parse('{');
+          }
+          pair.app.post(message);
+        },
+        onMessage: (listener) => pair.app.onMessage(listener),
+      },
+      platform: createTestPlatform(),
+      sockets,
+      log: (level, line) => logs.push(`${level}: ${line}`),
+    });
+    const pending = connection.bridge.invoke('local.accounts.list');
+    await vi.waitFor(() => {
+      expect(core.types()).toEqual(['invoke']);
+    });
+    transport.broken = true;
+
+    connection.postPower('suspend');
+
+    expect(await pending).toEqual({
+      ok: false,
+      error: { code: 'internal', message: 'Spojenie s jadrom aplikácie sa prerušilo.' },
+    });
+  });
+
+  it('keeps shutting down the real core when a stream handler fails', async () => {
+    const harness = startCoreHostHarness();
+    const { connection } = harness;
+    await connection.ready;
     const broken = vi.fn(() => {
       JSON.parse('{');
     });
@@ -138,8 +177,9 @@ describe('connectCore', () => {
     await vi.waitFor(() => {
       expect(broken).toHaveBeenCalledTimes(2);
     });
+    await harness.host.close();
 
     expect(onError).toHaveBeenCalledWith(NOT_RUNNING);
-    expect(sockets.closed).toBe(1);
+    expect(harness.logs).not.toContain('warn: The core did not confirm the shutdown in time');
   });
 });

@@ -1,5 +1,5 @@
 import type { Logger } from '@relay/engine';
-import type { LocalCore } from '@relay/local-runtime';
+import type { LocalCore, Timers } from '@relay/local-runtime';
 import {
   createIpcErrorReporter,
   createLocalMailHandlers,
@@ -17,7 +17,9 @@ import type {
 } from '@relay/shared/ipc';
 import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
 import type { FromCore } from '../protocol/from-core';
-import { CORE_CLOSING, CORE_NOT_BOOTED } from './boot-error';
+import { CORE_CLOSING, CORE_NOT_BOOTED, REPLY_UNDELIVERABLE } from './boot-error';
+
+export const CORE_DRAIN_TIMEOUT_MS = 2_000;
 
 export interface ServedCore {
   readonly invokes: IpcInvokeRouter;
@@ -25,8 +27,10 @@ export interface ServedCore {
 }
 
 export interface CoreRequestsDeps {
-  readonly post: (message: FromCore) => void;
+  readonly post: (message: FromCore) => boolean;
   readonly logger: Logger;
+  readonly timers: Timers;
+  readonly drainTimeoutMs?: number;
 }
 
 export const serveCore = (core: LocalCore, logger: Logger): ServedCore => ({
@@ -48,6 +52,7 @@ const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error }
 export class CoreRequests {
   readonly booted: Promise<void>;
   private readonly served: Promise<ServedCore | null>;
+  private readonly inFlight = new Set<Promise<void>>();
   private stopping = false;
 
   constructor(
@@ -59,7 +64,13 @@ export class CoreRequests {
   }
 
   invoke(id: number, envelope: unknown): void {
-    void this.answer(id, envelope);
+    const answering = this.answer(id, envelope, this.stopping).catch((error: unknown) => {
+      this.deps.logger.error('A core request could not be answered', { error });
+    });
+    this.inFlight.add(answering);
+    void answering.finally(() => {
+      this.inFlight.delete(answering);
+    });
   }
 
   startStream(envelope: IpcStreamStartEnvelope): void {
@@ -76,18 +87,43 @@ export class CoreRequests {
     this.stopping = true;
     const served = await this.served;
     served?.streams.cancelAll();
+    await this.drain();
   }
 
-  private async answer(id: number, envelope: unknown): Promise<void> {
-    const result = await this.dispatch(envelope);
-    this.deps.post({ type: 'invoke.result', id, result });
+  private drain(): Promise<void> {
+    if (this.inFlight.size === 0) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const deadline = this.deps.timers.after(
+        this.deps.drainTimeoutMs ?? CORE_DRAIN_TIMEOUT_MS,
+        () => {
+          this.deps.logger.warn('Core requests were still running at shutdown', {
+            running: this.inFlight.size,
+          });
+          resolve();
+        },
+      );
+      void Promise.allSettled([...this.inFlight]).then(() => {
+        deadline.cancel();
+        resolve();
+      });
+    });
+  }
+
+  private async answer(id: number, envelope: unknown, closing: boolean): Promise<void> {
+    const result = closing ? failure(CORE_CLOSING) : await this.dispatch(envelope);
+    if (this.deps.post({ type: 'invoke.result', id, result })) {
+      return;
+    }
+    this.deps.logger.error('A core reply could not be posted', { id });
+    this.deps.post({ type: 'invoke.result', id, result: failure(REPLY_UNDELIVERABLE) });
   }
 
   private async dispatch(envelope: unknown): Promise<IpcResult<unknown>> {
     const served = await this.served;
-    const refusal = this.refusal(served);
-    if (served === null || refusal !== null) {
-      return failure(refusal ?? CORE_NOT_BOOTED);
+    if (served === null) {
+      return failure(CORE_NOT_BOOTED);
     }
     try {
       return await served.invokes.dispatch(envelope);

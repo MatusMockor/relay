@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '@relay/shared/api';
+import { IpcStreamIdSchema } from '@relay/shared/ipc';
 import { z } from 'zod';
 import type { FromCore } from './from-core';
 import { describeMalformed } from './malformed-message';
@@ -10,6 +11,10 @@ const MALFORMED_REQUEST: ApiErrorBody = {
 };
 
 const InvokeHeadSchema = z.object({ type: z.literal('invoke'), id: MessageIdSchema });
+const StreamStartHeadSchema = z.object({
+  type: z.literal('stream.start'),
+  envelope: z.object({ streamId: IpcStreamIdSchema }),
+});
 const PlatformResultHeadSchema = z.object({
   type: z.literal('platform.result'),
   id: MessageIdSchema,
@@ -29,6 +34,12 @@ export const readToCore = (raw: unknown): ToCoreReading => {
   if (invoke.success) {
     const result = { ok: false, error: MALFORMED_REQUEST } as const;
     return { kind: 'reply', reply: { type: 'invoke.result', id: invoke.data.id, result } };
+  }
+  const streamStart = StreamStartHeadSchema.safeParse(raw);
+  if (streamStart.success) {
+    const { streamId } = streamStart.data.envelope;
+    const message = { streamId, kind: 'error', error: MALFORMED_REQUEST } as const;
+    return { kind: 'reply', reply: { type: 'stream.message', message } };
   }
   const platformResult = PlatformResultHeadSchema.safeParse(raw);
   if (platformResult.success) {
