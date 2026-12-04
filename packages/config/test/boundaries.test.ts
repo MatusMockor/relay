@@ -67,6 +67,26 @@ describe('import boundaries', () => {
     expect(await lint(config, allowed, 'src/x.ts')).toEqual([]);
   });
 
+  it('forbids portable packages from importing React Native and Expo', async () => {
+    const config = boundaryConfig('portable');
+    const forbidden = [
+      "import { AppState } from 'react-native';\n",
+      "import { x } from 'react-native/Libraries/x';\n",
+      "import TcpSocket from 'react-native-tcp-socket';\n",
+      "import Constants from 'expo-constants';\n",
+      "import { x } from 'expo';\n",
+      "import { x } from '@expo/config';\n",
+    ];
+    for (const code of forbidden) {
+      const messages = await lint(config, code, 'src/x.ts');
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('Portable packages must not import React Native or Expo.');
+    }
+    const allowed =
+      "import { x } from '@relay/react-native-node/sockets';\nimport { y } from '@relay/store-sqlite/expo';\n";
+    expect(await lint(config, allowed, 'src/x.ts')).toEqual([]);
+  });
+
   it('forbids portable packages from importing bare Node built-ins', async () => {
     const config = boundaryConfig('portable');
     const forbidden = [

@@ -21,6 +21,10 @@ const portableRestrictions = [
   { regex: '^electron', message: 'Portable packages must not import Electron.' },
   { regex: '^better-sqlite3', message: 'Portable packages must not import better-sqlite3.' },
   {
+    regex: '^(react-native|expo)(-[^/]*)?(/|$)|^@expo/',
+    message: 'Portable packages must not import React Native or Expo.',
+  },
+  {
     regex: '^@relay/(ai|mcp-mail|task-systems|calendar)(/|$)',
     message: 'Portable packages must not import Node-only workspace packages.',
   },
