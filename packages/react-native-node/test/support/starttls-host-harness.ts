@@ -1,0 +1,44 @@
+import { type DevTrust, NO_DEV_TRUST } from '../../src/sockets/dev-trust';
+import { SocketHost } from '../../src/sockets/socket-host';
+import type { SocketToWorker } from '../../src/sockets/socket-protocol';
+import { scriptedRawSocket } from './scripted-raw-socket';
+
+export interface StartTlsHostTarget {
+  readonly host?: string;
+  readonly port?: number;
+  readonly tls?: boolean;
+  readonly trust?: DevTrust;
+}
+
+const bytes = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer;
+
+export const textOf = (messages: readonly SocketToWorker[]): string =>
+  messages
+    .map((message) => (message.type === 'data' ? new TextDecoder().decode(message.data) : ''))
+    .join('');
+
+export const after = (methods: string[], marker: string): string[] =>
+  methods.slice(methods.lastIndexOf(marker));
+
+export const startTlsHost = ({
+  host = '127.0.0.1',
+  port = 3143,
+  tls = false,
+  trust = NO_DEV_TRUST,
+}: StartTlsHostTarget = {}) => {
+  const raw = scriptedRawSocket();
+  const posted: SocketToWorker[] = [];
+  const socketHost = new SocketHost(raw, (message) => posted.push(message), trust);
+  socketHost.receive({ type: 'connect', id: 1, host, port, tls });
+  raw.connectNow();
+  const write = (text: string): void => {
+    socketHost.receive({ type: 'write', id: 1, data: bytes(text) });
+  };
+  const send = (type: 'upgrade' | 'pause' | 'resume'): void => {
+    socketHost.receive(type === 'upgrade' ? { type, id: 1, servername: host } : { type, id: 1 });
+  };
+  const types = (): string[] => posted.map((message) => message.type);
+  const writes = (): string[] =>
+    raw.calls.flatMap((call) => (call.method === 'write' ? [call.text] : []));
+  return { raw, posted, write, send, types, writes };
+};

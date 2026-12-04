@@ -21,4 +21,5 @@ patchedDependencies:
   imapflow@1.7.8: patches/imapflow@1.7.8.patch
   mailparser@3.7.5: patches/mailparser@3.7.5.patch
   metro@0.88.1: patches/metro@0.88.1.patch
+  react-native-tcp-socket@6.4.3: patches/react-native-tcp-socket@6.4.3.patch
   whatwg-url-without-unicode@8.0.0: patches/whatwg-url-without-unicode@8.0.0.patch

@@ -6,7 +6,7 @@ export {
   NO_DEV_TRUST,
 } from './dev-trust';
 export type {
-  OnHandshakeDoneOrWritesQueuedBehindIt,
+  OnPeerCertificateVerified,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,

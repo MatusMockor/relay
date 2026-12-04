@@ -9,7 +9,7 @@ jest.mock('react-native-tcp-socket', () => ({
   default: { createConnection: jest.fn(), connectTLS: jest.fn(), TLSSocket: jest.fn() },
 }));
 
-type Listener = (value?: unknown) => void;
+type Listener = (value?: unknown, extra?: unknown) => void;
 
 interface FakeJsSocket {
   readonly _id: number;
@@ -19,7 +19,7 @@ interface FakeJsSocket {
   readonly end: jest.Mock;
   readonly destroy: jest.Mock;
   on(event: string, listener: Listener): void;
-  emit(event: string, value?: unknown): void;
+  emit(event: string, value?: unknown, extra?: unknown): void;
 }
 
 const fakeJsSocket = (): FakeJsSocket => {
@@ -34,9 +34,9 @@ const fakeJsSocket = (): FakeJsSocket => {
     on: (event, listener) => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
     },
-    emit: (event, value) => {
+    emit: (event, value, extra) => {
       (listeners.get(event) ?? []).forEach((listener) => {
-        listener(value);
+        listener(value, extra);
       });
     },
   };
@@ -65,6 +65,13 @@ describe('TcpRawSocketFactory', () => {
 
   const connectPlain = () =>
     new TcpRawSocketFactory().connect({ host: 'imap.example.com', port: 143 }, () => undefined);
+
+  const afterStartTlsReply = () => {
+    const raw = connectPlain();
+    raw.holdReads();
+    js.emit('data', new Uint8Array([1]), false);
+    return raw;
+  };
 
   it('holds reads through the native module without the JS pause buffer', () => {
     const raw = connectPlain();
@@ -108,18 +115,76 @@ describe('TcpRawSocketFactory', () => {
   });
 
   it('starts TLS on the same socket id with the pin as ca', () => {
-    const raw = connectPlain();
-    const encrypted = jest.fn();
+    const raw = afterStartTlsReply();
+    const verified = jest.fn();
 
-    raw.startTls({ servername: 'imap.example.com', pinnedCertificatePem: PEM }, encrypted);
+    raw.startTls({ servername: 'imap.example.com', pinnedCertificatePem: PEM }, verified);
 
     expect(native.startTLS).toHaveBeenCalledWith(7, { ca: PEM });
     expect(library.TLSSocket).not.toHaveBeenCalled();
-    expect(encrypted).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the upgrade only when native signals the verified handshake', () => {
+    const raw = afterStartTlsReply();
+    const verified = jest.fn();
+    js.emit('connect');
+
+    raw.startTls({ servername: 'imap.example.com' }, verified);
+
+    expect(verified).not.toHaveBeenCalled();
+
+    js.emit('connect');
+    js.emit('connect');
+
+    expect(verified).toHaveBeenCalledTimes(1);
+  });
+
+  it('trusts the native report that a read was queued before the pause took effect', () => {
+    const raw = connectPlain();
+    raw.holdReads();
+    js.emit('data', new Uint8Array([1]), true);
+
+    raw.readNext();
+
+    expect(native.resume).not.toHaveBeenCalled();
+
+    js.emit('data', new Uint8Array([2]), false);
+    raw.readNext();
+
+    expect(native.resume.mock.calls).toEqual([[7]]);
+  });
+
+  it('starts TLS only after the outstanding native read drained', () => {
+    const raw = connectPlain();
+    raw.holdReads();
+    js.emit('data', new Uint8Array([1]), true);
+
+    raw.startTls({ servername: 'imap.example.com' }, () => undefined);
+    raw.releaseReads();
+
+    expect(native.startTLS).not.toHaveBeenCalled();
+    expect(native.resume).not.toHaveBeenCalled();
+
+    js.emit('data', new Uint8Array([2]), false);
+
+    expect(native.startTLS).toHaveBeenCalledWith(7, {});
+    expect(native.startTLS.mock.invocationCallOrder[0]).toBeLessThan(
+      native.resume.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('destroys the native socket when its handle is malformed', () => {
+    const malformed = { ...fakeJsSocket(), _id: 'x' };
+    library.createConnection.mockReturnValue(
+      malformed as unknown as ReturnType<typeof library.createConnection>,
+    );
+
+    expect(() => connectPlain()).toThrow();
+    expect(malformed.destroy).toHaveBeenCalledTimes(1);
   });
 
   it('starts TLS without a pin against the system trust store', () => {
-    connectPlain().startTls({ servername: 'imap.example.com' }, () => undefined);
+    afterStartTlsReply().startTls({ servername: 'imap.example.com' }, () => undefined);
 
     expect(native.startTLS).toHaveBeenCalledWith(7, {});
   });
@@ -180,13 +245,13 @@ describe('TcpRawSocketFactory', () => {
 
   it('refuses STARTTLS whose servername is not the connect host iOS verifies', () => {
     const raw = connectPlain();
-    const encrypted = jest.fn();
+    const verified = jest.fn();
 
     expect(() => {
-      raw.startTls({ servername: 'mail.other.example' }, encrypted);
+      raw.startTls({ servername: 'mail.other.example' }, verified);
     }).toThrow(ServernameIsNotTheIosVerifiedConnectHostError);
     expect(native.startTLS).not.toHaveBeenCalled();
-    expect(encrypted).not.toHaveBeenCalled();
+    expect(verified).not.toHaveBeenCalled();
   });
 
   it('never turns off certificate verification', () => {
@@ -194,7 +259,7 @@ describe('TcpRawSocketFactory', () => {
       { host: 'imap.example.com', port: 993, tls: { servername: 'imap.example.com' } },
       () => undefined,
     );
-    connectPlain().startTls(
+    afterStartTlsReply().startTls(
       { servername: 'imap.example.com', pinnedCertificatePem: PEM },
       () => undefined,
     );

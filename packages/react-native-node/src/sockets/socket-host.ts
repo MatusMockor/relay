@@ -16,6 +16,7 @@ type ConnectCommand = Extract<SocketToHost, { type: 'connect' }>;
 
 const QUEUE_FULL = 'Too much data written before the TLS handshake finished';
 const EARLY_UPGRADE = 'STARTTLS upgrade requested before the server accepted it';
+const PLAINTEXT_DURING_STARTTLS = 'Plaintext write while a STARTTLS upgrade is pending';
 
 export class SocketHost {
   private readonly connections: HostConnections;
@@ -89,10 +90,11 @@ export class SocketHost {
   }
 
   private write(id: number, state: HostSocketState, bytes: Uint8Array): void {
-    if (state.awaitingUpgrade) {
-      state.refusedUpgrade();
+    if (state.watchesStartTls) {
+      this.connections.fail(id, state, { code: 'EPROTO', message: PLAINTEXT_DURING_STARTTLS });
+      return;
     }
-    const command = state.secure || state.watchesStartTls ? undefined : startTlsCommandOf(bytes);
+    const command = state.secure ? undefined : startTlsCommandOf(bytes);
     if (command !== undefined) {
       state.holdForUpgrade(command);
     }

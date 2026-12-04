@@ -63,11 +63,11 @@ class NodeRawSocket implements RawSocket {
     this.socket.resume();
   }
 
-  startTls(options: RawTlsOptions, onEncryptedWrites: () => void): void {
+  startTls(options: RawTlsOptions, onPeerCertificateVerified: () => void): void {
     const plain = this.socket;
     this.forwarders.forEach((forward, event) => plain.off(event, forward));
     const secure = connectTls({ socket: plain, ...verification(this.host, options) });
-    secure.once('secureConnect', onEncryptedWrites);
+    secure.once('secureConnect', onPeerCertificateVerified);
     this.socket = secure;
     this.attach(secure);
   }
@@ -87,8 +87,8 @@ class NodeRawSocket implements RawSocket {
   private attach(socket: net.Socket): void {
     EVENTS.forEach((event) => {
       const forward = (value?: unknown): void => {
-        this.events.emit(event, value);
         this.afterData(event, socket);
+        this.events.emit(event, value);
       };
       this.forwarders.set(event, forward);
       socket.on(event, forward);

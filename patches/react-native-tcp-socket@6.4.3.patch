@@ -1,0 +1,162 @@
+diff --git a/ios/TcpSocketClient.h b/ios/TcpSocketClient.h
+index ab17fc96b9876788b21bd844af845925d0815564..7632252945ca0e9dc96a5d006e7a8bf21f3d8685 100644
+--- a/ios/TcpSocketClient.h
++++ b/ios/TcpSocketClient.h
+@@ -39,7 +39,9 @@ typedef enum RCTTCPError RCTTCPError;
+ - (void)onConnection:(TcpSocketClient *)client toClient:(NSNumber *)clientID;
+ - (void)onSecureConnection:(TcpSocketClient *)client
+                   toClient:(NSNumber *)clientID;
+-- (void)onData:(NSNumber *)clientID data:(NSData *)data;
++- (void)onData:(NSNumber *)clientID
++          data:(NSData *)data
++ nextReadQueued:(BOOL)nextReadQueued;
+ - (void)onEnd:(NSNumber *)clientID;
+ - (void)onClose:(TcpSocketClient *)client withError:(NSError *)err;
+ - (void)onError:(TcpSocketClient *)client withError:(NSError *)err;
+diff --git a/ios/TcpSocketClient.m b/ios/TcpSocketClient.m
+index 7490ec4b118100ced160216893e6fe80feb20700..8fc9350ba692264438594d26103abd9d9ad71317 100644
+--- a/ios/TcpSocketClient.m
++++ b/ios/TcpSocketClient.m
+@@ -199,10 +199,12 @@ - (void)startTLS:(NSDictionary *)tlsOptions {
+                      forKey:GCDAsyncSocketManuallyEvaluateTrust];
+     } else if (_resolvableCaCert != nil) {
+         // Self-signed certificate
++        _checkValidity = true;
+         [settings setObject:[NSNumber numberWithBool:YES]
+                      forKey:GCDAsyncSocketManuallyEvaluateTrust];
+     } else {
+         // Default certificates
++        _checkValidity = true;
+         [settings setObject:_host forKey:(NSString *)kCFStreamSSLPeerName];
+     }
+     /////////////////////////////////////////////////////////////////////////////////////////////////////////////:
+@@ -460,8 +462,9 @@ - (void)socket:(GCDAsyncSocket *)sock
+         return;
+     }
+ 
+-    [_clientDelegate onData:@(tag) data:data];
+-    if (!_paused) {
++    BOOL nextReadQueued = !_paused;
++    [_clientDelegate onData:@(tag) data:data nextReadQueued:nextReadQueued];
++    if (nextReadQueued) {
+         [sock readDataWithTimeout:-1 tag:tag];
+     }
+ }
+@@ -495,6 +498,8 @@ - (void)socketDidSecure:(GCDAsyncSocket *)sock {
+     } else if (_connecting) {
+         [_clientDelegate onConnect:self];
+         _connecting = false;
++    } else {
++        [_clientDelegate onConnect:self];
+     }
+     _tls = true;
+ }
+@@ -515,15 +520,17 @@ - (void)socket:(GCDAsyncSocket *)sock
+         return;
+     }
+ 
+-    // Server certificate
++    if (SecTrustGetCertificateCount(trust) < 1) {
++        completionHandler(NO);
++        return;
++    }
+     SecCertificateRef serverCertificate = SecTrustGetCertificateAtIndex(trust, 0);
+-    CFDataRef serverCertificateData = SecCertificateCopyData(serverCertificate);
+-    const UInt8 *const serverData = CFDataGetBytePtr(serverCertificateData);
+-    const CFIndex serverDataSize = CFDataGetLength(serverCertificateData);
+-    NSData *cert1 = [NSData dataWithBytes:serverData
+-                                   length:(NSUInteger)serverDataSize];
++    if (!serverCertificate) {
++        completionHandler(NO);
++        return;
++    }
++    NSData *cert1 = CFBridgingRelease(SecCertificateCopyData(serverCertificate));
+ 
+-    // Local certificate
+     NSString *pemCaCert = [_resolvableCaCert resolve];
+     if (!pemCaCert) {
+         RCTLogWarn(@"Failed to resolve CA certificate");
+@@ -531,37 +538,33 @@ - (void)socket:(GCDAsyncSocket *)sock
+         return;
+     }
+ 
+-    // Strip PEM header and footer
+     NSString *cleanedCaCert = [self stripPEMHeader:pemCaCert
+                                             prefix:@"CERTIFICATE"];
+     NSData *pemCaCertData = [[NSData alloc]
+         initWithBase64EncodedString:cleanedCaCert
+                             options:
+                                 NSDataBase64DecodingIgnoreUnknownCharacters];
++    if (!pemCaCertData) {
++        completionHandler(NO);
++        return;
++    }
+ 
+     SecCertificateRef localCertificate =
+-        SecCertificateCreateWithData(NULL, (CFDataRef)pemCaCertData);
++        SecCertificateCreateWithData(NULL, (__bridge CFDataRef)pemCaCertData);
+     if (!localCertificate) {
+-        [NSException raise:@"Configuration invalid"
+-                    format:@"Failed to parse PEM certificate"];
++        RCTLogWarn(@"Failed to parse the pinned PEM certificate");
++        completionHandler(NO);
++        return;
+     }
+-
+-    CFDataRef myCertData = SecCertificateCopyData(localCertificate);
+-    const UInt8 *const localData = CFDataGetBytePtr(myCertData);
+-    const CFIndex localDataSize = CFDataGetLength(myCertData);
+-    NSData *cert2 = [NSData dataWithBytes:localData
+-                                   length:(NSUInteger)localDataSize];
++    NSData *cert2 = CFBridgingRelease(SecCertificateCopyData(localCertificate));
++    CFRelease(localCertificate);
+ 
+     if (cert1 == nil || cert2 == nil) {
+         RCTLogWarn(@"BAD SSL CERTIFICATE");
+         completionHandler(NO);
+         return;
+     }
+-    if ([cert1 isEqualToData:cert2]) {
+-        completionHandler(YES);
+-    } else {
+-        completionHandler(NO);
+-    }
++    completionHandler([cert1 isEqualToData:cert2]);
+ }
+ 
+ - (void)socket:(GCDAsyncSocket *)sock
+diff --git a/ios/TcpSockets.m b/ios/TcpSockets.m
+index a5553c66c659a8f582e1e7b1aded0fad87e399c5..6854835cdb9d63719732ca1e71a38057fff06f5d 100644
+--- a/ios/TcpSockets.m
++++ b/ios/TcpSockets.m
+@@ -306,12 +306,15 @@ - (void)onSocketConnection:(TcpSocketClient *)client
+                        }];
+ }
+ 
+-- (void)onData:(NSNumber *)clientID data:(NSData *)data {
++- (void)onData:(NSNumber *)clientID
++          data:(NSData *)data
++ nextReadQueued:(BOOL)nextReadQueued {
+     NSString *base64String = [data base64EncodedStringWithOptions:0];
+     [self sendEventWithName:@"data"
+                        body:@{
+                            @"id" : clientID,
+-                           @"data" : base64String
++                           @"data" : base64String,
++                           @"nextReadQueued" : @(nextReadQueued)
+                        }];
+ }
+ 
+diff --git a/src/Socket.js b/src/Socket.js
+index 9913e5aad9047866b6083ca1217a53df29b5312e..630c6039d16f79e7174eec573eb572dd0efc322c 100644
+--- a/src/Socket.js
++++ b/src/Socket.js
+@@ -447,7 +447,7 @@ export default class Socket extends EventEmitter {
+             const bufferData = Buffer.from(evt.data, 'base64');
+             this._bytesRead += bufferData.byteLength;
+             const finalData = this._encoding ? bufferData.toString(this._encoding) : bufferData;
+-            this.emit('data', finalData);
++            this.emit('data', finalData, evt.nextReadQueued);
+         } else {
+             // If the socket is paused, save the data events for later
+             this._pausedDataEvents.push(evt);

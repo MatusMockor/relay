@@ -81,9 +81,9 @@ export const scriptedRawSocket = ({
           calls.push({ method: 'readNext' });
         },
         releaseReads: record('releaseReads'),
-        startTls: (tlsOptions, onEncryptedWrites) => {
+        startTls: (tlsOptions, onPeerCertificateVerified) => {
           calls.push({ method: 'startTls', options: tlsOptions });
-          secureCallbacks.push(onEncryptedWrites);
+          secureCallbacks.push(onPeerCertificateVerified);
         },
         end: record('end'),
         destroy: record('destroy'),

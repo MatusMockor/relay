@@ -39,8 +39,7 @@ export class HostConnections {
   reconnectWithTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
     const previous = state.raw;
     const onConnect = (current: HostSocketState): void => {
-      current.handshaking = false;
-      this.encrypted(id, current);
+      this.peerVerified(id, current);
     };
     this.connect(id, state.target, tls, onConnect, (raw) => {
       state.replaceRaw(raw);
@@ -51,11 +50,11 @@ export class HostConnections {
   startTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
     const raw = state.raw;
     state.beginTls();
-    const onEncrypted = this.guarded(id, (current) => {
-      this.encrypted(id, current);
+    const onVerified = this.guarded(id, (current) => {
+      this.peerVerified(id, current);
     });
     raw.startTls(tls, () => {
-      onEncrypted(raw);
+      onVerified(raw);
     });
     state.releaseUpgradeHold();
   }
@@ -127,11 +126,11 @@ export class HostConnections {
     };
   }
 
-  private encrypted(id: number, state: HostSocketState): void {
+  private peerVerified(id: number, state: HostSocketState): void {
     if (state.errored) {
       return;
     }
-    state.encryptedWrites();
+    state.flushWritesAfterVerifiedHandshake();
     this.post({ type: 'secured', id });
   }
 

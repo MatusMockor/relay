@@ -1,5 +1,5 @@
 import type {
-  OnHandshakeDoneOrWritesQueuedBehindIt,
+  OnPeerCertificateVerified,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,
@@ -9,10 +9,11 @@ import type {
 import TcpSocket from 'react-native-tcp-socket';
 import { z } from 'zod';
 import { type IosExactLeafPin, iosExactLeafPinOf, iosTlsVerifiedPeer } from './ios-tls-peer-name';
+import { NativeReadGate } from './native-read-gate';
 import { readTcpNativeReadControl, type TcpNativeReadControl } from './tcp-native-read-control';
 
 interface TcpEventSocket {
-  on(event: string, listener: (value?: unknown) => void): unknown;
+  on(event: string, listener: (value?: unknown, extra?: unknown) => void): unknown;
   write(data: Uint8Array): unknown;
   end(): unknown;
   destroy(): unknown;
@@ -22,16 +23,9 @@ type TcpTlsConnectOptions = { readonly host: string; readonly port: number } & I
 
 const SocketIdSchema = z.object({ _id: z.number().int() });
 
-const writesAlreadyQueueBehindTheTlsHandshake = (
-  onEncryptedWrites: OnHandshakeDoneOrWritesQueuedBehindIt,
-): void => {
-  onEncryptedWrites();
-};
-
 class TcpRawSocket implements RawSocket {
-  private nativePaused = false;
-  private readOutstanding = true;
-  private flowWanted = true;
+  private readonly reads: NativeReadGate;
+  private onPeerCertificateVerified: OnPeerCertificateVerified | undefined;
 
   constructor(
     private readonly socket: TcpEventSocket,
@@ -39,8 +33,12 @@ class TcpRawSocket implements RawSocket {
     private readonly id: number,
     private readonly connectHost: string,
   ) {
-    socket.on('data', () => {
-      this.nativeReadCompleted();
+    this.reads = new NativeReadGate(native, id);
+    socket.on('data', (_chunk, nextReadQueued) => {
+      this.reads.readCompleted(nextReadQueued);
+    });
+    socket.on('connect', () => {
+      this.nativeHandshakeVerified();
     });
   }
 
@@ -49,33 +47,24 @@ class TcpRawSocket implements RawSocket {
   }
 
   holdReads(): void {
-    this.flowWanted = false;
-    if (this.nativePaused) {
-      return;
-    }
-    this.native.pause(this.id);
-    this.nativePaused = true;
+    this.reads.hold();
   }
 
   readNext(): void {
-    if (this.readOutstanding) {
-      return;
-    }
-    this.native.resume(this.id);
-    this.native.pause(this.id);
-    this.nativePaused = true;
-    this.readOutstanding = true;
+    this.reads.readNext();
   }
 
   releaseReads(): void {
-    this.flowWanted = true;
-    this.resumeWhenNoReadOutstanding();
+    this.reads.release();
   }
 
-  startTls(options: RawTlsOptions, onEncryptedWrites: OnHandshakeDoneOrWritesQueuedBehindIt): void {
+  startTls(options: RawTlsOptions, onPeerCertificateVerified: OnPeerCertificateVerified): void {
     iosTlsVerifiedPeer(this.connectHost, options.servername);
-    this.native.startTLS(this.id, iosExactLeafPinOf(options.pinnedCertificatePem));
-    writesAlreadyQueueBehindTheTlsHandshake(onEncryptedWrites);
+    const pin = iosExactLeafPinOf(options.pinnedCertificatePem);
+    this.onPeerCertificateVerified = onPeerCertificateVerified;
+    this.reads.whenDrained(() => {
+      this.native.startTLS(this.id, pin);
+    });
   }
 
   end(): void {
@@ -90,20 +79,10 @@ class TcpRawSocket implements RawSocket {
     this.socket.on(event, listener);
   }
 
-  private nativeReadCompleted(): void {
-    this.readOutstanding = !this.nativePaused;
-    if (this.flowWanted) {
-      this.resumeWhenNoReadOutstanding();
-    }
-  }
-
-  private resumeWhenNoReadOutstanding(): void {
-    if (!this.nativePaused || this.readOutstanding) {
-      return;
-    }
-    this.native.resume(this.id);
-    this.nativePaused = false;
-    this.readOutstanding = true;
+  private nativeHandshakeVerified(): void {
+    const verified = this.onPeerCertificateVerified;
+    this.onPeerCertificateVerified = undefined;
+    verified?.();
   }
 }
 
@@ -132,7 +111,11 @@ export class TcpRawSocketFactory implements RawSocketFactory {
   connect(options: RawConnectOptions, onConnect: () => void): RawSocket {
     const native = readTcpNativeReadControl();
     const socket = openSocket(options, onConnect);
-    const { _id: id } = SocketIdSchema.parse(socket);
-    return new TcpRawSocket(socket, native, id, options.host);
+    const handle = SocketIdSchema.safeParse(socket);
+    if (!handle.success) {
+      socket.destroy();
+      throw new TypeError('The react-native-tcp-socket socket has no numeric id');
+    }
+    return new TcpRawSocket(socket, native, handle.data._id, options.host);
   }
 }

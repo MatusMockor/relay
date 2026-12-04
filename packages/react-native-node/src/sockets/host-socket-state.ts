@@ -31,7 +31,7 @@ export class HostSocketState {
   }
 
   get awaitingUpgrade(): boolean {
-    return this.watch?.state === 'complete';
+    return this.watch?.state === 'accepted';
   }
 
   get watchesStartTls(): boolean {
@@ -61,7 +61,8 @@ export class HostSocketState {
     return this.queuedBytes <= MAX_QUEUED_BYTES;
   }
 
-  encryptedWrites(): void {
+  flushWritesAfterVerifiedHandshake(): void {
+    this.handshaking = false;
     const queued = this.queuedWrites ?? [];
     this.queuedWrites = undefined;
     this.queuedBytes = 0;
@@ -89,10 +90,13 @@ export class HostSocketState {
     if (progress === 'incomplete') {
       this.readNextUnlessPaused();
     }
+    if (progress === 'refused') {
+      this.refusedUpgrade();
+    }
     return { forward: chunk.subarray(0, replyBytes), invalid: progress === 'invalid' };
   }
 
-  refusedUpgrade(): void {
+  private refusedUpgrade(): void {
     this.watch = undefined;
     this.releaseUpgradeHold();
   }
