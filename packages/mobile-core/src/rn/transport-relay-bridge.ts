@@ -16,6 +16,7 @@ import { safePost } from '../channel/safe-post';
 import type { MailPageResult } from '../mail/mail-page-result';
 import type { MobileRequest } from '../protocol/mobile-request';
 import type { ToCore } from '../protocol/to-core';
+import { type CallKind, PendingCalls } from './pending-calls';
 
 export const CORE_NOT_RUNNING: ApiErrorBody = {
   code: 'internal',
@@ -39,7 +40,6 @@ const CARRIES_CALLER_INPUT: ReadonlySet<ToCore['type']> = new Set([
   'mobile.invoke',
   'stream.start',
 ]);
-type Settle = (result: IpcResult<unknown>) => void;
 
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
 
@@ -61,7 +61,7 @@ const failLater = (handlers: AnyHandlers, error: ApiErrorBody): IpcUnsubscribe =
 };
 
 export class TransportRelayBridge implements RelayBridge {
-  private readonly pending = new Map<number, Settle>();
+  private readonly pending = new PendingCalls();
   private readonly streams = new Map<string, AnyHandlers>();
   private nextId = 1;
   private halted = false;
@@ -72,7 +72,7 @@ export class TransportRelayBridge implements RelayBridge {
     channel: C,
     ...args: IpcInvokeArgs<C>
   ): Promise<IpcResult<IpcInvokeOutput<C>>> {
-    return this.call((id) => ({
+    return this.call('invoke', (id) => ({
       type: 'invoke',
       id,
       envelope: { channel, input: args[0] },
@@ -80,7 +80,7 @@ export class TransportRelayBridge implements RelayBridge {
   }
 
   request(request: MobileRequest): Promise<IpcResult<MailPageResult>> {
-    return this.call((id) => ({ type: 'mobile.invoke', id, request })) as Promise<
+    return this.call('mobile', (id) => ({ type: 'mobile.invoke', id, request })) as Promise<
       IpcResult<MailPageResult>
     >;
   }
@@ -93,13 +93,12 @@ export class TransportRelayBridge implements RelayBridge {
     return this.open(channel, handlers as AnyHandlers, args[0]);
   }
 
-  settle(id: number, result: IpcResult<unknown>): void {
-    const resolve = this.pending.get(id);
-    if (resolve === undefined) {
-      return;
-    }
-    this.pending.delete(id);
-    resolve(result);
+  settle(id: number, kind: CallKind, result: IpcResult<unknown>): void {
+    this.pending.settle(id, kind, result);
+  }
+
+  refuse(id: number, error: ApiErrorBody): void {
+    this.pending.refuse(id, error);
   }
 
   deliver(message: IpcStreamMessage): void {
@@ -151,13 +150,9 @@ export class TransportRelayBridge implements RelayBridge {
 
   private stop(error: ApiErrorBody): void {
     this.halted = true;
-    const pending = [...this.pending.values()];
     const streams = [...this.streams.values()];
-    this.pending.clear();
     this.streams.clear();
-    pending.forEach((resolve) => {
-      resolve(failure(error));
-    });
+    this.pending.failAll(error);
     streams.forEach((handlers) => {
       callSafely(() => {
         handlers.onError?.(error);
@@ -165,17 +160,17 @@ export class TransportRelayBridge implements RelayBridge {
     });
   }
 
-  private call(message: (id: number) => ToCore): Promise<IpcResult<unknown>> {
+  private call(kind: CallKind, message: (id: number) => ToCore): Promise<IpcResult<unknown>> {
     if (this.halted) {
       return Promise.resolve(failure(CORE_NOT_RUNNING));
     }
     const id = this.nextId++;
     return new Promise((resolve) => {
-      this.pending.set(id, resolve);
+      this.pending.add(id, kind, resolve);
       if (this.send(message(id))) {
         return;
       }
-      this.pending.delete(id);
+      this.pending.remove(id);
       resolve(failure(POST_FAILED));
     });
   }

@@ -77,8 +77,10 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
         stop(message.error);
         return;
       case 'invoke.result':
+        bridge.settle(message.id, 'invoke', message.result);
+        return;
       case 'mobile.result':
-        bridge.settle(message.id, message.result);
+        bridge.settle(message.id, 'mobile', message.result);
         return;
       case 'stream.message':
         bridge.deliver(message.message);

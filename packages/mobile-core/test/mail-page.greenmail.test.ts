@@ -1,22 +1,11 @@
-import { installMailDom } from '@relay/client/mail-dom';
-import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
 import { MessageIdSchema } from '@relay/shared/domain';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MailPageRequest } from '../src/protocol/mobile-request';
-import { expungeFromInbox } from './support/greenmail-expunge';
-import {
-  type MailPageFixture,
-  NATIVE_DARK_PALETTE,
-  pageRequest,
-  readyPage,
-  startMailPageFixture,
-} from './support/mail-page-fixture';
 import { startCoreHostHarness } from './support/core-host-harness';
+import { expungeFromInbox } from './support/greenmail-expunge';
+import { NATIVE_DARK_PALETTE, pageRequest, readyPage } from './support/mail-page-fixture';
+import { mailPageSuite } from './support/mail-page-suite';
 
-const PNG_BASE64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const PNG = Buffer.from(PNG_BASE64, 'base64');
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
 const OLD_DATE = new Date('2024-01-15T10:00:00.000Z');
 
 const directive = (page: string, name: string): string => {
@@ -24,42 +13,11 @@ const directive = (page: string, name: string): string => {
   return csp.split('; ').find((entry) => entry.startsWith(`${name} `)) ?? '';
 };
 
-const logoPart = {
-  filename: 'logo.png',
-  content: PNG,
-  cid: 'logo@relay',
-  contentType: 'image/png',
-};
-
 describe('mail.page against GreenMail', () => {
-  const cleanups: (() => Promise<void> | void)[] = [];
-  let restoreSockets: () => void = () => undefined;
-
-  beforeAll(() => {
-    vi.stubGlobal('DOMParser', undefined);
-    installMailDom(globalThis);
-    restoreSockets = routeNodeSocketsToShims();
-  });
-
-  afterAll(() => {
-    restoreSockets();
-    vi.unstubAllGlobals();
-  });
-
-  afterEach(async () => {
-    for (const cleanup of cleanups.splice(0).reverse()) {
-      await cleanup();
-    }
-  });
-
-  const start = async (): Promise<MailPageFixture> => {
-    const fixture = await startMailPageFixture();
-    cleanups.push(() => fixture.close());
-    return fixture;
-  };
+  const suite = mailPageSuite();
 
   it('builds a blocked page until remote images are allowed', async () => {
-    const fixture = await start();
+    const fixture = await suite.start();
     const message = await fixture.receive({
       subject: 'Novinky',
       text: 'Novinky',
@@ -82,85 +40,8 @@ describe('mail.page against GreenMail', () => {
     expect(directive(readyPage(allowed), 'script-src')).toBe("script-src 'none'");
   });
 
-  it('inlines cid images from the message', async () => {
-    const fixture = await start();
-    const message = await fixture.receive({
-      subject: 'Logo',
-      text: 'Logo',
-      html: '<p>Naše logo</p><img src="cid:logo@relay" alt="logo">',
-      attachments: [logoPart],
-    });
-    const request = pageRequest(message);
-
-    const result = await fixture.page(request);
-
-    expect(request.inlineParts).toHaveLength(1);
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 0 } });
-    expect(readyPage(result)).toContain(`data:image/png;base64,${PNG_BASE64}`);
-  });
-
-  it('skips an svg cid image and a missing part', async () => {
-    const fixture = await start();
-    const message = await fixture.receive({
-      subject: 'Obrázky',
-      text: 'Obrázky',
-      html: [
-        '<img src="cid:logo@relay" alt="logo">',
-        '<img src="cid:vector@relay" alt="vector">',
-        '<img src="cid:missing@relay" alt="missing">',
-      ].join(''),
-      attachments: [
-        logoPart,
-        { filename: 'vector.svg', content: SVG, cid: 'vector@relay', contentType: 'image/svg+xml' },
-      ],
-    });
-
-    const result = await fixture.page(pageRequest(message));
-
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 2 } });
-    expect(readyPage(result)).toContain('data:image/png;base64,');
-    expect(readyPage(result)).not.toContain('data:image/svg+xml;base64');
-  });
-
-  it('skips a cid part whose payload exceeds its advertised size', async () => {
-    const fixture = await start();
-    const message = await fixture.receive({
-      subject: 'Veľký obrázok',
-      text: 'Veľký obrázok',
-      html: '<p>Fotka</p><img src="cid:big@relay" alt="big">',
-      attachments: [
-        {
-          filename: 'big.png',
-          content: Buffer.alloc(3_000_000, 7),
-          cid: 'big@relay',
-          contentType: 'image/png',
-        },
-      ],
-    });
-
-    const result = await fixture.page(pageRequest(message));
-
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 1 } });
-    expect(readyPage(result)).not.toContain('data:image/png');
-  });
-
-  it('keeps the page when a cid part cannot be read while offline', async () => {
-    const fixture = await start();
-    const message = await fixture.receive({
-      subject: 'Logo bez siete',
-      text: 'Logo bez siete',
-      html: '<p>Naše logo</p><img src="cid:logo@relay" alt="logo">',
-      attachments: [logoPart],
-    });
-    await fixture.makeServerUnreachable();
-
-    const result = await fixture.page(pageRequest(message));
-
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 1 } });
-  });
-
   it('returns empty with the text for a plain text message', async () => {
-    const fixture = await start();
+    const fixture = await suite.start();
     const message = await fixture.receive({ subject: 'Pozdrav', text: 'Ahoj' });
 
     expect(await fixture.page(pageRequest(message))).toEqual({
@@ -170,7 +51,7 @@ describe('mail.page against GreenMail', () => {
   });
 
   it('returns failed for an oversized body', async () => {
-    const fixture = await start();
+    const fixture = await suite.start();
     const message = await fixture.receive({
       subject: 'Obrovská správa',
       text: 'Textová verzia',
@@ -184,7 +65,7 @@ describe('mail.page against GreenMail', () => {
   });
 
   it('passes offline and gone through', async () => {
-    const fixture = await start();
+    const fixture = await suite.start();
     const kept = await fixture.receive({ subject: 'Stará', text: 'Stará', date: OLD_DATE });
     const deleted = await fixture.receive({ subject: 'Zmazaná', text: 'Zmazaná', date: OLD_DATE });
     fixture.harness.connection.postPower('suspend');
@@ -207,7 +88,7 @@ describe('mail.page against GreenMail', () => {
 
   it('returns failed for an unknown message', async () => {
     const harness = startCoreHostHarness();
-    cleanups.push(() => harness.close());
+    suite.track(() => harness.close());
     await harness.connection.ready;
     const request: MailPageRequest = {
       kind: 'mail.page',
@@ -225,7 +106,7 @@ describe('mail.page against GreenMail', () => {
 
   it('answers a malformed mobile request with validation_failed', async () => {
     const harness = startCoreHostHarness();
-    cleanups.push(() => harness.close());
+    suite.track(() => harness.close());
     await harness.connection.ready;
     const malformed = { kind: 'mail.page', messageId: '../etc', allowRemote: 'yes' };
 

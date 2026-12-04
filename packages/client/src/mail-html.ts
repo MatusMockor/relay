@@ -1,4 +1,5 @@
 export * from './mail-html/blocked-images';
+export { cidKey, cidMediaType } from './mail-html/cid-key';
 export * from './mail-html/classify-mail';
 export * from './mail-html/clean-mail-body';
 export * from './mail-html/dom-constants';
@@ -15,6 +16,7 @@ export * from './mail-html/native-mail-csp';
 export * from './mail-html/native-mail-page';
 export * from './mail-html/prepare-mail';
 export * from './mail-html/read-mail-palette';
+export * from './mail-html/referenced-cids';
 export * from './mail-html/resolve-mail-palette';
 export * from './mail-html/safe-mail-html';
 export * from './mail-html/selectable-candidates';

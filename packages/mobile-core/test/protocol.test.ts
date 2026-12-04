@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
+import { MailPaletteSchema } from '../src/protocol/mobile-request';
 import { DocumentNameSchema, PlatformCallSchema } from '../src/protocol/platform-call';
 import { readFromCore } from '../src/protocol/read-from-core';
 import { readToCore } from '../src/protocol/read-to-core';
@@ -152,5 +153,32 @@ describe('core protocol', () => {
         result: { ok: true, data: { status: 'ready' } },
       }),
     ).toEqual({ kind: 'malformed-result', id: 7 });
+  });
+
+  it.each([
+    'red;}body{background:url(https://x.example/p.gif)',
+    'url(https://x.example/p.gif)',
+    'rgb(1, 2, 3);color:red',
+    'var(--accent)',
+    '#12345',
+    'expression(alert(1))',
+  ])('rejects the palette color %s', (color) => {
+    const palette = { ...pageRequest.palette, text: color };
+
+    expect(MailPaletteSchema.safeParse(palette).success).toBe(false);
+  });
+
+  it.each([
+    '#abc',
+    '#0b0d12',
+    '#0b0d12cc',
+    'rgb(1, 2, 3)',
+    'rgba(1, 2, 3, 0.5)',
+    'hsl(220 30% 10%)',
+    'transparent',
+  ])('accepts the palette color %s', (color) => {
+    const palette = { ...pageRequest.palette, text: color };
+
+    expect(MailPaletteSchema.safeParse(palette).success).toBe(true);
   });
 });

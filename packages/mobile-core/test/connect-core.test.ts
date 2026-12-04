@@ -223,4 +223,21 @@ describe('connectCore', () => {
       error: { code: 'internal', message: 'Malformed core reply' },
     });
   });
+
+  it('settles a result of the wrong kind as a malformed reply', async () => {
+    const core = new ManualCore(pair.core);
+    const connection = connect();
+    const accounts = connection.bridge.invoke('local.accounts.list');
+    const page = connection.request(PAGE_REQUEST);
+    await vi.waitFor(() => {
+      expect(core.types()).toEqual(['invoke', 'mobile.invoke']);
+    });
+
+    core.post({ type: 'mobile.result', id: 1, result: { ok: true, data: { status: 'gone' } } });
+    core.post({ type: 'invoke.result', id: 2, result: { ok: true, data: [] } });
+
+    const malformed = { ok: false, error: { code: 'internal', message: 'Malformed core reply' } };
+    expect(await accounts).toEqual(malformed);
+    expect(await page).toEqual(malformed);
+  });
 });

@@ -6,7 +6,7 @@ export const requireSourceWithin = (
   limit: AttachmentReadLimit | undefined,
 ): void => {
   if (limit !== undefined && source.byteLength > limit.maxSourceBytes) {
-    throw new AttachmentTooLargeError(limit.maxContentBytes);
+    throw new AttachmentTooLargeError(limit.maxContentBytes, 'source');
   }
 };
 
@@ -15,6 +15,6 @@ export const requireContentWithin = (
   limit: AttachmentReadLimit | undefined,
 ): void => {
   if (limit !== undefined && content.byteLength > limit.maxContentBytes) {
-    throw new AttachmentTooLargeError(limit.maxContentBytes);
+    throw new AttachmentTooLargeError(limit.maxContentBytes, 'content');
   }
 };

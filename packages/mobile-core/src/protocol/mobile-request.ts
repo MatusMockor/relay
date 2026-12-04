@@ -1,7 +1,14 @@
 import { AttachmentIdSchema, MessageIdSchema } from '@relay/shared/domain';
 import { z } from 'zod';
 
-const ColorSchema = z.string().min(1).max(64);
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const FUNCTION_COLOR = /^(?:rgba?|hsla?)\(\s*[0-9.%\s,/+-]+\)$/i;
+const NAMED_COLOR = /^[a-z]+$/i;
+
+const isCssColor = (value: string): boolean =>
+  HEX_COLOR.test(value) || FUNCTION_COLOR.test(value) || NAMED_COLOR.test(value);
+
+const ColorSchema = z.string().min(1).max(64).refine(isCssColor);
 
 export const MailPaletteSchema = z.object({
   scheme: z.enum(['light', 'dark']),

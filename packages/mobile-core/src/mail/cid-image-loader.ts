@@ -2,6 +2,7 @@ import {
   CID_IMAGE_TYPES,
   type CidCaps,
   type CidImage,
+  cidMediaType,
   MOBILE_CID_CAPS,
 } from '@relay/client/mail-html';
 import {
@@ -14,6 +15,7 @@ import {
 } from '@relay/engine';
 import type { AttachmentId, UserId } from '@relay/shared/domain';
 import type { InlinePart } from '../protocol/mobile-request';
+import { type CidCandidate, cidCandidates } from './cid-candidates';
 
 export interface AttachmentContents {
   content(
@@ -31,18 +33,35 @@ export interface CidImageLoaderDeps {
 }
 
 export interface CidImageSource {
-  load(userId: UserId, parts: readonly InlinePart[]): Promise<ReadonlyMap<string, CidImage>>;
+  load(
+    userId: UserId,
+    parts: readonly InlinePart[],
+    referenced: ReadonlySet<string>,
+  ): Promise<ReadonlyMap<string, CidImage>>;
 }
 
-const UNREADABLE: unique symbol = Symbol('unreadable');
-const SKIPPED: unique symbol = Symbol('skipped');
+type Read =
+  | { readonly kind: 'image'; readonly contentType: string; readonly content: Uint8Array }
+  | { readonly kind: 'skip' }
+  | { readonly kind: 'stop' };
 
-type Read = Uint8Array | typeof SKIPPED | typeof UNREADABLE;
+const SKIP: Read = { kind: 'skip' };
+const STOP: Read = { kind: 'stop' };
 
-const isSkippable = (error: unknown): boolean =>
-  error instanceof AttachmentTooLargeError || error instanceof NotFoundError;
+const refusalOf = (error: unknown): Read | null => {
+  if (error instanceof AttachmentTooLargeError) {
+    return error.scope === 'source' ? STOP : SKIP;
+  }
+  return error instanceof NotFoundError ? SKIP : null;
+};
 
-const typeOf = (part: InlinePart): string => part.contentType.trim().toLowerCase();
+const imageOf = (found: AttachmentContent): Read => {
+  const contentType = cidMediaType(found.contentType);
+  if (!CID_IMAGE_TYPES.has(contentType)) {
+    return SKIP;
+  }
+  return { kind: 'image', contentType, content: found.content };
+};
 
 export class CidImageLoader implements CidImageSource {
   private readonly caps: CidCaps;
@@ -51,42 +70,53 @@ export class CidImageLoader implements CidImageSource {
     this.caps = deps.caps ?? MOBILE_CID_CAPS;
   }
 
-  async load(userId: UserId, parts: readonly InlinePart[]): Promise<ReadonlyMap<string, CidImage>> {
+  async load(
+    userId: UserId,
+    parts: readonly InlinePart[],
+    referenced: ReadonlySet<string>,
+  ): Promise<ReadonlyMap<string, CidImage>> {
     const images = new Map<string, CidImage>();
-    const maxSourceBytes = attachmentReadLimit(this.caps.maxBytesTotal).maxSourceBytes;
+    const candidates = cidCandidates(parts, referenced).slice(0, this.caps.maxImages);
     let used = 0;
-    for (const part of parts.filter((candidate) => CID_IMAGE_TYPES.has(typeOf(candidate)))) {
+    for (const candidate of candidates) {
       const remaining = this.caps.maxBytesTotal - used;
-      if (images.size >= this.caps.maxImages || remaining <= 0) {
+      if (remaining <= 0) {
         return images;
       }
-      const maxContentBytes = Math.min(this.caps.maxBytesEach, remaining);
-      const read = await this.read(userId, part, { maxContentBytes, maxSourceBytes });
-      if (read === UNREADABLE) {
+      const read = await this.read(userId, candidate, Math.min(this.caps.maxBytesEach, remaining));
+      if (read.kind === 'stop') {
         return images;
       }
-      if (read === SKIPPED) {
-        continue;
+      if (read.kind === 'image') {
+        used += read.content.byteLength;
+        images.set(candidate.key, {
+          contentType: read.contentType,
+          base64: this.deps.encodeBase64(read.content),
+        });
       }
-      used += read.byteLength;
-      images.set(part.contentId, {
-        contentType: typeOf(part),
-        base64: this.deps.encodeBase64(read),
-      });
     }
     return images;
   }
 
-  private async read(userId: UserId, part: InlinePart, limit: AttachmentReadLimit): Promise<Read> {
+  private async read(
+    userId: UserId,
+    { part }: CidCandidate,
+    maxContentBytes: number,
+  ): Promise<Read> {
+    const { maxSourceBytes } = attachmentReadLimit(this.caps.maxBytesTotal);
     try {
-      const found = await this.deps.attachments.content(userId, part.attachmentId, limit);
-      return found.content;
+      const found = await this.deps.attachments.content(userId, part.attachmentId, {
+        maxContentBytes,
+        maxSourceBytes,
+      });
+      return imageOf(found);
     } catch (error) {
-      if (isSkippable(error)) {
-        return SKIPPED;
+      const refusal = refusalOf(error);
+      if (refusal !== null) {
+        return refusal;
       }
       this.deps.logger.warn('An inline mail image could not be read', { error });
-      return UNREADABLE;
+      return STOP;
     }
   }
 }

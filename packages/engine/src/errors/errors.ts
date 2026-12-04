@@ -12,8 +12,13 @@ export class ValidationError extends EngineError {
   }
 }
 
+export type AttachmentLimitScope = 'source' | 'content';
+
 export class AttachmentTooLargeError extends ValidationError {
-  constructor(readonly limitBytes: number) {
+  constructor(
+    readonly limitBytes: number,
+    readonly scope: AttachmentLimitScope,
+  ) {
     super(`The attachment is larger than ${String(limitBytes)} bytes`);
   }
 }

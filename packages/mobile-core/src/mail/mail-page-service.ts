@@ -4,6 +4,7 @@ import {
   MOBILE_CID_CAPS,
   prepareMail,
   type ReadyMail,
+  referencedCids,
 } from '@relay/client/mail-html';
 import type { Logger } from '@relay/engine';
 import type { MessageBodyResult, MessageId, UserId } from '@relay/shared/domain';
@@ -54,7 +55,8 @@ export class MailPageService {
     mail: ReadyMail,
     textBody: string | null,
   ): Promise<MailPageResult> {
-    const images = await this.deps.cidImages.load(userId, request.inlineParts);
+    const referenced = referencedCids(mail.html);
+    const images = await this.deps.cidImages.load(userId, request.inlineParts, referenced);
     const inlined = inlineCidImages(mail.html, images, MOBILE_CID_CAPS);
     const page = buildNativeMailPage(inlined.html, {
       allowRemote: request.allowRemote,

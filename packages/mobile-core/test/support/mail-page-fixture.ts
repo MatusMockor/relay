@@ -8,7 +8,8 @@ import {
   type GreenMailMessage,
 } from '@relay/local-runtime/testing';
 import type { IpcResult } from '@relay/shared/ipc';
-import type { Message } from '@relay/shared/domain';
+import type { LocalCore } from '@relay/local-runtime';
+import type { AttachmentId, Message } from '@relay/shared/domain';
 import { createSqliteLocalStore, LOCAL_USER_ID, type SqliteLocalStore } from '@relay/store-sqlite';
 import { assert, vi } from 'vitest';
 import type { MailPageResult } from '../../src/mail/mail-page-result';
@@ -18,6 +19,7 @@ import {
   openMemoryDatabase,
   startCoreHostHarness,
 } from './core-host-harness';
+import { countingCores } from './counting-core';
 import { secureAccountBody } from './greenmail-account';
 
 export const NATIVE_DARK_PALETTE = resolveMailPalette({
@@ -33,6 +35,8 @@ export type IncomingMail = Omit<GreenMailMessage, 'from'>;
 export interface MailPageFixture {
   readonly harness: CoreHostHarness;
   readonly mailbox: GreenMailAccount;
+  readonly core: LocalCore;
+  readonly attachmentReads: AttachmentId[];
   receive(mail: IncomingMail): Promise<Message>;
   page(request: MailPageRequest): Promise<IpcResult<MailPageResult>>;
   makeBodiesRemote(): Promise<void>;
@@ -84,7 +88,9 @@ const waitForMessage = (client: MailClient, subject: string): Promise<Message> =
 export const startMailPageFixture = async (): Promise<MailPageFixture> => {
   const mailbox = await createGreenMailAccount();
   const opened: SqliteLocalStore[] = [];
+  const counting = countingCores();
   const harness = startCoreHostHarness({
+    createCore: (input) => counting.create(input),
     openDatabase: (onQueueStall) => {
       const database = openMemoryDatabase(onQueueStall);
       opened.push(createSqliteLocalStore(database));
@@ -95,10 +101,14 @@ export const startMailPageFixture = async (): Promise<MailPageFixture> => {
   await harness.connection.ready;
   const account = await client.createAccount(secureAccountBody(mailbox));
   const [local] = opened;
+  const [core] = counting.cores;
   assert(local !== undefined, 'the core did not open its database');
+  assert(core !== undefined, 'the core was not created');
   return {
     harness,
     mailbox,
+    core,
+    attachmentReads: counting.reads,
     receive: async (mail) => {
       await deliverMail(mailbox, { from: mailbox.email, ...mail });
       await client.syncNow(account.id);

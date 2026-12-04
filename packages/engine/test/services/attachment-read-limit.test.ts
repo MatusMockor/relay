@@ -63,6 +63,7 @@ describe('bounded attachment reads', () => {
     await expect(read).rejects.toMatchObject({
       code: 'validation_failed',
       limitBytes: 1_000_000,
+      scope: 'content',
     });
     expect(parser.calls).toBe(1);
   });
@@ -74,6 +75,7 @@ describe('bounded attachment reads', () => {
     const read = engine.services.attachments.content(USER_ID, ATTACHMENT_ID, LIMIT);
 
     await expect(read).rejects.toBeInstanceOf(AttachmentTooLargeError);
+    await expect(read).rejects.toMatchObject({ scope: 'source' });
     expect(parser.calls).toBe(0);
   });
 
