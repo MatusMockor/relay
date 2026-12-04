@@ -3,6 +3,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AddAccountScreen } from '../features/accounts/AddAccountScreen';
+import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
+import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
 import { InboxScreen } from '../features/inbox/InboxScreen';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
 import { palette } from '../theme/palette';
@@ -20,6 +22,14 @@ const ADD_ACCOUNT_OPTIONS = {
   headerBackButtonDisplayMode: 'minimal',
   headerTintColor: palette.fg,
   headerStyle: { backgroundColor: palette.bg },
+} as const;
+
+const PICKER_OPTIONS = {
+  presentation: 'formSheet',
+  sheetAllowedDetents: 'fitToContents',
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 20,
+  contentStyle: { backgroundColor: palette.panel },
 } as const;
 
 function AccountsFailed({ onRetry }: { readonly onRetry: () => void }) {
@@ -57,6 +67,10 @@ export function RootNavigator() {
           options={ADD_ACCOUNT_OPTIONS}
         />
         <Stack.Screen name="Inbox" component={InboxScreen} />
+        <Stack.Group screenOptions={PICKER_OPTIONS}>
+          <Stack.Screen name="FolderPicker" component={FolderPickerScreen} />
+          <Stack.Screen name="AccountPicker" component={AccountPickerScreen} />
+        </Stack.Group>
       </Stack.Navigator>
     </NavigationContainer>
   );

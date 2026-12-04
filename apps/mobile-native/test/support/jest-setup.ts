@@ -1,3 +1,4 @@
+import { resetInboxScope } from '../../src/features/inbox/use-inbox-scope';
 import { releaseRenderedApps } from './render-app';
 
 jest.mock(
@@ -8,4 +9,5 @@ jest.mock(
 
 afterEach(async () => {
   await releaseRenderedApps();
+  resetInboxScope();
 });

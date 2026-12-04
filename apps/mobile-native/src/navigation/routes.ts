@@ -4,6 +4,8 @@ export type RootStackParamList = {
   Welcome: undefined;
   AddAccount: undefined;
   Inbox: undefined;
+  FolderPicker: undefined;
+  AccountPicker: undefined;
 };
 
 export type RootRoute = keyof RootStackParamList;

@@ -12,6 +12,7 @@ export const palette = {
   ok: '#5fd39a',
   warn: '#f2b45a',
   bad: '#ff7a7a',
+  jiraText: '#9cc4ff',
 } as const satisfies Record<string, `#${string}`>;
 
 export type PaletteToken = keyof typeof palette;

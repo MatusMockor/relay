@@ -27,7 +27,7 @@ describe('palette', () => {
       }))
       .filter(({ native, desktop }) => native !== desktop);
 
-    expect(Object.keys(palette)).toHaveLength(13);
+    expect(Object.keys(palette)).toHaveLength(14);
     expect(drift).toEqual([]);
   });
 });

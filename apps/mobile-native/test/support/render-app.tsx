@@ -38,6 +38,12 @@ export const renderWithClient = async (
 export const releaseRenderedApps = async (): Promise<void> => {
   await cleanup();
   queryClients.splice(0).forEach((queryClient) => {
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .forEach((mutation) => {
+        mutation.destroy();
+      });
     queryClient.clear();
   });
 };

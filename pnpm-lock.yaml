@@ -339,6 +339,9 @@ importers:
       zod:
         specifier: 4.1.13
         version: 4.1.13
+      zustand:
+        specifier: 5.0.16
+        version: 5.0.16(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
     devDependencies:
       '@babel/core':
         specifier: 7.29.13
@@ -17186,3 +17189,9 @@ snapshots:
       '@types/react': 19.2.18
       react: 19.2.9
       use-sync-external-store: 1.7.0(react@19.2.9)
+
+  zustand@5.0.16(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0)):
+    optionalDependencies:
+      '@types/react': 19.3.0
+      react: 19.3.0
+      use-sync-external-store: 1.7.0(react@19.3.0)

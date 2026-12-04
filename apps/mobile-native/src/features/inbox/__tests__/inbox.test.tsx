@@ -16,6 +16,7 @@ import type {
   RelayBridge,
 } from '@relay/shared/ipc';
 import { openDatabase } from '@relay/store-sqlite';
+import { NavigationContainer } from '@react-navigation/native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { z } from 'zod';
@@ -94,7 +95,9 @@ describe('inbox', () => {
     await render(<ThreadRow thread={thread} now={NOW} />);
 
     expect(screen.getByText('jana@firma.sk')).toBeTruthy();
-    expect(screen.getByTestId('thread-row').props.accessibilityLabel).toContain('od jana@firma.sk');
+    expect(screen.getByTestId('thread-row').props.accessibilityLabel).toContain(
+      `jana@firma.sk, ${first.subject}`,
+    );
   });
 
   it('shows and announces the empty state for an account without mail', async () => {
@@ -115,7 +118,12 @@ describe('inbox', () => {
     await connection.shutdown();
     const bridge = new CountingBridge(connection.bridge);
 
-    await renderWithClient(createLocalMailClient(bridge), <InboxScreen />);
+    await renderWithClient(
+      createLocalMailClient(bridge),
+      <NavigationContainer>
+        <InboxScreen />
+      </NavigationContainer>,
+    );
 
     expect(await screen.findByText('Poštu sa nepodarilo načítať')).toBeTruthy();
     expect(screen.queryByText('Jadro aplikácie nebeží.')).toBeNull();

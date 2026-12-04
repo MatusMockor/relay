@@ -1,0 +1,75 @@
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  chooseAccount,
+  chooseFolder,
+  findRowFor,
+  rowFor,
+} from '../../../../test/support/inbox-driver';
+import { renderApp } from '../../../../test/support/render-app';
+
+const PERSONAL_INBOX_THREADS = 5;
+
+describe('inbox pickers', () => {
+  it('switches to Archív from the folder picker', async () => {
+    await renderApp(createDemoMailClient());
+    await findRowFor('Obed v piatok?');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Priečinok: Doručená pošta' }));
+
+    expect(await screen.findByText('Priečinok')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Doručená pošta' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Archív' })).not.toBeSelected();
+    ['Pripomenuté', 'Hotovo', 'Odoslané'].forEach((label) => {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Archív' }));
+
+    expect(await screen.findByRole('button', { name: 'Priečinok: Archív' })).toBeTruthy();
+    expect(await findRowFor('Merge request !409 bol zlúčený')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Obed v piatok\?/ })).toBeNull();
+    expect(screen.queryByText('Priečinok')).toBeNull();
+  });
+
+  it('switches to one account and back to Všetky účty', async () => {
+    await renderApp(createDemoMailClient());
+    await findRowFor('Obed v piatok?');
+
+    await chooseAccount('Všetky účty', 'Osobný');
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(PERSONAL_INBOX_THREADS);
+    });
+    expect(rowFor('Nedeľný obed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Obed v piatok\?/ })).toBeNull();
+
+    await chooseAccount('Osobný', 'Všetky účty');
+
+    expect(await findRowFor('Obed v piatok?')).toBeTruthy();
+    expect(rowFor('Nedeľný obed')).toBeTruthy();
+  });
+
+  it('keeps the account when the folder changes', async () => {
+    await renderApp(createDemoMailClient());
+    await findRowFor('Obed v piatok?');
+    await chooseAccount('Všetky účty', 'Osobný');
+
+    await chooseFolder('Doručená pošta', 'Archív');
+
+    expect(await findRowFor('Acme: podpísaná zmluva')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Nové menu na web/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Účet: Osobný' })).toBeTruthy();
+  });
+
+  it('hides the account control with one account', async () => {
+    const state = buildDemoState(new Date());
+    const single = { ...state, accounts: state.accounts.slice(0, 1) };
+
+    await renderApp(createDemoMailClient({ state: single }));
+    await screen.findAllByTestId('thread-row');
+
+    expect(screen.getByRole('button', { name: 'Priečinok: Doručená pošta' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Účet:/ })).toBeNull();
+  });
+});
