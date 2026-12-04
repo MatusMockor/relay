@@ -12,7 +12,7 @@ export class SqliteUnitOfWork implements UnitOfWork {
     if (active !== null) {
       return work(active.repositories);
     }
-    return this.database.queue.enqueue(() => this.runInTransaction(work));
+    return this.database.queue.enqueue(() => this.runInTransaction(work), 'unit-of-work');
   }
 
   private async runInTransaction<Result>(

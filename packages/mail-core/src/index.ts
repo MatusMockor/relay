@@ -84,6 +84,7 @@ export {
 } from './unsubscribe/pinned-https-transport';
 export { type HostResolver, type ResolvedAddress } from './unsubscribe/public-host-guard';
 export { buildSnippet, htmlToText, SNIPPET_LENGTH } from './parser/snippet';
+export { type DomainToAsciiKind, domainToAsciiKind } from './parser/domain-to-ascii';
 
 export { normalizeSubject, type NormalizedSubject } from './threading/normalize-subject';
 export type { SubjectWindow, ThreadLookup } from './threading/thread-lookup';
@@ -103,5 +104,3 @@ export { extractJiraActor } from './jira/jira-actor';
 export { RuleAutomationMatcher } from './splits/rule-automation-matcher';
 export { RuleSplitMatcher } from './splits/rule-split-matcher';
 export { isUnsafeRegex, MAX_MATCH_INPUT_LENGTH } from './splits/regex-safety';
-
-export * from './presets';

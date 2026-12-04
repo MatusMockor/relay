@@ -1,6 +1,6 @@
 import type { MailClient } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
-import { createLocalMailClient } from '../data/local/LocalMailClient';
+import { createLocalMailClient } from '@relay/client/local';
 import { HttpApi, type FetchLike } from '../data/remote/HttpApi';
 import type { RealtimeStatus, SocketLike } from '../data/remote/RealtimeConnection';
 import { createRemoteMailClient } from '../data/remote/RemoteMailClient';

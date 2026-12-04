@@ -1,6 +1,7 @@
 import type {
   AiMailToolsEndpoint,
   AttachmentBlobCatalog,
+  AttachmentExtractor,
   AttachmentReferenceRepository,
   AttachmentStore,
   Clock,
@@ -10,6 +11,7 @@ import type {
   IntervalTimer,
   Logger,
   Scheduler,
+  UnsubscribeSender,
 } from '@relay/engine';
 import type { TcpOpener } from '@relay/mail-core';
 import type { UserId } from '@relay/shared/domain';
@@ -51,6 +53,8 @@ export interface LocalCoreInput {
   readonly openTcp?: TcpOpener;
   readonly scheduler?: Scheduler;
   readonly intervalTimer?: IntervalTimer;
+  readonly unsubscribeSender?: UnsubscribeSender;
+  readonly attachmentExtractor?: AttachmentExtractor;
   readonly allowPlaintextMail?: boolean;
   readonly verifyGoogleAccounts?: boolean;
   readonly historyCadence?: Partial<HistoryCadence>;

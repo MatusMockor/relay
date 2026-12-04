@@ -1,0 +1,9 @@
+{
+  "extends": "@relay/config/tsconfig/react-native.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "types": ["jest", "node"],
+    "lib": ["ES2023"]
+  },
+  "include": ["src", "test", "e2e", "modules", "index.ts", "app.config.ts", "app-variant.ts"]
+}

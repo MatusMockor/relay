@@ -6,8 +6,7 @@ import {
   type IpcResult,
 } from '@relay/shared/ipc';
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
-import type { IpcInvokeRouter } from './invoke-router';
-import type { IpcStreamRouter } from './stream-router';
+import type { IpcInvokeRouter, IpcStreamRouter } from '@relay/local-runtime/ipc';
 
 export interface IpcRouters {
   readonly invoke: IpcInvokeRouter;

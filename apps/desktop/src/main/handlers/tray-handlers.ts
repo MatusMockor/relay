@@ -1,4 +1,4 @@
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
+import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
 import type { RendererView } from '../native/renderer-view';
 
 export const createTrayInvokeHandlers = (view: RendererView): IpcInvokeHandlers => ({

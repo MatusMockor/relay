@@ -73,6 +73,9 @@ jobs:
           --filter='!@relay/server'
           --filter='!@relay/mail-core'
           --filter='!@relay/local-runtime'
+          --filter='!@relay/mobile-core'
+          --filter='!@relay/react-native-node'
+          --filter='!@relay/mobile-native'
 
   test-mail-core:
     runs-on: ubuntu-latest
@@ -91,6 +94,9 @@ jobs:
         run: docker compose -f docker-compose.test.yml up -d --wait greenmail
       - run: pnpm --filter @relay/mail-core test
       - run: pnpm --filter @relay/local-runtime test
+      - run: pnpm --filter @relay/react-native-node test
+      - run: pnpm --filter @relay/mobile-core test
+      - run: pnpm --filter @relay/mobile-native test
       - name: Dump GreenMail logs on failure
         if: failure()
         run: docker compose -f docker-compose.test.yml logs --tail=100 greenmail

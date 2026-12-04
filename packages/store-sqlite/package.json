@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./expo": "./src/expo/index.ts"
+    "./expo": "./src/expo/index.ts",
+    "./op-sqlite": "./src/op-sqlite/index.ts",
+    "./testing": "./test/support/node-op-sqlite.ts"
   },
   "scripts": {
     "lint": "eslint .",

@@ -1,4 +1,4 @@
-import type { IpcStreamHandlers } from '../ipc/stream-router';
+import type { IpcStreamHandlers } from '@relay/local-runtime/ipc';
 import type { MenuCommandRequests } from '../native/menu-command-requests';
 
 export const createMenuCommandStreamHandlers = (

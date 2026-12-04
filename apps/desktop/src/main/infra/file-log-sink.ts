@@ -1,6 +1,6 @@
 import { createWriteStream, mkdirSync, type WriteStream } from 'node:fs';
 import { dirname } from 'node:path';
-import type { LogRecord, LogSink } from './log-sink';
+import type { LogRecord, LogSink } from '@relay/local-runtime';
 
 const serializeValue = (_key: string, value: unknown): unknown => {
   if (typeof value === 'bigint') {

@@ -6,7 +6,7 @@ import { AttachmentTempFiles } from '../files/attachment-temp-files';
 import { ElectronFileViewer } from '../files/electron-file-viewer';
 import { execFileRunner } from '../files/exec-file-runner';
 import { XattrFileQuarantine } from '../files/xattr-file-quarantine';
-import { systemClock } from '../infra/system-clock';
+import { systemClock } from '@relay/local-runtime';
 
 export const electronAttachmentLauncher = async (logger: Logger): Promise<AttachmentLauncher> => {
   const files = new AttachmentTempFiles(join(app.getPath('userData'), 'opened-attachments'));

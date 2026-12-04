@@ -4,12 +4,12 @@ import {
   type EventHub,
   type LocalCore,
   NamespacedSecretStore,
+  RandomIdGenerator,
   type SecretStore,
   type SecretStoreCredentialVault,
 } from '@relay/local-runtime';
 import { DeviceSettingsSchema } from '@relay/shared/domain';
 import type { RealtimeEvent } from '@relay/shared/realtime';
-import { RandomIdGenerator } from '../infra/random-id-generator';
 import type { SecretCipher } from '../platform/secret-cipher';
 import { EncryptedFileSecretStore } from '../secure/encrypted-file-secret-store';
 import { SecretStoreCalendarFeedSecrets } from '../secure/secret-store-calendar-feed-secrets';

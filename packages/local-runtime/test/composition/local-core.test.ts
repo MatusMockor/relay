@@ -2,19 +2,8 @@ import { ServerSearchRequestSchema, ThreadListQuerySchema } from '@relay/shared/
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGreenMailAccount, deliverMail, type GreenMailAccount } from '../support/greenmail';
+import { imapAccountBody } from '../support/imap-account-body';
 import { type LocalCoreHarness, startLocalCore } from '../support/local-core-harness';
-
-const imapAccountBody = (mailbox: GreenMailAccount) => ({
-  provider: 'imap' as const,
-  email: mailbox.email,
-  displayName: 'Práca',
-  settings: {
-    imap: { host: mailbox.host, port: mailbox.imapPort, secure: false },
-    smtp: { host: mailbox.host, port: mailbox.smtpPort, secure: false },
-    username: mailbox.email,
-  },
-  password: mailbox.password,
-});
 
 describe('createLocalCore', () => {
   let harness: LocalCoreHarness;

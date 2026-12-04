@@ -1,6 +1,6 @@
+import { presetFor } from '@relay/client/accounts';
 import type { TestConnectionResponse } from '@relay/shared';
 import { Button, Field, Icon } from '@relay/ui';
-import { presetFor } from '../../lib/provider-presets';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { ServerSettings } from './ServerSettings';
 import { useAddAccount } from './use-add-account';

@@ -16,6 +16,7 @@ import {
   NO_HEADERS,
 } from '../support/fixtures';
 import { seedAccount } from '../support/seed';
+import { withStore } from '../support/with-store';
 import { LOCAL_USER_ID } from '../../src';
 
 const EXPO_ENTRY = fileURLToPath(new URL('../../src/expo/index.ts', import.meta.url));
@@ -33,18 +34,6 @@ const DRIVERS: readonly (readonly [string, () => ScopeStore])[] = [
 const isForbidden = (specifier: string): boolean =>
   specifier.startsWith('node:') ||
   FORBIDDEN_PACKAGES.some((name) => specifier === name || specifier.startsWith(`${name}/`));
-
-const withStore = async <Result>(
-  create: () => ScopeStore,
-  work: (store: ScopeStore) => Promise<Result>,
-): Promise<Result> => {
-  const store = create();
-  try {
-    return await work(store);
-  } finally {
-    store.database.close();
-  }
-};
 
 describe('SqliteUnitOfWork on the expo driver', () => {
   defineUnitOfWorkScopeCases(() => createExpoTestStore(), { explicitScope: true });

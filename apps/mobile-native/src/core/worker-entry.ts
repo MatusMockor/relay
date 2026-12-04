@@ -1,0 +1,22 @@
+import { scheduleOnRN } from 'react-native-worklets';
+import { bootCore } from './boot-core';
+import { openWorkerDatabase } from './open-worker-database';
+import { bootWorkerCore, prepareWorkerGlobals } from './worker-boot';
+import { createWorkerCoreChannel } from './worklets-channel';
+
+export function installWorkerEnvironment(): void {
+  'worklet';
+  prepareWorkerGlobals();
+}
+
+export function workerMain(toApp: (message: unknown) => void): void {
+  'worklet';
+  bootWorkerCore(
+    (message) => {
+      scheduleOnRN(toApp, message);
+    },
+    () => {
+      bootCore(createWorkerCoreChannel(toApp), openWorkerDatabase, 'worker');
+    },
+  );
+}

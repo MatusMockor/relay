@@ -1,0 +1,27 @@
+appId: sk.relay.mobile.e2e
+name: Pridanie účtu so SMTP STARTTLS
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/open-app.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+- runFlow:
+    file: ../subflows/add-imap-account.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+      IMAP_PORT: '3993'
+      IMAP_SECURITY: tls
+      SMTP_PORT: '3587'
+      SMTP_SECURITY: starttls
+- extendedWaitUntil:
+    visible: 'Doručená pošta'
+    timeout: 60000
+- assertNotVisible: 'Pripojenie k serveru zlyhalo.'
+- assertNotVisible:
+    id: add-account-submit
+- stopApp
+- clearState
+- clearKeychain

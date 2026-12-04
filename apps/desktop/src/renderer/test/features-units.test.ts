@@ -6,7 +6,7 @@ import {
   EMPTY_ACCOUNT_FORM,
   validateAccountForm,
   withGuessedServers,
-} from '../src/features/accounts/account-form';
+} from '@relay/client/accounts';
 import { highlightRanges } from '../src/features/list/Highlight';
 import { isAutomated } from '../src/features/thread/automated';
 import { gate, pause } from './features-support';
@@ -52,6 +52,23 @@ describe('account form ports', () => {
   it.each(['1', '25', '993', '65535'])('accepts port %j', (port) => {
     const result = form(port);
     expect(result.ok ? result.settings.imap.port : null).toBe(Number(port));
+  });
+
+  it('infers TLS from the port only', () => {
+    const secureOf = (imapPort: string, smtpPort: string) => {
+      const result = validateAccountForm({
+        ...EMPTY_ACCOUNT_FORM,
+        email: 'meno@firma.sk',
+        password: 'tajne',
+        imapHost: 'imap.firma.sk',
+        smtpHost: 'smtp.firma.sk',
+        imapPort,
+        smtpPort,
+      });
+      return result.ok ? [result.settings.imap.secure, result.settings.smtp.secure] : null;
+    };
+    expect(secureOf('3993', '3465')).toEqual([false, false]);
+    expect(secureOf('993', '465')).toEqual([true, true]);
   });
 });
 

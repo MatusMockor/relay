@@ -1,7 +1,6 @@
 import type { EventHub } from '@relay/local-runtime';
+import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
 import type { NotificationRequest } from '@relay/shared/ipc';
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
-import type { IpcStreamHandlers } from '../ipc/stream-router';
 import type { ThreadOpenRequests } from '../native/thread-open-requests';
 
 export const createNotificationStreamHandlers = (

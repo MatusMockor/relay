@@ -2,8 +2,7 @@ import { AccountIdSchema } from '@relay/shared/domain';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import { describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { IpcInvokeRouter } from '../../src/main/ipc/invoke-router';
-import { IpcStreamRouter } from '../../src/main/ipc/stream-router';
+import { IpcInvokeRouter, IpcStreamRouter } from '@relay/local-runtime/ipc';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { InMemoryIpc } from './in-memory-ipc';
 
@@ -121,7 +120,7 @@ describe('stream lifecycle', () => {
       new Promise((resolve) => {
         bridge.subscribe('local.events', { onEvent: () => undefined, onError: resolve });
       });
-    const expected = { code: 'internal', message: 'Unexpected error in the main process' };
+    const expected = { code: 'internal', message: 'Unexpected internal error' };
     expect(await subscribeOnce()).toEqual(expected);
     expect(await subscribeOnce()).toEqual(expected);
   });

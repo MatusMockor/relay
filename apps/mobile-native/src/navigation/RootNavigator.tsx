@@ -1,0 +1,76 @@
+import { useAccounts } from '@relay/client/react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { AddAccountScreen } from '../features/accounts/AddAccountScreen';
+import { InboxScreen } from '../features/inbox/InboxScreen';
+import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
+import { palette } from '../theme/palette';
+import { typography } from '../theme/typography';
+import { Button } from '../ui/Button';
+import { navigationTheme } from './navigation-theme';
+import type { RootStackParamList } from './routes';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const ADD_ACCOUNT_OPTIONS = {
+  headerShown: true,
+  title: '',
+  headerShadowVisible: false,
+  headerBackButtonDisplayMode: 'minimal',
+  headerTintColor: palette.fg,
+  headerStyle: { backgroundColor: palette.bg },
+} as const;
+
+function AccountsFailed({ onRetry }: { readonly onRetry: () => void }) {
+  return (
+    <View style={styles.center}>
+      <Text style={styles.message}>Účty sa nepodarilo načítať</Text>
+      <Button label="Skúsiť znova" variant="quiet" onPress={onRetry} />
+    </View>
+  );
+}
+
+export function RootNavigator() {
+  const accounts = useAccounts();
+  const loaded = accounts.data;
+  if (loaded === undefined && accounts.isError) {
+    return <AccountsFailed onRetry={() => void accounts.refetch()} />;
+  }
+  if (loaded === undefined) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={palette.fg} />
+      </View>
+    );
+  }
+  return (
+    <NavigationContainer theme={navigationTheme}>
+      <Stack.Navigator
+        initialRouteName={loaded.length === 0 ? 'Welcome' : 'Inbox'}
+        screenOptions={{ headerShown: false, contentStyle: styles.content }}
+      >
+        <Stack.Screen name="Welcome" component={WelcomeScreen} />
+        <Stack.Screen
+          name="AddAccount"
+          component={AddAccountScreen}
+          options={ADD_ACCOUNT_OPTIONS}
+        />
+        <Stack.Screen name="Inbox" component={InboxScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+    padding: 24,
+    backgroundColor: palette.bg,
+  },
+  message: { ...typography.body, color: palette.fg, textAlign: 'center' },
+  content: { backgroundColor: palette.bg },
+});

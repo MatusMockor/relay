@@ -1,0 +1,27 @@
+appId: sk.relay.mobile
+name: Produkčná aplikácia odmietne testovací certifikát
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/open-app.yaml
+    env:
+      APP_ID: sk.relay.mobile
+- runFlow:
+    file: ../subflows/add-imap-account.yaml
+    env:
+      APP_ID: sk.relay.mobile
+      IMAP_PORT: '3993'
+      IMAP_SECURITY: tls
+      SMTP_PORT: '3465'
+      SMTP_SECURITY: tls
+- scrollUntilVisible:
+    element: '.*Certifikát servera nie je dôveryhodný\..*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: add-account-submit
+    direction: DOWN
+- assertNotVisible: 'Doručená pošta'

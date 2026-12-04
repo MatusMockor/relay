@@ -1,10 +1,9 @@
-import { NamespacedSecretStore, type SecretStore } from '@relay/local-runtime';
+import { NamespacedSecretStore, type SecretStore, systemClock } from '@relay/local-runtime';
 import { api, type TokenPair } from '@relay/shared/api';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sessionSecretKey } from '../../src/main/ai/remote/server-session-key';
 import { ServerSessions } from '../../src/main/ai/remote/server-sessions';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { systemClock } from '../../src/main/infra/system-clock';
 import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { createElectronPlatform } from '../../src/renderer/src/platform/ElectronPlatform';

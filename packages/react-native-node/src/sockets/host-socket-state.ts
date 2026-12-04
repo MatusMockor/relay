@@ -1,0 +1,155 @@
+import type { RawSocket } from './raw-socket';
+import type { SocketTarget } from './socket-errors';
+import { type StartTlsCommand, StartTlsWatch } from './starttls-watch';
+
+export interface ReceivedChunk {
+  readonly forward: Uint8Array;
+  readonly invalid: boolean;
+}
+
+const MAX_QUEUED_BYTES = 262_144;
+const PRE_TLS_BYTES: ReceivedChunk = { forward: new Uint8Array(0), invalid: true };
+
+export class HostSocketState {
+  bytesReceived = 0;
+  handshaking = true;
+  errored = false;
+  private watch: StartTlsWatch | undefined;
+  private upgradeHold = false;
+  private flowPaused = false;
+  private readPending = true;
+  private queuedWrites: Uint8Array[] | undefined;
+  private queuedBytes = 0;
+
+  constructor(
+    readonly target: SocketTarget,
+    public raw: RawSocket,
+    public secure: boolean,
+  ) {}
+
+  get fresh(): boolean {
+    return this.bytesReceived === 0 && this.watch === undefined && !this.secure;
+  }
+
+  get awaitingUpgrade(): boolean {
+    return this.watch?.state === 'accepted';
+  }
+
+  get watchesStartTls(): boolean {
+    return this.watch !== undefined;
+  }
+
+  replaceRaw(raw: RawSocket): void {
+    this.raw = raw;
+    this.readPending = true;
+    this.beginTls();
+  }
+
+  beginTls(): void {
+    this.watch = undefined;
+    this.secure = true;
+    this.handshaking = true;
+    this.queuedWrites = [];
+  }
+
+  send(bytes: Uint8Array): boolean {
+    if (this.queuedWrites === undefined) {
+      this.raw.write(bytes);
+      return true;
+    }
+    this.queuedBytes += bytes.byteLength;
+    this.queuedWrites.push(bytes);
+    return this.queuedBytes <= MAX_QUEUED_BYTES;
+  }
+
+  flushWritesAfterVerifiedHandshake(): void {
+    this.handshaking = false;
+    const queued = this.queuedWrites ?? [];
+    this.queuedWrites = undefined;
+    this.queuedBytes = 0;
+    queued.forEach((bytes) => {
+      this.raw.write(bytes);
+    });
+  }
+
+  holdForUpgrade(command: StartTlsCommand): void {
+    if (!this.readsHeld) {
+      this.raw.holdReads();
+    }
+    this.watch = new StartTlsWatch(command);
+    this.upgradeHold = true;
+  }
+
+  received(chunk: Uint8Array): ReceivedChunk {
+    if (this.awaitingVerifiedHandshake) {
+      return PRE_TLS_BYTES;
+    }
+    this.bytesReceived += chunk.byteLength;
+    this.handshaking = false;
+    this.readPending = !this.readsHeld;
+    if (this.watch === undefined) {
+      return { forward: chunk, invalid: false };
+    }
+    const { progress, replyBytes } = this.watch.feed(chunk);
+    if (progress === 'incomplete') {
+      this.readNextUnlessPaused();
+    }
+    if (progress === 'refused') {
+      this.refusedUpgrade();
+    }
+    if (progress === 'invalid') {
+      return PRE_TLS_BYTES;
+    }
+    return { forward: chunk.subarray(0, replyBytes), invalid: false };
+  }
+
+  private refusedUpgrade(): void {
+    this.watch = undefined;
+    this.releaseUpgradeHold();
+  }
+
+  pauseFlow(): void {
+    if (!this.readsHeld) {
+      this.raw.holdReads();
+    }
+    this.flowPaused = true;
+  }
+
+  resumeFlow(): void {
+    if (!this.flowPaused) {
+      return;
+    }
+    this.flowPaused = false;
+    if (this.upgradeHold) {
+      this.readNextUnlessPaused();
+      return;
+    }
+    this.raw.releaseReads();
+    this.readPending = true;
+  }
+
+  private get awaitingVerifiedHandshake(): boolean {
+    return this.queuedWrites !== undefined;
+  }
+
+  private get readsHeld(): boolean {
+    return this.upgradeHold || this.flowPaused;
+  }
+
+  private readNextUnlessPaused(): void {
+    if (this.flowPaused || this.readPending || this.watch?.state !== 'incomplete') {
+      return;
+    }
+    this.raw.readNext();
+    this.readPending = true;
+  }
+
+  releaseUpgradeHold(): void {
+    this.upgradeHold = false;
+    if (this.flowPaused) {
+      return;
+    }
+    this.raw.releaseReads();
+    this.readPending = true;
+  }
+}

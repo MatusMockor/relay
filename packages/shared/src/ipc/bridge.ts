@@ -29,4 +29,5 @@ export interface RelayBridge {
     handlers: IpcStreamHandlers<IpcStreamEvent<C>>,
     ...args: IpcStreamArgs<C>
   ): IpcUnsubscribe;
+  isRunning?(): boolean;
 }

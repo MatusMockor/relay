@@ -1,6 +1,5 @@
-import { streamHub } from '../events/hub-stream';
-import type { IpcInvokeHandlers } from '../ipc/invoke-router';
-import type { IpcStreamHandlers } from '../ipc/stream-router';
+import { streamHub } from '@relay/local-runtime';
+import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
 import type { UpdateService } from '../updates/update-service';
 
 const MAX_BUFFERED_STATUSES = 50;

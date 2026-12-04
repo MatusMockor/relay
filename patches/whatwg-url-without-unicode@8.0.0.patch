@@ -1,0 +1,74 @@
+diff --git a/lib/url-state-machine.js b/lib/url-state-machine.js
+index 2b87b0582017dc03950cc37dae942d20c0e4c756..e9ce99b1481f472a097434cb0cfbbfc05aa89fe8 100644
+--- a/lib/url-state-machine.js
++++ b/lib/url-state-machine.js
+@@ -452,13 +452,65 @@ function serializeHost(host) {
+   return host;
+ }
+ 
+-function domainToASCII(domain) {
+-  const result = domain;
++const relayIdeographicFullStops = /[\u3002\uFF0E\uFF61]/g;
++const relayUts46Ignored = [
++  [0x00ad, 0x00ad],
++  [0x034f, 0x034f],
++  [0x115f, 0x1160],
++  [0x17b4, 0x17b5],
++  [0x180b, 0x180f],
++  [0x200b, 0x200b],
++  [0x2060, 0x2064],
++  [0x206a, 0x206f],
++  [0x3164, 0x3164],
++  [0xfe00, 0xfe0f],
++  [0xfeff, 0xfeff],
++  [0xffa0, 0xffa0],
++  [0x1bca0, 0x1bca3],
++  [0x1d173, 0x1d17a],
++  [0xe0100, 0xe01ef]
++];
++
++function relayIsIgnored(character) {
++  const codePoint = character.codePointAt(0);
++  return relayUts46Ignored.some(range => codePoint >= range[0] && codePoint <= range[1]);
++}
++
++function relayIsAscii(label) {
++  return Array.from(label).every(character => character.codePointAt(0) <= 0x7f);
++}
+ 
+-  if (result === null) {
++function relayMapUts46(domain) {
++  return Array.from(domain.normalize("NFKC"))
++    .filter(character => !relayIsIgnored(character))
++    .map(character => character.toLowerCase())
++    .join("")
++    .replace(relayIdeographicFullStops, ".");
++}
++
++function relayLabelToASCII(label) {
++  if (!label.startsWith("xn--")) {
++    return punycode.toASCII(label);
++  }
++  if (!relayIsAscii(label)) {
++    throw new RangeError("Invalid A-label");
++  }
++  const decoded = punycode.decode(label.slice(4));
++  if (decoded === "" || relayMapUts46(decoded) !== decoded) {
++    throw new RangeError("Invalid A-label");
++  }
++  return label;
++}
++
++function domainToASCII(domain) {
++  try {
++    return relayMapUts46(domain)
++      .split(".")
++      .map(relayLabelToASCII)
++      .join(".");
++  } catch (error) {
+     return failure;
+   }
+-  return result;
+ }
+ 
+ function trimControlChars(url) {

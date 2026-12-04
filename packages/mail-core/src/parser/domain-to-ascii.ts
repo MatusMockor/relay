@@ -1,5 +1,7 @@
+import { createPunycodeDomainToAscii } from './punycode-domain-to-ascii';
 import { createUrlDomainToAscii } from './url-domain-to-ascii';
-import { whatwgDomainToAscii } from './whatwg-domain-to-ascii';
+
+export type DomainToAsciiKind = 'url' | 'punycode';
 
 const runtimeDomainToAscii = createUrlDomainToAscii(URL);
 
@@ -11,6 +13,7 @@ const runtimeUrlSupportsIdna = (): boolean => {
   }
 };
 
-export const domainToAscii: (domain: string) => string = runtimeUrlSupportsIdna()
-  ? runtimeDomainToAscii
-  : whatwgDomainToAscii;
+export const domainToAsciiKind: DomainToAsciiKind = runtimeUrlSupportsIdna() ? 'url' : 'punycode';
+
+export const domainToAscii: (domain: string) => string =
+  domainToAsciiKind === 'url' ? runtimeDomainToAscii : createPunycodeDomainToAscii(URL);

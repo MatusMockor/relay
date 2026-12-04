@@ -1,0 +1,12 @@
+appId: sk.relay.mobile.e2e
+name: Reštart zachová účet a poštu
+---
+- stopApp
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible: '.*Vitaj v Relay.*'
+    timeout: 30000
+- assertNotVisible: 'Pridať IMAP účet'
+- runFlow: ../subflows/assert-seeded-inbox.yaml

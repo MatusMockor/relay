@@ -1,7 +1,6 @@
-import type { EventHub } from '@relay/local-runtime';
+import { type EventHub, streamHub } from '@relay/local-runtime';
 import type { TrackpadScrollEvent } from '@relay/shared/ipc';
-import { streamHub } from '../events/hub-stream';
-import type { IpcStreamHandlers } from '../ipc/stream-router';
+import type { IpcStreamHandlers } from '@relay/local-runtime/ipc';
 
 const MAX_BUFFERED_PHASES = 8;
 

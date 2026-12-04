@@ -1,5 +1,4 @@
-import { EventHub } from '@relay/local-runtime';
-import { streamHub } from './hub-stream';
+import { EventHub, streamHub } from '@relay/local-runtime';
 
 export class LatestRequestFeed<Request> {
   private readonly hub = new EventHub<Request>();

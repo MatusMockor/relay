@@ -22,7 +22,7 @@ describe('draft attachments API', () => {
   let token: string;
   let account: MailAccount;
 
-  const upload = (draftId: string, body: Uint8Array, query = {}, auth = token) =>
+  const upload = (draftId: string, body: Uint8Array<ArrayBuffer>, query = {}, auth = token) =>
     fetch(
       buildUrl(app.baseUrl, api.draftAttachments.add, {
         params: { id: draftId },

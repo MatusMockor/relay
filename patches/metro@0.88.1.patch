@@ -1,0 +1,39 @@
+diff --git a/src/node-haste/DependencyGraph.js b/src/node-haste/DependencyGraph.js
+index 672a1b04437b1b1affc382df4a7a26b9fa4bd1aa..92e6c634b80905c07473c28dbfac24f50fcea532 100644
+--- a/src/node-haste/DependencyGraph.js
++++ b/src/node-haste/DependencyGraph.js
+@@ -28,6 +28,23 @@ function _interopRequireDefault(e) {
+ }
+ const { createActionStartEntry, createActionEndEntry, log } = _metroCore.Logger;
+ const NULL_PLATFORM = Symbol();
++const RELAY_GENERATED_WORKLET =
++  /[\\/]react-native-worklets[\\/]\.worklets[\\/][^\\/]+\.js$/;
++function relayGeneratedWorkletSha1(filePath) {
++  if (!RELAY_GENERATED_WORKLET.test(filePath)) {
++    return null;
++  }
++  try {
++    const content = require("node:fs").readFileSync(filePath);
++    const sha1 = require("node:crypto")
++      .createHash("sha1")
++      .update(content)
++      .digest("hex");
++    return { sha1, content };
++  } catch {
++    return null;
++  }
++}
+ function getOrCreateMap(map, field) {
+   let subMap = map.get(field);
+   if (!subMap) {
+@@ -167,6 +184,10 @@ class DependencyGraph extends _nodeEvents.default {
+   async getOrComputeSha1(mixedPath) {
+     const result = await this._fileSystem.getOrComputeSha1(mixedPath);
+     if (!result || !result.sha1) {
++      const generatedWorklet = relayGeneratedWorkletSha1(mixedPath);
++      if (generatedWorklet) {
++        return generatedWorklet;
++      }
+       throw new Error(`Failed to get the SHA-1 for: ${mixedPath}.
+       Potential causes:
+         1) The file is not watched. Ensure it is under the configured \`projectRoot\` or \`watchFolders\`.

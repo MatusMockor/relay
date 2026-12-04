@@ -1,19 +1,20 @@
 import { describeError } from '@relay/client';
+import {
+  type AccountFormValues,
+  EMPTY_ACCOUNT_FORM,
+  optionalText,
+  SERVER_FIELDS,
+  type ServerField,
+  validateAccountForm,
+  withGuessedServers,
+} from '@relay/client/accounts';
 import { queryKeys, useClient } from '@relay/client/react';
 import type { TestConnectionResponse } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { showToast } from '../../state/toast-store';
-import {
-  type AccountFormValues,
-  EMPTY_ACCOUNT_FORM,
-  SERVER_FIELDS,
-  type ServerField,
-  validateAccountForm,
-  withGuessedServers,
-} from './account-form';
-import { optionalText, useSuggestedSenderName } from './suggested-sender-name';
+import { useSuggestedSenderName } from './suggested-sender-name';
 
 const isServerField = (field: keyof AccountFormValues): field is ServerField =>
   (SERVER_FIELDS as readonly string[]).includes(field);

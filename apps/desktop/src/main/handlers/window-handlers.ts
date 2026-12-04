@@ -1,5 +1,5 @@
-import { streamHub } from '../events/hub-stream';
-import type { IpcStreamHandlers } from '../ipc/stream-router';
+import { streamHub } from '@relay/local-runtime';
+import type { IpcStreamHandlers } from '@relay/local-runtime/ipc';
 import type { FullScreenState } from '../window/full-screen-state';
 
 const MAX_BUFFERED_STATUSES = 10;

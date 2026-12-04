@@ -1,13 +1,13 @@
 # Relay - architecture
 
-AI-native mail client in the spirit of Superhuman. Desktop app for macOS and Linux, optional sync server, AI that runs either on the server or locally on the user's machine through the user's own Claude Code / Codex CLI subscription.
+AI-native mail client in the spirit of Superhuman. Desktop app for macOS and Linux, a React Native app for iPhone (local mode), optional sync server, AI that runs either on the server or locally on the user's machine through the user's own Claude Code / Codex CLI subscription.
 
 ## Product modes
 
-| Mode       | Who uses it     | Where data lives                                          | Mail sync                                     | AI                                        |
-| ---------- | --------------- | --------------------------------------------------------- | --------------------------------------------- | ----------------------------------------- |
-| **Local**  | no registration | SQLite on the device                                      | desktop main process talks IMAP/SMTP directly | local CLI only                            |
-| **Synced** | registered user | Postgres on the server, local SQLite cache on each device | server syncs 24/7 (IMAP IDLE)                 | server worker or local CLI (user setting) |
+| Mode       | Who uses it     | Where data lives                                          | Mail sync                                                               | AI                                        |
+| ---------- | --------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
+| **Local**  | no registration | SQLite on the device                                      | desktop main process or the mobile core worker talks IMAP/SMTP directly | local CLI only (desktop), none on mobile  |
+| **Synced** | registered user | Postgres on the server, local SQLite cache on each device | server syncs 24/7 (IMAP IDLE)                                           | server worker or local CLI (user setting) |
 
 - The user picks the mode on first launch: "Pokračovať bez účtu" (local) or "Pripojiť k serveru" (server URL + register/login).
 - The server URL is a per-device setting and can be changed in Settings → Server. Multiple saved servers are allowed.
@@ -25,6 +25,11 @@ apps/desktop (Electron)
 apps/mobile (React + Vite + Capacitor, iPhone)
   MailClient interface ── demo client from @relay/client/demo (in memory, no network)
 
+apps/mobile-native (Expo + React Native, iPhone, local mode only)
+  React UI ── MailClient ── LocalMailClient ── RelayBridge over a channel ──► mail core in a worklets worker runtime
+  worker: @relay/mobile-core host = @relay/local-runtime createLocalCore + @relay/store-sqlite (op-sqlite) + @relay/mail-core
+  sockets and platform services (Keychain, files, URLs) are answered by the React Native runtime over the same channel
+
 apps/server (NestJS, Docker Compose on the owner's Linux, optional Cloudflare Tunnel)
   auth/devices · mail accounts · sync scheduler (pg-boss) · REST API · WS gateway · AI worker
   = @relay/engine + Postgres repositories + @relay/mail-core + @relay/ai (server runner) + @relay/mcp-mail (HTTP)
@@ -36,6 +41,7 @@ apps/server (NestJS, Docker Compose on the owner's Linux, optional Cloudflare Tu
 apps/
   desktop/        Electron app: main, preload, renderer (React)
   mobile/         iPhone app: React + Vite in a Capacitor shell, demo data only
+  mobile-native/  iPhone app: Expo + React Native, local mode with the mail core in a worker runtime
   server/         NestJS API + workers
 packages/
   shared/         domain types, zod schemas, API contract, WS events (no runtime deps besides zod)
@@ -46,7 +52,9 @@ packages/
   ai/             AiRunner port + Claude Code / Codex CLI runners, CLI detection, prompts, output parsing
   mcp-mail/       MCP server exposing mail tools backed by engine ports (stdio + streamable HTTP)
   task-systems/   TaskSystemAdapter implementations for external task systems (Jira Cloud today)
-  local-runtime/  platform-neutral local mode pieces shared by desktop and mobile (background workers, device settings, secret store contracts, event hub, Google OAuth coordinator, `createLocalCore` that wires engine services, background work, sync trigger and history from platform ports); no Node or Electron imports
+  local-runtime/  platform-neutral local mode pieces shared by desktop and mobile (background workers, device settings, secret store contracts, event hub, Google OAuth coordinator, `createLocalCore` that wires engine services, background work, sync trigger and history from platform ports, the IPC routers `IpcInvokeRouter` / `IpcStreamRouter` and the `local.*` handlers); no Node or Electron imports
+  mobile-core/    the mobile core host and its app side: channel protocol (`ToCore` / `FromCore`), `startCoreHost` (worker side) and `connectCore` (React Native side) with `TransportRelayBridge` and platform calls
+  react-native-node/ Node built-in shims for Hermes (Buffer, process, crypto, url, util, timers, text codecs), worker globals, the Metro alias map and the socket host that carries `net` / `tls` over the core channel
   ui/             design tokens and React components (ported from the approved prototype)
   config/         shared tsconfig / eslint / prettier / vitest presets
 ```
@@ -60,6 +68,8 @@ shared  ◄── engine ◄── store-sqlite
    │           ▲  ◄── mcp-mail
    │           ▲  ◄── task-systems (implements engine TaskSystemAdapter)
    │           ▲  ◄── local-runtime (boundary `portable`: no `node:`, Electron, better-sqlite3 or Node-only packages)
+   │           ▲  ◄── mobile-core (boundary `portable`, also no `react-native` or Expo; uses local-runtime, store-sqlite, react-native-node/sockets)
+   ├── react-native-node (boundary `package`: references built-in names only as Metro alias keys, never imports them in `src`)
    ├── client (React and TanStack Query are peer dependencies)
    ├── ui
    └── apps/* may depend on any package; packages never depend on apps, and apps never import each other
@@ -67,14 +77,16 @@ shared  ◄── engine ◄── store-sqlite
 
 `engine` depends only on `shared`. Everything with I/O lives outside `engine` and is injected.
 
-`@relay/client` is the platform-independent client code. It has four entries, and apps never import its files directly:
+`@relay/client` is the platform-independent client code. It has six entries, and apps never import its files directly:
 
 - `@relay/client`: client contracts (`MailClient` and the calendar and task system clients), errors, events, thread projection, date and text helpers, and the mail rules in `packages/client/src/rules` (recipients, message checks, reply drafts, the send queue, reminder presets, task completion, priorities and order, inbox tabs, accounts, name colors, the Jira actor). It never imports React or the other entries.
 - `@relay/client/demo`: the demo client with its seed data.
+- `@relay/client/accounts`: the IMAP account form rules shared by desktop and mobile (form values, server guesses from provider presets, validation, connection security, connection problem classification with Slovak messages).
+- `@relay/client/local`: `LocalMailClient` and the local calendar, Google Calendar and task system clients over any `RelayBridge` (Electron preload on desktop, the core channel on mobile).
 - `@relay/client/react`: `ClientProvider`, `useClient`, the query cache and the shared TanStack Query hooks.
 - `@relay/client/mail-html`: safe HTML mail (CSP, blocked remote images, script removal, `MAIL_FRAME_SANDBOX`), the mail look and the iframe width and height helpers. It needs the DOM and React. The look sorts every mail into one of three kinds: `adaptive` (it declares dark support, so it follows the app scheme with its own dark rules; in a dark theme it gets the full plain rewrite except for rules inside `prefers-color-scheme: dark` media blocks, and it falls back to `designed` when a color stays unsafe), `plain` (no own backgrounds and only neutral or readable text colors, so it gets the app palette and its neutral colors are removed) and `designed` (everything else, shown on the light mail paper). Inline SVG, CSS the scanner cannot parse reliably, and any error while classifying or rewriting also fall back to `designed`. Inline `color-scheme` declarations are removed from every mail so the sender cannot override the frame scheme. Each app passes `useMailPalette` the names of its own theme properties, and the frame sets `data-kind` and `data-scheme` so the iframe `color-scheme` matches the document.
 
-`LocalMailClient`, `RemoteMailClient`, `Platform` and `SessionController` stay in `apps/desktop`.
+`LocalMailClient` lives in `@relay/client/local`. `RemoteMailClient`, `Platform` and `SessionController` stay in `apps/desktop`.
 
 ## Hexagonal core (`@relay/engine`)
 
@@ -307,7 +319,7 @@ External task systems are read-only views of the user's own open tickets next to
 
 - Electron + electron-vite + React 19 + TanStack Query + Zustand. Same look on macOS and Linux.
 - `renderer` only knows the `MailClient` interface (`packages/client/src/data/MailClient.ts`, exported by `@relay/client`). `RemoteMailClient` uses HTTP + WS, and `LocalMailClient` uses typed IPC to the main process.
-- IPC contract lives in `shared/src/ipc`: a channel map of zod schemas (`app.*`, `settings.device.*`, `secure.*`, `ai.*`, `local.*`). The preload exposes `window.relay: RelayBridge` with `invoke(channel, input)` (one Electron channel `relay:invoke`, returns `IpcResult`) and `subscribe(channel, handlers, input)` for streams (`ai.run`, `local.events`). Main validates input and output of every call (`IpcInvokeRouter`, `IpcStreamRouter`).
+- IPC contract lives in `shared/src/ipc`: a channel map of zod schemas (`app.*`, `settings.device.*`, `secure.*`, `ai.*`, `local.*`). The preload exposes `window.relay: RelayBridge` with `invoke(channel, input)` (one Electron channel `relay:invoke`, returns `IpcResult`) and `subscribe(channel, handlers, input)` for streams (`ai.run`, `local.events`). Main validates input and output of every call (`IpcInvokeRouter`, `IpcStreamRouter` and the `local.*` handlers live in `@relay/local-runtime`, so the mobile core serves the same channels).
 - Context menus: right-clicking a thread row or a sidebar folder sends the menu items over IPC `app.contextMenu.show`; the main process opens a native `Menu` at the cursor and answers the chosen id or `null`. Without `window.relay` the same request renders as a `Popover` at the click point. "Označiť všetko ako prečítané" calls `FolderReadService.markAllRead` (`POST /threads/mark-read`, IPC `local.threads.markFolderRead`) with the folder scope (any view except `drafts` and `scheduled`): it pages through the folder and marks the unread threads read in chunks of `folderReadPageSize`, each chunk with one unit of work, one `\Seen` mirror and its events, adjusts the mailbox `unreadCount` and returns `{ count }`. Sync keeps a local flag while a provider op for it is still pending.
 - Navigation history (`renderer/src/features/history`): a `HistoryRecorder` observes the UI store and keeps browser-like back and forward stacks (at most 50 entries) of locations: account scope, folder, open thread, open search (not the query) and the Settings section with its sub-view (`adding` for Účty, list / templates / rule detail for Automatizácie). Mouse buttons 3 and 4 (window and HTML mail iframes), `app-command` `browser-backward` / `browser-forward` (menu commands `navigate-back` / `navigate-forward`, a pointer and command pair of one press counts once) and Cmd/Ctrl+[ / ] step through it after blurring the focused field (so blur commits run) and running the back guards. Automatic corrections (an unknown account scope falling back to all accounts, the restored stored scope, a draft rule getting its id, a missing open thread falling back to the list) replace history entries quietly instead of recording a navigation. History is one timeline of entries (back, current, forward), and an entry can carry a tag. A thread opened from a notification is recorded as two entries, the list of its placement and the open thread. For a thread not loaded yet both entries are tagged, and when its summary arrives the tagged entries are rewritten to the real placement wherever they are in the timeline; an entry that becomes equal to its predecessor is merged, and the live UI changes only when the current entry was rewritten. Settings never block it; any other overlay or an extra layer above Settings does. Escape keeps its close/up behaviour and is not history.
 - Search palette (`renderer/src/features/search`, overlay kind `search`): Cmd/Ctrl+F (also from HTML mail iframes), `/`, a click on the top bar Hľadať field and the Cmd+K command "Hľadať v pošte" open it. Chips map to `ThreadListQuery`: Všetko = `everywhere` (default), Tento priečinok = the current folder's list parameters, Od / Predmet = `searchField`, Má prílohu = `hasAttachment`, Neprečítané = `unread`. Local results are a `ThreadListQuery` with `limit` 8 on every keystroke (`keepPreviousData`, `networkMode: 'always'` outside remote mode so it also runs offline). The server search (`MailClient.searchServer(ServerSearchRequest)` -> `ServerSearchResponse {requestId, status: ok|partial|offline|skipped|unsupported, hits: [{thread, messageId, date}]}`, zod schemas in `shared/src/api/endpoints/search.ts`) runs 300 ms after the last keystroke, only for a non-empty query with Všetko, never while `navigator.onLine` is false (the offline note shows instead), and drops answers whose request id or query is no longer current. `unsupported` hides the server section and is remembered per client (no further calls), `skipped` hides it for that query, `offline` shows the offline note, `ok` / `partial` append hits with a `server` badge (partial adds a note). `search-session.ts` keeps the merged list stable: the local section never reorders for the same query and filters, server hits are appended once (dedup by thread id) and stay in the server section, and the selection follows the item key. Enter opens the thread (server hits are local threads), Cmd/Ctrl+Enter closes the palette and shows every local result in the main list with the same filters (`ui.query` + `ui.searchFilters`, cleared with the search). The last 8 searches (deduplicated ignoring case and diacritics) live in `localStorage` `relay.search.recent`. `LocalMailClient` calls the IMAP server search (IPC `local.search.server`) and `RemoteMailClient` answers `unsupported`. `DemoMailClient` answers after 900 ms from older seeded threads (`seed/threads-archive.ts`), stores the hits like an on-the-fly ingest, and can simulate offline (`serverSearch.offline`); demo list queries apply the same filters.
@@ -386,6 +398,21 @@ xcrun simctl shutdown "$SIMULATOR_ID"
 `-packageAuthorizationProvider netrc` keeps Swift Package Manager from reading a saved github.com login from the macOS keychain. The Capacitor packages are public and need no login.
 
 `CODE_SIGNING_ALLOWED=NO` leaves the app resources unsealed, so iOS shows a black launch screen instead of the `#0b0d12` storyboard. A signed build shows the storyboard.
+
+## Mobile native (`apps/mobile-native`)
+
+The React Native successor of `apps/mobile`: a standalone local mode mail client for iPhone (Expo SDK 58, React Native 0.88, Hermes, new architecture). There is no Relay server: the phone talks IMAP and SMTP itself and keeps mail in SQLite. iOS only for now; the Android gaps are written down in `docs/superpowers/specs/2026-12-03-mobile-react-native-design.md`.
+
+- Runtimes: the mail core runs in a `react-native-worklets` worker runtime (`relay-core`) so sync and parsing never block the UI thread. `src/core/worker-entry.ts` has two worklets: `installWorkerEnvironment` installs the worker globals from `@relay/react-native-node` (Buffer, process, TextEncoder/Decoder, a URL with a working hostname setter, timers, `crypto.getRandomValues` backed by the native CSPRNG), then `workerMain` boots the core. Nothing throws out of a worklet: every failure becomes `boot.failed` or a `log` message, because an uncaught worker exception aborts a Release app. `EXPO_PUBLIC_RELAY_CORE_RUNTIME=in-process` runs the same core on the React Native runtime over an in-process channel (for comparison and debugging).
+- Native glue (`modules/relay-worker-glue`, a local Expo module, ObjC++): installs `__relayNativeLog` (`os_log`), `__relayGetRandomValues` (`SecRandomCopyBytes`, bounds checked) and op-sqlite on the worker runtime, so the worker opens its own SQLite handle. The worker import graph never reaches op-sqlite's JS index, `react-native`, `react-native-tcp-socket` or Expo (checked by `worker-import-graph.test.ts`).
+- Channel (`@relay/mobile-core`): every message is zod validated on both sides. React Native to core (`ToCore`): `invoke` and `stream.start` / `stream.cancel` carrying the desktop IPC envelopes, `platform.result`, `power` (suspend / resume from `AppState`), `socket`, `shutdown`. Core to React Native (`FromCore`): `ready`, `boot.failed`, `invoke.result`, `stream.message`, `platform.call` (Keychain secrets, JSON documents, opening URLs; 15 s deadline), `log`, `socket`, `closed`. `startCoreHost` composes `createLocalCore` with the SQLite store over the op-sqlite handle (`@relay/store-sqlite/op-sqlite`, the driver port from `@relay/store-sqlite/expo`) (explicit transaction scope, no AsyncLocalStorage) and serves the `local.*` channels with the shared routers and handlers. `connectCore` gives the app a `TransportRelayBridge`, and the screens use the normal `LocalMailClient` from `@relay/client/local`. After shutdown the bridge answers `Jadro aplikácie nebeží.`.
+- Sockets (`@relay/react-native-node/sockets`): imapflow, nodemailer and mail-core keep using `net` / `tls`. On the worker those names resolve (Metro aliases) to relay sockets that send socket commands over the channel; the React Native side runs a `SocketHost` on `react-native-tcp-socket` and answers with socket events. STARTTLS is handled in the socket host: it upgrades the native socket in place, never queues a second native read while one is pending and never forwards data before the upgrade is validated. iOS verifies the certificate against the connect host (`servername` must equal it, otherwise the connection fails closed); native error strings are mapped to Node error codes (`socket-errors.ts`) so the shared connection classifier shows Slovak messages.
+- Hermes fixes go through `pnpm patch` (`patches/`): imapflow and mailparser parse IMAP INTERNALDATE and RFC 2822 dates that Hermes `Date` rejects, `whatwg-url-without-unicode` gets the IDNA path mail-core needs, and Metro hashes the worklets bundle files. The boot log line `relay-core boot {"runtime","hermes","idna","nfkc"}` records which IDNA implementation mail-core chose and whether `String.prototype.normalize('NFKC')` works.
+- Platform services (`src/platform`): `KeychainSecretStore` (expo-secure-store, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), `FileJsonDocuments` (expo-file-system), `AppStatePower`, `LinkingUrlOpener`, `TcpRawSocketFactory`. `src/session/compose-mobile-client.ts` is the composition root, and `BootGate` shows `Aplikáciu sa nepodarilo spustiť` with `Skúsiť znova` when the core does not report ready within 20 s.
+- Screens: `Welcome` (one `Pridať IMAP účet` button), `AddAccount` (form rules from `@relay/client/accounts`: server guesses, TLS / STARTTLS per protocol, `testConnection` before `createAccount`, Slovak connection problems) and a minimal `Inbox` (`useThreadList` for the unified inbox, `useRealtimeSync`, pull to refresh calls `syncNow`, states `Načítavam poštu...`, `Žiadne správy`, `Poštu sa nepodarilo načítať` with `Skúsiť znova`). PR 2b adds the full thread rows, pickers, paging, the status banner and the thread screen.
+- App variants (`app-variant.ts`, `app.config.ts`): `production` (`Relay`, `sk.relay.mobile`) and `e2e` (`Relay E2E`, `sk.relay.mobile.e2e`, chosen with `RELAY_APP_VARIANT=e2e`). Only the e2e variant carries `extra.e2eTrust`: the GreenMail and STARTTLS test certificates pinned per port (3993, 3465, 3587) and honoured only for loopback hosts. The production configuration never contains them, so a production build rejects the GreenMail certificate exactly as it would reject any untrusted server; test trust in a shipped build would let anyone with the published test key impersonate a mail server on the device's loopback.
+- Tests: Jest (jest-expo) with React Native Testing Library, the real demo client for pure screen tests and the real core in process (`runInProcessCore`, `node:sqlite` shaped as op-sqlite) against GreenMail for account tests. Simulator E2E: Maestro flows in `e2e/` (`pnpm --filter @relay/mobile-native e2e`, see `apps/mobile-native/e2e/README.md`) run against GreenMail in both core transports; `e2e/production-flows` checks that the production variant refuses the test certificate.
+- Known limitation: reloading the JS bundle of a Release build in worker mode (`reloadAppAsync`, a future OTA update) sometimes crashes in `react-native-worklets` 0.13.1, when the Hermes finalizer thread frees a worklet reference whose runtime is gone (`RetainingSerializableStore` cleanup, 2 of 19 reloads on the simulator). Debug reloads and Release reloads in process do not crash. The app never reloads itself today; fix this before shipping OTA updates.
 
 ## AI (`@relay/ai`)
 

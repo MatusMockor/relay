@@ -1,0 +1,71 @@
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: 'Pridať IMAP účet'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            visible: 'Pridať IMAP účet'
+          commands:
+            - tapOn: 'Pridať IMAP účet'
+      - extendedWaitUntil:
+          visible:
+            id: field-email
+          timeout: 5000
+- runFlow:
+    when:
+      notVisible:
+        id: field-imapHost
+    commands:
+      - scrollUntilVisible:
+          element: 'Nastavenia servera'
+          centerElement: true
+      - tapOn: 'Nastavenia servera'
+- scrollUntilVisible:
+    element:
+      id: field-imapHost
+    centerElement: true
+- tapOn:
+    id: field-imapHost
+- eraseText: 60
+- inputText: localhost
+- pressKey: Enter
+- eraseText: 10
+- inputText: ${IMAP_PORT}
+- pressKey: Enter
+- eraseText: 60
+- inputText: localhost
+- pressKey: Enter
+- eraseText: 10
+- inputText: ${SMTP_PORT}
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    file: choose-option.yaml
+    env:
+      OPTION: security-imap-${IMAP_SECURITY}
+- runFlow:
+    file: choose-option.yaml
+    env:
+      OPTION: security-smtp-${SMTP_SECURITY}
+- scrollUntilVisible:
+    element:
+      id: field-email
+    direction: UP
+- tapOn:
+    id: field-email
+- inputText: ${EMAIL}
+- tapOn:
+    id: field-password
+- inputText: ${PASSWORD}
+- assertVisible:
+    id: field-password
+    text: '•+'
+- pressKey: Enter
+- pressKey: Enter
