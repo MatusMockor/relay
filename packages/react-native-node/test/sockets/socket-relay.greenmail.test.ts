@@ -63,9 +63,15 @@ describe('socket relay against real servers', () => {
   };
 
   afterEach(async () => {
+    const failures: unknown[] = [];
     for (const cleanup of cleanups.splice(0).reverse()) {
-      await cleanup();
+      await Promise.resolve()
+        .then(cleanup)
+        .catch((error: unknown) => {
+          failures.push(error);
+        });
     }
+    expect(failures).toEqual([]);
   });
 
   it('talks IMAPS through the relay', async () => {

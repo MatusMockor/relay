@@ -96,8 +96,12 @@ export const startStartTlsServer = async ({
     socket.write(`${GREETINGS[protocol]}\r\n`);
     serve(socket, DIALECTS[protocol], commands, acceptsCredentials);
   });
-  await new Promise<void>((resolve) => {
-    server.listen(port, '127.0.0.1', resolve);
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
   });
   const address = server.address();
   return {

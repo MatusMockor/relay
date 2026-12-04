@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { build, type BuildOptions, type Plugin } from 'esbuild';
 import { nodeAliases } from '../../src/metro/node-aliases.cjs';
 
@@ -18,7 +19,7 @@ const metroAliasPlugin = (aliases: Record<string, string>): Plugin => ({
   },
 });
 
-const PACKAGE_ROOT = new URL('../..', import.meta.url).pathname;
+const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const sharedOptions: BuildOptions = {
   bundle: true,
