@@ -10,6 +10,7 @@ export interface NodeSocketError {
 
 const SELF_SIGNED = 'DEPTH_ZERO_SELF_SIGNED_CERT';
 const UNVERIFIED = 'UNABLE_TO_VERIFY_LEAF_SIGNATURE';
+const EXPIRED = 'CERT_HAS_EXPIRED';
 
 const NODE_CODES: ReadonlySet<string> = new Set([
   'ECONNREFUSED',
@@ -24,13 +25,17 @@ const NODE_CODES: ReadonlySet<string> = new Set([
   'SELF_SIGNED_CERT_IN_CHAIN',
   UNVERIFIED,
   'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-  'CERT_HAS_EXPIRED',
+  EXPIRED,
   'ERR_TLS_CERT_ALTNAME_INVALID',
 ]);
 
 const PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/self[- ]signed|kCFStreamErrorDomainSSL error -981[23]\b/i, SELF_SIGNED],
-  [/certificate|not trusted|kCFStreamErrorDomainSSL error -98(?:07|08|14|25|43)\b/i, UNVERIFIED],
+  [
+    /certificate (?:has )?expired|expired certificate|kCFStreamErrorDomainSSL error -9814\b/i,
+    EXPIRED,
+  ],
+  [/certificate|not trusted|kCFStreamErrorDomainSSL error -98(?:07|08|25|43)\b/i, UNVERIFIED],
   [/connection refused/i, 'ECONNREFUSED'],
   [/nodename nor servname|unknown host|no address associated|host not found/i, 'ENOTFOUND'],
   [/timed out/i, 'ETIMEDOUT'],
@@ -50,6 +55,7 @@ const MESSAGES: Readonly<Record<string, (target: SocketTarget) => string>> = {
   ENETUNREACH: ({ host, port }) => `connect ENETUNREACH ${host}:${port}`,
   [SELF_SIGNED]: () => 'self-signed certificate',
   [UNVERIFIED]: () => 'unable to verify the first certificate',
+  [EXPIRED]: () => 'certificate has expired',
 };
 
 const field = (value: unknown, key: string): unknown =>

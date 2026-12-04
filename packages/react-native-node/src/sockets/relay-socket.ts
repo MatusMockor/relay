@@ -5,7 +5,7 @@ import { Buffer } from '../shims/buffer';
 import { IdleTimer } from './idle-timer';
 import { nodeSocketError } from './socket-errors';
 import { installedSocketLink, type SocketLink } from './socket-link';
-import type { SocketToWorker } from './socket-protocol';
+import { describeIssues, SocketToHostSchema, type SocketToWorker } from './socket-protocol';
 
 export interface RelayConnectOptions {
   readonly host: string;
@@ -48,22 +48,26 @@ export class RelaySocket extends Duplex {
         `Port should be > 0 and < 65536. Received ${String(options.port)}.`,
       );
     }
-    this.connecting = true;
-    this.remoteAddress = options.host;
-    this.remotePort = options.port;
-    const id = link.open((message) => {
-      this.handle(message);
-    });
-    this.channel = { link, id };
     const { host, port, servername } = options;
-    link.post({
+    const request = SocketToHostSchema.safeParse({
       type: 'connect',
-      id,
+      id: 0,
       host,
       port,
       tls,
       ...(servername === undefined ? {} : { servername }),
     });
+    if (!request.success) {
+      return this.failSoon('ERR_INVALID_ARG_VALUE', describeIssues(request.error));
+    }
+    this.connecting = true;
+    this.remoteAddress = host;
+    this.remotePort = port;
+    const id = link.open((message) => {
+      this.handle(message);
+    });
+    this.channel = { link, id };
+    link.post({ ...request.data, id });
     return this;
   }
 
@@ -88,7 +92,9 @@ export class RelaySocket extends Duplex {
   }
 
   setTimeout(ms: number, listener?: () => void): this {
-    this.idle.set(ms);
+    if (!this.destroyed) {
+      this.idle.set(ms);
+    }
     if (listener !== undefined) {
       this.toggleListener('timeout', listener, ms > 0);
     }
@@ -155,6 +161,7 @@ export class RelaySocket extends Duplex {
   }
 
   override _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
+    this.connecting = false;
     this.idle.stop();
     this.releaseChannel();
     this.upgradedTo?.destroy(error ?? undefined);

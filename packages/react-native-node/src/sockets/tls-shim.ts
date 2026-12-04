@@ -2,6 +2,8 @@ import { connectArguments, isIP, relayConnectOptions, Socket } from './net-shim'
 import { RelaySocket } from './relay-socket';
 
 const CIPHER = { name: 'TLS', standardName: 'TLS', version: 'TLSv1.2' };
+const UNSUPPORTED_IDENTITY_CHECK =
+  'A custom checkServerIdentity cannot be honoured; the native TLS stack verifies the host';
 
 export class TLSSocket extends RelaySocket {
   override encrypted = true;
@@ -22,6 +24,9 @@ export class TLSSocket extends RelaySocket {
   connectTls(options: object, listener: (() => void) | undefined): this {
     if (listener !== undefined) {
       this.once('secureConnect', listener);
+    }
+    if (typeof Reflect.get(options, 'checkServerIdentity') === 'function') {
+      return this.failSoon('ERR_TLS_CERT_ALTNAME_INVALID', UNSUPPORTED_IDENTITY_CHECK);
     }
     const socket: unknown = Reflect.get(options, 'socket');
     if (socket === undefined || socket === null) {

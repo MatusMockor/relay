@@ -1,3 +1,4 @@
+import { isIPv4Literal, isIPv6Literal } from './ipv6';
 import { type RelayConnectOptions, RelaySocket } from './relay-socket';
 
 export interface ConnectArguments {
@@ -5,15 +6,13 @@ export interface ConnectArguments {
   readonly listener: (() => void) | undefined;
 }
 
-const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
-const IPV6 = /^(?=.*:)[0-9a-f:]+(?::(?:\d{1,3}\.){3}\d{1,3})?(?:%[\w.-]+)?$/i;
-
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
-export const isIPv4 = (input: unknown): boolean => typeof input === 'string' && IPV4.test(input);
+export const isIPv4 = (input: unknown): boolean =>
+  typeof input === 'string' && isIPv4Literal(input);
 
 export const isIPv6 = (input: unknown): boolean =>
-  typeof input === 'string' && IPV6.test(input) && (input.match(/::/g) ?? []).length <= 1;
+  typeof input === 'string' && isIPv6Literal(input);
 
 export const isIP = (input: unknown): number => {
   if (isIPv4(input)) {
@@ -28,9 +27,9 @@ export const connectArguments = (args: readonly unknown[]): ConnectArguments => 
   if (isObject(first)) {
     return { options: first, listener };
   }
-  const extra = [third, second].find(isObject) ?? {};
-  const host = typeof second === 'string' ? second : undefined;
-  return { options: { ...extra, port: first, host }, listener };
+  const extra = [second, third].find(isObject) ?? {};
+  const host = typeof second === 'string' ? { host: second } : {};
+  return { options: { port: first, ...host, ...extra }, listener };
 };
 
 const textOption = (options: object, key: string): string | undefined => {
