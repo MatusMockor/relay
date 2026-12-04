@@ -4,7 +4,6 @@ export class NativeReadGate {
   private nativePaused = false;
   private readOutstanding = true;
   private flowWanted = true;
-  private afterDrain: (() => void)[] = [];
 
   constructor(
     private readonly native: TcpNativeReadControl,
@@ -35,31 +34,16 @@ export class NativeReadGate {
     this.resumeWhenDrained();
   }
 
-  whenDrained(action: () => void): void {
-    if (this.drained) {
-      action();
-      return;
-    }
-    this.afterDrain.push(action);
+  get drained(): boolean {
+    return this.nativePaused && !this.readOutstanding;
   }
 
   readCompleted(nextReadQueued: unknown): void {
     this.readOutstanding =
       typeof nextReadQueued === 'boolean' ? nextReadQueued : !this.nativePaused;
-    if (this.drained) {
-      const actions = this.afterDrain;
-      this.afterDrain = [];
-      actions.forEach((action) => {
-        action();
-      });
-    }
     if (this.flowWanted) {
       this.resumeWhenDrained();
     }
-  }
-
-  private get drained(): boolean {
-    return this.nativePaused && !this.readOutstanding;
   }
 
   private resumeWhenDrained(): void {

@@ -20,7 +20,7 @@ describe('SocketHost STARTTLS failures', () => {
 
     raw.push('* CAPABILITY IMAP4rev1\r\nA1 OK Begin TLS\r\n* injected\r\n');
 
-    expect(textOf(posted)).toBe('* CAPABILITY IMAP4rev1\r\nA1 OK Begin TLS\r\n');
+    expect(textOf(posted)).toBe('');
     expect(posted.slice(-2)).toEqual([
       expect.objectContaining({ type: 'error', code: 'EPROTO' }),
       { type: 'closed', id: 1 },
@@ -156,5 +156,38 @@ describe('SocketHost STARTTLS failures', () => {
     expect(raw.methods()).toContain('releaseReads');
     expect(writes()).toEqual(['STARTTLS\r\n', 'QUIT\r\n']);
     expect(raw.methods()).not.toContain('startTls');
+  });
+
+  it('fails on bytes injected after an accepted SMTP reply in the same chunk', () => {
+    const { raw, posted, write, send } = startTlsHost({ port: 3025 });
+    write('STARTTLS\r\n');
+
+    raw.push('220 ready\r\n250 AUTH PLAIN\r\n');
+    send('upgrade');
+
+    expect(textOf(posted)).toBe('');
+    expect(raw.methods()).not.toContain('startTls');
+    expect(posted.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'error', code: 'EPROTO' }),
+      { type: 'closed', id: 1 },
+    ]);
+  });
+
+  it('fails on bytes injected after the upgrade started and before the handshake verified', () => {
+    const { raw, posted, write, send, types } = startTlsHost({ port: 3025 });
+    write('STARTTLS\r\n');
+    raw.push('220 ready\r\n');
+    send('upgrade');
+
+    raw.push('250 AUTH PLAIN\r\n');
+    raw.secureNow();
+
+    expect(textOf(posted)).toBe('220 ready\r\n');
+    expect(types()).not.toContain('secured');
+    expect(posted.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'error', code: 'EPROTO' }),
+      { type: 'closed', id: 1 },
+    ]);
+    expect(raw.methods()).toContain('destroy');
   });
 });

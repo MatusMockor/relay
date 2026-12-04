@@ -23,6 +23,18 @@ type TcpTlsConnectOptions = { readonly host: string; readonly port: number } & I
 
 const SocketIdSchema = z.object({ _id: z.number().int() });
 
+const PLAINTEXT_READ_OUTSTANDING =
+  'STARTTLS refused: a plaintext read is still outstanding, so only injected bytes could follow';
+
+class PlaintextReadOutstandingError extends Error {
+  readonly code = 'EPROTO';
+
+  constructor() {
+    super(PLAINTEXT_READ_OUTSTANDING);
+    this.name = 'PlaintextReadOutstandingError';
+  }
+}
+
 class TcpRawSocket implements RawSocket {
   private readonly reads: NativeReadGate;
   private onPeerCertificateVerified: OnPeerCertificateVerified | undefined;
@@ -60,11 +72,11 @@ class TcpRawSocket implements RawSocket {
 
   startTls(options: RawTlsOptions, onPeerCertificateVerified: OnPeerCertificateVerified): void {
     iosTlsVerifiedPeer(this.connectHost, options.servername);
-    const pin = iosExactLeafPinOf(options.pinnedCertificatePem);
+    if (!this.reads.drained) {
+      throw new PlaintextReadOutstandingError();
+    }
     this.onPeerCertificateVerified = onPeerCertificateVerified;
-    this.reads.whenDrained(() => {
-      this.native.startTLS(this.id, pin);
-    });
+    this.native.startTLS(this.id, iosExactLeafPinOf(options.pinnedCertificatePem));
   }
 
   end(): void {

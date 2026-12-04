@@ -101,11 +101,13 @@ describe('SocketHost STARTTLS upgrade', () => {
     write('A1 STARTTLS\r\n');
     raw.push('A1 OK Begin TLS\r\n');
     send('upgrade');
+    raw.secureNow();
     raw.push('* BYE\r\n');
 
     raw.close();
 
     expect(posted.filter((message) => message.type === 'error')).toEqual([]);
+    expect(textOf(posted)).toBe('A1 OK Begin TLS\r\n* BYE\r\n');
   });
 
   it('does not release a socket held for the upgrade on backpressure', () => {

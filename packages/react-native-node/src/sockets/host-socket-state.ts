@@ -8,6 +8,7 @@ export interface ReceivedChunk {
 }
 
 const MAX_QUEUED_BYTES = 262_144;
+const PRE_TLS_BYTES: ReceivedChunk = { forward: new Uint8Array(0), invalid: true };
 
 export class HostSocketState {
   bytesReceived = 0;
@@ -80,6 +81,9 @@ export class HostSocketState {
   }
 
   received(chunk: Uint8Array): ReceivedChunk {
+    if (this.awaitingVerifiedHandshake) {
+      return PRE_TLS_BYTES;
+    }
     this.bytesReceived += chunk.byteLength;
     this.handshaking = false;
     this.readPending = !this.readsHeld;
@@ -93,7 +97,10 @@ export class HostSocketState {
     if (progress === 'refused') {
       this.refusedUpgrade();
     }
-    return { forward: chunk.subarray(0, replyBytes), invalid: progress === 'invalid' };
+    if (progress === 'invalid') {
+      return PRE_TLS_BYTES;
+    }
+    return { forward: chunk.subarray(0, replyBytes), invalid: false };
   }
 
   private refusedUpgrade(): void {
@@ -119,6 +126,10 @@ export class HostSocketState {
     }
     this.raw.releaseReads();
     this.readPending = true;
+  }
+
+  private get awaitingVerifiedHandshake(): boolean {
+    return this.queuedWrites !== undefined;
   }
 
   private get readsHeld(): boolean {

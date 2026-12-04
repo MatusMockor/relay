@@ -42,6 +42,15 @@ const fakeJsSocket = (): FakeJsSocket => {
   };
 };
 
+const errorFrom = (action: () => void): unknown => {
+  try {
+    action();
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+};
+
 const PEM = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
 
 describe('TcpRawSocketFactory', () => {
@@ -154,23 +163,21 @@ describe('TcpRawSocketFactory', () => {
     expect(native.resume.mock.calls).toEqual([[7]]);
   });
 
-  it('starts TLS only after the outstanding native read drained', () => {
+  it('refuses to start TLS while a plaintext read is still outstanding', () => {
     const raw = connectPlain();
     raw.holdReads();
     js.emit('data', new Uint8Array([1]), true);
 
-    raw.startTls({ servername: 'imap.example.com' }, () => undefined);
-    raw.releaseReads();
+    const failure = errorFrom(() => {
+      raw.startTls({ servername: 'imap.example.com' }, () => undefined);
+    });
 
-    expect(native.startTLS).not.toHaveBeenCalled();
-    expect(native.resume).not.toHaveBeenCalled();
+    expect(String(failure)).toMatch(/plaintext read is still outstanding/);
+    expect(toNodeSocketError(failure, { host: 'imap.example.com', port: 143 }).code).toBe('EPROTO');
 
     js.emit('data', new Uint8Array([2]), false);
 
-    expect(native.startTLS).toHaveBeenCalledWith(7, {});
-    expect(native.startTLS.mock.invocationCallOrder[0]).toBeLessThan(
-      native.resume.mock.invocationCallOrder[0] ?? 0,
-    );
+    expect(native.startTLS).not.toHaveBeenCalled();
   });
 
   it('destroys the native socket when its handle is malformed', () => {

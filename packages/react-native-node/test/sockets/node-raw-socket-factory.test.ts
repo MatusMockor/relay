@@ -51,4 +51,33 @@ describe('nodeRawSocketFactory', () => {
 
     expect(chunks.join('')).toBe('first\r\nsecond\r\n');
   });
+
+  it('never forwards plaintext injected after the TLS upgrade started', async () => {
+    const port = await listen((socket) => {
+      socket.write('220 ready\r\n');
+      socket.once('data', () => {
+        socket.end('250 injected\r\n');
+      });
+    });
+    const chunks: string[] = [];
+    const errors: unknown[] = [];
+    let verified = false;
+    await new Promise<void>((resolve) => {
+      const raw = nodeRawSocketFactory.connect({ host: '127.0.0.1', port }, () => undefined);
+      raw.on('data', (value) => {
+        chunks.push(Buffer.isBuffer(value) ? value.toString('latin1') : '');
+        raw.startTls({ servername: '127.0.0.1' }, () => {
+          verified = true;
+        });
+      });
+      raw.on('error', (error) => errors.push(error));
+      raw.on('close', () => {
+        resolve();
+      });
+    });
+
+    expect(chunks).toEqual(['220 ready\r\n']);
+    expect(verified).toBe(false);
+    expect(errors).toHaveLength(1);
+  });
 });
