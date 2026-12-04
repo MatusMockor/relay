@@ -126,6 +126,7 @@ describe('TransportRelayBridge', () => {
   });
 
   it('settles pending calls after boot.failed', async () => {
+    expect(connection.bridge.isRunning?.()).toBe(true);
     const pending = connection.bridge.invoke('local.accounts.list');
     const onError = vi.fn();
     connection.bridge.subscribe('local.events', { onEvent: () => undefined, onError });
@@ -142,6 +143,7 @@ describe('TransportRelayBridge', () => {
       error: { code: 'internal', message: 'Migrácia zlyhala' },
     });
     expect(await connection.bridge.invoke('local.accounts.list')).toEqual(NOT_RUNNING);
+    expect(connection.bridge.isRunning?.()).toBe(false);
   });
 
   it('fails a call whose input cannot cross the channel', async () => {

@@ -4,6 +4,7 @@ import type { MailClient } from '../data/MailClient';
 import { type AttachmentFileFactory, blobAttachmentFile } from './attachment-file';
 import { createLocalCalendarClient } from './local-calendar-client';
 import { createLocalGoogleCalendarClient } from './local-google-calendar-client';
+import { LocalEventFeed } from './local-event-feed';
 import { createLocalTaskSystemClient } from './local-task-system-client';
 import { unwrap } from './unwrap';
 
@@ -11,16 +12,24 @@ const ignore = async (result: Promise<IpcResult<unknown>>): Promise<void> => {
   await unwrap(result);
 };
 
+export interface LocalMailClientOptions {
+  readonly eventRetryDelaysMs?: readonly number[];
+}
+
 export const createLocalMailClient = (
   bridge: RelayBridge,
   attachmentFiles: AttachmentFileFactory = blobAttachmentFile,
+  options: LocalMailClientOptions = {},
 ): MailClient => {
   const bus = new EventBus<RealtimeEvent>();
-  const stopEvents = bridge.subscribe('local.events', {
-    onEvent: (event) => {
+  const events = new LocalEventFeed(
+    bridge,
+    (event) => {
       bus.emit(event);
     },
-  });
+    options.eventRetryDelaysMs,
+  );
+  events.start();
   return {
     kind: 'local',
     ...createLocalCalendarClient(bridge),
@@ -123,9 +132,9 @@ export const createLocalMailClient = (
         request,
       ),
     subscribe: (listener) => bus.subscribe(listener),
-    onRealtimeConnected: () => () => undefined,
+    onRealtimeConnected: (listener) => events.onReconnected(listener),
     dispose: () => {
-      stopEvents();
+      events.dispose();
       bus.clear();
     },
   };

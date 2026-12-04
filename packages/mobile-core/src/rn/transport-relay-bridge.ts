@@ -122,6 +122,10 @@ export class TransportRelayBridge implements RelayBridge {
     });
   }
 
+  isRunning(): boolean {
+    return !this.halted;
+  }
+
   transportLost(): void {
     this.stop(TRANSPORT_LOST);
   }
