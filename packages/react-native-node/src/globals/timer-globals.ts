@@ -1,3 +1,5 @@
+import { type CallbackErrorReporter, runGuarded } from '../shims/callback-errors';
+
 type Callback = (...args: unknown[]) => void;
 type ScheduleTimeout = (callback: () => void, delay: number) => unknown;
 type CancelTimeout = (handle: unknown) => void;
@@ -12,6 +14,7 @@ export interface TimerGlobals {
 export const createTimerGlobals = (
   scheduleTimeout: ScheduleTimeout,
   cancelTimeout: CancelTimeout,
+  report: CallbackErrorReporter,
 ): TimerGlobals => {
   const intervals = new Map<number, unknown>();
   let nextId = 1;
@@ -24,7 +27,7 @@ export const createTimerGlobals = (
         return;
       }
       intervals.set(id, scheduleTimeout(tick, delay));
-      callback(...args);
+      runGuarded(callback, args, report);
     };
     intervals.set(id, scheduleTimeout(tick, delay));
     return id;
@@ -40,7 +43,7 @@ export const createTimerGlobals = (
 
   const setImmediate = (callback: Callback, ...args: unknown[]): unknown =>
     scheduleTimeout(() => {
-      callback(...args);
+      runGuarded(callback, args, report);
     }, 0);
 
   return { setInterval, clearInterval, setImmediate, clearImmediate: cancelTimeout };

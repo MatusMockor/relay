@@ -57,6 +57,32 @@ describe('async_hooks shim', () => {
     expect(() => storage.run('failing', () => JSON.parse('{') as unknown)).toThrow(SyntaxError);
     expect(storage.getStore()).toBeUndefined();
   });
+
+  it('refuses a run that would overlap a pending asynchronous run', async () => {
+    const storage = new AsyncLocalStorage<string>();
+    const first = storage.run('first', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      return storage.getStore();
+    });
+
+    expect(() => storage.run('second', () => storage.getStore())).toThrow(
+      'AsyncLocalStorage cannot run overlapping asynchronous contexts on this runtime',
+    );
+    await expect(first).resolves.toBe('first');
+    expect(storage.getStore()).toBeUndefined();
+    expect(storage.run('third', () => storage.getStore())).toBe('third');
+  });
+
+  it('allows a nested run inside the synchronous part of a run', async () => {
+    const storage = new AsyncLocalStorage<string>();
+    const seen = await storage.run('outer', async () => {
+      const inner = storage.run('inner', () => storage.getStore());
+      await Promise.resolve();
+      return [inner, storage.getStore()];
+    });
+
+    expect(seen).toEqual(['inner', 'outer']);
+  });
 });
 
 describe('os shim', () => {

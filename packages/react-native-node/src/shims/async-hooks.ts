@@ -3,8 +3,12 @@ const isThenable = (value: unknown): value is Promise<unknown> =>
   value !== null &&
   typeof (value as { then?: unknown }).then === 'function';
 
+const OVERLAPPING_RUN =
+  'AsyncLocalStorage cannot run overlapping asynchronous contexts on this runtime';
+
 export class AsyncLocalStorage<Store> {
   private store: Store | undefined = undefined;
+  private pendingAsyncRuns = 0;
 
   getStore(): Store | undefined {
     return this.store;
@@ -15,6 +19,9 @@ export class AsyncLocalStorage<Store> {
     callback: (...args: Args) => Result,
     ...args: Args
   ): Result {
+    if (this.pendingAsyncRuns > 0) {
+      throw new Error(OVERLAPPING_RUN);
+    }
     const previous = this.store;
     this.store = store;
     const restore = (): void => {
@@ -23,7 +30,11 @@ export class AsyncLocalStorage<Store> {
     try {
       const result = callback(...args);
       if (isThenable(result)) {
-        return result.finally(restore) as Result;
+        this.pendingAsyncRuns += 1;
+        return result.finally(() => {
+          this.pendingAsyncRuns -= 1;
+          restore();
+        }) as Result;
       }
       restore();
       return result;

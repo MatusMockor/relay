@@ -2,6 +2,12 @@ import structuredClone from '@ungap/structured-clone';
 import { Event, EventTarget } from 'event-target-shim';
 import { URL, URLSearchParams } from 'whatwg-url-without-unicode';
 import { Buffer } from '../shims/buffer';
+import {
+  type CallbackErrorReporter,
+  callbackErrorLine,
+  consoleReporter,
+  reportCallbackErrorsTo,
+} from '../shims/callback-errors';
 import { installProcess } from '../shims/install-process';
 import { atob, btoa } from './base64-globals';
 import {
@@ -28,7 +34,16 @@ const defineMissing = (target: object, name: string, create: () => unknown): voi
   Reflect.defineProperty(target, name, { value: create(), writable: true, configurable: true });
 };
 
-const installTimers = (target: object): void => {
+const callbackReporter = (log: WorkerLog | undefined): CallbackErrorReporter => {
+  if (log === undefined) {
+    return consoleReporter;
+  }
+  return (error) => {
+    log('error', callbackErrorLine(error));
+  };
+};
+
+const installTimers = (target: object, report: CallbackErrorReporter): void => {
   const scheduleTimeout: unknown = Reflect.get(target, 'setTimeout');
   const cancelTimeout: unknown = Reflect.get(target, 'clearTimeout');
   if (typeof scheduleTimeout !== 'function' || typeof cancelTimeout !== 'function') {
@@ -39,6 +54,7 @@ const installTimers = (target: object): void => {
     (handle) => {
       Reflect.apply(cancelTimeout, target, [handle]);
     },
+    report,
   );
   defineMissing(target, 'setInterval', () => timers.setInterval);
   defineMissing(target, 'clearInterval', () => timers.clearInterval);
@@ -64,9 +80,11 @@ export const installWorkerGlobals = (
   native: WorkerGlobalsNative,
   target: object = globalThis,
 ): void => {
+  const report = callbackReporter(native.log);
+  reportCallbackErrorsTo(report);
   defineMissing(target, 'Buffer', () => Buffer);
   installProcess(target);
-  installTimers(target);
+  installTimers(target, report);
   defineMissing(target, 'URL', () => URL);
   defineMissing(target, 'URLSearchParams', () => URLSearchParams);
   defineMissing(target, 'EventTarget', () => EventTarget);

@@ -1,8 +1,9 @@
 import browserProcess from 'process/browser.js';
+import { runGuarded } from './callback-errors';
 
 const nextTick = (callback: (...args: unknown[]) => void, ...args: unknown[]): void => {
   void Promise.resolve().then(() => {
-    callback(...args);
+    runGuarded(callback, args);
   });
 };
 
