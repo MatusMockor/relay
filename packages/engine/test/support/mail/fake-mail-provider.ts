@@ -7,6 +7,7 @@ import {
   type MailProvider,
   type MoveResult,
   type RawMessage,
+  type RawMessageReadOptions,
   type RelatedSearchOptions,
   type RemoteFlagChange,
   type RemoteMailbox,
@@ -33,6 +34,7 @@ import {
   missing,
   scanFlagChanges,
   statusOf,
+  boundedRaw,
   toRaw,
   toRemote,
 } from './fake-records';
@@ -184,9 +186,13 @@ export class FakeMailProvider implements MailProvider {
     });
   }
 
-  async fetchMessage(mailboxPath: string, uid: number): Promise<RawMessage | null> {
+  async fetchMessage(
+    mailboxPath: string,
+    uid: number,
+    options: RawMessageReadOptions = {},
+  ): Promise<RawMessage | null> {
     const record = await this.fetchRecord(mailboxPath, uid, (server) => server.fetchedMessages);
-    return record === null ? null : toRaw(mailboxPath, record);
+    return record === null ? null : boundedRaw(toRaw(mailboxPath, record), options);
   }
 
   async fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {

@@ -44,6 +44,10 @@ export interface RawMessage extends RemoteMessageMeta {
   readonly source: Uint8Array;
 }
 
+export interface RawMessageReadOptions {
+  readonly maxSourceBytes?: number;
+}
+
 export interface RemoteAttachmentMeta {
   readonly filename: string | null;
   readonly contentType: string;

@@ -7,6 +7,7 @@ import type {
   MailProvider,
   MoveResult,
   RawMessage,
+  RawMessageReadOptions,
   RelatedSearchOptions,
   RemoteEmailId,
   RemoteFlagChange,
@@ -164,8 +165,12 @@ export class ImapMailProvider implements MailProvider {
     return searchText(this.connection, mailboxPath, uidValidity, query);
   }
 
-  fetchMessage(mailboxPath: string, uid: number): Promise<RawMessage | null> {
-    return fetchMessage(this.connection, mailboxPath, uid);
+  fetchMessage(
+    mailboxPath: string,
+    uid: number,
+    options?: RawMessageReadOptions,
+  ): Promise<RawMessage | null> {
+    return fetchMessage(this.connection, mailboxPath, uid, options);
   }
 
   fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {

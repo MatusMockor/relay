@@ -1,5 +1,5 @@
 import type { Message } from '@relay/shared/domain';
-import type { RawMessage } from '../../model/remote-mail';
+import type { RawMessage, RawMessageReadOptions } from '../../model/remote-mail';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
 import type { LocatedPlacement } from './placement-locations';
@@ -14,20 +14,22 @@ export interface RemoteCopyLocation {
 const readAt = async (
   provider: MailProvider,
   location: RemoteCopyLocation,
+  options: RawMessageReadOptions | undefined,
 ): Promise<RawMessage | null> => {
   const status = await provider.status(location.path);
   if (status.uidValidity !== location.uidValidity) {
     return null;
   }
-  return provider.fetchMessage(location.path, location.uid);
+  return provider.fetchMessage(location.path, location.uid, options);
 };
 
 export const readVerifiedMessage = async (
   provider: MailProvider,
   location: RemoteCopyLocation,
+  options?: RawMessageReadOptions,
 ): Promise<RawMessage | null> => {
   try {
-    return await readAt(provider, location);
+    return await readAt(provider, location, options);
   } catch (error) {
     if (await reachable(provider)) {
       return null;

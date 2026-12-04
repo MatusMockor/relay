@@ -6,6 +6,7 @@ import {
   type UserId,
 } from '@relay/shared/domain';
 import type { AttachmentContent } from '../../model/attachment';
+import type { AttachmentReadLimit } from '../../model/attachment-read-limit';
 import type { RawMessage } from '../../model/remote-mail';
 import type { AccountRepository } from '../../ports/account-repository';
 import type { AttachmentExtractor } from '../../ports/attachment-extractor';
@@ -21,6 +22,7 @@ import {
   readVerifiedMessage,
   sameMessageId,
 } from '../shared/verified-message-read';
+import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
 import { pickRemoteAttachment } from './remote-attachment-pick';
 
 export interface ReceivedAttachmentReaderDeps {
@@ -36,7 +38,11 @@ export interface ReceivedAttachmentReaderDeps {
 export class ReceivedAttachmentReader {
   constructor(private readonly deps: ReceivedAttachmentReaderDeps) {}
 
-  async read(userId: UserId, attachmentId: AttachmentId): Promise<AttachmentContent | null> {
+  async read(
+    userId: UserId,
+    attachmentId: AttachmentId,
+    limit?: AttachmentReadLimit,
+  ): Promise<AttachmentContent | null> {
     const message = await this.deps.lookup.findByAttachmentId(userId, attachmentId);
     if (message === null) {
       return null;
@@ -49,12 +55,13 @@ export class ReceivedAttachmentReader {
       return null;
     }
     const raw = await this.deps.sessions.with(account, (provider) =>
-      this.firstSource(provider, message, locations),
+      this.firstSource(provider, message, locations, limit),
     );
     const extracted = raw === null ? null : await this.extract(message, raw.source, index, meta);
     if (extracted === null) {
       return null;
     }
+    requireContentWithin(extracted.content, limit);
     return {
       filename: meta.filename ?? extracted.filename,
       contentType: meta.contentType,
@@ -66,10 +73,16 @@ export class ReceivedAttachmentReader {
     provider: MailProvider,
     message: Message,
     locations: readonly RemoteCopyLocation[],
+    limit: AttachmentReadLimit | undefined,
   ): Promise<RawMessage | null> {
+    const options = limit === undefined ? undefined : { maxSourceBytes: limit.maxSourceBytes };
     for (const location of locations) {
-      const raw = await readVerifiedMessage(provider, location);
-      if (raw !== null && (await this.isSameMessage(message, raw))) {
+      const raw = await readVerifiedMessage(provider, location, options);
+      if (raw === null) {
+        continue;
+      }
+      requireSourceWithin(raw.source, limit);
+      if (await this.isSameMessage(message, raw)) {
         return raw;
       }
     }

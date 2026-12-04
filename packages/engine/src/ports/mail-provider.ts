@@ -6,6 +6,7 @@ import type {
   MailboxChange,
   MoveResult,
   RawMessage,
+  RawMessageReadOptions,
   RemoteEmailId,
   RemoteFlagChange,
   RemoteMailbox,
@@ -82,7 +83,11 @@ export interface MailProvider {
     uidValidity: number,
     query: RemoteTextSearch,
   ): Promise<RemoteTextSearchResult>;
-  fetchMessage(mailboxPath: string, uid: number): Promise<RawMessage | null>;
+  fetchMessage(
+    mailboxPath: string,
+    uid: number,
+    options?: RawMessageReadOptions,
+  ): Promise<RawMessage | null>;
   fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null>;
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void>;
   setKeywords(

@@ -12,6 +12,12 @@ export class ValidationError extends EngineError {
   }
 }
 
+export class AttachmentTooLargeError extends ValidationError {
+  constructor(readonly limitBytes: number) {
+    super(`The attachment is larger than ${String(limitBytes)} bytes`);
+  }
+}
+
 export class ConflictError extends EngineError {
   constructor(message: string, options?: ErrorOptions) {
     super('conflict', message, options);

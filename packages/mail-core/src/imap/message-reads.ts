@@ -1,7 +1,7 @@
-import type { RawMessage, UidListOptions } from '@relay/engine';
+import type { RawMessage, RawMessageReadOptions, UidListOptions } from '@relay/engine';
 import type { ImapConnection } from './imap-connection';
 import { labelReadingOf } from './gmail-labels';
-import { FULL_MESSAGE_QUERY, toRawMessage } from './raw-message';
+import { fullMessageQuery, toRawMessage } from './raw-message';
 import { newestUids, scopeQueries, searchScope } from './uid-scope';
 
 export const listUids = (
@@ -32,6 +32,7 @@ export const fetchMessage = (
   connection: ImapConnection,
   path: string,
   uid: number,
+  options: RawMessageReadOptions = {},
 ): Promise<RawMessage | null> =>
   connection.withMailbox(
     path,
@@ -40,7 +41,9 @@ export const fetchMessage = (
       if (mailbox.exists === 0) {
         return null;
       }
-      const fetched = await client.fetchOne(String(uid), FULL_MESSAGE_QUERY, { uid: true });
+      const fetched = await client.fetchOne(String(uid), fullMessageQuery(options), {
+        uid: true,
+      });
       if (fetched === false || fetched.uid !== uid) {
         return null;
       }

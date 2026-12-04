@@ -1,4 +1,4 @@
-import type { RawMessage } from '@relay/engine';
+import type { RawMessage, RawMessageReadOptions } from '@relay/engine';
 import type { FetchMessageObject, FetchQueryObject } from 'imapflow';
 import { type LabelReading, toGmailLabels } from './gmail-labels';
 import { toKeywords, toMessageFlags } from './message-flags';
@@ -10,6 +10,13 @@ export const FULL_MESSAGE_QUERY: FetchQueryObject = {
   size: true,
   source: true,
   labels: true,
+};
+
+export const fullMessageQuery = ({ maxSourceBytes }: RawMessageReadOptions): FetchQueryObject => {
+  if (maxSourceBytes === undefined) {
+    return FULL_MESSAGE_QUERY;
+  }
+  return { ...FULL_MESSAGE_QUERY, source: { maxLength: maxSourceBytes + 1 } };
 };
 
 export const toIsoDate = (value: Date | string | undefined): string => {

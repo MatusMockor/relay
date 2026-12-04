@@ -43,7 +43,7 @@ import {
 import { MailAccountSchema } from '../domain/account';
 import { AiJobSchema } from '../domain/ai';
 import { AutomationEntriesSchema } from '../domain/automation-entry';
-import { DraftSchema } from '../domain/draft';
+import { DraftSchema, MAX_ATTACHMENT_BYTES } from '../domain/draft';
 import { HistoryProgressSchema } from '../domain/history-progress';
 import { OfflineStatsSchema } from '../domain/offline-window';
 import {
@@ -181,7 +181,10 @@ export const localInvokeChannels = {
   ),
   'local.drafts.delete': invokeChannel(z.object({ draftId: DraftIdSchema }), OkResponseSchema),
   'local.attachments.content': invokeChannel(
-    z.object({ attachmentId: AttachmentIdSchema }),
+    z.object({
+      attachmentId: AttachmentIdSchema,
+      maxBytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES).optional(),
+    }),
     LocalAttachmentContentSchema,
   ),
   'local.send': invokeChannel(SendBodySchema, SendResponseSchema),
