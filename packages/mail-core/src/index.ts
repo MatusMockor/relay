@@ -84,6 +84,7 @@ export {
 } from './unsubscribe/pinned-https-transport';
 export { type HostResolver, type ResolvedAddress } from './unsubscribe/public-host-guard';
 export { buildSnippet, htmlToText, SNIPPET_LENGTH } from './parser/snippet';
+export { type DomainToAsciiKind, domainToAsciiKind } from './parser/domain-to-ascii';
 
 export { normalizeSubject, type NormalizedSubject } from './threading/normalize-subject';
 export type { SubjectWindow, ThreadLookup } from './threading/thread-lookup';

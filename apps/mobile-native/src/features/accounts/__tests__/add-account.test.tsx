@@ -1,6 +1,6 @@
 import type { MailClient } from '@relay/client';
 import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import {
   fillAccount,
@@ -11,7 +11,10 @@ import {
   submitAccount,
   typeInto,
 } from '../../../../test/support/account-form-driver';
+import { z } from 'zod';
 import { renderApp } from '../../../../test/support/render-app';
+
+const ChangeTextSchema = z.custom<(text: string) => void>((value) => typeof value === 'function');
 
 const clientWithoutAccounts = (): MailClient =>
   createDemoMailClient({ state: { ...buildDemoState(new Date()), accounts: [] } });
@@ -32,6 +35,26 @@ describe('add account', () => {
     expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('993');
     expect(screen.getByLabelText('SMTP server')).toHaveDisplayValue('smtp.firma.sk');
     expect(screen.getByLabelText('Port SMTP')).toHaveDisplayValue('465');
+  });
+
+  it('keeps every field when several changes arrive before a render', async () => {
+    await startAddingAccount(clientWithoutAccounts());
+    await openServerSettings();
+
+    const handlers = ['E-mail', 'Heslo', 'Port IMAP'].map((label) =>
+      ChangeTextSchema.parse(screen.getByLabelText(label).props.onChangeText),
+    );
+
+    await act(() => {
+      handlers[0]?.('jana@firma.sk');
+      handlers[1]?.('tajne-heslo');
+      handlers[2]?.('3993');
+    });
+
+    expect(screen.getByLabelText('E-mail')).toHaveDisplayValue('jana@firma.sk');
+    expect(screen.getByLabelText('Heslo')).toHaveDisplayValue('tajne-heslo');
+    expect(screen.getByLabelText('IMAP server')).toHaveDisplayValue('imap.firma.sk');
+    expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('3993');
   });
 
   it('shows field errors and does not call the server for an invalid e-mail', async () => {

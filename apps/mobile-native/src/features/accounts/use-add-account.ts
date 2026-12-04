@@ -35,9 +35,10 @@ export const useAddAccount = (client: MailClient) => {
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<AccountFormValues>(EMPTY_ACCOUNT_FORM);
-  const [touched, setTouched] = useState<ReadonlySet<ServerField>>(new Set());
+  const latest = useRef(values);
+  const touched = useRef<ReadonlySet<ServerField>>(new Set());
   const [security, setSecurity] = useState<ServerSecurity>(DEFAULT_SERVER_SECURITY);
-  const [securityTouched, setSecurityTouched] = useState<ReadonlySet<Protocol>>(new Set());
+  const securityTouched = useRef<ReadonlySet<Protocol>>(new Set());
   const [serversOpen, setServersOpen] = useState(false);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [problems, setProblems] = useState<readonly string[]>([]);
@@ -52,22 +53,29 @@ export const useAddAccount = (client: MailClient) => {
     };
   }, []);
 
+  const updateValues = (next: AccountFormValues) => {
+    latest.current = next;
+    setValues(next);
+  };
+
   const change = (field: keyof AccountFormValues, text: string) => {
     setFieldError(null);
     setProblems([]);
     if (field !== 'email') {
-      setTouched((current) => (isServerField(field) ? new Set([...current, field]) : current));
-      setValues({ ...values, [field]: text });
+      if (isServerField(field)) {
+        touched.current = new Set([...touched.current, field]);
+      }
+      updateValues({ ...latest.current, [field]: text });
       return;
     }
-    const next = withGuessedServers({ ...values, email: text }, touched);
-    setValues(next);
-    setSecurity(
+    const next = withGuessedServers({ ...latest.current, email: text }, touched.current);
+    updateValues(next);
+    setSecurity((current) =>
       securityAfterGuess({
-        current: security,
+        current,
         values: next,
-        touchedFields: touched,
-        touchedSecurity: securityTouched,
+        touchedFields: touched.current,
+        touchedSecurity: securityTouched.current,
       }),
     );
     setServersOpen((open) => open || guessFailed(text));
@@ -75,8 +83,8 @@ export const useAddAccount = (client: MailClient) => {
 
   const chooseSecurity = (protocol: Protocol, next: ConnectionSecurity) => {
     setProblems([]);
-    setSecurityTouched(new Set([...securityTouched, protocol]));
-    setSecurity({ ...security, [protocol]: next });
+    securityTouched.current = new Set([...securityTouched.current, protocol]);
+    setSecurity((current) => ({ ...current, [protocol]: next }));
   };
 
   const submit = async () => {

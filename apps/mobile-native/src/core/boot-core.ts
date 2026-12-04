@@ -1,4 +1,4 @@
-import { buildSnippet } from '@relay/mail-core';
+import { buildSnippet, domainToAsciiKind } from '@relay/mail-core';
 import {
   type Channel,
   type CoreHost,
@@ -17,6 +17,8 @@ const bootDescription = (runtime: CoreRuntime): string =>
   JSON.stringify({
     runtime,
     hermes: typeof Reflect.get(globalThis, 'HermesInternal') === 'object',
+    idna: domainToAsciiKind,
+    nfkc: 'ﬁ'.normalize('NFKC') === 'fi',
   });
 
 export const bootCore = (

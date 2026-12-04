@@ -1,0 +1,12 @@
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${typeof DEV_SERVER === 'string' && DEV_SERVER !== '' && DEV_SERVER !== 'none'}
+    commands:
+      - openLink: exp+relay://expo-development-client/?url=${encodeURIComponent(DEV_SERVER)}&disableOnboarding=1
+      - runFlow:
+          when:
+            visible: 'Open'
+          commands:
+            - tapOn: 'Open'
