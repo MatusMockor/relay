@@ -59,6 +59,10 @@ class CountingBridge implements RelayBridge {
   ): IpcUnsubscribe {
     return this.bridge.subscribe(channel, handlers, ...args);
   }
+
+  isRunning(): boolean {
+    return this.bridge.isRunning?.() !== false;
+  }
 }
 
 const threadListCalls = (bridge: CountingBridge): number =>
