@@ -1,15 +1,10 @@
 import { MAIL_FRAME_SCRIPT } from '@relay/client/mail-html';
-import { useCallback, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import WebView, { type WebViewProps } from 'react-native-webview';
+import WebView from 'react-native-webview';
 import { useAppServices } from '../../app/app-services';
 import { palette } from '../../theme/palette';
-import { decideMailNavigation, openWindowTarget } from './mail-navigation';
-import { openExternal } from './open-external';
 import { useMailHeight } from './use-mail-height';
-
-type ShouldStartLoad = NonNullable<WebViewProps['onShouldStartLoadWithRequest']>;
-type OpenWindow = NonNullable<WebViewProps['onOpenWindow']>;
+import { useMailNavigation } from './use-mail-navigation';
 
 const ANY_ORIGIN = ['*'];
 
@@ -20,34 +15,18 @@ export interface HtmlMailViewProps {
 export function HtmlMailView({ page }: HtmlMailViewProps) {
   const { urls } = useAppServices();
   const { height, onLayout, onMessage } = useMailHeight();
-  const loadedPage = useRef<string | null>(null);
-  const onShouldStartLoadWithRequest = useCallback<ShouldStartLoad>(
-    (request) => {
-      const decision = decideMailNavigation(request, {
-        initialLoaded: loadedPage.current === page,
-      });
-      if (decision.load) {
-        loadedPage.current = page;
-      }
-      openExternal(urls, decision.open);
-      return decision.load;
-    },
-    [page, urls],
-  );
-  const onOpenWindow = useCallback<OpenWindow>(
-    (event) => {
-      openExternal(urls, openWindowTarget(event.nativeEvent.targetUrl));
-    },
-    [urls],
-  );
+  const { webViewKey, onShouldStartLoadWithRequest, onOpenWindow, onContentProcessDidTerminate } =
+    useMailNavigation(page, urls);
   return (
-    <View onLayout={onLayout} style={styles.frame}>
+    <View testID="mail-frame" onLayout={onLayout} style={styles.frame}>
       <WebView
+        key={webViewKey}
         testID="mail-webview"
         source={{ html: page, baseUrl: 'about:blank' }}
         originWhitelist={ANY_ORIGIN}
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
         onOpenWindow={onOpenWindow}
+        onContentProcessDidTerminate={onContentProcessDidTerminate}
         setSupportMultipleWindows
         javaScriptEnabled
         injectedJavaScript={MAIL_FRAME_SCRIPT}

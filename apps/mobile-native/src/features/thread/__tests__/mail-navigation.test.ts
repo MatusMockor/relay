@@ -13,7 +13,18 @@ const cases: readonly (readonly [
   load: boolean,
   open: string | null,
 ])[] = [
-  ['the initial document', { url: 'about:blank', navigationType: 'other' }, true, null],
+  [
+    'the initial document',
+    { url: 'about:blank', navigationType: 'other', isTopFrame: true },
+    true,
+    null,
+  ],
+  [
+    'an initial document without a top frame flag',
+    { url: 'about:blank', navigationType: 'other' },
+    false,
+    null,
+  ],
   ['a click on about:blank', { url: 'about:blank', navigationType: 'click' }, false, null],
   [
     'a top frame https link',

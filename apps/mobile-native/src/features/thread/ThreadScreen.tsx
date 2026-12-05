@@ -10,6 +10,7 @@ import { Screen } from '../../ui/Screen';
 import { BodyNotice } from './BodyNotice';
 import { ThreadContent } from './ThreadContent';
 import { ThreadHeader } from './ThreadHeader';
+import { useRefreshOfflinePages } from './use-refresh-offline-pages';
 
 export type ThreadScreenProps = NativeStackScreenProps<RootStackParamList, 'Thread'>;
 
@@ -23,6 +24,7 @@ export function ThreadScreen({ route, navigation }: ThreadScreenProps) {
     AccessibilityInfo.announceForAccessibility(message);
   }, []);
   useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null), showError);
+  useRefreshOfflinePages();
   const failed = error !== null && !isFetching;
   return (
     <Screen edges={['top', 'right', 'left']}>

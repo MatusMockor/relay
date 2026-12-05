@@ -19,11 +19,17 @@ type TextResult = Extract<MailPageResult, { readonly status: 'empty' | 'failed' 
 
 const isBlank = (text: string | null): boolean => (text ?? '').trim() === '';
 
-function SnippetNotice({ snippet, notice }: { readonly snippet: string; readonly notice: string }) {
+interface SnippetNoticeProps {
+  readonly snippet: string;
+  readonly notice: string;
+  readonly onRetry: () => void;
+}
+
+function SnippetNotice({ snippet, notice, onRetry }: SnippetNoticeProps) {
   return (
     <View>
       {isBlank(snippet) ? null : <PlainTextBody text={snippet} />}
-      <BodyNotice text={notice} />
+      <BodyNotice text={notice} onRetry={onRetry} />
     </View>
   );
 }
@@ -73,6 +79,7 @@ export function MessageBody({ message }: { readonly message: Message }) {
       <SnippetNotice
         snippet={message.snippet}
         notice={data.status === 'offline' ? OFFLINE_NOTICE : GONE_NOTICE}
+        onRetry={() => void refetch()}
       />
     );
   }

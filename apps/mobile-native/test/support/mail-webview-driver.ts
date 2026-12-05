@@ -11,6 +11,7 @@ const MailWebViewSchema = z.object({
   onShouldStartLoadWithRequest: z.custom<Handler>(isFunction),
   onOpenWindow: z.custom<Handler>(isFunction),
   onMessage: z.custom<Handler>(isFunction),
+  onContentProcessDidTerminate: z.custom<Handler>(isFunction),
   style: z.custom<StyleProp<ViewStyle>>(() => true),
 });
 
@@ -20,7 +21,12 @@ export interface LoadRequest {
   readonly url: string;
   readonly navigationType: string;
   readonly isTopFrame?: boolean;
+  readonly hasTargetFrame?: boolean;
 }
+
+const LayoutSchema = z.object({
+  onLayout: z.custom<Handler>(isFunction),
+});
 
 export const MAIL_WEBVIEW = 'mail-webview';
 
@@ -36,20 +42,46 @@ export const mailWebViewHeight = (): number =>
 
 let lockIdentifier = 0;
 
-export const requestLoad = async (request: LoadRequest): Promise<number> => {
+export const sendWindowEvent = async (nativeEvent: Record<string, unknown>): Promise<void> => {
+  await act(() => {
+    mailWebView().onOpenWindow({ nativeEvent });
+  });
+};
+
+export const requestWindow = (targetUrl: string): Promise<void> => sendWindowEvent({ targetUrl });
+
+export const sendLoadEvent = async (nativeEvent: Record<string, unknown>): Promise<number> => {
   lockIdentifier += 1;
   const lock = lockIdentifier;
   await act(() => {
     mailWebView().onShouldStartLoadWithRequest({
-      nativeEvent: { isTopFrame: true, ...request, lockIdentifier: lock },
+      nativeEvent: { ...nativeEvent, lockIdentifier: lock },
     });
   });
   return lock;
 };
 
-export const requestWindow = async (targetUrl: string): Promise<void> => {
+export const requestLoad = async ({
+  hasTargetFrame = true,
+  ...request
+}: LoadRequest): Promise<number | null> => {
+  if (!hasTargetFrame) {
+    await requestWindow(request.url);
+    return null;
+  }
+  return sendLoadEvent({ isTopFrame: true, ...request, hasTargetFrame });
+};
+
+export const layoutMailFrame = async (width: number): Promise<void> => {
+  const { onLayout } = LayoutSchema.parse(screen.getByTestId('mail-frame').props);
   await act(() => {
-    mailWebView().onOpenWindow({ nativeEvent: { targetUrl } });
+    onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 80 } } });
+  });
+};
+
+export const terminateContentProcess = async (): Promise<void> => {
+  await act(() => {
+    mailWebView().onContentProcessDidTerminate({ nativeEvent: {} });
   });
 };
 

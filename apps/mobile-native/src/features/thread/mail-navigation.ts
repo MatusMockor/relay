@@ -20,7 +20,7 @@ const INITIAL_LOAD: MailNavigationDecision = { load: true, open: null };
 const BLOCKED: MailNavigationDecision = { load: false, open: null };
 
 const isInitialDocument = ({ url, navigationType, isTopFrame }: MailNavigationRequest): boolean =>
-  url === INITIAL_DOCUMENT && navigationType === 'other' && isTopFrame !== false;
+  url === INITIAL_DOCUMENT && navigationType === 'other' && isTopFrame === true;
 
 export const openWindowTarget = (url: string): string | null => (isExternalUrl(url) ? url : null);
 

@@ -8,7 +8,14 @@ export interface NativeMailPageOptions {
   readonly look: MailLook;
 }
 
+export const NATIVE_HEIGHT_STYLE =
+  '<style>html,body{height:auto!important;min-height:0!important}</style>';
+
 export const buildNativeMailPage = (
   html: SafeMailHtml,
   { allowRemote, look }: NativeMailPageOptions,
-): string => buildMailPage(html, { allowRemote, look, csp: nativeMailCsp });
+): string =>
+  buildMailPage(html, { allowRemote, look, csp: nativeMailCsp }).replace(
+    '</head>',
+    `${NATIVE_HEIGHT_STYLE}</head>`,
+  );

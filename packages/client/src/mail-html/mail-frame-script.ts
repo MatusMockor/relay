@@ -11,6 +11,7 @@ export const MAIL_FRAME_SCRIPT = `(function () {
   var page = document;
   var pageProto = Document.prototype;
   var listen = EventTarget.prototype.addEventListener;
+  var measure = Element.prototype.getBoundingClientRect;
   var nextFrame =
     typeof requestAnimationFrame === 'function'
       ? requestAnimationFrame
@@ -39,7 +40,13 @@ export const MAIL_FRAME_SCRIPT = `(function () {
       body.style.setProperty('zoom', String(fitted(zoom, root)));
     }
   }
+  function unstretch(element) {
+    element.style.setProperty('height', 'auto', 'important');
+    element.style.setProperty('min-height', '0', 'important');
+  }
   function fit(root, body) {
+    unstretch(root);
+    unstretch(body);
     root.style.setProperty('overflow', 'hidden', 'important');
     body.style.setProperty('overflow', 'visible', 'important');
     body.style.removeProperty('zoom');
@@ -59,7 +66,7 @@ export const MAIL_FRAME_SCRIPT = `(function () {
       return;
     }
     fit(root, body);
-    var height = Math.ceil(root.scrollHeight);
+    var height = Math.ceil(measure.call(root).height);
     if (height === lastHeight) {
       return;
     }

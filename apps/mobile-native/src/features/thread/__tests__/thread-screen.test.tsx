@@ -13,6 +13,8 @@ import {
   threadIdOf,
 } from '../../../../test/support/demo-threads';
 import { findRowFor } from '../../../../test/support/inbox-driver';
+import { queuedMailPages } from '../../../../test/support/queued-mail-pages';
+import { withRealtimeFeed } from '../../../../test/support/realtime-feed';
 import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
 import { renderApp } from '../../../../test/support/render-app';
 import { NATIVE_MAIL_PALETTE } from '../../../theme/mail-palette';
@@ -131,5 +133,35 @@ describe('ThreadScreen', () => {
       palette: NATIVE_MAIL_PALETTE,
       inlineParts: [{ attachmentId: logo, contentId: 'logo@relay', contentType: 'image/png' }],
     });
+  });
+
+  it('reloads an offline message after a successful sync', async () => {
+    const demo = createDemoMailClient();
+    const feed = withRealtimeFeed(demo);
+    const threadId = await threadIdOf(demo, NEWSLETTER_SUBJECT);
+    expect(threadId).not.toBeNull();
+    if (threadId === null) {
+      return;
+    }
+    const { thread } = await demo.getThread(threadId);
+    await renderApp(feed.client, {
+      pages: queuedMailPages([
+        { status: 'offline' },
+        { status: 'empty', textBody: 'Po synchronizácii.' },
+      ]),
+      urls: new RecordingUrlOpener(),
+    });
+    await fireEvent.press(await findRowFor(NEWSLETTER_SUBJECT));
+    expect(
+      await screen.findByText('Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.'),
+    ).toBeTruthy();
+
+    await feed.emit({
+      type: 'account.status',
+      at: new Date().toISOString(),
+      data: { accountId: thread.accountId, status: 'connected', lastSyncedAt: null, error: null },
+    });
+
+    expect(await screen.findByText('Po synchronizácii.')).toBeTruthy();
   });
 });

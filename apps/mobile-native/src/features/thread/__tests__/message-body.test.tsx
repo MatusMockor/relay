@@ -4,28 +4,15 @@ import type { MailPageResult } from '@relay/mobile-core';
 import type { Message } from '@relay/shared';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { lastMessageOf, NEWSLETTER_SUBJECT } from '../../../../test/support/demo-threads';
+import { queuedMailPages } from '../../../../test/support/queued-mail-pages';
 import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
 import { renderWithClient } from '../../../../test/support/render-app';
-import type { MailPages } from '../mail-pages';
 import { MessageBody } from '../MessageBody';
 
 const OFFLINE = 'Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.';
 const GONE = 'Správu sa nepodarilo načítať zo servera.';
 const FAILED = 'Formátovanú správu sa nepodarilo bezpečne zobraziť.';
 const EMPTY = 'Táto správa nemá žiadny text.';
-
-const resultPages = (results: readonly (MailPageResult | Error)[]): MailPages => {
-  const queue = [...results];
-  return {
-    page: () => {
-      const next = queue.length > 1 ? queue.shift() : queue[0];
-      if (next === undefined || next instanceof Error) {
-        return Promise.reject(next ?? new Error('Žiadna odpoveď'));
-      }
-      return Promise.resolve(next);
-    },
-  };
-};
 
 const renderBody = async (
   results: readonly (MailPageResult | Error)[],
@@ -39,7 +26,7 @@ const renderBody = async (
   }
   const shown = { ...message, ...patch };
   await renderWithClient(client, <MessageBody message={shown} />, {
-    pages: resultPages(results),
+    pages: queuedMailPages(results),
     urls: new RecordingUrlOpener(),
   });
   return shown;
@@ -79,6 +66,25 @@ describe('MessageBody', () => {
 
     expect(await screen.findByText(GONE)).toBeTruthy();
     expect(screen.getByText('Úryvok zmazanej správy.')).toBeTruthy();
+  });
+
+  it('retries an offline message', async () => {
+    await renderBody([{ status: 'offline' }, { status: 'empty', textBody: 'Už je tu.' }]);
+
+    expect(await screen.findByText(OFFLINE)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
+
+    expect(await screen.findByText('Už je tu.')).toBeTruthy();
+    expect(screen.queryByText(OFFLINE)).toBeNull();
+  });
+
+  it('retries a message the server did not return', async () => {
+    await renderBody([{ status: 'gone' }, { status: 'empty', textBody: 'Predsa sa našla.' }]);
+
+    expect(await screen.findByText(GONE)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
+
+    expect(await screen.findByText('Predsa sa našla.')).toBeTruthy();
   });
 
   it('offers a retry when the page cannot be loaded', async () => {

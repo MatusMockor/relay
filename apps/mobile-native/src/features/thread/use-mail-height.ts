@@ -1,8 +1,8 @@
-import { createFrameHeightSettler } from '@relay/client/mail-html';
 import { useCallback, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { readMailFrameMessage } from './mail-frame-message';
+import { createMailHeightSettler } from './mail-height-settler';
 
 export const MIN_MAIL_HEIGHT = 80;
 export const MAX_MAIL_HEIGHT = 50_000;
@@ -12,8 +12,8 @@ const clampHeight = (height: number): number =>
 
 export const useMailHeight = () => {
   const [height, setHeight] = useState(MIN_MAIL_HEIGHT);
-  const [settle] = useState(createFrameHeightSettler);
-  const width = useRef(Number.NaN);
+  const [settle] = useState(createMailHeightSettler);
+  const width = useRef(0);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     width.current = event.nativeEvent.layout.width;
   }, []);

@@ -59,6 +59,18 @@ const resizeObservers = () => {
   };
 };
 
+const contentHeights = () => {
+  const content = { height: 0 };
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(0, 0, 320, content.height),
+  );
+  return {
+    set: (height: number) => {
+      content.height = height;
+    },
+  };
+};
+
 const restores: Callback[] = [];
 
 const clobber = (target: object, name: string): void => {
@@ -99,6 +111,7 @@ describe('mail frame script', () => {
     const postMessage = bridge();
     const frame = frames();
     const observer = resizeObservers();
+    const content = contentHeights();
     run(MAIL_FRAME_SCRIPT);
     expect(postMessage).toHaveBeenCalledTimes(1);
 
@@ -109,10 +122,37 @@ describe('mail frame script', () => {
     frame.flush();
     expect(postMessage).toHaveBeenCalledTimes(1);
 
-    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(420);
+    content.set(420);
     observer.notify();
     frame.flush();
     expect(messagesOf(postMessage).at(-1)).toStrictEqual({ type: 'height', value: 420 });
+  });
+
+  it('measures the content, not the viewport it fills', () => {
+    const postMessage = bridge();
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(900);
+    contentHeights().set(212.4);
+
+    run(MAIL_FRAME_SCRIPT);
+
+    expect(messagesOf(postMessage)).toStrictEqual([{ type: 'height', value: 213 }]);
+  });
+
+  it('keeps html and body at their content height whatever the mail asks for', () => {
+    bridge();
+    document.documentElement.setAttribute('style', 'height:100% !important');
+    document.body.setAttribute('style', 'min-height:100vh !important;height:100%');
+
+    run(MAIL_FRAME_SCRIPT);
+
+    [document.documentElement, document.body].forEach((element) => {
+      expect(element.style.getPropertyValue('height')).toBe('auto');
+      expect(element.style.getPropertyPriority('height')).toBe('important');
+      expect(element.style.getPropertyValue('min-height')).toBe('0');
+      expect(element.style.getPropertyPriority('min-height')).toBe('important');
+    });
+    document.documentElement.removeAttribute('style');
+    document.body.removeAttribute('style');
   });
 
   it('still measures when mail elements shadow document and window members', () => {
