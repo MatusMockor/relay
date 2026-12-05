@@ -18,14 +18,14 @@ export const MAIL_PAGE_ROOT = ['mail', 'messages', 'page'] as const;
 const partKeysOf = (parts: readonly InlinePart[]): string[] =>
   parts.map(({ contentId, attachmentId }) => `${contentId} ${attachmentId}`).sort();
 
-export const mailPageKey = (
+const mailPageKey = (
   messageId: MessageId,
   scheme: MailScheme,
   allowRemote: boolean,
   parts: readonly InlinePart[],
 ) => [...MAIL_PAGE_ROOT, messageId, scheme, allowRemote, partKeysOf(parts)] as const;
 
-export const inlinePartsOf = (message: Message): InlinePart[] =>
+const inlinePartsOf = (message: Message): InlinePart[] =>
   message.attachments
     .flatMap(({ id, contentId, contentType }) => {
       const part = InlinePartSchema.safeParse({ attachmentId: id, contentId, contentType });

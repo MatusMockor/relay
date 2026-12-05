@@ -22,6 +22,7 @@ import { expungeInbox } from '../../../test/support/greenmail-expunge';
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
 import { runTappedInProcessCore } from '../../../test/support/tapped-in-process-core';
+import { ATTACHMENT_OPEN_LIMIT_BYTES } from '../attachment-opener';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
 const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 4 MB).';
@@ -68,7 +69,7 @@ describe('createAttachmentOpener', () => {
         id: AttachmentIdSchema.parse('att_scan'),
         filename: 'sken.pdf',
         contentType: 'application/pdf',
-        size: 4_000_001,
+        size: ATTACHMENT_OPEN_LIMIT_BYTES + 1,
       }),
     ).rejects.toMatchObject({ code: 'validation_failed', message: TOO_LARGE });
 

@@ -8,8 +8,7 @@ export interface NativeMailPageOptions {
   readonly look: MailLook;
 }
 
-export const NATIVE_VIEWPORT =
-  '<meta name="viewport" content="width=device-width, initial-scale=1">';
+const NATIVE_VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">';
 
 export const NATIVE_HEIGHT_STYLE =
   '<style>html,body{height:auto!important;min-height:0!important}</style>';

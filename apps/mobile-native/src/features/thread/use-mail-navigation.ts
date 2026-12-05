@@ -8,7 +8,7 @@ import { openExternal } from './open-external';
 type ShouldStartLoad = NonNullable<WebViewProps['onShouldStartLoadWithRequest']>;
 type OpenWindow = NonNullable<WebViewProps['onOpenWindow']>;
 
-export const MAX_WEBVIEW_RESTARTS = 2;
+const MAX_WEBVIEW_RESTARTS = 2;
 
 interface WebViewGeneration {
   readonly page: string;

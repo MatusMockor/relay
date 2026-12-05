@@ -1,7 +1,7 @@
 import type { Logger } from '@relay/engine';
 import type { Timers } from '@relay/local-runtime';
 
-export const CORE_DRAIN_TIMEOUT_MS = 2_000;
+const CORE_DRAIN_TIMEOUT_MS = 2_000;
 
 export interface InFlightWorkDeps {
   readonly logger: Logger;
