@@ -40,6 +40,7 @@ import { SqliteReminderRepository } from './repositories/sqlite-reminder-reposit
 import { SqliteScheduledSendRepository } from './repositories/sqlite-scheduled-send-repository';
 import { SqliteSettingsRepository } from './repositories/sqlite-settings-repository';
 import { SqliteSplitRepository } from './repositories/sqlite-split-repository';
+import { SqliteSyncRetryRepository } from './repositories/sqlite-sync-retry-repository';
 import { SqliteSyncStateRepository } from './repositories/sqlite-sync-state-repository';
 import { SqliteTaskRepository } from './repositories/sqlite-task-repository';
 import { SqliteTaskSystemConnectionRepository } from './repositories/sqlite-task-system-connection-repository';
@@ -66,6 +67,7 @@ export const createRepositoriesWith = (executor: SqliteExecutor): Repositories =
   aiResults: new SqliteAiResultRepository(executor),
   aiJobs: new SqliteAiJobRepository(executor),
   syncStates: new SqliteSyncStateRepository(executor),
+  syncRetries: new SqliteSyncRetryRepository(executor),
   pendingWork: new SqlitePendingWorkRepository(executor),
   calendarEvents: new SqliteCalendarEventRepository(executor),
   calendarSubscriptions: new SqliteCalendarSubscriptionRepository(executor),

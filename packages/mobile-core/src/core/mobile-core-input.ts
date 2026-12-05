@@ -1,4 +1,4 @@
-import { attachmentReadLimit, type Clock, type Logger } from '@relay/engine';
+import { attachmentReadLimit, type Clock, type Logger, type SourceFetchLimit } from '@relay/engine';
 import {
   DeviceSettingsStore,
   disabledExtensions,
@@ -29,6 +29,11 @@ export const MOBILE_DEVICE_SETTINGS: DeviceSettings = {
 };
 
 export const MOBILE_REMOTE_BODY_MAX_BYTES = 4_000_000;
+
+export const MOBILE_SYNC_SOURCE_LIMIT: SourceFetchLimit = {
+  maxSourceBytes: 1_000_000,
+  maxBatchBytes: 4_000_000,
+};
 
 const MOBILE_MAX_LITERAL_BYTES = attachmentReadLimit(MAX_ATTACHMENT_BYTES).maxSourceBytes;
 
@@ -61,6 +66,7 @@ export const mobileCoreInput = (deps: MobileCoreDeps): LocalCoreInput => ({
   timers: deps.timers,
   remoteBodyMaxBytes: MOBILE_REMOTE_BODY_MAX_BYTES,
   imapLimits: MOBILE_IMAP_LIMITS,
+  syncSourceLimit: MOBILE_SYNC_SOURCE_LIMIT,
   power: deps.power,
   googleClient: unconfiguredGoogleClient,
   googleAuthorizer: refusingGoogleAuthorizer,

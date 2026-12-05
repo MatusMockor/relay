@@ -61,6 +61,8 @@ export {
   withReceiveCap,
 } from './imap/receive-cap';
 export { type ReceiveCap, receiveCapOf } from './imap/receive-cap-strategy';
+export { sourceBatches, type UidSize } from './imap/source-batches';
+export { limitedSource, type SourceOutcome } from './imap/limited-source';
 export { ImapMailProvider, type ImapMailProviderOptions } from './imap/imap-mail-provider';
 export { PartialMoveError, UidValidityChangedError } from '@relay/engine';
 export { DEFAULT_IDLE_OPTIONS, type IdleWatcherOptions } from './imap/idle-watcher';

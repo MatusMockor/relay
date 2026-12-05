@@ -228,4 +228,18 @@ describe('SqliteMessageRepository', () => {
       messages.listMatchSubjects(seeded.account.id, { cursor: 'garbage', limit: 2 }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
+  it('claims the invite gate once', async () => {
+    const { messages } = store.repositories;
+    await messages.upsert(message('msg-1', 1), NO_HEADERS);
+
+    expect(await messages.claimInviteGate(messageId('msg-1'), '2026-12-05T10:00:00.000Z')).toBe(
+      true,
+    );
+    expect(await messages.claimInviteGate(messageId('msg-1'), '2026-12-05T11:00:00.000Z')).toBe(
+      false,
+    );
+    expect(await messages.claimInviteGate(messageId('missing'), '2026-12-05T10:00:00.000Z')).toBe(
+      false,
+    );
+  });
 });

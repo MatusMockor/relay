@@ -46,6 +46,7 @@ export const MESSAGE_COLUMN_REFERENCES: readonly ColumnReference[] = [
   { table: 'calendar_events', column: 'message_id', merge: 'update' },
   { table: 'ai_results', column: 'source_message_id', merge: 'update' },
   { table: 'automation_activity', column: 'message_id', merge: 'update' },
+  { table: 'sync_retry', column: 'message_id', merge: 'update' },
   { table: 'ai_jobs', column: 'source_message_id', merge: 'update-unless-colliding' },
 ];
 

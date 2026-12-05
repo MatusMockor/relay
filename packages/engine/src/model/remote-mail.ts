@@ -140,3 +140,17 @@ export type MailboxChange =
   | { readonly type: 'flags'; readonly mailboxPath: string; readonly uid: number | null };
 
 export type Disposer = () => Promise<void>;
+
+export interface SourceFetchLimit {
+  readonly maxSourceBytes: number;
+  readonly maxBatchBytes: number;
+}
+
+export type RemoteSelection =
+  | { readonly kind: 'since'; readonly cursor: RemoteSyncCursor | null }
+  | { readonly kind: 'uids'; readonly uidValidity: number; readonly uids: readonly number[] };
+
+export type LimitedFetch =
+  | { readonly kind: 'source'; readonly message: RawMessage }
+  | { readonly kind: 'summary'; readonly summary: RemoteMessageSummary }
+  | { readonly kind: 'failed'; readonly uid: number; readonly reason: string };

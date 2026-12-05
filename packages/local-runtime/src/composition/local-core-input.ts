@@ -11,6 +11,7 @@ import type {
   IntervalTimer,
   Logger,
   Scheduler,
+  SourceFetchLimit,
   UnsubscribeSender,
 } from '@relay/engine';
 import type { ImapResponseLimits, TcpOpener } from '@relay/mail-core';
@@ -63,5 +64,6 @@ export interface LocalCoreInput {
   readonly verifyGoogleAccounts?: boolean;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;
+  readonly syncSourceLimit?: SourceFetchLimit;
   readonly extensions: LocalEngineExtensions;
 }

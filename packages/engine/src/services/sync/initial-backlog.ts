@@ -1,9 +1,11 @@
 import type { MailboxId } from '@relay/shared/domain';
-import type { RawMessage, RemoteMessageMeta } from '../../model/remote-mail';
+import type { LimitedFetch, RemoteMessageMeta } from '../../model/remote-mail';
 import type { InitialSyncWindow } from '../../model/sync-state';
 import type { Logger } from '../../ports/logger';
 import { chunked } from '../shared/chunked';
 import { labelsMessages } from '../shared/mail-copies';
+import type { BacklogFailures } from './backlog-failures';
+import { BACKLOG, type BacklogFetches } from './backlog-fetches';
 import type { BacklogPhase } from './backlog-phase';
 import { type BacklogPlan, keyOf, planBacklog } from './backlog-plan';
 import { conversationGroups, orderEntries } from './conversation-order';
@@ -11,7 +13,7 @@ import { firstBatch } from './first-batch';
 import { freshMeta } from './fresh-meta';
 import { isHeldRole } from './held-roles';
 import type { InboxAncestors } from './inbox-ancestors';
-import { fetchChunk } from './initial-chunk';
+import type { ChunkFetch } from './initial-chunk';
 import type { InitialProgress } from './initial-progress';
 import type { MailboxWindow, WindowEntry } from './initial-window';
 import type { MailboxPass } from './mailbox-synchronizer';
@@ -22,6 +24,7 @@ import type { TrashRelatives } from './trash-relatives';
 
 export interface InitialBacklogDeps {
   readonly steps: MessageFetchSteps;
+  readonly fetches: BacklogFetches;
   readonly relatives: TrashRelatives;
   readonly ancestors: InboxAncestors;
   readonly logger: Logger;
@@ -35,15 +38,23 @@ export interface BacklogRun {
   readonly failed: Set<MailboxId>;
   readonly missedAncestors: Map<MailboxId, Set<string>>;
   readonly settled: Set<string>;
+  readonly failures: BacklogFailures;
 }
-
-const BACKLOG = { publish: false, live: false, holdCalendar: true } as const;
 
 const allResolved = (
   entries: readonly WindowEntry[],
-  fetched: ReadonlyMap<string, RawMessage>,
-  attached: ReadonlySet<string>,
-): boolean => entries.every((entry) => fetched.has(keyOf(entry)) || attached.has(keyOf(entry)));
+  resolved: readonly ReadonlySet<string>[],
+): boolean => entries.every((entry) => resolved.some((keys) => keys.has(keyOf(entry))));
+
+const absorb = (
+  fetched: Map<string, LimitedFetch>,
+  later: Set<string>,
+  result: ChunkFetch,
+): Map<string, LimitedFetch> => {
+  result.fetched.forEach((item, key) => fetched.set(key, item));
+  result.deferred.forEach((entry) => later.add(keyOf(entry)));
+  return fetched;
+};
 
 const deferHeld = (chunk: readonly WindowEntry[], failed: Set<MailboxId>): void => {
   chunk
@@ -142,37 +153,12 @@ export class InitialBacklog {
     return this.deps.steps.stage(run.context, phase.stage, processed + carriedDone, total + extra);
   }
 
-  private async attachHeld(
-    context: SyncContext,
-    entries: readonly WindowEntry[],
-    metas: ReadonlyMap<string, RemoteMessageMeta>,
-    attached: Set<string>,
-    failed: Set<MailboxId>,
-  ): Promise<Map<string, RawMessage>> {
-    const { steps, logger } = this.deps;
-    const unattached: WindowEntry[] = [];
-    for (const entry of entries) {
-      if (failed.has(entry.pass.mailbox.id)) {
-        continue;
-      }
-      const meta = metas.get(keyOf(entry));
-      if (meta !== undefined && (await steps.tryAttachMeta(context, entry.pass, meta, BACKLOG))) {
-        attached.add(keyOf(entry));
-        continue;
-      }
-      unattached.push(entry);
-    }
-    return unattached.length === 0
-      ? new Map<string, RawMessage>()
-      : fetchChunk(context, logger, unattached, failed);
-  }
-
   private async chunk(
     run: BacklogRun,
     chunk: readonly WindowEntry[],
     ancestors: readonly WindowEntry[],
   ): Promise<void> {
-    const { steps, relatives, logger } = this.deps;
+    const { steps, relatives, logger, fetches } = this.deps;
     const { context, progress, failed } = run;
     const base = [...chunk, ...ancestors];
     const found = await relatives.find(context, base, run.passes);
@@ -220,15 +206,15 @@ export class InitialBacklog {
       }
       (held ? heldPending : pending).push(entry);
     }
-    const fetched =
-      pending.length === 0
-        ? new Map<string, RawMessage>()
-        : await fetchChunk(context, logger, pending, failed);
-    if (!found.complete || !allResolved(found.entries, fetched, attached)) {
+    const later = new Set<string>();
+    const fetched = absorb(new Map(), later, await fetches.fetch(context, pending, failed));
+    if (
+      !found.complete ||
+      !allResolved(found.entries, [new Set(fetched.keys()), attached, later])
+    ) {
       deferHeld(base, failed);
     }
-    const heldFetched = await this.attachHeld(context, heldPending, metas, attached, failed);
-    heldFetched.forEach((raw, key) => fetched.set(key, raw));
+    absorb(fetched, later, await fetches.attachHeld(context, heldPending, metas, attached, failed));
     const fallback: WindowEntry[] = [];
     for (const entry of ordered) {
       const mailboxId = entry.pass.mailbox.id;
@@ -255,35 +241,45 @@ export class InitialBacklog {
         fallback.push(entry);
         continue;
       }
-      const raw = fetched.get(key);
-      if (raw !== undefined && !failed.has(mailboxId)) {
-        await steps.ingest(context, entry.pass, raw, BACKLOG);
+      if (later.has(key)) {
+        continue;
       }
-      if (!failed.has(mailboxId) && !uncounted.has(entry)) {
-        progress.advance(mailboxId);
-      }
+      await this.settleFetched(run, entry, fetched.get(key), uncounted);
     }
     if (fallback.length > 0) {
-      const extra = await fetchChunk(context, logger, fallback, failed);
-      extra.forEach((raw, key) => fetched.set(key, raw));
-      for (const entry of fallback) {
-        const mailboxId = entry.pass.mailbox.id;
-        const raw = extra.get(keyOf(entry));
-        if (raw !== undefined && !failed.has(mailboxId)) {
-          await steps.ingest(context, entry.pass, raw, BACKLOG);
-        }
-        if (!failed.has(mailboxId) && !uncounted.has(entry)) {
-          progress.advance(mailboxId);
-        }
+      const extra = await fetches.fetch(context, fallback, failed);
+      absorb(fetched, later, extra);
+      for (const entry of fallback.filter((candidate) => !later.has(keyOf(candidate)))) {
+        await this.settleFetched(run, entry, extra.fetched.get(keyOf(entry)), uncounted);
       }
     }
+    const deferred = ordered.filter((entry) => later.has(keyOf(entry)));
+    const rounds = await fetches.rounds(run, deferred, uncounted);
     found.entries
       .filter((entry) => !failed.has(entry.pass.mailbox.id))
-      .filter((entry) => attached.has(keyOf(entry)) || fetched.has(keyOf(entry)))
+      .filter(
+        (entry) =>
+          attached.has(keyOf(entry)) || fetched.has(keyOf(entry)) || rounds.has(keyOf(entry)),
+      )
       .forEach((entry) => run.settled.add(keyOf(entry)));
     await steps.flush(context);
     for (const { window, processed } of progress.takeTouched()) {
       await steps.progress(context, window.pass, processed, window.total);
+    }
+  }
+
+  private async settleFetched(
+    run: BacklogRun,
+    entry: WindowEntry,
+    item: LimitedFetch | undefined,
+    uncounted: ReadonlySet<WindowEntry>,
+  ): Promise<void> {
+    const mailboxId = entry.pass.mailbox.id;
+    if (item !== undefined && !run.failed.has(mailboxId)) {
+      await this.deps.fetches.ingest(run, entry.pass, item);
+    }
+    if (!run.failed.has(mailboxId) && !uncounted.has(entry)) {
+      run.progress.advance(mailboxId);
     }
   }
 }

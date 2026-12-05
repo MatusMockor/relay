@@ -7,6 +7,7 @@ import type {
   UidRange,
 } from '../../../src';
 import { present } from '../present';
+import { FakeLimitControls } from './fake-limited-fetch';
 import {
   deliverGmail,
   forgetUnheld,
@@ -80,6 +81,7 @@ export class FakeMailServer {
   readonly fetchedBodyTexts: { path: string; uid: number; maxBytes: number }[] = [];
   readonly streamedMessages: { path: string; uid: number }[] = [];
   readonly uidFetches: { path: string; uids: number[] }[] = [];
+  readonly limits = new FakeLimitControls();
   readonly emailIdFetches: { path: string; uidValidity: number; uids: number[] }[] = [];
   readonly flagScans: { path: string; uids: number[] | null }[] = [];
   readonly labelWrites: LabelWrite[] = [];

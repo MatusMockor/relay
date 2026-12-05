@@ -14,4 +14,14 @@ describe('local sync options', () => {
       history: { ...DEFAULT_HISTORY_OPTIONS, batch: 5 },
     });
   });
+
+  it('passes a source limit only when one is given', () => {
+    const sourceLimit = { maxSourceBytes: 1_000_000, maxBatchBytes: 4_000_000 };
+
+    expect(localSyncOptions(undefined, sourceLimit)).toEqual({
+      initialWindowDays: 14,
+      sourceLimit,
+    });
+    expect(DEFAULT_SYNC_OPTIONS.sourceLimit).toBeNull();
+  });
 });

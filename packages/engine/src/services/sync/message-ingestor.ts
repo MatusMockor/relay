@@ -9,9 +9,13 @@ import type { MessageIngestorDeps } from './ingestor-deps';
 import { PlacedIngest } from './placed-ingest';
 import { needsParse } from './placement-effects';
 import { identityOf } from './placement-identity';
+import { calendarReadOf, liveSummaryFetch } from './live-summary';
+import { summaryEffects } from './summary-effects';
 
 export type { IngestOutcome, IngestTarget } from './ingest-target';
 export type { MessageIngestorDeps } from './ingestor-deps';
+
+export type SummaryOrigin = 'history' | 'live';
 
 export class MessageIngestor {
   private readonly created: CreatedIngest;
@@ -31,16 +35,24 @@ export class MessageIngestor {
     });
   }
 
-  ingestSummary(target: IngestTarget, summary: RemoteMessageSummary): Promise<IngestOutcome> {
-    return this.ingestRemote(
-      { ...target, history: true },
-      {
-        remote: summary,
-        source: null,
-        bodyState: 'remote',
-        parse: () => summaryMessage(this.deps.parser, summary),
-      },
-    );
+  async ingestSummary(
+    target: IngestTarget,
+    summary: RemoteMessageSummary,
+    origin: SummaryOrigin = 'history',
+  ): Promise<IngestOutcome> {
+    if (origin === 'history') {
+      return this.ingestRemote(
+        { ...target, history: true },
+        {
+          remote: summary,
+          source: null,
+          bodyState: 'remote',
+          parse: () => summaryMessage(this.deps.parser, summary, { keepHeaders: false }),
+        },
+      );
+    }
+    const effects = await summaryEffects(target, summary, calendarReadOf(target));
+    return this.ingestRemote(target, liveSummaryFetch(this.deps, target, summary, effects));
   }
 
   async canAttachMeta(target: IngestTarget, remote: RemoteMessageMeta): Promise<boolean> {

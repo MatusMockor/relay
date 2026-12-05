@@ -225,6 +225,7 @@ export const bundledMigrations: BundledMigrations = {
         when: 1796338102676,
         breakpoints: true,
       },
+      { idx: 42, tag: '0042_sync_retry', version: '6', when: 1796511918912, breakpoints: true },
     ],
     version: '7',
     dialect: 'sqlite',
@@ -306,5 +307,7 @@ export const bundledMigrations: BundledMigrations = {
     m0040:
       'ALTER TABLE `accounts` ADD `sort_order` integer DEFAULT 0 NOT NULL;--> statement-breakpoint\nUPDATE `accounts` SET `sort_order` = (\n  SELECT count(*) FROM `accounts` AS `earlier`\n  WHERE `earlier`.`user_id` = `accounts`.`user_id`\n    AND (\n      `earlier`.`created_at` < `accounts`.`created_at`\n      OR (`earlier`.`created_at` = `accounts`.`created_at` AND `earlier`.`id` < `accounts`.`id`)\n    )\n);\n',
     m0041: 'ALTER TABLE `threads` ADD `last_sender` text;',
+    m0042:
+      'CREATE TABLE `sync_retry` (\n\t`mailbox_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`uid` integer NOT NULL,\n\t`account_id` text NOT NULL,\n\t`uid_validity` integer NOT NULL,\n\t`message_id` text,\n\t`retries` integer NOT NULL,\n\t`passes` integer NOT NULL,\n\t`reason` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tPRIMARY KEY(`mailbox_id`, `kind`, `uid`),\n\tFOREIGN KEY (`mailbox_id`) REFERENCES `mailboxes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`account_id`) REFERENCES `accounts`(`id`) ON UPDATE no action ON DELETE cascade\n);\n',
   },
 };

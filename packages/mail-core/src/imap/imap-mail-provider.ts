@@ -3,6 +3,7 @@ import type {
   Disposer,
   FlagMutation,
   LabelMutation,
+  LimitedFetch,
   MailboxChange,
   MailProvider,
   MoveResult,
@@ -16,10 +17,12 @@ import type {
   RemoteMailbox,
   RemoteMailboxStatus,
   RemoteMessageSummary,
+  RemoteSelection,
   RemoteSyncCursor,
   RemoteTextSearch,
   RemoteTextSearchResult,
   RemoteThreadHeaders,
+  SourceFetchLimit,
   UidListOptions,
 } from '@relay/engine';
 import type { MessageFlags } from '@relay/shared/domain';
@@ -29,6 +32,7 @@ import { fetchSince } from './fetch-since';
 import { fetchSummaries } from './fetch-summaries';
 import { fetchThreadHeaders } from './fetch-thread-headers';
 import { fetchUids } from './fetch-uids';
+import { fetchWithinLimit } from './fetch-within-limit';
 import { DEFAULT_IDLE_OPTIONS, IdleWatcher, type IdleWatcherOptions } from './idle-watcher';
 import { createMailbox } from './create-mailbox';
 import { deleteMailbox } from './delete-mailbox';
@@ -109,6 +113,14 @@ export class ImapMailProvider implements MailProvider {
     uids: readonly number[],
   ): AsyncIterable<RawMessage> {
     return fetchUids(this.connection, mailboxPath, uidValidity, uids, this.fetchBatchSize);
+  }
+
+  fetchWithinLimit(
+    mailboxPath: string,
+    selection: RemoteSelection,
+    limit: SourceFetchLimit,
+  ): AsyncIterable<LimitedFetch> {
+    return fetchWithinLimit(this.connection, mailboxPath, selection, limit, this.fetchBatchSize);
   }
 
   fetchThreadHeaders(

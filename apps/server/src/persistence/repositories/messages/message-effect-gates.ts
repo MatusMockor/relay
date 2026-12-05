@@ -1,6 +1,6 @@
 import type { EffectGates } from '@relay/engine';
 import type { MessageId } from '@relay/shared/domain';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../../database/database';
 import { messages } from '../../schema';
 import { toDate } from '../../support/timestamps';
@@ -44,4 +44,17 @@ export const claimGates = async (
         : {}),
     })
     .where(eq(messages.id, messageId));
+};
+
+export const claimInviteGate = async (
+  db: DbExecutor,
+  messageId: SQL,
+  at: string,
+): Promise<boolean> => {
+  const claimed = await db
+    .update(messages)
+    .set({ inviteEffectsAt: toDate(at) })
+    .where(and(eq(messages.id, messageId), isNull(messages.inviteEffectsAt)))
+    .returning({ id: messages.id });
+  return claimed.length > 0;
 };

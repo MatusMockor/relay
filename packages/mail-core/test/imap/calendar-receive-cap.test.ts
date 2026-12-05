@@ -1,5 +1,6 @@
 import type { MailProvider } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ProviderError } from '@relay/engine';
 import { ReceiveCapExceededError } from '../../src';
 import {
   type OverReturningImapServer,
@@ -57,5 +58,20 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
     expect(parts).toHaveLength(1);
     expect(parts?.[0]).toMatch(/^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR\r\n$/);
     expect(parts?.[0]).toHaveLength(200);
+  });
+
+  it('rejects a read whose requested calendar section is missing from the response', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      omitSections: ['2'],
+    });
+
+    const rejection = await rejectionOf(scripted.provider.fetchCalendarParts('INBOX', 1));
+
+    expect(rejection).toBeInstanceOf(ProviderError);
+    expect(rejection instanceof Error ? rejection.message : '').toContain('section 2');
   });
 });

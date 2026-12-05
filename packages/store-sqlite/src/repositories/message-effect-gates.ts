@@ -1,5 +1,5 @@
 import type { EffectGates } from '@relay/engine';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { RelayDb } from '../database/sqlite-database';
 import { messages } from '../schema';
 import type { GateColumns } from './message-row-writer';
@@ -37,3 +37,11 @@ export const claimGates = (
     .where(eq(messages.id, messageId))
     .run();
 };
+
+export const claimInviteGate = (db: RelayDb, messageId: string, at: string): boolean =>
+  db
+    .update(messages)
+    .set({ inviteEffectsAt: at })
+    .where(and(eq(messages.id, messageId), isNull(messages.inviteEffectsAt)))
+    .returning({ id: messages.id })
+    .all().length > 0;

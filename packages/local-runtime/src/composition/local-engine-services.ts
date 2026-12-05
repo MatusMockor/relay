@@ -74,7 +74,7 @@ export const createLocalEngineServices = (
       aiRunnerLocation: 'local',
       settings: { pinnedAiLocation: 'local' },
       ai: { mailTools: extensions.mailTools },
-      sync: localSyncOptions(input.historyOptions),
+      sync: localSyncOptions(input.historyOptions, input.syncSourceLimit),
       ...(input.remoteBodyMaxBytes === undefined
         ? {}
         : { bodies: { remoteReadMaxBytes: input.remoteBodyMaxBytes } }),

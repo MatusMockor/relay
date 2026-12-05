@@ -4,7 +4,7 @@ import { fetchBatch, READ, requireSameUidValidity } from './fetch-batch';
 import type { ImapConnection } from './imap-connection';
 import { chunk, searchUids } from './uid-batches';
 
-interface PendingUids {
+export interface PendingUids {
   readonly uidValidity: bigint;
   readonly uids: number[];
 }
@@ -21,7 +21,7 @@ const firstUidToFetch = (
   return cursor.lastUid + 1;
 };
 
-const pendingUids = (
+export const pendingUids = (
   connection: ImapConnection,
   path: string,
   cursor: RemoteSyncCursor | null,

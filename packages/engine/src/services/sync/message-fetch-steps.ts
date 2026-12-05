@@ -1,13 +1,15 @@
 import type { SyncStage } from '@relay/shared/realtime';
-import type { RawMessage, RemoteMessageMeta } from '../../model/remote-mail';
+import type { LimitedFetch, RawMessage, RemoteMessageMeta } from '../../model/remote-mail';
 import type { InitialSyncWindow } from '../../model/sync-state';
 import type { Clock } from '../../ports/clock';
 import type { Logger } from '../../ports/logger';
 import type { Scheduler } from '../../ports/scheduler';
+import type { SyncRetryRepository } from '../../ports/sync-retry-repository';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
 import type { ChangeFlusher } from './change-flusher';
-import type { IngestTarget, MessageIngestor } from './message-ingestor';
+import type { IngestOutcome, IngestTarget, MessageIngestor } from './message-ingestor';
 import type { MailboxPass } from './mailbox-synchronizer';
+import { PassFailures } from './pass-failures';
 import type { SyncContext } from './sync-context';
 import type { SyncReporter } from './sync-reporter';
 
@@ -15,6 +17,7 @@ export interface MessageFetchStepsDeps {
   readonly ingestor: MessageIngestor;
   readonly flusher: ChangeFlusher;
   readonly syncStates: SyncStateRepository;
+  readonly syncRetries: SyncRetryRepository;
   readonly reporter: SyncReporter;
   readonly clock: Clock;
   readonly logger: Logger;
@@ -26,6 +29,8 @@ export interface IngestMode {
   readonly live: boolean;
   readonly holdCalendar: boolean;
 }
+
+export type FetchedItem = Exclude<LimitedFetch, { readonly kind: 'failed' }>;
 
 export interface SyncMark {
   readonly lastUid: number;
@@ -42,6 +47,10 @@ const targetOf = (context: SyncContext, pass: MailboxPass, mode: IngestMode): In
   publish: mode.publish,
   live: mode.live,
   holdCalendar: mode.holdCalendar,
+  remote: {
+    uidValidity: pass.status.uidValidity,
+    calendarParts: (uid) => context.provider.fetchCalendarParts(pass.mailbox.path, uid),
+  },
 });
 
 export class MessageFetchSteps {
@@ -57,6 +66,54 @@ export class MessageFetchSteps {
     await this.deps.scheduler.yield();
   }
 
+  async ingestFetched(
+    context: SyncContext,
+    pass: MailboxPass,
+    item: LimitedFetch,
+    mode: IngestMode,
+    failures: PassFailures,
+  ): Promise<boolean> {
+    if (item.kind === 'failed') {
+      return failures.failed(item.uid, item.reason);
+    }
+    await this.ingestItem(context, pass, item, mode);
+    await failures.success();
+    return true;
+  }
+
+  async ingestItem(
+    context: SyncContext,
+    pass: MailboxPass,
+    item: FetchedItem,
+    mode: IngestMode,
+  ): Promise<void> {
+    if (item.kind === 'source') {
+      await this.ingest(context, pass, item.message, mode);
+      return;
+    }
+    const target = targetOf(context, pass, mode);
+    const outcome = await this.deps.ingestor.ingestSummary(target, item.summary, 'live');
+    this.count(context, pass, item.summary.uid, outcome);
+    await this.deps.scheduler.yield();
+  }
+
+  failures(context: SyncContext, pass: MailboxPass): PassFailures {
+    return new PassFailures((uid, reason) =>
+      this.deps.syncRetries.record({
+        accountId: context.account.id,
+        mailboxId: pass.mailbox.id,
+        kind: 'message',
+        uidValidity: pass.status.uidValidity,
+        uid,
+        messageId: null,
+        retries: 0,
+        passes: 0,
+        reason,
+        updatedAt: this.deps.clock.now().toISOString(),
+      }),
+    );
+  }
+
   private async record(
     context: SyncContext,
     pass: MailboxPass,
@@ -64,11 +121,20 @@ export class MessageFetchSteps {
     mode: IngestMode,
   ): Promise<void> {
     const outcome = await this.deps.ingestor.ingest(targetOf(context, pass, mode), raw);
+    this.count(context, pass, raw.uid, outcome);
+  }
+
+  private count(
+    context: SyncContext,
+    pass: MailboxPass,
+    uid: number,
+    outcome: IngestOutcome,
+  ): void {
     if (outcome.kind === 'skipped') {
       this.deps.logger.warn('Skipping a message that could not be parsed', {
         accountId: context.account.id,
         mailboxId: pass.mailbox.id,
-        uid: raw.uid,
+        uid,
         error: outcome.reason,
       });
       return;

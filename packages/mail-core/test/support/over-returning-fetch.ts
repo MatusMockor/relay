@@ -8,6 +8,7 @@ export interface FetchScript {
   readonly displaySize: number;
   readonly structure: ScriptedStructure;
   readonly sectionBytes: Readonly<Record<string, number>>;
+  readonly omitSections: readonly string[];
 }
 
 export type FetchPiece = string | { readonly literal: number };
@@ -63,6 +64,9 @@ const attributesOf = (items: string, script: FetchScript): string[] => {
 const sectionPieces = (items: string, script: FetchScript): FetchPiece[] =>
   [...items.matchAll(SECTION)].flatMap((match) => {
     const [, section = '', start, length] = match;
+    if (script.omitSections.includes(section.toUpperCase())) {
+      return [];
+    }
     const partial = start === undefined || length === undefined ? null : Number(length);
     const origin = partial === null ? '' : `<${String(start)}>`;
     const scripted = script.sectionBytes[section.toUpperCase()];

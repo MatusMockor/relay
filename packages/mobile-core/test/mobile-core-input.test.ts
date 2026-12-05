@@ -7,6 +7,7 @@ import { RemotePowerEvents } from '../src/core/core-ports';
 import {
   MOBILE_IMAP_LIMITS,
   MOBILE_REMOTE_BODY_MAX_BYTES,
+  MOBILE_SYNC_SOURCE_LIMIT,
   mobileCoreInput,
 } from '../src/core/mobile-core-input';
 import { PlatformCalls } from '../src/core/platform-calls';
@@ -35,10 +36,14 @@ describe('mobileCoreInput', () => {
 
     expect(input.imapLimits).toEqual(MOBILE_IMAP_LIMITS);
     expect(input.remoteBodyMaxBytes).toBe(MOBILE_REMOTE_BODY_MAX_BYTES);
+    expect(input.syncSourceLimit).toEqual({ maxSourceBytes: 1_000_000, maxBatchBytes: 4_000_000 });
   });
 
   it('fits the largest attachment source under the literal cap', () => {
     expect(attachmentReadLimit(MAX_ATTACHMENT_BYTES).maxSourceBytes).toBeLessThanOrEqual(
+      MOBILE_IMAP_LIMITS.maxLiteralBytes,
+    );
+    expect(MOBILE_SYNC_SOURCE_LIMIT.maxBatchBytes).toBeLessThanOrEqual(
       MOBILE_IMAP_LIMITS.maxLiteralBytes,
     );
     expect(MOBILE_IMAP_LIMITS.maxResponseBytes).toBe(

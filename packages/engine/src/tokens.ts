@@ -45,6 +45,7 @@ import type { SettingsRepository } from './ports/settings-repository';
 import type { SplitMatcher } from './ports/split-matcher';
 import type { SplitPatternPolicy } from './ports/split-pattern-policy';
 import type { SplitRepository } from './ports/split-repository';
+import type { SyncRetryRepository } from './ports/sync-retry-repository';
 import type { SyncStateRepository } from './ports/sync-state-repository';
 import type { TaskRepository } from './ports/task-repository';
 import type { TaskSystemAdapterRegistry } from './ports/task-system-adapter-registry';
@@ -74,6 +75,7 @@ export const PORT_TOKENS = {
   AiResultRepository: Symbol.for('relay.engine.AiResultRepository'),
   AiJobRepository: Symbol.for('relay.engine.AiJobRepository'),
   SyncStateRepository: Symbol.for('relay.engine.SyncStateRepository'),
+  SyncRetryRepository: Symbol.for('relay.engine.SyncRetryRepository'),
   PendingWorkRepository: Symbol.for('relay.engine.PendingWorkRepository'),
   CalendarEventRepository: Symbol.for('relay.engine.CalendarEventRepository'),
   CalendarSubscriptionRepository: Symbol.for('relay.engine.CalendarSubscriptionRepository'),
@@ -130,6 +132,7 @@ export interface PortRegistry {
   AiResultRepository: AiResultRepository;
   AiJobRepository: AiJobRepository;
   SyncStateRepository: SyncStateRepository;
+  SyncRetryRepository: SyncRetryRepository;
   PendingWorkRepository: PendingWorkRepository;
   CalendarEventRepository: CalendarEventRepository;
   CalendarSubscriptionRepository: CalendarSubscriptionRepository;

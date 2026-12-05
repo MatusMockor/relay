@@ -2,6 +2,7 @@ import type { RemoteMessageSummary } from '@relay/engine';
 import type { FetchMessageObject, FetchQueryObject, ImapFlow } from 'imapflow';
 import { stripTraceHeaders } from '../parser/trace-headers';
 import { READ, requireSameUidValidity } from './fetch-batch';
+import type { RunOptions } from './imap-connection';
 import { labelReadingOf, toGmailLabels, type LabelReading } from './gmail-labels';
 import type { ImapConnection } from './imap-connection';
 import { toKeywords, toMessageFlags } from './message-flags';
@@ -22,6 +23,22 @@ const SUMMARY_QUERY: FetchQueryObject = {
   labels: true,
   bodyStructure: true,
   headers: true,
+};
+
+export type FetchObjects = (
+  client: ImapFlow,
+  uids: number[],
+  query: FetchQueryObject,
+) => Promise<FetchMessageObject[]>;
+
+export interface SummaryReads {
+  readonly run: RunOptions;
+  readonly fetch: FetchObjects;
+}
+
+const FULL_READS: SummaryReads = {
+  run: READ,
+  fetch: (client, uids, query) => client.fetchAll(uids, query, { uid: true }),
 };
 
 interface Fetched {
@@ -53,13 +70,14 @@ const groupByPreviewPart = (fetched: readonly Fetched[]): Map<string, PreviewReq
 
 const fetchPreviewGroup = async (
   client: ImapFlow,
+  reads: SummaryReads,
   part: string,
   requests: readonly PreviewRequest[],
   snippets: Map<number, string>,
 ): Promise<void> => {
   const uids = requests.map((request) => request.uid);
   const query = { uid: true, bodyParts: [{ key: part, start: 0, maxLength: PREVIEW_BYTES }] };
-  const parts = await client.fetchAll(uids, query, { uid: true });
+  const parts = await reads.fetch(client, uids, query);
   const raws = new Map(parts.map((entry) => [entry.uid, entry.bodyParts?.get(part.toLowerCase())]));
   requests.forEach(({ uid, preview }) => {
     const raw = raws.get(uid);
@@ -71,12 +89,13 @@ const fetchPreviewGroup = async (
 
 const fetchPreviews = async (
   client: ImapFlow,
+  reads: SummaryReads,
   fetched: readonly Fetched[],
 ): Promise<Map<number, string>> => {
   const snippets = new Map<number, string>();
   for (const [part, requests] of groupByPreviewPart(fetched)) {
     for (const group of chunk(requests, PREVIEW_FETCH_GROUP_SIZE)) {
-      await fetchPreviewGroup(client, part, group, snippets);
+      await fetchPreviewGroup(client, reads, part, group, snippets);
     }
   }
   return snippets;
@@ -99,17 +118,18 @@ const toSummary = (item: Fetched, snippet: string, reading: LabelReading): Remot
   };
 };
 
-const fetchSummaryBatch = (
+export const fetchSummaryBatch = (
   connection: ImapConnection,
   path: string,
   uidValidity: bigint,
   uids: number[],
+  reads: SummaryReads = FULL_READS,
 ): Promise<RemoteMessageSummary[]> =>
-  connection.withMailbox(path, READ, async (client, mailbox) => {
+  connection.withMailbox(path, reads.run, async (client, mailbox) => {
     requireSameUidValidity(path, uidValidity, mailbox);
-    const messages = await client.fetchAll(uids, SUMMARY_QUERY, { uid: true });
+    const messages = await reads.fetch(client, uids, SUMMARY_QUERY);
     const fetched = messages.map((message) => ({ message, structure: structureOf(message) }));
-    const snippets = await fetchPreviews(client, fetched);
+    const snippets = await fetchPreviews(client, reads, fetched);
     const reading = labelReadingOf(client);
     return fetched.map((item) => toSummary(item, snippets.get(item.message.uid) ?? '', reading));
   });

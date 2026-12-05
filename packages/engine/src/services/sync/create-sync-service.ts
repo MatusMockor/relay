@@ -82,8 +82,10 @@ export const createSyncComponents = (
     ingestor,
     flusher,
     messages: repositories.messages,
+    unitOfWork,
     calendarParts: shared.calendarParts,
     syncStates: repositories.syncStates,
+    syncRetries: repositories.syncRetries,
     reporter,
     clock,
     logger,
@@ -98,6 +100,7 @@ export const createSyncComponents = (
   const reconciler = new MailboxReconciler({
     messages: repositories.messages,
     syncStates: repositories.syncStates,
+    syncRetries: repositories.syncRetries,
     unitOfWork,
     labelsResolver,
     scans,
@@ -126,6 +129,7 @@ export const createSyncComponents = (
     forgetter: new MailboxForgetter({
       messages: repositories.messages,
       syncStates: repositories.syncStates,
+      syncRetries: repositories.syncRetries,
       unitOfWork,
       rescans,
     }),

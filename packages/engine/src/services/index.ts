@@ -48,6 +48,8 @@ export * from './sync/account-synchronizer';
 export * from './sync/jira-task-sink';
 export * from './sync/sync-arrivals';
 export * from './sync/sync-options';
+export { fetchedUid } from './sync/remote-message-source';
+export * from './sync/retry-schedule';
 export * from './sync/sync-service';
 export * from './sync/history/trace-headers';
 export * from './tasks/task-service';

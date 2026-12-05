@@ -33,6 +33,7 @@ import {
   MemorySyncStateRepository,
 } from './memory-small-repositories';
 import { MemorySplitRepository } from './memory-split-repository';
+import { MemorySyncRetries } from './memory-sync-retries';
 import { MemoryTaskRepository } from './memory-task-repository';
 import { MemoryTaskSystemConnectionRepository } from './memory-task-system-connection-repository';
 import { MemoryThreadRepository } from './memory-thread-repository';
@@ -58,6 +59,7 @@ export const createMemoryRepositories = (db: MemoryDatabase): Repositories => ({
   aiResults: new MemoryAiResultRepository(db),
   aiJobs: new MemoryAiJobRepository(db),
   syncStates: new MemorySyncStateRepository(db),
+  syncRetries: new MemorySyncRetries(db),
   pendingWork: new MemoryPendingWorkRepository(db),
   calendarEvents: new MemoryCalendarEventRepository(db),
   calendarSubscriptions: new MemoryCalendarSubscriptionRepository(db),

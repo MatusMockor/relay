@@ -186,6 +186,16 @@ export class MemoryMessageRepository implements MessageRepository {
     return Promise.resolve(placeIn(this.db, request));
   }
 
+  claimInviteGate(messageId: MessageId, at: string): Promise<boolean> {
+    const id = this.resolve(messageId);
+    const stored = this.db.tables.messageEffects.get(id) ?? { jira: null, invite: null };
+    if (!this.db.tables.messages.has(id) || stored.invite !== null) {
+      return Promise.resolve(false);
+    }
+    this.db.tables.messageEffects.set(id, { ...stored, invite: at });
+    return Promise.resolve(true);
+  }
+
   movePlacement(messageId: MessageId, move: PlacementMove): Promise<void> {
     return movePlacementOf(this.db, this.resolve(messageId), move);
   }

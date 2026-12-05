@@ -3,6 +3,7 @@ import type {
   Disposer,
   FlagMutation,
   LabelMutation,
+  LimitedFetch,
   MailboxChange,
   MoveResult,
   RawMessage,
@@ -14,10 +15,12 @@ import type {
   RemoteMailbox,
   RemoteMailboxStatus,
   RemoteMessageSummary,
+  RemoteSelection,
   RemoteSyncCursor,
   RemoteTextSearch,
   RemoteTextSearchResult,
   RemoteThreadHeaders,
+  SourceFetchLimit,
 } from '../model/remote-mail';
 import type { MessageFlags } from '@relay/shared/domain';
 
@@ -53,6 +56,11 @@ export interface MailProvider {
     uidValidity: number,
     uids: readonly number[],
   ): AsyncIterable<RawMessage>;
+  fetchWithinLimit(
+    mailboxPath: string,
+    selection: RemoteSelection,
+    limit: SourceFetchLimit,
+  ): AsyncIterable<LimitedFetch>;
   fetchThreadHeaders(
     mailboxPath: string,
     uidValidity: number,

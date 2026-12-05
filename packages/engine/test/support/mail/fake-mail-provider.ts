@@ -15,9 +15,11 @@ import {
   type RemoteEmailId,
   type RemoteMailboxStatus,
   type RemoteMessageSummary,
+  type RemoteSelection,
   type RemoteSyncCursor,
   type RemoteTextSearch,
   type RemoteThreadHeaders,
+  type SourceFetchLimit,
   type UidListOptions,
 } from '../../../src';
 import { asyncItems, failingItems } from './async-items';
@@ -31,6 +33,7 @@ import {
 } from './fake-mailbox-admin';
 import { emailIdOf, missing, scanFlagChanges, statusOf, toRemote } from './fake-records';
 import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
+import { fetchFakeWithinLimit } from './fake-limited-fetch';
 import { readFakeBodyText, readFakeCalendarParts, readFakeMessage } from './fake-message-reads';
 import { openFakeStream, type OpenedMailbox, streamFakeMailbox } from './fake-open-mailbox';
 import { recordsOf, recordsSince, streamRecords } from './fake-message-streams';
@@ -124,6 +127,11 @@ export class FakeMailProvider implements MailProvider {
     }
     opened.server.uidFetches.push({ path, uids: [...uids] });
     return streamRecords(opened.server, path, recordsOf(opened.mailbox, uids));
+  }
+
+  fetchWithinLimit(path: string, selection: RemoteSelection, limit: SourceFetchLimit) {
+    const open = (validity: number | null) => this.openStream(path, validity);
+    return fetchFakeWithinLimit(open, path, selection, limit);
   }
 
   async fetchThreadHeaders(path: string, uidValidity: number, uids: readonly number[]) {

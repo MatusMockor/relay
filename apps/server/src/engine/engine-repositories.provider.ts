@@ -23,6 +23,7 @@ const REPOSITORY_TOKENS = {
   aiResults: PORT_TOKENS.AiResultRepository,
   aiJobs: PORT_TOKENS.AiJobRepository,
   syncStates: PORT_TOKENS.SyncStateRepository,
+  syncRetries: PORT_TOKENS.SyncRetryRepository,
   pendingWork: PORT_TOKENS.PendingWorkRepository,
   calendarEvents: PORT_TOKENS.CalendarEventRepository,
   calendarSubscriptions: PORT_TOKENS.CalendarSubscriptionRepository,

@@ -25,7 +25,7 @@ export const createFolderService = (
   },
 ): FolderService => {
   const { repositories, unitOfWork, clock, idGenerator: ids } = deps;
-  const { mailboxes, messages, pendingWork, syncStates, labels } = repositories;
+  const { mailboxes, messages, pendingWork, syncStates, syncRetries, labels } = repositories;
   const { sessions } = shared;
   const lookup = new FolderLookup(repositories.accounts, mailboxes);
   const events = new MailboxEvents({ mailboxes, labels, events: shared.events });
@@ -52,7 +52,7 @@ export const createFolderService = (
         copies,
         logger: deps.logger,
       }),
-      forgetter: new MailboxForgetter({ messages, syncStates, unitOfWork, rescans }),
+      forgetter: new MailboxForgetter({ messages, syncStates, syncRetries, unitOfWork, rescans }),
       threads: new FolderThreadRefresher({
         mailboxes,
         pendingWork,

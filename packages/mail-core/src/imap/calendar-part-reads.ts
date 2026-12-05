@@ -1,3 +1,4 @@
+import { ProviderError } from '@relay/engine';
 import type { ImapFlow, MessageStructureObject } from 'imapflow';
 import { calendarTexts } from '../parser/calendar-part-rules';
 import { SUMMARY_BYTES_PER_MESSAGE } from './budgeted-fetch';
@@ -25,7 +26,10 @@ const readParts = async (
   }
   const texts = sections.map((section) => {
     const raw = fetched.bodyParts?.get(section.part.toLowerCase());
-    return raw === undefined ? null : decodeSection(raw, section);
+    if (raw === undefined) {
+      throw new ProviderError(`IMAP calendar section ${section.part} was not returned`);
+    }
+    return decodeSection(raw, section);
   });
   return calendarTexts(texts.filter((text) => text !== null));
 };

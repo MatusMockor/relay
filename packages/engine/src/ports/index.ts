@@ -50,6 +50,7 @@ export type * from './settings-repository';
 export type * from './split-matcher';
 export type * from './split-pattern-policy';
 export type * from './split-repository';
+export type * from './sync-retry-repository';
 export type * from './sync-state-repository';
 export type * from './task-repository';
 export type * from './task-system-adapter';

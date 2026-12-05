@@ -44,8 +44,13 @@ export const readFakeMessage = async (
 };
 
 export const readFakeCalendarParts = async (read: FakeMessageRead): Promise<string[] | null> => {
+  read.server.limits.beforeCalendarRead?.();
   const record = await fetchRecord(read, (server) => server.fetchedCalendarParts);
-  return record === null ? null : calendarHeaders(record.source);
+  const fault = read.server.limits.calendarFault;
+  if (fault instanceof Error) {
+    return Promise.reject(fault);
+  }
+  return record === null || fault === 'missing' ? null : calendarHeaders(record.source);
 };
 
 const CALENDAR_LINE = /^X-Test-Calendar:.*\r\n/gim;

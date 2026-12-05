@@ -16,12 +16,15 @@ export interface OverReturningOptions {
   readonly displaySize?: number;
   readonly structure?: ScriptedStructure;
   readonly sectionBytes?: Readonly<Record<string, number>>;
+  readonly omitSections?: readonly string[];
+  readonly dropBodyFetchesOf?: number;
 }
 
 export interface OverReturningImapServer {
   readonly port: number;
   bytesSent(): number;
   connections(): number;
+  commands(): string[];
   disconnected(): Promise<void>;
   close(): Promise<void>;
 }
@@ -36,6 +39,7 @@ export const startOverReturningImapServer = async (
     declaredSize: 10,
     structure: 'plain',
     sectionBytes: {},
+    omitSections: [],
     ...options,
     displaySize: options.displaySize ?? options.declaredSize ?? 10,
   };
@@ -43,6 +47,7 @@ export const startOverReturningImapServer = async (
   const idle: (() => void)[] = [];
   let sent = 0;
   let accepted = 0;
+  const received: string[] = [];
 
   const writable = (socket: Socket): Promise<void> =>
     new Promise((resolve) => {
@@ -77,7 +82,13 @@ export const startOverReturningImapServer = async (
 
   const fetch = async (socket: Socket, tag: string, args: string): Promise<void> => {
     const [, set = '', items = ''] = FETCH_ARGS.exec(args) ?? [];
-    for (const uid of uidsOf(set, script.messages)) {
+    const uids = uidsOf(set, script.messages);
+    const dropped = options.dropBodyFetchesOf;
+    if (dropped !== undefined && uids.includes(dropped) && /BODY/i.test(items)) {
+      socket.destroy();
+      return;
+    }
+    for (const uid of uids) {
       for (const piece of fetchResponse(uid, items, script)) {
         await writePiece(socket, piece);
       }
@@ -86,6 +97,7 @@ export const startOverReturningImapServer = async (
   };
 
   const respond = async (socket: Socket, line: string): Promise<void> => {
+    received.push(line);
     const [, tag = '*', command = '', args = ''] = COMMAND.exec(line) ?? [];
     const verb = command.toUpperCase();
     if (verb === 'FETCH') {
@@ -136,6 +148,7 @@ export const startOverReturningImapServer = async (
     port: (server.address() as AddressInfo).port,
     bytesSent: () => sent,
     connections: () => accepted,
+    commands: () => [...received],
     disconnected: () =>
       open.size === 0 ? Promise.resolve() : new Promise((resolve) => idle.push(resolve)),
     close: async () => {

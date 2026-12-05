@@ -32,9 +32,14 @@ export const headerSource = (header: Uint8Array): Uint8Array => {
 const compactHeaders = (headers: MessageHeaders): MessageHeaders =>
   new Map([...headers].filter(([name]) => !isTraceHeader(name)));
 
+export interface SummaryMessageOptions {
+  readonly keepHeaders: boolean;
+}
+
 export const summaryMessage = async (
   parser: MessageParser,
   summary: RemoteMessageSummary,
+  { keepHeaders }: SummaryMessageOptions,
 ): Promise<ParsedMessage> => {
   const parsed = await parser.parse(headerSource(summary.header));
   return {
@@ -42,7 +47,7 @@ export const summaryMessage = async (
     textBody: null,
     htmlBody: null,
     snippet: summary.snippet,
-    headers: compactHeaders(parsed.headers),
+    headers: keepHeaders ? parsed.headers : compactHeaders(parsed.headers),
     attachments: summary.attachments.map((attachment) => ({ ...attachment, checksum: '' })),
     calendarParts: [],
   };

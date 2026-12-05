@@ -1,4 +1,5 @@
 import type { MailboxRole } from '@relay/shared/domain';
+import type { SourceFetchLimit } from '../../model/remote-mail';
 
 export interface HistoryOptions {
   readonly sliceMessages: number;
@@ -31,6 +32,7 @@ export interface SyncOptions {
   readonly copyMerge: CopyMergeOptions;
   readonly firstBatchSize: number;
   readonly firstPageConversations: number;
+  readonly sourceLimit: SourceFetchLimit | null;
 }
 
 export const DEFAULT_HISTORY_OPTIONS: HistoryOptions = {
@@ -64,4 +66,5 @@ export const DEFAULT_SYNC_OPTIONS: SyncOptions = {
   copyMerge: DEFAULT_COPY_MERGE_OPTIONS,
   firstBatchSize: 15,
   firstPageConversations: 25,
+  sourceLimit: null,
 };
