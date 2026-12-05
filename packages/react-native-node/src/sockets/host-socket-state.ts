@@ -1,4 +1,4 @@
-import { base64ByteLength, base64OfBytes, bytesOfBase64 } from './base64-chunk';
+import { base64ByteLength, base64OfBytes, decodedChunk } from './base64-chunk';
 import type { RawSocket } from './raw-socket';
 import type { SocketTarget } from './socket-errors';
 import { type StartTlsCommand, StartTlsWatch } from './starttls-watch';
@@ -95,7 +95,10 @@ export class HostSocketState {
   }
 
   private watched(watch: StartTlsWatch, chunk: string): ReceivedChunk {
-    const bytes = bytesOfBase64(chunk);
+    const bytes = decodedChunk(chunk);
+    if (bytes === undefined) {
+      return PRE_TLS_BYTES;
+    }
     const { progress, replyBytes } = watch.feed(bytes);
     if (progress === 'incomplete') {
       this.readNextUnlessPaused();

@@ -28,6 +28,23 @@ describe('SocketHost STARTTLS failures', () => {
     expect(raw.methods()).toContain('destroy');
   });
 
+  it('fails with EPROTO on a STARTTLS reply chunk that is not base64', () => {
+    const { raw, posted, write } = startTlsHost();
+    write('A1 STARTTLS\r\n');
+
+    expect(() => {
+      raw.pushNative('!!!!');
+    }).not.toThrow();
+
+    expect(textOf(posted)).toBe('');
+    expect(posted.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'error', code: 'EPROTO' }),
+      { type: 'closed', id: 1 },
+    ]);
+    expect(raw.methods()).toContain('destroy');
+    expect(raw.methods()).not.toContain('startTls');
+  });
+
   it('refuses plaintext that arrives after the complete STARTTLS reply', () => {
     const { raw, posted, write } = startTlsHost();
     write('A1 STARTTLS\r\n');

@@ -166,12 +166,14 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..53d0630cf09df7b331c9fa0e4c0a6e2c
  import { nativeEventEmitter, getNextId } from './Globals';
  
  /**
-@@ -444,10 +452,15 @@ export default class Socket extends EventEmitter {
+@@ -444,10 +452,17 @@ export default class Socket extends EventEmitter {
          if (evt.id !== this._id) return;
          this._resetTimeout();
          if (!this._paused) {
 +            if (this._encoding === 'base64') {
-+                this._bytesRead += base64ByteLength(evt.data);
++                if (typeof evt.data === 'string') {
++                    this._bytesRead += base64ByteLength(evt.data);
++                }
 +                this.emit('data', evt.data, evt.nextReadQueued);
 +                return;
 +            }

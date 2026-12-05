@@ -2,7 +2,7 @@ import { NativeModules } from 'react-native';
 
 interface DataEvent {
   readonly id: number;
-  readonly data: string;
+  readonly data: unknown;
   readonly nextReadQueued: boolean;
 }
 
@@ -69,6 +69,21 @@ describe('react-native-tcp-socket data events', () => {
 
     expect(received).toEqual([[NATIVE_CHUNK, true]]);
     expect(Reflect.get(socket, '_bytesRead')).toBe(4);
+  });
+
+  it('passes a non-string native value on without counting or decoding it', () => {
+    const library = loadLibrary();
+    const socket = listening(new library.Socket());
+    socket.setEncoding('base64');
+    const received: unknown[][] = [];
+    socket.on('data', (value, nextReadQueued) => received.push([value, nextReadQueued]));
+
+    expect(() => {
+      library.emitNative({ id: socket._id, data: 42, nextReadQueued: false });
+    }).not.toThrow();
+
+    expect(received).toEqual([[42, false]]);
+    expect(Reflect.get(socket, '_bytesRead')).toBe(0);
   });
 
   it('still decodes into bytes without an encoding', () => {

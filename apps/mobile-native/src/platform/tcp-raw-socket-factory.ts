@@ -11,10 +11,12 @@ import { z } from 'zod';
 import { type IosExactLeafPin, iosExactLeafPinOf, iosTlsVerifiedPeer } from './ios-tls-peer-name';
 import { NativeReadGate } from './native-read-gate';
 import { readTcpNativeReadControl, type TcpNativeReadControl } from './tcp-native-read-control';
+import { MalformedSocketDataError, PlaintextReadOutstandingError } from './tcp-socket-errors';
 
 interface TcpEventSocket {
   setEncoding(encoding: 'base64'): unknown;
   on(event: string, listener: (value?: unknown, extra?: unknown) => void): unknown;
+  emit(event: 'error', error: Error): unknown;
   write(data: Uint8Array): unknown;
   end(): unknown;
   destroy(): unknown;
@@ -23,18 +25,6 @@ interface TcpEventSocket {
 type TcpTlsConnectOptions = { readonly host: string; readonly port: number } & IosExactLeafPin;
 
 const SocketIdSchema = z.object({ _id: z.number().int() });
-
-const PLAINTEXT_READ_OUTSTANDING =
-  'STARTTLS refused: a plaintext read is still outstanding, so only injected bytes could follow';
-
-class PlaintextReadOutstandingError extends Error {
-  readonly code = 'EPROTO';
-
-  constructor() {
-    super(PLAINTEXT_READ_OUTSTANDING);
-    this.name = 'PlaintextReadOutstandingError';
-  }
-}
 
 class TcpRawSocket implements RawSocket {
   private readonly reads: NativeReadGate;
@@ -48,8 +38,11 @@ class TcpRawSocket implements RawSocket {
   ) {
     this.reads = new NativeReadGate(native, id);
     socket.setEncoding('base64');
-    socket.on('data', (_chunk, nextReadQueued) => {
+    socket.on('data', (chunk, nextReadQueued) => {
       this.reads.readCompleted(nextReadQueued);
+      if (typeof chunk !== 'string') {
+        this.failWithMalformedData();
+      }
     });
     socket.on('connect', () => {
       this.nativeHandshakeVerified();
@@ -90,7 +83,21 @@ class TcpRawSocket implements RawSocket {
   }
 
   on(event: RawSocketEvent, listener: (value?: unknown) => void): void {
-    this.socket.on(event, listener);
+    if (event !== 'data') {
+      this.socket.on(event, listener);
+      return;
+    }
+    this.socket.on('data', (chunk) => {
+      if (typeof chunk !== 'string') {
+        return;
+      }
+      listener(chunk);
+    });
+  }
+
+  private failWithMalformedData(): void {
+    this.socket.destroy();
+    this.socket.emit('error', new MalformedSocketDataError());
   }
 
   private nativeHandshakeVerified(): void {
