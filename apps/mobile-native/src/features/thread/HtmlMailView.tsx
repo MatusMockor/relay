@@ -14,11 +14,11 @@ export interface HtmlMailViewProps {
 
 export function HtmlMailView({ page }: HtmlMailViewProps) {
   const { urls } = useAppServices();
-  const { height, onLayout, onMessage } = useMailHeight();
   const { webViewKey, onShouldStartLoadWithRequest, onOpenWindow, onContentProcessDidTerminate } =
     useMailNavigation(page, urls);
+  const { height, onMessage } = useMailHeight(webViewKey);
   return (
-    <View testID="mail-frame" onLayout={onLayout} style={styles.frame}>
+    <View style={styles.frame}>
       <WebView
         key={webViewKey}
         testID="mail-webview"

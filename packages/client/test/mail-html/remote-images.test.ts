@@ -1,5 +1,6 @@
 import { hasRemoteImages, safeMailHtml } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
+import { hostileImageSetMail, REMOTE_CHECK_BUDGET_MS } from '../support/hostile-css';
 import { REMOTE_IMAGE_MAILS } from '../support/remote-image-mails';
 
 const LOCAL: readonly (readonly [string, string])[] = [
@@ -24,6 +25,20 @@ describe('remote image detection', () => {
       expect(hasRemoteImages(safe)).toBe(true);
     },
   );
+
+  it('checks a megabyte of unfinished image-set calls in linear time', () => {
+    const html = hostileImageSetMail();
+    expect(html.length).toBeGreaterThan(1_000_000);
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    expect(parsed.querySelectorAll('[style]')).toHaveLength(1);
+
+    const started = performance.now();
+    const remote = hasRemoteImages(html);
+    const elapsed = performance.now() - started;
+
+    expect(remote).toBe(false);
+    expect(elapsed).toBeLessThan(REMOTE_CHECK_BUDGET_MS);
+  });
 
   it.each(LOCAL)('does not offer remote images for %s', (_name, html) => {
     expect(hasRemoteImages(safeMailHtml(html))).toBe(false);

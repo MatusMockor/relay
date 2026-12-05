@@ -1,8 +1,12 @@
 import { z } from 'zod';
 
+export const MailFrameCauseSchema = z.enum(['content', 'resize']);
+export type MailFrameCause = z.infer<typeof MailFrameCauseSchema>;
+
 export const MailFrameMessageSchema = z.object({
   type: z.literal('height'),
   value: z.number().nonnegative(),
+  cause: MailFrameCauseSchema,
 });
 export type MailFrameMessage = z.infer<typeof MailFrameMessageSchema>;
 

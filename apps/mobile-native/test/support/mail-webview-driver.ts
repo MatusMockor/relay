@@ -24,10 +24,6 @@ export interface LoadRequest {
   readonly hasTargetFrame?: boolean;
 }
 
-const LayoutSchema = z.object({
-  onLayout: z.custom<Handler>(isFunction),
-});
-
 export const MAIL_WEBVIEW = 'mail-webview';
 
 export const mailWebViewProps = (): Readonly<Record<string, unknown>> =>
@@ -70,13 +66,6 @@ export const requestLoad = async ({
     return null;
   }
   return sendLoadEvent({ isTopFrame: true, ...request, hasTargetFrame });
-};
-
-export const layoutMailFrame = async (width: number): Promise<void> => {
-  const { onLayout } = LayoutSchema.parse(screen.getByTestId('mail-frame').props);
-  await act(() => {
-    onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 80 } } });
-  });
 };
 
 export const terminateContentProcess = async (): Promise<void> => {

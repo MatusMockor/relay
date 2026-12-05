@@ -1,39 +1,53 @@
-import { createMailHeightSettler } from '../mail-height-settler';
+import {
+  INITIAL_MAIL_HEIGHT_STATE,
+  MAX_RESIZE_CHANGES,
+  type MailHeightReport,
+  type MailHeightState,
+  settleMailHeight,
+} from '../mail-height-settler';
 
-const WIDTH = 390;
+const content = (value: number): MailHeightReport => ({ value, cause: 'content' });
+const resize = (value: number): MailHeightReport => ({ value, cause: 'resize' });
+
+const settleAll = (reports: readonly MailHeightReport[]): MailHeightState =>
+  reports.reduce(settleMailHeight, INITIAL_MAIL_HEIGHT_STATE);
 
 describe('mail height settler', () => {
-  it('follows the content up and down', () => {
-    const settle = createMailHeightSettler();
-
-    expect(settle(WIDTH, 500)).toBe(500);
-    expect(settle(WIDTH, 300)).toBe(300);
-    expect(settle(WIDTH, 720)).toBe(720);
+  it('grows fully for equal images loading in a row', () => {
+    expect(settleAll([content(400), content(520), content(640)]).height).toBe(640);
   });
 
-  it('stops growing when two reports in a row add the same delta', () => {
-    const settle = createMailHeightSettler();
-
-    expect([400, 432, 464, 496, 900].map((height) => settle(WIDTH, height))).toEqual([
-      400, 432, 432, 432, 432,
-    ]);
-    expect(settle(WIDTH, 200)).toBe(200);
-    expect(settle(WIDTH, 260)).toBe(200);
+  it('shrinks when the content gets shorter', () => {
+    expect(settleAll([content(640), content(500)]).height).toBe(500);
   });
 
-  it('keeps growing while the deltas differ', () => {
-    const settle = createMailHeightSettler();
+  it('refuses growth that only follows a viewport resize', () => {
+    const doubling = [content(160), resize(320), resize(640), resize(1280)];
 
-    expect([300, 420, 460, 700].map((height) => settle(WIDTH, height))).toEqual([
-      300, 420, 460, 700,
-    ]);
+    expect(settleAll(doubling).height).toBe(160);
   });
 
-  it('starts over at a new width', () => {
-    const settle = createMailHeightSettler();
-    [400, 432, 464].forEach((height) => settle(WIDTH, height));
+  it('stops a flip-flop between two heights that depend on the viewport', () => {
+    const flipFlop = Array.from({ length: 10 }, (_, index) =>
+      index % 2 === 0 ? resize(80) : resize(952),
+    );
 
-    expect(settle(320, 600)).toBe(600);
-    expect(settle(320, 650)).toBe(650);
+    const settled = settleAll([content(952), ...flipFlop]);
+
+    expect(settled.height).toBe(80);
+    expect(settled.resizeChanges).toBeLessThanOrEqual(MAX_RESIZE_CHANGES);
+  });
+
+  it('freezes after three resize-only changes, content included', () => {
+    const settled = settleAll([content(300), resize(500), resize(250), resize(600), content(900)]);
+
+    expect(settled).toStrictEqual({ height: 250, resizeChanges: MAX_RESIZE_CHANGES });
+  });
+
+  it('ignores a resize report that keeps the height', () => {
+    expect(settleAll([content(300), resize(300)])).toStrictEqual({
+      height: 300,
+      resizeChanges: 0,
+    });
   });
 });

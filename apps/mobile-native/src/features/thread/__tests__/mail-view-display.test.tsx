@@ -13,7 +13,6 @@ import {
   REMOTE_IMAGE_HTML,
 } from '../../../../test/support/demo-threads';
 import {
-  layoutMailFrame,
   mailWebViewHeight,
   mailWebViewHtml,
   postFrameMessage,
@@ -27,6 +26,29 @@ import { mailPageRequest } from '../use-mail-page';
 import { MAX_MAIL_HEIGHT, MIN_MAIL_HEIGHT } from '../use-mail-height';
 
 const PAGE = '<!doctype html><html><body><p>Ahoj</p></body></html>';
+const NEXT_PAGE = `${PAGE}<!-- obrázky -->`;
+
+const heightMessage = (value: number, cause = 'content'): string =>
+  JSON.stringify({ type: 'height', value, cause });
+
+function SwitchingView() {
+  const [page, setPage] = useState(PAGE);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          setPage(NEXT_PAGE);
+        }}
+      >
+        <Text>Ďalšia stránka</Text>
+      </Pressable>
+      <HtmlMailView page={page} />
+    </>
+  );
+}
+
+const nextPage = () => fireEvent.press(screen.getByRole('button', { name: 'Ďalšia stránka' }));
 const CID_HTML = '<p>Logo <img src="cid:logo@relay" alt="logo"></p>';
 
 const pageOf = async (
@@ -78,30 +100,59 @@ function LateAttachments({ message }: { readonly message: Message }) {
 describe('HtmlMailView display', () => {
   it('sets the height from a valid frame message', async () => {
     await renderWithUrls(<HtmlMailView page={PAGE} />);
-    await layoutMailFrame(390);
     expect(mailWebViewHeight()).toBe(MIN_MAIL_HEIGHT);
 
-    await postFrameMessage(JSON.stringify({ type: 'height', value: 640 }));
+    await postFrameMessage(heightMessage(640));
     expect(mailWebViewHeight()).toBe(640);
 
-    await postFrameMessage(JSON.stringify({ type: 'height', value: 300 }));
+    await postFrameMessage(heightMessage(300));
     expect(mailWebViewHeight()).toBe(300);
 
-    await postFrameMessage(JSON.stringify({ type: 'height', value: 10_000_000 }));
+    await postFrameMessage(heightMessage(10_000_000));
     expect(mailWebViewHeight()).toBe(MAX_MAIL_HEIGHT);
   });
 
   it('ignores invalid frame messages', async () => {
     await renderWithUrls(<HtmlMailView page={PAGE} />);
-    await layoutMailFrame(390);
 
     await postFrameMessage('not json');
-    await postFrameMessage(JSON.stringify({ type: 'height', value: -5 }));
-    await postFrameMessage(JSON.stringify({ type: 'height', value: '900' }));
-    await postFrameMessage(JSON.stringify({ type: 'navigate', value: 900 }));
+    await postFrameMessage(heightMessage(-5));
+    await postFrameMessage(JSON.stringify({ type: 'height', value: '900', cause: 'content' }));
+    await postFrameMessage(JSON.stringify({ type: 'height', value: 900 }));
+    await postFrameMessage(heightMessage(900, 'scroll'));
+    await postFrameMessage(JSON.stringify({ type: 'navigate', value: 900, cause: 'content' }));
     await postFrameMessage(900);
 
     expect(mailWebViewHeight()).toBe(MIN_MAIL_HEIGHT);
+  });
+
+  it('grows fully for equal images and starts over on a new page', async () => {
+    await renderWithUrls(<SwitchingView />);
+
+    await postFrameMessage(heightMessage(400));
+    await postFrameMessage(heightMessage(432));
+    await postFrameMessage(heightMessage(464));
+    expect(mailWebViewHeight()).toBe(464);
+
+    await postFrameMessage(heightMessage(900, 'resize'));
+    await postFrameMessage(heightMessage(300, 'resize'));
+    await postFrameMessage(heightMessage(950, 'resize'));
+    await postFrameMessage(heightMessage(1000));
+    expect(mailWebViewHeight()).toBe(300);
+
+    await nextPage();
+    await postFrameMessage(heightMessage(700));
+    expect(mailWebViewHeight()).toBe(700);
+  });
+
+  it('shrinks a normal mail after consent when the new page is shorter', async () => {
+    await renderWithUrls(<SwitchingView />);
+    await postFrameMessage(heightMessage(640));
+
+    await nextPage();
+    await postFrameMessage(heightMessage(500));
+
+    expect(mailWebViewHeight()).toBe(500);
   });
 
   it('shows remote images only after consent', async () => {

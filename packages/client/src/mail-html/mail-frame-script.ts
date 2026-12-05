@@ -7,6 +7,8 @@ export const MAIL_FRAME_SCRIPT = `(function () {
   var MAX_PASSES = ${String(maxPasses)};
   var TOLERANCE = ${String(tolerancePx)};
   var lastHeight = -1;
+  var lastViewport = -1;
+  var contentChanged = true;
   var pending = false;
   var page = document;
   var pageProto = Document.prototype;
@@ -58,6 +60,12 @@ export const MAIL_FRAME_SCRIPT = `(function () {
       root.style.setProperty('overflow-x', 'auto', 'important');
     }
   }
+  function heightOf(root, cause, viewport) {
+    var box = Math.ceil(measure.call(root).height);
+    var scrolled = Math.ceil(root.scrollHeight);
+    var overflowing = cause === 'resize' || scrolled > viewport + 1;
+    return overflowing ? Math.max(box, scrolled) : box;
+  }
   function report() {
     var root = read('documentElement');
     var body = read('body');
@@ -65,13 +73,17 @@ export const MAIL_FRAME_SCRIPT = `(function () {
     if (!body || !bridge || typeof bridge.postMessage !== 'function') {
       return;
     }
+    var viewport = window.innerHeight;
+    var cause = viewport !== lastViewport && !contentChanged ? 'resize' : 'content';
+    lastViewport = viewport;
+    contentChanged = false;
     fit(root, body);
-    var height = Math.ceil(measure.call(root).height);
+    var height = heightOf(root, cause, viewport);
     if (height === lastHeight) {
       return;
     }
     lastHeight = height;
-    bridge.postMessage(JSON.stringify({ type: 'height', value: height }));
+    bridge.postMessage(JSON.stringify({ type: 'height', value: height, cause: cause }));
   }
   function schedule() {
     if (pending) {
@@ -83,21 +95,43 @@ export const MAIL_FRAME_SCRIPT = `(function () {
       report();
     });
   }
+  function changed() {
+    contentChanged = true;
+    schedule();
+  }
   function watchImages() {
     var images = read('images');
     for (var index = 0; index < images.length; index += 1) {
-      listen.call(images[index], 'load', schedule);
-      listen.call(images[index], 'error', schedule);
+      listen.call(images[index], 'load', changed);
+      listen.call(images[index], 'error', changed);
+    }
+  }
+  function watchFonts() {
+    var fonts = Object.getOwnPropertyDescriptor(pageProto, 'fonts');
+    var faces = fonts && fonts.get ? fonts.get.call(page) : null;
+    if (faces) {
+      listen.call(faces, 'loadingdone', changed);
+    }
+  }
+  function watchContent(root) {
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(changed).observe(root, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(schedule).observe(root);
     }
   }
   function start() {
     watchImages();
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(schedule).observe(read('documentElement'));
-    }
+    watchFonts();
+    watchContent(read('documentElement'));
     report();
   }
-  listen.call(read('defaultView'), 'load', schedule);
+  listen.call(read('defaultView'), 'load', changed);
   if (read('readyState') === 'loading') {
     listen.call(page, 'DOMContentLoaded', start);
     return;

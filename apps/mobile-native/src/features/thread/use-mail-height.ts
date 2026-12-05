@@ -1,31 +1,39 @@
-import { useCallback, useRef, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
+import { useCallback, useState } from 'react';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { readMailFrameMessage } from './mail-frame-message';
-import { createMailHeightSettler } from './mail-height-settler';
+import {
+  INITIAL_MAIL_HEIGHT_STATE,
+  type MailHeightState,
+  settleMailHeight,
+} from './mail-height-settler';
 
-export const MIN_MAIL_HEIGHT = 80;
+export const MIN_MAIL_HEIGHT = INITIAL_MAIL_HEIGHT_STATE.height;
 export const MAX_MAIL_HEIGHT = 50_000;
+
+interface GenerationHeight extends MailHeightState {
+  readonly generation: string;
+}
 
 const clampHeight = (height: number): number =>
   Math.min(MAX_MAIL_HEIGHT, Math.max(MIN_MAIL_HEIGHT, height));
 
-export const useMailHeight = () => {
-  const [height, setHeight] = useState(MIN_MAIL_HEIGHT);
-  const [settle] = useState(createMailHeightSettler);
-  const width = useRef(0);
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    width.current = event.nativeEvent.layout.width;
+export const useMailHeight = (generation: string) => {
+  const [state, setState] = useState<GenerationHeight>({
+    generation,
+    ...INITIAL_MAIL_HEIGHT_STATE,
+  });
+  if (state.generation !== generation) {
+    setState({ generation, height: state.height, resizeChanges: 0 });
+  }
+  const onMessage = useCallback((event: WebViewMessageEvent) => {
+    const message = readMailFrameMessage(event.nativeEvent.data);
+    if (message === null) {
+      return;
+    }
+    setState((current) => ({
+      ...current,
+      ...settleMailHeight(current, { value: clampHeight(message.value), cause: message.cause }),
+    }));
   }, []);
-  const onMessage = useCallback(
-    (event: WebViewMessageEvent) => {
-      const message = readMailFrameMessage(event.nativeEvent.data);
-      if (message === null) {
-        return;
-      }
-      setHeight(clampHeight(settle(width.current, message.value)));
-    },
-    [settle],
-  );
-  return { height, onLayout, onMessage };
+  return { height: state.height, onMessage };
 };

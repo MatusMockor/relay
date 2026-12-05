@@ -6,13 +6,20 @@ import { withNeutralColors } from './neutral-colors';
 import { isRemoteUrl, parseSrcset } from './srcset';
 
 const REMOTE_CSS_PATTERN = /url\(\s*(?:["']\s*)?(?:https?:)?\/\//i;
-const REMOTE_IMAGE_SET_PATTERN = /image-set\([^;{}]*?["']\s*(?:https?:)?\/\//i;
+const IMAGE_SET_START = /image-set\(/i;
+const REMOTE_IMAGE_SET_ARGUMENT = /^[^;{}]*?["']\s*(?:https?:)?\/\//i;
 
 const hasRemoteCandidate = (element: Element): boolean =>
   parseSrcset(element.getAttribute('srcset') ?? '').some((candidate) => isRemoteUrl(candidate.url));
 
 const isRemoteImage = (image: Element): boolean =>
   isRemoteUrl(image.getAttribute('src') ?? '') || hasRemoteCandidate(image);
+
+const hasRemoteImageSet = (css: string): boolean =>
+  css
+    .split(IMAGE_SET_START)
+    .slice(1)
+    .some((argument) => REMOTE_IMAGE_SET_ARGUMENT.test(argument));
 
 const SVG_IMAGE_LINKS = ['href', 'xlink:href'];
 
@@ -33,7 +40,7 @@ export const hasRemoteImages = (html: string): boolean => {
     [...document.querySelectorAll('source')].some(hasRemoteCandidate) ||
     [...document.querySelectorAll('image')].some(isRemoteSvgImage) ||
     REMOTE_CSS_PATTERN.test(html) ||
-    cssTextsOf(document).some((css) => REMOTE_IMAGE_SET_PATTERN.test(css))
+    cssTextsOf(document).some(hasRemoteImageSet)
   );
 };
 

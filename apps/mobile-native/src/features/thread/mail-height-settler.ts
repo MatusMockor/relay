@@ -1,32 +1,29 @@
-export type MailHeightSettler = (frameWidth: number, measured: number) => number;
+import type { MailFrameCause } from './mail-frame-message';
 
-interface SettlerState {
-  width: number;
-  current: number;
-  growth: number;
-  stopped: boolean;
+export const MAX_RESIZE_CHANGES = 3;
+
+export interface MailHeightReport {
+  readonly value: number;
+  readonly cause: MailFrameCause;
 }
 
-const freshState = (width: number): SettlerState => ({
-  width,
-  current: Number.NaN,
-  growth: 0,
-  stopped: false,
-});
+export interface MailHeightState {
+  readonly height: number;
+  readonly resizeChanges: number;
+}
 
-export const createMailHeightSettler = (): MailHeightSettler => {
-  let state = freshState(Number.NaN);
-  return (frameWidth, measured) => {
-    if (frameWidth !== state.width) {
-      state = freshState(frameWidth);
-    }
-    const growth = measured - state.current;
-    if (growth > 0 && (state.stopped || growth === state.growth)) {
-      state.stopped = true;
-      return state.current;
-    }
-    state.growth = growth > 0 ? growth : 0;
-    state.current = measured;
-    return measured;
-  };
+export const INITIAL_MAIL_HEIGHT_STATE: MailHeightState = { height: 80, resizeChanges: 0 };
+
+export const settleMailHeight = (
+  state: MailHeightState,
+  { value, cause }: MailHeightReport,
+): MailHeightState => {
+  if (state.resizeChanges >= MAX_RESIZE_CHANGES || value === state.height) {
+    return state;
+  }
+  if (cause === 'content') {
+    return { ...state, height: value };
+  }
+  const resizeChanges = state.resizeChanges + 1;
+  return value < state.height ? { height: value, resizeChanges } : { ...state, resizeChanges };
 };

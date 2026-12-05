@@ -1,75 +1,16 @@
 import { MAIL_FRAME_SCRIPT } from '@relay/client/mail-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-interface HeightMessage {
-  readonly type: string;
-  readonly value: unknown;
-}
-
-type Callback = () => void;
-
-const run = (script: string): void => {
-  const evaluate: unknown = Reflect.get(window, 'eval');
-  expect(evaluate).toBeTypeOf('function');
-  Reflect.apply(evaluate as (source: string) => unknown, window, [script]);
-};
-
-const bridge = () => {
-  const postMessage = vi.fn<(message: string) => void>();
-  vi.stubGlobal('ReactNativeWebView', { postMessage });
-  return postMessage;
-};
-
-const messagesOf = (postMessage: ReturnType<typeof bridge>): HeightMessage[] =>
-  postMessage.mock.calls.map(([message]) => JSON.parse(message) as HeightMessage);
-
-const frames = () => {
-  const queue: Callback[] = [];
-  vi.stubGlobal('requestAnimationFrame', (callback: Callback) => queue.push(callback));
-  return {
-    pending: () => queue.length,
-    flush: () => {
-      queue.splice(0).forEach((callback) => {
-        callback();
-      });
-    },
-  };
-};
-
-const resizeObservers = () => {
-  const callbacks: Callback[] = [];
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(callback: Callback) {
-        callbacks.push(callback);
-      }
-
-      observe(): void {
-        return;
-      }
-    },
-  );
-  return {
-    notify: () => {
-      callbacks.forEach((callback) => {
-        callback();
-      });
-    },
-  };
-};
-
-const contentHeights = () => {
-  const content = { height: 0 };
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-    () => new DOMRect(0, 0, 320, content.height),
-  );
-  return {
-    set: (height: number) => {
-      content.height = height;
-    },
-  };
-};
+import {
+  bridge,
+  type Callback,
+  contentHeights,
+  frames,
+  messagesOf,
+  resizeObservers,
+  run,
+  scrollHeight,
+  viewportHeight,
+} from '../support/frame-script-harness';
 
 const restores: Callback[] = [];
 
@@ -125,17 +66,24 @@ describe('mail frame script', () => {
     content.set(420);
     observer.notify();
     frame.flush();
-    expect(messagesOf(postMessage).at(-1)).toStrictEqual({ type: 'height', value: 420 });
+    expect(messagesOf(postMessage).at(-1)).toStrictEqual({
+      type: 'height',
+      value: 420,
+      cause: 'content',
+    });
   });
 
   it('measures the content, not the viewport it fills', () => {
     const postMessage = bridge();
-    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(900);
+    viewportHeight(900);
+    scrollHeight(900);
     contentHeights().set(212.4);
 
     run(MAIL_FRAME_SCRIPT);
 
-    expect(messagesOf(postMessage)).toStrictEqual([{ type: 'height', value: 213 }]);
+    expect(messagesOf(postMessage)).toStrictEqual([
+      { type: 'height', value: 213, cause: 'content' },
+    ]);
   });
 
   it('keeps html and body at their content height whatever the mail asks for', () => {
@@ -164,7 +112,7 @@ describe('mail frame script', () => {
 
     run(MAIL_FRAME_SCRIPT);
 
-    expect(messagesOf(postMessage)).toStrictEqual([{ type: 'height', value: 0 }]);
+    expect(messagesOf(postMessage)).toStrictEqual([{ type: 'height', value: 0, cause: 'content' }]);
   });
 
   it('never navigates or loads anything', () => {
