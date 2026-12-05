@@ -14,6 +14,11 @@ describe('safeFilename', () => {
     expect(safeFilename('zmluva..pdf', PDF)).toBe('zmluva.pdf');
   });
 
+  it('drops lone surrogates', () => {
+    expect(safeFilename('a\uD800b\uDFFF.pdf', PDF)).toBe('ab.pdf');
+    expect(displayFilename('x\uDC00.pdf')).toBe('x.pdf');
+  });
+
   it('falls back to priloha.pdf for application/pdf without a name', () => {
     expect(safeFilename(null, PDF)).toBe('priloha.pdf');
     expect(safeFilename('', PDF)).toBe('priloha.pdf');

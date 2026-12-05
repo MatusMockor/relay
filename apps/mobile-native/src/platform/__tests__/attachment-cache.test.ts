@@ -4,11 +4,13 @@ import { ATTACHMENT_CACHE_FOLDER, ExpoAttachmentCache } from '../attachment-cach
 
 const PDF_BASE64 = Buffer.from('%PDF-1.7 obsah').toString('base64');
 const first = AttachmentIdSchema.parse('att_first');
-const second = AttachmentIdSchema.parse('att_second');
 const root = new Directory(Paths.cache, ATTACHMENT_CACHE_FOLDER);
+const NONCE = 'n1';
 
-const folderTime = (id: string): number =>
-  new Directory(root, id).info().modificationTime ?? Number.NaN;
+const fixedCache = (): ExpoAttachmentCache => new ExpoAttachmentCache({ nonce: () => NONCE });
+
+const namesIn = (...path: string[]): string[] =>
+  new Directory(root, ...path).list().map((entry) => entry.name);
 
 describe('ExpoAttachmentCache', () => {
   afterEach(() => {
@@ -17,35 +19,46 @@ describe('ExpoAttachmentCache', () => {
     }
   });
 
-  it('writes the decoded bytes into the folder of the attachment', async () => {
-    const uri = await new ExpoAttachmentCache().write(first, 'zmluva.pdf', PDF_BASE64);
+  it('writes the decoded bytes into its own folder under the attachment', async () => {
+    const { uri } = await fixedCache().write(first, 'zmluva.pdf', PDF_BASE64);
 
-    expect(uri).toBe(new File(root, 'att_first', 'zmluva.pdf').uri);
+    expect(uri).toBe(new File(root, 'att_first', NONCE, 'zmluva.pdf').uri);
     expect(Buffer.from(await new File(uri).bytes()).toString()).toBe('%PDF-1.7 obsah');
+    expect(namesIn('att_first', NONCE)).toEqual(['zmluva.pdf']);
+  });
+
+  it('never shows a partly written file under the final name', async () => {
+    const final = new File(root, 'att_first', NONCE, 'zmluva.pdf');
+
+    const writing = fixedCache().write(first, 'zmluva.pdf', PDF_BASE64);
+    const visibleWhileWriting = final.exists;
+    await writing;
+
+    expect(visibleWhileWriting).toBe(false);
+    expect(final.exists).toBe(true);
   });
 
   it('keeps a name with spaces and diacritics', async () => {
-    const uri = await new ExpoAttachmentCache().write(first, 'Faktúra 11 (kópia).pdf', PDF_BASE64);
+    const { uri } = await fixedCache().write(first, 'Faktúra 11 (kópia).pdf', PDF_BASE64);
 
     expect(new File(uri).exists).toBe(true);
-    expect(new Directory(root, 'att_first').list().map((entry) => entry.name)).toEqual([
-      'Faktúra 11 (kópia).pdf',
-    ]);
+    expect(namesIn('att_first', NONCE)).toEqual(['Faktúra 11 (kópia).pdf']);
   });
 
-  it('replaces an earlier copy of the same attachment', async () => {
+  it('keeps two writes of the same attachment apart', async () => {
     const cache = new ExpoAttachmentCache();
-    await cache.write(first, 'stara.pdf', PDF_BASE64);
+    const earlier = await cache.write(first, 'zmluva.pdf', PDF_BASE64);
+    const later = await cache.write(first, 'zmluva.pdf', PDF_BASE64);
 
-    await cache.write(first, 'nova.pdf', PDF_BASE64);
+    earlier.remove();
 
-    expect(new Directory(root, 'att_first').list().map((entry) => entry.name)).toEqual([
-      'nova.pdf',
-    ]);
+    expect(later.uri).not.toBe(earlier.uri);
+    expect(new File(earlier.uri).exists).toBe(false);
+    expect(new File(later.uri).exists).toBe(true);
   });
 
   it('refuses a name that would leave the folder of the attachment', async () => {
-    const cache = new ExpoAttachmentCache();
+    const cache = fixedCache();
 
     await expect(cache.write(first, '../../evil.sh', PDF_BASE64)).rejects.toThrow();
     await expect(cache.write(first, 'a/b.pdf', PDF_BASE64)).rejects.toThrow();
@@ -56,38 +69,24 @@ describe('ExpoAttachmentCache', () => {
     expect(new Directory(root, 'att_first').exists).toBe(false);
   });
 
-  it('removes the folder of one attachment', async () => {
-    const cache = new ExpoAttachmentCache();
-    await cache.write(first, 'a.pdf', PDF_BASE64);
-    await cache.write(second, 'b.pdf', PDF_BASE64);
+  it('leaves what it did not create when its folder cannot be made', async () => {
+    const blocker = new File(root, 'att_first', NONCE);
+    blocker.create({ intermediates: true });
 
-    cache.remove(first);
-    cache.remove(first);
+    await expect(fixedCache().write(first, 'zmluva.pdf', PDF_BASE64)).rejects.toThrow();
 
-    expect(new Directory(root, 'att_first').exists).toBe(false);
-    expect(new Directory(root, 'att_second').exists).toBe(true);
+    expect(blocker.exists).toBe(true);
+    expect(namesIn('att_first')).toEqual([NONCE]);
   });
 
-  it('sweeps folders older than the limit and keeps newer ones', async () => {
-    await new ExpoAttachmentCache().write(first, 'a.pdf', PDF_BASE64);
-    await new ExpoAttachmentCache().write(second, 'b.pdf', PDF_BASE64);
-    const firstTime = folderTime('att_first');
-    expect(folderTime('att_second')).toBeGreaterThan(firstTime);
+  it('sweeps every entry at start, also fresh leftovers of a killed write', async () => {
+    await fixedCache().write(first, 'zmluva.pdf', PDF_BASE64);
+    const leftover = new File(root, 'att_second', 'n2', '.part');
+    leftover.create({ intermediates: true });
 
-    await new ExpoAttachmentCache(() => firstTime + 1000).sweep(1000);
+    await new ExpoAttachmentCache().sweep();
 
-    expect(new Directory(root, 'att_first').exists).toBe(false);
-    expect(new Directory(root, 'att_second').exists).toBe(true);
-  });
-
-  it('sweeps stray files in the cache folder', async () => {
-    const stray = new File(root, 'stray.bin');
-    root.create({ intermediates: true, idempotent: true });
-    await stray.write('x');
-
-    await new ExpoAttachmentCache(() => Number.MAX_SAFE_INTEGER).sweep();
-
-    expect(stray.exists).toBe(false);
+    expect(root.exists).toBe(false);
   });
 
   it('sweeps nothing when the cache folder does not exist yet', async () => {

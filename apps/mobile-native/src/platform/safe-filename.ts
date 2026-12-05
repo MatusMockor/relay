@@ -11,8 +11,18 @@ const EDGE_CHARACTERS = new Set(['.', ' ']);
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).byteLength;
 
+const isLoneSurrogate = (character: string): boolean => {
+  const code = character.charCodeAt(0);
+  return character.length === 1 && code >= 0xd800 && code <= 0xdfff;
+};
+
+const withoutLoneSurrogates = (name: string): string =>
+  Array.from(name)
+    .filter((character) => !isLoneSurrogate(character))
+    .join('');
+
 const withoutUnsafeCharacters = (name: string): string =>
-  name.replace(UNSAFE_CHARACTERS, '').replace(/\s+/g, ' ').trim();
+  withoutLoneSurrogates(name).replace(UNSAFE_CHARACTERS, '').replace(/\s+/g, ' ').trim();
 
 const withoutEdgeDots = (name: string): string => {
   let start = 0;

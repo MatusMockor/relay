@@ -2,20 +2,33 @@ import type { AttachmentId } from '@relay/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 
 export const ATTACHMENT_CACHE_FOLDER = 'attachments';
-const DAY_MS = 86_400_000;
+const PARTIAL_NAME = '.part';
+
+export interface CachedAttachment {
+  readonly uri: string;
+  remove(): void;
+}
 
 export interface AttachmentCache {
-  write(attachmentId: AttachmentId, name: string, contentBase64: string): Promise<string>;
-  remove(attachmentId: AttachmentId): void;
-  sweep(olderThanMs?: number): Promise<void>;
+  write(attachmentId: AttachmentId, name: string, contentBase64: string): Promise<CachedAttachment>;
+  sweep(): Promise<void>;
+}
+
+export interface ExpoAttachmentCacheOptions {
+  readonly nonce?: () => string;
 }
 
 const PLAIN_NAME = /^[^/\\\0]+$/;
 
+let openSequence = 0;
+
+const nextNonce = (): string => {
+  openSequence += 1;
+  return `${Date.now().toString(36)}-${openSequence.toString(36)}`;
+};
+
 const isPlainName = (name: string): boolean =>
   PLAIN_NAME.test(name) && name !== '.' && name !== '..';
-
-const modifiedAt = (entry: Directory | File): number => entry.info().modificationTime ?? 0;
 
 const deleteQuietly = (entry: Directory | File): void => {
   try {
@@ -25,46 +38,47 @@ const deleteQuietly = (entry: Directory | File): void => {
   }
 };
 
+const writeThenMove = async (folder: Directory, name: string, contentBase64: string) => {
+  const partial = new File(folder, PARTIAL_NAME);
+  const final = new File(folder, name);
+  await partial.write(contentBase64, { encoding: 'base64' });
+  await partial.move(final);
+  return final.uri;
+};
+
 export class ExpoAttachmentCache implements AttachmentCache {
   private readonly root = new Directory(Paths.cache, ATTACHMENT_CACHE_FOLDER);
+  private readonly nonce: () => string;
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(options: ExpoAttachmentCacheOptions = {}) {
+    this.nonce = options.nonce ?? nextNonce;
+  }
 
-  async write(attachmentId: AttachmentId, name: string, contentBase64: string): Promise<string> {
+  async write(
+    attachmentId: AttachmentId,
+    name: string,
+    contentBase64: string,
+  ): Promise<CachedAttachment> {
     if (!isPlainName(name)) {
       throw new Error('The attachment name leaves its cache folder');
     }
-    const folder = new Directory(this.root, attachmentId);
-    const file = new File(folder, name);
-    this.remove(attachmentId);
+    const folder = new Directory(this.root, attachmentId, this.nonce());
     folder.create({ intermediates: true });
-    await file.write(contentBase64, { encoding: 'base64' });
-    return file.uri;
-  }
-
-  remove(attachmentId: AttachmentId): void {
-    const folder = new Directory(this.root, attachmentId);
-    if (folder.exists) {
+    const remove = (): void => {
       deleteQuietly(folder);
+    };
+    try {
+      return { uri: await writeThenMove(folder, name, contentBase64), remove };
+    } catch (error) {
+      remove();
+      throw error;
     }
   }
 
-  sweep(olderThanMs: number = DAY_MS): Promise<void> {
-    try {
-      this.sweepOlderThan(this.now() - olderThanMs);
-    } catch {
-      return Promise.resolve();
+  sweep(): Promise<void> {
+    if (this.root.exists) {
+      deleteQuietly(this.root);
     }
     return Promise.resolve();
-  }
-
-  private sweepOlderThan(cutoff: number): void {
-    if (!this.root.exists) {
-      return;
-    }
-    this.root
-      .list()
-      .filter((entry) => modifiedAt(entry) <= cutoff)
-      .forEach(deleteQuietly);
   }
 }
