@@ -1,0 +1,9 @@
+appId: sk.relay.mobile.e2e
+---
+- stopApp
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 30000

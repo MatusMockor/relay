@@ -1,0 +1,20 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: 'Otvoriť ${NAME}'
+- extendedWaitUntil:
+    visible:
+      id: LP.CaptionBar.TopCaption
+      text: ${CAPTION}
+    timeout: 30000
+- assertVisible:
+    id: LP.CaptionBar.BottomCaption
+    text: '${KIND} · .*'
+- assertVisible: 'Save to Files'
+- takeScreenshot: ${SHOT}
+- tapOn:
+    id: PopoverDismissRegion
+- extendedWaitUntil:
+    notVisible:
+      id: LP.CaptionBar.TopCaption
+    timeout: 10000
+- assertNotVisible: '.*Prílohu sa nepodarilo.*'

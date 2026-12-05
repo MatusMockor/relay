@@ -1,0 +1,7 @@
+appId: sk.relay.mobile.e2e
+---
+- runScript:
+    file: ../scripts/count-requests.js
+    env:
+      PREFIX: ${PREFIX}
+- assertTrue: ${output.requests === Number(COUNT)}

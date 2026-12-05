@@ -17,6 +17,7 @@ export interface ImapPasswordGate {
   readonly port: number;
   readonly pin: DevTrustPin;
   accept(password: string): void;
+  disconnect(): void;
   close(): Promise<void>;
 }
 
@@ -73,7 +74,10 @@ const relay = (client: tls.TLSSocket, expected: () => string): void => {
   upstream.connect(greenmail.imapPort, greenmail.host);
 };
 
-export const startImapPasswordGate = async (password: string): Promise<ImapPasswordGate> => {
+export const startImapPasswordGate = async (
+  password: string,
+  listenPort = 0,
+): Promise<ImapPasswordGate> => {
   let expected = password;
   const sockets = new Set<tls.TLSSocket>();
   const server = tls.createServer({ key: STARTTLS_KEY_PEM, cert: STARTTLS_CERT_PEM }, (socket) => {
@@ -82,7 +86,7 @@ export const startImapPasswordGate = async (password: string): Promise<ImapPassw
     relay(socket, () => expected);
   });
   await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(listenPort, '127.0.0.1', resolve);
   });
   const address = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
@@ -92,6 +96,9 @@ export const startImapPasswordGate = async (password: string): Promise<ImapPassw
     pin: { port, certificatePem: STARTTLS_CERT_PEM },
     accept: (next) => {
       expected = next;
+    },
+    disconnect: () => {
+      sockets.forEach((socket) => socket.destroy());
     },
     close: async () => {
       sockets.forEach((socket) => socket.destroy());

@@ -1,0 +1,68 @@
+From: Dizajn Relay <dizajn@relay.test>
+To: e2e@relay.test
+Subject: =?UTF-8?B?SW5saW5lIG9icsOhemt5?=
+Message-ID: <cid-images@fixtures.relay.test>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="cid-related"; type="multipart/alternative"
+
+--cid-related
+Content-Type: multipart/alternative; boundary="cid-alternative"
+
+--cid-alternative
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Inline obrázky v čistom texte.
+--cid-alternative
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<!doctype html><html><body>
+<h1>Inline obrázky</h1>
+<p>Logo vložené priamo v správe:</p>
+<img src="cid:logo@relay.test" alt="Logo Relay" width="240" height="80">
+<p>Graf vložený priamo v správe:</p>
+<img src="cid:chart@relay.test" alt="Graf" width="300" height="150">
+<p>Chýbajúci obrázok:</p>
+<img src="cid:missing@relay.test" alt="Chýbajúci obrázok">
+<p>Nepovolený typ:</p>
+<img src="cid:vector@relay.test" alt="SVG obrázok">
+<p>Koniec inline obrázkov</p>
+</body></html>
+--cid-alternative--
+--cid-related
+Content-Type: image/png; name="logo.png"
+Content-Transfer-Encoding: base64
+Content-ID: <logo@relay.test>
+Content-Disposition: inline; filename="logo.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAPAAAABQCAIAAACoK28rAAAA8klEQVR4nO3SUQkAIBTAwNfQYnbW
+EoIwDi7APjZrH8iY7wXwkKFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxN
+iqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRD
+k2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF
+0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk3IB293mF1CY
+vbwAAAAASUVORK5CYII=
+--cid-related
+Content-Type: image/png; name="graf.png"
+Content-Transfer-Encoding: base64
+Content-ID: <chart@relay.test>
+Content-Disposition: inline; filename="graf.png"
+
+iVBORw0KGgoAAAANSUhEUgAAASwAAACWCAIAAADrOSKFAAABvElEQVR4nO3TMQ0AMAzAsIIamSEu
+rcHIMUsGkCdz9gKhyQvgcyaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKI
+mRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQ
+YiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGIm
+hJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSY
+CSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkh
+ZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZC
+iJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZEGImhJgJIWZCiJkQYiaEmAkhZkKImRBiJoSYCSFmQoiZ
+EGImhJgJIWZCiJkQYiaEmAkhZkKImRBiDzAKg0hvgSWqAAAAAElFTkSuQmCC
+--cid-related
+Content-Type: image/svg+xml; name="vektor.svg"
+Content-Transfer-Encoding: base64
+Content-ID: <vector@relay.test>
+Content-Disposition: inline; filename="vektor.svg"
+
+PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0
+PSIxMCI+PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pjwvc3ZnPg==
+--cid-related--

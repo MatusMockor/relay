@@ -1,0 +1,35 @@
+From: Právne oddelenie <pravne@relay.test>
+To: e2e@relay.test
+Subject: =?UTF-8?B?Wm1sdXZhIHYgcHLDrWxvaGU=?=
+Message-ID: <attachment@fixtures.relay.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="attachment-mixed"
+
+--attachment-mixed
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Ahoj, v prílohe posielam zmluvu a poznámky.
+--attachment-mixed
+Content-Type: application/pdf; name="=?UTF-8?B?em1sdXZhLnBkZg==?="
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="=?UTF-8?B?em1sdXZhLnBkZg==?="
+
+JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2Jq
+CjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2Jq
+CjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUg
+ODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4g
+Pj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA0NyA+PgpzdHJlYW0KQlQgL0YxIDMyIFRm
+IDcyIDcyMCBUZCAoUmVsYXkgRTJFIHptbHV2YSkgVGogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAg
+b2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+
+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4g
+CjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAw
+IG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+
+CnN0YXJ0eHJlZgo0MDgKJSVFT0YK
+--attachment-mixed
+Content-Type: text/plain; name="=?UTF-8?B?cG96bmFta3k=?="
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="=?UTF-8?B?cG96bmFta3k=?="
+
+UG96bsOhbWt5IGsgem1sdXZlIGJleiBwcsOtcG9ueS4K
+--attachment-mixed--

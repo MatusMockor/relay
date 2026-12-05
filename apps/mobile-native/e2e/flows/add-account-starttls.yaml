@@ -17,7 +17,7 @@ name: Pridanie účtu so SMTP STARTTLS
       SMTP_PORT: '3587'
       SMTP_SECURITY: starttls
 - extendedWaitUntil:
-    visible: 'Doručená pošta'
+    visible: 'Priečinok: Doručená pošta'
     timeout: 60000
 - assertNotVisible: 'Pripojenie k serveru zlyhalo.'
 - assertNotVisible:
