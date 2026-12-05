@@ -24,7 +24,7 @@ import { recordingShare } from '../../../test/support/recording-share';
 import { runTappedInProcessCore } from '../../../test/support/tapped-in-process-core';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
-const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
+const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 400 kB).';
 const MESSAGE_TOO_LARGE = 'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu.';
 const MISSING = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
 
@@ -56,7 +56,7 @@ describe('createAttachmentOpener', () => {
     expect(Buffer.from(await file.bytes()).equals(PDF)).toBe(true);
   });
 
-  it('refuses attachments over 25 MB', async () => {
+  it('refuses attachments over 400 kB until socket data leaves the JS thread', async () => {
     const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
     cleanups.push(() => core.connection.shutdown());
     await core.connection.ready;
@@ -65,10 +65,10 @@ describe('createAttachmentOpener', () => {
 
     await expect(
       opener.open({
-        id: AttachmentIdSchema.parse('att_video'),
-        filename: 'video.mov',
-        contentType: 'video/quicktime',
-        size: 26_000_000,
+        id: AttachmentIdSchema.parse('att_scan'),
+        filename: 'sken.pdf',
+        contentType: 'application/pdf',
+        size: 400_001,
       }),
     ).rejects.toMatchObject({ code: 'validation_failed', message: TOO_LARGE });
 
