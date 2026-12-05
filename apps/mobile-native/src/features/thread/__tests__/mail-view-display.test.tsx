@@ -137,8 +137,10 @@ describe('HtmlMailView display', () => {
     await postFrameMessage(heightMessage(900, 'resize'));
     await postFrameMessage(heightMessage(300, 'resize'));
     await postFrameMessage(heightMessage(950, 'resize'));
-    await postFrameMessage(heightMessage(1000));
+    await postFrameMessage(heightMessage(120, 'resize'));
     expect(mailWebViewHeight()).toBe(300);
+    await postFrameMessage(heightMessage(1000));
+    expect(mailWebViewHeight()).toBe(1000);
 
     await nextPage();
     await postFrameMessage(heightMessage(700));

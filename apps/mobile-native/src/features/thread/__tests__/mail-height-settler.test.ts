@@ -40,11 +40,33 @@ describe('mail height settler', () => {
     expect(settled.resizeChanges).toBeLessThanOrEqual(MAX_RESIZE_CHANGES);
   });
 
-  it('freezes after three resize-only changes, content included', () => {
-    const settled = settleAll([content(300), resize(500), resize(250), resize(600), content(900)]);
+  it('ignores resize reports after three resize-only changes', () => {
+    const settled = settleAll([content(300), resize(500), resize(250), resize(600), resize(120)]);
 
     expect(settled.height).toBe(250);
     expect(settled.resizeChanges).toBe(MAX_RESIZE_CHANGES);
+  });
+
+  it('grows from content after the resize freeze, so late images are not clipped', () => {
+    const settled = settleAll([content(300), resize(500), resize(250), resize(600), content(900)]);
+
+    expect(settled.resizeChanges).toBe(MAX_RESIZE_CHANGES);
+    expect(settled.height).toBe(900);
+    expect(settleMailHeight(settled, content(1200)).height).toBe(1200);
+  });
+
+  it('keeps the reversal freeze at the taller height after the resize freeze', () => {
+    const resizeFrozen = settleAll([content(300), resize(500), resize(250), resize(600)]);
+    const alternating = Array.from({ length: 8 }, (_, index) =>
+      index % 2 === 0 ? content(952) : content(500),
+    );
+
+    const settled = alternating.reduce(settleMailHeight, resizeFrozen);
+
+    expect(settled.reversals).toBe(MAX_REVERSALS);
+    expect(settled.height).toBe(952);
+    expect(settleMailHeight(settled, content(1400))).toBe(settled);
+    expect(settleMailHeight(settled, resize(200))).toBe(settled);
   });
 
   it('ignores a resize report that keeps the height', () => {

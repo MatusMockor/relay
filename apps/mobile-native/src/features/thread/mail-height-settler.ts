@@ -29,8 +29,10 @@ export const restartMailHeight = (height: number): MailHeightState => ({
   height,
 });
 
-const isFrozen = (state: MailHeightState): boolean =>
-  state.resizeChanges >= MAX_RESIZE_CHANGES || state.reversals >= MAX_REVERSALS;
+const isFrozen = (state: MailHeightState): boolean => state.reversals >= MAX_REVERSALS;
+
+const ignoresResize = (state: MailHeightState): boolean =>
+  state.resizeChanges >= MAX_RESIZE_CHANGES;
 
 const applied = (state: MailHeightState, value: number): MailHeightState => {
   const direction = value > state.height ? 'grow' : 'shrink';
@@ -49,6 +51,9 @@ export const settleMailHeight = (
   }
   if (cause === 'content') {
     return applied(state, value);
+  }
+  if (ignoresResize(state)) {
+    return state;
   }
   const counted = { ...state, resizeChanges: state.resizeChanges + 1 };
   return value < state.height ? applied(counted, value) : counted;
