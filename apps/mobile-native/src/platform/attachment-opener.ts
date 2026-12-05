@@ -5,7 +5,7 @@ import { formatByteSize } from '../features/thread/byte-size';
 import type { AttachmentCache, CachedAttachment } from './attachment-cache';
 import { safeFilename } from './safe-filename';
 
-export const ATTACHMENT_OPEN_LIMIT_BYTES = 400_000;
+export const ATTACHMENT_OPEN_LIMIT_BYTES = 4_000_000;
 
 const DOWNLOAD_FAILED = 'Prílohu sa nepodarilo stiahnuť.';
 const MESSAGE_TOO_LARGE = 'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu.';
