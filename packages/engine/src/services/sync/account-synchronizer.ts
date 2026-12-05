@@ -18,6 +18,7 @@ import type { MailboxRefresher } from './mailbox-refresher';
 import { selectMailboxes } from './mailbox-selection';
 import type { MailboxPass, MailboxSynchronizer } from './mailbox-synchronizer';
 import type { ReconcileScans } from './reconcile-scans';
+import type { RetryScheduleCandidates } from './retry-schedule-candidates';
 import type { SyncBackfill } from './sync-backfill';
 import type { InboxArrival, SyncArrivalBatch, SyncArrivalListener } from './sync-arrivals';
 import type { SyncContext, SyncStats } from './sync-context';
@@ -46,6 +47,7 @@ export interface AccountSynchronizerDeps {
   readonly mailboxSync: MailboxSynchronizer;
   readonly scans: ReconcileScans;
   readonly initialSync: InitialSync;
+  readonly retries: RetryScheduleCandidates;
   readonly flusher: ChangeFlusher;
   readonly backfill: SyncBackfill;
   readonly replayer: ProviderOpReplayer;
@@ -147,12 +149,18 @@ export class AccountSynchronizer {
       await this.deps.mailboxEvents.mailboxesChanged(context);
     }
     const rescans = await this.deps.rescans.pending(context.account.id);
+    const retries = await this.deps.retries.of(passes);
     const incremental = passes.filter(
       (pass) =>
         completedSyncState(pass.state) !== null &&
         (rescans.has(pass.mailbox.id) ||
+          retries.due.has(pass.mailbox.id) ||
           !unchangedSince(pass) ||
           this.deps.scans.fullExpungeDiffDue(pass.mailbox.id)),
+    );
+    await this.deps.retries.countWaiting(
+      retries,
+      new Set(incremental.map((pass) => pass.mailbox.id)),
     );
     const fetched = await this.fetchIncremental(context, incremental, {
       holdCalendar: await this.deps.initialSync.holdsCalendar(context, passes),

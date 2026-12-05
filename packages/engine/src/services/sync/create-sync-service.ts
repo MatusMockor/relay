@@ -28,6 +28,7 @@ import { MailboxSynchronizer } from './mailbox-synchronizer';
 import { MessageIngestor } from './message-ingestor';
 import { MessageLabelsResolver } from './message-labels-resolver';
 import { remoteBodyFill } from './create-remote-body-fill';
+import { RetryScheduleCandidates } from './retry-schedule-candidates';
 import { DEFAULT_SYNC_OPTIONS, type SyncOptions } from './sync-options';
 import { SyncReporter } from './sync-reporter';
 import { SyncService } from './sync-service';
@@ -164,6 +165,7 @@ export const createSyncComponents = (
     mailboxSync,
     scans,
     initialSync: fetchers.initialSync,
+    retries: new RetryScheduleCandidates({ syncRetries: repositories.syncRetries, options }),
     flusher,
     backfill: new SyncBackfills([
       createCopyMergeBackfill({
