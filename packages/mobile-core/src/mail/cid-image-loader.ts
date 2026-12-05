@@ -4,7 +4,7 @@ import {
   type CidImage,
   cidMediaType,
   MOBILE_CID_CAPS,
-} from '@relay/client/mail-html';
+} from '@relay/client/mail-page';
 import {
   type AttachmentContent,
   type AttachmentReadLimit,

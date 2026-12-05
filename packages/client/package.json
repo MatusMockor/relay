@@ -10,6 +10,7 @@
     "./local": "./src/local/index.ts",
     "./mail-dom": "./src/mail-dom.ts",
     "./mail-html": "./src/mail-html.ts",
+    "./mail-page": "./src/mail-page.ts",
     "./mobile": "./src/mobile.ts",
     "./react": "./src/react.ts"
   },

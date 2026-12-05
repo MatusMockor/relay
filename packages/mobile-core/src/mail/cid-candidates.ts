@@ -1,4 +1,4 @@
-import { CID_IMAGE_TYPES, cidKey, cidMediaType } from '@relay/client/mail-html';
+import { CID_IMAGE_TYPES, cidKey, cidMediaType } from '@relay/client/mail-page';
 import type { InlinePart } from '../protocol/mobile-request';
 
 export interface CidCandidate {

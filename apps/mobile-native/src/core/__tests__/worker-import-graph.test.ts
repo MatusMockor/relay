@@ -34,6 +34,14 @@ describe('worker entry import graph', () => {
     expect(graph.bareSpecifiers.filter(isForbiddenOnWorker)).toEqual([]);
   });
 
+  it('never loads React on the worker runtime', () => {
+    expect(
+      graph.bareSpecifiers.filter(
+        (specifier) => specifier === 'react' || specifier.startsWith('react/'),
+      ),
+    ).toEqual([]);
+  });
+
   it('does not reach the in-process database', () => {
     expect(graph.files.some((file) => file.endsWith('open-in-process-database.ts'))).toBe(false);
   });

@@ -5,7 +5,7 @@ import {
   prepareMail,
   type ReadyMail,
   referencedCids,
-} from '@relay/client/mail-html';
+} from '@relay/client/mail-page';
 import type { Logger } from '@relay/engine';
 import type { MessageBodyResult, MessageId, UserId } from '@relay/shared/domain';
 import type { MailPageRequest } from '../protocol/mobile-request';
