@@ -7,7 +7,7 @@ import {
   startOverReturningImapServer,
 } from '../support/over-returning-imap-server';
 import { MOBILE_LIKE_LIMITS } from '../support/scripted-limits';
-import { scriptedProvider } from '../support/scripted-provider';
+import { recordingScriptedProvider, scriptedProvider } from '../support/scripted-provider';
 
 const READ = { uidValidity: 1, maxBytes: 1_000_000 };
 
@@ -68,6 +68,29 @@ describe('ImapMailProvider.fetchBodyText under a receive cap', () => {
     await scripted.server.disconnected();
     expect(scripted.server.bytesSent()).toBeLessThan(4_000_000);
     expect(scripted.server.connections()).toBe(1);
+  });
+
+  it('stops reading optional groups after one exceeds its receive cap', async () => {
+    const started = await startOverReturningImapServer({
+      messages: 1,
+      literalBytes: 100,
+      ignorePartial: false,
+      declaredSize: 2_000_000,
+      structure: 'report',
+      sectionBytes: { HEADER: 60, '1': 100, '2': 20_000_000, '3': 100 },
+    });
+    const requested: string[][] = [];
+    const recording = recordingScriptedProvider(started.port, MOBILE_LIKE_LIMITS, requested);
+    server = started;
+    provider = recording;
+
+    const body = await recording.fetchBodyText('INBOX', 1, READ);
+
+    expect(body).toMatchObject({ kind: 'parts', complete: false });
+    expect(requested).toEqual([['HEADER', '1'], ['2']]);
+    await started.disconnected();
+    expect(started.bytesSent()).toBeLessThan(4_000_000);
+    expect(started.connections()).toBe(1);
   });
 
   it('reads a body within the cap', async () => {

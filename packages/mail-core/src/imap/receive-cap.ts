@@ -6,11 +6,7 @@ import {
   ReceiveCapUnavailableError,
 } from './receive-cap-errors';
 
-export {
-  ReceiveCapExceededError,
-  ReceiveCapUnavailableError,
-  whenCapExceeded,
-} from './receive-cap-errors';
+export { ReceiveCapExceededError, ReceiveCapUnavailableError } from './receive-cap-errors';
 
 export const RECEIVE_FRAMING_BYTES = 65_536;
 

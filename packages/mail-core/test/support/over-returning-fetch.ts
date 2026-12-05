@@ -1,4 +1,4 @@
-export type ScriptedStructure = 'plain' | 'calendar';
+export type ScriptedStructure = 'plain' | 'calendar' | 'report';
 
 export interface FetchScript {
   readonly literalBytes: number;
@@ -7,6 +7,7 @@ export interface FetchScript {
   readonly declaredSize: number;
   readonly displaySize: number;
   readonly structure: ScriptedStructure;
+  readonly sectionBytes: Readonly<Record<string, number>>;
 }
 
 export type FetchPiece = string | { readonly literal: number };
@@ -24,9 +25,14 @@ const PLAIN_LEAF = (size: number) =>
 const CALENDAR_LEAF =
   '("TEXT" "CALENDAR" ("CHARSET" "utf-8" "METHOD" "REQUEST") NIL NIL "7BIT" 200 4 NIL NIL NIL NIL)';
 
+const STATUS_LEAF = '("MESSAGE" "DELIVERY-STATUS" NIL NIL NIL "7BIT" 100 NIL NIL NIL NIL)';
+
 const structureOf = (script: FetchScript): string => {
   if (script.structure === 'plain') {
     return PLAIN_LEAF(script.displaySize);
+  }
+  if (script.structure === 'report') {
+    return `(${PLAIN_LEAF(100)}${STATUS_LEAF}${STATUS_LEAF} "REPORT" ("BOUNDARY" "b") NIL NIL NIL)`;
   }
   return `(${PLAIN_LEAF(100)}${CALENDAR_LEAF} "MIXED" ("BOUNDARY" "b") NIL NIL NIL)`;
 };
@@ -59,10 +65,12 @@ const sectionPieces = (items: string, script: FetchScript): FetchPiece[] =>
     const [, section = '', start, length] = match;
     const partial = start === undefined || length === undefined ? null : Number(length);
     const origin = partial === null ? '' : `<${String(start)}>`;
+    const scripted = script.sectionBytes[section.toUpperCase()];
     const bytes =
-      partial === null || script.ignorePartial
+      scripted ??
+      (partial === null || script.ignorePartial
         ? script.literalBytes
-        : Math.min(partial, script.literalBytes);
+        : Math.min(partial, script.literalBytes));
     return [` BODY[${section}]${origin} {${bytes}}\r\n`, { literal: bytes }];
   });
 

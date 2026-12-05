@@ -1,4 +1,4 @@
-import type { MailProvider } from '@relay/engine';
+import { type MailProvider, ProviderError } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ImapResponseLimits } from '../../src';
 import {
@@ -41,10 +41,15 @@ describe('ImapMailProvider connection literal cap', () => {
       scripted.provider.fetchMessage('INBOX', 1, { maxSourceBytes: 1000 }),
     );
 
-    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toBeInstanceOf(ProviderError);
+    expect(failure).toMatchObject({
+      message: 'IMAP fetch message failed: Connection not available',
+      cause: { code: 'NoConnection' },
+    });
 
     await scripted.server.disconnected();
     expect(scripted.server.bytesSent()).toBeLessThan(4_000_000);
+    expect(scripted.server.connections()).toBe(2);
   });
 
   it('keeps the default cap without limits', async () => {

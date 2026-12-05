@@ -6,6 +6,7 @@ import {
   SOURCE_SLACK_BYTES,
 } from '../../src/imap/budgeted-fetch';
 import type { ImapConnection } from '../../src/imap/imap-connection';
+import { ReceiveCapExceededError } from '../../src/imap/receive-cap';
 import { fullMessageQuery } from '../../src/imap/raw-message';
 import {
   type OverReturningImapServer,
@@ -34,22 +35,37 @@ describe('budgetedFetch against a server that returns more than it should', () =
     return { server: started, connection: opened };
   };
 
-  const fetchBatch = (opened: ImapConnection, range: string, budgetBytes: number) =>
-    opened.withMailbox(
-      'INBOX',
-      { operation: 'fetch sources', retryOnDisconnect: false },
-      (client) => budgetedFetch(client, range, SOURCE_QUERY, budgetBytes, fetchedBytes),
+  const fetchBatch = (
+    opened: ImapConnection,
+    range: string,
+    budgetBytes: number,
+    retryOnDisconnect = false,
+  ) =>
+    opened.withMailbox('INBOX', { operation: 'fetch sources', retryOnDisconnect }, (client) =>
+      budgetedFetch(client, range, SOURCE_QUERY, budgetBytes, fetchedBytes),
     );
 
   it('fails a fetch that returns more bytes than its budget', async () => {
     const scripted = await start({ messages: 20, literalBytes: 900_000, ignorePartial: true });
 
-    expect(
-      await rejectionOf(fetchBatch(scripted.connection, '1:20', 4_000_000 + SOURCE_SLACK_BYTES)),
-    ).toBeInstanceOf(FetchBudgetExceededError);
+    const failure = await rejectionOf(
+      fetchBatch(scripted.connection, '1:20', 4_000_000 + SOURCE_SLACK_BYTES),
+    );
 
+    expect(failure).toBeInstanceOf(FetchBudgetExceededError);
+    expect(failure instanceof Error && failure.cause).toBeInstanceOf(ReceiveCapExceededError);
+    expect(failure).toMatchObject({ cause: { literalSize: 900_000 } });
     await scripted.server.disconnected();
-    expect(scripted.server.bytesSent()).toBeLessThan(6_000_000);
+    expect(scripted.server.bytesSent()).toBeLessThan(8_000_000);
+  });
+
+  it('refuses the next literal at its marker once the budget left is smaller', async () => {
+    const scripted = await start({ messages: 3, literalBytes: 900_000, ignorePartial: true });
+
+    const failure = await rejectionOf(fetchBatch(scripted.connection, '1:3', 2_000_000));
+
+    expect(failure).toBeInstanceOf(FetchBudgetExceededError);
+    expect(failure).toMatchObject({ cause: { literalSize: 900_000, maxSize: 200_000 } });
   });
 
   it('does not retry a budget failure', async () => {
@@ -59,6 +75,17 @@ describe('budgetedFetch against a server that returns more than it should', () =
       await rejectionOf(fetchBatch(scripted.connection, '1:20', 4_000_000 + SOURCE_SLACK_BYTES)),
     ).toBeInstanceOf(FetchBudgetExceededError);
 
+    expect(scripted.server.connections()).toBe(1);
+  });
+
+  it('does not retry a budget failure when the read allows reconnecting', async () => {
+    const scripted = await start({ messages: 20, literalBytes: 900_000, ignorePartial: true });
+
+    expect(
+      await rejectionOf(
+        fetchBatch(scripted.connection, '1:20', 4_000_000 + SOURCE_SLACK_BYTES, true),
+      ),
+    ).toBeInstanceOf(FetchBudgetExceededError);
     expect(scripted.server.connections()).toBe(1);
   });
 

@@ -1,12 +1,9 @@
 import type { RemoteBodyText } from '@relay/engine';
-import type { ImapFlow } from 'imapflow';
 import { firstMessageId } from '../parser/message-ids';
 import {
   type BodyHead,
   safeDisplayStructure,
   sectionOf,
-  type Sections,
-  SectionsSchema,
   type StructureNode,
 } from './body-text-responses';
 import { displayMime } from './display-mime';
@@ -23,43 +20,11 @@ import {
   MAX_MESSAGE_HEADER_BYTES,
   PartCollector,
 } from './display-part-collector';
-import { whenCapExceeded } from './receive-cap-errors';
-import type { ReceiveCap } from './receive-cap-strategy';
-
-interface SectionRequest {
-  readonly key: string;
-  readonly start: number;
-  readonly maxLength: number;
-}
-
-export interface PartRead {
-  readonly client: ImapFlow;
-  readonly head: BodyHead;
-  readonly cap: ReceiveCap;
-}
-
-const requestOf = (leaves: readonly DisplayLeaf[]): SectionRequest[] =>
-  leaves.map((leaf) => ({ key: leaf.section, start: 0, maxLength: leaf.size + 1 }));
-
-const allowanceOf = (request: readonly SectionRequest[]): number =>
-  request.reduce((total, section) => total + section.maxLength, 0);
+import { fetchSections, type PartRead, requestOf } from './display-section-fetch';
+import { ReceiveCapExceededError, whenCapExceeded } from './receive-cap-errors';
 
 const groupAllowance = (group: DisplayGroup): number =>
   declaredBytes(group.leaves) + group.leaves.length;
-
-const fetchSections = (
-  { client, head, cap }: PartRead,
-  bodyParts: readonly SectionRequest[],
-): Promise<Sections | null> =>
-  cap.run(client, allowanceOf(bodyParts), async () => {
-    const fetched = await client.fetchOne(
-      String(head.uid),
-      { uid: true, bodyParts: [...bodyParts] },
-      { uid: true },
-    );
-    const parsed = SectionsSchema.safeParse(fetched);
-    return parsed.success && parsed.data.uid === head.uid ? parsed.data : null;
-  });
 
 const readRequired = async (
   read: PartRead,
@@ -78,21 +43,39 @@ const readOptional = async (
   read: PartRead,
   group: DisplayGroup,
   collector: PartCollector,
-): Promise<void> => {
+): Promise<boolean> => {
   const header =
     group.headerSection === null
       ? []
       : [{ key: group.headerSection, start: 0, maxLength: MAX_MESSAGE_HEADER_BYTES + 1 }];
-  const sections = await fetchSections(read, [...header, ...requestOf(group.leaves)]).catch(
-    () => null,
+  const outcome = await fetchSections(read, [...header, ...requestOf(group.leaves)]).then(
+    (sections) => ({ sections, capped: false }),
+    (error: unknown) => ({ sections: null, capped: error instanceof ReceiveCapExceededError }),
   );
-  if (sections === null) {
+  if (outcome.sections === null) {
     collector.missed();
-    return;
+    return !outcome.capped;
   }
+  const { sections } = outcome;
   const messageHeader =
     group.headerSection === null ? null : sectionOf(sections, group.headerSection);
   collector.optional(sections, group, messageHeader);
+  return true;
+};
+
+const readOptionalGroups = async (
+  read: PartRead,
+  groups: readonly DisplayGroup[],
+  collector: PartCollector,
+): Promise<void> => {
+  for (const group of groups) {
+    if (!collector.fits(groupAllowance(group))) {
+      continue;
+    }
+    if (!(await readOptional(read, group, collector))) {
+      return;
+    }
+  }
 };
 
 export const tooLarge = (head: BodyHead, bytes: number): RemoteBodyText => ({
@@ -115,11 +98,7 @@ const collectParts = async (
   if (!required) {
     return { kind: 'incomplete', bytes: collector.bytes() };
   }
-  for (const group of selection.optional) {
-    if (collector.fits(groupAllowance(group))) {
-      await readOptional(read, group, collector);
-    }
-  }
+  await readOptionalGroups(read, selection.optional, collector);
   return {
     kind: 'parts',
     source: displayMime(structure, collector.content()),

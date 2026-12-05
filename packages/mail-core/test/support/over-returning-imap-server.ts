@@ -15,6 +15,7 @@ export interface OverReturningOptions {
   readonly declaredSize?: number;
   readonly displaySize?: number;
   readonly structure?: ScriptedStructure;
+  readonly sectionBytes?: Readonly<Record<string, number>>;
 }
 
 export interface OverReturningImapServer {
@@ -34,6 +35,7 @@ export const startOverReturningImapServer = async (
   const script: FetchScript = {
     declaredSize: 10,
     structure: 'plain',
+    sectionBytes: {},
     ...options,
     displaySize: options.displaySize ?? options.declaredSize ?? 10,
   };
