@@ -14,10 +14,7 @@ import { openDatabase } from '@relay/store-sqlite';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { runInProcessCore } from '../../../core/run-in-process-core';
 import { createGreenMailMailbox } from '../../../../test/support/greenmail-mailbox';
-import {
-  type ImapPasswordGate,
-  startImapPasswordGate,
-} from '../../../../test/support/imap-password-gate';
+import { rotateGreenMailPassword } from '../../../../test/support/greenmail-password';
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { memoryPlatform } from '../../../../test/support/memory-platform';
 import { renderApp } from '../../../../test/support/render-app';
@@ -26,18 +23,19 @@ const { greenmail } = testInfra;
 const SYNC_TIMEOUT = { timeout: 20_000, interval: 200 };
 const LOGIN_FAILED = 'Prihlásenie zlyhalo. Skontroluj e-mail a heslo.';
 const NEW_MAIL = 'Po zmene hesla';
+const NEXT_PASSWORD = 'next-secret';
 
 jest.setTimeout(60_000);
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
 
-const accountBody = (mailbox: GreenMailAccount, gate: ImapPasswordGate) => ({
+const accountBody = (mailbox: GreenMailAccount) => ({
   provider: 'imap' as const,
   email: mailbox.email,
   displayName: 'GreenMail',
   settings: {
-    imap: { host: gate.host, port: gate.port, secure: true },
+    imap: { host: greenmail.host, port: greenmail.imapsPort, secure: true },
     smtp: { host: greenmail.host, port: greenmail.smtpsPort, secure: true },
     username: mailbox.email,
   },
@@ -68,30 +66,26 @@ describe('fix password against GreenMail', () => {
   it('fixes the password from the account error banner', async () => {
     const original = await createGreenMailMailbox();
     cleanups.push(() => original.remove());
-    const gate = await startImapPasswordGate(original.password);
-    cleanups.push(() => gate.close());
     const secrets = new MemorySecretStore();
     let restoreSockets = routeCommonJsSocketsToShims();
     cleanups.push(() => {
       restoreSockets();
     });
     const connection = runInProcessCore(
-      memoryPlatform(createDevTrust([...TEST_TRUST_PINS, gate.pin]), [], secrets),
+      memoryPlatform(createDevTrust(TEST_TRUST_PINS), [], secrets),
       memoryDatabase,
     );
     cleanups.push(() => connection.shutdown());
     await connection.ready;
     const client = createLocalMailClient(connection.bridge);
-    const account = await client.createAccount(accountBody(original, gate));
+    const account = await client.createAccount(accountBody(original));
     await client.syncNow(account.id);
     await waitFor(async () => {
       expect((await accountOf(client, account)).lastSyncedAt).not.toBeNull();
     }, SYNC_TIMEOUT);
 
-    await original.remove();
-    const renewed = await createGreenMailMailbox(original.email);
+    const renewed = await rotateGreenMailPassword(original, NEXT_PASSWORD);
     cleanups.push(() => renewed.remove());
-    gate.accept(renewed.password);
     restoreSockets();
     await deliverMail(renewed, { from: renewed.email, subject: NEW_MAIL, text: 'Ahoj' });
     restoreSockets = routeCommonJsSocketsToShims();
@@ -107,18 +101,19 @@ describe('fix password against GreenMail', () => {
     await fireEvent.changeText(await screen.findByLabelText('Nové heslo'), 'zle-heslo');
     await fireEvent.press(screen.getByRole('button', { name: 'Uložiť heslo' }));
 
-    expect(await screen.findByText(LOGIN_FAILED, {}, SYNC_TIMEOUT)).toBeTruthy();
+    expect(await screen.findByText(`IMAP: ${LOGIN_FAILED}`, {}, SYNC_TIMEOUT)).toBeTruthy();
+    expect(screen.getByText(`SMTP: ${LOGIN_FAILED}`)).toBeTruthy();
     const afterWrong = await storedSecrets(secrets);
     expect(afterWrong).toContain(original.password);
     expect(afterWrong).not.toContain('zle-heslo');
 
-    await fireEvent.changeText(screen.getByLabelText('Nové heslo'), renewed.password);
+    await fireEvent.changeText(screen.getByLabelText('Nové heslo'), NEXT_PASSWORD);
     await fireEvent.press(screen.getByRole('button', { name: 'Uložiť heslo' }));
 
     expect(await findRowFor(NEW_MAIL, SYNC_TIMEOUT)).toBeTruthy();
     await waitFor(() => {
       expect(screen.queryByText(/sa nevie prihlásiť/)).toBeNull();
     }, SYNC_TIMEOUT);
-    expect(await storedSecrets(secrets)).toContain(renewed.password);
+    expect(await storedSecrets(secrets)).toContain(NEXT_PASSWORD);
   });
 });

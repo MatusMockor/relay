@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { testInfra } from '@relay/config/test-infra';
+import { callGreenMail } from '../../test/support/greenmail-api.ts';
 
 const { greenmail } = testInfra;
 
@@ -16,11 +17,13 @@ export type GreenMailUserResult =
 const reasonOf = (failure: unknown): string =>
   failure instanceof Error ? failure.message : String(failure);
 
+const isOk = (status: number): boolean => status >= 200 && status < 300;
+
 const deleteUser = async (email: string): Promise<boolean> => {
-  const response = await fetch(`${greenmail.apiUrl}/api/user/${encodeURIComponent(email)}`, {
-    method: 'DELETE',
-  }).catch(() => undefined);
-  return response?.ok ?? false;
+  const reply = await callGreenMail('DELETE', `/api/user/${encodeURIComponent(email)}`).catch(
+    () => undefined,
+  );
+  return reply !== undefined && isOk(reply.status);
 };
 
 const removeUser = async (email: string): Promise<void> => {
@@ -32,12 +35,14 @@ const removeUser = async (email: string): Promise<void> => {
 
 const postUser = async (email: string, password: string): Promise<string | null> => {
   try {
-    const response = await fetch(`${greenmail.apiUrl}/api/user`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, login: email, password }),
-    });
-    return response.ok ? null : `GreenMail refused the e2e user: HTTP ${String(response.status)}`;
+    const reply = await callGreenMail(
+      'POST',
+      '/api/user',
+      JSON.stringify({ email, login: email, password }),
+    );
+    return isOk(reply.status)
+      ? null
+      : `GreenMail refused the e2e user: HTTP ${String(reply.status)}`;
   } catch (failure) {
     return `GreenMail is not reachable at ${greenmail.apiUrl}: ${reasonOf(failure)}`;
   }
@@ -51,4 +56,18 @@ export const createGreenMailUser = async (): Promise<GreenMailUserResult> => {
     return { ok: false, reason: failure };
   }
   return { ok: true, user: { email, password, remove: () => removeUser(email) } };
+};
+
+export const rotateGreenMailUser = async (
+  user: GreenMailUser,
+  nextPassword: string,
+): Promise<GreenMailUser> => {
+  if (!(await deleteUser(user.email))) {
+    throw new Error(`GreenMail did not delete the e2e user ${user.email}`);
+  }
+  const failure = await postUser(user.email, nextPassword);
+  if (failure !== null) {
+    throw new Error(failure);
+  }
+  return { ...user, password: nextPassword };
 };

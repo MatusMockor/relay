@@ -11,13 +11,14 @@ import { startGoogleTokenStub, type GoogleTokenStub } from '../support/google-to
 import { FixedClock, InMemoryCredentialVault } from '../support/infrastructure';
 
 const NOW = new Date('2026-11-15T10:00:00.000Z');
+const FRESH_TOKEN = 'fresh-token';
 
 describe('DefaultMailProviderFactory with XOAUTH2', () => {
   let user: GreenMailUser;
   let stub: GoogleTokenStub;
 
   beforeEach(async () => {
-    user = await createGreenMailUser();
+    user = await createGreenMailUser(FRESH_TOKEN);
     stub = await startGoogleTokenStub();
   });
 
@@ -29,7 +30,7 @@ describe('DefaultMailProviderFactory with XOAUTH2', () => {
   it('refreshes an expired Gmail token and connects over XOAUTH2', async () => {
     stub.respondWith({
       status: 200,
-      body: { access_token: 'fresh-token', expires_in: 3600, token_type: 'Bearer' },
+      body: { access_token: FRESH_TOKEN, expires_in: 3600, token_type: 'Bearer' },
     });
     const vault = new InMemoryCredentialVault();
     const clock = new FixedClock(NOW);
@@ -65,6 +66,6 @@ describe('DefaultMailProviderFactory with XOAUTH2', () => {
 
     expect(mailboxes.map((mailbox) => mailbox.role)).toEqual(['inbox']);
     expect(stub.requests.map((request) => request.get('refresh_token'))).toEqual(['refresh-token']);
-    expect(vault.entries.get(account.id)).toMatchObject({ accessToken: 'fresh-token' });
+    expect(vault.entries.get(account.id)).toMatchObject({ accessToken: FRESH_TOKEN });
   });
 });
