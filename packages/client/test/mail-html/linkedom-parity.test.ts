@@ -6,12 +6,13 @@ import {
   mailLook,
   prepareMail,
   safeMailHtml,
+  safeNativeMailHtml,
 } from '@relay/client/mail-html';
 import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canonicalHtml } from '../support/canonical-html';
 import { HOSTILE_MAIL_CORPUS, PARSER_BREAKOUTS } from '../support/hostile-mail-corpus';
-import { dangerIn, NO_DANGER } from '../support/mail-danger';
+import { dangerIn, nativeDangerIn, NO_DANGER } from '../support/mail-danger';
 import { GOOGLE_CALENDAR, NEWSLETTER, OUTLOOK_INVITE } from '../support/mail-fixtures';
 
 const FIXTURES: readonly (readonly [string, string])[] = [
@@ -53,7 +54,7 @@ const summaryOf = (html: string) => {
 };
 
 const nativePages = (input: string): string[] => {
-  const html = safeMailHtml(input);
+  const html = safeNativeMailHtml(input);
   const look = mailLook(html, MAIL_PAPER);
   return [false, true].map((allowRemote) => buildNativeMailPage(html, { allowRemote, look }));
 };
@@ -88,12 +89,23 @@ describe('mail sanitizer under the worker DOM', () => {
 
   it.each(ALL_INPUTS)('builds a native page with nothing live from %s', (_name, input) => {
     expect(dangerIn(safeMailHtml(input))).toStrictEqual(NO_DANGER);
+    expect(nativeDangerIn(safeNativeMailHtml(input))).toStrictEqual(NO_DANGER);
     nativePages(input).forEach((page) => {
-      expect(dangerIn(page)).toStrictEqual(NO_DANGER);
+      expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);
     });
     withJsdom(() => nativePages(input)).forEach((page) => {
-      expect(dangerIn(page)).toStrictEqual(NO_DANGER);
+      expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);
     });
+  });
+
+  it('drops a mail viewport meta only in native preparation under both parsers', () => {
+    const input = '<meta NAME=" Viewport " content="width=5000, initial-scale=8"><p>Text</p>';
+    const native = '<!doctype html><html><head></head><body><p>Text</p></body></html>';
+
+    expect(safeNativeMailHtml(input)).toBe(native);
+    expect(withJsdom(() => safeNativeMailHtml(input))).toBe(native);
+    expect(canonicalHtml(safeMailHtml(input))).toContain('content="width=5000, initial-scale=8"');
+    expect(withJsdom(() => safeMailHtml(input))).toContain('initial-scale=8');
   });
 
   it('turns MathML into plain text under the worker DOM', () => {

@@ -1,4 +1,9 @@
-import { cleanMailBody } from './clean-mail-body';
+import {
+  cleanMailBody,
+  type MailCleanRules,
+  NATIVE_CLEAN_RULES,
+  SHARED_CLEAN_RULES,
+} from './clean-mail-body';
 import { withHtml5Shape } from './html5-shape';
 
 export type SafeMailHtml = string & { readonly safeMailHtml: true };
@@ -24,9 +29,9 @@ const withoutHiddenText = ({ body }: Document): HTMLElement => {
   return body;
 };
 
-const textOnly = (html: string): string => {
+const textOnly = (html: string, rules: MailCleanRules): string => {
   const document = parse(html);
-  cleanMailBody(document);
+  cleanMailBody(document, rules);
   const body = withoutHiddenText(document);
   body.querySelectorAll(BLOCKS).forEach((element) => {
     element.after('\n');
@@ -35,22 +40,26 @@ const textOnly = (html: string): string => {
   return `${pageOf(`<div style="white-space:pre-wrap">${text}</div>`)}</body></html>`;
 };
 
-const stableHtml = (html: string): string => {
+const stableHtml = (html: string, rules: MailCleanRules): string => {
   let current = html;
   for (let pass = 0; pass < MAX_PASSES; pass += 1) {
     const document = parse(current);
     const parsed = serialize(document);
-    cleanMailBody(document);
+    cleanMailBody(document, rules);
     const cleaned = serialize(document);
     if (parsed === cleaned && cleaned === current) {
-      return /<script/i.test(current) ? textOnly(current) : current;
+      return /<script/i.test(current) ? textOnly(current, rules) : current;
     }
     current = cleaned;
   }
-  return textOnly(current);
+  return textOnly(current, rules);
 };
 
-export const safeMailHtml = (html: string): SafeMailHtml => stableHtml(html) as SafeMailHtml;
+export const safeMailHtml = (html: string, rules = SHARED_CLEAN_RULES): SafeMailHtml =>
+  stableHtml(html, rules) as SafeMailHtml;
+
+export const safeNativeMailHtml = (html: string): SafeMailHtml =>
+  safeMailHtml(html, NATIVE_CLEAN_RULES);
 
 export const hasVisibleContent = (html: SafeMailHtml): boolean => {
   const body = withoutHiddenText(parse(html));

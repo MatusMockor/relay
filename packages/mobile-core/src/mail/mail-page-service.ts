@@ -2,7 +2,7 @@ import {
   buildNativeMailPage,
   inlineCidImages,
   MOBILE_CID_CAPS,
-  prepareMail,
+  prepareNativeMail,
   type ReadyMail,
   referencedCids,
 } from '@relay/client/mail-page';
@@ -42,7 +42,7 @@ export class MailPageService {
       return { status: body.status };
     }
     const { textBody } = body;
-    const mail = prepareMail(body.htmlBody, request.palette);
+    const mail = prepareNativeMail(body.htmlBody, request.palette);
     if (mail.status !== 'ready') {
       return { status: mail.status, textBody };
     }

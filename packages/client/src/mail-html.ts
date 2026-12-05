@@ -14,6 +14,7 @@ export * from './mail-html/mail-palette';
 export * from './mail-html/measure-mail-frame';
 export * from './mail-html/native-mail-csp';
 export * from './mail-html/native-mail-page';
+export * from './mail-html/native-remote-images';
 export * from './mail-html/prepare-mail';
 export * from './mail-html/read-mail-palette';
 export * from './mail-html/referenced-cids';

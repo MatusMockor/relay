@@ -1,6 +1,6 @@
 import type { MailClient } from '@relay/client';
 import { installMailDom } from '@relay/client/mail-dom';
-import { buildNativeMailPage, prepareMail } from '@relay/client/mail-html';
+import { buildNativeMailPage, prepareNativeMail } from '@relay/client/mail-html';
 import type { MailPageResult, MobileRequest } from '@relay/mobile-core';
 import { hasMessageBody } from '@relay/shared';
 import type { MailPages } from '../../src/features/thread/mail-pages';
@@ -13,7 +13,7 @@ export const demoMailPages = (client: MailClient, requests: MobileRequest[] = []
       return { status: body.status };
     }
     installMailDom();
-    const mail = prepareMail(body.htmlBody, request.palette);
+    const mail = prepareNativeMail(body.htmlBody, request.palette);
     if (mail.status !== 'ready') {
       return { status: mail.status, textBody: body.textBody };
     }

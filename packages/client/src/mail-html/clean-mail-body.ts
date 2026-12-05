@@ -9,6 +9,13 @@ const MATHML = 'http://www.w3.org/1998/Math/MathML';
 
 export const MAX_ATTRIBUTES = 1_000;
 
+export interface MailCleanRules {
+  readonly dropsViewport: boolean;
+}
+
+export const SHARED_CLEAN_RULES: MailCleanRules = { dropsViewport: false };
+export const NATIVE_CLEAN_RULES: MailCleanRules = { dropsViewport: true };
+
 const RAW_TEXT: ReadonlySet<string> = new Set(['style', 'xmp', 'plaintext']);
 const SVG_IMAGES: ReadonlySet<string> = new Set(['image', 'feimage']);
 
@@ -75,14 +82,16 @@ const checkAttributes = (element: Element): void => {
   }
 };
 
-const isRemovedMeta = (element: Element): boolean =>
-  nameOf(element) === 'meta' &&
-  (element.hasAttribute('http-equiv') ||
-    (element.getAttribute('name') ?? '').trim().toLowerCase() === 'viewport');
+const isViewport = (element: Element): boolean =>
+  (element.getAttribute('name') ?? '').trim().toLowerCase() === 'viewport';
 
-const cleanElement = (element: Element): void => {
+const isRemovedMeta = (element: Element, rules: MailCleanRules): boolean =>
+  nameOf(element) === 'meta' &&
+  (element.hasAttribute('http-equiv') || (rules.dropsViewport && isViewport(element)));
+
+const cleanElement = (element: Element, rules: MailCleanRules): void => {
   checkAttributes(element);
-  if (REMOVED_ELEMENTS.has(nameOf(element)) || isRemovedMeta(element)) {
+  if (REMOVED_ELEMENTS.has(nameOf(element)) || isRemovedMeta(element, rules)) {
     element.remove();
     return;
   }
@@ -120,10 +129,12 @@ const cleanText = (element: Element): void => {
   first.textContent = (first.textContent ?? '').replace(/^\n+/, '');
 };
 
-export const cleanMailBody = (document: Document): void => {
+export const cleanMailBody = (document: Document, rules = SHARED_CLEAN_RULES): void => {
   checkAttributes(document.body);
   removeComments(document);
-  [document.documentElement, ...document.body.querySelectorAll('*')].forEach(cleanElement);
+  [document.documentElement, ...document.body.querySelectorAll('*')].forEach((element) => {
+    cleanElement(element, rules);
+  });
   cleanAttributes(document.body);
   document.body.querySelectorAll('*').forEach(cleanText);
 };

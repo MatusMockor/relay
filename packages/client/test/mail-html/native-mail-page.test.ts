@@ -5,6 +5,7 @@ import {
   mailLook,
   NATIVE_HEIGHT_STYLE,
   safeMailHtml,
+  safeNativeMailHtml,
 } from '@relay/client/mail-html';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
@@ -20,11 +21,14 @@ const VIEWPORT_PICTURE =
   `<source media="(max-height:499px)" srcset="${PIXEL}"><img src="${PIXEL}" alt="Obrázok"></picture>`;
 
 const pagesOf = (input: string) => {
-  const html = safeMailHtml(input);
-  const look = mailLook(html, MAIL_PAPER);
+  const native = safeNativeMailHtml(input);
+  const shared = safeMailHtml(input);
   return {
-    native: buildNativeMailPage(html, { allowRemote: false, look }),
-    shared: buildMailPage(html, { allowRemote: false, look }),
+    native: buildNativeMailPage(native, {
+      allowRemote: false,
+      look: mailLook(native, MAIL_PAPER),
+    }),
+    shared: buildMailPage(shared, { allowRemote: false, look: mailLook(shared, MAIL_PAPER) }),
   };
 };
 
@@ -66,7 +70,7 @@ describe('native mail page', () => {
     );
 
     expect(viewportsOf(native)).toEqual(['width=device-width, initial-scale=1']);
-    expect(viewportsOf(shared)).toEqual([]);
+    expect(viewportsOf(shared)).toEqual(['width=1200']);
   });
 
   it('ranks the forced content height above a stretched mail in the cascade', () => {

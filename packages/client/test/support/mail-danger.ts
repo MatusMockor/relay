@@ -4,7 +4,8 @@ const { DOMParser: BrowserParser } = new JSDOM('').window;
 
 const MATHML = 'http://www.w3.org/1998/Math/MathML';
 const ACTIVE =
-  'script, iframe, frame, object, embed, form, button, link, base[href], meta[http-equiv]:not([http-equiv="Content-Security-Policy"]), body meta[name="viewport" i]';
+  'script, iframe, frame, object, embed, form, button, link, base[href], meta[http-equiv]:not([http-equiv="Content-Security-Policy"])';
+const NATIVE_ACTIVE = `${ACTIVE}, body meta[name="viewport" i]`;
 const UNSAFE_ADDRESS = /^\s*(?:javascript|data|vbscript):/i;
 const SHOW_COMMENT = 0x80;
 
@@ -38,14 +39,14 @@ const addressesOf = (element: Element): string[] =>
     .map((name) => element.getAttribute(name) ?? '')
     .filter((address) => UNSAFE_ADDRESS.test(address));
 
-export const dangerIn = (html: string): MailDanger => {
+const dangerMatching = (html: string, active: string): MailDanger => {
   const document = new BrowserParser().parseFromString(html, 'text/html');
   const elements = [...document.querySelectorAll('*')];
   return {
     handlers: elements.flatMap((element) =>
       [...element.attributes].map(({ name }) => name).filter((name) => /^on/i.test(name)),
     ),
-    active: [...document.querySelectorAll(ACTIVE)].map(({ outerHTML }) => outerHTML),
+    active: [...document.querySelectorAll(active)].map(({ outerHTML }) => outerHTML),
     links: elements.flatMap(addressesOf),
     mathLinks: elements.filter(
       (element) => element.namespaceURI === MATHML && element.hasAttribute('href'),
@@ -53,3 +54,7 @@ export const dangerIn = (html: string): MailDanger => {
     comments: commentsIn(document),
   };
 };
+
+export const dangerIn = (html: string): MailDanger => dangerMatching(html, ACTIVE);
+
+export const nativeDangerIn = (html: string): MailDanger => dangerMatching(html, NATIVE_ACTIVE);
