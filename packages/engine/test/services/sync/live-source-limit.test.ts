@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { enableJiraTasks } from '../../support/automations';
 import { calendarOf, eventData } from '../../support/calendar-fixtures';
 import type { Message } from '@relay/shared/domain';
 import { deliverMail, seedAccount } from '../../support/fixtures';
@@ -16,7 +17,7 @@ import {
   syncAccount,
   touchInbox,
 } from '../../support/source-limit';
-import { createTestEngine, type TestEngine, USER_ID } from '../../support/test-engine';
+import { createTestEngine, TEST_NOW, type TestEngine, USER_ID } from '../../support/test-engine';
 
 const inboxThreads = async (engine: TestEngine) =>
   (await engine.services.inbox.list(USER_ID, { view: 'inbox', limit: 50 })).items;
@@ -183,5 +184,27 @@ describe('live sync with a source limit', () => {
       'local',
     ]);
     expect(server.limits.selections).toEqual([]);
+  });
+
+  it('claims the Jira gate for a live summary', async () => {
+    const engine = limitedEngine();
+    await enableJiraTasks(engine);
+    const { account, server } = await seedAccount(engine);
+    expect((await syncAccount(engine, account)).ok).toBe(true);
+    deliverMail(server, 'INBOX', {
+      id: 'jira-1',
+      from: { name: 'Jira', email: 'jira@company.atlassian.test' },
+      subject: '[REL-12] Payment page crashes',
+      body: largeBody('Platobná stránka padá'),
+      headers: { 'X-Jira-Event': 'mention' },
+    });
+
+    expect((await syncAccount(engine, account)).ok).toBe(true);
+
+    const issue = storedBySubject(engine, '[REL-12] Payment page crashes');
+    expect(bodyStateOf(engine, issue.subject)).toBe('remote');
+    expect(engine.db.tables.messageEffects.get(issue.id)).toEqual({ jira: TEST_NOW, invite: null });
+    const tasks = await engine.services.tasks.list(USER_ID, { limit: 50 });
+    expect(tasks.items.map(({ state }) => state)).toEqual(['open']);
   });
 });

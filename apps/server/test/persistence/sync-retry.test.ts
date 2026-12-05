@@ -80,6 +80,18 @@ describe('PgSyncRetryRepository', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('deletes the retries with their mailbox', async () => {
+    const seeded = await seedAccount(context.repositories);
+    const { syncRetries, mailboxes } = context.repositories;
+    await syncRetries.record(retryOf(seeded));
+    await syncRetries.record(retryOf(seeded, { mailboxId: seeded.mailboxes.sent.id }));
+
+    await mailboxes.deleteMissing(seeded.account.id, ['INBOX']);
+
+    await expect(syncRetries.list(seeded.mailboxes.sent.id, 7)).resolves.toEqual([]);
+    await expect(syncRetries.list(seeded.mailboxes.inbox.id, 7)).resolves.toHaveLength(1);
+  });
+
   it('drops entries with their account', async () => {
     const seeded = await seedAccount(context.repositories);
     await context.repositories.syncRetries.record(retryOf(seeded));
