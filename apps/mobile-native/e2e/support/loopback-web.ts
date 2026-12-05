@@ -82,10 +82,10 @@ const control = async (
   response.writeHead(204).end();
 };
 
-const listen = (server: Server, host: string): Promise<void> =>
+const listen = (server: Server, host: string, port: number): Promise<void> =>
   new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(LOOPBACK_WEB_PORT, host, () => {
+    server.listen(port, host, () => {
       server.off('error', reject);
       resolve();
     });
@@ -99,9 +99,9 @@ const closeServer = (server: Server): Promise<void> =>
     });
   });
 
-const listenAll = async (servers: readonly Server[]): Promise<void> => {
+const listenAll = async (servers: readonly Server[], port: number): Promise<void> => {
   const results = await Promise.allSettled(
-    servers.map((server, index) => listen(server, LOOPBACK_HOSTS[index] ?? '')),
+    servers.map((server, index) => listen(server, LOOPBACK_HOSTS[index] ?? '', port)),
   );
   const failure = results.find((result) => result.status === 'rejected');
   if (failure === undefined) {
@@ -113,6 +113,7 @@ const listenAll = async (servers: readonly Server[]): Promise<void> => {
 
 export const startLoopbackWeb = async (
   actions: Readonly<Record<string, ControlAction>>,
+  port = LOOPBACK_WEB_PORT,
 ): Promise<LoopbackWeb> => {
   const requests: LoggedRequest[] = [];
   const handle = (incoming: IncomingMessage, response: ServerResponse): void => {
@@ -132,9 +133,9 @@ export const startLoopbackWeb = async (
     );
   };
   const servers = LOOPBACK_HOSTS.map(() => createServer(handle));
-  await listenAll(servers);
+  await listenAll(servers, port);
   return {
-    url: `http://127.0.0.1:${String(LOOPBACK_WEB_PORT)}`,
+    url: `http://127.0.0.1:${String(port)}`,
     requests,
     close: async () => {
       await Promise.all(servers.map(closeServer));
