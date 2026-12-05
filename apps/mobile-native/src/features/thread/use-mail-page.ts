@@ -12,6 +12,7 @@ import { NATIVE_MAIL_PALETTE } from '../../theme/mail-palette';
 
 const MAX_INLINE_PARTS = 50;
 const PAGE_GC_MS = 5 * 60_000;
+const REFETCHED: ReadonlySet<string> = new Set(['offline', 'too_large']);
 
 export const MAIL_PAGE_ROOT = ['mail', 'messages', 'page'] as const;
 
@@ -47,7 +48,7 @@ export const useMailPage = (message: Message, allowRemote: boolean) => {
   return useQuery<MailPageResult>({
     queryKey: mailPageKey(message.id, request.palette.scheme, allowRemote, request.inlineParts),
     queryFn: () => pages.page(request),
-    staleTime: (query) => (query.state.data?.status === 'offline' ? 0 : Infinity),
+    staleTime: (query) => (REFETCHED.has(query.state.data?.status ?? '') ? 0 : Infinity),
     gcTime: PAGE_GC_MS,
     retry: false,
     networkMode: 'always',

@@ -3,6 +3,8 @@ import { createDemoMailClient } from '@relay/client/demo';
 import type { MailPageResult } from '@relay/mobile-core';
 import type { Message } from '@relay/shared';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { type ReactElement, useState } from 'react';
+import { Pressable, Text } from 'react-native';
 import { lastMessageOf, NEWSLETTER_SUBJECT } from '../../../../test/support/demo-threads';
 import { queuedMailPages } from '../../../../test/support/queued-mail-pages';
 import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
@@ -15,6 +17,23 @@ const FAILED = 'Formátovanú správu sa nepodarilo bezpečne zobraziť.';
 const EMPTY = 'Táto správa nemá žiadny text.';
 const TOO_LARGE = 'Správa je príliš veľká na zobrazenie v telefóne.';
 
+const Reopenable = ({ children }: { readonly children: ReactElement }) => {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          setOpen((value) => !value);
+        }}
+      >
+        <Text>Prepnúť správu</Text>
+      </Pressable>
+      {open ? children : null}
+    </>
+  );
+};
+
 const renderBody = async (
   results: readonly (MailPageResult | Error)[],
   patch: Partial<Message> = {},
@@ -26,7 +45,12 @@ const renderBody = async (
     return undefined;
   }
   const shown = { ...message, ...patch };
-  await renderWithClient(client, <MessageBody message={shown} />, {
+  const body = (
+    <Reopenable>
+      <MessageBody message={shown} />
+    </Reopenable>
+  );
+  await renderWithClient(client, body, {
     ...testServices(client),
     pages: queuedMailPages(results),
     urls: new RecordingUrlOpener(),
@@ -76,6 +100,18 @@ describe('MessageBody', () => {
     expect(await screen.findByText(TOO_LARGE)).toBeTruthy();
     expect(screen.getByText('Úryvok veľkej správy.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Skúsiť znova' })).toBeNull();
+  });
+
+  it('asks again for a too large message when it is opened again', async () => {
+    await renderBody([{ status: 'too_large' }, { status: 'empty', textBody: 'Teraz sa zmestí.' }]);
+    const toggle = () => fireEvent.press(screen.getByRole('button', { name: 'Prepnúť správu' }));
+
+    expect(await screen.findByText(TOO_LARGE)).toBeTruthy();
+    await toggle();
+    await toggle();
+
+    expect(await screen.findByText('Teraz sa zmestí.')).toBeTruthy();
+    expect(screen.queryByText(TOO_LARGE)).toBeNull();
   });
 
   it('retries an offline message', async () => {
