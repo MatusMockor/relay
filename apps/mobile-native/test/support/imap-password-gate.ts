@@ -6,6 +6,8 @@ import { STARTTLS_CERT_PEM, STARTTLS_KEY_PEM } from '@relay/react-native-node/te
 
 const { greenmail } = testInfra;
 const LOGIN = /^(\S+) LOGIN (?:"(?:[^"\\]|\\.)*"|\S+) (?:"((?:[^"\\]|\\.)*)"|(\S+))$/i;
+const AUTH_COMMAND = /^(\S+) (?:LOGIN|AUTHENTICATE)(?: |$)/i;
+const LITERAL_END = /\{\d+\+?\}$/;
 const CAPABILITY_LINE = /^\S+ (?:OK \[)?CAPABILITY /i;
 const HIDDEN_CAPABILITIES =
   / (?:AUTH=\S+?|COMPRESS=\S+?|SASL-IR|STARTTLS|LOGINDISABLED)(?=[ \]]|$)/gi;
@@ -19,6 +21,11 @@ export interface ImapPasswordGate {
 }
 
 const unquoted = (value: string): string => value.replace(/\\(.)/g, '$1');
+
+const passwordOf = (line: string): string | null => {
+  const login = LITERAL_END.test(line) ? null : LOGIN.exec(line);
+  return login === null ? null : unquoted(login[2] ?? login[3] ?? '');
+};
 
 const serverLine = (line: string): string =>
   CAPABILITY_LINE.test(line) ? line.replace(HIDDEN_CAPABILITIES, '') : line;
@@ -37,13 +44,13 @@ const relay = (client: tls.TLSSocket, expected: () => string): void => {
     upstream.write(`${line}\r\n`, 'latin1');
   };
   const handleClientLine = (line: string): void => {
-    const login = authenticated ? null : LOGIN.exec(line);
-    if (login === null) {
+    const command = authenticated ? null : AUTH_COMMAND.exec(line);
+    if (command === null) {
       forward(line);
       return;
     }
-    if (unquoted(login[2] ?? login[3] ?? '') !== expected()) {
-      client.write(`${login[1] ?? '*'} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
+    if (passwordOf(line) !== expected()) {
+      client.write(`${command[1] ?? '*'} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
       return;
     }
     authenticated = true;

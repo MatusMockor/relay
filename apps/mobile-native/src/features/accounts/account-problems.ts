@@ -8,11 +8,17 @@ export interface AccountProblem {
   readonly kind: AccountProblemKind;
 }
 
+const MISSING_CREDENTIALS = /^No credentials stored for account /;
+
 const failureKindOf = (account: MailAccount): ConnectionProblemKind | null => {
   if (account.status !== 'error') {
     return null;
   }
-  const problems = classifyConnectionError(new Error(account.lastError ?? ''), account.settings);
+  const lastError = account.lastError ?? '';
+  if (MISSING_CREDENTIALS.test(lastError)) {
+    return 'login';
+  }
+  const problems = classifyConnectionError(new Error(lastError), account.settings);
   if (problems.some((problem) => problem.kind === 'login')) {
     return 'login';
   }

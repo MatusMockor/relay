@@ -1,6 +1,7 @@
 import { useAccounts, useClient } from '@relay/client/react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MailAccount } from '@relay/shared';
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RootStackParamList } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
@@ -59,9 +60,18 @@ function FixPasswordForm({ account }: { readonly account: MailAccount }) {
 }
 
 export function FixPasswordScreen({
+  navigation,
   route,
 }: NativeStackScreenProps<RootStackParamList, 'FixPassword'>) {
-  const account = useAccounts().data?.find((found) => found.id === route.params.accountId);
+  const accounts = useAccounts().data;
+  const account = accounts?.find((found) => found.id === route.params.accountId);
+  const removed = accounts !== undefined && account === undefined;
+  useEffect(() => {
+    if (!removed || !navigation.canGoBack()) {
+      return;
+    }
+    navigation.goBack();
+  }, [removed, navigation]);
   return (
     <Screen edges={['right', 'bottom', 'left']}>
       {account === undefined ? null : <FixPasswordForm account={account} />}

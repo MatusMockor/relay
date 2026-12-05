@@ -1,11 +1,13 @@
 import { useAccounts, useClient } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import type { MailAccount } from '@relay/shared';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { type AccountProblem, accountProblemsOf } from './account-problems';
+import { useAnnounceNewProblems } from './use-announce-new-problems';
 
 const NO_ACCOUNTS: readonly MailAccount[] = [];
 
@@ -32,7 +34,7 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
     void client.syncNow(accountId).catch(() => undefined);
   };
   return (
-    <View style={styles.row} accessibilityRole="alert">
+    <View style={styles.row}>
       <View style={styles.marker} />
       <Text style={styles.message}>{message}</Text>
       <Pressable
@@ -50,7 +52,12 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
 
 export function AccountErrorBanner() {
   const accounts = useAccounts().data ?? NO_ACCOUNTS;
-  const problems = accountProblemsOf(accounts);
+  const problems = useMemo(() => accountProblemsOf(accounts), [accounts]);
+  const announcements = useMemo(
+    () => problems.map((problem) => ({ accountId: problem.account.id, ...copyOf(problem) })),
+    [problems],
+  );
+  useAnnounceNewProblems(announcements);
   if (problems.length === 0) {
     return null;
   }
