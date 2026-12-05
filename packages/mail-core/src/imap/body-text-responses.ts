@@ -26,6 +26,38 @@ const StructureNodeSchema: z.ZodType<StructureNode> = z.lazy(() =>
   }),
 );
 
+const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const MEDIA_TYPE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const isControl = (code: number): boolean => code < 0x20 || code === 0x7f;
+
+const hasControl = (value: string): boolean =>
+  Array.from(value).some((char) => isControl(char.charCodeAt(0)));
+
+const SafeParametersSchema = z
+  .record(
+    z.string(),
+    z.string().refine((value) => !hasControl(value)),
+  )
+  .optional();
+
+const DisplayNodeSchema: z.ZodType<StructureNode> = z.lazy(() =>
+  z.object({
+    part: z.string().optional(),
+    type: z.string().regex(MEDIA_TYPE),
+    parameters: SafeParametersSchema,
+    encoding: z.string().regex(TOKEN).optional(),
+    size: z.number().int().nonnegative().optional(),
+    disposition: z.string().optional(),
+    dispositionParameters: ParametersSchema,
+    childNodes: z.array(DisplayNodeSchema).optional(),
+  }),
+);
+
+export const safeDisplayStructure = (structure: StructureNode): StructureNode | null => {
+  const parsed = DisplayNodeSchema.safeParse(structure);
+  return parsed.success ? parsed.data : null;
+};
+
 export const BodyHeadSchema = z.object({
   uid: z.number().int().positive(),
   size: z.number().int().nonnegative(),

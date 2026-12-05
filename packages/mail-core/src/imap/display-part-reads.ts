@@ -1,7 +1,13 @@
 import type { RemoteBodyText } from '@relay/engine';
 import type { ImapFlow } from 'imapflow';
 import { firstMessageId } from '../parser/message-ids';
-import { type BodyHead, sectionOf, type Sections, SectionsSchema } from './body-text-responses';
+import {
+  type BodyHead,
+  safeDisplayStructure,
+  sectionOf,
+  type Sections,
+  SectionsSchema,
+} from './body-text-responses';
 import { displayMime } from './display-mime';
 import {
   declaredBytes,
@@ -85,7 +91,11 @@ export const readDisplayParts = async (
   head: BodyHead,
   maxBytes: number,
 ): Promise<RemoteBodyText> => {
-  const selection = displaySelection(head.bodyStructure);
+  const structure = safeDisplayStructure(head.bodyStructure);
+  if (structure === null) {
+    return { kind: 'incomplete', bytes: 0 };
+  }
+  const selection = displaySelection(structure);
   const { required } = selection;
   if (required.length > MAX_REQUIRED_LEAVES || declaredBytes(required) > maxBytes) {
     return tooLarge(head, 0);
@@ -105,7 +115,7 @@ export const readDisplayParts = async (
   }
   return {
     kind: 'parts',
-    source: displayMime(head.bodyStructure, collector.content()),
+    source: displayMime(structure, collector.content()),
     complete: collector.complete(),
     bytes: collector.bytes(),
   };

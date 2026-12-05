@@ -31,9 +31,10 @@ const paramsOf = (value: string): Record<string, string> =>
     value
       .split(';')
       .slice(1)
-      .map((entry) => entry.trim().split('='))
-      .filter((pair): pair is [string, string] => pair.length === 2)
-      .map(([key, raw]) => [key.trim().toLowerCase(), raw.trim().replace(/^"|"$/g, '')]),
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.includes('='))
+      .map((entry) => [entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1)])
+      .map(([key = '', raw = '']) => [key.trim().toLowerCase(), raw.trim().replace(/^"|"$/g, '')]),
   );
 
 const splitParts = (body: Buffer, boundary: string): Buffer[] => {

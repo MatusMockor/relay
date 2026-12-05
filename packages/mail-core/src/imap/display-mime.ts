@@ -54,8 +54,6 @@ const leafFields = (node: StructureNode): string[] => {
 };
 
 class DisplayMimeBuilder {
-  private boundaries = 0;
-
   constructor(
     private readonly content: DisplayContent,
     private readonly payload: string,
@@ -94,8 +92,8 @@ class DisplayMimeBuilder {
   }
 
   private boundary(): string {
-    this.boundaries += 1;
-    const candidate = `relay-display-${String(this.boundaries)}`;
+    const random = globalThis.crypto.getRandomValues(new Uint8Array(12));
+    const candidate = `relay-${Buffer.from(random).toString('hex')}`;
     return this.payload.includes(candidate) ? this.boundary() : candidate;
   }
 }

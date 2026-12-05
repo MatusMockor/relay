@@ -23,7 +23,7 @@ import {
   sameMessageId,
 } from '../shared/verified-message-read';
 import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
-import { pickRemoteAttachment } from './remote-attachment-pick';
+import { findAttachment, sameAttachment } from './remote-attachment-pick';
 
 export interface ReceivedAttachmentReaderDeps {
   readonly lookup: MessageAttachmentLookup;
@@ -111,11 +111,16 @@ export class ReceivedAttachmentReader {
     index: number,
     meta: AttachmentMeta,
   ): Promise<AttachmentContent | null> {
-    const candidates = await this.deps.extractor.extractAll(source);
-    const picked = pickRemoteAttachment(candidates, index, meta);
-    if (picked !== null || !isBodyLocal(message)) {
-      return picked;
+    const indexed = await this.deps.extractor.extract(source, index);
+    if (indexed !== null && sameAttachment(indexed, meta)) {
+      return indexed;
     }
-    return candidates[index] ?? null;
+    const candidates = await this.deps.extractor.extractAll(source);
+    const named = findAttachment(candidates, meta);
+    if (named !== null) {
+      return named;
+    }
+    const aligned = message.attachments.length === candidates.length;
+    return isBodyLocal(message) && aligned ? indexed : null;
   }
 }

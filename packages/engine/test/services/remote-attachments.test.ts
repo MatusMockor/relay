@@ -90,5 +90,8 @@ describe('received attachments of remote rows', () => {
     ]);
 
     expect(await text(engine, 'att_pdf')).toBe('PDF');
+    await expect(
+      engine.services.attachments.content(USER_ID, 'att_item_1' as AttachmentId),
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });
