@@ -62,7 +62,30 @@ describe('mail.page cid images against GreenMail', () => {
       subject: 'Veľký obrázok',
       text: 'Veľký obrázok',
       html: '<p>Fotka</p><img src="cid:big@relay" alt="big">',
-      attachments: [bytesPart('big@relay', 3_000_000, 'image/png')],
+      attachments: [bytesPart('big@relay', 1_500_000, 'image/png')],
+    });
+
+    const result = await fixture.page(pageRequest(message));
+
+    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 1 } });
+    expect(readyPage(result)).not.toContain('data:image/png');
+    expect(fixture.attachmentReads).toHaveLength(1);
+  });
+
+  it('refuses a message source sized for the cid total, below the attachment open limit', async () => {
+    const fixture = await suite.start();
+    const message = await fixture.receive({
+      subject: 'Logo a veľká príloha',
+      text: 'Logo a veľká príloha',
+      html: '<p>Naše logo</p><img src="cid:logo@relay" alt="logo">',
+      attachments: [
+        logoPart,
+        {
+          filename: 'sken.pdf',
+          content: Buffer.alloc(3_500_000, 7),
+          contentType: 'application/pdf',
+        },
+      ],
     });
 
     const result = await fixture.page(pageRequest(message));
@@ -170,7 +193,7 @@ describe('mail.page cid images against GreenMail', () => {
       subject: 'Kódovanie',
       text: 'Kódovanie',
       html: cidTags(['logo@relay', 'big@relay']),
-      attachments: [logoPart, bytesPart('big@relay', 3_000_000, 'image/png')],
+      attachments: [logoPart, bytesPart('big@relay', 1_500_000, 'image/png')],
     });
     const encoded: number[] = [];
     const loader = new CidImageLoader({

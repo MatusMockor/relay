@@ -20,8 +20,8 @@ export interface InlinedCidImages {
 
 export const MOBILE_CID_CAPS: CidCaps = {
   maxImages: 10,
-  maxBytesEach: 2_000_000,
-  maxBytesTotal: 8_000_000,
+  maxBytesEach: 1_000_000,
+  maxBytesTotal: 2_000_000,
 };
 
 export const CID_IMAGE_TYPES: ReadonlySet<string> = new Set([

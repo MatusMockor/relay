@@ -37,6 +37,14 @@ describe('inline cid images', () => {
     expect(result).toMatchObject({ inlined: 1, skipped: 0 });
   });
 
+  it('keeps a cid page within the native memory budget', () => {
+    expect(MOBILE_CID_CAPS).toStrictEqual({
+      maxImages: 10,
+      maxBytesEach: 1_000_000,
+      maxBytesTotal: 2_000_000,
+    });
+  });
+
   it('inlineCidImages respects the caps and skips missing parts', () => {
     const ids = Array.from({ length: 11 }, (_, index) => `i${String(index)}@relay`);
     const many = inlineCidImages(
@@ -50,7 +58,7 @@ describe('inline cid images', () => {
     const mixed = inlineCidImages(
       safeMailHtml(tags(['big@relay', 'svg@relay', 'missing@relay', 'ok@relay'])),
       new Map([
-        ['big@relay', imageOfBytes(2_500_000)],
+        ['big@relay', imageOfBytes(1_100_000)],
         ['svg@relay', { contentType: 'image/svg+xml', base64: 'PHN2Zz4=' }],
         ['ok@relay', PNG],
       ]),
@@ -64,14 +72,14 @@ describe('inline cid images', () => {
       'data:image/png;base64,iVBORw0KGgo=',
     ]);
 
-    const heavy = ['h1', 'h2', 'h3', 'h4', 'h5'];
+    const heavy = ['h1', 'h2', 'h3'];
     const total = inlineCidImages(
       safeMailHtml(tags(heavy)),
-      new Map(heavy.map((id) => [id, imageOfBytes(1_900_000)])),
+      new Map(heavy.map((id) => [id, imageOfBytes(900_000)])),
       MOBILE_CID_CAPS,
     );
-    expect(total).toMatchObject({ inlined: 4, skipped: 1 });
-    expect(sources(total.html).at(-1)).toBe('cid:h5');
+    expect(total).toMatchObject({ inlined: 2, skipped: 1 });
+    expect(sources(total.html).at(-1)).toBe('cid:h3');
   });
 
   it('matches content ids case-insensitively with angle brackets', () => {
@@ -100,7 +108,7 @@ describe('inline cid images', () => {
     const result = inlineCidImages(
       safeMailHtml('<img src="cid:a">'),
       new Map([['a', { contentType: 'image/jpeg', base64: lines.join('\r\n') }]]),
-      { ...MOBILE_CID_CAPS, maxBytesEach: 1_500_000 },
+      { ...MOBILE_CID_CAPS, maxBytesEach: 1_500_000, maxBytesTotal: 1_500_000 },
     );
 
     expect(result).toMatchObject({ inlined: 1, skipped: 0 });
