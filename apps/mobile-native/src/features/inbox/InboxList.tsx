@@ -1,9 +1,11 @@
 import type { ThreadListParams } from '@relay/client';
 import type { MailView } from '@relay/client/mobile';
-import type { ThreadSummary } from '@relay/shared';
+import { useNavigation } from '@react-navigation/native';
+import type { ThreadId, ThreadSummary } from '@relay/shared';
 import { useCallback } from 'react';
 import { FlatList, type ListRenderItem, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { ListFooter } from './ListFooter';
 import { ListState } from './ListState';
@@ -26,9 +28,18 @@ export function InboxList({ view, params }: InboxListProps) {
   const insets = useSafeAreaInsets();
   const now = useWallClock();
   const accountOf = useRowAccounts();
+  const navigation = useNavigation<RootNavigation>();
+  const open = useCallback(
+    (threadId: ThreadId) => {
+      navigation.navigate('Thread', { threadId });
+    },
+    [navigation],
+  );
   const renderItem = useCallback<ListRenderItem<ThreadSummary>>(
-    ({ item }) => <ThreadRow thread={item} now={now} view={view} account={accountOf(item)} />,
-    [now, view, accountOf],
+    ({ item }) => (
+      <ThreadRow thread={item} now={now} view={view} account={accountOf(item)} onOpen={open} />
+    ),
+    [now, view, accountOf, open],
   );
   if (failed) {
     return <ListState kind="error" onRetry={() => void refetch()} />;

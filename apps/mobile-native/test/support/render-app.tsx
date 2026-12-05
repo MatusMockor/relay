@@ -5,6 +5,9 @@ import { cleanup, render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { App } from '../../src/app/App';
+import { type AppServices, AppServicesProvider } from '../../src/app/app-services';
+import { demoMailPages } from './demo-mail-pages';
+import { RecordingUrlOpener } from './recording-url-opener';
 
 const queryClients: QueryClient[] = [];
 
@@ -14,22 +17,33 @@ const testQueryClient = (): QueryClient => {
   return queryClient;
 };
 
-export const renderApp = async (client: MailClient): Promise<QueryClient> => {
+export const testServices = (client: MailClient): AppServices => ({
+  pages: demoMailPages(client),
+  urls: new RecordingUrlOpener(),
+});
+
+export const renderApp = async (
+  client: MailClient,
+  services: AppServices = testServices(client),
+): Promise<QueryClient> => {
   const queryClient = testQueryClient();
-  await render(<App client={client} queryClient={queryClient} />);
+  await render(<App client={client} services={services} queryClient={queryClient} />);
   return queryClient;
 };
 
 export const renderWithClient = async (
   client: MailClient,
   element: ReactElement,
+  services: AppServices = testServices(client),
 ): Promise<QueryClient> => {
   const queryClient = testQueryClient();
   await render(
     <ClientProvider client={client}>
-      <QueryClientProvider client={queryClient}>
-        <SafeAreaProvider>{element}</SafeAreaProvider>
-      </QueryClientProvider>
+      <AppServicesProvider services={services}>
+        <QueryClientProvider client={queryClient}>
+          <SafeAreaProvider>{element}</SafeAreaProvider>
+        </QueryClientProvider>
+      </AppServicesProvider>
     </ClientProvider>,
   );
   return queryClient;

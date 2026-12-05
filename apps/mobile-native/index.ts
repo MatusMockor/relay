@@ -7,6 +7,6 @@ import { composeMobileClient } from './src/session/compose-mobile-client';
 registerRootComponent(() =>
   createElement(BootGate, {
     compose: composeMobileClient,
-    children: (client) => createElement(App, { client }),
+    children: ({ client, services }) => createElement(App, { client, services }),
   }),
 );

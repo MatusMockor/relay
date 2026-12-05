@@ -7,6 +7,7 @@ import { FixPasswordScreen } from '../features/accounts/FixPasswordScreen';
 import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
 import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
 import { InboxScreen } from '../features/inbox/InboxScreen';
+import { ThreadScreen } from '../features/thread/ThreadScreen';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
@@ -65,6 +66,7 @@ export function RootNavigator() {
         <Stack.Screen name="AddAccount" component={AddAccountScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="FixPassword" component={FixPasswordScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="Inbox" component={InboxScreen} />
+        <Stack.Screen name="Thread" component={ThreadScreen} />
         <Stack.Group screenOptions={PICKER_OPTIONS}>
           <Stack.Screen name="FolderPicker" component={FolderPickerScreen} />
           <Stack.Screen name="AccountPicker" component={AccountPickerScreen} />

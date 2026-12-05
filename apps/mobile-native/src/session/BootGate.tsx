@@ -1,4 +1,3 @@
-import type { MailClient } from '@relay/client';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../theme/palette';
@@ -7,17 +6,19 @@ import { useRelayFonts } from '../theme/use-fonts';
 import { readyWithin } from './ready-within';
 import type { MobileSession } from './mobile-session';
 
+export type ReadySession = Pick<MobileSession, 'client' | 'services'>;
+
 export const BOOT_TIMEOUT_MS = 20_000;
 
 type BootState =
   | { readonly kind: 'booting' }
-  | { readonly kind: 'ready'; readonly client: MailClient }
+  | { readonly kind: 'ready'; readonly session: ReadySession }
   | { readonly kind: 'failed' };
 
 export interface BootGateProps {
   readonly compose: () => MobileSession;
   readonly bootTimeoutMs?: number;
-  readonly children: (client: MailClient) => ReactNode;
+  readonly children: (session: ReadySession) => ReactNode;
 }
 
 const composeSafely = (compose: () => MobileSession): MobileSession | null => {
@@ -50,7 +51,7 @@ export function BootGate({ compose, bootTimeoutMs = BOOT_TIMEOUT_MS, children }:
     }
     readyWithin(current.connection.ready, bootTimeoutMs).then(
       () => {
-        settle({ kind: 'ready', client: current.client });
+        settle({ kind: 'ready', session: { client: current.client, services: current.services } });
       },
       () => {
         settle({ kind: 'failed' });
@@ -72,7 +73,7 @@ export function BootGate({ compose, bootTimeoutMs = BOOT_TIMEOUT_MS, children }:
   }, []);
 
   if (state.kind === 'ready') {
-    return <>{children(state.client)}</>;
+    return <>{children(state.session)}</>;
   }
   if (state.kind === 'failed' && fontsReady) {
     return (

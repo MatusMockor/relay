@@ -17,6 +17,7 @@ export * from './data/hooks/thread-range';
 export * from './data/hooks/use-history-progress';
 export * from './data/hooks/use-mail-queries';
 export * from './data/hooks/use-mark-read';
+export * from './data/hooks/use-open-messages';
 export * from './data/hooks/use-message-body';
 export * from './data/hooks/use-own-emails';
 export * from './data/hooks/use-realtime-sync';

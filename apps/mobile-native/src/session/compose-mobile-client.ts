@@ -1,5 +1,6 @@
 import type { AttachmentFileFactory } from '@relay/client/local';
 import { createLocalMailClient } from '@relay/client/local';
+import type { UrlOpener } from '@relay/local-runtime';
 import type { CoreConnection, CoreLogLevel } from '@relay/mobile-core';
 import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
@@ -12,6 +13,7 @@ import { KeychainSecretStore } from '../platform/keychain-secret-store';
 import { LinkingUrlOpener } from '../platform/linking-url-opener';
 import { TcpRawSocketFactory } from '../platform/tcp-raw-socket-factory';
 import { CORE_TRANSPORTS } from './core-transports';
+import { coreMailPages } from './core-mail-pages';
 import type { MobileSession } from './mobile-session';
 
 const ATTACHMENTS_UNSUPPORTED = 'Prílohy zatiaľ mobilná aplikácia neotvára.';
@@ -24,11 +26,11 @@ const logToConsole = (level: CoreLogLevel, line: string): void => {
   console.log(`[relay-core:${level}] ${line}`);
 };
 
-const mobilePlatform = (): MobilePlatform => ({
+const mobilePlatform = (urls: UrlOpener): MobilePlatform => ({
   services: {
     secrets: new KeychainSecretStore(),
     documents: new FileJsonDocuments(),
-    urls: new LinkingUrlOpener(),
+    urls,
   },
   sockets: new TcpRawSocketFactory(),
   trust: devTrust(Constants.expoConfig?.extra, nativeBundleIdentifier()),
@@ -47,12 +49,14 @@ const reportBoot = (connection: CoreConnection): void => {
 };
 
 export const composeMobileClient = (): MobileSession => {
-  const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform());
+  const urls = new LinkingUrlOpener();
+  const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform(urls));
   reportBoot(connection);
   const stopPower = new AppStatePower(connection).start();
   const client = createLocalMailClient(connection.bridge, refusingAttachmentFile);
   return {
     client,
+    services: { pages: coreMailPages(connection), urls },
     connection: {
       ...connection,
       shutdown: () => {

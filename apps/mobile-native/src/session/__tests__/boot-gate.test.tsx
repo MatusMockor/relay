@@ -13,10 +13,12 @@ import { openDatabase } from '@relay/store-sqlite';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { memoryPlatform } from '../../../test/support/memory-platform';
+import { RecordingUrlOpener } from '../../../test/support/recording-url-opener';
 import { connectAppSide } from '../../core/connect-app-side';
 import type { MobilePlatform } from '../../core/mobile-platform';
 import { runInProcessCore } from '../../core/run-in-process-core';
 import { BootGate } from '../BootGate';
+import { coreMailPages } from '../core-mail-pages';
 import type { MobileSession } from '../mobile-session';
 
 const testPlatform = (logs: string[]): MobilePlatform => memoryPlatform(NO_DEV_TRUST, logs);
@@ -30,6 +32,12 @@ const missingDatabase: CoreHostInput['openDatabase'] = () =>
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
 
+const sessionOf = (connection: MobileSession['connection']): MobileSession => ({
+  client: createLocalMailClient(connection.bridge),
+  services: { pages: coreMailPages(connection), urls: new RecordingUrlOpener() },
+  connection,
+});
+
 describe('BootGate', () => {
   it('BootGate shows the boot error and retries', async () => {
     const logs: string[] = [];
@@ -40,7 +48,7 @@ describe('BootGate', () => {
         testPlatform(logs),
         openers[sessions.length] ?? memoryDatabase,
       );
-      const session = { client: createLocalMailClient(connection.bridge), connection };
+      const session = sessionOf(connection);
       sessions.push(session);
       return session;
     };
@@ -48,7 +56,7 @@ describe('BootGate', () => {
 
     await render(
       <BootGate compose={compose}>
-        {(client) => {
+        {({ client }) => {
           rendered.push(client);
           return <Text>Schránka</Text>;
         }}
@@ -71,7 +79,7 @@ describe('BootGate', () => {
     const compose = (): MobileSession => {
       const silentCore = createInProcessChannelPair<FromCore, ToCore>();
       const connection = connectAppSide(silentCore.app, testPlatform([]));
-      const session = { client: createLocalMailClient(connection.bridge), connection };
+      const session = sessionOf(connection);
       sessions.push(session);
       return session;
     };
