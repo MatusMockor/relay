@@ -79,7 +79,7 @@ describe('SocketHost lifecycle', () => {
     host.receive({
       type: 'write',
       id: 7,
-      data: new TextEncoder().encode('A1 STARTTLS\r\n').buffer,
+      data: Buffer.from('A1 STARTTLS\r\n').toString('base64'),
     });
 
     raw.push('A1 O');

@@ -178,6 +178,17 @@ describe('SocketHost STARTTLS upgrade', () => {
     expect(types()).toEqual(['connected', 'secured']);
   });
 
+  it('decodes no write larger than a STARTTLS command', () => {
+    const { raw, writeBase64, types } = startTlsHost();
+    const large = Buffer.alloc(49_152, 'A1 STARTTLS\r\n').toString('base64');
+
+    writeBase64(large);
+
+    expect(raw.written).toEqual([large]);
+    expect(raw.methods()).toEqual(['connect', 'write']);
+    expect(types()).toEqual(['connected']);
+  });
+
   it('closes cleanly when the server ends the session right after the verified upgrade', () => {
     const { raw, posted, write, send } = startTlsHost();
     write('A1 STARTTLS\r\n');

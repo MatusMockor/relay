@@ -19,7 +19,7 @@ export class HostSocketState {
   private upgradeHold = false;
   private flowPaused = false;
   private readPending = true;
-  private queuedWrites: Uint8Array[] | undefined;
+  private queuedWrites: string[] | undefined;
   private queuedBytes = 0;
 
   constructor(
@@ -53,13 +53,13 @@ export class HostSocketState {
     this.queuedWrites = [];
   }
 
-  send(bytes: Uint8Array): boolean {
+  send(data: string): boolean {
     if (this.queuedWrites === undefined) {
-      this.raw.write(bytes);
+      this.raw.write(data);
       return true;
     }
-    this.queuedBytes += bytes.byteLength;
-    this.queuedWrites.push(bytes);
+    this.queuedBytes += base64ByteLength(data);
+    this.queuedWrites.push(data);
     return this.queuedBytes <= MAX_QUEUED_BYTES;
   }
 
@@ -68,8 +68,8 @@ export class HostSocketState {
     const queued = this.queuedWrites ?? [];
     this.queuedWrites = undefined;
     this.queuedBytes = 0;
-    queued.forEach((bytes) => {
-      this.raw.write(bytes);
+    queued.forEach((data) => {
+      this.raw.write(data);
     });
   }
 

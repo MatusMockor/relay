@@ -1,9 +1,16 @@
+import { randomBytes, randomInt } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { NO_DEV_TRUST } from '../../src/sockets/dev-trust';
 import * as netShim from '../../src/sockets/net-shim';
 import { SocketHost } from '../../src/sockets/socket-host';
 import { createSocketLink, installSocketLink } from '../../src/sockets/socket-link';
-import type { SocketToWorker } from '../../src/sockets/socket-protocol';
+import {
+  type SocketToHost,
+  SocketToHostSchema,
+  type SocketToWorker,
+} from '../../src/sockets/socket-protocol';
+import { startByteSink } from '../support/byte-sink';
+import { startRelay } from '../support/relay-harness';
 import { scriptedRawSocket } from '../support/scripted-raw-socket';
 
 const CONNECT = { type: 'connect', id: 3, host: 'imap.relay.test', port: 993, tls: false };
@@ -18,11 +25,16 @@ const connectedHost = () => {
 };
 
 const connectedWorkerSocket = () => {
-  const link = createSocketLink(() => undefined);
+  const sent: SocketToHost[] = [];
+  const logs: string[] = [];
+  const link = createSocketLink(
+    (message) => sent.push(message),
+    (level, line) => logs.push(`${level} ${line}`),
+  );
   installSocketLink(link);
   const socket = netShim.connect(993, 'imap.relay.test');
   link.receive({ type: 'connected', id: 1, authorized: false });
-  return { link, socket };
+  return { link, socket, sent, logs };
 };
 
 describe('socket data path', () => {
@@ -63,16 +75,48 @@ describe('socket data path', () => {
     expect(socket.bytesReceived).toBe(4);
   });
 
-  it('fails the worker socket on a chunk outside the base64 alphabet', async () => {
-    const { link, socket } = connectedWorkerSocket();
-    socket.on('data', () => undefined);
-    const failed = new Promise<unknown>((resolve) => {
-      socket.once('error', resolve);
-    });
+  it('drops a chunk outside the base64 alphabet before it reaches the worker socket', () => {
+    const { link, socket, logs } = connectedWorkerSocket();
+    const received: unknown[] = [];
+    socket.on('data', (chunk: unknown) => received.push(chunk));
 
     link.receive({ type: 'data', id: 1, data: '@@@@' });
 
-    expect(await failed).toMatchObject({ code: 'EPROTO', message: 'Malformed socket data' });
-    expect(socket.destroyed).toBe(true);
+    expect(received).toEqual([]);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatch(/^warn Dropped malformed socket message/);
   });
+
+  it('encodes outbound bytes on the worker', async () => {
+    const { socket, sent } = connectedWorkerSocket();
+
+    await new Promise<unknown>((resolve) => {
+      socket.write(new Uint8Array([0, 255, 10]), resolve);
+    });
+
+    expect(sent.filter((message) => message.type === 'write')).toEqual([
+      { type: 'write', id: 1, data: 'AP8K' },
+    ]);
+    expect(socket.bytesWritten).toBe(3);
+    expect(
+      SocketToHostSchema.safeParse({ type: 'write', id: 1, data: new Uint8Array(3).buffer })
+        .success,
+    ).toBe(false);
+  });
+
+  it('writes random binary through the host unchanged', async () => {
+    const sink = await startByteSink();
+    const relay = startRelay(NO_DEV_TRUST);
+    const chunks = Array.from({ length: 256 }, () => randomBytes(randomInt(1, 70_001)));
+    const socket = netShim.connect(sink.port, '127.0.0.1');
+    await new Promise<void>((resolve) => socket.once('connect', resolve));
+
+    chunks.forEach((chunk) => socket.write(chunk));
+    socket.end();
+    const received = await sink.received;
+    relay.close();
+    await sink.close();
+
+    expect(received.equals(Buffer.concat(chunks))).toBe(true);
+  }, 30_000);
 });

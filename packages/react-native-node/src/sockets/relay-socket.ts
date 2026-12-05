@@ -2,7 +2,7 @@
 /// <reference path="../types/modules.d.ts" />
 import { Duplex } from 'readable-stream';
 import { Buffer } from '../shims/buffer';
-import { decodedChunk } from './base64-chunk';
+import { base64OfBytes, decodedChunk } from './base64-chunk';
 import { IdleTimer } from './idle-timer';
 import { nodeSocketError } from './socket-errors';
 import { installedSocketLink, type SocketLink } from './socket-link';
@@ -146,11 +146,7 @@ export class RelaySocket extends Duplex {
     const bytes = chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk), encoding);
     this.bytesWritten += bytes.byteLength;
     this.idle.touch();
-    this.channel.link.post({
-      type: 'write',
-      id: this.channel.id,
-      data: new Uint8Array(bytes).buffer,
-    });
+    this.channel.link.post({ type: 'write', id: this.channel.id, data: base64OfBytes(bytes) });
     callback();
   }
 

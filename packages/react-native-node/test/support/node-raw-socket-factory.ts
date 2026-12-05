@@ -46,8 +46,8 @@ class NodeRawSocket implements RawSocket {
     this.attach(socket);
   }
 
-  write(data: Uint8Array): void {
-    this.socket.write(data);
+  write(base64: string): void {
+    this.socket.write(Buffer.from(base64, 'base64'));
   }
 
   holdReads(): void {

@@ -3,7 +3,6 @@ import { Base64ChunkSchema } from './base64-chunk';
 
 const SocketIdSchema = z.number().int().nonnegative();
 const PortSchema = z.number().int().min(1).max(65_535);
-const BytesSchema = z.instanceof(ArrayBuffer);
 
 export const SocketToHostSchema = z.discriminatedUnion('type', [
   z.object({
@@ -14,7 +13,7 @@ export const SocketToHostSchema = z.discriminatedUnion('type', [
     tls: z.boolean(),
     servername: z.string().min(1).optional(),
   }),
-  z.object({ type: z.literal('write'), id: SocketIdSchema, data: BytesSchema }),
+  z.object({ type: z.literal('write'), id: SocketIdSchema, data: Base64ChunkSchema }),
   z.object({ type: z.literal('upgrade'), id: SocketIdSchema, servername: z.string().min(1) }),
   z.object({ type: z.literal('pause'), id: SocketIdSchema }),
   z.object({ type: z.literal('resume'), id: SocketIdSchema }),

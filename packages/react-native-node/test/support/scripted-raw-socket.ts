@@ -16,6 +16,7 @@ export type ScriptedCall =
 
 export interface ScriptedRawSocket extends RawSocketFactory {
   readonly calls: ScriptedCall[];
+  readonly written: string[];
   methods(): string[];
   connectNow(): void;
   secureNow(): void;
@@ -52,6 +53,7 @@ export const scriptedRawSocket = ({
   throwOn,
 }: ScriptedRawSocketOptions = {}): ScriptedRawSocket => {
   const calls: ScriptedCall[] = [];
+  const written: string[] = [];
   const connections: ScriptedConnection[] = [];
   const secureCallbacks: (() => void)[] = [];
   const emit = (event: RawSocketEvent, value?: unknown): void => {
@@ -66,6 +68,7 @@ export const scriptedRawSocket = ({
     };
   return {
     calls,
+    written,
     methods: () => calls.map((call) => call.method),
     connect: (options, onConnect): RawSocket => {
       calls.push({ method: 'connect', options });
@@ -73,8 +76,9 @@ export const scriptedRawSocket = ({
       const listeners = new Map<RawSocketEvent, Listener[]>();
       connections.push({ listeners, onConnect });
       return {
-        write: (data) => {
-          calls.push({ method: 'write', text: Buffer.from(data).toString('latin1') });
+        write: (base64) => {
+          written.push(base64);
+          calls.push({ method: 'write', text: Buffer.from(base64, 'base64').toString('latin1') });
         },
         holdReads: record('holdReads'),
         readNext: () => {

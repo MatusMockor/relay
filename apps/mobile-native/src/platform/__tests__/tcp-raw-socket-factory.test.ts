@@ -66,6 +66,12 @@ describe('TcpRawSocketFactory', () => {
     expect(received).toEqual(['AQI=']);
   });
 
+  it('hands a base64 write to the library with the base64 encoding', () => {
+    connectPlain().write('QUJD');
+
+    expect(js.write).toHaveBeenCalledWith('QUJD', 'base64');
+  });
+
   it('reads exactly one more chunk', () => {
     const raw = connectPlain();
     raw.holdReads();

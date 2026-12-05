@@ -8,7 +8,7 @@ export type RawSocketEvent = 'data' | 'error' | 'close' | 'drain';
 export type OnPeerCertificateVerified = () => void;
 
 export interface RawSocket {
-  write(data: Uint8Array): void;
+  write(base64: string): void;
   holdReads(): void;
   readNext(): void;
   releaseReads(): void;

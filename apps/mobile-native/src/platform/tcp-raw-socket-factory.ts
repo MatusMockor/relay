@@ -21,7 +21,7 @@ interface TcpEventSocket {
   setEncoding(encoding: 'base64'): unknown;
   on(event: string, listener: (value?: unknown, extra?: unknown) => void): unknown;
   emit(event: 'error', error: Error): unknown;
-  write(data: Uint8Array): unknown;
+  write(data: string, encoding: 'base64'): unknown;
   end(): unknown;
   destroy(): unknown;
 }
@@ -53,8 +53,8 @@ class TcpRawSocket implements RawSocket {
     });
   }
 
-  write(data: Uint8Array): void {
-    this.socket.write(data);
+  write(base64: string): void {
+    this.socket.write(base64, 'base64');
   }
 
   holdReads(): void {

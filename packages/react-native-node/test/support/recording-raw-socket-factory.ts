@@ -32,8 +32,8 @@ export const recordingRawSocketFactory = (inner: RawSocketFactory): RecordingRaw
         received += byteLengthOf(value);
       });
       return {
-        write: (data) => {
-          raw.write(data);
+        write: (base64) => {
+          raw.write(base64);
         },
         holdReads: () => {
           raw.holdReads();
