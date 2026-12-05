@@ -150,7 +150,14 @@ export type RemoteSelection =
   | { readonly kind: 'since'; readonly cursor: RemoteSyncCursor | null }
   | { readonly kind: 'uids'; readonly uidValidity: number; readonly uids: readonly number[] };
 
+export type LimitedFailureScope = 'message' | 'batch';
+
 export type LimitedFetch =
   | { readonly kind: 'source'; readonly message: RawMessage }
   | { readonly kind: 'summary'; readonly summary: RemoteMessageSummary }
-  | { readonly kind: 'failed'; readonly uid: number; readonly reason: string };
+  | {
+      readonly kind: 'failed';
+      readonly uid: number;
+      readonly reason: string;
+      readonly scope: LimitedFailureScope;
+    };

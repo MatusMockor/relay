@@ -9,6 +9,7 @@ export interface FetchScript {
   readonly structure: ScriptedStructure;
   readonly sectionBytes: Readonly<Record<string, number>>;
   readonly omitSections: readonly string[];
+  readonly omitBodyStructure?: boolean;
 }
 
 export type FetchPiece = string | { readonly literal: number };
@@ -58,7 +59,10 @@ const attributesOf = (items: string, script: FetchScript): string[] => {
     ['FLAGS', 'FLAGS ()'],
     ['INTERNALDATE', 'INTERNALDATE "01-Jan-2026 00:00:00 +0000"'],
   ];
-  return attributes.filter(([key]) => upper.includes(key)).map(([, value]) => value);
+  return attributes
+    .filter(([key]) => upper.includes(key))
+    .filter(([key]) => key !== 'BODYSTRUCTURE' || script.omitBodyStructure !== true)
+    .map(([, value]) => value);
 };
 
 const sectionPieces = (items: string, script: FetchScript): FetchPiece[] =>

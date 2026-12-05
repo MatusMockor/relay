@@ -43,8 +43,16 @@ export const readFakeMessage = async (
   return record === null ? null : boundedRaw(toRaw(read.path, record), options);
 };
 
-export const readFakeCalendarParts = async (read: FakeMessageRead): Promise<string[] | null> => {
+export const readFakeCalendarParts = async (
+  read: FakeMessageRead,
+  expected?: { readonly uidValidity: number },
+): Promise<string[] | null> => {
   read.server.limits.beforeCalendarRead?.();
+  if (expected !== undefined && expected.uidValidity !== read.mailbox.uidValidity) {
+    return Promise.reject(
+      new UidValidityChangedError(read.path, expected.uidValidity, read.mailbox.uidValidity),
+    );
+  }
   const record = await fetchRecord(read, (server) => server.fetchedCalendarParts);
   const fault = read.server.limits.calendarFault;
   if (fault instanceof Error) {

@@ -17,6 +17,7 @@ export class FakeLimitControls {
   readonly failUids = new Set<number>();
   failProbe = false;
   reject: Error | null = null;
+  rejectAfter: { readonly items: number; readonly error: Error } | null = null;
   calendarFault: Error | 'missing' | null = null;
   onSelection: (() => void) | null = null;
   beforeCalendarRead: (() => void) | null = null;
@@ -39,7 +40,8 @@ const itemOf = (
   failUids: ReadonlySet<number>,
 ): LimitedFetch => {
   if (failUids.has(record.uid)) {
-    return { kind: 'failed', uid: record.uid, reason: `Fetching UID ${String(record.uid)} failed` };
+    const reason = `Fetching UID ${String(record.uid)} failed`;
+    return { kind: 'failed', uid: record.uid, reason, scope: 'message' };
   }
   if (record.source.byteLength > limit.maxSourceBytes) {
     return { kind: 'summary', summary: summaryOf(record) };
@@ -52,7 +54,7 @@ const probeFailures = (selection: RemoteSelection, opened: OpenedMailbox): Limit
     selection.kind === 'uids'
       ? [...selection.uids].sort((left, right) => left - right)
       : selectedRecords(opened, selection).map((record) => record.uid);
-  return uids.map((uid) => ({ kind: 'failed', uid, reason: PROBE_FAILURE }));
+  return uids.map((uid) => ({ kind: 'failed', uid, reason: PROBE_FAILURE, scope: 'batch' }));
 };
 
 async function* streamLimited(
@@ -67,9 +69,14 @@ async function* streamLimited(
     : selectedRecords(opened, selection).map((record) =>
         itemOf(path, record, limit, controls.failUids),
       );
-  for (const item of items) {
+  const cut = controls.rejectAfter;
+  for (const item of cut === null ? items : items.slice(0, cut.items)) {
     controls.yielded.push({ path, uid: fetchedUid(item), kind: item.kind });
     yield await Promise.resolve(item);
+  }
+  if (cut !== null) {
+    controls.rejectAfter = null;
+    await Promise.reject(cut.error);
   }
 }
 

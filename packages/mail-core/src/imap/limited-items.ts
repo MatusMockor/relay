@@ -1,5 +1,7 @@
 import {
+  errorMessage,
   fetchedUid,
+  type LimitedFailureScope,
   type LimitedFetch,
   type SourceFetchLimit,
   UidValidityChangedError,
@@ -10,9 +12,6 @@ import type { SourceOutcome } from './limited-source';
 import { chunk } from './uid-batches';
 
 const SUMMARY_GROUP_SIZE = 100;
-
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 export interface LimitedTarget {
   readonly connection: ImapConnection;
@@ -33,8 +32,11 @@ export const settledOrFailure = <Result>(
     },
   );
 
-const failedItems = (uids: readonly number[], reason: string): LimitedFetch[] =>
-  uids.map((uid) => ({ kind: 'failed', uid, reason }));
+export const failedItems = (
+  uids: readonly number[],
+  reason: string,
+  scope: LimitedFailureScope,
+): LimitedFetch[] => uids.map((uid) => ({ kind: 'failed', uid, reason, scope }));
 
 const summaryGroup = async (
   target: LimitedTarget,
@@ -46,7 +48,7 @@ const summaryGroup = async (
     return read.value.map((summary) => ({ kind: 'summary', summary }));
   }
   if (uids.length === 1) {
-    return failedItems(uids, read.failure);
+    return failedItems(uids, read.failure, 'message');
   }
   const singles: LimitedFetch[] = [];
   for (const uid of uids) {

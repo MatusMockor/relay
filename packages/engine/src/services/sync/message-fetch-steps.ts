@@ -49,7 +49,10 @@ const targetOf = (context: SyncContext, pass: MailboxPass, mode: IngestMode): In
   holdCalendar: mode.holdCalendar,
   remote: {
     uidValidity: pass.status.uidValidity,
-    calendarParts: (uid) => context.provider.fetchCalendarParts(pass.mailbox.path, uid),
+    calendarParts: (uid) =>
+      context.provider.fetchCalendarParts(pass.mailbox.path, uid, {
+        uidValidity: pass.status.uidValidity,
+      }),
   },
 });
 

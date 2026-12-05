@@ -103,7 +103,11 @@ export interface MailProvider {
     uid: number,
     options: RemoteBodyTextOptions,
   ): Promise<RemoteBodyText | null>;
-  fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null>;
+  fetchCalendarParts(
+    mailboxPath: string,
+    uid: number,
+    expected?: { readonly uidValidity: number },
+  ): Promise<string[] | null>;
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void>;
   setKeywords(
     mailboxPath: string,

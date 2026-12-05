@@ -43,7 +43,7 @@ import { listMailboxes } from './list-mailboxes';
 import { mailboxStatus } from './mailbox-status';
 import { renameMailbox } from './rename-mailbox';
 import { fetchBodyText } from './body-text-reads';
-import { fetchCalendarParts } from './calendar-part-reads';
+import { type CalendarReadExpectation, fetchCalendarParts } from './calendar-part-reads';
 import { fetchMessage, listUids } from './message-reads';
 import { purgeKeyword, storeKeywords } from './keyword-writes';
 import { type ReceiveCap, UNCAPPED_RECEIVE } from './receive-cap-strategy';
@@ -198,8 +198,12 @@ export class ImapMailProvider implements MailProvider {
     return fetchBodyText(this.connection, mailboxPath, uid, options, this.receiveCap);
   }
 
-  fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {
-    return fetchCalendarParts(this.connection, mailboxPath, uid, this.receiveCap);
+  fetchCalendarParts(
+    mailboxPath: string,
+    uid: number,
+    expected?: CalendarReadExpectation,
+  ): Promise<string[] | null> {
+    return fetchCalendarParts(this.connection, mailboxPath, uid, this.receiveCap, expected);
   }
 
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void> {

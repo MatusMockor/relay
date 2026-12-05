@@ -1,6 +1,6 @@
 import type { MailProvider } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ProviderError } from '@relay/engine';
+import { ProviderError, UidValidityChangedError } from '@relay/engine';
 import { ReceiveCapExceededError } from '../../src';
 import {
   type OverReturningImapServer,
@@ -73,5 +73,55 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
 
     expect(rejection).toBeInstanceOf(ProviderError);
     expect(rejection instanceof Error ? rejection.message : '').toContain('section 2');
+  });
+
+  it('rejects a read whose calendar sections come back without a message', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      silentSectionFetches: true,
+    });
+
+    const rejection = await rejectionOf(scripted.provider.fetchCalendarParts('INBOX', 1));
+
+    expect(rejection).toBeInstanceOf(ProviderError);
+    expect(rejection instanceof Error ? rejection.message : '').toContain('sections 2');
+  });
+
+  it('rejects a calendar read whose UIDVALIDITY changed', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      uidValidity: 9,
+    });
+
+    const rejection = await rejectionOf(
+      scripted.provider.fetchCalendarParts('INBOX', 1, { uidValidity: 1 }),
+    );
+
+    expect(rejection).toBeInstanceOf(UidValidityChangedError);
+    expect(scripted.server.commands().some((line) => /FETCH/i.test(line))).toBe(false);
+    await expect(
+      scripted.provider.fetchCalendarParts('INBOX', 1, { uidValidity: 9 }),
+    ).resolves.toHaveLength(1);
+  });
+
+  it('rejects a calendar read whose structure comes back without BODYSTRUCTURE', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      omitBodyStructure: true,
+    });
+
+    const rejection = await rejectionOf(scripted.provider.fetchCalendarParts('INBOX', 1));
+
+    expect(rejection).toBeInstanceOf(ProviderError);
+    expect(rejection instanceof Error ? rejection.message : '').toContain('BODYSTRUCTURE');
   });
 });

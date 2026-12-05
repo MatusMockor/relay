@@ -8,6 +8,7 @@ import { type PendingUids, pendingUids } from './fetch-since';
 import type { ImapConnection } from './imap-connection';
 import { probeSizes } from './limited-reads';
 import {
+  failedItems,
   type LimitedTarget,
   mergeByUid,
   settledOrFailure,
@@ -30,9 +31,6 @@ const selectedUids = (
     uids: sortedUids(selection.uids),
   });
 };
-
-const failedItems = (uids: readonly number[], reason: string): LimitedFetch[] =>
-  uids.map((uid) => ({ kind: 'failed', uid, reason }));
 
 class UidQueue {
   private next = 0;
@@ -63,7 +61,7 @@ async function* limitedBatch(
   const { connection, path, uidValidity } = target;
   const probe = await settledOrFailure(probeSizes(connection, path, uidValidity, uids));
   if ('failure' in probe) {
-    yield* failedItems(uids, probe.failure);
+    yield* failedItems(uids, probe.failure, 'batch');
     return;
   }
   const large = probe.value.filter((entry) => entry.size > limit.maxSourceBytes);

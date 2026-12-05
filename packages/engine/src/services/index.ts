@@ -65,6 +65,7 @@ export * from './ai/ai-job-completer';
 export * from './ai/ai-result-applier';
 export * from './shared/engine-events';
 export * from './shared/lingering-sessions';
+export { errorMessage } from './shared/mail-provider-sessions';
 export * from './tasks/ai-task-builder';
 export { refreshThread } from './shared/thread-refresh';
 export * from './ai/job-model';

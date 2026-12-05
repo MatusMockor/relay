@@ -18,6 +18,9 @@ export interface OverReturningOptions {
   readonly sectionBytes?: Readonly<Record<string, number>>;
   readonly omitSections?: readonly string[];
   readonly dropBodyFetchesOf?: number;
+  readonly silentSectionFetches?: boolean;
+  readonly uidValidity?: number;
+  readonly omitBodyStructure?: boolean;
 }
 
 export interface OverReturningImapServer {
@@ -88,6 +91,10 @@ export const startOverReturningImapServer = async (
       socket.destroy();
       return;
     }
+    if (options.silentSectionFetches === true && /BODY(?:\.PEEK)?\[/i.test(items)) {
+      await write(socket, `${tag} OK FETCH completed\r\n`);
+      return;
+    }
     for (const uid of uids) {
       for (const piece of fetchResponse(uid, items, script)) {
         await writePiece(socket, piece);
@@ -105,7 +112,8 @@ export const startOverReturningImapServer = async (
       return;
     }
     if (verb === 'SELECT' || verb === 'EXAMINE') {
-      const exists = `* ${script.messages} EXISTS\r\n* OK [UIDVALIDITY 1] ok\r\n`;
+      const validity = options.uidValidity ?? 1;
+      const exists = `* ${script.messages} EXISTS\r\n* OK [UIDVALIDITY ${validity}] ok\r\n`;
       const next = `* OK [UIDNEXT ${script.messages + 1}] ok\r\n`;
       await write(socket, `${exists}${next}${tag} OK [READ-WRITE] SELECT completed\r\n`);
       return;

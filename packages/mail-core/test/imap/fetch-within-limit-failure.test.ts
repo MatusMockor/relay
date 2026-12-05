@@ -3,6 +3,7 @@ import {
   type LimitedFetch,
   type MailProvider,
   type SourceFetchLimit,
+  UidValidityChangedError,
 } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { collect } from '../support/collect';
@@ -84,5 +85,28 @@ describe('ImapMailProvider.fetchWithinLimit against a misbehaving server', () =>
       [2, 'failed'],
       [3, 'summary'],
     ]);
+  });
+
+  it('rejects a uids selection whose UIDVALIDITY changed before any fetch', async () => {
+    const scripted = await start({
+      messages: 3,
+      literalBytes: 200,
+      ignorePartial: false,
+      uidValidity: 9,
+    });
+
+    const rejection = await collect(
+      scripted.provider.fetchWithinLimit(
+        'INBOX',
+        { kind: 'uids', uidValidity: 1, uids: [1, 2] },
+        LIMIT,
+      ),
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(rejection).toBeInstanceOf(UidValidityChangedError);
+    expect(scripted.server.commands().some((line) => /FETCH/i.test(line))).toBe(false);
   });
 });

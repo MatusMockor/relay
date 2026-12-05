@@ -1,4 +1,4 @@
-import type { AccountCredentials, MessageFlags } from '@relay/shared/domain';
+import type { MessageFlags } from '@relay/shared/domain';
 import {
   type AppendResult,
   type Disposer,
@@ -23,7 +23,7 @@ import {
   type UidListOptions,
 } from '../../../src';
 import { asyncItems, failingItems } from './async-items';
-import { connectionFailure, takeConnectGate } from './fake-connection';
+import { FakeProviderConnection } from './fake-provider-connection';
 import {
   appendFakeRecord,
   createFakeMailbox,
@@ -31,17 +31,15 @@ import {
   purgeFakeKeyword,
   renameFakeMailbox,
 } from './fake-mailbox-admin';
-import { emailIdOf, missing, scanFlagChanges, statusOf, toRemote } from './fake-records';
-import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
+import { emailIdOf, scanFlagChanges, statusOf, toRemote } from './fake-records';
 import { fetchFakeWithinLimit } from './fake-limited-fetch';
 import { readFakeBodyText, readFakeCalendarParts, readFakeMessage } from './fake-message-reads';
-import { openFakeStream, type OpenedMailbox, streamFakeMailbox } from './fake-open-mailbox';
 import { recordsOf, recordsSince, streamRecords } from './fake-message-streams';
 import { searchRelatedRecords } from './fake-related-search';
 import { searchFakeText } from './fake-text-search';
 import { recordUidSearch, summaryOf, uidsInRange } from './fake-summaries';
 import { threadHeadersOf } from './fake-thread-headers';
-import { type ChangeListener, watchFakeMailbox } from './fake-idle';
+import { watchFakeMailbox } from './fake-idle';
 import {
   applyKeywords,
   type KeywordMutation,
@@ -50,35 +48,7 @@ import {
   writeLabels,
 } from './fake-writes';
 
-export class FakeMailProvider implements MailProvider {
-  private connected = false;
-  private readonly listeners = new Set<ChangeListener>();
-
-  constructor(
-    private readonly server: FakeMailServer | null,
-    private readonly credentials: AccountCredentials,
-  ) {}
-
-  connect(): Promise<void> {
-    if (this.server === null) {
-      return Promise.reject(new Error('Unknown host'));
-    }
-    if (this.connected) {
-      return Promise.resolve();
-    }
-    const gate = takeConnectGate(this.server);
-    if (gate !== null) {
-      return gate.then(() => this.connect());
-    }
-    const failure = connectionFailure(this.server, this.credentials);
-    if (failure !== null) {
-      return Promise.reject(failure);
-    }
-    this.connected = true;
-    this.server.openConnections += 1;
-    return Promise.resolve();
-  }
-
+export class FakeMailProvider extends FakeProviderConnection implements MailProvider {
   listMailboxes(): Promise<RemoteMailbox[]> {
     return this.guard(async (server) => {
       const listed = [...server.mailboxes.values()].map(toRemote);
@@ -198,9 +168,13 @@ export class FakeMailProvider implements MailProvider {
     );
   }
 
-  fetchCalendarParts(path: string, uid: number): Promise<string[] | null> {
+  fetchCalendarParts(
+    path: string,
+    uid: number,
+    expected?: { readonly uidValidity: number },
+  ): Promise<string[] | null> {
     return this.withMailbox(path, (mailbox, server) =>
-      readFakeCalendarParts({ server, mailbox, path, uid }),
+      readFakeCalendarParts({ server, mailbox, path, uid }, expected),
     );
   }
 
@@ -243,56 +217,5 @@ export class FakeMailProvider implements MailProvider {
     return this.withMailbox(mailboxPath, (_mailbox, server) =>
       Promise.resolve(watchFakeMailbox(server, this.listeners, mailboxPath, onChange)),
     );
-  }
-
-  close(): Promise<void> {
-    this.listeners.forEach((listener) => this.server?.listeners.delete(listener));
-    this.listeners.clear();
-    if (this.connected && this.server !== null) {
-      this.server.openConnections -= 1;
-    }
-    this.connected = false;
-    return Promise.resolve();
-  }
-
-  private readRecords<Item>(
-    path: string,
-    uidValidity: number,
-    uids: readonly number[],
-    read: (record: RemoteMessageRecord) => Item,
-  ): Promise<Item[]> {
-    const opened = this.openStream(path, uidValidity);
-    if (opened instanceof Error) {
-      return Promise.reject(opened);
-    }
-    return Promise.resolve(recordsOf(opened.mailbox, uids).map(read));
-  }
-
-  private openStream(path: string, uidValidity: number | null): OpenedMailbox | Error {
-    return openFakeStream(this.server, this.connected, path, uidValidity);
-  }
-
-  private streamMailbox(path: string, failure: string): OpenedMailbox | Error {
-    return streamFakeMailbox(this.connected ? this.server : null, path, failure);
-  }
-
-  private withMailbox<Result>(
-    path: string,
-    operation: (mailbox: FakeMailbox, server: FakeMailServer) => Promise<Result>,
-  ): Promise<Result> {
-    return this.guard((server) => {
-      const mailbox = server.find(path);
-      return mailbox === null ? missing(`Mailbox ${path}`) : operation(mailbox, server);
-    });
-  }
-
-  private guard<Result>(operation: (server: FakeMailServer) => Promise<Result>): Promise<Result> {
-    if (!this.connected || this.server === null) {
-      return Promise.reject(new Error('Not connected'));
-    }
-    if (this.server.failOperations !== null) {
-      return Promise.reject(new Error(this.server.failOperations));
-    }
-    return operation(this.server);
   }
 }
