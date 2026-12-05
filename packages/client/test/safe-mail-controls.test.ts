@@ -24,6 +24,7 @@ const CONTROLS = [
   'video',
   'maction',
 ];
+const SPREAD_BREAKING_PAIRS = 75_000;
 const STATE_ATTRIBUTES = [
   'popover',
   'popovertarget',
@@ -137,17 +138,21 @@ describe('very large and broken mails', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['noscript', 'object'])(
-    'unwraps %s with 200 000 children',
-    (name) => {
-      const html = `<${name}>${'<br>'.repeat(200_000)}Koniec</${name}>`;
-      const safe = safeMailHtml(html);
-      expect(safe.split('<br>')).toHaveLength(200_001);
-      expect(safe).toContain('Koniec');
-      expect(safe).not.toContain(`<${name}`);
-    },
-    60_000,
-  );
+  it.each(['noscript', 'object'])('unwraps %s and keeps all its children', (name) => {
+    const html = `<${name}>${'<br>'.repeat(1_000)}Koniec</${name}>`;
+    const safe = safeMailHtml(html);
+    expect(safe.split('<br>')).toHaveLength(1_001);
+    expect(safe).toContain('Koniec');
+    expect(safe).not.toContain(`<${name}`);
+  });
+
+  it('unwraps an element with more children than one call can take as arguments', () => {
+    const html = `<noscript>${'a<br>'.repeat(SPREAD_BREAKING_PAIRS)}Koniec</noscript>`;
+    const safe = safeMailHtml(html);
+    expect(safe.split('a<br>')).toHaveLength(SPREAD_BREAKING_PAIRS + 1);
+    expect(safe).toContain('Koniec');
+    expect(safe).not.toContain('<noscript');
+  }, 60_000);
 
   it('reports a mail that cannot be cleaned instead of failing', () => {
     vi.spyOn(DOMParser.prototype, 'parseFromString').mockReturnValue(undefined as never);
