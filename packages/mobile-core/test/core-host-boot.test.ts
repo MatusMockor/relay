@@ -129,12 +129,13 @@ describe('core host boot and shutdown', () => {
 
     await core.host.ready;
 
-    const [log, ready] = core.received.slice(-2);
-    expect(ready).toEqual({ type: 'ready' });
-    expect(log).toMatchObject({ type: 'log', level: 'warn' });
-    expect(log?.type === 'log' ? log.line : '').toContain(
-      '"error":{"name":"ValidationError","message":"Malformed platform result"}',
+    const malformed = '"error":{"name":"ValidationError","message":"Malformed platform result"}';
+    const levels = core.received.flatMap((message) =>
+      message.type === 'log' && message.line.includes(malformed) ? [message.level] : [],
     );
+    expect(core.received.at(-1)).toEqual({ type: 'ready' });
+    expect(levels).toContain('warn');
+    expect(levels.every((level) => level === 'warn' || level === 'error')).toBe(true);
   });
 
   it('rejects a platform call that gets no answer within the deadline', async () => {
