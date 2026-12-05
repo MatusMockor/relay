@@ -13,9 +13,19 @@ export interface E2eServers {
   close(): Promise<void>;
 }
 
-export const startE2eServers = async (user: GreenMailUser): Promise<E2eServers> => {
+type Close = () => Promise<void>;
+
+const closeAll = async (closers: readonly Close[]): Promise<void> => {
+  for (const close of [...closers].reverse()) {
+    await close();
+  }
+};
+
+const startAll = async (user: GreenMailUser, closers: Close[]): Promise<E2eServers> => {
   const smtp = await startStartTlsServer({ protocol: 'smtp', port: STARTTLS_SMTP_PORT });
+  closers.push(() => smtp.close());
   const gate = await startImapPasswordGate(user.password, PASSWORD_GATE_PORT);
+  closers.push(() => gate.close());
   const newPassword = `pw-${randomBytes(6).toString('hex')}`;
   const web = await startLoopbackWeb({
     'gate/rotate': () => {
@@ -24,13 +34,16 @@ export const startE2eServers = async (user: GreenMailUser): Promise<E2eServers> 
       return Promise.resolve();
     },
   });
-  return {
-    webUrl: web.url,
-    newPassword,
-    close: async () => {
-      await web.close();
-      await gate.close();
-      await smtp.close();
-    },
-  };
+  closers.push(() => web.close());
+  return { webUrl: web.url, newPassword, close: () => closeAll(closers) };
+};
+
+export const startE2eServers = async (user: GreenMailUser): Promise<E2eServers> => {
+  const closers: Close[] = [];
+  try {
+    return await startAll(user, closers);
+  } catch (error) {
+    await closeAll(closers);
+    throw error;
+  }
 };
