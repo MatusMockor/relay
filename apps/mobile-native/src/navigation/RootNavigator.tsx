@@ -3,7 +3,11 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AddAccountScreen } from '../features/accounts/AddAccountScreen';
+import { FixPasswordScreen } from '../features/accounts/FixPasswordScreen';
+import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
+import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
 import { InboxScreen } from '../features/inbox/InboxScreen';
+import { ThreadScreen } from '../features/thread/ThreadScreen';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
@@ -13,13 +17,21 @@ import type { RootStackParamList } from './routes';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-const ADD_ACCOUNT_OPTIONS = {
+const FORM_OPTIONS = {
   headerShown: true,
   title: '',
   headerShadowVisible: false,
   headerBackButtonDisplayMode: 'minimal',
   headerTintColor: palette.fg,
   headerStyle: { backgroundColor: palette.bg },
+} as const;
+
+const PICKER_OPTIONS = {
+  presentation: 'formSheet',
+  sheetAllowedDetents: 'fitToContents',
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 20,
+  contentStyle: { backgroundColor: palette.panel },
 } as const;
 
 function AccountsFailed({ onRetry }: { readonly onRetry: () => void }) {
@@ -51,12 +63,14 @@ export function RootNavigator() {
         screenOptions={{ headerShown: false, contentStyle: styles.content }}
       >
         <Stack.Screen name="Welcome" component={WelcomeScreen} />
-        <Stack.Screen
-          name="AddAccount"
-          component={AddAccountScreen}
-          options={ADD_ACCOUNT_OPTIONS}
-        />
+        <Stack.Screen name="AddAccount" component={AddAccountScreen} options={FORM_OPTIONS} />
+        <Stack.Screen name="FixPassword" component={FixPasswordScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="Inbox" component={InboxScreen} />
+        <Stack.Screen name="Thread" component={ThreadScreen} />
+        <Stack.Group screenOptions={PICKER_OPTIONS}>
+          <Stack.Screen name="FolderPicker" component={FolderPickerScreen} />
+          <Stack.Screen name="AccountPicker" component={AccountPickerScreen} />
+        </Stack.Group>
       </Stack.Navigator>
     </NavigationContainer>
   );

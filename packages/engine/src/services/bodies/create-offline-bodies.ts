@@ -3,8 +3,12 @@ import type { EngineEvents } from '../shared/engine-events';
 import type { ChangeFlusher } from '../sync/change-flusher';
 import { BodyHydrator } from './body-hydrator';
 import { BodyRetention } from './body-retention';
+import { BoundedTextHydration } from './bounded-text-hydration';
+import { bodyOptionsOf } from './create-message-body-service';
+import { FullSourceHydration } from './full-source-hydration';
 import { HydrationParse } from './hydration-parse';
 import { HydrationSkips } from './hydration-skips';
+import type { HydrationSource } from './hydration-source';
 import { DEFAULT_OFFLINE_BODY_OPTIONS, type OfflineBodyOptions } from './offline-body-options';
 import { OfflineStatsReader } from './offline-stats-reader';
 
@@ -12,6 +16,15 @@ export const offlineBodyOptions = (deps: EngineDeps): OfflineBodyOptions => ({
   ...DEFAULT_OFFLINE_BODY_OPTIONS,
   ...deps.options.offlineBodies,
 });
+
+const hydrationSource = (deps: EngineDeps, options: OfflineBodyOptions): HydrationSource => {
+  const maxBytes = bodyOptionsOf(deps).remoteReadMaxBytes;
+  const parse = new HydrationParse(deps.messageParser, deps.idGenerator);
+  if (maxBytes !== null) {
+    return new BoundedTextHydration(parse, maxBytes);
+  }
+  return new FullSourceHydration(parse, options.hydrateMaxMessageBytes);
+};
 
 export const createBodyHydrator = (
   deps: EngineDeps,
@@ -26,7 +39,7 @@ export const createBodyHydrator = (
   return new BodyHydrator({
     store,
     policy,
-    parse: new HydrationParse(deps.messageParser, deps.idGenerator),
+    source: hydrationSource(deps, options),
     skips: new HydrationSkips(options.skipMs, options.maxSkips),
     flusher,
     unitOfWork: deps.unitOfWork,

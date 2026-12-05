@@ -7,7 +7,10 @@ import type {
   MailProvider,
   MoveResult,
   RawMessage,
+  RawMessageReadOptions,
   RelatedSearchOptions,
+  RemoteBodyText,
+  RemoteBodyTextOptions,
   RemoteEmailId,
   RemoteFlagChange,
   RemoteMailbox,
@@ -35,6 +38,7 @@ import { ImapConnection } from './imap-connection';
 import { listMailboxes } from './list-mailboxes';
 import { mailboxStatus } from './mailbox-status';
 import { renameMailbox } from './rename-mailbox';
+import { fetchBodyText } from './body-text-reads';
 import { fetchCalendarParts } from './calendar-part-reads';
 import { fetchMessage, listUids } from './message-reads';
 import { purgeKeyword, storeKeywords } from './keyword-writes';
@@ -164,8 +168,20 @@ export class ImapMailProvider implements MailProvider {
     return searchText(this.connection, mailboxPath, uidValidity, query);
   }
 
-  fetchMessage(mailboxPath: string, uid: number): Promise<RawMessage | null> {
-    return fetchMessage(this.connection, mailboxPath, uid);
+  fetchMessage(
+    mailboxPath: string,
+    uid: number,
+    options?: RawMessageReadOptions,
+  ): Promise<RawMessage | null> {
+    return fetchMessage(this.connection, mailboxPath, uid, options);
+  }
+
+  fetchBodyText(
+    mailboxPath: string,
+    uid: number,
+    options: RemoteBodyTextOptions,
+  ): Promise<RemoteBodyText | null> {
+    return fetchBodyText(this.connection, mailboxPath, uid, options);
   }
 
   fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {

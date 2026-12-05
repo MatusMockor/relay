@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Base64ChunkSchema } from './base64-chunk';
 
 const SocketIdSchema = z.number().int().nonnegative();
 const PortSchema = z.number().int().min(1).max(65_535);
@@ -24,7 +25,7 @@ export type SocketToHost = z.infer<typeof SocketToHostSchema>;
 
 export const SocketToWorkerSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('connected'), id: SocketIdSchema, authorized: z.boolean() }),
-  z.object({ type: z.literal('data'), id: SocketIdSchema, data: BytesSchema }),
+  z.object({ type: z.literal('data'), id: SocketIdSchema, data: Base64ChunkSchema }),
   z.object({ type: z.literal('secured'), id: SocketIdSchema }),
   z.object({
     type: z.literal('error'),

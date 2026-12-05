@@ -1,8 +1,11 @@
+import { MAIL_PAPER } from '@relay/client/mail-html';
+import { MessageIdSchema } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createInProcessChannelPair,
   type InProcessChannelPair,
 } from '../src/channel/in-process-channel';
+import type { MailPageRequest } from '../src/protocol/mobile-request';
 import { connectCore, type CoreConnection } from '../src/rn/connect-core';
 import { ManualCore } from './support/manual-core';
 import { startCoreHostHarness } from './support/core-host-harness';
@@ -10,6 +13,14 @@ import { createTestPlatform } from './support/platform-services';
 import { RecordingSockets } from './support/recording-sockets';
 
 const NOT_RUNNING = { code: 'internal', message: 'Jadro aplikácie nebeží.' };
+
+const PAGE_REQUEST: MailPageRequest = {
+  kind: 'mail.page',
+  messageId: MessageIdSchema.parse('m-1'),
+  allowRemote: false,
+  palette: MAIL_PAPER,
+  inlineParts: [],
+};
 
 describe('connectCore', () => {
   let pair: InProcessChannelPair<unknown, unknown>;
@@ -181,5 +192,52 @@ describe('connectCore', () => {
 
     expect(onError).toHaveBeenCalledWith(NOT_RUNNING);
     expect(harness.logs).not.toContain('warn: The core did not confirm the shutdown in time');
+  });
+
+  it('fails a pending mobile request when the core shuts down', async () => {
+    const core = new ManualCore(pair.core);
+    const connection = connect();
+    const pending = connection.request(PAGE_REQUEST);
+    await vi.waitFor(() => {
+      expect(core.types()).toEqual(['mobile.invoke']);
+    });
+
+    await connection.shutdown();
+
+    expect(await pending).toEqual({ ok: false, error: NOT_RUNNING });
+    expect(await connection.request(PAGE_REQUEST)).toEqual({ ok: false, error: NOT_RUNNING });
+  });
+
+  it('settles a mobile request whose result is malformed with internal', async () => {
+    const core = new ManualCore(pair.core);
+    const connection = connect();
+    const pending = connection.request(PAGE_REQUEST);
+    await vi.waitFor(() => {
+      expect(core.types()).toEqual(['mobile.invoke']);
+    });
+
+    core.post({ type: 'mobile.result', id: 1, result: { ok: true, data: { status: 'ready' } } });
+
+    expect(await pending).toEqual({
+      ok: false,
+      error: { code: 'internal', message: 'Malformed core reply' },
+    });
+  });
+
+  it('settles a result of the wrong kind as a malformed reply', async () => {
+    const core = new ManualCore(pair.core);
+    const connection = connect();
+    const accounts = connection.bridge.invoke('local.accounts.list');
+    const page = connection.request(PAGE_REQUEST);
+    await vi.waitFor(() => {
+      expect(core.types()).toEqual(['invoke', 'mobile.invoke']);
+    });
+
+    core.post({ type: 'mobile.result', id: 1, result: { ok: true, data: { status: 'gone' } } });
+    core.post({ type: 'invoke.result', id: 2, result: { ok: true, data: [] } });
+
+    const malformed = { ok: false, error: { code: 'internal', message: 'Malformed core reply' } };
+    expect(await accounts).toEqual(malformed);
+    expect(await page).toEqual(malformed);
   });
 });

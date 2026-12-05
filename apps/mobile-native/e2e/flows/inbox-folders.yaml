@@ -1,0 +1,45 @@
+appId: sk.relay.mobile.e2e
+name: Priečinky a druhá strana zoznamu
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- retry:
+    maxRetries: 4
+    commands:
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: 'Neprečítané, Útočník, Nebezpečná správa, .*'
+          timeout: 20000
+- assertNotVisible: 'Účet: .*'
+- tapOn: 'Priečinok: Doručená pošta'
+- extendedWaitUntil:
+    visible: 'Odoslané'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: folder-picker
+- tapOn: 'Odoslané'
+- extendedWaitUntil:
+    visible: 'Priečinok: Odoslané'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: '.*Odoslaná ponuka.*'
+    timeout: 30000
+- assertNotVisible: '.*Nebezpečná správa.*'
+- takeScreenshot: sent-view
+- tapOn: 'Priečinok: Odoslané'
+- extendedWaitUntil:
+    visible: 'Doručená pošta'
+    timeout: 10000
+- tapOn: 'Doručená pošta'
+- extendedWaitUntil:
+    visible: 'Neprečítané, Útočník, Nebezpečná správa, .*'
+    timeout: 20000
+- scrollUntilVisible:
+    element: 'Neprečítané, Účtáreň, Faktúra za október, 10\. 11\.'
+    direction: DOWN
+    speed: 90
+    timeout: 240000
+- assertVisible: 'Neprečítané, Hromadná pošta, Hromadná správa 001, .*'
+- takeScreenshot: inbox-second-page

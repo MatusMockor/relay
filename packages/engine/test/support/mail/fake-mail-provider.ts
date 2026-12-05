@@ -7,7 +7,9 @@ import {
   type MailProvider,
   type MoveResult,
   type RawMessage,
+  type RawMessageReadOptions,
   type RelatedSearchOptions,
+  type RemoteBodyTextOptions,
   type RemoteFlagChange,
   type RemoteMailbox,
   type RemoteEmailId,
@@ -27,22 +29,15 @@ import {
   purgeFakeKeyword,
   renameFakeMailbox,
 } from './fake-mailbox-admin';
-import {
-  calendarHeaders,
-  emailIdOf,
-  missing,
-  scanFlagChanges,
-  statusOf,
-  toRaw,
-  toRemote,
-} from './fake-records';
+import { emailIdOf, missing, scanFlagChanges, statusOf, toRemote } from './fake-records';
 import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
+import { readFakeBodyText, readFakeCalendarParts, readFakeMessage } from './fake-message-reads';
+import { openFakeStream, type OpenedMailbox, streamFakeMailbox } from './fake-open-mailbox';
 import { recordsOf, recordsSince, streamRecords } from './fake-message-streams';
 import { searchRelatedRecords } from './fake-related-search';
 import { searchFakeText } from './fake-text-search';
 import { recordUidSearch, summaryOf, uidsInRange } from './fake-summaries';
 import { threadHeadersOf } from './fake-thread-headers';
-import { uidValidityMismatch } from './fake-uid-validity';
 import { type ChangeListener, watchFakeMailbox } from './fake-idle';
 import {
   applyKeywords,
@@ -51,11 +46,6 @@ import {
   writeFlags,
   writeLabels,
 } from './fake-writes';
-
-interface OpenedMailbox {
-  readonly mailbox: FakeMailbox;
-  readonly server: FakeMailServer;
-}
 
 export class FakeMailProvider implements MailProvider {
   private connected = false;
@@ -184,28 +174,26 @@ export class FakeMailProvider implements MailProvider {
     });
   }
 
-  async fetchMessage(mailboxPath: string, uid: number): Promise<RawMessage | null> {
-    const record = await this.fetchRecord(mailboxPath, uid, (server) => server.fetchedMessages);
-    return record === null ? null : toRaw(mailboxPath, record);
-  }
-
-  async fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {
-    const record = await this.fetchRecord(mailboxPath, uid, (s) => s.fetchedCalendarParts);
-    return record === null ? null : calendarHeaders(record.source);
-  }
-
-  private fetchRecord(
+  fetchMessage(
     path: string,
     uid: number,
-    log: (server: FakeMailServer) => { path: string; uid: number }[],
-  ): Promise<RemoteMessageRecord | null> {
-    return this.withMailbox(path, (mailbox, server) => {
-      log(server).push({ path, uid });
-      if (server.failFetchUid === uid) {
-        return Promise.reject(new Error('Connection reset'));
-      }
-      return Promise.resolve(mailbox.messages.get(uid) ?? null);
-    });
+    options: RawMessageReadOptions = {},
+  ): Promise<RawMessage | null> {
+    return this.withMailbox(path, (mailbox, server) =>
+      readFakeMessage({ server, mailbox, path, uid }, options),
+    );
+  }
+
+  fetchBodyText(path: string, uid: number, options: RemoteBodyTextOptions) {
+    return this.withMailbox(path, (mailbox, server) =>
+      readFakeBodyText({ server, mailbox, path, uid }, options),
+    );
+  }
+
+  fetchCalendarParts(path: string, uid: number): Promise<string[] | null> {
+    return this.withMailbox(path, (mailbox, server) =>
+      readFakeCalendarParts({ server, mailbox, path, uid }),
+    );
   }
 
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void> {
@@ -273,28 +261,11 @@ export class FakeMailProvider implements MailProvider {
   }
 
   private openStream(path: string, uidValidity: number | null): OpenedMailbox | Error {
-    const beforeFetch = this.server?.beforeNextFetch ?? null;
-    if (this.server !== null) {
-      this.server.beforeNextFetch = null;
-    }
-    beforeFetch?.(path);
-    const opened = this.streamMailbox(path, `Cannot fetch ${path}`);
-    if (opened instanceof Error) {
-      return opened;
-    }
-    return uidValidityMismatch(opened.mailbox, uidValidity) ?? opened;
+    return openFakeStream(this.server, this.connected, path, uidValidity);
   }
 
   private streamMailbox(path: string, failure: string): OpenedMailbox | Error {
-    const server = this.connected ? this.server : null;
-    const mailbox = server?.find(path) ?? null;
-    if (server === null || mailbox === null) {
-      return new Error(failure);
-    }
-    if (server.failOperations !== null) {
-      return new Error(server.failOperations);
-    }
-    return { mailbox, server };
+    return streamFakeMailbox(this.connected ? this.server : null, path, failure);
   }
 
   private withMailbox<Result>(

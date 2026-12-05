@@ -9,6 +9,7 @@ import {
   type HistoryBackfillRepository,
   type MessageBodyRepairRepository,
   type MessageBodyStore,
+  type MessageParser,
   type OfflineBodyOptions,
   type OfflineWindowPolicy,
   type Repositories,
@@ -70,6 +71,7 @@ export interface TestEngineOptions {
   readonly messageBodies?: (db: MemoryDatabase) => MessageBodyStore;
   readonly offlineBodies?: Partial<OfflineBodyOptions>;
   readonly scheduler?: Scheduler;
+  readonly messageParser?: MessageParser;
 }
 
 export interface TestEngine {
@@ -128,7 +130,7 @@ export const createTestEngine = (options: TestEngineOptions = {}): TestEngine =>
     credentialVault: vault,
     attachmentStore: attachments,
     attachmentBlobs,
-    messageParser: new SimpleMessageParser(),
+    messageParser: options.messageParser ?? new SimpleMessageParser(),
     messageBodyRepairs: options.messageBodyRepairs?.(db) ?? new MemoryMessageBodyRepairs(db),
     ...historyBackfillsOf(options, db),
     ...(options.offlineWindow === undefined ? {} : { offlineWindow: options.offlineWindow }),

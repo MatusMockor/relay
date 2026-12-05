@@ -1,8 +1,8 @@
 import { type AccountScope, MAIN_TAB_LABEL, plural } from '@relay/client';
+import { mailListParams } from '@relay/client/mobile';
 import { useThreadList } from '@relay/client/react';
 import type { SplitEntry, SplitId } from '@relay/shared';
 import { useMobileUi } from '../state/mobile-ui-store';
-import { mailListParams } from './mail-list-params';
 
 interface InboxTabProps {
   readonly label: string;

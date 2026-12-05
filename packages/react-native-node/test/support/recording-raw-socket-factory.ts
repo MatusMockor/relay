@@ -7,17 +7,30 @@ import type {
 export interface RecordingRawSocketFactory extends RawSocketFactory {
   readonly connects: RawConnectOptions[];
   readonly upgrades: RawTlsOptions[];
+  receivedBytes(): number;
 }
+
+const byteLengthOf = (value: unknown): number => {
+  if (typeof value === 'string') {
+    return Buffer.from(value, 'base64').byteLength;
+  }
+  return value instanceof Uint8Array ? value.byteLength : 0;
+};
 
 export const recordingRawSocketFactory = (inner: RawSocketFactory): RecordingRawSocketFactory => {
   const connects: RawConnectOptions[] = [];
   const upgrades: RawTlsOptions[] = [];
+  let received = 0;
   return {
     connects,
     upgrades,
+    receivedBytes: () => received,
     connect: (options, onConnect) => {
       connects.push(options);
       const raw = inner.connect(options, onConnect);
+      raw.on('data', (value) => {
+        received += byteLengthOf(value);
+      });
       return {
         write: (data) => {
           raw.write(data);

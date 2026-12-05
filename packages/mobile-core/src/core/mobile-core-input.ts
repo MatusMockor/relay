@@ -26,6 +26,8 @@ export const MOBILE_DEVICE_SETTINGS: DeviceSettings = {
   offlineWindow: '3m',
 };
 
+export const MOBILE_REMOTE_BODY_MAX_BYTES = 4_000_000;
+
 export interface MobileCoreDeps {
   readonly store: LocalStore;
   readonly calls: PlatformCalls;
@@ -48,6 +50,7 @@ export const mobileCoreInput = (deps: MobileCoreDeps): LocalCoreInput => ({
   clock: deps.clock,
   logger: deps.logger,
   timers: deps.timers,
+  remoteBodyMaxBytes: MOBILE_REMOTE_BODY_MAX_BYTES,
   power: deps.power,
   googleClient: unconfiguredGoogleClient,
   googleAuthorizer: refusingGoogleAuthorizer,

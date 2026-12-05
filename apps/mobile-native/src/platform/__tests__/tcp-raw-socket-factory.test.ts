@@ -3,44 +3,12 @@ import { NativeModules } from 'react-native';
 import { toNodeSocketError } from '@relay/react-native-node/sockets';
 import { ServernameIsNotTheIosVerifiedConnectHostError } from '../ios-tls-peer-name';
 import { TcpRawSocketFactory } from '../tcp-raw-socket-factory';
+import { type FakeJsSocket, fakeJsSocket } from '../../../test/support/fake-tcp-socket';
 
 jest.mock('react-native-tcp-socket', () => ({
   __esModule: true,
   default: { createConnection: jest.fn(), connectTLS: jest.fn(), TLSSocket: jest.fn() },
 }));
-
-type Listener = (value?: unknown, extra?: unknown) => void;
-
-interface FakeJsSocket {
-  readonly _id: number;
-  readonly pause: jest.Mock;
-  readonly resume: jest.Mock;
-  readonly write: jest.Mock;
-  readonly end: jest.Mock;
-  readonly destroy: jest.Mock;
-  on(event: string, listener: Listener): void;
-  emit(event: string, value?: unknown, extra?: unknown): void;
-}
-
-const fakeJsSocket = (): FakeJsSocket => {
-  const listeners = new Map<string, Listener[]>();
-  return {
-    _id: 7,
-    pause: jest.fn(),
-    resume: jest.fn(),
-    write: jest.fn(),
-    end: jest.fn(),
-    destroy: jest.fn(),
-    on: (event, listener) => {
-      listeners.set(event, [...(listeners.get(event) ?? []), listener]);
-    },
-    emit: (event, value, extra) => {
-      (listeners.get(event) ?? []).forEach((listener) => {
-        listener(value, extra);
-      });
-    },
-  };
-};
 
 const errorFrom = (action: () => void): unknown => {
   try {
@@ -78,27 +46,28 @@ describe('TcpRawSocketFactory', () => {
   const afterStartTlsReply = () => {
     const raw = connectPlain();
     raw.holdReads();
-    js.emit('data', new Uint8Array([1]), false);
+    js.emit('data', 'AQ==', false);
     return raw;
   };
 
-  it('holds reads through the native module without the JS pause buffer', () => {
+  it('takes native base64 chunks and holds reads without the JS pause buffer', () => {
     const raw = connectPlain();
     const received: unknown[] = [];
     raw.on('data', (value) => received.push(value));
 
     raw.holdReads();
-    js.emit('data', new Uint8Array([1, 2]));
+    js.emit('data', 'AQI=');
 
+    expect(js.setEncoding).toHaveBeenCalledWith('base64');
     expect(native.pause).toHaveBeenCalledWith(7);
     expect(js.pause).not.toHaveBeenCalled();
-    expect(received).toEqual([new Uint8Array([1, 2])]);
+    expect(received).toEqual(['AQI=']);
   });
 
   it('reads exactly one more chunk', () => {
     const raw = connectPlain();
     raw.holdReads();
-    js.emit('data', new Uint8Array([1]));
+    js.emit('data', 'AQ==');
     native.pause.mockClear();
 
     raw.readNext();
@@ -119,7 +88,7 @@ describe('TcpRawSocketFactory', () => {
     raw.releaseReads();
 
     expect(native.resume).not.toHaveBeenCalled();
-    js.emit('data', new Uint8Array([1]));
+    js.emit('data', 'AQ==');
     expect(native.resume.mock.calls).toEqual([[7]]);
   });
 
@@ -151,13 +120,13 @@ describe('TcpRawSocketFactory', () => {
   it('trusts the native report that a read was queued before the pause took effect', () => {
     const raw = connectPlain();
     raw.holdReads();
-    js.emit('data', new Uint8Array([1]), true);
+    js.emit('data', 'AQ==', true);
 
     raw.readNext();
 
     expect(native.resume).not.toHaveBeenCalled();
 
-    js.emit('data', new Uint8Array([2]), false);
+    js.emit('data', 'Ag==', false);
     raw.readNext();
 
     expect(native.resume.mock.calls).toEqual([[7]]);
@@ -166,7 +135,7 @@ describe('TcpRawSocketFactory', () => {
   it('refuses to start TLS while a plaintext read is still outstanding', () => {
     const raw = connectPlain();
     raw.holdReads();
-    js.emit('data', new Uint8Array([1]), true);
+    js.emit('data', 'AQ==', true);
 
     const failure = errorFrom(() => {
       raw.startTls({ servername: 'imap.example.com' }, () => undefined);
@@ -175,7 +144,7 @@ describe('TcpRawSocketFactory', () => {
     expect(String(failure)).toMatch(/plaintext read is still outstanding/);
     expect(toNodeSocketError(failure, { host: 'imap.example.com', port: 143 }).code).toBe('EPROTO');
 
-    js.emit('data', new Uint8Array([2]), false);
+    js.emit('data', 'Ag==', false);
 
     expect(native.startTLS).not.toHaveBeenCalled();
   });

@@ -14,21 +14,10 @@ import type { RealtimeEvent } from '@relay/shared/realtime';
 import { openDatabase } from '@relay/store-sqlite';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type CoreHostHarness, startCoreHostHarness } from './support/core-host-harness';
+import { secureAccountBody } from './support/greenmail-account';
 import { createTestPlatform, type TestPlatform } from './support/platform-services';
 
 const { greenmail } = testInfra;
-
-const secureAccountBody = (mailbox: GreenMailAccount) => ({
-  provider: 'imap' as const,
-  email: mailbox.email,
-  displayName: 'Mobil',
-  settings: {
-    imap: { host: greenmail.host, port: greenmail.imapsPort, secure: true },
-    smtp: { host: greenmail.host, port: greenmail.smtpsPort, secure: true },
-    username: mailbox.email,
-  },
-  password: mailbox.password,
-});
 
 describe('core host against GreenMail', () => {
   const cleanups: (() => Promise<void> | void)[] = [];

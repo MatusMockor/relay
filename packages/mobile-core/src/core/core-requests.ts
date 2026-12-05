@@ -1,13 +1,6 @@
 import type { Logger } from '@relay/engine';
-import type { LocalCore, Timers } from '@relay/local-runtime';
-import {
-  createIpcErrorReporter,
-  createLocalMailHandlers,
-  createLocalStreamHandlers,
-  IpcInvokeRouter,
-  IpcStreamRouter,
-  toApiError,
-} from '@relay/local-runtime/ipc';
+import type { Timers } from '@relay/local-runtime';
+import { toApiError } from '@relay/local-runtime/ipc';
 import type { ApiErrorBody } from '@relay/shared/api';
 import type {
   IpcResult,
@@ -15,16 +8,12 @@ import type {
   IpcStreamMessage,
   IpcStreamStartEnvelope,
 } from '@relay/shared/ipc';
-import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
+import type { MailPageResult } from '../mail/mail-page-result';
 import type { FromCore } from '../protocol/from-core';
+import type { MobileRequest } from '../protocol/mobile-request';
 import { CORE_CLOSING, CORE_NOT_BOOTED, REPLY_UNDELIVERABLE } from './boot-error';
-
-export const CORE_DRAIN_TIMEOUT_MS = 2_000;
-
-export interface ServedCore {
-  readonly invokes: IpcInvokeRouter;
-  readonly streams: IpcStreamRouter;
-}
+import { InFlightWork } from './in-flight-work';
+import type { ServedCore } from './serve-core';
 
 export interface CoreRequestsDeps {
   readonly post: (message: FromCore) => boolean;
@@ -33,26 +22,18 @@ export interface CoreRequestsDeps {
   readonly drainTimeoutMs?: number;
 }
 
-export const serveCore = (core: LocalCore, logger: Logger): ServedCore => ({
-  invokes: new IpcInvokeRouter(
-    createLocalMailHandlers({
-      userId: LOCAL_USER_ID,
-      services: core.services,
-      sync: core.sync,
-      history: core.history,
-      hub: core.hub,
-    }),
-    createIpcErrorReporter(logger),
-  ),
-  streams: new IpcStreamRouter(createLocalStreamHandlers(core.hub)),
-});
+type Run<Data> = (served: ServedCore) => Promise<IpcResult<Data>>;
+type Reply<Data> = (id: number, result: IpcResult<Data>) => FromCore;
 
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
+
+const invokeReply: Reply<unknown> = (id, result) => ({ type: 'invoke.result', id, result });
+const mobileReply: Reply<MailPageResult> = (id, result) => ({ type: 'mobile.result', id, result });
 
 export class CoreRequests {
   readonly booted: Promise<void>;
   private readonly served: Promise<ServedCore | null>;
-  private readonly inFlight = new Set<Promise<void>>();
+  private readonly work: InFlightWork;
   private stopping = false;
 
   constructor(
@@ -61,16 +42,19 @@ export class CoreRequests {
   ) {
     this.served = served;
     this.booted = served.then(() => undefined);
+    this.work = new InFlightWork(deps);
   }
 
   invoke(id: number, envelope: unknown): void {
-    const answering = this.answer(id, envelope, this.stopping).catch((error: unknown) => {
-      this.deps.logger.error('A core request could not be answered', { error });
+    this.work.track(this.answer(id, (served) => served.invokes.dispatch(envelope), invokeReply));
+  }
+
+  request(id: number, request: MobileRequest): void {
+    const run: Run<MailPageResult> = async (served) => ({
+      ok: true,
+      data: await served.mobile(request),
     });
-    this.inFlight.add(answering);
-    void answering.finally(() => {
-      this.inFlight.delete(answering);
-    });
+    this.work.track(this.answer(id, run, mobileReply));
   }
 
   startStream(envelope: IpcStreamStartEnvelope): void {
@@ -87,46 +71,25 @@ export class CoreRequests {
     this.stopping = true;
     const served = await this.served;
     served?.streams.cancelAll();
-    await this.drain();
+    await this.work.drain();
   }
 
-  private drain(): Promise<void> {
-    if (this.inFlight.size === 0) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      const deadline = this.deps.timers.after(
-        this.deps.drainTimeoutMs ?? CORE_DRAIN_TIMEOUT_MS,
-        () => {
-          this.deps.logger.warn('Core requests were still running at shutdown', {
-            running: this.inFlight.size,
-          });
-          resolve();
-        },
-      );
-      void Promise.allSettled([...this.inFlight]).then(() => {
-        deadline.cancel();
-        resolve();
-      });
-    });
-  }
-
-  private async answer(id: number, envelope: unknown, closing: boolean): Promise<void> {
-    const result = closing ? failure(CORE_CLOSING) : await this.dispatch(envelope);
-    if (this.deps.post({ type: 'invoke.result', id, result })) {
+  private async answer<Data>(id: number, run: Run<Data>, reply: Reply<Data>): Promise<void> {
+    const result = this.stopping ? failure(CORE_CLOSING) : await this.dispatch(run);
+    if (this.deps.post(reply(id, result))) {
       return;
     }
     this.deps.logger.error('A core reply could not be posted', { id });
-    this.deps.post({ type: 'invoke.result', id, result: failure(REPLY_UNDELIVERABLE) });
+    this.deps.post(reply(id, failure(REPLY_UNDELIVERABLE)));
   }
 
-  private async dispatch(envelope: unknown): Promise<IpcResult<unknown>> {
+  private async dispatch<Data>(run: Run<Data>): Promise<IpcResult<Data>> {
     const served = await this.served;
     if (served === null) {
       return failure(CORE_NOT_BOOTED);
     }
     try {
-      return await served.invokes.dispatch(envelope);
+      return await run(served);
     } catch (error) {
       this.deps.logger.error('A core request failed unexpectedly', { error });
       return failure(toApiError(error));

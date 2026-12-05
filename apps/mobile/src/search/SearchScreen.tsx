@@ -1,6 +1,6 @@
+import { scopeParams } from '@relay/client/mobile';
 import { useRef } from 'react';
 import { AccountControl } from '../mail/AccountControl';
-import { scopeParams } from '../mail/mail-list-params';
 import { ThreadRow } from '../mail/ThreadRow';
 import { ThreadRows } from '../mail/ThreadRows';
 import { useAccountScope, useValidScope } from '../mail/use-account-scope';

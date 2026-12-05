@@ -1,10 +1,10 @@
 import type { AccountScope } from '@relay/client';
+import type { MailView } from '@relay/client/mobile';
 import type { SplitId, ThreadId } from '@relay/shared';
 import { create } from 'zustand';
 import type { ComposerSession } from '../compose/composer-session';
 
 export type MobileTab = 'mail' | 'tasks' | 'search';
-export type MailView = 'inbox' | 'reminders' | 'done' | 'archive' | 'sent';
 
 export interface OpenedThread {
   readonly threadId: ThreadId;

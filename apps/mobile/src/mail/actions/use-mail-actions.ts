@@ -1,9 +1,9 @@
 import { describeError, describeWhen } from '@relay/client';
+import { subjectWithKeyOf } from '@relay/client/mobile';
 import { useThreadAction } from '@relay/client/react';
 import type { ThreadAction, ThreadId, ThreadSummary } from '@relay/shared';
 import { useDependencies } from '../../composition/dependencies-context';
 import { closeToast, showToast, showToastLater } from '../../state/toast-store';
-import { subjectWithKeyOf } from '../thread-subject';
 import type { ToastAction } from '../../state/toast-list';
 import { startActionRun } from './action-runs';
 import { type MailActionType, undoActionOf } from './undo-action';

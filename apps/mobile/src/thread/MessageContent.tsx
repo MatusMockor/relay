@@ -1,17 +1,17 @@
 import { describeError } from '@relay/client';
-import { useMailPalette } from '@relay/client/mail-html';
+import { prepareMail, useMailPalette } from '@relay/client/mail-html';
 import { useMessageBody } from '@relay/client/react';
-import { hasMessageBody, isBodyLocal, type Message } from '@relay/shared';
+import { hasMessageBody, isBodyLocal, type Message, type MessageBodyResult } from '@relay/shared';
 import { useMemo } from 'react';
 import { HtmlMail } from './HtmlMail';
 import { MAIL_PALETTE_TOKENS } from './mail-palette-tokens';
 import { PlainTextMail } from './PlainTextMail';
-import { prepareMail } from './prepare-mail';
 
 const OFFLINE_NOTICE = 'Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.';
 const GONE_NOTICE = 'Správu sa nepodarilo načítať zo servera.';
 const FAILED_NOTICE = 'Formátovanú správu sa nepodarilo bezpečne zobraziť.';
 const EMPTY_NOTICE = 'Táto správa nemá žiadny text.';
+const TOO_LARGE_NOTICE = 'Správa je príliš veľká na zobrazenie.';
 const LOADING_NOTICE = 'Načítavam správu…';
 
 interface BodyProps {
@@ -51,11 +51,19 @@ function Body({ message, textBody, htmlBody }: BodyProps) {
   );
 }
 
-const noticeOf = (status: 'offline' | 'gone' | undefined, error: unknown): string => {
+type MissingBodyStatus = Exclude<MessageBodyResult['status'], 'local' | 'ok'>;
+
+const MISSING_BODY_NOTICES: Record<MissingBodyStatus, string> = {
+  offline: OFFLINE_NOTICE,
+  gone: GONE_NOTICE,
+  too_large: TOO_LARGE_NOTICE,
+};
+
+const noticeOf = (status: MissingBodyStatus | undefined, error: unknown): string => {
   if (status === undefined) {
     return error === null ? LOADING_NOTICE : describeError(error);
   }
-  return status === 'offline' ? OFFLINE_NOTICE : GONE_NOTICE;
+  return MISSING_BODY_NOTICES[status];
 };
 
 function RemoteBody({ message }: { readonly message: Message }) {

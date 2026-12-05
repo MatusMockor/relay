@@ -1,37 +1,67 @@
 import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startStartTlsServer } from '@relay/react-native-node/testing';
 import { z } from 'zod';
 import { appVariantOf } from '../app-variant.ts';
+import { type E2eServers, PASSWORD_GATE_PORT, startE2eServers } from './support/e2e-servers.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
+import { deliverInboxMails } from './support/inbox-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
 
-const FLOWS = ['add-account-starttls', 'add-account-and-sync', 'restart-persists'] as const;
-const STARTTLS_SMTP_PORT = 3587;
+const FLOWS = [
+  'add-account-starttls',
+  'add-account-and-sync',
+  'restart-persists',
+  'inbox-folders',
+  'thread-html',
+  'attachment-open',
+  'fix-password',
+] as const;
+type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
+
+const BEFORE_FLOW: Partial<Record<Flow, (user: GreenMailUser) => Promise<void>>> = {
+  'inbox-folders': deliverInboxMails,
+};
 
 const DeviceSchema = z.string().trim().min(1).optional().catch(undefined);
 const DevServerSchema = z.string().trim().min(1).catch('http://localhost:8081');
+const ScreenshotDirSchema = z.string().trim().min(1).catch(join(tmpdir(), 'relay-e2e-screenshots'));
+
+const outputDir = (flow: Flow): string => {
+  const dir = join(ScreenshotDirSchema.parse(process.env.RELAY_E2E_SCREENSHOTS), flow);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+};
 
 const deviceArgs = (): readonly string[] => {
   const device = DeviceSchema.parse(process.env.RELAY_E2E_DEVICE);
   return device === undefined ? [] : ['--device', device];
 };
 
-const runFlow = (flow: string, user: GreenMailUser): Promise<boolean> => {
+const flowEnv = (user: GreenMailUser, servers: E2eServers): readonly string[] =>
+  Object.entries({
+    EMAIL: user.email,
+    PASSWORD: user.password,
+    DEV_SERVER: DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER),
+    WEB: servers.webUrl,
+    GATE_PORT: String(PASSWORD_GATE_PORT),
+    NEW_PASSWORD: servers.newPassword,
+  }).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
+
+const runFlow = async (flow: Flow, user: GreenMailUser, servers: E2eServers): Promise<boolean> => {
   console.log(`\n[e2e] ${flow}`);
+  await BEFORE_FLOW[flow]?.(user);
   const maestro = spawn(
     'maestro',
     [
       'test',
       ...deviceArgs(),
-      '-e',
-      `EMAIL=${user.email}`,
-      '-e',
-      `PASSWORD=${user.password}`,
-      '-e',
-      `DEV_SERVER=${DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER)}`,
+      '--test-output-dir',
+      outputDir(flow),
+      ...flowEnv(user, servers),
       join(FLOWS_DIR, `${flow}.yaml`),
     ],
     { stdio: 'inherit' },
@@ -46,9 +76,12 @@ const runFlow = (flow: string, user: GreenMailUser): Promise<boolean> => {
   });
 };
 
-const firstFailingFlow = async (user: GreenMailUser): Promise<string | undefined> => {
+const firstFailingFlow = async (
+  user: GreenMailUser,
+  servers: E2eServers,
+): Promise<string | undefined> => {
   for (const flow of FLOWS) {
-    if (!(await runFlow(flow, user))) {
+    if (!(await runFlow(flow, user, servers))) {
       return flow;
     }
   }
@@ -56,10 +89,10 @@ const firstFailingFlow = async (user: GreenMailUser): Promise<string | undefined
 };
 
 const runFlows = async (user: GreenMailUser): Promise<number> => {
-  const server = await startStartTlsServer({ protocol: 'smtp', port: STARTTLS_SMTP_PORT });
+  const servers = await startE2eServers(user);
   try {
     await deliverSeedMails(user);
-    const failed = await firstFailingFlow(user);
+    const failed = await firstFailingFlow(user, servers);
     if (failed !== undefined) {
       console.error(`[e2e] ${failed} failed`);
       return 1;
@@ -67,7 +100,7 @@ const runFlows = async (user: GreenMailUser): Promise<number> => {
     console.log(`[e2e] all ${String(FLOWS.length)} flows passed`);
     return 0;
   } finally {
-    await server.close();
+    await servers.close();
   }
 };
 

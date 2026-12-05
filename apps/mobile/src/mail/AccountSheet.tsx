@@ -1,8 +1,9 @@
 import type { AccountScope } from '@relay/client';
+import { accountLabel, ALL_ACCOUNTS_LABEL } from '@relay/client/mobile';
 import { AccountSquare } from '@relay/ui';
 import { Sheet } from '../shell/Sheet';
 import { useMobileUi } from '../state/mobile-ui-store';
-import { accountLabel, accountLike, ALL_ACCOUNTS_LABEL } from './account-display';
+import { accountLike } from './account-display';
 import { AccountSquares } from './AccountSquares';
 import { SheetChoice } from './SheetChoice';
 import { useAccountScope } from './use-account-scope';

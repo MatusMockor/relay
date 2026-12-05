@@ -8,23 +8,27 @@ import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-c
 import { RootNavigator } from '../navigation/RootNavigator';
 import { palette } from '../theme/palette';
 import { useRelayFonts } from '../theme/use-fonts';
+import { type AppServices, AppServicesProvider } from './app-services';
 
 export interface AppProps {
   readonly client: MailClient;
+  readonly services: AppServices;
   readonly queryClient?: QueryClient;
 }
 
-export function App({ client, queryClient: providedQueryClient }: AppProps) {
+export function App({ client, services, queryClient: providedQueryClient }: AppProps) {
   const [queryClient] = useState(() => providedQueryClient ?? new QueryClient());
   const fontsReady = useRelayFonts();
   return (
     <ClientProvider client={client}>
-      <QueryClientProvider client={queryClient}>
-        <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.screen}>
-          <StatusBar style="light" />
-          {fontsReady ? <RootNavigator /> : <View style={styles.screen} />}
-        </SafeAreaProvider>
-      </QueryClientProvider>
+      <AppServicesProvider services={services}>
+        <QueryClientProvider client={queryClient}>
+          <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.screen}>
+            <StatusBar style="light" />
+            {fontsReady ? <RootNavigator /> : <View style={styles.screen} />}
+          </SafeAreaProvider>
+        </QueryClientProvider>
+      </AppServicesProvider>
     </ClientProvider>
   );
 }

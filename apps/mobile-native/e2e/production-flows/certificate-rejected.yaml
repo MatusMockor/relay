@@ -24,4 +24,4 @@ name: Produkčná aplikácia odmietne testovací certifikát
     element:
       id: add-account-submit
     direction: DOWN
-- assertNotVisible: 'Doručená pošta'
+- assertNotVisible: 'Priečinok: Doručená pošta'

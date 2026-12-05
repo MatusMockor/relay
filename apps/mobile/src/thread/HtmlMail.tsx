@@ -1,8 +1,11 @@
-import { MAIL_FRAME_SANDBOX, useFrameHeight } from '@relay/client/mail-html';
+import {
+  buildMailPage,
+  MAIL_FRAME_SANDBOX,
+  type ReadyMail,
+  useFrameHeight,
+} from '@relay/client/mail-html';
 import { Icon } from '@relay/ui';
 import { useMemo, useRef, useState } from 'react';
-import { buildMailPage } from './mail-page';
-import type { ReadyMail } from './prepare-mail';
 
 export interface HtmlMailProps {
   readonly mail: ReadyMail;

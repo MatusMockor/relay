@@ -10,6 +10,7 @@ export const MessageBodyResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), ...bodyFields }),
   z.object({ status: z.literal('offline') }),
   z.object({ status: z.literal('gone') }),
+  z.object({ status: z.literal('too_large') }),
 ]);
 export type MessageBodyResult = z.infer<typeof MessageBodyResultSchema>;
 

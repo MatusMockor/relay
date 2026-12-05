@@ -1,6 +1,7 @@
 import type { ApiErrorBody } from '@relay/shared/api';
 import type { CoreLogLevel } from '../protocol/from-core';
 import type { MalformedFromCore } from '../protocol/read-from-core';
+import { MALFORMED_REPLY } from './pending-calls';
 import type { PlatformHost } from './platform-host';
 import type { TransportRelayBridge } from './transport-relay-bridge';
 
@@ -15,15 +16,13 @@ const MALFORMED_CALL: ApiErrorBody = {
   message: 'Malformed platform call',
 };
 
-const MALFORMED_REPLY: ApiErrorBody = { code: 'internal', message: 'Malformed core reply' };
-
 export const answerMalformed = (reading: MalformedFromCore, targets: MalformedTargets): void => {
   switch (reading.kind) {
     case 'malformed-call':
       targets.host.refuse(reading.id, MALFORMED_CALL);
       return;
     case 'malformed-result':
-      targets.bridge.settle(reading.id, { ok: false, error: MALFORMED_REPLY });
+      targets.bridge.refuse(reading.id, MALFORMED_REPLY);
       return;
     case 'malformed-stream':
       targets.bridge.dropStream(reading.streamId, MALFORMED_REPLY);

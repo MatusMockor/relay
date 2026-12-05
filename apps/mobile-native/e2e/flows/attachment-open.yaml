@@ -1,0 +1,22 @@
+appId: sk.relay.mobile.e2e
+name: Otvorenie prijatej prílohy
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- tapOn: '(Neprečítané, )?Právne oddelenie, Zmluva v prílohe, .*'
+- extendedWaitUntil:
+    visible: 'Otvoriť zmluva.pdf'
+    timeout: 30000
+- runFlow:
+    file: ../subflows/share-attachment.yaml
+    env:
+      NAME: zmluva.pdf
+      CAPTION: zmluva
+      KIND: PDF Document
+      SHOT: share-sheet-pdf
+- runFlow:
+    file: ../subflows/share-attachment.yaml
+    env:
+      NAME: poznamky
+      CAPTION: poznamky
+      KIND: Text Document
+      SHOT: share-sheet-no-extension

@@ -1,0 +1,40 @@
+From: Útočník <utocnik@hostile.test>
+To: e2e@relay.test
+Subject: =?UTF-8?B?TmViZXpwZcSNbsOhIHNwcsOhdmE=?=
+Message-ID: <hostile@fixtures.relay.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="hostile-boundary"
+
+--hostile-boundary
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Nebezpečná správa v čistom texte.
+--hostile-boundary
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<!doctype html><html><head>
+<meta http-equiv="refresh" content="0;url=http://127.0.0.1:8095/hostile/refresh">
+<script>alert('script')</script>
+<link rel="stylesheet" href="http://127.0.0.1:8095/hostile/style.css">
+<link rel="preconnect" href="http://127.0.0.1:8095/hostile/preconnect">
+<style>.tracker{background:url(http://127.0.0.1:8095/hostile/css-tracker.png)}</style>
+</head><body onload="alert('onload')">
+<h1>Nebezpečná správa</h1>
+<p><a href="http://127.0.0.1:8095/hostile/plain">Obyčajný odkaz</a></p>
+<p><a href="http://127.0.0.1:8095/hostile/blank" target="_blank">Odkaz do nového okna</a></p>
+<p><a href="javascript:alert('javascript')">JavaScript odkaz</a></p>
+<p><span onclick="alert('onclick')">Prvok s onclick</span></p>
+<p><a href="#koniec">Odkaz na kotvu</a></p>
+<img src="http://127.0.0.1:8095/hostile/onerror.png" onerror="alert('onerror')" alt="Obrázok s onerror">
+<form action="http://127.0.0.1:8095/hostile/form" method="post"><input name="q" value="tajné"><button type="submit">Odoslať formulár</button></form>
+<iframe src="http://127.0.0.1:8095/hostile/iframe"></iframe>
+<object data="http://127.0.0.1:8095/hostile/object"></object>
+<embed src="http://127.0.0.1:8095/hostile/embed">
+<svg width="120" height="30"><script>alert('svg')</script><a href="javascript:alert('svg-link')"><text x="0" y="20">SVG odkaz</text></a></svg>
+<math><mi><mglyph><style><img src=x onerror=alert('mathml')></style></mglyph></mi></math>
+<div class="tracker">Pozadie z CSS</div>
+<p id="koniec">Koniec nebezpečnej správy</p>
+</body></html>
+--hostile-boundary--

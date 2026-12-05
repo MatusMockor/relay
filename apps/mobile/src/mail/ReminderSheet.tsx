@@ -1,11 +1,11 @@
 import { describeWhen, remindPresets } from '@relay/client';
+import { subjectWithKeyOf } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { useState } from 'react';
 import { useDependencies } from '../composition/dependencies-context';
 import { Sheet } from '../shell/Sheet';
 import { SheetChoice } from './SheetChoice';
-import { subjectWithKeyOf } from './thread-subject';
 
 export interface ReminderSheetProps {
   readonly thread: ThreadSummary;

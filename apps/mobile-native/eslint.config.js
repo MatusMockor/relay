@@ -16,6 +16,19 @@ export default [
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
+    files: ['e2e/scripts/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        http: 'readonly',
+        json: 'readonly',
+        output: 'writable',
+        WEB: 'readonly',
+        PREFIX: 'readonly',
+      },
+    },
+  },
+  {
     files: ['src/session/core-transports.ts'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

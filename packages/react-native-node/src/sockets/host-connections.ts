@@ -1,3 +1,4 @@
+import { Base64ChunkSchema } from './base64-chunk';
 import { connectRawSocket, type RawSocketListener } from './connect-raw-socket';
 import { HostSocketState } from './host-socket-state';
 import type { RawConnectOptions, RawSocket, RawSocketFactory, RawTlsOptions } from './raw-socket';
@@ -8,8 +9,6 @@ const RESET: NodeSocketError = { code: 'ECONNRESET', message: 'read ECONNRESET' 
 const BAD_REPLY = 'Unexpected data in the STARTTLS reply';
 
 type SocketHandler = (state: HostSocketState, value: unknown) => void;
-
-const copyOf = (bytes: Uint8Array): ArrayBuffer => new Uint8Array(bytes).buffer;
 
 export class HostConnections {
   private readonly sockets = new Map<number, HostSocketState>();
@@ -135,13 +134,14 @@ export class HostConnections {
   }
 
   private onData(id: number, state: HostSocketState, value: unknown): void {
-    if (!(value instanceof Uint8Array)) {
+    const chunk = Base64ChunkSchema.safeParse(value);
+    if (!chunk.success) {
       this.fail(id, state, { code: 'EPROTO', message: 'Unexpected socket data' });
       return;
     }
-    const { forward, invalid } = state.received(value);
-    if (forward.byteLength > 0) {
-      this.post({ type: 'data', id, data: copyOf(forward) });
+    const { forward, invalid } = state.received(chunk.data);
+    if (forward.length > 0) {
+      this.post({ type: 'data', id, data: forward });
     }
     if (invalid) {
       this.fail(id, state, { code: 'EPROTO', message: BAD_REPLY });

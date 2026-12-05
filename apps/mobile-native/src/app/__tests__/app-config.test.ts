@@ -49,6 +49,7 @@ describe('app config', () => {
         { port: 3993, certificatePem: GREENMAIL_CERT_PEM },
         { port: 3465, certificatePem: GREENMAIL_CERT_PEM },
         { port: 3587, certificatePem: STARTTLS_CERT_PEM },
+        { port: 3994, certificatePem: STARTTLS_CERT_PEM },
       ],
     });
   });

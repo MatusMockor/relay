@@ -1,0 +1,69 @@
+From: Relay Novinky <novinky@relay.test>
+To: e2e@relay.test
+Subject: =?UTF-8?B?RGVjZW1icm92w70gbmV3c2xldHRlcg==?=
+Message-ID: <newsletter@fixtures.relay.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="newsletter-boundary"
+
+--newsletter-boundary
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Decembrový newsletter v čistom texte.
+--newsletter-boundary
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<!doctype html><html><head>
+<style>
+@font-face{font-family:"Brand";src:url("http://localhost:8095/newsletter/fonts/brand.woff2") format("woff2")}
+html,body{height:100%}
+body{font-family:"Brand",sans-serif}
+.hero{min-height:40px;background-image:url("http://127.0.0.1:8095/newsletter/background.png")}
+</style></head><body>
+<h1>Decembrový newsletter</h1>
+<div class="hero">Novinky v Relay</div>
+<img src="http://127.0.0.1:8095/newsletter/hero.png" alt="Úvodný obrázok" width="600" height="300" style="max-width:100%;height:auto">
+<p>Ahoj, toto je newsletter so vzdialenými obrázkami a sledovacím pixelom.</p>
+<img src="http://127.0.0.1:8095/newsletter/equal-1.png?delay=300" alt="Prvý rovnaký obrázok" style="max-width:100%">
+<img src="http://127.0.0.1:8095/newsletter/equal-2.png?delay=900" alt="Druhý rovnaký obrázok" style="max-width:100%">
+<p>Odsek 1: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 2: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 3: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 4: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 5: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 6: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 7: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 8: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 9: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 10: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 11: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 12: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 13: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 14: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 15: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 16: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 17: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 18: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 19: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 20: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 21: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 22: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 23: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 24: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 25: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 26: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 27: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 28: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 29: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 30: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 31: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 32: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 33: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 34: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 35: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<p>Odsek 36: Relay ti pomáha mať poštu pod kontrolou aj na cestách, bez sledovania a bez vzdialených písiem.</p>
+<img src="http://127.0.0.1:8095/newsletter/pixel.gif" width="1" height="1" alt="">
+<p>Koniec newslettera</p>
+</body></html>
+--newsletter-boundary--

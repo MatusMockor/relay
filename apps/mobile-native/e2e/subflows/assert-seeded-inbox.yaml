@@ -1,9 +1,9 @@
 appId: sk.relay.mobile.e2e
 ---
-- assertVisible: 'Doručená pošta'
-- assertVisible: 'Neprečítané, Vitaj v Relay, od Tím Relay, .*'
-- assertVisible: 'Neprečítané, Objednávka kníh, od info@xn--bcher-kva\.example, .*'
-- assertVisible: 'Neprečítané, Faktúra za október, od Účtáreň, 10\. 11\.'
+- assertVisible: 'Priečinok: Doručená pošta'
+- assertVisible: 'Neprečítané, Tím Relay, Vitaj v Relay, .*'
+- assertVisible: 'Neprečítané, info@xn--bcher-kva\.example, Objednávka kníh, .*'
+- assertVisible: 'Neprečítané, Účtáreň, Faktúra za október, 10\. 11\.'
 - assertVisible:
     id: thread-row
     index: 2

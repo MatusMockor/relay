@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
+import { MailPaletteSchema } from '../src/protocol/mobile-request';
 import { DocumentNameSchema, PlatformCallSchema } from '../src/protocol/platform-call';
+import { readFromCore } from '../src/protocol/read-from-core';
 import { readToCore } from '../src/protocol/read-to-core';
 import { ToCoreSchema } from '../src/protocol/to-core';
 
@@ -16,8 +18,24 @@ const platformCalls = [
   { type: 'url.open', url: 'https://example.com/' },
 ];
 
+const pageRequest = {
+  kind: 'mail.page',
+  messageId: 'm-1',
+  allowRemote: false,
+  palette: {
+    scheme: 'dark',
+    background: '#0b0d12',
+    text: '#f1f3f8',
+    link: '#8ea2ff',
+    muted: '#9096a6',
+    line: '#252b39',
+  },
+  inlineParts: [{ attachmentId: 'a-1', contentId: 'logo@relay', contentType: 'image/png' }],
+};
+
 const toCoreMessages = [
   { type: 'invoke', id: 1, envelope: { channel: 'local.accounts.list', input: undefined } },
+  { type: 'mobile.invoke', id: 5, request: pageRequest },
   { type: 'stream.start', envelope: { streamId: 's-1', channel: 'local.events', input: null } },
   { type: 'stream.cancel', envelope: { streamId: 's-1' } },
   { type: 'platform.result', id: 2, result: { ok: true, value: { nested: [1, 'a'] } } },
@@ -33,6 +51,23 @@ const fromCoreMessages = [
   { type: 'boot.failed', error: failure },
   { type: 'invoke.result', id: 1, result: { ok: true, data: [] } },
   { type: 'invoke.result', id: 2, result: { ok: false, error: failure } },
+  {
+    type: 'mobile.result',
+    id: 3,
+    result: {
+      ok: true,
+      data: {
+        status: 'ready',
+        page: '<!doctype html>',
+        remote: true,
+        skippedImages: 1,
+        incomplete: true,
+        textBody: null,
+      },
+    },
+  },
+  { type: 'mobile.result', id: 4, result: { ok: true, data: { status: 'gone' } } },
+  { type: 'mobile.result', id: 5, result: { ok: false, error: failure } },
   { type: 'stream.message', message: { streamId: 's-1', kind: 'event', event: { a: 1 } } },
   { type: 'stream.message', message: { streamId: 's-1', kind: 'end' } },
   { type: 'stream.message', message: { streamId: 's-1', kind: 'error', error: failure } },
@@ -87,5 +122,65 @@ describe('core protocol', () => {
         },
       },
     });
+  });
+
+  it('answers a malformed mobile request with validation_failed on its id', () => {
+    const tooManyParts = Array.from({ length: 51 }, () => pageRequest.inlineParts[0]);
+
+    expect(
+      readToCore({
+        type: 'mobile.invoke',
+        id: 6,
+        request: { ...pageRequest, inlineParts: tooManyParts },
+      }),
+    ).toEqual({
+      kind: 'reply',
+      reply: {
+        type: 'mobile.result',
+        id: 6,
+        result: {
+          ok: false,
+          error: { code: 'validation_failed', message: 'Malformed core request' },
+        },
+      },
+    });
+  });
+
+  it('reads a malformed mobile result with a valid id for the app to settle', () => {
+    expect(
+      readFromCore({
+        type: 'mobile.result',
+        id: 7,
+        result: { ok: true, data: { status: 'ready' } },
+      }),
+    ).toEqual({ kind: 'malformed-result', id: 7 });
+  });
+
+  it.each([
+    'red;}body{background:url(https://x.example/p.gif)',
+    'url(https://x.example/p.gif)',
+    'rgb(1, 2, 3);color:red',
+    'var(--accent)',
+    '#12345',
+    'expression(alert(1))',
+  ])('rejects the palette color %s', (color) => {
+    const palette = { ...pageRequest.palette, text: color };
+
+    expect(MailPaletteSchema.safeParse(palette).success).toBe(false);
+  });
+
+  it.each([
+    '#abc',
+    '#0008',
+    '#0b0d12',
+    '#0b0d12cc',
+    'rgb(1, 2, 3)',
+    'rgba(1, 2, 3, 0.5)',
+    'hsl(220 30% 10%)',
+    'transparent',
+  ])('accepts the palette color %s', (color) => {
+    const palette = { ...pageRequest.palette, text: color };
+
+    expect(MailPaletteSchema.safeParse(palette).success).toBe(true);
   });
 });

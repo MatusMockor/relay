@@ -1,3 +1,4 @@
+import { installMailDom } from '@relay/client/mail-dom';
 import { scheduleOnRN } from 'react-native-worklets';
 import { bootCore } from './boot-core';
 import { openWorkerDatabase } from './open-worker-database';
@@ -16,6 +17,7 @@ export function workerMain(toApp: (message: unknown) => void): void {
       scheduleOnRN(toApp, message);
     },
     () => {
+      installMailDom();
       bootCore(createWorkerCoreChannel(toApp), openWorkerDatabase, 'worker');
     },
   );

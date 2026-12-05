@@ -29,11 +29,17 @@ The app is a development build, so a cleared app opens the dev-client launcher. 
 
 Both app variants register the `exp+relay` scheme. Keep only one of them installed on the simulator while the flows run, otherwise the link can open the wrong app (`xcrun simctl uninstall booted sk.relay.mobile`).
 
-`pnpm e2e` refuses to run without `RELAY_APP_VARIANT=e2e`. It creates a fresh GreenMail user through the REST API on port 8086, delivers 3 mails over SMTP 3025, starts the STARTTLS test SMTP server on port 3587 and runs these flows in order, then stops the server and deletes the user:
+`pnpm e2e` refuses to run without `RELAY_APP_VARIANT=e2e`. It creates a fresh GreenMail user through the REST API on port 8086, delivers 3 mails over SMTP 3025 and starts three local servers: the STARTTLS test SMTP server on port 3587, an IMAP password gate on port 3994 (TLS with the STARTTLS test certificate, pinned in the e2e variant) and a loopback web server on port 8095 (`127.0.0.1` and `::1`). Then it runs these flows in order, stops the servers and deletes the user:
 
 1. `flows/add-account-starttls.yaml`: IMAPS 3993 with TLS and SMTP 3587 with STARTTLS, the inbox appears, then the app state is cleared.
 2. `flows/add-account-and-sync.yaml`: IMAPS 3993 and SMTPS 3465 with TLS, waits for `Vitaj v Relay` and checks the 3 seeded rows, the IDN sender and the dated mail.
 3. `flows/restart-persists.yaml`: stops and relaunches the app without clearing state and expects the same rows without a new login.
+4. `flows/inbox-folders.yaml`: before it the runner delivers 205 older bulk mails, appends a mail to a `Sent` folder over IMAP and delivers the fixtures from `e2e/fixtures`. The flow pulls to refresh, switches to `Odoslané` and back, and scrolls to the oldest row, which is only on the second list page (a page has 200 threads).
+5. `flows/thread-html.yaml`: opens the hostile mail (no alert, nothing requested), taps its plain link and its `target="_blank"` link (each opens Safari and the web server sees exactly one request), taps its `javascript:` link, its `onclick` element and its `#anchor` link (the thread stays, nothing is requested), opens the newsletter (nothing requested until `Zobraziť obrázky`, then the images and the tracking pixel load and the remote font still does not) and scrolls to its end, and opens the `cid:` mail.
+6. `flows/attachment-open.yaml`: opens the PDF and the attachment without an extension in the share sheet.
+7. `flows/fix-password.yaml`: adds the account through the password gate, makes the gate expect a new password and drop its connections (GreenMail accepts any password, so it cannot reject the old one itself), waits for `Účet ... sa nevie prihlásiť.`, tries a wrong password and then the new one, and expects the banner to disappear.
+
+Links and remote resources in the fixtures point at `127.0.0.1:8095` (trackers, images, links) and `localhost:8095` (the remote font), and the flows read the request counts from the web server with `runScript` (`e2e/scripts`). Each flow writes its Maestro output, including its screenshots under `takeScreenshot/`, to a folder named after the flow in `RELAY_E2E_SCREENSHOTS` (default: `relay-e2e-screenshots` in the system temp folder).
 
 With more than one booted simulator, pass the target with `RELAY_E2E_DEVICE=<udid>`.
 

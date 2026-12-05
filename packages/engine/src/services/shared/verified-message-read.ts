@@ -1,5 +1,5 @@
 import type { Message } from '@relay/shared/domain';
-import type { RawMessage } from '../../model/remote-mail';
+import type { RawMessage, RawMessageReadOptions } from '../../model/remote-mail';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
 import type { LocatedPlacement } from './placement-locations';
@@ -11,23 +11,24 @@ export interface RemoteCopyLocation {
   readonly uidValidity: number;
 }
 
-const readAt = async (
+const readAt = async <Result>(
   provider: MailProvider,
   location: RemoteCopyLocation,
-): Promise<RawMessage | null> => {
+  read: () => Promise<Result | null>,
+): Promise<Result | null> => {
   const status = await provider.status(location.path);
   if (status.uidValidity !== location.uidValidity) {
     return null;
   }
-  return provider.fetchMessage(location.path, location.uid);
+  return read();
 };
 
-export const readVerifiedMessage = async (
+export const readReachable = async <Result>(
   provider: MailProvider,
-  location: RemoteCopyLocation,
-): Promise<RawMessage | null> => {
+  read: () => Promise<Result | null>,
+): Promise<Result | null> => {
   try {
-    return await readAt(provider, location);
+    return await read();
   } catch (error) {
     if (await reachable(provider)) {
       return null;
@@ -35,6 +36,21 @@ export const readVerifiedMessage = async (
     throw error;
   }
 };
+
+export const readVerified = <Result>(
+  provider: MailProvider,
+  location: RemoteCopyLocation,
+  read: () => Promise<Result | null>,
+): Promise<Result | null> => readReachable(provider, () => readAt(provider, location, read));
+
+export const readVerifiedMessage = (
+  provider: MailProvider,
+  location: RemoteCopyLocation,
+  options?: RawMessageReadOptions,
+): Promise<RawMessage | null> =>
+  readVerified(provider, location, () =>
+    provider.fetchMessage(location.path, location.uid, options),
+  );
 
 export const copyLocationOf = async (
   syncStates: SyncStateRepository,

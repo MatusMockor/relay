@@ -1,9 +1,9 @@
 import { describeWhen, listTimeLabel, remindPresets } from '@relay/client';
+import { MAIL_VIEWS } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAIL_VIEWS } from '../src/mail/mail-views';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient, failingOn } from './support/action-client';
 import { hold } from './support/list-clients';

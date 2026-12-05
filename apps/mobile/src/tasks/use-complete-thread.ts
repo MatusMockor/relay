@@ -7,6 +7,7 @@ import {
   revertChange,
   type ThreadChange,
 } from '@relay/client';
+import { subjectWithKeyOf } from '@relay/client/mobile';
 import { findKnownThread, useThreadAction } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,7 +15,6 @@ import { useDependencies } from '../composition/dependencies-context';
 import { runningActionOf } from '../mail/actions/action-runs';
 import { refreshMail } from '../mail/actions/refresh-mail';
 import { useMailActions } from '../mail/actions/use-mail-actions';
-import { subjectWithKeyOf } from '../mail/thread-subject';
 import { isCompletionBusy, setCompletionPhase } from '../state/completion-store';
 import { closeToastOf, showToast } from '../state/toast-store';
 

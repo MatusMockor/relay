@@ -44,6 +44,26 @@ export interface RawMessage extends RemoteMessageMeta {
   readonly source: Uint8Array;
 }
 
+export interface RawMessageReadOptions {
+  readonly maxSourceBytes?: number;
+}
+
+export interface RemoteBodyTextOptions {
+  readonly uidValidity: number;
+  readonly maxBytes: number;
+}
+
+export type RemoteBodyText =
+  | { readonly kind: 'source'; readonly source: Uint8Array; readonly bytes: number }
+  | {
+      readonly kind: 'parts';
+      readonly source: Uint8Array;
+      readonly complete: boolean;
+      readonly bytes: number;
+    }
+  | { readonly kind: 'too_large'; readonly messageIdHeader: string | null; readonly bytes: number }
+  | { readonly kind: 'incomplete'; readonly bytes: number };
+
 export interface RemoteAttachmentMeta {
   readonly filename: string | null;
   readonly contentType: string;

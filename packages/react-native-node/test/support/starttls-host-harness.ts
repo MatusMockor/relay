@@ -14,7 +14,9 @@ const bytes = (text: string): ArrayBuffer => new TextEncoder().encode(text).buff
 
 export const textOf = (messages: readonly SocketToWorker[]): string =>
   messages
-    .map((message) => (message.type === 'data' ? new TextDecoder().decode(message.data) : ''))
+    .map((message) =>
+      message.type === 'data' ? Buffer.from(message.data, 'base64').toString('utf8') : '',
+    )
     .join('');
 
 export const after = (methods: string[], marker: string): string[] =>

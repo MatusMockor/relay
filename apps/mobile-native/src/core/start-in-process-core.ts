@@ -1,3 +1,4 @@
+import { installMailDom } from '@relay/client/mail-dom';
 import type { CoreConnection } from '@relay/mobile-core';
 import { installWorkerGlobals } from '@relay/react-native-node';
 import { installMainRuntimeGlue } from '../../modules/relay-worker-glue';
@@ -12,5 +13,6 @@ export const startInProcessCore = (platform: MobilePlatform): CoreConnection => 
     getRandomValues: nativeRandomOf(globalThis),
     log: nativeLogOf(globalThis),
   });
+  installMailDom();
   return runInProcessCore(platform, openInProcessDatabase);
 };

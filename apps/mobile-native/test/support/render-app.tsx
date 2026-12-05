@@ -5,6 +5,10 @@ import { cleanup, render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { App } from '../../src/app/App';
+import { type AppServices, AppServicesProvider } from '../../src/app/app-services';
+import { demoMailPages } from './demo-mail-pages';
+import { RecordingAttachmentOpener } from './recording-attachment-opener';
+import { RecordingUrlOpener } from './recording-url-opener';
 
 const queryClients: QueryClient[] = [];
 
@@ -14,22 +18,34 @@ const testQueryClient = (): QueryClient => {
   return queryClient;
 };
 
-export const renderApp = async (client: MailClient): Promise<QueryClient> => {
+export const testServices = (client: MailClient): AppServices => ({
+  pages: demoMailPages(client),
+  urls: new RecordingUrlOpener(),
+  attachments: new RecordingAttachmentOpener(),
+});
+
+export const renderApp = async (
+  client: MailClient,
+  services: AppServices = testServices(client),
+): Promise<QueryClient> => {
   const queryClient = testQueryClient();
-  await render(<App client={client} queryClient={queryClient} />);
+  await render(<App client={client} services={services} queryClient={queryClient} />);
   return queryClient;
 };
 
 export const renderWithClient = async (
   client: MailClient,
   element: ReactElement,
+  services: AppServices = testServices(client),
 ): Promise<QueryClient> => {
   const queryClient = testQueryClient();
   await render(
     <ClientProvider client={client}>
-      <QueryClientProvider client={queryClient}>
-        <SafeAreaProvider>{element}</SafeAreaProvider>
-      </QueryClientProvider>
+      <AppServicesProvider services={services}>
+        <QueryClientProvider client={queryClient}>
+          <SafeAreaProvider>{element}</SafeAreaProvider>
+        </QueryClientProvider>
+      </AppServicesProvider>
     </ClientProvider>,
   );
   return queryClient;
@@ -38,6 +54,12 @@ export const renderWithClient = async (
 export const releaseRenderedApps = async (): Promise<void> => {
   await cleanup();
   queryClients.splice(0).forEach((queryClient) => {
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .forEach((mutation) => {
+        mutation.destroy();
+      });
     queryClient.clear();
   });
 };

@@ -1,8 +1,12 @@
 import { createTestLogger, ManualTime } from '@relay/local-runtime/testing';
 import { IpcInvokeRouter, IpcStreamRouter } from '@relay/local-runtime/ipc';
+import { MAIL_PAPER } from '@relay/client/mail-html';
+import { MessageIdSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { CoreRequests } from '../src/core/core-requests';
+import type { MailPageResult } from '../src/mail/mail-page-result';
 import type { FromCore } from '../src/protocol/from-core';
+import type { MailPageRequest } from '../src/protocol/mobile-request';
 
 interface Gate {
   readonly promise: Promise<[]>;
@@ -21,15 +25,25 @@ const gate = (): Gate => {
 
 const LIST = { channel: 'local.accounts.list', input: undefined };
 
+const PAGE_REQUEST: MailPageRequest = {
+  kind: 'mail.page',
+  messageId: MessageIdSchema.parse('m-1'),
+  allowRemote: false,
+  palette: MAIL_PAPER,
+  inlineParts: [],
+};
+
 const requestsOver = (
   accounts: () => Promise<[]>,
   post: (message: FromCore) => boolean = () => true,
+  pages: () => Promise<MailPageResult> = () => Promise.resolve({ status: 'gone' }),
 ) => {
   const time = new ManualTime();
   const { logger, sink } = createTestLogger();
   const served = Promise.resolve({
     invokes: new IpcInvokeRouter({ 'local.accounts.list': accounts }),
     streams: new IpcStreamRouter({}),
+    mobile: pages,
   });
   const requests = new CoreRequests(served, { post, logger, timers: time });
   return { requests, time, sink };
@@ -95,6 +109,34 @@ describe('CoreRequests', () => {
           error: { code: 'internal', message: 'Odpoveď jadra aplikácie sa nepodarilo doručiť.' },
         },
       },
+    ]);
+  });
+
+  it('waits for an accepted mobile request and answers it as a mobile result', async () => {
+    const page = gate();
+    const posted: FromCore[] = [];
+    const { requests } = requestsOver(
+      () => Promise.resolve([]),
+      (message) => posted.push(message) > 0,
+      async () => {
+        await page.promise;
+        return { status: 'offline' };
+      },
+    );
+    requests.request(7, PAGE_REQUEST);
+
+    const stopping = requests.stop();
+    requests.request(8, PAGE_REQUEST);
+    page.open();
+    await stopping;
+
+    expect(posted).toEqual([
+      {
+        type: 'mobile.result',
+        id: 8,
+        result: { ok: false, error: { code: 'internal', message: 'Jadro aplikácie sa vypína.' } },
+      },
+      { type: 'mobile.result', id: 7, result: { ok: true, data: { status: 'offline' } } },
     ]);
   });
 });

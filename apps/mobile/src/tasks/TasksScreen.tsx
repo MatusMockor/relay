@@ -1,7 +1,7 @@
+import { scopeParams } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import { useCallback } from 'react';
 import { AccountControl } from '../mail/AccountControl';
-import { scopeParams } from '../mail/mail-list-params';
 import { type ArrangeThreads, type RenderItems, ThreadRows } from '../mail/ThreadRows';
 import { useAccountScope, useValidScope } from '../mail/use-account-scope';
 import { useTapPause } from '../shell/use-tap-guard';

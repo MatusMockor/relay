@@ -1,0 +1,92 @@
+appId: sk.relay.mobile.e2e
+name: Bezpečná HTML správa, odkazy a obrázky
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- tapOn: '(Neprečítané, )?Útočník, Nebezpečná správa, .*'
+- extendedWaitUntil:
+    visible: 'Obyčajný odkaz'
+    timeout: 30000
+- assertNotVisible: '(script|onload|onerror|onclick|javascript|svg|svg-link|mathml)'
+- runFlow:
+    file: ../subflows/assert-requests.yaml
+    env:
+      PREFIX: /hostile/
+      COUNT: '0'
+- takeScreenshot: thread-hostile
+- runFlow:
+    file: ../subflows/open-link-in-safari.yaml
+    env:
+      LINK: 'Obyčajný odkaz'
+      PREFIX: /hostile/plain
+      SHOT: safari-plain-link
+- runFlow:
+    file: ../subflows/open-link-in-safari.yaml
+    env:
+      LINK: 'Odkaz do nového okna'
+      PREFIX: /hostile/blank
+      SHOT: safari-blank-link
+- tapOn: 'JavaScript odkaz'
+- tapOn: 'Prvok s onclick'
+- tapOn: 'Odkaz na kotvu'
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: 'Obyčajný odkaz'
+- assertNotVisible: 'Relay E2E stránka'
+- assertNotVisible: '(script|onload|onerror|onclick|javascript|svg|svg-link|mathml)'
+- runFlow:
+    file: ../subflows/assert-requests.yaml
+    env:
+      PREFIX: /hostile/
+      COUNT: '2'
+- tapOn: 'Späť'
+- tapOn: '(Neprečítané, )?Relay Novinky, Decembrový newsletter, .*'
+- extendedWaitUntil:
+    visible: 'Zobraziť obrázky'
+    timeout: 30000
+- runFlow:
+    file: ../subflows/assert-requests.yaml
+    env:
+      PREFIX: /newsletter/
+      COUNT: '0'
+- takeScreenshot: newsletter-blocked
+- tapOn: 'Zobraziť obrázky'
+- extendedWaitUntil:
+    notVisible: 'Zobraziť obrázky'
+    timeout: 15000
+- retry:
+    maxRetries: 5
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - runFlow:
+          file: ../subflows/assert-requests.yaml
+          env:
+            PREFIX: /newsletter/equal-2.png
+            COUNT: '1'
+- runFlow:
+    file: ../subflows/assert-requests.yaml
+    env:
+      PREFIX: /newsletter/pixel.gif
+      COUNT: '1'
+- runFlow:
+    file: ../subflows/assert-requests.yaml
+    env:
+      PREFIX: /newsletter/fonts/
+      COUNT: '0'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: newsletter-images
+- scrollUntilVisible:
+    element: 'Koniec newslettera'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: newsletter-end
+- tapOn: 'Späť'
+- tapOn: '(Neprečítané, )?Dizajn Relay, Inline obrázky, .*'
+- extendedWaitUntil:
+    visible: 'Koniec inline obrázkov'
+    timeout: 30000
+- assertNotVisible: 'Zobraziť obrázky'
+- assertVisible: 'Logo Relay'
+- assertVisible: 'Graf'
+- takeScreenshot: cid-images

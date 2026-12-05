@@ -1,8 +1,10 @@
 import type { ApiErrorBody } from '@relay/shared/api';
-import type { RelayBridge } from '@relay/shared/ipc';
+import type { IpcResult, RelayBridge } from '@relay/shared/ipc';
 import type { Channel } from '../channel/channel';
 import { safePost } from '../channel/safe-post';
+import type { MailPageResult } from '../mail/mail-page-result';
 import type { CoreLogLevel, FromCore } from '../protocol/from-core';
+import type { MobileRequest } from '../protocol/mobile-request';
 import { readFromCore } from '../protocol/read-from-core';
 import type { CorePowerEvent, ToCore } from '../protocol/to-core';
 import { answerMalformed } from './answer-malformed';
@@ -29,6 +31,7 @@ export interface CoreConnectionInput {
 export interface CoreConnection {
   readonly bridge: RelayBridge;
   readonly ready: Promise<void>;
+  request(request: MobileRequest): Promise<IpcResult<MailPageResult>>;
   postPower(event: CorePowerEvent): void;
   postSocket(message: unknown): void;
   shutdown(): Promise<void>;
@@ -74,7 +77,10 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
         stop(message.error);
         return;
       case 'invoke.result':
-        bridge.settle(message.id, message.result);
+        bridge.settle(message.id, 'invoke', message.result);
+        return;
+      case 'mobile.result':
+        bridge.settle(message.id, 'mobile', message.result);
         return;
       case 'stream.message':
         bridge.deliver(message.message);
@@ -136,6 +142,7 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
   return {
     bridge,
     ready: boot.promise,
+    request: (request) => bridge.request(request),
     postPower: (event) => {
       send({ type: 'power', event });
     },

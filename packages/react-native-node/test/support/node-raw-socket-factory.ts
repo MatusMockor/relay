@@ -16,6 +16,9 @@ const connectNet = net.connect;
 
 const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close', 'drain'];
 
+const nativeShaped = (event: RawSocketEvent, value: unknown): unknown =>
+  event === 'data' && Buffer.isBuffer(value) ? value.toString('base64') : value;
+
 const verification = (host: string, options: RawTlsOptions): tls.ConnectionOptions => {
   const servername = net.isIP(options.servername) === 0 ? options.servername : undefined;
   const pin = options.pinnedCertificatePem;
@@ -88,7 +91,7 @@ class NodeRawSocket implements RawSocket {
     EVENTS.forEach((event) => {
       const forward = (value?: unknown): void => {
         this.afterData(event, socket);
-        this.events.emit(event, value);
+        this.events.emit(event, nativeShaped(event, value));
       };
       this.forwarders.set(event, forward);
       socket.on(event, forward);

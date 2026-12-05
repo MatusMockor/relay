@@ -3,6 +3,7 @@ export interface BodyOptions {
   readonly cacheEntries: number;
   readonly cacheTtlMs: number;
   readonly sessionIdleMs: number;
+  readonly remoteReadMaxBytes: number | null;
 }
 
 export const DEFAULT_BODY_OPTIONS: BodyOptions = {
@@ -10,4 +11,5 @@ export const DEFAULT_BODY_OPTIONS: BodyOptions = {
   cacheEntries: 100,
   cacheTtlMs: 10 * 60_000,
   sessionIdleMs: 60_000,
+  remoteReadMaxBytes: null,
 };

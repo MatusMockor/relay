@@ -1,0 +1,19 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: ${LINK}
+- extendedWaitUntil:
+    visible: 'Relay E2E stránka'
+    timeout: 20000
+- assertVisible: '.*127\.0\.0\.1.*'
+- takeScreenshot: ${SHOT}
+- runFlow:
+    file: assert-requests.yaml
+    env:
+      PREFIX: ${PREFIX}
+      COUNT: '1'
+- launchApp:
+    appId: sk.relay.mobile.e2e
+    stopApp: false
+- extendedWaitUntil:
+    visible: ${LINK}
+    timeout: 15000

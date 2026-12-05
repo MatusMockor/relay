@@ -5,6 +5,7 @@ export type * from './model';
 export type * from './ports';
 export * from './services';
 export * from './tokens';
+export * from './model/attachment-read-limit';
 export * from './placements/place-decision';
 export * from './placements/placement-write';
 export * from './placements/merge';

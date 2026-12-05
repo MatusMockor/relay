@@ -23,6 +23,7 @@ export interface MessageBodyServiceDeps {
 
 const OFFLINE: MessageBodyResult = { status: 'offline' };
 const GONE: MessageBodyResult = { status: 'gone' };
+const TOO_LARGE: MessageBodyResult = { status: 'too_large' };
 
 const fetched = (body: RemoteBody): MessageBodyResult => ({
   status: 'ok',
@@ -65,11 +66,20 @@ export class MessageBodyService {
       if (outcome.kind === 'offline') {
         return OFFLINE;
       }
+      if (outcome.kind === 'too_large') {
+        return TOO_LARGE;
+      }
       if (outcome.kind === 'body') {
-        this.deps.cache.set(message.id, outcome.body);
+        this.remember(message, outcome.body, outcome.cacheable);
         return fetched(outcome.body);
       }
     }
     return GONE;
+  }
+
+  private remember(message: Message, body: RemoteBody, cacheable: boolean): void {
+    if (cacheable) {
+      this.deps.cache.set(message.id, body);
+    }
   }
 }

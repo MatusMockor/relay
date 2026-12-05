@@ -6,6 +6,7 @@ import { MessageBodyService } from './message-body-service';
 import { MessageCopyFinder } from './message-copies';
 import { RemoteBodyCache } from './remote-body-cache';
 import { RemoteBodyFetcher } from './remote-body-fetcher';
+import { remoteBodyReadOf } from './remote-body-reads';
 
 export const bodyOptionsOf = (deps: EngineDeps): BodyOptions => ({
   ...DEFAULT_BODY_OPTIONS,
@@ -27,6 +28,7 @@ export const createMessageBodyService = (
       locations: new PlacementLocations(repositories.mailboxes),
       syncStates: repositories.syncStates,
       parser: deps.messageParser,
+      read: remoteBodyReadOf(options.remoteReadMaxBytes),
       logger: deps.logger.child({ component: 'remote-bodies' }),
     }),
     cache: new RemoteBodyCache(deps.clock, {

@@ -1,11 +1,12 @@
 import { MAIN_TAB_LABEL, splitsInScope } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
+import type { MailView } from '@relay/client/mobile';
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { AppProviders } from '../src/composition/AppProviders';
 import { useAccountScope } from '../src/mail/use-account-scope';
-import { type MailView, useMobileUi } from '../src/state/mobile-ui-store';
+import { useMobileUi } from '../src/state/mobile-ui-store';
 import { failingUntil, listClient, pagedBy } from './support/list-clients';
 import {
   expectRows,
