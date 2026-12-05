@@ -85,18 +85,28 @@ const waitForMessage = (client: MailClient, subject: string): Promise<Message> =
     { timeout: 20_000, interval: 200 },
   );
 
-export const startMailPageFixture = async (): Promise<MailPageFixture> => {
-  const mailbox = await createGreenMailAccount();
-  const opened: SqliteLocalStore[] = [];
-  const counting = countingCores();
-  const harness = startCoreHostHarness({
-    createCore: (input) => counting.create(input),
-    openDatabase: (onQueueStall) => {
-      const database = openMemoryDatabase(onQueueStall);
-      opened.push(createSqliteLocalStore(database));
-      return database;
-    },
-  });
+const cleanedUpOnFailure = async <Result>(
+  work: () => Promise<Result>,
+  cleanup: () => Promise<void>,
+): Promise<Result> => {
+  let ready = false;
+  try {
+    const result = await work();
+    ready = true;
+    return result;
+  } finally {
+    if (!ready) {
+      await cleanup().catch(() => undefined);
+    }
+  }
+};
+
+const connectFixture = async (
+  mailbox: GreenMailAccount,
+  harness: CoreHostHarness,
+  opened: readonly SqliteLocalStore[],
+  counting: ReturnType<typeof countingCores>,
+): Promise<MailPageFixture> => {
   const client = createLocalMailClient(harness.connection.bridge);
   await harness.connection.ready;
   const account = await client.createAccount(secureAccountBody(mailbox));
@@ -134,4 +144,29 @@ export const startMailPageFixture = async (): Promise<MailPageFixture> => {
       await mailbox.remove();
     },
   };
+};
+
+const startHarness = async (mailbox: GreenMailAccount): Promise<MailPageFixture> => {
+  const opened: SqliteLocalStore[] = [];
+  const counting = countingCores();
+  const harness = startCoreHostHarness({
+    createCore: (input) => counting.create(input),
+    openDatabase: (onQueueStall) => {
+      const database = openMemoryDatabase(onQueueStall);
+      opened.push(createSqliteLocalStore(database));
+      return database;
+    },
+  });
+  return cleanedUpOnFailure(
+    () => connectFixture(mailbox, harness, opened, counting),
+    () => harness.close(),
+  );
+};
+
+export const startMailPageFixture = async (): Promise<MailPageFixture> => {
+  const mailbox = await createGreenMailAccount();
+  return cleanedUpOnFailure(
+    () => startHarness(mailbox),
+    () => mailbox.remove(),
+  );
 };

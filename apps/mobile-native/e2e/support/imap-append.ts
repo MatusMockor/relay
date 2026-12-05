@@ -58,9 +58,10 @@ const command = async (session: ImapSession, tag: string, line: string): Promise
 };
 
 const expectOk = (reply: string): void => {
-  if (!/^\S+ OK/.test(reply)) {
-    console.warn(`[e2e] IMAP refused: ${reply}`);
+  if (/^\S+ OK/.test(reply)) {
+    return;
   }
+  throw new Error(`IMAP refused: ${reply}`);
 };
 
 export const appendToFolder = async (

@@ -14,11 +14,14 @@ export const expungeInbox = async (mailbox: GreenMailAccount): Promise<void> => 
     allowPlaintext: true,
   }).create();
   await client.connect();
-  const lock = await client.getMailboxLock('INBOX');
   try {
-    expect(await client.messageDelete('1:*')).toBe(true);
+    const lock = await client.getMailboxLock('INBOX');
+    try {
+      expect(await client.messageDelete('1:*')).toBe(true);
+    } finally {
+      lock.release();
+    }
   } finally {
-    lock.release();
+    await client.logout();
   }
-  await client.logout();
 };

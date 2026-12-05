@@ -1,6 +1,6 @@
 import { installMailDom } from '@relay/client/mail-dom';
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 import { type MailPageFixture, startMailPageFixture } from './mail-page-fixture';
 
 export interface MailPageSuite {
@@ -24,9 +24,15 @@ export const mailPageSuite = (): MailPageSuite => {
   });
 
   afterEach(async () => {
+    const failures: unknown[] = [];
     for (const cleanup of cleanups.splice(0).reverse()) {
-      await cleanup();
+      await Promise.resolve()
+        .then(cleanup)
+        .catch((failure: unknown) => {
+          failures.push(failure);
+        });
     }
+    expect(failures).toEqual([]);
   });
 
   return {
