@@ -101,12 +101,7 @@ export class BodyHydrator {
       this.deps.skips.active(clock.now()),
     );
     progress.more = candidates.length >= options.hydrateMessages;
-    const plan = planHydration(candidates, targets, {
-      batchSize: options.hydrateFetchBatch,
-      batchBytes: options.hydrateBatchBytes,
-      messageBytes: options.hydrateMaxMessageBytes,
-      estimate: (candidate) => this.deps.source.estimate(candidate),
-    });
+    const plan = planHydration(candidates, targets, this.deps.source.limits(options));
     plan.oversized.forEach((candidate) => {
       this.deps.skips.add(candidate.messageId, clock.now());
     });

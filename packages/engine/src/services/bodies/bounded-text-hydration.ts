@@ -2,6 +2,7 @@ import type { RemoteBodyText } from '../../model/remote-mail';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { HydratedBody, HydrationCandidate } from '../../ports/message-body-store';
 import type { HistoryTarget } from '../sync/history/history-mailboxes';
+import type { HydrationLimits } from './hydration-batches';
 import type { HydrationParse } from './hydration-parse';
 import type { HydrationRead, HydrationSource } from './hydration-source';
 
@@ -11,8 +12,13 @@ export class BoundedTextHydration implements HydrationSource {
     private readonly maxBytes: number,
   ) {}
 
-  estimate(): number {
-    return 0;
+  limits(): HydrationLimits {
+    return {
+      batchSize: 1,
+      batchBytes: Number.POSITIVE_INFINITY,
+      messageBytes: Number.POSITIVE_INFINITY,
+      estimate: () => this.maxBytes,
+    };
   }
 
   async *read(

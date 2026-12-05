@@ -2,8 +2,10 @@ import type { RawMessage } from '../../model/remote-mail';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { HydratedBody, HydrationCandidate } from '../../ports/message-body-store';
 import type { HistoryTarget } from '../sync/history/history-mailboxes';
+import type { HydrationLimits } from './hydration-batches';
 import type { HydrationParse } from './hydration-parse';
 import { attachmentBytes, type HydrationRead, type HydrationSource } from './hydration-source';
+import type { OfflineBodyOptions } from './offline-body-options';
 
 export class FullSourceHydration implements HydrationSource {
   constructor(
@@ -11,8 +13,13 @@ export class FullSourceHydration implements HydrationSource {
     private readonly maxMessageBytes: number,
   ) {}
 
-  estimate(candidate: HydrationCandidate): number {
-    return attachmentBytes(candidate);
+  limits(options: OfflineBodyOptions): HydrationLimits {
+    return {
+      batchSize: options.hydrateFetchBatch,
+      batchBytes: options.hydrateBatchBytes,
+      messageBytes: options.hydrateMaxMessageBytes,
+      estimate: attachmentBytes,
+    };
   }
 
   async *read(

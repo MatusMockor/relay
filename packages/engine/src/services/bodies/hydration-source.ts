@@ -1,6 +1,8 @@
 import type { MailProvider } from '../../ports/mail-provider';
 import type { HydratedBody, HydrationCandidate } from '../../ports/message-body-store';
 import type { HistoryTarget } from '../sync/history/history-mailboxes';
+import type { HydrationLimits } from './hydration-batches';
+import type { OfflineBodyOptions } from './offline-body-options';
 
 export interface HydrationRead {
   readonly candidate: HydrationCandidate;
@@ -9,7 +11,7 @@ export interface HydrationRead {
 }
 
 export interface HydrationSource {
-  estimate(candidate: HydrationCandidate): number;
+  limits(options: OfflineBodyOptions): HydrationLimits;
   read(
     provider: MailProvider,
     target: HistoryTarget,
