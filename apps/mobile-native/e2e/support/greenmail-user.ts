@@ -61,7 +61,7 @@ export const createGreenMailUser = async (): Promise<GreenMailUserResult> => {
 export const rotateGreenMailUser = async (
   user: GreenMailUser,
   nextPassword: string,
-): Promise<void> => {
+): Promise<GreenMailUser> => {
   if (!(await deleteUser(user.email))) {
     throw new Error(`GreenMail did not delete the e2e user ${user.email}`);
   }
@@ -69,4 +69,5 @@ export const rotateGreenMailUser = async (
   if (failure !== null) {
     throw new Error(failure);
   }
+  return { ...user, password: nextPassword };
 };

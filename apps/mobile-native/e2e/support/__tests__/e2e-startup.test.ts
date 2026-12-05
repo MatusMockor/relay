@@ -1,7 +1,10 @@
 import { request } from 'node:http';
 import net from 'node:net';
+import { z } from 'zod';
+import { callGreenMail } from '../../../test/support/greenmail-api';
 import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
 import { startE2eServers } from '../e2e-servers';
+import { AFTER_ROTATION_SUBJECT } from '../fix-password-mails';
 import { appendToFolder } from '../imap-append';
 import { startLoopbackWeb } from '../loopback-web';
 
@@ -54,6 +57,18 @@ const postStatus = (url: string): Promise<number> =>
     call.end();
   });
 
+const InboxSchema = z.array(z.object({ subject: z.string() }));
+
+const inboxSubjects = async (email: string): Promise<string[]> => {
+  const reply = await callGreenMail(
+    'GET',
+    `/api/user/${encodeURIComponent(email)}/messages/INBOX/`,
+  );
+  expect(reply.status).toBe(200);
+  const messages = InboxSchema.parse(JSON.parse(reply.body));
+  return messages.map((message) => message.subject);
+};
+
 const USER = { email: 'e2e@relay.test', password: 'heslo', remove: () => Promise.resolve() };
 const RAW = 'From: a@relay.test\r\nTo: b@relay.test\r\nSubject: Test\r\n\r\nTelo';
 
@@ -88,7 +103,7 @@ describe('e2e server startup', () => {
     expect(await isFree(ports.smtp)).toBe(true);
   });
 
-  it('rotates the GreenMail password through the loopback route', async () => {
+  it('rotates the password of the fix-password user and delivers a mail after it', async () => {
     const user = await createGreenMailMailbox();
     cleanups.push(() => user.remove());
     const servers = await startE2eServers(user, { smtp: await freePort(), web: await freePort() });
@@ -101,5 +116,6 @@ describe('e2e server startup', () => {
     await expect(
       appendToFolder({ ...user, password: servers.newPassword }, 'Sent', RAW),
     ).resolves.toBeUndefined();
+    expect(await inboxSubjects(user.email)).toEqual([AFTER_ROTATION_SUBJECT]);
   });
 });

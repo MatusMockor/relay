@@ -6,24 +6,31 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { appVariantOf } from '../app-variant.ts';
 import { type E2eServers, startE2eServers } from './support/e2e-servers.ts';
+import { deliverBeforeRotation } from './support/fix-password-mails.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
 
 const FLOWS = [
+  'fix-password',
   'add-account-starttls',
   'add-account-and-sync',
   'restart-persists',
   'inbox-folders',
   'thread-html',
   'attachment-open',
-  'fix-password',
 ] as const;
 type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
 
-const BEFORE_FLOW: Partial<Record<Flow, (user: GreenMailUser) => Promise<void>>> = {
-  'inbox-folders': deliverInboxMails,
+interface E2eUsers {
+  readonly shared: GreenMailUser;
+  readonly fixPassword: GreenMailUser;
+}
+
+const BEFORE_FLOW: Partial<Record<Flow, (users: E2eUsers) => Promise<void>>> = {
+  'fix-password': ({ fixPassword }) => deliverBeforeRotation(fixPassword),
+  'inbox-folders': ({ shared }) => deliverInboxMails(shared),
 };
 
 const DeviceSchema = z.string().trim().min(1).optional().catch(undefined);
@@ -41,18 +48,20 @@ const deviceArgs = (): readonly string[] => {
   return device === undefined ? [] : ['--device', device];
 };
 
-const flowEnv = (user: GreenMailUser, servers: E2eServers): readonly string[] =>
+const flowEnv = ({ shared, fixPassword }: E2eUsers, servers: E2eServers): readonly string[] =>
   Object.entries({
-    EMAIL: user.email,
-    PASSWORD: user.password,
+    EMAIL: shared.email,
+    PASSWORD: shared.password,
+    FIX_EMAIL: fixPassword.email,
+    FIX_PASSWORD: fixPassword.password,
     DEV_SERVER: DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER),
     WEB: servers.webUrl,
     NEW_PASSWORD: servers.newPassword,
   }).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
 
-const runFlow = async (flow: Flow, user: GreenMailUser, servers: E2eServers): Promise<boolean> => {
+const runFlow = async (flow: Flow, users: E2eUsers, servers: E2eServers): Promise<boolean> => {
   console.log(`\n[e2e] ${flow}`);
-  await BEFORE_FLOW[flow]?.(user);
+  await BEFORE_FLOW[flow]?.(users);
   const maestro = spawn(
     'maestro',
     [
@@ -60,7 +69,7 @@ const runFlow = async (flow: Flow, user: GreenMailUser, servers: E2eServers): Pr
       ...deviceArgs(),
       '--test-output-dir',
       outputDir(flow),
-      ...flowEnv(user, servers),
+      ...flowEnv(users, servers),
       join(FLOWS_DIR, `${flow}.yaml`),
     ],
     { stdio: 'inherit' },
@@ -76,22 +85,22 @@ const runFlow = async (flow: Flow, user: GreenMailUser, servers: E2eServers): Pr
 };
 
 const firstFailingFlow = async (
-  user: GreenMailUser,
+  users: E2eUsers,
   servers: E2eServers,
 ): Promise<string | undefined> => {
   for (const flow of FLOWS) {
-    if (!(await runFlow(flow, user, servers))) {
+    if (!(await runFlow(flow, users, servers))) {
       return flow;
     }
   }
   return undefined;
 };
 
-const runFlows = async (user: GreenMailUser): Promise<number> => {
-  const servers = await startE2eServers(user);
+const runFlows = async (users: E2eUsers): Promise<number> => {
+  const servers = await startE2eServers(users.fixPassword);
   try {
-    await deliverSeedMails(user);
-    const failed = await firstFailingFlow(user, servers);
+    await deliverSeedMails(users.shared);
+    const failed = await firstFailingFlow(users, servers);
     if (failed !== undefined) {
       console.error(`[e2e] ${failed} failed`);
       return 1;
@@ -103,6 +112,21 @@ const runFlows = async (user: GreenMailUser): Promise<number> => {
   }
 };
 
+const withGreenMailUser = async (
+  run: (user: GreenMailUser) => Promise<number>,
+): Promise<number> => {
+  const created = await createGreenMailUser();
+  if (!created.ok) {
+    console.error(`[e2e] ${created.reason}`);
+    return 1;
+  }
+  try {
+    return await run(created.user);
+  } finally {
+    await created.user.remove();
+  }
+};
+
 const main = async (): Promise<number> => {
   if (appVariantOf(process.env.RELAY_APP_VARIANT) !== 'e2e') {
     console.error(
@@ -110,16 +134,9 @@ const main = async (): Promise<number> => {
     );
     return 1;
   }
-  const created = await createGreenMailUser();
-  if (!created.ok) {
-    console.error(`[e2e] ${created.reason}`);
-    return 1;
-  }
-  try {
-    return await runFlows(created.user);
-  } finally {
-    await created.user.remove();
-  }
+  return withGreenMailUser((shared) =>
+    withGreenMailUser((fixPassword) => runFlows({ shared, fixPassword })),
+  );
 };
 
 process.exitCode = await main();
