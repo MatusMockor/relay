@@ -34,7 +34,6 @@ const e2eTrust = () => {
       { port: 3993, certificatePem: greenMail },
       { port: 3465, certificatePem: greenMail },
       { port: 3587, certificatePem: startTls },
-      { port: 3994, certificatePem: startTls },
     ],
   };
 };

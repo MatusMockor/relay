@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { appVariantOf } from '../app-variant.ts';
-import { type E2eServers, PASSWORD_GATE_PORT, startE2eServers } from './support/e2e-servers.ts';
+import { type E2eServers, startE2eServers } from './support/e2e-servers.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
@@ -47,7 +47,6 @@ const flowEnv = (user: GreenMailUser, servers: E2eServers): readonly string[] =>
     PASSWORD: user.password,
     DEV_SERVER: DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER),
     WEB: servers.webUrl,
-    GATE_PORT: String(PASSWORD_GATE_PORT),
     NEW_PASSWORD: servers.newPassword,
   }).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
 

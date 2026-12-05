@@ -1,6 +1,8 @@
+import { request } from 'node:http';
 import net from 'node:net';
-import { startImapPasswordGate } from '../../../test/support/imap-password-gate';
+import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
 import { startE2eServers } from '../e2e-servers';
+import { appendToFolder } from '../imap-append';
 import { startLoopbackWeb } from '../loopback-web';
 
 const occupy = (port: number, host: string): Promise<net.Server> =>
@@ -40,23 +42,30 @@ const freePort = async (): Promise<number> => {
   return port;
 };
 
+const postStatus = (url: string): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const call = request(url, { method: 'POST', agent: false }, (response) => {
+      response.resume();
+      response.on('end', () => {
+        resolve(response.statusCode ?? 0);
+      });
+    });
+    call.on('error', reject);
+    call.end();
+  });
+
 const USER = { email: 'e2e@relay.test', password: 'heslo', remove: () => Promise.resolve() };
+const RAW = 'From: a@relay.test\r\nTo: b@relay.test\r\nSubject: Test\r\n\r\nTelo';
 
 describe('e2e server startup', () => {
   const held: net.Server[] = [];
+  const cleanups: (() => Promise<void>)[] = [];
 
   afterEach(async () => {
     await Promise.all(held.splice(0).map(release));
-  });
-
-  it('rejects the password gate when its port is taken', async () => {
-    const blocker = await occupy(0, '127.0.0.1');
-    held.push(blocker);
-    const port = portOf(blocker);
-
-    await expect(startImapPasswordGate('heslo', port)).rejects.toMatchObject({
-      code: 'EADDRINUSE',
-    });
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
   });
 
   it('releases the loopback host already listening when another host cannot bind', async () => {
@@ -72,11 +81,25 @@ describe('e2e server startup', () => {
   it('closes every server it started when a later one cannot bind', async () => {
     const blocker = await occupy(0, '127.0.0.1');
     held.push(blocker);
-    const ports = { smtp: await freePort(), gate: await freePort(), web: portOf(blocker) };
+    const ports = { smtp: await freePort(), web: portOf(blocker) };
 
     await expect(startE2eServers(USER, ports)).rejects.toMatchObject({ code: 'EADDRINUSE' });
 
     expect(await isFree(ports.smtp)).toBe(true);
-    expect(await isFree(ports.gate)).toBe(true);
+  });
+
+  it('rotates the GreenMail password through the loopback route', async () => {
+    const user = await createGreenMailMailbox();
+    cleanups.push(() => user.remove());
+    const servers = await startE2eServers(user, { smtp: await freePort(), web: await freePort() });
+    cleanups.push(() => servers.close());
+
+    const status = await postStatus(`${servers.webUrl}/__greenmail/rotate`);
+
+    expect(status).toBe(204);
+    await expect(appendToFolder(user, 'Sent', RAW)).rejects.toThrow(/IMAP refused: a1 NO/);
+    await expect(
+      appendToFolder({ ...user, password: servers.newPassword }, 'Sent', RAW),
+    ).resolves.toBeUndefined();
   });
 });

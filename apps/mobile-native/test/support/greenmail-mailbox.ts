@@ -1,42 +1,21 @@
 import { randomBytes } from 'node:crypto';
-import { request } from 'node:http';
 import { testInfra } from '@relay/config/test-infra';
 import type { GreenMailAccount } from '@relay/local-runtime/testing';
+import { callGreenMail, type GreenMailReply } from './greenmail-api';
 
 const { greenmail } = testInfra;
 const NOT_FOUND = /not found/i;
-
-interface GreenMailReply {
-  readonly status: number;
-  readonly body: string;
-}
-
-const callGreenMail = (method: string, path: string, body?: string): Promise<GreenMailReply> =>
-  new Promise((resolve, reject) => {
-    const call = request(
-      new URL(path, greenmail.apiUrl),
-      { method, agent: false, headers: { 'content-type': 'application/json' } },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () => {
-          resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString() });
-        });
-      },
-    );
-    call.on('error', reject);
-    call.end(body);
-  });
 
 const isGone = ({ status, body }: GreenMailReply): boolean =>
   status === 200 || status === 404 || (status === 400 && NOT_FOUND.test(body));
 
 const randomEmail = (): string => `mobile-native-${randomBytes(6).toString('hex')}@relay.test`;
+const randomPassword = (): string => `pw-${randomBytes(6).toString('hex')}`;
 
 export const createGreenMailMailbox = async (
   email: string = randomEmail(),
+  password: string = randomPassword(),
 ): Promise<GreenMailAccount> => {
-  const password = `pw-${randomBytes(6).toString('hex')}`;
   const created = await callGreenMail(
     'POST',
     '/api/user',

@@ -39,7 +39,7 @@ describe('app config', () => {
     },
   );
 
-  it('e2e configuration pins the test certificates', () => {
+  it('pins only the GreenMail and STARTTLS test ports', () => {
     const config = configWith('RELAY_APP_VARIANT', 'e2e');
 
     expect(config.name).toBe('Relay E2E');
@@ -49,7 +49,6 @@ describe('app config', () => {
         { port: 3993, certificatePem: GREENMAIL_CERT_PEM },
         { port: 3465, certificatePem: GREENMAIL_CERT_PEM },
         { port: 3587, certificatePem: STARTTLS_CERT_PEM },
-        { port: 3994, certificatePem: STARTTLS_CERT_PEM },
       ],
     });
   });
