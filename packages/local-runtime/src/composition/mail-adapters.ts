@@ -20,6 +20,7 @@ import {
   RuleAutomationMatcher,
   RuleJiraClassifier,
   RuleSplitMatcher,
+  type ImapResponseLimits,
   SmtpMailSender,
   type TcpOpener,
 } from '@relay/mail-core';
@@ -34,6 +35,7 @@ export interface MailAdaptersInput {
   readonly googleClient: GoogleClientConfigSource;
   readonly allowPlaintext: boolean;
   readonly openTcp?: TcpOpener;
+  readonly imapLimits?: ImapResponseLimits;
 }
 
 export interface MailAdapters {
@@ -56,6 +58,7 @@ export const createMailAdapters = (input: MailAdaptersInput): MailAdapters => {
     mailProviderFactory: new DefaultMailProviderFactory({
       tokens,
       allowPlaintext: input.allowPlaintext,
+      ...(input.imapLimits === undefined ? {} : { imapLimits: input.imapLimits }),
     }),
     mailSender: new SmtpMailSender({
       tokens,

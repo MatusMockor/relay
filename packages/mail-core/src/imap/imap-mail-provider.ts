@@ -42,6 +42,7 @@ import { fetchBodyText } from './body-text-reads';
 import { fetchCalendarParts } from './calendar-part-reads';
 import { fetchMessage, listUids } from './message-reads';
 import { purgeKeyword, storeKeywords } from './keyword-writes';
+import { type ReceiveCap, UNCAPPED_RECEIVE } from './receive-cap-strategy';
 import { appendMessage, moveMessages, setFlags } from './message-writes';
 import { searchRelated } from './search-related';
 import { searchText } from './search-text';
@@ -65,6 +66,7 @@ export class ImapMailProvider implements MailProvider {
   constructor(
     private readonly factory: ImapClientFactory,
     private readonly options: ImapMailProviderOptions = {},
+    private readonly receiveCap: ReceiveCap = UNCAPPED_RECEIVE,
   ) {
     this.connection = new ImapConnection(factory);
     this.fetchBatchSize = requireBatchSize(options.fetchBatchSize ?? DEFAULT_FETCH_BATCH_SIZE);
@@ -181,11 +183,11 @@ export class ImapMailProvider implements MailProvider {
     uid: number,
     options: RemoteBodyTextOptions,
   ): Promise<RemoteBodyText | null> {
-    return fetchBodyText(this.connection, mailboxPath, uid, options);
+    return fetchBodyText(this.connection, mailboxPath, uid, options, this.receiveCap);
   }
 
   fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {
-    return fetchCalendarParts(this.connection, mailboxPath, uid);
+    return fetchCalendarParts(this.connection, mailboxPath, uid, this.receiveCap);
   }
 
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void> {

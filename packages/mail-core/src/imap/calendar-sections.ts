@@ -9,6 +9,7 @@ export interface CalendarSection {
 
 const MAX_ENCODED_BYTES = MAX_CALENDAR_PART_BYTES * 3 + 4096;
 const MAX_SECTIONS = 10;
+const SECTION_FRAMING_BYTES = 4096;
 
 const filenameOf = (node: MessageStructureObject): string | null =>
   node.dispositionParameters?.filename ?? node.parameters?.name ?? null;
@@ -22,23 +23,32 @@ const toSection = (node: MessageStructureObject): CalendarSection => ({
   charset: node.parameters?.charset ?? 'utf-8',
 });
 
-const collect = (node: MessageStructureObject, sections: CalendarSection[]): void => {
+const collect = (node: MessageStructureObject, leaves: MessageStructureObject[]): void => {
   if (node.type.toLowerCase() === 'message/rfc822') {
     return;
   }
   if (node.childNodes !== undefined) {
     node.childNodes.forEach((child) => {
-      collect(child, sections);
+      collect(child, leaves);
     });
     return;
   }
   if (isCalendarLeaf(node)) {
-    sections.push(toSection(node));
+    leaves.push(node);
   }
 };
 
-export const calendarSections = (structure: MessageStructureObject): CalendarSection[] => {
-  const sections: CalendarSection[] = [];
-  collect(structure, sections);
-  return sections.slice(0, MAX_SECTIONS);
+const calendarLeaves = (structure: MessageStructureObject): MessageStructureObject[] => {
+  const leaves: MessageStructureObject[] = [];
+  collect(structure, leaves);
+  return leaves.slice(0, MAX_SECTIONS);
 };
+
+export const calendarSections = (structure: MessageStructureObject): CalendarSection[] =>
+  calendarLeaves(structure).map(toSection);
+
+export const calendarPartsAllowance = (structure: MessageStructureObject): number =>
+  calendarLeaves(structure).reduce(
+    (total, leaf) => total + (leaf.size ?? 0) + SECTION_FRAMING_BYTES,
+    0,
+  );

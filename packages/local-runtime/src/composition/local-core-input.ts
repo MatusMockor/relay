@@ -13,7 +13,7 @@ import type {
   Scheduler,
   UnsubscribeSender,
 } from '@relay/engine';
-import type { TcpOpener } from '@relay/mail-core';
+import type { ImapResponseLimits, TcpOpener } from '@relay/mail-core';
 import type { UserId } from '@relay/shared/domain';
 import type { HistoryCadence } from '../background/history/history-cadence';
 import type { GoogleAuthorizer } from '../oauth/google-authorizer';
@@ -24,6 +24,8 @@ import type { Timers } from '../platform/timers';
 import type { SecretStore } from '../secrets/secret-store';
 import type { DeviceSettingsStore } from '../settings/device-settings-store';
 import type { LocalStore } from '../store/local-store';
+
+export type { ImapResponseLimits } from '@relay/mail-core';
 
 export interface LocalEngineExtensions
   extends Pick<EngineDeps, 'aiRunnerRegistry' | 'calendar' | 'googleCalendar' | 'taskSystems'> {
@@ -57,6 +59,7 @@ export interface LocalCoreInput {
   readonly attachmentExtractor?: AttachmentExtractor;
   readonly allowPlaintextMail?: boolean;
   readonly remoteBodyMaxBytes?: number;
+  readonly imapLimits?: ImapResponseLimits;
   readonly verifyGoogleAccounts?: boolean;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;

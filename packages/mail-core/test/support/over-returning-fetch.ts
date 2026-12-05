@@ -1,0 +1,90 @@
+export type ScriptedStructure = 'plain' | 'calendar';
+
+export interface FetchScript {
+  readonly literalBytes: number;
+  readonly messages: number;
+  readonly ignorePartial: boolean;
+  readonly declaredSize: number;
+  readonly displaySize: number;
+  readonly structure: ScriptedStructure;
+}
+
+export type FetchPiece = string | { readonly literal: number };
+
+const CHUNK_BYTES = 65_536;
+const FILLER = Buffer.alloc(CHUNK_BYTES, 'x');
+const CALENDAR_HEAD = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nX-RELAY-PAD:';
+const CALENDAR_TAIL = '\r\nBEGIN:VEVENT\r\nUID:scripted\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+
+const SECTION = /(?:BODY|BINARY)\.PEEK\[([^\]]*)\](?:<(\d+)\.(\d+)>)?/gi;
+const ENVELOPE =
+  '("Thu, 01 Jan 2026 00:00:00 +0000" "Scripted" NIL NIL NIL NIL NIL NIL NIL "<scripted@relay.test>")';
+const PLAIN_LEAF = (size: number) =>
+  `("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "7BIT" ${size} 1 NIL NIL NIL NIL)`;
+const CALENDAR_LEAF =
+  '("TEXT" "CALENDAR" ("CHARSET" "utf-8" "METHOD" "REQUEST") NIL NIL "7BIT" 200 4 NIL NIL NIL NIL)';
+
+const structureOf = (script: FetchScript): string => {
+  if (script.structure === 'plain') {
+    return PLAIN_LEAF(script.displaySize);
+  }
+  return `(${PLAIN_LEAF(100)}${CALENDAR_LEAF} "MIXED" ("BOUNDARY" "b") NIL NIL NIL)`;
+};
+
+const boundOf = (value: string, messages: number): number =>
+  value === '*' ? messages : Number(value);
+
+export const uidsOf = (set: string, messages: number): number[] =>
+  set.split(',').flatMap((part) => {
+    const [first = '', last = first] = part.split(':');
+    const low = Math.min(boundOf(first, messages), boundOf(last, messages));
+    const high = Math.min(Math.max(boundOf(first, messages), boundOf(last, messages)), messages);
+    return Array.from({ length: Math.max(high - low + 1, 0) }, (_, index) => low + index);
+  });
+
+const attributesOf = (items: string, script: FetchScript): string[] => {
+  const upper = items.toUpperCase();
+  const attributes: [string, string][] = [
+    ['RFC822.SIZE', `RFC822.SIZE ${script.declaredSize}`],
+    ['BODYSTRUCTURE', `BODYSTRUCTURE ${structureOf(script)}`],
+    ['ENVELOPE', `ENVELOPE ${ENVELOPE}`],
+    ['FLAGS', 'FLAGS ()'],
+    ['INTERNALDATE', 'INTERNALDATE "01-Jan-2026 00:00:00 +0000"'],
+  ];
+  return attributes.filter(([key]) => upper.includes(key)).map(([, value]) => value);
+};
+
+const sectionPieces = (items: string, script: FetchScript): FetchPiece[] =>
+  [...items.matchAll(SECTION)].flatMap((match) => {
+    const [, section = '', start, length] = match;
+    const partial = start === undefined || length === undefined ? null : Number(length);
+    const origin = partial === null ? '' : `<${String(start)}>`;
+    const bytes =
+      partial === null || script.ignorePartial
+        ? script.literalBytes
+        : Math.min(partial, script.literalBytes);
+    return [` BODY[${section}]${origin} {${bytes}}\r\n`, { literal: bytes }];
+  });
+
+export const fetchResponse = (uid: number, items: string, script: FetchScript): FetchPiece[] => [
+  `* ${uid} FETCH (${[`UID ${uid}`, ...attributesOf(items, script)].join(' ')}`,
+  ...sectionPieces(items, script),
+  ')\r\n',
+];
+
+function* filler(bytes: number): Generator<Buffer> {
+  for (let left = bytes; left > 0; left -= CHUNK_BYTES) {
+    yield FILLER.subarray(0, Math.min(CHUNK_BYTES, left));
+  }
+}
+
+export function* literalChunks(bytes: number, structure: ScriptedStructure): Generator<Buffer> {
+  const framing = CALENDAR_HEAD.length + CALENDAR_TAIL.length;
+  if (structure === 'plain' || bytes < framing) {
+    yield* filler(bytes);
+    return;
+  }
+  yield Buffer.from(CALENDAR_HEAD);
+  yield* filler(bytes - framing);
+  yield Buffer.from(CALENDAR_TAIL);
+}

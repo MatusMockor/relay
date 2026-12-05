@@ -1,11 +1,18 @@
 import type { ImapFlow, MailboxObject } from 'imapflow';
 import type { ImapClientFactory } from './imap-client-factory';
+import { FetchBudgetExceededError } from './budgeted-fetch';
 import { isAuthenticationError, toProviderError } from './imap-errors';
+import { ReceiveCapExceededError } from './receive-cap-errors';
 
 export interface RunOptions {
   readonly operation: string;
   readonly retryOnDisconnect: boolean;
 }
+
+const isFinal = (error: unknown): boolean =>
+  isAuthenticationError(error) ||
+  error instanceof ReceiveCapExceededError ||
+  error instanceof FetchBudgetExceededError;
 
 export type MailboxWork<Result> = (client: ImapFlow, mailbox: MailboxObject) => Promise<Result>;
 
@@ -33,7 +40,7 @@ export class ImapConnection {
     try {
       return await work(client);
     } catch (error) {
-      if (client.usable || !options.retryOnDisconnect || isAuthenticationError(error)) {
+      if (client.usable || !options.retryOnDisconnect || isFinal(error)) {
         throw toProviderError(options.operation, error);
       }
       this.drop(client);

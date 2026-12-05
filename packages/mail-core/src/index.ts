@@ -43,8 +43,24 @@ export {
   DEFAULT_IMAP_TIMEOUTS,
   ImapClientFactory,
   type ImapClientSettings,
+  type ImapResponseLimits,
   type ImapTimeouts,
 } from './imap/imap-client-factory';
+export {
+  budgetedFetch,
+  FetchBudgetExceededError,
+  fetchedBytes,
+  type MessageSize,
+  SOURCE_SLACK_BYTES,
+  SUMMARY_BYTES_PER_MESSAGE,
+} from './imap/budgeted-fetch';
+export {
+  ReceiveCapExceededError,
+  type ReceiveCapHandle,
+  ReceiveCapUnavailableError,
+  withReceiveCap,
+} from './imap/receive-cap';
+export { type ReceiveCap, receiveCapOf } from './imap/receive-cap-strategy';
 export { ImapMailProvider, type ImapMailProviderOptions } from './imap/imap-mail-provider';
 export { PartialMoveError, UidValidityChangedError } from '@relay/engine';
 export { DEFAULT_IDLE_OPTIONS, type IdleWatcherOptions } from './imap/idle-watcher';
