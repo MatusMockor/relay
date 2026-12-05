@@ -1,14 +1,15 @@
+import { base64ByteLength, base64OfBytes, bytesOfBase64 } from './base64-chunk';
 import type { RawSocket } from './raw-socket';
 import type { SocketTarget } from './socket-errors';
 import { type StartTlsCommand, StartTlsWatch } from './starttls-watch';
 
 export interface ReceivedChunk {
-  readonly forward: Uint8Array;
+  readonly forward: string;
   readonly invalid: boolean;
 }
 
 const MAX_QUEUED_BYTES = 262_144;
-const PRE_TLS_BYTES: ReceivedChunk = { forward: new Uint8Array(0), invalid: true };
+const PRE_TLS_BYTES: ReceivedChunk = { forward: '', invalid: true };
 
 export class HostSocketState {
   bytesReceived = 0;
@@ -80,17 +81,22 @@ export class HostSocketState {
     this.upgradeHold = true;
   }
 
-  received(chunk: Uint8Array): ReceivedChunk {
+  received(chunk: string): ReceivedChunk {
     if (this.awaitingVerifiedHandshake) {
       return PRE_TLS_BYTES;
     }
-    this.bytesReceived += chunk.byteLength;
+    this.bytesReceived += base64ByteLength(chunk);
     this.handshaking = false;
     this.readPending = !this.readsHeld;
     if (this.watch === undefined) {
       return { forward: chunk, invalid: false };
     }
-    const { progress, replyBytes } = this.watch.feed(chunk);
+    return this.watched(this.watch, chunk);
+  }
+
+  private watched(watch: StartTlsWatch, chunk: string): ReceivedChunk {
+    const bytes = bytesOfBase64(chunk);
+    const { progress, replyBytes } = watch.feed(bytes);
     if (progress === 'incomplete') {
       this.readNextUnlessPaused();
     }
@@ -100,7 +106,10 @@ export class HostSocketState {
     if (progress === 'invalid') {
       return PRE_TLS_BYTES;
     }
-    return { forward: chunk.subarray(0, replyBytes), invalid: false };
+    if (replyBytes === bytes.byteLength) {
+      return { forward: chunk, invalid: false };
+    }
+    return { forward: base64OfBytes(bytes.subarray(0, replyBytes)), invalid: false };
   }
 
   private refusedUpgrade(): void {

@@ -2,6 +2,7 @@
 /// <reference path="../types/modules.d.ts" />
 import { Duplex } from 'readable-stream';
 import { Buffer } from '../shims/buffer';
+import { decodedChunk } from './base64-chunk';
 import { IdleTimer } from './idle-timer';
 import { nodeSocketError } from './socket-errors';
 import { installedSocketLink, type SocketLink } from './socket-link';
@@ -214,10 +215,16 @@ export class RelaySocket extends Duplex {
     });
   }
 
-  private onData(data: ArrayBuffer): void {
-    this.bytesReceived += data.byteLength;
+  private onData(data: string): void {
+    const bytes = decodedChunk(data);
+    if (bytes === undefined) {
+      this.destroy(nodeSocketError('EPROTO', 'Malformed socket data'));
+      return;
+    }
+    this.bytesReceived += bytes.byteLength;
     this.idle.touch();
-    if (this.push(Buffer.from(data)) || this.flowPaused || this.channel === undefined) {
+    const chunk = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (this.push(chunk) || this.flowPaused || this.channel === undefined) {
       return;
     }
     this.flowPaused = true;

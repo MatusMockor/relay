@@ -20,6 +20,7 @@ export interface ScriptedRawSocket extends RawSocketFactory {
   connectNow(): void;
   secureNow(): void;
   push(text: string): void;
+  pushNative(value: unknown): void;
   fail(error: unknown): void;
   close(): void;
 }
@@ -100,7 +101,10 @@ export const scriptedRawSocket = ({
       secureCallbacks.at(-1)?.();
     },
     push: (text) => {
-      emit('data', Buffer.from(text, 'latin1'));
+      emit('data', Buffer.from(text, 'latin1').toString('base64'));
+    },
+    pushNative: (value) => {
+      emit('data', value);
     },
     fail: (error) => {
       emit('error', error);

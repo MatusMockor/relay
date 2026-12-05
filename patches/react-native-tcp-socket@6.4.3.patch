@@ -148,10 +148,33 @@ index a5553c66c659a8f582e1e7b1aded0fad87e399c5..6854835cdb9d63719732ca1e71a38057
  }
  
 diff --git a/src/Socket.js b/src/Socket.js
-index 9913e5aad9047866b6083ca1217a53df29b5312e..630c6039d16f79e7174eec573eb572dd0efc322c 100644
+index 9913e5aad9047866b6083ca1217a53df29b5312e..53d0630cf09df7b331c9fa0e4c0a6e2c47ddcaf4 100644
 --- a/src/Socket.js
 +++ b/src/Socket.js
-@@ -447,7 +447,7 @@ export default class Socket extends EventEmitter {
+@@ -3,6 +3,14 @@
+ import { NativeModules } from 'react-native';
+ import EventEmitter from 'eventemitter3';
+ import { Buffer } from 'buffer';
++
++/**
++ * @param {string} base64
++ */
++function base64ByteLength(base64) {
++    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
++    return (base64.length / 4) * 3 - padding;
++}
+ import { nativeEventEmitter, getNextId } from './Globals';
+ 
+ /**
+@@ -444,10 +452,15 @@ export default class Socket extends EventEmitter {
+         if (evt.id !== this._id) return;
+         this._resetTimeout();
+         if (!this._paused) {
++            if (this._encoding === 'base64') {
++                this._bytesRead += base64ByteLength(evt.data);
++                this.emit('data', evt.data, evt.nextReadQueued);
++                return;
++            }
              const bufferData = Buffer.from(evt.data, 'base64');
              this._bytesRead += bufferData.byteLength;
              const finalData = this._encoding ? bufferData.toString(this._encoding) : bufferData;
@@ -160,3 +183,15 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..630c6039d16f79e7174eec573eb572dd
          } else {
              // If the socket is paused, save the data events for later
              this._pausedDataEvents.push(evt);
+diff --git a/src/TLSSocket.js b/src/TLSSocket.js
+index f308991134d8d89d12908a68534a912d527806c6..bddf7f7a5e6b4b006250129777fa82ce13bdc95f 100644
+--- a/src/TLSSocket.js
++++ b/src/TLSSocket.js
+@@ -44,6 +44,7 @@ export default class TLSSocket extends Socket {
+     _initialize() {
+         // Avoid calling twice destroy() if an error occurs
+         this._socket._errorListener?.remove();
++        this._socket._dataListener?.remove();
+         this.on('error', (error) => this._socket.emit('error', error));
+         this._setConnected({
+             // @ts-ignore

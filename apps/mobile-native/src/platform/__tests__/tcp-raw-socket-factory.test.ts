@@ -13,6 +13,7 @@ type Listener = (value?: unknown, extra?: unknown) => void;
 
 interface FakeJsSocket {
   readonly _id: number;
+  readonly setEncoding: jest.Mock;
   readonly pause: jest.Mock;
   readonly resume: jest.Mock;
   readonly write: jest.Mock;
@@ -26,6 +27,7 @@ const fakeJsSocket = (): FakeJsSocket => {
   const listeners = new Map<string, Listener[]>();
   return {
     _id: 7,
+    setEncoding: jest.fn(),
     pause: jest.fn(),
     resume: jest.fn(),
     write: jest.fn(),
@@ -82,17 +84,18 @@ describe('TcpRawSocketFactory', () => {
     return raw;
   };
 
-  it('holds reads through the native module without the JS pause buffer', () => {
+  it('takes native base64 chunks and holds reads without the JS pause buffer', () => {
     const raw = connectPlain();
     const received: unknown[] = [];
     raw.on('data', (value) => received.push(value));
 
     raw.holdReads();
-    js.emit('data', new Uint8Array([1, 2]));
+    js.emit('data', 'AQI=');
 
+    expect(js.setEncoding).toHaveBeenCalledWith('base64');
     expect(native.pause).toHaveBeenCalledWith(7);
     expect(js.pause).not.toHaveBeenCalled();
-    expect(received).toEqual([new Uint8Array([1, 2])]);
+    expect(received).toEqual(['AQI=']);
   });
 
   it('reads exactly one more chunk', () => {

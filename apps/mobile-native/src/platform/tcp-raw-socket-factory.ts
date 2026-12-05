@@ -13,6 +13,7 @@ import { NativeReadGate } from './native-read-gate';
 import { readTcpNativeReadControl, type TcpNativeReadControl } from './tcp-native-read-control';
 
 interface TcpEventSocket {
+  setEncoding(encoding: 'base64'): unknown;
   on(event: string, listener: (value?: unknown, extra?: unknown) => void): unknown;
   write(data: Uint8Array): unknown;
   end(): unknown;
@@ -46,6 +47,7 @@ class TcpRawSocket implements RawSocket {
     private readonly connectHost: string,
   ) {
     this.reads = new NativeReadGate(native, id);
+    socket.setEncoding('base64');
     socket.on('data', (_chunk, nextReadQueued) => {
       this.reads.readCompleted(nextReadQueued);
     });

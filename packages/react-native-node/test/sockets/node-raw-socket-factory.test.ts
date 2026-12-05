@@ -39,7 +39,9 @@ describe('nodeRawSocketFactory', () => {
       const raw = nodeRawSocketFactory.connect({ host: '127.0.0.1', port }, () => undefined);
       raw.holdReads();
       raw.on('data', (value) => {
-        chunks.push(Buffer.isBuffer(value) ? value.toString('latin1') : '');
+        chunks.push(
+          typeof value === 'string' ? Buffer.from(value, 'base64').toString('latin1') : '',
+        );
         raw.readNext();
       });
       raw.on('close', () => {
@@ -65,7 +67,9 @@ describe('nodeRawSocketFactory', () => {
     await new Promise<void>((resolve) => {
       const raw = nodeRawSocketFactory.connect({ host: '127.0.0.1', port }, () => undefined);
       raw.on('data', (value) => {
-        chunks.push(Buffer.isBuffer(value) ? value.toString('latin1') : '');
+        chunks.push(
+          typeof value === 'string' ? Buffer.from(value, 'base64').toString('latin1') : '',
+        );
         raw.startTls({ servername: '127.0.0.1' }, () => {
           verified = true;
         });
