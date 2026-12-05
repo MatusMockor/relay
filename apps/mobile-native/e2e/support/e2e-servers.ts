@@ -1,20 +1,26 @@
 import { randomBytes } from 'node:crypto';
+import { testInfra } from '@relay/config/test-infra';
 import { startStartTlsServer } from '@relay/react-native-node/testing';
 import { deliverAfterRotation } from './fix-password-mails.ts';
 import { type GreenMailUser, rotateGreenMailUser } from './greenmail-user.ts';
 import { LOOPBACK_WEB_PORT, startLoopbackWeb } from './loopback-web.ts';
 
 const STARTTLS_SMTP_PORT = 3587;
+const STARTTLS_IMAP_PORT = 3144;
 
 export interface E2ePorts {
   readonly smtp: number;
+  readonly imap: number;
   readonly web: number;
 }
 
 const E2E_PORTS: E2ePorts = {
   smtp: STARTTLS_SMTP_PORT,
+  imap: STARTTLS_IMAP_PORT,
   web: LOOPBACK_WEB_PORT,
 };
+
+const { greenmail } = testInfra;
 
 export interface E2eServers {
   readonly webUrl: string;
@@ -39,8 +45,19 @@ const startAll = async (
   ports: E2ePorts,
   closers: Close[],
 ): Promise<E2eServers> => {
-  const smtp = await startStartTlsServer({ protocol: 'smtp', port: ports.smtp });
+  const smtp = await startStartTlsServer({
+    protocol: 'smtp',
+    port: ports.smtp,
+    splitReplies: true,
+  });
   closers.push(() => smtp.close());
+  const imap = await startStartTlsServer({
+    protocol: 'imap',
+    port: ports.imap,
+    splitReplies: true,
+    forwardTo: { host: greenmail.host, port: greenmail.imapPort },
+  });
+  closers.push(() => imap.close());
   const newPassword = `pw-${randomBytes(6).toString('hex')}`;
   const web = await startLoopbackWeb(
     { 'greenmail/rotate': () => rotateAndDeliver(fixPasswordUser, newPassword) },

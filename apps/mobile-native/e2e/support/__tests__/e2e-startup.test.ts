@@ -96,17 +96,22 @@ describe('e2e server startup', () => {
   it('closes every server it started when a later one cannot bind', async () => {
     const blocker = await occupy(0, '127.0.0.1');
     held.push(blocker);
-    const ports = { smtp: await freePort(), web: portOf(blocker) };
+    const ports = { smtp: await freePort(), imap: await freePort(), web: portOf(blocker) };
 
     await expect(startE2eServers(USER, ports)).rejects.toMatchObject({ code: 'EADDRINUSE' });
 
     expect(await isFree(ports.smtp)).toBe(true);
+    expect(await isFree(ports.imap)).toBe(true);
   });
 
   it('rotates the password of the fix-password user and delivers a mail after it', async () => {
     const user = await createGreenMailMailbox();
     cleanups.push(() => user.remove());
-    const servers = await startE2eServers(user, { smtp: await freePort(), web: await freePort() });
+    const servers = await startE2eServers(user, {
+      smtp: await freePort(),
+      imap: await freePort(),
+      web: await freePort(),
+    });
     cleanups.push(() => servers.close());
 
     const status = await postStatus(`${servers.webUrl}/__greenmail/rotate`);

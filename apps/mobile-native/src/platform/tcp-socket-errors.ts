@@ -19,3 +19,17 @@ export class MalformedSocketDataError extends Error {
     this.name = 'MalformedSocketDataError';
   }
 }
+
+export type NativeSocketOperation = 'readOnce' | 'startTLS';
+
+const causeText = (cause: unknown): string =>
+  cause instanceof Error ? cause.message : String(cause);
+
+export class NativeSocketRefusedError extends Error {
+  readonly code = 'EPROTO';
+
+  constructor(operation: NativeSocketOperation, cause: unknown) {
+    super(`The native socket refused ${operation}: ${causeText(cause)}`, { cause });
+    this.name = 'NativeSocketRefusedError';
+  }
+}

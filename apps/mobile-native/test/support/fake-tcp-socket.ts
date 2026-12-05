@@ -32,3 +32,77 @@ export const fakeJsSocket = (): FakeJsSocket => {
     },
   };
 };
+
+export interface FakeTcpNativeModule {
+  readonly pause: jest.Mock<void, [number]>;
+  readonly resume: jest.Mock<void, [number]>;
+  readonly readOnce: jest.Mock<Promise<void>, [number]>;
+  readonly startTLS: jest.Mock<Promise<void>, [number, object]>;
+}
+
+export interface FakeTcpNative {
+  readonly module: FakeTcpNativeModule;
+  readonly log: string[];
+  deliver(chunk: unknown): void;
+  deliverBeforePauseApplied(chunk: unknown): void;
+  refuseStartTls(): void;
+  failReadOnce(): void;
+}
+
+const nativeRefusal = (message: string): Error =>
+  Object.assign(new Error(message), { code: 'EPROTO' });
+
+export const fakeTcpNative = (socket: FakeJsSocket): FakeTcpNative => {
+  const state = { paused: false, readPending: true, refuseStartTls: false, failReadOnce: false };
+  const log: string[] = [];
+  const enqueueRead = (): void => {
+    state.readPending = true;
+  };
+  const module: FakeTcpNativeModule = {
+    pause: jest.fn((_id: number) => {
+      log.push('pause');
+      state.paused = true;
+    }),
+    resume: jest.fn((_id: number) => {
+      log.push('resume');
+      if (state.paused) {
+        enqueueRead();
+      }
+      state.paused = false;
+    }),
+    readOnce: jest.fn((_id: number) => {
+      log.push('readOnce');
+      if (state.failReadOnce) {
+        return Promise.reject(nativeRefusal('no client found with id 7'));
+      }
+      enqueueRead();
+      return Promise.resolve();
+    }),
+    startTLS: jest.fn((_id: number, _options: object) => {
+      log.push('startTLS');
+      if (state.readPending || state.refuseStartTls) {
+        return Promise.reject(nativeRefusal('STARTTLS refused: a native read is pending'));
+      }
+      return Promise.resolve();
+    }),
+  };
+  return {
+    module,
+    log,
+    deliver: (chunk) => {
+      expect(state.readPending).toBe(true);
+      state.readPending = !state.paused;
+      socket.emit('data', chunk, state.readPending);
+    },
+    deliverBeforePauseApplied: (chunk) => {
+      expect(state.readPending).toBe(true);
+      socket.emit('data', chunk, true);
+    },
+    refuseStartTls: () => {
+      state.refuseStartTls = true;
+    },
+    failReadOnce: () => {
+      state.failReadOnce = true;
+    },
+  };
+};

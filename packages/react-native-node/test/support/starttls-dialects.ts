@@ -4,7 +4,7 @@ export interface Session {
   readonly secure: boolean;
   readonly acceptsCredentials: boolean;
   reply(lines: readonly string[]): void;
-  upgrade(): void;
+  upgradeAfter(lines: readonly string[]): void;
   quit(lines: readonly string[]): void;
   expectContinuation(lines: readonly string[], count: number): void;
 }
@@ -19,8 +19,7 @@ const smtp: Dialect = (line, session) => {
     return;
   }
   if (verb === 'STARTTLS' && !session.secure) {
-    session.reply(['220 Ready to start TLS']);
-    session.upgrade();
+    session.upgradeAfter(['220 Ready to start TLS']);
     return;
   }
   const authReply = session.acceptsCredentials
@@ -52,8 +51,7 @@ const imap: Dialect = (line, session) => {
     return;
   }
   if (command === 'STARTTLS' && !session.secure) {
-    session.reply([`${tag} OK Begin TLS negotiation now`]);
-    session.upgrade();
+    session.upgradeAfter([`${tag} OK Begin TLS negotiation now`]);
     return;
   }
   if (command === 'LOGOUT') {

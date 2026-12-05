@@ -5,7 +5,8 @@ import type { IosExactLeafPin } from './ios-tls-peer-name';
 export interface TcpNativeReadControl {
   pause(id: number): void;
   resume(id: number): void;
-  startTLS(id: number, options: IosExactLeafPin): void;
+  readOnce(id: number): Promise<void>;
+  startTLS(id: number, options: IosExactLeafPin): Promise<void>;
 }
 
 const nativeFunction = z.custom<(...args: never[]) => unknown>(
@@ -15,8 +16,13 @@ const nativeFunction = z.custom<(...args: never[]) => unknown>(
 const TcpNativeReadControlSchema = z.object({
   pause: nativeFunction,
   resume: nativeFunction,
+  readOnce: nativeFunction,
   startTLS: nativeFunction,
 });
+
+const settled = async (call: () => unknown): Promise<void> => {
+  await call();
+};
 
 export const readTcpNativeReadControl = (): TcpNativeReadControl => {
   const parsed = TcpNativeReadControlSchema.safeParse(Reflect.get(NativeModules, 'TcpSockets'));
@@ -31,8 +37,7 @@ export const readTcpNativeReadControl = (): TcpNativeReadControl => {
     resume: (id) => {
       Reflect.apply(native.resume, native, [id]);
     },
-    startTLS: (id, options) => {
-      Reflect.apply(native.startTLS, native, [id, options]);
-    },
+    readOnce: (id) => settled(() => Reflect.apply(native.readOnce, native, [id])),
+    startTLS: (id, options) => settled(() => Reflect.apply(native.startTLS, native, [id, options])),
   };
 };
