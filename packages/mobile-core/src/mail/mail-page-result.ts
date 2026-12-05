@@ -8,6 +8,7 @@ export const MailPageResultSchema = z.discriminatedUnion('status', [
     page: z.string(),
     remote: z.boolean(),
     skippedImages: z.number().int().nonnegative(),
+    incomplete: z.boolean(),
     textBody: TextBodySchema,
   }),
   z.object({ status: z.literal('empty'), textBody: TextBodySchema }),

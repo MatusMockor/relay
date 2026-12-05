@@ -61,6 +61,7 @@ const fromCoreMessages = [
         page: '<!doctype html>',
         remote: true,
         skippedImages: 1,
+        incomplete: true,
         textBody: null,
       },
     },

@@ -26,6 +26,7 @@ export const demoMailPages = (client: MailClient, requests: MobileRequest[] = []
       page,
       remote: mail.remote,
       skippedImages: 0,
+      incomplete: false,
       textBody: body.textBody,
     };
   },

@@ -51,7 +51,10 @@ describe('mail.page cid images against GreenMail', () => {
 
     const result = await fixture.page(pageRequest(message));
 
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 2 } });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 2, incomplete: false },
+    });
     expect(readyPage(result)).toContain('data:image/png;base64,');
     expect(readyPage(result)).not.toContain('data:image/svg+xml;base64');
   });
@@ -67,7 +70,10 @@ describe('mail.page cid images against GreenMail', () => {
 
     const result = await fixture.page(pageRequest(message));
 
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 1 } });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 1, incomplete: false },
+    });
     expect(readyPage(result)).not.toContain('data:image/png');
     expect(fixture.attachmentReads).toHaveLength(1);
   });
@@ -94,7 +100,7 @@ describe('mail.page cid images against GreenMail', () => {
     expect(readyPage(result)).not.toContain('data:image/png');
   });
 
-  it('keeps the page when a cid part cannot be read while offline', async () => {
+  it('keeps the page and marks it incomplete when a cid part cannot be read while offline', async () => {
     const fixture = await suite.start();
     const message = await fixture.receive({
       subject: 'Logo bez siete',
@@ -102,11 +108,38 @@ describe('mail.page cid images against GreenMail', () => {
       html: '<p>Naše logo</p><img src="cid:logo@relay" alt="logo">',
       attachments: [logoPart],
     });
-    await fixture.makeServerUnreachable();
+    const reconnect = await fixture.makeServerUnreachable();
+
+    const offline = await fixture.page(pageRequest(message));
+    await reconnect();
+    const online = await fixture.page(pageRequest(message));
+
+    expect(offline).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 1, incomplete: true },
+    });
+    expect(online).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 0, incomplete: false },
+    });
+  });
+
+  it('keeps a page complete when its cid parts are missing or refused', async () => {
+    const fixture = await suite.start();
+    const ids = ['a@relay', 'b@relay'];
+    const message = await fixture.receive({
+      subject: 'Veľké fotky',
+      text: 'Veľké fotky',
+      html: `<p>Fotky</p>${cidTags([...ids, 'missing@relay'])}`,
+      attachments: ids.map((id) => bytesPart(id, 2_000_000, 'image/jpeg')),
+    });
 
     const result = await fixture.page(pageRequest(message));
 
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 1 } });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 3, incomplete: false },
+    });
   });
 
   it('reads only the parts the page references, once each', async () => {
@@ -205,7 +238,7 @@ describe('mail.page cid images against GreenMail', () => {
       logger: createTestLogger().logger,
     });
 
-    const images = await loader.load(
+    const { images } = await loader.load(
       LOCAL_USER_ID,
       [partOf(message, 'big@relay'), partOf(message, 'logo@relay')],
       new Set(['logo@relay', 'big@relay']),

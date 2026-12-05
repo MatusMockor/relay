@@ -32,21 +32,28 @@ export interface CidImageLoaderDeps {
   readonly caps?: CidCaps;
 }
 
+export interface LoadedCidImages {
+  readonly images: ReadonlyMap<string, CidImage>;
+  readonly incomplete: boolean;
+}
+
 export interface CidImageSource {
   load(
     userId: UserId,
     parts: readonly InlinePart[],
     referenced: ReadonlySet<string>,
-  ): Promise<ReadonlyMap<string, CidImage>>;
+  ): Promise<LoadedCidImages>;
 }
 
 type Read =
   | { readonly kind: 'image'; readonly contentType: string; readonly content: Uint8Array }
   | { readonly kind: 'skip' }
-  | { readonly kind: 'stop' };
+  | { readonly kind: 'stop' }
+  | { readonly kind: 'unreachable' };
 
 const SKIP: Read = { kind: 'skip' };
 const STOP: Read = { kind: 'stop' };
+const UNREACHABLE: Read = { kind: 'unreachable' };
 
 const refusalOf = (error: unknown): Read | null => {
   if (error instanceof AttachmentTooLargeError) {
@@ -65,27 +72,29 @@ const imageOf = (found: AttachmentContent): Read => {
 
 export class CidImageLoader implements CidImageSource {
   private readonly caps: CidCaps;
+  private readonly maxSourceBytes: number;
 
   constructor(private readonly deps: CidImageLoaderDeps) {
     this.caps = deps.caps ?? MOBILE_CID_CAPS;
+    this.maxSourceBytes = attachmentReadLimit(this.caps.maxBytesTotal).maxSourceBytes;
   }
 
   async load(
     userId: UserId,
     parts: readonly InlinePart[],
     referenced: ReadonlySet<string>,
-  ): Promise<ReadonlyMap<string, CidImage>> {
+  ): Promise<LoadedCidImages> {
     const images = new Map<string, CidImage>();
     const candidates = cidCandidates(parts, referenced).slice(0, this.caps.maxImages);
     let used = 0;
     for (const candidate of candidates) {
       const remaining = this.caps.maxBytesTotal - used;
       if (remaining <= 0) {
-        return images;
+        return { images, incomplete: false };
       }
       const read = await this.read(userId, candidate, Math.min(this.caps.maxBytesEach, remaining));
-      if (read.kind === 'stop') {
-        return images;
+      if (read.kind === 'stop' || read.kind === 'unreachable') {
+        return { images, incomplete: read.kind === 'unreachable' };
       }
       if (read.kind === 'image') {
         used += read.content.byteLength;
@@ -95,7 +104,7 @@ export class CidImageLoader implements CidImageSource {
         });
       }
     }
-    return images;
+    return { images, incomplete: false };
   }
 
   private async read(
@@ -103,11 +112,10 @@ export class CidImageLoader implements CidImageSource {
     { part }: CidCandidate,
     maxContentBytes: number,
   ): Promise<Read> {
-    const { maxSourceBytes } = attachmentReadLimit(this.caps.maxBytesTotal);
     try {
       const found = await this.deps.attachments.content(userId, part.attachmentId, {
         maxContentBytes,
-        maxSourceBytes,
+        maxSourceBytes: this.maxSourceBytes,
       });
       return imageOf(found);
     } catch (error) {
@@ -116,7 +124,7 @@ export class CidImageLoader implements CidImageSource {
         return refusal;
       }
       this.deps.logger.warn('An inline mail image could not be read', { error });
-      return STOP;
+      return UNREACHABLE;
     }
   }
 }

@@ -4,7 +4,10 @@ import { useEffect } from 'react';
 import { z } from 'zod';
 import { MAIL_PAGE_ROOT } from './use-mail-page';
 
-const OfflinePageSchema = z.object({ status: z.literal('offline') });
+const RetryablePageSchema = z.union([
+  z.object({ status: z.literal('offline') }),
+  z.object({ status: z.literal('ready'), incomplete: z.literal(true) }),
+]);
 
 export const useRefreshOfflinePages = (): void => {
   const client = useClient();
@@ -17,7 +20,7 @@ export const useRefreshOfflinePages = (): void => {
         }
         void queryClient.invalidateQueries({
           queryKey: MAIL_PAGE_ROOT,
-          predicate: (query) => OfflinePageSchema.safeParse(query.state.data).success,
+          predicate: (query) => RetryablePageSchema.safeParse(query.state.data).success,
         });
       }),
     [client, queryClient],

@@ -1,8 +1,8 @@
 import type { MailClient } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
-import type { MobileRequest } from '@relay/mobile-core';
-import { AttachmentIdSchema } from '@relay/shared';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { MailPageResult, MobileRequest } from '@relay/mobile-core';
+import { AccountIdSchema, AttachmentIdSchema } from '@relay/shared';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { demoMailPages } from '../../../../test/support/demo-mail-pages';
 import {
   demoClientWith,
@@ -31,6 +31,15 @@ const openThread = async (client: MailClient, subject: string) => {
   await fireEvent.press(await findRowFor(subject));
   await screen.findByRole('header', { name: subject });
   return { requests, urls };
+};
+
+const READY_PAGE: MailPageResult = {
+  status: 'ready',
+  page: '<!doctype html><html><head></head><body><p>Logo</p></body></html>',
+  remote: false,
+  skippedImages: 1,
+  incomplete: false,
+  textBody: 'Logo',
 };
 
 describe('ThreadScreen', () => {
@@ -139,34 +148,72 @@ describe('ThreadScreen', () => {
     });
   });
 
-  it('reloads an offline message after a successful sync', async () => {
+  const openWithFeed = async (results: readonly MailPageResult[]) => {
     const demo = createDemoMailClient();
     const feed = withRealtimeFeed(demo);
-    const threadId = await threadIdOf(demo, NEWSLETTER_SUBJECT);
-    expect(threadId).not.toBeNull();
-    if (threadId === null) {
-      return;
-    }
-    const { thread } = await demo.getThread(threadId);
+    const message = await lastMessageOf(demo, NEWSLETTER_SUBJECT);
+    const accountId = message?.accountId ?? AccountIdSchema.parse('acc_missing');
+    const queued = queuedMailPages(results);
+    const requests: MobileRequest[] = [];
     await renderApp(feed.client, {
       ...testServices(feed.client),
-      pages: queuedMailPages([
-        { status: 'offline' },
-        { status: 'empty', textBody: 'Po synchronizácii.' },
-      ]),
+      pages: {
+        page: (request) => {
+          requests.push(request);
+          return queued.page(request);
+        },
+      },
       urls: new RecordingUrlOpener(),
     });
     await fireEvent.press(await findRowFor(NEWSLETTER_SUBJECT));
+    const connect = () =>
+      feed.emit({
+        type: 'account.status',
+        at: new Date().toISOString(),
+        data: { accountId, status: 'connected', lastSyncedAt: null, error: null },
+      });
+    return { requests, connect };
+  };
+
+  it('reloads an offline message after a successful sync', async () => {
+    const { connect } = await openWithFeed([
+      { status: 'offline' },
+      { status: 'empty', textBody: 'Po synchronizácii.' },
+    ]);
     expect(
       await screen.findByText('Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.'),
     ).toBeTruthy();
 
-    await feed.emit({
-      type: 'account.status',
-      at: new Date().toISOString(),
-      data: { accountId: thread.accountId, status: 'connected', lastSyncedAt: null, error: null },
-    });
+    await connect();
 
     expect(await screen.findByText('Po synchronizácii.')).toBeTruthy();
+  });
+
+  it('reloads a page whose inline images could not be read offline after a reconnect', async () => {
+    const { requests, connect } = await openWithFeed([
+      { ...READY_PAGE, incomplete: true },
+      { status: 'empty', textBody: 'Obrázky sú načítané.' },
+    ]);
+    await screen.findByTestId('mail-webview');
+
+    await connect();
+
+    expect(await screen.findByText('Obrázky sú načítané.')).toBeTruthy();
+    expect(requests).toHaveLength(2);
+  });
+
+  it('keeps a complete page after a reconnect', async () => {
+    const { requests, connect } = await openWithFeed([
+      READY_PAGE,
+      { status: 'empty', textBody: 'Znova načítané.' },
+    ]);
+    await screen.findByTestId('mail-webview');
+
+    await connect();
+    await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
+    expect(screen.getByTestId('mail-webview')).toBeTruthy();
+    expect(screen.queryByText('Znova načítané.')).toBeNull();
+    expect(requests).toHaveLength(1);
   });
 });

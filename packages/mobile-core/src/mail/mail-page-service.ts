@@ -56,12 +56,19 @@ export class MailPageService {
     textBody: string | null,
   ): Promise<MailPageResult> {
     const referenced = referencedCids(mail.html);
-    const images = await this.deps.cidImages.load(userId, request.inlineParts, referenced);
-    const inlined = inlineCidImages(mail.html, images, MOBILE_CID_CAPS);
+    const loaded = await this.deps.cidImages.load(userId, request.inlineParts, referenced);
+    const inlined = inlineCidImages(mail.html, loaded.images, MOBILE_CID_CAPS);
     const page = buildNativeMailPage(inlined.html, {
       allowRemote: request.allowRemote,
       look: mail.look,
     });
-    return { status: 'ready', page, remote: mail.remote, skippedImages: inlined.skipped, textBody };
+    return {
+      status: 'ready',
+      page,
+      remote: mail.remote,
+      skippedImages: inlined.skipped,
+      incomplete: loaded.incomplete,
+      textBody,
+    };
   }
 }
