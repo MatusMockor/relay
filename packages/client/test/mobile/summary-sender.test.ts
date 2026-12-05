@@ -27,4 +27,15 @@ describe('list row sender', () => {
     expect(summarySenderOf({ ...plain, participants: [tomas, jana] })).toBe('tomas@firma.sk');
     expect(summarySenderOf({ ...plain, participants: [] })).toBe('Neznámy');
   });
+
+  it('falls back to the e-mail when the first participant has a blank name', () => {
+    const plain = { ...thread, jiraKey: null, jiraActor: null };
+
+    expect(
+      summarySenderOf({ ...plain, participants: [{ name: '', email: 'prazdne@firma.sk' }] }),
+    ).toBe('prazdne@firma.sk');
+    expect(
+      summarySenderOf({ ...plain, participants: [{ name: '   ', email: 'medzery@firma.sk' }] }),
+    ).toBe('medzery@firma.sk');
+  });
 });

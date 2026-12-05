@@ -1,16 +1,15 @@
 import { plural } from '../lib/text';
-import type { Address, Message } from '@relay/shared';
+import type { Message } from '@relay/shared';
+import { addressNameOf } from './address-name';
 import { emailKey, isOwnAddress, isOwnMessage } from './own-emails';
 
 const SHOWN = 2;
-
-const nameOf = ({ name, email }: Address): string => name ?? email;
 
 export const senderLabel = (message: Message, ownEmails: ReadonlySet<string>): string => {
   if (isOwnMessage(message, ownEmails)) {
     return 'Ty';
   }
-  return message.from === null ? 'Neznámy odosielateľ' : nameOf(message.from);
+  return message.from === null ? 'Neznámy odosielateľ' : addressNameOf(message.from);
 };
 
 export const recipientsLabel = (
@@ -21,10 +20,7 @@ export const recipientsLabel = (
   const keys = all.map(({ email }) => emailKey(email));
   const unique = all.filter(({ email }, index) => keys.indexOf(emailKey(email)) === index);
   const others = unique.filter((address) => !isOwnAddress(address, ownEmails));
-  const names = [
-    ...(others.length < unique.length ? ['ty'] : []),
-    ...others.map((address) => nameOf(address)),
-  ];
+  const names = [...(others.length < unique.length ? ['ty'] : []), ...others.map(addressNameOf)];
   if (names.length === 0) {
     return null;
   }

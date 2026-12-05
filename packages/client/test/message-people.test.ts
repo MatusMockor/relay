@@ -50,4 +50,13 @@ describe('people in a message', () => {
       'Komu: Jana Kováčová, Eva',
     );
   });
+
+  it('falls back to the e-mail for an empty or blank display name', () => {
+    const empty: Address = { name: '', email: 'prazdne@firma.sk' };
+    const blank: Address = { name: '  \t ', email: 'medzery@firma.sk' };
+
+    expect(senderLabel({ ...message, from: empty }, OWN)).toBe('prazdne@firma.sk');
+    expect(senderLabel({ ...message, from: blank }, OWN)).toBe('medzery@firma.sk');
+    expect(to([empty, blank])).toBe('Komu: prazdne@firma.sk, medzery@firma.sk');
+  });
 });

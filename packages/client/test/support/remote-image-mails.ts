@@ -20,6 +20,14 @@ export const REMOTE_IMAGE_MAILS: readonly (readonly [string, string])[] = [
     '<div style="background-image:image-set(&quot;https://cdn.example.org/a.png&quot; 1x)">x</div>',
   ],
   [
+    'an image-set whose remote candidate follows a data URL with a semicolon',
+    '<div style="background-image:image-set(&quot;data:image/gif;base64,R0lGODlhAQABAAAAACw=&quot; 1x, &quot;https://cdn.example.org/a.png&quot; 2x)">x</div>',
+  ],
+  [
+    'an image-set in a style element with a data URL before the remote one',
+    "<style>.hero{background:image-set('data:image/png;base64,AA' 1x, '//cdn.example.org/a.png' 2x)}</style><p class=\"hero\">x</p>",
+  ],
+  [
     'a prefixed image-set in a style element',
     '<style>.hero{background-image:-webkit-image-set(\'https://cdn.example.org/a.png\' 2x)}</style><p class="hero">x</p>',
   ],
@@ -50,6 +58,14 @@ export const LOCAL_IMAGE_MAILS: readonly (readonly [string, string])[] = [
   [
     'an image-set with inline data',
     '<div style="background-image:image-set(&quot;data:image/png;base64,AA&quot; 1x)">x</div>',
+  ],
+  [
+    'an image-set with only data URLs that contain semicolons',
+    '<div style="background:image-set(&quot;data:image/png;base64,AA&quot; 1x, &quot;data:image/png;base64,BB&quot; 2x)">x</div>',
+  ],
+  [
+    'a remote URL after the image-set declaration ended',
+    '<div style="background:image-set(&quot;data:image/png;base64,AA&quot; 1x); content:&quot;https://cdn.example.org/a.png&quot;">x</div>',
   ],
   ['text that mentions image-set', '<p>image-set("https://cdn.example.org/a.png" 1x)</p>'],
   [
