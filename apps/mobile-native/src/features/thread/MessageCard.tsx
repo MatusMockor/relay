@@ -2,6 +2,7 @@ import { recipientsLabel } from '@relay/client/mobile';
 import type { Message } from '@relay/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { palette } from '../../theme/palette';
+import { AttachmentList } from './AttachmentList';
 import { MessageBody } from './MessageBody';
 import { MessageHeader, messageLabelOf } from './MessageHeader';
 
@@ -35,6 +36,7 @@ export function MessageCard({ message, ownEmails, now, onCollapse }: MessageCard
         </Pressable>
       )}
       <MessageBody message={message} />
+      <AttachmentList attachments={message.attachments} />
     </View>
   );
 }

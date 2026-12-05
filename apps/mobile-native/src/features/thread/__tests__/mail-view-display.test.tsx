@@ -20,7 +20,7 @@ import {
 } from '../../../../test/support/mail-webview-driver';
 import { renderWithUrls } from '../../../../test/support/mail-view-harness';
 import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
-import { renderWithClient } from '../../../../test/support/render-app';
+import { renderWithClient, testServices } from '../../../../test/support/render-app';
 import { HtmlMailView } from '../HtmlMailView';
 import { MessageBody } from '../MessageBody';
 import { mailPageRequest } from '../use-mail-page';
@@ -116,6 +116,7 @@ describe('HtmlMailView display', () => {
     expect(remote).not.toBe(blocked);
 
     await renderWithClient(client, <MessageBody message={message} />, {
+      ...testServices(client),
       pages: demoMailPages(client, requests),
       urls: new RecordingUrlOpener(),
     });
@@ -141,6 +142,7 @@ describe('HtmlMailView display', () => {
     }
     const requests: MobileRequest[] = [];
     await renderWithClient(client, <LateAttachments message={message} />, {
+      ...testServices(client),
       pages: demoMailPages(client, requests),
       urls: new RecordingUrlOpener(),
     });

@@ -6,7 +6,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { lastMessageOf, NEWSLETTER_SUBJECT } from '../../../../test/support/demo-threads';
 import { queuedMailPages } from '../../../../test/support/queued-mail-pages';
 import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
-import { renderWithClient } from '../../../../test/support/render-app';
+import { renderWithClient, testServices } from '../../../../test/support/render-app';
 import { MessageBody } from '../MessageBody';
 
 const OFFLINE = 'Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.';
@@ -26,6 +26,7 @@ const renderBody = async (
   }
   const shown = { ...message, ...patch };
   await renderWithClient(client, <MessageBody message={shown} />, {
+    ...testServices(client),
     pages: queuedMailPages(results),
     urls: new RecordingUrlOpener(),
   });

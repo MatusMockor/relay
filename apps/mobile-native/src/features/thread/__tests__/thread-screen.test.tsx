@@ -16,14 +16,18 @@ import { findRowFor } from '../../../../test/support/inbox-driver';
 import { queuedMailPages } from '../../../../test/support/queued-mail-pages';
 import { withRealtimeFeed } from '../../../../test/support/realtime-feed';
 import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
-import { renderApp } from '../../../../test/support/render-app';
+import { renderApp, testServices } from '../../../../test/support/render-app';
 import { NATIVE_MAIL_PALETTE } from '../../../theme/mail-palette';
 import { palette } from '../../../theme/palette';
 
 const openThread = async (client: MailClient, subject: string) => {
   const requests: MobileRequest[] = [];
   const urls = new RecordingUrlOpener();
-  await renderApp(client, { pages: demoMailPages(client, requests), urls });
+  await renderApp(client, {
+    ...testServices(client),
+    pages: demoMailPages(client, requests),
+    urls,
+  });
   await fireEvent.press(await findRowFor(subject));
   await screen.findByRole('header', { name: subject });
   return { requests, urls };
@@ -145,6 +149,7 @@ describe('ThreadScreen', () => {
     }
     const { thread } = await demo.getThread(threadId);
     await renderApp(feed.client, {
+      ...testServices(feed.client),
       pages: queuedMailPages([
         { status: 'offline' },
         { status: 'empty', textBody: 'Po synchronizácii.' },

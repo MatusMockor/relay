@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { App } from '../../src/app/App';
 import { type AppServices, AppServicesProvider } from '../../src/app/app-services';
 import { demoMailPages } from './demo-mail-pages';
+import { RecordingAttachmentOpener } from './recording-attachment-opener';
 import { RecordingUrlOpener } from './recording-url-opener';
 
 const queryClients: QueryClient[] = [];
@@ -20,6 +21,7 @@ const testQueryClient = (): QueryClient => {
 export const testServices = (client: MailClient): AppServices => ({
   pages: demoMailPages(client),
   urls: new RecordingUrlOpener(),
+  attachments: new RecordingAttachmentOpener(),
 });
 
 export const renderApp = async (
