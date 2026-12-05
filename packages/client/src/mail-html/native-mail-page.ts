@@ -8,6 +8,9 @@ export interface NativeMailPageOptions {
   readonly look: MailLook;
 }
 
+export const NATIVE_VIEWPORT =
+  '<meta name="viewport" content="width=device-width, initial-scale=1">';
+
 export const NATIVE_HEIGHT_STYLE =
   '<style>html,body{height:auto!important;min-height:0!important}</style>';
 
@@ -17,5 +20,5 @@ export const buildNativeMailPage = (
 ): string =>
   buildMailPage(html, { allowRemote, look, csp: nativeMailCsp }).replace(
     '</head>',
-    `${NATIVE_HEIGHT_STYLE}</head>`,
+    `${NATIVE_VIEWPORT}${NATIVE_HEIGHT_STYLE}</head>`,
   );

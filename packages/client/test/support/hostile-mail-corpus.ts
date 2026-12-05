@@ -56,6 +56,11 @@ export const HOSTILE_MAIL_CORPUS: readonly HostileMail[] = [
     jsdom: page('<p>Text</p>'),
   },
   {
+    name: 'a viewport meta that would size the native page',
+    input: '<meta NAME=" Viewport " content="width=5000, initial-scale=8"><p>Text</p>',
+    jsdom: page('<p>Text</p>'),
+  },
+  {
     name: 'a form with an action',
     input: '<form action="https://evil.example/"><p>Heslo</p><input name="p"></form>',
     jsdom: page('<p>Heslo</p>'),
@@ -132,6 +137,7 @@ const PAYLOAD = [
   '<a href="javascript:alert(2)">j</a>',
   '<base href="https://evil.example/">',
   '<meta http-equiv="refresh" content="0;url=https://evil.example/">',
+  '<meta name="viewport" content="width=5000">',
   '<link rel="preconnect" href="https://evil.example/">',
   '<link rel="dns-prefetch" href="https://evil.example/">',
   '<form action="https://evil.example/"><button>Odoslať</button></form>',

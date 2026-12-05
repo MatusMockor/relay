@@ -75,9 +75,14 @@ const checkAttributes = (element: Element): void => {
   }
 };
 
+const isRemovedMeta = (element: Element): boolean =>
+  nameOf(element) === 'meta' &&
+  (element.hasAttribute('http-equiv') ||
+    (element.getAttribute('name') ?? '').trim().toLowerCase() === 'viewport');
+
 const cleanElement = (element: Element): void => {
   checkAttributes(element);
-  if (REMOVED_ELEMENTS.has(nameOf(element)) || element.matches('meta[http-equiv]')) {
+  if (REMOVED_ELEMENTS.has(nameOf(element)) || isRemovedMeta(element)) {
     element.remove();
     return;
   }

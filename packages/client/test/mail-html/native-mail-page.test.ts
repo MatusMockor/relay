@@ -54,7 +54,21 @@ const heightRulesFor = (page: string, pick: (document: Document) => Element) => 
   ];
 };
 
+const viewportsOf = (page: string): string[] =>
+  [...new JSDOM(page).window.document.querySelectorAll('meta[name="viewport"]')].map(
+    (meta) => meta.getAttribute('content') ?? '',
+  );
+
 describe('native mail page', () => {
+  it('lays the page out at the device width, not a desktop width', () => {
+    const { native, shared } = pagesOf(
+      '<html><head><meta name="viewport" content="width=1200"></head><body><p>Ahoj</p></body></html>',
+    );
+
+    expect(viewportsOf(native)).toEqual(['width=device-width, initial-scale=1']);
+    expect(viewportsOf(shared)).toEqual([]);
+  });
+
   it('ranks the forced content height above a stretched mail in the cascade', () => {
     const { native } = pagesOf(STRETCHED);
 

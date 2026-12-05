@@ -4,7 +4,7 @@ const { DOMParser: BrowserParser } = new JSDOM('').window;
 
 const MATHML = 'http://www.w3.org/1998/Math/MathML';
 const ACTIVE =
-  'script, iframe, frame, object, embed, form, button, link, base[href], meta[http-equiv]:not([http-equiv="Content-Security-Policy"])';
+  'script, iframe, frame, object, embed, form, button, link, base[href], meta[http-equiv]:not([http-equiv="Content-Security-Policy"]), body meta[name="viewport" i]';
 const UNSAFE_ADDRESS = /^\s*(?:javascript|data|vbscript):/i;
 const SHOW_COMMENT = 0x80;
 
