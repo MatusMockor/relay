@@ -28,17 +28,9 @@ const StructureNodeSchema: z.ZodType<StructureNode> = z.lazy(() =>
 
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const MEDIA_TYPE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
-const isControl = (code: number): boolean => code < 0x20 || code === 0x7f;
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 
-const hasControl = (value: string): boolean =>
-  Array.from(value).some((char) => isControl(char.charCodeAt(0)));
-
-const SafeParametersSchema = z
-  .record(
-    z.string(),
-    z.string().refine((value) => !hasControl(value)),
-  )
-  .optional();
+const SafeParametersSchema = z.record(z.string(), z.string().regex(PRINTABLE_ASCII)).optional();
 
 const DisplayNodeSchema: z.ZodType<StructureNode> = z.lazy(() =>
   z.object({

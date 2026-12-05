@@ -24,6 +24,10 @@ const HOSTILE = {
     ['Content-Type: text/plain; charset="=?utf-8?Q?utf-8=0D=0AX-Evil:_1?="'],
     'Ahoj',
   ),
+  'charset whose latin1 byte is a line break': part(
+    ["Content-Type: text/plain; charset*=utf-8''utf-8%C4%8D%C4%8AX-Evil%3A%201"],
+    'Ahoj',
+  ),
 };
 
 describe('ImapMailProvider.fetchBodyText synthetic header safety', () => {
