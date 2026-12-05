@@ -26,8 +26,6 @@ interface TcpEventSocket {
   destroy(): unknown;
 }
 
-type TcpTlsConnectOptions = { readonly host: string; readonly port: number } & IosExactLeafPin;
-
 const SocketIdSchema = z.object({ _id: z.number().int() });
 
 class TcpRawSocket implements RawSocket {
@@ -122,14 +120,11 @@ const tlsConnectOptions = (
   host: string,
   port: number,
   tls: RawTlsOptions,
-): TcpTlsConnectOptions => {
-  const peer = iosTlsVerifiedPeer(host, tls.servername);
-  return {
-    host: peer.connectHostIsThePeerName,
-    port,
-    ...iosExactLeafPinOf(tls.pinnedCertificatePem),
-  };
-};
+): { readonly host: string; readonly port: number } & IosExactLeafPin => ({
+  host: iosTlsVerifiedPeer(host, tls.servername).connectHostIsThePeerName,
+  port,
+  ...iosExactLeafPinOf(tls.pinnedCertificatePem),
+});
 
 const openSocket = (
   { host, port, tls }: RawConnectOptions,

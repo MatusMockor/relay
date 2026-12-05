@@ -1,12 +1,6 @@
 import net from 'node:net';
 import tls from 'node:tls';
-import {
-  type Dialect,
-  DIALECTS,
-  GREETINGS,
-  type Session,
-  type StartTlsProtocol,
-} from './starttls-dialects';
+import { type Dialect, DIALECTS, GREETINGS, type Session } from './starttls-dialects';
 import { type ForwardTarget, forwardUpgraded } from './starttls-forward';
 import { writeSplitReply } from './starttls-split-reply';
 import { STARTTLS_CERT_PEM, STARTTLS_KEY_PEM } from './test-certificates';
@@ -14,13 +8,17 @@ import { STARTTLS_CERT_PEM, STARTTLS_KEY_PEM } from './test-certificates';
 export type { StartTlsProtocol } from './starttls-dialects';
 export type { ForwardTarget } from './starttls-forward';
 
-export interface StartTlsServerOptions {
-  readonly protocol: StartTlsProtocol;
+interface CommonServerOptions {
   readonly port?: number;
   readonly acceptsCredentials?: boolean;
   readonly splitReplies?: boolean;
-  readonly forwardTo?: ForwardTarget;
 }
+
+export type StartTlsServerOptions = CommonServerOptions &
+  (
+    | { readonly protocol: 'imap'; readonly forwardTo?: ForwardTarget }
+    | { readonly protocol: 'smtp'; readonly forwardTo?: never }
+  );
 
 interface SessionBehavior {
   readonly acceptsCredentials: boolean;

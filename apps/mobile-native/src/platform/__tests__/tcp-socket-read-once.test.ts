@@ -4,9 +4,17 @@ interface LibrarySocket {
   readonly _id: number;
   readOnce(): Promise<void>;
   startTLS(options: object): Promise<void>;
+  emit(event: 'connect'): unknown;
+  on(event: 'error', listener: (error: unknown) => void): unknown;
 }
 
 type SocketClass = new () => LibrarySocket;
+type TlsSocketClass = new (socket: LibrarySocket, options: object) => LibrarySocket;
+
+interface Library {
+  readonly Socket: SocketClass;
+  readonly TLSSocket: TlsSocketClass;
+}
 
 interface NativeReadModule {
   readonly addListener: jest.Mock;
@@ -17,17 +25,27 @@ interface NativeReadModule {
 
 const PEM = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
 
-const loadSocket = (native: NativeReadModule): SocketClass => {
+const loadLibrary = (native: NativeReadModule): Library => {
   Reflect.set(NativeModules, 'TcpSockets', native);
-  const loaded: { Socket?: SocketClass } = {};
+  const loaded: Partial<Library> = {};
   jest.isolateModules(() => {
-    loaded.Socket = jest.requireActual<{ default: SocketClass }>(
-      'react-native-tcp-socket/src/Socket',
-    ).default;
+    Object.assign(loaded, {
+      Socket: jest.requireActual<{ default: SocketClass }>('react-native-tcp-socket/src/Socket')
+        .default,
+      TLSSocket: jest.requireActual<{ default: TlsSocketClass }>(
+        'react-native-tcp-socket/src/TLSSocket',
+      ).default,
+    });
   });
   expect(loaded.Socket).toBeDefined();
-  return loaded.Socket as SocketClass;
+  expect(loaded.TLSSocket).toBeDefined();
+  return loaded as Library;
 };
+
+const loadSocket = (native: NativeReadModule): SocketClass => loadLibrary(native).Socket;
+
+const nativeRefusal = (): Error =>
+  Object.assign(new Error('STARTTLS refused: a plaintext read is pending'), { code: 'EPROTO' });
 
 const nativeModule = (overrides: Partial<NativeReadModule>): NativeReadModule => ({
   addListener: jest.fn(),
@@ -60,9 +78,7 @@ describe('react-native-tcp-socket read once', () => {
   });
 
   it('startTLS rejects with the native error', async () => {
-    const refusal = Object.assign(new Error('STARTTLS refused: a native read is pending'), {
-      code: 'EPROTO',
-    });
+    const refusal = nativeRefusal();
     const native = nativeModule({
       startTLS: jest.fn((_id: number, _options: object) => Promise.reject(refusal)),
     });
@@ -71,5 +87,22 @@ describe('react-native-tcp-socket read once', () => {
     await expect(socket.startTLS({ ca: PEM })).rejects.toBe(refusal);
 
     expect(native.startTLS).toHaveBeenCalledWith(socket._id, { ca: PEM });
+  });
+
+  it('emits a refused startTLS of a wrapped socket as an error instead of an unhandled rejection', async () => {
+    const refusal = nativeRefusal();
+    const library = loadLibrary(
+      nativeModule({
+        startTLS: jest.fn((_id: number, _options: object) => Promise.reject(refusal)),
+      }),
+    );
+    const inner = new library.Socket();
+    const tls = new library.TLSSocket(inner, {});
+    const failure = new Promise<unknown>((resolve) => {
+      tls.on('error', resolve);
+    });
+    inner.emit('connect');
+
+    await expect(failure).resolves.toBe(refusal);
   });
 });

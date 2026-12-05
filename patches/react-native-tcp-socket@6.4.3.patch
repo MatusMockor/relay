@@ -256,7 +256,7 @@ index 7490ec4b118100ced160216893e6fe80feb20700..c81e30d421964fc79090039711e1bc29
  
  - (void)socketDidCloseReadStream:(GCDAsyncSocket *)sock {
 diff --git a/ios/TcpSockets.m b/ios/TcpSockets.m
-index a5553c66c659a8f582e1e7b1aded0fad87e399c5..7582b3141b729fbf472c3c4abee0e5908e807e43 100644
+index a5553c66c659a8f582e1e7b1aded0fad87e399c5..8ba1020b01f7ac642a9a20b3a9e177f744ad72fd 100644
 --- a/ios/TcpSockets.m
 +++ b/ios/TcpSockets.m
 @@ -19,6 +19,10 @@ @implementation TcpSockets {
@@ -306,7 +306,7 @@ index a5553c66c659a8f582e1e7b1aded0fad87e399c5..7582b3141b729fbf472c3c4abee0e590
 +                  : (nonnull NSNumber *)cId resolver
 +                  : (RCTPromiseResolveBlock)resolve rejecter
 +                  : (RCTPromiseRejectBlock)reject) {
-+    TcpSocketClient *client = [self findClient:cId];
++    TcpSocketClient *client = _clients[cId];
 +    if (!client) {
 +        reject(@"NOT_FOUND", @"Client not found", nil);
 +        return;
@@ -398,7 +398,7 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..bd79d755758b022395a2f75dba95fca6
              // If the socket is paused, save the data events for later
              this._pausedDataEvents.push(evt);
 diff --git a/src/TLSSocket.js b/src/TLSSocket.js
-index f308991134d8d89d12908a68534a912d527806c6..bddf7f7a5e6b4b006250129777fa82ce13bdc95f 100644
+index f308991134d8d89d12908a68534a912d527806c6..2499879d747347bd9e2be305f518abfbbcd8bf12 100644
 --- a/src/TLSSocket.js
 +++ b/src/TLSSocket.js
 @@ -44,6 +44,7 @@ export default class TLSSocket extends Socket {
@@ -409,3 +409,14 @@ index f308991134d8d89d12908a68534a912d527806c6..bddf7f7a5e6b4b006250129777fa82ce
          this.on('error', (error) => this._socket.emit('error', error));
          this._setConnected({
              // @ts-ignore
+@@ -63,7 +64,9 @@ export default class TLSSocket extends Socket {
+      * @private
+      */
+     _startTLS() {
+-        Sockets.startTLS(this._id, this._options);
++        Promise.resolve(Sockets.startTLS(this._id, this._options)).catch((error) =>
++            this.emit('error', error)
++        );
+     }
+ 
+     /**

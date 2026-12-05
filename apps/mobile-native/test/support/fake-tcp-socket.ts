@@ -81,7 +81,7 @@ export const fakeTcpNative = (socket: FakeJsSocket): FakeTcpNative => {
     startTLS: jest.fn((_id: number, _options: object) => {
       log.push('startTLS');
       if (state.readPending || state.refuseStartTls) {
-        return Promise.reject(nativeRefusal('STARTTLS refused: a native read is pending'));
+        return Promise.reject(nativeRefusal('STARTTLS refused: a plaintext read is pending'));
       }
       return Promise.resolve();
     }),

@@ -1,9 +1,13 @@
 import net from 'node:net';
 import { testInfra } from '@relay/config/test-infra';
 import { ImapFlow } from 'imapflow';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { createMailAccount } from '../support/relay-harness';
-import { startStartTlsServer, type StartTlsServerOptions } from '../support/starttls-server';
+import {
+  type ForwardTarget,
+  startStartTlsServer,
+  type StartTlsServerOptions,
+} from '../support/starttls-server';
 import { STARTTLS_CERT_PEM } from '../support/test-certificates';
 
 const { greenmail } = testInfra;
@@ -66,6 +70,17 @@ describe('startStartTlsServer', () => {
     const second = startStartTlsServer({ protocol: 'smtp', port: first.port });
 
     await expect(second).rejects.toMatchObject({ code: 'EADDRINUSE' });
+  });
+
+  it('accepts forwardTo only for IMAP', () => {
+    expectTypeOf<{
+      protocol: 'imap';
+      forwardTo: ForwardTarget;
+    }>().toExtend<StartTlsServerOptions>();
+    expectTypeOf<{
+      protocol: 'smtp';
+      forwardTo: ForwardTarget;
+    }>().not.toExtend<StartTlsServerOptions>();
   });
 
   it('splits the STARTTLS reply over separate writes when asked', async () => {

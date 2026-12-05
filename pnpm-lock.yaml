@@ -18,7 +18,7 @@ patchedDependencies:
     hash: f6cd4987cc7e73b56a009e39192c7ec0614e783165806bc6bb49e719b98552ba
     path: patches/metro@0.88.1.patch
   react-native-tcp-socket@6.4.3:
-    hash: f77d312be6675a499d81c37339d62afb0abd18f5ea685263dc940da4608f1d2f
+    hash: 0846fc506ea180b046049dba6d453d5bca0fc4d2a67233bf91daaf2275fec8fc
     path: patches/react-native-tcp-socket@6.4.3.patch
   whatwg-url-without-unicode@8.0.0:
     hash: 6f56cba71136b14b5655fe4d9f7244c4e7a3b46e053a8cca14aa7f616a3169df
@@ -335,7 +335,7 @@ importers:
         version: 4.30.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-tcp-socket:
         specifier: 6.4.3
-        version: 6.4.3(patch_hash=f77d312be6675a499d81c37339d62afb0abd18f5ea685263dc940da4608f1d2f)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))
+        version: 6.4.3(patch_hash=0846fc506ea180b046049dba6d453d5bca0fc4d2a67233bf91daaf2275fec8fc)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -15942,7 +15942,7 @@ snapshots:
       react-native: 0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)
       warn-once: 0.1.1
 
-  react-native-tcp-socket@6.4.3(patch_hash=f77d312be6675a499d81c37339d62afb0abd18f5ea685263dc940da4608f1d2f)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)):
+  react-native-tcp-socket@6.4.3(patch_hash=0846fc506ea180b046049dba6d453d5bca0fc4d2a67233bf91daaf2275fec8fc)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)):
     dependencies:
       buffer: 5.7.1
       eventemitter3: 4.0.7
