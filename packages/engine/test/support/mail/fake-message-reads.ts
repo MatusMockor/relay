@@ -1,8 +1,9 @@
-import type {
-  RawMessage,
-  RawMessageReadOptions,
-  RemoteBodyText,
-  RemoteBodyTextOptions,
+import {
+  type RawMessage,
+  type RawMessageReadOptions,
+  type RemoteBodyText,
+  type RemoteBodyTextOptions,
+  UidValidityChangedError,
 } from '../../../src';
 import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
 import { calendarHeaders, toRaw } from './fake-records';
@@ -47,27 +48,47 @@ export const readFakeCalendarParts = async (read: FakeMessageRead): Promise<stri
   return record === null ? null : calendarHeaders(record.source);
 };
 
-const bodyTextOf = (source: Uint8Array, maxBytes: number): RemoteBodyText => {
-  const text = new TextDecoder().decode(source);
-  const split = text.indexOf('\r\n\r\n');
-  const body = split === -1 ? '' : text.slice(split + 4);
-  if (new TextEncoder().encode(body).byteLength > maxBytes) {
-    return { kind: 'too_large' };
+const CALENDAR_LINE = /^X-Test-Calendar:.*\r\n/gim;
+
+const messageIdOf = (text: string): string | null =>
+  /^Message-ID:\s*(.+)$/im.exec(text)?.[1]?.trim() ?? null;
+
+const bodyTextOf = (
+  server: FakeMailServer,
+  source: Uint8Array,
+  maxBytes: number,
+): RemoteBodyText => {
+  if (server.bodyTextFault === 'incomplete') {
+    return { kind: 'incomplete', bytes: 0 };
   }
-  const header = /^Message-ID:\s*(.+)$/im.exec(split === -1 ? text : text.slice(0, split));
-  return {
-    kind: 'body',
-    messageIdHeader: header?.[1]?.trim() ?? null,
-    textBody: body,
-    htmlBody: null,
-  };
+  if (source.byteLength <= maxBytes && server.bodyTextFault === null) {
+    return { kind: 'source', source: new Uint8Array(source), bytes: source.byteLength };
+  }
+  const text = new TextDecoder().decode(source);
+  const parts = new TextEncoder().encode(text.replace(CALENDAR_LINE, ''));
+  if (parts.byteLength > maxBytes) {
+    return { kind: 'too_large', messageIdHeader: messageIdOf(text), bytes: maxBytes + 1 };
+  }
+  const complete = server.bodyTextFault !== 'partial';
+  return { kind: 'parts', source: parts, complete, bytes: parts.byteLength };
 };
 
 export const readFakeBodyText = async (
   read: FakeMessageRead,
-  { maxBytes }: RemoteBodyTextOptions,
+  { uidValidity, maxBytes }: RemoteBodyTextOptions,
 ): Promise<RemoteBodyText | null> => {
   read.server.fetchedBodyTexts.push({ path: read.path, uid: read.uid, maxBytes });
+  read.server.beforeBodyText?.();
+  if (read.mailbox.uidValidity !== uidValidity) {
+    return Promise.reject(
+      new UidValidityChangedError(read.path, uidValidity, read.mailbox.uidValidity),
+    );
+  }
   const record = await fetchRecord(read, () => []);
-  return record === null ? null : bodyTextOf(record.source, maxBytes);
+  if (record === null) {
+    return null;
+  }
+  const text = bodyTextOf(read.server, record.source, maxBytes);
+  read.server.bodyTextReceipts.push({ uid: read.uid, bytes: text.bytes });
+  return text;
 };

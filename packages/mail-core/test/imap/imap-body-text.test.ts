@@ -1,4 +1,5 @@
 import type { GreenMailUser } from '@relay/config/test-infra';
+import { type RemoteBodyText, UidValidityChangedError } from '@relay/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composeMime, ImapMailProvider, MailparserMessageParser } from '../../src';
 import { createGreenMailUser, deleteGreenMailUser } from '../support/greenmail';
@@ -9,6 +10,11 @@ import { RecordingClientFactory } from '../support/recording-client-factory';
 const MAX_BYTES = 4_000_000;
 const encoder = new TextEncoder();
 const parser = new MailparserMessageParser(new FixedClock(new Date('2026-11-15T10:00:00.000Z')));
+
+const sourceOf = (read: RemoteBodyText | null): Uint8Array =>
+  read !== null && (read.kind === 'parts' || read.kind === 'source')
+    ? read.source
+    : new Uint8Array();
 
 const newsletter = async (to: string, html: string, attachmentBytes: number) => {
   const { raw } = await composeMime({
@@ -73,58 +79,78 @@ describe('ImapMailProvider.fetchBodyText against GreenMail', () => {
     await deleteGreenMailUser(user);
   });
 
-  it('reads the text and html parts like the parser, skipping a 6 MB attachment', async () => {
+  const append = async (source: Uint8Array) => {
+    const appended = await provider.append('INBOX', source, {});
+    return { uid: appended.uid ?? 0, uidValidity: appended.uidValidity ?? 0 };
+  };
+
+  const requestedKeys = (): string[] =>
+    requested
+      .filter((entry) => entry !== 'source')
+      .map((entry) => (JSON.parse(entry) as { key: string }).key);
+
+  it('reads the header and text parts of a message with a 6 MB attachment', async () => {
     const source = await newsletter(user.email, '<p>Novinky <b>tohto</b> týždňa</p>', 6_000_000);
-    const { uid } = await provider.append('INBOX', source, {});
-    const parsed = await parser.parse(source);
+    const { uid, uidValidity } = await append(source);
+    const expected = await parser.parse(source);
 
-    const body = await provider.fetchBodyText('INBOX', uid ?? 0, { maxBytes: MAX_BYTES });
+    const body = await provider.fetchBodyText('INBOX', uid, { uidValidity, maxBytes: MAX_BYTES });
+    const parsed = await parser.parse(sourceOf(body));
 
-    expect(body).toEqual({
-      kind: 'body',
-      messageIdHeader: parsed.messageIdHeader,
-      textBody: parsed.textBody,
-      htmlBody: parsed.htmlBody,
-    });
+    expect(body?.kind).toBe('parts');
+    expect(body?.bytes).toBeLessThan(10_000);
+    expect(parsed.messageIdHeader).toBe(expected.messageIdHeader);
+    expect([parsed.textBody?.trim(), parsed.htmlBody?.trim()]).toEqual([
+      expected.textBody?.trim(),
+      expected.htmlBody?.trim(),
+    ]);
     expect(requested).not.toContain('source');
-    expect(
-      requested.map((part) => JSON.parse(part) as { key: string }).map(({ key }) => key),
-    ).toEqual(['1.1', '1.2']);
+    expect(requestedKeys()).toEqual(['HEADER', '1.1', '1.2']);
   });
 
   it('reports too large without reading parts when the html alone exceeds the limit', async () => {
     const html = `<p>${'a'.repeat(MAX_BYTES)}</p>`;
-    const { uid } = await provider.append('INBOX', await newsletter(user.email, html, 10), {});
+    const source = await newsletter(user.email, html, 10);
+    const { uid, uidValidity } = await append(source);
+    const expected = await parser.parse(source);
 
-    const body = await provider.fetchBodyText('INBOX', uid ?? 0, { maxBytes: MAX_BYTES });
+    const body = await provider.fetchBodyText('INBOX', uid, { uidValidity, maxBytes: MAX_BYTES });
 
-    expect(body).toEqual({ kind: 'too_large' });
+    expect(body).toEqual({
+      kind: 'too_large',
+      messageIdHeader: expected.messageIdHeader,
+      bytes: 0,
+    });
     expect(requested).toEqual([]);
   });
 
-  it('decodes a quoted-printable latin2 single-part message', async () => {
+  it('reads a small quoted-printable latin2 message whole', async () => {
     const source = latin2(user.email);
-    const { uid } = await provider.append('INBOX', source, {});
-    const parsed = await parser.parse(source);
+    const { uid, uidValidity } = await append(source);
 
-    const body = await provider.fetchBodyText('INBOX', uid ?? 0, { maxBytes: MAX_BYTES });
+    const body = await provider.fetchBodyText('INBOX', uid, { uidValidity, maxBytes: MAX_BYTES });
+    const parsed = await parser.parse(sourceOf(body));
 
+    expect(body?.kind).toBe('source');
+    expect(parsed.messageIdHeader).toBe('<latin2@partner.test>');
     expect(parsed.textBody?.trimEnd()).toBe('Pekný deň, želám ti všetko dobré.');
-    expect(body).toMatchObject({
-      kind: 'body',
-      messageIdHeader: '<latin2@partner.test>',
-      htmlBody: null,
-    });
-    expect(body?.kind === 'body' ? body.textBody?.trimEnd() : null).toBe(
-      'Pekný deň, želám ti všetko dobré.',
-    );
+    expect(requested).toEqual(['source']);
+  });
+
+  it('refuses to read under a different UIDVALIDITY', async () => {
+    const { uid, uidValidity } = await append(latin2(user.email));
+
+    await expect(
+      provider.fetchBodyText('INBOX', uid, { uidValidity: uidValidity + 1, maxBytes: MAX_BYTES }),
+    ).rejects.toBeInstanceOf(UidValidityChangedError);
+    expect(requested).toEqual([]);
   });
 
   it('returns null for a missing message', async () => {
-    const { uid } = await provider.append('INBOX', rawMail({ to: user.email, subject: 'Iná' }), {});
+    const { uid, uidValidity } = await append(rawMail({ to: user.email, subject: 'Iná' }));
 
     expect(
-      await provider.fetchBodyText('INBOX', (uid ?? 0) + 50, { maxBytes: MAX_BYTES }),
+      await provider.fetchBodyText('INBOX', uid + 50, { uidValidity, maxBytes: MAX_BYTES }),
     ).toBeNull();
   });
 });

@@ -49,17 +49,20 @@ export interface RawMessageReadOptions {
 }
 
 export interface RemoteBodyTextOptions {
+  readonly uidValidity: number;
   readonly maxBytes: number;
 }
 
 export type RemoteBodyText =
+  | { readonly kind: 'source'; readonly source: Uint8Array; readonly bytes: number }
   | {
-      readonly kind: 'body';
-      readonly messageIdHeader: string | null;
-      readonly textBody: string | null;
-      readonly htmlBody: string | null;
+      readonly kind: 'parts';
+      readonly source: Uint8Array;
+      readonly complete: boolean;
+      readonly bytes: number;
     }
-  | { readonly kind: 'too_large' };
+  | { readonly kind: 'too_large'; readonly messageIdHeader: string | null; readonly bytes: number }
+  | { readonly kind: 'incomplete'; readonly bytes: number };
 
 export interface RemoteAttachmentMeta {
   readonly filename: string | null;

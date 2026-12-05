@@ -1,32 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { present } from '../support/fixtures';
-import { remoteOld, setupRemoteBodies } from '../support/remote-bodies';
+import { deliverMail, present } from '../support/fixtures';
+import { historyDate } from '../support/history';
+import { oldMailId, remoteOld, setupRemoteBodies } from '../support/remote-bodies';
 import { USER_ID } from '../support/test-engine';
 
-const BODY = 'Telo starej správy 2';
-const BODY_BYTES = new TextEncoder().encode(BODY).byteLength;
+const OK_BODY = { status: 'ok', textBody: 'Telo starej správy 2', htmlBody: null };
+const LIMIT = 2_000;
+
+const withForeignOversized = () =>
+  setupRemoteBodies({ remoteReadMaxBytes: LIMIT }, ({ server }) => {
+    deliverMail(server, 'Sent', {
+      id: oldMailId(2),
+      date: historyDate(2, 100),
+      body: 'Telo starej správy 2',
+    });
+    deliverMail(server, 'INBOX', { id: 'foreign', body: 'x'.repeat(LIMIT * 2) });
+  });
 
 describe('MessageBodyService with a bounded remote read', () => {
-  it('reads only the body text within the limit and caches it', async () => {
-    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: BODY_BYTES });
+  it('parses the bounded source like a full read and caches it', async () => {
+    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: LIMIT });
     const message = remoteOld(engine, 2);
     seeded.server.fetchedMessages.length = 0;
 
-    await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual({
-      status: 'ok',
-      textBody: BODY,
-      htmlBody: null,
-    });
+    await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual(OK_BODY);
     await engine.services.bodies.get(USER_ID, message.id);
 
     expect(seeded.server.fetchedBodyTexts).toEqual([
-      { path: 'Archive', uid: message.uid, maxBytes: BODY_BYTES },
+      { path: 'Archive', uid: message.uid, maxBytes: LIMIT },
     ]);
     expect(seeded.server.fetchedMessages).toEqual([]);
   });
 
   it('reports a body over the limit as too large and never caches it', async () => {
-    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: BODY_BYTES - 1 });
+    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: 5 });
     const message = remoteOld(engine, 2);
 
     await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual({
@@ -41,16 +48,42 @@ describe('MessageBodyService with a bounded remote read', () => {
     expect(engine.db.tables.messages.get(message.id)).toMatchObject({ bodyState: 'remote' });
   });
 
-  it('refuses a bounded body whose Message-ID belongs to another message', async () => {
-    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: 1_000 });
+  it('keeps searching copies when an oversized answer belongs to another message', async () => {
+    const { engine, seeded } = await withForeignOversized();
     const message = remoteOld(engine, 2);
     const archive = present(seeded.server.find('Archive'));
-    const other = present(archive.messages.get(message.uid + 1));
-    archive.messages.set(message.uid, { ...other, uid: message.uid });
+    const inbox = present(seeded.server.find('INBOX'));
+    const foreign = [...inbox.messages.values()].find((record) =>
+      new TextDecoder().decode(record.source).includes('<foreign@mail.test>'),
+    );
+    archive.messages.set(message.uid, { ...present(foreign), uid: message.uid });
+
+    await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual(OK_BODY);
+  });
+
+  it('shows a partial body without caching it and refuses an incomplete one', async () => {
+    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: LIMIT });
+    const message = remoteOld(engine, 2);
+    seeded.server.bodyTextFault = 'partial';
+
+    await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual(OK_BODY);
+    seeded.server.bodyTextFault = 'incomplete';
 
     await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual({
       status: 'gone',
     });
+    expect(seeded.server.fetchedBodyTexts).toHaveLength(2);
+  });
+
+  it('treats a changed UIDVALIDITY as a missing copy, not as offline', async () => {
+    const { engine, seeded } = await setupRemoteBodies({ remoteReadMaxBytes: LIMIT });
+    const message = remoteOld(engine, 2);
+    seeded.server.resetUidValidity('Archive');
+
+    await expect(engine.services.bodies.get(USER_ID, message.id)).resolves.toEqual({
+      status: 'gone',
+    });
+    expect(seeded.server.fetchedBodyTexts).toHaveLength(1);
   });
 
   it('keeps the full source read without the option', async () => {

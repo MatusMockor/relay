@@ -1,5 +1,5 @@
 import type { MailAccount, Message } from '@relay/shared/domain';
-import type { RawMessage, RemoteBodyText } from '../../model/remote-mail';
+import type { RemoteBodyText } from '../../model/remote-mail';
 import type { Logger } from '../../ports/logger';
 import type { MessageParser } from '../../ports/message-parser';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
@@ -7,7 +7,7 @@ import type { LingeringSessions } from '../shared/lingering-sessions';
 import { errorMessage } from '../shared/mail-provider-sessions';
 import type { LocatedPlacement, PlacementLocations } from '../shared/placement-locations';
 import type { RemoteBody } from './remote-body-cache';
-import type { RemoteBodyRead, RemoteBodyResponse } from './remote-body-reads';
+import type { RemoteBodyRead } from './remote-body-reads';
 import {
   copyLocationOf,
   type RemoteCopyLocation,
@@ -15,7 +15,7 @@ import {
 } from '../shared/verified-message-read';
 
 export type RemoteBodyOutcome =
-  | { readonly kind: 'body'; readonly body: RemoteBody }
+  | { readonly kind: 'body'; readonly body: RemoteBody; readonly cacheable: boolean }
   | { readonly kind: 'missing' }
   | { readonly kind: 'offline' }
   | { readonly kind: 'too_large' };
@@ -28,8 +28,6 @@ export interface RemoteBodyFetcherDeps {
   readonly read: RemoteBodyRead;
   readonly logger: Logger;
 }
-
-type BodyText = Extract<RemoteBodyText, { readonly kind: 'body' }>;
 
 const MISSING: RemoteBodyOutcome = { kind: 'missing' };
 const OFFLINE: RemoteBodyOutcome = { kind: 'offline' };
@@ -68,7 +66,7 @@ export class RemoteBodyFetcher {
   private async read(
     account: MailAccount,
     location: RemoteCopyLocation,
-  ): Promise<RemoteBodyResponse | null | typeof UNREACHABLE> {
+  ): Promise<RemoteBodyText | null | typeof UNREACHABLE> {
     try {
       return await this.deps.sessions.with(account, (provider) =>
         this.deps.read(provider, location),
@@ -78,26 +76,31 @@ export class RemoteBodyFetcher {
     }
   }
 
-  private outcomeOf(response: RemoteBodyResponse, message: Message): Promise<RemoteBodyOutcome> {
+  private outcomeOf(response: RemoteBodyText, message: Message): Promise<RemoteBodyOutcome> {
     if (response.kind === 'too_large') {
-      return Promise.resolve(TOO_LARGE);
+      return Promise.resolve(sameMessageId(message, response) ? TOO_LARGE : MISSING);
     }
-    if (response.kind === 'source') {
-      return this.parse(response.raw, message);
+    if (response.kind === 'incomplete') {
+      return Promise.resolve(MISSING);
     }
-    return Promise.resolve(this.verified(response, message));
+    const cacheable = response.kind === 'source' || response.complete;
+    return this.parse(response.source, message, cacheable);
   }
 
-  private async parse(raw: RawMessage, message: Message): Promise<RemoteBodyOutcome> {
-    const parsed = await this.deps.parser.parse(raw.source).catch(() => null);
-    return parsed === null ? MISSING : this.verified(parsed, message);
-  }
-
-  private verified(read: Omit<BodyText, 'kind'>, message: Message): RemoteBodyOutcome {
-    if (!sameMessageId(message, read)) {
+  private async parse(
+    source: Uint8Array,
+    message: Message,
+    cacheable: boolean,
+  ): Promise<RemoteBodyOutcome> {
+    const parsed = await this.deps.parser.parse(source).catch(() => null);
+    if (parsed === null || !sameMessageId(message, parsed)) {
       return MISSING;
     }
-    return { kind: 'body', body: { textBody: read.textBody, htmlBody: read.htmlBody } };
+    return {
+      kind: 'body',
+      body: { textBody: parsed.textBody, htmlBody: parsed.htmlBody },
+      cacheable,
+    };
   }
 
   private failed(account: MailAccount, error: unknown): typeof UNREACHABLE {

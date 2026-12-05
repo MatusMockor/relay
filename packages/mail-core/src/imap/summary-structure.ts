@@ -8,11 +8,6 @@ export interface SummaryStructure {
   readonly attachments: readonly RemoteAttachmentMeta[];
 }
 
-export interface BodyTextParts {
-  readonly plain: readonly PreviewPart[];
-  readonly html: readonly PreviewPart[];
-}
-
 interface WalkState {
   readonly plain: PreviewPart[];
   readonly html: PreviewPart[];
@@ -116,18 +111,8 @@ const walk = (
   visitLeaf(node, state, related, embedded);
 };
 
-const walked = (structure: MessageStructureObject): WalkState => {
+export const summaryStructure = (structure: MessageStructureObject): SummaryStructure => {
   const state: WalkState = { plain: [], html: [], attachments: [] };
   walk(structure, state, false, false);
-  return state;
-};
-
-export const summaryStructure = (structure: MessageStructureObject): SummaryStructure => {
-  const state = walked(structure);
   return { preview: choosePreview(state.plain, state.html), attachments: state.attachments };
-};
-
-export const bodyTextParts = (structure: MessageStructureObject): BodyTextParts => {
-  const { plain, html } = walked(structure);
-  return { plain, html };
 };

@@ -70,10 +70,16 @@ export class MessageBodyService {
         return TOO_LARGE;
       }
       if (outcome.kind === 'body') {
-        this.deps.cache.set(message.id, outcome.body);
+        this.remember(message, outcome.body, outcome.cacheable);
         return fetched(outcome.body);
       }
     }
     return GONE;
+  }
+
+  private remember(message: Message, body: RemoteBody, cacheable: boolean): void {
+    if (cacheable) {
+      this.deps.cache.set(message.id, body);
+    }
   }
 }

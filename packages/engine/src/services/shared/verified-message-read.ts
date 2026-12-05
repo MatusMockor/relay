@@ -23,13 +23,12 @@ const readAt = async <Result>(
   return read();
 };
 
-export const readVerified = async <Result>(
+export const readReachable = async <Result>(
   provider: MailProvider,
-  location: RemoteCopyLocation,
   read: () => Promise<Result | null>,
 ): Promise<Result | null> => {
   try {
-    return await readAt(provider, location, read);
+    return await read();
   } catch (error) {
     if (await reachable(provider)) {
       return null;
@@ -37,6 +36,12 @@ export const readVerified = async <Result>(
     throw error;
   }
 };
+
+export const readVerified = <Result>(
+  provider: MailProvider,
+  location: RemoteCopyLocation,
+  read: () => Promise<Result | null>,
+): Promise<Result | null> => readReachable(provider, () => readAt(provider, location, read));
 
 export const readVerifiedMessage = (
   provider: MailProvider,

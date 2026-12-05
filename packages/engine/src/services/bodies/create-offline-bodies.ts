@@ -19,10 +19,10 @@ export const offlineBodyOptions = (deps: EngineDeps): OfflineBodyOptions => ({
 
 const hydrationSource = (deps: EngineDeps, options: OfflineBodyOptions): HydrationSource => {
   const maxBytes = bodyOptionsOf(deps).remoteReadMaxBytes;
-  if (maxBytes !== null) {
-    return new BoundedTextHydration(maxBytes);
-  }
   const parse = new HydrationParse(deps.messageParser, deps.idGenerator);
+  if (maxBytes !== null) {
+    return new BoundedTextHydration(parse, maxBytes);
+  }
   return new FullSourceHydration(parse, options.hydrateMaxMessageBytes);
 };
 
