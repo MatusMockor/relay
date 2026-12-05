@@ -3,6 +3,13 @@ import type { RawSocket } from './raw-socket';
 import type { SocketTarget } from './socket-errors';
 import { type StartTlsCommand, StartTlsWatch } from './starttls-watch';
 
+export type WriteAcknowledgement = (raw: RawSocket, error?: Error) => void;
+
+interface QueuedWrite {
+  readonly data: string;
+  readonly acknowledge: WriteAcknowledgement;
+}
+
 export interface ReceivedChunk {
   readonly forward: string;
   readonly invalid: boolean;
@@ -19,7 +26,7 @@ export class HostSocketState {
   private upgradeHold = false;
   private flowPaused = false;
   private readPending = true;
-  private queuedWrites: string[] | undefined;
+  private queuedWrites: QueuedWrite[] | undefined;
   private queuedBytes = 0;
 
   constructor(
@@ -53,13 +60,13 @@ export class HostSocketState {
     this.queuedWrites = [];
   }
 
-  send(data: string): boolean {
+  send(data: string, acknowledge: WriteAcknowledgement): boolean {
     if (this.queuedWrites === undefined) {
-      this.raw.write(data);
+      this.writeNow({ data, acknowledge });
       return true;
     }
     this.queuedBytes += base64ByteLength(data);
-    this.queuedWrites.push(data);
+    this.queuedWrites.push({ data, acknowledge });
     return this.queuedBytes <= MAX_QUEUED_BYTES;
   }
 
@@ -68,8 +75,15 @@ export class HostSocketState {
     const queued = this.queuedWrites ?? [];
     this.queuedWrites = undefined;
     this.queuedBytes = 0;
-    queued.forEach((data) => {
-      this.raw.write(data);
+    queued.forEach((write) => {
+      this.writeNow(write);
+    });
+  }
+
+  private writeNow({ data, acknowledge }: QueuedWrite): void {
+    const raw = this.raw;
+    raw.write(data, (error) => {
+      acknowledge(raw, error);
     });
   }
 

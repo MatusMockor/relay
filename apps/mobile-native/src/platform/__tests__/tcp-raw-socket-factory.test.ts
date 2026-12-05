@@ -7,6 +7,7 @@ import {
   type FakeJsSocket,
   type FakeTcpNative,
 } from '../../../test/support/fake-tcp-socket';
+import { connectedLibrarySocket } from '../../../test/support/tcp-library-socket';
 import { installFakeTcp } from '../../../test/support/tcp-raw-socket-harness';
 
 jest.mock('react-native-tcp-socket', () => ({
@@ -67,9 +68,32 @@ describe('TcpRawSocketFactory', () => {
   });
 
   it('hands a base64 write to the library with the base64 encoding', () => {
-    connectPlain().write('QUJD');
+    const onWritten = jest.fn();
 
-    expect(js.write).toHaveBeenCalledWith('QUJD', 'base64');
+    connectPlain().write('QUJD', onWritten);
+
+    expect(js.write).toHaveBeenCalledWith('QUJD', 'base64', onWritten);
+  });
+
+  it('acknowledges a write when the native module reports it written', () => {
+    const librarySocket = connectedLibrarySocket(native);
+    library.createConnection.mockReturnValue(
+      librarySocket.socket as unknown as ReturnType<typeof library.createConnection>,
+    );
+    const raw = connectPlain();
+    const written = jest.fn();
+    const failed = jest.fn();
+
+    raw.write('QUJD', written);
+    raw.write('REVG', failed);
+    const [first, second] = native.module.write.mock.calls.map(([, , msgId]) => msgId);
+    librarySocket.written(first ?? -1);
+    librarySocket.written(first ?? -1);
+    librarySocket.written(second ?? -1, 'Broken pipe');
+
+    expect(native.module.write.mock.calls.map(([, data]) => data)).toEqual(['QUJD', 'REVG']);
+    expect(written.mock.calls).toEqual([[]]);
+    expect(failed.mock.calls).toEqual([[new Error('Broken pipe')]]);
   });
 
   it('reads exactly one more chunk', () => {

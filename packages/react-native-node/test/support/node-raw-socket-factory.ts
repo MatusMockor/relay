@@ -14,7 +14,7 @@ type ReadMode = 'flowing' | 'held' | 'next';
 const connectTls = tls.connect;
 const connectNet = net.connect;
 
-const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close', 'drain'];
+const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close'];
 
 const nativeShaped = (event: RawSocketEvent, value: unknown): unknown =>
   event === 'data' && Buffer.isBuffer(value) ? value.toString('base64') : value;
@@ -46,8 +46,10 @@ class NodeRawSocket implements RawSocket {
     this.attach(socket);
   }
 
-  write(base64: string): void {
-    this.socket.write(Buffer.from(base64, 'base64'));
+  write(base64: string, onWritten: (error?: Error) => void): void {
+    this.socket.write(Buffer.from(base64, 'base64'), (error) => {
+      onWritten(error ?? undefined);
+    });
   }
 
   holdReads(): void {

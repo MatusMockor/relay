@@ -3,12 +3,14 @@ export interface RawTlsOptions {
   readonly pinnedCertificatePem?: string;
 }
 
-export type RawSocketEvent = 'data' | 'error' | 'close' | 'drain';
+export type RawSocketEvent = 'data' | 'error' | 'close';
+
+export type OnWritten = (error?: Error) => void;
 
 export type OnPeerCertificateVerified = () => void;
 
 export interface RawSocket {
-  write(base64: string): void;
+  write(base64: string, onWritten: OnWritten): void;
   holdReads(): void;
   readNext(): void;
   releaseReads(): void;

@@ -38,6 +38,7 @@ export interface FakeTcpNativeModule {
   readonly resume: jest.Mock<void, [number]>;
   readonly readOnce: jest.Mock<Promise<void>, [number]>;
   readonly startTLS: jest.Mock<Promise<void>, [number, object]>;
+  readonly write: jest.Mock<void, [number, string, number]>;
 }
 
 export interface FakeTcpNative {
@@ -85,6 +86,7 @@ export const fakeTcpNative = (socket: FakeJsSocket): FakeTcpNative => {
       }
       return Promise.resolve();
     }),
+    write: jest.fn((_id: number, _base64: string, _msgId: number): void => undefined),
   };
   return {
     module,

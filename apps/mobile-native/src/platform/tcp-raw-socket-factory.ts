@@ -1,5 +1,6 @@
 import type {
   OnPeerCertificateVerified,
+  OnWritten,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,
@@ -21,7 +22,7 @@ interface TcpEventSocket {
   setEncoding(encoding: 'base64'): unknown;
   on(event: string, listener: (value?: unknown, extra?: unknown) => void): unknown;
   emit(event: 'error', error: Error): unknown;
-  write(data: string, encoding: 'base64'): unknown;
+  write(data: string, encoding: 'base64', callback: OnWritten): unknown;
   end(): unknown;
   destroy(): unknown;
 }
@@ -53,8 +54,8 @@ class TcpRawSocket implements RawSocket {
     });
   }
 
-  write(base64: string): void {
-    this.socket.write(base64, 'base64');
+  write(base64: string, onWritten: OnWritten): void {
+    this.socket.write(base64, 'base64', onWritten);
   }
 
   holdReads(): void {

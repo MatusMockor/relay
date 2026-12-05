@@ -33,7 +33,7 @@ export const SocketToWorkerSchema = z.discriminatedUnion('type', [
     message: z.string(),
   }),
   z.object({ type: z.literal('closed'), id: SocketIdSchema }),
-  z.object({ type: z.literal('drain'), id: SocketIdSchema }),
+  z.object({ type: z.literal('written'), id: SocketIdSchema, bytes: z.number().int().positive() }),
 ]);
 export type SocketToWorker = z.infer<typeof SocketToWorkerSchema>;
 

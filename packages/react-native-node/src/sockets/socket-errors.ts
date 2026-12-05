@@ -87,5 +87,13 @@ export const toNodeSocketError = (value: unknown, target: SocketTarget): NodeSoc
   return { code, message };
 };
 
+export const nativeWriteError = (error: Error): NodeSocketError => {
+  const code = field(error, 'code');
+  return {
+    code: typeof code === 'string' && code.length > 0 ? code : 'EPIPE',
+    message: error.message,
+  };
+};
+
 export const nodeSocketError = (code: string, message: string): Error =>
   Object.assign(new Error(message), { code });

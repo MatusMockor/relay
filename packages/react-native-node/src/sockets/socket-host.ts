@@ -11,17 +11,16 @@ import {
   SocketToHostSchema,
   type SocketToWorker,
 } from './socket-protocol';
-import { type StartTlsCommand, startTlsCommandOf } from './starttls-watch';
+import { MAX_COMMAND_BYTES, type StartTlsCommand, startTlsCommandOf } from './starttls-watch';
 
 type ConnectCommand = Extract<SocketToHost, { type: 'connect' }>;
 
 const QUEUE_FULL = 'Too much data written before the TLS handshake finished';
 const EARLY_UPGRADE = 'STARTTLS upgrade requested before the server accepted it';
 const PLAINTEXT_DURING_STARTTLS = 'Plaintext write while a STARTTLS upgrade is pending';
-const MAX_STARTTLS_COMMAND_BYTES = 128;
 
 const startTlsCommandIn = (data: string): StartTlsCommand | undefined => {
-  if (base64ByteLength(data) > MAX_STARTTLS_COMMAND_BYTES) {
+  if (base64ByteLength(data) > MAX_COMMAND_BYTES) {
     return undefined;
   }
   const bytes = decodedChunk(data);
@@ -108,7 +107,7 @@ export class SocketHost {
     if (command !== undefined) {
       state.holdForUpgrade(command);
     }
-    if (!state.send(data)) {
+    if (!this.connections.send(id, state, data)) {
       this.connections.fail(id, state, { code: 'ENOBUFS', message: QUEUE_FULL });
     }
   }

@@ -21,7 +21,7 @@ const connectedHost = () => {
   const host = new SocketHost(raw, (message) => posted.push(message), NO_DEV_TRUST);
   host.receive(CONNECT);
   raw.connectNow();
-  return { raw, posted };
+  return { raw, posted, host };
 };
 
 const connectedWorkerSocket = () => {
@@ -119,4 +119,37 @@ describe('socket data path', () => {
 
     expect(received.equals(Buffer.concat(chunks))).toBe(true);
   }, 30_000);
+
+  it('delivers one worker write larger than a socket message byte-equal', async () => {
+    const sink = await startByteSink();
+    const relay = startRelay(NO_DEV_TRUST);
+    const large = randomBytes(20 * 1_048_576);
+    const socket = netShim.connect(sink.port, '127.0.0.1');
+    await new Promise<void>((resolve) => socket.once('connect', resolve));
+    const written = new Promise<unknown>((resolve) => {
+      socket.write(large, resolve);
+    });
+
+    socket.end();
+    const received = await sink.received;
+    relay.close();
+    await sink.close();
+
+    expect(await written).toBeUndefined();
+    expect(received.equals(large)).toBe(true);
+    expect(relay.factory.acknowledgedBytes()).toBe(large.byteLength);
+    expect(relay.logs).toEqual([]);
+  }, 60_000);
+
+  it('acknowledges a write with its decoded length once the native side wrote it', () => {
+    const { raw, posted, host } = connectedHost();
+
+    host.receive({ type: 'write', id: 3, data: Buffer.from('A1 NOOP\r\n').toString('base64') });
+
+    expect(posted.filter((message) => message.type === 'written')).toEqual([]);
+    raw.acknowledgeWrites(1);
+    expect(posted.filter((message) => message.type === 'written')).toEqual([
+      { type: 'written', id: 3, bytes: 9 },
+    ]);
+  });
 });

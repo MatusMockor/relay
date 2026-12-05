@@ -8,6 +8,9 @@ export interface RecordingRawSocketFactory extends RawSocketFactory {
   readonly connects: RawConnectOptions[];
   readonly upgrades: RawTlsOptions[];
   receivedBytes(): number;
+  postedBytes(): number;
+  acknowledgedBytes(): number;
+  peakUnacknowledgedBytes(): number;
 }
 
 const byteLengthOf = (value: unknown): number => {
@@ -20,20 +23,31 @@ const byteLengthOf = (value: unknown): number => {
 export const recordingRawSocketFactory = (inner: RawSocketFactory): RecordingRawSocketFactory => {
   const connects: RawConnectOptions[] = [];
   const upgrades: RawTlsOptions[] = [];
-  let received = 0;
+  const bytes = { received: 0, posted: 0, acknowledged: 0, peak: 0 };
   return {
     connects,
     upgrades,
-    receivedBytes: () => received,
+    receivedBytes: () => bytes.received,
+    postedBytes: () => bytes.posted,
+    acknowledgedBytes: () => bytes.acknowledged,
+    peakUnacknowledgedBytes: () => bytes.peak,
     connect: (options, onConnect) => {
       connects.push(options);
       const raw = inner.connect(options, onConnect);
       raw.on('data', (value) => {
-        received += byteLengthOf(value);
+        bytes.received += byteLengthOf(value);
       });
       return {
-        write: (base64) => {
-          raw.write(base64);
+        write: (base64, onWritten) => {
+          const length = byteLengthOf(base64);
+          bytes.posted += length;
+          raw.write(base64, (error) => {
+            bytes.peak = Math.max(bytes.peak, bytes.posted - bytes.acknowledged);
+            if (error === undefined) {
+              bytes.acknowledged += length;
+            }
+            onWritten(error);
+          });
         },
         holdReads: () => {
           raw.holdReads();

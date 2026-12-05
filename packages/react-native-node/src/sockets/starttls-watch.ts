@@ -15,7 +15,7 @@ const STARTTLS_LINE = /^(?:(\S+) )?STARTTLS\r\n$/i;
 const SMTP_FINAL_LINE = /^\d{3}(?: |$)/;
 const SMTP_ACCEPTED = /^220(?: |$)/;
 const IMAP_ACCEPTED = /^OK(?: |$)/i;
-const MAX_COMMAND_BYTES = 128;
+export const MAX_COMMAND_BYTES = 128;
 const MAX_LINE_LENGTH = 8192;
 
 const latin1 = (bytes: Uint8Array): string => {

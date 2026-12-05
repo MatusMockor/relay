@@ -2,7 +2,8 @@
 /// <reference path="../types/modules.d.ts" />
 import { Duplex } from 'readable-stream';
 import { Buffer } from '../shims/buffer';
-import { base64OfBytes, decodedChunk } from './base64-chunk';
+import { decodedChunk } from './base64-chunk';
+import { ChannelWriter } from './channel-writer';
 import { IdleTimer } from './idle-timer';
 import { nodeSocketError } from './socket-errors';
 import { installedSocketLink, type SocketLink } from './socket-link';
@@ -17,7 +18,10 @@ export interface RelayConnectOptions {
 interface Channel {
   readonly link: SocketLink;
   readonly id: number;
+  readonly writer: ChannelWriter;
 }
+
+const connectionReset = (): Error => nodeSocketError('ECONNRESET', 'read ECONNRESET');
 
 export class RelaySocket extends Duplex {
   connecting = false;
@@ -67,7 +71,10 @@ export class RelaySocket extends Duplex {
     const id = link.open((message) => {
       this.handle(message);
     });
-    this.channel = { link, id };
+    const writer = new ChannelWriter((data) => {
+      link.post({ type: 'write', id, data });
+    });
+    this.channel = { link, id, writer };
     link.post({ ...request.data, id });
     return this;
   }
@@ -146,8 +153,7 @@ export class RelaySocket extends Duplex {
     const bytes = chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk), encoding);
     this.bytesWritten += bytes.byteLength;
     this.idle.touch();
-    this.channel.link.post({ type: 'write', id: this.channel.id, data: base64OfBytes(bytes) });
-    callback();
+    this.channel.writer.write(bytes, callback);
   }
 
   override _final(callback: (error?: Error | null) => void): void {
@@ -160,6 +166,7 @@ export class RelaySocket extends Duplex {
   override _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
     this.connecting = false;
     this.idle.stop();
+    this.channel?.writer.fail(error ?? connectionReset());
     this.releaseChannel();
     this.upgradedTo?.destroy(error ?? undefined);
     this.transport?.destroy();
@@ -180,8 +187,12 @@ export class RelaySocket extends Duplex {
       case 'error':
         this.destroy(nodeSocketError(message.code, message.message));
         return;
+      case 'written':
+        this.channel?.writer.acknowledge(message.bytes);
+        return;
       case 'closed':
         this.hostClosed = true;
+        this.channel?.writer.fail(connectionReset());
         this.push(null);
     }
   }

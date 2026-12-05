@@ -1,8 +1,13 @@
-import { Base64ChunkSchema } from './base64-chunk';
+import { Base64ChunkSchema, base64ByteLength } from './base64-chunk';
 import { connectRawSocket, type RawSocketListener } from './connect-raw-socket';
 import { HostSocketState } from './host-socket-state';
 import type { RawConnectOptions, RawSocket, RawSocketFactory, RawTlsOptions } from './raw-socket';
-import { type NodeSocketError, type SocketTarget, toNodeSocketError } from './socket-errors';
+import {
+  type NodeSocketError,
+  nativeWriteError,
+  type SocketTarget,
+  toNodeSocketError,
+} from './socket-errors';
 import type { SocketLog, SocketToWorker } from './socket-protocol';
 
 const RESET: NodeSocketError = { code: 'ECONNRESET', message: 'read ECONNRESET' };
@@ -33,6 +38,13 @@ export class HostConnections {
       this.post({ type: 'error', id, ...toNodeSocketError(error, target) });
       this.post({ type: 'closed', id });
     }
+  }
+
+  send(id: number, state: HostSocketState, data: string): boolean {
+    const bytes = base64ByteLength(data);
+    return state.send(data, (raw, error) => {
+      this.written(id, raw, bytes, error);
+    });
   }
 
   reconnectWithTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
@@ -97,9 +109,6 @@ export class HostConnections {
       close: on((state) => {
         this.onClose(id, state);
       }),
-      drain: on(() => {
-        this.post({ type: 'drain', id });
-      }),
     };
     connectRawSocket(this.factory, options, { connect: on(onConnect), events }, install);
   }
@@ -145,6 +154,20 @@ export class HostConnections {
     }
     if (invalid) {
       this.fail(id, state, { code: 'EPROTO', message: BAD_REPLY });
+    }
+  }
+
+  private written(id: number, raw: RawSocket, bytes: number, error: Error | undefined): void {
+    const state = this.sockets.get(id);
+    if (state?.raw !== raw || state.errored) {
+      return;
+    }
+    if (error !== undefined) {
+      this.fail(id, state, nativeWriteError(error));
+      return;
+    }
+    if (bytes > 0) {
+      this.post({ type: 'written', id, bytes });
     }
   }
 

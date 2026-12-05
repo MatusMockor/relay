@@ -7,6 +7,7 @@ import type {
 } from '../../src/sockets/raw-socket';
 
 type Listener = (value?: unknown) => void;
+type OnWritten = (error?: Error) => void;
 
 export type ScriptedCall =
   | { readonly method: 'connect'; readonly options: RawConnectOptions }
@@ -22,6 +23,9 @@ export interface ScriptedRawSocket extends RawSocketFactory {
   secureNow(): void;
   push(text: string): void;
   pushNative(value: unknown): void;
+  heldWrites(): number;
+  acknowledgeWrites(count: number): void;
+  failWrite(error: Error): void;
   fail(error: unknown): void;
   close(): void;
 }
@@ -56,6 +60,7 @@ export const scriptedRawSocket = ({
   const written: string[] = [];
   const connections: ScriptedConnection[] = [];
   const secureCallbacks: (() => void)[] = [];
+  const held: OnWritten[] = [];
   const emit = (event: RawSocketEvent, value?: unknown): void => {
     const latest = connections.at(-1);
     (latest?.listeners.get(event) ?? []).forEach((listener) => {
@@ -76,8 +81,9 @@ export const scriptedRawSocket = ({
       const listeners = new Map<RawSocketEvent, Listener[]>();
       connections.push({ listeners, onConnect });
       return {
-        write: (base64) => {
+        write: (base64, onWritten) => {
           written.push(base64);
+          held.push(onWritten);
           calls.push({ method: 'write', text: Buffer.from(base64, 'base64').toString('latin1') });
         },
         holdReads: record('holdReads'),
@@ -109,6 +115,15 @@ export const scriptedRawSocket = ({
     },
     pushNative: (value) => {
       emit('data', value);
+    },
+    heldWrites: () => held.length,
+    acknowledgeWrites: (count) => {
+      held.splice(0, count).forEach((onWritten) => {
+        onWritten();
+      });
+    },
+    failWrite: (error) => {
+      held.shift()?.(error);
     },
     fail: (error) => {
       emit('error', error);
