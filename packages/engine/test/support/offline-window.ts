@@ -4,7 +4,7 @@ import {
   type OfflineWindow,
   offlineWindowCutoff,
 } from '@relay/shared/domain';
-import type { OfflineBodyOptions, OfflineWindowPolicy } from '../../src';
+import type { BodyOptions, OfflineBodyOptions, OfflineWindowPolicy } from '../../src';
 import { present, type SeededAccount, seedAccount } from './fixtures';
 import { backfillUntilDone, seedHistory, storedMessages } from './history';
 import type { FakeMailServer, FakeMailServerOptions } from './mail/fake-mail-server';
@@ -37,12 +37,14 @@ export const setupOffline = async (
   options: Partial<OfflineBodyOptions> = {},
   server: FakeMailServerOptions = {},
   seed: (mail: FakeMailServer) => void = () => undefined,
+  bodies: Partial<BodyOptions> = {},
 ): Promise<OfflineSetup> => {
   const window = new SwitchableWindow(initial);
   const engine = createTestEngine({
     offlineWindow: window,
     messageBodies: (db) => new MemoryMessageBodies(db),
     offlineBodies: options,
+    bodies,
   });
   const seeded = await seedAccount(engine, {}, server);
   seedHistory(seeded.server, 'Archive', ARCHIVE_SIZE);

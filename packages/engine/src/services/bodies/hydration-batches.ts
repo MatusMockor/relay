@@ -6,6 +6,7 @@ import {
 } from '@relay/shared/domain';
 import type { HydrationCandidate } from '../../ports/message-body-store';
 import type { HistoryTarget } from '../sync/history/history-mailboxes';
+import { attachmentBytes } from './hydration-source';
 
 export interface HydrationBatch {
   readonly target: HistoryTarget | null;
@@ -22,10 +23,11 @@ export interface HydrationLimits {
   readonly batchSize: number;
   readonly batchBytes: number;
   readonly messageBytes: number;
+  readonly estimate?: (candidate: HydrationCandidate) => number;
 }
 
-const estimatedBytes = (candidate: HydrationCandidate): number =>
-  candidate.attachments.reduce((total, attachment) => total + attachment.size, 0);
+const estimatedBytes = (candidate: HydrationCandidate, limits: HydrationLimits): number =>
+  (limits.estimate ?? attachmentBytes)(candidate);
 
 const packed = (
   target: HistoryTarget | null,
@@ -36,7 +38,7 @@ const packed = (
   let current: HydrationCandidate[] = [];
   let bytes = 0;
   group.forEach((candidate) => {
-    const size = estimatedBytes(candidate);
+    const size = estimatedBytes(candidate, limits);
     const full = current.length >= limits.batchSize || bytes + size > limits.batchBytes;
     if (current.length > 0 && full) {
       batches.push({ target, candidates: current, bytes });
@@ -86,7 +88,7 @@ export const planHydration = (
   const oversized: HydrationCandidate[] = [];
   const roleOf: MailboxRoleOf = (mailboxId) => targetOf.get(mailboxId)?.mailbox.role;
   onePerMessage(candidates, roleOf).forEach((candidate) => {
-    if (estimatedBytes(candidate) > limits.messageBytes) {
+    if (estimatedBytes(candidate, limits) > limits.messageBytes) {
       oversized.push(candidate);
       return;
     }

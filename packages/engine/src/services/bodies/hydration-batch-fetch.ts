@@ -1,13 +1,11 @@
 import { isThrottlingError } from '../../errors/throttling-error';
-import type { RawMessage } from '../../model/remote-mail';
 import type { Clock } from '../../ports/clock';
 import type { HydrationCandidate, MessageBodyStore } from '../../ports/message-body-store';
 import type { UnitOfWork } from '../../ports/unit-of-work';
 import type { SyncContext } from '../sync/sync-context';
 import type { HydrationBatch } from './hydration-batches';
-import type { HydrationParse } from './hydration-parse';
 import type { HydrationSkips } from './hydration-skips';
-import type { OfflineBodyOptions } from './offline-body-options';
+import type { HydrationRead, HydrationSource } from './hydration-source';
 
 export interface HydrationProgress {
   hydrated: number;
@@ -17,11 +15,10 @@ export interface HydrationProgress {
 
 export interface HydrationBatchFetchDeps {
   readonly store: MessageBodyStore;
-  readonly parse: HydrationParse;
+  readonly source: HydrationSource;
   readonly skips: HydrationSkips;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
-  readonly options: OfflineBodyOptions;
 }
 
 export class HydrationBatchFetch {
@@ -50,10 +47,8 @@ export class HydrationBatchFetch {
     if (target === null) {
       return;
     }
-    const uids = candidates.map((candidate) => candidate.uid);
-    const { path } = target.mailbox;
-    for await (const raw of context.provider.fetchUids(path, target.state.uidValidity, uids)) {
-      await this.one(context, pending, raw, progress);
+    for await (const read of this.deps.source.read(context.provider, target, candidates)) {
+      await this.one(context, pending, read, progress);
     }
   }
 
@@ -66,22 +61,17 @@ export class HydrationBatchFetch {
   private async one(
     context: SyncContext,
     pending: Map<number, HydrationCandidate>,
-    raw: RawMessage,
+    { candidate, bytes, body }: HydrationRead,
     progress: HydrationProgress,
   ): Promise<void> {
-    const candidate = pending.get(raw.uid);
-    if (candidate === undefined) {
+    if (!pending.has(candidate.uid)) {
       return;
     }
-    progress.bytes += raw.source.byteLength;
-    if (raw.source.byteLength > this.deps.options.hydrateMaxMessageBytes) {
-      return;
-    }
-    const body = await this.deps.parse.parse(raw.source, candidate);
+    progress.bytes += bytes;
     if (body === null) {
       return;
     }
-    pending.delete(raw.uid);
+    pending.delete(candidate.uid);
     if (!(await this.deps.store.saveBody(candidate.messageId, body))) {
       return;
     }

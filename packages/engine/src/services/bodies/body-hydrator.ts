@@ -11,8 +11,8 @@ import type { HistoryTarget } from '../sync/history/history-mailboxes';
 import type { SyncContext } from '../sync/sync-context';
 import { HydrationBatchFetch, type HydrationProgress } from './hydration-batch-fetch';
 import { type HydrationBatch, planHydration } from './hydration-batches';
-import type { HydrationParse } from './hydration-parse';
 import type { HydrationSkips } from './hydration-skips';
+import type { HydrationSource } from './hydration-source';
 import type { OfflineBodyOptions } from './offline-body-options';
 
 export interface HydrationGate {
@@ -27,7 +27,7 @@ export interface HydrationReport {
 export interface BodyHydratorDeps {
   readonly store: MessageBodyStore;
   readonly policy: OfflineWindowPolicy;
-  readonly parse: HydrationParse;
+  readonly source: HydrationSource;
   readonly skips: HydrationSkips;
   readonly flusher: ChangeFlusher;
   readonly unitOfWork: UnitOfWork;
@@ -105,6 +105,7 @@ export class BodyHydrator {
       batchSize: options.hydrateFetchBatch,
       batchBytes: options.hydrateBatchBytes,
       messageBytes: options.hydrateMaxMessageBytes,
+      estimate: (candidate) => this.deps.source.estimate(candidate),
     });
     plan.oversized.forEach((candidate) => {
       this.deps.skips.add(candidate.messageId, clock.now());
