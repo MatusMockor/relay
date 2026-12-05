@@ -189,6 +189,18 @@ describe('SocketHost STARTTLS upgrade', () => {
     expect(types()).toEqual(['connected']);
   });
 
+  it('arms no watch from a segment that is not a whole write', () => {
+    const { raw, writeBase64, types } = startTlsHost();
+    const segment = Buffer.from('A1 STARTTLS\r\n').toString('base64');
+
+    writeBase64(segment, false);
+    raw.push('A1 OK Begin TLS\r\n');
+
+    expect(raw.written).toEqual([segment]);
+    expect(raw.methods()).toEqual(['connect', 'write']);
+    expect(types()).toEqual(['connected', 'data']);
+  });
+
   it('closes cleanly when the server ends the session right after the verified upgrade', () => {
     const { raw, posted, write, send } = startTlsHost();
     write('A1 STARTTLS\r\n');

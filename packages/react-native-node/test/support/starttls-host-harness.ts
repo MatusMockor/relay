@@ -33,8 +33,8 @@ export const startTlsHost = ({
   const socketHost = new SocketHost(raw, (message) => posted.push(message), trust);
   socketHost.receive({ type: 'connect', id: 1, host, port, tls });
   raw.connectNow();
-  const writeBase64 = (data: string): void => {
-    socketHost.receive({ type: 'write', id: 1, data });
+  const writeBase64 = (data: string, whole = true): void => {
+    socketHost.receive({ type: 'write', id: 1, data, whole });
   };
   const write = (text: string): void => {
     writeBase64(base64(text));

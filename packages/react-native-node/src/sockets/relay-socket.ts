@@ -71,8 +71,8 @@ export class RelaySocket extends Duplex {
     const id = link.open((message) => {
       this.handle(message);
     });
-    const writer = new ChannelWriter((data) => {
-      link.post({ type: 'write', id, data });
+    const writer = new ChannelWriter((data, whole) => {
+      link.post({ type: 'write', id, data, whole });
     });
     this.channel = { link, id, writer };
     link.post({ ...request.data, id });
@@ -166,7 +166,7 @@ export class RelaySocket extends Duplex {
   override _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
     this.connecting = false;
     this.idle.stop();
-    this.channel?.writer.fail(error ?? connectionReset());
+    this.failWrites(error ?? connectionReset());
     this.releaseChannel();
     this.upgradedTo?.destroy(error ?? undefined);
     this.transport?.destroy();
@@ -188,6 +188,7 @@ export class RelaySocket extends Duplex {
         this.destroy(nodeSocketError(message.code, message.message));
         return;
       case 'written':
+        this.idle.touch();
         this.channel?.writer.acknowledge(message.bytes);
         return;
       case 'closed':
@@ -236,6 +237,13 @@ export class RelaySocket extends Duplex {
     }
     this.flowPaused = true;
     this.channel.link.post({ type: 'pause', id: this.channel.id });
+  }
+
+  private failWrites(error: Error): void {
+    if (this.upgradedTo !== undefined) {
+      return;
+    }
+    this.channel?.writer.fail(error);
   }
 
   private releaseChannel(): void {

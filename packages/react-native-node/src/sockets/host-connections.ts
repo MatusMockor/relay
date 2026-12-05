@@ -159,13 +159,24 @@ export class HostConnections {
 
   private written(id: number, raw: RawSocket, bytes: number, error: Error | undefined): void {
     const state = this.sockets.get(id);
-    if (state?.raw !== raw || state.errored) {
+    if (state === undefined) {
+      return;
+    }
+    if (state.raw !== raw) {
+      this.acknowledge(id, bytes);
+      return;
+    }
+    if (state.errored) {
       return;
     }
     if (error !== undefined) {
       this.fail(id, state, nativeWriteError(error));
       return;
     }
+    this.acknowledge(id, bytes);
+  }
+
+  private acknowledge(id: number, bytes: number): void {
     if (bytes > 0) {
       this.post({ type: 'written', id, bytes });
     }

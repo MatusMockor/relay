@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import net from 'node:net';
 import tls from 'node:tls';
 import type {
+  OnWritten,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,
@@ -46,7 +47,7 @@ class NodeRawSocket implements RawSocket {
     this.attach(socket);
   }
 
-  write(base64: string, onWritten: (error?: Error) => void): void {
+  write(base64: string, onWritten: OnWritten): void {
     this.socket.write(Buffer.from(base64, 'base64'), (error) => {
       onWritten(error ?? undefined);
     });

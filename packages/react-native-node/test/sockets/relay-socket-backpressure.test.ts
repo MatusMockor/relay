@@ -1,58 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { NO_DEV_TRUST } from '../../src/sockets/dev-trust';
-import * as netShim from '../../src/sockets/net-shim';
-import type { RelaySocket } from '../../src/sockets/relay-socket';
-import { SocketHost } from '../../src/sockets/socket-host';
-import { createSocketLink, installSocketLink } from '../../src/sockets/socket-link';
-import type { SocketToHost } from '../../src/sockets/socket-protocol';
 import * as tlsShim from '../../src/sockets/tls-shim';
 import { RELAY_WRITE_SEGMENT_BYTES } from '../../src/sockets/write-segments';
 import { RELAY_WRITE_WINDOW_BYTES } from '../../src/sockets/write-window';
-import { recordingRawSocketFactory } from '../support/recording-raw-socket-factory';
-import { scriptedRawSocket } from '../support/scripted-raw-socket';
+import {
+  closeOf,
+  relayOverScriptedSocket,
+  settled,
+  writeOutcomes,
+} from '../support/in-process-relay';
 
 const KIB = 1024;
-
-const relayOverScriptedSocket = () => {
-  const scripted = scriptedRawSocket();
-  const factory = recordingRawSocketFactory(scripted);
-  const sent: SocketToHost[] = [];
-  const link = createSocketLink((message) => {
-    sent.push(message);
-    host.receive(message);
-  });
-  const host = new SocketHost(
-    factory,
-    (message) => {
-      link.receive(message);
-    },
-    NO_DEV_TRUST,
-  );
-  installSocketLink(link);
-  const socket = netShim.connect(3143, '127.0.0.1');
-  scripted.connectNow();
-  const postedBytes = (): number =>
-    sent.reduce(
-      (total, message) =>
-        message.type === 'write' ? total + Buffer.from(message.data, 'base64').byteLength : total,
-      0,
-    );
-  return { scripted, factory, socket, postedBytes };
-};
-
-const settled = async (): Promise<void> =>
-  new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-const writeOutcomes = (socket: RelaySocket, chunk: Uint8Array, outcomes: unknown[]): void => {
-  socket.write(chunk, (error) => outcomes.push(error ?? 'written'));
-};
-
-const closeOf = async (socket: RelaySocket): Promise<void> =>
-  new Promise((resolve) => {
-    socket.once('close', resolve);
-  });
 
 describe('relay socket write backpressure', () => {
   it('never posts past the window', async () => {
@@ -151,7 +108,12 @@ describe('relay socket write backpressure', () => {
     const { scripted, socket } = relayOverScriptedSocket();
     const outcomes: unknown[] = [];
     const errors: unknown[] = [];
-    socket.on('error', (error) => errors.push(error));
+    const events: string[] = [];
+    socket.on('error', (error) => {
+      errors.push(error);
+      events.push('error');
+    });
+    socket.on('close', () => events.push('close'));
     const closed = closeOf(socket);
     writeOutcomes(socket, Buffer.alloc(320 * KIB), outcomes);
     await settled();
@@ -159,6 +121,7 @@ describe('relay socket write backpressure', () => {
     scripted.failWrite(new Error('Broken pipe'));
     await closed;
 
+    expect(events).toEqual(['error', 'close']);
     expect(errors).toEqual([expect.objectContaining({ code: 'EPIPE', message: 'Broken pipe' })]);
     expect(outcomes).toEqual([expect.any(Error)]);
     expect(scripted.written).toHaveLength(4);

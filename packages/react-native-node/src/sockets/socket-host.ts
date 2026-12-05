@@ -67,7 +67,7 @@ export class SocketHost {
     }
     switch (message.type) {
       case 'write':
-        this.write(message.id, state, message.data);
+        this.write(message.id, state, message.data, message.whole);
         return;
       case 'upgrade':
         this.upgrade(message.id, state, message.servername);
@@ -98,12 +98,12 @@ export class SocketHost {
     );
   }
 
-  private write(id: number, state: HostSocketState, data: string): void {
+  private write(id: number, state: HostSocketState, data: string, whole: boolean): void {
     if (state.watchesStartTls) {
       this.connections.fail(id, state, { code: 'EPROTO', message: PLAINTEXT_DURING_STARTTLS });
       return;
     }
-    const command = state.secure ? undefined : startTlsCommandIn(data);
+    const command = state.secure || !whole ? undefined : startTlsCommandIn(data);
     if (command !== undefined) {
       state.holdForUpgrade(command);
     }

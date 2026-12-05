@@ -95,7 +95,7 @@ describe('socket data path', () => {
     });
 
     expect(sent.filter((message) => message.type === 'write')).toEqual([
-      { type: 'write', id: 1, data: 'AP8K' },
+      { type: 'write', id: 1, data: 'AP8K', whole: true },
     ]);
     expect(socket.bytesWritten).toBe(3);
     expect(
@@ -144,12 +144,30 @@ describe('socket data path', () => {
   it('acknowledges a write with its decoded length once the native side wrote it', () => {
     const { raw, posted, host } = connectedHost();
 
-    host.receive({ type: 'write', id: 3, data: Buffer.from('A1 NOOP\r\n').toString('base64') });
+    host.receive({
+      type: 'write',
+      id: 3,
+      data: Buffer.from('A1 NOOP\r\n').toString('base64'),
+      whole: true,
+    });
 
     expect(posted.filter((message) => message.type === 'written')).toEqual([]);
     raw.acknowledgeWrites(1);
     expect(posted.filter((message) => message.type === 'written')).toEqual([
       { type: 'written', id: 3, bytes: 9 },
+    ]);
+  });
+
+  it('releases the credit of writes on a socket replaced by the TLS reconnect', () => {
+    const { raw, posted, host } = connectedHost();
+    host.receive({ type: 'write', id: 3, data: 'AQID', whole: true });
+
+    host.receive({ type: 'upgrade', id: 3, servername: 'imap.relay.test' });
+    raw.failWrite(new Error('Socket is closed'));
+
+    expect(raw.methods()).toEqual(['connect', 'write', 'connect', 'destroy']);
+    expect(posted.filter((message) => message.type !== 'connected')).toEqual([
+      { type: 'written', id: 3, bytes: 3 },
     ]);
   });
 });

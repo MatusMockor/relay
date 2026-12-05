@@ -1,4 +1,5 @@
 import type {
+  OnWritten,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,
@@ -7,7 +8,6 @@ import type {
 } from '../../src/sockets/raw-socket';
 
 type Listener = (value?: unknown) => void;
-type OnWritten = (error?: Error) => void;
 
 export type ScriptedCall =
   | { readonly method: 'connect'; readonly options: RawConnectOptions }

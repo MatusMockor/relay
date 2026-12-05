@@ -37,7 +37,10 @@ export class WriteWindow {
   }
 
   acknowledge(bytes: number): void {
-    this.reserved = Math.max(0, this.reserved - bytes);
+    if (bytes > this.reserved) {
+      return;
+    }
+    this.reserved -= bytes;
     this.wake();
   }
 
