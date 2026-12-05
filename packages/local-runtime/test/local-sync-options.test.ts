@@ -24,4 +24,13 @@ describe('local sync options', () => {
     });
     expect(DEFAULT_SYNC_OPTIONS.sourceLimit).toBeNull();
   });
+
+  it('rejects a source limit larger than its batch budget', () => {
+    expect(() =>
+      localSyncOptions(undefined, { maxSourceBytes: 5_000_000, maxBatchBytes: 4_000_000 }),
+    ).toThrow('maxSourceBytes must not exceed maxBatchBytes');
+    expect(() =>
+      localSyncOptions(undefined, { maxSourceBytes: 0, maxBatchBytes: 4_000_000 }),
+    ).toThrow();
+  });
 });
