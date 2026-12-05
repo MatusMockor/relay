@@ -1,8 +1,15 @@
 import { MailClientError } from '@relay/client';
-import { type ApiErrorBody, MAX_ATTACHMENT_BYTES, type RelayBridge } from '@relay/shared';
+import {
+  type ApiErrorBody,
+  type LocalAttachmentContent,
+  LocalAttachmentContentSchema,
+  MAX_ATTACHMENT_BYTES,
+  type RelayBridge,
+} from '@relay/shared';
 import type { AttachmentOpener, OpenableAttachment } from '../features/thread/attachment-opening';
 import { formatByteSize } from '../features/thread/byte-size';
 import type { AttachmentCache, CachedAttachment } from './attachment-cache';
+import { oneAtATime } from './one-at-a-time';
 import { safeFilename } from './safe-filename';
 
 export const ATTACHMENT_OPEN_LIMIT_BYTES = 4_000_000;
@@ -40,6 +47,23 @@ const downloadFailure = (error: ApiErrorBody): MailClientError => {
 const openFailure = (): MailClientError =>
   new MailClientError({ code: 'internal', message: OPEN_FAILED });
 
+const paddingOf = (base64: string): number => {
+  if (base64.endsWith('==')) {
+    return 2;
+  }
+  return base64.endsWith('=') ? 1 : 0;
+};
+
+const decodedLength = (base64: string): number => (base64.length / 4) * 3 - paddingOf(base64);
+
+const contentOf = (data: unknown, maxBytes: number): LocalAttachmentContent => {
+  const parsed = LocalAttachmentContentSchema.safeParse(data);
+  if (!parsed.success || decodedLength(parsed.data.contentBase64) > maxBytes) {
+    throw new MailClientError({ code: 'internal', message: DOWNLOAD_FAILED });
+  }
+  return parsed.data;
+};
+
 export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOpener => {
   const maxBytes = Math.min(deps.maxBytes ?? ATTACHMENT_OPEN_LIMIT_BYTES, MAX_ATTACHMENT_BYTES);
   const saved = async (
@@ -61,24 +85,25 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
       throw openFailure();
     }
   };
+  const openNow = oneAtATime(async (attachment: OpenableAttachment) => {
+    const result = await deps.bridge.invoke('local.attachments.content', {
+      attachmentId: attachment.id,
+      maxBytes,
+    });
+    if (!result.ok) {
+      throw downloadFailure(result.error);
+    }
+    const content = contentOf(result.data, maxBytes);
+    const name = safeFilename(attachment.filename ?? content.filename, attachment.contentType);
+    const cached = await saved(attachment, name, content.contentBase64);
+    await share(cached, attachment.contentType);
+  });
   return {
     open: async (attachment) => {
       if (attachment.size > maxBytes) {
         throw tooLarge(maxBytes);
       }
-      const result = await deps.bridge.invoke('local.attachments.content', {
-        attachmentId: attachment.id,
-        maxBytes,
-      });
-      if (!result.ok) {
-        throw downloadFailure(result.error);
-      }
-      const name = safeFilename(
-        attachment.filename ?? result.data.filename,
-        attachment.contentType,
-      );
-      const cached = await saved(attachment, name, result.data.contentBase64);
-      await share(cached, attachment.contentType);
+      await openNow(attachment);
     },
   };
 };

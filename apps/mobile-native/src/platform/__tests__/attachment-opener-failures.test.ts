@@ -105,10 +105,11 @@ describe('createAttachmentOpener failures', () => {
     await waitFor(() => {
       expect(shares.failFirst).toHaveLength(1);
     });
-    await opener.open(attachment);
+    const second = opener.open(attachment);
     shares.failFirst[0]?.();
 
     await expect(first).rejects.toMatchObject({ message: OPEN_FAILED });
+    await second;
     const [firstUri, secondUri] = shares.shared;
     expect(firstUri).not.toBe(secondUri);
     expect(filesInCache()).toEqual([secondUri]);

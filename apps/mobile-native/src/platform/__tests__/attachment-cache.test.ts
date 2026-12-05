@@ -4,6 +4,7 @@ import { ATTACHMENT_CACHE_FOLDER, ExpoAttachmentCache } from '../attachment-cach
 
 const PDF_BASE64 = Buffer.from('%PDF-1.7 obsah').toString('base64');
 const first = AttachmentIdSchema.parse('att_first');
+const second = AttachmentIdSchema.parse('att_second');
 const root = new Directory(Paths.cache, ATTACHMENT_CACHE_FOLDER);
 const NONCE = 'n1';
 
@@ -55,6 +56,29 @@ describe('ExpoAttachmentCache', () => {
     expect(later.uri).not.toBe(earlier.uri);
     expect(new File(earlier.uri).exists).toBe(false);
     expect(new File(later.uri).exists).toBe(true);
+  });
+
+  it('removes the folders of earlier opens older than ten minutes on a new open', async () => {
+    let now = 1_000_000;
+    let sequence = 0;
+    const cache = new ExpoAttachmentCache({
+      nonce: () => {
+        sequence += 1;
+        return `n${String(sequence)}`;
+      },
+      now: () => now,
+    });
+    const old = await cache.write(first, 'stara.pdf', PDF_BASE64);
+    now += 5 * 60_000;
+    const recent = await cache.write(first, 'nova.pdf', PDF_BASE64);
+    now += 5 * 60_000 + 1;
+
+    const latest = await cache.write(second, 'posledna.pdf', PDF_BASE64);
+
+    expect(new Directory(root, 'att_first', 'n1').exists).toBe(false);
+    expect(new File(old.uri).exists).toBe(false);
+    expect(new File(recent.uri).exists).toBe(true);
+    expect(new File(latest.uri).exists).toBe(true);
   });
 
   it('refuses a name that would leave the folder of the attachment', async () => {

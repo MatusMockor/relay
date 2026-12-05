@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 export const ATTACHMENT_CACHE_FOLDER = 'attachments';
 const PARTIAL_NAME = '.part';
+const OPEN_MAX_AGE_MS = 10 * 60_000;
 
 export interface CachedAttachment {
   readonly uri: string;
@@ -16,6 +17,12 @@ export interface AttachmentCache {
 
 export interface ExpoAttachmentCacheOptions {
   readonly nonce?: () => string;
+  readonly now?: () => number;
+}
+
+interface OpenFolder {
+  readonly folder: Directory;
+  readonly openedAt: number;
 }
 
 const PLAIN_NAME = /^[^/\\\0]+$/;
@@ -49,9 +56,12 @@ const writeThenMove = async (folder: Directory, name: string, contentBase64: str
 export class ExpoAttachmentCache implements AttachmentCache {
   private readonly root = new Directory(Paths.cache, ATTACHMENT_CACHE_FOLDER);
   private readonly nonce: () => string;
+  private readonly now: () => number;
+  private opens: OpenFolder[] = [];
 
   constructor(options: ExpoAttachmentCacheOptions = {}) {
     this.nonce = options.nonce ?? nextNonce;
+    this.now = options.now ?? Date.now;
   }
 
   async write(
@@ -62,9 +72,13 @@ export class ExpoAttachmentCache implements AttachmentCache {
     if (!isPlainName(name)) {
       throw new Error('The attachment name leaves its cache folder');
     }
+    this.removeExpiredOpens();
     const folder = new Directory(this.root, attachmentId, this.nonce());
     folder.create({ intermediates: true });
+    const open: OpenFolder = { folder, openedAt: this.now() };
+    this.opens.push(open);
     const remove = (): void => {
+      this.opens = this.opens.filter((candidate) => candidate !== open);
       deleteQuietly(folder);
     };
     try {
@@ -76,9 +90,19 @@ export class ExpoAttachmentCache implements AttachmentCache {
   }
 
   sweep(): Promise<void> {
+    this.opens = [];
     if (this.root.exists) {
       deleteQuietly(this.root);
     }
     return Promise.resolve();
+  }
+
+  private removeExpiredOpens(): void {
+    const cutoff = this.now() - OPEN_MAX_AGE_MS;
+    const expired = this.opens.filter((open) => open.openedAt < cutoff);
+    this.opens = this.opens.filter((open) => open.openedAt >= cutoff);
+    expired.forEach((open) => {
+      deleteQuietly(open.folder);
+    });
   }
 }
