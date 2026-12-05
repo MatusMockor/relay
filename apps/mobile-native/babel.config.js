@@ -1,4 +1,5 @@
 const WORKER_MODULES = [
+  '@relay/client',
   '@relay/mobile-core',
   '@relay/react-native-node',
   '@relay/local-runtime',
