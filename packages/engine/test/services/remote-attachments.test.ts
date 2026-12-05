@@ -64,11 +64,31 @@ describe('received attachments of remote rows', () => {
     const local = storedByHeader(engine, 'local-files', 'INBOX');
     expect(local.bodyState).toBeUndefined();
     withAttachments(engine, local, [
-      meta('att_first', 'plan.png', 'image/png'),
-      meta('att_second', 'zmluva.pdf', 'application/pdf'),
+      meta('att_first', 'zmluva.pdf', 'application/pdf'),
+      meta('att_unknown', 'premenovany.bin', 'application/octet-stream'),
     ]);
 
     expect(await text(engine, 'att_first')).toBe('PDF');
-    expect(await text(engine, 'att_second')).toBe('PNG');
+    expect(await text(engine, 'att_unknown')).toBe('PNG');
+  });
+
+  it('finds a stored attachment by name and type when summary metadata shifts the index', async () => {
+    const { engine } = await setupRemoteBodies({}, ({ server }) => {
+      deliverMail(server, 'INBOX', {
+        id: 'digest-files',
+        headers: {
+          'X-Test-Attachment-1': attachmentHeader('katalog.pdf', 'application/pdf', 'PDF'),
+        },
+      });
+    });
+    const local = storedByHeader(engine, 'digest-files', 'INBOX');
+    expect(local.bodyState).toBeUndefined();
+    withAttachments(engine, local, [
+      { ...meta('att_item_1', 'x', 'message/rfc822'), filename: null },
+      { ...meta('att_item_2', 'x', 'message/rfc822'), filename: null },
+      meta('att_pdf', 'katalog.pdf', 'application/pdf'),
+    ]);
+
+    expect(await text(engine, 'att_pdf')).toBe('PDF');
   });
 });

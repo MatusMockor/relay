@@ -111,9 +111,11 @@ export class ReceivedAttachmentReader {
     index: number,
     meta: AttachmentMeta,
   ): Promise<AttachmentContent | null> {
-    if (isBodyLocal(message)) {
-      return this.deps.extractor.extract(source, index);
+    const candidates = await this.deps.extractor.extractAll(source);
+    const picked = pickRemoteAttachment(candidates, index, meta);
+    if (picked !== null || !isBodyLocal(message)) {
+      return picked;
     }
-    return pickRemoteAttachment(await this.deps.extractor.extractAll(source), index, meta);
+    return candidates[index] ?? null;
   }
 }
