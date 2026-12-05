@@ -140,8 +140,9 @@ describe('sync retries with a source limit', () => {
     unreachable.server.limits.failUids.clear();
     unreachable.server.expunge('INBOX', 2);
     unreachable.server.limits.failProbe = true;
+    const listed = retryEntries(unreachable.engine);
     await syncAccount(unreachable.engine, unreachable.account);
-    expect(retryEntries(unreachable.engine)).toMatchObject([{ uid: 2, retries: 1 }]);
+    expect(retryEntries(unreachable.engine)).toEqual(listed);
   });
 
   it('claims a deferred invite on a later pass', async () => {
@@ -190,15 +191,18 @@ describe('sync retries with a source limit', () => {
     const invite = storedBySubject(engine, 'Pozvánka');
     server.limits.calendarFault = null;
     const deferred = retryEntries(engine);
+    const reads: number[] = [];
     server.limits.beforeCalendarRead = () => {
       server.limits.beforeCalendarRead = null;
+      reads.push(invite.uid);
       server.resetUidValidity('INBOX');
     };
     touchInbox(server);
 
     await syncAccount(engine, account);
 
-    expect(server.fetchedCalendarParts).toHaveLength(2);
+    expect(reads).toEqual([invite.uid]);
+    expect(server.fetchedCalendarParts).toHaveLength(1);
     expect(engine.calendar.parser.parsed).toEqual([]);
     expect(inviteGate(engine, invite.id)).toBeNull();
     expect(deferred).toMatchObject([
@@ -234,9 +238,7 @@ describe('sync retries with a source limit', () => {
     expect((await syncAccount(engine, account)).ok).toBe(false);
 
     expect(inboxState(engine).lastUid).toBe(3);
-    expect(retryEntries(engine)).toMatchObject(
-      listed.map(({ passes: _passes, ...entry }) => entry),
-    );
+    expect(retryEntries(engine)).toEqual(listed);
     expect(isStored(engine, 'm4')).toBe(false);
   });
 

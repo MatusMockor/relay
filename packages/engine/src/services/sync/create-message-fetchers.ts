@@ -9,6 +9,7 @@ import { InitialSync } from './initial-sync';
 import { MessageFetchSteps, type MessageFetchStepsDeps } from './message-fetch-steps';
 import { RelatedMailSearch } from './related-mail-search';
 import { remoteMessageSourceOf } from './remote-message-source';
+import { RetryOutcomes } from './retry-outcomes';
 import { RetryPass } from './retry-pass';
 import type { SyncOptions } from './sync-options';
 import { TrashRelatives } from './trash-relatives';
@@ -45,10 +46,12 @@ export const createMessageFetchers = (deps: MessageFetchersDeps): MessageFetcher
     syncRetries: deps.syncRetries,
     messages: deps.messages,
     unitOfWork: deps.unitOfWork,
-    calendarParts: deps.calendarParts,
+    outcomes: new RetryOutcomes({
+      calendarParts: deps.calendarParts,
+      clock: deps.clock,
+      logger: deps.logger,
+    }),
     source,
-    clock: deps.clock,
-    logger: deps.logger,
   });
   return {
     incremental: new IncrementalMessageFetcher({ steps, options: deps.options, source, retries }),

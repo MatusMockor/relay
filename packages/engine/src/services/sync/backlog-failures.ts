@@ -20,14 +20,19 @@ export class BacklogFailures {
   }
 
   async settle(failed: Set<MailboxId>, logger: Logger): Promise<void> {
+    const errors: unknown[] = [];
     for (const [mailboxId, failures] of this.byMailbox) {
       await failures.finish().catch((error: unknown) => {
         failed.add(mailboxId);
-        logger.warn('Every message of the initial window failed to sync, retrying next time', {
+        errors.push(error);
+        logger.warn('Every message of the initial window failed to sync', {
           mailboxId,
           error: errorMessage(error),
         });
       });
+    }
+    if (errors.length > 0) {
+      throw errors[0];
     }
   }
 }
