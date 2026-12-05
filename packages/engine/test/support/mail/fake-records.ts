@@ -1,7 +1,6 @@
 import type { MailboxRole } from '@relay/shared/domain';
 import type {
   RawMessage,
-  RawMessageReadOptions,
   RemoteEmailId,
   RemoteFlagChange,
   RemoteMailbox,
@@ -21,13 +20,6 @@ export const toRaw = (path: string, record: RemoteMessageRecord): RawMessage => 
   modseq: record.modseq.toString(),
   source: new Uint8Array(record.source),
 });
-
-export const boundedRaw = (raw: RawMessage, options: RawMessageReadOptions): RawMessage => {
-  if (options.maxSourceBytes === undefined) {
-    return raw;
-  }
-  return { ...raw, source: raw.source.slice(0, options.maxSourceBytes + 1) };
-};
 
 export const emailIdOf = ({ uid, emailId }: RemoteMessageRecord): RemoteEmailId => ({
   uid,
