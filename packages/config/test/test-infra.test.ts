@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { resolveTestInfra } from '../test-infra/index';
 
@@ -23,5 +24,16 @@ describe('resolveTestInfra', () => {
     expect(infra.greenmail.host).toBe('greenmail');
     expect(infra.greenmail.imapPort).toBe(1143);
     expect(infra.greenmail.smtpPort).toBe(3025);
+  });
+});
+
+describe('docker-compose.test.yml', () => {
+  it('keeps GreenMail authentication on', () => {
+    const compose = readFileSync(
+      new URL('../../../docker-compose.test.yml', import.meta.url),
+      'utf8',
+    );
+
+    expect(compose).not.toContain('greenmail.auth.disabled');
   });
 });

@@ -443,6 +443,7 @@ The React Native successor of `apps/mobile`: a standalone local mode mail client
 
 - Internal packages are consumed as TypeScript source (`exports` -> `src`, `moduleResolution: Bundler`, extensionless imports). Vitest, electron-vite and vite-node resolve them, so there is no build step for development or tests.
 - Versions are pinned exactly. Native modules (`better-sqlite3`, `argon2`) are allowed to run install scripts via `onlyBuiltDependencies` in `pnpm-workspace.yaml`.
+- Test infrastructure (`docker-compose.test.yml`, `pnpm test:infra:up`): Postgres and GreenMail. GreenMail checks passwords: a login with a wrong password or as a user that was never created fails, and XOAUTH2 accepts a token only when it equals the user's password. Every suite creates the GreenMail users it logs in as through the REST API (`POST /api/user`, port 8086) and deletes them afterwards; only `relay@relay.test` / `relay-secret` is preconfigured. `pnpm test:infra:up` keeps a running container with its old options, so recreate it with `pnpm test:infra:down && pnpm test:infra:up` after the compose file changes.
 
 ## Engineering standards
 

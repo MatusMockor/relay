@@ -35,7 +35,6 @@ services:
       GREENMAIL_OPTS: >-
         -Dgreenmail.setup.test.all
         -Dgreenmail.hostname=0.0.0.0
-        -Dgreenmail.auth.disabled=false
         -Dgreenmail.users.login=email
         -Dgreenmail.users=relay:relay-secret@relay.test
     ports:

@@ -90,7 +90,7 @@ describe('SmtpMailSender against GreenMail', () => {
     const credentials = {
       kind: 'oauth' as const,
       provider: 'gmail' as const,
-      accessToken: 'access-token',
+      accessToken: harness.user.password,
       refreshToken: 'refresh-token',
       expiresAt: '2026-11-15T11:00:00.000Z',
       scope: 'https://mail.google.com/',

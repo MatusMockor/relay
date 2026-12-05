@@ -3,12 +3,7 @@ import { createLocalMailClient } from '@relay/client/local';
 import { testInfra } from '@relay/config/test-infra';
 import type { CoreConnection, CoreHostInput } from '@relay/mobile-core';
 import { createDevTrust, type DevTrust, NO_DEV_TRUST } from '@relay/react-native-node/sockets';
-import {
-  routeCommonJsSocketsToShims,
-  STARTTLS_CERT_PEM,
-  startStartTlsServer,
-  TEST_TRUST_PINS,
-} from '@relay/react-native-node/testing';
+import { routeCommonJsSocketsToShims, TEST_TRUST_PINS } from '@relay/react-native-node/testing';
 import { openDatabase } from '@relay/store-sqlite';
 import { screen } from '@testing-library/react-native';
 import { runInProcessCore } from '../../../core/run-in-process-core';
@@ -35,6 +30,7 @@ const GREENMAIL_SMTPS: ServerEntry = {
   security: 'TLS',
 };
 const CLOSED_PORT: ServerEntry = { host: '127.0.0.1', port: '1', security: 'TLS' };
+const LOGIN_FAILED = 'Prihlásenie zlyhalo. Skontroluj e-mail a heslo.';
 
 jest.setTimeout(40_000);
 
@@ -88,31 +84,16 @@ describe('add account against GreenMail', () => {
   });
 
   it('shows the login problem for a wrong password and saves nothing', async () => {
-    const rejecting = await startStartTlsServer({ protocol: 'smtp', acceptsCredentials: false });
-    cleanups.push(() => rejecting.close());
-    const trust = createDevTrust([
-      ...TEST_TRUST_PINS,
-      { port: rejecting.port, certificatePem: STARTTLS_CERT_PEM },
-    ]);
-    const client = await startCore(trust);
+    const client = await startCore(createDevTrust(TEST_TRUST_PINS));
 
-    await addAccount(client, 'zle-heslo', GREENMAIL_IMAPS, {
-      host: '127.0.0.1',
-      port: String(rejecting.port),
-      security: 'STARTTLS',
-    });
+    await addAccount(client, 'zle-heslo', GREENMAIL_IMAPS, GREENMAIL_SMTPS);
 
-    expect(
-      await screen.findByText(
-        'Prihlásenie zlyhalo. Skontroluj e-mail a heslo.',
-        {},
-        CONNECT_TIMEOUT,
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText(`IMAP: ${LOGIN_FAILED}`, {}, CONNECT_TIMEOUT)).toBeTruthy();
+    expect(screen.getByText(`SMTP: ${LOGIN_FAILED}`)).toBeTruthy();
     expect(await client.listAccounts()).toEqual([]);
     expect(screen.getByLabelText('E-mail')).toHaveDisplayValue(greenmail.user.email);
     expect(screen.getByLabelText('Heslo')).toHaveDisplayValue('zle-heslo');
-    expect(screen.getByLabelText('Port SMTP')).toHaveDisplayValue(String(rejecting.port));
+    expect(screen.getByLabelText('Port SMTP')).toHaveDisplayValue(String(greenmail.smtpsPort));
   });
 
   it('shows the unreachable problem for a closed port', async () => {

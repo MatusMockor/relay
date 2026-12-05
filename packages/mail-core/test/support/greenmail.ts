@@ -4,9 +4,13 @@ import { expect } from 'vitest';
 
 const { greenmail } = testInfra;
 
-export const createGreenMailUser = async (): Promise<GreenMailUser> => {
+export const createGreenMailUser = async (password?: string): Promise<GreenMailUser> => {
   const id = randomUUID().slice(0, 12);
-  const user = { email: `mc-${id}@relay.test`, login: `mc-${id}@relay.test`, password: `pw-${id}` };
+  const user = {
+    email: `mc-${id}@relay.test`,
+    login: `mc-${id}@relay.test`,
+    password: password ?? `pw-${id}`,
+  };
   const response = await fetch(`${greenmail.apiUrl}/api/user`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

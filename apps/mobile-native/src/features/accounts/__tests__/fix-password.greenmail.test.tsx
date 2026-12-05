@@ -107,7 +107,8 @@ describe('fix password against GreenMail', () => {
     await fireEvent.changeText(await screen.findByLabelText('Nové heslo'), 'zle-heslo');
     await fireEvent.press(screen.getByRole('button', { name: 'Uložiť heslo' }));
 
-    expect(await screen.findByText(LOGIN_FAILED, {}, SYNC_TIMEOUT)).toBeTruthy();
+    expect(await screen.findByText(`IMAP: ${LOGIN_FAILED}`, {}, SYNC_TIMEOUT)).toBeTruthy();
+    expect(screen.getByText(`SMTP: ${LOGIN_FAILED}`)).toBeTruthy();
     const afterWrong = await storedSecrets(secrets);
     expect(afterWrong).toContain(original.password);
     expect(afterWrong).not.toContain('zle-heslo');
