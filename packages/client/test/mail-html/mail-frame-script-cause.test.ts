@@ -6,6 +6,7 @@ import {
   frames,
   messagesOf,
   resizeObservers,
+  resizeViewport,
   run,
   scrollHeight,
   viewportHeight,
@@ -32,8 +33,8 @@ describe('mail frame script report causes', () => {
     content.set(160);
     run(MAIL_FRAME_SCRIPT);
 
-    viewportHeight(160);
     content.set(320);
+    resizeViewport(160);
     observer.notify();
     frame.flush();
 
@@ -79,6 +80,42 @@ describe('mail frame script report causes', () => {
     });
   });
 
+  it('reports a box-only content change after the view took its height as content', () => {
+    const { postMessage, frame, observer, content } = started();
+    viewportHeight(80);
+    content.set(400);
+    run(MAIL_FRAME_SCRIPT);
+
+    resizeViewport(400);
+    frame.flush();
+    content.set(520);
+    observer.notify();
+    frame.flush();
+
+    expect(messagesOf(postMessage)).toStrictEqual([
+      { type: 'height', value: 400, cause: 'content' },
+      { type: 'height', value: 520, cause: 'content' },
+    ]);
+  });
+
+  it('reports a box-only content change as content when no viewport resize came first', () => {
+    const { postMessage, frame, observer, content } = started();
+    viewportHeight(80);
+    content.set(400);
+    run(MAIL_FRAME_SCRIPT);
+
+    viewportHeight(400);
+    content.set(520);
+    observer.notify();
+    frame.flush();
+
+    expect(messagesOf(postMessage).at(-1)).toStrictEqual({
+      type: 'height',
+      value: 520,
+      cause: 'content',
+    });
+  });
+
   it('never reports a resize below the viewport, so a viewport flip-flop stops', () => {
     const { postMessage, frame, observer, content } = started();
     viewportHeight(80);
@@ -86,8 +123,8 @@ describe('mail frame script report causes', () => {
     content.set(952);
     run(MAIL_FRAME_SCRIPT);
 
-    viewportHeight(952);
     content.set(80);
+    resizeViewport(952);
     observer.notify();
     frame.flush();
 

@@ -4,6 +4,7 @@ import { readMailFrameMessage } from './mail-frame-message';
 import {
   INITIAL_MAIL_HEIGHT_STATE,
   type MailHeightState,
+  restartMailHeight,
   settleMailHeight,
 } from './mail-height-settler';
 
@@ -23,7 +24,7 @@ export const useMailHeight = (generation: string) => {
     ...INITIAL_MAIL_HEIGHT_STATE,
   });
   if (state.generation !== generation) {
-    setState({ generation, height: state.height, resizeChanges: 0 });
+    setState({ generation, ...restartMailHeight(state.height) });
   }
   const onMessage = useCallback((event: WebViewMessageEvent) => {
     const message = readMailFrameMessage(event.nativeEvent.data);

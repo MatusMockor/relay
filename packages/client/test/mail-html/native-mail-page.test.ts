@@ -13,6 +13,12 @@ const STRETCHED =
   '<html><head><style>html,body{height:100%;min-height:100vh}</style></head>' +
   '<body style="height:100%;min-height:100vh"><p>Ahoj</p></body></html>';
 
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+
+const VIEWPORT_PICTURE =
+  `<picture><source media="(min-height:500px)" srcset="${PIXEL}">` +
+  `<source media="(max-height:499px)" srcset="${PIXEL}"><img src="${PIXEL}" alt="Obrázok"></picture>`;
+
 const pagesOf = (input: string) => {
   const html = safeMailHtml(input);
   const look = mailLook(html, MAIL_PAPER);
@@ -69,5 +75,20 @@ describe('native mail page', () => {
 
     expect(native).toContain(NATIVE_HEIGHT_STYLE);
     expect(shared).not.toContain(NATIVE_HEIGHT_STYLE);
+  });
+
+  it('keeps a picture whose source depends on the viewport height, so the view settler must stop it', () => {
+    const { native } = pagesOf(VIEWPORT_PICTURE);
+    const { document } = new JSDOM(native).window;
+
+    expect(
+      [...document.querySelectorAll('picture source')].map((source) => ({
+        media: source.getAttribute('media'),
+        srcset: source.getAttribute('srcset'),
+      })),
+    ).toStrictEqual([
+      { media: '(min-height:500px)', srcset: PIXEL },
+      { media: '(max-height:499px)', srcset: PIXEL },
+    ]);
   });
 });

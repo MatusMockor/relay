@@ -7,7 +7,7 @@ export const MAIL_FRAME_SCRIPT = `(function () {
   var MAX_PASSES = ${String(maxPasses)};
   var TOLERANCE = ${String(tolerancePx)};
   var lastHeight = -1;
-  var lastViewport = -1;
+  var viewportChanged = false;
   var contentChanged = true;
   var pending = false;
   var page = document;
@@ -73,12 +73,11 @@ export const MAIL_FRAME_SCRIPT = `(function () {
     if (!body || !bridge || typeof bridge.postMessage !== 'function') {
       return;
     }
-    var viewport = window.innerHeight;
-    var cause = viewport !== lastViewport && !contentChanged ? 'resize' : 'content';
-    lastViewport = viewport;
+    var cause = viewportChanged && !contentChanged ? 'resize' : 'content';
+    viewportChanged = false;
     contentChanged = false;
     fit(root, body);
-    var height = heightOf(root, cause, viewport);
+    var height = heightOf(root, cause, window.innerHeight);
     if (height === lastHeight) {
       return;
     }
@@ -97,6 +96,10 @@ export const MAIL_FRAME_SCRIPT = `(function () {
   }
   function changed() {
     contentChanged = true;
+    schedule();
+  }
+  function resized() {
+    viewportChanged = true;
     schedule();
   }
   function watchImages() {
@@ -132,6 +135,7 @@ export const MAIL_FRAME_SCRIPT = `(function () {
     report();
   }
   listen.call(read('defaultView'), 'load', changed);
+  listen.call(read('defaultView'), 'resize', resized);
   if (read('readyState') === 'loading') {
     listen.call(page, 'DOMContentLoaded', start);
     return;

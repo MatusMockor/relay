@@ -74,6 +74,11 @@ export const viewportHeight = (height: number): void => {
   vi.stubGlobal('innerHeight', height);
 };
 
+export const resizeViewport = (height: number): void => {
+  viewportHeight(height);
+  window.dispatchEvent(new Event('resize'));
+};
+
 export const scrollHeight = (height: number): void => {
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(height);
 };

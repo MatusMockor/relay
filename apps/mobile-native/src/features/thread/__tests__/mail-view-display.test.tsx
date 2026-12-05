@@ -145,6 +145,19 @@ describe('HtmlMailView display', () => {
     expect(mailWebViewHeight()).toBe(700);
   });
 
+  it('stops content reports that flip the height forever and starts over on a new page', async () => {
+    await renderWithUrls(<SwitchingView />);
+
+    for (const value of [952, 500, 952, 500, 952, 500, 952, 500]) {
+      await postFrameMessage(heightMessage(value));
+    }
+    expect(mailWebViewHeight()).toBe(952);
+
+    await nextPage();
+    await postFrameMessage(heightMessage(640));
+    expect(mailWebViewHeight()).toBe(640);
+  });
+
   it('shrinks a normal mail after consent when the new page is shorter', async () => {
     await renderWithUrls(<SwitchingView />);
     await postFrameMessage(heightMessage(640));

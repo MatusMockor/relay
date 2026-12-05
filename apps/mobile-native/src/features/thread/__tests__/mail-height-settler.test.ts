@@ -1,8 +1,10 @@
 import {
   INITIAL_MAIL_HEIGHT_STATE,
   MAX_RESIZE_CHANGES,
+  MAX_REVERSALS,
   type MailHeightReport,
   type MailHeightState,
+  restartMailHeight,
   settleMailHeight,
 } from '../mail-height-settler';
 
@@ -41,13 +43,51 @@ describe('mail height settler', () => {
   it('freezes after three resize-only changes, content included', () => {
     const settled = settleAll([content(300), resize(500), resize(250), resize(600), content(900)]);
 
-    expect(settled).toStrictEqual({ height: 250, resizeChanges: MAX_RESIZE_CHANGES });
+    expect(settled.height).toBe(250);
+    expect(settled.resizeChanges).toBe(MAX_RESIZE_CHANGES);
   });
 
   it('ignores a resize report that keeps the height', () => {
-    expect(settleAll([content(300), resize(300)])).toStrictEqual({
+    expect(settleAll([content(300), resize(300)])).toMatchObject({
       height: 300,
       resizeChanges: 0,
     });
+  });
+
+  it('stops content reports that keep reversing at the taller height', () => {
+    const alternating = Array.from({ length: 12 }, (_, index) =>
+      index % 2 === 0 ? content(952) : content(500),
+    );
+
+    const settled = settleAll(alternating);
+
+    expect(settled.reversals).toBe(MAX_REVERSALS);
+    expect(settled.height).toBe(952);
+    expect(settleMailHeight(settled, content(500))).toBe(settled);
+  });
+
+  it('counts a reversal between a content growth and a resize shrink', () => {
+    const settled = settleAll([content(600), resize(400), content(700), resize(300)]);
+
+    expect(settled.reversals).toBe(MAX_REVERSALS);
+    expect(settled.height).toBe(700);
+  });
+
+  it('keeps growing and shrinking in one direction without reversals', () => {
+    const settled = settleAll([content(300), content(600), content(900), content(1200)]);
+
+    expect(settled.reversals).toBe(0);
+    const shrinking = [content(900), content(700), content(500)];
+
+    expect(shrinking.reduce(settleMailHeight, restartMailHeight(1000)).reversals).toBe(0);
+  });
+
+  it('starts over for a new page and keeps the height', () => {
+    const frozen = settleAll([content(900), content(500), content(900), content(500)]);
+
+    const restarted = restartMailHeight(frozen.height);
+
+    expect(restarted).toStrictEqual({ ...INITIAL_MAIL_HEIGHT_STATE, height: frozen.height });
+    expect(settleMailHeight(restarted, content(640)).height).toBe(640);
   });
 });
