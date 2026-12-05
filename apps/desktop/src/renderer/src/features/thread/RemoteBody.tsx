@@ -5,6 +5,7 @@ import { TextBody } from './TextBody';
 
 export const OFFLINE_NOTICE = 'Táto správa nie je uložená offline. Zobrazí sa, keď budeš online.';
 export const GONE_NOTICE = 'Správu sa nepodarilo načítať zo servera.';
+export const TOO_LARGE_NOTICE = 'Správa je príliš veľká na zobrazenie.';
 
 function SnippetWith({ message, notice }: { readonly message: Message; readonly notice: string }) {
   return (
@@ -32,6 +33,9 @@ export function RemoteBody({ message }: { readonly message: Message }) {
   }
   if (result?.status === 'offline') {
     return <SnippetWith message={message} notice={OFFLINE_NOTICE} />;
+  }
+  if (result?.status === 'too_large') {
+    return <SnippetWith message={message} notice={TOO_LARGE_NOTICE} />;
   }
   if (result?.status === 'gone' || body.isError) {
     return <SnippetWith message={message} notice={GONE_NOTICE} />;

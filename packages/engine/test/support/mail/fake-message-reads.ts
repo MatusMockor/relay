@@ -1,4 +1,9 @@
-import type { RawMessage, RawMessageReadOptions } from '../../../src';
+import type {
+  RawMessage,
+  RawMessageReadOptions,
+  RemoteBodyText,
+  RemoteBodyTextOptions,
+} from '../../../src';
 import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
 import { calendarHeaders, toRaw } from './fake-records';
 
@@ -40,4 +45,29 @@ export const readFakeMessage = async (
 export const readFakeCalendarParts = async (read: FakeMessageRead): Promise<string[] | null> => {
   const record = await fetchRecord(read, (server) => server.fetchedCalendarParts);
   return record === null ? null : calendarHeaders(record.source);
+};
+
+const bodyTextOf = (source: Uint8Array, maxBytes: number): RemoteBodyText => {
+  const text = new TextDecoder().decode(source);
+  const split = text.indexOf('\r\n\r\n');
+  const body = split === -1 ? '' : text.slice(split + 4);
+  if (new TextEncoder().encode(body).byteLength > maxBytes) {
+    return { kind: 'too_large' };
+  }
+  const header = /^Message-ID:\s*(.+)$/im.exec(split === -1 ? text : text.slice(0, split));
+  return {
+    kind: 'body',
+    messageIdHeader: header?.[1]?.trim() ?? null,
+    textBody: body,
+    htmlBody: null,
+  };
+};
+
+export const readFakeBodyText = async (
+  read: FakeMessageRead,
+  { maxBytes }: RemoteBodyTextOptions,
+): Promise<RemoteBodyText | null> => {
+  read.server.fetchedBodyTexts.push({ path: read.path, uid: read.uid, maxBytes });
+  const record = await fetchRecord(read, () => []);
+  return record === null ? null : bodyTextOf(record.source, maxBytes);
 };

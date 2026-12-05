@@ -77,6 +77,7 @@ export class FakeMailServer {
   readonly folderCommands: string[] = [];
   readonly fetchedMessages: { path: string; uid: number }[] = [];
   readonly fetchedCalendarParts: { path: string; uid: number }[] = [];
+  readonly fetchedBodyTexts: { path: string; uid: number; maxBytes: number }[] = [];
   readonly streamedMessages: { path: string; uid: number }[] = [];
   readonly uidFetches: { path: string; uids: number[] }[] = [];
   readonly emailIdFetches: { path: string; uidValidity: number; uids: number[] }[] = [];

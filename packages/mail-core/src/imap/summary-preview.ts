@@ -31,7 +31,7 @@ const unflowed = (bytes: Buffer, preview: PreviewPart): Buffer => {
   return Buffer.from(decodeFlowed(bytes.toString('latin1'), preview.delSp), 'latin1');
 };
 
-const decodedText = (raw: Buffer, preview: PreviewPart, truncated: boolean): string => {
+export const decodedText = (raw: Buffer, preview: PreviewPart, truncated: boolean): string => {
   const encoded = truncated ? completeEncoding(raw, preview.encoding) : raw;
   const bytes = unflowed(decodeTransfer(encoded, preview.encoding), preview);
   const text = decodeBodyCharset(bytes, preview.charset);

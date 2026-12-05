@@ -13,6 +13,7 @@ const OFFLINE_NOTICE = 'Táto správa nie je uložená offline. Zobrazí sa, ke�
 const GONE_NOTICE = 'Správu sa nepodarilo načítať zo servera.';
 const FAILED_NOTICE = 'Formátovanú správu sa nepodarilo bezpečne zobraziť.';
 const EMPTY_NOTICE = 'Táto správa nemá žiadny text.';
+const TOO_LARGE_NOTICE = 'Správa je príliš veľká na zobrazenie v telefóne.';
 const LOADING_NOTICE = 'Načítavam správu...';
 
 type TextResult = Extract<MailPageResult, { readonly status: 'empty' | 'failed' }>;
@@ -22,7 +23,7 @@ const isBlank = (text: string | null): boolean => (text ?? '').trim() === '';
 interface SnippetNoticeProps {
   readonly snippet: string;
   readonly notice: string;
-  readonly onRetry: () => void;
+  readonly onRetry?: () => void;
 }
 
 function SnippetNotice({ snippet, notice, onRetry }: SnippetNoticeProps) {
@@ -73,6 +74,9 @@ export function MessageBody({ message }: { readonly message: Message }) {
         <HtmlMailView page={data.page} />
       </View>
     );
+  }
+  if (data.status === 'too_large') {
+    return <SnippetNotice snippet={message.snippet} notice={TOO_LARGE_NOTICE} />;
   }
   if (data.status === 'offline' || data.status === 'gone') {
     return (

@@ -15,5 +15,6 @@ export const MailPageResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('failed'), textBody: TextBodySchema }),
   z.object({ status: z.literal('offline') }),
   z.object({ status: z.literal('gone') }),
+  z.object({ status: z.literal('too_large') }),
 ]);
 export type MailPageResult = z.infer<typeof MailPageResultSchema>;

@@ -9,6 +9,7 @@ import {
   type RawMessage,
   type RawMessageReadOptions,
   type RelatedSearchOptions,
+  type RemoteBodyTextOptions,
   type RemoteFlagChange,
   type RemoteMailbox,
   type RemoteEmailId,
@@ -30,7 +31,7 @@ import {
 } from './fake-mailbox-admin';
 import { emailIdOf, missing, scanFlagChanges, statusOf, toRemote } from './fake-records';
 import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
-import { readFakeCalendarParts, readFakeMessage } from './fake-message-reads';
+import { readFakeBodyText, readFakeCalendarParts, readFakeMessage } from './fake-message-reads';
 import { openFakeStream, type OpenedMailbox, streamFakeMailbox } from './fake-open-mailbox';
 import { recordsOf, recordsSince, streamRecords } from './fake-message-streams';
 import { searchRelatedRecords } from './fake-related-search';
@@ -180,6 +181,12 @@ export class FakeMailProvider implements MailProvider {
   ): Promise<RawMessage | null> {
     return this.withMailbox(path, (mailbox, server) =>
       readFakeMessage({ server, mailbox, path, uid }, options),
+    );
+  }
+
+  fetchBodyText(path: string, uid: number, options: RemoteBodyTextOptions) {
+    return this.withMailbox(path, (mailbox, server) =>
+      readFakeBodyText({ server, mailbox, path, uid }, options),
     );
   }
 

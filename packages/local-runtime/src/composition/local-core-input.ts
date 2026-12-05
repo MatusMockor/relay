@@ -56,6 +56,7 @@ export interface LocalCoreInput {
   readonly unsubscribeSender?: UnsubscribeSender;
   readonly attachmentExtractor?: AttachmentExtractor;
   readonly allowPlaintextMail?: boolean;
+  readonly remoteBodyMaxBytes?: number;
   readonly verifyGoogleAccounts?: boolean;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;

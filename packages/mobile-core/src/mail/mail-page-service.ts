@@ -38,7 +38,7 @@ export class MailPageService {
 
   private async page(userId: UserId, request: MailPageRequest): Promise<MailPageResult> {
     const body = await this.deps.bodies.get(userId, request.messageId);
-    if (body.status === 'offline' || body.status === 'gone') {
+    if (body.status === 'offline' || body.status === 'gone' || body.status === 'too_large') {
       return { status: body.status };
     }
     const { textBody } = body;

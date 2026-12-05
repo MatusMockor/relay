@@ -13,6 +13,7 @@ const OFFLINE = 'Táto správa nie je uložená offline. Zobrazí sa, keď bude�
 const GONE = 'Správu sa nepodarilo načítať zo servera.';
 const FAILED = 'Formátovanú správu sa nepodarilo bezpečne zobraziť.';
 const EMPTY = 'Táto správa nemá žiadny text.';
+const TOO_LARGE = 'Správa je príliš veľká na zobrazenie v telefóne.';
 
 const renderBody = async (
   results: readonly (MailPageResult | Error)[],
@@ -67,6 +68,14 @@ describe('MessageBody', () => {
 
     expect(await screen.findByText(GONE)).toBeTruthy();
     expect(screen.getByText('Úryvok zmazanej správy.')).toBeTruthy();
+  });
+
+  it('shows the too large notice with the snippet and no retry', async () => {
+    await renderBody([{ status: 'too_large' }], { snippet: 'Úryvok veľkej správy.' });
+
+    expect(await screen.findByText(TOO_LARGE)).toBeTruthy();
+    expect(screen.getByText('Úryvok veľkej správy.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Skúsiť znova' })).toBeNull();
   });
 
   it('retries an offline message', async () => {

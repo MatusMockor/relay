@@ -48,6 +48,19 @@ export interface RawMessageReadOptions {
   readonly maxSourceBytes?: number;
 }
 
+export interface RemoteBodyTextOptions {
+  readonly maxBytes: number;
+}
+
+export type RemoteBodyText =
+  | {
+      readonly kind: 'body';
+      readonly messageIdHeader: string | null;
+      readonly textBody: string | null;
+      readonly htmlBody: string | null;
+    }
+  | { readonly kind: 'too_large' };
+
 export interface RemoteAttachmentMeta {
   readonly filename: string | null;
   readonly contentType: string;

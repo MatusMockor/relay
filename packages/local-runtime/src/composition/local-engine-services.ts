@@ -74,6 +74,9 @@ export const createLocalEngineServices = (
       settings: { pinnedAiLocation: 'local' },
       ai: { mailTools: extensions.mailTools },
       sync: localSyncOptions(input.historyOptions),
+      ...(input.remoteBodyMaxBytes === undefined
+        ? {}
+        : { bodies: { remoteReadMaxBytes: input.remoteBodyMaxBytes } }),
       ...(extensions.googleSyncSeconds === undefined
         ? {}
         : { calendar: { googleSyncSeconds: extensions.googleSyncSeconds } }),

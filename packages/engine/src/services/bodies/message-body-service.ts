@@ -23,6 +23,7 @@ export interface MessageBodyServiceDeps {
 
 const OFFLINE: MessageBodyResult = { status: 'offline' };
 const GONE: MessageBodyResult = { status: 'gone' };
+const TOO_LARGE: MessageBodyResult = { status: 'too_large' };
 
 const fetched = (body: RemoteBody): MessageBodyResult => ({
   status: 'ok',
@@ -64,6 +65,9 @@ export class MessageBodyService {
       const outcome = await this.deps.fetcher.fetch(account, candidate);
       if (outcome.kind === 'offline') {
         return OFFLINE;
+      }
+      if (outcome.kind === 'too_large') {
+        return TOO_LARGE;
       }
       if (outcome.kind === 'body') {
         this.deps.cache.set(message.id, outcome.body);

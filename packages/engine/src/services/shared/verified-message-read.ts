@@ -11,25 +11,25 @@ export interface RemoteCopyLocation {
   readonly uidValidity: number;
 }
 
-const readAt = async (
+const readAt = async <Result>(
   provider: MailProvider,
   location: RemoteCopyLocation,
-  options: RawMessageReadOptions | undefined,
-): Promise<RawMessage | null> => {
+  read: () => Promise<Result | null>,
+): Promise<Result | null> => {
   const status = await provider.status(location.path);
   if (status.uidValidity !== location.uidValidity) {
     return null;
   }
-  return provider.fetchMessage(location.path, location.uid, options);
+  return read();
 };
 
-export const readVerifiedMessage = async (
+export const readVerified = async <Result>(
   provider: MailProvider,
   location: RemoteCopyLocation,
-  options?: RawMessageReadOptions,
-): Promise<RawMessage | null> => {
+  read: () => Promise<Result | null>,
+): Promise<Result | null> => {
   try {
-    return await readAt(provider, location, options);
+    return await readAt(provider, location, read);
   } catch (error) {
     if (await reachable(provider)) {
       return null;
@@ -37,6 +37,15 @@ export const readVerifiedMessage = async (
     throw error;
   }
 };
+
+export const readVerifiedMessage = (
+  provider: MailProvider,
+  location: RemoteCopyLocation,
+  options?: RawMessageReadOptions,
+): Promise<RawMessage | null> =>
+  readVerified(provider, location, () =>
+    provider.fetchMessage(location.path, location.uid, options),
+  );
 
 export const copyLocationOf = async (
   syncStates: SyncStateRepository,
