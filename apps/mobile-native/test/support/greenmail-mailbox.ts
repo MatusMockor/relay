@@ -21,8 +21,11 @@ const callGreenMail = (method: string, path: string, body?: string): Promise<num
     call.end(body);
   });
 
-export const createGreenMailMailbox = async (): Promise<GreenMailAccount> => {
-  const email = `mobile-native-${randomBytes(6).toString('hex')}@relay.test`;
+const randomEmail = (): string => `mobile-native-${randomBytes(6).toString('hex')}@relay.test`;
+
+export const createGreenMailMailbox = async (
+  email: string = randomEmail(),
+): Promise<GreenMailAccount> => {
   const password = `pw-${randomBytes(6).toString('hex')}`;
   const status = await callGreenMail(
     'POST',

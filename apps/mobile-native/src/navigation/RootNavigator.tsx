@@ -3,6 +3,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AddAccountScreen } from '../features/accounts/AddAccountScreen';
+import { FixPasswordScreen } from '../features/accounts/FixPasswordScreen';
 import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
 import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
 import { InboxScreen } from '../features/inbox/InboxScreen';
@@ -15,7 +16,7 @@ import type { RootStackParamList } from './routes';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-const ADD_ACCOUNT_OPTIONS = {
+const FORM_OPTIONS = {
   headerShown: true,
   title: '',
   headerShadowVisible: false,
@@ -61,11 +62,8 @@ export function RootNavigator() {
         screenOptions={{ headerShown: false, contentStyle: styles.content }}
       >
         <Stack.Screen name="Welcome" component={WelcomeScreen} />
-        <Stack.Screen
-          name="AddAccount"
-          component={AddAccountScreen}
-          options={ADD_ACCOUNT_OPTIONS}
-        />
+        <Stack.Screen name="AddAccount" component={AddAccountScreen} options={FORM_OPTIONS} />
+        <Stack.Screen name="FixPassword" component={FixPasswordScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="Inbox" component={InboxScreen} />
         <Stack.Group screenOptions={PICKER_OPTIONS}>
           <Stack.Screen name="FolderPicker" component={FolderPickerScreen} />

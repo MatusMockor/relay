@@ -17,14 +17,18 @@ class MemoryDocuments {
   }
 }
 
-const memoryServices = (): PlatformServices => ({
-  secrets: new MemorySecretStore(),
+const memoryServices = (secrets: PlatformServices['secrets']): PlatformServices => ({
+  secrets,
   documents: new MemoryDocuments(),
   urls: { open: () => Promise.resolve() },
 });
 
-export const memoryPlatform = (trust: DevTrust, logs: string[] = []): MobilePlatform => ({
-  services: memoryServices(),
+export const memoryPlatform = (
+  trust: DevTrust,
+  logs: string[] = [],
+  secrets: PlatformServices['secrets'] = new MemorySecretStore(),
+): MobilePlatform => ({
+  services: memoryServices(secrets),
   sockets: nodeRawSocketFactory,
   trust,
   log: (level, line) => logs.push(`${level}: ${line}`),

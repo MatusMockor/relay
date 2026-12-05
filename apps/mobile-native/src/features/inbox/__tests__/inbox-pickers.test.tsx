@@ -1,5 +1,5 @@
-import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { buildDemoState, createDemoMailClient, demoIds } from '@relay/client/demo';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   chooseAccount,
   chooseFolder,
@@ -9,6 +9,7 @@ import {
 import { renderApp } from '../../../../test/support/render-app';
 
 const PERSONAL_INBOX_THREADS = 5;
+const INBOX_THREADS_WITHOUT_PERSONAL = 9;
 
 describe('inbox pickers', () => {
   it('switches to Archív from the folder picker', async () => {
@@ -48,6 +49,25 @@ describe('inbox pickers', () => {
 
     expect(await findRowFor('Obed v piatok?')).toBeTruthy();
     expect(rowFor('Nedeľný obed')).toBeTruthy();
+  });
+
+  it('falls back to Všetky účty when the selected account is removed', async () => {
+    const client = createDemoMailClient();
+    await renderApp(client);
+    await findRowFor('Obed v piatok?');
+    await chooseAccount('Všetky účty', 'Osobný');
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(PERSONAL_INBOX_THREADS);
+    });
+
+    await act(() => client.removeAccount(demoIds.account('os')));
+
+    expect(await screen.findByRole('button', { name: 'Účet: Všetky účty' })).toBeTruthy();
+    expect(await findRowFor('Obed v piatok?')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getAllByTestId('thread-row')).toHaveLength(INBOX_THREADS_WITHOUT_PERSONAL);
+    });
+    expect(screen.queryByRole('button', { name: /Nedeľný obed/ })).toBeNull();
   });
 
   it('keeps the account when the folder changes', async () => {

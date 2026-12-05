@@ -12,8 +12,10 @@ const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\
 export const rowFor = (subject: string): Element =>
   screen.getByRole('button', { name: new RegExp(escaped(subject)) });
 
-export const findRowFor = (subject: string): Promise<Element> =>
-  screen.findByRole('button', { name: new RegExp(escaped(subject)) });
+export const findRowFor = (
+  subject: string,
+  wait?: { readonly timeout: number; readonly interval: number },
+): Promise<Element> => screen.findByRole('button', { name: new RegExp(escaped(subject)) }, wait);
 
 export const rowLabelOf = (row: Element): string => z.string().parse(row.props.accessibilityLabel);
 
