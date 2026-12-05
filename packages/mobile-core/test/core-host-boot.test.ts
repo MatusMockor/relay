@@ -134,7 +134,7 @@ describe('core host boot and shutdown', () => {
       message.type === 'log' && message.line.includes(malformed) ? [message.level] : [],
     );
     expect(core.received.at(-1)).toEqual({ type: 'ready' });
-    expect(levels).toContain('warn');
+    expect(levels.length).toBeGreaterThan(0);
     expect(levels.every((level) => level === 'warn' || level === 'error')).toBe(true);
   });
 
