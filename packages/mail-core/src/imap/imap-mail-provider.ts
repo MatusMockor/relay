@@ -193,7 +193,8 @@ export class ImapMailProvider implements MailProvider {
     uid: number,
     options?: RawMessageReadOptions,
   ): Promise<RawMessage | null> {
-    return fetchMessage(this.connection, mailboxPath, uid, options);
+    const read = { path: mailboxPath, uid };
+    return fetchMessage(this.connection, read, options ?? {}, this.receiveCap);
   }
 
   fetchBodyText(

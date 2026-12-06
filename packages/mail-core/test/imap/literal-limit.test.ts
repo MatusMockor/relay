@@ -37,9 +37,7 @@ describe('ImapMailProvider connection literal cap', () => {
       SMALL_LIMITS,
     );
 
-    const failure = await rejectionOf(
-      scripted.provider.fetchMessage('INBOX', 1, { maxSourceBytes: 1000 }),
-    );
+    const failure = await rejectionOf(scripted.provider.fetchMessage('INBOX', 1));
 
     expect(failure).toBeInstanceOf(ProviderError);
     expect(failure).toMatchObject({

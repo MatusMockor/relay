@@ -85,6 +85,19 @@ describe('source fallback cap', () => {
     expect(chunks).toEqual([]);
   });
 
+  it('refuses as too large when the provider stops an oversized source read', async () => {
+    const { engine, server, chunks, sink } = await setup('S'.repeat(1_100_000), 9_000, CAP);
+    server.refuseOversizedSources = true;
+    server.fetchedMessages.splice(0);
+
+    const refused = engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
+
+    await expect(refused).rejects.toBeInstanceOf(AttachmentTooLargeError);
+    await expect(refused).rejects.toMatchObject({ limitBytes: CAP, scope: 'source' });
+    expect(server.fetchedMessages).toHaveLength(1);
+    expect(chunks).toEqual([]);
+  });
+
   it('keeps the request limit when it is below the cap', async () => {
     const { engine, sink } = await setup('S'.repeat(600), 600, CAP);
 

@@ -1,4 +1,5 @@
 import {
+  MessageSourceTooLargeError,
   type RawMessage,
   type RawMessageReadOptions,
   type RemoteBodyText,
@@ -17,11 +18,18 @@ export interface FakeMessageRead {
   readonly uid: number;
 }
 
-const boundedRaw = (raw: RawMessage, options: RawMessageReadOptions): RawMessage => {
-  if (options.maxSourceBytes === undefined) {
-    return raw;
+const boundedRaw = (
+  server: FakeMailServer,
+  raw: RawMessage,
+  { maxSourceBytes }: RawMessageReadOptions,
+): Promise<RawMessage> => {
+  if (maxSourceBytes === undefined) {
+    return Promise.resolve(raw);
   }
-  return { ...raw, source: raw.source.slice(0, options.maxSourceBytes + 1) };
+  if (server.refuseOversizedSources && raw.source.byteLength > maxSourceBytes) {
+    return Promise.reject(new MessageSourceTooLargeError(maxSourceBytes));
+  }
+  return Promise.resolve({ ...raw, source: raw.source.slice(0, maxSourceBytes + 1) });
 };
 
 const fetchRecord = (
@@ -40,7 +48,7 @@ export const readFakeMessage = async (
   options: RawMessageReadOptions,
 ): Promise<RawMessage | null> => {
   const record = await fetchRecord(read, (server) => server.fetchedMessages);
-  return record === null ? null : boundedRaw(toRaw(read.path, record), options);
+  return record === null ? null : boundedRaw(read.server, toRaw(read.path, record), options);
 };
 
 export const readFakeCalendarParts = async (

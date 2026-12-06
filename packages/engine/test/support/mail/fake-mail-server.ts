@@ -93,6 +93,7 @@ export class FakeMailServer {
   readonly uidQueries: { path: string; options: UidListOptions }[] = [];
   onUidSearch: ((range: UidRange) => void) | null = null;
   failFetchUid: number | null = null;
+  refuseOversizedSources = false;
   bodyTextFault: 'incomplete' | 'partial' | null = null;
   readonly bodyTextReceipts: { uid: number; bytes: number }[] = [];
   beforeBodyText: (() => void) | null = null;

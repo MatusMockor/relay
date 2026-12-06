@@ -19,12 +19,12 @@ import type { PlacementLocations } from '../shared/placement-locations';
 import {
   copyLocationOf,
   type RemoteCopyLocation,
-  readVerifiedMessage,
   sameMessageId,
 } from '../shared/verified-message-read';
 import { collectingSink, countingSink, joined, sendInSlices } from './attachment-chunks';
 import { type PartTarget, streamPartsFirst } from './attachment-part-read';
-import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
+import { requireContentWithin } from './attachment-size-check';
+import { readSourceWithin } from './bounded-source-read';
 import { requireUnambiguous } from './remote-attachment-pick';
 import { pickSourcePosition } from './source-attachment-pick';
 import type { SourceFallbackLimit } from './source-fallback-limit';
@@ -187,13 +187,11 @@ export class ReceivedAttachmentReader {
     locations: readonly RemoteCopyLocation[],
     limit: AttachmentReadLimit | undefined,
   ): Promise<RawMessage | null> {
-    const options = limit === undefined ? undefined : { maxSourceBytes: limit.maxSourceBytes };
     for (const location of locations) {
-      const raw = await readVerifiedMessage(provider, location, options);
+      const raw = await readSourceWithin(provider, location, limit);
       if (raw === null) {
         continue;
       }
-      requireSourceWithin(raw.source, limit);
       if (await this.isSameMessage(message, raw)) {
         return raw;
       }

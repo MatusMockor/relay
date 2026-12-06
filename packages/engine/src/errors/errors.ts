@@ -82,6 +82,15 @@ export class UidValidityChangedError extends ProviderError {
   }
 }
 
+export class MessageSourceTooLargeError extends ProviderError {
+  constructor(
+    readonly maxSourceBytes: number,
+    options?: ErrorOptions,
+  ) {
+    super(`The message source is larger than ${String(maxSourceBytes)} bytes`, options);
+  }
+}
+
 export class LeaseLostError extends ConflictError {
   constructor() {
     super('The work lease was taken over by another worker');
