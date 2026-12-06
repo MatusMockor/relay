@@ -19,12 +19,17 @@ export const SendBodySchema = z.discriminatedUnion('source', [
     draftId: DraftIdSchema,
     scheduledAt: IsoDateTimeSchema.optional(),
   }),
-  z.object({
-    source: z.literal('inline'),
-    draft: DraftContentSchema,
-    messageIdHeader: MessageIdHeaderSchema.optional(),
-    scheduledAt: IsoDateTimeSchema.optional(),
-  }),
+  z
+    .object({
+      source: z.literal('inline'),
+      draft: DraftContentSchema,
+      messageIdHeader: MessageIdHeaderSchema.optional(),
+      scheduledAt: IsoDateTimeSchema.optional(),
+    })
+    .refine((body) => body.messageIdHeader === undefined || body.scheduledAt === undefined, {
+      message: 'A chosen Message-ID cannot be scheduled',
+      path: ['messageIdHeader'],
+    }),
 ]);
 export type SendBody = z.infer<typeof SendBodySchema>;
 

@@ -17,6 +17,7 @@ import type {
   SentLookupInput,
   UserId,
 } from '@relay/shared/domain';
+import { ValidationError } from '../../errors';
 import type { AttachmentUpload } from '../../model/attachment';
 import type { OutgoingHeaders } from '../../model/outgoing-message';
 import type { Clock } from '../../ports/clock';
@@ -109,6 +110,9 @@ export class ComposeService {
   }
 
   async send(userId: UserId, body: SendBody): Promise<SendResponse> {
+    if (this.schedulesChosenId(body)) {
+      throw new ValidationError('A chosen Message-ID cannot be scheduled');
+    }
     if (this.isFuture(body.scheduledAt)) {
       const draftId =
         body.source === 'draft'
@@ -131,6 +135,14 @@ export class ComposeService {
     const identity =
       body.messageIdHeader === undefined ? undefined : { messageIdHeader: body.messageIdHeader };
     return this.deps.sending.sendNow(userId, body.draft, undefined, {}, identity);
+  }
+
+  private schedulesChosenId(body: SendBody): boolean {
+    return (
+      body.source === 'inline' &&
+      body.messageIdHeader !== undefined &&
+      body.scheduledAt !== undefined
+    );
   }
 
   private isFuture(at: string | undefined): at is string {

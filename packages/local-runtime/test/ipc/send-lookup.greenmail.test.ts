@@ -49,12 +49,13 @@ describe('send with a chosen Message-ID and the Sent lookup', () => {
     await recipient.remove();
   });
 
-  const send = (messageIdHeader: string) =>
+  const send = (messageIdHeader: string, scheduledAt?: string) =>
     router.dispatch({
       channel: 'local.send',
       input: {
         source: 'inline',
         messageIdHeader,
+        scheduledAt,
         draft: {
           accountId: account.id,
           to: [{ name: null, email: recipient.email }],
@@ -109,6 +110,16 @@ describe('send with a chosen Message-ID and the Sent lookup', () => {
     await vi.waitFor(async () => {
       expect(await recipientMessageIds(inbox)).toEqual([messageIdHeader]);
     });
+  });
+
+  it('refuses to schedule a send with a chosen Message-ID', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+
+    expect(await send(chosenId(), tomorrow)).toMatchObject({
+      ok: false,
+      error: { code: 'validation_failed' },
+    });
+    expect(await harness.core.services.compose.listScheduled(LOCAL_USER_ID)).toEqual([]);
   });
 
   it('finds the mail in Odoslané by Message-ID', async () => {

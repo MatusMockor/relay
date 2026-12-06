@@ -97,6 +97,31 @@ describe('Message-ID header', () => {
     });
   });
 
+  it('refuses to schedule a send with a chosen Message-ID', () => {
+    const draft = {
+      accountId: 'account-1',
+      to: [{ name: null, email: 'jana@relay.test' }],
+      cc: [],
+      bcc: [],
+      subject: 'Ahoj',
+      body: 'Text',
+      inReplyToThreadId: null,
+      inReplyToMessageId: null,
+      attachments: [],
+    };
+    const scheduledAt = '2026-12-07T08:00:00.000Z';
+
+    expect(
+      SendBodySchema.safeParse({
+        source: 'inline',
+        draft,
+        messageIdHeader: '<abc@relay.test>',
+        scheduledAt,
+      }).success,
+    ).toBe(false);
+    expect(SendBodySchema.safeParse({ source: 'inline', draft, scheduledAt }).success).toBe(true);
+  });
+
   it('marks an API error whose delivery is uncertain', () => {
     expect(
       ApiErrorBodySchema.parse({ code: 'provider_error', message: 'x', delivery: 'uncertain' }),

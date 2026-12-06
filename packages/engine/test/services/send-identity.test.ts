@@ -28,6 +28,23 @@ describe('send identity', () => {
     expect(server.mailbox('Sent').messages.size).toBe(1);
   });
 
+  it('refuses to schedule a mail with a chosen Message-ID', async () => {
+    const engine = createTestEngine();
+    const { reply } = await setupReply(engine);
+
+    await expect(
+      engine.services.compose.send(USER_ID, {
+        source: 'inline',
+        draft: reply,
+        messageIdHeader: CHOSEN,
+        scheduledAt: '2026-11-15T12:00:00.000Z',
+      }),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    expect(await engine.services.compose.listScheduled(USER_ID)).toEqual([]);
+    expect(await engine.services.compose.listDrafts(USER_ID)).toEqual([]);
+    expect(engine.sender.sent).toEqual([]);
+  });
+
   it('leaves the Message-ID to the sender without one', async () => {
     const engine = createTestEngine();
     const { reply } = await setupReply(engine);
