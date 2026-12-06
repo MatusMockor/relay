@@ -1,5 +1,6 @@
 import type { SwipeResult } from '@relay/client/mobile';
 import { act, render, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { offsetOf, swipeGesture } from '../../../../test/support/swipe-driver';
@@ -37,6 +38,7 @@ const pause = (ms: number): Promise<void> =>
 describe('row swipe with reduce motion', () => {
   beforeEach(() => {
     jest.spyOn(systemMotion, 'useReducedMotion').mockReturnValue(true);
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     ReducedMotionManager.setEnabled(true);
   });
 

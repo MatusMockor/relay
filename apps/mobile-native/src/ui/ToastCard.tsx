@@ -1,6 +1,6 @@
 import type { ToastEntry } from '@relay/client/mobile';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, ReduceMotion } from 'react-native-reanimated';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
 import { useReducedMotion } from './use-reduced-motion';
@@ -10,12 +10,15 @@ export interface ToastCardProps {
   readonly onAction: (id: number) => void;
 }
 
+const ENTERING = FadeInDown.reduceMotion(ReduceMotion.Never);
+const EXITING = FadeOutDown.reduceMotion(ReduceMotion.Never);
+
 export function ToastCard({ toast: { id, message, action }, onAction }: ToastCardProps) {
   const reducedMotion = useReducedMotion();
   return (
     <Animated.View
-      entering={reducedMotion ? undefined : FadeInDown}
-      exiting={reducedMotion ? undefined : FadeOutDown}
+      entering={reducedMotion ? undefined : ENTERING}
+      exiting={reducedMotion ? undefined : EXITING}
       style={styles.card}
     >
       <Text style={styles.message}>{message}</Text>
