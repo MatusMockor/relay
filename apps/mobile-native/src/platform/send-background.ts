@@ -1,5 +1,6 @@
 import type { DeferredQueue } from '@relay/client';
 import {
+  type BackgroundBegin,
   type BackgroundTime,
   type BackgroundToken,
   type ProblemLog,
@@ -8,6 +9,8 @@ import {
 import { type FlushDeadline, startDeadline } from './flush-deadline';
 
 export type FlushResult = 'flushed' | 'expired';
+
+type TokenState = 'live' | 'refused' | 'expired';
 
 export class SendBackground {
   private held = 0;
@@ -39,10 +42,14 @@ export class SendBackground {
   async flushWithin(fallbackMs: number, first?: () => Promise<unknown>): Promise<FlushResult> {
     this.queue.pause();
     this.flushing = true;
-    const deadline = startDeadline(this.ensureToken() ? null : fallbackMs, () => {
+    const state = this.ensureToken();
+    const deadline = startDeadline(state === 'refused' ? fallbackMs : null, () => {
       this.cutOff = true;
     });
     this.deadlines.add(deadline);
+    if (state === 'expired') {
+      deadline.expire();
+    }
     const work = this.flush(deadline, first).then(() => 'flushed' as const);
     const result = await Promise.race([work, deadline.reached]);
     deadline.cancel();
@@ -97,24 +104,36 @@ export class SendBackground {
     }
   }
 
-  private ensureToken(): boolean {
+  private ensureToken(): TokenState {
     if (this.token !== null) {
-      return true;
+      return 'live';
     }
-    const token: BackgroundToken | null =
+    const begun: BackgroundBegin =
       this.time?.begin(() => {
-        this.expire(token);
-      }) ?? null;
-    this.token = token;
-    return token !== null;
+        this.expire(begun);
+      }) ?? 'refused';
+    if (begun === 'expired') {
+      this.expireDeadlines();
+      return begun;
+    }
+    if (begun === 'refused') {
+      return begun;
+    }
+    this.token = begun;
+    return 'live';
   }
 
-  private expire(token: BackgroundToken | null): void {
-    if (token === null || this.token !== token) {
+  private expire(begun: BackgroundBegin): void {
+    const { token } = this;
+    if (token === null || token !== begun) {
       return;
     }
     this.token = null;
     token.end();
+    this.expireDeadlines();
+  }
+
+  private expireDeadlines(): void {
     [...this.deadlines].forEach((deadline) => {
       deadline.expire();
     });

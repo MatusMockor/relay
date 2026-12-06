@@ -3,6 +3,9 @@
 #import <UIKit/UIKit.h>
 #import <os/lock.h>
 
+static NSNumber *const RelayBackgroundTaskRefused = @(-1);
+static NSNumber *const RelayBackgroundTaskExpiredWhileBeginning = @(-2);
+
 typedef NS_ENUM(NSInteger, RelayBackgroundTaskState) {
   RelayBackgroundTaskRegistering,
   RelayBackgroundTaskExpiredWhileRegistering,
@@ -131,13 +134,13 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(beginBackgroundTask : (NSString *)name) {
                                [RelayBackgroundTasks expireEntry:entry owner:weakSelf];
                              }];
   if (task == UIBackgroundTaskInvalid) {
-    return @(-1);
+    return RelayBackgroundTaskRefused;
   }
   [self rememberTask:task entry:entry];
   if (![entry finishRegistration:task]) {
     [self forgetTask:task];
     [application endBackgroundTask:task];
-    return @(-1);
+    return RelayBackgroundTaskExpiredWhileBeginning;
   }
   return @(task);
 }

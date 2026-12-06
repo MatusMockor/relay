@@ -4,6 +4,7 @@ import type { CoreConnection, CoreLogLevel } from '@relay/mobile-core';
 import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
 import { nativeBackgroundTasks } from '../../modules/relay-worker-glue/background-tasks';
+import type { BackgroundTime } from '../platform/background-time';
 import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { nativeAttachmentFiles } from '../core/native-attachment-files';
@@ -79,11 +80,11 @@ const logSendProblem = (line: string): void => {
   logToConsole('error', line);
 };
 
-const composeSendServices = (): SendServices =>
+const composeSendServices = (time: BackgroundTime | null): SendServices =>
   createSendServices({
     files: new VersionedJournalFiles(new ExpoJournalFolder()),
     queue: sendQueue,
-    time: nativeBackgroundTasks(),
+    time,
     random: nativeRandomBytes,
     now: () => new Date(),
     log: logSendProblem,
@@ -93,7 +94,8 @@ export const composeMobileClient = (): MobileSession => {
   const urls = new LinkingUrlOpener();
   const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform(urls));
   reportBoot(connection);
-  const sends = composeSendServices();
+  const tasks = nativeBackgroundTasks();
+  const sends = composeSendServices(tasks);
   const stopPower = sendAwarePower(connection, {
     background: sends.background,
     drafts: sends.drafts,
@@ -122,6 +124,7 @@ export const composeMobileClient = (): MobileSession => {
       ...connection,
       shutdown: () => {
         stopPower();
+        tasks?.dispose();
         client.dispose();
         return connection.shutdown();
       },

@@ -161,6 +161,29 @@ describe('AppStatePower', () => {
     h.stop();
   });
 
+  it('suspends at once and hands nothing off when the task expired while registering', async () => {
+    const h = powerHarness(temp.folder, 60_000);
+    h.time.expireOnBegin = true;
+    queueSend(h, 50, () => {
+      h.events.push('commit');
+      return Promise.resolve();
+    });
+
+    await emitAppState('background');
+
+    await waitFor(() => {
+      expect(h.events).toEqual(['expired on begin', 'expired on begin', 'suspend']);
+    });
+    expect(h.background.mayHandOff()).toBe(false);
+    h.time.expireOnBegin = false;
+    await emitAppState('active');
+    await waitFor(() => {
+      expect(h.events).toContain('commit');
+    });
+    expect(h.background.mayHandOff()).toBe(true);
+    h.stop();
+  });
+
   it('posts a resume that arrives during the flush after the suspend', async () => {
     const h = powerHarness(temp.folder);
     const hang = gate();
