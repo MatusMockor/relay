@@ -25,6 +25,7 @@ const PAIRS: readonly (readonly [PaletteToken, PaletteToken])[] = [
   ['accent', 'bg'],
   ['warn', 'bg'],
   ['bad', 'bg'],
+  ['bad', 'raised'],
 ];
 
 describe('palette contrast', () => {

@@ -65,7 +65,7 @@ describe('accessibility audit', () => {
 
     await pressButton('Účet: Všetky účty');
     await screen.findByRole('header', { name: 'Účet' });
-    expectNoProblems(4);
+    expectNoProblems(5);
     await pressButton('Všetky účty');
 
     await fireEvent(await findRowFor(NEWSLETTER_SUBJECT), 'accessibilityAction', {

@@ -1,5 +1,10 @@
 import { screen } from '@testing-library/react-native';
-import { auditedClient, gestureActionsOf } from '../../../test/support/accessibility-screens';
+import {
+  auditedClient,
+  gestureActionsOf,
+  pressButton,
+} from '../../../test/support/accessibility-screens';
+import { ACCOUNTS_TITLE, openAccountsFromPicker } from '../../../test/support/accounts-driver';
 import { NEWSLETTER_SUBJECT } from '../../../test/support/demo-threads';
 import { findRowFor } from '../../../test/support/inbox-driver';
 import { renderApp } from '../../../test/support/render-app';
@@ -49,6 +54,10 @@ describe('accessibility semantics', () => {
     expect(screen.getByRole('header', { name: 'Hľadať' })).toBeTruthy();
     await typeSearch('DPH');
     expect(await screen.findByRole('header', { name: SERVER_TITLE }, SERVER_WAIT)).toBeTruthy();
+
+    await pressButton('Pošta');
+    await openAccountsFromPicker();
+    expect(screen.getByRole('header', { name: ACCOUNTS_TITLE })).toBeTruthy();
   });
 
   it('offers every gesture as a VoiceOver action', async () => {
