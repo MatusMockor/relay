@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AppServices } from '../../src/app/app-services';
 import { RemovalLog } from '../../src/features/accounts/removal-log';
-import { removalAwareClient } from '../../src/session/removal-aware-client';
+import { sessionClient } from '../../src/session/session-client';
 import type { CoreTap } from './core-tap';
 import { memoryPlatform } from './memory-platform';
 import type { RefusingSecretStore } from './refusing-secret-store';
@@ -101,9 +101,9 @@ export const startAppSession = async (
   await connection.ready;
   const core = createLocalMailClient(connection.bridge);
   const removals = new RemovalLog();
-  const client = removalAwareClient(core, removals);
   const logs: string[] = [];
-  const services = testServices(client, { removals, log: (line) => logs.push(line) });
+  const services = testServices(core, { removals, log: (line) => logs.push(line) });
+  const client = sessionClient(core, services.sends, removals);
   return { core, client, removals, services, tap, stop: shutdown, logs };
 };
 
