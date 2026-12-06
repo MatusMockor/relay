@@ -2,6 +2,7 @@ import type { CorePowerEvent } from '@relay/mobile-core';
 import { waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { AppStatePower } from '../app-state-power';
+import { SUSPEND_FALLBACK_MS } from '../send-power';
 import { emitAppState, gate, powerHarness, queueSend } from '../../../test/support/power-harness';
 import { basisOf, newEntry, sampleDraft } from '../../../test/support/journal-entries';
 import {
@@ -18,6 +19,7 @@ describe('AppStatePower', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     Reflect.set(AppState, 'currentState', original);
     temp.cleanup();
   });
@@ -106,6 +108,7 @@ describe('AppStatePower', () => {
   });
 
   it('suspends when the background time expires while a draft write is pending', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     const h = powerHarness(temp.folder);
     const { journal } = h;
     await journal.write(newEntry('reopened'));
@@ -120,18 +123,18 @@ describe('AppStatePower', () => {
       { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' },
       basisOf(['pending']),
     );
-    const { release } = temp.folder.holdWrites();
+    const held = temp.folder.holdWrites();
 
     await emitAppState('background');
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await held.reached;
     h.time.expire();
 
     await waitFor(() => {
       expect(h.events).toContain('suspend');
     });
-    release();
+    held.release();
     await h.drafts.flush();
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await jest.advanceTimersByTimeAsync(SUSPEND_FALLBACK_MS);
     expect(h.events).not.toContain('commit');
     expect(h.time.count('end')).toBe(1);
     expect((await journal.read('queued'))?.state).toBe('pending');
