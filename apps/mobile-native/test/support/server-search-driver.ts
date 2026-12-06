@@ -82,6 +82,11 @@ export const rowLabels = (): string[] =>
     .queryAllByTestId('thread-row')
     .map((row) => LabelSchema.parse(row.props).accessibilityLabel);
 
+export const localRowLabels = (): string[] => {
+  const server = new Set(serverRowLabels());
+  return rowLabels().filter((label) => !server.has(label));
+};
+
 export const indexOfRow = (subject: string): number =>
   rowLabels().findIndex((label) => label.includes(subject));
 

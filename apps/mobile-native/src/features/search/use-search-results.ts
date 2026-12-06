@@ -93,7 +93,7 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const drops = useSessionDrops(sessionQuery);
   const localThreads = local.page?.items ?? NO_THREADS;
   const withLocal = mergeLocal(session.current, sessionQuery, localThreads);
-  const settledLocal = useSettledLocal(withLocal, enabled);
+  const settledLocal = useSettledLocal(withLocal, enabled && local.page !== undefined);
   const merged = withoutAccounts(
     withLocalSummaries(
       withServer(withLocal, sessionQuery, serverState, settledLocal),
