@@ -41,7 +41,24 @@ export const archiveLocalThread = (state: DemoState, subject: string): void => {
   if (record === undefined) {
     return;
   }
-  state.archive.set(record.summary.id, record);
+  state.archive.set(record.summary.id, {
+    ...record,
+    summary: { ...record.summary },
+    messages: [...record.messages],
+  });
+};
+
+export const markUnread = (state: DemoState, subject: string): void => {
+  const record = [...state.threads.values()].find(({ summary }) => summary.subject === subject);
+  expect(record).toBeDefined();
+  if (record === undefined) {
+    return;
+  }
+  record.summary = { ...record.summary, unread: true };
+  record.messages = record.messages.map((message) => ({
+    ...message,
+    flags: { ...message.flags, seen: false },
+  }));
 };
 
 export const serverSection = () => screen.queryByTestId('server-results');

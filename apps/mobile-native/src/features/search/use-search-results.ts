@@ -14,7 +14,7 @@ import {
   type ServerSearchState,
   useServerSearchRequest,
 } from '@relay/client/react';
-import type { MailAccount } from '@relay/shared';
+import type { MailAccount, ThreadSummary } from '@relay/shared';
 import { useCallback, useRef, useState } from 'react';
 import { useAccountScope } from '../inbox/use-account-scope';
 import { useSessionDrops, withoutAccounts } from './search-session-drops';
@@ -33,6 +33,8 @@ export interface SearchResults {
   readonly retryServer: () => void;
 }
 
+const NO_THREADS: readonly ThreadSummary[] = [];
+
 const accountSetKey = (accounts: readonly MailAccount[]): string =>
   accounts
     .map((account) => account.id)
@@ -49,6 +51,18 @@ const withServer = (
     return mergeServer(session, query, state.threads, settledLocal);
   }
   return session;
+};
+
+const withLocalSummaries = (
+  session: SearchSession,
+  threads: readonly ThreadSummary[],
+): SearchSession => {
+  if (threads.length === 0) {
+    return session;
+  }
+  const fresh = new Map(session.threads);
+  threads.forEach((thread) => fresh.set(thread.id, thread));
+  return { ...session, threads: fresh };
 };
 
 const localStatusOf = (failed: boolean, loaded: boolean): LocalSearchStatus => {
@@ -75,10 +89,14 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const session = useRef(EMPTY_SESSION);
   const sessionQuery = `${key}|${String(retry)}`;
   const drops = useSessionDrops(sessionQuery);
-  const withLocal = mergeLocal(session.current, sessionQuery, local.page?.items ?? []);
+  const localThreads = local.page?.items ?? NO_THREADS;
+  const withLocal = mergeLocal(session.current, sessionQuery, localThreads);
   const settledLocal = useSettledLocal(withLocal, enabled);
   const merged = withoutAccounts(
-    withServer(withLocal, sessionQuery, serverState, settledLocal),
+    withLocalSummaries(
+      withServer(withLocal, sessionQuery, serverState, settledLocal),
+      localThreads,
+    ),
     drops,
   );
   session.current = merged;
