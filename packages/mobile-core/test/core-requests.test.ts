@@ -25,6 +25,21 @@ const gate = (): Gate => {
 
 const LIST = { channel: 'local.accounts.list', input: undefined };
 
+const SEND_INPUT = {
+  source: 'inline',
+  draft: {
+    accountId: 'account-1',
+    to: [{ name: null, email: 'jana@example.com' }],
+    cc: [],
+    bcc: [],
+    subject: 'Zápisnica',
+    body: 'Posielam zápisnicu.',
+    inReplyToThreadId: null,
+    inReplyToMessageId: null,
+    attachments: [],
+  },
+};
+
 const PAGE_REQUEST: MailPageRequest = {
   kind: 'mail.page',
   messageId: MessageIdSchema.parse('m-1'),
@@ -107,6 +122,43 @@ describe('CoreRequests', () => {
         result: {
           ok: false,
           error: { code: 'internal', message: 'Odpoveď jadra aplikácie sa nepodarilo doručiť.' },
+        },
+      },
+    ]);
+  });
+
+  it('marks a send whose success reply cannot be posted as an uncertain delivery', async () => {
+    const posted: FromCore[] = [];
+    const { logger } = createTestLogger();
+    const served = Promise.resolve({
+      invokes: new IpcInvokeRouter({
+        'local.send': () => ({ status: 'sent' as const, messageIdHeader: null, threadId: null }),
+      }),
+      streams: new IpcStreamRouter({}),
+      mobile: () => Promise.resolve({ ok: true as const, data: { status: 'gone' as const } }),
+    });
+    const post = (message: FromCore): boolean => {
+      if (message.type === 'invoke.result' && message.result.ok) {
+        return false;
+      }
+      return posted.push(message) > 0;
+    };
+    const requests = new CoreRequests(served, { post, logger, timers: new ManualTime() });
+
+    requests.invoke(5, { channel: 'local.send', input: SEND_INPUT });
+    await requests.stop();
+
+    expect(posted).toEqual([
+      {
+        type: 'invoke.result',
+        id: 5,
+        result: {
+          ok: false,
+          error: {
+            code: 'internal',
+            message: 'Odpoveď jadra aplikácie sa nepodarilo doručiť.',
+            delivery: 'uncertain',
+          },
         },
       },
     ]);

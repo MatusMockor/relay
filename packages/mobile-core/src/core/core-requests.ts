@@ -1,6 +1,6 @@
 import type { Logger } from '@relay/engine';
 import type { Timers } from '@relay/local-runtime';
-import { toApiError } from '@relay/local-runtime/ipc';
+import { channelOfEnvelope, toApiError, uncertainOn } from '@relay/local-runtime/ipc';
 import type { ApiErrorBody } from '@relay/shared/api';
 import type {
   IpcResult,
@@ -50,13 +50,14 @@ export class CoreRequests {
   }
 
   invoke(id: number, envelope: unknown): void {
-    this.work.track(this.answer(id, (served) => served.invokes.dispatch(envelope), invokeReply));
+    const run: Run<unknown> = (served) => served.invokes.dispatch(envelope);
+    this.work.track(this.answer(id, run, invokeReply, channelOfEnvelope(envelope)));
   }
 
   request(id: number, request: MobileRequest): void {
     const run: Run<MobileResult> = async (served) =>
       this.checked(request, await served.mobile(request));
-    this.work.track(this.answer(id, run, mobileReply));
+    this.work.track(this.answer(id, run, mobileReply, null));
   }
 
   startStream(envelope: IpcStreamStartEnvelope): void {
@@ -76,16 +77,21 @@ export class CoreRequests {
     await this.work.drain();
   }
 
-  private async answer<Data>(id: number, run: Run<Data>, reply: Reply<Data>): Promise<void> {
-    const result = this.stopping ? failure(CORE_CLOSING) : await this.dispatch(run);
+  private async answer<Data>(
+    id: number,
+    run: Run<Data>,
+    reply: Reply<Data>,
+    channel: string | null,
+  ): Promise<void> {
+    const result = this.stopping ? failure(CORE_CLOSING) : await this.dispatch(run, channel);
     if (this.deps.post(reply(id, result))) {
       return;
     }
     this.deps.logger.error('A core reply could not be posted', { id });
-    this.deps.post(reply(id, failure(REPLY_UNDELIVERABLE)));
+    this.deps.post(reply(id, failure(uncertainOn(channel, REPLY_UNDELIVERABLE))));
   }
 
-  private async dispatch<Data>(run: Run<Data>): Promise<IpcResult<Data>> {
+  private async dispatch<Data>(run: Run<Data>, channel: string | null): Promise<IpcResult<Data>> {
     const served = await this.served;
     if (served === null) {
       return failure(CORE_NOT_BOOTED);
@@ -94,7 +100,7 @@ export class CoreRequests {
       return await run(served);
     } catch (error) {
       this.deps.logger.error('A core request failed unexpectedly', { error });
-      return failure(toApiError(error));
+      return failure(uncertainOn(channel, toApiError(error)));
     }
   }
 

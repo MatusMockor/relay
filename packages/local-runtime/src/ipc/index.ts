@@ -6,6 +6,7 @@ export {
 } from '../handlers/local-handlers';
 export { createSendHandlers } from '../handlers/compose-handlers';
 export { mergeInvokeHandlers, mergeStreamHandlers } from '../handlers/merge-handlers';
+export * from './delivery-uncertain';
 export * from './invoke-router';
 export * from './ipc-error-reporter';
 export * from './stream-router';

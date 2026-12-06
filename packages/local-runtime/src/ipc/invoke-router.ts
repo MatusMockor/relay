@@ -8,6 +8,7 @@ import {
   type IpcResult,
   isIpcInvokeChannel,
 } from '@relay/shared/ipc';
+import { uncertainOn } from './delivery-uncertain';
 import { safeReporter } from './safe-reporter';
 import { toApiError } from './to-api-error';
 
@@ -70,7 +71,8 @@ export class IpcInvokeRouter {
       const output: unknown = await handler(input);
       const parsedOutput = ipcInvokeChannels[channel].output.safeParse(output);
       if (!parsedOutput.success) {
-        return this.fail('internal', `Handler for "${channel}" returned an invalid result`);
+        const message = `Handler for "${channel}" returned an invalid result`;
+        return { ok: false, error: uncertainOn(channel, { code: 'internal', message }) };
       }
       return { ok: true, data: parsedOutput.data };
     } catch (error) {
