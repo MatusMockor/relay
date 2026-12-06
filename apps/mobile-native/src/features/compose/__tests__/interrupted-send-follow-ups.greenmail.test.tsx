@@ -169,17 +169,16 @@ describe('finishing the follow-ups of recovered replies against GreenMail', () =
     });
   });
 
-  it('recovers a send whose delivered write and archive failed as sent, never as unsent', async () => {
+  it('recovers a send whose delivered write failed as sent and archives only then', async () => {
     const world = await startSendWorld(cleanups, [QUESTION]);
     await sendReply(world);
     world.folder.refuseWrite = (text) => text.includes('"state":"delivered"');
-    world.tap.refuse('local.threads.action', 1, isArchive);
 
     await flushSends(world.services);
 
     expect(await screen.findByText('Mail odoslaný')).toBeTruthy();
     expect((await journalEntries(world.services)).map(({ state }) => state)).toEqual(['sending']);
-    expect(world.tap.calls('local.threads.action').filter(isArchive)).toHaveLength(1);
+    expect(world.tap.calls('local.threads.action').filter(isArchive)).toHaveLength(0);
     noRecoveryRows();
     world.folder.refuseWrite = null;
     const next = await relaunch(world, { client: world.client, services: world.services });

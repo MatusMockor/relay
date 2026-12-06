@@ -11,9 +11,11 @@ import { JournalDraftSaver, systemTimers, type Timers } from './journal-draft-sa
 import type { JournalFiles } from './journal-files';
 import { FollowUps } from './follow-ups';
 import { randomHexId } from './journal-mail';
+import { DELIVERED_WRITE_RETRY_MS } from './persist-delivered';
 import { RecoveryChecks } from './recovery-checks';
 import { SendJournal } from './send-journal';
 import { SAVE_FAILED } from './send-texts';
+import { SEND_REPLY_WATCHDOG_MS } from './send-watchdog';
 
 export type RandomBytes = (bytes: Uint8Array) => void;
 
@@ -26,6 +28,8 @@ export interface SendServices {
   readonly checks: RecoveryChecks;
   readonly random: RandomBytes;
   readonly log: ProblemLog;
+  readonly sendWatchdogMs: number;
+  readonly deliveredRetryMs: readonly number[];
 }
 
 export interface SendServicesInput {
@@ -37,6 +41,8 @@ export interface SendServicesInput {
   readonly timers?: Timers;
   readonly log?: ProblemLog;
   readonly lookupTimeoutMs?: number;
+  readonly sendWatchdogMs?: number;
+  readonly deliveredRetryMs?: readonly number[];
 }
 
 const warnComposer = (journalId: string): void => {
@@ -56,6 +62,8 @@ export const createSendServices = ({
   timers = systemTimers,
   log = warnInConsole,
   lookupTimeoutMs,
+  sendWatchdogMs = SEND_REPLY_WATCHDOG_MS,
+  deliveredRetryMs = DELIVERED_WRITE_RETRY_MS,
 }: SendServicesInput): SendServices => {
   const journal = new SendJournal(files, randomHexId(random), now, log);
   const drafts = new JournalDraftSaver(journal, timers, (id, error) => {
@@ -71,5 +79,7 @@ export const createSendServices = ({
     checks: new RecoveryChecks(lookupTimeoutMs),
     random,
     log,
+    sendWatchdogMs,
+    deliveredRetryMs,
   };
 };

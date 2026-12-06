@@ -1,33 +1,21 @@
 import { describeError } from '@relay/client';
 import { actionStartsOf } from '@relay/client/mobile';
 import { afterDelivery, deliverMail, type DeliveryOutcome } from '@relay/client/react';
+import { persistDelivered } from './persist-delivered';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { showRejected, showSent, showUncertain } from './send-cards';
 import type { SendServices } from './send-services';
+import { deliverWithin } from './send-watchdog';
+
+export type CommitResult = 'settled' | 'deferred';
 
 type SentOutcome = Extract<DeliveryOutcome, { kind: 'sent' }>;
-
-const writeDelivered = async ({ journal, log }: SendServices, id: string): Promise<void> => {
-  for (const attempt of [1, 2]) {
-    try {
-      await journal.transition(id, 'delivered');
-      return;
-    } catch (error) {
-      log(`Writing the delivered send ${id} failed (attempt ${String(attempt)}): ${String(error)}`);
-    }
-  }
-};
 
 const actedAfterOf = async ({ journal }: SendServices, id: string): Promise<boolean> =>
   (await journal.read(id).catch(() => null))?.replied?.actedAfter ?? false;
 
-const finishSent = async (
-  context: SendContext,
-  attempt: SendAttempt,
-  outcome: SentOutcome,
-): Promise<void> => {
+const followUp = async (context: SendContext, attempt: SendAttempt, outcome: SentOutcome) => {
   const { sends } = context.services;
-  await writeDelivered(sends, attempt.id);
   const replied =
     attempt.replied === null
       ? null
@@ -36,10 +24,17 @@ const finishSent = async (
   const result = await sends.followUps.run(attempt.id, context.client, threadId, () =>
     afterDelivery(context.client, context.queryClient, outcome, replied),
   );
-  if (result === 'done') {
-    await sends.journal.remove(attempt.id).catch((error: unknown) => {
-      sends.log(`The delivered send ${attempt.id} could not be removed: ${String(error)}`);
-    });
+  if (result !== 'done') {
+    return;
+  }
+  await sends.journal.remove(attempt.id).catch((error: unknown) => {
+    sends.log(`The delivered send ${attempt.id} could not be removed: ${String(error)}`);
+  });
+};
+
+const finishSent = async (context: SendContext, attempt: SendAttempt, outcome: SentOutcome) => {
+  if (await persistDelivered(context.services.sends, attempt.id)) {
+    await followUp(context, attempt, outcome);
   }
   showSent();
 };
@@ -62,26 +57,54 @@ const startSending = async (context: SendContext, attempt: SendAttempt): Promise
   return started === true;
 };
 
-export const commitSend = async (context: SendContext, attempt: SendAttempt): Promise<void> => {
+const backToPending = async ({ journal, log }: SendServices, attempt: SendAttempt) => {
+  log(`The send ${attempt.id} missed the background deadline and waits for the app`);
+  const sending = { messageIdHeader: attempt.messageIdHeader, state: 'sending' as const };
+  await journal.transitionIf(attempt.id, sending, 'pending').catch((error: unknown) => {
+    log(`The send ${attempt.id} could not be written back as pending: ${String(error)}`);
+  });
+};
+
+const finishUnsent = async (
+  context: SendContext,
+  attempt: SendAttempt,
+  outcome: DeliveryOutcome,
+) => {
   const { sends } = context.services;
-  const { journal, log } = sends;
-  if (!(await startSending(context, attempt))) {
-    return;
-  }
-  const identity = { messageIdHeader: attempt.messageIdHeader };
-  const outcome = await deliverMail(context.client, attempt.mail, identity);
-  if (outcome.kind === 'sent') {
-    await finishSent(context, attempt, outcome);
-    return;
-  }
   const state = outcome.kind === 'rejected' ? 'failed' : 'uncertain';
   const reason = outcome.kind === 'rejected' ? describeError(outcome.error) : null;
-  await journal.transition(attempt.id, state, reason).catch((error: unknown) => {
-    log(`The ${state} send ${attempt.id} could not be written: ${String(error)}`);
+  await sends.journal.transition(attempt.id, state, reason).catch((error: unknown) => {
+    sends.log(`The ${state} send ${attempt.id} could not be written: ${String(error)}`);
   });
   if (outcome.kind === 'rejected') {
     showRejected(sends, attempt, outcome.error);
     return;
   }
   showUncertain(sends, attempt);
+};
+
+export const commitSend = async (
+  context: SendContext,
+  attempt: SendAttempt,
+): Promise<CommitResult> => {
+  const { sends } = context.services;
+  if (!sends.background.mayHandOff()) {
+    return 'deferred';
+  }
+  if (!(await startSending(context, attempt))) {
+    return 'settled';
+  }
+  if (!sends.background.mayHandOff()) {
+    await backToPending(sends, attempt);
+    return 'deferred';
+  }
+  const identity = { messageIdHeader: attempt.messageIdHeader };
+  const delivery = deliverMail(context.client, attempt.mail, identity);
+  const outcome = await deliverWithin(delivery, sends.sendWatchdogMs);
+  if (outcome.kind === 'sent') {
+    await finishSent(context, attempt, outcome);
+    return 'settled';
+  }
+  await finishUnsent(context, attempt, outcome);
+  return 'settled';
 };

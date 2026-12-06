@@ -5,12 +5,40 @@ import { reopenInComposer } from './reopen-in-composer';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { SENDING_CARD, UNDO_LABEL, undoAbout } from './send-texts';
 
+const NOTHING = (): void => undefined;
+
+const runCommit = async (context: SendContext, attempt: SendAttempt): Promise<void> => {
+  const { sends } = context.services;
+  const result = await commitSend(context, attempt).catch((error: unknown) => {
+    sends.log(`The send ${attempt.id} failed unexpectedly: ${String(error)}`);
+    return 'settled' as const;
+  });
+  sends.background.settled();
+  if (result === 'deferred') {
+    enqueueCommit(context, attempt, 0, NOTHING);
+    return;
+  }
+  sends.active.delete(attempt.id);
+};
+
+const enqueueCommit = (
+  context: SendContext,
+  attempt: SendAttempt,
+  delayMs: number,
+  started: () => void,
+): PendingSend => {
+  context.services.sends.background.hold();
+  return context.services.sendQueue.enqueue(delayMs, () => {
+    started();
+    return runCommit(context, attempt);
+  });
+};
+
 export const queueAttempt = (context: SendContext, attempt: SendAttempt): void => {
-  const { sendQueue, undoSendMs, sends } = context.services;
+  const { undoSendMs, sends } = context.services;
   const queued: { pending: PendingSend | null } = { pending: null };
-  sends.background.hold();
   const card = appToasts.show(SENDING_CARD, {
-    durationMs: undoSendMs,
+    durationMs: null,
     pinned: true,
     action: {
       label: UNDO_LABEL,
@@ -24,13 +52,7 @@ export const queueAttempt = (context: SendContext, attempt: SendAttempt): void =
       },
     },
   });
-  queued.pending = sendQueue.enqueue(undoSendMs, async () => {
+  queued.pending = enqueueCommit(context, attempt, undoSendMs, () => {
     appToasts.close(card);
-    try {
-      await commitSend(context, attempt);
-    } finally {
-      sends.active.delete(attempt.id);
-      sends.background.settled();
-    }
   });
 };

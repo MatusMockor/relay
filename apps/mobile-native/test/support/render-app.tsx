@@ -32,7 +32,11 @@ export interface SendSetup {
   readonly log?: (line: string) => void;
   readonly now?: () => Date;
   readonly lookupTimeoutMs?: number;
+  readonly deliveredRetryMs?: readonly number[];
+  readonly sendWatchdogMs?: number;
 }
+
+const TEST_DELIVERED_RETRY_MS: readonly number[] = [10, 10];
 
 export const testServices = (client: MailClient, setup: SendSetup = {}): AppServices => {
   const sendQueue = new DeferredQueue();
@@ -47,6 +51,8 @@ export const testServices = (client: MailClient, setup: SendSetup = {}): AppServ
     now,
     log: setup.log ?? (() => undefined),
     lookupTimeoutMs: setup.lookupTimeoutMs,
+    deliveredRetryMs: setup.deliveredRetryMs ?? TEST_DELIVERED_RETRY_MS,
+    sendWatchdogMs: setup.sendWatchdogMs,
   });
   return {
     pages: demoMailPages(client),

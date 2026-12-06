@@ -66,6 +66,7 @@ export interface AppProcess {
 export interface ProcessSetup {
   readonly now?: () => Date;
   readonly lookupTimeoutMs?: number;
+  readonly sendWatchdogMs?: number;
 }
 
 export const newAppProcess = (

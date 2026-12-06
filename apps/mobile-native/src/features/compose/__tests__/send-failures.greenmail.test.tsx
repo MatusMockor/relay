@@ -134,15 +134,18 @@ describe('sending mail that fails against GreenMail', () => {
     expect(await journalEntries(world.services)).toEqual([]);
   });
 
-  it('keeps a delivered send that recovery cannot mistake for unsent', async () => {
-    const world = await startSendWorld(cleanups, [QUESTION]);
+  const replyQueued = async (world: SendWorld) => {
     await renderApp(world.client, world.services);
     await openReplyTo(QUESTION);
     await typeInto('Text', 'Posielam ponuku.');
     await pressSend();
     await queuedEntry(world.services);
+  };
+
+  it('keeps a delivered send that recovery cannot mistake for unsent', async () => {
+    const world = await startSendWorld(cleanups, [QUESTION]);
+    await replyQueued(world);
     world.folder.refuseWrite = (text) => text.includes('"state":"delivered"');
-    world.folder.refuseDelete = true;
 
     await flushSends(world.services);
 
@@ -153,6 +156,29 @@ describe('sending mail that fails against GreenMail', () => {
     const plan = recoveryPlan(entries, new Set());
     expect(plan.unsent).toEqual([]);
     expect(plan.check).toEqual(entries);
+    expect(await threadIn(world.client, 'inbox', QUESTION)).toBeDefined();
+    expect(world.logs.filter((line) => line.startsWith('Writing the delivered send'))).toHaveLength(
+      3,
+    );
+  });
+
+  it('archives the replied thread only after the delivered state is written', async () => {
+    const world = await startSendWorld(cleanups, [QUESTION]);
+    await replyQueued(world);
+    let refusals = 2;
+    world.folder.refuseWrite = (text) => {
+      if (!text.includes('"state":"delivered"') || refusals === 0) {
+        return false;
+      }
+      refusals -= 1;
+      return true;
+    };
+
+    await flushSends(world.services);
+
+    expect(await screen.findByText('Mail odoslaný')).toBeTruthy();
+    expect(refusals).toBe(0);
+    expect(await journalEntries(world.services)).toEqual([]);
     await waitFor(async () => {
       expect(await threadIn(world.client, 'archive', QUESTION)).toBeDefined();
     }, SYNC_TIMEOUT);
