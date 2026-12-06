@@ -1,5 +1,5 @@
 import { LIST_LIMIT, queryKeys } from '@relay/client/react';
-import type { AccountId, ThreadPage } from '@relay/shared';
+import type { AccountId, MailAccount, ThreadPage } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react-native';
 import { z } from 'zod';
@@ -45,3 +45,6 @@ export const unscopedSearchesAfter = (tap: CoreTap, before: number): (string | n
       const parsed = UnscopedSearchSchema.safeParse(input);
       return parsed.success ? parsed.data.q : null;
     });
+
+export const cachedAccountIds = (queryClient: QueryClient): AccountId[] | undefined =>
+  queryClient.getQueryData<MailAccount[]>(queryKeys.accounts())?.map(({ id }) => id);

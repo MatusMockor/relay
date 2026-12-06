@@ -5,11 +5,11 @@ import {
   leaveAccounts,
   removeThroughPicker,
 } from '../../../../test/support/account-removal-driver';
-import { accountRowLabels } from '../../../../test/support/accounts-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
 import { findRowFor, queryRowFor, reachListEnd } from '../../../../test/support/inbox-driver';
 import {
   ACCOUNTS_CHANNEL,
+  cachedAccountIds,
   cachedThreadAccounts,
   inboxCursor,
   isFirstPage,
@@ -83,10 +83,11 @@ describe('a page in flight while an account is removed against GreenMail', () =>
     const { tap } = world.session;
     const { queryClient, held, cursor } = await holdNextPage(world);
     tap.refuse(LIST_CHANNEL, Number.POSITIVE_INFINITY, isFirstPage);
+    const accountLists = tap.calls(ACCOUNTS_CHANNEL).length;
 
     await removeThroughPicker(world.secondMailbox.email);
     await waitFor(() => {
-      expect(accountRowLabels()).toHaveLength(1);
+      expect(cachedAccountIds(queryClient)).toEqual([world.first.id]);
     });
     await leaveAccounts();
     held.release();
@@ -96,6 +97,6 @@ describe('a page in flight while an account is removed against GreenMail', () =>
     expect(queryRowFor(B_SUBJECT)).toBeNull();
     expect(queryRowFor(A_SUBJECT)).not.toBeNull();
     expect(cachedThreadAccounts(queryClient)).not.toContain(secondId);
-    expect(tap.calls(ACCOUNTS_CHANNEL).length).toBeGreaterThan(0);
+    expect(tap.calls(ACCOUNTS_CHANNEL).length).toBeGreaterThan(accountLists);
   });
 });

@@ -1,15 +1,16 @@
 import { ALL_ACCOUNTS_LABEL as ALL } from '@relay/client/mobile';
+import type { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   leaveAccounts,
   removeThroughPicker,
   scopeControl,
 } from '../../../../test/support/account-removal-driver';
-import { accountRowLabels } from '../../../../test/support/accounts-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
 import { chooseAccount, findRowFor, queryRowFor } from '../../../../test/support/inbox-driver';
 import {
   ACCOUNTS_CHANNEL,
+  cachedAccountIds,
   LIST_CHANNEL,
   SEARCH_CHANNEL,
   SEARCH_TIMEOUT,
@@ -41,13 +42,14 @@ describe('removing an account during a search against GreenMail', () => {
     await runCleanups(cleanups);
   });
 
-  const searchBoth = async (world: TwoAccounts): Promise<void> => {
-    await renderApp(world.session.client, world.session.services);
+  const searchBoth = async (world: TwoAccounts): Promise<QueryClient> => {
+    const queryClient = await renderApp(world.session.client, world.session.services);
     await findRowFor(A_SUBJECT, SYNC_TIMEOUT);
     await openSearchTab();
     await typeSearch(SEARCH_TEXT);
     await findRowFor(A_SUBJECT);
     await findRowFor(B_SUBJECT);
+    return queryClient;
   };
 
   const showsServerRow = (subject: string): boolean =>
@@ -64,7 +66,7 @@ describe('removing an account during a search against GreenMail', () => {
       return;
     }
     await core.createTask({ threadId: thread.id, priority: 'high' });
-    await renderApp(world.session.client, world.session.services);
+    const queryClient = await renderApp(world.session.client, world.session.services);
     await findRowFor(A_SUBJECT, SYNC_TIMEOUT);
     await chooseAccount(ALL, B_NAME);
     await openTasksTab();
@@ -80,7 +82,7 @@ describe('removing an account during a search against GreenMail', () => {
 
     await removeThroughPicker(world.secondMailbox.email, B_NAME);
     await waitFor(() => {
-      expect(accountRowLabels()).toHaveLength(1);
+      expect(cachedAccountIds(queryClient)).toEqual([world.first.id]);
     });
     await leaveAccounts();
 
@@ -110,13 +112,13 @@ describe('removing an account during a search against GreenMail', () => {
     expect(world.second).not.toBeNull();
     const { core, tap, removals } = world.session;
     const held = tap.holdReply(SEARCH_CHANNEL);
-    await searchBoth(world);
+    const queryClient = await searchBoth(world);
     await held.reached;
     const before = tap.calls(SEARCH_CHANNEL).length;
 
     await removeThroughPicker(world.secondMailbox.email);
     await waitFor(() => {
-      expect(accountRowLabels()).toHaveLength(1);
+      expect(cachedAccountIds(queryClient)).toEqual([world.first.id]);
     });
     await leaveAccounts();
 
