@@ -28,12 +28,8 @@ const transportFor = (user: MailUser): Transporter =>
     auth: { user: user.email, pass: user.password },
   });
 
-const requireContentBytes = (bytes: number): void => {
-  if (Number.isInteger(bytes) && bytes >= MIN_CONTENT_BYTES) {
-    return;
-  }
-  throw new RangeError(`An attachment needs at least ${String(MIN_CONTENT_BYTES)} bytes`);
-};
+const contentBytesOf = (bytes: number): number =>
+  Number.isFinite(bytes) ? Math.max(MIN_CONTENT_BYTES, Math.floor(bytes)) : MIN_CONTENT_BYTES;
 
 const send = async (transport: Transporter, user: MailUser, mail: LargeMail): Promise<void> => {
   await transport.sendMail({
@@ -62,32 +58,27 @@ const pdf = (name: string, bytes: number): AttachmentSpec => ({
 
 const numbered = (index: number): string => String(index).padStart(3, '0');
 
-export const deliverLargeAttachmentMail = (user: MailUser, bytes: number): Promise<void> => {
-  requireContentBytes(bytes);
-  return deliverAll(user, [
+export const deliverLargeAttachmentMail = (user: MailUser, bytes: number): Promise<void> =>
+  deliverAll(user, [
     {
       subject: LARGE_ATTACHMENT_SUBJECT,
       text: 'Ahoj, v prílohe posielam veľkú zmluvu.',
-      attachment: pdf(LARGE_ATTACHMENT_NAME, bytes),
+      attachment: pdf(LARGE_ATTACHMENT_NAME, contentBytesOf(bytes)),
     },
   ]);
-};
 
-export const deliverLargeMails = (user: MailUser, count: number, bytes: number): Promise<void> => {
-  requireContentBytes(bytes);
-  return deliverAll(
+export const deliverLargeMails = (user: MailUser, count: number, bytes: number): Promise<void> =>
+  deliverAll(
     user,
     Array.from({ length: count }, (_, offset) => ({
       subject: `Veľká správa ${numbered(offset + 1)}`,
       text: `Správa číslo ${String(offset + 1)} s veľkou prílohou.`,
-      attachment: pdf(`priloha-${numbered(offset + 1)}.pdf`, bytes),
+      attachment: pdf(`priloha-${numbered(offset + 1)}.pdf`, contentBytesOf(bytes)),
     })),
   );
-};
 
-export const deliverUnmatchedAttachmentMail = (user: MailUser, bytes: number): Promise<void> => {
-  requireContentBytes(bytes);
-  return deliverAll(user, [
+export const deliverUnmatchedAttachmentMail = (user: MailUser, bytes: number): Promise<void> =>
+  deliverAll(user, [
     {
       subject: UNMATCHED_SUBJECT,
       text: 'Ahoj, v prílohe je stránka, ktorú treba čítať zo zdroja správy.',
@@ -95,11 +86,10 @@ export const deliverUnmatchedAttachmentMail = (user: MailUser, bytes: number): P
         name: UNMATCHED_NAME,
         contentType: UNMATCHED_TYPE,
         disposition: false,
-        content: () => htmlChunks(bytes),
+        content: () => htmlChunks(contentBytesOf(bytes)),
       },
     },
   ]);
-};
 
 export const deliverPlainMails = async (user: MailUser, count: number): Promise<void> => {
   const transport = transportFor(user);

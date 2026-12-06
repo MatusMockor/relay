@@ -1,5 +1,3 @@
-import { z } from 'zod';
-import { MIN_CONTENT_BYTES } from './large-content.ts';
 import {
   deliverLargeAttachmentMail,
   deliverLargeMails,
@@ -7,6 +5,7 @@ import {
   deliverUnmatchedAttachmentMail,
   type MailUser,
 } from './large-mails.ts';
+import { type LargeMailsCommand, LargeMailsCommandSchema } from './large-mails-command.ts';
 
 const USAGE = [
   'Usage: tsx e2e/support/large-mails-cli.ts <kind> <user> <password> <bytes|count> [count]',
@@ -16,18 +15,7 @@ const USAGE = [
   '  plain <user> <password> <count>               <count> small mails without an attachment',
 ].join('\n');
 
-const Text = z.string().trim().min(1);
-const Bytes = z.coerce.number().int().min(MIN_CONTENT_BYTES);
-const Count = z.coerce.number().int().min(1).max(10_000);
-
-const CommandSchema = z.union([
-  z.tuple([z.enum(['attachment', 'unmatched']), Text, Text, Bytes]),
-  z.tuple([z.literal('mails'), Text, Text, Bytes, Count]),
-  z.tuple([z.literal('plain'), Text, Text, Count]),
-]);
-type Command = z.infer<typeof CommandSchema>;
-
-const run = (command: Command): Promise<void> => {
+const run = (command: LargeMailsCommand): Promise<void> => {
   const user: MailUser = { email: command[1], password: command[2] };
   if (command[0] === 'mails') {
     return deliverLargeMails(user, command[4], command[3]);
@@ -42,7 +30,7 @@ const run = (command: Command): Promise<void> => {
 };
 
 const main = async (): Promise<number> => {
-  const command = CommandSchema.safeParse(process.argv.slice(2));
+  const command = LargeMailsCommandSchema.safeParse(process.argv.slice(2));
   if (!command.success) {
     console.error(USAGE);
     return 2;

@@ -4,7 +4,7 @@ import { type Cleanups, startAttachmentCoreFor } from '../../../test/support/att
 import { openableOf, openerOver } from '../../../test/support/attachment-opening';
 import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
 import { recordingShare } from '../../../test/support/recording-share';
-import { htmlChunks, pdfChunks } from '../large-content';
+import { htmlChunks, MIN_CONTENT_BYTES, pdfChunks } from '../large-content';
 import {
   deliverLargeAttachmentMail,
   deliverLargeMails,
@@ -104,5 +104,19 @@ describe('large e2e mails', () => {
       },
       { timeout: 20_000, interval: 200 },
     );
+  });
+
+  it('clamps an undersized attachment to the smallest valid PDF', async () => {
+    const mailbox = await seededMailbox(cleanups, (user) => deliverLargeAttachmentMail(user, 100));
+    const core = await startAttachmentCoreFor(mailbox, cleanups);
+    const recorder = recordingShare();
+
+    await openerOver(core, { share: recorder.share }).open(
+      openableOf(core.message.attachments, LARGE_ATTACHMENT_NAME),
+    );
+
+    const shared = sharedBytes(recorder.shared[0]?.uri);
+    expect(shared.length).toBe(MIN_CONTENT_BYTES);
+    expect(shared.equals(Buffer.concat([...pdfChunks(MIN_CONTENT_BYTES)]))).toBe(true);
   });
 });
