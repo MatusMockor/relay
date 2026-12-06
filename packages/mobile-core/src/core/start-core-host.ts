@@ -94,13 +94,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
     const store = createSqliteLocalStore(database);
     resources.store = store;
     const createCore = input.createCore ?? createLocalCore;
-    const { historyCadence } = input;
-    const core = createCore(
-      mobileCoreInput(
-        { store, calls, power, logger, clock, timers },
-        historyCadence === undefined ? {} : { historyCadence },
-      ),
-    );
+    const core = createCore(mobileCoreInput({ store, calls, power, logger, clock, timers }, input));
     resources.core = core;
     await core.start();
     resources.stopWaitingForResume = await startBackgroundWhenActive(core, power, logger);

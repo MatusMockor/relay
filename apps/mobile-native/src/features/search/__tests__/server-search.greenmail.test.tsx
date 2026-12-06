@@ -74,9 +74,13 @@ describe('search on the mail server against GreenMail', () => {
     }
   });
 
-  const syncedCore = async (): Promise<{ client: MailClient; mailbox: GreenMailAccount }> => {
+  const syncedCore = async (): Promise<{
+    client: MailClient;
+    removeMailbox: () => Promise<void>;
+  }> => {
     const mailbox = await createGreenMailMailbox();
-    cleanups.push(() => mailbox.remove());
+    const removal = (): Promise<void> => mailbox.remove();
+    cleanups.push(removal);
     const sent = new Date(Date.now() - 400 * DAY_MS);
     await appendToFolder(mailbox, 'INBOX', oldMail(mailbox, sent), { internalDate: sent });
     await deliverMail(mailbox, { from: mailbox.email, subject: RECENT_SUBJECT, text: 'Ahoj' });
@@ -98,7 +102,11 @@ describe('search on the mail server against GreenMail', () => {
     }, SYNC_TIMEOUT);
     const found = await client.listThreads({ view: 'inbox', everywhere: true, q: 'kalamár' });
     expect(found.items).toEqual([]);
-    return { client, mailbox };
+    const removeMailbox = (): Promise<void> => {
+      cleanups.splice(cleanups.indexOf(removal), 1);
+      return mailbox.remove();
+    };
+    return { client, removeMailbox };
   };
 
   it('finds older mail on the server and opens it', async () => {
@@ -123,8 +131,8 @@ describe('search on the mail server against GreenMail', () => {
   });
 
   it('shows the offline note when the server cannot be reached', async () => {
-    const { client, mailbox } = await syncedCore();
-    await mailbox.remove();
+    const { client, removeMailbox } = await syncedCore();
+    await removeMailbox();
     await renderApp(client);
     await openSearchTab();
 

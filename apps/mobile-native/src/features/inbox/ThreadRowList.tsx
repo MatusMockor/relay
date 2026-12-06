@@ -3,8 +3,9 @@ import type { ListPaging } from '@relay/client/react';
 import type { ThreadId, ThreadPage, ThreadSummary } from '@relay/shared';
 import { type ReactElement, useCallback } from 'react';
 import { FlatList, type ListRenderItem, type RefreshControlProps, StyleSheet } from 'react-native';
+import { EmptyLine } from './EmptyLine';
 import { ListFooter } from './ListFooter';
-import { ListState } from './ListState';
+import { LIST_MESSAGES, ListState } from './ListState';
 import { SwipeableThreadRow } from './SwipeableThreadRow';
 import { ThreadRow } from './ThreadRow';
 import { useRowAccounts } from './use-row-accounts';
@@ -20,6 +21,7 @@ export interface ThreadRowListProps {
   readonly emptyText?: string;
   readonly refreshControl?: ReactElement<RefreshControlProps>;
   readonly footer?: ReactElement;
+  readonly compactEmpty?: boolean;
 }
 
 const keyOf = (thread: ThreadSummary): string => thread.id;
@@ -34,6 +36,7 @@ export function ThreadRowList({
   emptyText,
   refreshControl,
   footer,
+  compactEmpty = false,
 }: ThreadRowListProps) {
   const now = useWallClock();
   const accountOf = useRowAccounts();
@@ -53,8 +56,14 @@ export function ThreadRowList({
       data={page.items}
       keyExtractor={keyOf}
       renderItem={renderItem}
-      contentContainerStyle={page.items.length === 0 ? styles.emptyContent : null}
-      ListEmptyComponent={<ListState kind="empty" message={emptyText} />}
+      contentContainerStyle={page.items.length === 0 && !compactEmpty ? styles.emptyContent : null}
+      ListEmptyComponent={
+        compactEmpty ? (
+          <EmptyLine text={emptyText ?? LIST_MESSAGES.empty} />
+        ) : (
+          <ListState kind="empty" message={emptyText} />
+        )
+      }
       ListFooterComponent={
         <>
           <ListFooter paging={paging} />
@@ -65,6 +74,7 @@ export function ThreadRowList({
       onEndReachedThreshold={0.5}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       refreshControl={refreshControl}
     />
   );

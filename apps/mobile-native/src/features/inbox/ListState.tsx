@@ -10,7 +10,7 @@ export type ListStateProps = (
   | { readonly kind: 'error'; readonly onRetry: () => void }
 ) & { readonly message?: string };
 
-const MESSAGES = {
+export const LIST_MESSAGES = {
   loading: 'Načítavam poštu...',
   empty: 'Žiadne správy',
   error: 'Poštu sa nepodarilo načítať',
@@ -18,7 +18,7 @@ const MESSAGES = {
 
 export function ListState(props: ListStateProps) {
   const { kind } = props;
-  const message = props.message ?? MESSAGES[kind];
+  const message = props.message ?? LIST_MESSAGES[kind];
   useEffect(() => {
     if (kind === 'loading') {
       return;

@@ -42,7 +42,7 @@ const withServer = (
   query: string,
   state: ServerSearchState,
 ): SearchSession => {
-  if (state.status === 'ok' || state.status === 'partial' || state.status === 'offline') {
+  if (state.status === 'ok' || state.status === 'partial') {
     return mergeServer(session, query, state.threads);
   }
   return session;

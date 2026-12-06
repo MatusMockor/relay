@@ -1,14 +1,16 @@
-import { OFFLINE_NOTE, PARTIAL_NOTE, type SearchResult } from '@relay/client';
+import type { SearchResult } from '@relay/client';
 import type { ServerSearchState } from '@relay/client/react';
 import type { ThreadId } from '@relay/shared';
-import { type ReactNode, useEffect } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Button } from '../../ui/Button';
+import { useAnnouncement } from '../../ui/use-announcement';
 import { ThreadRow } from '../inbox/ThreadRow';
 import { useRowAccounts } from '../inbox/use-row-accounts';
 import { useWallClock } from '../inbox/use-wall-clock';
+import { isServerSectionShown, serverNoteOf, serverOutcomeOf } from './server-outcome';
 
 const SERVER_TITLE = 'Staršia pošta na serveri';
 const SERVER_PENDING = 'Hľadám na serveri...';
@@ -21,21 +23,8 @@ export interface ServerResultsProps {
   readonly onRetry: () => void;
 }
 
-const HIDDEN: ReadonlySet<ServerSearchState['status']> = new Set([
-  'idle',
-  'skipped',
-  'unsupported',
-]);
-
-const NOTES: Partial<Record<ServerSearchState['status'], string>> = {
-  partial: PARTIAL_NOTE,
-  offline: OFFLINE_NOTE,
-};
-
 function Announced({ text }: { readonly text: string }) {
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
+  useAnnouncement(text);
   return (
     <Text accessibilityLiveRegion="polite" style={styles.message}>
       {text}
@@ -63,7 +52,8 @@ function ServerRows({ results, onOpen }: Pick<ServerResultsProps, 'results' | 'o
 }
 
 export function ServerResults({ state, results, onOpen, onRetry }: ServerResultsProps) {
-  if (HIDDEN.has(state.status)) {
+  useAnnouncement(serverOutcomeOf(state, results));
+  if (!isServerSectionShown(state, results)) {
     return null;
   }
   if (state.status === 'pending') {
@@ -86,10 +76,7 @@ export function ServerResults({ state, results, onOpen, onRetry }: ServerResults
       </Section>
     );
   }
-  const note = NOTES[state.status];
-  if (note === undefined && results.length === 0) {
-    return null;
-  }
+  const note = serverNoteOf(state);
   return (
     <Section>
       <ServerRows results={results} onOpen={onOpen} />
