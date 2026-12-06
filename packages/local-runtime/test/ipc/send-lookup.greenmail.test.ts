@@ -81,9 +81,11 @@ describe('send with a chosen Message-ID and the Sent lookup', () => {
     });
   };
 
-  const recipientMessageIds = async (): Promise<(string | null)[]> => {
+  const recipientInbox = (): Promise<MailAccount> =>
+    harness.core.services.accounts.create(LOCAL_USER_ID, imapAccountBody(recipient));
+
+  const recipientMessageIds = async (inbox: MailAccount): Promise<(string | null)[]> => {
     const { services, sync } = harness.core;
-    const inbox = await services.accounts.create(LOCAL_USER_ID, imapAccountBody(recipient));
     await sync.syncNow(inbox.id);
     const page = await services.inbox.list(
       LOCAL_USER_ID,
@@ -103,8 +105,9 @@ describe('send with a chosen Message-ID and the Sent lookup', () => {
       ok: true,
       data: { status: 'sent', messageIdHeader },
     });
+    const inbox = await recipientInbox();
     await vi.waitFor(async () => {
-      expect(await recipientMessageIds()).toEqual([messageIdHeader]);
+      expect(await recipientMessageIds(inbox)).toEqual([messageIdHeader]);
     });
   });
 
