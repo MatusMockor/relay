@@ -120,6 +120,7 @@ export class MemoryLogger implements Logger {
 export class MemoryCredentialVault implements ConditionalCredentialVault {
   readonly entries = new Map<AccountId, AccountCredentials>();
   failSet: string | null = null;
+  failDelete: string | null = null;
   beforeSet: (() => Promise<void>) | null = null;
   beforeGet: (() => Promise<void>) | null = null;
 
@@ -149,6 +150,9 @@ export class MemoryCredentialVault implements ConditionalCredentialVault {
   }
 
   delete(accountId: AccountId): Promise<void> {
+    if (this.failDelete !== null) {
+      return Promise.reject(new Error(this.failDelete));
+    }
     this.entries.delete(accountId);
     return Promise.resolve();
   }

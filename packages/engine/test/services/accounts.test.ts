@@ -252,4 +252,30 @@ describe('AccountService', () => {
       code: 'not_found',
     });
   });
+
+  it('keeps the account when its secret cannot be deleted', async () => {
+    const engine = createTestEngine();
+    const server = withServer(engine, 'alice@example.com');
+    const account = await engine.services.accounts.create(USER_ID, imapBody('alice@example.com'));
+    deliverMail(server, 'INBOX', { id: 'm1' });
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    engine.vault.failDelete = 'Keychain is locked';
+
+    await expect(engine.services.accounts.remove(USER_ID, account.id)).rejects.toThrow(
+      'Keychain is locked',
+    );
+
+    expect((await engine.services.accounts.list(USER_ID)).map((listed) => listed.id)).toEqual([
+      account.id,
+    ]);
+    expect(engine.db.tables.threads.size).toBe(1);
+    expect(engine.events.ofType('account.removed')).toEqual([]);
+    expect(await engine.vault.get(account.id)).toEqual({ kind: 'password', password: 'secret' });
+
+    engine.vault.failDelete = null;
+    await engine.services.accounts.remove(USER_ID, account.id);
+
+    expect(await engine.services.accounts.list(USER_ID)).toEqual([]);
+    expect(await engine.vault.get(account.id)).toBeNull();
+  });
 });
