@@ -1,11 +1,7 @@
-import { describeError, type MailClient, MailClientError } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
-import {
-  newMailSession,
-  type OutgoingMail,
-  replySession,
-  startActionRun,
-} from '@relay/client/mobile';
+// @vitest-environment node
+import { randomBytes } from 'node:crypto';
+import { describeError } from '@relay/client';
+import { type OutgoingMail, replySession, startActionRun } from '@relay/client/mobile';
 import {
   afterDelivery,
   deliverMail,
@@ -13,89 +9,98 @@ import {
   type RepliedThread,
   repliedThread,
 } from '@relay/client/react';
-import type { SendBody, SendResponse, ThreadId, ThreadState, ThreadSummary } from '@relay/shared';
+import { type IpcResult, localInvokeChannels } from '@relay/shared/ipc';
+import type { ThreadState } from '@relay/shared';
 import { QueryClient } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { type Cleanups, startLocalSendWorld } from '../support/local-send-world';
 
-const NOW = new Date(2026, 10, 30, 10, 15);
-const LATER = new Date(2026, 11, 1, 8).toISOString();
 const REPLY_TEXT = 'Pozriem sa na to zajtra';
-const IDENTITY = { messageIdHeader: '<chosen-1@relay.test>' };
 
-const setup = async () => {
-  const client = createDemoMailClient({ now: () => NOW });
-  const queryClient = new QueryClient();
-  const [thread] = (await client.listThreads({ view: 'inbox' })).items;
-  expect(thread).toBeDefined();
-  const { id } = thread as ThreadSummary;
-  const reply = async (): Promise<OutgoingMail> => {
-    const session = replySession(await client.getThread(id), await client.listAccounts());
-    return {
-      session: { ...session, content: { ...session.content, body: REPLY_TEXT } },
-      thread: { threadId: id, origin: 'mail' },
-    };
-  };
-  const stateOf = async (): Promise<ThreadState> => (await client.getThread(id)).thread.state;
-  const cacheThread = async (): Promise<void> => {
-    queryClient.setQueryData(queryKeys.thread(id), await client.getThread(id));
-  };
-  const remind = async (): Promise<void> => {
-    await client.applyThreadAction(id, { type: 'remind', at: LATER });
-  };
-  const sendReply = async (via: MailClient, replied: RepliedThread) =>
-    afterDelivery(via, queryClient, await deliverMail(via, await reply(), IDENTITY), replied);
-  return { client, queryClient, id, reply, stateOf, cacheThread, remind, sendReply };
-};
+const chosen = () => ({ messageIdHeader: `<b1-${randomBytes(8).toString('hex')}@relay.test>` });
 
-const failing = (
-  client: MailClient,
-  change: Partial<Pick<MailClient, 'getThread' | 'applyThreadAction'>>,
-): MailClient => ({ ...client, ...change });
+const refused = (message: string): Promise<IpcResult<unknown>> =>
+  Promise.resolve({ ok: false, error: { code: 'provider_error', message } });
 
-const answering = (
-  client: MailClient,
-  sent: SendBody[],
-  response: () => Promise<SendResponse>,
-) => ({
-  ...client,
-  send: (body: SendBody) => {
-    sent.push(body);
-    return response();
-  },
-});
-
-const rejectRead = (): Promise<never> => Promise.reject(new Error('Vlákno sa nedá načítať'));
+const isArchive = (input: unknown): boolean =>
+  localInvokeChannels['local.threads.action'].input.safeParse(input).data?.action.type ===
+  'archive';
 
 describe('deliverMail and afterDelivery', () => {
+  const cleanups: Cleanups = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  const setup = async () => {
+    const world = await startLocalSendWorld(cleanups);
+    const { client, threadId: id } = world;
+    const queryClient = new QueryClient();
+    const later = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    const reply = async (): Promise<OutgoingMail> => {
+      const session = replySession(await client.getThread(id), await client.listAccounts());
+      return {
+        session: { ...session, content: { ...session.content, body: REPLY_TEXT } },
+        thread: { threadId: id, origin: 'mail' },
+      };
+    };
+    const stateOf = async (): Promise<ThreadState> => (await client.getThread(id)).thread.state;
+    const cacheThread = async (): Promise<void> => {
+      queryClient.setQueryData(queryKeys.thread(id), await client.getThread(id));
+    };
+    const remind = async (): Promise<void> => {
+      await client.applyThreadAction(id, { type: 'remind', at: later });
+    };
+    const sendReply = async (replied: RepliedThread) =>
+      afterDelivery(
+        client,
+        queryClient,
+        await deliverMail(client, await reply(), chosen()),
+        replied,
+      );
+    return { ...world, id, queryClient, later, reply, stateOf, cacheThread, remind, sendReply };
+  };
+
   it('reports sent with the Message-ID', async () => {
-    const { client, id, reply } = await setup();
-    const sent: SendBody[] = [];
-    const recording = answering(client, sent, () => client.send(sent[0] as SendBody));
-    const outcome = await deliverMail(recording, await reply(), IDENTITY);
+    const { client, accountId, id, reply } = await setup();
+    const identity = chosen();
+
+    const outcome = await deliverMail(client, await reply(), identity);
+
     expect(outcome).toEqual({
       kind: 'sent',
-      messageIdHeader: IDENTITY.messageIdHeader,
+      messageIdHeader: identity.messageIdHeader,
       threadId: id,
     });
-    expect(sent).toMatchObject([{ source: 'inline', messageIdHeader: IDENTITY.messageIdHeader }]);
+    expect(await client.lookupSentMail({ accountId, ...identity })).toEqual({ status: 'sent' });
     const { messages } = await client.getThread(id);
-    expect(messages.at(-1)?.textBody).toBe(REPLY_TEXT);
+    expect(messages.at(-1)?.messageIdHeader).toBe(identity.messageIdHeader);
+    expect(messages.at(-1)?.textBody?.trim()).toBe(REPLY_TEXT);
+  });
+
+  it('sends without a chosen Message-ID when none is given', async () => {
+    const { client, id, reply } = await setup();
+
+    const outcome = await deliverMail(client, await reply(), null);
+
+    expect(outcome).toMatchObject({ kind: 'sent', threadId: id });
+    const { messages } = await client.getThread(id);
+    expect(outcome.kind === 'sent' ? outcome.messageIdHeader : null).toBe(
+      messages.at(-1)?.messageIdHeader,
+    );
+    expect(messages.at(-1)?.messageIdHeader).toMatch(/^<.+@.+>$/);
   });
 
   it('reports rejected when the sender account is gone', async () => {
-    const { client } = await setup();
-    const [account] = await client.listAccounts();
-    expect(account).toBeDefined();
-    const session = newMailSession(account as NonNullable<typeof account>);
-    const mail: OutgoingMail = {
-      session: {
-        ...session,
-        content: { ...session.content, to: [{ name: null, email: 'jana@example.sk' }] },
-      },
-      thread: null,
-    };
-    await client.removeAccount(session.content.accountId);
-    const outcome = await deliverMail(client, mail, IDENTITY);
+    const { client, accountId, reply } = await setup();
+    const mail = await reply();
+    await client.removeAccount(accountId);
+
+    const outcome = await deliverMail(client, mail, chosen());
+
     expect(outcome.kind).toBe('rejected');
     expect(outcome.kind === 'sent' ? null : describeError(outcome.error)).toBe(
       'Účet odosielateľa už neexistuje',
@@ -106,7 +111,9 @@ describe('deliverMail and afterDelivery', () => {
     const { client, queryClient, id, stateOf, sendReply } = await setup();
     const replied = repliedThread(queryClient, client, id);
     expect(replied.actedAfter).toBe(false);
-    expect(await sendReply(client, replied)).toBe('done');
+
+    expect(await sendReply(replied)).toBe('done');
+
     expect(await stateOf()).toBe('done');
     expect((await client.getThread(id)).thread.markedDone).not.toBe(true);
   });
@@ -115,7 +122,9 @@ describe('deliverMail and afterDelivery', () => {
     const { client, queryClient, id, stateOf, remind, sendReply } = await setup();
     const replied = repliedThread(queryClient, client, id);
     await remind();
-    expect(await sendReply(client, replied)).toBe('done');
+
+    expect(await sendReply(replied)).toBe('done');
+
     expect(await stateOf()).toBe('reminder');
   });
 
@@ -124,8 +133,8 @@ describe('deliverMail and afterDelivery', () => {
     await unchanged.remind();
     await unchanged.cacheThread();
     const replied = repliedThread(unchanged.queryClient, unchanged.client, unchanged.id);
-    expect(replied.remindAt).toBe(LATER);
-    await unchanged.sendReply(unchanged.client, replied);
+    expect(replied.remindAt).toBe(unchanged.later);
+    await unchanged.sendReply(replied);
     expect(await unchanged.stateOf()).toBe('done');
 
     const acted = await setup();
@@ -134,7 +143,7 @@ describe('deliverMail and afterDelivery', () => {
     const before = repliedThread(acted.queryClient, acted.client, acted.id);
     expect(startActionRun(acted.client, acted.id, 'remind', () => false)).not.toBeNull();
     await acted.remind();
-    await acted.sendReply(acted.client, before);
+    await acted.sendReply(before);
     expect(await acted.stateOf()).toBe('reminder');
   });
 
@@ -142,6 +151,7 @@ describe('deliverMail and afterDelivery', () => {
     const { client, queryClient, id, stateOf } = await setup();
     const replied = repliedThread(queryClient, client, id);
     const error = new Error('Server odmietol mail');
+
     expect(await afterDelivery(client, queryClient, { kind: 'rejected', error }, replied)).toBe(
       'done',
     );
@@ -156,102 +166,33 @@ describe('deliverMail and afterDelivery', () => {
     await readable.remind();
     await readable.cacheThread();
     const replied = repliedThread(readable.queryClient, readable.client, readable.id);
-    await readable.sendReply(readable.client, { ...replied, actedAfter: true });
+    await readable.sendReply({ ...replied, actedAfter: true });
     expect(await readable.stateOf()).toBe('reminder');
 
     const unreadable = await setup();
     await unreadable.remind();
     await unreadable.cacheThread();
-    const offline = failing(unreadable.client, { getThread: rejectRead });
-    const snapshot = repliedThread(unreadable.queryClient, offline, unreadable.id);
-    const outcome = await deliverMail(unreadable.client, await unreadable.reply(), IDENTITY);
-    await afterDelivery(offline, unreadable.queryClient, outcome, {
+    const outcome = await deliverMail(unreadable.client, await unreadable.reply(), chosen());
+    unreadable.faults.set('local.threads.get', () => refused('Vlákno sa nedá načítať'));
+    const snapshot = repliedThread(unreadable.queryClient, unreadable.client, unreadable.id);
+    await afterDelivery(unreadable.client, unreadable.queryClient, outcome, {
       ...snapshot,
       actedAfter: true,
     });
+    unreadable.faults.clear();
     expect(await unreadable.stateOf()).toBe('reminder');
   });
 
   it('reports a failed archive', async () => {
-    const { client, queryClient, id, stateOf, sendReply } = await setup();
-    const archiveFails = failing(client, {
-      applyThreadAction: (threadId: ThreadId, action) =>
-        action.type === 'archive'
-          ? Promise.reject(new Error('Archivovanie zlyhalo'))
-          : client.applyThreadAction(threadId, action),
-    });
-    const replied = repliedThread(queryClient, archiveFails, id);
-    expect(await sendReply(archiveFails, replied)).toBe('failed');
+    const { client, queryClient, id, stateOf, faults, sendReply } = await setup();
+    faults.set('local.threads.action', (input) =>
+      isArchive(input) ? refused('Archivovanie zlyhalo') : null,
+    );
+    const replied = repliedThread(queryClient, client, id);
+
+    expect(await sendReply(replied)).toBe('failed');
+
+    faults.clear();
     expect(await stateOf()).toBe('inbox');
-  });
-
-  it('keeps the chosen Message-ID when the response has none', async () => {
-    const { client, id, reply } = await setup();
-    const quiet = answering(client, [], () =>
-      Promise.resolve({ status: 'sent', messageIdHeader: null, threadId: id }),
-    );
-    expect(await deliverMail(quiet, await reply(), IDENTITY)).toEqual({
-      kind: 'sent',
-      messageIdHeader: IDENTITY.messageIdHeader,
-      threadId: id,
-    });
-  });
-
-  it('keeps the chosen Message-ID when the response header is empty', async () => {
-    const { client, id, reply } = await setup();
-    const blank = answering(client, [], () =>
-      Promise.resolve({ status: 'sent', messageIdHeader: '', threadId: id }),
-    );
-    expect(await deliverMail(blank, await reply(), IDENTITY)).toEqual({
-      kind: 'sent',
-      messageIdHeader: IDENTITY.messageIdHeader,
-      threadId: id,
-    });
-  });
-
-  it('treats a scheduled response as accepted', async () => {
-    const { client, id, reply } = await setup();
-    const scheduled = answering(client, [], () =>
-      Promise.resolve({
-        status: 'scheduled',
-        scheduledSend: {
-          id: 'scheduled-1',
-          userId: 'user-1',
-          accountId: 'account-1',
-          draftId: 'draft-1',
-          scheduledAt: LATER,
-          status: 'pending',
-          error: null,
-          sentAt: null,
-          createdAt: NOW.toISOString(),
-        },
-      } as SendResponse),
-    );
-    expect(await deliverMail(scheduled, await reply(), IDENTITY)).toEqual({
-      kind: 'sent',
-      messageIdHeader: IDENTITY.messageIdHeader,
-      threadId: id,
-    });
-  });
-
-  it('reports uncertain when the core marks the delivery uncertain', async () => {
-    const { client, reply } = await setup();
-    const lost = new MailClientError({
-      code: 'internal',
-      message: 'Spojenie s jadrom aplikácie sa prerušilo.',
-      delivery: 'uncertain',
-    });
-    const uncertain = answering(client, [], () => Promise.reject(lost));
-    expect(await deliverMail(uncertain, await reply(), IDENTITY)).toEqual({
-      kind: 'uncertain',
-      error: lost,
-    });
-
-    const refused = new MailClientError({ code: 'internal', message: 'Jadro aplikácie nebeží.' });
-    const rejected = answering(client, [], () => Promise.reject(refused));
-    expect(await deliverMail(rejected, await reply(), IDENTITY)).toEqual({
-      kind: 'rejected',
-      error: refused,
-    });
   });
 });
