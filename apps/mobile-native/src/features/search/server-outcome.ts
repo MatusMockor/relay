@@ -12,7 +12,10 @@ const NOTES: Partial<Record<ServerSearchState['status'], string>> = {
   offline: OFFLINE_NOTE,
 };
 
-const ANSWERED: ReadonlySet<ServerSearchState['status']> = new Set(['ok', 'partial', 'offline']);
+type AnsweredState = Extract<ServerSearchState, { readonly threads: readonly unknown[] }>;
+
+const isAnswered = (state: ServerSearchState): state is AnsweredState =>
+  state.status === 'ok' || state.status === 'partial' || state.status === 'offline';
 
 export const serverNoteOf = (state: ServerSearchState): string | undefined => NOTES[state.status];
 
@@ -33,11 +36,14 @@ export const serverOutcomeOf = (
   state: ServerSearchState,
   results: readonly SearchResult[],
 ): string | null => {
-  if (!ANSWERED.has(state.status)) {
+  if (!isAnswered(state)) {
     return null;
   }
-  if (state.status === 'ok' && results.length === 0) {
-    return 'Na serveri sme nič nenašli.';
+  if (results.length > 0) {
+    return `Na serveri: ${resultCount(results.length)}`;
   }
-  return `Na serveri: ${resultCount(results.length)}`;
+  if (state.threads.length > 0) {
+    return 'Na serveri nie je nič nové.';
+  }
+  return 'Na serveri sme nič nenašli.';
 };

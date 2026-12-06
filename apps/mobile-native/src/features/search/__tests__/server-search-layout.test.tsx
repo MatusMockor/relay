@@ -5,13 +5,23 @@ import { z } from 'zod';
 import { demoClientWith } from '../../../../test/support/demo-threads';
 import { renderApp } from '../../../../test/support/render-app';
 import { NOTHING_FOUND, openSearchTab, typeSearch } from '../../../../test/support/search-driver';
+import { rowFor } from '../../../../test/support/inbox-driver';
 import {
   addArchivedThread,
+  archiveLocalThread,
   SERVER_PENDING,
   SERVER_WAIT,
   serverRowLabels,
   serverSection,
 } from '../../../../test/support/server-search-driver';
+
+const spyOnAnnouncements = () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  announce.mockClear();
+  return announce;
+};
+
+const LOCAL_DPH = 'Podklady k DPH za október';
 
 const ContentStyleSchema = z.object({
   contentContainerStyle: z.custom<StyleProp<ViewStyle>>(() => true),
@@ -56,7 +66,7 @@ describe('server search layout and announcements', () => {
     expect(screen.getByTestId('thread-list')).toHaveProp('automaticallyAdjustKeyboardInsets', true);
   });
 
-  it('keeps the full empty state when the server section is hidden', async () => {
+  it('keeps the short empty line when the server skips the search', async () => {
     const asked = { count: 0 };
     await renderApp(
       createDemoMailClient({
@@ -76,13 +86,13 @@ describe('server search layout and announcements', () => {
     await waitFor(() => {
       expect(asked.count).toBe(1);
     }, SERVER_WAIT);
-    expect(screen.getByText(NOTHING_FOUND)).toBeTruthy();
-    expect(screen.queryByTestId('empty-line')).toBeNull();
-    expect(listGrows()).toBe(true);
+    expect(screen.getByTestId('empty-line')).toHaveTextContent(NOTHING_FOUND);
+    expect(listGrows()).toBe(false);
+    expect(serverSection()).toBeNull();
   });
 
   it('announces how many results the server found', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const announce = spyOnAnnouncements();
     await renderApp(createDemoMailClient({ serverSearch: { delayMs: 50 } }));
     await openSearchTab();
 
@@ -95,7 +105,7 @@ describe('server search layout and announcements', () => {
   });
 
   it('announces that the server found nothing', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const announce = spyOnAnnouncements();
     await renderApp(createDemoMailClient({ serverSearch: { delayMs: 50 } }));
     await openSearchTab();
 
@@ -104,6 +114,31 @@ describe('server search layout and announcements', () => {
     await waitFor(() => {
       expect(announce).toHaveBeenCalledWith('Na serveri sme nič nenašli.');
     }, SERVER_WAIT);
+    expect(serverSection()).toBeNull();
+    expect(screen.getByTestId('empty-line')).toHaveTextContent(NOTHING_FOUND);
+    expect(listGrows()).toBe(false);
+    expect(announce.mock.calls.filter(([text]) => text === NOTHING_FOUND)).toHaveLength(1);
+  });
+
+  it('announces nothing new when every server hit is already listed', async () => {
+    const announce = spyOnAnnouncements();
+    await renderApp(
+      demoClientWith(
+        (state) => {
+          archiveLocalThread(state, LOCAL_DPH);
+        },
+        { serverSearch: { delayMs: 50 } },
+      ),
+    );
+    await openSearchTab();
+
+    await typeSearch('Podklady');
+
+    await waitFor(() => {
+      expect(announce).toHaveBeenCalledWith('Na serveri nie je nič nové.');
+    }, SERVER_WAIT);
+    expect(announce).not.toHaveBeenCalledWith('Na serveri sme nič nenašli.');
+    expect(rowFor(LOCAL_DPH)).toBeTruthy();
     expect(serverSection()).toBeNull();
   });
 });

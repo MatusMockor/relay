@@ -5,7 +5,6 @@ import { Keyboard } from 'react-native';
 import type { MainTabNavigation } from '../../navigation/routes';
 import { ListState } from '../inbox/ListState';
 import { ThreadRowList } from '../inbox/ThreadRowList';
-import { isServerSectionShown } from './server-outcome';
 import { ServerResults } from './ServerResults';
 import { useSearchResults } from './use-search-results';
 
@@ -36,7 +35,7 @@ export function LocalResults({ query }: { readonly query: string | null }) {
       label="Výsledky hľadania"
       emptyText="Nič sme nenašli"
       onOpen={open}
-      compactEmpty={isServerSectionShown(results.serverState, results.server)}
+      compactEmpty
       footer={
         <ServerResults
           state={results.serverState}
