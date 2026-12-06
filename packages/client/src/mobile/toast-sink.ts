@@ -2,7 +2,7 @@ import type { ToastAction } from './toast-list';
 
 export interface ToastOptions {
   readonly action?: ToastAction;
-  readonly durationMs?: number;
+  readonly durationMs?: number | null;
   readonly key?: string;
   readonly pinned?: boolean;
 }

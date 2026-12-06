@@ -62,12 +62,14 @@ export const createToastStore = (): ToastStore => {
   ): number => {
     sequence += 1;
     const id = sequence;
-    timers.set(
-      id,
-      setTimeout(() => {
-        close(id);
-      }, durationMs),
-    );
+    if (durationMs !== null) {
+      timers.set(
+        id,
+        setTimeout(() => {
+          close(id);
+        }, durationMs),
+      );
+    }
     const next = { id, message, action: action ?? null, key: key ?? null, pinned };
     setToasts(addToast(toasts(), next));
     return id;

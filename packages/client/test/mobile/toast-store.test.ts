@@ -75,4 +75,16 @@ describe('toast store', () => {
     vi.advanceTimersByTime(5_000);
     expect(messagesOf(store)).toEqual([]);
   });
+
+  it('keeps a card without a duration until it is closed', () => {
+    vi.useFakeTimers();
+    const store = createToastStore();
+    const id = store.show('Odosielam mail...', { ...back('m1'), pinned: true, durationMs: null });
+
+    vi.advanceTimersByTime(600_000);
+    expect(messagesOf(store)).toEqual(['Odosielam mail...']);
+    store.close(id);
+
+    expect(messagesOf(store)).toEqual([]);
+  });
 });
