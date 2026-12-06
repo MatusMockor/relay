@@ -20,19 +20,25 @@ const parseEntry = (id: string, text: string): JournaledSend | null => {
   }
 };
 
-const readable = (stored: JournaledSend): string => {
-  const text = JSON.stringify(stored);
-  if (parseEntry(stored.id, text) === null) {
+const readable = (stored: JournaledSend): JournaledSend => {
+  const checked = JournaledSendSchema.safeParse(stored);
+  if (!checked.success) {
     throw new Error(
       `The send journal entry ${stored.id} would not be readable, so it was not written`,
     );
   }
-  return text;
+  return checked.data;
 };
+
+interface ParsedText {
+  readonly text: string;
+  readonly entry: JournaledSend;
+}
 
 export class JournalEntryStore {
   private readonly reported = new Set<string>();
   private readonly failed = new Set<string>();
+  private readonly parsed = new Map<string, ParsedText>();
 
   constructor(
     private readonly files: JournalFiles,
@@ -50,7 +56,7 @@ export class JournalEntryStore {
     if (text === null) {
       return 'missing';
     }
-    return parseEntry(id, text) ?? 'unreadable';
+    return this.parsedEntry(id, text) ?? 'unreadable';
   }
 
   async loadOrSetAside(id: string): Promise<LoadedEntry> {
@@ -92,14 +98,29 @@ export class JournalEntryStore {
   }
 
   async store(entry: Omit<JournaledSend, 'updatedAt'>): Promise<void> {
-    const text = readable({ ...entry, updatedAt: this.now().toISOString() });
+    const stored = readable({ ...entry, updatedAt: this.now().toISOString() });
+    const text = JSON.stringify(stored);
     await this.files.writeAtomically(entry.id, text);
+    this.parsed.set(entry.id, { text, entry: stored });
     this.changed();
   }
 
   async delete(id: string): Promise<void> {
     await this.files.remove(id);
+    this.parsed.delete(id);
     this.changed();
+  }
+
+  private parsedEntry(id: string, text: string): JournaledSend | null {
+    const known = this.parsed.get(id);
+    if (known?.text === text) {
+      return known.entry;
+    }
+    const entry = parseEntry(id, text);
+    if (entry !== null) {
+      this.parsed.set(id, { text, entry });
+    }
+    return entry;
   }
 
   private reportFailure(id: string, error: unknown): void {
