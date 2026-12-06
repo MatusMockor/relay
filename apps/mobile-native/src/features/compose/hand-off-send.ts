@@ -14,7 +14,11 @@ export type HandOff =
 export const handOffSend = async (context: SendContext, attempt: SendAttempt): Promise<HandOff> => {
   const { client, services } = context;
   const { background, sendWatchdogMs } = services.sends;
-  const refused = await answerWithin(checkMailSender(client, attempt.mail), sendWatchdogMs);
+  const refused = await answerWithin(
+    checkMailSender(client, attempt.mail),
+    sendWatchdogMs,
+    (error): DeliveryOutcome => ({ kind: 'rejected', error }),
+  );
   if (refused === 'stalled') {
     return { kind: 'stalled' };
   }

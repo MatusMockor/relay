@@ -9,27 +9,45 @@ export interface WatchedReply {
   readonly late: Promise<DeliveryOutcome> | null;
 }
 
+const settleWithinLimit = <T, F>(
+  work: Promise<T>,
+  limitMs: number,
+  onTimeout: () => F,
+  onRejected: (error: unknown) => T,
+): Promise<T | F> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      resolve(onTimeout());
+    }, limitMs);
+    void work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        resolve(onRejected(error));
+      },
+    );
+  });
+
 export const watchReply = (
   sending: Promise<DeliveryOutcome>,
   limitMs: number,
 ): Promise<WatchedReply> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      resolve({ outcome: { kind: 'uncertain', error: new Error(NO_REPLY) }, late: sending });
-    }, limitMs);
-    void sending.then((outcome) => {
-      clearTimeout(timer);
-      resolve({ outcome, late: null });
-    });
-  });
+  settleWithinLimit(
+    sending.then((outcome): WatchedReply => ({ outcome, late: null })),
+    limitMs,
+    (): WatchedReply => ({
+      outcome: { kind: 'uncertain', error: new Error(NO_REPLY) },
+      late: sending,
+    }),
+    (error): WatchedReply => ({ outcome: { kind: 'uncertain', error }, late: null }),
+  );
 
-export const answerWithin = <T>(work: Promise<T>, limitMs: number): Promise<T | 'stalled'> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      resolve('stalled');
-    }, limitMs);
-    void work.then((value) => {
-      clearTimeout(timer);
-      resolve(value);
-    });
-  });
+export const answerWithin = <T>(
+  work: Promise<T>,
+  limitMs: number,
+  onRejected: (error: unknown) => T,
+): Promise<T | 'stalled'> =>
+  settleWithinLimit(work, limitMs, (): 'stalled' => 'stalled', onRejected);
