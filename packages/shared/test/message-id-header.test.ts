@@ -39,6 +39,26 @@ describe('Message-ID header', () => {
     expect(accepted(`<${'a'.repeat(990)}@relay.test>`)).toBe(false);
   });
 
+  it('follows the RFC 5322 msg-id grammar', () => {
+    const accepted = (value: string) => MessageIdHeaderSchema.safeParse(value).success;
+
+    expect(accepted("<a.b+c!#$%&'*/=?^_`{|}~-1@mail.relay.test>")).toBe(true);
+    expect(accepted('<abc@[192.168.0.1]>')).toBe(true);
+    expect(accepted('<a:b@relay.test>')).toBe(false);
+    expect(accepted('<a"b@relay.test>')).toBe(false);
+    expect(accepted('<a,b@relay.test>')).toBe(false);
+    expect(accepted('<.abc@relay.test>')).toBe(false);
+    expect(accepted('<abc.@relay.test>')).toBe(false);
+    expect(accepted('<a..b@relay.test>')).toBe(false);
+    expect(accepted('<abc@relay..test>')).toBe(false);
+    expect(accepted('<abc@relay:test>')).toBe(false);
+    expect(accepted('<abc@[a\\b]>')).toBe(false);
+    expect(accepted('<abc@[a[b]>')).toBe(false);
+    expect(accepted('<@relay.test>')).toBe(false);
+    expect(accepted('<abc@>')).toBe(false);
+    expect(accepted('<abc@relay.test> ')).toBe(false);
+  });
+
   it('carries the Message-ID on an inline send and the lookup channel', () => {
     const draft = {
       accountId: 'account-1',
@@ -57,6 +77,16 @@ describe('Message-ID header', () => {
     ).toMatchObject({ messageIdHeader: '<abc@relay.test>' });
     expect(
       SendBodySchema.safeParse({ source: 'inline', draft, messageIdHeader: 'abc' }).success,
+    ).toBe(false);
+    expect(
+      SendBodySchema.safeParse({ source: 'inline', draft, messageIdHeader: '<a:b@relay.test>' })
+        .success,
+    ).toBe(false);
+    expect(
+      SentLookupInputSchema.safeParse({
+        accountId: 'account-1',
+        messageIdHeader: '<a:b@relay.test>',
+      }).success,
     ).toBe(false);
     expect(
       SentLookupInputSchema.parse({ accountId: 'account-1', messageIdHeader: '<abc@relay.test>' }),
