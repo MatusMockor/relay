@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   chevron: {
     width: 44,
     height: 44,
-    marginHorizontal: -18,
+    marginLeft: -18,
     alignItems: 'center',
     justifyContent: 'center',
   },

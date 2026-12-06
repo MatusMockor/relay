@@ -1,15 +1,15 @@
 import { screen } from '@testing-library/react-native';
-import {
-  auditedClient,
-  auditedTabs,
-  gestureActionsOf,
-  tabBarRoles,
-} from '../../../test/support/accessibility-screens';
+import { auditedClient, gestureActionsOf } from '../../../test/support/accessibility-screens';
 import { NEWSLETTER_SUBJECT } from '../../../test/support/demo-threads';
 import { findRowFor } from '../../../test/support/inbox-driver';
 import { renderApp } from '../../../test/support/render-app';
 import { openSearchTab, typeSearch } from '../../../test/support/search-driver';
 import { SERVER_TITLE, SERVER_WAIT } from '../../../test/support/server-search-driver';
+import {
+  shownTabs,
+  tabBarCollapsable,
+  tabCountsPerTabBar,
+} from '../../../test/support/tab-bar-driver';
 import { openTasksTab, sectionHeadings, TASKS_TITLE } from '../../../test/support/tasks-driver';
 
 const TABS = ['Pošta', 'Úlohy', 'Hľadať'];
@@ -21,16 +21,17 @@ const renderInbox = async (): Promise<void> => {
 };
 
 describe('accessibility semantics', () => {
-  it('announces the tab bar buttons as tabs with the selected one', async () => {
+  it('keeps the tab buttons in a tab bar that iOS does not flatten away', async () => {
     await renderInbox();
-    expect(auditedTabs()).toEqual(
-      TABS.map((label, index) => ({ label, role: 'tab', selected: index === 0 })),
+    expect(tabCountsPerTabBar()).toEqual([TABS.length]);
+    expect(tabBarCollapsable()).toEqual([false]);
+    expect(shownTabs()).toEqual(
+      TABS.map((label, index) => ({ label, role: 'button', selected: index === 0 })),
     );
-    expect(tabBarRoles()).toEqual([TABS.length]);
 
     await openSearchTab();
 
-    expect(auditedTabs().map(({ selected }) => selected)).toEqual([false, false, true]);
+    expect(shownTabs().map(({ selected }) => selected)).toEqual([false, false, true]);
   });
 
   it('marks screen and section titles as headers', async () => {

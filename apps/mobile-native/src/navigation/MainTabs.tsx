@@ -10,7 +10,6 @@ import { palette } from '../theme/palette';
 import { fontFamily } from '../theme/typography';
 import type { MainTabParamList } from './routes';
 import { TabBar } from './TabBar';
-import { TabButton } from './TabButton';
 import { MailTabIcon, SearchTabIcon, type TabIconProps, TasksTabIcon } from '../ui/tab-icons';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -27,7 +26,6 @@ const SCREEN_OPTIONS: BottomTabNavigationOptions = {
 const tab = (title: string, Icon: ComponentType<TabIconProps>): BottomTabNavigationOptions => ({
   title,
   tabBarAccessibilityLabel: title,
-  tabBarButton: (props) => <TabButton {...props} />,
   tabBarIcon: ({ color }) => <Icon color={color} />,
 });
 

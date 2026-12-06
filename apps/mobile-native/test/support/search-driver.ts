@@ -13,7 +13,7 @@ export const SEARCH_DELAY_MS = 200;
 const ListDataSchema = z.object({ data: z.array(z.unknown()) });
 
 export const openSearchTab = async (): Promise<void> => {
-  await fireEvent.press(await screen.findByRole('tab', { name: 'Hľadať' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Hľadať' }));
   await screen.findByLabelText(SEARCH_FIELD);
 };
 

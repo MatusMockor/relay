@@ -24,7 +24,7 @@ import {
 } from '../../features/compose/composer-sessions';
 import { rootNavigation } from '../root-navigation';
 
-const tabButton = (name: string) => screen.getByRole('tab', { name });
+const tabButton = (name: string) => screen.getByRole('button', { name });
 
 const PENDING_BASIS = { messageIdHeader: '<tabs@relay.test>', states: ['pending'] } as const;
 

@@ -1,34 +1,14 @@
 import { isHiddenFromAccessibility } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
-import { z } from 'zod';
+import { isFixedBelowTarget } from './accessibility-target-size';
 
 export interface AccessibilityProblem {
   readonly label: string | null;
   readonly testID: string | null;
-  readonly problem: 'unnamed' | 'no-role' | 'small';
+  readonly problem: 'unnamed' | 'no-role' | 'small' | 'nested';
 }
 
-const MIN_TARGET = 44;
-
-const SizeSchema = z.object({
-  width: z.number().optional().catch(undefined),
-  height: z.number().optional().catch(undefined),
-  minWidth: z.number().optional().catch(undefined),
-  minHeight: z.number().optional().catch(undefined),
-});
-
-const SlopSchema = z.union([
-  z.number().transform((all) => ({ top: all, bottom: all, left: all, right: all })),
-  z
-    .object({
-      top: z.number().default(0),
-      bottom: z.number().default(0),
-      left: z.number().default(0),
-      right: z.number().default(0),
-    })
-    .default({ top: 0, bottom: 0, left: 0, right: 0 }),
-]);
+const PRESS_HANDLERS = ['onPress', 'onClick', 'onAccessibilityAction'] as const;
 
 const textOf = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null;
@@ -50,50 +30,60 @@ const roleOf = ({ props }: TestInstance): string | null => {
 
 const isTextInput = (element: TestInstance): boolean => element.type === 'TextInput';
 
-const PRESS_HANDLERS = ['onPress', 'onClick', 'onAccessibilityAction'] as const;
-
 const isPressable = ({ props }: TestInstance): boolean =>
   PRESS_HANDLERS.some((handler) => typeof props[handler] === 'function');
 
+const isInteractive = (element: TestInstance): boolean =>
+  isTextInput(element) || isPressable(element);
+
 const isAudited = (element: TestInstance): boolean =>
-  isTextInput(element) || isPressable(element) || element.props.accessible === true;
+  isInteractive(element) || element.props.accessible === true;
 
 const isExposed = (element: TestInstance): boolean =>
   element.props.accessible !== false || isTextInput(element);
 
-const isSmall = (element: TestInstance): boolean => {
-  if (!isTextInput(element) && !isPressable(element)) {
-    return false;
+const isNamed = (element: TestInstance): boolean =>
+  labelOf(element) !== null && (isTextInput(element) || roleOf(element) !== null);
+
+const hasNamedDescendant = (element: TestInstance): boolean =>
+  element.queryAll((inner) => inner !== element && isExposed(inner) && isNamed(inner)).length > 0;
+
+const isInsideAccessible = (element: TestInstance): boolean => {
+  let ancestor = element.parent;
+  while (ancestor !== null) {
+    if (ancestor.props.accessible === true) {
+      return true;
+    }
+    ancestor = ancestor.parent;
   }
-  const size = SizeSchema.parse(StyleSheet.flatten(element.props.style) ?? {});
-  const slop = SlopSchema.parse(element.props.hitSlop ?? undefined);
-  const below = (fixed: number | undefined, min: number | undefined, extra: number): boolean =>
-    fixed !== undefined && Math.max(fixed, min ?? 0) + extra < MIN_TARGET;
-  return (
-    below(size.width, size.minWidth, slop.left + slop.right) ||
-    below(size.height, size.minHeight, slop.top + slop.bottom)
-  );
+  return false;
 };
 
 const problemsOf = (element: TestInstance): AccessibilityProblem[] => {
   const label = labelOf(element);
-  const testID = textOf(element.props.testID);
   const found = (problem: AccessibilityProblem['problem']): AccessibilityProblem => ({
     label,
-    testID,
+    testID: textOf(element.props.testID),
     problem,
   });
+  if (!isExposed(element)) {
+    return hasNamedDescendant(element) ? [] : [found('unnamed')];
+  }
+  const interactive = isInteractive(element);
   return [
     ...(label === null ? [found('unnamed')] : []),
     ...(isTextInput(element) || roleOf(element) !== null ? [] : [found('no-role')]),
-    ...(isSmall(element) ? [found('small')] : []),
+    ...(interactive && isFixedBelowTarget(element) ? [found('small')] : []),
+    ...(interactive && isInsideAccessible(element) ? [found('nested')] : []),
   ];
 };
 
-export const auditAccessibility = (root: TestInstance): readonly AccessibilityProblem[] => {
+export const auditedElements = (root: TestInstance): readonly TestInstance[] => {
   const cache = new WeakMap<TestInstance, boolean>();
   return root
     .queryAll((element) => isAudited(element))
-    .filter((element) => isExposed(element) && !isHiddenFromAccessibility(element, { cache }))
-    .flatMap(problemsOf);
+    .filter((element) => !isHiddenFromAccessibility(element, { cache }));
 };
+
+export const auditAccessibility = (root: TestInstance): readonly AccessibilityProblem[] =>
+  auditedElements(root).flatMap(problemsOf);

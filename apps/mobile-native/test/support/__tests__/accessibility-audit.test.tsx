@@ -57,6 +57,26 @@ describe('auditAccessibility', () => {
     expect(problems).toEqual([{ label: 'Malé', testID: null, problem: 'small' }]);
   });
 
+  it('reports a control hidden from VoiceOver without a named control inside', async () => {
+    const problems = await auditOf(
+      <Pressable testID="hidden-control" accessible={false} onPress={noop}>
+        <Text>x</Text>
+      </Pressable>,
+    );
+
+    expect(problems).toEqual([{ label: null, testID: 'hidden-control', problem: 'unnamed' }]);
+  });
+
+  it('reports a control inside an accessible element as unreachable', async () => {
+    const problems = await auditOf(
+      <View accessible accessibilityRole="header" accessibilityLabel="Riadok">
+        <Pressable accessibilityRole="button" accessibilityLabel="Vnorené" onPress={noop} />
+      </View>,
+    );
+
+    expect(problems).toEqual([{ label: 'Vnorené', testID: null, problem: 'nested' }]);
+  });
+
   it('skips hidden and non accessible elements and names a text link by its text', async () => {
     const problems = await auditOf(
       <View>

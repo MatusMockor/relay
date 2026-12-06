@@ -1,8 +1,9 @@
 import { NO_PAGING } from '@relay/client/react';
-import { act, screen } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import {
   auditedClient,
   expectNoProblems,
+  MAYBE_SENT_ID,
   seedJournal,
   UNKNOWN_SEND,
 } from '../../../test/support/accessibility-screens';
@@ -16,7 +17,7 @@ describe('accessibility audit of list rows', () => {
       auditedClient(),
       <ListFooter paging={{ ...NO_PAGING, hasMore: true, loadingMore: true }} />,
     );
-    expectNoProblems();
+    expectNoProblems(1);
   });
 
   it('names the unsent, uncertain and unknown rows with their retry', async () => {
@@ -26,14 +27,15 @@ describe('accessibility audit of list rows', () => {
     const services = testServices(client, { folder });
     services.sends.checks.begin(UNKNOWN_SEND.id, UNKNOWN_SEND.header);
     await renderApp(client, services);
-    await screen.findByRole('button', { name: 'Mail možno neodišiel, Faktúra, Otvoriť' });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => {
+      expect(services.sends.checks.snapshot().get(MAYBE_SENT_ID)?.status).toBe('not_found');
+    });
+    await act(() => {
       services.sends.checks.finish(UNKNOWN_SEND.id, UNKNOWN_SEND.header, 'unknown');
     });
 
     await screen.findByRole('button', { name: 'Neodoslaný mail, Ponuka pre Janu, Otvoriť' });
     await screen.findByRole('button', { name: 'Stav mailu sa nedá overiť, Zmluva, Skúsiť znova' });
-    expectNoProblems();
+    expectNoProblems(21);
   });
 });

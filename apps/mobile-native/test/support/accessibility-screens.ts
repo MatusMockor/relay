@@ -1,12 +1,12 @@
 import type { MailClient } from '@relay/client';
-import { demoIds } from '@relay/client/demo';
+import { type DemoState, demoIds } from '@relay/client/demo';
 import { type AttachmentMeta, AttachmentIdSchema, type ThreadId } from '@relay/shared';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { z } from 'zod';
 import { VersionedJournalFiles } from '../../src/features/compose/journal-files';
 import { SendJournal } from '../../src/features/compose/send-journal';
 import { rootNavigation } from '../../src/navigation/root-navigation';
-import { auditAccessibility } from './accessibility-audit';
+import { auditAccessibility, auditedElements } from './accessibility-audit';
 import {
   demoClientWith,
   LONG_THREAD_SUBJECT,
@@ -18,52 +18,42 @@ import { newEntry } from './journal-entries';
 import type { MemoryJournalFolder } from './memory-journal-folder';
 import { addArchivedThread } from './server-search-driver';
 
-export const expectNoProblems = (): void => {
+export const expectNoProblems = (atLeast: number): void => {
+  expect(auditedElements(screen.container).length).toBeGreaterThanOrEqual(atLeast);
   expect(auditAccessibility(screen.container)).toEqual([]);
 };
 
-const TabSchema = z.object({
-  accessibilityLabel: z.string(),
-  accessibilityRole: z.string(),
-  accessibilityState: z.object({ selected: z.boolean() }),
-});
+export const failLoginOf =
+  (key: string) =>
+  (state: DemoState): void => {
+    state.accounts = state.accounts.map((account) =>
+      account.id === demoIds.account(key)
+        ? {
+            ...account,
+            status: 'error',
+            lastError: `Could not connect to ${account.email}: IMAP authentication failed`,
+          }
+        : account,
+    );
+  };
 
 const ActionsSchema = z.array(z.object({ name: z.string(), label: z.string() }));
-
-export interface AuditedTab {
-  readonly label: string;
-  readonly role: string;
-  readonly selected: boolean;
-}
-
-export const auditedTabs = (): AuditedTab[] =>
-  screen.getAllByRole('tab').map(({ props }) => {
-    const tab = TabSchema.parse(props);
-    return {
-      label: tab.accessibilityLabel,
-      role: tab.accessibilityRole,
-      selected: tab.accessibilityState.selected,
-    };
-  });
 
 export const gestureActionsOf = (rows: readonly ReturnType<typeof screen.getByTestId>[]) =>
   rows.map(({ props }) => ActionsSchema.parse(props.accessibilityActions));
 
-export const tabBarRoles = (): number[] =>
-  screen.container
-    .queryAll(({ props }) => props.accessibilityRole === 'tabbar')
-    .map((bar) => within(bar).getAllByRole('tab').length);
-
 export const pressButton = async (name: string): Promise<void> => {
   await fireEvent.press(await screen.findByRole('button', { name }));
 };
+
+export const MAYBE_SENT_ID = 'send-maybe';
 
 export const UNKNOWN_SEND = { id: 'send-unknown', header: '<unknown@relay.test>' } as const;
 
 export const seedJournal = async (folder: MemoryJournalFolder): Promise<void> => {
   const journal = new SendJournal(new VersionedJournalFiles(folder), 'earlier', () => new Date());
   await journal.write(newEntry('send-pending', { subject: 'Ponuka pre Janu' }));
-  await journal.write(newEntry('send-maybe', { state: 'uncertain', subject: 'Faktúra' }));
+  await journal.write(newEntry(MAYBE_SENT_ID, { state: 'uncertain', subject: 'Faktúra' }));
   await journal.write(
     newEntry(UNKNOWN_SEND.id, {
       state: 'sending',

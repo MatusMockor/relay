@@ -56,11 +56,11 @@ const failingTasks = (): FailingTasks => {
 describe('tasks', () => {
   it('shows Úlohy between Pošta and Hľadať', async () => {
     await renderApp(createDemoMailClient());
-    await screen.findByRole('tab', { name: 'Úlohy' });
+    await screen.findByRole('button', { name: 'Úlohy' });
 
     const tabs = screen
-      .getAllByRole('tab')
-      .map((tab) => z.string().catch('').parse(tab.props.accessibilityLabel))
+      .getAllByRole('button')
+      .map((button) => z.string().catch('').parse(button.props.accessibilityLabel))
       .filter((label) => TAB_TITLES.includes(label));
 
     expect(tabs).toEqual(TAB_TITLES);
@@ -166,7 +166,7 @@ describe('tasks', () => {
   it('shows the loading state, then an error with a retry', async () => {
     const tasks = failingTasks();
     await renderApp(createDemoMailClient({ threadList: { gate: tasks.gate } }));
-    await fireEvent.press(await screen.findByRole('tab', { name: 'Úlohy' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Úlohy' }));
 
     expect(await screen.findByText(LOADING)).toBeTruthy();
     expect(screen.queryAllByTestId('task-row')).toHaveLength(0);

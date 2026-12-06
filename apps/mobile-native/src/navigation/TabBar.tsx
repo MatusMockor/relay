@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 export function TabBar(props: BottomTabBarProps) {
   return (
-    <View accessibilityRole="tabbar">
+    <View accessibilityRole="tabbar" collapsable={false}>
       <BottomTabBar {...props} />
     </View>
   );

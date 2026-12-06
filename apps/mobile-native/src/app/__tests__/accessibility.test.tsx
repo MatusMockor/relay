@@ -1,8 +1,8 @@
-import { type DemoState, demoIds } from '@relay/client/demo';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   auditedClient,
   expectNoProblems,
+  failLoginOf,
   openThreadOf,
   pressButton,
 } from '../../../test/support/accessibility-screens';
@@ -26,20 +26,6 @@ import { openTasksTab } from '../../../test/support/tasks-driver';
 import { findToastAction } from '../../../test/support/toast-driver';
 import { rootNavigation } from '../../navigation/root-navigation';
 
-const failLoginOf =
-  (key: string) =>
-  (state: DemoState): void => {
-    state.accounts = state.accounts.map((account) =>
-      account.id === demoIds.account(key)
-        ? {
-            ...account,
-            status: 'error',
-            lastError: `Could not connect to ${account.email}: IMAP authentication failed`,
-          }
-        : account,
-    );
-  };
-
 const renderInbox = async (failing = false) => {
   const client = auditedClient(failing);
   await renderApp(client);
@@ -51,42 +37,42 @@ describe('accessibility audit', () => {
   it('names every control on the onboarding screens', async () => {
     await renderApp(demoClientWith((state) => (state.accounts = [])));
     await screen.findByLabelText('Pridať IMAP účet');
-    expectNoProblems();
+    expectNoProblems(1);
 
     await openAddAccount();
     await openServerSettings();
-    expectNoProblems();
+    expectNoProblems(13);
   });
 
   it('names the login problem banner and every control on Opraviť heslo', async () => {
     await renderApp(demoClientWith(failLoginOf('efa')));
     await screen.findByText(/sa nevie prihlásiť/);
-    expectNoProblems();
+    expectNoProblems(18);
 
     await pressButton('Opraviť heslo');
     await screen.findByRole('header', { name: 'Opraviť heslo' });
-    expectNoProblems();
+    expectNoProblems(2);
   });
 
   it('names every control on Pošta, its pickers and its toast', async () => {
     await renderInbox();
-    expectNoProblems();
+    expectNoProblems(17);
 
     await pressButton('Priečinok: Doručená pošta');
     await screen.findByRole('header', { name: 'Priečinok' });
-    expectNoProblems();
+    expectNoProblems(5);
     await pressButton('Doručená pošta');
 
     await pressButton('Účet: Všetky účty');
     await screen.findByRole('header', { name: 'Účet' });
-    expectNoProblems();
+    expectNoProblems(4);
     await pressButton('Všetky účty');
 
     await fireEvent(await findRowFor(NEWSLETTER_SUBJECT), 'accessibilityAction', {
       nativeEvent: { actionName: 'done' },
     });
     await findToastAction('Späť');
-    expectNoProblems();
+    expectNoProblems(18);
   });
 
   it('names every control in the thread, the reminder sheet and Pridať úlohu', async () => {
@@ -94,17 +80,17 @@ describe('accessibility audit', () => {
     const threadId = await openThreadOf(client, NEWSLETTER_SUBJECT);
     await screen.findByRole('button', { name: 'Otvoriť zmluva.pdf' });
     await screen.findByText('Obrázky z internetu sú skryté.');
-    expectNoProblems();
+    expectNoProblems(8);
 
     await pressButton('Pridať úlohu');
     await screen.findByRole('header', { name: 'Pridať úlohu' });
-    expectNoProblems();
+    expectNoProblems(7);
 
     await navigateInAct(() => {
       rootNavigation.navigate('Reminder', { threadId, from: 'thread' });
     });
     await screen.findByRole('header', { name: 'Pripomenúť' });
-    expectNoProblems();
+    expectNoProblems(4);
   });
 
   it('names every control in a long plain text thread', async () => {
@@ -112,7 +98,7 @@ describe('accessibility audit', () => {
     await openThreadOf(client, LONG_THREAD_SUBJECT);
     await screen.findByText('Zobraziť citovaný text');
     expect(screen.getAllByTestId('collapsed-message').length).toBeGreaterThan(0);
-    expectNoProblems();
+    expectNoProblems(10);
   });
 
   it('names every control in the composer and the sender picker', async () => {
@@ -120,26 +106,26 @@ describe('accessibility audit', () => {
     await startNewMail();
     await typeInto('Komu', 'jana@firma.sk, nie-adresa, ');
     await screen.findAllByTestId('recipient-chip');
-    expectNoProblems();
+    expectNoProblems(8);
 
     await fireEvent.press(screen.getByRole('button', { name: /^Od: / }));
     await screen.findByRole('header', { name: 'Od' });
-    expectNoProblems();
+    expectNoProblems(3);
   });
 
   it('names every control on Úlohy and Hľadať', async () => {
     await renderInbox();
     await openTasksTab();
     await screen.findAllByTestId('task-row');
-    expectNoProblems();
+    expectNoProblems(21);
 
     await openSearchTab();
-    expectNoProblems();
+    expectNoProblems(5);
     await typeSearch('DPH');
     await screen.findByRole('header', { name: SERVER_TITLE });
     await screen.findByText('DPH 07/2025', {}, SERVER_WAIT);
     expect(serverRowLabels().length).toBeGreaterThan(0);
-    expectNoProblems();
+    expectNoProblems(10);
   });
 
   it('names every control when the server search fails', async () => {
@@ -147,6 +133,6 @@ describe('accessibility audit', () => {
     await openSearchTab();
     await typeSearch('DPH');
     expect(await screen.findByText(SERVER_FAILED, {}, SERVER_WAIT)).toBeTruthy();
-    expectNoProblems();
+    expectNoProblems(8);
   });
 });
