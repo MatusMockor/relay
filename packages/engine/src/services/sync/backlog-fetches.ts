@@ -49,27 +49,39 @@ export class BacklogFetches {
     );
   }
 
+  async tryAttach(
+    round: BacklogRound,
+    entry: WindowEntry,
+    meta: RemoteMessageMeta | undefined,
+  ): Promise<boolean> {
+    if (round.failed.has(entry.pass.mailbox.id) || meta === undefined) {
+      return false;
+    }
+    if (!(await this.deps.steps.tryAttachMeta(round.context, entry.pass, meta, BACKLOG))) {
+      return false;
+    }
+    await round.failures.of(entry.pass).success();
+    return true;
+  }
+
   async attachHeld(
-    context: SyncContext,
+    round: BacklogRound,
     entries: readonly WindowEntry[],
     metas: ReadonlyMap<string, RemoteMessageMeta>,
     attached: Set<string>,
-    failed: Set<MailboxId>,
   ): Promise<ChunkFetch> {
-    const { steps } = this.deps;
     const unattached: WindowEntry[] = [];
     for (const entry of entries) {
-      if (failed.has(entry.pass.mailbox.id)) {
+      if (round.failed.has(entry.pass.mailbox.id)) {
         continue;
       }
-      const meta = metas.get(keyOf(entry));
-      if (meta !== undefined && (await steps.tryAttachMeta(context, entry.pass, meta, BACKLOG))) {
+      if (await this.tryAttach(round, entry, metas.get(keyOf(entry)))) {
         attached.add(keyOf(entry));
         continue;
       }
       unattached.push(entry);
     }
-    return this.fetch(context, unattached, failed);
+    return this.fetch(round.context, unattached, round.failed);
   }
 
   async rounds(

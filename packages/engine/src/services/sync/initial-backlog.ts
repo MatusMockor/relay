@@ -177,16 +177,10 @@ export class InitialBacklog {
         )
       : new Map<string, RemoteMessageMeta>();
     for (const entry of ordered) {
-      const mailboxId = entry.pass.mailbox.id;
       const key = keyOf(entry);
       const held = isHeldRole(entry.pass.role);
       const meta = metas.get(key);
-      if (
-        !held &&
-        !failed.has(mailboxId) &&
-        meta !== undefined &&
-        (await steps.tryAttachMeta(context, entry.pass, meta, BACKLOG))
-      ) {
+      if (!held && (await fetches.tryAttach(run, entry, meta))) {
         attached.add(key);
         continue;
       }
@@ -208,13 +202,10 @@ export class InitialBacklog {
     }
     const later = new Set<string>();
     const fetched = absorb(new Map(), later, await fetches.fetch(context, pending, failed));
-    if (
-      !found.complete ||
-      !allResolved(found.entries, [new Set(fetched.keys()), attached, later])
-    ) {
+    if (!found.complete || !allResolved(found.entries, [new Set(fetched.keys()), attached])) {
       deferHeld(base, failed);
     }
-    absorb(fetched, later, await fetches.attachHeld(context, heldPending, metas, attached, failed));
+    absorb(fetched, later, await fetches.attachHeld(run, heldPending, metas, attached));
     const fallback: WindowEntry[] = [];
     for (const entry of ordered) {
       const mailboxId = entry.pass.mailbox.id;
@@ -226,12 +217,7 @@ export class InitialBacklog {
         continue;
       }
       if (deferredAttach.has(key)) {
-        const meta = metas.get(key);
-        if (
-          !failed.has(mailboxId) &&
-          meta !== undefined &&
-          (await steps.tryAttachMeta(context, entry.pass, meta, BACKLOG))
-        ) {
+        if (await fetches.tryAttach(run, entry, metas.get(key))) {
           attached.add(key);
           if (!uncounted.has(entry)) {
             progress.advance(mailboxId);
