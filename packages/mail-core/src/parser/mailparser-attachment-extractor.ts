@@ -1,8 +1,12 @@
-import type { AttachmentExtractor, SourceAttachment } from '@relay/engine';
-import { extractAttachments } from './extract-attachment';
+import type { AttachmentContent, AttachmentExtractor, SourceAttachmentMeta } from '@relay/engine';
+import { describeAttachments, extractAttachment } from './extract-attachment';
 
 export class MailparserAttachmentExtractor implements AttachmentExtractor {
-  extractAll(source: Uint8Array): Promise<SourceAttachment[]> {
-    return extractAttachments(source);
+  describe(source: Uint8Array): Promise<SourceAttachmentMeta[]> {
+    return describeAttachments(source);
+  }
+
+  extract(source: Uint8Array, index: number): Promise<AttachmentContent | null> {
+    return extractAttachment(source, index);
   }
 }

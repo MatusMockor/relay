@@ -26,7 +26,7 @@ import { collectingSink, countingSink, joined, sendInSlices } from './attachment
 import { type PartTarget, streamPartsFirst } from './attachment-part-read';
 import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
 import { requireUnambiguous } from './remote-attachment-pick';
-import { pickSourceAttachment } from './source-attachment-pick';
+import { pickSourcePosition } from './source-attachment-pick';
 
 type Located = { readonly kind: 'part' } | { readonly kind: 'source'; readonly raw: RawMessage };
 
@@ -121,14 +121,15 @@ export class ReceivedAttachmentReader {
     limit: AttachmentReadLimit | undefined,
   ): Promise<AttachmentContent | null> {
     const { message, index, meta } = target;
-    const candidates = await this.deps.extractor.extractAll(raw.source);
-    const extracted = pickSourceAttachment({
-      candidates,
+    const position = pickSourcePosition({
+      candidates: await this.deps.extractor.describe(raw.source),
       attachments: message.attachments,
       meta,
       index,
       bodyLocal: isBodyLocal(message),
     });
+    const extracted =
+      position === null ? null : await this.deps.extractor.extract(raw.source, position);
     if (extracted === null) {
       return null;
     }

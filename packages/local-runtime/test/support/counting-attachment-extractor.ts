@@ -1,12 +1,16 @@
-import type { AttachmentExtractor, SourceAttachment } from '@relay/engine';
+import type { AttachmentContent, AttachmentExtractor, SourceAttachmentMeta } from '@relay/engine';
 import { MailparserAttachmentExtractor } from '@relay/mail-core';
 
 export class CountingAttachmentExtractor implements AttachmentExtractor {
   calls = 0;
   private readonly inner = new MailparserAttachmentExtractor();
 
-  extractAll(source: Uint8Array): Promise<SourceAttachment[]> {
+  describe(source: Uint8Array): Promise<SourceAttachmentMeta[]> {
+    return this.inner.describe(source);
+  }
+
+  extract(source: Uint8Array, index: number): Promise<AttachmentContent | null> {
     this.calls += 1;
-    return this.inner.extractAll(source);
+    return this.inner.extract(source, index);
   }
 }

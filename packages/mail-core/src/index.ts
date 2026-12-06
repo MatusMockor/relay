@@ -83,8 +83,8 @@ export {
 export { composeMime, type ComposedMime } from './smtp/compose-mime';
 
 export {
+  describeAttachments,
   extractAttachment,
-  extractAttachments,
   type ExtractedAttachment,
 } from './parser/extract-attachment';
 export { MailparserAttachmentExtractor } from './parser/mailparser-attachment-extractor';

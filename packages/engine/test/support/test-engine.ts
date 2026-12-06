@@ -65,6 +65,7 @@ export interface TestEngineOptions {
   readonly search?: Partial<SearchOptions>;
   readonly offlineWindow?: OfflineWindowPolicy;
   readonly receivedAttachments?: boolean;
+  readonly attachmentExtractor?: HeaderAttachmentExtractor;
   readonly splitMatcher?: SplitMatcher;
   readonly messageBodyRepairs?: (db: MemoryDatabase) => MessageBodyRepairRepository;
   readonly historyBackfills?: ((db: MemoryDatabase) => HistoryBackfillRepository) | null;
@@ -200,6 +201,6 @@ const receivedAttachmentsOf = (options: TestEngineOptions, db: MemoryDatabase) =
   options.receivedAttachments === true
     ? {
         messageAttachmentLookup: new MemoryMessageAttachmentLookup(db),
-        attachmentExtractor: new HeaderAttachmentExtractor(),
+        attachmentExtractor: options.attachmentExtractor ?? new HeaderAttachmentExtractor(),
       }
     : {};

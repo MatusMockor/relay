@@ -1,5 +1,6 @@
-import type { SourceAttachment } from '../model/attachment';
+import type { AttachmentContent, SourceAttachmentMeta } from '../model/attachment';
 
 export interface AttachmentExtractor {
-  extractAll(source: Uint8Array): Promise<SourceAttachment[]>;
+  describe(source: Uint8Array): Promise<SourceAttachmentMeta[]>;
+  extract(source: Uint8Array, index: number): Promise<AttachmentContent | null>;
 }

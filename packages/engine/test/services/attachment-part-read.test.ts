@@ -8,7 +8,10 @@ import {
   type RemoteAttachmentPart,
 } from '../../src';
 import { deliverMail, seedAccount } from '../support/fixtures';
-import { attachmentHeader } from '../support/mail/header-attachment-extractor';
+import {
+  attachmentHeader,
+  HeaderAttachmentExtractor,
+} from '../support/mail/header-attachment-extractor';
 import { storedByHeader } from '../support/remote-bodies';
 import { createTestEngine, type TestEngine, USER_ID } from '../support/test-engine';
 import type { FakeMailServer } from '../support/mail/fake-mail-server';
@@ -42,8 +45,9 @@ const setup = async (
   payloads: readonly Payload[],
   stored: { readonly messageIdHeader?: string } = {},
   storedPayloads: readonly Payload[] = payloads,
+  extractor: HeaderAttachmentExtractor = new HeaderAttachmentExtractor(),
 ): Promise<Setup> => {
-  const engine = createTestEngine({ receivedAttachments: true });
+  const engine = createTestEngine({ receivedAttachments: true, attachmentExtractor: extractor });
   const { server, account } = await seedAccount(engine);
   const headers = Object.fromEntries(
     payloads.map((payload, index) => [
@@ -145,13 +149,32 @@ describe('attachment reads by MIME section', () => {
   });
 
   it('refuses a source fallback duplicate whose identity cannot be verified', async () => {
-    const context = await setup([logo('FIRST'), logo('SECOND')], {}, [logo('SECOND')]);
+    const extractor = new HeaderAttachmentExtractor();
+    const context = await setup([logo('FIRST'), logo('SECOND')], {}, [logo('SECOND')], extractor);
     context.server.parts.arrange = () => [];
 
     const refusal = read(context, 0);
 
     await expect(refusal).rejects.toBeInstanceOf(AttachmentAmbiguousError);
     expect(context.server.fetchedMessages).toHaveLength(1);
+    expect(extractor.extracted).toEqual([]);
+  });
+
+  it('materializes only the matched attachment of the source fallback', async () => {
+    const extractor = new HeaderAttachmentExtractor();
+    const large = (name: string, fill: string): Payload => ({
+      filename: name,
+      contentType: 'application/pdf',
+      content: fill.repeat(300),
+    });
+    const payloads = [large('a.pdf', 'A'), large('b.pdf', 'B'), large('c.pdf', 'C')];
+    const context = await setup(payloads, {}, payloads, extractor);
+    context.server.parts.arrange = () => [];
+
+    const found = await read(context, 1);
+
+    expect(found.content).toEqual(encoder.encode('B'.repeat(300)));
+    expect(extractor.extracted).toEqual([{ index: 1, bytes: 300 }]);
   });
 
   it('never returns a source fallback part whose content id differs', async () => {

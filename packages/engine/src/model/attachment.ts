@@ -10,7 +10,9 @@ export interface AttachmentContent {
   readonly content: Uint8Array;
 }
 
-export interface SourceAttachment extends AttachmentContent {
+export interface SourceAttachmentMeta {
+  readonly filename: string | null;
+  readonly contentType: string;
   readonly contentId: string | null;
 }
 
