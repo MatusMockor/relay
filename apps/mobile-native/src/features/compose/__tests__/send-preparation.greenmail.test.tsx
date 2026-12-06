@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   currentRouteName,
   pressAlertButton,
@@ -138,6 +138,27 @@ describe('sends that race their own preparation against GreenMail', () => {
     await waitFor(async () => {
       expect(await journalEntries(world.services)).toEqual([]);
     });
+  });
+
+  it('keeps the undo card while the queue waits and closes it when the commit starts', async () => {
+    const world = await startSendWorld(cleanups);
+    const services = { ...world.services, undoSendMs: 1 };
+    await writeNewMail(world, services);
+    services.sendQueue.pause();
+
+    await pressSend();
+    await queuedEntry(services);
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 20);
+        }),
+    );
+    expect(screen.getByText('Odosielam mail...')).toBeTruthy();
+    services.sendQueue.resume();
+
+    expect(await waitForMails(world.recipient, 1)).toHaveLength(1);
+    expect(screen.queryByText('Odosielam mail...')).toBeNull();
   });
 
   it('releases a send whose reply never arrives as uncertain', async () => {
