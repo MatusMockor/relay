@@ -58,7 +58,7 @@ describe('core host boot and shutdown', () => {
       channel: pair.core,
       openDatabase: openDatabaseFor,
       snippetBuilder: plainSnippet,
-      sockets: createSocketLink(() => undefined),
+      sockets: createSocketLink(() => true),
       ...(timers === undefined ? {} : { timers }),
     });
     cleanups.push(() => host.close());

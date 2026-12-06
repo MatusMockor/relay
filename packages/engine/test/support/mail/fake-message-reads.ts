@@ -1,4 +1,5 @@
 import {
+  MessageSourceTooLargeError,
   type RawMessage,
   type RawMessageReadOptions,
   type RemoteBodyText,
@@ -17,11 +18,18 @@ export interface FakeMessageRead {
   readonly uid: number;
 }
 
-const boundedRaw = (raw: RawMessage, options: RawMessageReadOptions): RawMessage => {
-  if (options.maxSourceBytes === undefined) {
-    return raw;
+const boundedRaw = (
+  server: FakeMailServer,
+  raw: RawMessage,
+  { maxSourceBytes }: RawMessageReadOptions,
+): Promise<RawMessage> => {
+  if (maxSourceBytes === undefined) {
+    return Promise.resolve(raw);
   }
-  return { ...raw, source: raw.source.slice(0, options.maxSourceBytes + 1) };
+  if (server.refuseOversizedSources && raw.source.byteLength > maxSourceBytes) {
+    return Promise.reject(new MessageSourceTooLargeError(maxSourceBytes));
+  }
+  return Promise.resolve({ ...raw, source: raw.source.slice(0, maxSourceBytes + 1) });
 };
 
 const fetchRecord = (
@@ -30,7 +38,7 @@ const fetchRecord = (
 ): Promise<RemoteMessageRecord | null> => {
   log(server).push({ path, uid });
   if (server.failFetchUid === uid) {
-    return Promise.reject(new Error('Connection reset'));
+    return Promise.reject(server.failFetchError ?? new Error('Connection reset'));
   }
   return Promise.resolve(mailbox.messages.get(uid) ?? null);
 };
@@ -40,17 +48,30 @@ export const readFakeMessage = async (
   options: RawMessageReadOptions,
 ): Promise<RawMessage | null> => {
   const record = await fetchRecord(read, (server) => server.fetchedMessages);
-  return record === null ? null : boundedRaw(toRaw(read.path, record), options);
+  return record === null ? null : boundedRaw(read.server, toRaw(read.path, record), options);
 };
 
-export const readFakeCalendarParts = async (read: FakeMessageRead): Promise<string[] | null> => {
+export const readFakeCalendarParts = async (
+  read: FakeMessageRead,
+  expected?: { readonly uidValidity: number },
+): Promise<string[] | null> => {
+  read.server.limits.beforeCalendarRead?.();
+  if (expected !== undefined && expected.uidValidity !== read.mailbox.uidValidity) {
+    return Promise.reject(
+      new UidValidityChangedError(read.path, expected.uidValidity, read.mailbox.uidValidity),
+    );
+  }
   const record = await fetchRecord(read, (server) => server.fetchedCalendarParts);
-  return record === null ? null : calendarHeaders(record.source);
+  const fault = read.server.limits.calendarFault;
+  if (fault instanceof Error) {
+    return Promise.reject(fault);
+  }
+  return record === null || fault === 'missing' ? null : calendarHeaders(record.source);
 };
 
 const CALENDAR_LINE = /^X-Test-Calendar:.*\r\n/gim;
 
-const messageIdOf = (text: string): string | null =>
+export const messageIdOf = (text: string): string | null =>
   /^Message-ID:\s*(.+)$/im.exec(text)?.[1]?.trim() ?? null;
 
 const bodyTextOf = (

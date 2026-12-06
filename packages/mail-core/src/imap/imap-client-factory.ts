@@ -15,12 +15,18 @@ export const DEFAULT_IMAP_TIMEOUTS: ImapTimeouts = {
   socketMs: 5 * 60_000,
 };
 
+export interface ImapResponseLimits {
+  readonly maxLiteralBytes: number;
+  readonly maxResponseBytes: number;
+}
+
 export interface ImapClientSettings {
   readonly endpoint: ServerEndpoint;
   readonly auth: MailAuthResolver;
   readonly timeouts?: ImapTimeouts;
   readonly tls?: ConnectionOptions;
   readonly allowPlaintext?: boolean;
+  readonly limits?: ImapResponseLimits;
 }
 
 export interface ImapClientOverrides {
@@ -34,6 +40,11 @@ const toImapAuth = (auth: MailAuth): NonNullable<ImapFlowOptions['auth']> => {
   }
   return { user: auth.user, accessToken: auth.accessToken };
 };
+
+const responseLimits = (limits: ImapResponseLimits | undefined): Partial<ImapFlowOptions> =>
+  limits === undefined
+    ? {}
+    : { maxLiteralSize: limits.maxLiteralBytes, maxResponseSize: limits.maxResponseBytes };
 
 const requireStartTls = (settings: ImapClientSettings): boolean =>
   !settings.endpoint.secure && settings.allowPlaintext !== true;
@@ -57,6 +68,7 @@ export class ImapClientFactory {
       socketTimeout: timeouts.socketMs,
       autoIdleDelay: overrides.autoIdleDelayMs,
       maxIdleTime: overrides.maxIdleTimeMs,
+      ...responseLimits(this.settings.limits),
     });
   }
 }

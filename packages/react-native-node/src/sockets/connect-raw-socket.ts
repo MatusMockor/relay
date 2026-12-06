@@ -7,7 +7,7 @@ export interface RawSocketListeners {
   readonly events: Readonly<Record<RawSocketEvent, RawSocketListener>>;
 }
 
-const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close', 'drain'];
+const EVENTS: readonly RawSocketEvent[] = ['data', 'error', 'close'];
 
 const destroyAfterFailedWiring = (raw: RawSocket): void => {
   try {

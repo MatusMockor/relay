@@ -23,6 +23,15 @@ export class AttachmentTooLargeError extends ValidationError {
   }
 }
 
+export class AttachmentAmbiguousError extends EngineError {
+  constructor(filename: string | null, contentType: string) {
+    super(
+      'internal',
+      `More than one attachment named ${filename ?? '(unnamed)'} of type ${contentType} matches and its identity cannot be verified`,
+    );
+  }
+}
+
 export class ConflictError extends EngineError {
   constructor(message: string, options?: ErrorOptions) {
     super('conflict', message, options);
@@ -40,6 +49,8 @@ export class ProviderError extends EngineError {
     super('provider_error', message, options);
   }
 }
+
+export class ProviderReadInterruptedError extends ProviderError {}
 
 export class NotImplementedError extends EngineError {
   constructor(feature: string, options?: ErrorOptions) {
@@ -70,6 +81,15 @@ export class UidValidityChangedError extends ProviderError {
     super(
       `UIDVALIDITY of ${mailboxPath} changed from ${String(expected)} to ${String(actual)}, the sync cursor is stale`,
     );
+  }
+}
+
+export class MessageSourceTooLargeError extends ProviderError {
+  constructor(
+    readonly maxSourceBytes: number,
+    options?: ErrorOptions,
+  ) {
+    super(`The message source is larger than ${String(maxSourceBytes)} bytes`, options);
   }
 }
 

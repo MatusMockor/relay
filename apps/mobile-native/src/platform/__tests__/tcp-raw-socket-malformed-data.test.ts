@@ -1,7 +1,6 @@
-import TcpSocket from 'react-native-tcp-socket';
-import { NativeModules } from 'react-native';
 import { toNodeSocketError } from '@relay/react-native-node/sockets';
-import { type FakeJsSocket, fakeJsSocket } from '../../../test/support/fake-tcp-socket';
+import type { FakeJsSocket, FakeTcpNative } from '../../../test/support/fake-tcp-socket';
+import { installFakeTcp } from '../../../test/support/tcp-raw-socket-harness';
 import { TcpRawSocketFactory } from '../tcp-raw-socket-factory';
 
 jest.mock('react-native-tcp-socket', () => ({
@@ -12,21 +11,12 @@ jest.mock('react-native-tcp-socket', () => ({
 const TARGET = { host: 'imap.example.com', port: 143 };
 
 describe('TcpRawSocketFactory with malformed native data', () => {
-  const library = jest.mocked(TcpSocket);
-  const native = {
-    pause: jest.fn<undefined, [number]>(),
-    resume: jest.fn<undefined, [number]>(),
-    startTLS: jest.fn<undefined, [number, object]>(),
-  };
   let js: FakeJsSocket;
+  let native: FakeTcpNative;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    js = fakeJsSocket();
-    library.createConnection.mockReturnValue(
-      js as unknown as ReturnType<typeof library.createConnection>,
-    );
-    Reflect.set(NativeModules, 'TcpSockets', native);
+    ({ js, native } = installFakeTcp());
   });
 
   const connectPlain = () => new TcpRawSocketFactory().connect(TARGET, () => undefined);
@@ -39,7 +29,7 @@ describe('TcpRawSocketFactory with malformed native data', () => {
     raw.on('error', (error) => errors.push(error));
 
     expect(() => {
-      js.emit('data', 42, false);
+      native.deliver(42);
     }).not.toThrow();
 
     expect(received).toEqual([]);
@@ -53,10 +43,10 @@ describe('TcpRawSocketFactory with malformed native data', () => {
     raw.on('error', () => undefined);
     raw.holdReads();
 
-    js.emit('data', { bytes: [1] }, false);
+    native.deliver({ bytes: [1] });
     raw.readNext();
 
-    expect(native.resume.mock.calls).toEqual([[7]]);
+    expect(native.log).toEqual(['pause', 'readOnce']);
   });
 
   it('keeps forwarding base64 string chunks', () => {
@@ -64,7 +54,7 @@ describe('TcpRawSocketFactory with malformed native data', () => {
     const received: unknown[] = [];
     raw.on('data', (value) => received.push(value));
 
-    js.emit('data', 'AQI=', true);
+    native.deliver('AQI=');
 
     expect(received).toEqual(['AQI=']);
     expect(js.destroy).not.toHaveBeenCalled();

@@ -29,6 +29,7 @@ const setupWithPayload = async (payloadLength: number): Promise<Setup> => {
   const parser = new CountingMessageParser(new SimpleMessageParser());
   const engine = createTestEngine({ receivedAttachments: true, messageParser: parser });
   const { server, account } = await seedAccount(engine);
+  server.parts.arrange = () => [];
   deliverMail(server, 'INBOX', {
     id: 'payload',
     headers: {
@@ -54,7 +55,7 @@ describe('bounded attachment reads', () => {
     ).rejects.toBeInstanceOf(AttachmentTooLargeError);
   });
 
-  it('rejects decoded content over the limit when the source still fits', async () => {
+  it('rejects decoded content over the limit without parsing the whole source', async () => {
     const { engine, parser } = await setupWithPayload(2_000_000);
     parser.calls = 0;
 
@@ -65,7 +66,7 @@ describe('bounded attachment reads', () => {
       limitBytes: 1_000_000,
       scope: 'content',
     });
-    expect(parser.calls).toBe(1);
+    expect(parser.calls).toBe(0);
   });
 
   it('rejects an oversized source before parsing', async () => {

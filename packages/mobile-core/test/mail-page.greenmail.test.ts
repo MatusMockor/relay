@@ -50,7 +50,7 @@ describe('mail.page against GreenMail', () => {
     });
   });
 
-  it('returns failed for an oversized body', async () => {
+  it('returns too_large for an oversized body synced from its summary', async () => {
     const fixture = await suite.start();
     const message = await fixture.receive({
       subject: 'Obrovská správa',
@@ -58,9 +58,10 @@ describe('mail.page against GreenMail', () => {
       html: `<p>${'a'.repeat(5_000_001)}</p>`,
     });
 
+    expect(message.bodyState).toBe('remote');
     expect(await fixture.page(pageRequest(message))).toEqual({
       ok: true,
-      data: { status: 'failed', textBody: 'Textová verzia' },
+      data: { status: 'too_large' },
     });
   });
 

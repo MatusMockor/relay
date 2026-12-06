@@ -2,6 +2,7 @@ import type { AiRunnerLocation, UserId } from '@relay/shared/domain';
 import {
   type ActionOptions,
   type AiOptions,
+  type AttachmentReadOptions,
   type BodyOptions,
   type CalendarOptions,
   createEngineServices,
@@ -62,9 +63,11 @@ export interface TestEngineOptions {
   readonly calendar?: Partial<CalendarOptions>;
   readonly actions?: Partial<ActionOptions>;
   readonly bodies?: Partial<BodyOptions>;
+  readonly attachmentReads?: Partial<AttachmentReadOptions>;
   readonly search?: Partial<SearchOptions>;
   readonly offlineWindow?: OfflineWindowPolicy;
   readonly receivedAttachments?: boolean;
+  readonly attachmentExtractor?: HeaderAttachmentExtractor;
   readonly splitMatcher?: SplitMatcher;
   readonly messageBodyRepairs?: (db: MemoryDatabase) => MessageBodyRepairRepository;
   readonly historyBackfills?: ((db: MemoryDatabase) => HistoryBackfillRepository) | null;
@@ -158,6 +161,7 @@ export const createTestEngine = (options: TestEngineOptions = {}): TestEngine =>
       calendar: options.calendar,
       actions: options.actions,
       bodies: options.bodies,
+      attachmentReads: options.attachmentReads,
       search: options.search,
       offlineBodies: options.offlineBodies,
     },
@@ -200,6 +204,6 @@ const receivedAttachmentsOf = (options: TestEngineOptions, db: MemoryDatabase) =
   options.receivedAttachments === true
     ? {
         messageAttachmentLookup: new MemoryMessageAttachmentLookup(db),
-        attachmentExtractor: new HeaderAttachmentExtractor(),
+        attachmentExtractor: options.attachmentExtractor ?? new HeaderAttachmentExtractor(),
       }
     : {};

@@ -12,7 +12,7 @@ const hostOver = (factory: RawSocketFactory) => {
   const logs: string[] = [];
   const host = new SocketHost(
     factory,
-    (message) => posted.push(message),
+    (message) => posted.push(message) > 0,
     NO_DEV_TRUST,
     (level, line) => logs.push(`${level} ${line}`),
   );
@@ -79,7 +79,8 @@ describe('SocketHost lifecycle', () => {
     host.receive({
       type: 'write',
       id: 7,
-      data: new TextEncoder().encode('A1 STARTTLS\r\n').buffer,
+      data: Buffer.from('A1 STARTTLS\r\n').toString('base64'),
+      whole: true,
     });
 
     raw.push('A1 O');
@@ -104,7 +105,7 @@ describe('SocketHost lifecycle', () => {
   it('logs a malformed host command', () => {
     const { host, posted, logs } = hostOver(scriptedRawSocket());
 
-    host.receive({ type: 'write', id: 7, data: 'not bytes' });
+    host.receive({ type: 'write', id: 7, data: 'not bytes', whole: true });
 
     expect(posted).toEqual([]);
     expect(logs).toHaveLength(1);

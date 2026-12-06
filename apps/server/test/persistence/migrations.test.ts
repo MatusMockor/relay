@@ -50,6 +50,7 @@ describe('runMigrations', () => {
       'removed_automation_presets',
       'scheduled_sends',
       'splits',
+      'sync_retry',
       'sync_state',
       'task_system_connections',
       'tasks',

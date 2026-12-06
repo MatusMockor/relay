@@ -61,6 +61,7 @@ export interface MessageRepository {
   removeLabel(messageId: MessageId, labelId: LabelId): Promise<void>;
   matchPlacement(identity: PlacementIdentity): Promise<PlacementMatch | null>;
   place(request: PlaceRequest): Promise<PlaceOutcome>;
+  claimInviteGate(messageId: MessageId, at: string): Promise<boolean>;
   movePlacement(messageId: MessageId, move: PlacementMove): Promise<void>;
   removePlacement(
     messageId: MessageId,

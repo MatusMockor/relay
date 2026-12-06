@@ -1,3 +1,4 @@
+import { base64ByteLength, decodedChunk } from './base64-chunk';
 import type { DevTrust } from './dev-trust';
 import { HostConnections } from './host-connections';
 import type { HostSocketState } from './host-socket-state';
@@ -10,7 +11,7 @@ import {
   SocketToHostSchema,
   type SocketToWorker,
 } from './socket-protocol';
-import { startTlsCommandOf } from './starttls-watch';
+import { MAX_COMMAND_BYTES, type StartTlsCommand, startTlsCommandOf } from './starttls-watch';
 
 type ConnectCommand = Extract<SocketToHost, { type: 'connect' }>;
 
@@ -18,12 +19,20 @@ const QUEUE_FULL = 'Too much data written before the TLS handshake finished';
 const EARLY_UPGRADE = 'STARTTLS upgrade requested before the server accepted it';
 const PLAINTEXT_DURING_STARTTLS = 'Plaintext write while a STARTTLS upgrade is pending';
 
+const startTlsCommandIn = (data: string): StartTlsCommand | undefined => {
+  if (base64ByteLength(data) > MAX_COMMAND_BYTES) {
+    return undefined;
+  }
+  const bytes = decodedChunk(data);
+  return bytes === undefined ? undefined : startTlsCommandOf(bytes);
+};
+
 export class SocketHost {
   private readonly connections: HostConnections;
 
   constructor(
     factory: RawSocketFactory,
-    post: (message: SocketToWorker) => void,
+    post: (message: SocketToWorker) => boolean,
     private readonly trust: DevTrust,
     private readonly log: SocketLog = () => undefined,
   ) {
@@ -58,7 +67,7 @@ export class SocketHost {
     }
     switch (message.type) {
       case 'write':
-        this.write(message.id, state, new Uint8Array(message.data));
+        this.write(message.id, state, message.data, message.whole);
         return;
       case 'upgrade':
         this.upgrade(message.id, state, message.servername);
@@ -89,16 +98,16 @@ export class SocketHost {
     );
   }
 
-  private write(id: number, state: HostSocketState, bytes: Uint8Array): void {
+  private write(id: number, state: HostSocketState, data: string, whole: boolean): void {
     if (state.watchesStartTls) {
       this.connections.fail(id, state, { code: 'EPROTO', message: PLAINTEXT_DURING_STARTTLS });
       return;
     }
-    const command = state.secure ? undefined : startTlsCommandOf(bytes);
+    const command = state.secure || !whole ? undefined : startTlsCommandIn(data);
     if (command !== undefined) {
       state.holdForUpgrade(command);
     }
-    if (!state.send(bytes)) {
+    if (!this.connections.send(id, state, data)) {
       this.connections.fail(id, state, { code: 'ENOBUFS', message: QUEUE_FULL });
     }
   }

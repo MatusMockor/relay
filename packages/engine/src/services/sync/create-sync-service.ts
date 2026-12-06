@@ -28,6 +28,7 @@ import { MailboxSynchronizer } from './mailbox-synchronizer';
 import { MessageIngestor } from './message-ingestor';
 import { MessageLabelsResolver } from './message-labels-resolver';
 import { remoteBodyFill } from './create-remote-body-fill';
+import { RetryScheduleCandidates } from './retry-schedule-candidates';
 import { DEFAULT_SYNC_OPTIONS, type SyncOptions } from './sync-options';
 import { SyncReporter } from './sync-reporter';
 import { SyncService } from './sync-service';
@@ -82,8 +83,10 @@ export const createSyncComponents = (
     ingestor,
     flusher,
     messages: repositories.messages,
+    unitOfWork,
     calendarParts: shared.calendarParts,
     syncStates: repositories.syncStates,
+    syncRetries: repositories.syncRetries,
     reporter,
     clock,
     logger,
@@ -98,6 +101,7 @@ export const createSyncComponents = (
   const reconciler = new MailboxReconciler({
     messages: repositories.messages,
     syncStates: repositories.syncStates,
+    syncRetries: repositories.syncRetries,
     unitOfWork,
     labelsResolver,
     scans,
@@ -126,6 +130,7 @@ export const createSyncComponents = (
     forgetter: new MailboxForgetter({
       messages: repositories.messages,
       syncStates: repositories.syncStates,
+      syncRetries: repositories.syncRetries,
       unitOfWork,
       rescans,
     }),
@@ -160,6 +165,7 @@ export const createSyncComponents = (
     mailboxSync,
     scans,
     initialSync: fetchers.initialSync,
+    retries: new RetryScheduleCandidates({ syncRetries: repositories.syncRetries, options }),
     flusher,
     backfill: new SyncBackfills([
       createCopyMergeBackfill({

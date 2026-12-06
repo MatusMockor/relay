@@ -43,7 +43,7 @@ const requestsOver = (
   const served = Promise.resolve({
     invokes: new IpcInvokeRouter({ 'local.accounts.list': accounts }),
     streams: new IpcStreamRouter({}),
-    mobile: pages,
+    mobile: async () => ({ ok: true as const, data: await pages() }),
   });
   const requests = new CoreRequests(served, { post, logger, timers: time });
   return { requests, time, sink };

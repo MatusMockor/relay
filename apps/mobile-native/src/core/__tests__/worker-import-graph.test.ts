@@ -30,6 +30,14 @@ describe('worker entry import graph', () => {
     ).toBe(true);
   });
 
+  it('reaches the native attachment files without React Native or Expo', () => {
+    const files = graph.files.find((file) => file.endsWith('src/core/native-attachment-files.ts'));
+    expect(files).toBeDefined();
+    const own = walkImportGraph(files ?? WORKER_ENTRY, WORKSPACE_ROOT);
+    expect(own.bareSpecifiers.filter(isForbiddenOnWorker)).toEqual([]);
+    expect(own.bareSpecifiers.filter((specifier) => specifier.startsWith('react'))).toEqual([]);
+  });
+
   it('never loads native-module packages on the worker runtime', () => {
     expect(graph.bareSpecifiers.filter(isForbiddenOnWorker)).toEqual([]);
   });

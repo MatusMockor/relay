@@ -1,12 +1,16 @@
 import type { MailboxSyncState } from '../../model/sync-state';
 import type { MailboxPass } from './mailbox-synchronizer';
 import type { MessageFetchSteps } from './message-fetch-steps';
+import { fetchedUid, type RemoteMessageSource } from './remote-message-source';
+import type { RetryPass } from './retry-pass';
 import type { SyncContext } from './sync-context';
 import type { SyncOptions } from './sync-options';
 
 export interface IncrementalMessageFetcherDeps {
   readonly steps: MessageFetchSteps;
   readonly options: SyncOptions;
+  readonly source: RemoteMessageSource;
+  readonly retries: RetryPass;
 }
 
 export class IncrementalMessageFetcher {
@@ -18,7 +22,10 @@ export class IncrementalMessageFetcher {
     state: MailboxSyncState,
     holdCalendar: boolean,
   ): Promise<void> {
-    const { steps, options } = this.deps;
+    const { steps, options, source } = this.deps;
+    if (options.sourceLimit !== null) {
+      await this.deps.retries.run(context, pass, holdCalendar);
+    }
     const cursor = {
       uidValidity: state.uidValidity,
       lastUid: state.lastUid,
@@ -26,17 +33,21 @@ export class IncrementalMessageFetcher {
     };
     const expected = Math.max(0, pass.status.uidNext - 1 - state.lastUid);
     const mark = { highestModseq: state.highestModseq, initialWindow: null };
+    const mode = { publish: true, live: true, holdCalendar };
+    const failures = steps.failures(context, pass);
     let lastUid = state.lastUid;
     let processed = 0;
-    for await (const raw of context.provider.fetchSince(pass.mailbox.path, cursor)) {
-      lastUid = Math.max(lastUid, raw.uid);
+    for await (const item of source.since(context.provider, pass.mailbox.path, cursor)) {
       processed += 1;
-      await steps.ingest(context, pass, raw, { publish: true, live: true, holdCalendar });
+      if (await steps.ingestFetched(context, pass, item, mode, failures)) {
+        lastUid = Math.max(lastUid, fetchedUid(item));
+      }
       if (processed % options.batchSize === 0) {
         await steps.checkpoint(context, pass, { ...mark, lastUid });
         await steps.progress(context, pass, processed, expected);
       }
     }
+    await failures.finish();
     await steps.checkpoint(context, pass, { ...mark, lastUid });
     await steps.progress(context, pass, processed, Math.max(expected, processed));
   }

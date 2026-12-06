@@ -1,9 +1,20 @@
 import { z } from 'zod';
 
-const TypedSchema = z.object({ type: z.string().min(1).max(64) });
+const TypedSchema = z.object({ type: z.string() });
 
-export const describeMalformed = (direction: string, raw: unknown): string => {
+const typeNote = (raw: unknown, knownTypes: ReadonlySet<string>): string => {
   const typed = TypedSchema.safeParse(raw);
-  const suffix = typed.success ? ` (type "${typed.data.type}")` : '';
-  return `Dropped a malformed message ${direction}${suffix}`;
+  if (!typed.success) {
+    return '';
+  }
+  if (!knownTypes.has(typed.data.type)) {
+    return ' (unknown type)';
+  }
+  return ` (type "${typed.data.type}")`;
 };
+
+export const describeMalformed = (
+  direction: string,
+  raw: unknown,
+  knownTypes: ReadonlySet<string>,
+): string => `Dropped a malformed message ${direction}${typeNote(raw, knownTypes)}`;

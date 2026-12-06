@@ -6,7 +6,7 @@ import type { SocketToHost } from '../../src/sockets/socket-protocol';
 describe('RelaySocket', () => {
   it('fails a write after the server closed the socket', async () => {
     const sent: SocketToHost[] = [];
-    const link = createSocketLink((message) => sent.push(message));
+    const link = createSocketLink((message) => sent.push(message) > 0);
     installSocketLink(link);
     const socket = netShim.connect(143, '127.0.0.1');
     socket.on('data', () => undefined);
@@ -25,7 +25,7 @@ describe('RelaySocket', () => {
   });
 
   it('destroys open sockets when the link closes', async () => {
-    const link = createSocketLink(() => undefined);
+    const link = createSocketLink(() => true);
     installSocketLink(link);
     const socket = netShim.connect(465, '127.0.0.1');
     socket.setTimeout(60_000);

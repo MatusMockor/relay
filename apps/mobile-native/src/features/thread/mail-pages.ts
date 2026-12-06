@@ -1,5 +1,5 @@
-import type { MailPageResult, MobileRequest } from '@relay/mobile-core';
+import type { MailPageRequest, MailPageResult } from '@relay/mobile-core';
 
 export interface MailPages {
-  page(request: MobileRequest): Promise<MailPageResult>;
+  page(request: MailPageRequest): Promise<MailPageResult>;
 }

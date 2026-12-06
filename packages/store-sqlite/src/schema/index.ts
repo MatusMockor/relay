@@ -20,6 +20,7 @@ export * from './reminders';
 export * from './scheduled-sends';
 export * from './settings';
 export * from './splits';
+export * from './sync-retry';
 export * from './sync-state';
 export * from './tasks';
 export * from './task-systems';

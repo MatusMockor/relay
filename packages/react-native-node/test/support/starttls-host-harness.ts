@@ -10,7 +10,7 @@ export interface StartTlsHostTarget {
   readonly trust?: DevTrust;
 }
 
-const bytes = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer;
+const base64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64');
 
 export const textOf = (messages: readonly SocketToWorker[]): string =>
   messages
@@ -30,11 +30,14 @@ export const startTlsHost = ({
 }: StartTlsHostTarget = {}) => {
   const raw = scriptedRawSocket();
   const posted: SocketToWorker[] = [];
-  const socketHost = new SocketHost(raw, (message) => posted.push(message), trust);
+  const socketHost = new SocketHost(raw, (message) => posted.push(message) > 0, trust);
   socketHost.receive({ type: 'connect', id: 1, host, port, tls });
   raw.connectNow();
+  const writeBase64 = (data: string, whole = true): void => {
+    socketHost.receive({ type: 'write', id: 1, data, whole });
+  };
   const write = (text: string): void => {
-    socketHost.receive({ type: 'write', id: 1, data: bytes(text) });
+    writeBase64(base64(text));
   };
   const send = (type: 'upgrade' | 'pause' | 'resume'): void => {
     socketHost.receive(type === 'upgrade' ? { type, id: 1, servername: host } : { type, id: 1 });
@@ -42,5 +45,5 @@ export const startTlsHost = ({
   const types = (): string[] => posted.map((message) => message.type);
   const writes = (): string[] =>
     raw.calls.flatMap((call) => (call.method === 'write' ? [call.text] : []));
-  return { raw, posted, write, send, types, writes };
+  return { raw, posted, write, writeBase64, send, types, writes };
 };

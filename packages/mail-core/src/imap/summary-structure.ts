@@ -1,4 +1,4 @@
-import type { RemoteAttachmentMeta } from '@relay/engine';
+import type { RemoteAttachmentMeta, RemoteAttachmentPart } from '@relay/engine';
 import type { MessageStructureObject } from 'imapflow';
 import { detectMimeType } from 'nodemailer/lib/mime-funcs/mime-types';
 import { choosePreview, toPreviewPart, type PreviewPart } from './preview-part';
@@ -12,9 +12,12 @@ interface WalkState {
   readonly plain: PreviewPart[];
   readonly html: PreviewPart[];
   readonly attachments: RemoteAttachmentMeta[];
+  readonly parts: RemoteAttachmentPart[];
 }
 
 const TEXT_TYPES = new Set(['text/plain', 'text/html', 'message/delivery-status']);
+const INLINE_TEXT_TYPES = new Set(['text/plain', 'text/html', 'text/x-amp-html']);
+const BODY_POSITION = -1;
 const EMBEDDED_ENCODINGS = new Set(['', '7bit', '8bit', 'binary']);
 
 const nonEmpty = (value: string | undefined): string | null =>
@@ -67,15 +70,37 @@ const toAttachment = (node: MessageStructureObject, related: boolean): RemoteAtt
   };
 };
 
+const isInlineText = (node: MessageStructureObject): boolean => {
+  const disposition = node.disposition ?? '';
+  return INLINE_TEXT_TYPES.has(node.type) && (disposition === '' || disposition === 'inline');
+};
+
+const toPart = (
+  node: MessageStructureObject,
+  attachment: RemoteAttachmentMeta,
+  position: number,
+): RemoteAttachmentPart => ({
+  ...attachment,
+  section: node.part ?? 'TEXT',
+  encoding: (node.encoding ?? '7bit').toLowerCase(),
+  position,
+  inlineText: isInlineText(node),
+});
+
 const visitLeaf = (
   node: MessageStructureObject,
   state: WalkState,
   related: boolean,
   embedded: boolean,
 ): void => {
+  const attachment = toAttachment(node, related);
   if (isAttachmentLeaf(node)) {
-    state.attachments.push(toAttachment(node, related));
+    state.parts.push(toPart(node, attachment, state.attachments.length));
+    state.attachments.push(attachment);
     return;
+  }
+  if (isInlineText(node)) {
+    state.parts.push(toPart(node, attachment, BODY_POSITION));
   }
   if (embedded) {
     return;
@@ -111,8 +136,16 @@ const walk = (
   visitLeaf(node, state, related, embedded);
 };
 
-export const summaryStructure = (structure: MessageStructureObject): SummaryStructure => {
-  const state: WalkState = { plain: [], html: [], attachments: [] };
+const walked = (structure: MessageStructureObject): WalkState => {
+  const state: WalkState = { plain: [], html: [], attachments: [], parts: [] };
   walk(structure, state, false, false);
+  return state;
+};
+
+export const summaryStructure = (structure: MessageStructureObject): SummaryStructure => {
+  const state = walked(structure);
   return { preview: choosePreview(state.plain, state.html), attachments: state.attachments };
 };
+
+export const attachmentParts = (structure: MessageStructureObject): RemoteAttachmentPart[] =>
+  walked(structure).parts;

@@ -12,8 +12,11 @@ import {
   recordingRawSocketFactory,
   TEST_TRUST_PINS,
 } from '@relay/react-native-node/testing';
+import type { RawSocketFactory } from '@relay/react-native-node/sockets';
 import { openDatabase, type QueueStall, type SnippetBuilder } from '@relay/store-sqlite';
+import type { Channel } from '../../src/channel/channel';
 import { createInProcessChannelPair } from '../../src/channel/in-process-channel';
+import type { AttachmentFiles } from '../../src/files/attachment-files';
 import { type CoreHost, type CoreHostInput, startCoreHost } from '../../src/core/start-core-host';
 import type { FromCore } from '../../src/protocol/from-core';
 import type { ToCore } from '../../src/protocol/to-core';
@@ -32,6 +35,13 @@ export interface CoreHostHarnessOptions {
   readonly logLevel?: LogLevel;
   readonly trust?: DevTrust;
   readonly createCore?: (input: LocalCoreInput) => LocalCore;
+  readonly files?: AttachmentFiles;
+  readonly socketFactory?: RawSocketFactory;
+}
+
+export interface PostedResult {
+  readonly type: 'invoke.result' | 'mobile.result';
+  readonly bytes: number;
 }
 
 export interface CoreHostHarness {
@@ -41,21 +51,34 @@ export interface CoreHostHarness {
   readonly socketFactory: RecordingRawSocketFactory;
   readonly logs: string[];
   readonly stallReporters: ((stall: QueueStall) => void)[];
+  readonly results: PostedResult[];
   close(): Promise<void>;
 }
+
+const recordingResults = (
+  channel: Channel<FromCore>,
+  results: PostedResult[],
+): Channel<FromCore> => ({
+  post: (message) => {
+    if (message.type === 'invoke.result' || message.type === 'mobile.result') {
+      results.push({ type: message.type, bytes: JSON.stringify(message).length });
+    }
+    return channel.post(message);
+  },
+  onMessage: (listener) => channel.onMessage(listener),
+});
 
 export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): CoreHostHarness => {
   const pair = createInProcessChannelPair<FromCore, ToCore>({ clone: structuredClone });
   const platform = options.platform ?? createTestPlatform();
   const logs: string[] = [];
   const stallReporters: ((stall: QueueStall) => void)[] = [];
-  const toCore = { post: (_message: unknown): void => undefined };
-  const socketFactory = recordingRawSocketFactory(nodeRawSocketFactory);
+  const toCore = { post: (_message: unknown): boolean => false };
+  const results: PostedResult[] = [];
+  const socketFactory = recordingRawSocketFactory(options.socketFactory ?? nodeRawSocketFactory);
   const sockets = new SocketHost(
     socketFactory,
-    (message) => {
-      toCore.post(message);
-    },
+    (message) => toCore.post(message),
     options.trust ?? createDevTrust(TEST_TRUST_PINS),
   );
   const connection = connectCore({
@@ -64,16 +87,15 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     sockets,
     log: (level, line) => logs.push(`${level}: ${line}`),
   });
-  toCore.post = (message) => {
-    connection.postSocket(message);
-  };
+  toCore.post = (message) => connection.postSocket(message);
   const link = createSocketLink((message) => {
     pair.core.post({ type: 'socket', message });
+    return true;
   });
   installSocketLink(link);
   const open = options.openDatabase ?? openMemoryDatabase;
   const host = startCoreHost({
-    channel: pair.core,
+    channel: recordingResults(pair.core, results),
     openDatabase: (onQueueStall) => {
       stallReporters.push(onQueueStall);
       return open(onQueueStall);
@@ -83,6 +105,7 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     ...(options.timers === undefined ? {} : { timers: options.timers }),
     ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
     ...(options.createCore === undefined ? {} : { createCore: options.createCore }),
+    ...(options.files === undefined ? {} : { files: options.files }),
   });
   return {
     connection,
@@ -91,6 +114,7 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     socketFactory,
     logs,
     stallReporters,
+    results,
     close: async () => {
       await connection.shutdown();
       await host.close();

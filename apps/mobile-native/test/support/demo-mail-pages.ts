@@ -1,11 +1,11 @@
 import type { MailClient } from '@relay/client';
 import { installMailDom } from '@relay/client/mail-dom';
 import { buildNativeMailPage, prepareNativeMail } from '@relay/client/mail-html';
-import type { MailPageResult, MobileRequest } from '@relay/mobile-core';
+import type { MailPageRequest, MailPageResult } from '@relay/mobile-core';
 import { hasMessageBody } from '@relay/shared';
 import type { MailPages } from '../../src/features/thread/mail-pages';
 
-export const demoMailPages = (client: MailClient, requests: MobileRequest[] = []): MailPages => ({
+export const demoMailPages = (client: MailClient, requests: MailPageRequest[] = []): MailPages => ({
   page: async (request): Promise<MailPageResult> => {
     requests.push(request);
     const body = await client.getMessageBody(request.messageId);

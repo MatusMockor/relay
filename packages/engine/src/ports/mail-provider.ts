@@ -1,23 +1,30 @@
 import type {
   AppendResult,
+  AttachmentChunkSink,
+  AttachmentPartRead,
+  AttachmentPartRequest,
   Disposer,
   FlagMutation,
   LabelMutation,
+  LimitedFetch,
   MailboxChange,
   MoveResult,
   RawMessage,
   RawMessageReadOptions,
   RemoteBodyText,
+  RemoteAttachmentParts,
   RemoteBodyTextOptions,
   RemoteEmailId,
   RemoteFlagChange,
   RemoteMailbox,
   RemoteMailboxStatus,
   RemoteMessageSummary,
+  RemoteSelection,
   RemoteSyncCursor,
   RemoteTextSearch,
   RemoteTextSearchResult,
   RemoteThreadHeaders,
+  SourceFetchLimit,
 } from '../model/remote-mail';
 import type { MessageFlags } from '@relay/shared/domain';
 
@@ -53,6 +60,11 @@ export interface MailProvider {
     uidValidity: number,
     uids: readonly number[],
   ): AsyncIterable<RawMessage>;
+  fetchWithinLimit(
+    mailboxPath: string,
+    selection: RemoteSelection,
+    limit: SourceFetchLimit,
+  ): AsyncIterable<LimitedFetch>;
   fetchThreadHeaders(
     mailboxPath: string,
     uidValidity: number,
@@ -95,7 +107,22 @@ export interface MailProvider {
     uid: number,
     options: RemoteBodyTextOptions,
   ): Promise<RemoteBodyText | null>;
-  fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null>;
+  fetchCalendarParts(
+    mailboxPath: string,
+    uid: number,
+    expected?: { readonly uidValidity: number },
+  ): Promise<string[] | null>;
+  fetchAttachmentParts(
+    mailboxPath: string,
+    uid: number,
+    options: { readonly uidValidity: number },
+  ): Promise<RemoteAttachmentParts | null>;
+  readAttachmentPart(
+    mailboxPath: string,
+    uid: number,
+    request: AttachmentPartRequest,
+    sink: AttachmentChunkSink,
+  ): Promise<AttachmentPartRead | null>;
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void>;
   setKeywords(
     mailboxPath: string,

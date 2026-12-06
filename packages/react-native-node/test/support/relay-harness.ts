@@ -36,6 +36,7 @@ export const startRelay = (trust: DevTrust): Relay => {
     later(() => {
       host.receive(message);
     });
+    return true;
   }, log);
   const host = new SocketHost(
     factory,
@@ -43,6 +44,7 @@ export const startRelay = (trust: DevTrust): Relay => {
       later(() => {
         link.receive(message);
       });
+      return true;
     },
     trust,
     log,

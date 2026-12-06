@@ -14,12 +14,10 @@ export const connectAppSide = (
   channel: Channel<ToCore>,
   platform: MobilePlatform,
 ): CoreConnection => {
-  const toCore = { postSocket: (_message: unknown): void => undefined };
+  const toCore = { postSocket: (_message: unknown): boolean => false };
   const sockets = new SocketHost(
     platform.sockets,
-    (message) => {
-      toCore.postSocket(message);
-    },
+    (message) => toCore.postSocket(message),
     platform.trust,
     (level, line) => {
       platform.log(SocketLogLevelSchema.parse(level), `[sockets] ${line}`);
@@ -31,8 +29,6 @@ export const connectAppSide = (
     sockets,
     log: platform.log,
   });
-  toCore.postSocket = (message) => {
-    connection.postSocket(message);
-  };
+  toCore.postSocket = (message) => connection.postSocket(message);
   return connection;
 };

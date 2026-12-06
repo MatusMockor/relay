@@ -78,17 +78,17 @@ describe('mail.page cid images against GreenMail', () => {
     expect(fixture.attachmentReads).toHaveLength(1);
   });
 
-  it('refuses a message source sized for the cid total, below the attachment open limit', async () => {
+  it('inlines cid images read by section', async () => {
     const fixture = await suite.start();
     const message = await fixture.receive({
       subject: 'Logo a veľká príloha',
       text: 'Logo a veľká príloha',
-      html: '<p>Naše logo</p><img src="cid:logo@relay" alt="logo">',
+      html: '<p>Naše logo</p><img src="cid:big@relay" alt="logo">',
       attachments: [
-        logoPart,
+        bytesPart('big@relay', 900_000, 'image/png'),
         {
           filename: 'sken.pdf',
-          content: Buffer.alloc(3_500_000, 7),
+          content: Buffer.alloc(5_000_000, 7),
           contentType: 'application/pdf',
         },
       ],
@@ -96,8 +96,12 @@ describe('mail.page cid images against GreenMail', () => {
 
     const result = await fixture.page(pageRequest(message));
 
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 1 } });
-    expect(readyPage(result)).not.toContain('data:image/png');
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 0, incomplete: false },
+    });
+    const png = Buffer.alloc(900_000, 7).toString('base64');
+    expect(readyPage(result)).toContain(`data:image/png;base64,${png}`);
   });
 
   it('keeps the page and marks it incomplete when a cid part cannot be read while offline', async () => {
@@ -183,7 +187,7 @@ describe('mail.page cid images against GreenMail', () => {
     expect(fixture.attachmentReads).toHaveLength(10);
   });
 
-  it('stops reading after the message source is refused', async () => {
+  it('reads every referenced part when each one is over its own limit', async () => {
     const fixture = await suite.start();
     const ids = ['a@relay', 'b@relay', 'c@relay'];
     const message = await fixture.receive({
@@ -195,8 +199,11 @@ describe('mail.page cid images against GreenMail', () => {
 
     const result = await fixture.page(pageRequest(message));
 
-    expect(result).toMatchObject({ ok: true, data: { status: 'ready', skippedImages: 3 } });
-    expect(fixture.attachmentReads).toHaveLength(1);
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: 'ready', skippedImages: 3, incomplete: false },
+    });
+    expect(fixture.attachmentReads).toHaveLength(3);
   });
 
   it('builds the data url from the content type the core stored', async () => {

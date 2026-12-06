@@ -18,7 +18,7 @@ patchedDependencies:
     hash: f6cd4987cc7e73b56a009e39192c7ec0614e783165806bc6bb49e719b98552ba
     path: patches/metro@0.88.1.patch
   react-native-tcp-socket@6.4.3:
-    hash: 9b37e071b7587812b426b0fa90bb216f2445e239669945133f229404d81a49c8
+    hash: 1adbe5a5298d16fecc3b6c46c3d289c1834f6a15f2809493e51eccd04716ff59
     path: patches/react-native-tcp-socket@6.4.3.patch
   whatwg-url-without-unicode@8.0.0:
     hash: 6f56cba71136b14b5655fe4d9f7244c4e7a3b46e053a8cca14aa7f616a3169df
@@ -335,7 +335,7 @@ importers:
         version: 4.30.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-tcp-socket:
         specifier: 6.4.3
-        version: 6.4.3(patch_hash=9b37e071b7587812b426b0fa90bb216f2445e239669945133f229404d81a49c8)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))
+        version: 6.4.3(patch_hash=1adbe5a5298d16fecc3b6c46c3d289c1834f6a15f2809493e51eccd04716ff59)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -786,6 +786,9 @@ importers:
       eslint:
         specifier: 9.39.5
         version: 9.39.5
+      libqp:
+        specifier: 2.1.1
+        version: 2.1.1
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -933,6 +936,9 @@ importers:
       eslint:
         specifier: 9.39.5
         version: 9.39.5
+      imapflow:
+        specifier: 1.7.8
+        version: 1.7.8(patch_hash=1263bc282970bcb1aeb93284a2ee5defdfb511bc82b655daeb92937289b3ced3)
       nodemailer:
         specifier: 7.0.13
         version: 7.0.13
@@ -7194,6 +7200,9 @@ packages:
   process-warning@4.0.1:
     resolution: {integrity: sha512-3c2LzQ3rY9d0hc1emcsHhfT9Jwz0cChib/QN89oME2R451w5fy3f0afAhERFZAwrbDU43wk12d0ORBpDVME50Q==}
 
+  process-warning@5.1.0:
+    resolution: {integrity: sha512-jQSaVHsPgtyw60e1rQ/A+/ArPEj/S8pS/vFnyGa/gYFXrKk/6RuDkoqVDQ5NI5MmS01698ltlAk0NoDBNLujRw==}
+
   process-warning@5.1.1:
     resolution: {integrity: sha512-oCkNVj4OKnKEcocVBcDfiIugN1/cE6rgfT3nCtzeqZPA8+rIxMaQ0xXzIkGP8Gj2qUaP1UR7uhJ1VD8lUCpzCg==}
 
@@ -7933,8 +7942,8 @@ packages:
     peerDependencies:
       react: ^19.0.0
 
-  thread-stream@4.2.1:
-    resolution: {integrity: sha512-Stg6edJXC/6/xqGwSXwFokrUhChJ18amEjpKH89WrQQ0oVFDF+pUUcTpiwWhFUrE89Vf16FBOlwhaw+lescxMQ==}
+  thread-stream@4.2.0:
+    resolution: {integrity: sha512-e2zZ96wSChazBsbENf/Pcm/4swHt2cEKQ92rhUjkL9GCKiTDJIaTBenjE/m9DXi0QBmTMDkFDdOomUy20A1tDQ==}
     engines: {node: '>=20'}
 
   throat@5.0.0:
@@ -14508,7 +14517,7 @@ snapshots:
     dependencies:
       '@fastify/deepmerge': 3.2.4
       cookie: 2.0.2
-      process-warning: 5.1.1
+      process-warning: 5.1.0
       set-cookie-parser: 3.2.2
 
   lightningcss-android-arm64@1.33.0:
@@ -15726,12 +15735,12 @@ snapshots:
       on-exit-leak-free: 2.1.2
       pino-abstract-transport: 3.0.0
       pino-std-serializers: 7.1.0
-      process-warning: 5.1.1
+      process-warning: 5.1.0
       quick-format-unescaped: 4.0.4
       real-require: 0.2.0
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
-      thread-stream: 4.2.1
+      thread-stream: 4.2.0
 
   pino@10.4.0:
     dependencies:
@@ -15740,12 +15749,12 @@ snapshots:
       on-exit-leak-free: 2.1.2
       pino-abstract-transport: 3.0.0
       pino-std-serializers: 7.1.0
-      process-warning: 5.1.1
+      process-warning: 5.1.0
       quick-format-unescaped: 4.0.4
       real-require: 1.0.0
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
-      thread-stream: 4.2.1
+      thread-stream: 4.2.0
 
   pirates@4.0.7: {}
 
@@ -15832,6 +15841,8 @@ snapshots:
   proc-log@6.1.0: {}
 
   process-warning@4.0.1: {}
+
+  process-warning@5.1.0: {}
 
   process-warning@5.1.1: {}
 
@@ -15934,7 +15945,7 @@ snapshots:
       react-native: 0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)
       warn-once: 0.1.1
 
-  react-native-tcp-socket@6.4.3(patch_hash=9b37e071b7587812b426b0fa90bb216f2445e239669945133f229404d81a49c8)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)):
+  react-native-tcp-socket@6.4.3(patch_hash=1adbe5a5298d16fecc3b6c46c3d289c1834f6a15f2809493e51eccd04716ff59)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)):
     dependencies:
       buffer: 5.7.1
       eventemitter3: 4.0.7
@@ -16666,7 +16677,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  thread-stream@4.2.1:
+  thread-stream@4.2.0:
     dependencies:
       real-require: 1.0.0
 

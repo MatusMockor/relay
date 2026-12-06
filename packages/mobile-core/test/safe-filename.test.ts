@@ -1,4 +1,5 @@
-import { displayFilename, safeFilename } from '../safe-filename';
+import { describe, expect, it } from 'vitest';
+import { displayFilename, safeFilename } from '../src/files/safe-filename';
 
 const PDF = 'application/pdf';
 

@@ -9,8 +9,9 @@ import type {
 } from '@relay/shared/domain';
 import type { JiraClassification } from '../../model/jira';
 import type { ParsedMessage } from '../../model/parsed-message';
-import type { PlacedKind } from '../../model/placement-ingest';
+import type { EffectGates, PlacedKind } from '../../model/placement-ingest';
 import type { RemoteMessageMeta } from '../../model/remote-mail';
+import type { Repositories } from '../../ports/repositories';
 import type { SyncJournal } from './sync-journal';
 
 export interface IngestTarget {
@@ -23,6 +24,12 @@ export interface IngestTarget {
   readonly live: boolean;
   readonly holdCalendar: boolean;
   readonly history?: boolean;
+  readonly remote?: RemoteReads;
+}
+
+export interface RemoteReads {
+  readonly uidValidity: number;
+  calendarParts(uid: number): Promise<string[] | null>;
 }
 
 export interface FetchedMessage {
@@ -30,6 +37,8 @@ export interface FetchedMessage {
   readonly source: Uint8Array | null;
   readonly bodyState: MessageBodyState;
   readonly parse: () => Promise<ParsedMessage>;
+  readonly supply?: EffectGates;
+  readonly afterPlace?: (repositories: Repositories, message: Message) => Promise<void>;
 }
 
 export interface CreatedMessage {

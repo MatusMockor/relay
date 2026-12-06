@@ -1,6 +1,6 @@
 import type { AttachmentMeta } from '@relay/shared';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { displayFilename } from '../../platform/safe-filename';
+import { displayFilename } from '@relay/mobile-core';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Button } from '../../ui/Button';

@@ -1,20 +1,29 @@
 import net from 'node:net';
 import tls from 'node:tls';
-import {
-  type Dialect,
-  DIALECTS,
-  GREETINGS,
-  type Session,
-  type StartTlsProtocol,
-} from './starttls-dialects';
+import { type Dialect, DIALECTS, GREETINGS, type Session } from './starttls-dialects';
+import { type ForwardTarget, forwardUpgraded } from './starttls-forward';
+import { writeSplitReply } from './starttls-split-reply';
 import { STARTTLS_CERT_PEM, STARTTLS_KEY_PEM } from './test-certificates';
 
 export type { StartTlsProtocol } from './starttls-dialects';
+export type { ForwardTarget } from './starttls-forward';
 
-export interface StartTlsServerOptions {
-  readonly protocol: StartTlsProtocol;
+interface CommonServerOptions {
   readonly port?: number;
   readonly acceptsCredentials?: boolean;
+  readonly splitReplies?: boolean;
+}
+
+export type StartTlsServerOptions = CommonServerOptions &
+  (
+    | { readonly protocol: 'imap'; readonly forwardTo?: ForwardTarget }
+    | { readonly protocol: 'smtp'; readonly forwardTo?: never }
+  );
+
+interface SessionBehavior {
+  readonly acceptsCredentials: boolean;
+  readonly splitReplies: boolean;
+  readonly forwardTo: ForwardTarget | undefined;
 }
 
 export interface ReceivedCommand {
@@ -32,32 +41,45 @@ const serve = (
   plain: net.Socket,
   dialect: Dialect,
   commands: ReceivedCommand[],
-  acceptsCredentials: boolean,
+  behavior: SessionBehavior,
 ): void => {
   let socket: net.Socket = plain;
   let secure = false;
   let buffered = '';
   let continuation: { lines: readonly string[]; remaining: number } | undefined;
+  const textOf = (lines: readonly string[]): string => lines.map((line) => `${line}\r\n`).join('');
   const write = (lines: readonly string[]): void => {
-    socket.write(lines.map((line) => `${line}\r\n`).join(''));
+    socket.write(textOf(lines));
+  };
+  const upgrade = (): void => {
+    socket.off('data', onData);
+    socket = new tls.TLSSocket(plain, {
+      isServer: true,
+      key: STARTTLS_KEY_PEM,
+      cert: STARTTLS_CERT_PEM,
+    });
+    socket.on('error', () => undefined);
+    secure = true;
+    if (behavior.forwardTo !== undefined) {
+      forwardUpgraded(socket, plain, behavior.forwardTo);
+      return;
+    }
+    socket.on('data', onData);
   };
   const session = (): Session => ({
     secure,
-    acceptsCredentials,
+    acceptsCredentials: behavior.acceptsCredentials,
     reply: write,
-    upgrade: () => {
-      socket.off('data', onData);
-      socket = new tls.TLSSocket(plain, {
-        isServer: true,
-        key: STARTTLS_KEY_PEM,
-        cert: STARTTLS_CERT_PEM,
-      });
-      socket.on('error', () => undefined);
-      secure = true;
-      socket.on('data', onData);
+    upgradeAfter: (lines) => {
+      if (behavior.splitReplies) {
+        writeSplitReply(socket, textOf(lines), upgrade);
+        return;
+      }
+      write(lines);
+      upgrade();
     },
     quit: (lines) => {
-      socket.end(lines.map((line) => `${line}\r\n`).join(''));
+      socket.end(textOf(lines));
     },
     expectContinuation: (lines, remaining) => {
       continuation = { lines, remaining };
@@ -87,6 +109,8 @@ export const startStartTlsServer = async ({
   protocol,
   port = 0,
   acceptsCredentials = true,
+  splitReplies = false,
+  forwardTo,
 }: StartTlsServerOptions): Promise<StartTlsServer> => {
   const commands: ReceivedCommand[] = [];
   const sockets = new Set<net.Socket>();
@@ -94,7 +118,7 @@ export const startStartTlsServer = async ({
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.write(`${GREETINGS[protocol]}\r\n`);
-    serve(socket, DIALECTS[protocol], commands, acceptsCredentials);
+    serve(socket, DIALECTS[protocol], commands, { acceptsCredentials, splitReplies, forwardTo });
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);

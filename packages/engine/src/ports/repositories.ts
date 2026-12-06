@@ -24,6 +24,7 @@ import type { ReminderRepository } from './reminder-repository';
 import type { ScheduledSendRepository } from './scheduled-send-repository';
 import type { SettingsRepository } from './settings-repository';
 import type { SplitRepository } from './split-repository';
+import type { SyncRetryRepository } from './sync-retry-repository';
 import type { SyncStateRepository } from './sync-state-repository';
 import type { TaskRepository } from './task-repository';
 import type { TaskSystemConnectionRepository } from './task-system-connection-repository';
@@ -50,6 +51,7 @@ export interface Repositories {
   readonly aiResults: AiResultRepository;
   readonly aiJobs: AiJobRepository;
   readonly syncStates: SyncStateRepository;
+  readonly syncRetries: SyncRetryRepository;
   readonly pendingWork: PendingWorkRepository;
   readonly calendarEvents: CalendarEventRepository;
   readonly calendarSubscriptions: CalendarSubscriptionRepository;

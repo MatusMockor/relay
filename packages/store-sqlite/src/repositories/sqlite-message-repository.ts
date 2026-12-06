@@ -35,6 +35,7 @@ import { resolveMessageId } from './message-alias-resolver';
 import { hydrateMessages } from './message-hydrator';
 import { findRowsAtLocation, listPlacedUids } from './message-location-queries';
 import { matchPlacementIn, placeMessage } from './message-placing';
+import { claimInviteGate } from './message-effect-gates';
 import { movePlacementRow, replacePlacement } from './message-placement-writer';
 import { replaceLabels, writeMessageRow } from './message-row-writer';
 import { deleteAtUids, forgetMailboxPlacements, removePlacementOf } from './placement-removal';
@@ -216,6 +217,10 @@ export class SqliteMessageRepository implements MessageRepository {
 
   place(request: PlaceRequest): Promise<PlaceOutcome> {
     return this.executor.execute((db) => placeMessage(db, request));
+  }
+
+  claimInviteGate(messageId: MessageId, at: string): Promise<boolean> {
+    return this.executor.execute((db) => claimInviteGate(db, resolveMessageId(db, messageId), at));
   }
 
   movePlacement(messageId: MessageId, move: PlacementMove): Promise<void> {

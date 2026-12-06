@@ -1,6 +1,6 @@
 import type { MailClient } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
-import type { MailPageResult, MobileRequest } from '@relay/mobile-core';
+import type { MailPageRequest, MailPageResult } from '@relay/mobile-core';
 import { AccountIdSchema, AttachmentIdSchema } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { demoMailPages } from '../../../../test/support/demo-mail-pages';
@@ -21,7 +21,7 @@ import { NATIVE_MAIL_PALETTE } from '../../../theme/mail-palette';
 import { palette } from '../../../theme/palette';
 
 const openThread = async (client: MailClient, subject: string) => {
-  const requests: MobileRequest[] = [];
+  const requests: MailPageRequest[] = [];
   const urls = new RecordingUrlOpener();
   await renderApp(client, {
     ...testServices(client),
@@ -154,7 +154,7 @@ describe('ThreadScreen', () => {
     const message = await lastMessageOf(demo, NEWSLETTER_SUBJECT);
     const accountId = message?.accountId ?? AccountIdSchema.parse('acc_missing');
     const queued = queuedMailPages(results);
-    const requests: MobileRequest[] = [];
+    const requests: MailPageRequest[] = [];
     await renderApp(feed.client, {
       ...testServices(feed.client),
       pages: {

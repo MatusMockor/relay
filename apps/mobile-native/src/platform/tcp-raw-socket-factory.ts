@@ -1,5 +1,6 @@
 import type {
   OnPeerCertificateVerified,
+  OnWritten,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,
@@ -11,18 +12,20 @@ import { z } from 'zod';
 import { type IosExactLeafPin, iosExactLeafPinOf, iosTlsVerifiedPeer } from './ios-tls-peer-name';
 import { NativeReadGate } from './native-read-gate';
 import { readTcpNativeReadControl, type TcpNativeReadControl } from './tcp-native-read-control';
-import { MalformedSocketDataError, PlaintextReadOutstandingError } from './tcp-socket-errors';
+import {
+  MalformedSocketDataError,
+  NativeSocketRefusedError,
+  PlaintextReadOutstandingError,
+} from './tcp-socket-errors';
 
 interface TcpEventSocket {
   setEncoding(encoding: 'base64'): unknown;
   on(event: string, listener: (value?: unknown, extra?: unknown) => void): unknown;
   emit(event: 'error', error: Error): unknown;
-  write(data: Uint8Array): unknown;
+  write(data: string, encoding: 'base64', callback: OnWritten): unknown;
   end(): unknown;
   destroy(): unknown;
 }
-
-type TcpTlsConnectOptions = { readonly host: string; readonly port: number } & IosExactLeafPin;
 
 const SocketIdSchema = z.object({ _id: z.number().int() });
 
@@ -36,12 +39,14 @@ class TcpRawSocket implements RawSocket {
     private readonly id: number,
     private readonly connectHost: string,
   ) {
-    this.reads = new NativeReadGate(native, id);
+    this.reads = new NativeReadGate(native, id, (cause) => {
+      this.fail(new NativeSocketRefusedError('readOnce', cause));
+    });
     socket.setEncoding('base64');
     socket.on('data', (chunk, nextReadQueued) => {
       this.reads.readCompleted(nextReadQueued);
       if (typeof chunk !== 'string') {
-        this.failWithMalformedData();
+        this.fail(new MalformedSocketDataError());
       }
     });
     socket.on('connect', () => {
@@ -49,8 +54,8 @@ class TcpRawSocket implements RawSocket {
     });
   }
 
-  write(data: Uint8Array): void {
-    this.socket.write(data);
+  write(base64: string, onWritten: OnWritten): void {
+    this.socket.write(base64, 'base64', onWritten);
   }
 
   holdReads(): void {
@@ -71,7 +76,12 @@ class TcpRawSocket implements RawSocket {
       throw new PlaintextReadOutstandingError();
     }
     this.onPeerCertificateVerified = onPeerCertificateVerified;
-    this.native.startTLS(this.id, iosExactLeafPinOf(options.pinnedCertificatePem));
+    this.native
+      .startTLS(this.id, iosExactLeafPinOf(options.pinnedCertificatePem))
+      .catch((cause: unknown) => {
+        this.onPeerCertificateVerified = undefined;
+        this.fail(new NativeSocketRefusedError('startTLS', cause));
+      });
   }
 
   end(): void {
@@ -95,9 +105,9 @@ class TcpRawSocket implements RawSocket {
     });
   }
 
-  private failWithMalformedData(): void {
+  private fail(error: Error): void {
     this.socket.destroy();
-    this.socket.emit('error', new MalformedSocketDataError());
+    this.socket.emit('error', error);
   }
 
   private nativeHandshakeVerified(): void {
@@ -111,14 +121,11 @@ const tlsConnectOptions = (
   host: string,
   port: number,
   tls: RawTlsOptions,
-): TcpTlsConnectOptions => {
-  const peer = iosTlsVerifiedPeer(host, tls.servername);
-  return {
-    host: peer.connectHostIsThePeerName,
-    port,
-    ...iosExactLeafPinOf(tls.pinnedCertificatePem),
-  };
-};
+): { readonly host: string; readonly port: number } & IosExactLeafPin => ({
+  host: iosTlsVerifiedPeer(host, tls.servername).connectHostIsThePeerName,
+  port,
+  ...iosExactLeafPinOf(tls.pinnedCertificatePem),
+});
 
 const openSocket = (
   { host, port, tls }: RawConnectOptions,

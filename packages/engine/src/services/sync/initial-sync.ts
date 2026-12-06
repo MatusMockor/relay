@@ -2,6 +2,7 @@ import type { MailboxId } from '@relay/shared/domain';
 import type { InitialSyncWindow } from '../../model/sync-state';
 import type { Logger } from '../../ports/logger';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
+import { BacklogFailures } from './backlog-failures';
 import { deferredPhase, primaryPhase, SINGLE_PHASE } from './backlog-phase';
 import type { CalendarPartsSink } from './calendar-parts-sink';
 import { completedSyncState } from './completed-sync-state';
@@ -72,6 +73,7 @@ export class InitialSync {
       failed: new Set(),
       missedAncestors: new Map(),
       settled: new Set(),
+      failures: new BacklogFailures((pass) => steps.failures(context, pass)),
     };
     await steps.stage(context, 'headers', 0, headerCount);
     const inbox = await this.open(context, inboxPasses, progress, true);
@@ -88,12 +90,19 @@ export class InitialSync {
       await this.deps.backlog.rest(run, [...primary, ...deferred], done, phase);
     }
     await steps.flush(context);
+    const settlement = await run.failures.settle(run.failed, this.deps.logger).then(
+      () => null,
+      (error: unknown) => ({ error }),
+    );
     const completed = progress
       .all()
       .filter(({ window }) => !run.failed.has(window.pass.mailbox.id));
     for (const { window, processed } of completed) {
       await steps.save(context, window.pass, mark(window, null));
       await steps.progress(context, window.pass, processed, Math.max(window.total, processed));
+    }
+    if (settlement !== null) {
+      throw settlement.error;
     }
     if (completed.length < passes.length) {
       return;

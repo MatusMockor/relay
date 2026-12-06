@@ -46,6 +46,7 @@ export const createWorkerAppChannel = (runtime: WorkletRuntime): WorkerAppChanne
     channel: {
       post: (message) => {
         scheduleOnRuntime(runtime, deliverToCore, message);
+        return true;
       },
       onMessage: (listener) => subscribe(listeners, listener),
     },
@@ -63,6 +64,7 @@ export const createWorkerCoreChannel = (toApp: (message: unknown) => void): Chan
   return {
     post: (message) => {
       scheduleOnRN(toApp, message);
+      return true;
     },
     onMessage: (listener) => subscribe(listeners, listener),
   };

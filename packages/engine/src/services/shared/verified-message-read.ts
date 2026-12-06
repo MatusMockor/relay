@@ -1,4 +1,5 @@
 import type { Message } from '@relay/shared/domain';
+import { ProviderReadInterruptedError } from '../../errors';
 import type { RawMessage, RawMessageReadOptions } from '../../model/remote-mail';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
@@ -30,6 +31,9 @@ export const readReachable = async <Result>(
   try {
     return await read();
   } catch (error) {
+    if (error instanceof ProviderReadInterruptedError) {
+      throw error;
+    }
     if (await reachable(provider)) {
       return null;
     }

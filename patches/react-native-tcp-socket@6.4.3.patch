@@ -1,5 +1,5 @@
 diff --git a/ios/TcpSocketClient.h b/ios/TcpSocketClient.h
-index ab17fc96b9876788b21bd844af845925d0815564..7632252945ca0e9dc96a5d006e7a8bf21f3d8685 100644
+index ab17fc96b9876788b21bd844af845925d0815564..ae37c31fb5d0f7b00ac6460d1495b860f15b7e8a 100644
 --- a/ios/TcpSocketClient.h
 +++ b/ios/TcpSocketClient.h
 @@ -39,7 +39,9 @@ typedef enum RCTTCPError RCTTCPError;
@@ -13,11 +13,72 @@ index ab17fc96b9876788b21bd844af845925d0815564..7632252945ca0e9dc96a5d006e7a8bf2
  - (void)onEnd:(NSNumber *)clientID;
  - (void)onClose:(TcpSocketClient *)client withError:(NSError *)err;
  - (void)onError:(TcpSocketClient *)client withError:(NSError *)err;
+@@ -108,7 +110,7 @@ typedef enum RCTTCPError RCTTCPError;
+  */
+ - (void)writeData:(NSData *)data msgId:(NSNumber *)msgId;
+ 
+-- (void)startTLS:(NSDictionary *)tlsOptions;
++- (BOOL)startTLS:(NSDictionary *)tlsOptions error:(NSError **)error;
+ 
+ /**
+  * end client
+@@ -128,6 +130,8 @@ typedef enum RCTTCPError RCTTCPError;
+ 
+ - (void)resume;
+ 
++- (void)readOnce;
++
+ + (BOOL)hasIdentity:(NSDictionary *)aliases;
+ 
+ /**
 diff --git a/ios/TcpSocketClient.m b/ios/TcpSocketClient.m
-index 7490ec4b118100ced160216893e6fe80feb20700..8fc9350ba692264438594d26103abd9d9ad71317 100644
+index 7490ec4b118100ced160216893e6fe80feb20700..c81e30d421964fc79090039711e1bc29b3b850c9 100644
 --- a/ios/TcpSocketClient.m
 +++ b/ios/TcpSocketClient.m
-@@ -199,10 +199,12 @@ - (void)startTLS:(NSDictionary *)tlsOptions {
+@@ -55,6 +55,7 @@ @interface TcpSocketClient () {
+     BOOL _tls;
+     BOOL _checkValidity;
+     BOOL _paused;
++    BOOL _readPending;
+     BOOL _connecting;
+     ResolvableOption *_resolvableCaCert;
+     NSString *_host;
+@@ -75,6 +76,7 @@ - (id)initWithClientId:(NSNumber *)clientID
+              andConfig:(id<SocketClientDelegate>)aDelegate
+              andSocket:(GCDAsyncSocket *)tcpSocket
+              andServer:(NSNumber *)serverID;
++- (void)enqueueRead;
+ 
+ @end
+ 
+@@ -110,6 +112,7 @@ - (id)initWithClientId:(NSNumber *)clientID
+         _id = clientID;
+         _clientDelegate = aDelegate;
+         _paused = false;
++        _readPending = false;
+         _connecting = false;
+         _pendingSends = [NSMutableDictionary dictionary];
+         _lock = [[NSLock alloc] init];
+@@ -184,9 +187,16 @@ - (ResolvableOption *)getResolvableOption:(NSDictionary *)tlsOptions
+                              needsResolution:needsResolution];
+ }
+ 
+-- (void)startTLS:(NSDictionary *)tlsOptions {
++- (BOOL)startTLS:(NSDictionary *)tlsOptions error:(NSError **)error {
+     if (_tls)
+-        return;
++        return true;
++    if (_readPending) {
++        if (error) {
++            *error = [self badInvocationError:
++                               @"STARTTLS refused: a plaintext read is pending"];
++        }
++        return false;
++    }
+     NSMutableDictionary *settings = [NSMutableDictionary dictionary];
+     _resolvableCaCert = [self getResolvableOption:tlsOptions forKey:@"ca"];
+     BOOL checkValidity = (tlsOptions[@"rejectUnauthorized"]
+@@ -199,10 +209,12 @@ - (void)startTLS:(NSDictionary *)tlsOptions {
                       forKey:GCDAsyncSocketManuallyEvaluateTrust];
      } else if (_resolvableCaCert != nil) {
          // Self-signed certificate
@@ -30,19 +91,65 @@ index 7490ec4b118100ced160216893e6fe80feb20700..8fc9350ba692264438594d26103abd9d
          [settings setObject:_host forKey:(NSString *)kCFStreamSSLPeerName];
      }
      /////////////////////////////////////////////////////////////////////////////////////////////////////////////:
-@@ -460,8 +462,9 @@ - (void)socket:(GCDAsyncSocket *)sock
+@@ -252,6 +264,7 @@ - (void)startTLS:(NSDictionary *)tlsOptions {
+     //RCTLogWarn(@"startTLS: Final settings: %@", settings);
+     _tls = true;
+     [_tcpSocket startTLS:settings];
++    return true;
+ }
+ 
+ - (NSDictionary<NSString *, id> *)getAddress {
+@@ -446,24 +459,37 @@ - (void)pause {
+ 
+ - (void)resume {
+     if (_paused) {
+-        [_tcpSocket readDataWithTimeout:-1 tag:_id.longValue];
++        [self enqueueRead];
+     }
+     _paused = false;
+ }
+ 
++- (void)readOnce {
++    [self enqueueRead];
++}
++
++- (void)enqueueRead {
++    if (_readPending) {
++        return;
++    }
++    _readPending = true;
++    [_tcpSocket readDataWithTimeout:-1 tag:_id.longValue];
++}
++
+ - (void)socket:(GCDAsyncSocket *)sock
+     didReadData:(NSData *)data
+         withTag:(long)tag {
++    _readPending = false;
+     if (!_clientDelegate) {
+         RCTLogWarn(@"didReadData with nil clientDelegate for %@",
+                    [sock userData]);
          return;
      }
  
 -    [_clientDelegate onData:@(tag) data:data];
--    if (!_paused) {
-+    BOOL nextReadQueued = !_paused;
-+    [_clientDelegate onData:@(tag) data:data nextReadQueued:nextReadQueued];
-+    if (nextReadQueued) {
-         [sock readDataWithTimeout:-1 tag:tag];
+     if (!_paused) {
+-        [sock readDataWithTimeout:-1 tag:tag];
++        [self enqueueRead];
      }
++    [_clientDelegate onData:@(tag) data:data nextReadQueued:_readPending];
  }
-@@ -495,6 +498,8 @@ - (void)socketDidSecure:(GCDAsyncSocket *)sock {
+ 
+ - (void)socket:(GCDAsyncSocket *)sock
+@@ -480,7 +506,7 @@ - (void)socket:(GCDAsyncSocket *)sock
+     } else {
+         [_clientDelegate onConnection:inComing toClient:_id];
+     }
+-    [newSocket readDataWithTimeout:-1 tag:inComing.id.longValue];
++    [inComing enqueueRead];
+ }
+ 
+ - (void)socketDidSecure:(GCDAsyncSocket *)sock {
+@@ -495,6 +521,8 @@ - (void)socketDidSecure:(GCDAsyncSocket *)sock {
      } else if (_connecting) {
          [_clientDelegate onConnect:self];
          _connecting = false;
@@ -51,7 +158,7 @@ index 7490ec4b118100ced160216893e6fe80feb20700..8fc9350ba692264438594d26103abd9d
      }
      _tls = true;
  }
-@@ -515,15 +520,17 @@ - (void)socket:(GCDAsyncSocket *)sock
+@@ -515,15 +543,17 @@ - (void)socket:(GCDAsyncSocket *)sock
          return;
      }
  
@@ -76,7 +183,7 @@ index 7490ec4b118100ced160216893e6fe80feb20700..8fc9350ba692264438594d26103abd9d
      NSString *pemCaCert = [_resolvableCaCert resolve];
      if (!pemCaCert) {
          RCTLogWarn(@"Failed to resolve CA certificate");
-@@ -531,37 +538,33 @@ - (void)socket:(GCDAsyncSocket *)sock
+@@ -531,37 +561,33 @@ - (void)socket:(GCDAsyncSocket *)sock
          return;
      }
  
@@ -125,11 +232,94 @@ index 7490ec4b118100ced160216893e6fe80feb20700..8fc9350ba692264438594d26103abd9d
  }
  
  - (void)socket:(GCDAsyncSocket *)sock
+@@ -576,14 +602,20 @@ - (void)socket:(GCDAsyncSocket *)sock
+     // Show up if SSL handshake is done
+     if (!_tls) {
+         if (_tlsOptionsPending) {
+-            [self startTLS:_tlsOptionsPending];
++            NSError *error = nil;
++            BOOL started = [self startTLS:_tlsOptionsPending error:&error];
+             _tlsOptionsPending = nil;
++            if (!started) {
++                [_clientDelegate onError:self withError:error];
++                [sock disconnect];
++                return;
++            }
+         } else {
+             [_clientDelegate onConnect:self];
+             _connecting = false;
+         }
+     }
+-    [sock readDataWithTimeout:-1 tag:_id.longValue];
++    [self enqueueRead];
+ }
+ 
+ - (void)socketDidCloseReadStream:(GCDAsyncSocket *)sock {
 diff --git a/ios/TcpSockets.m b/ios/TcpSockets.m
-index a5553c66c659a8f582e1e7b1aded0fad87e399c5..6854835cdb9d63719732ca1e71a38057fff06f5d 100644
+index a5553c66c659a8f582e1e7b1aded0fad87e399c5..8ba1020b01f7ac642a9a20b3a9e177f744ad72fd 100644
 --- a/ios/TcpSockets.m
 +++ b/ios/TcpSockets.m
-@@ -306,12 +306,15 @@ - (void)onSocketConnection:(TcpSocketClient *)client
+@@ -19,6 +19,10 @@ @implementation TcpSockets {
+ 
+ RCT_EXPORT_MODULE()
+ 
++- (dispatch_queue_t)methodQueue {
++    return dispatch_get_main_queue();
++}
++
+ - (NSArray<NSString *> *)supportedEvents {
+     return @[
+         @"connect", @"listening", @"connection", @"secureConnection", @"data",
+@@ -126,16 +130,24 @@ - (TcpSocketClient *)createSocket:(nonnull NSNumber *)cId {
+ 
+ RCT_EXPORT_METHOD(startTLS
+                   : (nonnull NSNumber *)cId tlsOptions
+-                  : (nonnull NSDictionary *)tlsOptions) {
++                  : (nonnull NSDictionary *)tlsOptions resolver
++                  : (RCTPromiseResolveBlock)resolve rejecter
++                  : (RCTPromiseRejectBlock)reject) {
+     TcpSocketClient *client = _clients[cId];
+     if (!client) {
+         if (!_pendingTLS) {
+             _pendingTLS = [NSMutableDictionary new];
+         }
+         _pendingTLS[cId] = tlsOptions;
+-    } else {
+-        [client startTLS:tlsOptions];
++        resolve(nil);
++        return;
+     }
++    NSError *error = nil;
++    if (![client startTLS:tlsOptions error:&error]) {
++        reject(@"EPROTO", error.localizedDescription, error);
++        return;
++    }
++    resolve(nil);
+ }
+ 
+ RCT_EXPORT_METHOD(setNoDelay
+@@ -175,6 +187,20 @@ - (TcpSocketClient *)createSocket:(nonnull NSNumber *)cId {
+     [client resume];
+ }
+ 
++RCT_EXPORT_METHOD(readOnce
++                  : (nonnull NSNumber *)cId resolver
++                  : (RCTPromiseResolveBlock)resolve rejecter
++                  : (RCTPromiseRejectBlock)reject) {
++    TcpSocketClient *client = _clients[cId];
++    if (!client) {
++        reject(@"NOT_FOUND", @"Client not found", nil);
++        return;
++    }
++
++    [client readOnce];
++    resolve(nil);
++}
++
+ RCT_EXPORT_METHOD(hasIdentity:(nonnull NSDictionary *)aliases
+                   resolver:(RCTPromiseResolveBlock)resolve
+                   rejecter:(RCTPromiseRejectBlock)reject) {
+@@ -306,12 +332,15 @@ - (void)onSocketConnection:(TcpSocketClient *)client
                         }];
  }
  
@@ -148,10 +338,10 @@ index a5553c66c659a8f582e1e7b1aded0fad87e399c5..6854835cdb9d63719732ca1e71a38057
  }
  
 diff --git a/src/Socket.js b/src/Socket.js
-index 9913e5aad9047866b6083ca1217a53df29b5312e..53d0630cf09df7b331c9fa0e4c0a6e2c47ddcaf4 100644
+index 9913e5aad9047866b6083ca1217a53df29b5312e..f726fc42f5cfe92c16bae52fd2a19c27b3b9572e 100644
 --- a/src/Socket.js
 +++ b/src/Socket.js
-@@ -3,6 +3,14 @@
+@@ -3,6 +3,21 @@
  import { NativeModules } from 'react-native';
  import EventEmitter from 'eventemitter3';
  import { Buffer } from 'buffer';
@@ -163,10 +353,69 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..53d0630cf09df7b331c9fa0e4c0a6e2c
 +    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
 +    return (base64.length / 4) * 3 - padding;
 +}
++
++/**
++ * @param {string} base64
++ */
++function isCanonicalBase64(base64) {
++    return base64.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(base64);
++}
  import { nativeEventEmitter, getNextId } from './Globals';
  
  /**
-@@ -444,10 +452,17 @@ export default class Socket extends EventEmitter {
+@@ -337,15 +352,19 @@ export default class Socket extends EventEmitter {
+     write(buffer, encoding, cb) {
+         if (this._pending || this._destroyed) throw new Error('Socket is closed.');
+ 
+-        const generatedBuffer = this._generateSendBuffer(buffer, encoding);
+-        this._writeBufferSize += generatedBuffer.byteLength;
++        const base64 =
++            encoding === 'base64' && typeof buffer === 'string' && isCanonicalBase64(buffer)
++                ? buffer
++                : this._generateSendBuffer(buffer, encoding).toString('base64');
++        const byteLength = base64ByteLength(base64);
++        this._writeBufferSize += byteLength;
+         const currentMsgId = this._msgId;
+         this._msgId = (this._msgId + 1) % Number.MAX_SAFE_INTEGER;
+         const msgEvtHandler = (/** @type {{id: number, msgId: number, err?: string}} */ evt) => {
+             const { msgId, err } = evt;
+             if (msgId === currentMsgId) {
+                 this._msgEvtEmitter.removeListener('written', msgEvtHandler);
+-                this._writeBufferSize -= generatedBuffer.byteLength;
++                this._writeBufferSize -= byteLength;
+                 this._lastRcvMsgId = msgId;
+                 this._resetTimeout();
+                 if (this.writableNeedDrain && this._lastSentMsgId === msgId) {
+@@ -363,11 +382,26 @@ export default class Socket extends EventEmitter {
+         const ok = this._writeBufferSize < this.writableHighWaterMark;
+         if (!ok) this.writableNeedDrain = true;
+         this._lastSentMsgId = currentMsgId;
+-        this._bytesWritten += generatedBuffer.byteLength;
+-        NativeModules.TcpSockets.write(this._id, generatedBuffer.toString('base64'), currentMsgId);
++        this._bytesWritten += byteLength;
++        NativeModules.TcpSockets.write(this._id, base64, currentMsgId);
+         return ok;
+     }
+ 
++    /**
++     * @returns {Promise<void>}
++     */
++    readOnce() {
++        return NativeModules.TcpSockets.readOnce(this._id);
++    }
++
++    /**
++     * @param {object} tlsOptions
++     * @returns {Promise<void>}
++     */
++    startTLS(tlsOptions) {
++        return NativeModules.TcpSockets.startTLS(this._id, tlsOptions);
++    }
++
+     /**
+      * Pauses the reading of data. That is, `'data'` events will not be emitted. Useful to throttle back an upload.
+      */
+@@ -444,10 +478,17 @@ export default class Socket extends EventEmitter {
          if (evt.id !== this._id) return;
          this._resetTimeout();
          if (!this._paused) {
@@ -186,7 +435,7 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..53d0630cf09df7b331c9fa0e4c0a6e2c
              // If the socket is paused, save the data events for later
              this._pausedDataEvents.push(evt);
 diff --git a/src/TLSSocket.js b/src/TLSSocket.js
-index f308991134d8d89d12908a68534a912d527806c6..bddf7f7a5e6b4b006250129777fa82ce13bdc95f 100644
+index f308991134d8d89d12908a68534a912d527806c6..2499879d747347bd9e2be305f518abfbbcd8bf12 100644
 --- a/src/TLSSocket.js
 +++ b/src/TLSSocket.js
 @@ -44,6 +44,7 @@ export default class TLSSocket extends Socket {
@@ -197,3 +446,14 @@ index f308991134d8d89d12908a68534a912d527806c6..bddf7f7a5e6b4b006250129777fa82ce
          this.on('error', (error) => this._socket.emit('error', error));
          this._setConnected({
              // @ts-ignore
+@@ -63,7 +64,9 @@ export default class TLSSocket extends Socket {
+      * @private
+      */
+     _startTLS() {
+-        Sockets.startTLS(this._id, this._options);
++        Promise.resolve(Sockets.startTLS(this._id, this._options)).catch((error) =>
++            this.emit('error', error)
++        );
+     }
+ 
+     /**

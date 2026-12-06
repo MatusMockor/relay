@@ -6,7 +6,7 @@ import type { FetchedMessage, IngestOutcome, IngestTarget } from './ingest-targe
 import type { MessageIngestorDeps } from './ingestor-deps';
 import { buildMessage } from './message-builder';
 import { refreshPlaced } from './placed-refresh';
-import { effectClaims } from './placement-effects';
+import { effectClaims, FULL_EFFECTS } from './placement-effects';
 
 export class CreatedIngest {
   constructor(private readonly deps: MessageIngestorDeps) {}
@@ -32,7 +32,7 @@ export class CreatedIngest {
       jira,
       splits: target.splits,
     });
-    const claims = effectClaims(target, true);
+    const claims = effectClaims(target, fetched.supply ?? FULL_EFFECTS);
     const at = deps.clock.now().toISOString();
     return deps.unitOfWork.run(async (repositories) => {
       const labelIds = await deps.labelsResolver.resolve(
@@ -58,6 +58,9 @@ export class CreatedIngest {
         claims,
         at,
       });
+      if (outcome.kind !== 'unmatched') {
+        await fetched.afterPlace?.(repositories, outcome.message);
+      }
       if (isPlacedOutcome(outcome)) {
         return refreshPlaced(deps, repositories, target, fetched.remote, { outcome, parsed, jira });
       }

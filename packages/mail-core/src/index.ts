@@ -43,8 +43,27 @@ export {
   DEFAULT_IMAP_TIMEOUTS,
   ImapClientFactory,
   type ImapClientSettings,
+  type ImapResponseLimits,
   type ImapTimeouts,
 } from './imap/imap-client-factory';
+export {
+  budgetedFetch,
+  FetchBudgetExceededError,
+  fetchedBytes,
+  RESPONSE_FLOOR_BYTES,
+  SOURCE_SLACK_BYTES,
+  SUMMARY_BYTES_PER_MESSAGE,
+} from './imap/budgeted-fetch';
+export {
+  ReceiveCapExceededError,
+  type ReceiveCapHandle,
+  ReceiveCapUnavailableError,
+  withReceiveCap,
+} from './imap/receive-cap';
+export { type ReceiveCap, receiveCapOf } from './imap/receive-cap-strategy';
+export { ProtocolBudgetExceededError } from './imap/protocol-budget-error';
+export { sourceBatches, type UidSize } from './imap/source-batches';
+export { limitedSource, type SourceOutcome } from './imap/limited-source';
 export { ImapMailProvider, type ImapMailProviderOptions } from './imap/imap-mail-provider';
 export { PartialMoveError, UidValidityChangedError } from '@relay/engine';
 export { DEFAULT_IDLE_OPTIONS, type IdleWatcherOptions } from './imap/idle-watcher';
@@ -65,8 +84,8 @@ export {
 export { composeMime, type ComposedMime } from './smtp/compose-mime';
 
 export {
+  describeAttachments,
   extractAttachment,
-  extractAttachments,
   type ExtractedAttachment,
 } from './parser/extract-attachment';
 export { MailparserAttachmentExtractor } from './parser/mailparser-attachment-extractor';

@@ -29,6 +29,7 @@ import type { DbExecutor } from '../../database/database';
 import { messageLabels, messages } from '../../schema';
 import { decodeCursor, pageOf } from '../../support/cursor';
 import { toIso } from '../../support/timestamps';
+import { claimInviteGate } from './message-effect-gates';
 import { toMessageHeaders } from './message-headers';
 import { addMessageLabel, removeMessageLabel, replaceMessageLabels } from './message-labels-writer';
 import { resolvedMessageId } from '../../support/message-alias';
@@ -230,6 +231,10 @@ export class PgMessageRepository implements MessageRepository {
 
   place(request: PlaceRequest): Promise<PlaceOutcome> {
     return placeMessage(this.db, request);
+  }
+
+  claimInviteGate(messageId: MessageId, at: string): Promise<boolean> {
+    return claimInviteGate(this.db, resolvedMessageId(messageId), at);
   }
 
   movePlacement(messageId: MessageId, move: PlacementMove): Promise<void> {

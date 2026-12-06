@@ -1,14 +1,19 @@
 import type {
   AppendResult,
+  AttachmentChunkSink,
+  AttachmentPartRead,
+  AttachmentPartRequest,
   Disposer,
   FlagMutation,
   LabelMutation,
+  LimitedFetch,
   MailboxChange,
   MailProvider,
   MoveResult,
   RawMessage,
   RawMessageReadOptions,
   RelatedSearchOptions,
+  RemoteAttachmentParts,
   RemoteBodyText,
   RemoteBodyTextOptions,
   RemoteEmailId,
@@ -16,19 +21,24 @@ import type {
   RemoteMailbox,
   RemoteMailboxStatus,
   RemoteMessageSummary,
+  RemoteSelection,
   RemoteSyncCursor,
   RemoteTextSearch,
   RemoteTextSearchResult,
   RemoteThreadHeaders,
+  SourceFetchLimit,
   UidListOptions,
 } from '@relay/engine';
 import type { MessageFlags } from '@relay/shared/domain';
+import { fetchAttachmentParts, type PartReadExpectation } from './attachment-part-list';
+import { readAttachmentPart } from './attachment-part-read';
 import { fetchEmailIds } from './fetch-email-ids';
 import { fetchFlagChanges } from './fetch-flag-changes';
 import { fetchSince } from './fetch-since';
 import { fetchSummaries } from './fetch-summaries';
 import { fetchThreadHeaders } from './fetch-thread-headers';
 import { fetchUids } from './fetch-uids';
+import { fetchWithinLimit } from './fetch-within-limit';
 import { DEFAULT_IDLE_OPTIONS, IdleWatcher, type IdleWatcherOptions } from './idle-watcher';
 import { createMailbox } from './create-mailbox';
 import { deleteMailbox } from './delete-mailbox';
@@ -39,9 +49,10 @@ import { listMailboxes } from './list-mailboxes';
 import { mailboxStatus } from './mailbox-status';
 import { renameMailbox } from './rename-mailbox';
 import { fetchBodyText } from './body-text-reads';
-import { fetchCalendarParts } from './calendar-part-reads';
+import { type CalendarReadExpectation, readCalendarParts } from './calendar-part-reads';
 import { fetchMessage, listUids } from './message-reads';
 import { purgeKeyword, storeKeywords } from './keyword-writes';
+import { type ReceiveCap, UNCAPPED_RECEIVE } from './receive-cap-strategy';
 import { appendMessage, moveMessages, setFlags } from './message-writes';
 import { searchRelated } from './search-related';
 import { searchText } from './search-text';
@@ -65,6 +76,7 @@ export class ImapMailProvider implements MailProvider {
   constructor(
     private readonly factory: ImapClientFactory,
     private readonly options: ImapMailProviderOptions = {},
+    private readonly receiveCap: ReceiveCap = UNCAPPED_RECEIVE,
   ) {
     this.connection = new ImapConnection(factory);
     this.fetchBatchSize = requireBatchSize(options.fetchBatchSize ?? DEFAULT_FETCH_BATCH_SIZE);
@@ -107,6 +119,14 @@ export class ImapMailProvider implements MailProvider {
     uids: readonly number[],
   ): AsyncIterable<RawMessage> {
     return fetchUids(this.connection, mailboxPath, uidValidity, uids, this.fetchBatchSize);
+  }
+
+  fetchWithinLimit(
+    mailboxPath: string,
+    selection: RemoteSelection,
+    limit: SourceFetchLimit,
+  ): AsyncIterable<LimitedFetch> {
+    return fetchWithinLimit(this.connection, mailboxPath, selection, limit, this.fetchBatchSize);
   }
 
   fetchThreadHeaders(
@@ -173,7 +193,8 @@ export class ImapMailProvider implements MailProvider {
     uid: number,
     options?: RawMessageReadOptions,
   ): Promise<RawMessage | null> {
-    return fetchMessage(this.connection, mailboxPath, uid, options);
+    const read = { path: mailboxPath, uid };
+    return fetchMessage(this.connection, read, options ?? {}, this.receiveCap);
   }
 
   fetchBodyText(
@@ -181,11 +202,32 @@ export class ImapMailProvider implements MailProvider {
     uid: number,
     options: RemoteBodyTextOptions,
   ): Promise<RemoteBodyText | null> {
-    return fetchBodyText(this.connection, mailboxPath, uid, options);
+    return fetchBodyText(this.connection, mailboxPath, uid, options, this.receiveCap);
   }
 
-  fetchCalendarParts(mailboxPath: string, uid: number): Promise<string[] | null> {
-    return fetchCalendarParts(this.connection, mailboxPath, uid);
+  fetchCalendarParts(
+    mailboxPath: string,
+    uid: number,
+    expected?: CalendarReadExpectation,
+  ): Promise<string[] | null> {
+    return readCalendarParts(this.connection, mailboxPath, uid, this.receiveCap, expected);
+  }
+
+  fetchAttachmentParts(
+    mailboxPath: string,
+    uid: number,
+    expected: PartReadExpectation,
+  ): Promise<RemoteAttachmentParts | null> {
+    return fetchAttachmentParts(this.connection, mailboxPath, uid, expected, this.receiveCap);
+  }
+
+  readAttachmentPart(
+    mailboxPath: string,
+    uid: number,
+    request: AttachmentPartRequest,
+    sink: AttachmentChunkSink,
+  ): Promise<AttachmentPartRead | null> {
+    return readAttachmentPart(this.connection, mailboxPath, uid, request, sink, this.receiveCap);
   }
 
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void> {

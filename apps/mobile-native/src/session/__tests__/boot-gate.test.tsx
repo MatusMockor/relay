@@ -12,13 +12,13 @@ import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { openDatabase } from '@relay/store-sqlite';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
+import { NO_ROOT, sequentialNonces } from '../../../test/support/attachment-opening';
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
 import { RecordingUrlOpener } from '../../../test/support/recording-url-opener';
 import { connectAppSide } from '../../core/connect-app-side';
 import type { MobilePlatform } from '../../core/mobile-platform';
 import { runInProcessCore } from '../../core/run-in-process-core';
-import { ExpoAttachmentCache } from '../../platform/attachment-cache';
 import { createAttachmentOpener } from '../../platform/attachment-opener';
 import { BootGate } from '../BootGate';
 import { coreMailPages } from '../core-mail-pages';
@@ -41,9 +41,10 @@ const sessionOf = (connection: MobileSession['connection']): MobileSession => ({
     pages: coreMailPages(connection),
     urls: new RecordingUrlOpener(),
     attachments: createAttachmentOpener({
-      bridge: connection.bridge,
-      cache: new ExpoAttachmentCache(),
+      request: connection.request,
       share: recordingShare().share,
+      root: NO_ROOT,
+      nonce: sequentialNonces(),
     }),
   },
   connection,

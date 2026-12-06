@@ -7,6 +7,7 @@ export {
 } from './dev-trust';
 export type {
   OnPeerCertificateVerified,
+  OnWritten,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,

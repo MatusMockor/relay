@@ -1,4 +1,5 @@
 import type {
+  OnWritten,
   RawConnectOptions,
   RawSocket,
   RawSocketEvent,
@@ -16,11 +17,15 @@ export type ScriptedCall =
 
 export interface ScriptedRawSocket extends RawSocketFactory {
   readonly calls: ScriptedCall[];
+  readonly written: string[];
   methods(): string[];
   connectNow(): void;
   secureNow(): void;
   push(text: string): void;
   pushNative(value: unknown): void;
+  heldWrites(): number;
+  acknowledgeWrites(count: number): void;
+  failWrite(error: Error): void;
   fail(error: unknown): void;
   close(): void;
 }
@@ -52,8 +57,10 @@ export const scriptedRawSocket = ({
   throwOn,
 }: ScriptedRawSocketOptions = {}): ScriptedRawSocket => {
   const calls: ScriptedCall[] = [];
+  const written: string[] = [];
   const connections: ScriptedConnection[] = [];
   const secureCallbacks: (() => void)[] = [];
+  const held: OnWritten[] = [];
   const emit = (event: RawSocketEvent, value?: unknown): void => {
     const latest = connections.at(-1);
     (latest?.listeners.get(event) ?? []).forEach((listener) => {
@@ -66,6 +73,7 @@ export const scriptedRawSocket = ({
     };
   return {
     calls,
+    written,
     methods: () => calls.map((call) => call.method),
     connect: (options, onConnect): RawSocket => {
       calls.push({ method: 'connect', options });
@@ -73,8 +81,10 @@ export const scriptedRawSocket = ({
       const listeners = new Map<RawSocketEvent, Listener[]>();
       connections.push({ listeners, onConnect });
       return {
-        write: (data) => {
-          calls.push({ method: 'write', text: Buffer.from(data).toString('latin1') });
+        write: (base64, onWritten) => {
+          written.push(base64);
+          held.push(onWritten);
+          calls.push({ method: 'write', text: Buffer.from(base64, 'base64').toString('latin1') });
         },
         holdReads: record('holdReads'),
         readNext: () => {
@@ -105,6 +115,15 @@ export const scriptedRawSocket = ({
     },
     pushNative: (value) => {
       emit('data', value);
+    },
+    heldWrites: () => held.length,
+    acknowledgeWrites: (count) => {
+      held.splice(0, count).forEach((onWritten) => {
+        onWritten();
+      });
+    },
+    failWrite: (error) => {
+      held.shift()?.(error);
     },
     fail: (error) => {
       emit('error', error);

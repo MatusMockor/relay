@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { z } from 'zod';
 import { type Cleanups, startAttachmentCore } from '../../../../test/support/attachment-core';
-import { clearAttachmentCache, filesInCache } from '../../../../test/support/cached-files';
+import { openerOver } from '../../../../test/support/attachment-opening';
 import {
   demoClientWith,
   NEWSLETTER_SUBJECT,
@@ -13,8 +13,6 @@ import {
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { RecordingAttachmentOpener } from '../../../../test/support/recording-attachment-opener';
 import { renderApp, renderWithClient, testServices } from '../../../../test/support/render-app';
-import { ExpoAttachmentCache } from '../../../platform/attachment-cache';
-import { createAttachmentOpener } from '../../../platform/attachment-opener';
 import { AttachmentList } from '../AttachmentList';
 
 jest.setTimeout(60_000);
@@ -70,7 +68,6 @@ describe('AttachmentList', () => {
     for (const cleanup of cleanups.splice(0).reverse()) {
       await cleanup();
     }
-    clearAttachmentCache();
   });
 
   it('lists only non-inline attachments with Slovak sizes', async () => {
@@ -135,11 +132,7 @@ describe('AttachmentList', () => {
       cleanups,
     );
     const shares = pendingShares();
-    const attachments = createAttachmentOpener({
-      bridge: core.connection.bridge,
-      cache: new ExpoAttachmentCache(),
-      share: shares.share,
-    });
+    const attachments = openerOver(core, { share: shares.share });
     await renderWithClient(core.client, <AttachmentList attachments={core.message.attachments} />, {
       ...testServices(core.client),
       attachments,
@@ -149,7 +142,7 @@ describe('AttachmentList', () => {
     expect(
       await screen.findByText('Prílohu sa nepodarilo otvoriť.', {}, { timeout: 10_000 }),
     ).toBeTruthy();
-    expect(filesInCache()).toEqual([]);
+    expect(core.cache.filesUnderRoot()).toEqual(['open-nonce-1/zmluva.pdf']);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
     await waitFor(
@@ -170,6 +163,9 @@ describe('AttachmentList', () => {
     await waitFor(() => {
       expect(openButtonState('zmluva.pdf')).toMatchObject({ busy: false });
     });
-    expect(filesInCache()).toHaveLength(1);
+    expect(core.cache.filesUnderRoot()).toEqual([
+      'open-nonce-1/zmluva.pdf',
+      'open-nonce-2/zmluva.pdf',
+    ]);
   });
 });

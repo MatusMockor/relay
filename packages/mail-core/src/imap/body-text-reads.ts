@@ -1,21 +1,23 @@
 import type { RemoteBodyText, RemoteBodyTextOptions } from '@relay/engine';
 import type { ImapFlow } from 'imapflow';
-import { firstMessageId } from '../parser/message-ids';
-import { type BodyHead, BodyHeadSchema, SourceSchema } from './body-text-responses';
-import { readDisplayParts } from './display-part-reads';
+import { BodyHeadSchema, SourceSchema } from './body-text-responses';
+import { SUMMARY_BYTES_PER_MESSAGE } from './budgeted-fetch';
+import { readDisplayParts, tooLarge } from './display-part-reads';
+import type { PartRead } from './display-section-fetch';
 import { requireSameUidValidity } from './fetch-batch';
 import type { ImapConnection } from './imap-connection';
+import { whenCapExceeded } from './receive-cap-errors';
+import type { ReceiveCap } from './receive-cap-strategy';
 
 const HEAD_QUERY = { uid: true, size: true, bodyStructure: true, envelope: true };
 
-const readWhole = async (
-  client: ImapFlow,
-  head: BodyHead,
+const readSource = async (
+  { client, head, cap }: PartRead,
   maxBytes: number,
 ): Promise<RemoteBodyText | null> => {
   const query = { uid: true, source: { start: 0, maxLength: maxBytes + 1 } };
-  const fetched = await client.fetchOne(String(head.uid), query, { uid: true });
-  if (fetched === false) {
+  const fetched = await cap.single(client, { uid: head.uid, query }, maxBytes + 1);
+  if (fetched === null) {
     return null;
   }
   const parsed = SourceSchema.safeParse(fetched);
@@ -25,7 +27,7 @@ const readWhole = async (
   const { source } = parsed.data;
   const bytes = source.length;
   if (bytes > maxBytes) {
-    return { kind: 'too_large', messageIdHeader: firstMessageId(head.envelope?.messageId), bytes };
+    return tooLarge(head, bytes);
   }
   if (bytes < head.size) {
     return { kind: 'parts', source: new Uint8Array(source), complete: false, bytes };
@@ -33,13 +35,20 @@ const readWhole = async (
   return { kind: 'source', source: new Uint8Array(source), bytes };
 };
 
+const readWhole = (read: PartRead, maxBytes: number): Promise<RemoteBodyText | null> =>
+  whenCapExceeded(readSource(read, maxBytes), () => tooLarge(read.head, 0));
+
+const readHead = (client: ImapFlow, uid: number, cap: ReceiveCap) =>
+  cap.single(client, { uid, query: HEAD_QUERY }, SUMMARY_BYTES_PER_MESSAGE);
+
 const readBody = async (
   client: ImapFlow,
   uid: number,
   maxBytes: number,
+  cap: ReceiveCap,
 ): Promise<RemoteBodyText | null> => {
-  const fetched = await client.fetchOne(String(uid), HEAD_QUERY, { uid: true });
-  if (fetched === false) {
+  const fetched = await readHead(client, uid, cap);
+  if (fetched === null) {
     return null;
   }
   const head = BodyHeadSchema.safeParse(fetched);
@@ -49,10 +58,11 @@ const readBody = async (
   if (head.data.uid !== uid) {
     return null;
   }
+  const read = { client, head: head.data, cap };
   if (head.data.size <= maxBytes) {
-    return readWhole(client, head.data, maxBytes);
+    return readWhole(read, maxBytes);
   }
-  return readDisplayParts(client, head.data, maxBytes);
+  return readDisplayParts(read, maxBytes);
 };
 
 export const fetchBodyText = (
@@ -60,6 +70,7 @@ export const fetchBodyText = (
   path: string,
   uid: number,
   { uidValidity, maxBytes }: RemoteBodyTextOptions,
+  cap: ReceiveCap,
 ): Promise<RemoteBodyText | null> =>
   connection.withMailbox(
     path,
@@ -69,6 +80,6 @@ export const fetchBodyText = (
       if (mailbox.exists === 0) {
         return null;
       }
-      return readBody(client, uid, maxBytes);
+      return readBody(client, uid, maxBytes, cap);
     },
   );

@@ -31,6 +31,7 @@
     "@types/nodemailer": "7.0.12",
     "@types/punycode": "2.1.4",
     "eslint": "9.39.5",
+    "libqp": "2.1.1",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
   }

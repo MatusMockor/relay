@@ -1,16 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import type { FromCore } from '@relay/mobile-core';
-import { type AttachmentMeta, AttachmentIdSchema, type RelayBridge } from '@relay/shared';
+import type { CoreConnection, FromCore } from '@relay/mobile-core';
+import { type AttachmentMeta, AttachmentIdSchema } from '@relay/shared';
 import type {
   AttachmentOpener,
   OpenableAttachment,
 } from '../../src/features/thread/attachment-opening';
-import { type AttachmentCache, ExpoAttachmentCache } from '../../src/platform/attachment-cache';
 import { createAttachmentOpener, type ShareFile } from '../../src/platform/attachment-opener';
 import { recordingShare } from './recording-share';
-import type { TappedCore } from './tapped-in-process-core';
 
-export const OPEN_NONCE = 'open-1';
+export const OPEN_NONCE = 'open-nonce-1';
+export const NO_ROOT = '/var/empty/relay-attachments';
 export const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), randomBytes(50_000)]);
 
 export const pdfMail = {
@@ -35,52 +34,46 @@ export const openableOf = (
   };
 };
 
+export interface OpenerTarget {
+  readonly connection: Pick<CoreConnection, 'request'>;
+  readonly root?: string;
+}
+
 export interface OpenerOptions {
   readonly share?: ShareFile;
   readonly maxBytes?: number;
-  readonly cache?: AttachmentCache;
-  readonly bridge?: Pick<RelayBridge, 'invoke'>;
+  readonly request?: CoreConnection['request'];
 }
 
-type ContentReply = (data: unknown) => unknown;
+export const sequentialNonces = (): (() => string) => {
+  let sequence = 0;
+  return () => {
+    sequence += 1;
+    return `open-nonce-${String(sequence)}`;
+  };
+};
 
-export const rewritingContent = (
-  core: TappedCore,
-  rewrite: ContentReply,
-  requests: string[] = [],
-): Pick<RelayBridge, 'invoke'> => ({
-  invoke: async (channel, ...args) => {
-    requests.push(channel);
-    const result = await core.connection.bridge.invoke(channel, ...args);
-    if (!result.ok || channel !== 'local.attachments.content') {
-      return result;
-    }
-    return { ok: true, data: rewrite(result.data) } as typeof result;
-  },
-});
-
-export const openerOver = (core: TappedCore, options: OpenerOptions = {}): AttachmentOpener =>
+export const openerOver = (target: OpenerTarget, options: OpenerOptions = {}): AttachmentOpener =>
   createAttachmentOpener({
-    bridge: options.bridge ?? core.connection.bridge,
-    cache: options.cache ?? new ExpoAttachmentCache({ nonce: () => OPEN_NONCE }),
+    request: options.request ?? target.connection.request,
     share: options.share ?? recordingShare().share,
+    root: target.root ?? NO_ROOT,
+    nonce: sequentialNonces(),
     maxBytes: options.maxBytes,
   });
 
-const isContentReply = (message: FromCore): boolean =>
-  message.type === 'invoke.result' &&
-  message.result.ok &&
-  typeof message.result.data === 'object' &&
-  message.result.data !== null &&
-  'contentBase64' in message.result.data;
+export const mobileResults = (messages: readonly FromCore[]): number =>
+  messages.filter((message) => message.type === 'mobile.result').length;
 
-export const carriedContent = (messages: readonly FromCore[]): boolean =>
-  messages.some(isContentReply);
-
-export const contentReplies = (messages: readonly FromCore[]): number =>
-  messages.filter(isContentReply).length;
-
-export const invokeErrors = (messages: readonly FromCore[]): string[] =>
+export const mobileErrors = (messages: readonly FromCore[]): string[] =>
   messages.flatMap((message) =>
-    message.type === 'invoke.result' && !message.result.ok ? [message.result.error.code] : [],
+    message.type === 'mobile.result' && !message.result.ok ? [message.result.error.code] : [],
+  );
+
+export const largestReply = (messages: readonly FromCore[]): number =>
+  Math.max(
+    0,
+    ...messages
+      .filter((message) => message.type === 'mobile.result' || message.type === 'invoke.result')
+      .map((message) => JSON.stringify(message).length),
   );

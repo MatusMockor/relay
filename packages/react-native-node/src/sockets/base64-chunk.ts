@@ -2,11 +2,15 @@ import { z } from 'zod';
 
 const MAX_CHUNK_LENGTH = 16_777_216;
 const BINARY_SLICE = 0x2000;
+const ALPHABET_THEN_PADDING = /^[A-Za-z0-9+/]*={0,2}$/;
 
 export const Base64ChunkSchema = z
   .string()
   .max(MAX_CHUNK_LENGTH)
-  .refine((chunk) => chunk.length % 4 === 0, 'Not a padded base64 chunk');
+  .refine(
+    (chunk) => chunk.length % 4 === 0 && ALPHABET_THEN_PADDING.test(chunk),
+    'Not a padded base64 chunk',
+  );
 
 const paddingOf = (chunk: string): number => {
   if (chunk.endsWith('==')) {

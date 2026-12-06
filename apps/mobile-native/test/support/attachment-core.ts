@@ -12,9 +12,14 @@ import { routeCommonJsSocketsToShims, TEST_TRUST_PINS } from '@relay/react-nativ
 import { type Message, MessageSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { waitFor } from '@testing-library/react-native';
+import { type CachedFiles, cachedFiles } from './cached-files';
 import { createGreenMailMailbox } from './greenmail-mailbox';
 import { memoryPlatform } from './memory-platform';
-import { runTappedInProcessCore, type TappedCore } from './tapped-in-process-core';
+import {
+  type ChannelRewrites,
+  runTappedInProcessCore,
+  type TappedCore,
+} from './tapped-in-process-core';
 
 const { greenmail } = testInfra;
 const SYNC_TIMEOUT = { timeout: 20_000, interval: 200 };
@@ -25,9 +30,11 @@ export interface AttachmentCore extends TappedCore {
   readonly client: MailClient;
   readonly mailbox: GreenMailAccount;
   readonly message: Message;
+  readonly cache: CachedFiles;
+  readonly root: string;
 }
 
-const memoryDatabase: CoreHostInput['openDatabase'] = () =>
+export const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
 
 const accountBody = (mailbox: GreenMailAccount) => ({
@@ -60,17 +67,21 @@ const syncedMessage = async (client: MailClient): Promise<Message> => {
   return MessageSchema.parse(message);
 };
 
-export const startAttachmentCore = async (
-  mail: Omit<GreenMailMessage, 'from'>,
+export const startAttachmentCoreFor = async (
+  mailbox: GreenMailAccount,
   cleanups: Cleanups,
+  rewrites: ChannelRewrites = {},
 ): Promise<AttachmentCore> => {
-  const mailbox = await createGreenMailMailbox();
-  cleanups.push(() => mailbox.remove());
-  await deliverMail(mailbox, { from: 'Jana <jana@example.com>', ...mail });
   cleanups.push(routeCommonJsSocketsToShims());
+  const cache = cachedFiles();
+  cleanups.push(() => {
+    cache.remove();
+  });
   const core = runTappedInProcessCore(
     memoryPlatform(createDevTrust(TEST_TRUST_PINS)),
     memoryDatabase,
+    cache.files,
+    rewrites,
   );
   cleanups.push(() => core.connection.shutdown());
   await core.connection.ready;
@@ -80,5 +91,17 @@ export const startAttachmentCore = async (
   });
   const account = await client.createAccount(accountBody(mailbox));
   await client.syncNow(account.id);
-  return { ...core, client, mailbox, message: await syncedMessage(client) };
+  const message = await syncedMessage(client);
+  return { ...core, client, mailbox, message, cache, root: cache.root };
+};
+
+export const startAttachmentCore = async (
+  mail: Omit<GreenMailMessage, 'from'>,
+  cleanups: Cleanups,
+  rewrites: ChannelRewrites = {},
+): Promise<AttachmentCore> => {
+  const mailbox = await createGreenMailMailbox();
+  cleanups.push(() => mailbox.remove());
+  await deliverMail(mailbox, { from: 'Jana <jana@example.com>', ...mail });
+  return startAttachmentCoreFor(mailbox, cleanups, rewrites);
 };

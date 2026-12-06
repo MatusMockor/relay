@@ -1,5 +1,6 @@
 import type { ApiErrorBody } from '@relay/shared/api';
 import type { IpcResult } from '@relay/shared/ipc';
+import type { PayloadParse } from './payload-parse';
 
 export type CallKind = 'invoke' | 'mobile';
 
@@ -10,8 +11,12 @@ export const MALFORMED_REPLY: ApiErrorBody = {
 
 type Settle = (result: IpcResult<unknown>) => void;
 
-interface PendingCall {
+export type MalformedPayload = (label: string, issues: readonly string[]) => void;
+
+export interface PendingCall {
   readonly kind: CallKind;
+  readonly label: string;
+  readonly parse: PayloadParse;
   readonly resolve: Settle;
 }
 
@@ -20,8 +25,10 @@ const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error }
 export class PendingCalls {
   private readonly calls = new Map<number, PendingCall>();
 
-  add(id: number, kind: CallKind, resolve: Settle): void {
-    this.calls.set(id, { kind, resolve });
+  constructor(private readonly malformed: MalformedPayload) {}
+
+  add(id: number, call: PendingCall): void {
+    this.calls.set(id, call);
   }
 
   remove(id: number): void {
@@ -33,7 +40,7 @@ export class PendingCalls {
     if (call === undefined) {
       return;
     }
-    call.resolve(call.kind === kind ? result : failure(MALFORMED_REPLY));
+    call.resolve(call.kind === kind ? this.checked(call, result) : failure(MALFORMED_REPLY));
   }
 
   refuse(id: number, error: ApiErrorBody): void {
@@ -46,6 +53,18 @@ export class PendingCalls {
     calls.forEach((call) => {
       call.resolve(failure(error));
     });
+  }
+
+  private checked(call: PendingCall, result: IpcResult<unknown>): IpcResult<unknown> {
+    if (!result.ok) {
+      return result;
+    }
+    const parsing = call.parse(result.data);
+    if (parsing.ok) {
+      return { ok: true, data: parsing.value };
+    }
+    this.malformed(call.label, parsing.issues);
+    return failure(MALFORMED_REPLY);
   }
 
   private take(id: number): PendingCall | undefined {

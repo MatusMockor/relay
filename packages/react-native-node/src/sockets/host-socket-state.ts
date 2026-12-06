@@ -3,6 +3,13 @@ import type { RawSocket } from './raw-socket';
 import type { SocketTarget } from './socket-errors';
 import { type StartTlsCommand, StartTlsWatch } from './starttls-watch';
 
+export type WriteAcknowledgement = (raw: RawSocket, error?: Error) => void;
+
+interface QueuedWrite {
+  readonly data: string;
+  readonly acknowledge: WriteAcknowledgement;
+}
+
 export interface ReceivedChunk {
   readonly forward: string;
   readonly invalid: boolean;
@@ -19,8 +26,9 @@ export class HostSocketState {
   private upgradeHold = false;
   private flowPaused = false;
   private readPending = true;
-  private queuedWrites: Uint8Array[] | undefined;
+  private queuedWrites: QueuedWrite[] | undefined;
   private queuedBytes = 0;
+  private unacknowledgedWrites = 0;
 
   constructor(
     readonly target: SocketTarget,
@@ -40,9 +48,14 @@ export class HostSocketState {
     return this.watch !== undefined;
   }
 
+  get writesPending(): boolean {
+    return this.unacknowledgedWrites > 0;
+  }
+
   replaceRaw(raw: RawSocket): void {
     this.raw = raw;
     this.readPending = true;
+    this.unacknowledgedWrites = 0;
     this.beginTls();
   }
 
@@ -53,13 +66,13 @@ export class HostSocketState {
     this.queuedWrites = [];
   }
 
-  send(bytes: Uint8Array): boolean {
+  send(data: string, acknowledge: WriteAcknowledgement): boolean {
     if (this.queuedWrites === undefined) {
-      this.raw.write(bytes);
+      this.writeNow({ data, acknowledge });
       return true;
     }
-    this.queuedBytes += bytes.byteLength;
-    this.queuedWrites.push(bytes);
+    this.queuedBytes += base64ByteLength(data);
+    this.queuedWrites.push({ data, acknowledge });
     return this.queuedBytes <= MAX_QUEUED_BYTES;
   }
 
@@ -68,8 +81,19 @@ export class HostSocketState {
     const queued = this.queuedWrites ?? [];
     this.queuedWrites = undefined;
     this.queuedBytes = 0;
-    queued.forEach((bytes) => {
-      this.raw.write(bytes);
+    queued.forEach((write) => {
+      this.writeNow(write);
+    });
+  }
+
+  private writeNow({ data, acknowledge }: QueuedWrite): void {
+    const raw = this.raw;
+    this.unacknowledgedWrites += 1;
+    raw.write(data, (error) => {
+      if (raw === this.raw) {
+        this.unacknowledgedWrites -= 1;
+      }
+      acknowledge(raw, error);
     });
   }
 

@@ -42,6 +42,7 @@ import type {
   MessageHeaders,
   PendingWork,
   StoredCalendarEvent,
+  SyncRetry,
   TaskSystemConnectionRecord,
 } from '../../../src';
 
@@ -86,6 +87,7 @@ export class MemoryTables {
   readonly aiJobLeases = new Map<AiJobId, { owner: string; leaseUntil: string }>();
   readonly unindexedAiJobs = new Set<AiJobId>();
   readonly syncStates = new Map<MailboxId, MailboxSyncState>();
+  readonly syncRetries = new Map<string, SyncRetry>();
   readonly historyCursors = new Map<MailboxId, HistoryCursor>();
   readonly historyFlagOffsets = new Map<MailboxId, number>();
   readonly pendingWork = new Map<string, PendingWork>();

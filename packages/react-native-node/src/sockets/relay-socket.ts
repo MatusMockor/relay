@@ -3,6 +3,7 @@
 import { Duplex } from 'readable-stream';
 import { Buffer } from '../shims/buffer';
 import { decodedChunk } from './base64-chunk';
+import { ChannelWriter } from './channel-writer';
 import { IdleTimer } from './idle-timer';
 import { nodeSocketError } from './socket-errors';
 import { installedSocketLink, type SocketLink } from './socket-link';
@@ -17,7 +18,11 @@ export interface RelayConnectOptions {
 interface Channel {
   readonly link: SocketLink;
   readonly id: number;
+  readonly writer: ChannelWriter;
 }
+
+const connectionReset = (): Error => nodeSocketError('ECONNRESET', 'read ECONNRESET');
+const WRITE_PENDING = 'Cannot upgrade a socket while a write is pending';
 
 export class RelaySocket extends Duplex {
   connecting = false;
@@ -67,7 +72,10 @@ export class RelaySocket extends Duplex {
     const id = link.open((message) => {
       this.handle(message);
     });
-    this.channel = { link, id };
+    const writer = new ChannelWriter((data, whole) =>
+      link.post({ type: 'write', id, data, whole }),
+    );
+    this.channel = { link, id, writer };
     link.post({ ...request.data, id });
     return this;
   }
@@ -81,6 +89,11 @@ export class RelaySocket extends Duplex {
       this.upgradedTo !== undefined
     ) {
       secure.failSoon('EPROTO', 'Cannot upgrade a socket that is not connected');
+      return;
+    }
+    if (channel.writer.hasParkedWrite) {
+      secure.failSoon('EPROTO', WRITE_PENDING);
+      this.destroy(nodeSocketError('EPROTO', WRITE_PENDING));
       return;
     }
     this.upgradedTo = secure;
@@ -146,12 +159,7 @@ export class RelaySocket extends Duplex {
     const bytes = chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk), encoding);
     this.bytesWritten += bytes.byteLength;
     this.idle.touch();
-    this.channel.link.post({
-      type: 'write',
-      id: this.channel.id,
-      data: new Uint8Array(bytes).buffer,
-    });
-    callback();
+    this.channel.writer.write(bytes, callback);
   }
 
   override _final(callback: (error?: Error | null) => void): void {
@@ -164,6 +172,7 @@ export class RelaySocket extends Duplex {
   override _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
     this.connecting = false;
     this.idle.stop();
+    this.failWrites(error ?? connectionReset());
     this.releaseChannel();
     this.upgradedTo?.destroy(error ?? undefined);
     this.transport?.destroy();
@@ -184,8 +193,13 @@ export class RelaySocket extends Duplex {
       case 'error':
         this.destroy(nodeSocketError(message.code, message.message));
         return;
+      case 'written':
+        this.idle.touch();
+        this.channel?.writer.acknowledge(message.bytes);
+        return;
       case 'closed':
         this.hostClosed = true;
+        this.channel?.writer.fail(connectionReset());
         this.push(null);
     }
   }
@@ -229,6 +243,13 @@ export class RelaySocket extends Duplex {
     }
     this.flowPaused = true;
     this.channel.link.post({ type: 'pause', id: this.channel.id });
+  }
+
+  private failWrites(error: Error): void {
+    if (this.upgradedTo !== undefined) {
+      return;
+    }
+    this.channel?.writer.fail(error);
   }
 
   private releaseChannel(): void {

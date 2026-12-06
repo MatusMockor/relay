@@ -2,6 +2,7 @@ import type { Mailbox, MailboxRole } from '@relay/shared/domain';
 import type { RemoteMailboxStatus } from '../../model/remote-mail';
 import type { MailboxSyncState } from '../../model/sync-state';
 import type { MessageRepository } from '../../ports/message-repository';
+import type { SyncRetryRepository } from '../../ports/sync-retry-repository';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
 import type { UnitOfWork } from '../../ports/unit-of-work';
 import type { MailboxPass } from './mailbox-pass';
@@ -14,6 +15,7 @@ import { syncedFlags } from './synced-flags';
 export interface MailboxReconcilerDeps {
   readonly messages: MessageRepository;
   readonly syncStates: SyncStateRepository;
+  readonly syncRetries: SyncRetryRepository;
   readonly unitOfWork: UnitOfWork;
   readonly labelsResolver: MessageLabelsResolver;
   readonly scans: ReconcileScans;
@@ -32,6 +34,7 @@ export class MailboxReconciler {
       await context.journal.expunged(repositories.pendingWork, threadIds, role);
     });
     await this.deps.syncStates.delete(mailbox.id);
+    await this.deps.syncRetries.clear(mailbox.id);
     this.deps.scans.forget(mailbox.id);
   }
 

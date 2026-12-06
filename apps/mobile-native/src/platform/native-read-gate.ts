@@ -8,6 +8,7 @@ export class NativeReadGate {
   constructor(
     private readonly native: TcpNativeReadControl,
     private readonly id: number,
+    private readonly onNativeFailure: (cause: unknown) => void,
   ) {}
 
   hold(): void {
@@ -23,10 +24,8 @@ export class NativeReadGate {
     if (this.readOutstanding) {
       return;
     }
-    this.native.resume(this.id);
-    this.native.pause(this.id);
-    this.nativePaused = true;
     this.readOutstanding = true;
+    this.native.readOnce(this.id).catch(this.onNativeFailure);
   }
 
   release(): void {

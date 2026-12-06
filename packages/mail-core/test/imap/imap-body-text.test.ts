@@ -64,11 +64,11 @@ describe('ImapMailProvider.fetchBodyText against GreenMail', () => {
     user = await createGreenMailUser();
     requested = [];
     const factory = new RecordingClientFactory(user, [], (client) => {
-      const fetchOne = client.fetchOne.bind(client);
-      client.fetchOne = (range, query, options) => {
+      const fetch = client.fetch.bind(client);
+      client.fetch = (range, query, options) => {
         requested.push(...(query.source === undefined ? [] : ['source']));
         requested.push(...(query.bodyParts ?? []).map((part) => JSON.stringify(part)));
-        return fetchOne(range, query, options);
+        return fetch(range, query, options);
       };
     });
     provider = new ImapMailProvider(factory);

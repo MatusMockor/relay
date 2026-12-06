@@ -12,11 +12,17 @@ import type {
   IpcUnsubscribe,
   RelayBridge,
 } from '@relay/shared/ipc';
+import { ipcInvokeChannels, ipcStreamChannels } from '@relay/shared/ipc';
 import { safePost } from '../channel/safe-post';
-import type { MailPageResult } from '../mail/mail-page-result';
-import type { MobileRequest } from '../protocol/mobile-request';
+import type { CoreLogLevel } from '../protocol/from-core';
+import {
+  MOBILE_RESULT_SCHEMAS,
+  type MobileRequest,
+  type MobileResult,
+} from '../protocol/mobile-request';
 import type { ToCore } from '../protocol/to-core';
-import { type CallKind, PendingCalls } from './pending-calls';
+import { describeIssues, type PayloadParse, parseWith } from './payload-parse';
+import { type CallKind, type PendingCall, PendingCalls } from './pending-calls';
 
 export const CORE_NOT_RUNNING: ApiErrorBody = {
   code: 'internal',
@@ -34,6 +40,16 @@ const POST_FAILED: ApiErrorBody = {
 };
 
 type AnyHandlers = IpcStreamHandlers<unknown>;
+
+interface OpenStream {
+  readonly channel: string;
+  readonly parse: PayloadParse;
+  readonly handlers: AnyHandlers;
+}
+
+type BridgeLog = (level: CoreLogLevel, line: string) => void;
+
+type CallSpec = Omit<PendingCall, 'resolve'>;
 
 const CARRIES_CALLER_INPUT: ReadonlySet<ToCore['type']> = new Set([
   'invoke',
@@ -61,27 +77,44 @@ const failLater = (handlers: AnyHandlers, error: ApiErrorBody): IpcUnsubscribe =
 };
 
 export class TransportRelayBridge implements RelayBridge {
-  private readonly pending = new PendingCalls();
-  private readonly streams = new Map<string, AnyHandlers>();
+  private readonly pending: PendingCalls;
+  private readonly streams = new Map<string, OpenStream>();
   private nextId = 1;
   private halted = false;
 
-  constructor(private readonly post: (message: ToCore) => void) {}
+  constructor(
+    private readonly post: (message: ToCore) => void,
+    private readonly log: BridgeLog,
+  ) {
+    this.pending = new PendingCalls((label, issues) => {
+      this.warnMalformed(label, issues);
+    });
+  }
 
   invoke<C extends IpcInvokeChannel>(
     channel: C,
     ...args: IpcInvokeArgs<C>
   ): Promise<IpcResult<IpcInvokeOutput<C>>> {
-    return this.call('invoke', (id) => ({
+    const call: CallSpec = {
+      kind: 'invoke',
+      label: channel,
+      parse: parseWith(ipcInvokeChannels[channel].output),
+    };
+    return this.call(call, (id) => ({
       type: 'invoke',
       id,
       envelope: { channel, input: args[0] },
     })) as Promise<IpcResult<IpcInvokeOutput<C>>>;
   }
 
-  request(request: MobileRequest): Promise<IpcResult<MailPageResult>> {
-    return this.call('mobile', (id) => ({ type: 'mobile.invoke', id, request })) as Promise<
-      IpcResult<MailPageResult>
+  request(request: MobileRequest): Promise<IpcResult<MobileResult>> {
+    const call: CallSpec = {
+      kind: 'mobile',
+      label: request.kind,
+      parse: parseWith(MOBILE_RESULT_SCHEMAS[request.kind]),
+    };
+    return this.call(call, (id) => ({ type: 'mobile.invoke', id, request })) as Promise<
+      IpcResult<MobileResult>
     >;
   }
 
@@ -90,7 +123,12 @@ export class TransportRelayBridge implements RelayBridge {
     handlers: IpcStreamHandlers<IpcStreamEvent<C>>,
     ...args: IpcStreamArgs<C>
   ): IpcUnsubscribe {
-    return this.open(channel, handlers as AnyHandlers, args[0]);
+    const stream = {
+      channel,
+      parse: parseWith(ipcStreamChannels[channel].event),
+      handlers: handlers as AnyHandlers,
+    };
+    return this.open(stream, args[0]);
   }
 
   settle(id: number, kind: CallKind, result: IpcResult<unknown>): void {
@@ -102,14 +140,13 @@ export class TransportRelayBridge implements RelayBridge {
   }
 
   deliver(message: IpcStreamMessage): void {
-    const handlers = this.streams.get(message.streamId);
-    if (handlers === undefined) {
+    const stream = this.streams.get(message.streamId);
+    if (stream === undefined) {
       return;
     }
+    const { handlers } = stream;
     if (message.kind === 'event') {
-      callSafely(() => {
-        handlers.onEvent(message.event);
-      });
+      this.deliverEvent(stream, message.event);
       return;
     }
     this.streams.delete(message.streamId);
@@ -125,14 +162,14 @@ export class TransportRelayBridge implements RelayBridge {
   }
 
   dropStream(streamId: string, error: ApiErrorBody): void {
-    const handlers = this.streams.get(streamId);
-    if (handlers === undefined) {
+    const stream = this.streams.get(streamId);
+    if (stream === undefined) {
       return;
     }
     this.streams.delete(streamId);
     this.send({ type: 'stream.cancel', envelope: { streamId } });
     callSafely(() => {
-      handlers.onError?.(error);
+      stream.handlers.onError?.(error);
     });
   }
 
@@ -153,20 +190,39 @@ export class TransportRelayBridge implements RelayBridge {
     const streams = [...this.streams.values()];
     this.streams.clear();
     this.pending.failAll(error);
-    streams.forEach((handlers) => {
+    streams.forEach(({ handlers }) => {
       callSafely(() => {
         handlers.onError?.(error);
       });
     });
   }
 
-  private call(kind: CallKind, message: (id: number) => ToCore): Promise<IpcResult<unknown>> {
+  private deliverEvent(stream: OpenStream, event: unknown): void {
+    const parsing = stream.parse(event);
+    if (!parsing.ok) {
+      this.warnMalformed(stream.channel, parsing.issues);
+      return;
+    }
+    callSafely(() => {
+      stream.handlers.onEvent(parsing.value);
+    });
+  }
+
+  private warnMalformed(label: string, issues: readonly string[]): void {
+    try {
+      this.log('warn', describeIssues(label, issues));
+    } catch {
+      return;
+    }
+  }
+
+  private call(call: CallSpec, message: (id: number) => ToCore): Promise<IpcResult<unknown>> {
     if (this.halted) {
       return Promise.resolve(failure(CORE_NOT_RUNNING));
     }
     const id = this.nextId++;
     return new Promise((resolve) => {
-      this.pending.add(id, kind, resolve);
+      this.pending.add(id, { ...call, resolve });
       if (this.send(message(id))) {
         return;
       }
@@ -175,15 +231,16 @@ export class TransportRelayBridge implements RelayBridge {
     });
   }
 
-  private open(channel: string, handlers: AnyHandlers, input: unknown): IpcUnsubscribe {
+  private open(stream: OpenStream, input: unknown): IpcUnsubscribe {
     if (this.halted) {
-      return failLater(handlers, CORE_NOT_RUNNING);
+      return failLater(stream.handlers, CORE_NOT_RUNNING);
     }
     const streamId = `stream-${String(this.nextId++)}`;
-    this.streams.set(streamId, handlers);
+    this.streams.set(streamId, stream);
+    const { channel } = stream;
     if (!this.send({ type: 'stream.start', envelope: { streamId, channel, input } })) {
       this.streams.delete(streamId);
-      return failLater(handlers, POST_FAILED);
+      return failLater(stream.handlers, POST_FAILED);
     }
     return () => {
       if (!this.streams.delete(streamId)) {

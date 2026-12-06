@@ -26,6 +26,7 @@ import { PgReminderRepository } from './reminders/pg-reminder-repository';
 import { PgScheduledSendRepository } from './scheduled-sends/pg-scheduled-send-repository';
 import { PgSettingsRepository } from './settings/pg-settings-repository';
 import { PgSplitRepository } from './splits/pg-split-repository';
+import { PgSyncRetryRepository } from './sync-retries/pg-sync-retry-repository';
 import { PgSyncStateRepository } from './sync-states/pg-sync-state-repository';
 import { PgTaskRepository } from './tasks/pg-task-repository';
 import { PgTaskSystemConnectionRepository } from './task-systems/pg-task-system-connection-repository';
@@ -53,6 +54,7 @@ export const createPgRepositories = (db: DbExecutor): ServerRepositories => ({
   aiResults: new PgAiResultRepository(db),
   aiJobs: new PgAiJobRepository(db),
   syncStates: new PgSyncStateRepository(db),
+  syncRetries: new PgSyncRetryRepository(db),
   pendingWork: new PgPendingWorkRepository(db),
   calendarEvents: new PgCalendarEventRepository(db),
   calendarSubscriptions: new PgCalendarSubscriptionRepository(db),

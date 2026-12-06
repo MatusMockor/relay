@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { testInfra } from '@relay/config/test-infra';
+import { ImapFlow } from 'imapflow';
 import { createTransport } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -6,6 +8,7 @@ import { createDevTrust, type DevTrust, NO_DEV_TRUST } from '../../src/sockets/d
 import * as netShim from '../../src/sockets/net-shim';
 import type { RelaySocket } from '../../src/sockets/relay-socket';
 import * as tlsShim from '../../src/sockets/tls-shim';
+import { RELAY_WRITE_WINDOW_BYTES } from '../../src/sockets/write-window';
 import {
   Conversation,
   createMailAccount,
@@ -25,6 +28,25 @@ const relayedSocket =
   (_options, callback) => {
     callback(null, { connection: netShim.connect(port, host) });
   };
+
+const attachmentOfLatestMail = async (account: MailAccount): Promise<Buffer> => {
+  const client = new ImapFlow({
+    host: greenmail.host,
+    port: greenmail.imapPort,
+    secure: false,
+    auth: { user: account.email, pass: account.password },
+    logger: false,
+  });
+  await client.connect();
+  await client.mailboxOpen('INBOX');
+  const { content } = await client.download('*', '2');
+  const chunks: Buffer[] = [];
+  for await (const chunk of content) {
+    chunks.push(Buffer.from(chunk as Uint8Array));
+  }
+  await client.logout();
+  return Buffer.concat(chunks);
+};
 
 const errorOf = async (socket: RelaySocket): Promise<{ code?: unknown }> =>
   new Promise((resolve) => {
@@ -184,6 +206,39 @@ describe('socket relay against real servers', () => {
     await conversation.command('A3', 'LOGOUT');
     expect(select).toMatch(/^\* 1 EXISTS\r$/m);
   });
+
+  it('sends a 5 MB message through the relay with a bounded window', async () => {
+    const user = await account();
+    const relayed = relay(createDevTrust(TEST_TRUST_PINS));
+    cleanups.push(routeNodeTlsToShim());
+    const transport = createTransport({
+      host: greenmail.host,
+      port: greenmail.smtpsPort,
+      secure: true,
+      auth: { user: user.email, pass: user.password },
+      getSocket: relayedSocket(greenmail.smtpsPort, greenmail.host),
+    });
+    cleanups.push(() => {
+      transport.close();
+    });
+    const attachment = randomBytes(3_750_000).toString('base64');
+
+    const sent = await transport.sendMail({
+      from: user.email,
+      to: user.email,
+      subject: 'large through the relay',
+      text: 'Príloha',
+      attachments: [{ filename: 'large.txt', content: attachment, contentType: 'text/plain' }],
+    });
+
+    expect(sent.accepted).toEqual([user.email]);
+    const delivered = await attachmentOfLatestMail(user);
+    expect(attachment).toHaveLength(5_000_000);
+    expect(delivered.toString('latin1')).toBe(attachment);
+    expect(relayed.factory.acknowledgedBytes()).toBeGreaterThan(5_000_000);
+    expect(relayed.factory.peakUnacknowledgedBytes()).toBeGreaterThan(0);
+    expect(relayed.factory.peakUnacknowledgedBytes()).toBeLessThanOrEqual(RELAY_WRITE_WINDOW_BYTES);
+  }, 60_000);
 
   it('refuses the GreenMail certificate without a pin', async () => {
     relay(NO_DEV_TRUST);

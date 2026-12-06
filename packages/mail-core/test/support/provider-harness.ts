@@ -2,7 +2,11 @@ import type { GreenMailUser } from '@relay/config/test-infra';
 import type { MailProvider } from '@relay/engine';
 import type { AccountCredentials, MailAccount } from '@relay/shared/domain';
 import { ImapFlow } from 'imapflow';
-import { DefaultMailProviderFactory, RefreshingOAuthTokenProvider } from '../../src';
+import {
+  DefaultMailProviderFactory,
+  type ImapResponseLimits,
+  RefreshingOAuthTokenProvider,
+} from '../../src';
 import { buildAccount, passwordCredentials } from './accounts';
 import { createGreenMailUser, deleteGreenMailUser, greenmailImap } from './greenmail';
 import { FixedClock, InMemoryCredentialVault } from './infrastructure';
@@ -22,10 +26,15 @@ export const createTokenProvider = (vault = new InMemoryCredentialVault()) =>
     clock: new FixedClock(new Date('2026-11-15T10:00:00.000Z')),
   });
 
-export const createProvider = (account: MailAccount, credentials: AccountCredentials) =>
+export const createProvider = (
+  account: MailAccount,
+  credentials: AccountCredentials,
+  imapLimits?: ImapResponseLimits,
+) =>
   new DefaultMailProviderFactory({
     tokens: createTokenProvider(),
     allowPlaintext: true,
+    ...(imapLimits === undefined ? {} : { imapLimits }),
     provider: {
       fetchBatchSize: 2,
       headerBatchSize: 2,
@@ -37,10 +46,12 @@ export const createProvider = (account: MailAccount, credentials: AccountCredent
     },
   }).create(account, credentials);
 
-export const createProviderHarness = async (): Promise<ProviderHarness> => {
+export const createProviderHarness = async (
+  imapLimits?: ImapResponseLimits,
+): Promise<ProviderHarness> => {
   const user = await createGreenMailUser();
   const account = buildAccount(user);
-  const provider = createProvider(account, passwordCredentials(user));
+  const provider = createProvider(account, passwordCredentials(user), imapLimits);
   const admins: ImapFlow[] = [];
   const admin = async () => {
     const client = new ImapFlow({

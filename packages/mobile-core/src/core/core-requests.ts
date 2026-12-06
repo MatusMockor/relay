@@ -8,10 +8,14 @@ import type {
   IpcStreamMessage,
   IpcStreamStartEnvelope,
 } from '@relay/shared/ipc';
-import type { MailPageResult } from '../mail/mail-page-result';
 import type { FromCore } from '../protocol/from-core';
-import type { MobileRequest } from '../protocol/mobile-request';
-import { CORE_CLOSING, CORE_NOT_BOOTED, REPLY_UNDELIVERABLE } from './boot-error';
+import {
+  MOBILE_RESULT_SCHEMAS,
+  type MobileRequest,
+  type MobileResult,
+} from '../protocol/mobile-request';
+import { describeIssues, parseWith } from '../rn/payload-parse';
+import { CORE_CLOSING, CORE_NOT_BOOTED, MALFORMED_RESULT, REPLY_UNDELIVERABLE } from './boot-error';
 import { InFlightWork } from './in-flight-work';
 import type { ServedCore } from './serve-core';
 
@@ -28,7 +32,7 @@ type Reply<Data> = (id: number, result: IpcResult<Data>) => FromCore;
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
 
 const invokeReply: Reply<unknown> = (id, result) => ({ type: 'invoke.result', id, result });
-const mobileReply: Reply<MailPageResult> = (id, result) => ({ type: 'mobile.result', id, result });
+const mobileReply: Reply<MobileResult> = (id, result) => ({ type: 'mobile.result', id, result });
 
 export class CoreRequests {
   readonly booted: Promise<void>;
@@ -50,10 +54,8 @@ export class CoreRequests {
   }
 
   request(id: number, request: MobileRequest): void {
-    const run: Run<MailPageResult> = async (served) => ({
-      ok: true,
-      data: await served.mobile(request),
-    });
+    const run: Run<MobileResult> = async (served) =>
+      this.checked(request, await served.mobile(request));
     this.work.track(this.answer(id, run, mobileReply));
   }
 
@@ -94,6 +96,21 @@ export class CoreRequests {
       this.deps.logger.error('A core request failed unexpectedly', { error });
       return failure(toApiError(error));
     }
+  }
+
+  private checked(
+    request: MobileRequest,
+    result: IpcResult<MobileResult>,
+  ): IpcResult<MobileResult> {
+    if (!result.ok) {
+      return result;
+    }
+    const parsing = parseWith(MOBILE_RESULT_SCHEMAS[request.kind])(result.data);
+    if (parsing.ok) {
+      return { ok: true, data: parsing.value as MobileResult };
+    }
+    this.deps.logger.warn(describeIssues(request.kind, parsing.issues));
+    return failure(MALFORMED_RESULT);
   }
 
   private async open(envelope: IpcStreamStartEnvelope): Promise<void> {

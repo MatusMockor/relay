@@ -4,8 +4,9 @@ import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
 import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
+import { nativeAttachmentFiles } from '../core/native-attachment-files';
 import { AppStatePower } from '../platform/app-state-power';
-import { ExpoAttachmentCache } from '../platform/attachment-cache';
+import { attachmentNonce } from '../platform/attachment-nonce';
 import { createAttachmentOpener } from '../platform/attachment-opener';
 import { devTrust } from '../platform/dev-trust';
 import { FileJsonDocuments } from '../platform/file-json-documents';
@@ -44,18 +45,31 @@ const reportBoot = (connection: CoreConnection): void => {
   );
 };
 
+const sweepAttachmentsAfterBoot = (connection: CoreConnection): void => {
+  connection.ready
+    .then(() => connection.request({ kind: 'attachment.sweep' }))
+    .then(
+      (result) => {
+        if (!result.ok) {
+          logToConsole('warn', `relay-core attachment sweep failed: ${result.error.code}`);
+        }
+      },
+      () => undefined,
+    );
+};
+
 export const composeMobileClient = (): MobileSession => {
   const urls = new LinkingUrlOpener();
   const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform(urls));
   reportBoot(connection);
   const stopPower = new AppStatePower(connection).start();
   const client = mobileMailClient(connection.bridge);
-  const cache = new ExpoAttachmentCache();
-  void cache.sweep();
+  sweepAttachmentsAfterBoot(connection);
   const attachments = createAttachmentOpener({
-    bridge: connection.bridge,
-    cache,
+    request: connection.request,
     share: shareFile,
+    root: nativeAttachmentFiles()?.root ?? '',
+    nonce: attachmentNonce,
   });
   return {
     client,

@@ -39,6 +39,7 @@ export const createLocalEngineServices = (
     googleClient: input.googleClient,
     allowPlaintext: input.allowPlaintextMail ?? false,
     ...(input.openTcp === undefined ? {} : { openTcp: input.openTcp }),
+    ...(input.imapLimits === undefined ? {} : { imapLimits: input.imapLimits }),
   });
   const attachments = input.attachments(store.attachmentReferences);
   const services = createEngineServices({
@@ -73,10 +74,13 @@ export const createLocalEngineServices = (
       aiRunnerLocation: 'local',
       settings: { pinnedAiLocation: 'local' },
       ai: { mailTools: extensions.mailTools },
-      sync: localSyncOptions(input.historyOptions),
+      sync: localSyncOptions(input.historyOptions, input.syncSourceLimit),
       ...(input.remoteBodyMaxBytes === undefined
         ? {}
         : { bodies: { remoteReadMaxBytes: input.remoteBodyMaxBytes } }),
+      ...(input.sourceFallbackMaxBytes === undefined
+        ? {}
+        : { attachmentReads: { sourceFallbackMaxBytes: input.sourceFallbackMaxBytes } }),
       ...(extensions.googleSyncSeconds === undefined
         ? {}
         : { calendar: { googleSyncSeconds: extensions.googleSyncSeconds } }),

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
-import { MailPaletteSchema } from '../src/protocol/mobile-request';
+import {
+  ATTACHMENT_OPEN_LIMIT_BYTES,
+  ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES,
+  AttachmentFileRequestSchema,
+  AttachmentFileResultSchema,
+  MailPaletteSchema,
+} from '../src/protocol/mobile-request';
 import { DocumentNameSchema, PlatformCallSchema } from '../src/protocol/platform-call';
 import { readFromCore } from '../src/protocol/read-from-core';
 import { readToCore } from '../src/protocol/read-to-core';
@@ -78,6 +84,88 @@ const fromCoreMessages = [
 ];
 
 describe('core protocol', () => {
+  it('logs only a known message type when it drops a malformed message', () => {
+    expect(readFromCore({ type: 'tajne-heslo-123' })).toEqual({
+      kind: 'malformed',
+      line: 'Dropped a malformed message from the core (unknown type)',
+    });
+    expect(readFromCore({ type: 'log', level: 'loud', line: 'x' })).toEqual({
+      kind: 'malformed',
+      line: 'Dropped a malformed message from the core (type "log")',
+    });
+    expect(readToCore({ type: 'tajne-heslo-123' })).toEqual({
+      kind: 'reply',
+      reply: {
+        type: 'log',
+        level: 'warn',
+        line: 'Dropped a malformed message to the core (unknown type)',
+      },
+    });
+    expect(readToCore({ type: 'power', event: 'reboot' })).toMatchObject({
+      reply: { line: 'Dropped a malformed message to the core (type "power")' },
+    });
+  });
+
+  it('refuses attachment results whose folder or file name is not one plain segment', () => {
+    const result = (relativePath: string, filename = 'zmluva.pdf') =>
+      AttachmentFileResultSchema.safeParse({
+        status: 'written',
+        relativePath,
+        filename,
+        contentType: 'application/pdf',
+        size: 10,
+      }).success;
+
+    expect(result('open-nonce-1/zmluva.pdf')).toBe(true);
+    expect(result('open-nonce-1/.zmluva')).toBe(true);
+    expect(
+      [
+        'open-nonce-1/.',
+        'open-nonce-1/..',
+        'open-nonce-1/zml\u0000uva.pdf',
+        'open-nonce-1/a/b',
+        '../zmluva.pdf',
+        'open-nonce-1',
+      ].map((path) => result(path)),
+    ).toEqual([false, false, false, false, false, false]);
+    expect(
+      ['.', '..', 'zml\u0000uva.pdf', 'a/b.pdf', 'a\\b.pdf'].map((name) =>
+        result('open-nonce-1/zmluva.pdf', name),
+      ),
+    ).toEqual([false, false, false, false, false]);
+  });
+
+  it('carries the refusing limit and its scope in a too-large attachment result', () => {
+    const tooLarge = (fields: object) =>
+      AttachmentFileResultSchema.safeParse({ status: 'too_large', ...fields }).success;
+    const content = (limitBytes: number) => tooLarge({ limitBytes, scope: 'content' });
+    const source = (limitBytes: number) => tooLarge({ limitBytes, scope: 'source' });
+
+    expect(source(6_528_576)).toBe(true);
+    expect(source(ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES)).toBe(true);
+    expect(content(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
+    expect([0, 1.5, ATTACHMENT_OPEN_LIMIT_BYTES + 1].map(content)).toEqual([false, false, false]);
+    expect([0, ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES + 1].map(source)).toEqual([false, false]);
+    expect(
+      [{}, { scope: 'message' }, { scope: null }].map((scope) =>
+        tooLarge({ limitBytes: 4_000_000, ...scope }),
+      ),
+    ).toEqual([false, false, false]);
+  });
+
+  it('refuses an attachment request over the open limit', () => {
+    const request = (maxBytes: number) =>
+      AttachmentFileRequestSchema.safeParse({
+        kind: 'attachment.file',
+        attachmentId: 'att_1',
+        maxBytes,
+        folder: 'open-nonce-1',
+      }).success;
+
+    expect(request(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
+    expect(request(ATTACHMENT_OPEN_LIMIT_BYTES + 1)).toBe(false);
+  });
+
   it.each(toCoreMessages)('round-trips $type to the core', (message) => {
     expect(ToCoreSchema.parse(structuredClone(message))).toEqual(message);
   });
@@ -147,13 +235,20 @@ describe('core protocol', () => {
   });
 
   it('reads a malformed mobile result with a valid id for the app to settle', () => {
-    expect(
-      readFromCore({
-        type: 'mobile.result',
-        id: 7,
-        result: { ok: true, data: { status: 'ready' } },
-      }),
-    ).toEqual({ kind: 'malformed-result', id: 7 });
+    expect(readFromCore({ type: 'mobile.result', id: 7, result: { ok: 'maybe' } })).toEqual({
+      kind: 'malformed-result',
+      id: 7,
+    });
+  });
+
+  it('leaves the data of a mobile result to the check against its request kind', () => {
+    const message = {
+      type: 'mobile.result',
+      id: 7,
+      result: { ok: true, data: { status: 'ready' } },
+    };
+
+    expect(readFromCore(message)).toEqual({ kind: 'message', message });
   });
 
   it.each([

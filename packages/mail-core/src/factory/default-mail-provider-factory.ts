@@ -3,8 +3,13 @@ import type { AccountCredentials, MailAccount } from '@relay/shared/domain';
 import type { ConnectionOptions } from 'node:tls';
 import { CredentialsMailAuthResolver } from '../auth/credentials-mail-auth-resolver';
 import type { OAuthTokenProvider } from '../auth/oauth-token-provider';
-import { ImapClientFactory, type ImapTimeouts } from '../imap/imap-client-factory';
+import {
+  ImapClientFactory,
+  type ImapResponseLimits,
+  type ImapTimeouts,
+} from '../imap/imap-client-factory';
 import { ImapMailProvider, type ImapMailProviderOptions } from '../imap/imap-mail-provider';
+import { receiveCapOf } from '../imap/receive-cap-strategy';
 
 export interface DefaultMailProviderFactoryOptions {
   readonly tokens: OAuthTokenProvider;
@@ -12,6 +17,7 @@ export interface DefaultMailProviderFactoryOptions {
   readonly tls?: ConnectionOptions;
   readonly allowPlaintext?: boolean;
   readonly provider?: ImapMailProviderOptions;
+  readonly imapLimits?: ImapResponseLimits;
 }
 
 export class DefaultMailProviderFactory implements MailProviderFactory {
@@ -24,7 +30,12 @@ export class DefaultMailProviderFactory implements MailProviderFactory {
       timeouts: this.options.timeouts,
       tls: this.options.tls,
       allowPlaintext: this.options.allowPlaintext,
+      limits: this.options.imapLimits,
     });
-    return new ImapMailProvider(clients, this.options.provider);
+    return new ImapMailProvider(
+      clients,
+      this.options.provider,
+      receiveCapOf(this.options.imapLimits),
+    );
   }
 }

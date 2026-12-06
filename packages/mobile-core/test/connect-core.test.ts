@@ -150,7 +150,7 @@ describe('connectCore', () => {
           if (transport.broken) {
             JSON.parse('{');
           }
-          pair.app.post(message);
+          return pair.app.post(message);
         },
         onMessage: (listener) => pair.app.onMessage(listener),
       },

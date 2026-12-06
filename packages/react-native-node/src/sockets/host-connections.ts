@@ -1,12 +1,25 @@
-import { Base64ChunkSchema } from './base64-chunk';
+import { Base64ChunkSchema, base64ByteLength } from './base64-chunk';
 import { connectRawSocket, type RawSocketListener } from './connect-raw-socket';
 import { HostSocketState } from './host-socket-state';
 import type { RawConnectOptions, RawSocket, RawSocketFactory, RawTlsOptions } from './raw-socket';
-import { type NodeSocketError, type SocketTarget, toNodeSocketError } from './socket-errors';
+import {
+  type NodeSocketError,
+  nativeWriteError,
+  type SocketTarget,
+  toNodeSocketError,
+} from './socket-errors';
 import type { SocketLog, SocketToWorker } from './socket-protocol';
 
 const RESET: NodeSocketError = { code: 'ECONNRESET', message: 'read ECONNRESET' };
 const BAD_REPLY = 'Unexpected data in the STARTTLS reply';
+const PENDING_AT_RECONNECT: NodeSocketError = {
+  code: 'EPROTO',
+  message: 'Plaintext write still pending at the TLS reconnect',
+};
+const POST_LOST: NodeSocketError = {
+  code: 'EPIPE',
+  message: 'A socket message to the worker could not be posted',
+};
 
 type SocketHandler = (state: HostSocketState, value: unknown) => void;
 
@@ -15,7 +28,7 @@ export class HostConnections {
 
   constructor(
     private readonly factory: RawSocketFactory,
-    private readonly post: (message: SocketToWorker) => void,
+    private readonly post: (message: SocketToWorker) => boolean,
     private readonly log: SocketLog,
   ) {}
 
@@ -30,12 +43,23 @@ export class HostConnections {
         this.sockets.set(id, new HostSocketState(target, raw, secure));
       });
     } catch (error) {
-      this.post({ type: 'error', id, ...toNodeSocketError(error, target) });
-      this.post({ type: 'closed', id });
+      this.notify({ type: 'error', id, ...toNodeSocketError(error, target) });
+      this.notify({ type: 'closed', id });
     }
   }
 
+  send(id: number, state: HostSocketState, data: string): boolean {
+    const bytes = base64ByteLength(data);
+    return state.send(data, (raw, error) => {
+      this.written(id, raw, bytes, error);
+    });
+  }
+
   reconnectWithTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
+    if (state.writesPending) {
+      this.fail(id, state, PENDING_AT_RECONNECT);
+      return;
+    }
     const previous = state.raw;
     const onConnect = (current: HostSocketState): void => {
       this.peerVerified(id, current);
@@ -65,9 +89,9 @@ export class HostConnections {
 
   fail(id: number, state: HostSocketState, error: NodeSocketError): void {
     this.sockets.delete(id);
-    this.post({ type: 'error', id, ...error });
+    this.notify({ type: 'error', id, ...error });
     this.destroyQuietly(state.raw);
-    this.post({ type: 'closed', id });
+    this.notify({ type: 'closed', id });
   }
 
   closeAll(): void {
@@ -97,9 +121,6 @@ export class HostConnections {
       close: on((state) => {
         this.onClose(id, state);
       }),
-      drain: on(() => {
-        this.post({ type: 'drain', id });
-      }),
     };
     connectRawSocket(this.factory, options, { connect: on(onConnect), events }, install);
   }
@@ -121,7 +142,7 @@ export class HostConnections {
   private reportConnected(id: number, authorized: boolean): SocketHandler {
     return (state) => {
       state.handshaking = false;
-      this.post({ type: 'connected', id, authorized });
+      this.notify({ type: 'connected', id, authorized });
     };
   }
 
@@ -130,7 +151,7 @@ export class HostConnections {
       return;
     }
     state.flushWritesAfterVerifiedHandshake();
-    this.post({ type: 'secured', id });
+    this.notify({ type: 'secured', id });
   }
 
   private onData(id: number, state: HostSocketState, value: unknown): void {
@@ -141,10 +162,28 @@ export class HostConnections {
     }
     const { forward, invalid } = state.received(chunk.data);
     if (forward.length > 0) {
-      this.post({ type: 'data', id, data: forward });
+      this.notify({ type: 'data', id, data: forward });
     }
     if (invalid) {
       this.fail(id, state, { code: 'EPROTO', message: BAD_REPLY });
+    }
+  }
+
+  private written(id: number, raw: RawSocket, bytes: number, error: Error | undefined): void {
+    const state = this.sockets.get(id);
+    if (state?.raw !== raw || state.errored) {
+      return;
+    }
+    if (error !== undefined) {
+      this.fail(id, state, nativeWriteError(error));
+      return;
+    }
+    this.acknowledge(id, bytes);
+  }
+
+  private acknowledge(id: number, bytes: number): void {
+    if (bytes > 0) {
+      this.notify({ type: 'written', id, bytes });
     }
   }
 
@@ -153,15 +192,41 @@ export class HostConnections {
       return;
     }
     state.errored = true;
-    this.post({ type: 'error', id, ...toNodeSocketError(value, state.target) });
+    this.notify({ type: 'error', id, ...toNodeSocketError(value, state.target) });
   }
 
   private onClose(id: number, state: HostSocketState): void {
     this.sockets.delete(id);
     if (!state.errored && state.handshaking) {
-      this.post({ type: 'error', id, ...RESET });
+      this.notify({ type: 'error', id, ...RESET });
     }
-    this.post({ type: 'closed', id });
+    this.notify({ type: 'closed', id });
+  }
+
+  private notify(message: SocketToWorker): void {
+    if (this.posted(message)) {
+      return;
+    }
+    const { id } = message;
+    const state = this.sockets.get(id);
+    if (state === undefined) {
+      return;
+    }
+    this.sockets.delete(id);
+    this.posted({ type: 'error', id, ...POST_LOST });
+    this.posted({ type: 'closed', id });
+    this.destroyQuietly(state.raw);
+  }
+
+  private posted(message: SocketToWorker): boolean {
+    if (this.post(message)) {
+      return true;
+    }
+    this.log(
+      'warn',
+      `Failed to post the socket ${message.type} message for socket ${String(message.id)}`,
+    );
+    return false;
   }
 
   private destroyQuietly(raw: RawSocket): void {
