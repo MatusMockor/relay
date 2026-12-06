@@ -6,25 +6,27 @@ const msUntilNextDay = (now: Date): number => {
   return nextDay.getTime() - now.getTime();
 };
 
-export const useWallClock = (): Date => {
-  const [now, setNow] = useState(() => new Date());
+const systemNow = (): Date => new Date();
+
+export const useWallClock = (clock: () => Date = systemNow): Date => {
+  const [now, setNow] = useState(clock);
   useEffect(() => {
     const timer = setTimeout(() => {
-      setNow(new Date());
+      setNow(clock());
     }, msUntilNextDay(now));
     return () => {
       clearTimeout(timer);
     };
-  }, [now]);
+  }, [now, clock]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        setNow(new Date());
+        setNow(clock());
       }
     });
     return () => {
       subscription.remove();
     };
-  }, []);
+  }, [clock]);
   return now;
 };
