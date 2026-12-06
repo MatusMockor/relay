@@ -71,4 +71,17 @@ describe('checking the sender and dispatching the mail as separate steps', () =>
     });
     expect(invoked).toEqual(['local.send']);
   });
+
+  it('answers a mail it cannot build as rejected without handing it to the core', async () => {
+    const { client, mail, invoked } = await setup();
+    const content = { ...mail.session.content };
+    Reflect.deleteProperty(content, 'subject');
+    const broken: OutgoingMail = { ...mail, session: { ...mail.session, content } };
+
+    const outcome = await dispatchMail(client, broken, IDENTITY);
+
+    expect(outcome.kind).toBe('rejected');
+    expect(outcome.kind !== 'sent' && outcome.error instanceof TypeError).toBe(true);
+    expect(invoked).toEqual([]);
+  });
 });

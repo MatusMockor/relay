@@ -65,16 +65,27 @@ export const checkMailSender = async (
   }
 };
 
-export const dispatchMail = async (
+const sendDraft = async (
   client: MailClient,
-  mail: OutgoingMail,
+  draft: DraftContent,
   identity: SendIdentity | null,
 ): Promise<DeliveryOutcome> => {
-  const draft = outgoingDraft(mail.session);
   try {
     return sentOutcome(await client.send(sendBodyOf(draft, identity)), draft, identity);
   } catch (error) {
     return { kind: isUncertain(error) ? 'uncertain' : 'rejected', error };
+  }
+};
+
+export const dispatchMail = (
+  client: MailClient,
+  mail: OutgoingMail,
+  identity: SendIdentity | null,
+): Promise<DeliveryOutcome> => {
+  try {
+    return sendDraft(client, outgoingDraft(mail.session), identity);
+  } catch (error) {
+    return Promise.resolve({ kind: 'rejected', error });
   }
 };
 
