@@ -10,8 +10,11 @@ import { create } from 'zustand';
 import { DEFAULT_THREAD_ORIGIN, type ThreadOrigin } from '../../navigation/routes';
 import type { ReopenBasis } from './journaled-send';
 
+export type ComposerPhase = 'editing' | 'preparing' | 'discarded';
+
 export interface OpenComposer {
   readonly session: ComposerSession;
+  readonly phase: ComposerPhase;
   readonly thread: OutgoingMail['thread'];
   readonly notice: string | null;
   readonly journalId: string | null;
@@ -41,12 +44,21 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
   readonly reopen: (mail: OutgoingMail, state: ReopenedState) => string;
   readonly update: (id: string, session: ComposerSession) => void;
   readonly setNotice: (id: string, notice: string | null) => void;
+  readonly startPreparing: (id: string) => boolean;
+  readonly stopPreparing: (id: string) => void;
+  readonly discard: (id: string) => void;
   readonly close: (id: string) => void;
 }
 
 const INITIAL: ComposerSessionsValues = { sessions: {}, opened: 0 };
 
-const FRESH = { notice: null, journalId: null, basis: null, warn: false } as const;
+const FRESH = {
+  phase: 'editing',
+  notice: null,
+  journalId: null,
+  basis: null,
+  warn: false,
+} as const;
 
 const withoutSession = (
   sessions: Readonly<Record<string, OpenComposer>>,
@@ -61,6 +73,18 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
     set(({ sessions }) => ({ sessions: { ...sessions, [id]: composer }, opened }));
     return id;
   };
+  const change = (
+    id: string,
+    allowed: (composer: OpenComposer) => boolean,
+    changes: Partial<OpenComposer>,
+  ): boolean => {
+    const composer = get().sessions[id];
+    if (composer === undefined || !allowed(composer)) {
+      return false;
+    }
+    set(({ sessions }) => ({ sessions: { ...sessions, [id]: { ...composer, ...changes } } }));
+    return true;
+  };
   return {
     ...INITIAL,
     openNewMail: (account) => add({ session: newMailSession(account), thread: null, ...FRESH }),
@@ -70,20 +94,20 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
         thread: { threadId: detail.thread.id, origin },
         ...FRESH,
       }),
-    reopen: (mail, state) => add({ session: mail.session, thread: mail.thread, ...state }),
+    reopen: (mail, state) =>
+      add({ session: mail.session, thread: mail.thread, phase: 'editing', ...state }),
     update: (id, session) => {
-      const composer = get().sessions[id];
-      if (composer === undefined) {
-        return;
-      }
-      set(({ sessions }) => ({ sessions: { ...sessions, [id]: { ...composer, session } } }));
+      change(id, () => true, { session });
     },
     setNotice: (id, notice) => {
-      const composer = get().sessions[id];
-      if (composer === undefined) {
-        return;
-      }
-      set(({ sessions }) => ({ sessions: { ...sessions, [id]: { ...composer, notice } } }));
+      change(id, () => true, { notice });
+    },
+    startPreparing: (id) => change(id, ({ phase }) => phase === 'editing', { phase: 'preparing' }),
+    stopPreparing: (id) => {
+      change(id, ({ phase }) => phase === 'preparing', { phase: 'editing' });
+    },
+    discard: (id) => {
+      change(id, () => true, { phase: 'discarded' });
     },
     close: (id) => {
       set(({ sessions }) => ({ sessions: withoutSession(sessions, id) }));
@@ -105,21 +129,6 @@ export const sessionIdOfJournal = (journalId: string): string | null =>
     ([, composer]) => composer.journalId === journalId,
   )?.[0] ?? null;
 
-const claimedSends = new Set<string>();
-
-export const claimSend = (id: string): boolean => {
-  if (claimedSends.has(id)) {
-    return false;
-  }
-  claimedSends.add(id);
-  return true;
-};
-
-export const releaseSend = (id: string): void => {
-  claimedSends.delete(id);
-};
-
 export const resetComposerSessions = (): void => {
-  claimedSends.clear();
   useComposerSessions.setState(INITIAL);
 };

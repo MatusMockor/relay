@@ -19,7 +19,9 @@ export const useDiscardGuard = (sessionId: string, navigation: Dispatcher): void
   const close = useComposerSessions((state) => state.close);
   const { sends } = useAppServices();
   const discard = (action: NavigationAction): void => {
-    const journalId = useComposerSessions.getState().sessions[sessionId]?.journalId ?? null;
+    const sessions = useComposerSessions.getState();
+    const journalId = sessions.sessions[sessionId]?.journalId ?? null;
+    sessions.discard(sessionId);
     navigation.dispatch(action);
     if (journalId === null) {
       return;

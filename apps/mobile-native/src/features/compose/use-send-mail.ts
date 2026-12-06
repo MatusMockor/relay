@@ -2,7 +2,7 @@ import { problemOf } from '@relay/client/mobile';
 import { useClient } from '@relay/client/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppServices } from '../../app/app-services';
-import { claimSend, releaseSend, useComposerSessions } from './composer-sessions';
+import { useComposerSessions } from './composer-sessions';
 import { submitMail } from './submit-mail';
 
 export const useSendMail = (): ((sessionId: string) => Promise<void>) => {
@@ -10,17 +10,19 @@ export const useSendMail = (): ((sessionId: string) => Promise<void>) => {
   const client = useClient();
   const queryClient = useQueryClient();
   return async (sessionId) => {
-    const composer = useComposerSessions.getState().sessions[sessionId];
+    const sessions = useComposerSessions.getState();
+    const composer = sessions.sessions[sessionId];
     if (composer === undefined || problemOf(composer.session) !== null) {
       return;
     }
-    if (!claimSend(sessionId)) {
+    if (!sessions.startPreparing(sessionId)) {
       return;
     }
-    const queued = await submitMail({ client, queryClient, services }, sessionId, composer);
-    if (queued) {
+    const context = { client, queryClient, services };
+    const submit = submitMail(context, sessionId, composer);
+    if (await services.sends.background.prepare(submit)) {
       return;
     }
-    releaseSend(sessionId);
+    useComposerSessions.getState().stopPreparing(sessionId);
   };
 };

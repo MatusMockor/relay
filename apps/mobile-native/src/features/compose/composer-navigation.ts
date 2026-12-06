@@ -31,6 +31,16 @@ const screensToClose = (navigation: ComposerNavigation, mail: OutgoingMail): num
   return 2;
 };
 
+const ComposeParamsSchema = z.object({ sessionId: z.string() });
+
+export const isComposerOnTop = (navigation: ComposerNavigation, sessionId: string): boolean => {
+  const top = navigation.getState()?.routes.at(-1);
+  return (
+    top?.name === 'Compose' &&
+    ComposeParamsSchema.safeParse(top.params).data?.sessionId === sessionId
+  );
+};
+
 export const isComposedMailClose = (action: NavigationAction): boolean =>
   COMPOSED_MAIL in action && action[COMPOSED_MAIL] === true;
 

@@ -1,91 +1,45 @@
-import type { OutgoingMail } from '@relay/client/mobile';
-import { queryKeys, repliedThread } from '@relay/client/react';
-import { type MailAccount, messageIdHeaderFor } from '@relay/shared';
+import { type ComposerSession, isChanged } from '@relay/client/mobile';
 import { rootNavigation } from '../../navigation/root-navigation';
-import { closeComposedMail } from './composer-navigation';
+import { closeComposedMail, isComposerOnTop } from './composer-navigation';
 import { type OpenComposer, useComposerSessions } from './composer-sessions';
-import type { JournaledSend } from './journaled-send';
-import { randomHexId, warnsOf } from './journal-mail';
+import { type PreparedAttempt, prepareAttempt } from './prepare-attempt';
 import { queueAttempt } from './queue-attempt';
-import {
-  firstEntryOf,
-  resendOf,
-  type SendAttempt,
-  type SendContext,
-  subjectOfMail,
-} from './send-attempt';
-import type { SendServices } from './send-services';
+import type { SendContext } from './send-attempt';
 import { PREPARE_FAILED, SENDER_GONE } from './send-texts';
-
-const senderOf = async (
-  { client, queryClient }: SendContext,
-  { session }: OpenComposer,
-): Promise<MailAccount | null> => {
-  const accounts = await queryClient.fetchQuery({
-    queryKey: queryKeys.accounts(),
-    queryFn: () => client.listAccounts(),
-    staleTime: 0,
-  });
-  return accounts.find(({ id }) => id === session.content.accountId) ?? null;
-};
-
-interface PreparedAttempt {
-  readonly attempt: SendAttempt;
-  readonly earlier: JournaledSend | null;
-}
-
-const attemptOf = async (
-  context: SendContext,
-  composer: OpenComposer,
-  sender: MailAccount,
-): Promise<PreparedAttempt> => {
-  const { client, queryClient, services } = context;
-  const { journal, random } = services.sends;
-  const mail: OutgoingMail = { session: composer.session, thread: composer.thread };
-  const threadId = composer.session.content.inReplyToThreadId;
-  const earlier = composer.journalId === null ? null : await journal.read(composer.journalId);
-  const attempt: SendAttempt = {
-    id: composer.journalId ?? randomHexId(random),
-    mail,
-    subject: subjectOfMail(mail),
-    messageIdHeader: messageIdHeaderFor(sender.email, random),
-    replied: threadId === null ? null : repliedThread(queryClient, client, threadId),
-    warn: earlier !== null && warnsOf(earlier),
-  };
-  return { attempt, earlier };
-};
-
-const journalAttempt = async (
-  { journal }: SendServices,
-  { attempt, earlier }: PreparedAttempt,
-): Promise<void> => {
-  if (earlier === null) {
-    await journal.write(firstEntryOf(attempt));
-    return;
-  }
-  await journal.resend(attempt.id, resendOf(attempt));
-};
-
-const prepare = async (
-  context: SendContext,
-  composer: OpenComposer,
-): Promise<SendAttempt | 'sender-gone'> => {
-  const sender = await senderOf(context, composer);
-  if (sender === null) {
-    return 'sender-gone';
-  }
-  const prepared = await attemptOf(context, composer, sender);
-  const { sends } = context.services;
-  sends.active.add(prepared.attempt.id);
-  await journalAttempt(sends, prepared).catch((error: unknown) => {
-    sends.active.delete(prepared.attempt.id);
-    throw error;
-  });
-  return prepared.attempt;
-};
+import { dropAttempt, keepEditing } from './withdraw-attempt';
 
 const refuse = (sessionId: string, notice: string): void => {
   useComposerSessions.getState().setNotice(sessionId, notice);
+};
+
+const isDiscarded = (current: OpenComposer | undefined): current is undefined =>
+  current === undefined || current.phase === 'discarded';
+
+const editedSince = (current: ComposerSession, sent: ComposerSession): boolean =>
+  isChanged({ ...current, initial: { content: sent.content, recipientText: sent.recipientText } });
+
+const hand = async (
+  context: SendContext,
+  sessionId: string,
+  composer: OpenComposer,
+  prepared: PreparedAttempt,
+): Promise<boolean> => {
+  const { sends } = context.services;
+  const current = useComposerSessions.getState().sessions[sessionId];
+  if (isDiscarded(current)) {
+    await dropAttempt(sends, prepared);
+    return true;
+  }
+  if (
+    editedSince(current.session, composer.session) ||
+    !isComposerOnTop(rootNavigation, sessionId)
+  ) {
+    await keepEditing(sends, prepared, current);
+    return false;
+  }
+  closeComposedMail(rootNavigation, prepared.attempt.mail);
+  queueAttempt(context, prepared.attempt);
+  return true;
 };
 
 export const submitMail = async (
@@ -94,7 +48,7 @@ export const submitMail = async (
   composer: OpenComposer,
 ): Promise<boolean> => {
   const { sends } = context.services;
-  const prepared = await prepare(context, composer).catch((error: unknown) => {
+  const prepared = await prepareAttempt(context, composer).catch((error: unknown) => {
     sends.log(`The mail could not be prepared for sending: ${String(error)}`);
     return null;
   });
@@ -106,7 +60,5 @@ export const submitMail = async (
     refuse(sessionId, SENDER_GONE);
     return false;
   }
-  closeComposedMail(rootNavigation, prepared.mail);
-  queueAttempt(context, prepared);
-  return true;
+  return hand(context, sessionId, composer, prepared);
 };

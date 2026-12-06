@@ -1,0 +1,158 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  currentRouteName,
+  pressAlertButton,
+  spyOnAlert,
+  startNewMail,
+  typeInto,
+} from '../../../../test/support/composer-driver';
+import { receivedMails } from '../../../../test/support/greenmail-received';
+import { renderApp } from '../../../../test/support/render-app';
+import {
+  flushSends,
+  journalEntries,
+  pressSend,
+  queuedEntry,
+  textValue,
+  waitForMails,
+} from '../../../../test/support/send-driver';
+import {
+  type Cleanups,
+  newAppProcess,
+  type SendWorld,
+  startSendWorld,
+} from '../../../../test/support/send-world';
+import type { AppServices } from '../../../app/app-services';
+import { resetComposerSessions } from '../composer-sessions';
+
+jest.setTimeout(90_000);
+
+const SUBJECT = 'Nova ponuka';
+
+describe('sends that race their own preparation against GreenMail', () => {
+  const cleanups: Cleanups = [];
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    resetComposerSessions();
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  const writeNewMail = async (world: SendWorld, services: AppServices = world.services) => {
+    await renderApp(world.client, services);
+    await startNewMail();
+    await typeInto('Komu', world.recipient.email);
+    await typeInto('Predmet', SUBJECT);
+    await typeInto('Text', 'Dobry den, posielam novu ponuku.');
+  };
+
+  const preparationDone = async (services: AppServices): Promise<void> => {
+    await waitFor(() => {
+      expect(services.sends.active.snapshot().size).toBe(0);
+    });
+  };
+
+  it('sends nothing when the composer is discarded while the send is prepared', async () => {
+    const alert = spyOnAlert();
+    const world = await startSendWorld(cleanups);
+    await writeNewMail(world);
+    const held = world.folder.holdWrites();
+
+    await pressSend();
+    await held.reached;
+    await fireEvent.press(screen.getByRole('button', { name: 'Zrušiť' }));
+    await pressAlertButton(alert, 'Zahodiť');
+    held.release();
+    await preparationDone(world.services);
+    await flushSends(world.services);
+
+    expect(await journalEntries(world.services)).toEqual([]);
+    expect(screen.queryByText('Odosielam mail...')).toBeNull();
+    expect(currentRouteName()).toBe('Inbox');
+    expect(await receivedMails(world.recipient)).toEqual([]);
+  });
+
+  it('keeps the composer open with edits made while the send is prepared', async () => {
+    const world = await startSendWorld(cleanups);
+    await writeNewMail(world);
+    const held = world.folder.holdWrites();
+
+    await pressSend();
+    await held.reached;
+    await typeInto('Text', 'Upraveny text ponuky.');
+    held.release();
+    await preparationDone(world.services);
+
+    expect(screen.getByRole('header', { name: 'Nový mail' })).toBeTruthy();
+    expect(textValue('Text')).toBe('Upraveny text ponuky.');
+    expect(screen.queryByText('Odosielam mail...')).toBeNull();
+    expect(await journalEntries(world.services)).toEqual([]);
+    await pressSend();
+    expect((await queuedEntry(world.services))?.draft.body).toBe('Upraveny text ponuky.');
+  });
+
+  it('waits for a send being prepared before the background flush ends', async () => {
+    const world = await startSendWorld(cleanups);
+    await writeNewMail(world);
+    const held = world.folder.holdWrites();
+    const { background } = world.services.sends;
+
+    await pressSend();
+    await held.reached;
+    const flush = background.flushWithin(30_000);
+    held.release();
+
+    expect(await flush).toBe('flushed');
+    expect(await journalEntries(world.services)).toEqual([]);
+    expect(await waitForMails(world.recipient, 1)).toHaveLength(1);
+    background.release();
+    background.resume();
+  });
+
+  it('keeps a send that misses the background deadline for the next resume', async () => {
+    const world = await startSendWorld(cleanups);
+    await writeNewMail(world);
+    await pressSend();
+    const entry = await queuedEntry(world.services);
+    const held = world.folder.holdWrites();
+    const { background } = world.services.sends;
+
+    const flush = background.flushWithin(50);
+    await held.reached;
+    expect(await flush).toBe('expired');
+    background.release();
+    held.release();
+
+    const missed = `The send ${entry?.id ?? ''} missed the background deadline and waits for the app`;
+    await waitFor(() => {
+      expect(world.logs).toContain(missed);
+    });
+    await waitFor(async () => {
+      expect((await journalEntries(world.services)).map(({ state }) => state)).toEqual(['pending']);
+    });
+    expect(await receivedMails(world.recipient)).toEqual([]);
+    background.resume();
+    expect(await waitForMails(world.recipient, 1)).toHaveLength(1);
+    await waitFor(async () => {
+      expect(await journalEntries(world.services)).toEqual([]);
+    });
+  });
+
+  it('releases a send whose reply never arrives as uncertain', async () => {
+    const world = await startSendWorld(cleanups);
+    const app = newAppProcess(world.core, world.folder, world.logs, { sendWatchdogMs: 200 });
+    await writeNewMail({ ...world, client: app.client }, app.services);
+    await pressSend();
+    await queuedEntry(app.services);
+    const dropped = world.tap.dropReply('local.send');
+
+    await flushSends(app.services);
+    await dropped;
+
+    expect(await screen.findAllByText('Mail možno neodišiel')).toHaveLength(2);
+    expect((await journalEntries(app.services)).map(({ state }) => state)).toEqual(['uncertain']);
+    expect(app.services.sends.active.snapshot().size).toBe(0);
+  });
+});
