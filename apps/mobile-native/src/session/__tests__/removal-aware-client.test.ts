@@ -69,4 +69,27 @@ describe('removal aware client', () => {
 
     expect(await client.listAccounts()).toEqual(await inner.listAccounts());
   });
+
+  it('refuses a thread of an account removed while it loaded', async () => {
+    const log = new RemovalLog();
+    const inner = demoClientWith();
+    const client = removalAwareClient(inner, log);
+    const { items } = await inner.listThreads({ view: 'inbox', limit: 200 });
+    const removedThread = items.find(({ accountId }) => accountId === FL);
+    const keptThread = items.find(({ accountId }) => accountId === EFA);
+    expect(removedThread).toBeDefined();
+    expect(keptThread).toBeDefined();
+    if (removedThread === undefined || keptThread === undefined) {
+      return;
+    }
+    const loadingRemoved = client.getThread(removedThread.id);
+    const loadingKept = client.getThread(keptThread.id);
+
+    log.remove(FL);
+
+    await expect(loadingRemoved).rejects.toMatchObject({ code: 'not_found' });
+    expect((await loadingKept).thread.id).toBe(keptThread.id);
+    expect((await client.getThread(removedThread.id)).thread.id).toBe(removedThread.id);
+    expect([...log.pending()]).toEqual([]);
+  });
 });

@@ -25,6 +25,8 @@ import {
   type TwoAccounts,
 } from '../../../../test/support/two-accounts';
 
+const DETAIL_CHANNEL = 'local.threads.get';
+
 jest.setTimeout(90_000);
 
 describe('a page in flight while an account is removed against GreenMail', () => {
@@ -98,5 +100,33 @@ describe('a page in flight while an account is removed against GreenMail', () =>
     expect(queryRowFor(A_SUBJECT)).not.toBeNull();
     expect(cachedThreadAccounts(queryClient)).not.toContain(secondId);
     expect(tap.calls(ACCOUNTS_CHANNEL).length).toBeGreaterThan(accountLists);
+  });
+
+  it('keeps a thread read that was in flight during removal out of the cache', async () => {
+    const world = await startTwoAccounts(cleanups);
+    expect(world.second).not.toBeNull();
+    const { core, client, tap } = world.session;
+    const [thread] = (await core.listThreads({ view: 'inbox', accountId: world.second?.id })).items;
+    expect(thread).toBeDefined();
+    if (thread === undefined) {
+      return;
+    }
+    const queryClient = await renderApp(client, world.session.services);
+    await findRowFor(A_SUBJECT, SYNC_TIMEOUT);
+    const held = tap.holdReply(DETAIL_CHANNEL);
+    const read = queryClient.prefetchQuery({
+      queryKey: queryKeys.thread(thread.id),
+      queryFn: () => client.getThread(thread.id),
+    });
+    await held.reached;
+
+    await removeThroughPicker(world.secondMailbox.email);
+    await leaveAccounts();
+    held.release();
+    await act(() => read);
+
+    expect(queryClient.getQueryData(queryKeys.thread(thread.id))).toBeUndefined();
+    expect(queryRowFor(B_SUBJECT)).toBeNull();
+    expect([...world.session.removals.pending()]).toEqual([]);
   });
 });

@@ -1,19 +1,34 @@
-import type { MailClient } from '@relay/client';
-import type { AccountId } from '@relay/shared';
+import { type MailClient, MailClientError } from '@relay/client';
+import type { AccountId, ThreadDetail } from '@relay/shared';
 import type { RemovalLog } from '../features/accounts/removal-log';
 
 const settled = async <Answer>(
   log: RemovalLog,
   call: () => Promise<Answer>,
-  without: (answer: Answer, removed: ReadonlySet<AccountId>) => Answer,
+  without: (answer: Answer, removed: ReadonlySet<AccountId>) => Answer | Promise<Answer>,
 ): Promise<Answer> => {
   const ticket = log.begin();
   try {
     const answer = await call();
-    return without(answer, ticket.removedSince());
+    return await without(answer, ticket.removedSince());
   } finally {
     ticket.settle();
   }
+};
+
+const withoutRemovedThread = (
+  detail: ThreadDetail,
+  removed: ReadonlySet<AccountId>,
+): Promise<ThreadDetail> => {
+  if (!removed.has(detail.thread.accountId)) {
+    return Promise.resolve(detail);
+  }
+  return Promise.reject(
+    new MailClientError({
+      code: 'not_found',
+      message: `Thread ${detail.thread.id} was not found`,
+    }),
+  );
 };
 
 export const removalAwareClient = (inner: MailClient, log: RemovalLog): MailClient => ({
@@ -27,6 +42,7 @@ export const removalAwareClient = (inner: MailClient, log: RemovalLog): MailClie
         items: page.items.filter(({ accountId }) => !removed.has(accountId)),
       }),
     ),
+  getThread: (threadId) => settled(log, () => inner.getThread(threadId), withoutRemovedThread),
   searchServer: (request) =>
     settled(
       log,
