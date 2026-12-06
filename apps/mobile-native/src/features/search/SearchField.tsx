@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Pressable, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
-import { SearchTabIcon } from '../../navigation/tab-icons';
+import { SearchTabIcon } from '../../ui/tab-icons';
 
 export interface SearchFieldProps {
   readonly text: string;
@@ -25,6 +25,7 @@ export function SearchField({ text, onChange }: SearchFieldProps) {
         autoCapitalize="none"
         autoComplete="off"
         autoCorrect={false}
+        keyboardAppearance="dark"
         spellCheck={false}
         textContentType="none"
         selectionColor={palette.accent}

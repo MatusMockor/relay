@@ -8,7 +8,7 @@ import { SearchScreen } from '../features/search/SearchScreen';
 import { palette } from '../theme/palette';
 import { fontFamily } from '../theme/typography';
 import type { MainTabParamList } from './routes';
-import { MailTabIcon, SearchTabIcon, type TabIconProps } from './tab-icons';
+import { MailTabIcon, SearchTabIcon, type TabIconProps } from '../ui/tab-icons';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 

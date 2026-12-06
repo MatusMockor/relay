@@ -33,8 +33,8 @@ import { createDemoMarkRead } from './demo-mark-read';
 import { createDemoMessageBodies, type DemoRemoteBodies } from './demo-message-bodies';
 import { DemoMoves } from './demo-moves';
 import { DemoRuleUndo } from './demo-rule-undo';
-import { queryThreads } from './demo-query';
 import { createDemoServerSearch, type DemoServerSearchOptions } from './demo-server-search';
+import { createDemoThreadList, type DemoThreadListOptions } from './demo-thread-list';
 import { demoUnsubscribe, demoUnsubscribeOptions } from './demo-unsubscribe';
 import type { DemoState } from './demo-state';
 import { buildDemoState } from './seed/build-state';
@@ -50,6 +50,7 @@ export interface DemoMailClientOptions {
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
   readonly taskWrites?: DemoTaskWriteOptions;
+  readonly threadList?: DemoThreadListOptions;
 }
 
 const run = <T>(work: () => T): Promise<T> => {
@@ -110,7 +111,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
   return {
     kind: 'demo',
     ...createDemoCalendarClient(now),
-    listThreads: (params) => Promise.resolve(queryThreads(state, params)),
+    ...createDemoThreadList(state, options.threadList),
     ...createDemoServerSearch(state, options.serverSearch),
     getThread: (threadId) =>
       run(() => {

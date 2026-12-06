@@ -1,5 +1,5 @@
-import type { MailClient, ThreadListParams } from '@relay/client';
-import type { DemoState } from '@relay/client/demo';
+import type { ThreadListParams } from '@relay/client';
+import type { DemoState, DemoThreadListOptions } from '@relay/client/demo';
 import { MessageIdSchema, ThreadIdSchema } from '@relay/shared';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ export const SEARCH_FIELD = 'Hľadať v pošte';
 export const SEARCH_HINT = 'Hľadaj podľa odosielateľa alebo predmetu.';
 export const SEARCHING = 'Hľadám...';
 export const NOTHING_FOUND = 'Nič sme nenašli';
+export const SEARCH_DELAY_MS = 200;
 
 const ListDataSchema = z.object({ data: z.array(z.unknown()) });
 
@@ -26,32 +27,30 @@ export const listedThreads = (): number =>
 export const isLocalSearch = (params: ThreadListParams): boolean =>
   params.everywhere === true && params.q !== undefined;
 
-export interface WatchedLists {
-  readonly client: MailClient;
+export interface GatedLists {
+  readonly threadList: DemoThreadListOptions;
   readonly calls: readonly ThreadListParams[];
   readonly requested: () => boolean;
   readonly release: () => void;
 }
 
-export const watchLists = (
-  client: MailClient,
+export const gatedLists = (
   held: (params: ThreadListParams) => boolean = () => false,
-): WatchedLists => {
+): GatedLists => {
   const calls: ThreadListParams[] = [];
   const gate = { released: false, requested: false, open: (): void => undefined };
   const opened = new Promise<void>((resolve) => {
     gate.open = resolve;
   });
   return {
-    client: {
-      ...client,
-      listThreads: async (params) => {
+    threadList: {
+      gate: (params) => {
         calls.push(params);
-        if (!gate.released && held(params)) {
-          gate.requested = true;
-          await opened;
+        if (gate.released || !held(params)) {
+          return undefined;
         }
-        return client.listThreads(params);
+        gate.requested = true;
+        return opened;
       },
     },
     calls,

@@ -1,4 +1,4 @@
-import { createDemoMailClient, demoIds } from '@relay/client/demo';
+import { createDemoMailClient, type DemoState, demoIds } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { currentRouteName, settleModal } from '../../../../test/support/composer-driver';
 import { demoClientWith } from '../../../../test/support/demo-threads';
@@ -19,32 +19,62 @@ import {
   SEARCH_FIELD,
   SEARCH_HINT,
   SEARCHING,
+  SEARCH_DELAY_MS,
   typeSearch,
-  watchLists,
+  gatedLists,
 } from '../../../../test/support/search-driver';
 import { offeredActions } from '../../../../test/support/thread-actions-driver';
 import { rootNavigation } from '../../../navigation/root-navigation';
 
 const ARCHIVED_INVOICE = 'Faktúra 2026/0142 za október';
 const INBOX_INVOICE = 'Faktúra FA-2026-011 je 7 dní po splatnosti';
+const HOSTING_INVOICE = 'Faktúra za hosting servera';
+
+const renameThread = (state: DemoState, from: string, to: string): void => {
+  const record = [...state.threads.values()].find(({ summary }) => summary.subject === from);
+  expect(record?.summary.state).toBe('inbox');
+  if (record === undefined) {
+    return;
+  }
+  record.summary = { ...record.summary, subject: to };
+};
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('search', () => {
   it('searches every folder in the selected account', async () => {
-    const watched = watchLists(createDemoMailClient());
-    await renderApp(watched.client);
+    const lists = gatedLists();
+    const client = demoClientWith(
+      (state) => {
+        renameThread(state, 'Obed v piatok?', HOSTING_INVOICE);
+      },
+      { threadList: lists.threadList },
+    );
+    const archive = (await client.listThreads({ view: 'archive', limit: 200 })).items;
+    const inbox = (await client.listThreads({ view: 'inbox', limit: 200 })).items;
+    const archived = archive.find(({ subject }) => subject === ARCHIVED_INVOICE);
+    const received = inbox.find(({ subject }) => subject === HOSTING_INVOICE);
+    expect(archived?.accountId).toBe(demoIds.account('efa'));
+    expect(received?.accountId).toBe(demoIds.account('efa'));
+    await renderApp(client);
     await openSearchTab();
 
     await typeSearch('faktúra');
 
     expect(await findRowFor(ARCHIVED_INVOICE)).toBeTruthy();
+    expect(await findRowFor(HOSTING_INVOICE)).toBeTruthy();
     expect(await findRowFor(INBOX_INVOICE)).toBeTruthy();
 
     await chooseAccount('Všetky účty', 'eFabrica');
 
     expect(await findRowFor(ARCHIVED_INVOICE)).toBeTruthy();
+    expect(await findRowFor(HOSTING_INVOICE)).toBeTruthy();
     expect(queryRowFor(INBOX_INVOICE)).toBeNull();
+    expect(screen.getAllByTestId('thread-row')).toHaveLength(2);
     expect(screen.getByLabelText(SEARCH_FIELD)).toHaveDisplayValue('faktúra');
-    expect(watched.calls.filter(isLocalSearch)).toEqual([
+    expect(lists.calls.filter(isLocalSearch)).toEqual([
       { view: 'inbox', everywhere: true, q: 'faktúra', limit: 200 },
       {
         view: 'inbox',
@@ -58,11 +88,8 @@ describe('search', () => {
 
   it('shows no rows of the previous account while searching the same text', async () => {
     const freelance = demoIds.account('fl');
-    const watched = watchLists(
-      createDemoMailClient(),
-      (params) => isLocalSearch(params) && params.accountId === freelance,
-    );
-    await renderApp(watched.client);
+    const lists = gatedLists((params) => isLocalSearch(params) && params.accountId === freelance);
+    await renderApp(createDemoMailClient({ threadList: lists.threadList }));
     await openSearchTab();
     await chooseAccount('Všetky účty', 'eFabrica');
     await typeSearch('faktúra');
@@ -71,14 +98,14 @@ describe('search', () => {
     await chooseAccount('eFabrica', 'Freelance');
 
     await waitFor(() => {
-      expect(watched.requested()).toBe(true);
+      expect(lists.requested()).toBe(true);
     });
     expect(queryRowFor(ARCHIVED_INVOICE)).toBeNull();
     expect(screen.queryAllByTestId('thread-row')).toHaveLength(0);
     expect(screen.getByText(SEARCHING)).toBeTruthy();
 
     await act(() => {
-      watched.release();
+      lists.release();
     });
 
     expect(await findRowFor(INBOX_INVOICE)).toBeTruthy();
@@ -86,11 +113,8 @@ describe('search', () => {
   });
 
   it('shows no rows of the previous text', async () => {
-    const watched = watchLists(
-      createDemoMailClient(),
-      (params) => isLocalSearch(params) && params.q === 'obed',
-    );
-    await renderApp(watched.client);
+    const lists = gatedLists((params) => isLocalSearch(params) && params.q === 'obed');
+    await renderApp(createDemoMailClient({ threadList: lists.threadList }));
     await openSearchTab();
     await typeSearch('faktúra');
     expect(await findRowFor(ARCHIVED_INVOICE)).toBeTruthy();
@@ -100,13 +124,13 @@ describe('search', () => {
     expect(queryRowFor(ARCHIVED_INVOICE)).toBeNull();
     expect(screen.getByText(SEARCHING)).toBeTruthy();
     await waitFor(() => {
-      expect(watched.requested()).toBe(true);
+      expect(lists.requested()).toBe(true);
     });
     expect(screen.queryAllByTestId('thread-row')).toHaveLength(0);
     expect(screen.getByText(SEARCHING)).toBeTruthy();
 
     await act(() => {
-      watched.release();
+      lists.release();
     });
 
     expect(await findRowFor('Nedeľný obed')).toBeTruthy();
@@ -114,8 +138,8 @@ describe('search', () => {
   });
 
   it('starts empty and explains no results', async () => {
-    const watched = watchLists(createDemoMailClient());
-    await renderApp(watched.client);
+    const lists = gatedLists();
+    await renderApp(createDemoMailClient({ threadList: lists.threadList }));
     await openSearchTab();
 
     expect(screen.getByLabelText(SEARCH_FIELD)).toHaveDisplayValue('');
@@ -123,10 +147,14 @@ describe('search', () => {
     expect(screen.queryAllByTestId('thread-row')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Vymazať hľadanie' })).toBeNull();
 
+    jest.useFakeTimers();
     await typeSearch('   ');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+    await act(() => {
+      jest.advanceTimersByTime(SEARCH_DELAY_MS * 2);
+    });
     expect(screen.getByText(SEARCH_HINT)).toBeTruthy();
-    expect(watched.calls.filter(isLocalSearch)).toEqual([]);
+    expect(lists.calls.filter(isLocalSearch)).toEqual([]);
+    jest.useRealTimers();
 
     await typeSearch('vianoce');
 
@@ -188,6 +216,50 @@ describe('search', () => {
 
     await waitFor(() => {
       expect(listedThreads()).toBe(205);
+    });
+  });
+
+  it('loads more for a new text while the previous text still loads more', async () => {
+    const lists = gatedLists((params) => params.q === 'Hromadná' && params.cursor !== undefined);
+    const client = demoClientWith(
+      (state) => {
+        addBulkThreads(state, 205);
+      },
+      { threadList: lists.threadList },
+    );
+    await renderApp(client);
+    await openSearchTab();
+    await typeSearch('Hromadná');
+    await waitFor(() => {
+      expect(listedThreads()).toBe(200);
+    });
+    await act(() => {
+      reachListEnd();
+    });
+    await waitFor(() => {
+      expect(lists.requested()).toBe(true);
+    });
+
+    await typeSearch(BULK_SUBJECT);
+    await waitFor(() => {
+      expect(screen.queryByText(SEARCHING)).toBeNull();
+    });
+    expect(listedThreads()).toBe(200);
+    await act(() => {
+      reachListEnd();
+    });
+
+    await waitFor(() => {
+      expect(listedThreads()).toBe(205);
+    });
+    expect(
+      lists.calls.filter(({ cursor }) => cursor !== undefined).map(({ q, cursor }) => [q, cursor]),
+    ).toEqual([
+      ['Hromadná', '200'],
+      [BULK_SUBJECT, '200'],
+    ]);
+    await act(() => {
+      lists.release();
     });
   });
 });

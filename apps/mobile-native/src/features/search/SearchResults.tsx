@@ -1,31 +1,17 @@
-import { useNavigation } from '@react-navigation/native';
-import type { ThreadId } from '@relay/shared';
-import { useCallback } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
-import type { MainTabNavigation } from '../../navigation/routes';
+import { hashKey } from '@tanstack/react-query';
+import { StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
-import { ListState } from '../inbox/ListState';
-import { ThreadRowList } from '../inbox/ThreadRowList';
-import { useLocalSearch } from './use-local-search';
+import { useAccountScope } from '../inbox/use-account-scope';
+import { LocalResults } from './LocalResults';
 
 export interface SearchResultsProps {
   readonly text: string;
   readonly query: string | null;
 }
 
-const SEARCHING = 'Hľadám...';
-
 export function SearchResults({ text, query }: SearchResultsProps) {
-  const navigation = useNavigation<MainTabNavigation>();
-  const { page, failed, paging, key, retry } = useLocalSearch(query);
-  const open = useCallback(
-    (threadId: ThreadId) => {
-      Keyboard.dismiss();
-      navigation.navigate('Thread', { threadId, origin: 'search' });
-    },
-    [navigation],
-  );
+  const { scope } = useAccountScope();
   if (text.trim() === '') {
     return (
       <View style={styles.hint}>
@@ -33,24 +19,7 @@ export function SearchResults({ text, query }: SearchResultsProps) {
       </View>
     );
   }
-  if (failed) {
-    return <ListState kind="error" message="Hľadanie zlyhalo" onRetry={retry} />;
-  }
-  if (page === undefined) {
-    return <ListState kind="loading" message={SEARCHING} />;
-  }
-  return (
-    <ThreadRowList
-      key={key}
-      page={page}
-      paging={paging}
-      view={null}
-      swipeable={false}
-      label="Výsledky hľadania"
-      emptyText="Nič sme nenašli"
-      onOpen={open}
-    />
-  );
+  return <LocalResults key={hashKey([query, scope])} query={query} />;
 }
 
 const styles = StyleSheet.create({

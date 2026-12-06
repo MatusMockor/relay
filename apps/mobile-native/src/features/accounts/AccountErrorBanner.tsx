@@ -3,7 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { MailAccount } from '@relay/shared';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { RootNavigation } from '../../navigation/routes';
+import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { type AccountProblem, accountProblemsOf } from './account-problems';
@@ -22,7 +22,7 @@ const copyOf = ({ account, kind }: AccountProblem): ProblemCopy =>
     : { message: `Účet ${account.email} sa nepodarilo synchronizovať.`, action: 'Skúsiť znova' };
 
 function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
-  const navigation = useNavigation<RootNavigation>();
+  const navigation = useNavigation<MainTabNavigation>();
   const client = useClient();
   const { message, action } = copyOf(problem);
   const act = () => {

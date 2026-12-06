@@ -1,5 +1,10 @@
 import type { MailClient } from '@relay/client';
-import { buildDemoState, createDemoMailClient, type DemoState } from '@relay/client/demo';
+import {
+  buildDemoState,
+  createDemoMailClient,
+  type DemoMailClientOptions,
+  type DemoState,
+} from '@relay/client/demo';
 import type { Message, ThreadId } from '@relay/shared';
 
 export const NEWSLETTER_SUBJECT = 'Obed v piatok?';
@@ -25,11 +30,9 @@ export const patchLastMessage = (state: DemoState, subject: string, patch: Messa
   );
 };
 
-type DemoOptions = Omit<NonNullable<Parameters<typeof createDemoMailClient>[0]>, 'state'>;
-
 export const demoClientWith = (
   edit: (state: DemoState) => void = () => undefined,
-  options: DemoOptions = {},
+  options: Omit<DemoMailClientOptions, 'state'> = {},
 ): MailClient => {
   const state = buildDemoState(new Date());
   edit(state);
