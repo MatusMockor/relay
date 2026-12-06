@@ -3,11 +3,15 @@ import * as netShim from '../../src/sockets/net-shim';
 import type { RelaySocket } from '../../src/sockets/relay-socket';
 import { SocketHost } from '../../src/sockets/socket-host';
 import { createSocketLink, installSocketLink } from '../../src/sockets/socket-link';
-import type { SocketToHost } from '../../src/sockets/socket-protocol';
+import type { SocketToHost, SocketToWorker } from '../../src/sockets/socket-protocol';
 import { recordingRawSocketFactory } from './recording-raw-socket-factory';
 import { scriptedRawSocket } from './scripted-raw-socket';
 
-export const relayOverScriptedSocket = () => {
+export type WorkerDelivery = (message: SocketToWorker) => boolean;
+
+const deliverAll: WorkerDelivery = () => true;
+
+export const relayOverScriptedSocket = (delivers: WorkerDelivery = deliverAll) => {
   const scripted = scriptedRawSocket();
   const factory = recordingRawSocketFactory(scripted);
   const sent: SocketToHost[] = [];
@@ -19,6 +23,9 @@ export const relayOverScriptedSocket = () => {
   const host = new SocketHost(
     factory,
     (message) => {
+      if (!delivers(message)) {
+        return false;
+      }
       link.receive(message);
       return true;
     },

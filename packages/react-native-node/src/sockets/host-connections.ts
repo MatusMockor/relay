@@ -16,6 +16,10 @@ const PENDING_AT_RECONNECT: NodeSocketError = {
   code: 'EPROTO',
   message: 'Plaintext write still pending at the TLS reconnect',
 };
+const POST_LOST: NodeSocketError = {
+  code: 'EPIPE',
+  message: 'A socket message to the worker could not be posted',
+};
 
 type SocketHandler = (state: HostSocketState, value: unknown) => void;
 
@@ -200,17 +204,29 @@ export class HostConnections {
   }
 
   private notify(message: SocketToWorker): void {
-    if (this.post(message)) {
+    if (this.posted(message)) {
       return;
     }
     const { id } = message;
-    this.log('warn', `Failed to post the socket ${message.type} message for socket ${String(id)}`);
     const state = this.sockets.get(id);
     if (state === undefined) {
       return;
     }
     this.sockets.delete(id);
+    this.posted({ type: 'error', id, ...POST_LOST });
+    this.posted({ type: 'closed', id });
     this.destroyQuietly(state.raw);
+  }
+
+  private posted(message: SocketToWorker): boolean {
+    if (this.post(message)) {
+      return true;
+    }
+    this.log(
+      'warn',
+      `Failed to post the socket ${message.type} message for socket ${String(message.id)}`,
+    );
+    return false;
   }
 
   private destroyQuietly(raw: RawSocket): void {
