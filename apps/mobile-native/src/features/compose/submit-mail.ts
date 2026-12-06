@@ -12,13 +12,10 @@ const refuse = (sessionId: string, notice: string): void => {
   useComposerSessions.getState().setNotice(sessionId, notice);
 };
 
-const isDiscarded = (current: OpenComposer | undefined): current is undefined =>
-  current === undefined || current.phase === 'discarded';
-
 const editedSince = (current: ComposerSession, sent: ComposerSession): boolean =>
   isChanged({ ...current, initial: { content: sent.content, recipientText: sent.recipientText } });
 
-const hand = async (
+const handOver = async (
   context: SendContext,
   sessionId: string,
   composer: OpenComposer,
@@ -26,7 +23,7 @@ const hand = async (
 ): Promise<boolean> => {
   const { sends } = context.services;
   const current = useComposerSessions.getState().sessions[sessionId];
-  if (isDiscarded(current)) {
+  if (current === undefined || current.phase === 'discarded') {
     await dropAttempt(sends, prepared);
     return true;
   }
@@ -60,5 +57,5 @@ export const submitMail = async (
     refuse(sessionId, SENDER_GONE);
     return false;
   }
-  return hand(context, sessionId, composer, prepared);
+  return handOver(context, sessionId, composer, prepared);
 };
