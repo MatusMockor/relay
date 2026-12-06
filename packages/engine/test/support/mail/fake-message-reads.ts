@@ -38,7 +38,7 @@ const fetchRecord = (
 ): Promise<RemoteMessageRecord | null> => {
   log(server).push({ path, uid });
   if (server.failFetchUid === uid) {
-    return Promise.reject(new Error('Connection reset'));
+    return Promise.reject(server.failFetchError ?? new Error('Connection reset'));
   }
   return Promise.resolve(mailbox.messages.get(uid) ?? null);
 };

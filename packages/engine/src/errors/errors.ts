@@ -50,6 +50,8 @@ export class ProviderError extends EngineError {
   }
 }
 
+export class ProviderReadInterruptedError extends ProviderError {}
+
 export class NotImplementedError extends EngineError {
   constructor(feature: string, options?: ErrorOptions) {
     super('not_implemented', `${feature} is not implemented`, options);

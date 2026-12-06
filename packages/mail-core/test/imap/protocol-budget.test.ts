@@ -1,4 +1,4 @@
-import type { MailProvider } from '@relay/engine';
+import { type MailProvider, ProviderReadInterruptedError } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ProtocolBudgetExceededError } from '../../src';
 import {
@@ -44,6 +44,7 @@ describe('ImapMailProvider.fetchBodyText when unrelated rows exceed the stray al
     });
 
     expect(rejection).toBeInstanceOf(ProtocolBudgetExceededError);
+    expect(rejection).toBeInstanceOf(ProviderReadInterruptedError);
     await server?.disconnected();
     expect(server?.connections()).toBe(1);
   });

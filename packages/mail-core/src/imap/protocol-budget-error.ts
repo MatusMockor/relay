@@ -1,6 +1,6 @@
-import { ProviderError } from '@relay/engine';
+import { ProviderReadInterruptedError } from '@relay/engine';
 
-export class ProtocolBudgetExceededError extends ProviderError {
+export class ProtocolBudgetExceededError extends ProviderReadInterruptedError {
   constructor(
     readonly rows: number,
     readonly bytes: number,
