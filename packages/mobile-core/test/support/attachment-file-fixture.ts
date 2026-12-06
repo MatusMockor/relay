@@ -9,21 +9,17 @@ import {
   type GreenMailAccount,
   type GreenMailMessage,
 } from '@relay/local-runtime/testing';
-import {
-  type AttachmentId,
-  type AttachmentMeta,
-  MAX_ATTACHMENT_BYTES,
-  type Message,
-} from '@relay/shared/domain';
+import type { AttachmentId, AttachmentMeta, Message } from '@relay/shared/domain';
 import type { IpcResult } from '@relay/shared/ipc';
 import { assert, vi } from 'vitest';
-import type { AttachmentFileResult } from '../../src/protocol/mobile-request';
+import {
+  ATTACHMENT_OPEN_LIMIT_BYTES,
+  type AttachmentFileResult,
+} from '../../src/protocol/mobile-request';
 import { type CoreHostHarness, startCoreHostHarness } from './core-host-harness';
 import { droppableSockets } from './droppable-sockets';
 import { secureAccountBody } from './greenmail-account';
 import { type NodeAttachmentFiles, nodeAttachmentFiles } from './node-attachment-files';
-
-export const OPEN_LIMIT = MAX_ATTACHMENT_BYTES;
 
 export interface AttachmentFileFixture {
   readonly harness: CoreHostHarness;
@@ -120,7 +116,7 @@ export const startAttachmentFileFixture = async (): Promise<AttachmentFileFixtur
       await syncNow();
       return firstAttachment(client, mail.subject);
     },
-    open: (attachmentId, folder, maxBytes = OPEN_LIMIT) =>
+    open: (attachmentId, folder, maxBytes = ATTACHMENT_OPEN_LIMIT_BYTES) =>
       harness.connection.request({ kind: 'attachment.file', attachmentId, maxBytes, folder }),
     dropConnections: () => sockets.dropAll(),
     bytesAt: (relativePath) => readFileSync(join(files.root, relativePath)),

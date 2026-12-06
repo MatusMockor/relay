@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
-import { AttachmentFileResultSchema, MailPaletteSchema } from '../src/protocol/mobile-request';
+import {
+  ATTACHMENT_OPEN_LIMIT_BYTES,
+  AttachmentFileRequestSchema,
+  AttachmentFileResultSchema,
+  MailPaletteSchema,
+} from '../src/protocol/mobile-request';
 import { DocumentNameSchema, PlatformCallSchema } from '../src/protocol/platform-call';
 import { readFromCore } from '../src/protocol/read-from-core';
 import { readToCore } from '../src/protocol/read-to-core';
@@ -103,6 +108,7 @@ describe('core protocol', () => {
   it('refuses attachment results whose folder or file name is not one plain segment', () => {
     const result = (relativePath: string, filename = 'zmluva.pdf') =>
       AttachmentFileResultSchema.safeParse({
+        status: 'written',
         relativePath,
         filename,
         contentType: 'application/pdf',
@@ -126,6 +132,28 @@ describe('core protocol', () => {
         result('open-nonce-1/zmluva.pdf', name),
       ),
     ).toEqual([false, false, false, false, false]);
+  });
+
+  it('carries the refusing limit in a too-large attachment result', () => {
+    const tooLarge = (limitBytes: number) =>
+      AttachmentFileResultSchema.safeParse({ status: 'too_large', limitBytes }).success;
+
+    expect(tooLarge(4_000_000)).toBe(true);
+    expect(tooLarge(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
+    expect([0, 1.5, ATTACHMENT_OPEN_LIMIT_BYTES + 1].map(tooLarge)).toEqual([false, false, false]);
+  });
+
+  it('refuses an attachment request over the open limit', () => {
+    const request = (maxBytes: number) =>
+      AttachmentFileRequestSchema.safeParse({
+        kind: 'attachment.file',
+        attachmentId: 'att_1',
+        maxBytes,
+        folder: 'open-nonce-1',
+      }).success;
+
+    expect(request(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
+    expect(request(ATTACHMENT_OPEN_LIMIT_BYTES + 1)).toBe(false);
   });
 
   it.each(toCoreMessages)('round-trips $type to the core', (message) => {

@@ -1,4 +1,4 @@
-import { AttachmentIdSchema, MAX_ATTACHMENT_BYTES, MessageIdSchema } from '@relay/shared/domain';
+import { AttachmentIdSchema, MessageIdSchema } from '@relay/shared/domain';
 import { z } from 'zod';
 import { MailPageResultSchema } from '../mail/mail-page-result';
 
@@ -36,6 +36,8 @@ export const MailPageRequestSchema = z.object({
 });
 export type MailPageRequest = z.infer<typeof MailPageRequestSchema>;
 
+export const ATTACHMENT_OPEN_LIMIT_BYTES = 25_000_000;
+
 const ATTACHMENT_FOLDER = /^[a-z0-9-]{8,64}$/;
 const DOT_SEGMENTS: ReadonlySet<string> = new Set(['.', '..']);
 
@@ -57,7 +59,7 @@ export const attachmentFolderOf = (relativePath: string): string =>
 export const AttachmentFileRequestSchema = z.object({
   kind: z.literal('attachment.file'),
   attachmentId: AttachmentIdSchema,
-  maxBytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES),
+  maxBytes: z.number().int().positive().max(ATTACHMENT_OPEN_LIMIT_BYTES),
   folder: z.string().regex(ATTACHMENT_FOLDER),
 });
 export type AttachmentFileRequest = z.infer<typeof AttachmentFileRequestSchema>;
@@ -77,12 +79,22 @@ export type MobileRequestOf<Kind extends MobileRequestKind> = Extract<
   { kind: Kind }
 >;
 
-export const AttachmentFileResultSchema = z.object({
+export const WrittenAttachmentFileSchema = z.object({
+  status: z.literal('written'),
   relativePath: z.string().refine(isAttachmentPath),
   filename: z.string().refine(isFileSegment),
   contentType: z.string().min(1).max(255),
   size: z.number().int().nonnegative(),
 });
+export type WrittenAttachmentFile = z.infer<typeof WrittenAttachmentFileSchema>;
+
+export const AttachmentFileResultSchema = z.discriminatedUnion('status', [
+  WrittenAttachmentFileSchema,
+  z.object({
+    status: z.literal('too_large'),
+    limitBytes: z.number().int().positive().max(ATTACHMENT_OPEN_LIMIT_BYTES),
+  }),
+]);
 export type AttachmentFileResult = z.infer<typeof AttachmentFileResultSchema>;
 
 export const AttachmentSweepResultSchema = z.object({ removed: z.number().int().nonnegative() });

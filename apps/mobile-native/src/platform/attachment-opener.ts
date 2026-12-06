@@ -1,12 +1,14 @@
 import { MailClientError } from '@relay/client';
-import { attachmentFolderOf, type CoreConnection } from '@relay/mobile-core';
-import { type ApiErrorBody, MAX_ATTACHMENT_BYTES, mayFitWhenDecoded } from '@relay/shared';
+import {
+  ATTACHMENT_OPEN_LIMIT_BYTES,
+  attachmentFolderOf,
+  type CoreConnection,
+} from '@relay/mobile-core';
+import { type ApiErrorBody, mayFitWhenDecoded } from '@relay/shared';
 import type { AttachmentOpener, OpenableAttachment } from '../features/thread/attachment-opening';
 import { formatByteSize } from '../features/thread/byte-size';
 import { fileUriOf } from './file-uri';
 import { oneAtATime } from './one-at-a-time';
-
-export const ATTACHMENT_OPEN_LIMIT_BYTES = MAX_ATTACHMENT_BYTES;
 
 const DOWNLOAD_FAILED = 'Prílohu sa nepodarilo stiahnuť.';
 const MISSING_ON_SERVER = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
@@ -22,16 +24,13 @@ export interface AttachmentOpenerDeps {
   readonly maxBytes?: number;
 }
 
-const tooLarge = (maxBytes: number): MailClientError =>
+const tooLarge = (limitBytes: number): MailClientError =>
   new MailClientError({
     code: 'validation_failed',
-    message: `Príloha je príliš veľká na otvorenie v telefóne (viac ako ${formatByteSize(maxBytes)}).`,
+    message: `Príloha je príliš veľká na otvorenie v telefóne (viac ako ${formatByteSize(limitBytes)}).`,
   });
 
-const downloadFailure = (error: ApiErrorBody, maxBytes: number): MailClientError => {
-  if (error.code === 'validation_failed') {
-    return tooLarge(maxBytes);
-  }
+const downloadFailure = (error: ApiErrorBody): MailClientError => {
   if (error.code === 'not_found') {
     return new MailClientError({ code: 'not_found', message: MISSING_ON_SERVER });
   }
@@ -42,7 +41,10 @@ const openFailure = (): MailClientError =>
   new MailClientError({ code: 'internal', message: OPEN_FAILED });
 
 export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOpener => {
-  const maxBytes = Math.min(deps.maxBytes ?? ATTACHMENT_OPEN_LIMIT_BYTES, MAX_ATTACHMENT_BYTES);
+  const maxBytes = Math.min(
+    deps.maxBytes ?? ATTACHMENT_OPEN_LIMIT_BYTES,
+    ATTACHMENT_OPEN_LIMIT_BYTES,
+  );
   const openNow = oneAtATime(async (attachment: OpenableAttachment) => {
     const folder = deps.nonce();
     const result = await deps.request({
@@ -52,7 +54,10 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
       folder,
     });
     if (!result.ok) {
-      throw downloadFailure(result.error, maxBytes);
+      throw downloadFailure(result.error);
+    }
+    if (result.data.status === 'too_large') {
+      throw tooLarge(result.data.limitBytes);
     }
     const { relativePath, contentType } = result.data;
     if (attachmentFolderOf(relativePath) !== folder) {

@@ -1,13 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  AttachmentFileResult,
-  CoreConnection,
-  CoreHostInput,
-  FromCore,
+import {
+  ATTACHMENT_OPEN_LIMIT_BYTES,
+  type AttachmentFileResult,
+  type CoreConnection,
+  type CoreHostInput,
+  type FromCore,
 } from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
-import { AttachmentIdSchema, MAX_ATTACHMENT_BYTES } from '@relay/shared';
+import { AttachmentIdSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { type Cleanups, startAttachmentCore } from '../../../test/support/attachment-core';
 import {
@@ -23,14 +24,14 @@ import { expungeInbox } from '../../../test/support/greenmail-expunge';
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
 import { runTappedInProcessCore } from '../../../test/support/tapped-in-process-core';
-import { ATTACHMENT_OPEN_LIMIT_BYTES } from '../attachment-opener';
 import { fileUriOf } from '../file-uri';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
 const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 1 MB).';
-const LIMIT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 26 MB).';
+const LIMIT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
 const MISSING = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
 const OPEN_FAILED = 'Prílohu sa nepodarilo otvoriť.';
+const FALLBACK_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 4 MB).';
 const FILE_SCHEME = 'file://';
 
 jest.setTimeout(60_000);
@@ -127,6 +128,7 @@ describe('createAttachmentOpener', () => {
   it('asks the core to stream up to the shared attachment limit', async () => {
     const asked: number[] = [];
     const data: AttachmentFileResult = {
+      status: 'written',
       relativePath: 'open-nonce-1/zmluva.pdf',
       filename: 'zmluva.pdf',
       contentType: 'application/pdf',
@@ -144,13 +146,14 @@ describe('createAttachmentOpener', () => {
       size: 10,
     });
 
-    expect(ATTACHMENT_OPEN_LIMIT_BYTES).toBe(MAX_ATTACHMENT_BYTES);
-    expect(asked).toEqual([MAX_ATTACHMENT_BYTES]);
+    expect(ATTACHMENT_OPEN_LIMIT_BYTES).toBe(25_000_000);
+    expect(asked).toEqual([ATTACHMENT_OPEN_LIMIT_BYTES]);
   });
 
   it('refuses to share a file that is not in the folder of the request', async () => {
     const recorder = recordingShare();
     const data: AttachmentFileResult = {
+      status: 'written',
       relativePath: 'open-other-1/zmluva.pdf',
       filename: 'zmluva.pdf',
       contentType: 'application/pdf',
@@ -186,10 +189,64 @@ describe('createAttachmentOpener', () => {
       opener.open({ ...openableOf(core.message.attachments), size: 10 }),
     ).rejects.toMatchObject({ code: 'validation_failed', message: TOO_LARGE });
 
-    expect(mobileErrors(core.fromCore)).toEqual(['validation_failed']);
+    expect(mobileErrors(core.fromCore)).toEqual([]);
     expect(recorder.shared).toEqual([]);
     expect(core.cache.filesUnderRoot()).toEqual([]);
   });
+
+  it('shows the open limit when a section open is over it', async () => {
+    const core = await startAttachmentCore(
+      {
+        subject: 'Príliš veľká zmluva',
+        text: 'Viac ako dvadsaťpäť megabajtov.',
+        attachments: [
+          {
+            filename: 'obrovska.pdf',
+            content: Buffer.alloc(ATTACHMENT_OPEN_LIMIT_BYTES + 1, 7),
+            contentType: 'application/pdf',
+          },
+        ],
+      },
+      cleanups,
+    );
+    const recorder = recordingShare();
+
+    await expect(
+      openerOver(core, { share: recorder.share }).open(openableOf(core.message.attachments)),
+    ).rejects.toMatchObject({ code: 'validation_failed', message: LIMIT_TOO_LARGE });
+
+    expect(mobileResults(core.fromCore)).toBe(1);
+    expect(recorder.shared).toEqual([]);
+    expect(core.cache.filesUnderRoot()).toEqual([]);
+  }, 240_000);
+
+  it('shows the source fallback cap when an unmatched attachment is over it', async () => {
+    const core = await startAttachmentCore(
+      {
+        subject: 'Veľká stránka',
+        text: 'Stránka sa číta zo zdroja správy.',
+        attachments: [
+          {
+            filename: 'stranka.html',
+            content: Buffer.alloc(6_000_000, 'a'),
+            contentType: 'text/x-amp-html',
+            contentDisposition: 'inline',
+            contentTransferEncoding: 'base64',
+          },
+        ],
+      },
+      cleanups,
+    );
+    const recorder = recordingShare();
+
+    await expect(
+      openerOver(core, { share: recorder.share }).open(openableOf(core.message.attachments)),
+    ).rejects.toMatchObject({ code: 'validation_failed', message: FALLBACK_TOO_LARGE });
+
+    expect(mobileResults(core.fromCore)).toBe(1);
+    expect(recorder.shared).toEqual([]);
+    expect(core.cache.filesUnderRoot()).toEqual([]);
+  }, 120_000);
 
   it('reports a missing attachment', async () => {
     const core = await startAttachmentCore(pdfMail, cleanups);

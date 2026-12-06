@@ -17,6 +17,7 @@ import type {
   AttachmentFileRequest,
   AttachmentFileResult,
   AttachmentSweepResult,
+  WrittenAttachmentFile,
 } from '../protocol/mobile-request';
 
 export const ATTACHMENT_OPEN_MAX_AGE_MS = 10 * 60_000;
@@ -68,7 +69,7 @@ export class AttachmentFileService {
       return { ok: true, data: await this.publish(cache, userId, request, temporary) };
     } catch (error) {
       cache.files.remove(temporary);
-      return failure(this.failureOf(error));
+      return this.refusalOf(error);
     }
   }
 
@@ -86,7 +87,7 @@ export class AttachmentFileService {
     userId: UserId,
     request: AttachmentFileRequest,
     temporary: string,
-  ): Promise<AttachmentFileResult> {
+  ): Promise<WrittenAttachmentFile> {
     const sink: AttachmentChunkSink = (chunk) =>
       cache.files.append(temporary, chunk)
         ? Promise.resolve()
@@ -98,17 +99,23 @@ export class AttachmentFileService {
     if (!cache.files.move(temporary, relativePath)) {
       throw new EngineError('internal', 'The attachment file was not published');
     }
-    return { relativePath, filename, contentType: streamed.contentType, size: streamed.bytes };
+    return {
+      status: 'written',
+      relativePath,
+      filename,
+      contentType: streamed.contentType,
+      size: streamed.bytes,
+    };
   }
 
-  private failureOf(error: unknown): ApiErrorBody {
+  private refusalOf(error: unknown): IpcResult<AttachmentFileResult> {
     if (error instanceof AttachmentTooLargeError) {
-      return { code: 'validation_failed', message: error.message };
+      return { ok: true, data: { status: 'too_large', limitBytes: error.limitBytes } };
     }
     if (error instanceof NotFoundError) {
-      return { code: 'not_found', message: error.message };
+      return failure({ code: 'not_found', message: error.message });
     }
     this.deps.logger.warn('An attachment could not be written to a file', { error });
-    return WRITE_FAILED;
+    return failure(WRITE_FAILED);
   }
 }

@@ -52,6 +52,7 @@ describe('attachment.file against GreenMail', () => {
     expect(result).toEqual({
       ok: true,
       data: {
+        status: 'written',
         relativePath: 'open-twenty-mb/zmluva.pdf',
         filename: 'zmluva.pdf',
         contentType: 'application/pdf',
@@ -92,6 +93,7 @@ describe('attachment.file against GreenMail', () => {
     expect(result).toEqual({
       ok: true,
       data: {
+        status: 'written',
         relativePath: 'open-empty/zmluva.pdf',
         filename: 'zmluva.pdf',
         contentType: 'application/pdf',
@@ -108,7 +110,7 @@ describe('attachment.file against GreenMail', () => {
 
     const result = await fixture.open(attachment.id, 'open-too-large', 100_000);
 
-    expect(result).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+    expect(result).toEqual({ ok: true, data: { status: 'too_large', limitBytes: 100_000 } });
     expect(fixture.filesUnderRoot()).toEqual([]);
   });
 

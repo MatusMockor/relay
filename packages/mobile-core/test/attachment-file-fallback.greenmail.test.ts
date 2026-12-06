@@ -55,7 +55,10 @@ describe('attachment.file through the source fallback against GreenMail', () => 
     const result = await fixture.open(attachment.id, 'open-fallback-over');
 
     expect(mayFitWhenDecoded(attachment.size, MOBILE_SOURCE_FALLBACK_MAX_BYTES)).toBe(false);
-    expect(result).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+    expect(result).toEqual({
+      ok: true,
+      data: { status: 'too_large', limitBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES },
+    });
     expect(fixture.filesUnderRoot()).toEqual([]);
   });
 
@@ -68,6 +71,7 @@ describe('attachment.file through the source fallback against GreenMail', () => 
     expect(result).toEqual({
       ok: true,
       data: {
+        status: 'written',
         relativePath: 'open-fallback-under/stranka.html',
         filename: 'stranka.html',
         contentType: 'text/x-amp-html',
