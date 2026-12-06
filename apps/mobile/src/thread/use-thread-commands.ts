@@ -1,7 +1,7 @@
 import { replySession, type ThreadActionId, threadActions } from '@relay/client/mobile';
-import { queryKeys, type ThreadActionInput } from '@relay/client/react';
+import { queryKeys, readSettledSnapshot } from '@relay/client/react';
 import type { MailAccount, ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
-import { type Mutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useMobileMailActions } from '../mail/actions/use-mobile-mail-actions';
 import { isCompletionBusy } from '../state/completion-store';
 import { type MobileTab, useMobileUi } from '../state/mobile-ui-store';
@@ -13,13 +13,6 @@ export interface ThreadCommands {
   readonly remind: (at: Date) => void;
   readonly reply: () => void;
 }
-
-const marksRead =
-  (threadId: ThreadId) =>
-  ({ state }: Mutation): boolean => {
-    const input = state.variables as Partial<ThreadActionInput> | undefined;
-    return input?.threadId === threadId && input.action?.type === 'markRead';
-  };
 
 export const useThreadCommands = (
   threadId: ThreadId,
@@ -47,8 +40,7 @@ export const useThreadCommands = (
     if (detail === null) {
       return;
     }
-    const markingRead = queryClient.isMutating({ predicate: marksRead(threadId) }) > 0;
-    apply(markingRead ? { ...detail.thread, unread: false } : detail.thread);
+    apply(readSettledSnapshot(queryClient, detail.thread));
     useMobileUi.getState().closeThread();
   };
 

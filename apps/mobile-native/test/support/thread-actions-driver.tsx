@@ -123,3 +123,36 @@ export const holdAccounts = (client: MailClient): HeldAccounts => {
     },
   };
 };
+
+export interface HeldMarkRead {
+  readonly client: MailClient;
+  readonly requested: () => boolean;
+  readonly applied: () => readonly string[];
+  readonly release: () => void;
+}
+
+export const holdMarkRead = (client: MailClient): HeldMarkRead => {
+  const types: string[] = [];
+  const gate: { open: (() => void) | null; released: boolean } = { open: null, released: false };
+  const opened = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  return {
+    client: {
+      ...client,
+      applyThreadAction: async (threadId, action) => {
+        types.push(action.type);
+        if (action.type === 'markRead' && !gate.released) {
+          await opened;
+        }
+        return client.applyThreadAction(threadId, action);
+      },
+    },
+    requested: () => types.includes('markRead'),
+    applied: () => types,
+    release: () => {
+      gate.released = true;
+      gate.open?.();
+    },
+  };
+};

@@ -9,6 +9,7 @@ export * from './data/hooks/invalidation-batch';
 export * from './data/hooks/keep-active-task';
 export * from './data/hooks/keyed-throttle';
 export * from './data/hooks/query-keys';
+export * from './data/hooks/read-settled-snapshot';
 export * from './data/hooks/realtime-cache';
 export * from './data/hooks/refresh-mail';
 export * from './data/hooks/sync-status-cache';

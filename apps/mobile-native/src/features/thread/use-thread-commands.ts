@@ -1,5 +1,5 @@
 import { type ThreadActionId, threadActions } from '@relay/client/mobile';
-import { queryKeys, useAccounts, useOwnEmails } from '@relay/client/react';
+import { queryKeys, readSettledSnapshot, useAccounts, useOwnEmails } from '@relay/client/react';
 import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,7 +35,7 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
     if (detail === null) {
       return;
     }
-    apply(detail.thread);
+    apply(readSettledSnapshot(queryClient, detail.thread));
     navigation.goBack();
   };
 

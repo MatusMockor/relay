@@ -1,4 +1,5 @@
 import { createDemoMailClient } from '@relay/client/demo';
+import { runningActionOf } from '@relay/client/mobile';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   currentRouteName,
@@ -12,11 +13,13 @@ import {
   threadIdOf,
 } from '../../../../test/support/demo-threads';
 import { findRowFor } from '../../../../test/support/inbox-driver';
+import { withRealtimeFeed } from '../../../../test/support/realtime-feed';
 import { renderApp } from '../../../../test/support/render-app';
 import {
   barButton,
   countingActions,
   holdAccounts,
+  holdMarkRead,
   makeOwnOnly,
   offeredActions,
   openThreadFromList,
@@ -94,6 +97,44 @@ describe('thread action bar', () => {
     const restored = threadId === null ? null : (await client.getThread(threadId)).thread;
     expect(restored?.state).toBe('inbox');
     expect(restored?.unread).toBe(false);
+  });
+
+  it('keeps a just read thread read when Späť follows a pending markRead', async () => {
+    const base = createDemoMailClient();
+    const { items } = await base.listThreads({ view: 'inbox', limit: 200 });
+    const thread = items.find(({ unread }) => unread);
+    expect(thread).toBeDefined();
+    if (thread === undefined) {
+      return;
+    }
+    const held = holdMarkRead(base);
+    const feed = withRealtimeFeed(held.client);
+    await openThreadFromList(feed.client, thread.subject);
+    await waitFor(() => {
+      expect(held.requested()).toBe(true);
+    });
+    await feed.emit({
+      type: 'thread.upserted',
+      at: new Date().toISOString(),
+      data: { thread: { ...thread, unread: true } },
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Hotovo' }));
+    expect(await screen.findByText('Hotovo')).toBeTruthy();
+    await act(() => {
+      held.release();
+    });
+    await waitFor(async () => {
+      expect((await base.getThread(thread.id)).thread.state).toBe('done');
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+
+    await waitFor(() => {
+      expect(runningActionOf(feed.client, thread.id)).toBeNull();
+    });
+    expect((await base.getThread(thread.id)).thread.state).toBe('inbox');
+    expect(held.applied()).not.toContain('markUnread');
+    expect((await base.getThread(thread.id)).thread.unread).toBe(false);
   });
 
   it('acts once on a double tap', async () => {
