@@ -13,21 +13,28 @@ export function InboxHeader() {
   const navigation = useNavigation<MainTabNavigation>();
   const view = useInboxScope((state) => state.view);
   const title = MAIL_VIEW_LABELS[view];
+  const openFolders = (): void => {
+    navigation.navigate('FolderPicker');
+  };
   return (
     <View style={styles.header}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Priečinok: ${title}`}
-        accessibilityHint="Otvorí výber priečinka"
-        onPress={() => {
-          navigation.navigate('FolderPicker');
-        }}
+        accessible={false}
+        onPress={openFolders}
         style={({ pressed }) => [styles.folder, pressed ? styles.pressed : null]}
       >
-        <Text numberOfLines={1} style={styles.title}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
           {title}
         </Text>
-        <Chevron />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Priečinok: ${title}`}
+          accessibilityHint="Otvorí výber priečinka"
+          onPress={openFolders}
+          style={styles.chevron}
+        >
+          <Chevron />
+        </Pressable>
       </Pressable>
       <AccountControl />
       <ComposeButton />
@@ -53,5 +60,12 @@ const styles = StyleSheet.create({
     marginRight: 'auto',
   },
   title: { ...typography.title, flexShrink: 1, color: palette.fg },
+  chevron: {
+    width: 44,
+    height: 44,
+    marginHorizontal: -18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.7 },
 });

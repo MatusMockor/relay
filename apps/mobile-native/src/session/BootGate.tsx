@@ -79,7 +79,12 @@ export function BootGate({ compose, bootTimeoutMs = BOOT_TIMEOUT_MS, children }:
     return (
       <View style={styles.screen}>
         <Text style={styles.title}>Aplikáciu sa nepodarilo spustiť</Text>
-        <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Skúsiť znova"
+          onPress={retry}
+          style={styles.button}
+        >
           <Text style={styles.buttonLabel}>Skúsiť znova</Text>
         </Pressable>
       </View>
@@ -103,6 +108,8 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.body, color: palette.fg, textAlign: 'center' },
   button: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 8,
