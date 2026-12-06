@@ -2,6 +2,8 @@ import { ChangeListeners } from './change-listeners';
 
 export type CheckStatus = 'not_found' | 'unknown';
 
+export const SENT_LOOKUP_TIMEOUT_MS = 30_000;
+
 export interface CheckAnswer {
   readonly messageIdHeader: string;
   readonly status: CheckStatus;
@@ -23,6 +25,8 @@ export class RecoveryChecks {
   private readonly checking = new Map<string, string>();
   private readonly listeners = new ChangeListeners();
 
+  constructor(readonly lookupTimeoutMs = SENT_LOOKUP_TIMEOUT_MS) {}
+
   readonly snapshot = (): CheckAnswers => this.answers;
 
   readonly subscribe = (listener: () => void): (() => void) => this.listeners.add(listener);
@@ -36,9 +40,10 @@ export class RecoveryChecks {
   }
 
   finish(id: string, messageIdHeader: string, status: CheckStatus | null): void {
-    if (this.checking.get(id) === messageIdHeader) {
-      this.checking.delete(id);
+    if (this.checking.get(id) !== messageIdHeader) {
+      return;
     }
+    this.checking.delete(id);
     const next = new Map(this.answers);
     next.delete(id);
     if (status !== null) {

@@ -31,6 +31,7 @@ export interface SendSetup {
   readonly time?: BackgroundTime | null;
   readonly log?: (line: string) => void;
   readonly now?: () => Date;
+  readonly lookupTimeoutMs?: number;
 }
 
 export const testServices = (client: MailClient, setup: SendSetup = {}): AppServices => {
@@ -45,6 +46,7 @@ export const testServices = (client: MailClient, setup: SendSetup = {}): AppServ
     },
     now,
     log: setup.log ?? (() => undefined),
+    lookupTimeoutMs: setup.lookupTimeoutMs,
   });
   return {
     pages: demoMailPages(client),

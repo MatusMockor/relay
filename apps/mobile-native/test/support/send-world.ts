@@ -65,13 +65,18 @@ export interface AppProcess {
   readonly services: AppServices;
 }
 
+export interface ProcessSetup {
+  readonly now?: () => Date;
+  readonly lookupTimeoutMs?: number;
+}
+
 export const newAppProcess = (
   core: MailClient,
   folder: NodeJournalFolder,
   logs: string[],
-  now?: () => Date,
+  setup: ProcessSetup = {},
 ): AppProcess => {
-  const services = testServices(core, { folder, log: (line) => logs.push(line), now });
+  const services = testServices(core, { ...setup, folder, log: (line) => logs.push(line) });
   return { client: actionMarkingClient(core, services.sends), services };
 };
 

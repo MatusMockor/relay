@@ -36,6 +36,7 @@ export interface SendServicesInput {
   readonly now: () => Date;
   readonly timers?: Timers;
   readonly log?: ProblemLog;
+  readonly lookupTimeoutMs?: number;
 }
 
 const warnComposer = (journalId: string): void => {
@@ -54,6 +55,7 @@ export const createSendServices = ({
   now,
   timers = systemTimers,
   log = warnInConsole,
+  lookupTimeoutMs,
 }: SendServicesInput): SendServices => {
   const journal = new SendJournal(files, randomHexId(random), now, log);
   const drafts = new JournalDraftSaver(journal, timers, (id, error) => {
@@ -66,7 +68,7 @@ export const createSendServices = ({
     background: new SendBackground(queue, time, log),
     active: new ActiveSends(),
     followUps: new FollowUps(),
-    checks: new RecoveryChecks(),
+    checks: new RecoveryChecks(lookupTimeoutMs),
     random,
     log,
   };

@@ -11,17 +11,21 @@ export const busyJournalIds = (context: SendContext): ReadonlySet<string> => {
 
 export const recoverJournal = async (context: SendContext): Promise<void> => {
   const { journal, log } = context.services.sends;
+  const failed = (error: unknown): void => {
+    log(`A send could not be recovered: ${String(error)}`);
+  };
   const { entries } = await journal.list();
   const plan = recoveryPlan(entries, busyJournalIds(context));
-  const steps = [
-    ...plan.finish.map(({ id }) => finishDelivered(context, id)),
-    ...plan.check.map((entry) => checkSentMail(context, entry)),
-  ];
-  const results = await Promise.allSettled(steps);
+  plan.finish.forEach(({ id }) => {
+    finishDelivered(context, id).catch(failed);
+  });
+  const results = await Promise.allSettled(
+    plan.check.map((entry) => checkSentMail(context, entry)),
+  );
   results.forEach((result) => {
     if (result.status === 'fulfilled') {
       return;
     }
-    log(`A send could not be recovered: ${String(result.reason)}`);
+    failed(result.reason);
   });
 };

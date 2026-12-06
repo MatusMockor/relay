@@ -52,8 +52,12 @@ export const seedEntry = async (
   return entry;
 };
 
-export const launchApp = async (world: SendWorld, now?: () => Date): Promise<AppProcess> => {
-  const launched = newAppProcess(world.core, world.folder, world.logs, now);
+export const launchApp = async (
+  world: SendWorld,
+  now?: () => Date,
+  lookupTimeoutMs?: number,
+): Promise<AppProcess> => {
+  const launched = newAppProcess(world.core, world.folder, world.logs, { now, lookupTimeoutMs });
   await renderApp(launched.client, launched.services);
   return launched;
 };

@@ -5,13 +5,19 @@ import type { ExpectedAttempt, JournaledSend } from './journaled-send';
 import type { CheckStatus } from './recovery-checks';
 import type { SendContext } from './send-attempt';
 import { resolvedCard } from './send-texts';
+import { settleWithin } from './settle-within';
 
 const UNKNOWN: SentLookup = { status: 'unknown' };
 
 const lookUp = (context: SendContext, entry: JournaledSend): Promise<SentLookup> =>
-  context.client
-    .lookupSentMail({ accountId: entry.draft.accountId, messageIdHeader: entry.messageIdHeader })
-    .catch(() => UNKNOWN);
+  settleWithin(
+    context.client.lookupSentMail({
+      accountId: entry.draft.accountId,
+      messageIdHeader: entry.messageIdHeader,
+    }),
+    context.services.sends.checks.lookupTimeoutMs,
+    UNKNOWN,
+  );
 
 const resolveSent = async (
   context: SendContext,
@@ -22,7 +28,9 @@ const resolveSent = async (
     return null;
   }
   appToasts.show(resolvedCard(entry.subject));
-  await finishDelivered(context, entry.id);
+  finishDelivered(context, entry.id).catch((error: unknown) => {
+    context.services.sends.log(`The sent mail ${entry.id} could not be finished: ${String(error)}`);
+  });
   return null;
 };
 
@@ -34,8 +42,14 @@ const markNotFound = async (
   if (attempt.state !== 'sending') {
     return 'not_found';
   }
-  const marked = await context.services.sends.journal.transitionIf(entry.id, attempt, 'uncertain');
-  return marked ? 'not_found' : null;
+  const { journal, log } = context.services.sends;
+  const current = await journal
+    .transitionIf(entry.id, attempt, 'uncertain')
+    .catch((error: unknown) => {
+      log(`The send ${entry.id} could not be marked uncertain: ${String(error)}`);
+      return true;
+    });
+  return current ? 'not_found' : null;
 };
 
 const applyLookup = (
