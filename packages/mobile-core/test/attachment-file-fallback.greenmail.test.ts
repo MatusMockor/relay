@@ -1,6 +1,5 @@
 import { attachmentReadLimit } from '@relay/engine';
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
-import { mayFitWhenDecoded } from '@relay/shared/domain';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MOBILE_SOURCE_FALLBACK_MAX_BYTES } from '../src/core/mobile-core-input';
 import {
@@ -61,7 +60,6 @@ describe('attachment.file through the source fallback against GreenMail', () => 
 
       const result = await fixture.open(attachment.id, 'open-fallback-over');
 
-      expect(mayFitWhenDecoded(attachment.size, MOBILE_SOURCE_FALLBACK_MAX_BYTES)).toBe(true);
       expect(result).toEqual({
         ok: true,
         data: {

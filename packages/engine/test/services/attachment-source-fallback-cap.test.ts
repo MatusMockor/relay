@@ -53,20 +53,8 @@ const setup = async (
 };
 
 describe('source fallback cap', () => {
-  it('refuses an unmatched attachment over the cap without reading the source', async () => {
-    const { engine, server, chunks, sink } = await setup('S'.repeat(100), 34_000, CAP);
-    server.fetchedMessages.splice(0);
-
-    const refused = engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
-
-    await expect(refused).rejects.toBeInstanceOf(AttachmentTooLargeError);
-    await expect(refused).rejects.toMatchObject({ limitBytes: CAP, scope: 'content' });
-    expect(server.fetchedMessages).toEqual([]);
-    expect(chunks).toEqual([]);
-  });
-
-  it('opens an unmatched attachment under the cap', async () => {
-    const { engine, server, chunks, sink } = await setup('S'.repeat(9_000), 9_000, CAP);
+  it('opens an unmatched attachment whose stored size is far over the cap when it fits decoded', async () => {
+    const { engine, server, chunks, sink } = await setup('S'.repeat(9_000), 400_000, CAP);
     server.fetchedMessages.splice(0);
 
     const streamed = await engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
@@ -76,18 +64,8 @@ describe('source fallback cap', () => {
     expect(server.fetchedMessages).toHaveLength(1);
   });
 
-  it('opens a stored size three times the cap when it may be quoted-printable', async () => {
-    const { engine, server, sink } = await setup('S'.repeat(9_000), 30_000, CAP);
-    server.fetchedMessages.splice(0);
-
-    const streamed = await engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
-
-    expect(streamed).toMatchObject({ bytes: 9_000 });
-    expect(server.fetchedMessages).toHaveLength(1);
-  });
-
-  it('refuses decoded content over the cap when the stored size may still fit', async () => {
-    const { engine, chunks, sink } = await setup('S'.repeat(12_000), 12_000, CAP);
+  it('refuses decoded content over the cap while extracting it from the source', async () => {
+    const { engine, chunks, sink } = await setup('S'.repeat(12_000), 100, CAP);
 
     const refused = engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
 

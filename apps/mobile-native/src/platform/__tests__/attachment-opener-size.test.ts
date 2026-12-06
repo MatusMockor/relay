@@ -1,11 +1,5 @@
 import { ATTACHMENT_OPEN_LIMIT_BYTES } from '@relay/mobile-core';
-import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
-import { AttachmentIdSchema } from '@relay/shared';
-import {
-  type Cleanups,
-  memoryDatabase,
-  startAttachmentCore,
-} from '../../../test/support/attachment-core';
+import { type Cleanups, startAttachmentCore } from '../../../test/support/attachment-core';
 import {
   mobileErrors,
   mobileResults,
@@ -14,17 +8,27 @@ import {
   openerOver,
   pdfMail,
 } from '../../../test/support/attachment-opening';
-import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
-import { runTappedInProcessCore } from '../../../test/support/tapped-in-process-core';
 import { fileUriOf } from '../file-uri';
 
 const QUOTED_TWENTY_MB_STORED = 62_400_000;
 const ESCAPED_BYTES = 300_000;
 const ESCAPED_LIMIT = 500_000;
 const BASE64_SHARE = 0.7;
+const QUOTED_PRINTABLE_SHARE = 0.3;
+const SOFT_BROKEN_BYTES = 150_000;
+const SOFT_BROKEN_LIMIT = 170_000;
 const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 1 MB).';
 const LIMIT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
+
+const softBrokenPart = (bytes: number): string =>
+  [
+    'Content-Type: application/octet-stream; name="riadky.bin"',
+    'Content-Transfer-Encoding: quoted-printable',
+    'Content-Disposition: attachment; filename="riadky.bin"',
+    '',
+    'a=\r\n'.repeat(bytes),
+  ].join('\r\n');
 
 jest.setTimeout(60_000);
 
@@ -79,23 +83,28 @@ describe('createAttachmentOpener size limits', () => {
     expect(core.cache.filesUnderRoot()).toEqual([`${OPEN_NONCE}/data.bin`]);
   });
 
-  it('refuses at once a stored size that cannot fit in any encoding', async () => {
-    const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
-    cleanups.push(() => core.connection.shutdown());
-    await core.connection.ready;
+  it('opens a quoted-printable attachment whose soft line breaks inflate its stored size', async () => {
+    const core = await startAttachmentCore(
+      {
+        subject: 'Zalomené dáta',
+        text: 'Posielam dáta so zalomenými riadkami.',
+        attachments: [{ raw: softBrokenPart(SOFT_BROKEN_BYTES) }],
+      },
+      cleanups,
+    );
+    const attachment = openableOf(core.message.attachments);
     const recorder = recordingShare();
 
-    await expect(
-      openerOver(core, { share: recorder.share }).open({
-        id: AttachmentIdSchema.parse('att_scan'),
-        filename: 'sken.pdf',
-        contentType: 'application/pdf',
-        size: ATTACHMENT_OPEN_LIMIT_BYTES * 4,
-      }),
-    ).rejects.toMatchObject({ code: 'validation_failed', message: LIMIT_TOO_LARGE });
+    await openerOver(core, { share: recorder.share, maxBytes: SOFT_BROKEN_LIMIT }).open(attachment);
 
-    expect(mobileResults(core.fromCore)).toBe(0);
-    expect(recorder.shared).toEqual([]);
+    expect(attachment.size * QUOTED_PRINTABLE_SHARE).toBeGreaterThan(SOFT_BROKEN_LIMIT);
+    expect(recorder.shared).toEqual([
+      {
+        uri: fileUriOf(core.root, `${OPEN_NONCE}/riadky.bin`),
+        contentType: 'application/octet-stream',
+      },
+    ]);
+    expect(core.cache.filesUnderRoot()).toEqual([`${OPEN_NONCE}/riadky.bin`]);
   });
 
   it('refuses an attachment whose payload exceeds the limit despite small metadata', async () => {

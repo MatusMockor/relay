@@ -161,7 +161,7 @@ export class ReceivedAttachmentReader {
       return null;
     }
     requireUnambiguous(target.message.attachments, target.meta);
-    const fallback = this.deps.sourceFallback.limitFor(target.meta, limit);
+    const fallback = this.deps.sourceFallback.limitFor(limit);
     return this.sourceAt(provider, target.message, byPart.unmatched, fallback);
   }
 

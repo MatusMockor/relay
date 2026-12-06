@@ -1,5 +1,4 @@
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
-import { mayFitWhenDecoded, SMALLEST_DECODED_SHARE } from '@relay/shared/domain';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type AttachmentFileFixture,
@@ -63,30 +62,24 @@ describe('attachment.file with quoted-printable parts against GreenMail', () => 
       const result = await fixture.open(attachment.id, 'open-quoted-escaped', ESCAPED_LIMIT);
 
       expect(attachment.size * BASE64_SHARE).toBeGreaterThan(ESCAPED_LIMIT);
-      expect(mayFitWhenDecoded(attachment.size, ESCAPED_LIMIT)).toBe(true);
       expect(result).toMatchObject({ ok: true, data: { status: 'written', size: ESCAPED_BYTES } });
       expect(fixture.bytesAt('open-quoted-escaped/data.bin').equals(content)).toBe(true);
     },
   );
 
-  it(
-    'refuses a part while decoding once it passes the limit the preflight let through',
-    { timeout: 120_000 },
-    async () => {
-      const fixture = await start();
-      const attachment = await fixture.receive(
-        quotedMail('Dlhé dáta', Buffer.alloc(PLAIN_BYTES, 'a')),
-      );
+  it('refuses a part while decoding once it passes the limit', { timeout: 120_000 }, async () => {
+    const fixture = await start();
+    const attachment = await fixture.receive(
+      quotedMail('Dlhé dáta', Buffer.alloc(PLAIN_BYTES, 'a')),
+    );
 
-      const result = await fixture.open(attachment.id, 'open-quoted-plain', PLAIN_LIMIT);
+    const result = await fixture.open(attachment.id, 'open-quoted-plain', PLAIN_LIMIT);
 
-      expect(attachment.size * SMALLEST_DECODED_SHARE).toBeLessThan(PLAIN_LIMIT);
-      expect(result).toEqual({
-        ok: true,
-        data: { status: 'too_large', limitBytes: PLAIN_LIMIT, scope: 'content' },
-      });
-      expect(appendedBytes(fixture)).toBeLessThanOrEqual(PLAIN_LIMIT);
-      expect(fixture.filesUnderRoot()).toEqual([]);
-    },
-  );
+    expect(result).toEqual({
+      ok: true,
+      data: { status: 'too_large', limitBytes: PLAIN_LIMIT, scope: 'content' },
+    });
+    expect(appendedBytes(fixture)).toBeLessThanOrEqual(PLAIN_LIMIT);
+    expect(fixture.filesUnderRoot()).toEqual([]);
+  });
 });

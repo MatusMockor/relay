@@ -5,7 +5,7 @@ import {
   attachmentFolderOf,
   type CoreConnection,
 } from '@relay/mobile-core';
-import { type ApiErrorBody, mayFitWhenDecoded } from '@relay/shared';
+import type { ApiErrorBody } from '@relay/shared';
 import type { AttachmentOpener, OpenableAttachment } from '../features/thread/attachment-opening';
 import { formatByteSize } from '../features/thread/byte-size';
 import { fileUriOf } from './file-uri';
@@ -51,7 +51,7 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
     deps.maxBytes ?? ATTACHMENT_OPEN_LIMIT_BYTES,
     ATTACHMENT_OPEN_LIMIT_BYTES,
   );
-  const openNow = oneAtATime(async (attachment: OpenableAttachment) => {
+  const open = oneAtATime(async (attachment: OpenableAttachment) => {
     const folder = deps.nonce();
     const result = await deps.request({
       kind: 'attachment.file',
@@ -75,12 +75,5 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
       throw openFailure();
     }
   });
-  return {
-    open: async (attachment) => {
-      if (!mayFitWhenDecoded(attachment.size, maxBytes)) {
-        throw tooLarge(maxBytes, 'content');
-      }
-      await openNow(attachment);
-    },
-  };
+  return { open };
 };

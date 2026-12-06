@@ -37,7 +37,7 @@ export const createGreenMailAccount = async (): Promise<GreenMailAccount> => {
   };
 };
 
-export interface GreenMailAttachment {
+export interface GreenMailFileAttachment {
   readonly filename: string;
   readonly content: string | Buffer;
   readonly cid?: string;
@@ -45,6 +45,12 @@ export interface GreenMailAttachment {
   readonly contentDisposition?: 'attachment' | 'inline';
   readonly contentTransferEncoding?: 'base64' | 'quoted-printable';
 }
+
+export interface GreenMailRawAttachment {
+  readonly raw: string;
+}
+
+export type GreenMailAttachment = GreenMailFileAttachment | GreenMailRawAttachment;
 
 export interface GreenMailMessage {
   readonly from: string;
