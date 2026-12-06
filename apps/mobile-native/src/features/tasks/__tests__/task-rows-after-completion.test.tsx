@@ -21,6 +21,7 @@ import {
   pushThread,
 } from '../../../../test/support/thread-actions-driver';
 import { findToastAction } from '../../../../test/support/toast-driver';
+import { appToasts } from '../../../ui/toasts';
 
 const CHATA_SUBJECT = 'Chata v Terchovej tento víkend';
 const CHATA = demoIds.thread('os-chata');
@@ -68,11 +69,16 @@ describe('task rows after a completion', () => {
     await findTaskRowFor(thread);
 
     await fireEvent.press(checkFor(thread));
-    const olderUndo = await findToastAction('Späť');
+    expect(await findToastAction('Späť')).toBeTruthy();
     await waitFor(async () => {
       expect((await storedThread(client, CHATA)).state).toBe('done');
     });
     expect(Object.values(await taskStates(client, CHATA))).toEqual(['done']);
+    const olderCard = appToasts.toasts().find(({ key }) => key === CHATA)?.id;
+    expect(olderCard).toBeDefined();
+    if (olderCard === undefined) {
+      return;
+    }
 
     await pushThread(CHATA, CHATA_SUBJECT);
     await waitFor(() => {
@@ -91,7 +97,9 @@ describe('task rows after a completion', () => {
       expect((await storedThread(client, CHATA)).state).toBe('inbox');
     });
 
-    await fireEvent.press(olderUndo);
+    await act(() => {
+      appToasts.runAction(olderCard);
+    });
     await settle();
 
     expect((await storedThread(client, CHATA)).state).toBe('inbox');
