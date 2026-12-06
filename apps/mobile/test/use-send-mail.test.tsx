@@ -14,8 +14,8 @@ import { sendRecorder } from './support/send-recorder';
 describe('useSendMail', () => {
   const setup = async () => {
     const recorder = sendRecorder();
-    const { base } = actionClient();
-    const dependencies = testDependencies({ client: recorder.wrap(base) });
+    const { base } = actionClient({ outbox: recorder.outbox });
+    const dependencies = testDependencies({ client: base });
     const queryClient = testQueryClient();
     const hook = renderHook(useSendMail, {
       wrapper: ({ children }: { readonly children: ReactNode }) => (

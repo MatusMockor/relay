@@ -66,9 +66,9 @@ export const renderCompose = async ({
   ...options
 }: SendOptions & ActionClientOptions = {}) => {
   const recorder = sendRecorder(onSend);
-  const recorded = actionClient(options);
+  const recorded = actionClient({ ...options, outbox: recorder.outbox });
   const now = options.now ?? (() => new Date());
-  const mobile = renderMobile({ now, client: recorder.wrap(recorded.client), undoSendMs });
+  const mobile = renderMobile({ now, client: recorded.client, undoSendMs });
   const accounts = await recorded.base.listAccounts();
   expect(accounts.length).toBeGreaterThan(1);
   await screen.findByRole('button', { name: 'Napísať mail' });
@@ -100,7 +100,7 @@ export const renderReply = async (
   const recorder = sendRecorder(onSend);
   const rendered = await renderThread(threadId, {
     ...options,
-    wrap: (client) => recorder.wrap(options.wrap?.(client) ?? client),
+    outbox: recorder.outbox,
     dependencies: { undoSendMs },
   });
   await screen.findByRole('button', { name: 'Odpovedať' });

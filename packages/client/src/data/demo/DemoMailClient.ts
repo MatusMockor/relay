@@ -19,7 +19,7 @@ import { createDemoAutomations } from './demo-automations';
 import { createDemoSplits } from './demo-splits';
 import { createDemoCalendarClient } from './demo-calendar';
 import { createDemoLabels } from './demo-labels';
-import { demoSend, newDraftKey } from './demo-compose';
+import { acceptingOutbox, type DemoOutbox, demoSend, newDraftKey } from './demo-compose';
 import { demoLookupSent } from './demo-sent-lookup';
 import { dropAccountData, removeDraft, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
@@ -46,6 +46,7 @@ export interface DemoMailClientOptions {
   readonly remoteBodies?: DemoRemoteBodies;
   readonly history?: DemoHistory;
   readonly taskSystems?: DemoTaskSystemsOptions;
+  readonly outbox?: DemoOutbox;
 }
 
 const run = <T>(work: () => T): Promise<T> => {
@@ -71,6 +72,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     });
   };
   const history = options.history ?? new DemoHistory();
+  const outbox = options.outbox ?? acceptingOutbox;
   history.bind(emit, now);
   const upserted = (thread: ThreadSummary): ThreadSummary => {
     emit({ type: 'thread.upserted', at: now().toISOString(), data: { thread } });
@@ -216,7 +218,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     ...createDemoAutomations(state, now, createDemoAutomationApply(state, moves, upserted, now)),
     ...createDemoAutomationHistory(state, now, new DemoRuleUndo(state, moves, upserted)),
     ...createDemoFolders(state, now, emit),
-    send: (body) => run(() => demoSend(state, body, now())),
+    send: (body) => outbox(body).then(() => run(() => demoSend(state, body, now()))),
     lookupSentMail: (input) => run(() => demoLookupSent(state, input)),
     listScheduled: () =>
       Promise.resolve(state.scheduled.filter((item) => item.status === 'pending')),
