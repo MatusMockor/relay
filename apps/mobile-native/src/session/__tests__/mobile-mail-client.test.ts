@@ -3,11 +3,28 @@ import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { AttachmentIdSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { memoryPlatform } from '../../../test/support/memory-platform';
+import { testServices } from '../../../test/support/render-app';
 import { runTappedInProcessCore } from '../../../test/support/tapped-in-process-core';
+import { actionMarkingClient } from '../../features/compose/action-marking-client';
 import { mobileMailClient } from '../mobile-mail-client';
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
+
+const methodsOf = (value: object): readonly string[] => {
+  const names = new Set<string>();
+  for (
+    let level: object | null = value;
+    level !== null && level !== Object.prototype;
+    level = Reflect.getPrototypeOf(level)
+  ) {
+    Reflect.ownKeys(level)
+      .filter((key): key is string => typeof key === 'string' && key !== 'constructor')
+      .filter((key) => typeof Reflect.get(value, key) === 'function')
+      .forEach((key) => names.add(key));
+  }
+  return [...names].sort();
+};
 
 const startClient = async () => {
   const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
@@ -39,6 +56,16 @@ describe('mobileMailClient', () => {
     const { client, stop } = await startClient();
 
     await expect(client.listAccounts()).resolves.toEqual([]);
+    await stop();
+  });
+
+  it('keeps every method when the send journal marks its mail actions', async () => {
+    const { client, stop } = await startClient();
+
+    const marked = actionMarkingClient(client, testServices(client).sends);
+
+    expect(methodsOf(marked)).toEqual(methodsOf(client));
+    expect(methodsOf(marked)).toContain('applyThreadAction');
     await stop();
   });
 });

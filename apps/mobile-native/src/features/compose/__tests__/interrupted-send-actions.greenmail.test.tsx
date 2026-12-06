@@ -139,7 +139,7 @@ describe('mail actions that race a reply send against GreenMail', () => {
 
     await swipeRow(thread.id, { translationX: 300 });
 
-    expect(await screen.findByText('Neznáma chyba')).toBeTruthy();
+    expect(await screen.findByText('Akciu sa nepodarilo uložiť. Skús to znova.')).toBeTruthy();
     expect(world.tap.calls('local.threads.action')).toHaveLength(actions);
     await expectQuestionOnlyIn(world, 'inbox');
     expect(await journalEntries(app.services)).toEqual([queued]);
