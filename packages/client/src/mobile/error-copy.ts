@@ -8,7 +8,7 @@ const COPY: Readonly<Record<ApiErrorCode, string>> = {
   not_found: 'Mail alebo účet sa už nenašiel.',
   conflict: 'Mail sa medzitým zmenil. Skús to znova.',
   rate_limited: 'Server je preťažený. Skús to o chvíľu.',
-  provider_error: 'Poštový server požiadavku odmietol.',
+  provider_error: 'Komunikácia s poštovým serverom zlyhala.',
   not_implemented: 'Táto akcia zatiaľ nie je dostupná.',
   internal: 'Nastala neočakávaná chyba.',
 };

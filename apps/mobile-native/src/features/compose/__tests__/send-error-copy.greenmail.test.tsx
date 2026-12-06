@@ -18,7 +18,7 @@ describe('send failure copy', () => {
     }
   });
 
-  it('explains an SMTP refusal in Slovak without the raw provider message', async () => {
+  it('explains an SMTP failure in Slovak without the raw provider message', async () => {
     const world = await startSendWorld(cleanups);
     await rotateGreenMailPassword(world.sender, 'changed-elsewhere');
     await renderApp(world.client, world.services);
@@ -32,7 +32,7 @@ describe('send failure copy', () => {
     await flushSends(world.services);
 
     expect(
-      await screen.findByText('Odoslanie zlyhalo: Poštový server požiadavku odmietol.'),
+      await screen.findByText('Odoslanie zlyhalo: Komunikácia s poštovým serverom zlyhala.'),
     ).toBeTruthy();
     expect(screen.queryByText(/Sending failed/)).toBeNull();
   });

@@ -34,7 +34,7 @@ const refusingClient = (base: MailClient): MailClient => ({
 });
 
 describe('mail action failures', () => {
-  it('shows Slovak copy for a provider refusal and keeps the raw error in the log', async () => {
+  it('shows neutral Slovak copy for a provider failure and keeps the raw error in the log', async () => {
     const base = createDemoMailClient();
     const [thread] = (await base.listThreads({ view: 'inbox', limit: 200 })).items;
     expect(thread).toBeDefined();
@@ -51,7 +51,7 @@ describe('mail action failures', () => {
 
     await fireEvent.press(screen.getByTestId('act-done'));
 
-    expect(await screen.findByText('Poštový server požiadavku odmietol.')).toBeTruthy();
+    expect(await screen.findByText('Komunikácia s poštovým serverom zlyhala.')).toBeTruthy();
     expect(screen.queryByText(new RegExp(RAW.slice(0, 10)))).toBeNull();
     expect(logged.some((line) => line.includes(RAW))).toBe(true);
   });

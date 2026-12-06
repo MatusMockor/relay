@@ -3,13 +3,21 @@ import { errorCopyOf } from '@relay/client/mobile';
 import { describe, expect, it } from 'vitest';
 
 describe('errorCopyOf', () => {
-  it('maps a provider refusal to Slovak copy instead of its raw message', () => {
+  it('describes any provider failure neutrally instead of its raw message', () => {
     const error = new MailClientError({
       code: 'provider_error',
       message: 'Sending failed: SMTP 535 authentication failed',
     });
 
-    expect(errorCopyOf(error)).toBe('Poštový server požiadavku odmietol.');
+    expect(errorCopyOf(error)).toBe('Komunikácia s poštovým serverom zlyhala.');
+    expect(
+      errorCopyOf(
+        new MailClientError({
+          code: 'provider_error',
+          message: 'No credentials stored for account jana@firma.sk',
+        }),
+      ),
+    ).toBe('Komunikácia s poštovým serverom zlyhala.');
   });
 
   it('maps a refused login to a password hint', () => {
