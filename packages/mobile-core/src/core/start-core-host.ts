@@ -60,9 +60,7 @@ interface CoreResources {
 
 export const startCoreHost = (input: CoreHostInput): CoreHost => {
   const post = (message: FromCore): boolean =>
-    safePost((outgoing: FromCore) => {
-      input.channel.post(outgoing);
-    }, message);
+    safePost((outgoing: FromCore) => input.channel.post(outgoing), message);
   const clock = input.clock ?? systemClock;
   const timers = input.timers ?? systemTimers;
   const logger = new StructuredLogger([new HostLogSink(post)], clock, input.logLevel);

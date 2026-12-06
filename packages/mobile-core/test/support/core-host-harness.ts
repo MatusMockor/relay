@@ -63,7 +63,7 @@ const recordingResults = (
     if (message.type === 'invoke.result' || message.type === 'mobile.result') {
       results.push({ type: message.type, bytes: JSON.stringify(message).length });
     }
-    channel.post(message);
+    return channel.post(message);
   },
   onMessage: (listener) => channel.onMessage(listener),
 });

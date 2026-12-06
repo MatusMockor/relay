@@ -30,9 +30,7 @@ export const bootCore = (
   files: AttachmentFiles | null,
 ): CoreHost => {
   const sent = (message: FromCore): boolean =>
-    safePost((outgoing: FromCore) => {
-      channel.post(outgoing);
-    }, message);
+    safePost((outgoing: FromCore) => channel.post(outgoing), message);
   const post = (message: FromCore): void => {
     sent(message);
   };

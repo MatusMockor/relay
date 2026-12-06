@@ -26,12 +26,7 @@ const isSocketWrite = (message: FromCore): boolean =>
   Reflect.get(message.message, 'type') === 'write';
 
 const refusingSocketWrites = (channel: Channel<FromCore>): Channel<FromCore> => ({
-  post: (message) => {
-    if (isSocketWrite(message)) {
-      throw new Error('The worklet channel is closed');
-    }
-    channel.post(message);
-  },
+  post: (message) => !isSocketWrite(message) && channel.post(message),
   onMessage: (listener) => channel.onMessage(listener),
 });
 

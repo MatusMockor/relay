@@ -19,7 +19,7 @@ export interface TappedCore {
 const tapped = (channel: Channel<FromCore>, seen: FromCore[]): Channel<FromCore> => ({
   post: (message) => {
     seen.push(message);
-    channel.post(message);
+    return channel.post(message);
   },
   onMessage: (listener) => channel.onMessage(listener),
 });

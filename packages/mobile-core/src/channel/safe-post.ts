@@ -1,7 +1,9 @@
-export const safePost = <Message>(post: (message: Message) => void, message: Message): boolean => {
+export const safePost = <Message>(
+  post: (message: Message) => unknown,
+  message: Message,
+): boolean => {
   try {
-    post(message);
-    return true;
+    return post(message) !== false;
   } catch {
     return false;
   }

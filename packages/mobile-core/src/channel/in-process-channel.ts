@@ -23,6 +23,7 @@ const endpoint = <Outgoing>(
         listener(copy);
       });
     });
+    return true;
   },
   onMessage: (listener) => {
     own.add(listener);
