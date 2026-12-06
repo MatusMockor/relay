@@ -179,6 +179,7 @@ describe('finishing the follow-ups of recovered replies against GreenMail', () =
 
     expect(await screen.findByText('Mail odoslaný')).toBeTruthy();
     expect((await journalEntries(world.services)).map(({ state }) => state)).toEqual(['sending']);
+    expect(world.tap.calls('local.threads.action').filter(isArchive)).toHaveLength(1);
     noRecoveryRows();
     world.folder.refuseWrite = null;
     const next = await relaunch(world, { client: world.client, services: world.services });
