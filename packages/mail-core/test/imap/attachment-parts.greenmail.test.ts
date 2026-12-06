@@ -127,6 +127,16 @@ describe('ImapMailProvider attachment parts against GreenMail', () => {
     expect(sink.chunks.length).toBeGreaterThan(1);
   });
 
+  it('reads an empty attachment whose first chunk is an empty literal', async () => {
+    const uid = await singlePart('base64', '');
+    const sink = recordingSink();
+
+    const result = await read(uid, '2', 1_000_000, sink);
+
+    expect(result).toEqual({ kind: 'read', bytes: 0 });
+    expect(sink.received()).toBe(0);
+  });
+
   it('keeps a quoted-printable attachment byte-exact', async () => {
     const uid = await append(partsFixture(harness.user.email).source);
     const sink = recordingSink();

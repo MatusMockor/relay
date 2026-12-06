@@ -8,6 +8,7 @@ import type { ImapFlow } from 'imapflow';
 import { sameUidValidity } from './attachment-part-list';
 import { SOURCE_SLACK_BYTES } from './budgeted-fetch';
 import type { ImapConnection } from './imap-connection';
+import { type ChunkAnswer, answerOf, explicitlyEmpty } from './part-chunk-answer';
 import { type PartShape, partShape } from './part-encoding';
 import type { ReceiveCap } from './receive-cap-strategy';
 import { SinkGuard } from './sink-guard';
@@ -15,7 +16,6 @@ import { transferDecoder } from './transfer-decoders';
 
 export const PART_CHUNK_BYTES = 65_536;
 const PART_RECEIVE_BYTES = PART_CHUNK_BYTES + SOURCE_SLACK_BYTES;
-const NO_BYTES = Buffer.alloc(0);
 
 interface PartStream {
   readonly client: ImapFlow;
@@ -26,7 +26,7 @@ interface PartStream {
   readonly shape: PartShape;
 }
 
-const fetchChunk = async (part: PartStream, offset: number): Promise<Buffer | null> => {
+const fetchAnswer = async (part: PartStream, offset: number): Promise<ChunkAnswer | null> => {
   const { client, uid, request, cap } = part;
   const key = request.section;
   const query = { uid: true, bodyParts: [{ key, start: offset, maxLength: PART_CHUNK_BYTES }] };
@@ -34,15 +34,15 @@ const fetchChunk = async (part: PartStream, offset: number): Promise<Buffer | nu
   if (fetched === null) {
     return null;
   }
-  const chunk: unknown = fetched.bodyParts?.get(key.toLowerCase());
-  if (!Buffer.isBuffer(chunk) || chunk.length === 0) {
-    return NO_BYTES;
-  }
-  if (chunk.length > PART_CHUNK_BYTES) {
+  const answer = answerOf(fetched.bodyParts, key.toLowerCase());
+  if (answer.raw.length > PART_CHUNK_BYTES) {
     throw new ProviderError(`IMAP section ${key} of UID ${String(uid)} came back out of range`);
   }
-  return chunk;
+  return answer;
 };
+
+const fetchChunk = async (part: PartStream, offset: number): Promise<Buffer | null> =>
+  fetchAnswer(part, offset).then((answer) => answer?.raw ?? null);
 
 const presentChunk = async (part: PartStream, offset: number): Promise<Buffer> => {
   const raw = await fetchChunk(part, offset);
@@ -61,11 +61,15 @@ const confirmedChunk = async (part: PartStream, offset: number): Promise<Buffer>
 };
 
 const firstChunk = async (part: PartStream): Promise<Buffer | null> => {
-  const raw = await fetchChunk(part, 0);
-  if (raw !== null && raw.length === 0 && part.shape.encodedBytes > 0) {
-    throw new ProviderError(`IMAP section ${part.request.section} came back empty`);
+  const answer = await fetchAnswer(part, 0);
+  if (
+    answer === null ||
+    answer.raw.length > 0 ||
+    explicitlyEmpty(answer, part.shape.encodedBytes)
+  ) {
+    return answer?.raw ?? null;
   }
-  return raw;
+  throw new ProviderError(`IMAP section ${part.request.section} came back without content`);
 };
 
 class DecodedOutput {

@@ -127,6 +127,28 @@ describe('ImapMailProvider.readAttachmentPart at the end of a section', () => {
     },
   );
 
+  it.each<PastEndAnswer>(['literal', 'quoted'])(
+    'reads an empty part when the first chunk of an overstated section answers %s',
+    async (pastEnd) => {
+      const { server, provider } = await start({ sectionBytes: 200, servedBytes: 0, pastEnd });
+      const sink = recordingSink();
+
+      const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
+
+      expect(result).toEqual({ kind: 'read', bytes: 0 });
+      expect(server.sectionFetches().map((entry) => entry.start)).toEqual([0]);
+    },
+  );
+
+  it('fails when the first chunk of a section declared empty is omitted', async () => {
+    const { provider } = await start({ sectionBytes: 0, pastEnd: 'omitted' });
+    const sink = recordingSink();
+
+    const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+
+    expect(rejection).toBeInstanceOf(ProviderError);
+  });
+
   it('reads a section declared empty whose first chunk answers NIL', async () => {
     const { provider } = await start({ sectionBytes: 0, pastEnd: 'nil' });
     const sink = recordingSink();
