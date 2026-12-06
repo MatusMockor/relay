@@ -90,6 +90,7 @@ export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
               {...INPUT_LOOK}
               ref={subjectField}
               accessibilityLabel="Predmet"
+              accessibilityHint={problem?.field === 'subject' ? problem.message : undefined}
               value={content.subject}
               onChangeText={composer.changeSubject}
               onSubmitEditing={() => {
@@ -101,6 +102,7 @@ export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
               style={composeStyles.input}
             />
           </View>
+          {problem?.field === 'subject' ? <FieldProblem text={problem.message} /> : null}
         </View>
         <TextInput
           {...INPUT_LOOK}

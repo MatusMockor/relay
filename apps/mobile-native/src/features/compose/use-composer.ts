@@ -1,25 +1,19 @@
 import type { RecipientEntry } from '@relay/client';
-import {
-  type ComposerProblem,
-  type ComposerSession,
-  hasSameRecipients,
-  problemOf,
-  senderIn,
-} from '@relay/client/mobile';
+import { type ComposerSession, hasSameRecipients, problemOf, senderIn } from '@relay/client/mobile';
 import { useAccounts } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import type { AccountId, DraftContent, MailAccount } from '@relay/shared';
 import { useState } from 'react';
-import { useAppServices } from '../../app/app-services';
-import { useComposerSession, useComposerSessions } from './composer-sessions';
-import { draftEditOf } from './journal-mail';
+import { useComposerSession } from './composer-sessions';
+import { useComposerEdit } from './edit-composer';
+import { type FieldIssue, outgoingProblemOf } from './outgoing-problem';
 import { MAYBE_SENT } from './send-texts';
 
 export interface Composer {
   readonly session: ComposerSession;
   readonly accounts: readonly MailAccount[];
   readonly sender: MailAccount | null;
-  readonly problem: ComposerProblem | null;
+  readonly problem: FieldIssue | null;
   readonly notice: string | null;
   readonly warning: string | null;
   readonly changeSender: (accountId: AccountId) => void;
@@ -39,27 +33,18 @@ export const useComposer = (
   const navigation = useNavigation();
   const accounts = useAccounts().data ?? NO_ACCOUNTS;
   const composer = useComposerSession(sessionId);
-  const updateSession = useComposerSessions((state) => state.update);
-  const { drafts } = useAppServices().sends;
-  const [problem, setProblem] = useState<ComposerProblem | null>(null);
+  const update = useComposerEdit();
+  const [problem, setProblem] = useState<FieldIssue | null>(null);
   if (composer === null) {
     return null;
   }
-  const { session, notice, journalId, warn } = composer;
+  const { session, notice, warn } = composer;
   const sender = senderIn(accounts, session.content.accountId);
-
-  const update = (id: string, next: ComposerSession): void => {
-    updateSession(id, next);
-    if (journalId === null) {
-      return;
-    }
-    drafts.save(journalId, draftEditOf(next));
-  };
 
   const change = (changes: Partial<DraftContent>): void => {
     update(sessionId, { ...session, content: { ...session.content, ...changes } });
   };
-  const clearProblem = (field: ComposerProblem['field']): void => {
+  const clearProblem = (field: FieldIssue['field']): void => {
     setProblem((current) => (current?.field === field ? null : current));
   };
 
@@ -84,6 +69,7 @@ export const useComposer = (
     },
     changeSubject: (subject) => {
       change({ subject });
+      clearProblem('subject');
     },
     changeBody: (body) => {
       change({ body });
@@ -93,7 +79,7 @@ export const useComposer = (
       if (sender === null) {
         return;
       }
-      const found = problemOf(session);
+      const found = problemOf(session) ?? outgoingProblemOf(session);
       setProblem(found);
       if (found !== null) {
         return;

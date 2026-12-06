@@ -14,6 +14,7 @@ import {
 } from '../../../../test/support/send-driver';
 import { type Cleanups, type SendWorld, startSendWorld } from '../../../../test/support/send-world';
 import { resetComposerSessions } from '../composer-sessions';
+import { basisOfEntry } from '../journaled-send';
 
 jest.setTimeout(90_000);
 
@@ -89,7 +90,7 @@ describe('sends that race other work against GreenMail', () => {
       return;
     }
 
-    await world.services.sends.journal.reopen(entry.id);
+    await world.services.sends.journal.reopen(entry.id, basisOfEntry(entry));
     await flushSends(world.services);
 
     expect(await receivedMails(world.recipient)).toEqual([]);

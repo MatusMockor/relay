@@ -8,18 +8,21 @@ import {
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { create } from 'zustand';
 import { DEFAULT_THREAD_ORIGIN, type ThreadOrigin } from '../../navigation/routes';
+import type { ReopenBasis } from './journaled-send';
 
 export interface OpenComposer {
   readonly session: ComposerSession;
   readonly thread: OutgoingMail['thread'];
   readonly notice: string | null;
   readonly journalId: string | null;
+  readonly basis: ReopenBasis | null;
   readonly warn: boolean;
 }
 
 export interface ReopenedState {
   readonly notice: string | null;
   readonly journalId: string;
+  readonly basis: ReopenBasis;
   readonly warn: boolean;
 }
 
@@ -43,7 +46,7 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
 
 const INITIAL: ComposerSessionsValues = { sessions: {}, opened: 0 };
 
-const FRESH = { notice: null, journalId: null, warn: false } as const;
+const FRESH = { notice: null, journalId: null, basis: null, warn: false } as const;
 
 const withoutSession = (
   sessions: Readonly<Record<string, OpenComposer>>,

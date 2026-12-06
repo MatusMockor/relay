@@ -9,11 +9,20 @@ import { z } from 'zod';
 
 export const MAX_EARLIER_UNCERTAIN = 20;
 
+const TypedAddressSchema = z.object({ name: z.string().nullable(), email: z.string() });
+
+export const EditableDraftSchema = DraftContentSchema.extend({
+  to: z.array(TypedAddressSchema),
+  cc: z.array(TypedAddressSchema),
+  bcc: z.array(TypedAddressSchema),
+  subject: z.string(),
+});
+
 export const JournaledSendSchema = z.object({
   id: z.string().min(1),
   state: z.enum(['pending', 'sending', 'failed', 'uncertain', 'reopened', 'delivered']),
   owner: z.string().min(1),
-  draft: DraftContentSchema,
+  draft: EditableDraftSchema,
   recipientText: z.string(),
   subject: z.string(),
   messageIdHeader: MessageIdHeaderSchema,
@@ -41,6 +50,11 @@ export interface ExpectedAttempt {
   readonly state: JournalState;
 }
 
+export interface ReopenBasis {
+  readonly messageIdHeader: string;
+  readonly states: readonly JournalState[];
+}
+
 export interface DraftEdit {
   readonly draft: DraftContent;
   readonly recipientText: string;
@@ -54,6 +68,16 @@ export interface ResendAttempt extends DraftEdit {
 
 export const holdsAttempt = (entry: JournaledSend, expected: ExpectedAttempt): boolean =>
   entry.messageIdHeader === expected.messageIdHeader && entry.state === expected.state;
+
+export const reopensFrom = (entry: JournaledSend, basis: ReopenBasis): boolean =>
+  entry.messageIdHeader === basis.messageIdHeader &&
+  entry.state !== 'delivered' &&
+  basis.states.includes(entry.state);
+
+export const basisOfEntry = ({ messageIdHeader, state }: JournaledSend): ReopenBasis => ({
+  messageIdHeader,
+  states: [state],
+});
 
 export const mayHaveLeft = (state: JournalState): boolean =>
   state === 'uncertain' || state === 'sending';

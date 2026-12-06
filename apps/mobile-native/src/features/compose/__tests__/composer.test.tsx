@@ -27,6 +27,8 @@ import { rootNavigation } from '../../../navigation/root-navigation';
 import { closeComposedMail, reopenComposedMail } from '../composer-navigation';
 import { resetComposerSessions, useComposerSessions } from '../composer-sessions';
 
+const PENDING_BASIS = { messageIdHeader: '<composer@relay.test>', states: ['pending'] } as const;
+
 afterEach(() => {
   jest.restoreAllMocks();
   resetComposerSessions();
@@ -244,7 +246,7 @@ describe('composer', () => {
 
     const reopened = useComposerSessions
       .getState()
-      .reopen(mail, { notice: null, journalId: 'journal-1', warn: false });
+      .reopen(mail, { notice: null, journalId: 'journal-1', warn: false, basis: PENDING_BASIS });
     await navigateInAct(() => {
       reopenComposedMail(rootNavigation, mail, reopened);
     });
@@ -276,7 +278,7 @@ describe('composer', () => {
       .getState()
       .reopen(
         { session: draft, thread: null },
-        { notice: null, journalId: 'journal-2', warn: false },
+        { notice: null, journalId: 'journal-2', warn: false, basis: PENDING_BASIS },
       );
     await navigateInAct(() => {
       reopenComposedMail(rootNavigation, { session: draft, thread: null }, reopened);

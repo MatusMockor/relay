@@ -49,6 +49,28 @@ describe('checking interrupted sends in Odoslané against GreenMail', () => {
     );
   });
 
+  it('keeps a send found in Odoslané visible until its delivered mark is written', async () => {
+    const world = await worldWithSentFolder();
+    const entry = await seedEntry(world, { state: 'sending' });
+    await appendToSent(world, entry.messageIdHeader);
+    world.folder.refuseWrite = (text) => text.includes('"state":"delivered"');
+
+    const app = await launchApp(world);
+    const retry = await screen.findByRole('button', {
+      name: `${UNKNOWN}, ${SUBJECT}, Skúsiť znova`,
+    });
+    expect(await journalEntries(app.services)).toEqual([
+      expect.objectContaining({ id: entry.id, state: 'sending' }),
+    ]);
+    world.folder.refuseWrite = null;
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText(`Mail bol odoslaný: ${SUBJECT}`)).toBeTruthy();
+    await waitFor(async () => {
+      expect(await journalEntries(app.services)).toEqual([]);
+    });
+  });
+
   it('answers a lookup that never settles as unknown and lets it be checked again', async () => {
     const world = await worldWithSentFolder();
     await seedEntry(world, { state: 'sending' });

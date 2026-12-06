@@ -106,6 +106,21 @@ describe('sending mail that fails against GreenMail', () => {
     expect(await receivedMails(world.recipient)).toEqual([]);
   });
 
+  it('keeps a mail it could not send in the composer before the undo window', async () => {
+    const world = await startSendWorld(cleanups);
+    await writeNewMail(world);
+    await typeInto('Predmet', 'x'.repeat(999));
+
+    await pressSend();
+
+    expect(
+      await screen.findByText('Predmet je príliš dlhý. Skráť ho na najviac 998 znakov.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Nový mail' })).toBeTruthy();
+    expect(screen.queryByText('Odosielam mail...')).toBeNull();
+    expect(await journalEntries(world.services)).toEqual([]);
+  });
+
   it('refuses to send from a removed account', async () => {
     const world = await startSendWorld(cleanups);
     await writeNewMail(world);

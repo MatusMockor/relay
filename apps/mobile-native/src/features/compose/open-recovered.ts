@@ -1,7 +1,7 @@
 import type { OutgoingMail } from '@relay/client/mobile';
 import type { MailAccount } from '@relay/shared';
 import type { JournaledSend } from './journaled-send';
-import { reopenInComposer, targetOfEntry } from './reopen-in-composer';
+import { reopenJournaled } from './reopen-in-composer';
 import type { SendContext } from './send-attempt';
 
 const withSender = (mail: OutgoingMail, accounts: readonly MailAccount[]): OutgoingMail => {
@@ -34,8 +34,11 @@ export const openRecovered = async (
   if (unchecked) {
     await markUncertain(context, entry);
   }
-  const current = (await sends.journal.read(entry.id).catch(() => null)) ?? entry;
   const accounts = await context.client.listAccounts().catch((): MailAccount[] => []);
-  const target = targetOfEntry(current);
-  await reopenInComposer(sends, { ...target, mail: withSender(target.mail, accounts) });
+  await reopenJournaled(sends, {
+    id: entry.id,
+    basis: { messageIdHeader: entry.messageIdHeader, states: [entry.state, 'uncertain'] },
+    warn: false,
+    adjust: (mail) => withSender(mail, accounts),
+  });
 };

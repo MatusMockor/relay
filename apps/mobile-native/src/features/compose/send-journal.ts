@@ -2,6 +2,7 @@ import type { ThreadId } from '@relay/shared';
 import type { ProblemLog } from '../../platform/background-time';
 import { isEntry, JournalEntryStore, type JournalListing } from './journal-entry-store';
 import type { JournalFiles } from './journal-files';
+import { editedEntry, type ReopenOutcome, resendable, STALE_REOPEN } from './journal-reopen';
 import {
   actedEntry,
   type DraftEdit,
@@ -10,7 +11,9 @@ import {
   type JournaledSend,
   type JournalState,
   type NewJournaledSend,
+  type ReopenBasis,
   reopenedEntry,
+  reopensFrom,
   type ResendAttempt,
   resentEntry,
   sendingEntry,
@@ -58,12 +61,25 @@ export class SendJournal {
     return this.change(id, (entry) => ({ ...entry, state, error }));
   }
 
-  reopen(id: string): Promise<void> {
-    return this.change(id, (entry) => ({ ...reopenedEntry(entry), owner: this.owner }));
+  reopen(id: string, basis: ReopenBasis): Promise<ReopenOutcome> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      if (!isEntry(loaded) || !reopensFrom(loaded, basis)) {
+        return STALE_REOPEN;
+      }
+      const entry = { ...reopenedEntry(loaded), owner: this.owner };
+      return this.store.store(entry).then(
+        (): ReopenOutcome => ({ kind: 'reopened', entry }),
+        (error: unknown): ReopenOutcome => ({ kind: 'unsaved', entry: loaded, error }),
+      );
+    });
   }
 
   resend(id: string, attempt: ResendAttempt): Promise<void> {
-    return this.change(id, (entry) => ({ ...resentEntry(entry, attempt), owner: this.owner }));
+    return this.change(id, (entry) => ({
+      ...resentEntry(resendable(entry), attempt),
+      owner: this.owner,
+    }));
   }
 
   transitionIf(id: string, expected: ExpectedAttempt, state: JournalState): Promise<boolean> {
@@ -80,13 +96,13 @@ export class SendJournal {
     return this.changeIf(id, expected, () => this.store.delete(id));
   }
 
-  saveDraft(id: string, edit: DraftEdit): Promise<void> {
+  saveDraft(id: string, edit: DraftEdit, basis: ReopenBasis): Promise<void> {
     return this.sequence.run(id, async () => {
-      const loaded = await this.store.load(id);
-      if (!isEntry(loaded) || loaded.state !== 'reopened') {
+      const edited = editedEntry(await this.store.load(id), edit, basis);
+      if (edited === null) {
         return;
       }
-      await this.store.store({ ...loaded, ...edit });
+      await this.store.store({ ...edited, owner: this.owner });
     });
   }
 
@@ -112,15 +128,17 @@ export class SendJournal {
   }
 
   discardUnreadable(id: string): Promise<void> {
-    return this.sequence.run(id, () => this.store.discardSetAside(id));
+    return this.sequence.run(id, () => this.store.discardUnreadable(id));
   }
 
   async list(): Promise<JournalListing> {
     const ids = await this.store.ids();
     const loaded = await Promise.all(
-      ids.map((id) => this.sequence.run(id, () => this.store.loadOrSetAside(id))),
+      ids.map((id) => this.sequence.run(id, () => this.store.loadForListing(id))),
     );
-    return { entries: loaded.filter(isEntry), unreadable: await this.store.setAsideIds() };
+    const kept = ids.filter((_id, index) => loaded[index] === 'unreadable');
+    const setAside = await this.store.setAsideIds();
+    return { entries: loaded.filter(isEntry), unreadable: [...new Set([...setAside, ...kept])] };
   }
 
   private change(id: string, next: (entry: JournaledSend) => JournaledSend): Promise<void> {

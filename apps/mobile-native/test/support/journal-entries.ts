@@ -1,5 +1,10 @@
 import { AccountIdSchema, type DraftContent, ThreadIdSchema } from '@relay/shared';
-import type { JournaledSend, NewJournaledSend } from '../../src/features/compose/journaled-send';
+import type {
+  JournaledSend,
+  JournalState,
+  NewJournaledSend,
+  ReopenBasis,
+} from '../../src/features/compose/journaled-send';
 import { SendJournal } from '../../src/features/compose/send-journal';
 import { VersionedJournalFiles } from '../../src/features/compose/journal-files';
 import type { NodeJournalFolder } from './node-journal-folder';
@@ -9,6 +14,11 @@ export const FIXED_NOW = new Date('2026-12-06T10:00:00.000Z');
 export const threadIdOf = (key: string) => ThreadIdSchema.parse(`thr_${key}`);
 
 export const attemptId = (attempt: number): string => `<attempt-${String(attempt)}@relay.test>`;
+
+export const basisOf = (states: readonly JournalState[], attempt = 1): ReopenBasis => ({
+  messageIdHeader: attemptId(attempt),
+  states,
+});
 
 export const sampleDraft = (changes: Partial<DraftContent> = {}): DraftContent => ({
   accountId: AccountIdSchema.parse('acc_work'),

@@ -3,7 +3,7 @@ import { waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { AppStatePower } from '../app-state-power';
 import { emitAppState, gate, powerHarness, queueSend } from '../../../test/support/power-harness';
-import { newEntry, sampleDraft } from '../../../test/support/journal-entries';
+import { basisOf, newEntry, sampleDraft } from '../../../test/support/journal-entries';
 import {
   tempJournalFolder,
   type TempJournalFolder,
@@ -57,9 +57,13 @@ describe('AppStatePower', () => {
     const h = powerHarness(temp.folder);
     const { journal } = h;
     await journal.write(newEntry('reopened'));
-    await journal.reopen('reopened');
+    await journal.reopen('reopened', basisOf(['pending']));
     journal.subscribe(() => h.events.push('journal write'));
-    h.drafts.save('reopened', { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' });
+    h.drafts.save(
+      'reopened',
+      { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' },
+      basisOf(['pending']),
+    );
     queueSend(h, 60_000, () => {
       h.events.push('commit');
       return Promise.resolve();
@@ -105,13 +109,17 @@ describe('AppStatePower', () => {
     const h = powerHarness(temp.folder);
     const { journal } = h;
     await journal.write(newEntry('reopened'));
-    await journal.reopen('reopened');
+    await journal.reopen('reopened', basisOf(['pending']));
     await journal.write(newEntry('queued'));
     queueSend(h, 50, async () => {
       h.events.push('commit');
       await journal.transition('queued', 'sending');
     });
-    h.drafts.save('reopened', { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' });
+    h.drafts.save(
+      'reopened',
+      { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' },
+      basisOf(['pending']),
+    );
     const { release } = temp.folder.holdWrites();
 
     await emitAppState('background');

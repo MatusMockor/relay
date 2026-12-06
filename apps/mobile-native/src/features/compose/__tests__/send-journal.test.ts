@@ -1,5 +1,6 @@
 import {
   attemptId,
+  basisOf,
   journalOn,
   newEntry,
   replyEntry,
@@ -73,7 +74,7 @@ describe('SendJournal', () => {
       journal.write(newEntry('send-1')),
       journal.transition('send-1', 'sending'),
       journal.transition('send-1', 'uncertain'),
-      journal.reopen('send-1'),
+      journal.reopen('send-1', basisOf(['uncertain'])),
     ]);
 
     expect(await journal.read('send-1')).toMatchObject({
@@ -86,7 +87,7 @@ describe('SendJournal', () => {
   it('rewrites a resend as the next attempt in one atomic write', async () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1'));
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['pending']));
 
     temp.folder.crashBeforeRename = true;
     await expect(journal.resend('send-1', attempt(2))).rejects.toThrow('killed');
@@ -108,7 +109,7 @@ describe('SendJournal', () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1', { state: 'uncertain' }));
 
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['uncertain']));
 
     expect(await journal.read('send-1')).toMatchObject({
       state: 'reopened',
@@ -125,7 +126,7 @@ describe('SendJournal', () => {
 
     for (let number = 1; number <= 21; number += 1) {
       await journal.transition('send-1', 'uncertain');
-      await journal.reopen('send-1');
+      await journal.reopen('send-1', basisOf(['uncertain'], number));
       await journal.resend('send-1', attempt(number + 1));
     }
 
@@ -144,7 +145,7 @@ describe('SendJournal', () => {
     const journal = journalOn(temp.folder);
     const threadId = threadIdOf('reply');
     await journal.write(replyEntry('send-1', 'reply'));
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['pending']));
     const remindAt = '2026-12-08T08:00:00.000Z';
 
     await journal.resend(
@@ -162,10 +163,14 @@ describe('SendJournal', () => {
   it('keeps unfinished recipient text with the draft', async () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1'));
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['pending']));
     const draft = sampleDraft({ body: 'Upravený text' });
 
-    await journal.saveDraft('send-1', { draft, recipientText: 'jana@', subject: 'Ponuka' });
+    await journal.saveDraft(
+      'send-1',
+      { draft, recipientText: 'jana@', subject: 'Ponuka' },
+      basisOf(['pending']),
+    );
 
     const { entries } = await journal.list();
     expect(entries[0]).toMatchObject({ recipientText: 'jana@', draft });
@@ -189,7 +194,7 @@ describe('SendJournal', () => {
   it('changes an entry only while it holds the looked-up attempt', async () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1', { state: 'uncertain' }));
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['uncertain']));
     await journal.resend('send-1', attempt(2));
     const before = await journal.read('send-1');
     const earlier = { messageIdHeader: attemptId(1), state: 'uncertain' } as const;
@@ -207,7 +212,7 @@ describe('SendJournal', () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1', { state: 'failed', error: 'Server odmietol mail' }));
 
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['failed']));
 
     expect(await journal.read('send-1')).toMatchObject({
       state: 'reopened',
@@ -221,7 +226,9 @@ describe('SendJournal', () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1', { state: 'uncertain' }));
     temp.folder.makeReadOnly();
-    await expect(journal.reopen('send-1')).rejects.toThrow();
+    expect(await journal.reopen('send-1', basisOf(['uncertain']))).toMatchObject({
+      kind: 'unsaved',
+    });
     temp.folder.makeWritable();
 
     await journal.resend('send-1', attempt(2));
@@ -238,7 +245,7 @@ describe('SendJournal', () => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1', { state: 'sending' }));
 
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['sending']));
 
     expect(await journal.read('send-1')).toMatchObject({
       state: 'reopened',
@@ -265,7 +272,7 @@ describe('SendJournal', () => {
     const journal = journalOn(temp.folder);
     await journal.write(replyEntry('send-1', 'reply'));
     await journal.write(replyEntry('send-2', 'reply'));
-    await journal.reopen('send-2');
+    await journal.reopen('send-2', basisOf(['pending']));
 
     expect(await journal.beginSending('send-1', attemptId(2), true)).toBe(false);
     expect(await journal.beginSending('send-2', attemptId(1), true)).toBe(false);

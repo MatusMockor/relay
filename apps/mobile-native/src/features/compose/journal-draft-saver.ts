@@ -1,4 +1,4 @@
-import type { DraftEdit } from './journaled-send';
+import type { DraftEdit, ReopenBasis } from './journaled-send';
 import type { SendJournal } from './send-journal';
 
 export const JOURNAL_DRAFT_DEBOUNCE_MS = 500;
@@ -19,6 +19,7 @@ export const systemTimers: Timers = {
 
 interface PendingEdit {
   readonly edit: DraftEdit;
+  readonly basis: ReopenBasis;
   readonly timer: TimerHandle;
 }
 
@@ -34,12 +35,12 @@ export class JournalDraftSaver {
     private readonly failed: DraftSaveFailure = () => undefined,
   ) {}
 
-  save(id: string, edit: DraftEdit): void {
+  save(id: string, edit: DraftEdit, basis: ReopenBasis): void {
     this.cancel(id);
     const timer = this.timers.start(() => {
       this.writePending(id);
     }, JOURNAL_DRAFT_DEBOUNCE_MS);
-    this.pending.set(id, { edit, timer });
+    this.pending.set(id, { edit, basis, timer });
   }
 
   async flush(): Promise<void> {
@@ -64,7 +65,7 @@ export class JournalDraftSaver {
       return;
     }
     this.cancel(id);
-    const write = this.journal.saveDraft(id, entry.edit).catch((error: unknown) => {
+    const write = this.journal.saveDraft(id, entry.edit, entry.basis).catch((error: unknown) => {
       this.failed(id, error);
     });
     this.writing.add(write);

@@ -20,8 +20,19 @@ const parseEntry = (id: string, text: string): JournaledSend | null => {
   }
 };
 
+const readable = (stored: JournaledSend): string => {
+  const text = JSON.stringify(stored);
+  if (parseEntry(stored.id, text) === null) {
+    throw new Error(
+      `The send journal entry ${stored.id} would not be readable, so it was not written`,
+    );
+  }
+  return text;
+};
+
 export class JournalEntryStore {
   private readonly reported = new Set<string>();
+  private readonly failed = new Set<string>();
 
   constructor(
     private readonly files: JournalFiles,
@@ -51,6 +62,15 @@ export class JournalEntryStore {
     return loaded;
   }
 
+  async loadForListing(id: string): Promise<LoadedEntry> {
+    try {
+      return await this.loadOrSetAside(id);
+    } catch (error) {
+      this.reportFailure(id, error);
+      return 'unreadable';
+    }
+  }
+
   async setAsideIds(): Promise<readonly string[]> {
     const ids = await this.files.setAsideIds();
     ids
@@ -62,19 +82,31 @@ export class JournalEntryStore {
     return ids;
   }
 
-  async discardSetAside(id: string): Promise<void> {
+  async discardUnreadable(id: string): Promise<void> {
     await this.files.discardSetAside(id);
+    if ((await this.load(id)) === 'unreadable') {
+      await this.files.remove(id);
+    }
+    this.failed.delete(id);
     this.changed();
   }
 
   async store(entry: Omit<JournaledSend, 'updatedAt'>): Promise<void> {
-    const stored: JournaledSend = { ...entry, updatedAt: this.now().toISOString() };
-    await this.files.writeAtomically(entry.id, JSON.stringify(stored));
+    const text = readable({ ...entry, updatedAt: this.now().toISOString() });
+    await this.files.writeAtomically(entry.id, text);
     this.changed();
   }
 
   async delete(id: string): Promise<void> {
     await this.files.remove(id);
     this.changed();
+  }
+
+  private reportFailure(id: string, error: unknown): void {
+    if (this.failed.has(id)) {
+      return;
+    }
+    this.failed.add(id);
+    this.log(`The send journal entry ${id} could not be read or set aside: ${String(error)}`);
   }
 }

@@ -1,4 +1,10 @@
-import { journalOn, newEntry, sampleDraft } from '../../../../test/support/journal-entries';
+import {
+  attemptId,
+  basisOf,
+  journalOn,
+  newEntry,
+  sampleDraft,
+} from '../../../../test/support/journal-entries';
 import {
   tempJournalFolder,
   type TempJournalFolder,
@@ -12,6 +18,8 @@ const edit = (body: string): DraftEdit => ({
   recipientText: '',
   subject: 'Ponuka',
 });
+
+const PENDING = basisOf(['pending']);
 
 const nextChange = (journal: SendJournal): Promise<void> =>
   new Promise((resolve) => {
@@ -40,7 +48,7 @@ describe('JournalDraftSaver', () => {
   const reopenedJournal = async (): Promise<SendJournal> => {
     const journal = journalOn(temp.folder);
     await journal.write(newEntry('send-1', { draft: sampleDraft({ body: 'Pôvodný text' }) }));
-    await journal.reopen('send-1');
+    await journal.reopen('send-1', basisOf(['pending']));
     return journal;
   };
 
@@ -52,11 +60,11 @@ describe('JournalDraftSaver', () => {
       writes += 1;
     });
 
-    saver.save('send-1', edit('Prvý'));
+    saver.save('send-1', edit('Prvý'), PENDING);
     await jest.advanceTimersByTimeAsync(200);
-    saver.save('send-1', edit('Druhý'));
+    saver.save('send-1', edit('Druhý'), PENDING);
     await jest.advanceTimersByTimeAsync(200);
-    saver.save('send-1', edit('Tretí'));
+    saver.save('send-1', edit('Tretí'), PENDING);
     expect(writes).toBe(0);
     await jest.advanceTimersByTimeAsync(JOURNAL_DRAFT_DEBOUNCE_MS);
     await saver.flush();
@@ -64,33 +72,36 @@ describe('JournalDraftSaver', () => {
     expect(writes).toBe(1);
     expect(await bodyOf(journal, 'send-1')).toBe('Tretí');
 
-    saver.save('send-1', edit('Hneď'));
+    saver.save('send-1', edit('Hneď'), PENDING);
     await saver.flush();
     expect(await bodyOf(journal, 'send-1')).toBe('Hneď');
   });
 
-  it('leaves an entry that is not reopened unchanged', async () => {
+  it('leaves an entry that was sent again as a later attempt unchanged', async () => {
     const journal = journalOn(temp.folder);
-    await journal.write(newEntry('send-1', { draft: sampleDraft({ body: 'Pôvodný text' }) }));
-    const saver = new JournalDraftSaver(journal, systemTimers);
+    const draft = sampleDraft({ body: 'Pôvodný text' });
+    await journal.write(newEntry('send-1', { draft, messageIdHeader: attemptId(2) }));
+    const failures: string[] = [];
+    const saver = new JournalDraftSaver(journal, systemTimers, (id) => failures.push(id));
 
-    saver.save('send-1', edit('Nový text'));
+    saver.save('send-1', edit('Nový text'), PENDING);
     await saver.flush();
 
     const entry = await journal.read('send-1');
     expect(entry?.state).toBe('pending');
     expect(entry?.draft.body).toBe('Pôvodný text');
+    expect(failures).toEqual([]);
   });
 
   it('writes nothing for edits inside the debounce window', async () => {
     const journal = await reopenedJournal();
     const saver = new JournalDraftSaver(journal, systemTimers);
 
-    saver.save('send-1', edit('Staršia úprava'));
+    saver.save('send-1', edit('Staršia úprava'), PENDING);
     const written = nextChange(journal);
     await jest.advanceTimersByTimeAsync(JOURNAL_DRAFT_DEBOUNCE_MS + 100);
     await written;
-    saver.save('send-1', edit('Čerstvá úprava'));
+    saver.save('send-1', edit('Čerstvá úprava'), PENDING);
     await jest.advanceTimersByTimeAsync(400);
 
     const relaunched = journalOn(temp.folder, 'process-b');
@@ -103,7 +114,7 @@ describe('JournalDraftSaver', () => {
     const saver = new JournalDraftSaver(journal, systemTimers, (id) => failures.push(id));
     temp.folder.makeReadOnly();
 
-    saver.save('send-1', edit('Neuložený text'));
+    saver.save('send-1', edit('Neuložený text'), PENDING);
     await saver.flush();
 
     expect(failures).toEqual(['send-1']);

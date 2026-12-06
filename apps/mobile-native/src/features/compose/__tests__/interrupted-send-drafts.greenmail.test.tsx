@@ -4,7 +4,12 @@ import {
   type LostReplySmtpServer,
   startLostReplySmtpServer,
 } from '../../../../../../packages/mail-core/test/support/lost-reply-smtp-server';
-import { startNewMail, typeInto } from '../../../../test/support/composer-driver';
+import {
+  fullName,
+  senderButton,
+  startNewMail,
+  typeInto,
+} from '../../../../test/support/composer-driver';
 import {
   BODY,
   launchApp,
@@ -27,6 +32,7 @@ import {
 import {
   type AppProcess,
   type Cleanups,
+  accountBody,
   type SendWorld,
   startSendWorld,
 } from '../../../../test/support/send-world';
@@ -78,6 +84,21 @@ describe('keeping interrupted mail recoverable against GreenMail', () => {
     await screen.findByRole('header', { name: 'Nový mail' });
     expect(textValue('Komu')).toBe('jana@');
     expect(screen.getByLabelText(`Odstrániť ${world.recipient.email}`)).toBeTruthy();
+  });
+
+  it('journals a sender changed in a reopened composer', async () => {
+    const world = await startSendWorld(cleanups);
+    const other = await world.core.createAccount(accountBody(world.recipient));
+    const app = await writeAndSend(world);
+    await pressUndo();
+    await screen.findByRole('header', { name: 'Nový mail' });
+
+    await fireEvent.press(senderButton(world.account));
+    await fireEvent.press(await screen.findByRole('button', { name: fullName(other) }));
+
+    await waitFor(async () => {
+      expect((await journalEntries(app.services))[0]?.draft.accountId).toBe(other.id);
+    });
   });
 
   it('recovers the edited text after a kill once the debounce has passed', async () => {

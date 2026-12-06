@@ -2,6 +2,7 @@ import type { SentLookup } from '@relay/shared';
 import { appToasts } from '../../ui/toasts';
 import { finishDelivered } from './finish-delivered';
 import type { ExpectedAttempt, JournaledSend } from './journaled-send';
+import { retireOpenCard } from './open-cards';
 import type { CheckStatus } from './recovery-checks';
 import type { SendContext } from './send-attempt';
 import { resolvedCard } from './send-texts';
@@ -24,12 +25,23 @@ const resolveSent = async (
   entry: JournaledSend,
   attempt: ExpectedAttempt,
 ): Promise<CheckStatus | null> => {
-  if (!(await context.services.sends.journal.transitionIf(entry.id, attempt, 'delivered'))) {
+  const { journal, log } = context.services.sends;
+  const delivered = await journal
+    .transitionIf(entry.id, attempt, 'delivered')
+    .catch((error: unknown) => {
+      log(`The sent mail ${entry.id} could not be marked delivered: ${String(error)}`);
+      return 'unsaved' as const;
+    });
+  if (delivered === 'unsaved') {
+    return 'unknown';
+  }
+  if (!delivered) {
     return null;
   }
+  retireOpenCard(entry.id);
   appToasts.show(resolvedCard(entry.subject));
   finishDelivered(context, entry.id).catch((error: unknown) => {
-    context.services.sends.log(`The sent mail ${entry.id} could not be finished: ${String(error)}`);
+    log(`The sent mail ${entry.id} could not be finished: ${String(error)}`);
   });
   return null;
 };
@@ -75,9 +87,9 @@ export const checkSentMail = async (context: SendContext, entry: JournaledSend):
   }
   const status = await lookUp(context, entry)
     .then((lookup) => applyLookup(context, entry, lookup))
-    .catch((error: unknown) => {
+    .catch((error: unknown): CheckStatus => {
       log(`The send ${id} could not be checked in Odoslané: ${String(error)}`);
-      return null;
+      return 'unknown';
     });
   checks.finish(id, messageIdHeader, status);
 };

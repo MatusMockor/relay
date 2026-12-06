@@ -7,7 +7,8 @@ import type { RootStackParamList } from '../../navigation/routes';
 import { AccountDot } from '../inbox/AccountDot';
 import { PickerChoice } from '../inbox/PickerChoice';
 import { PickerSheet } from '../inbox/PickerSheet';
-import { useComposerSession, useComposerSessions } from './composer-sessions';
+import { useComposerSession } from './composer-sessions';
+import { useComposerEdit } from './edit-composer';
 import { senderName } from './SenderField';
 
 export type SenderPickerScreenProps = NativeStackScreenProps<RootStackParamList, 'SenderPicker'>;
@@ -18,7 +19,7 @@ export function SenderPickerScreen({ route, navigation }: SenderPickerScreenProp
   const { sessionId } = route.params;
   const accounts = useAccounts().data ?? NO_ACCOUNTS;
   const composer = useComposerSession(sessionId);
-  const update = useComposerSessions((state) => state.update);
+  const update = useComposerEdit();
   const sender = composer === null ? null : senderIn(accounts, composer.session.content.accountId);
   const choose = (accountId: AccountId) => {
     if (composer !== null) {
