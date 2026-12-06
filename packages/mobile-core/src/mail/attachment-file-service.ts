@@ -61,6 +61,7 @@ export class AttachmentFileService {
     const folder = cache.newFolder(request.folder);
     const temporary = cache.published(folder, TEMPORARY_NAME);
     if (!cache.files.create(temporary)) {
+      this.deps.logger.warn('The attachment file could not be created', { folder });
       return failure(WRITE_FAILED);
     }
     try {
