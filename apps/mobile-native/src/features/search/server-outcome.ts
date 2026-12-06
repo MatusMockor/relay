@@ -32,13 +32,7 @@ export const isServerSectionShown = (
   return results.length > 0;
 };
 
-export const serverOutcomeOf = (
-  state: ServerSearchState,
-  results: readonly SearchResult[],
-): string | null => {
-  if (!isAnswered(state)) {
-    return null;
-  }
+const sentenceOf = (state: AnsweredState, results: readonly SearchResult[]): string => {
   if (results.length > 0) {
     return `Na serveri: ${resultCount(results.length)}`;
   }
@@ -46,4 +40,19 @@ export const serverOutcomeOf = (
     return 'Na serveri nie je nič nové.';
   }
   return 'Na serveri sme nič nenašli.';
+};
+
+export const serverOutcomeOf = (
+  state: ServerSearchState,
+  results: readonly SearchResult[],
+): string | null => {
+  if (!isAnswered(state)) {
+    return null;
+  }
+  if (state.status === 'offline') {
+    return OFFLINE_NOTE;
+  }
+  const note = serverNoteOf(state);
+  const sentence = sentenceOf(state, results);
+  return note === undefined ? sentence : `${sentence} ${note}`;
 };
