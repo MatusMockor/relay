@@ -3,42 +3,65 @@
 #import <UIKit/UIKit.h>
 #import <os/lock.h>
 
-@interface RelayBackgroundTaskSlot : NSObject
-- (BOOL)assign:(UIBackgroundTaskIdentifier)task;
-- (UIBackgroundTaskIdentifier)expire;
+typedef NS_ENUM(NSInteger, RelayBackgroundTaskState) {
+  RelayBackgroundTaskRegistering,
+  RelayBackgroundTaskExpiredWhileRegistering,
+  RelayBackgroundTaskLive,
+  RelayBackgroundTaskClaimed,
+};
+
+@interface RelayBackgroundTaskEntry : NSObject
+- (BOOL)finishRegistration:(UIBackgroundTaskIdentifier)task;
+- (UIBackgroundTaskIdentifier)claimForExpiry;
+- (BOOL)claimForEnd;
 @end
 
-@implementation RelayBackgroundTaskSlot {
+@implementation RelayBackgroundTaskEntry {
   UIBackgroundTaskIdentifier _task;
-  BOOL _expired;
+  RelayBackgroundTaskState _state;
   os_unfair_lock _lock;
 }
 
 - (instancetype)init {
   if (self = [super init]) {
     _task = UIBackgroundTaskInvalid;
-    _expired = NO;
+    _state = RelayBackgroundTaskRegistering;
     _lock = OS_UNFAIR_LOCK_INIT;
   }
   return self;
 }
 
-- (BOOL)assign:(UIBackgroundTaskIdentifier)task {
+- (BOOL)finishRegistration:(UIBackgroundTaskIdentifier)task {
   os_unfair_lock_lock(&_lock);
-  BOOL expired = _expired;
-  if (!expired) {
-    _task = task;
-  }
+  BOOL live = _state == RelayBackgroundTaskRegistering;
+  _task = task;
+  _state = live ? RelayBackgroundTaskLive : RelayBackgroundTaskClaimed;
   os_unfair_lock_unlock(&_lock);
-  return !expired;
+  return live;
 }
 
-- (UIBackgroundTaskIdentifier)expire {
+- (UIBackgroundTaskIdentifier)claimForExpiry {
   os_unfair_lock_lock(&_lock);
-  _expired = YES;
-  UIBackgroundTaskIdentifier task = _task;
+  UIBackgroundTaskIdentifier claimed = UIBackgroundTaskInvalid;
+  if (_state == RelayBackgroundTaskLive) {
+    claimed = _task;
+    _state = RelayBackgroundTaskClaimed;
+  }
+  if (_state == RelayBackgroundTaskRegistering) {
+    _state = RelayBackgroundTaskExpiredWhileRegistering;
+  }
   os_unfair_lock_unlock(&_lock);
-  return task;
+  return claimed;
+}
+
+- (BOOL)claimForEnd {
+  os_unfair_lock_lock(&_lock);
+  BOOL claimed = _state == RelayBackgroundTaskLive;
+  if (claimed) {
+    _state = RelayBackgroundTaskClaimed;
+  }
+  os_unfair_lock_unlock(&_lock);
+  return claimed;
 }
 
 @end
@@ -47,8 +70,7 @@
 @end
 
 @implementation RelayBackgroundTasks {
-  NSMutableSet<NSNumber *> *_liveTasks;
-  NSMutableSet<NSNumber *> *_expiredEarly;
+  NSMutableDictionary<NSNumber *, RelayBackgroundTaskEntry *> *_tasks;
   os_unfair_lock _lock;
 }
 
@@ -60,8 +82,7 @@ RCT_EXPORT_MODULE()
 
 - (instancetype)init {
   if (self = [super init]) {
-    _liveTasks = [NSMutableSet new];
-    _expiredEarly = [NSMutableSet new];
+    _tasks = [NSMutableDictionary new];
     _lock = OS_UNFAIR_LOCK_INIT;
   }
   return self;
@@ -71,86 +92,63 @@ RCT_EXPORT_MODULE()
   return @[ @"expired" ];
 }
 
-- (BOOL)addTask:(UIBackgroundTaskIdentifier)task {
-  NSNumber *key = @(task);
+- (void)rememberTask:(UIBackgroundTaskIdentifier)task entry:(RelayBackgroundTaskEntry *)entry {
   os_unfair_lock_lock(&_lock);
-  BOOL expired = [_expiredEarly containsObject:key];
-  [_expiredEarly removeObject:key];
-  if (!expired) {
-    [_liveTasks addObject:key];
-  }
+  _tasks[@(task)] = entry;
   os_unfair_lock_unlock(&_lock);
-  return !expired;
 }
 
-- (BOOL)takeTask:(UIBackgroundTaskIdentifier)task {
+- (RelayBackgroundTaskEntry *)forgetTask:(UIBackgroundTaskIdentifier)task {
   NSNumber *key = @(task);
   os_unfair_lock_lock(&_lock);
-  BOOL live = [_liveTasks containsObject:key];
-  [_liveTasks removeObject:key];
+  RelayBackgroundTaskEntry *entry = _tasks[key];
+  [_tasks removeObjectForKey:key];
   os_unfair_lock_unlock(&_lock);
-  return live;
-}
-
-- (void)endTask:(UIBackgroundTaskIdentifier)task {
-  if (![self takeTask:task]) {
-    return;
-  }
-  [[UIApplication sharedApplication] endBackgroundTask:task];
-}
-
-- (BOOL)takeExpiredTask:(UIBackgroundTaskIdentifier)task {
-  NSNumber *key = @(task);
-  os_unfair_lock_lock(&_lock);
-  BOOL live = [_liveTasks containsObject:key];
-  [_liveTasks removeObject:key];
-  if (!live) {
-    [_expiredEarly addObject:key];
-  }
-  os_unfair_lock_unlock(&_lock);
-  return live;
+  return entry;
 }
 
 - (void)expireTask:(UIBackgroundTaskIdentifier)task {
-  if ([self takeExpiredTask:task]) {
-    [self sendEventWithName:@"expired" body:@{@"id" : @(task)}];
+  [self forgetTask:task];
+  [self sendEventWithName:@"expired" body:@{@"id" : @(task)}];
+}
+
++ (void)expireEntry:(RelayBackgroundTaskEntry *)entry owner:(RelayBackgroundTasks *)owner {
+  UIBackgroundTaskIdentifier claimed = [entry claimForExpiry];
+  if (claimed == UIBackgroundTaskInvalid) {
+    return;
   }
-  [[UIApplication sharedApplication] endBackgroundTask:task];
+  [owner expireTask:claimed];
+  [[UIApplication sharedApplication] endBackgroundTask:claimed];
 }
 
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(beginBackgroundTask : (NSString *)name) {
   __weak RelayBackgroundTasks *weakSelf = self;
-  RelayBackgroundTaskSlot *slot = [RelayBackgroundTaskSlot new];
+  RelayBackgroundTaskEntry *entry = [RelayBackgroundTaskEntry new];
   UIApplication *application = [UIApplication sharedApplication];
   UIBackgroundTaskIdentifier task =
       [application beginBackgroundTaskWithName:name
                              expirationHandler:^{
-                               UIBackgroundTaskIdentifier assigned = [slot expire];
-                               if (assigned == UIBackgroundTaskInvalid) {
-                                 return;
-                               }
-                               RelayBackgroundTasks *strongSelf = weakSelf;
-                               if (strongSelf == nil) {
-                                 [[UIApplication sharedApplication] endBackgroundTask:assigned];
-                                 return;
-                               }
-                               [strongSelf expireTask:assigned];
+                               [RelayBackgroundTasks expireEntry:entry owner:weakSelf];
                              }];
   if (task == UIBackgroundTaskInvalid) {
     return @(-1);
   }
-  if (![slot assign:task]) {
+  [self rememberTask:task entry:entry];
+  if (![entry finishRegistration:task]) {
+    [self forgetTask:task];
     [application endBackgroundTask:task];
-    return @(-1);
-  }
-  if (![self addTask:task]) {
     return @(-1);
   }
   return @(task);
 }
 
 RCT_EXPORT_METHOD(endBackgroundTask : (double)taskId) {
-  [self endTask:(UIBackgroundTaskIdentifier)taskId];
+  UIBackgroundTaskIdentifier task = (UIBackgroundTaskIdentifier)taskId;
+  RelayBackgroundTaskEntry *entry = [self forgetTask:task];
+  if (entry == nil || ![entry claimForEnd]) {
+    return;
+  }
+  [[UIApplication sharedApplication] endBackgroundTask:task];
 }
 
 @end
