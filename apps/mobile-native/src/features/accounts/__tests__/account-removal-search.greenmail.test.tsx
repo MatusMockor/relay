@@ -1,3 +1,4 @@
+import { ALL_ACCOUNTS_LABEL as ALL } from '@relay/client/mobile';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   leaveAccounts,
@@ -12,6 +13,7 @@ import {
   LIST_CHANNEL,
   SEARCH_CHANNEL,
   SEARCH_TIMEOUT,
+  unscopedSearchesAfter,
   waitForNewServerAnswer,
 } from '../../../../test/support/removal-race-driver';
 import { renderApp } from '../../../../test/support/render-app';
@@ -31,8 +33,6 @@ import {
 } from '../../../../test/support/two-accounts';
 
 jest.setTimeout(120_000);
-
-const ALL = 'Všetky účty';
 
 describe('removing an account during a search against GreenMail', () => {
   const cleanups: Cleanups = [];
@@ -55,7 +55,8 @@ describe('removing an account during a search against GreenMail', () => {
 
   it('removes the selected account during a search', async () => {
     const world = await startTwoAccounts(cleanups, { oldMail: 'second' });
-    const { core, tap } = world.session;
+    const { core, tap, removals } = world.session;
+    expect(world.second).not.toBeNull();
     const secondId = world.second?.id;
     const [thread] = (await core.listThreads({ view: 'inbox', accountId: secondId })).items;
     expect(thread).toBeDefined();
@@ -88,6 +89,11 @@ describe('removing an account during a search against GreenMail', () => {
     expect(queryRowFor(B_SUBJECT)).toBeNull();
     held.release();
     await waitForNewServerAnswer(tap, before);
+    await waitFor(() => {
+      expect([...removals.pending()]).toEqual([]);
+    }, SEARCH_TIMEOUT);
+    expect(tap.calls(SEARCH_CHANNEL)[before - 1]).toMatchObject({ accountId: secondId });
+    expect(unscopedSearchesAfter(tap, before)).toEqual([SEARCH_TEXT]);
     expect(queryRowFor(B_OLD_SUBJECT)).toBeNull();
     expect(queryRowFor(B_SUBJECT)).toBeNull();
     await openTasksTab();
@@ -101,7 +107,8 @@ describe('removing an account during a search against GreenMail', () => {
 
   it('removes an account during a search in Všetky účty', async () => {
     const world = await startTwoAccounts(cleanups, { oldMail: 'second' });
-    const { tap } = world.session;
+    expect(world.second).not.toBeNull();
+    const { core, tap, removals } = world.session;
     const held = tap.holdReply(SEARCH_CHANNEL);
     await searchBoth(world);
     await held.reached;
@@ -120,14 +127,20 @@ describe('removing an account during a search against GreenMail', () => {
     await waitFor(() => {
       expect(tap.calls(SEARCH_CHANNEL).length).toBeGreaterThan(before);
     }, SEARCH_TIMEOUT);
+    expect(unscopedSearchesAfter(tap, before)).toEqual([SEARCH_TEXT]);
+    expect((await core.listAccounts()).map(({ id }) => id)).toEqual([world.first.id]);
     held.release();
     await waitForNewServerAnswer(tap, before);
+    await waitFor(() => {
+      expect([...removals.pending()]).toEqual([]);
+    }, SEARCH_TIMEOUT);
     expect(queryRowFor(B_OLD_SUBJECT)).toBeNull();
     expect(queryRowFor(A_SUBJECT)).not.toBeNull();
   });
 
   it('removes merged server rows of a removed account when the accounts refetch fails', async () => {
     const world = await startTwoAccounts(cleanups, { oldMail: 'both' });
+    expect(world.second).not.toBeNull();
     const { tap } = world.session;
     await searchBoth(world);
     await waitFor(() => {
@@ -157,6 +170,7 @@ describe('removing an account during a search against GreenMail', () => {
 
   it('drops a server answer that arrives before the accounts refetch', async () => {
     const world = await startTwoAccounts(cleanups, { oldMail: 'both' });
+    expect(world.second).not.toBeNull();
     const { tap, removals } = world.session;
     const heldSearch = tap.holdReply(SEARCH_CHANNEL);
     await searchBoth(world);

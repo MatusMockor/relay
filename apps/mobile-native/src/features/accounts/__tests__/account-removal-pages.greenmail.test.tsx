@@ -56,6 +56,7 @@ describe('a page in flight while an account is removed against GreenMail', () =>
 
   it('drops a page that was in flight during removal', async () => {
     const world = await startTwoAccounts(cleanups, { pageLimit: 1 });
+    expect(world.second).not.toBeNull();
     const secondId = world.second?.id;
     const { tap } = world.session;
     const { queryClient, held, cursor } = await holdNextPage(world);
@@ -77,6 +78,7 @@ describe('a page in flight while an account is removed against GreenMail', () =>
 
   it('keeps a late page of a removed account out after the accounts refetch succeeded', async () => {
     const world = await startTwoAccounts(cleanups, { pageLimit: 1 });
+    expect(world.second).not.toBeNull();
     const secondId = world.second?.id;
     const { tap } = world.session;
     const { queryClient, held, cursor } = await holdNextPage(world);

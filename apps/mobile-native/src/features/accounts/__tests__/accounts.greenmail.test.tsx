@@ -1,3 +1,4 @@
+import { ALL_ACCOUNTS_LABEL } from '@relay/client/mobile';
 import { testInfra } from '@relay/config/test-infra';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -93,7 +94,7 @@ describe('Účty against GreenMail', () => {
     await leaveAccounts();
     expect(await findRowFor(B_SUBJECT, SYNC_TIMEOUT)).toBeTruthy();
     expect(queryRowFor(A_SUBJECT)).not.toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Účet: Všetky účty' }));
+    await fireEvent.press(screen.getByRole('button', { name: `Účet: ${ALL_ACCOUNTS_LABEL}` }));
     expect(await screen.findByRole('button', { name: A_NAME })).toBeTruthy();
     expect(screen.getByRole('button', { name: added?.displayName ?? '' })).toBeTruthy();
   });
@@ -128,6 +129,7 @@ describe('Účty against GreenMail', () => {
 
   it('removes an account with its mail and Keychain secret', async () => {
     const world = await startTwoAccounts(cleanups);
+    expect(world.second).not.toBeNull();
     const secretKey = credentialKeyOf(world.second?.id ?? '');
     await renderWorld(world);
     await openAccountsFromPicker();
@@ -151,6 +153,7 @@ describe('Účty against GreenMail', () => {
 
   it('keeps the account when its secret cannot be deleted', async () => {
     const world = await startTwoAccounts(cleanups);
+    expect(world.second).not.toBeNull();
     const secretKey = credentialKeyOf(world.second?.id ?? '');
     world.secrets.refuseDeleteOf = secretKey;
     await renderWorld(world);
@@ -176,6 +179,7 @@ describe('Účty against GreenMail', () => {
 
   it('promotes the next account to primary', async () => {
     const world = await startTwoAccounts(cleanups);
+    expect(world.second).not.toBeNull();
     await renderWorld(world);
 
     await removeThroughPicker(world.firstMailbox.email);
@@ -184,7 +188,7 @@ describe('Účty against GreenMail', () => {
       expect(accountRowLabels()).toEqual([`${B_NAME}, ${world.secondMailbox.email}, Hlavný`]);
     });
     await leaveAccounts();
-    expect(screen.getByRole('button', { name: 'Účet: Všetky účty' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Účet: ${ALL_ACCOUNTS_LABEL}` })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Nový mail' }));
     expect(
       await screen.findByLabelText(`Od: ${B_NAME} (${world.secondMailbox.email})`),
@@ -193,6 +197,7 @@ describe('Účty against GreenMail', () => {
 
   it('keeps the removal after a restart', async () => {
     const world = await startTwoAccounts(cleanups);
+    expect(world.second).not.toBeNull();
     await renderWorld(world);
     await removeThroughPicker(world.secondMailbox.email);
     await waitFor(() => {
