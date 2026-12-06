@@ -24,6 +24,12 @@ export const typeSearch = async (text: string): Promise<void> => {
 export const listedThreads = (): number =>
   ListDataSchema.parse(screen.getByTestId('thread-list').props).data.length;
 
+const ListIdsSchema = z.object({ data: z.array(z.object({ id: z.string() })) });
+
+export const distinctListedThreads = (): number =>
+  new Set(ListIdsSchema.parse(screen.getByTestId('thread-list').props).data.map(({ id }) => id))
+    .size;
+
 export const isLocalSearch = (params: ThreadListParams): boolean =>
   params.everywhere === true && params.q !== undefined;
 

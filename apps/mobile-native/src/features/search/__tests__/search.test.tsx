@@ -11,6 +11,7 @@ import {
 import { renderApp } from '../../../../test/support/render-app';
 import {
   addBulkThreads,
+  distinctListedThreads,
   BULK_SUBJECT,
   isLocalSearch,
   listedThreads,
@@ -258,8 +259,12 @@ describe('search', () => {
       ['Hromadná', '200'],
       [BULK_SUBJECT, '200'],
     ]);
-    await act(() => {
+    await act(async () => {
       lists.release();
+      await new Promise((resolve) => setTimeout(resolve, 100));
     });
+
+    expect(listedThreads()).toBe(205);
+    expect(distinctListedThreads()).toBe(205);
   });
 });
