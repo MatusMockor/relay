@@ -1,4 +1,4 @@
-import type { DraftContent, SendResponse, ThreadId } from '@relay/shared';
+import type { DraftContent, SendBody, SendResponse, ThreadId } from '@relay/shared';
 import { outgoingDraft } from '../../mobile/composer-session';
 import type { OutgoingMail } from '../../mobile/outgoing-mail';
 import { MailClientError } from '../errors';
@@ -7,7 +7,7 @@ import type { MailClient } from '../MailClient';
 export type DeliveryOutcome =
   | {
       readonly kind: 'sent';
-      readonly messageIdHeader: string;
+      readonly messageIdHeader: string | null;
       readonly threadId: ThreadId | null;
     }
   | { readonly kind: 'rejected'; readonly error: unknown }
@@ -30,21 +30,25 @@ const checkSender = async (client: MailClient, draft: DraftContent): Promise<voi
   }
 };
 
+const sendBodyOf = (draft: DraftContent, identity: SendIdentity | null): SendBody => {
+  if (identity === null) {
+    return { source: 'inline', draft };
+  }
+  return { source: 'inline', draft, messageIdHeader: identity.messageIdHeader };
+};
+
 const sentOutcome = (
   response: SendResponse,
   draft: DraftContent,
-  identity: SendIdentity,
+  identity: SendIdentity | null,
 ): DeliveryOutcome => {
+  const chosen = identity?.messageIdHeader ?? null;
   if (response.status !== 'sent') {
-    return {
-      kind: 'sent',
-      messageIdHeader: identity.messageIdHeader,
-      threadId: draft.inReplyToThreadId,
-    };
+    return { kind: 'sent', messageIdHeader: chosen, threadId: draft.inReplyToThreadId };
   }
   return {
     kind: 'sent',
-    messageIdHeader: nonEmpty(response.messageIdHeader) ?? identity.messageIdHeader,
+    messageIdHeader: nonEmpty(response.messageIdHeader) ?? chosen,
     threadId: response.threadId,
   };
 };
@@ -52,7 +56,7 @@ const sentOutcome = (
 export const deliverMail = async (
   client: MailClient,
   mail: OutgoingMail,
-  identity: SendIdentity,
+  identity: SendIdentity | null,
 ): Promise<DeliveryOutcome> => {
   const draft = outgoingDraft(mail.session);
   try {
@@ -61,8 +65,7 @@ export const deliverMail = async (
     return { kind: 'rejected', error };
   }
   try {
-    const body = { source: 'inline', draft, messageIdHeader: identity.messageIdHeader } as const;
-    return sentOutcome(await client.send(body), draft, identity);
+    return sentOutcome(await client.send(sendBodyOf(draft, identity)), draft, identity);
   } catch (error) {
     return { kind: isUncertain(error) ? 'uncertain' : 'rejected', error };
   }

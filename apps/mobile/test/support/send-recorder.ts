@@ -1,4 +1,4 @@
-import type { MailClient } from '@relay/client';
+import { describeError, type MailClient, MailClientError } from '@relay/client';
 import type { DraftContent, SendBody } from '@relay/shared';
 import { expect } from 'vitest';
 
@@ -7,6 +7,13 @@ export interface SendRecorder {
   readonly drafts: () => DraftContent[];
   readonly wrap: (client: MailClient) => MailClient;
 }
+
+const refusedByServer = (error: unknown): Promise<never> =>
+  Promise.reject(
+    error instanceof MailClientError
+      ? error
+      : new MailClientError({ code: 'provider_error', message: describeError(error) }),
+  );
 
 export const sendRecorder = (
   onSend: () => Promise<void> = () => Promise.resolve(),
@@ -22,7 +29,7 @@ export const sendRecorder = (
       ...client,
       send: async (body) => {
         sent.push(body);
-        await onSend();
+        await onSend().catch(refusedByServer);
         return client.send(body);
       },
     }),

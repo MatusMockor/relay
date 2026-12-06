@@ -5,17 +5,15 @@ import type { AccountId, MailAccount } from '@relay/shared';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useDependencies } from '../composition/dependencies-context';
 import { toastStore } from '../state/toast-store';
-import { recoverFailed, restoreUndone } from './mail-recovery';
+import { recoverFailed, recoverUncertain, restoreUndone } from './mail-recovery';
 import { closeMail, outgoingMailOf } from './outgoing-mail';
-import { sendIdentityOf } from './send-identity';
 
 const submitted = new WeakSet<ComposerSession['initial']>();
 
-const cachedAccounts = (queryClient: QueryClient): readonly MailAccount[] | undefined =>
-  queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts());
-
-const isMissing = (queryClient: QueryClient, accountId: AccountId): boolean =>
-  cachedAccounts(queryClient)?.every(({ id }) => id !== accountId) === true;
+const isMissing = (queryClient: QueryClient, accountId: AccountId): boolean => {
+  const accounts = queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts());
+  return accounts?.every(({ id }) => id !== accountId) === true;
+};
 
 export const useSendMail = (): ((session: ComposerSession) => void) => {
   const { client, undoSendMs } = useDependencies();
@@ -29,14 +27,17 @@ export const useSendMail = (): ((session: ComposerSession) => void) => {
     }
     submitted.add(session.initial);
     const mail = outgoingMailOf(session);
-    const identity = sendIdentityOf(cachedAccounts(queryClient), session.content.accountId);
     const threadId = session.content.inReplyToThreadId;
     const replied = threadId === null ? null : repliedThread(queryClient, client, threadId);
     closeMail(mail);
     const deliver = async (): Promise<void> => {
-      const outcome = await deliverMail(client, mail, identity);
-      if (outcome.kind !== 'sent') {
+      const outcome = await deliverMail(client, mail, null);
+      if (outcome.kind === 'rejected') {
         recoverFailed(mail, outcome.error);
+        return;
+      }
+      if (outcome.kind === 'uncertain') {
+        recoverUncertain(mail);
         return;
       }
       await afterDelivery(client, queryClient, outcome, replied);
