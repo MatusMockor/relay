@@ -3,25 +3,27 @@ import { useCallback, useRef, useState } from 'react';
 
 export interface BarBusy {
   readonly busy: boolean;
-  readonly runOnce: (run: () => void) => void;
+  readonly runOnce: (run: () => boolean) => void;
 }
 
 export const useBarBusy = (): BarBusy => {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      running.current = false;
-      setBusy(false);
-    }, []),
-  );
-  const runOnce = (run: () => void): void => {
+  const release = useCallback(() => {
+    running.current = false;
+    setBusy(false);
+  }, []);
+  useFocusEffect(release);
+  const runOnce = (run: () => boolean): void => {
     if (running.current) {
       return;
     }
     running.current = true;
     setBusy(true);
-    run();
+    if (run()) {
+      return;
+    }
+    release();
   };
   return { busy, runOnce };
 };

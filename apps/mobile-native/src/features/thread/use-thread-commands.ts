@@ -7,11 +7,13 @@ import type { RootNavigation, ThreadOrigin } from '../../navigation/routes';
 import { useAppMailActions } from '../actions/use-app-mail-actions';
 import { useComposerSessions } from '../compose/composer-sessions';
 
+export type ThreadCommand = () => boolean;
+
 export interface ThreadCommands {
-  readonly done: () => void;
-  readonly returnToInbox: () => void;
-  readonly remind: () => void;
-  readonly reply: () => void;
+  readonly done: ThreadCommand;
+  readonly returnToInbox: ThreadCommand;
+  readonly remind: ThreadCommand;
+  readonly reply: ThreadCommand;
 }
 
 export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): ThreadCommands => {
@@ -30,34 +32,33 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
     return detail;
   };
 
-  const leave = (action: ThreadActionId, apply: (thread: ThreadSummary) => void): void => {
+  const leave = (action: ThreadActionId, apply: (thread: ThreadSummary) => void): boolean => {
     const detail = detailFor(action);
     if (detail === null) {
-      return;
+      return false;
     }
     apply(readSettledSnapshot(queryClient, detail.thread));
     navigation.goBack();
+    return true;
   };
 
   return {
-    done: () => {
-      leave('done', mail.done);
-    },
-    returnToInbox: () => {
-      leave('return', mail.returnToInbox);
-    },
+    done: () => leave('done', mail.done),
+    returnToInbox: () => leave('return', mail.returnToInbox),
     remind: () => {
       if (detailFor('remind') === null) {
-        return;
+        return false;
       }
       navigation.navigate('Reminder', { threadId, from: 'thread' });
+      return true;
     },
     reply: () => {
       const detail = detailFor('reply');
       if (detail === null || accounts.length === 0) {
-        return;
+        return false;
       }
       navigation.navigate('Compose', { sessionId: openReply(detail, accounts, origin) });
+      return true;
     },
   };
 };

@@ -7,7 +7,7 @@ import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { useBarBusy } from './use-bar-busy';
 import { useThreadBarActions } from './use-thread-bar-actions';
-import { type ThreadCommands, useThreadCommands } from './use-thread-commands';
+import { type ThreadCommand, type ThreadCommands, useThreadCommands } from './use-thread-commands';
 
 export interface ThreadActionBarProps {
   readonly detail: ThreadDetail;
@@ -21,7 +21,7 @@ const LABELS: Readonly<Record<ThreadActionId, string>> = {
   reply: 'Odpovedať',
 };
 
-const commandOf = (commands: ThreadCommands, action: ThreadActionId): (() => void) => {
+const commandOf = (commands: ThreadCommands, action: ThreadActionId): ThreadCommand => {
   if (action === 'return') {
     return commands.returnToInbox;
   }
