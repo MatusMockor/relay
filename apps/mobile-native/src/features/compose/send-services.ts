@@ -11,6 +11,7 @@ import { JournalDraftSaver, systemTimers, type Timers } from './journal-draft-sa
 import type { JournalFiles } from './journal-files';
 import { FollowUps } from './follow-ups';
 import { randomHexId } from './journal-mail';
+import { QueuedSends } from './queued-sends';
 import { DELIVERED_WRITE_RETRY_MS } from './persist-delivered';
 import { RecoveryChecks } from './recovery-checks';
 import { SendJournal } from './send-journal';
@@ -24,6 +25,7 @@ export interface SendServices {
   readonly drafts: JournalDraftSaver;
   readonly background: SendBackground;
   readonly active: ActiveSends;
+  readonly queued: QueuedSends;
   readonly followUps: FollowUps;
   readonly checks: RecoveryChecks;
   readonly random: RandomBytes;
@@ -75,6 +77,7 @@ export const createSendServices = ({
     drafts,
     background: new SendBackground(queue, time, log),
     active: new ActiveSends(),
+    queued: new QueuedSends(),
     followUps: new FollowUps(),
     checks: new RecoveryChecks(lookupTimeoutMs),
     random,

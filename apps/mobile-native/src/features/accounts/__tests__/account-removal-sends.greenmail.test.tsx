@@ -7,6 +7,7 @@ import {
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
 import { startNewMail, typeInto } from '../../../../test/support/composer-driver';
 import { rotateGreenMailPassword } from '../../../../test/support/greenmail-password';
+import { receivedMails } from '../../../../test/support/greenmail-received';
 import { chooseAccount, findRowFor } from '../../../../test/support/inbox-driver';
 import { releaseRenderedApps, renderApp } from '../../../../test/support/render-app';
 import {
@@ -23,6 +24,7 @@ import {
   runCleanups,
   startTwoAccounts,
 } from '../../../../test/support/two-accounts';
+import { findToastAction } from '../../../../test/support/toast-driver';
 import { resetComposerSessions } from '../../compose/composer-sessions';
 
 const SUBJECT = 'Objednavka z druheho uctu';
@@ -70,5 +72,34 @@ describe('unsent mail of a removed account against GreenMail', () => {
     expect(await findRowFor(A_SUBJECT, SYNC_TIMEOUT)).toBeTruthy();
     expect(screen.queryByRole('button', { name: UNSENT_ROW })).toBeNull();
     expect(await journalEntries(restarted.services)).toEqual([]);
+  });
+
+  it('cancels a queued send of the removed account inside the undo window', async () => {
+    const world = await startTwoAccounts(cleanups);
+    const { session } = world;
+    await renderApp(session.client, session.services);
+    await findRowFor(A_SUBJECT, SYNC_TIMEOUT);
+    await chooseAccount(ALL_ACCOUNTS_LABEL, B_NAME);
+    await startNewMail();
+    await typeInto('Komu', world.firstMailbox.email);
+    await typeInto('Predmet', SUBJECT);
+    await typeInto('Text', 'Posielam objednavku.');
+    await pressSend();
+    await queuedEntry(session.services);
+    expect(await findToastAction('Späť')).toBeTruthy();
+
+    await removeThroughPicker(world.secondMailbox.email, B_NAME);
+    await leaveAccounts();
+
+    await waitFor(async () => {
+      expect(screen.queryByText('Odosielam mail...')).toBeNull();
+      expect(await journalEntries(session.services)).toEqual([]);
+    });
+    expect(screen.queryByRole('button', { name: /, Späť$/ })).toBeNull();
+    await flushSends(session.services);
+    expect((await receivedMails(world.firstMailbox)).map(({ subject }) => subject)).toEqual([
+      A_SUBJECT,
+    ]);
+    expect(session.logs.filter((line) => line.includes('no longer pending'))).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ export const discardAccountSends = async (
   sends: SendServices,
   accountId: AccountId,
 ): Promise<void> => {
+  sends.queued.cancelAccount(accountId);
   const listed = await sends.journal.list().catch((error: unknown) => {
     sends.log(`The sends of a removed account could not be listed: ${String(error)}`);
     return null;
