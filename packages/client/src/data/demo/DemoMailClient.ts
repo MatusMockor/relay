@@ -230,7 +230,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
         );
       }),
     ...createDemoSplits(state, now),
-    ...createDemoTaskMethods(state, now),
+    ...createDemoTaskMethods(state, now, emit),
     ...createDemoTaskSystems(now, emit, options.taskSystems),
     getSettings: () => Promise.resolve(state.settings),
     updateSettings: (patch) =>

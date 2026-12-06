@@ -35,6 +35,13 @@ export function ThreadScreen({ route, navigation }: ThreadScreenProps) {
         onBack={() => {
           navigation.goBack();
         }}
+        onAddTask={
+          detail === null
+            ? undefined
+            : () => {
+                navigation.navigate('AddTask', { threadId });
+              }
+        }
       />
       {problem === null ? null : <Text style={styles.problem}>{problem}</Text>}
       {detail === null ? (

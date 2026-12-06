@@ -11,6 +11,7 @@ import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
 import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
 import { InboxScreen } from '../features/inbox/InboxScreen';
 import { ThreadScreen } from '../features/thread/ThreadScreen';
+import { AddTaskScreen } from '../features/tasks/AddTaskScreen';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
@@ -81,6 +82,7 @@ export function RootNavigator() {
           <Stack.Screen name="AccountPicker" component={AccountPickerScreen} />
           <Stack.Screen name="SenderPicker" component={SenderPickerScreen} />
           <Stack.Screen name="Reminder" component={ReminderSheetScreen} />
+          <Stack.Screen name="AddTask" component={AddTaskScreen} />
         </Stack.Group>
       </Stack.Navigator>
     </NavigationContainer>

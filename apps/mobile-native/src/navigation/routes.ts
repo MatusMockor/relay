@@ -16,6 +16,7 @@ export type RootStackParamList = {
   Compose: { readonly sessionId: string };
   SenderPicker: { readonly sessionId: string };
   Reminder: { readonly threadId: ThreadId; readonly from: 'list' | 'thread' };
+  AddTask: { readonly threadId: ThreadId };
 };
 
 export type RootRoute = keyof RootStackParamList;

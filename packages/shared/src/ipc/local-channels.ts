@@ -66,7 +66,7 @@ import { ScheduledSendSchema } from '../domain/scheduled-send';
 import { SentLookupInputSchema, SentLookupSchema } from '../domain/sent-lookup';
 import { UserSettingsPatchSchema, UserSettingsSchema } from '../domain/settings';
 import { SplitEntriesSchema } from '../domain/split-entry';
-import { TaskSchema } from '../domain/task';
+import { ManualTaskInputSchema, TaskSchema } from '../domain/task';
 import { ThreadAiStateSchema, ThreadDetailSchema, ThreadSummarySchema } from '../domain/thread';
 import { ThreadActionSchema } from '../domain/thread-action';
 import { UnsubscribeOptionsSchema, UnsubscribeRequestSchema } from '../domain/unsubscribe';
@@ -156,6 +156,7 @@ export const localInvokeChannels = {
   'local.settings.get': invokeChannel(z.undefined(), UserSettingsSchema),
   'local.settings.update': invokeChannel(UserSettingsPatchSchema, UserSettingsSchema),
   'local.tasks.list': invokeChannel(TaskListQuerySchema, TaskPageSchema),
+  'local.tasks.create': invokeChannel(ManualTaskInputSchema, TaskSchema),
   'local.tasks.update': invokeChannel(
     z.object({ taskId: TaskIdSchema, patch: UpdateTaskBodySchema }),
     TaskSchema,

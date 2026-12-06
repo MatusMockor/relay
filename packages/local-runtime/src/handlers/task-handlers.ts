@@ -7,5 +7,6 @@ export const createTaskHandlers = (
   userId: UserId,
 ): IpcInvokeHandlers => ({
   'local.tasks.list': (query) => services.tasks.list(userId, query),
+  'local.tasks.create': (input) => services.tasks.createManual(userId, input),
   'local.tasks.update': ({ taskId, patch }) => services.tasks.update(userId, taskId, patch),
 });

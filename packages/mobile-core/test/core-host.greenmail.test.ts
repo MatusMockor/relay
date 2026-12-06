@@ -91,6 +91,33 @@ describe('core host against GreenMail', () => {
     expect(secured.every(({ pin }) => pin === GREENMAIL_CERT_PEM)).toBe(true);
   });
 
+  it('adds a manual task to a synced thread through the bridge', async () => {
+    const account = await mailbox();
+    const harness = start();
+    const client = createLocalMailClient(harness.connection.bridge);
+    const created = await client.createAccount(secureAccountBody(account));
+    await deliverMail(account, { from: account.email, subject: 'Ponuka na web', text: 'Ahoj' });
+    await client.syncNow(created.id);
+    const threadId = await vi.waitFor(
+      async () => {
+        const [thread] = (await client.listThreads({ view: 'inbox' })).items;
+        expect(thread).toBeDefined();
+        return thread?.id;
+      },
+      { timeout: 15_000, interval: 200 },
+    );
+    expect(threadId).toBeDefined();
+    if (threadId === undefined) {
+      return;
+    }
+
+    const task = await client.createTask({ threadId, priority: 'high' });
+
+    expect(task).toMatchObject({ threadId, title: 'Ponuka na web', source: 'manual' });
+    const { items } = await client.listTasks({ threadId });
+    expect(items.map((listed) => listed.id)).toEqual([task.id]);
+  });
+
   it('stores the password through the platform Keychain port', async () => {
     const account = await mailbox();
     const secrets = new MemorySecretStore();
