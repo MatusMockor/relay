@@ -12,9 +12,6 @@ import { useAccountScope } from '../inbox/use-account-scope';
 export function AccountControl() {
   const navigation = useNavigation<MainTabNavigation>();
   const { accounts, current } = useAccountScope();
-  if (accounts.length < 2) {
-    return null;
-  }
   const label = current === null ? ALL_ACCOUNTS_LABEL : accountLabel(current, accounts);
   return (
     <Pressable

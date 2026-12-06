@@ -37,6 +37,14 @@ export function AccountPickerScreen() {
           }}
         />
       ))}
+      <PickerChoice
+        label="Spravovať účty"
+        selected={false}
+        onSelect={() => {
+          navigation.goBack();
+          navigation.navigate('Accounts');
+        }}
+      />
     </PickerSheet>
   );
 }

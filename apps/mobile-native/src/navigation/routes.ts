@@ -10,6 +10,8 @@ export type ThreadOrigin = 'mail' | 'tasks' | 'search';
 
 export const DEFAULT_THREAD_ORIGIN: ThreadOrigin = 'mail';
 
+export type AddAccountOrigin = 'welcome' | 'accounts';
+
 export type MainTabParamList = {
   Mail: undefined;
   Tasks: undefined;
@@ -18,7 +20,8 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   Welcome: undefined;
-  AddAccount: undefined;
+  AddAccount: { readonly origin: AddAccountOrigin } | undefined;
+  Accounts: undefined;
   FixPassword: { readonly accountId: AccountId };
   Main: NavigatorScreenParams<MainTabParamList>;
   Thread: { readonly threadId: ThreadId; readonly origin?: ThreadOrigin };

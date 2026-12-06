@@ -82,7 +82,7 @@ describe('inbox pickers', () => {
     expect(screen.getByRole('button', { name: 'Účet: Osobný' })).toBeTruthy();
   });
 
-  it('hides the account control with one account', async () => {
+  it('shows the account control with one account', async () => {
     const state = buildDemoState(new Date());
     const single = { ...state, accounts: state.accounts.slice(0, 1) };
 
@@ -90,6 +90,6 @@ describe('inbox pickers', () => {
     await screen.findAllByTestId('thread-row');
 
     expect(screen.getByRole('button', { name: 'Priečinok: Doručená pošta' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Účet:/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Účet: Všetky účty' })).toBeTruthy();
   });
 });

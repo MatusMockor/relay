@@ -2,6 +2,7 @@ import { useAccounts } from '@relay/client/react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { AccountsScreen } from '../features/accounts/AccountsScreen';
 import { AddAccountScreen } from '../features/accounts/AddAccountScreen';
 import { FixPasswordScreen } from '../features/accounts/FixPasswordScreen';
 import { ReminderSheetScreen } from '../features/actions/ReminderSheetScreen';
@@ -70,6 +71,7 @@ export function RootNavigator() {
         <Stack.Screen name="Welcome" component={WelcomeScreen} />
         <Stack.Screen name="AddAccount" component={AddAccountScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="FixPassword" component={FixPasswordScreen} options={FORM_OPTIONS} />
+        <Stack.Screen name="Accounts" component={AccountsScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="Main" component={MainTabs} />
         <Stack.Screen name="Thread" component={ThreadScreen} />
         <Stack.Screen
