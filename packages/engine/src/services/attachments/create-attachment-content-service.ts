@@ -23,7 +23,6 @@ export const createAttachmentContentService = (
           locations: new PlacementLocations(deps.repositories.mailboxes),
           syncStates: deps.repositories.syncStates,
           sessions,
-          parser: deps.messageParser,
           sourceFallback: sourceFallbackLimitOf(reads.sourceFallbackMaxBytes),
         });
   return new AttachmentContentService(deps.attachmentStore, received);

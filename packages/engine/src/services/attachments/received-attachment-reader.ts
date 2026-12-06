@@ -12,15 +12,10 @@ import type { AccountRepository } from '../../ports/account-repository';
 import type { AttachmentExtractor } from '../../ports/attachment-extractor';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { MessageAttachmentLookup } from '../../ports/message-attachment-lookup';
-import type { MessageParser } from '../../ports/message-parser';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
 import type { MailProviderSessions } from '../shared/mail-provider-sessions';
 import type { PlacementLocations } from '../shared/placement-locations';
-import {
-  copyLocationOf,
-  type RemoteCopyLocation,
-  sameMessageId,
-} from '../shared/verified-message-read';
+import { copyLocationOf, type RemoteCopyLocation } from '../shared/verified-message-read';
 import { collectingSink, countingSink, joined, sendInSlices } from './attachment-chunks';
 import { type PartTarget, streamPartsFirst } from './attachment-part-read';
 import { requireContentWithin } from './attachment-size-check';
@@ -48,7 +43,6 @@ export interface ReceivedAttachmentReaderDeps {
   readonly locations: PlacementLocations;
   readonly syncStates: SyncStateRepository;
   readonly sessions: MailProviderSessions;
-  readonly parser: MessageParser;
   readonly sourceFallback: SourceFallbackLimit;
 }
 
@@ -203,8 +197,8 @@ export class ReceivedAttachmentReader {
     if (message.messageIdHeader === null) {
       return true;
     }
-    const parsed = await this.deps.parser.parse(raw.source).catch(() => null);
-    return parsed !== null && sameMessageId(message, parsed);
+    const messageIdHeader = await this.deps.extractor.messageIdOf(raw.source).catch(() => null);
+    return messageIdHeader === message.messageIdHeader;
   }
 
   private async copyLocations(message: Message): Promise<RemoteCopyLocation[]> {

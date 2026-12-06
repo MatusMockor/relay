@@ -13,4 +13,8 @@ export class CountingAttachmentExtractor implements AttachmentExtractor {
     this.calls += 1;
     return this.inner.extract(source, index);
   }
+
+  messageIdOf(source: Uint8Array): Promise<string | null> {
+    return this.inner.messageIdOf(source);
+  }
 }

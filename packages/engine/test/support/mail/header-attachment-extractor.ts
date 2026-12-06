@@ -13,10 +13,16 @@ export const attachmentHeader = (
   contentId?: string,
 ) => `${filename}|${contentType}|${content}${contentId === undefined ? '' : `|cid=${contentId}`}`;
 
-export const headerAttachments = (source: Uint8Array): HeaderAttachment[] => {
+const MESSAGE_ID_HEADER = /^Message-ID:\s*(.*)$/i;
+
+const headerLines = (source: Uint8Array): string[] => {
   const text = new TextDecoder().decode(source);
   const end = text.indexOf('\r\n\r\n');
-  return (end === -1 ? text : text.slice(0, end)).split('\r\n').flatMap((line) => {
+  return (end === -1 ? text : text.slice(0, end)).split('\r\n');
+};
+
+export const headerAttachments = (source: Uint8Array): HeaderAttachment[] =>
+  headerLines(source).flatMap((line) => {
     const match = ATTACHMENT_HEADER.exec(line);
     if (match === null) {
       return [];
@@ -30,7 +36,6 @@ export const headerAttachments = (source: Uint8Array): HeaderAttachment[] => {
       },
     ];
   });
-};
 
 export class HeaderAttachmentExtractor implements AttachmentExtractor {
   readonly extracted: { readonly index: number; readonly bytes: number }[] = [];
@@ -53,5 +58,12 @@ export class HeaderAttachmentExtractor implements AttachmentExtractor {
     const { filename, contentType, content } = found;
     this.extracted.push({ index, bytes: content.byteLength });
     return Promise.resolve({ filename, contentType, content });
+  }
+
+  messageIdOf(source: Uint8Array): Promise<string | null> {
+    const found = headerLines(source)
+      .map((line) => MESSAGE_ID_HEADER.exec(line)?.[1]?.trim())
+      .find((value) => value !== undefined);
+    return Promise.resolve(found ?? null);
   }
 }
