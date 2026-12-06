@@ -7,12 +7,7 @@ import {
   scopeControl,
 } from '../../../../test/support/account-removal-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
-import {
-  chooseAccount,
-  findRowFor,
-  queryRowFor,
-  rowFor,
-} from '../../../../test/support/inbox-driver';
+import { chooseAccount, findRowFor, queryRowFor } from '../../../../test/support/inbox-driver';
 import {
   ACCOUNTS_CHANNEL,
   cachedAccountIds,
@@ -24,7 +19,11 @@ import {
 } from '../../../../test/support/removal-race-driver';
 import { renderApp } from '../../../../test/support/render-app';
 import { openSearchTab, typeSearch } from '../../../../test/support/search-driver';
-import { SERVER_PENDING, serverRowLabels } from '../../../../test/support/server-search-driver';
+import {
+  localRowLabels,
+  SERVER_PENDING,
+  serverRowLabels,
+} from '../../../../test/support/server-search-driver';
 import { openTasksTab, taskRowLabels } from '../../../../test/support/tasks-driver';
 import {
   A_OLD_SUBJECT,
@@ -169,7 +168,8 @@ describe('removing an account during a search against GreenMail', () => {
     expect(tap.calls(ACCOUNTS_CHANNEL).length).toBeGreaterThan(accountLists);
     await waitForNewServerAnswer(tap, searches);
     expect(unscopedSearchesAfter(tap, searches)).toEqual([SEARCH_TEXT]);
-    expect(rowFor(A_OLD_SUBJECT)).toBeTruthy();
+    expect(localRowLabels().filter((label) => label.includes(A_OLD_SUBJECT))).toHaveLength(1);
+    expect(showsServerRow(A_OLD_SUBJECT)).toBe(false);
     expect(showsServerRow(B_OLD_SUBJECT)).toBe(false);
     expect(queryRowFor(B_OLD_SUBJECT)).toBeNull();
     expect(queryRowFor(B_SUBJECT)).toBeNull();
