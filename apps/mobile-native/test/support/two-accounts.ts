@@ -77,9 +77,14 @@ export const startTwoAccounts = async (
 };
 
 export const runCleanups = async (cleanups: Cleanups): Promise<void> => {
+  const failures: string[] = [];
   for (const cleanup of cleanups.splice(0).reverse()) {
-    await cleanup();
+    const [result] = await Promise.allSettled([Promise.resolve().then(cleanup)]);
+    if (result.status === 'rejected') {
+      failures.push(String(result.reason));
+    }
   }
+  expect(failures).toEqual([]);
 };
 
 export const restartSession = (cleanups: Cleanups, world: TwoAccounts): Promise<AppSession> =>
