@@ -1,9 +1,11 @@
 import { waitFor } from '@testing-library/react-native';
 import { startNewMail, typeInto } from '../../../../test/support/composer-driver';
+import { expectQuestionOnlyIn, isArchive, QUESTION } from '../../../../test/support/reply-recovery';
 import { renderApp } from '../../../../test/support/render-app';
 import {
   flushSends,
   journalEntries,
+  openReplyTo,
   pressSend,
   queuedEntry,
   waitForMails,
@@ -53,5 +55,24 @@ describe('writing a delivered send against GreenMail', () => {
     });
     expect((await journalEntries(world.services)).map(({ state }) => state)).toEqual(['reopened']);
     expect(await waitForMails(world.recipient, 1)).toHaveLength(1);
+  });
+
+  it('keeps an entry that changed while the follow-up of its delivered send ran', async () => {
+    const world = await startSendWorld(cleanups, [QUESTION]);
+    await renderApp(world.client, world.services);
+    await openReplyTo(QUESTION);
+    await typeInto('Text', 'Posielam ponuku.');
+    await pressSend();
+    const id = (await queuedEntry(world.services))?.id ?? '';
+    const held = world.tap.holdReply('local.threads.action', isArchive);
+
+    const flushed = flushSends(world.services);
+    await held.reached;
+    await world.services.sends.journal.transition(id, 'reopened');
+    held.release();
+    await flushed;
+
+    await expectQuestionOnlyIn(world, 'archive');
+    expect((await journalEntries(world.services)).map(({ state }) => state)).toEqual(['reopened']);
   });
 });

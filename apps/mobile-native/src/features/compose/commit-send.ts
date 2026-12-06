@@ -2,6 +2,7 @@ import { describeError } from '@relay/client';
 import { actionStartsOf } from '@relay/client/mobile';
 import { afterDelivery, type DeliveryOutcome } from '@relay/client/react';
 import { handOffSend } from './hand-off-send';
+import type { ExpectedAttempt } from './journaled-send';
 import { reconcileLateReply } from './late-reply';
 import { persistDelivered } from './persist-delivered';
 import type { SendAttempt, SendContext } from './send-attempt';
@@ -28,7 +29,11 @@ const followUp = async (context: SendContext, attempt: SendAttempt, outcome: Sen
   if (result !== 'done') {
     return;
   }
-  await sends.journal.remove(attempt.id).catch((error: unknown) => {
+  const delivered: ExpectedAttempt = {
+    messageIdHeader: attempt.messageIdHeader,
+    state: 'delivered',
+  };
+  await sends.journal.removeIf(attempt.id, delivered).catch((error: unknown) => {
     sends.log(`The delivered send ${attempt.id} could not be removed: ${String(error)}`);
   });
 };
