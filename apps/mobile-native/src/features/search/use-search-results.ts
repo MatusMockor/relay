@@ -16,6 +16,7 @@ import {
 } from '@relay/client/react';
 import type { MailAccount, ThreadSummary } from '@relay/shared';
 import { useCallback, useRef, useState } from 'react';
+import { useVisibleAccounts } from '../accounts/use-visible-accounts';
 import { useAccountScope } from '../inbox/use-account-scope';
 import { useSessionDrops, withoutAccounts } from './search-session-drops';
 import { useLocalSearch } from './use-local-search';
@@ -73,7 +74,8 @@ const localStatusOf = (failed: boolean, loaded: boolean): LocalSearchStatus => {
 };
 
 export const useSearchResults = (query: string | null): SearchResults => {
-  const { scope, accounts } = useAccountScope();
+  const { scope } = useAccountScope();
+  const accounts = useVisibleAccounts();
   const local = useLocalSearch(query);
   const [retry, setRetry] = useState(0);
   const key = `${query ?? ''}|${scope}|${accountSetKey(accounts)}`;

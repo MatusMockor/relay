@@ -7,7 +7,12 @@ import {
   scopeControl,
 } from '../../../../test/support/account-removal-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
-import { chooseAccount, findRowFor, queryRowFor } from '../../../../test/support/inbox-driver';
+import {
+  chooseAccount,
+  findRowFor,
+  queryRowFor,
+  rowFor,
+} from '../../../../test/support/inbox-driver';
 import {
   ACCOUNTS_CHANNEL,
   cachedAccountIds,
@@ -162,9 +167,13 @@ describe('removing an account during a search against GreenMail', () => {
       expect(queryRowFor(B_SUBJECT)).toBeNull();
     });
     expect(tap.calls(ACCOUNTS_CHANNEL).length).toBeGreaterThan(accountLists);
-    expect(showsServerRow(A_OLD_SUBJECT)).toBe(true);
+    await waitForNewServerAnswer(tap, searches);
+    expect(unscopedSearchesAfter(tap, searches)).toEqual([SEARCH_TEXT]);
+    expect(rowFor(A_OLD_SUBJECT)).toBeTruthy();
+    expect(showsServerRow(B_OLD_SUBJECT)).toBe(false);
+    expect(queryRowFor(B_OLD_SUBJECT)).toBeNull();
+    expect(queryRowFor(B_SUBJECT)).toBeNull();
     expect(queryRowFor(A_SUBJECT)).not.toBeNull();
-    expect(tap.calls(SEARCH_CHANNEL)).toHaveLength(searches);
     await fireEvent.press(screen.getByRole('button', { name: 'Pošta' }));
     expect(await findRowFor(A_SUBJECT)).toBeTruthy();
     expect(queryRowFor(B_SUBJECT)).toBeNull();
@@ -177,6 +186,7 @@ describe('removing an account during a search against GreenMail', () => {
     const heldSearch = tap.holdReply(SEARCH_CHANNEL);
     await searchBoth(world);
     await heldSearch.reached;
+    const before = tap.calls(SEARCH_CHANNEL).length;
     const heldAccounts = tap.holdRequest(ACCOUNTS_CHANNEL, () => true, Number.POSITIVE_INFINITY);
 
     await removeThroughPicker(world.secondMailbox.email);
@@ -190,6 +200,7 @@ describe('removing an account during a search against GreenMail', () => {
       expect(screen.queryByText(SERVER_PENDING)).toBeNull();
       expect(queryRowFor(A_OLD_SUBJECT)).not.toBeNull();
     }, SEARCH_TIMEOUT);
+    expect(unscopedSearchesAfter(tap, before)).toEqual([SEARCH_TEXT]);
     expect(queryRowFor(B_OLD_SUBJECT)).toBeNull();
     expect(queryRowFor(B_SUBJECT)).toBeNull();
     heldAccounts.release();
