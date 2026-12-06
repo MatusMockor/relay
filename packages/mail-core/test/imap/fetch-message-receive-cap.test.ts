@@ -1,5 +1,6 @@
 import { MessageSourceTooLargeError } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ProtocolBudgetExceededError } from '../../src';
 import {
   type OverReturningImapServer,
   type OverReturningOptions,
@@ -51,7 +52,7 @@ describe('ImapMailProvider.fetchMessage with a source limit under a receive cap'
     expect(server.bytesSent()).toBeLessThan(4_000_000);
   });
 
-  it('refuses a source read flooded with repeated rows', async () => {
+  it('fails a source read flooded with repeated rows without calling it too large', async () => {
     const { server, provider } = await start({
       messages: 1,
       literalBytes: 200,
@@ -61,7 +62,10 @@ describe('ImapMailProvider.fetchMessage with a source limit under a receive cap'
 
     const rejection = await rejectionOf(provider.fetchMessage('INBOX', 1, BOUNDED));
 
-    await expectRefused(rejection, server);
+    expect(rejection).toBeInstanceOf(ProtocolBudgetExceededError);
+    expect(rejection).not.toBeInstanceOf(MessageSourceTooLargeError);
+    await server.disconnected();
+    expect(server.connections()).toBe(1);
   });
 
   it('returns the source cut one byte past the limit from a server that honours it', async () => {

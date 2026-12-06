@@ -1,7 +1,8 @@
 import { MessageSourceTooLargeError, type RawMessage } from '@relay/engine';
 import type { ImapFlow } from 'imapflow';
-import { FetchBudgetExceededError } from './fetch-meter';
+import { FetchBudgetExceededError, FetchRowsExceededError } from './fetch-meter';
 import { labelReadingOf } from './gmail-labels';
+import { ProtocolBudgetExceededError } from './protocol-budget-error';
 import { fullMessageQuery, toRawMessage } from './raw-message';
 import { ReceiveCapExceededError } from './receive-cap-errors';
 import type { ReceiveCap } from './receive-cap-strategy';
@@ -24,6 +25,9 @@ export const readBoundedMessage = async (
 
 export const refusingOversizedSource = <T>(read: Promise<T>, maxSourceBytes: number): Promise<T> =>
   read.catch((error: unknown) => {
+    if (error instanceof FetchRowsExceededError) {
+      throw new ProtocolBudgetExceededError(error.rows, error.bytes, { cause: error });
+    }
     if (error instanceof ReceiveCapExceededError || error instanceof FetchBudgetExceededError) {
       throw new MessageSourceTooLargeError(maxSourceBytes, { cause: error });
     }

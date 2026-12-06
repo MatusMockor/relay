@@ -13,6 +13,17 @@ export class FetchBudgetExceededError extends ProviderError {
   }
 }
 
+export class FetchRowsExceededError extends FetchBudgetExceededError {
+  constructor(
+    readonly rows: number,
+    readonly bytes: number,
+    budgetBytes: number,
+  ) {
+    super(budgetBytes);
+    this.message = `IMAP fetch returned ${String(rows)} rows, more than its budget allows`;
+  }
+}
+
 export interface FetchBudget {
   readonly bytes: number;
   readonly rows: number;
@@ -61,9 +72,13 @@ export class FetchMeter {
   charge(message: FetchMessageObject): void {
     this.bytes += responseCost(message);
     this.rows += 1;
-    if (this.bytes > this.budget.bytes || this.rows > this.budget.rows) {
+    if (this.bytes > this.budget.bytes) {
       this.client.close();
       throw new FetchBudgetExceededError(this.budget.bytes);
+    }
+    if (this.rows > this.budget.rows) {
+      this.client.close();
+      throw new FetchRowsExceededError(this.rows, this.bytes, this.budget.bytes);
     }
     this.cap.narrow(this.budget.bytes - this.bytes);
   }
