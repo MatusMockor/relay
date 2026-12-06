@@ -18,10 +18,11 @@ export const fetchSingle = async (
   const meter = new FetchMeter(client, budget, cap);
   let kept: FetchMessageObject | null = null;
   for await (const message of client.fetch(String(request.uid), request.query, { uid: true })) {
-    meter.charge(message);
-    if (kept === null && message.uid === request.uid) {
-      kept = message;
+    if (message.uid !== request.uid) {
+      continue;
     }
+    meter.charge(message);
+    kept ??= message;
   }
   return kept;
 };

@@ -78,13 +78,32 @@ describe('single-message IMAP reads against a server that floods rows', () => {
   });
 
   it('keeps the matching row when another UID arrives first', async () => {
-    const provider = await startParts({ sectionBytes: 2 * CHUNK + 4, strayRow: true });
+    const provider = await startParts({ sectionBytes: 2 * CHUNK + 4, strayRows: 1 });
     const sink = recordingSink();
 
     const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
 
     expect(result).toEqual({ kind: 'read', bytes: 2 * DECODED_CHUNK + 3 });
   });
+
+  it('reads an attachment while the server pushes flag updates for other UIDs', async () => {
+    const provider = await startParts({ sectionBytes: 2 * CHUNK + 4, strayRows: 20 });
+    const sink = recordingSink();
+
+    const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
+
+    expect(result).toEqual({ kind: 'read', bytes: 2 * DECODED_CHUNK + 3 });
+    expect(sink.received()).toBe(2 * DECODED_CHUNK + 3);
+  });
+
+  it.each(SINGLE_READS)(
+    'reads %s while the server pushes a row for another UID',
+    async (_name, options, read) => {
+      const provider = await startScripted({ ...options, strayRowUid: 7 });
+
+      expect(await rejectionOf(read(provider))).not.toBeInstanceOf(Error);
+    },
+  );
 
   it('reads an attachment whose server repeats each row once', async () => {
     const provider = await startParts({ sectionBytes: 2 * CHUNK + 4, repeatRows: 2 });

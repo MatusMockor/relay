@@ -8,7 +8,7 @@ export interface PartDownloadOptions {
   readonly dropAtChunk?: number;
   readonly pastEnd?: PastEndAnswer;
   readonly repeatRows?: number;
-  readonly strayRow?: boolean;
+  readonly strayRows?: number;
 }
 
 export interface SectionFetch {
@@ -91,7 +91,10 @@ export const startPartDownloadImapServer = async (
     }
     const listed = ['UID 1', ...attributes(items, options)].join(' ');
     const row = `* 1 FETCH (${listed}${chunk})\r\n`;
-    const stray = options.strayRow === true ? '* 1 FETCH (UID 7 FLAGS ())\r\n' : '';
+    const stray = Array.from(
+      { length: options.strayRows ?? 0 },
+      (_, index) => `* 1 FETCH (UID ${String(index + 7)} FLAGS (\\Seen))\r\n`,
+    ).join('');
     const rows = row.repeat(options.repeatRows ?? 1);
     socket.write(`${stray}${rows}${tag} OK FETCH completed\r\n`);
   };
