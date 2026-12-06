@@ -150,7 +150,7 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
     postPower: (event) => {
       send({ type: 'power', event });
     },
-    postSocket: (message) => send({ type: 'socket', message }),
+    postSocket: (message) => safePost(post, { type: 'socket', message }),
     shutdown: () => {
       closing ??= close();
       return closing;
