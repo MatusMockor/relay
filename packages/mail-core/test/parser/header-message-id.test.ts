@@ -68,6 +68,27 @@ describe('header-only Message-ID read', () => {
     expect(await extractor.messageIdOf(source)).toBe('<folded@mail.test>');
   });
 
+  it('ends the header block at a blank line after a bare line feed', async () => {
+    const head = [
+      'From: a@mail.test',
+      'Message-ID: <mixed@mail.test>',
+      'Content-Type: application/octet-stream; name="a.bin"',
+      'Content-Disposition: attachment; filename="a.bin"',
+      'Content-Transfer-Encoding: base64',
+    ].join('\r\n');
+    const body = Buffer.from(LARGE).toString('base64').replace(/.{76}/g, '$&\r\n');
+    const source = new TextEncoder().encode(`${head}\n\r\n${body}`);
+
+    const block = headerBlockOf(source);
+    const headerOnly = await simpleParser(block);
+    const whole = await simpleParser(Buffer.from(source));
+
+    expect(block.byteLength).toBe(head.length + 3);
+    expect(headerOnly.attachments.map((attachment) => attachment.size)).toEqual([0]);
+    expect(whole.attachments.map((attachment) => attachment.size)).toEqual([LARGE.length]);
+    expect(await extractor.messageIdOf(source)).toBe('<mixed@mail.test>');
+  });
+
   it('returns null for a message without a Message-ID', async () => {
     const source = new TextEncoder().encode(
       'From: a@mail.test\r\n\r\nMessage-ID: <body@mail.test>',

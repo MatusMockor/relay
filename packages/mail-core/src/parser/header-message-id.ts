@@ -1,20 +1,28 @@
 import { simpleParser } from 'mailparser';
 import { firstMessageId } from './message-ids';
 
-const HEADER_ENDS = [
-  { marker: '\r\n\r\n', length: 4 },
-  { marker: '\n\n', length: 2 },
-];
+const LF = 0x0a;
+const CR = 0x0d;
 
 const PARSER_OPTIONS = { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true };
 
+const isBlankLine = (bytes: Buffer, start: number, end: number): boolean =>
+  end === start || (end === start + 1 && bytes[start] === CR);
+
+const headerEnd = (bytes: Buffer): number => {
+  let start = 0;
+  for (let end = bytes.indexOf(LF); end !== -1; end = bytes.indexOf(LF, start)) {
+    if (isBlankLine(bytes, start, end)) {
+      return end + 1;
+    }
+    start = end + 1;
+  }
+  return bytes.length;
+};
+
 export const headerBlockOf = (source: Uint8Array): Buffer => {
   const bytes = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
-  const ends = HEADER_ENDS.map(({ marker, length }) => {
-    const found = bytes.indexOf(marker);
-    return found === -1 ? bytes.length : found + length;
-  });
-  return bytes.subarray(0, Math.min(...ends));
+  return bytes.subarray(0, headerEnd(bytes));
 };
 
 export const messageIdOf = async (source: Uint8Array): Promise<string | null> => {
