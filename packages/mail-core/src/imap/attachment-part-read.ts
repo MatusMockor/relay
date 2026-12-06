@@ -31,11 +31,14 @@ const fetchChunk = async (part: PartStream, offset: number): Promise<Buffer | nu
   if (fetched === false || fetched.uid !== uid) {
     return null;
   }
-  const chunk = fetched.bodyParts?.get(key.toLowerCase());
-  if (chunk === undefined || chunk.length > PART_CHUNK_BYTES) {
-    throw new ProviderError(`IMAP section ${key} of UID ${String(uid)} came back out of range`);
+  const chunk: unknown = fetched.bodyParts?.get(key.toLowerCase());
+  if (Buffer.isBuffer(chunk) && chunk.length <= PART_CHUNK_BYTES) {
+    return chunk;
   }
-  return chunk;
+  if (!Buffer.isBuffer(chunk) && offset > 0) {
+    return Buffer.alloc(0);
+  }
+  throw new ProviderError(`IMAP section ${key} of UID ${String(uid)} came back out of range`);
 };
 
 const streamChunks = async (

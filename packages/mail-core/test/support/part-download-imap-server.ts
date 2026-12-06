@@ -1,8 +1,11 @@
 import { type AddressInfo, createServer, type Socket } from 'node:net';
 
+export type PastEndAnswer = 'literal' | 'quoted' | 'nil';
+
 export interface PartDownloadOptions {
   readonly sectionBytes: number;
   readonly dropAtChunk?: number;
+  readonly pastEnd?: PastEndAnswer;
 }
 
 export interface SectionFetch {
@@ -17,6 +20,11 @@ export interface PartDownloadImapServer {
   close(): Promise<void>;
 }
 
+const PAST_END: Readonly<Record<PastEndAnswer, string>> = {
+  literal: '{0}\r\n',
+  quoted: '""',
+  nil: 'NIL',
+};
 const COMMAND = /^(\S+) (?:UID )?(\S+)(?: (.*))?$/i;
 const SECTION_CHUNK = /BODY\.PEEK\[2\]<(\d+)\.(\d+)>/i;
 const MIME =
@@ -62,7 +70,9 @@ export const startPartDownloadImapServer = async (
       return null;
     }
     const bytes = Math.max(Math.min(Number(match[2]), options.sectionBytes - start), 0);
-    return ` BODY[2]<${String(start)}> {${String(bytes)}}\r\n${'x'.repeat(bytes)}`;
+    const empty = PAST_END[options.pastEnd ?? 'literal'];
+    const value = bytes === 0 ? empty : `{${String(bytes)}}\r\n${'x'.repeat(bytes)}`;
+    return ` BODY[2]<${String(start)}> ${value}`;
   };
 
   const fetch = (socket: Socket, tag: string, items: string, connection: number): void => {

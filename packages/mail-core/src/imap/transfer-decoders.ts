@@ -38,8 +38,19 @@ const blankRunStart = (text: string, end: number): number => {
 
 const trimBlanks = (text: string): string => text.slice(0, blankRunStart(text, text.length));
 
+const trimBeforeBreaks = (text: string, trimLast: boolean): string => {
+  const pieces = text.split('\r');
+  const last = pieces.length - 1;
+  return pieces
+    .map((piece, index) => (index < last || trimLast ? trimBlanks(piece) : piece))
+    .join('\r');
+};
+
 const openTailStart = (open: string): number => {
-  const end = open.endsWith('\r') ? open.length - 1 : open.length;
+  if (open.endsWith('\r')) {
+    return open.endsWith('=\r') ? open.length - 2 : open.length - 1;
+  }
+  const end = open.length;
   if (end >= 2 && open[end - 2] === '=' && HEX_DIGIT.test(open[end - 1] ?? '')) {
     return end - 2;
   }
@@ -62,12 +73,14 @@ const decodeEscapes = (text: string): Buffer => {
 };
 
 const decodeLine = (line: string): Buffer => {
-  const hardBreak = line.endsWith('\r') ? '\r\n' : '\n';
-  const body = hardBreak === '\r\n' ? line.slice(0, -1) : trimBlanks(line);
+  const body = trimBeforeBreaks(line, true);
+  if (body.endsWith('=\r')) {
+    return decodeEscapes(body.slice(0, -2));
+  }
   if (body.endsWith('=')) {
     return decodeEscapes(body.slice(0, -1));
   }
-  return Buffer.concat([decodeEscapes(body), Buffer.from(hardBreak, 'latin1')]);
+  return Buffer.concat([decodeEscapes(body), Buffer.from('\n', 'latin1')]);
 };
 
 class QuotedPrintableDecoder implements TransferDecoder {
@@ -75,7 +88,7 @@ class QuotedPrintableDecoder implements TransferDecoder {
 
   write(chunk: Buffer): Buffer {
     const lines = `${this.carry}${chunk.toString('latin1')}`.split('\n');
-    const open = lines.pop() ?? '';
+    const open = trimBeforeBreaks(lines.pop() ?? '', false);
     const cut = Math.max(openTailStart(open), open.length - MAX_QP_TAIL);
     this.carry = open.slice(cut);
     return Buffer.concat([...lines.map(decodeLine), decodeEscapes(open.slice(0, cut))]);
@@ -84,7 +97,7 @@ class QuotedPrintableDecoder implements TransferDecoder {
   end(): Buffer {
     const rest = this.carry;
     this.carry = '';
-    const trimmed = rest.endsWith('\r') ? rest : trimBlanks(rest);
+    const trimmed = trimBeforeBreaks(rest, true);
     return decodeEscapes(trimmed.endsWith('=') ? trimmed.slice(0, -1) : trimmed);
   }
 }

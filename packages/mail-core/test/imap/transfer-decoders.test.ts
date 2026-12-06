@@ -1,6 +1,37 @@
 import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { transferDecoder } from '../../src/imap/transfer-decoders';
+
+interface Libqp {
+  decode(text: string): Buffer;
+}
+
+const isLibqp = (value: unknown): value is Libqp =>
+  typeof value === 'object' &&
+  value !== null &&
+  'decode' in value &&
+  typeof value.decode === 'function';
+
+const libqp: unknown = createRequire(import.meta.url)('libqp');
+
+const libqpDecode = (text: string): Buffer => {
+  expect(isLibqp(libqp)).toBe(true);
+  return isLibqp(libqp) ? libqp.decode(text) : Buffer.alloc(0);
+};
+
+const QP_SAMPLES = [
+  'abc  \r\ndef',
+  'abc=  \r\ndef',
+  'abc=\t \r\ndef=\r\nghi',
+  'Ahoj=20sv=C4=9Bte=\r\nkoniec \r\nriadok  \nrovn=E1 =3D\t\r\nposledny=',
+  'tab\t\t\r\nspace \r\n=41=42=43=\r\n=44 \t',
+  'mid \r line\r\n= \r\nend= \t',
+  'odd=4\r\nescape=4G=\r\n=3d=3D\r\n',
+  'last line padded   ',
+  'soft at the end=  ',
+  'cr at the end  \r',
+];
 
 const decodedAt = (encoding: string, encoded: Buffer, split: number): Buffer => {
   const decoder = transferDecoder(encoding);
@@ -15,18 +46,9 @@ const everySplit = (encoding: string, encoded: Buffer): Buffer[] =>
   Array.from({ length: encoded.length + 1 }, (_, split) => decodedAt(encoding, encoded, split));
 
 describe('streaming transfer decoders', () => {
-  it('decodes quoted-printable the same way at every chunk boundary', () => {
-    const encoded = Buffer.from(
-      'Ahoj=20sv=C4=9Bte=\r\nkoniec \r\nriadok  \nrovn=E1 =3D\t\r\nposledny=',
-      'latin1',
-    );
-    const expected = Buffer.concat([
-      Buffer.from('Ahoj sv', 'latin1'),
-      Buffer.from([0xc4, 0x9b]),
-      Buffer.from('tekoniec \r\nriadok\nrovn', 'latin1'),
-      Buffer.from([0xe1]),
-      Buffer.from(' =\t\r\nposledny', 'latin1'),
-    ]);
+  it.each(QP_SAMPLES)('decodes quoted-printable like libqp at every chunk boundary: %j', (text) => {
+    const encoded = Buffer.from(text, 'latin1');
+    const expected = libqpDecode(text);
 
     const decoded = everySplit('quoted-printable', encoded);
 
