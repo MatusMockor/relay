@@ -11,6 +11,7 @@ import type { CalendarReadResult } from './summary-effects';
 import type { MailboxPass } from './mailbox-pass';
 import type { SyncContext } from './sync-context';
 import { UidValidityChangedError } from '../../errors';
+import { CalendarRetryBudget } from './calendar-retry-budget';
 
 export interface RetryPassDeps {
   readonly steps: MessageFetchSteps;
@@ -22,6 +23,9 @@ export interface RetryPassDeps {
 }
 
 type Collected = readonly RetryOutcome[] | null;
+
+const deferred = (entries: readonly SyncRetry[]): RetryOutcome[] =>
+  entries.map((entry) => ({ kind: 'defer', entry }));
 
 export class RetryPass {
   constructor(private readonly deps: RetryPassDeps) {}
@@ -97,10 +101,17 @@ export class RetryPass {
     entries: readonly SyncRetry[],
   ): Promise<Collected> {
     const outcomes: RetryOutcome[] = [];
-    for (const entry of entries) {
+    const budget = new CalendarRetryBudget();
+    for (const [position, entry] of entries.entries()) {
+      if (budget.full()) {
+        return [...outcomes, ...deferred(entries.slice(position))];
+      }
       const outcome = await this.retryCalendar(scope, entry);
       if (outcome === null) {
         return null;
+      }
+      if (!budget.take(outcome)) {
+        return [...outcomes, ...deferred(entries.slice(position))];
       }
       outcomes.push(outcome);
     }

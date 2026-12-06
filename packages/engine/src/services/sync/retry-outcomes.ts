@@ -13,6 +13,7 @@ const retryKey = (entry: SyncRetry): string => `${entry.kind}:${String(entry.uid
 export type RetryOutcome =
   | { readonly kind: 'failed'; readonly entry: SyncRetry; readonly reason: string }
   | { readonly kind: 'remove'; readonly entry: SyncRetry }
+  | { readonly kind: 'defer'; readonly entry: SyncRetry }
   | {
       readonly kind: 'claim';
       readonly entry: SyncRetry;
@@ -46,8 +47,9 @@ export class RetryOutcomes {
       await this.applyOne(repositories, scope, outcome, at);
     }
     const created = await this.createdDuring(repositories, scope.pass, started);
+    const deferred = outcomes.filter((outcome) => outcome.kind === 'defer');
     await repositories.syncRetries.countPass(scope.pass.mailbox.id);
-    for (const entry of created) {
+    for (const entry of [...created, ...deferred.map((outcome) => outcome.entry)]) {
       await repositories.syncRetries.record(entry);
     }
   }
@@ -69,6 +71,9 @@ export class RetryOutcomes {
     at: string,
   ): Promise<void> {
     const { entry } = outcome;
+    if (outcome.kind === 'defer') {
+      return;
+    }
     if (outcome.kind === 'failed') {
       await repositories.syncRetries.record(this.failedAgain(entry, outcome.reason, at));
       return;

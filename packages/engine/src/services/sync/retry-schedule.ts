@@ -1,5 +1,6 @@
 export const RETRY_WARN_AFTER = 3;
 export const RETRY_BACKOFF_CAP_PASSES = 64;
+export const RETRY_CALENDAR_PASS_BYTES = 4_000_000;
 
 const isPowerOfTwo = (value: number): boolean => (value & (value - 1)) === 0;
 
