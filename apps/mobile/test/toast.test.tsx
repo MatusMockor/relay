@@ -1,12 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  closeToast,
-  closeToastOf,
-  resetToasts,
-  runToastAction,
-  showToast,
-} from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { renderMobile } from './support/render-mobile';
 import { advanceToasts, latestToast, show, toastCards, toastTexts, undo } from './support/toasts';
 
@@ -80,10 +74,10 @@ describe('toasts', () => {
     expect(id).toBeGreaterThan(0);
     const oldButton = screen.getByRole('button', { name: 'Späť: Hotovo, A' });
     act(() => {
-      showToast('Druhá', { ...back('B'), key: 'vlákno' });
+      toastStore.show('Druhá', { ...back('B'), key: 'vlákno' });
       oldButton.click();
-      runToastAction(id);
-      closeToast(id);
+      toastStore.runAction(id);
+      toastStore.close(id);
     });
     expect(oldRun).not.toHaveBeenCalled();
     expect(toastTexts()).toEqual(['Druhá']);
@@ -99,7 +93,7 @@ describe('toasts', () => {
     show('Hotovo', { ...back('A'), key: 'a' });
     expect(toastTexts()).toEqual(['Druhá', 'Mail', 'Hotovo']);
     act(() => {
-      closeToastOf('b');
+      toastStore.closeOf('b');
     });
     expect(toastTexts()).toEqual(['Mail', 'Hotovo']);
   });
@@ -186,7 +180,7 @@ describe('toasts', () => {
     height.value = 54;
     undo('A');
     expect(shared()).toBe('54px');
-    act(resetToasts);
+    act(toastStore.reset);
     expect(shared()).toBe('');
   });
 
@@ -197,7 +191,7 @@ describe('toasts', () => {
     show('Prvá', { ...back('A', run), pinned: true });
     const button = screen.getByRole('button', { name: 'Späť: Hotovo, A' });
     advanceToasts(3_000);
-    act(resetToasts);
+    act(toastStore.reset);
     expect(vi.getTimerCount()).toBe(0);
     show('Druhá', back('B'));
     fireEvent.click(button);

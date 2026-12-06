@@ -1,8 +1,7 @@
 import type { AccountScope } from '@relay/client';
-import type { MailView } from '@relay/client/mobile';
+import type { ComposerSession, MailView } from '@relay/client/mobile';
 import type { SplitId, ThreadId } from '@relay/shared';
 import { create } from 'zustand';
-import type { ComposerSession } from '../compose/composer-session';
 
 export type MobileTab = 'mail' | 'tasks' | 'search';
 

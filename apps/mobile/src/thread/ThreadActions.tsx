@@ -1,5 +1,5 @@
+import type { ThreadActionId } from '@relay/client/mobile';
 import { Icon, type StrokeIconName } from '@relay/ui';
-import type { ThreadActionId } from './thread-actions';
 
 export interface ThreadActionsProps {
   readonly actions: readonly ThreadActionId[];

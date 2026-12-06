@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/composition/AppProviders';
 import { useMobileUi } from '../src/state/mobile-ui-store';
-import { runToastAction, useToastStore } from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { useCompleteThread } from '../src/tasks/use-complete-thread';
 import { failingOn } from './support/action-client';
 import { toastText } from './support/composer';
@@ -218,15 +218,15 @@ describe('completing a thread', () => {
     });
     first.unmount();
     const second = renderHook(useCompleteThread, { wrapper });
-    const { toasts } = useToastStore.getState();
+    const toasts = toastStore.toasts();
     expect(toasts).toHaveLength(1);
     act(() => {
       second.result.current(thread);
     });
-    expect(useToastStore.getState().toasts).toBe(toasts);
+    expect(toastStore.toasts()).toBe(toasts);
     second.unmount();
     act(() => {
-      runToastAction(toasts[0]?.id ?? 0);
+      toastStore.runAction(toasts[0]?.id ?? 0);
     });
     act(gate.release);
     await expectFinished(queryClient, ['done', 'undone', 'markUnread']);

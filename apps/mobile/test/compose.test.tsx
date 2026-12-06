@@ -1,9 +1,9 @@
 import { buildReplyDraft, sendQueue } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
+import { isChanged } from '@relay/client/mobile';
 import type { MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { isChanged } from '../src/compose/composer-session';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { actionClient } from './support/action-client';
 import {

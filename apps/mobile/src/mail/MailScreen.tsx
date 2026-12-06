@@ -2,7 +2,7 @@ import { mailListParams, type MailView } from '@relay/client/mobile';
 import type { SplitEntry, ThreadId, ThreadSummary } from '@relay/shared';
 import { useCallback, useState } from 'react';
 import { useMobileUi } from '../state/mobile-ui-store';
-import { useMailActions } from './actions/use-mail-actions';
+import { useMobileMailActions } from './actions/use-mobile-mail-actions';
 import { ComposeButton } from './ComposeButton';
 import { InboxReminder } from './InboxReminder';
 import { InboxTabs } from './InboxTabs';
@@ -25,7 +25,7 @@ export function MailScreen() {
   const openThread = useMobileUi((state) => state.openThread);
   const scope = useValidScope();
   const { splits, split } = useInboxSplit(scope);
-  const { done, remind } = useMailActions();
+  const { done, remind } = useMobileMailActions();
   const [reminding, setReminding] = useState<ThreadId | null>(null);
   const closeReminder = useCallback(() => {
     setReminding(null);

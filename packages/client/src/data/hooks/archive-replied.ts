@@ -1,8 +1,9 @@
-import type { MailClient } from '@relay/client';
-import { findCachedThread, queryKeys } from '@relay/client/react';
 import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { actionStartsOf, runningActionOf } from '../mail/actions/action-runs';
+import { actionStartsOf, runningActionOf } from '../../mobile/action-runs';
+import type { MailClient } from '../MailClient';
+import { queryKeys } from './query-keys';
+import { findCachedThread } from './thread-cache';
 
 export const MAX_THREAD_READS = 5;
 
@@ -10,7 +11,10 @@ export interface RepliedThread {
   readonly id: ThreadId;
   readonly remindAt: string | null;
   readonly actionStarts: number;
+  readonly actedAfter: boolean;
 }
+
+export type ArchiveResult = 'archived' | 'kept' | 'failed';
 
 type ReminderCheck = 'new' | 'none' | 'unknown';
 
@@ -27,6 +31,7 @@ export const repliedThread = (
     id,
     remindAt: reminderOf(detail?.thread ?? findCachedThread(queryClient, id)),
     actionStarts: actionStartsOf(client, id),
+    actedAfter: false,
   };
 };
 
@@ -45,10 +50,14 @@ const readSettled = async (
   return settled ? thread : readSettled(client, id, readsLeft - 1);
 };
 
+const actedSince = (client: MailClient, replied: RepliedThread): boolean =>
+  replied.actedAfter || actionStartsOf(client, replied.id) !== replied.actionStarts;
+
 const checkReminder = async (
   client: MailClient,
-  { id, remindAt, actionStarts }: RepliedThread,
+  replied: RepliedThread,
 ): Promise<ReminderCheck> => {
+  const { id, remindAt } = replied;
   try {
     const thread = await readSettled(client, id, MAX_THREAD_READS);
     if (thread === null) {
@@ -58,7 +67,7 @@ const checkReminder = async (
     if (current === null) {
       return 'none';
     }
-    return current !== remindAt || actionStartsOf(client, id) !== actionStarts ? 'new' : 'none';
+    return current !== remindAt || actedSince(client, replied) ? 'new' : 'none';
   } catch {
     return 'unknown';
   }
@@ -67,18 +76,22 @@ const checkReminder = async (
 const keepsThread = async (client: MailClient, replied: RepliedThread): Promise<boolean> => {
   const check = await checkReminder(client, replied);
   if (check === 'unknown') {
-    return actionStartsOf(client, replied.id) !== replied.actionStarts;
+    return actedSince(client, replied);
   }
   return check === 'new';
 };
 
-export const archiveReplied = async (client: MailClient, replied: RepliedThread): Promise<void> => {
+export const archiveReplied = async (
+  client: MailClient,
+  replied: RepliedThread,
+): Promise<ArchiveResult> => {
   if (await keepsThread(client, replied)) {
-    return;
+    return 'kept';
   }
   try {
     await client.applyThreadAction(replied.id, { type: 'archive' });
+    return 'archived';
   } catch {
-    return;
+    return 'failed';
   }
 };

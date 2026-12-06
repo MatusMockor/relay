@@ -7,16 +7,14 @@ import {
   revertChange,
   type ThreadChange,
 } from '@relay/client';
-import { subjectWithKeyOf } from '@relay/client/mobile';
-import { findKnownThread, useThreadAction } from '@relay/client/react';
+import { runningActionOf, subjectWithKeyOf } from '@relay/client/mobile';
+import { findKnownThread, refreshMail, useThreadAction } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDependencies } from '../composition/dependencies-context';
-import { runningActionOf } from '../mail/actions/action-runs';
-import { refreshMail } from '../mail/actions/refresh-mail';
-import { useMailActions } from '../mail/actions/use-mail-actions';
+import { useMobileMailActions } from '../mail/actions/use-mobile-mail-actions';
 import { isCompletionBusy, setCompletionPhase } from '../state/completion-store';
-import { closeToastOf, showToast } from '../state/toast-store';
+import { toastStore } from '../state/toast-store';
 
 const UNDO_LABEL = 'Späť';
 const DONE = 'Hotovo';
@@ -36,7 +34,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
   const { client, now } = useDependencies();
   const queryClient = useQueryClient();
   const { mutateAsync } = useThreadAction();
-  const { restoreUnread } = useMailActions();
+  const { restoreUnread } = useMobileMailActions();
 
   return (thread) => {
     const { id } = thread;
@@ -61,8 +59,8 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
       }
       const message = describeError(failure.error);
       if (undoWanted || isEmpty(change)) {
-        closeToastOf(id);
-        showToast(message);
+        toastStore.closeOf(id);
+        toastStore.show(message);
         return;
       }
       offerUndo(message);
@@ -88,7 +86,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
     };
 
     const offerUndo = (message: string): void => {
-      showToast(message, {
+      toastStore.show(message, {
         key: id,
         action: {
           label: UNDO_LABEL,

@@ -1,7 +1,7 @@
+import { mailSubjectOf } from '@relay/client/mobile';
 import { Icon } from '@relay/ui';
 import { useUnsentMails } from '../state/unsent-store';
 import { openUnsent } from './mail-recovery';
-import { mailSubjectOf } from './outgoing-mail';
 
 export function UnsentMails() {
   const unsent = useUnsentMails((state) => state.unsent);

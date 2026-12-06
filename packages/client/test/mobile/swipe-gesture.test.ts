@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import {
   cancelSwipe,
   endSwipe,
@@ -6,7 +5,8 @@ import {
   startSwipe,
   type SwipeState,
   swipeResult,
-} from '../src/mail/swipe/swipe-gesture';
+} from '@relay/client/mobile';
+import { describe, expect, it } from 'vitest';
 
 const IDLE: SwipeState = { phase: 'idle', dx: 0 };
 const PENDING: SwipeState = { phase: 'pending', dx: 0 };

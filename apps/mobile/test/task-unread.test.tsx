@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { showToast } from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { failingOn } from './support/action-client';
 import { toastText } from './support/composer';
 import { hold } from './support/list-clients';
@@ -90,7 +90,7 @@ describe('restoring unread after an undo', () => {
     await expectTaskRows(items);
     expect(Object.values(await taskStates(base, other?.id))).not.toContain('done');
     act(() => {
-      showToast('Ďalšia správa');
+      toastStore.show('Ďalšia správa');
     });
     expect(toastText()).toBe('Ďalšia správa');
   });

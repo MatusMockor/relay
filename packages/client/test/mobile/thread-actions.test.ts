@@ -1,7 +1,7 @@
 import { createDemoMailClient, demoIds } from '@relay/client/demo';
+import { threadActions } from '@relay/client/mobile';
 import type { ThreadDetail, ThreadState } from '@relay/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { threadActions } from '../src/thread/thread-actions';
 
 const OWN = new Set(['meno@efabrica.sk']);
 const STATES: readonly ThreadState[] = ['inbox', 'reminder', 'done', 'trash', 'spam'];

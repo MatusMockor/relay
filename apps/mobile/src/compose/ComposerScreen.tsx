@@ -1,9 +1,9 @@
+import { type ComposerSession, isReply } from '@relay/client/mobile';
 import { type FocusEvent, useId, useRef } from 'react';
 import { DemoBadge } from '../shell/DemoBadge';
 import { useModalSurface } from '../shell/modal-surfaces';
 import { useReturnToOpener } from '../shell/use-return-to-opener';
 import { useMobileUi } from '../state/mobile-ui-store';
-import { type ComposerSession, isReply } from './composer-session';
 import { DiscardDialog } from './DiscardDialog';
 import { FieldNote } from './FieldNote';
 import { RecipientField } from './RecipientField';

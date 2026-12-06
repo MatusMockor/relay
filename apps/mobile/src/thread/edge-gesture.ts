@@ -5,7 +5,7 @@ import {
   LOCK_PX,
   moveSwipe,
   type SwipeState,
-} from '../mail/swipe/swipe-gesture';
+} from '@relay/client/mobile';
 
 const BACK_PX = 96;
 

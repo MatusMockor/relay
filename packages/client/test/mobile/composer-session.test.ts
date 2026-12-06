@@ -1,7 +1,5 @@
 import { buildReplyDraft } from '@relay/client';
 import { createDemoMailClient, demoIds } from '@relay/client/demo';
-import type { MailAccount, ThreadDetail } from '@relay/shared';
-import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type ComposerSession,
   isChanged,
@@ -9,7 +7,9 @@ import {
   outgoingDraft,
   problemOf,
   replySession,
-} from '../src/compose/composer-session';
+} from '@relay/client/mobile';
+import type { MailAccount, ThreadDetail } from '@relay/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const JANA = { name: 'Jana', email: 'jana@b.sk' };
 

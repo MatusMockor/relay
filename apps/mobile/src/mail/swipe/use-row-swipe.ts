@@ -1,4 +1,3 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   cancelSwipe,
   endSwipe,
@@ -7,7 +6,8 @@ import {
   type SwipeResult,
   type SwipeState,
   swipeResult,
-} from './swipe-gesture';
+} from '@relay/client/mobile';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { isSwipeBlocked, watchInterruptions } from './swipe-interruptions';
 
 interface Gesture {

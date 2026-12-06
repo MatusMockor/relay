@@ -1,6 +1,6 @@
 import { parseRecipients } from '@relay/client';
+import { splitRecipientText } from '@relay/client/mobile';
 import { describe, expect, it } from 'vitest';
-import { splitRecipientText } from '../src/compose/recipient-text';
 
 describe('recipient text', () => {
   it.each([

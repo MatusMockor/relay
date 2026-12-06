@@ -8,7 +8,7 @@ import { useModalSurface } from '../shell/modal-surfaces';
 import { useReturnToOpener } from '../shell/use-return-to-opener';
 import { useTapGuard } from '../shell/use-tap-guard';
 import { type OpenedThread, useMobileUi } from '../state/mobile-ui-store';
-import { showToast } from '../state/toast-store';
+import { toastStore } from '../state/toast-store';
 import { backTarget } from './back-target';
 import { EdgeBack } from './EdgeBack';
 import { ThreadContent } from './ThreadContent';
@@ -24,7 +24,7 @@ export function ThreadScreen({ threadId, origin }: OpenedThread) {
   const detail = isNotFound(error) ? null : (data ?? null);
   useReturnToOpener();
   useOpeningFocus(layer, heading, detail !== null);
-  useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null), showToast);
+  useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null), toastStore.show);
   const failed = error !== null && !isFetching;
   return (
     <div

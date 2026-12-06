@@ -1,4 +1,4 @@
-import { isOwnMessage } from '@relay/client/mobile';
+import { isOwnMessage } from './own-emails';
 import type { ThreadDetail, ThreadState } from '@relay/shared';
 
 export type ThreadActionId = 'done' | 'remind' | 'return' | 'reply';

@@ -1,7 +1,7 @@
 import { createDemoMailClient } from '@relay/client/demo';
+import { undoActionOf } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import { undoActionOf } from '../src/mail/actions/undo-action';
 
 const NOW = new Date(2026, 10, 30, 18, 56);
 const FUTURE = new Date(NOW.getTime() + 60_000).toISOString();

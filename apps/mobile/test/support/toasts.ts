@@ -1,12 +1,12 @@
 import { act, screen } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { ToastEntry } from '../../src/state/toast-list';
-import { showToast, useToastStore } from '../../src/state/toast-store';
+import type { ToastEntry } from '@relay/client/mobile';
+import { toastStore } from '../../src/state/toast-store';
 
 export const UNDO = /^Späť: /;
 export const OPEN = /^Otvoriť: /;
 
-export const latestToast = (): ToastEntry | null => useToastStore.getState().toasts.at(-1) ?? null;
+export const latestToast = (): ToastEntry | null => toastStore.toasts().at(-1) ?? null;
 
 export const toastText = (): string | null => latestToast()?.message ?? null;
 
@@ -33,9 +33,9 @@ export const undo = (about: string): void => {
   });
 };
 
-export const show = (...args: Parameters<typeof showToast>): void => {
+export const show = (...args: Parameters<typeof toastStore.show>): void => {
   act(() => {
-    showToast(...args);
+    toastStore.show(...args);
   });
 };
 

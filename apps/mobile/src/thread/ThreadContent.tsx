@@ -1,4 +1,10 @@
-import { accountLabel, messageCountLabel, stateLabel } from '@relay/client/mobile';
+import {
+  accountLabel,
+  messageCountLabel,
+  stateLabel,
+  type ThreadActionId,
+  threadActions,
+} from '@relay/client/mobile';
 import { useOpenMessages, useOwnEmails } from '@relay/client/react';
 import type { ThreadDetail } from '@relay/shared';
 import { AccountSquare } from '@relay/ui';
@@ -11,7 +17,6 @@ import { useAccountScope } from '../mail/use-account-scope';
 import { useCompletions } from '../state/completion-store';
 import type { MobileTab } from '../state/mobile-ui-store';
 import { MessageCard } from './MessageCard';
-import { type ThreadActionId, threadActions } from './thread-actions';
 import { ThreadActions } from './ThreadActions';
 import { useThreadCommands } from './use-thread-commands';
 

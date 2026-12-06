@@ -1,6 +1,5 @@
-import type { MailClient } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
-import { isCompletionBusy } from '../../state/completion-store';
+import type { MailClient } from '../data/MailClient';
 import type { MailActionType } from './undo-action';
 
 export interface ActionRun {
@@ -53,10 +52,11 @@ export const startActionRun = (
   client: MailClient,
   threadId: ThreadId,
   type: MailActionType,
+  busy: (threadId: ThreadId) => boolean,
 ): ActionRun | null => {
   const runs = runsOf(client);
   const latest = runs.get(threadId);
-  if (isCompletionBusy(threadId) || (latest?.type === type && latest.blocksRepeat)) {
+  if (busy(threadId) || (latest?.type === type && latest.blocksRepeat)) {
     return null;
   }
   const entry: RunEntry = { type, blocksRepeat: true, work: null };

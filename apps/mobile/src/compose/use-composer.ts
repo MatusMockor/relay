@@ -1,7 +1,3 @@
-import { useAccounts } from '@relay/client/react';
-import type { AccountId, Address, MailAccount } from '@relay/shared';
-import { useState } from 'react';
-import { useMobileUi } from '../state/mobile-ui-store';
 import {
   type ComposerProblem,
   type ComposerSession,
@@ -9,7 +5,11 @@ import {
   isChanged,
   problemOf,
   senderIn,
-} from './composer-session';
+} from '@relay/client/mobile';
+import { useAccounts } from '@relay/client/react';
+import type { AccountId, Address, MailAccount } from '@relay/shared';
+import { useState } from 'react';
+import { useMobileUi } from '../state/mobile-ui-store';
 import { useSendMail } from './use-send-mail';
 
 export interface Composer {

@@ -1,9 +1,9 @@
 import { sendQueue } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
+import { type ComposerSession, newMailSession } from '@relay/client/mobile';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { type ComposerSession, newMailSession } from '../src/compose/composer-session';
 import { useSendMail } from '../src/compose/use-send-mail';
 import { AppProviders } from '../src/composition/AppProviders';
 import { actionClient } from './support/action-client';

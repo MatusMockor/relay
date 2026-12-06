@@ -1,15 +1,8 @@
-import {
-  buildReplyDraft,
-  type ComposeRecipients,
-  entriesOf,
-  hasRecipient,
-  invalidEntry,
-  mergeEntries,
-  messageProblem,
-  parseRecipients,
-  primaryAccountOf,
-  validAddresses,
-} from '@relay/client';
+import { primaryAccountOf } from '../rules/accounts';
+import { entriesOf, mergeEntries, parseRecipients, validAddresses } from '../rules/address-parsing';
+import { messageProblem } from '../rules/message-problem';
+import { type ComposeRecipients, hasRecipient, invalidEntry } from '../rules/recipients';
+import { buildReplyDraft } from '../rules/reply-draft';
 import type { AccountId, Address, DraftContent, MailAccount, ThreadDetail } from '@relay/shared';
 
 interface ComposerValues {

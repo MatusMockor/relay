@@ -1,6 +1,6 @@
+import type { ComposerProblem, ComposerSession } from '@relay/client/mobile';
+import { isReply } from '@relay/client/mobile';
 import { type RefObject, useEffect, useRef } from 'react';
-import type { ComposerProblem, ComposerSession } from './composer-session';
-import { isReply } from './composer-session';
 import { revealField } from './reveal-field';
 import { useFocusedFieldVisible } from './use-focused-field-visible';
 

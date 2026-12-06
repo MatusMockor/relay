@@ -1,10 +1,10 @@
 import type { MailClient } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
+import { startActionRun } from '@relay/client/mobile';
+import { archiveReplied, MAX_THREAD_READS, repliedThread } from '@relay/client/react';
 import type { ThreadAction, ThreadSummary } from '@relay/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { archiveReplied, MAX_THREAD_READS, repliedThread } from '../src/compose/archive-replied';
-import { startActionRun } from '../src/mail/actions/action-runs';
 
 describe('archiveReplied', () => {
   it('stops reading after the limit and keeps a thread whose actions never settle', async () => {
@@ -18,7 +18,12 @@ describe('archiveReplied', () => {
       ...base,
       getThread: async (threadId) => {
         reads.count += 1;
-        const run = startActionRun(client, threadId, reads.count % 2 === 0 ? 'done' : 'remind');
+        const run = startActionRun(
+          client,
+          threadId,
+          reads.count % 2 === 0 ? 'done' : 'remind',
+          () => false,
+        );
         expect(run).not.toBeNull();
         return base.getThread(threadId);
       },
