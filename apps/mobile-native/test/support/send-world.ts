@@ -52,11 +52,9 @@ export const accountBody = (mailbox: GreenMailAccount, smtpPort = greenmail.smtp
 
 const mailboxes = async (cleanups: Cleanups) => {
   const sender = await createGreenMailMailbox();
+  cleanups.push(() => sender.remove());
   const recipient = await createGreenMailMailbox();
-  cleanups.push(
-    () => sender.remove(),
-    () => recipient.remove(),
-  );
+  cleanups.push(() => recipient.remove());
   return { sender, recipient };
 };
 
