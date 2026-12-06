@@ -1,6 +1,7 @@
 import type { RemoteMessageSummary } from '@relay/engine';
 import type { FetchMessageObject, FetchQueryObject, ImapFlow } from 'imapflow';
 import { stripTraceHeaders } from '../parser/trace-headers';
+import type { RowCheck } from './fetch-answer';
 import { READ, requireSameUidValidity } from './fetch-batch';
 import type { RunOptions } from './imap-connection';
 import { labelReadingOf, toGmailLabels, type LabelReading } from './gmail-labels';
@@ -29,12 +30,13 @@ export type FetchObjects = (
   client: ImapFlow,
   uids: number[],
   query: FetchQueryObject,
+  accepts?: RowCheck,
 ) => Promise<FetchMessageObject[]>;
 
 export interface SummaryReads {
   readonly run: RunOptions;
   readonly fetch: FetchObjects;
-  readonly accepts?: (message: FetchMessageObject) => boolean;
+  readonly accepts?: RowCheck;
 }
 
 const FULL_READS: SummaryReads = {
@@ -128,7 +130,7 @@ export const fetchSummaryBatch = (
 ): Promise<RemoteMessageSummary[]> =>
   connection.withMailbox(path, reads.run, async (client, mailbox) => {
     requireSameUidValidity(path, uidValidity, mailbox);
-    const messages = await reads.fetch(client, uids, SUMMARY_QUERY);
+    const messages = await reads.fetch(client, uids, SUMMARY_QUERY, reads.accepts);
     const accepted = reads.accepts === undefined ? messages : messages.filter(reads.accepts);
     const fetched = accepted.map((message) => ({ message, structure: structureOf(message) }));
     const snippets = await fetchPreviews(client, reads, fetched);

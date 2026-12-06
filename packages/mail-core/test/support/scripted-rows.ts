@@ -1,5 +1,7 @@
 export type ScriptedFetchKind = 'source' | 'summary' | 'other';
 
+export type LeadRow = 'flags' | 'size' | 'wrongSection' | 'badDate';
+
 export interface StrayFlood {
   readonly rows: number;
   readonly when: RegExp;
@@ -10,13 +12,13 @@ export interface ScriptedRowOptions {
   readonly strayRowUid?: number;
   readonly reverseRows?: boolean;
   readonly omitRows?: Readonly<Partial<Record<ScriptedFetchKind, readonly number[]>>>;
-  readonly flagRowFirst?: boolean;
+  readonly leadRow?: LeadRow;
   readonly strayFlood?: StrayFlood;
 }
 
 export interface ScriptedRow {
   readonly uid: number;
-  readonly flagsOnly: boolean;
+  readonly lead: LeadRow | null;
 }
 
 const FLOOD_UID = 7;
@@ -32,11 +34,8 @@ const fetchKindOf = (items: string): ScriptedFetchKind => {
 };
 
 const answerRows = (uid: number, options: ScriptedRowOptions): ScriptedRow[] => {
-  const answers = Array.from({ length: options.repeatRows ?? 1 }, () => ({
-    uid,
-    flagsOnly: false,
-  }));
-  return options.flagRowFirst === true ? [{ uid, flagsOnly: true }, ...answers] : answers;
+  const answers = Array.from({ length: options.repeatRows ?? 1 }, () => ({ uid, lead: null }));
+  return options.leadRow === undefined ? answers : [{ uid, lead: options.leadRow }, ...answers];
 };
 
 const strayRows = (items: string, options: ScriptedRowOptions): ScriptedRow[] => {
@@ -44,7 +43,7 @@ const strayRows = (items: string, options: ScriptedRowOptions): ScriptedRow[] =>
   const flood = options.strayFlood;
   const flooded = flood?.when.test(items) === true ? flood.rows : 0;
   const uids = [...single, ...Array.from({ length: flooded }, () => FLOOD_UID)];
-  return uids.map((uid) => ({ uid, flagsOnly: false }));
+  return uids.map((uid) => ({ uid, lead: null }));
 };
 
 export const scriptedRows = (

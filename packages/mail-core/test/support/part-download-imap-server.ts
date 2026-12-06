@@ -13,6 +13,7 @@ export interface PartDownloadOptions {
   readonly strayPadding?: number;
   readonly flagRowFirst?: boolean;
   readonly flagRowFromOffset?: number;
+  readonly wrongSectionFromOffset?: number;
 }
 
 export interface SectionFetch {
@@ -57,11 +58,18 @@ const attributes = (items: string, options: PartDownloadOptions): string[] => {
     .map(([, value = '']) => value);
 };
 
-const flagRowBefore = (items: string, options: PartDownloadOptions): string => {
+const chunkFrom = (items: string, from: number | undefined): boolean => {
   const match = SECTION_CHUNK.exec(items);
-  const from = options.flagRowFromOffset;
-  const chunked = match !== null && from !== undefined && Number(match[1]) >= from;
-  return options.flagRowFirst === true || chunked ? '* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n' : '';
+  return match !== null && from !== undefined && Number(match[1]) >= from;
+};
+
+const leadRowsBefore = (items: string, options: PartDownloadOptions): string => {
+  const flagged = options.flagRowFirst === true || chunkFrom(items, options.flagRowFromOffset);
+  const wrong = chunkFrom(items, options.wrongSectionFromOffset);
+  return [
+    flagged ? '* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n' : '',
+    wrong ? '* 1 FETCH (UID 1 BODY[3] {0}\r\n)\r\n' : '',
+  ].join('');
 };
 
 export const startPartDownloadImapServer = async (
@@ -112,7 +120,7 @@ export const startPartDownloadImapServer = async (
       { length: options.strayRows ?? 0 },
       (_, index) => `* 1 FETCH (UID ${String(index + 7)} FLAGS (\\Seen${pad}))\r\n`,
     ).join('');
-    const rows = `${flagRowBefore(items, options)}${row.repeat(options.repeatRows ?? 1)}`;
+    const rows = `${leadRowsBefore(items, options)}${row.repeat(options.repeatRows ?? 1)}`;
     socket.write(`${stray}${rows}${tag} OK FETCH completed\r\n`);
   };
 

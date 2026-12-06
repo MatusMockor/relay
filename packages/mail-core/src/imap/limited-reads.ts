@@ -19,8 +19,8 @@ const byUid = <Item extends { readonly uid: number }>(left: Item, right: Item): 
 
 const LIMITED_SUMMARIES: SummaryReads = {
   run: LIMITED_READ,
-  fetch: (client, uids, query) =>
-    budgetedFetch(client, uids, query, SUMMARY_BYTES_PER_MESSAGE * uids.length),
+  fetch: (client, uids, query, accepts) =>
+    budgetedFetch(client, uids, query, SUMMARY_BYTES_PER_MESSAGE * uids.length, accepts),
   accepts: completeLimitedSummary,
 };
 

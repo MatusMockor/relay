@@ -1,4 +1,6 @@
-export type ScriptedStructure = 'plain' | 'calendar' | 'report';
+import type { LeadRow } from './scripted-rows';
+
+export type ScriptedStructure = 'plain' | 'calendar' | 'report' | 'subtypeless';
 
 export interface FetchScript {
   readonly literalBytes: number;
@@ -12,6 +14,7 @@ export interface FetchScript {
   readonly omitBodyStructure?: boolean;
   readonly declaredSizes?: Readonly<Record<number, number>>;
   readonly structurePadding?: number;
+  readonly internalDate?: string;
 }
 
 export type FetchPiece = string | { readonly literal: number };
@@ -32,11 +35,17 @@ const PLAIN_LEAF = (size: number, padding = 0) =>
 const CALENDAR_LEAF =
   '("TEXT" "CALENDAR" ("CHARSET" "utf-8" "METHOD" "REQUEST") NIL NIL "7BIT" 200 4 NIL NIL NIL NIL)';
 
+const INTERNAL_DATE = '01-Jan-2026 00:00:00 +0000';
+const BAD_DATE = 'not a date';
+
 const STATUS_LEAF = '("MESSAGE" "DELIVERY-STATUS" NIL NIL NIL "7BIT" 100 NIL NIL NIL NIL)';
 
 const structureOf = (script: FetchScript): string => {
   if (script.structure === 'plain') {
     return PLAIN_LEAF(script.displaySize, script.structurePadding);
+  }
+  if (script.structure === 'subtypeless') {
+    return `(${PLAIN_LEAF(100)} "" ("BOUNDARY" "b") NIL NIL NIL)`;
   }
   if (script.structure === 'report') {
     return `(${PLAIN_LEAF(100)}${STATUS_LEAF}${STATUS_LEAF} "REPORT" ("BOUNDARY" "b") NIL NIL NIL)`;
@@ -63,7 +72,7 @@ const attributesOf = (uid: number, items: string, script: FetchScript): string[]
     ['BODYSTRUCTURE', `BODYSTRUCTURE ${structureOf(script)}`],
     ['ENVELOPE', `ENVELOPE ${ENVELOPE}`],
     ['FLAGS', 'FLAGS ()'],
-    ['INTERNALDATE', 'INTERNALDATE "01-Jan-2026 00:00:00 +0000"'],
+    ['INTERNALDATE', `INTERNALDATE "${script.internalDate ?? INTERNAL_DATE}"`],
   ];
   return attributes
     .filter(([key]) => upper.includes(key))
@@ -94,9 +103,22 @@ export const fetchResponse = (uid: number, items: string, script: FetchScript): 
   ')\r\n',
 ];
 
-export const flagsOnlyResponse = (uid: number): FetchPiece[] => [
-  `* ${uid} FETCH (UID ${uid} FLAGS (\\Seen))\r\n`,
-];
+export const leadResponse = (
+  uid: number,
+  lead: LeadRow,
+  items: string,
+  script: FetchScript,
+): FetchPiece[] => {
+  if (lead === 'badDate') {
+    return fetchResponse(uid, items, { ...script, internalDate: BAD_DATE });
+  }
+  const payload: Readonly<Record<Exclude<LeadRow, 'badDate'>, string>> = {
+    flags: 'FLAGS (\\Seen)',
+    size: `RFC822.SIZE ${script.declaredSizes?.[uid] ?? script.declaredSize}`,
+    wrongSection: 'BODY[9] {0}\r\n',
+  };
+  return [`* ${uid} FETCH (UID ${uid} ${payload[lead]})\r\n`];
+};
 
 function* filler(bytes: number): Generator<Buffer> {
   for (let left = bytes; left > 0; left -= CHUNK_BYTES) {

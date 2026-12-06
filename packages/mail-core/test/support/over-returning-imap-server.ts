@@ -3,7 +3,7 @@ import {
   type FetchPiece,
   type FetchScript,
   fetchResponse,
-  flagsOnlyResponse,
+  leadResponse,
   literalChunks,
   type ScriptedStructure,
   uidsOf,
@@ -26,6 +26,7 @@ export interface OverReturningOptions extends ScriptedRowOptions {
   readonly declaredSizes?: Readonly<Record<number, number>>;
   readonly structurePadding?: number;
   readonly rejectLoginsAfter?: number;
+  readonly internalDate?: string;
 }
 
 export interface OverReturningImapServer {
@@ -101,9 +102,10 @@ export const startOverReturningImapServer = async (
       return;
     }
     for (const row of scriptedRows(uids, items, options)) {
-      const pieces = row.flagsOnly
-        ? flagsOnlyResponse(row.uid)
-        : fetchResponse(row.uid, items, script);
+      const pieces =
+        row.lead === null
+          ? fetchResponse(row.uid, items, script)
+          : leadResponse(row.uid, row.lead, items, script);
       for (const piece of pieces) {
         await writePiece(socket, piece);
       }

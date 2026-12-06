@@ -75,7 +75,7 @@ describe('IMAP reads when a flag-only row for the requested UID precedes the ans
   it.each(SINGLE_READS)(
     'reads %s from the row that carries the requested data',
     async (_name, options, read, expected) => {
-      const provider = await startScripted({ ...options, flagRowFirst: true });
+      const provider = await startScripted({ ...options, leadRow: 'flags' });
 
       expect(await read(provider)).toEqual(expected);
     },
@@ -86,7 +86,7 @@ describe('IMAP reads when a flag-only row for the requested UID precedes the ans
       messages: 3,
       literalBytes: 200,
       ignorePartial: false,
-      flagRowFirst: true,
+      leadRow: 'flags',
     });
 
     const items = await collect(provider.fetchWithinLimit('INBOX', SELECTION, LIMIT));
@@ -104,7 +104,7 @@ describe('IMAP reads when a flag-only row for the requested UID precedes the ans
       literalBytes: 200,
       ignorePartial: false,
       declaredSize: 2_000_000,
-      flagRowFirst: true,
+      leadRow: 'flags',
     });
 
     const items = await collect(provider.fetchWithinLimit('INBOX', SELECTION, LIMIT));
