@@ -1,5 +1,5 @@
-import { type DemoState, demoIds } from '@relay/client/demo';
-import { MessageIdSchema, ThreadIdSchema } from '@relay/shared';
+import { type DemoServerSearchOptions, type DemoState, demoIds } from '@relay/client/demo';
+import { MessageIdSchema, type ServerSearchRequest, ThreadIdSchema } from '@relay/shared';
 import { screen, within } from '@testing-library/react-native';
 import { z } from 'zod';
 
@@ -84,3 +84,53 @@ export const rowLabels = (): string[] =>
 
 export const indexOfRow = (subject: string): number =>
   rowLabels().findIndex((label) => label.includes(subject));
+
+export interface GatedServer {
+  readonly options: DemoServerSearchOptions;
+  readonly requests: readonly ServerSearchRequest[];
+  readonly answered: () => number;
+  readonly holding: () => boolean;
+  readonly hold: (matches: (request: ServerSearchRequest) => boolean) => void;
+  readonly release: () => void;
+}
+
+export const gatedServer = (delayMs = 50): GatedServer => {
+  const requests: ServerSearchRequest[] = [];
+  const counts = { answered: 0, held: 0 };
+  const gate = {
+    matches: (_request: ServerSearchRequest): boolean => false,
+    opened: Promise.resolve(),
+    open: (): void => undefined,
+  };
+  return {
+    options: {
+      delayMs,
+      status: () => {
+        counts.answered += 1;
+        return 'ok';
+      },
+      gate: (request) => {
+        requests.push(request);
+        if (!gate.matches(request)) {
+          return undefined;
+        }
+        counts.held += 1;
+        return gate.opened;
+      },
+    },
+    requests,
+    answered: () => counts.answered,
+    holding: () => counts.held > 0,
+    hold: (matches) => {
+      counts.held = 0;
+      gate.matches = matches;
+      gate.opened = new Promise<void>((resolve) => {
+        gate.open = resolve;
+      });
+    },
+    release: () => {
+      gate.matches = () => false;
+      gate.open();
+    },
+  };
+};
