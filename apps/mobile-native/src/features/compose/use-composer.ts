@@ -73,7 +73,6 @@ export const useComposer = (
     },
     changeBody: (body) => {
       change({ body });
-      clearProblem('body');
     },
     submit: () => {
       if (sender === null) {

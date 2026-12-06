@@ -127,8 +127,7 @@
 .m-composer-body:has(textarea:focus) {
   box-shadow: inset 2px 0 var(--accent);
 }
-.m-field:has(input[aria-invalid]),
-.m-composer-body:has(textarea[aria-invalid]) {
+.m-field:has(input[aria-invalid]) {
   box-shadow: inset 2px 0 var(--bad);
 }
 .m-sender-button,

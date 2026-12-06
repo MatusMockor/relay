@@ -9,40 +9,42 @@ const recipients = (to: string, cc = '', bcc = ''): ComposeRecipients => ({
 
 describe('message problem', () => {
   it('names the first invalid address', () => {
-    expect(messageProblem({ recipients: recipients('zle'), body: 'Ahoj' })).toBe(
+    expect(messageProblem({ recipients: recipients('zle'), subject: 'Ahoj' })).toBe(
       'Oprav neplatnú adresu zle',
     );
     expect(
-      messageProblem({ recipients: recipients('a@b.sk', 'kopia', 'skryta'), body: 'Ahoj' }),
+      messageProblem({ recipients: recipients('a@b.sk', 'kopia', 'skryta'), subject: 'Ahoj' }),
     ).toBe('Oprav neplatnú adresu kopia');
-    expect(messageProblem({ recipients: recipients('a@b.sk', '', 'skryta'), body: 'Ahoj' })).toBe(
-      'Oprav neplatnú adresu skryta',
-    );
+    expect(
+      messageProblem({ recipients: recipients('a@b.sk', '', 'skryta'), subject: 'Ahoj' }),
+    ).toBe('Oprav neplatnú adresu skryta');
   });
 
   it('asks for a recipient when there is none', () => {
-    expect(messageProblem({ recipients: recipients(''), body: 'Ahoj' })).toBe(
+    expect(messageProblem({ recipients: recipients(''), subject: 'Ahoj' })).toBe(
       'Doplň, komu správu posielaš',
     );
   });
 
-  it('rejects a body of spaces', () => {
-    expect(messageProblem({ recipients: recipients('a@b.sk'), body: '   ' })).toBe(
-      'Správa je prázdna',
+  it('asks for a subject when it is only spaces', () => {
+    expect(messageProblem({ recipients: recipients('a@b.sk'), subject: '   ' })).toBe(
+      'Doplň predmet správy',
     );
   });
 
-  it('reports the address, then the recipient and then the body', () => {
-    expect(messageProblem({ recipients: recipients('zle'), body: ' ' })).toBe(
+  it('reports the address, then the recipient and then the subject', () => {
+    expect(messageProblem({ recipients: recipients('zle'), subject: ' ' })).toBe(
       'Oprav neplatnú adresu zle',
     );
-    expect(messageProblem({ recipients: recipients(''), body: ' ' })).toBe(
+    expect(messageProblem({ recipients: recipients(''), subject: ' ' })).toBe(
       'Doplň, komu správu posielaš',
     );
   });
 
-  it('accepts a valid recipient with a body', () => {
-    expect(messageProblem({ recipients: recipients('a@b.sk'), body: 'Ahoj' })).toBeNull();
-    expect(messageProblem({ recipients: recipients('', '', 'a@b.sk'), body: 'Ahoj' })).toBeNull();
+  it('accepts a valid recipient with a subject', () => {
+    expect(messageProblem({ recipients: recipients('a@b.sk'), subject: 'Ahoj' })).toBeNull();
+    expect(
+      messageProblem({ recipients: recipients('', '', 'a@b.sk'), subject: 'Ahoj' }),
+    ).toBeNull();
   });
 });

@@ -141,7 +141,7 @@ function ComposeForm({
     }
     const problem = composeProblem({
       recipients,
-      body,
+      subject,
       attachments: attachments.items,
       removing: attachments.removing,
     });
@@ -160,9 +160,20 @@ function ComposeForm({
       setPopup({ kind: 'schedule', anchor: rectOf(button) });
     }
   };
+  const send = (date: Date | null) => {
+    const ready = content();
+    setPopup(null);
+    if (ready === null) {
+      return;
+    }
+    close();
+    draft.whenSettled((draftId) => {
+      actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
+    });
+  };
   const askSend = () => {
     if (validate() !== null) {
-      setPopup({ kind: 'confirm' });
+      send(null);
     }
   };
   const onKey = composeShortcut({
@@ -174,9 +185,6 @@ function ComposeForm({
     attach: picker.pick,
     ai,
   });
-  const first = recipients.to[0]?.address;
-  const recipientName = first?.name ?? first?.email ?? '';
-  const more = recipients.to.length + recipients.cc.length + recipients.bcc.length - 1;
   return (
     <Sheet
       label="Nová správa"
@@ -263,24 +271,12 @@ function ComposeForm({
       </div>
       <ComposePopups
         popup={popup}
-        title={`Odoslať ${recipientName}${more > 0 ? ` a ďalším (${String(more)})` : ''}${model.multi && account !== undefined ? ` z účtu ${account.displayName}` : ''}?`}
-        body={body}
         accountId={accountId}
         onClose={() => {
           setPopup(null);
         }}
         onAccount={setAccountId}
-        onSend={(date) => {
-          const ready = content();
-          setPopup(null);
-          if (ready === null) {
-            return;
-          }
-          close();
-          draft.whenSettled((draftId) => {
-            actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
-          });
-        }}
+        onSend={send}
       />
     </Sheet>
   );

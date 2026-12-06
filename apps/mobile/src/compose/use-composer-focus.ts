@@ -35,7 +35,7 @@ export const useComposerFocus = (
     if (problem === null) {
       return undefined;
     }
-    const wrong = problem.field === 'body' ? body : recipients;
+    const wrong = problem.field === 'subject' ? subject : recipients;
     focusField(wrong);
     const frame = requestAnimationFrame(() => {
       if (wrong.current === null || area.current === null) {

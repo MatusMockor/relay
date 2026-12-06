@@ -23,7 +23,7 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
   const { content } = session;
   const fields = useComposerFocus(opened, problem);
   useReturnToOpener();
-  const bodyProblem = problem?.field === 'body' ? problem.message : null;
+  const subjectProblem = problem?.field === 'subject' ? problem.message : null;
   const rememberField = ({ target }: FocusEvent<HTMLElement>) => {
     lastField.current = target;
   };
@@ -76,6 +76,8 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
             autoCorrect="on"
             spellCheck
             enterKeyHint="next"
+            aria-invalid={subjectProblem === null ? undefined : true}
+            aria-describedby={subjectProblem === null ? undefined : `${id}-note`}
             value={content.subject}
             onChange={(event) => {
               composer.changeSubject(event.target.value);
@@ -88,10 +90,10 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
               focusField(fields.body);
             }}
           />
+          {subjectProblem === null ? null : <FieldNote id={`${id}-note`} text={subjectProblem} />}
         </div>
         <div className="m-composer-body">
           <label htmlFor={`${id}-body`}>Text</label>
-          {bodyProblem === null ? null : <FieldNote id={`${id}-note`} text={bodyProblem} />}
           <textarea
             ref={fields.body}
             id={`${id}-body`}
@@ -100,8 +102,6 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
             autoCorrect="on"
             spellCheck
             enterKeyHint="enter"
-            aria-invalid={bodyProblem === null ? undefined : true}
-            aria-describedby={bodyProblem === null ? undefined : `${id}-note`}
             value={content.body}
             onChange={(event) => {
               composer.changeBody(event.target.value);

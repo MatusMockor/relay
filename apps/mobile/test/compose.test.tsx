@@ -102,6 +102,7 @@ describe('composer', () => {
     openNewMail();
     write('Komu', TWO_RECIPIENTS);
     expect(values()).toMatchObject({ chips: ['a@b.sk'], recipientText: 'Jana <jana@b.sk>' });
+    write('Predmet', 'Víkend');
     write('Text', 'Ahoj');
     send();
     await act(() => sendQueue.flushAll());
@@ -111,7 +112,7 @@ describe('composer', () => {
           { name: null, email: 'a@b.sk' },
           { name: 'Jana', email: 'jana@b.sk' },
         ],
-        subject: '',
+        subject: 'Víkend',
       },
     ]);
   });
@@ -121,7 +122,7 @@ describe('composer', () => {
     openNewMail();
     tap('Odoslať');
     expect(errorOf('Komu')).toBe('Doplň, komu správu posielaš');
-    expect(errorOf('Text')).toBeNull();
+    expect(errorOf('Predmet')).toBeNull();
     await expectFocus(() => field('Komu'));
     write('Text', 'Ahoj');
     expect(errorOf('Komu')).toBe('Doplň, komu správu posielaš');
@@ -140,15 +141,15 @@ describe('composer', () => {
     fireEvent.keyDown(field('Komu'), { key: 'Backspace' });
     expect(errorOf('Komu')).toBeNull();
     write('Komu', 'a@b.sk');
-    write('Text', '  ');
+    write('Predmet', '  ');
     tap('Odoslať');
     expect(errorOf('Komu')).toBeNull();
-    expect(errorOf('Text')).toBe('Správa je prázdna');
-    await expectFocus(() => field('Text'));
-    write('Text', 'Ahoj');
-    expect(errorOf('Text')).toBeNull();
+    expect(errorOf('Predmet')).toBe('Doplň predmet správy');
+    await expectFocus(() => field('Predmet'));
+    write('Predmet', 'Víkend');
+    expect(errorOf('Predmet')).toBeNull();
     expect(toastText()).toBeNull();
-    expect(values().subject).toBe('');
+    expect(values().body).toBe('Ahoj');
     send();
     expect(sent).toEqual([]);
     await act(() => sendQueue.flushAll());

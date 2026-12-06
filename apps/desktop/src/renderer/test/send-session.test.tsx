@@ -10,6 +10,7 @@ import { renderApp, resetStores } from './support/render-app';
 
 const PRIVATE_TEXT = 'Súkromná správa prvého používateľa';
 const PRIVATE_EMAIL = 'tajny@firma.sk';
+const PRIVATE_SUBJECT = 'Súkromný predmet';
 
 const start = async (first: MailClient, undoSendMs: number) => {
   const second = demoClient();
@@ -26,12 +27,14 @@ const sendPrivateMessage = () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Komu' }), {
       target: { value: `${PRIVATE_EMAIL}, ` },
     });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Predmet' }), {
+      target: { value: PRIVATE_SUBJECT },
+    });
   });
   act(() => {
     fireEvent.change(body, { target: { value: PRIVATE_TEXT } });
   });
   press('Enter', { ctrlKey: true }, body);
-  press('Enter');
 };
 
 const clickUndo = () => {
@@ -213,13 +216,15 @@ describe('sends after the session changed', () => {
       fireEvent.change(within(dialog).getByRole('textbox', { name: 'Komu' }), {
         target: { value: `${PRIVATE_EMAIL}, ` },
       });
+      fireEvent.change(within(dialog).getByRole('textbox', { name: 'Predmet' }), {
+        target: { value: PRIVATE_SUBJECT },
+      });
     });
     act(() => {
       fireEvent.change(body, { target: { value: PRIVATE_TEXT } });
     });
     await act(() => saveStarted.wait());
     press('Enter', { ctrlKey: true }, body);
-    press('Enter');
 
     act(() => {
       session.goTo('auth');

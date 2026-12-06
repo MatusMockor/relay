@@ -63,9 +63,9 @@ const failingFirstDraft = (base: MailClient, body: string): MailClient => {
 const sendNewMessage = (text: string) => {
   const dialog = openComposer();
   change(within(dialog).getByRole('textbox', { name: 'Komu' }), 'prva@firma.sk, ');
+  change(within(dialog).getByRole('textbox', { name: 'Predmet' }), 'Zmluva');
   change(bodyOf(dialog), text);
   press('Enter', { ctrlKey: true }, bodyOf(dialog));
-  press('Enter');
 };
 
 describe('undoing a send', () => {
@@ -91,7 +91,6 @@ describe('undoing a send', () => {
     const client = await start();
     const area = await writeReply('Obed v piatok?', 'Prvá odpoveď');
     press('Enter', { ctrlKey: true }, area);
-    press('Enter');
 
     const threadId = useUiStore.getState().openThreadId;
     expect(threadId).not.toBeNull();
@@ -143,7 +142,6 @@ describe('undoing a send', () => {
     const client = await start(failingFirstDraft(demoClient(), 'Prvá odpoveď'));
     const area = await writeReply('Obed v piatok?', 'Prvá odpoveď');
     press('Enter', { ctrlKey: true }, area);
-    press('Enter');
     press('r', {}, document.body);
     change(await screen.findByRole('textbox', { name: 'Odpoveď' }), 'Druhá odpoveď');
     clickUndo();
@@ -189,9 +187,9 @@ describe('undoing a send', () => {
       });
       await within(dialog).findByRole('button', { name: REMOVE_ATTACHMENT });
       change(within(dialog).getByRole('textbox', { name: 'Komu' }), 'prva@firma.sk, ');
+      change(within(dialog).getByRole('textbox', { name: 'Predmet' }), 'Zmluva');
       change(bodyOf(dialog), 'Posielam zmluvu');
       press('Enter', { ctrlKey: true }, bodyOf(dialog));
-      press('Enter');
       clickUndo();
       const restored = await screen.findByRole('dialog', { name: 'Nová správa' });
       return { client, restored, sent };
@@ -199,7 +197,6 @@ describe('undoing a send', () => {
 
     const resend = async (dialog: HTMLElement, sent: string[][]) => {
       press('Enter', { ctrlKey: true }, bodyOf(dialog));
-      press('Enter');
       await deliverQueuedSends();
       expect(sent).toHaveLength(1);
     };

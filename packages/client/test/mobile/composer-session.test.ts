@@ -92,23 +92,32 @@ describe('composer session', () => {
   });
 
   it('assigns every problem to its field', () => {
-    expect(problemOf(edited({ body: 'Ahoj' }, 'zle'))).toEqual({
+    expect(problemOf(edited({ subject: 'Víkend' }, 'zle'))).toEqual({
       field: 'recipients',
       message: 'Oprav neplatnú adresu zle',
     });
-    expect(problemOf(edited({ to: [{ name: null, email: 'zle' }, JANA], body: 'Ahoj' }))).toEqual({
+    expect(
+      problemOf(edited({ to: [{ name: null, email: 'zle' }, JANA], subject: 'Víkend' })),
+    ).toEqual({
       field: 'recipients',
       message: 'Oprav neplatnú adresu zle',
     });
-    expect(problemOf(edited({ body: 'Ahoj' }))).toEqual({
+    expect(problemOf(edited({ subject: 'Víkend' }))).toEqual({
       field: 'recipients',
       message: 'Doplň, komu správu posielaš',
     });
-    expect(problemOf(edited({ to: [JANA], body: '  ' }))).toEqual({
-      field: 'body',
-      message: 'Správa je prázdna',
+    expect(problemOf(edited({ to: [JANA], subject: '  ', body: 'Ahoj' }))).toEqual({
+      field: 'subject',
+      message: 'Doplň predmet správy',
     });
-    expect(problemOf(edited({ to: [JANA], body: 'Ahoj' }))).toBeNull();
+    expect(problemOf(edited({ to: [JANA], subject: 'Víkend' }))).toBeNull();
+  });
+
+  it('accepts a reply without text, because its subject is derived', () => {
+    const session = replySession(detail, accounts);
+    expect(session.content.body).toBe('');
+    expect(session.content.subject.trim()).not.toBe('');
+    expect(problemOf(session)).toBeNull();
   });
 
   it('sends the chips and the unfinished text without duplicates', () => {

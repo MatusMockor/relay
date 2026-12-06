@@ -108,7 +108,6 @@ export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
           {...INPUT_LOOK}
           ref={bodyField}
           accessibilityLabel="Text"
-          accessibilityHint={problem?.field === 'body' ? problem.message : undefined}
           value={content.body}
           onChangeText={composer.changeBody}
           autoFocus={reply}
@@ -118,7 +117,6 @@ export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
           autoCapitalize="sentences"
           style={[composeStyles.input, styles.body]}
         />
-        {problem?.field === 'body' ? <FieldProblem text={problem.message} /> : null}
       </ScrollView>
     </Screen>
   );

@@ -1,7 +1,13 @@
-import { describeError, replyRecipients, replySubject } from '@relay/client';
+import {
+  describeError,
+  entriesOf,
+  messageProblem,
+  replyRecipients,
+  replySubject,
+} from '@relay/client';
 import { useClient } from '@relay/client/react';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
-import { AccountSquare, type AnchorRect, Avatar, Button, ConfirmDialog, Spark } from '@relay/ui';
+import { AccountSquare, type AnchorRect, Avatar, Button, Spark } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';
@@ -44,11 +50,12 @@ export function ReplyComposer({
   const client = useClient();
   const model = useAccountsModel();
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [confirming, setConfirming] = useState(false);
   const [fromAnchor, setFromAnchor] = useState<AnchorRect | null>(null);
   const account: MailAccount | undefined =
     model.byId.get(reply.accountId) ?? model.primary ?? undefined;
-  const recipient = replyRecipients(detail, new Set(model.accounts.map((item) => item.email)))[0];
+  const recipients = replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
+  const recipient = recipients[0];
+  const sending = useRef(false);
   const recipientName = recipient?.name ?? recipient?.email ?? '';
   useEffect(() => {
     const area = ref.current;
@@ -68,12 +75,26 @@ export function ReplyComposer({
     });
   };
   useBackGuard(save);
-  const askSend = () => {
-    if (reply.text.trim() === '') {
-      showToast('Odpoveď je prázdna');
+  const send = () => {
+    if (account === undefined || sending.current) {
       return;
     }
-    setConfirming(true);
+    const problem = messageProblem({
+      recipients: { to: entriesOf(recipients), cc: [], bcc: [] },
+      subject: replySubject(detail.thread.subject),
+    });
+    if (problem !== null) {
+      showToast(problem);
+      return;
+    }
+    sending.current = true;
+    actions.compose.sendReply({
+      detail,
+      text: reply.text,
+      account,
+      accounts: model.accounts,
+      draftId: reply.draftId,
+    });
   };
   const rewrite = (instruction: string) => {
     if (reply.busy) {
@@ -143,7 +164,7 @@ export function ReplyComposer({
             }
             if (mod && event.key === 'Enter') {
               event.preventDefault();
-              askSend();
+              send();
               return;
             }
             if (mod && event.key.toLowerCase() === 'j') {
@@ -179,31 +200,11 @@ export function ReplyComposer({
         <Button title="Uložiť ako koncept (Esc)" onClick={save}>
           Zavrieť
         </Button>
-        <Button variant="primary" onClick={askSend} title={`Odoslať (${MOD}Enter)`}>
+        <Button variant="primary" onClick={send} title={`Odoslať (${MOD}Enter)`}>
           Odoslať
           <SendHint />
         </Button>
       </div>
-      {confirming && account !== undefined ? (
-        <ConfirmDialog
-          title={`Odoslať ${recipientName}${model.multi ? ` z účtu ${account.displayName}` : ''}?`}
-          text={reply.text}
-          confirmLabel="Odoslať"
-          onCancel={() => {
-            setConfirming(false);
-          }}
-          onConfirm={() => {
-            setConfirming(false);
-            actions.compose.sendReply({
-              detail,
-              text: reply.text,
-              account,
-              accounts: model.accounts,
-              draftId: reply.draftId,
-            });
-          }}
-        />
-      ) : null}
       {fromAnchor === null ? null : (
         <AccountMenu
           anchor={fromAnchor}

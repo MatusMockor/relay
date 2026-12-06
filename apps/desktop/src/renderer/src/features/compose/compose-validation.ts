@@ -3,18 +3,18 @@ import type { ComposeAttachment } from './attachments/compose-attachment';
 
 export interface ComposeCheck {
   readonly recipients: ComposeRecipients;
-  readonly body: string;
+  readonly subject: string;
   readonly attachments: readonly ComposeAttachment[];
   readonly removing: boolean;
 }
 
 export const composeProblem = ({
   recipients,
-  body,
+  subject,
   attachments,
   removing,
 }: ComposeCheck): string | null => {
-  const problem = messageProblem({ recipients, body });
+  const problem = messageProblem({ recipients, subject });
   if (problem !== null) {
     return problem;
   }
