@@ -17,6 +17,7 @@ import {
 import type { MailAccount } from '@relay/shared';
 import { useCallback, useRef, useState } from 'react';
 import { useAccountScope } from '../inbox/use-account-scope';
+import { useSessionDrops, withoutAccounts } from './search-session-drops';
 import { useLocalSearch } from './use-local-search';
 
 export type LocalSearchStatus = 'loading' | 'failed' | 'ready';
@@ -70,10 +71,14 @@ export const useSearchResults = (query: string | null): SearchResults => {
   });
   const session = useRef(EMPTY_SESSION);
   const sessionQuery = `${key}|${String(retry)}`;
-  const merged = withServer(
-    mergeLocal(session.current, sessionQuery, local.page?.items ?? []),
-    sessionQuery,
-    serverState,
+  const drops = useSessionDrops(sessionQuery);
+  const merged = withoutAccounts(
+    withServer(
+      mergeLocal(session.current, sessionQuery, local.page?.items ?? []),
+      sessionQuery,
+      serverState,
+    ),
+    drops,
   );
   session.current = merged;
   const retryServer = useCallback(() => {
