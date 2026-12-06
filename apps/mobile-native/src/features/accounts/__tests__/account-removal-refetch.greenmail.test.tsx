@@ -5,8 +5,10 @@ import {
   removeAccountOnScreen,
 } from '../../../../test/support/account-removal-driver';
 import { accountRowLabels, openAccountsFromPicker } from '../../../../test/support/accounts-driver';
+import { removeThroughPicker } from '../../../../test/support/account-removal-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
 import { stackRouteNames } from '../../../../test/support/composer-driver';
+import { rotateGreenMailPassword } from '../../../../test/support/greenmail-password';
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { ACCOUNTS_CHANNEL } from '../../../../test/support/removal-race-driver';
 import { renderApp } from '../../../../test/support/render-app';
@@ -74,5 +76,23 @@ describe('removing accounts while the accounts refetch fails against GreenMail',
 
     expect(await screen.findByRole('header', { name: 'Relay' })).toBeTruthy();
     expect(stackRouteNames()).toEqual(['Welcome']);
+  });
+
+  it('hides the error banner of a removed account', async () => {
+    const world = await startTwoAccounts(cleanups);
+    expect(world.second).not.toBeNull();
+    await rotateGreenMailPassword(world.secondMailbox, 'nove-heslo');
+    await expect(world.session.core.syncNow(world.second?.id)).rejects.toThrow('authentication');
+    const banner = `Účet ${world.secondMailbox.email} sa nevie prihlásiť.`;
+    await renderRefusingAccounts(world);
+    expect(await screen.findByText(banner, {}, SYNC_TIMEOUT)).toBeTruthy();
+
+    await removeThroughPicker(world.secondMailbox.email);
+    await leaveAccounts();
+
+    await waitFor(() => {
+      expect(screen.queryByText(banner)).toBeNull();
+    });
+    expect(await findRowFor(A_SUBJECT)).toBeTruthy();
   });
 });
