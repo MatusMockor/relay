@@ -7,11 +7,17 @@ import {
 import { accountRowLabels, openAccountsFromPicker } from '../../../../test/support/accounts-driver';
 import { removeThroughPicker } from '../../../../test/support/account-removal-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
-import { stackRouteNames } from '../../../../test/support/composer-driver';
+import { stackRouteNames, startNewMail, typeInto } from '../../../../test/support/composer-driver';
 import { rotateGreenMailPassword } from '../../../../test/support/greenmail-password';
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { ACCOUNTS_CHANNEL } from '../../../../test/support/removal-race-driver';
 import { renderApp } from '../../../../test/support/render-app';
+import {
+  flushSends,
+  pressSend,
+  queuedEntry,
+  waitForMails,
+} from '../../../../test/support/send-driver';
 import {
   A_NAME,
   A_SUBJECT,
@@ -20,6 +26,8 @@ import {
   startTwoAccounts,
   type TwoAccounts,
 } from '../../../../test/support/two-accounts';
+
+const NEW_MAIL_SUBJECT = 'Objednavka po odobrati';
 
 jest.setTimeout(90_000);
 
@@ -76,6 +84,34 @@ describe('removing accounts while the accounts refetch fails against GreenMail',
 
     expect(await screen.findByRole('header', { name: 'Relay' })).toBeTruthy();
     expect(stackRouteNames()).toEqual(['Welcome']);
+  });
+
+  it('sends Nový mail in Všetky účty from the account left after the primary is removed', async () => {
+    const world = await startTwoAccounts(cleanups);
+    expect(world.first.isPrimary).toBe(true);
+    await renderRefusingAccounts(world);
+    await openAccountsFromPicker();
+    await removeAccountOnScreen(world.firstMailbox.email);
+    await waitFor(() => {
+      expect(accountRowLabels()).toHaveLength(1);
+    });
+    await leaveAccounts();
+
+    await startNewMail();
+
+    expect(
+      await screen.findByLabelText(`Od: ${B_NAME} (${world.secondMailbox.email})`),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Vybraný účet už neexistuje/)).toBeNull();
+    world.session.tap.clear();
+    await typeInto('Komu', world.firstMailbox.email);
+    await typeInto('Predmet', NEW_MAIL_SUBJECT);
+    await typeInto('Text', 'Posielam z druheho uctu.');
+    await pressSend();
+    expect((await queuedEntry(world.session.services))?.draft.accountId).toBe(world.second?.id);
+    await flushSends(world.session.services);
+    const mails = await waitForMails(world.firstMailbox, 2);
+    expect(mails.map(({ subject }) => subject)).toContain(NEW_MAIL_SUBJECT);
   });
 
   it('hides the error banner of a removed account', async () => {
