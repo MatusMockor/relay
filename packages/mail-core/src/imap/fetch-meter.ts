@@ -26,18 +26,18 @@ const partBytes = (parts: Map<string, Buffer> | undefined): number =>
     0,
   );
 
-const serializable = (key: string, value: unknown): unknown => {
-  if (BUFFER_FIELDS.has(key)) {
-    return undefined;
-  }
+const serializable = (_key: string, value: unknown): unknown => {
   if (value instanceof Set) {
     return [...(value as Set<unknown>)];
   }
   return typeof value === 'bigint' ? value.toString() : value;
 };
 
+const metadataOf = (message: FetchMessageObject): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(message).filter(([key]) => !BUFFER_FIELDS.has(key)));
+
 const metadataBytes = (message: FetchMessageObject): number =>
-  Buffer.byteLength(JSON.stringify(message, serializable));
+  Buffer.byteLength(JSON.stringify(metadataOf(message), serializable));
 
 export const fetchedBytes = (message: FetchMessageObject): number =>
   (message.source?.length ?? 0) +
