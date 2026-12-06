@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   attemptId,
   basisOf,
@@ -11,6 +12,7 @@ import {
   type TempJournalFolder,
 } from '../../../../test/support/node-journal-folder';
 import type { ResendAttempt } from '../journaled-send';
+import type { SendJournal } from '../send-journal';
 
 const resend: ResendAttempt = {
   draft: sampleDraft({ body: 'Znova' }),
@@ -72,5 +74,36 @@ describe('SendJournal discard and resend from a composer', () => {
 
     expect(readdirSync(temp.folder.path)).toEqual(['send-ok.1.json']);
     expect((await journal.list()).unreadable).toEqual([]);
+  });
+
+  const leaveOlderVersionUnder = async (journal: SendJournal): Promise<string> => {
+    await journal.write(newEntry('send-broken', { state: 'uncertain' }));
+    await temp.folder.writeText('send-broken.2.json', 'nie je to JSON');
+    temp.folder.refuseRead = (name) => name === 'send-broken.2.json';
+    expect((await journal.list()).unreadable).toEqual(['send-broken']);
+    return readFileSync(join(temp.folder.path, 'send-broken.1.json'), 'utf8');
+  };
+
+  it('never brings back an older version of a discarded unreadable entry', async () => {
+    const journal = journalOn(temp.folder);
+    await journal.write(newEntry('send-ok'));
+    await leaveOlderVersionUnder(journal);
+
+    await journal.discardUnreadable('send-broken');
+
+    expect(readdirSync(temp.folder.path)).toEqual(['send-ok.1.json']);
+    expect(await journal.read('send-broken')).toBeNull();
+    expect((await journal.list()).entries.map(({ id }) => id)).toEqual(['send-ok']);
+  });
+
+  it('keeps a version written after the unreadable one was listed', async () => {
+    const journal = journalOn(temp.folder);
+    const older = await leaveOlderVersionUnder(journal);
+    await temp.folder.writeText('send-broken.3.json', older);
+
+    await journal.discardUnreadable('send-broken');
+
+    expect(readdirSync(temp.folder.path)).toEqual(['send-broken.3.json']);
+    expect((await journal.read('send-broken'))?.state).toBe('uncertain');
   });
 });

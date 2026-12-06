@@ -127,7 +127,7 @@ export class JournalEntryStore {
   private async discardKept(id: string): Promise<void> {
     const version = this.kept.get(id) ?? null;
     if (version !== null) {
-      await this.files.removeVersion(id, version);
+      await this.files.removeVersionsUpTo(id, version);
       return;
     }
     if ((await this.load(id)) === 'unreadable') {
