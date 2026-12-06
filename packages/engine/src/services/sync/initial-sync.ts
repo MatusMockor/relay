@@ -90,13 +90,19 @@ export class InitialSync {
       await this.deps.backlog.rest(run, [...primary, ...deferred], done, phase);
     }
     await steps.flush(context);
-    await run.failures.settle(run.failed, this.deps.logger);
+    const settlement = await run.failures.settle(run.failed, this.deps.logger).then(
+      () => null,
+      (error: unknown) => ({ error }),
+    );
     const completed = progress
       .all()
       .filter(({ window }) => !run.failed.has(window.pass.mailbox.id));
     for (const { window, processed } of completed) {
       await steps.save(context, window.pass, mark(window, null));
       await steps.progress(context, window.pass, processed, Math.max(window.total, processed));
+    }
+    if (settlement !== null) {
+      throw settlement.error;
     }
     if (completed.length < passes.length) {
       return;

@@ -3,6 +3,7 @@ import { calendarOf, eventData } from '../../support/calendar-fixtures';
 import { deliverMail, seedAccount } from '../../support/fixtures';
 import {
   inboxSelections,
+  inboxState,
   isStored,
   largeBody,
   limitedEngine,
@@ -60,8 +61,9 @@ describe('retry scheduling with a source limit', () => {
     expect(report.ok).toBe(false);
     expect(report.error).toMatch(/^Fetching UID [12] failed$/);
     const states = [...engine.db.tables.syncStates.values()];
-    expect(states.length).toBeGreaterThan(0);
-    expect(states.filter((state) => state.initialWindow === null)).toEqual([]);
+    expect(states.length).toBeGreaterThan(1);
+    expect(inboxState(engine).initialWindow).not.toBeNull();
+    expect(states.filter((state) => state.initialWindow !== null)).toEqual([inboxState(engine)]);
     expect(retryEntries(engine)).toEqual([]);
 
     server.limits.failUids.clear();
