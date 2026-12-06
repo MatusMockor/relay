@@ -16,7 +16,8 @@ const swiping = (dx: number): SwipeState => ({ phase: 'swiping', dx });
 
 describe('swipeLock', () => {
   it.each([
-    [11, 9, null],
+    [11, 9, 'scroll'],
+    [10, 9, null],
     [16, 9, 'swipe'],
     [-16, 9, 'swipe'],
     [10, 0, null],
@@ -58,12 +59,20 @@ describe('swipe states', () => {
     [0, 10, PENDING],
     [0, 11, SCROLLING],
     [0, -11, SCROLLING],
-    [15, 10, PENDING],
+    [15, 10, SCROLLING],
     [16, 10, swiping(16)],
     [18, 12, SCROLLING],
     [19, 12, swiping(19)],
   ])('moves a pending touch by %i, %i', (dx, dy, state) => {
     expect(moveSwipe(PENDING, dx, dy)).toEqual(state);
+  });
+
+  it('keeps a diagonal start scrolling after the drag straightens', () => {
+    const diagonal = moveSwipe(PENDING, 11, 9);
+
+    expect(diagonal).toEqual(SCROLLING);
+    expect(moveSwipe(diagonal, 30, 9)).toEqual(SCROLLING);
+    expect(endSwipe(moveSwipe(diagonal, 300, 9), 390).result).toBeNull();
   });
 
   it('follows the finger in both directions after the horizontal lock', () => {

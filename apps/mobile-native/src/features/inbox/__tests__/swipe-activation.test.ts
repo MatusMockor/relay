@@ -34,13 +34,22 @@ const recordingManager = (): { manager: SwipeStateManager; calls: string[] } => 
 };
 
 describe('settleSwipeActivation', () => {
-  it('waits on a diagonal start and activates once the drag is mostly horizontal', () => {
+  it('fails a diagonal start for the whole gesture even after the drag straightens', () => {
     const { manager, calls } = recordingManager();
 
     settleSwipeActivation(touchAt(11, 9), ORIGIN, manager);
+    settleSwipeActivation(touchAt(30, 9, State.FAILED), ORIGIN, manager);
+
+    expect(calls).toEqual([`fail ${String(TAG)}`]);
+  });
+
+  it('waits inside the lock distance and activates a horizontal drag', () => {
+    const { manager, calls } = recordingManager();
+
+    settleSwipeActivation(touchAt(9, 6), ORIGIN, manager);
     expect(calls).toEqual([]);
 
-    settleSwipeActivation(touchAt(30, 9), ORIGIN, manager);
+    settleSwipeActivation(touchAt(16, 9), ORIGIN, manager);
     expect(calls).toEqual([`activate ${String(TAG)}`]);
   });
 

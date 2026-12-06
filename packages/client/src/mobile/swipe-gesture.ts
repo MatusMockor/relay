@@ -27,10 +27,10 @@ export const isMostlyHorizontal = (dx: number, dy: number): boolean => {
 
 export const swipeLock = (dx: number, dy: number): SwipeLock => {
   'worklet';
-  if (Math.abs(dx) > LOCK_PX && isMostlyHorizontal(dx, dy)) {
-    return 'swipe';
+  if (Math.abs(dx) <= LOCK_PX && Math.abs(dy) <= LOCK_PX) {
+    return null;
   }
-  return Math.abs(dy) > LOCK_PX ? 'scroll' : null;
+  return isMostlyHorizontal(dx, dy) ? 'swipe' : 'scroll';
 };
 
 export const swipeResult = (dx: number, width: number): SwipeResult | null => {
