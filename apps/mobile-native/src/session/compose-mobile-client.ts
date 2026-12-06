@@ -1,3 +1,4 @@
+import { DEFAULT_UNDO_SEND_MS, sendQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
 import type { CoreConnection, CoreLogLevel } from '@relay/mobile-core';
 import Constants from 'expo-constants';
@@ -73,7 +74,14 @@ export const composeMobileClient = (): MobileSession => {
   });
   return {
     client,
-    services: { pages: coreMailPages(connection), urls, attachments },
+    services: {
+      pages: coreMailPages(connection),
+      urls,
+      attachments,
+      now: () => new Date(),
+      undoSendMs: DEFAULT_UNDO_SEND_MS,
+      sendQueue,
+    },
     connection: {
       ...connection,
       shutdown: () => {

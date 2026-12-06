@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MailClient } from '@relay/client';
+import { DeferredQueue, type MailClient } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
 import {
   createInProcessChannelPair,
@@ -46,6 +46,9 @@ const sessionOf = (connection: MobileSession['connection']): MobileSession => ({
       root: NO_ROOT,
       nonce: sequentialNonces(),
     }),
+    now: () => new Date(),
+    undoSendMs: 60_000,
+    sendQueue: new DeferredQueue(),
   },
   connection,
 });

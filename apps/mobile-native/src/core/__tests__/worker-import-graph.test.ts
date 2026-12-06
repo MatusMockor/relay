@@ -15,6 +15,10 @@ const isForbiddenOnWorker = (specifier: string): boolean =>
   specifier.startsWith('expo-') ||
   specifier.startsWith('expo/');
 
+const isUiRuntimeOnly = (specifier: string): boolean =>
+  specifier.startsWith('react-native-reanimated') ||
+  specifier.startsWith('react-native-gesture-handler');
+
 describe('worker entry import graph', () => {
   const graph = walkImportGraph(WORKER_ENTRY, WORKSPACE_ROOT);
 
@@ -50,6 +54,10 @@ describe('worker entry import graph', () => {
     ).toEqual([]);
   });
 
+  it('never loads the gesture or animation runtime on the worker', () => {
+    expect(graph.bareSpecifiers.filter(isUiRuntimeOnly)).toEqual([]);
+  });
+
   it('does not reach the in-process database', () => {
     expect(graph.files.some((file) => file.endsWith('open-in-process-database.ts'))).toBe(false);
   });
@@ -60,6 +68,11 @@ describe('React Native runtime import graph', () => {
 
   it('reaches the worker transport', () => {
     expect(graph.files.some((file) => file.endsWith('src/core/start-worker-core.ts'))).toBe(true);
+  });
+
+  it('loads the gesture and animation runtime on the React Native runtime', () => {
+    expect(graph.bareSpecifiers).toContain('react-native-gesture-handler');
+    expect(graph.bareSpecifiers).toContain('react-native-reanimated');
   });
 
   it('loads op-sqlite only when the in-process transport is chosen', () => {

@@ -64,7 +64,7 @@ describe('metro config', () => {
     },
   );
 
-  it.each(['react', 'react/jsx-runtime', '@tanstack/react-query'])(
+  it.each(['react', 'react/jsx-runtime', '@tanstack/react-query', 'zustand', 'zustand/vanilla'])(
     'resolves %s from the app so every package shares one copy',
     (name) => {
       const { forwarded } = resolveFrom(PACKAGE_ORIGIN, name);

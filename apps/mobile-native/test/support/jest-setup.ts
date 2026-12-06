@@ -1,6 +1,15 @@
+import 'react-native-gesture-handler/jestSetup';
+import { setUpTests } from 'react-native-reanimated';
 import { resetInboxScope } from '../../src/features/inbox/use-inbox-scope';
+import { appToasts } from '../../src/ui/toasts';
 import { releaseRenderedApps } from './render-app';
 import { nativeLoadDecisions } from './webview-native';
+
+setUpTests();
+
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<object>('react-native-worklets/src/mock'),
+);
 
 jest.mock(
   'react-native-safe-area-context',
@@ -16,6 +25,7 @@ jest.mock(
 
 afterEach(async () => {
   await releaseRenderedApps();
+  appToasts.reset();
   resetInboxScope();
   nativeLoadDecisions.splice(0);
 });

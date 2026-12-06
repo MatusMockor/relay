@@ -1,4 +1,4 @@
-import type { MailClient } from '@relay/client';
+import { DeferredQueue, type MailClient } from '@relay/client';
 import { ClientProvider } from '@relay/client/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react-native';
@@ -22,6 +22,9 @@ export const testServices = (client: MailClient): AppServices => ({
   pages: demoMailPages(client),
   urls: new RecordingUrlOpener(),
   attachments: new RecordingAttachmentOpener(),
+  now: () => new Date(),
+  undoSendMs: 60_000,
+  sendQueue: new DeferredQueue(),
 });
 
 export const renderApp = async (
