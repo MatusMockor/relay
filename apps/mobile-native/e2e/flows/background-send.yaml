@@ -1,0 +1,32 @@
+appId: sk.relay.mobile.e2e
+name: Odoslanie po odchode do pozadia
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/write-new-mail.yaml
+    env:
+      TO: ${EMAIL2}
+      SUBJECT: Relay E2E 5001
+      BODY: Relay E2E 5002
+- tapOn: 'Odoslať'
+- extendedWaitUntil:
+    visible: 'Odosielam mail...'
+    timeout: 5000
+- pressKey: Home
+- runFlow:
+    file: ../subflows/wait.yaml
+    env:
+      MS: '10000'
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 15000
+- runFlow:
+    file: ../subflows/assert-received.yaml
+    env:
+      COUNT: '1'
+      SUBJECT: Relay E2E 5001
+- assertNotVisible: 'Neodoslaný mail'
+- assertNotVisible: 'Odosielam mail...'
+- takeScreenshot: after-background-send

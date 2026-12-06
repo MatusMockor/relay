@@ -21,11 +21,15 @@ const contentOf = (state: DemoState, body: SendBody): DraftContent => {
   return draft;
 };
 
+const chosenIdOf = (body: SendBody): string | undefined =>
+  body.source === 'inline' ? body.messageIdHeader : undefined;
+
 const outgoingMessage = (
   state: DemoState,
   content: DraftContent,
   threadKey: string,
   now: string,
+  chosenId: string | undefined,
 ): Message => {
   const account = state.accounts.find((item) => item.id === content.accountId);
   return {
@@ -35,7 +39,7 @@ const outgoingMessage = (
     mailboxId: demoIds.mailbox('sent'),
     uid: 0,
     placements: [{ mailboxId: demoIds.mailbox('sent'), uid: 0 }],
-    messageIdHeader: `<${nextKey('msg')}@demo.relay>`,
+    messageIdHeader: chosenId ?? `<${nextKey('msg')}@demo.relay>`,
     emailId: null,
     inReplyTo: null,
     references: [],
@@ -97,7 +101,7 @@ export const demoSend = (state: DemoState, body: SendBody, now: Date): SendRespo
   const existing =
     content.inReplyToThreadId === null ? undefined : state.threads.get(content.inReplyToThreadId);
   const threadKey = existing?.summary.id ?? nextKey('t');
-  const message = outgoingMessage(state, content, threadKey, iso);
+  const message = outgoingMessage(state, content, threadKey, iso, chosenIdOf(body));
   if (existing !== undefined) {
     existing.messages.push(message);
     existing.summary = {

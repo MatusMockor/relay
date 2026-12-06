@@ -4,8 +4,10 @@ import {
   createIpcErrorReporter,
   createLocalMailHandlers,
   createLocalStreamHandlers,
+  createSendHandlers,
   IpcInvokeRouter,
   IpcStreamRouter,
+  mergeInvokeHandlers,
 } from '@relay/local-runtime/ipc';
 import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
 import { AttachmentCache } from '../files/attachment-cache';
@@ -46,13 +48,16 @@ export const serveCore = (core: LocalCore, deps: ServeCoreDeps): ServedCore => {
   });
   return {
     invokes: new IpcInvokeRouter(
-      createLocalMailHandlers({
-        userId: LOCAL_USER_ID,
-        services: core.services,
-        sync: core.sync,
-        history: core.history,
-        hub: core.hub,
-      }),
+      mergeInvokeHandlers(
+        createLocalMailHandlers({
+          userId: LOCAL_USER_ID,
+          services: core.services,
+          sync: core.sync,
+          history: core.history,
+          hub: core.hub,
+        }),
+        createSendHandlers(core.services, LOCAL_USER_ID),
+      ),
       createIpcErrorReporter(logger),
     ),
     streams: new IpcStreamRouter(createLocalStreamHandlers(core.hub)),

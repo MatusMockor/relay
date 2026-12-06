@@ -93,6 +93,7 @@ export const createLocalMailClient = (
     forwardAttachments: (draftId, messageId) =>
       unwrap(bridge.invoke('local.drafts.attachments.forward', { draftId, messageId })),
     send: (body) => unwrap(bridge.invoke('local.send', body)),
+    lookupSentMail: (input) => unwrap(bridge.invoke('local.send.lookup', input)),
     listScheduled: () => unwrap(bridge.invoke('local.scheduled.list')),
     cancelScheduled: (scheduledSendId) =>
       ignore(bridge.invoke('local.scheduled.cancel', { scheduledSendId })),

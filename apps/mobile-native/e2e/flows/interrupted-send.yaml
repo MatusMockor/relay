@@ -1,0 +1,45 @@
+appId: sk.relay.mobile.e2e
+name: Prerušené odoslanie
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/write-new-mail.yaml
+    env:
+      TO: ${EMAIL2}
+      SUBJECT: Relay E2E 6001
+      BODY: Relay E2E 6002
+- tapOn: 'Odoslať'
+- extendedWaitUntil:
+    visible: 'Odosielam mail...'
+    timeout: 5000
+- stopApp
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: 'Neodoslaný mail'
+    timeout: 30000
+- assertVisible: 'Relay E2E 6001'
+- takeScreenshot: unsent-mail-row
+- runFlow:
+    file: ../subflows/assert-received.yaml
+    env:
+      COUNT: '0'
+- tapOn: 'Neodoslaný mail, Relay E2E 6001, Otvoriť'
+- extendedWaitUntil:
+    visible: '.*Relay E2E 6002.*'
+    timeout: 10000
+- takeScreenshot: reopened-composer
+- tapOn: 'Odoslať'
+- extendedWaitUntil:
+    visible: 'Mail odoslaný'
+    timeout: 30000
+- runFlow:
+    file: ../subflows/assert-received.yaml
+    env:
+      COUNT: '1'
+      SUBJECT: Relay E2E 6001
+- assertNotVisible: 'Neodoslaný mail'

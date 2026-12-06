@@ -1,5 +1,5 @@
-import type { ToastEntry } from '../state/toast-list';
-import { runToastAction, useToastStore } from '../state/toast-store';
+import type { ToastEntry, ToastList } from '@relay/client/mobile';
+import { toastStore } from '../state/toast-store';
 import { useToastHeight } from './use-toast-height';
 
 function ToastCard({ toast: { id, message, action } }: { readonly toast: ToastEntry }) {
@@ -11,7 +11,7 @@ function ToastCard({ toast: { id, message, action } }: { readonly toast: ToastEn
           type="button"
           aria-label={`${action.label}: ${action.about}`}
           onClick={() => {
-            runToastAction(id);
+            toastStore.runAction(id);
           }}
         >
           {action.label}
@@ -22,7 +22,7 @@ function ToastCard({ toast: { id, message, action } }: { readonly toast: ToastEn
 }
 
 export function ToastHost() {
-  const toasts = useToastStore((state) => state.toasts);
+  const toasts = toastStore.useToasts((list: ToastList) => list);
   const region = useToastHeight(toasts);
   return (
     <div

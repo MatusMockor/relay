@@ -1,5 +1,5 @@
+import type { ToastList } from '@relay/client/mobile';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
-import type { ToastList } from '../state/toast-list';
 
 const HEIGHT = '--toast-h';
 

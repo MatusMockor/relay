@@ -4,7 +4,7 @@ appId: ${APP_ID}
     when:
       true: ${typeof DEV_SERVER === 'string' && DEV_SERVER !== '' && DEV_SERVER !== 'none'}
     commands:
-      - openLink: exp+relay://expo-development-client/?url=${encodeURIComponent(DEV_SERVER)}&disableOnboarding=1
+      - openLink: exp+relay://expo-development-client/?url=${encodeURIComponent(DEV_SERVER)}&disableOnboarding=1&disableFab=1
       - runFlow:
           when:
             visible: 'Open'

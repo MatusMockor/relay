@@ -52,6 +52,10 @@ export class ProviderError extends EngineError {
 
 export class ProviderReadInterruptedError extends ProviderError {}
 
+export class DeliveryUncertainError extends ProviderError {
+  readonly delivery = 'uncertain' as const;
+}
+
 export class NotImplementedError extends EngineError {
   constructor(feature: string, options?: ErrorOptions) {
     super('not_implemented', `${feature} is not implemented`, options);

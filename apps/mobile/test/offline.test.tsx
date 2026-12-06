@@ -77,11 +77,11 @@ it('uses no network', async () => {
   ]);
   requests.length = 0;
 
-  const { base, client, types } = actionClient();
   const recorder = sendRecorder();
+  const { base, client, types } = actionClient({ outbox: recorder.outbox });
   const { items } = await base.listThreads({ view: 'inbox' });
   const tasks = await listTaskThreads(base);
-  renderMobile({ client: recorder.wrap(client), undoSendMs: UNDO_MS });
+  renderMobile({ client, undoSendMs: UNDO_MS });
   await expectRows(items);
   fireEvent.click(screen.getByRole('tab', { name: 'Úlohy' }));
   await waitFor(() => {

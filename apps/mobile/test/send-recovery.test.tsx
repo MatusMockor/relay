@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useMobileUi } from '../src/state/mobile-ui-store';
-import { showToast } from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { actionClient } from './support/action-client';
 import {
   advance,
@@ -62,7 +62,7 @@ describe('recovery after sending', () => {
     vi.useFakeTimers();
     send();
     act(() => {
-      showToast('Hotovo');
+      toastStore.show('Hotovo');
     });
     expect(toastTexts()).toEqual([SENT_TOAST, 'Hotovo']);
     await advance(UNDO_MS - 1);

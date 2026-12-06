@@ -2,7 +2,7 @@ import { remindPresets } from '@relay/client';
 import type { ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useToastStore } from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { failingOn } from './support/action-client';
 import { toastText } from './support/composer';
 import { hold } from './support/list-clients';
@@ -58,10 +58,10 @@ const ACTIONS: readonly (readonly [string, (thread: ThreadSummary) => void])[] =
 ];
 
 const expectBlocked = (start: () => void, types: () => string[]): void => {
-  const { toasts } = useToastStore.getState();
+  const toasts = toastStore.toasts();
   const sent = types().length;
   start();
-  expect(useToastStore.getState().toasts).toBe(toasts);
+  expect(toastStore.toasts()).toBe(toasts);
   expect(types()).toHaveLength(sent);
 };
 

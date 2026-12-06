@@ -36,9 +36,9 @@ const clickCard = (name: RegExp): void => {
 };
 
 const replyFromSearch = async (onSend?: () => Promise<void>) => {
-  const { base } = actionClient();
-  const { wrap } = sendRecorder(onSend);
-  await renderSearch({ client: wrap(base) });
+  const { outbox } = sendRecorder(onSend);
+  const { base } = actionClient({ outbox });
+  await renderSearch({ client: base });
   const found = await findThreads(base, 'web');
   await searchFor('web');
   expect(rowSubjects()).toEqual(subjectsOf(found));

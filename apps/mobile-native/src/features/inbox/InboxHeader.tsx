@@ -7,6 +7,7 @@ import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Chevron } from '../../ui/Chevron';
 import { AccountDot } from './AccountDot';
+import { ComposeButton } from './ComposeButton';
 import { useAccountScope } from './use-account-scope';
 import { useInboxScope } from './use-inbox-scope';
 
@@ -59,6 +60,7 @@ export function InboxHeader() {
           }}
         />
       ) : null}
+      <ComposeButton />
     </View>
   );
 }
@@ -72,10 +74,16 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 8,
   },
-  folder: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  folder: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    marginRight: 'auto',
+  },
   title: { ...typography.title, flexShrink: 1, color: palette.fg },
   account: {
-    marginLeft: 'auto',
     maxWidth: '45%',
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,6 @@
+import type { SwipeResult } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import { Icon } from '@relay/ui';
-import type { SwipeResult } from './swipe/swipe-gesture';
 import { useRowSwipe } from './swipe/use-row-swipe';
 import { ThreadRow } from './ThreadRow';
 import { rowActionLabel, useRowContent } from './use-row-content';

@@ -1,12 +1,11 @@
-import { queryKeys, type ThreadActionInput } from '@relay/client/react';
+import { replySession, type ThreadActionId, threadActions } from '@relay/client/mobile';
+import { queryKeys, readSettledSnapshot } from '@relay/client/react';
 import type { MailAccount, ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
-import { type Mutation, useQueryClient } from '@tanstack/react-query';
-import { replySession } from '../compose/composer-session';
-import { useMailActions } from '../mail/actions/use-mail-actions';
+import { useQueryClient } from '@tanstack/react-query';
+import { useMobileMailActions } from '../mail/actions/use-mobile-mail-actions';
 import { isCompletionBusy } from '../state/completion-store';
 import { type MobileTab, useMobileUi } from '../state/mobile-ui-store';
 import { useCompleteThread } from '../tasks/use-complete-thread';
-import { type ThreadActionId, threadActions } from './thread-actions';
 
 export interface ThreadCommands {
   readonly done: () => void;
@@ -15,20 +14,13 @@ export interface ThreadCommands {
   readonly reply: () => void;
 }
 
-const marksRead =
-  (threadId: ThreadId) =>
-  ({ state }: Mutation): boolean => {
-    const input = state.variables as Partial<ThreadActionInput> | undefined;
-    return input?.threadId === threadId && input.action?.type === 'markRead';
-  };
-
 export const useThreadCommands = (
   threadId: ThreadId,
   origin: MobileTab,
   ownEmails: ReadonlySet<string>,
 ): ThreadCommands => {
   const queryClient = useQueryClient();
-  const mail = useMailActions();
+  const mail = useMobileMailActions();
   const completeThread = useCompleteThread();
 
   const detailFor = (action: ThreadActionId): ThreadDetail | null => {
@@ -48,8 +40,7 @@ export const useThreadCommands = (
     if (detail === null) {
       return;
     }
-    const markingRead = queryClient.isMutating({ predicate: marksRead(threadId) }) > 0;
-    apply(markingRead ? { ...detail.thread, unread: false } : detail.thread);
+    apply(readSettledSnapshot(queryClient, detail.thread));
     useMobileUi.getState().closeThread();
   };
 

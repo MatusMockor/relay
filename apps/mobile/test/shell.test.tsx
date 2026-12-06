@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { useDependencies } from '../src/composition/dependencies-context';
 import { useMobileUi } from '../src/state/mobile-ui-store';
-import { showToast } from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { MemoryPlatform } from './support/memory-platform';
 import { renderMobile, testDependencies } from './support/render-mobile';
 
@@ -67,7 +67,7 @@ describe('mobile shell', () => {
     const first = renderMobile();
     act(() => {
       useMobileUi.getState().selectTab('search');
-      showToast('Staré');
+      toastStore.show('Staré');
     });
     first.unmount();
     const second = renderMobile();

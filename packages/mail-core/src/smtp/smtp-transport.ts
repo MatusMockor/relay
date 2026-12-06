@@ -1,5 +1,6 @@
 import type { ServerEndpoint } from '@relay/shared/domain';
 import { createTransport, type Transporter } from 'nodemailer';
+import type { Logger } from 'nodemailer/lib/shared';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { ConnectionOptions } from 'node:tls';
 import type { MailAuth } from '../auth/mail-auth';
@@ -24,6 +25,7 @@ export interface SmtpTransportSettings {
   readonly tls?: ConnectionOptions;
   readonly allowPlaintext?: boolean;
   readonly openTcp?: TcpOpener;
+  readonly logger?: Logger;
 }
 
 const toSmtpAuth = (auth: MailAuth): SMTPTransport.Options['auth'] => {
@@ -67,6 +69,7 @@ export const createSmtpTransport = (
     greetingTimeout: settings.timeouts.greetingMs,
     socketTimeout: settings.timeouts.socketMs,
     getSocket: connectDirectly(settings, closed.signal),
+    logger: settings.logger,
   });
   transport.once('close', () => {
     closed.abort();

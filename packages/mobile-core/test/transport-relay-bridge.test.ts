@@ -137,7 +137,10 @@ describe('TransportRelayBridge', () => {
       error: { code: 'internal', message: 'Migrácia zlyhala' },
     });
 
-    expect(await pending).toEqual(NOT_RUNNING);
+    expect(await pending).toEqual({
+      ok: false,
+      error: { ...NOT_RUNNING.error, delivery: 'uncertain' },
+    });
     expect(onError).toHaveBeenCalledWith(NOT_RUNNING.error);
     await expect(connection.ready).rejects.toBeInstanceOf(CoreBootError);
     await expect(connection.ready).rejects.toMatchObject({

@@ -9,8 +9,8 @@ import { sendRecorder } from './send-recorder';
 
 export const renderWrittenMail = async (onSend?: () => Promise<void>) => {
   const recorder = sendRecorder(onSend);
-  const { base } = actionClient();
-  const dependencies = testDependencies({ client: recorder.wrap(base) });
+  const { base } = actionClient({ outbox: recorder.outbox });
+  const dependencies = testDependencies({ client: base });
   const view = render(
     <StrictMode>
       <App dependencies={dependencies} />

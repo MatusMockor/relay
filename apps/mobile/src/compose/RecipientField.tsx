@@ -1,9 +1,9 @@
 import { entriesOf, mergeEntries, parseRecipients } from '@relay/client';
+import { hasSeparator, splitRecipientText } from '@relay/client/mobile';
 import type { Address } from '@relay/shared';
 import { type ClipboardEvent, type KeyboardEvent, type RefObject, useId } from 'react';
 import { isUsingPointer } from '../shell/pressed-control';
 import { FieldNote } from './FieldNote';
-import { hasSeparator, splitRecipientText } from './recipient-text';
 import { RecipientChip } from './RecipientChip';
 
 export interface RecipientFieldProps {

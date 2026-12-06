@@ -13,8 +13,11 @@ import type {
   MessageId,
   ScheduledSend,
   ScheduledSendId,
+  SentLookup,
+  SentLookupInput,
   UserId,
 } from '@relay/shared/domain';
+import { ValidationError } from '../../errors';
 import type { AttachmentUpload } from '../../model/attachment';
 import type { OutgoingHeaders } from '../../model/outgoing-message';
 import type { Clock } from '../../ports/clock';
@@ -23,6 +26,7 @@ import type { DraftSender } from './draft-sender';
 import type { DraftService } from './draft-service';
 import type { ScheduledSendService } from './scheduled-send-service';
 import type { SendService } from './send-service';
+import type { SentMessageLookup } from './sent-message-lookup';
 
 export interface ComposeServiceDeps {
   readonly drafts: DraftService;
@@ -30,6 +34,7 @@ export interface ComposeServiceDeps {
   readonly draftSender: DraftSender;
   readonly sending: SendService;
   readonly scheduled: ScheduledSendService;
+  readonly sentLookup: SentMessageLookup;
   readonly clock: Clock;
 }
 
@@ -105,6 +110,9 @@ export class ComposeService {
   }
 
   async send(userId: UserId, body: SendBody): Promise<SendResponse> {
+    if (this.schedulesChosenId(body)) {
+      throw new ValidationError('A chosen Message-ID cannot be scheduled');
+    }
     if (this.isFuture(body.scheduledAt)) {
       const draftId =
         body.source === 'draft'
@@ -114,9 +122,27 @@ export class ComposeService {
       return { status: 'scheduled', scheduledSend };
     }
     if (body.source === 'inline') {
-      return { status: 'sent', ...(await this.deps.sending.sendNow(userId, body.draft)) };
+      return { status: 'sent', ...(await this.sendInline(userId, body)) };
     }
     return { status: 'sent', ...(await this.deps.draftSender.send(userId, body.draftId)) };
+  }
+
+  lookupSent(userId: UserId, input: SentLookupInput): Promise<SentLookup> {
+    return this.deps.sentLookup.find(userId, input);
+  }
+
+  private sendInline(userId: UserId, body: Extract<SendBody, { source: 'inline' }>) {
+    const identity =
+      body.messageIdHeader === undefined ? undefined : { messageIdHeader: body.messageIdHeader };
+    return this.deps.sending.sendNow(userId, body.draft, undefined, {}, identity);
+  }
+
+  private schedulesChosenId(body: SendBody): boolean {
+    return (
+      body.source === 'inline' &&
+      body.messageIdHeader !== undefined &&
+      body.scheduledAt !== undefined
+    );
   }
 
   private isFuture(at: string | undefined): at is string {

@@ -2,6 +2,7 @@
 import { type AttachmentFile, type MailClient, MailClientError } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
 import {
+  createLocalInvokeHandlers,
   createLocalMailHandlers,
   createLocalStreamHandlers,
   IpcInvokeRouter,
@@ -51,6 +52,7 @@ describe('local mail client', () => {
   let harness: LocalCoreHarness;
   let bridge: ReturnType<typeof createRouterBridge>;
   let client: MailClient | null;
+  let fullBridge: () => ReturnType<typeof createRouterBridge>;
 
   beforeEach(() => {
     harness = startLocalCore();
@@ -66,6 +68,11 @@ describe('local mail client', () => {
       new IpcInvokeRouter(createLocalMailHandlers(deps)),
       new IpcStreamRouter(createLocalStreamHandlers(core.hub)),
     );
+    fullBridge = () =>
+      createRouterBridge(
+        new IpcInvokeRouter(createLocalInvokeHandlers(deps)),
+        new IpcStreamRouter(createLocalStreamHandlers(core.hub)),
+      );
     client = null;
   });
 
@@ -129,5 +136,17 @@ describe('local mail client', () => {
     expect(delivered).toEqual([
       { filename: 'bajty.bin', contentType: 'application/octet-stream', contentBase64: 'AP8Q' },
     ]);
+  });
+
+  it('looks a sent mail up through local.send.lookup', async () => {
+    client = createLocalMailClient(fullBridge());
+    await harness.core.repositories.accounts.create(storedAccount);
+
+    expect(
+      await client.lookupSentMail({
+        accountId: storedAccount.id,
+        messageIdHeader: '<chosen-1@example.com>',
+      }),
+    ).toEqual({ status: 'unknown' });
   });
 });

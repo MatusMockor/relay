@@ -82,4 +82,40 @@ describe('IpcInvokeRouter', () => {
       error: { code: 'internal', message: 'Handler for "secure.get" returned an invalid result' },
     });
   });
+
+  it('marks an invalid send result as an uncertain delivery', async () => {
+    const router = new IpcInvokeRouter({
+      'local.send': () =>
+        ({ status: 'lost' }) as unknown as {
+          status: 'sent';
+          messageIdHeader: null;
+          threadId: null;
+        },
+    });
+    const result = await router.dispatch({
+      channel: 'local.send',
+      input: {
+        source: 'inline',
+        draft: {
+          accountId: 'account-1',
+          to: [{ name: null, email: 'jana@example.com' }],
+          cc: [],
+          bcc: [],
+          subject: 'Zápisnica',
+          body: 'Posielam zápisnicu.',
+          inReplyToThreadId: null,
+          inReplyToMessageId: null,
+          attachments: [],
+        },
+      },
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'internal',
+        message: 'Handler for "local.send" returned an invalid result',
+        delivery: 'uncertain',
+      },
+    });
+  });
 });

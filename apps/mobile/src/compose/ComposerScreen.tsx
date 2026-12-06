@@ -1,13 +1,14 @@
+import { type ComposerSession, isReply } from '@relay/client/mobile';
 import { type FocusEvent, useId, useRef } from 'react';
 import { DemoBadge } from '../shell/DemoBadge';
 import { useModalSurface } from '../shell/modal-surfaces';
 import { useReturnToOpener } from '../shell/use-return-to-opener';
 import { useMobileUi } from '../state/mobile-ui-store';
-import { type ComposerSession, isReply } from './composer-session';
 import { DiscardDialog } from './DiscardDialog';
 import { FieldNote } from './FieldNote';
 import { RecipientField } from './RecipientField';
 import { SenderField } from './SenderField';
+import { MAYBE_SENT_WARNING } from './send-texts';
 import { useComposer } from './use-composer';
 import { focusField, useComposerFocus } from './use-composer-focus';
 
@@ -16,6 +17,7 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
   const layer = useModalSurface();
   const lastField = useRef<HTMLElement>(null);
   const closeComposer = useMobileUi((state) => state.closeComposer);
+  const maybeSent = useMobileUi((state) => state.composerMaybeSent);
   const composer = useComposer(opened);
   const { session, problem } = composer;
   const { content } = session;
@@ -42,6 +44,9 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
           Odoslať
         </button>
       </header>
+      {maybeSent ? (
+        <FieldNote className="m-composer-warning" role="status" text={MAYBE_SENT_WARNING} />
+      ) : null}
       <div ref={fields.area} className="m-composer-fields" onFocus={rememberField}>
         <SenderField
           accounts={composer.accounts}

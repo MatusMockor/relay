@@ -1,5 +1,7 @@
+import type { DeferredQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
 import { createContext, type ReactNode, useContext } from 'react';
+import type { SendServices } from '../features/compose/send-services';
 import type { AttachmentOpener } from '../features/thread/attachment-opening';
 import type { MailPages } from '../features/thread/mail-pages';
 
@@ -7,6 +9,10 @@ export interface AppServices {
   readonly pages: MailPages;
   readonly urls: UrlOpener;
   readonly attachments: AttachmentOpener;
+  readonly now: () => Date;
+  readonly undoSendMs: number;
+  readonly sendQueue: DeferredQueue;
+  readonly sends: SendServices;
 }
 
 const AppServicesContext = createContext<AppServices | null>(null);

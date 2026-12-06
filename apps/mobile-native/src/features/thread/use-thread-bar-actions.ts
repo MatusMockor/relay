@@ -1,0 +1,13 @@
+import { type ThreadActionId, threadActions } from '@relay/client/mobile';
+import { useOwnEmails } from '@relay/client/react';
+import type { ThreadDetail } from '@relay/shared';
+
+const NO_ACTIONS: readonly ThreadActionId[] = [];
+
+export const useThreadBarActions = (detail: ThreadDetail | null): readonly ThreadActionId[] => {
+  const { emails, ready } = useOwnEmails();
+  if (detail === null || !ready) {
+    return NO_ACTIONS;
+  }
+  return threadActions(detail, emails);
+};

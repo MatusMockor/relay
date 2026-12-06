@@ -1,0 +1,11 @@
+appId: sk.relay.mobile.e2e
+---
+- retry:
+    maxRetries: 4
+    commands:
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: ${ROW}
+          timeout: 20000

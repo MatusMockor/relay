@@ -1,20 +1,16 @@
 import { NativeModules } from 'react-native';
-import { createWorkletRuntime } from 'react-native-worklets';
+import * as worklets from 'react-native-worklets';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { startWorkerCore } from '../start-worker-core';
 
-jest.mock('react-native-worklets', () => ({
-  __esModule: true,
-  createWorkletRuntime: jest.fn(() => ({ name: 'relay-core' })),
-  scheduleOnRuntime: jest.fn(),
-  scheduleOnRN: jest.fn(),
-}));
-
 describe('startWorkerCore', () => {
   const installOnWorker = jest.fn();
+  const createWorkletRuntime = jest.spyOn(worklets, 'createWorkletRuntime');
+  const scheduleOnRuntime = jest.spyOn(worklets, 'scheduleOnRuntime');
 
   beforeEach(() => {
+    scheduleOnRuntime.mockImplementation(() => undefined);
     Reflect.set(NativeModules, 'RelayWorkerGlue', { install: () => true });
     Reflect.set(globalThis, '__relayInstallOnWorker', installOnWorker);
   });
@@ -28,7 +24,7 @@ describe('startWorkerCore', () => {
     startWorkerCore(memoryPlatform(NO_DEV_TRUST));
     startWorkerCore(memoryPlatform(NO_DEV_TRUST));
 
-    expect(jest.mocked(createWorkletRuntime)).toHaveBeenCalledTimes(1);
+    expect(createWorkletRuntime).toHaveBeenCalledTimes(1);
     expect(installOnWorker).toHaveBeenCalledTimes(1);
   });
 });

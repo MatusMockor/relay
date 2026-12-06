@@ -1,5 +1,5 @@
+import { cancelSwipe, type SwipeState } from '@relay/client/mobile';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
-import { cancelSwipe, type SwipeState } from '../mail/swipe/swipe-gesture';
 import { isSwipeBlocked, watchInterruptions } from '../mail/swipe/swipe-interruptions';
 import { goesBack, moveEdge, startEdge } from './edge-gesture';
 

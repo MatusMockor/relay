@@ -10,7 +10,7 @@ import { MobileShell } from '../../src/shell/MobileShell';
 import { forgetPressedControl } from '../../src/shell/pressed-control';
 import { resetCompletions } from '../../src/state/completion-store';
 import { resetMobileUi } from '../../src/state/mobile-ui-store';
-import { resetToasts } from '../../src/state/toast-store';
+import { toastStore } from '../../src/state/toast-store';
 import { resetUnsentMails } from '../../src/state/unsent-store';
 import { MemoryPlatform } from './memory-platform';
 
@@ -19,7 +19,7 @@ const queryClients = new Set<QueryClient>();
 const resetStores = (): void => {
   resetMobileUi();
   resetCompletions();
-  resetToasts();
+  toastStore.reset();
   resetUnsentMails();
   resetLayers();
   forgetPressedControl();

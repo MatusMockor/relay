@@ -1,0 +1,11 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: 'Nový mail'
+- extendedWaitUntil:
+    visible: 'Komu'
+    timeout: 10000
+- inputText: ${TO}
+- pressKey: Enter
+- inputText: ${SUBJECT}
+- pressKey: Enter
+- inputText: ${BODY}

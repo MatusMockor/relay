@@ -1,9 +1,9 @@
 import { sendQueue } from '@relay/client';
 import { demoIds } from '@relay/client/demo';
+import { type ComposerSession, newMailSession } from '@relay/client/mobile';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { type ComposerSession, newMailSession } from '../src/compose/composer-session';
 import { useSendMail } from '../src/compose/use-send-mail';
 import { AppProviders } from '../src/composition/AppProviders';
 import { actionClient } from './support/action-client';
@@ -14,8 +14,8 @@ import { sendRecorder } from './support/send-recorder';
 describe('useSendMail', () => {
   const setup = async () => {
     const recorder = sendRecorder();
-    const { base } = actionClient();
-    const dependencies = testDependencies({ client: recorder.wrap(base) });
+    const { base } = actionClient({ outbox: recorder.outbox });
+    const dependencies = testDependencies({ client: base });
     const queryClient = testQueryClient();
     const hook = renderHook(useSendMail, {
       wrapper: ({ children }: { readonly children: ReactNode }) => (

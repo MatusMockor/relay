@@ -1,0 +1,25 @@
+appId: sk.relay.mobile.e2e
+name: Nový mail
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/write-new-mail.yaml
+    env:
+      TO: ${EMAIL2}
+      SUBJECT: Relay E2E 3001
+      BODY: Relay E2E 3002
+- takeScreenshot: new-mail-composer
+- tapOn: 'Odoslať'
+- extendedWaitUntil:
+    visible: 'Odosielam mail...'
+    timeout: 5000
+- takeScreenshot: send-window
+- extendedWaitUntil:
+    visible: 'Mail odoslaný'
+    timeout: 30000
+- takeScreenshot: mail-sent
+- runFlow:
+    file: ../subflows/assert-received.yaml
+    env:
+      COUNT: '1'
+      SUBJECT: Relay E2E 3001

@@ -1,7 +1,9 @@
 import { describeError } from '@relay/client';
-import { closeToastOf, showToast } from '../state/toast-store';
+import { mailSubjectOf } from '@relay/client/mobile';
+import { toastStore } from '../state/toast-store';
 import { dropUnsent, keepUnsent, useUnsentMails } from '../state/unsent-store';
-import { mailSubjectOf, type OutgoingMail, reopenMail } from './outgoing-mail';
+import { type MobileOutgoingMail, reopenMail } from './outgoing-mail';
+import { MAYBE_SENT_TITLE, unsentTitleOf } from './send-texts';
 
 const FAILURE_TOAST_MS = 10_000;
 
@@ -13,32 +15,40 @@ export const openUnsent = (id: number): void => {
     return;
   }
   if (!reopenMail(entry.mail)) {
-    showToast('Najprv zatvor rozpísaný mail. Neodoslaný mail zostáva uložený.');
+    toastStore.show('Najprv zatvor rozpísaný mail. Neodoslaný mail zostáva uložený.');
     return;
   }
   dropUnsent(id);
-  closeToastOf(toastKeyOf(id));
+  toastStore.closeOf(toastKeyOf(id));
 };
 
-export const restoreUndone = (mail: OutgoingMail): void => {
+export const restoreUndone = (mail: MobileOutgoingMail): void => {
   if (reopenMail(mail)) {
     return;
   }
   keepUnsent(mail);
-  showToast('Mail sa neodoslal a čaká ako Neodoslaný mail');
+  toastStore.show('Mail sa neodoslal a čaká ako Neodoslaný mail');
 };
 
-export const recoverFailed = (mail: OutgoingMail, error: unknown): void => {
+const keepWithCard = (mail: MobileOutgoingMail, message: string): void => {
   const id = keepUnsent(mail);
-  showToast(`Odoslanie zlyhalo: ${describeError(error)}`, {
+  toastStore.show(message, {
     durationMs: FAILURE_TOAST_MS,
     key: toastKeyOf(id),
     action: {
       label: 'Otvoriť',
-      about: `Neodoslaný mail, ${mailSubjectOf(mail)}`,
+      about: `${unsentTitleOf(mail)}, ${mailSubjectOf(mail)}`,
       run: () => {
         openUnsent(id);
       },
     },
   });
+};
+
+export const recoverFailed = (mail: MobileOutgoingMail, error: unknown): void => {
+  keepWithCard(mail, `Odoslanie zlyhalo: ${describeError(error)}`);
+};
+
+export const recoverUncertain = (mail: MobileOutgoingMail): void => {
+  keepWithCard({ ...mail, maybeSent: true }, MAYBE_SENT_TITLE);
 };

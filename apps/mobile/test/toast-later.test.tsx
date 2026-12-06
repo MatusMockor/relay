@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetToasts, showToast, showToastLater } from '../src/state/toast-store';
+import { toastStore } from '../src/state/toast-store';
 import { renderMobile } from './support/render-mobile';
 import { advanceToasts, show, toastTexts, undo } from './support/toasts';
 
@@ -11,7 +11,7 @@ const back = (run: () => void = () => undefined) => ({
 
 const showLater = (...messages: readonly string[]): void => {
   act(() => {
-    messages.forEach(showToastLater);
+    messages.forEach(toastStore.showLater);
   });
 };
 
@@ -61,7 +61,7 @@ describe('later toasts', () => {
         show(
           'Karta',
           back(() => {
-            showToast('Chyba');
+            toastStore.show('Chyba');
           }),
         );
         undo('A');
@@ -107,7 +107,7 @@ describe('later toasts', () => {
 
   it('are forgotten on a reset', () => {
     showLater('Neskôr 1', 'Neskôr 2');
-    act(resetToasts);
+    act(toastStore.reset);
     expect(toastTexts()).toEqual([]);
     advanceToasts(10_000);
     expect(toastTexts()).toEqual([]);

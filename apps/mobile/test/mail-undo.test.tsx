@@ -1,10 +1,11 @@
+import type { MailActions } from '@relay/client/react';
 import type { ThreadSummary } from '@relay/shared';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/composition/AppProviders';
-import { type MailActions, useMailActions } from '../src/mail/actions/use-mail-actions';
-import { runToastAction, showToast, useToastStore } from '../src/state/toast-store';
+import { useMobileMailActions } from '../src/mail/actions/use-mobile-mail-actions';
+import { toastStore } from '../src/state/toast-store';
 import { type ActionClientOptions, actionClient, failingOn } from './support/action-client';
 import { hold } from './support/list-clients';
 import { expectRows, tap } from './support/mail-list';
@@ -38,7 +39,7 @@ const renderActions = (options: ActionClientOptions = {}) => {
   const recorded = actionClient({ ...options, now: clock });
   const dependencies = testDependencies({ client: recorded.client, now: clock });
   const queryClient = testQueryClient();
-  const hook = renderHook(useMailActions, {
+  const hook = renderHook(useMobileMailActions, {
     wrapper: ({ children }: { readonly children: ReactNode }) => (
       <AppProviders dependencies={dependencies} queryClient={queryClient}>
         {children}
@@ -67,7 +68,7 @@ const undo = (): void => {
   const toast = latestToast();
   expect(toast?.action?.label).toBe('Späť');
   act(() => {
-    runToastAction(toast?.id ?? 0);
+    toastStore.runAction(toast?.id ?? 0);
   });
 };
 
@@ -132,12 +133,12 @@ describe('mail undo', () => {
       done(thread);
       done(thread);
     });
-    const { toasts } = useToastStore.getState();
+    const toasts = toastStore.toasts();
     expect(toasts).toHaveLength(1);
     run(({ done }) => {
       done(thread);
     });
-    expect(useToastStore.getState().toasts).toBe(toasts);
+    expect(toastStore.toasts()).toBe(toasts);
     act(gate.release);
     await expectFinished(queryClient, ['done']);
     expect(types()).toEqual(['done']);
@@ -248,11 +249,11 @@ describe('mail undo', () => {
     const inbox = await first(base, 'inbox');
     const past = new Date(NOW.getTime() - 60_000).toISOString();
     const action = { label: 'Späť', about: 'Hotovo', run: () => undefined };
-    showToast('Hotovo', { key: inbox.id, action });
+    toastStore.show('Hotovo', { key: inbox.id, action });
     run(({ returnToInbox }) => {
       returnToInbox({ ...inbox, state: 'reminder', remindAt: past });
     });
-    expect(useToastStore.getState().toasts).toMatchObject([
+    expect(toastStore.toasts()).toMatchObject([
       { message: 'Vrátené do Doručenej pošty', action: null },
     ]);
     await expectFinished(queryClient, ['cancelReminder']);

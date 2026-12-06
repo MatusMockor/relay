@@ -1,5 +1,5 @@
+import { newMailSession } from '@relay/client/mobile';
 import { Icon } from '@relay/ui';
-import { newMailSession } from '../compose/composer-session';
 import { useMobileUi } from '../state/mobile-ui-store';
 import { useAccountScope } from './use-account-scope';
 

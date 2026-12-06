@@ -1,14 +1,12 @@
 import { sendQueue } from '@relay/client';
-import { queryKeys } from '@relay/client/react';
+import { type ComposerSession, mailSubjectOf, problemOf } from '@relay/client/mobile';
+import { afterDelivery, deliverMail, queryKeys, repliedThread } from '@relay/client/react';
 import type { AccountId, MailAccount } from '@relay/shared';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useDependencies } from '../composition/dependencies-context';
-import { closeToast, showToast } from '../state/toast-store';
-import { repliedThread } from './archive-replied';
-import { type ComposerSession, problemOf } from './composer-session';
-import { deliverMail } from './deliver-mail';
-import { restoreUndone } from './mail-recovery';
-import { closeMail, mailSubjectOf, outgoingMailOf } from './outgoing-mail';
+import { toastStore } from '../state/toast-store';
+import { recoverFailed, recoverUncertain, restoreUndone } from './mail-recovery';
+import { closeMail, outgoingMailOf } from './outgoing-mail';
 
 const submitted = new WeakSet<ComposerSession['initial']>();
 
@@ -32,11 +30,23 @@ export const useSendMail = (): ((session: ComposerSession) => void) => {
     const threadId = session.content.inReplyToThreadId;
     const replied = threadId === null ? null : repliedThread(queryClient, client, threadId);
     closeMail(mail);
+    const deliver = async (): Promise<void> => {
+      const outcome = await deliverMail(client, mail, null);
+      if (outcome.kind === 'rejected') {
+        recoverFailed(mail, outcome.error);
+        return;
+      }
+      if (outcome.kind === 'uncertain') {
+        recoverUncertain(mail);
+        return;
+      }
+      await afterDelivery(client, queryClient, outcome, replied);
+    };
     const pending = sendQueue.enqueue(undoSendMs, () => {
-      closeToast(card);
-      return deliverMail(client, queryClient, mail, replied);
+      toastStore.close(card);
+      return deliver();
     });
-    const card = showToast('Ukážka: mail sa nikam neodoslal', {
+    const card = toastStore.show('Ukážka: mail sa nikam neodoslal', {
       durationMs: undoSendMs,
       pinned: true,
       action: {

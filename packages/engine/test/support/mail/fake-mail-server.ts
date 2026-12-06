@@ -111,6 +111,7 @@ export class FakeMailServer {
   failIdleStop: string | null = null;
   partialMoves = false;
   failSearchIn: string | null = null;
+  looseRelatedSearch = false;
   onThreadHeaders: ((path: string) => void) | null = null;
   readonly relatedSearches: {
     path: string;

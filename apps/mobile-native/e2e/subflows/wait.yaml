@@ -1,0 +1,6 @@
+appId: sk.relay.mobile.e2e
+---
+- runScript:
+    file: ../scripts/wait-ms.js
+    env:
+      MS: ${MS}

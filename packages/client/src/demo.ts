@@ -1,3 +1,4 @@
+export type { DemoOutbox } from './data/demo/demo-outbox';
 export { dropAccountData } from './data/demo/demo-drafts';
 export { DemoHistory, type DemoHistorySeed } from './data/demo/demo-history';
 export type { DemoRemoteBody } from './data/demo/demo-message-bodies';

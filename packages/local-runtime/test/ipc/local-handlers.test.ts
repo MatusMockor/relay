@@ -66,6 +66,7 @@ const DESKTOP_LOCAL_CHANNELS = [
   'local.scheduled.list',
   'local.search.server',
   'local.send',
+  'local.send.lookup',
   'local.settings.get',
   'local.settings.update',
   'local.splits.list',

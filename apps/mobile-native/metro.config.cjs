@@ -11,7 +11,7 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 const appOrigin = path.join(projectRoot, 'index.ts');
 
 const NODE_PREFIX = 'node:';
-const SINGLETONS = new Set(['react', 'react-native', '@tanstack/react-query']);
+const SINGLETONS = new Set(['react', 'react-native', '@tanstack/react-query', 'zustand']);
 
 const aliases = new Map(
   Object.entries(nodeAliases()).map(([name, target]) => [

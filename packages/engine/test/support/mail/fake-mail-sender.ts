@@ -11,6 +11,7 @@ export interface SentRecord {
 export class FakeMailSender implements MailSender {
   readonly sent: SentRecord[] = [];
   failSend: string | null = null;
+  rejectWith: Error | null = null;
   failVerify: string | null = null;
   date = '2026-11-15T09:00:00.000Z';
   beforeSend: (() => Promise<void>) | null = null;
@@ -21,10 +22,13 @@ export class FakeMailSender implements MailSender {
     message: OutgoingMessage,
   ): Promise<SentMessage> {
     await this.beforeSend?.();
+    if (this.rejectWith !== null) {
+      return Promise.reject(this.rejectWith);
+    }
     if (this.failSend !== null) {
       return Promise.reject(new Error(this.failSend));
     }
-    const messageIdHeader = `<sent-${this.sent.length + 1}@relay.test>`;
+    const messageIdHeader = message.messageIdHeader ?? `<sent-${this.sent.length + 1}@relay.test>`;
     const raw = buildRawMessage({
       messageId: messageIdHeader,
       from: message.from,

@@ -1,28 +1,69 @@
-import type { MailClient } from '@relay/client';
+import { DeferredQueue, type MailClient } from '@relay/client';
 import { ClientProvider } from '@relay/client/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { randomFillSync } from 'node:crypto';
 import { App } from '../../src/app/App';
 import { type AppServices, AppServicesProvider } from '../../src/app/app-services';
+import {
+  type JournalFolder,
+  VersionedJournalFiles,
+} from '../../src/features/compose/journal-files';
+import { createSendServices } from '../../src/features/compose/send-services';
+import type { BackgroundTime } from '../../src/platform/background-time';
 import { demoMailPages } from './demo-mail-pages';
+import { MemoryJournalFolder } from './memory-journal-folder';
 import { RecordingAttachmentOpener } from './recording-attachment-opener';
 import { RecordingUrlOpener } from './recording-url-opener';
 
 const queryClients: QueryClient[] = [];
 
-const testQueryClient = (): QueryClient => {
+export const testQueryClient = (): QueryClient => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClients.push(queryClient);
   return queryClient;
 };
 
-export const testServices = (client: MailClient): AppServices => ({
-  pages: demoMailPages(client),
-  urls: new RecordingUrlOpener(),
-  attachments: new RecordingAttachmentOpener(),
-});
+export interface SendSetup {
+  readonly folder?: JournalFolder;
+  readonly time?: BackgroundTime | null;
+  readonly log?: (line: string) => void;
+  readonly now?: () => Date;
+  readonly lookupTimeoutMs?: number;
+  readonly deliveredRetryMs?: readonly number[];
+  readonly sendWatchdogMs?: number;
+}
+
+const TEST_DELIVERED_RETRY_MS: readonly number[] = [10, 10];
+
+export const testServices = (client: MailClient, setup: SendSetup = {}): AppServices => {
+  const sendQueue = new DeferredQueue();
+  const now = setup.now ?? (() => new Date());
+  const sends = createSendServices({
+    files: new VersionedJournalFiles(setup.folder ?? new MemoryJournalFolder()),
+    queue: sendQueue,
+    time: setup.time ?? null,
+    random: (bytes) => {
+      randomFillSync(bytes);
+    },
+    now,
+    log: setup.log ?? (() => undefined),
+    lookupTimeoutMs: setup.lookupTimeoutMs,
+    deliveredRetryMs: setup.deliveredRetryMs ?? TEST_DELIVERED_RETRY_MS,
+    sendWatchdogMs: setup.sendWatchdogMs,
+  });
+  return {
+    pages: demoMailPages(client),
+    urls: new RecordingUrlOpener(),
+    attachments: new RecordingAttachmentOpener(),
+    now,
+    undoSendMs: 60_000,
+    sendQueue,
+    sends,
+  };
+};
 
 export const renderApp = async (
   client: MailClient,

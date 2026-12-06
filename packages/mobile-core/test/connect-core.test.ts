@@ -13,6 +13,7 @@ import { createTestPlatform } from './support/platform-services';
 import { RecordingSockets } from './support/recording-sockets';
 
 const NOT_RUNNING = { code: 'internal', message: 'Jadro aplikácie nebeží.' };
+const STOPPED_IN_FLIGHT = { ...NOT_RUNNING, delivery: 'uncertain' };
 
 const PAGE_REQUEST: MailPageRequest = {
   kind: 'mail.page',
@@ -54,7 +55,7 @@ describe('connectCore', () => {
     const second = connection.shutdown();
 
     expect(second).toBe(first);
-    expect(await pending).toEqual({ ok: false, error: NOT_RUNNING });
+    expect(await pending).toEqual({ ok: false, error: STOPPED_IN_FLIGHT });
     expect(onError).toHaveBeenCalledWith(NOT_RUNNING);
     await first;
     await harness.host.close();
@@ -116,7 +117,7 @@ describe('connectCore', () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Malformed core reply' },
+      error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
     });
     expect(logs).toEqual([]);
   });
@@ -168,7 +169,11 @@ describe('connectCore', () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Spojenie s jadrom aplikácie sa prerušilo.' },
+      error: {
+        code: 'internal',
+        message: 'Spojenie s jadrom aplikácie sa prerušilo.',
+        delivery: 'uncertain',
+      },
     });
   });
 
@@ -204,7 +209,7 @@ describe('connectCore', () => {
 
     await connection.shutdown();
 
-    expect(await pending).toEqual({ ok: false, error: NOT_RUNNING });
+    expect(await pending).toEqual({ ok: false, error: STOPPED_IN_FLIGHT });
     expect(await connection.request(PAGE_REQUEST)).toEqual({ ok: false, error: NOT_RUNNING });
   });
 
@@ -220,7 +225,7 @@ describe('connectCore', () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Malformed core reply' },
+      error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
     });
   });
 
@@ -236,7 +241,10 @@ describe('connectCore', () => {
     core.post({ type: 'mobile.result', id: 1, result: { ok: true, data: { status: 'gone' } } });
     core.post({ type: 'invoke.result', id: 2, result: { ok: true, data: [] } });
 
-    const malformed = { ok: false, error: { code: 'internal', message: 'Malformed core reply' } };
+    const malformed = {
+      ok: false,
+      error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
+    };
     expect(await accounts).toEqual(malformed);
     expect(await page).toEqual(malformed);
   });

@@ -1,17 +1,25 @@
+import { DEFAULT_UNDO_SEND_MS, sendQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
 import type { CoreConnection, CoreLogLevel } from '@relay/mobile-core';
 import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
+import { nativeBackgroundTasks } from '../../modules/relay-worker-glue/background-tasks';
+import type { BackgroundTime } from '../platform/background-time';
 import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { nativeAttachmentFiles } from '../core/native-attachment-files';
-import { AppStatePower } from '../platform/app-state-power';
+import { nativeRandomOf } from '../core/native-globals';
+import { actionMarkingClient } from '../features/compose/action-marking-client';
+import { VersionedJournalFiles } from '../features/compose/journal-files';
+import { createSendServices, type SendServices } from '../features/compose/send-services';
 import { attachmentNonce } from '../platform/attachment-nonce';
 import { createAttachmentOpener } from '../platform/attachment-opener';
 import { devTrust } from '../platform/dev-trust';
+import { ExpoJournalFolder } from '../platform/expo-journal-folder';
 import { FileJsonDocuments } from '../platform/file-json-documents';
 import { KeychainSecretStore } from '../platform/keychain-secret-store';
 import { LinkingUrlOpener } from '../platform/linking-url-opener';
+import { sendAwarePower } from '../platform/send-power';
 import { shareFile } from '../platform/share-file';
 import { TcpRawSocketFactory } from '../platform/tcp-raw-socket-factory';
 import { CORE_TRANSPORTS } from './core-transports';
@@ -58,12 +66,42 @@ const sweepAttachmentsAfterBoot = (connection: CoreConnection): void => {
     );
 };
 
+const nativeRandomBytes = (bytes: Uint8Array): void => {
+  const random = nativeRandomOf(globalThis);
+  if (random === undefined) {
+    throw new Error('The native random source is not installed');
+  }
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  random(buffer, 0, bytes.byteLength);
+  bytes.set(new Uint8Array(buffer));
+};
+
+const logSendProblem = (line: string): void => {
+  logToConsole('error', line);
+};
+
+const composeSendServices = (time: BackgroundTime | null): SendServices =>
+  createSendServices({
+    files: new VersionedJournalFiles(new ExpoJournalFolder()),
+    queue: sendQueue,
+    time,
+    random: nativeRandomBytes,
+    now: () => new Date(),
+    log: logSendProblem,
+  });
+
 export const composeMobileClient = (): MobileSession => {
   const urls = new LinkingUrlOpener();
   const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform(urls));
   reportBoot(connection);
-  const stopPower = new AppStatePower(connection).start();
-  const client = mobileMailClient(connection.bridge);
+  const tasks = nativeBackgroundTasks();
+  const sends = composeSendServices(tasks);
+  const stopPower = sendAwarePower(connection, {
+    background: sends.background,
+    drafts: sends.drafts,
+    log: logSendProblem,
+  }).start();
+  const client = actionMarkingClient(mobileMailClient(connection.bridge), sends);
   sweepAttachmentsAfterBoot(connection);
   const attachments = createAttachmentOpener({
     request: connection.request,
@@ -73,11 +111,20 @@ export const composeMobileClient = (): MobileSession => {
   });
   return {
     client,
-    services: { pages: coreMailPages(connection), urls, attachments },
+    services: {
+      pages: coreMailPages(connection),
+      urls,
+      attachments,
+      now: () => new Date(),
+      undoSendMs: DEFAULT_UNDO_SEND_MS,
+      sendQueue,
+      sends,
+    },
     connection: {
       ...connection,
       shutdown: () => {
         stopPower();
+        tasks?.dispose();
         client.dispose();
         return connection.shutdown();
       },

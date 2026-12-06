@@ -1,0 +1,57 @@
+appId: sk.relay.mobile.e2e
+name: Potiahnutie riadku na Hotovo a pripomienku
+env:
+  ROW: '(Neprečítané, )?Plánovanie, Porada o rozpočte, .*'
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/pull-until-visible.yaml
+    env:
+      ROW: ${ROW}
+- swipe:
+    from: ${ROW}
+    direction: RIGHT
+- extendedWaitUntil:
+    visible: 'Hotovo'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: ${ROW}
+    timeout: 10000
+- takeScreenshot: swipe-done-toast
+- tapOn: '.*, Späť'
+- extendedWaitUntil:
+    visible: 'Neprečítané, Plánovanie, Porada o rozpočte, .*'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: 'Hotovo'
+    timeout: 15000
+- swipe:
+    from: ${ROW}
+    direction: LEFT
+- extendedWaitUntil:
+    visible: 'Zajtra ráno, .*'
+    timeout: 10000
+- assertVisible:
+    id: reminder-subject
+    text: 'Porada o rozpočte'
+- takeScreenshot: reminder-sheet
+- tapOn: 'Zajtra ráno, .*'
+- extendedWaitUntil:
+    visible: 'Pripomenie sa .*'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: ${ROW}
+    timeout: 10000
+- takeScreenshot: reminder-toast
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Pripomenuté
+- extendedWaitUntil:
+    visible: ${ROW}
+    timeout: 20000
+- takeScreenshot: reminders-view
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Doručená pošta

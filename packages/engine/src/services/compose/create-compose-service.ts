@@ -21,6 +21,7 @@ import { ScheduledSendService } from './scheduled-send-service';
 import { SendLeases } from './send-leases';
 import { SendService } from './send-service';
 import { SentDraftCleanup } from './sent-draft-cleanup';
+import { SentMessageLookup } from './sent-message-lookup';
 import { SentMessageRecorder } from './sent-message-recorder';
 
 export const createComposeService = (
@@ -117,5 +118,19 @@ export const createComposeService = (
     confirmations,
     clock,
   });
-  return new ComposeService({ drafts, attachments, draftSender, sending, scheduled, clock });
+  const sentLookup = new SentMessageLookup({
+    accounts: repositories.accounts,
+    mailboxes: repositories.mailboxes,
+    sessions: shared.sessions,
+    logger,
+  });
+  return new ComposeService({
+    drafts,
+    attachments,
+    draftSender,
+    sending,
+    scheduled,
+    sentLookup,
+    clock,
+  });
 };

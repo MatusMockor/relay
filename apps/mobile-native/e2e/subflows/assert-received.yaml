@@ -1,0 +1,6 @@
+appId: sk.relay.mobile.e2e
+---
+- runScript: ../scripts/count-received.js
+- assertTrue: ${output.received.error === null}
+- assertTrue: ${output.received.count === Number(COUNT)}
+- assertTrue: ${typeof SUBJECT !== 'string' || output.received.lastSubject === SUBJECT}

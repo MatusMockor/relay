@@ -180,6 +180,10 @@
 .m-sender-note {
   color: var(--warn);
 }
+.m-composer-warning {
+  padding: 8px 16px 0;
+  color: var(--warn);
+}
 .m-composer-body {
   flex: 1 0 120px;
   min-height: 0;

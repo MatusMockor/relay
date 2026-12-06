@@ -1,12 +1,20 @@
-import type { MailClient } from '@relay/client';
+import { describeError, MailClientError } from '@relay/client';
+import type { DemoOutbox } from '@relay/client/demo';
 import type { DraftContent, SendBody } from '@relay/shared';
 import { expect } from 'vitest';
 
 export interface SendRecorder {
   readonly sent: SendBody[];
   readonly drafts: () => DraftContent[];
-  readonly wrap: (client: MailClient) => MailClient;
+  readonly outbox: DemoOutbox;
 }
+
+const refusedByServer = (error: unknown): Promise<never> =>
+  Promise.reject(
+    error instanceof MailClientError
+      ? error
+      : new MailClientError({ code: 'provider_error', message: describeError(error) }),
+  );
 
 export const sendRecorder = (
   onSend: () => Promise<void> = () => Promise.resolve(),
@@ -18,14 +26,10 @@ export const sendRecorder = (
       expect(sent.map(({ source }) => source)).toEqual(sent.map(() => 'inline'));
       return sent.flatMap((body) => (body.source === 'inline' ? [body.draft] : []));
     },
-    wrap: (client) => ({
-      ...client,
-      send: async (body) => {
-        sent.push(body);
-        await onSend();
-        return client.send(body);
-      },
-    }),
+    outbox: async (body) => {
+      sent.push(body);
+      await onSend().catch(refusedByServer);
+    },
   };
 };
 
