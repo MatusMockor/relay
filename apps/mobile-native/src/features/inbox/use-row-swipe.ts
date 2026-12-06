@@ -1,4 +1,4 @@
-import { EDGE_PX, type SwipeResult } from '@relay/client/mobile';
+import type { SwipeResult } from '@relay/client/mobile';
 import { useCallback, useEffect } from 'react';
 import { useWindowDimensions, type ViewStyle } from 'react-native';
 import { GestureStateManager, type PanGesture, usePanGesture } from 'react-native-gesture-handler';
@@ -15,7 +15,7 @@ import {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useReducedMotion } from '../../ui/use-reduced-motion';
-import { settleSwipeActivation, touchOriginOf } from './swipe-activation';
+import { swipeOffsetOf, settleSwipeActivation, touchOriginOf } from './swipe-activation';
 import { type SwipeEnd, swipeCommit } from './swipe-commit';
 
 export interface RowSwipe {
@@ -75,7 +75,6 @@ export const useRowSwipe = (onCommit: (result: SwipeResult) => void, testID: str
 
   const gesture = usePanGesture({
     manualActivation: true,
-    hitSlop: { left: -EDGE_PX },
     testID,
     onTouchesDown: (event) => {
       'worklet';
@@ -97,7 +96,7 @@ export const useRowSwipe = (onCommit: (result: SwipeResult) => void, testID: str
     },
     onUpdate: (event) => {
       'worklet';
-      offset.set(event.translationX);
+      offset.set(swipeOffsetOf(startX.get(), event.translationX));
     },
     onDeactivate: (event) => {
       'worklet';

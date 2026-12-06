@@ -1,7 +1,11 @@
 import type { ThreadId } from '@relay/shared';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { State } from 'react-native-gesture-handler';
-import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import {
+  createGestureController,
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
 import { z } from 'zod';
 
 export interface SwipeMove {
@@ -42,6 +46,31 @@ export const swipeGesture = async (
     ]);
     await Promise.resolve();
   });
+};
+
+export interface HeldSwipe {
+  readonly release: () => Promise<void>;
+}
+
+export const holdSwipe = async (
+  threadId: ThreadId,
+  { translationX, translationY = 0, startX = 200 }: SwipeMove,
+): Promise<HeldSwipe> => {
+  const drag = createGestureController(swipeTestIdOf(threadId));
+  const moved = { x: startX + translationX, translationX, translationY };
+  await act(async () => {
+    drag.begin({ x: startX, translationX: 0, translationY: 0 });
+    drag.activate({ x: startX, translationX: 0, translationY: 0 });
+    drag.update(moved);
+    await Promise.resolve();
+  });
+  return {
+    release: () =>
+      act(async () => {
+        drag.end(moved);
+        await Promise.resolve();
+      }),
+  };
 };
 
 export const offsetOf = (testID: string): number => {

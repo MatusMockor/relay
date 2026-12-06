@@ -1,16 +1,23 @@
 import { type GestureTouchEvent, PointerType, State } from 'react-native-gesture-handler';
-import { settleSwipeActivation, type SwipeStateManager } from '../swipe-activation';
+import { settleSwipeActivation, swipeOffsetOf, type SwipeStateManager } from '../swipe-activation';
 
 const ORIGIN = { x: 200, y: 300 };
 const TAG = 7;
 
-const touchAt = (dx: number, dy: number, state: GestureTouchEvent['state'] = State.BEGAN) =>
+const EDGE_ORIGIN = { x: 5, y: 300 };
+
+const touchAt = (
+  dx: number,
+  dy: number,
+  state: GestureTouchEvent['state'] = State.BEGAN,
+  origin = ORIGIN,
+) =>
   ({
     handlerTag: TAG,
     numberOfTouches: 1,
     state,
     eventType: 2,
-    allTouches: [{ id: 0, x: 0, y: 0, absoluteX: ORIGIN.x + dx, absoluteY: ORIGIN.y + dy }],
+    allTouches: [{ id: 0, x: 0, y: 0, absoluteX: origin.x + dx, absoluteY: origin.y + dy }],
     changedTouches: [],
     pointerType: PointerType.TOUCH,
   }) satisfies GestureTouchEvent;
@@ -51,5 +58,20 @@ describe('settleSwipeActivation', () => {
     settleSwipeActivation(touchAt(4, 40, State.ACTIVE), ORIGIN, manager);
 
     expect(calls).toEqual([]);
+  });
+
+  it('claims a horizontal drag from the left edge so the row press never fires', () => {
+    const { manager, calls } = recordingManager();
+
+    settleSwipeActivation(touchAt(30, 2, State.BEGAN, EDGE_ORIGIN), EDGE_ORIGIN, manager);
+
+    expect(calls).toEqual([`activate ${String(TAG)}`]);
+  });
+});
+
+describe('swipeOffsetOf', () => {
+  it('keeps the row still for a drag that starts inside the left edge', () => {
+    expect(swipeOffsetOf(10, 300)).toBe(0);
+    expect(swipeOffsetOf(24, 300)).toBe(300);
   });
 });

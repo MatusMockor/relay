@@ -13,6 +13,7 @@ import {
 import { renderApp } from '../../../../test/support/render-app';
 import {
   dismissSheet,
+  holdSwipe,
   rowOffsetOf,
   swipeRow,
   swipeTestIdOf,
@@ -126,7 +127,10 @@ describe('swipeable inbox rows', () => {
       return;
     }
 
-    await swipeRow(thread.id, { startX: 10, translationX: 300 });
+    expect(getByGestureTestId(swipeTestIdOf(thread.id)).config.hitSlop).toBeUndefined();
+    const held = await holdSwipe(thread.id, { startX: 10, translationX: 300 });
+    expect(rowOffsetOf(thread.id)).toBe(0);
+    await held.release();
 
     await expectUntouched(client, thread);
   });

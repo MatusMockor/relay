@@ -1,4 +1,4 @@
-import { swipeLock } from '@relay/client/mobile';
+import { EDGE_PX, swipeLock } from '@relay/client/mobile';
 import { type GestureTouchEvent, State } from 'react-native-gesture-handler';
 
 export interface SwipeStateManager {
@@ -15,6 +15,11 @@ export const touchOriginOf = (event: GestureTouchEvent): TouchOrigin | null => {
   'worklet';
   const [touch] = event.allTouches;
   return touch === undefined ? null : { x: touch.absoluteX, y: touch.absoluteY };
+};
+
+export const swipeOffsetOf = (startX: number, translationX: number): number => {
+  'worklet';
+  return startX < EDGE_PX ? 0 : translationX;
 };
 
 export const settleSwipeActivation = (
