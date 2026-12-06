@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CredentialsMailAuthResolver, ImapClientFactory } from '../../src';
 import { ImapConnection } from '../../src/imap/imap-connection';
-import { ProtocolBudgetExceededError } from '../../src/imap/protocol-budget-error';
 import { buildAccount, passwordCredentials } from '../support/accounts';
 import { createGreenMailUser, deleteGreenMailUser, greenmailImap } from '../support/greenmail';
 import { createTokenProvider } from '../support/provider-harness';
@@ -59,17 +58,5 @@ describe('ImapConnection', () => {
 
     expect(attempts).toBe(2);
     expect(result).toBe(true);
-  });
-
-  it('does not retry an operation that exceeded the stray-row budget', async () => {
-    let attempts = 0;
-    const run = connection.run({ operation: 'fetch', retryOnDisconnect: true }, (client) => {
-      attempts += 1;
-      client.close();
-      return Promise.reject(new ProtocolBudgetExceededError(1001, 2048));
-    });
-
-    await expect(run).rejects.toBeInstanceOf(ProtocolBudgetExceededError);
-    expect(attempts).toBe(1);
   });
 });

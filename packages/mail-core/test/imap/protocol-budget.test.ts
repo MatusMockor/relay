@@ -44,6 +44,8 @@ describe('ImapMailProvider.fetchBodyText when unrelated rows exceed the stray al
     });
 
     expect(rejection).toBeInstanceOf(ProtocolBudgetExceededError);
+    await server?.disconnected();
+    expect(server?.connections()).toBe(1);
   });
 
   it('fails a display read whose required sections are flooded', async () => {
