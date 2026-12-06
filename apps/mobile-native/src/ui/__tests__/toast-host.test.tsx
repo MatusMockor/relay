@@ -45,8 +45,7 @@ describe('ToastHost', () => {
     });
 
     expect(screen.getByText('Hotovo')).toBeTruthy();
-    const button = screen.getByRole('button', { name: 'Späť' });
-    expect(button.props.accessibilityHint).toBe('Hotovo, Obed v piatok?');
+    const button = screen.getByRole('button', { name: 'Hotovo, Obed v piatok?, Späť' });
     const { minHeight, minWidth } = TouchTargetSchema.parse(StyleSheet.flatten(button.props.style));
     expect(minHeight).toBeGreaterThanOrEqual(44);
     expect(minWidth).toBeGreaterThanOrEqual(44);
@@ -72,7 +71,27 @@ describe('ToastHost', () => {
       store.show('Mail odoslaný');
     });
 
-    expect(announce.mock.calls).toEqual([['Hotovo, Späť'], ['Mail odoslaný']]);
+    expect(announce.mock.calls).toEqual([['Hotovo, Obed v piatok?, Späť'], ['Mail odoslaný']]);
+  });
+
+  it('names each send undo by its subject when spoken and on the button', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    const store = await renderHost();
+
+    await act(() => {
+      store.show('Odosielam mail...', { key: 'a', action: undoAction('Odoslanie mailu, Obed') });
+    });
+    await act(() => {
+      store.show('Odosielam mail...', { key: 'b', action: undoAction('Odoslanie mailu, Faktúra') });
+    });
+
+    expect(announce.mock.calls).toEqual([
+      ['Odoslanie mailu, Obed, Späť'],
+      ['Odoslanie mailu, Faktúra, Späť'],
+    ]);
+    expect(screen.getByRole('button', { name: 'Odoslanie mailu, Obed, Späť' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Odoslanie mailu, Faktúra, Späť' })).toBeTruthy();
   });
 
   it('keeps at most three cards with a button', async () => {
@@ -84,7 +103,7 @@ describe('ToastHost', () => {
       });
     });
 
-    expect(screen.getAllByRole('button', { name: 'Späť' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /, Späť$/ })).toHaveLength(3);
     expect(screen.queryByText('Prvý')).toBeNull();
     expect(screen.getByText('Štvrtý')).toBeTruthy();
   });

@@ -7,6 +7,7 @@ import { renderWithClient, testServices } from '../../../../test/support/render-
 import { ToastHost } from '../../../ui/ToastHost';
 import { appToasts } from '../../../ui/toasts';
 import { useAppMailActions } from '../use-app-mail-actions';
+import { toastAction } from '../../../../test/support/toast-driver';
 
 const HOUR_MS = 3_600_000;
 const REMINDER_PASSED = 'Čas pripomienky už uplynul, mail zostal v Doručenej pošte';
@@ -99,7 +100,7 @@ describe('useAppMailActions', () => {
     const { items } = await client.listThreads({ view: 'inbox', limit: 200 });
     expect(items.some(({ id }) => id === thread.id)).toBe(false);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+    await fireEvent.press(toastAction('Späť'));
 
     await expectState(client, thread, 'inbox', true);
     expect(screen.queryByText('Hotovo')).toBeNull();
@@ -133,7 +134,7 @@ describe('useAppMailActions', () => {
 
     await expectState(client, thread, 'reminder');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+    await fireEvent.press(toastAction('Späť'));
 
     await expectState(client, thread, 'inbox', true);
   });
@@ -159,7 +160,7 @@ describe('useAppMailActions', () => {
     await expectState(client, thread, 'inbox');
 
     clock = new Date(remindAt.getTime() + HOUR_MS);
-    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+    await fireEvent.press(toastAction('Späť'));
 
     expect(await screen.findByText(REMINDER_PASSED)).toBeTruthy();
     await settle();

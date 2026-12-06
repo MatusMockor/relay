@@ -1,9 +1,7 @@
-import type { ToastEntry, ToastList } from '@relay/client/mobile';
+import type { ToastList } from '@relay/client/mobile';
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo } from 'react-native';
-
-const announcementOf = ({ message, action }: ToastEntry): string =>
-  action === null ? message : `${message}, ${action.label}`;
+import { spokenToastOf } from './toast-speech';
 
 export const useAnnounceToasts = (toasts: ToastList): void => {
   const announced = useRef<ReadonlySet<number>>(new Set());
@@ -13,6 +11,6 @@ export const useAnnounceToasts = (toasts: ToastList): void => {
     if (fresh.length === 0) {
       return;
     }
-    AccessibilityInfo.announceForAccessibility(fresh.map(announcementOf).join(' '));
+    AccessibilityInfo.announceForAccessibility(fresh.map(spokenToastOf).join(' '));
   }, [toasts]);
 };

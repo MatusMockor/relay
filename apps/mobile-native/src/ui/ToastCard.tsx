@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, ReduceMotion } from 'react-native-reanimated';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
+import { spokenActionOf } from './toast-speech';
 import { useReducedMotion } from './use-reduced-motion';
 
 export interface ToastCardProps {
@@ -25,8 +26,7 @@ export function ToastCard({ toast: { id, message, action }, onAction }: ToastCar
       {action === null ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={action.label}
-          accessibilityHint={action.about}
+          accessibilityLabel={spokenActionOf(action)}
           onPress={() => {
             onAction(id);
           }}

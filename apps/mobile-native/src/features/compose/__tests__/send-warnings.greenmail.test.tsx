@@ -10,6 +10,7 @@ import {
 } from '../../../../test/support/send-driver';
 import { type Cleanups, type SendWorld, startSendWorld } from '../../../../test/support/send-world';
 import { resetComposerSessions } from '../composer-sessions';
+import { toastAction } from '../../../../test/support/toast-driver';
 
 jest.setTimeout(90_000);
 
@@ -40,7 +41,7 @@ describe('the duplicate warning against GreenMail', () => {
     await flushSends(world.services);
     await screen.findByText(/^Odoslanie zlyhalo: /);
     world.folder.refuseWrite = null;
-    await fireEvent.press(screen.getByRole('button', { name: 'Otvoriť' }));
+    await fireEvent.press(toastAction('Otvoriť'));
     await screen.findByRole('header', { name: 'Nový mail' });
     return first;
   };

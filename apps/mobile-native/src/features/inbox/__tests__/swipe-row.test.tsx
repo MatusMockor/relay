@@ -17,6 +17,7 @@ import {
   swipeRow,
   swipeTestIdOf,
 } from '../../../../test/support/swipe-driver';
+import { toastAction } from '../../../../test/support/toast-driver';
 
 const ActionsSchema = z.array(z.object({ name: z.string(), label: z.string().optional() }));
 
@@ -88,7 +89,7 @@ describe('swipeable inbox rows', () => {
     });
     await expectState(client, thread, 'done');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+    await fireEvent.press(toastAction('Späť'));
 
     await findRowFor(thread.subject);
     await expectState(client, thread, 'inbox', true);

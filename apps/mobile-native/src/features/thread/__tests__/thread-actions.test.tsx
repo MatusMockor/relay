@@ -12,7 +12,7 @@ import {
   NEWSLETTER_SUBJECT,
   threadIdOf,
 } from '../../../../test/support/demo-threads';
-import { findRowFor } from '../../../../test/support/inbox-driver';
+import { findRowFor, queryRowFor } from '../../../../test/support/inbox-driver';
 import { withRealtimeFeed } from '../../../../test/support/realtime-feed';
 import { renderApp } from '../../../../test/support/render-app';
 import {
@@ -28,6 +28,7 @@ import {
 } from '../../../../test/support/thread-actions-driver';
 import { rootNavigation } from '../../../navigation/root-navigation';
 import { resetComposerSessions, useComposerSessions } from '../../compose/composer-sessions';
+import { toastAction } from '../../../../test/support/toast-driver';
 
 const HOUR_MS = 3_600_000;
 
@@ -87,11 +88,11 @@ describe('thread action bar', () => {
     });
     expect(await screen.findByText('Hotovo')).toBeTruthy();
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: new RegExp(NEWSLETTER_SUBJECT) })).toBeNull();
+      expect(queryRowFor(NEWSLETTER_SUBJECT)).toBeNull();
     });
     expect(threadId === null ? null : (await client.getThread(threadId)).thread.state).toBe('done');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+    await fireEvent.press(toastAction('Späť'));
 
     expect(await findRowFor(NEWSLETTER_SUBJECT)).toBeTruthy();
     const restored = threadId === null ? null : (await client.getThread(threadId)).thread;
@@ -127,7 +128,7 @@ describe('thread action bar', () => {
     await waitFor(async () => {
       expect((await base.getThread(thread.id)).thread.state).toBe('done');
     });
-    await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
+    await fireEvent.press(toastAction('Späť'));
 
     await waitFor(() => {
       expect(runningActionOf(feed.client, thread.id)).toBeNull();

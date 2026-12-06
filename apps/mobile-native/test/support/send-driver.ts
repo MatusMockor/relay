@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { AppServices } from '../../src/app/app-services';
 import type { JournaledSend } from '../../src/features/compose/journaled-send';
 import { findRowFor } from './inbox-driver';
+import { findToastAction } from './toast-driver';
 import { receivedMails, type ReceivedMail } from './greenmail-received';
 import type { GreenMailAccount } from '@relay/local-runtime/testing';
 import { SYNC_TIMEOUT } from './send-world';
@@ -55,7 +56,7 @@ export const waitForMails = async (
 };
 
 export const pressUndo = async (): Promise<void> => {
-  await fireEvent.press(await screen.findByRole('button', { name: 'Späť' }));
+  await fireEvent.press(await findToastAction('Späť'));
 };
 
 export const unsentRow = (subject: string) =>

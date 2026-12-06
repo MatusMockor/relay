@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { z } from 'zod';
 
 type Element = ReturnType<typeof screen.getByText>;
@@ -9,15 +9,25 @@ const EndReachedSchema = z.object({
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export const rowFor = (subject: string): Element =>
-  screen.getByRole('button', { name: new RegExp(escaped(subject)) });
+export const rowLabelOf = (row: Element): string => z.string().parse(row.props.accessibilityLabel);
+
+const rowsFor = (subject: string): Element[] =>
+  screen
+    .queryAllByRole('button', { name: new RegExp(escaped(subject)) })
+    .filter((row) => row.props.testID === 'thread-row');
+
+export const queryRowFor = (subject: string): Element | null => rowsFor(subject)[0] ?? null;
+
+export const rowFor = (subject: string): Element => {
+  const rows = rowsFor(subject);
+  expect(rows).toHaveLength(1);
+  return rows[0] ?? screen.getByTestId('thread-row');
+};
 
 export const findRowFor = (
   subject: string,
   wait?: { readonly timeout: number; readonly interval: number },
-): Promise<Element> => screen.findByRole('button', { name: new RegExp(escaped(subject)) }, wait);
-
-export const rowLabelOf = (row: Element): string => z.string().parse(row.props.accessibilityLabel);
+): Promise<Element> => waitFor(() => rowFor(subject), wait);
 
 export const reachListEnd = (): void => {
   EndReachedSchema.parse(screen.getByTestId('thread-list').props).onEndReached();
