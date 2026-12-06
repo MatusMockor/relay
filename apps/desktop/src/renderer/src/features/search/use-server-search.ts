@@ -3,6 +3,7 @@ import {
   type ServerSearchState,
   useServerSearchRequest,
 } from '@relay/client/react';
+import { useRef } from 'react';
 import { useUiStore } from '../../state/ui-store';
 import type { SearchFilters } from '../../state/search-filters';
 import { serverSearchRequest } from './search-filters';
@@ -24,6 +25,14 @@ const asDesktop = (state: ServerSearchState, key: string): DesktopServerSearchSt
   return { ...state, key };
 };
 
+type SettledState = Exclude<
+  DesktopServerSearchState,
+  { readonly status: 'idle' } | { readonly status: 'pending' }
+>;
+
+const isSettled = (state: DesktopServerSearchState): state is SettledState =>
+  state.status !== 'idle' && state.status !== 'pending';
+
 export const useServerSearch = (
   query: string,
   filters: SearchFilters,
@@ -32,6 +41,7 @@ export const useServerSearch = (
   const scope = useUiStore((state) => state.scope);
   const q = query.trim();
   const key = searchKeyOf(q, filters);
+  const held = useRef<SettledState | null>(null);
   const state = useServerSearchRequest({
     key: JSON.stringify([key, scope]),
     enabled: searchable(q, filters),
@@ -40,5 +50,12 @@ export const useServerSearch = (
     debounceMs: SERVER_SEARCH_DEBOUNCE_MS,
     retry: 0,
   });
-  return asDesktop(state, key);
+  const current = asDesktop(state, key);
+  if (online && isSettled(current)) {
+    held.current = current;
+  }
+  if (current.status === 'pending' && held.current?.key === key) {
+    return held.current;
+  }
+  return current;
 };

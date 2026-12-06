@@ -1,92 +1,23 @@
-import type { MailClient } from '@relay/client';
-import {
-  buildDemoState,
-  createDemoMailClient,
-  type DemoServerSearchOptions,
-} from '@relay/client/demo';
-import { createLocalMailClient } from '@relay/client/local';
-import {
-  ClientProvider,
-  SERVER_SEARCH_DEBOUNCE_MS,
-  type ServerSearchState,
-  useServerSearchRequest,
-} from '@relay/client/react';
-import type { ServerSearchHit, ServerSearchRequest } from '@relay/shared';
-import { act, cleanup, renderHook } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { SERVER_SEARCH_DEBOUNCE_MS } from '@relay/client/react';
+import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flakySearchBridge } from './support/flaky-search-bridge';
-
-const DELAY_MS = 100;
-
-interface Props {
-  readonly query: string;
-  readonly enabled?: boolean;
-  readonly online?: boolean;
-  readonly retry?: number;
-}
-
-const clients: MailClient[] = [];
-
-const demoClient = (serverSearch: DemoServerSearchOptions = {}) => {
-  const client = createDemoMailClient({ serverSearch: { delayMs: DELAY_MS, ...serverSearch } });
-  clients.push(client);
-  return { client, searches: vi.spyOn(client, 'searchServer') };
-};
-
-const searchFor = (client: MailClient, initial: Props) => {
-  const built: string[] = [];
-  const seen: ServerSearchState[] = [];
-  const wrapper = ({ children }: { readonly children: ReactNode }) => (
-    <ClientProvider client={client}>{children}</ClientProvider>
-  );
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  const hook = renderHook(
-    (props: Props) => {
-      const state = useServerSearchRequest({
-        key: props.query,
-        enabled: props.enabled ?? true,
-        online: props.online ?? true,
-        request: (requestId): ServerSearchRequest => {
-          built.push(requestId);
-          return { requestId, q: props.query };
-        },
-        debounceMs: SERVER_SEARCH_DEBOUNCE_MS,
-        retry: props.retry ?? 0,
-      });
-      seen.push(state);
-      return state;
-    },
-    { initialProps: initial, wrapper },
-  );
-  return { hook, built, seen };
-};
-
-const advance = async (ms: number): Promise<void> => {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
-};
-
-const threadIds = (state: ServerSearchState): readonly string[] =>
-  'threads' in state ? state.threads.map((thread) => thread.id) : [];
-
-const archiveHit = (): ServerSearchHit | undefined => {
-  const record = [...buildDemoState(new Date()).archive.values()][0];
-  const message = record?.messages.at(-1);
-  if (record === undefined || message === undefined) {
-    return undefined;
-  }
-  return { thread: record.summary, messageId: message.id, date: message.date };
-};
+import { answerWith, searchBridge } from './support/search-bridge';
+import {
+  advance,
+  archiveHit,
+  demoClient,
+  disposeClients,
+  localClient,
+  SERVER_DELAY_MS,
+  searchFor,
+  threadIds,
+} from './support/server-search-hook';
 
 describe('server search request', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
-    clients.splice(0).forEach((client) => {
-      client.dispose();
-    });
+    disposeClients();
   });
 
   it('sends one request after the debounce', async () => {
@@ -100,7 +31,7 @@ describe('server search request', () => {
 
     await advance(1);
     expect(searches.mock.calls.map(([request]) => request.q)).toEqual(['DPH']);
-    await advance(DELAY_MS);
+    await advance(SERVER_DELAY_MS);
 
     expect(hook.result.current.status).toBe('ok');
     expect(threadIds(hook.result.current)).toHaveLength(2);
@@ -111,7 +42,7 @@ describe('server search request', () => {
     const { hook, seen } = searchFor(client, { query: 'DPH' });
     await advance(SERVER_SEARCH_DEBOUNCE_MS);
     hook.rerender({ query: 'zmluva' });
-    await advance(SERVER_SEARCH_DEBOUNCE_MS + DELAY_MS * 2);
+    await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS * 2);
 
     expect(searches.mock.calls.map(([request]) => request.q)).toEqual(['DPH', 'zmluva']);
     expect(seen.some((state) => state.status === 'ok' && state.key === 'DPH')).toBe(false);
@@ -119,15 +50,35 @@ describe('server search request', () => {
     expect(threadIds(hook.result.current)).toHaveLength(1);
   });
 
+  it('ignores a late answer that belongs to an older request', async () => {
+    const hit = archiveHit();
+    expect(hit).toBeDefined();
+    if (hit === undefined) {
+      return;
+    }
+    const stand = searchBridge((_request, earlier) => {
+      const older = earlier[0];
+      return older === undefined ? new Promise(() => undefined) : answerWith(older.requestId, hit);
+    });
+    const { hook, seen } = searchFor(localClient(stand.bridge), { query: 'DPH' });
+    await advance(SERVER_SEARCH_DEBOUNCE_MS);
+    hook.rerender({ query: 'zmluva' });
+    await advance(SERVER_SEARCH_DEBOUNCE_MS);
+
+    expect(stand.requests.map((request) => request.q)).toEqual(['DPH', 'zmluva']);
+    expect(seen.some((state) => state.status === 'ok')).toBe(false);
+    expect(hook.result.current).toEqual({ status: 'pending', key: 'zmluva' });
+  });
+
   it('remembers an unsupported client', async () => {
     const { client, searches } = demoClient({ status: () => 'unsupported' });
     const { hook } = searchFor(client, { query: 'DPH' });
-    await advance(SERVER_SEARCH_DEBOUNCE_MS + DELAY_MS);
+    await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
     expect(hook.result.current).toEqual({ status: 'unsupported', key: 'DPH', threads: [] });
 
     hook.rerender({ query: 'zmluva' });
     expect(hook.result.current).toEqual({ status: 'unsupported', key: 'zmluva', threads: [] });
-    await advance(SERVER_SEARCH_DEBOUNCE_MS + DELAY_MS);
+    await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
     expect(searches).toHaveBeenCalledTimes(1);
   });
 
@@ -137,9 +88,12 @@ describe('server search request', () => {
     if (hit === undefined) {
       return;
     }
-    const stand = flakySearchBridge(hit);
-    const client = createLocalMailClient(stand.bridge);
-    clients.push(client);
+    const stand = searchBridge((request, earlier) =>
+      earlier.length === 0
+        ? Promise.reject(new Error('transport closed'))
+        : answerWith(request.requestId, hit),
+    );
+    const client = localClient(stand.bridge);
     const { hook } = searchFor(client, { query: 'DPH', retry: 0 });
     await advance(SERVER_SEARCH_DEBOUNCE_MS);
     expect(hook.result.current).toEqual({ status: 'failed', key: 'DPH' });
@@ -157,7 +111,7 @@ describe('server search request', () => {
     const { client, searches } = demoClient();
     const { hook, built } = searchFor(client, { query: 'DPH', online: false });
     expect(hook.result.current).toEqual({ status: 'offline', key: 'DPH', threads: [] });
-    await advance(SERVER_SEARCH_DEBOUNCE_MS + DELAY_MS);
+    await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
 
     expect(searches).not.toHaveBeenCalled();
     expect(built).toEqual([]);
@@ -167,7 +121,7 @@ describe('server search request', () => {
     const { client, searches } = demoClient();
     const { hook, built } = searchFor(client, { query: 'DPH', enabled: false });
     expect(hook.result.current).toEqual({ status: 'idle' });
-    await advance(SERVER_SEARCH_DEBOUNCE_MS + DELAY_MS);
+    await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
 
     expect(searches).not.toHaveBeenCalled();
     expect(built).toEqual([]);

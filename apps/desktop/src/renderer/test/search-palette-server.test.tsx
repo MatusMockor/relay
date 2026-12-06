@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { within } from '@testing-library/react';
+import { demoIds } from '@relay/client/demo';
+import { act, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setUi } from '../src/state/ui-store';
 import { resetStores } from './support/render-app';
 import {
   advance,
@@ -79,5 +81,25 @@ describe('search palette server section', () => {
     await advance(DEBOUNCE_MS + SERVER_DELAY_MS);
     expect(optionsIn('Staršia pošta na serveri')).toHaveLength(1);
     expect(serverSection()?.textContent).toContain('staršia pošta nemusí byť úplná');
+  });
+
+  it('keeps the previous server rows while a scope change sends the search again', async () => {
+    const { requests } = await startSearch();
+    openPalette();
+    typeQuery('DPH');
+    await advance(DEBOUNCE_MS + SERVER_DELAY_MS);
+    expect(optionsIn('Staršia pošta na serveri')).toHaveLength(2);
+
+    act(() => {
+      setUi({ scope: demoIds.account('fl') });
+    });
+    await advance(DEBOUNCE_MS);
+
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1]?.accountId).toBe(demoIds.account('fl'));
+    expect(serverSection()?.getAttribute('aria-busy')).toBeNull();
+    expect(optionsIn('Staršia pošta na serveri')).toHaveLength(2);
+    await advance(SERVER_DELAY_MS);
+    expect(optionsIn('Staršia pošta na serveri')).toHaveLength(2);
   });
 });
