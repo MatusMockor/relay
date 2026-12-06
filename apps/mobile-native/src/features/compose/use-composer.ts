@@ -10,7 +10,9 @@ import { useAccounts } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import type { AccountId, DraftContent, MailAccount } from '@relay/shared';
 import { useState } from 'react';
+import { useAppServices } from '../../app/app-services';
 import { useComposerSession, useComposerSessions } from './composer-sessions';
+import { draftEditOf } from './journal-mail';
 
 export interface Composer {
   readonly session: ComposerSession;
@@ -35,13 +37,22 @@ export const useComposer = (
   const navigation = useNavigation();
   const accounts = useAccounts().data ?? NO_ACCOUNTS;
   const composer = useComposerSession(sessionId);
-  const update = useComposerSessions((state) => state.update);
+  const updateSession = useComposerSessions((state) => state.update);
+  const { drafts } = useAppServices().sends;
   const [problem, setProblem] = useState<ComposerProblem | null>(null);
   if (composer === null) {
     return null;
   }
-  const { session, notice } = composer;
+  const { session, notice, journalId } = composer;
   const sender = senderIn(accounts, session.content.accountId);
+
+  const update = (id: string, next: ComposerSession): void => {
+    updateSession(id, next);
+    if (journalId === null) {
+      return;
+    }
+    drafts.save(journalId, draftEditOf(next));
+  };
 
   const change = (changes: Partial<DraftContent>): void => {
     update(sessionId, { ...session, content: { ...session.content, ...changes } });

@@ -1,0 +1,16 @@
+export const SENDING_CARD = 'Odosielam mail...';
+export const UNDO_LABEL = 'Späť';
+export const OPEN_LABEL = 'Otvoriť';
+export const SENT_CARD = 'Mail odoslaný';
+export const UNCERTAIN_CARD = 'Mail možno neodišiel';
+export const UNSENT_TITLE = 'Neodoslaný mail';
+export const PREPARE_FAILED = 'Mail sa nepodarilo pripraviť na odoslanie. Skús to znova.';
+export const SAVE_FAILED = 'Mail sa nepodarilo uložiť. Ak zavrieš aplikáciu, zmeny v ňom stratíš.';
+export const SENDER_GONE = 'Účet odosielateľa už nie je v aplikácii.';
+export const MAYBE_SENT =
+  'Tento mail mohol už odísť. Ak ho odošleš znova, príjemca ho môže dostať dvakrát.';
+export const FAILURE_CARD_MS = 10_000;
+
+export const failedCard = (reason: string): string => `Odoslanie zlyhalo: ${reason}`;
+
+export const undoAbout = (subject: string): string => `Odoslanie mailu, ${subject}`;

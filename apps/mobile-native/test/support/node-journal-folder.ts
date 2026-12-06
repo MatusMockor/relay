@@ -15,6 +15,8 @@ const exists = async (path: string): Promise<boolean> =>
 
 export class NodeJournalFolder implements JournalFolder {
   crashBeforeRename = false;
+  refuseWrite: ((text: string) => boolean) | null = null;
+  private heldWrites: Promise<void> | null = null;
 
   constructor(readonly path: string) {}
 
@@ -33,6 +35,10 @@ export class NodeJournalFolder implements JournalFolder {
   }
 
   async writeText(name: string, text: string): Promise<void> {
+    await this.heldWrites;
+    if (this.refuseWrite?.(text) === true) {
+      return Promise.reject(new Error('The disk refused the write'));
+    }
     await mkdir(this.path, { recursive: true });
     await writeFile(join(this.path, name), text);
   }
@@ -49,6 +55,17 @@ export class NodeJournalFolder implements JournalFolder {
 
   async delete(name: string): Promise<void> {
     await rm(join(this.path, name), { force: true });
+  }
+
+  holdWrites(): () => void {
+    let release = (): void => undefined;
+    this.heldWrites = new Promise((resolve) => {
+      release = () => {
+        this.heldWrites = null;
+        resolve();
+      };
+    });
+    return release;
   }
 
   makeReadOnly(): void {

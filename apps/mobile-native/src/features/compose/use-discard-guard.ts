@@ -1,6 +1,7 @@
 import { type NavigationAction, usePreventRemove } from '@react-navigation/native';
 import { useEffect } from 'react';
 import { Alert } from 'react-native';
+import { useAppServices } from '../../app/app-services';
 import { isComposedMailClose } from './composer-navigation';
 import { isComposerChanged, useComposerSessions } from './composer-sessions';
 
@@ -16,6 +17,17 @@ export const useDiscardGuard = (sessionId: string, navigation: Dispatcher): void
     return composer !== undefined && isComposerChanged(composer);
   });
   const close = useComposerSessions((state) => state.close);
+  const { sends } = useAppServices();
+  const discard = (action: NavigationAction): void => {
+    const journalId = useComposerSessions.getState().sessions[sessionId]?.journalId ?? null;
+    navigation.dispatch(action);
+    if (journalId === null) {
+      return;
+    }
+    sends.journal.remove(journalId).catch((error: unknown) => {
+      sends.log(`The discarded send ${journalId} could not be removed: ${String(error)}`);
+    });
+  };
   usePreventRemove(changed, ({ data }) => {
     if (isComposedMailClose(data.action)) {
       navigation.dispatch(data.action);
@@ -27,7 +39,7 @@ export const useDiscardGuard = (sessionId: string, navigation: Dispatcher): void
         text: 'Zahodiť',
         style: 'destructive',
         onPress: () => {
-          navigation.dispatch(data.action);
+          discard(data.action);
         },
       },
     ]);

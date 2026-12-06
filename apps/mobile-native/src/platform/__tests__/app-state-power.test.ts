@@ -1,12 +1,25 @@
 import type { CorePowerEvent } from '@relay/mobile-core';
+import { waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { AppStatePower } from '../app-state-power';
+import { emitAppState, gate, powerHarness, queueSend } from '../../../test/support/power-harness';
+import { newEntry, sampleDraft } from '../../../test/support/journal-entries';
+import {
+  tempJournalFolder,
+  type TempJournalFolder,
+} from '../../../test/support/node-journal-folder';
 
 describe('AppStatePower', () => {
   const original: unknown = Reflect.get(AppState, 'currentState');
+  let temp: TempJournalFolder;
+
+  beforeEach(() => {
+    temp = tempJournalFolder();
+  });
 
   afterEach(() => {
     Reflect.set(AppState, 'currentState', original);
+    temp.cleanup();
   });
 
   it('forwards the app state captured at start', () => {
@@ -27,5 +40,180 @@ describe('AppStatePower', () => {
 
     expect(posted).toEqual([]);
     stop();
+  });
+
+  it('holds one background task from the first queued send until the queue settles', async () => {
+    const h = powerHarness(temp.folder);
+
+    queueSend(h, 0, () => Promise.resolve());
+    queueSend(h, 0, () => Promise.resolve());
+    await h.queue.flushAll();
+
+    expect(h.events).toEqual(['begin', 'end']);
+    h.stop();
+  });
+
+  it('flushes pending sends before suspending', async () => {
+    const h = powerHarness(temp.folder);
+    const { journal } = h;
+    await journal.write(newEntry('reopened'));
+    await journal.reopen('reopened');
+    journal.subscribe(() => h.events.push('journal write'));
+    h.drafts.save('reopened', { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' });
+    queueSend(h, 60_000, () => {
+      h.events.push('commit');
+      return Promise.resolve();
+    });
+
+    await emitAppState('background');
+
+    await waitFor(() => {
+      expect(h.events).toEqual(['begin', 'journal write', 'commit', 'suspend', 'end']);
+    });
+    h.stop();
+  });
+
+  it('suspends when the background time expires and keeps the send journaled', async () => {
+    const h = powerHarness(temp.folder);
+    const { journal } = h;
+    await journal.write(newEntry('send-1'));
+    const hang = gate();
+    queueSend(h, 60_000, async () => {
+      await journal.transition('send-1', 'sending');
+      h.events.push('sending');
+      await hang.wait();
+    });
+
+    await emitAppState('background');
+    await waitFor(() => {
+      expect(h.events).toContain('sending');
+    });
+    h.time.expire();
+
+    await waitFor(() => {
+      expect(h.events).toContain('suspend');
+    });
+    expect(h.time.count('end')).toBe(1);
+    expect((await journal.read('send-1'))?.state).toBe('sending');
+    hang.open();
+    await h.queue.flushAll();
+    expect(h.time.count('end')).toBe(1);
+    h.stop();
+  });
+
+  it('suspends when the background time expires while a draft write is pending', async () => {
+    const h = powerHarness(temp.folder);
+    const { journal } = h;
+    await journal.write(newEntry('reopened'));
+    await journal.reopen('reopened');
+    await journal.write(newEntry('queued'));
+    queueSend(h, 50, async () => {
+      h.events.push('commit');
+      await journal.transition('queued', 'sending');
+    });
+    h.drafts.save('reopened', { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' });
+    const release = temp.folder.holdWrites();
+
+    await emitAppState('background');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    h.time.expire();
+
+    await waitFor(() => {
+      expect(h.events).toContain('suspend');
+    });
+    release();
+    await h.drafts.flush();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(h.events).not.toContain('commit');
+    expect(h.time.count('end')).toBe(1);
+    expect((await journal.read('queued'))?.state).toBe('pending');
+
+    await emitAppState('active');
+    await waitFor(() => {
+      expect(h.events).toContain('commit');
+    });
+    h.stop();
+  });
+
+  it('suspends after the fallback when iOS refuses a task', async () => {
+    const h = powerHarness(temp.folder, 100);
+    h.time.refuse = true;
+    const hang = gate();
+    queueSend(h, 60_000, () => hang.wait());
+
+    await emitAppState('background');
+
+    await waitFor(() => {
+      expect(h.events).toEqual(['refused', 'refused', 'suspend']);
+    });
+    hang.open();
+    h.stop();
+  });
+
+  it('posts a resume that arrives during the flush after the suspend', async () => {
+    const h = powerHarness(temp.folder);
+    const hang = gate();
+    queueSend(h, 60_000, () => hang.wait());
+
+    await emitAppState('background');
+    await emitAppState('active');
+    expect(h.events).toEqual(['begin']);
+    hang.open();
+
+    await waitFor(() => {
+      expect(h.events).toEqual(['begin', 'suspend', 'end', 'resume']);
+    });
+    h.stop();
+  });
+
+  it('does not start a second flush for a background during the flush', async () => {
+    Reflect.set(AppState, 'currentState', 'unknown');
+    const posted: CorePowerEvent[] = [];
+    const hang = gate();
+    let flushes = 0;
+    const power = new AppStatePower(
+      { postPower: (event) => posted.push(event) },
+      {
+        beforeSuspend: async () => {
+          flushes += 1;
+          await hang.wait();
+        },
+      },
+    );
+    const stop = power.start();
+
+    await emitAppState('background');
+    await emitAppState('active');
+    await emitAppState('background');
+    hang.open();
+
+    await waitFor(() => {
+      expect(posted).toEqual(['suspend', 'resume', 'suspend']);
+    });
+    expect(flushes).toBe(1);
+    stop();
+  });
+
+  it('survives repeated background and foreground transitions', async () => {
+    const h = powerHarness(temp.folder);
+
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      queueSend(h, 60_000, () => {
+        h.events.push('commit');
+        return Promise.resolve();
+      });
+      await emitAppState('background');
+      await waitFor(() => {
+        expect(h.events.at(-1)).toBe('end');
+      });
+      await emitAppState('active');
+      await waitFor(() => {
+        expect(h.events.at(-1)).toBe('resume');
+      });
+    }
+
+    const cycle = ['begin', 'commit', 'suspend', 'end', 'resume'];
+    expect(h.events).toEqual([...cycle, ...cycle, ...cycle]);
+    h.stop();
   });
 });

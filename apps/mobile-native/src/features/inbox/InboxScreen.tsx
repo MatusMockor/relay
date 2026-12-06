@@ -2,6 +2,7 @@ import { useRealtimeSync } from '@relay/client/react';
 import { hashKey } from '@tanstack/react-query';
 import { Screen } from '../../ui/Screen';
 import { AccountErrorBanner } from '../accounts/AccountErrorBanner';
+import { UnsentMails } from '../compose/UnsentMails';
 import { InboxHeader } from './InboxHeader';
 import { InboxList } from './InboxList';
 import { SyncStatus } from './SyncStatus';
@@ -14,6 +15,7 @@ export function InboxScreen() {
     <Screen edges={['top', 'right', 'left']}>
       <InboxHeader />
       <SyncStatus />
+      <UnsentMails />
       <AccountErrorBanner />
       <InboxList key={hashKey([params])} view={view} params={params} />
     </Screen>

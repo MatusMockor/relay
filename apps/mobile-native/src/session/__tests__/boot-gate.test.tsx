@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeferredQueue, type MailClient } from '@relay/client';
+import type { MailClient } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
 import {
   createInProcessChannelPair,
@@ -16,6 +16,7 @@ import { NO_ROOT, sequentialNonces } from '../../../test/support/attachment-open
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
 import { RecordingUrlOpener } from '../../../test/support/recording-url-opener';
+import { testServices } from '../../../test/support/render-app';
 import { connectAppSide } from '../../core/connect-app-side';
 import type { MobilePlatform } from '../../core/mobile-platform';
 import { runInProcessCore } from '../../core/run-in-process-core';
@@ -35,23 +36,24 @@ const missingDatabase: CoreHostInput['openDatabase'] = () =>
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
 
-const sessionOf = (connection: MobileSession['connection']): MobileSession => ({
-  client: createLocalMailClient(connection.bridge),
-  services: {
-    pages: coreMailPages(connection),
-    urls: new RecordingUrlOpener(),
-    attachments: createAttachmentOpener({
-      request: connection.request,
-      share: recordingShare().share,
-      root: NO_ROOT,
-      nonce: sequentialNonces(),
-    }),
-    now: () => new Date(),
-    undoSendMs: 60_000,
-    sendQueue: new DeferredQueue(),
-  },
-  connection,
-});
+const sessionOf = (connection: MobileSession['connection']): MobileSession => {
+  const client = createLocalMailClient(connection.bridge);
+  return {
+    client,
+    services: {
+      ...testServices(client),
+      pages: coreMailPages(connection),
+      urls: new RecordingUrlOpener(),
+      attachments: createAttachmentOpener({
+        request: connection.request,
+        share: recordingShare().share,
+        root: NO_ROOT,
+        nonce: sequentialNonces(),
+      }),
+    },
+    connection,
+  };
+};
 
 describe('BootGate', () => {
   it('BootGate shows the boot error and retries', async () => {

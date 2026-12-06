@@ -20,12 +20,11 @@ import { RecipientField } from './RecipientField';
 import { SenderField } from './SenderField';
 import { useComposer } from './use-composer';
 import { useDiscardGuard } from './use-discard-guard';
+import { useSendMail } from './use-send-mail';
 
 export type ComposerScreenProps = NativeStackScreenProps<RootStackParamList, 'Compose'>;
 
 const SCREEN_EDGES = ['right', 'bottom', 'left'] as const;
-
-const VALIDATE_ONLY = (): void => undefined;
 
 const INPUT_LOOK = {
   keyboardAppearance: 'dark',
@@ -35,7 +34,10 @@ const INPUT_LOOK = {
 
 export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
   const { sessionId } = route.params;
-  const composer = useComposer(sessionId, VALIDATE_ONLY);
+  const send = useSendMail();
+  const composer = useComposer(sessionId, (id) => {
+    void send(id);
+  });
   const subjectField = useRef<TextInputInstance>(null);
   const bodyField = useRef<TextInputInstance>(null);
   useDiscardGuard(sessionId, navigation);

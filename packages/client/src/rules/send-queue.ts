@@ -6,43 +6,90 @@ export interface PendingSend {
 
 type Commit = () => Promise<void>;
 
+interface QueuedCommit {
+  readonly commit: Commit;
+  remainingMs: number;
+  startedAt: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
 export class DeferredQueue {
-  private readonly pending = new Map<
-    number,
-    { readonly timer: ReturnType<typeof setTimeout>; readonly commit: Commit }
-  >();
+  private readonly pending = new Map<number, QueuedCommit>();
   private readonly inFlight = new Set<Promise<void>>();
   private sequence = 0;
+  private paused = false;
 
   enqueue(delayMs: number, commit: Commit): PendingSend {
     this.sequence += 1;
     const id = this.sequence;
-    const timer = setTimeout(() => {
-      this.pending.delete(id);
-      this.track(commit);
-    }, delayMs);
-    this.pending.set(id, { timer, commit });
+    const entry: QueuedCommit = {
+      commit,
+      remainingMs: delayMs,
+      startedAt: Date.now(),
+      timer: null,
+    };
+    this.pending.set(id, entry);
+    if (!this.paused) {
+      this.arm(id, entry);
+    }
     return {
       cancel: () => {
-        const entry = this.pending.get(id);
-        if (entry === undefined) {
+        const queued = this.pending.get(id);
+        if (queued === undefined) {
           return false;
         }
-        clearTimeout(entry.timer);
+        this.disarm(queued);
         this.pending.delete(id);
         return true;
       },
     };
   }
 
+  pause(): void {
+    if (this.paused) {
+      return;
+    }
+    this.paused = true;
+    this.pending.forEach((entry) => {
+      this.disarm(entry);
+      entry.remainingMs = Math.max(0, entry.remainingMs - (Date.now() - entry.startedAt));
+    });
+  }
+
+  resume(): void {
+    if (!this.paused) {
+      return;
+    }
+    this.paused = false;
+    this.pending.forEach((entry, id) => {
+      this.arm(id, entry);
+    });
+  }
+
   async flushAll(): Promise<void> {
     const entries = [...this.pending.values()];
     this.pending.clear();
     entries.forEach((entry) => {
-      clearTimeout(entry.timer);
+      this.disarm(entry);
       this.track(entry.commit);
     });
     await Promise.all([...this.inFlight]);
+  }
+
+  private arm(id: number, entry: QueuedCommit): void {
+    entry.startedAt = Date.now();
+    entry.timer = setTimeout(() => {
+      this.pending.delete(id);
+      this.track(entry.commit);
+    }, entry.remainingMs);
+  }
+
+  private disarm(entry: QueuedCommit): void {
+    if (entry.timer === null) {
+      return;
+    }
+    clearTimeout(entry.timer);
+    entry.timer = null;
   }
 
   private track(commit: Commit): void {

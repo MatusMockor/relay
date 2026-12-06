@@ -1,0 +1,64 @@
+import type { MailClient } from '@relay/client';
+import type { FolderView, ThreadSummary } from '@relay/shared';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { AppServices } from '../../src/app/app-services';
+import type { JournaledSend } from '../../src/features/compose/journaled-send';
+import { findRowFor } from './inbox-driver';
+import { receivedMails, type ReceivedMail } from './greenmail-received';
+import type { GreenMailAccount } from '@relay/local-runtime/testing';
+import { SYNC_TIMEOUT } from './send-world';
+
+export const openReplyTo = async (subject: string): Promise<void> => {
+  await fireEvent.press(await findRowFor(subject, SYNC_TIMEOUT));
+  await screen.findByRole('header', { name: subject });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Odpovedať' }));
+  await screen.findByRole('header', { name: 'Odpoveď' });
+};
+
+export const pressSend = async (): Promise<void> => {
+  await fireEvent.press(screen.getByRole('button', { name: 'Odoslať' }));
+};
+
+export const flushSends = async (services: AppServices): Promise<void> => {
+  await act(() => services.sendQueue.flushAll());
+};
+
+export const journalEntries = async (services: AppServices): Promise<readonly JournaledSend[]> =>
+  (await services.sends.journal.list()).entries;
+
+export const queuedEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
+  await screen.findByText('Odosielam mail...');
+  const entries = await journalEntries(services);
+  expect(entries).toHaveLength(1);
+  return entries[0];
+};
+
+export const threadIn = async (
+  client: MailClient,
+  view: FolderView,
+  subject: string,
+): Promise<ThreadSummary | undefined> => {
+  const { items } = await client.listThreads({ view });
+  return items.find((thread) => thread.subject === subject);
+};
+
+export const waitForMails = async (
+  mailbox: GreenMailAccount,
+  count: number,
+): Promise<ReceivedMail[]> => {
+  let mails: ReceivedMail[] = [];
+  await waitFor(async () => {
+    mails = await receivedMails(mailbox);
+    expect(mails).toHaveLength(count);
+  }, SYNC_TIMEOUT);
+  return mails;
+};
+
+export const pressUndo = async (): Promise<void> => {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Späť' }));
+};
+
+export const unsentRow = (subject: string) =>
+  screen.findByRole('button', { name: `Neodoslaný mail, ${subject}, Otvoriť` });
+
+export const textValue = (label: string): unknown => screen.getByLabelText(label).props.value;

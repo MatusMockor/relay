@@ -30,6 +30,7 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
   ) => string;
   readonly reopen: (mail: OutgoingMail, notice: string | null, journalId: string) => string;
   readonly update: (id: string, session: ComposerSession) => void;
+  readonly setNotice: (id: string, notice: string | null) => void;
   readonly close: (id: string) => void;
 }
 
@@ -68,6 +69,13 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
       }
       set(({ sessions }) => ({ sessions: { ...sessions, [id]: { ...composer, session } } }));
     },
+    setNotice: (id, notice) => {
+      const composer = get().sessions[id];
+      if (composer === undefined) {
+        return;
+      }
+      set(({ sessions }) => ({ sessions: { ...sessions, [id]: { ...composer, notice } } }));
+    },
     close: (id) => {
       set(({ sessions }) => ({ sessions: withoutSession(sessions, id) }));
     },
@@ -80,6 +88,29 @@ export const useComposerSession = (id: string): OpenComposer | null =>
 export const isComposerChanged = ({ session, journalId }: OpenComposer): boolean =>
   journalId !== null || isChanged(session);
 
+export const openJournalIds = ({ sessions }: ComposerSessionsValues): readonly string[] =>
+  Object.values(sessions).flatMap(({ journalId }) => (journalId === null ? [] : [journalId]));
+
+export const sessionIdOfJournal = (journalId: string): string | null =>
+  Object.entries(useComposerSessions.getState().sessions).find(
+    ([, composer]) => composer.journalId === journalId,
+  )?.[0] ?? null;
+
+const claimedSends = new Set<string>();
+
+export const claimSend = (id: string): boolean => {
+  if (claimedSends.has(id)) {
+    return false;
+  }
+  claimedSends.add(id);
+  return true;
+};
+
+export const releaseSend = (id: string): void => {
+  claimedSends.delete(id);
+};
+
 export const resetComposerSessions = (): void => {
+  claimedSends.clear();
   useComposerSessions.setState(INITIAL);
 };
