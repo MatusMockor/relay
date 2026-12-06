@@ -1,5 +1,6 @@
 import type { ThreadId } from '@relay/shared';
-import { isEntry, JournalEntryStore } from './journal-entry-store';
+import type { ProblemLog } from '../../platform/background-time';
+import { isEntry, JournalEntryStore, type JournalListing } from './journal-entry-store';
 import type { JournalFiles } from './journal-files';
 import {
   actedEntry,
@@ -12,13 +13,9 @@ import {
   reopenedEntry,
   type ResendAttempt,
   resentEntry,
+  sendingEntry,
 } from './journaled-send';
 import { KeyedSequence } from './keyed-sequence';
-
-export interface JournalListing {
-  readonly entries: readonly JournaledSend[];
-  readonly unreadable: readonly string[];
-}
 
 export class SendJournal {
   private readonly sequence = new KeyedSequence();
@@ -29,12 +26,14 @@ export class SendJournal {
     files: JournalFiles,
     readonly owner: string,
     now: () => Date,
+    log: ProblemLog = () => undefined,
   ) {
-    this.store = new JournalEntryStore(files, now, () => {
+    const changed = (): void => {
       this.listeners.forEach((listener) => {
         listener();
       });
-    });
+    };
+    this.store = new JournalEntryStore(files, now, changed, log);
   }
 
   subscribe(listener: () => void): () => void {
@@ -71,6 +70,12 @@ export class SendJournal {
     return this.changeIf(id, expected, (entry) => this.store.store({ ...entry, state }));
   }
 
+  beginSending(id: string, messageIdHeader: string, actedAfter: boolean): Promise<boolean> {
+    return this.changeIf(id, { messageIdHeader, state: 'pending' }, (entry) =>
+      this.store.store(sendingEntry(entry, actedAfter)),
+    );
+  }
+
   removeIf(id: string, expected: ExpectedAttempt): Promise<boolean> {
     return this.changeIf(id, expected, () => this.store.delete(id));
   }
@@ -104,15 +109,16 @@ export class SendJournal {
     return this.sequence.run(id, () => this.store.delete(id));
   }
 
+  discardUnreadable(id: string): Promise<void> {
+    return this.sequence.run(id, () => this.store.discardSetAside(id));
+  }
+
   async list(): Promise<JournalListing> {
     const ids = await this.store.ids();
     const loaded = await Promise.all(
       ids.map((id) => this.sequence.run(id, () => this.store.loadOrSetAside(id))),
     );
-    return {
-      entries: loaded.filter(isEntry),
-      unreadable: ids.filter((_, index) => loaded[index] === 'unreadable'),
-    };
+    return { entries: loaded.filter(isEntry), unreadable: await this.store.setAsideIds() };
   }
 
   private change(id: string, next: (entry: JournaledSend) => JournaledSend): Promise<void> {

@@ -55,8 +55,11 @@ export interface ResendAttempt extends DraftEdit {
 export const holdsAttempt = (entry: JournaledSend, expected: ExpectedAttempt): boolean =>
   entry.messageIdHeader === expected.messageIdHeader && entry.state === expected.state;
 
+export const mayHaveLeft = (state: JournalState): boolean =>
+  state === 'uncertain' || state === 'sending';
+
 export const carryUncertain = (entry: JournaledSend): JournaledSend => {
-  if (entry.state !== 'uncertain') {
+  if (!mayHaveLeft(entry.state)) {
     return entry;
   }
   return {
@@ -87,3 +90,9 @@ export const resentEntry = (entry: JournaledSend, attempt: ResendAttempt): Journ
 
 export const actedEntry = (entry: JournaledSend): JournaledSend =>
   entry.replied === null ? entry : { ...entry, replied: { ...entry.replied, actedAfter: true } };
+
+export const sendingEntry = (entry: JournaledSend, actedAfter: boolean): JournaledSend => ({
+  ...(actedAfter ? actedEntry(entry) : entry),
+  state: 'sending',
+  error: null,
+});

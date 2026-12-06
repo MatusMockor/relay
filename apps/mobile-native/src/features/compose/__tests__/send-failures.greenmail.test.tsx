@@ -1,5 +1,3 @@
-import type { MailClient } from '@relay/client';
-import { startActionRun } from '@relay/client/mobile';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { startNewMail, typeInto } from '../../../../test/support/composer-driver';
 import { rotateGreenMailPassword } from '../../../../test/support/greenmail-password';
@@ -16,7 +14,12 @@ import {
   unsentRow,
   waitForMails,
 } from '../../../../test/support/send-driver';
-import { type Cleanups, type SendWorld, startSendWorld } from '../../../../test/support/send-world';
+import {
+  type Cleanups,
+  type SendWorld,
+  startSendWorld,
+  SYNC_TIMEOUT,
+} from '../../../../test/support/send-world';
 import { resetComposerSessions } from '../composer-sessions';
 import { recoveryPlan } from '../journal-recovery';
 
@@ -25,14 +28,6 @@ jest.setTimeout(90_000);
 const QUESTION = 'Otazka k ponuke';
 const SUBJECT = 'Nova ponuka';
 const BODY = 'Dobry den, posielam novu ponuku.';
-
-const failingArchive = (client: MailClient): MailClient => ({
-  ...client,
-  applyThreadAction: (threadId, action) =>
-    action.type === 'archive'
-      ? Promise.reject(new Error('Archív je nedostupný'))
-      : client.applyThreadAction(threadId, action),
-});
 
 describe('sending mail that fails against GreenMail', () => {
   const cleanups: Cleanups = [];
@@ -44,8 +39,8 @@ describe('sending mail that fails against GreenMail', () => {
     }
   });
 
-  const writeNewMail = async (world: SendWorld, client: MailClient = world.client) => {
-    await renderApp(client, world.services);
+  const writeNewMail = async (world: SendWorld) => {
+    await renderApp(world.client, world.services);
     await startNewMail();
     await typeInto('Komu', world.recipient.email);
     await typeInto('Predmet', SUBJECT);
@@ -126,12 +121,13 @@ describe('sending mail that fails against GreenMail', () => {
 
   it('keeps a delivered send that recovery cannot mistake for unsent', async () => {
     const world = await startSendWorld(cleanups, [QUESTION]);
-    await renderApp(failingArchive(world.client), world.services);
+    await renderApp(world.client, world.services);
     await openReplyTo(QUESTION);
     await typeInto('Text', 'Posielam ponuku.');
     await pressSend();
     await queuedEntry(world.services);
     world.folder.refuseWrite = (text) => text.includes('"state":"delivered"');
+    world.folder.refuseDelete = true;
 
     await flushSends(world.services);
 
@@ -142,27 +138,8 @@ describe('sending mail that fails against GreenMail', () => {
     const plan = recoveryPlan(entries, new Set());
     expect(plan.unsent).toEqual([]);
     expect(plan.check).toEqual(entries);
-    expect(await threadIn(world.client, 'inbox', QUESTION)).toBeDefined();
-  });
-
-  it('marks an action started while the reply was being journaled', async () => {
-    const world = await startSendWorld(cleanups, [QUESTION]);
-    const thread = await threadIn(world.client, 'inbox', QUESTION);
-    await renderApp(world.client, world.services);
-    await openReplyTo(QUESTION);
-    await typeInto('Text', 'Posielam ponuku.');
-    const release = world.folder.holdWrites();
-
-    await pressSend();
-    await waitFor(() => {
-      expect(thread).toBeDefined();
-    });
-    if (thread !== undefined) {
-      startActionRun(world.client, thread.id, 'remind', () => false);
-    }
-    release();
-
-    const entry = await queuedEntry(world.services);
-    expect(entry?.replied).toMatchObject({ threadId: thread?.id, actedAfter: true });
+    await waitFor(async () => {
+      expect(await threadIn(world.client, 'archive', QUESTION)).toBeDefined();
+    }, SYNC_TIMEOUT);
   });
 });

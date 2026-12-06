@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppServices } from '../../app/app-services';
 import { openJournalIds, useComposerSessions } from './composer-sessions';
-import type { JournaledSend } from './journaled-send';
+import type { JournalListing } from './journal-entry-store';
 import { recoveryPlan } from './journal-recovery';
 
-const NO_ENTRIES: readonly JournaledSend[] = [];
+const NO_LISTING: JournalListing = { entries: [], unreadable: [] };
 const SEPARATOR = '\n';
 
-export const useUnsentMails = (): readonly JournaledSend[] => {
+export const useUnsentMails = (): JournalListing => {
   const { sends } = useAppServices();
-  const [entries, setEntries] = useState<readonly JournaledSend[]>(NO_ENTRIES);
+  const [listing, setListing] = useState<JournalListing>(NO_LISTING);
   const [active, setActive] = useState<ReadonlySet<string>>(() => sends.active.snapshot());
   const composerIds = useComposerSessions((state) => openJournalIds(state).join(SEPARATOR));
 
@@ -20,11 +20,11 @@ export const useUnsentMails = (): readonly JournaledSend[] => {
       const run = latest;
       setActive(sends.active.snapshot());
       sends.journal.list().then(
-        ({ entries: listed }) => {
+        (listed) => {
           if (run !== latest) {
             return;
           }
-          setEntries(listed);
+          setListing(listed);
         },
         (error: unknown) => {
           sends.log(`The send journal could not be listed: ${String(error)}`);
@@ -43,6 +43,10 @@ export const useUnsentMails = (): readonly JournaledSend[] => {
 
   return useMemo(() => {
     const open = new Set([...active, ...composerIds.split(SEPARATOR).filter(Boolean)]);
-    return recoveryPlan(entries, open).unsent.filter(({ uncertainSeen }) => !uncertainSeen);
-  }, [entries, active, composerIds]);
+    const unsent = recoveryPlan(listing.entries, open).unsent;
+    return {
+      entries: unsent.filter(({ uncertainSeen }) => !uncertainSeen),
+      unreadable: listing.unreadable,
+    };
+  }, [listing, active, composerIds]);
 };

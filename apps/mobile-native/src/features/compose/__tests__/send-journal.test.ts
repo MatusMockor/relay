@@ -1,4 +1,3 @@
-import { readdirSync } from 'node:fs';
 import {
   attemptId,
   journalOn,
@@ -235,17 +234,47 @@ describe('SendJournal', () => {
     });
   });
 
-  it('sets an unreadable file aside and reports it', async () => {
+  it('treats a sending attempt that is not in flight as uncertain on reopen', async () => {
     const journal = journalOn(temp.folder);
-    await journal.write(newEntry('send-ok'));
-    await temp.folder.writeText('send-broken.1.json', '{"id":"send-broken","state":');
+    await journal.write(newEntry('send-1', { state: 'sending' }));
 
-    const first = await journal.list();
-    const second = await journal.list();
+    await journal.reopen('send-1');
 
-    expect(first.unreadable).toEqual(['send-broken']);
-    expect(first.entries.map(({ id }) => id)).toEqual(['send-ok']);
-    expect(second.unreadable).toEqual([]);
-    expect(readdirSync(temp.folder.path)).toContain('send-broken.1.unreadable.json');
+    expect(await journal.read('send-1')).toMatchObject({
+      state: 'reopened',
+      earlierUncertain: [attemptId(1)],
+      uncertainSeen: true,
+    });
+  });
+
+  it('keeps the Message-ID of a sending attempt when it is resent without a reopen', async () => {
+    const journal = journalOn(temp.folder);
+    await journal.write(newEntry('send-1', { state: 'sending' }));
+
+    await journal.resend('send-1', attempt(2));
+
+    expect(await journal.read('send-1')).toMatchObject({
+      state: 'pending',
+      messageIdHeader: attemptId(2),
+      earlierUncertain: [attemptId(1)],
+      uncertainSeen: true,
+    });
+  });
+
+  it('begins sending only the pending attempt and writes actions taken meanwhile', async () => {
+    const journal = journalOn(temp.folder);
+    await journal.write(replyEntry('send-1', 'reply'));
+    await journal.write(replyEntry('send-2', 'reply'));
+    await journal.reopen('send-2');
+
+    expect(await journal.beginSending('send-1', attemptId(2), true)).toBe(false);
+    expect(await journal.beginSending('send-2', attemptId(1), true)).toBe(false);
+    expect(await journal.beginSending('send-1', attemptId(1), true)).toBe(true);
+
+    expect(await journal.read('send-1')).toMatchObject({
+      state: 'sending',
+      replied: { actedAfter: true },
+    });
+    expect((await journal.read('send-2'))?.state).toBe('reopened');
   });
 });

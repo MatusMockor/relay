@@ -1,5 +1,5 @@
 import { type ComposerSession, mailSubjectOf, type OutgoingMail } from '@relay/client/mobile';
-import type { DraftEdit, JournaledSend } from './journaled-send';
+import { type DraftEdit, type JournaledSend, mayHaveLeft } from './journaled-send';
 
 const ID_BYTES = 16;
 
@@ -21,7 +21,7 @@ export const mailOfEntry = (entry: JournaledSend): OutgoingMail => ({
 });
 
 export const warnsOf = ({ state, uncertainSeen }: JournaledSend): boolean =>
-  uncertainSeen || state === 'uncertain';
+  uncertainSeen || mayHaveLeft(state);
 
 export const draftEditOf = (session: ComposerSession): DraftEdit => ({
   draft: session.content,

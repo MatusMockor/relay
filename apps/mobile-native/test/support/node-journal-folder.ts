@@ -13,10 +13,21 @@ const exists = async (path: string): Promise<boolean> =>
     () => false,
   );
 
+export interface HeldWrites {
+  readonly reached: Promise<void>;
+  readonly release: () => void;
+}
+
+interface WriteHold {
+  readonly gate: Promise<void>;
+  readonly reach: () => void;
+}
+
 export class NodeJournalFolder implements JournalFolder {
   crashBeforeRename = false;
+  refuseDelete = false;
   refuseWrite: ((text: string) => boolean) | null = null;
-  private heldWrites: Promise<void> | null = null;
+  private hold: WriteHold | null = null;
 
   constructor(readonly path: string) {}
 
@@ -35,7 +46,11 @@ export class NodeJournalFolder implements JournalFolder {
   }
 
   async writeText(name: string, text: string): Promise<void> {
-    await this.heldWrites;
+    const hold = this.hold;
+    if (hold !== null) {
+      hold.reach();
+      await hold.gate;
+    }
     if (this.refuseWrite?.(text) === true) {
       return Promise.reject(new Error('The disk refused the write'));
     }
@@ -54,18 +69,26 @@ export class NodeJournalFolder implements JournalFolder {
   }
 
   async delete(name: string): Promise<void> {
+    if (this.refuseDelete) {
+      return Promise.reject(new Error('The disk refused the delete'));
+    }
     await rm(join(this.path, name), { force: true });
   }
 
-  holdWrites(): () => void {
+  holdWrites(): HeldWrites {
+    let reach = (): void => undefined;
     let release = (): void => undefined;
-    this.heldWrites = new Promise((resolve) => {
+    const reached = new Promise<void>((resolve) => {
+      reach = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
       release = () => {
-        this.heldWrites = null;
+        this.hold = null;
         resolve();
       };
     });
-    return release;
+    this.hold = { gate, reach };
+    return { reached, release };
   }
 
   makeReadOnly(): void {

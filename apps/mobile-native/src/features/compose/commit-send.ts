@@ -1,4 +1,5 @@
 import { describeError } from '@relay/client';
+import { actionStartsOf } from '@relay/client/mobile';
 import { afterDelivery, deliverMail, type DeliveryOutcome } from '@relay/client/react';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { showRejected, showSent, showUncertain } from './send-cards';
@@ -40,13 +41,28 @@ const finishSent = async (
   showSent();
 };
 
+const actedSinceSnapshot = ({ client }: SendContext, { replied }: SendAttempt): boolean =>
+  replied !== null && actionStartsOf(client, replied.id) !== replied.actionStarts;
+
+const startSending = async (context: SendContext, attempt: SendAttempt): Promise<boolean> => {
+  const { journal, log } = context.services.sends;
+  const acted = actedSinceSnapshot(context, attempt);
+  const started = await journal
+    .beginSending(attempt.id, attempt.messageIdHeader, acted)
+    .catch((error: unknown) => {
+      log(`The send ${attempt.id} stays unsent, its sending state failed: ${String(error)}`);
+      return null;
+    });
+  if (started === false) {
+    log(`The send ${attempt.id} is no longer pending, so it was not sent`);
+  }
+  return started === true;
+};
+
 export const commitSend = async (context: SendContext, attempt: SendAttempt): Promise<void> => {
   const { sends } = context.services;
   const { journal, log } = sends;
-  try {
-    await journal.transition(attempt.id, 'sending');
-  } catch (error) {
-    log(`The send ${attempt.id} stays unsent, its sending state failed: ${String(error)}`);
+  if (!(await startSending(context, attempt))) {
     return;
   }
   const identity = { messageIdHeader: attempt.messageIdHeader };

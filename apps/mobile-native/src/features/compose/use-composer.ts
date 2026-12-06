@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useAppServices } from '../../app/app-services';
 import { useComposerSession, useComposerSessions } from './composer-sessions';
 import { draftEditOf } from './journal-mail';
+import { MAYBE_SENT } from './send-texts';
 
 export interface Composer {
   readonly session: ComposerSession;
@@ -20,6 +21,7 @@ export interface Composer {
   readonly sender: MailAccount | null;
   readonly problem: ComposerProblem | null;
   readonly notice: string | null;
+  readonly warning: string | null;
   readonly changeSender: (accountId: AccountId) => void;
   readonly changeRecipients: (entries: readonly RecipientEntry[], text: string) => void;
   readonly changeSubject: (subject: string) => void;
@@ -43,7 +45,7 @@ export const useComposer = (
   if (composer === null) {
     return null;
   }
-  const { session, notice, journalId } = composer;
+  const { session, notice, journalId, warn } = composer;
   const sender = senderIn(accounts, session.content.accountId);
 
   const update = (id: string, next: ComposerSession): void => {
@@ -67,6 +69,7 @@ export const useComposer = (
     sender,
     problem,
     notice,
+    warning: warn ? MAYBE_SENT : null,
     changeSender: (accountId) => {
       change({ accountId });
     },

@@ -51,7 +51,7 @@ export const createSendServices = ({
   timers = systemTimers,
   log = warnInConsole,
 }: SendServicesInput): SendServices => {
-  const journal = new SendJournal(files, randomHexId(random), now);
+  const journal = new SendJournal(files, randomHexId(random), now, log);
   const drafts = new JournalDraftSaver(journal, timers, (id, error) => {
     log(`The edited draft ${id} could not be saved: ${String(error)}`);
     warnComposer(id);

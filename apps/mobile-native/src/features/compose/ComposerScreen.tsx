@@ -61,6 +61,7 @@ export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
       >
+        {composer.warning === null ? null : <FieldProblem text={composer.warning} tone="notice" />}
         {composer.notice === null ? null : <FieldProblem text={composer.notice} tone="notice" />}
         <SenderField
           accounts={composer.accounts}

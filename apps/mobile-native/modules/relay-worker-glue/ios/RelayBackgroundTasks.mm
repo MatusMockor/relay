@@ -1,13 +1,14 @@
 #import <React/RCTBridgeModule.h>
 #import <React/RCTEventEmitter.h>
-#import <React/RCTUtils.h>
 #import <UIKit/UIKit.h>
+#import <os/lock.h>
 
 @interface RelayBackgroundTasks : RCTEventEmitter <RCTBridgeModule>
 @end
 
 @implementation RelayBackgroundTasks {
   NSMutableSet<NSNumber *> *_liveTasks;
+  os_unfair_lock _lock;
 }
 
 RCT_EXPORT_MODULE()
@@ -19,54 +20,63 @@ RCT_EXPORT_MODULE()
 - (instancetype)init {
   if (self = [super init]) {
     _liveTasks = [NSMutableSet new];
+    _lock = OS_UNFAIR_LOCK_INIT;
   }
   return self;
-}
-
-- (dispatch_queue_t)methodQueue {
-  return dispatch_get_main_queue();
 }
 
 - (NSArray<NSString *> *)supportedEvents {
   return @[ @"expired" ];
 }
 
-- (void)endTask:(UIBackgroundTaskIdentifier)task {
+- (void)addTask:(UIBackgroundTaskIdentifier)task {
+  os_unfair_lock_lock(&_lock);
+  [_liveTasks addObject:@(task)];
+  os_unfair_lock_unlock(&_lock);
+}
+
+- (BOOL)takeTask:(UIBackgroundTaskIdentifier)task {
   NSNumber *key = @(task);
-  if (![_liveTasks containsObject:key]) {
+  os_unfair_lock_lock(&_lock);
+  BOOL live = [_liveTasks containsObject:key];
+  [_liveTasks removeObject:key];
+  os_unfair_lock_unlock(&_lock);
+  return live;
+}
+
+- (void)endTask:(UIBackgroundTaskIdentifier)task {
+  if (![self takeTask:task]) {
     return;
   }
-  [_liveTasks removeObject:key];
   [[UIApplication sharedApplication] endBackgroundTask:task];
 }
 
 - (void)expireTask:(UIBackgroundTaskIdentifier)task {
-  if (![_liveTasks containsObject:@(task)]) {
+  if (![self takeTask:task]) {
     return;
   }
   [self sendEventWithName:@"expired" body:@{@"id" : @(task)}];
-  [self endTask:task];
+  [[UIApplication sharedApplication] endBackgroundTask:task];
 }
 
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(beginBackgroundTask : (NSString *)name) {
-  __block UIBackgroundTaskIdentifier begun = UIBackgroundTaskInvalid;
   __weak RelayBackgroundTasks *weakSelf = self;
-  RCTUnsafeExecuteOnMainQueueSync(^{
-    RelayBackgroundTasks *strongSelf = weakSelf;
-    if (strongSelf == nil) {
-      return;
-    }
-    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
-    task = [[UIApplication sharedApplication] beginBackgroundTaskWithName:name
-                                                        expirationHandler:^{
-                                                          [weakSelf expireTask:task];
-                                                        }];
-    if (task != UIBackgroundTaskInvalid) {
-      [strongSelf->_liveTasks addObject:@(task)];
-    }
-    begun = task;
-  });
-  return begun == UIBackgroundTaskInvalid ? @(-1) : @(begun);
+  __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+  task = [[UIApplication sharedApplication] beginBackgroundTaskWithName:name
+                                                      expirationHandler:^{
+                                                        RelayBackgroundTasks *strongSelf = weakSelf;
+                                                        if (strongSelf == nil) {
+                                                          [[UIApplication sharedApplication]
+                                                              endBackgroundTask:task];
+                                                          return;
+                                                        }
+                                                        [strongSelf expireTask:task];
+                                                      }];
+  if (task == UIBackgroundTaskInvalid) {
+    return @(-1);
+  }
+  [self addTask:task];
+  return @(task);
 }
 
 RCT_EXPORT_METHOD(endBackgroundTask : (double)taskId) {

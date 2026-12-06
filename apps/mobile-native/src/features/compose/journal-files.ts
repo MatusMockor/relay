@@ -6,6 +6,8 @@ export interface JournalFiles {
   writeAtomically(id: string, text: string): Promise<void>;
   remove(id: string): Promise<void>;
   setAside(id: string): Promise<void>;
+  setAsideIds(): Promise<readonly string[]>;
+  discardSetAside(id: string): Promise<void>;
 }
 
 export interface JournalFolder {
@@ -23,14 +25,23 @@ interface EntryVersion {
 }
 
 const VERSION_NAME = /^([A-Za-z0-9-]+)\.(\d+)\.json$/;
+const UNREADABLE_NAME = /^([A-Za-z0-9-]+)\.(\d+)\.unreadable\.json$/;
 
-const versionOf = (name: string): EntryVersion | null => {
-  const [, id, version] = VERSION_NAME.exec(name) ?? [];
+const matchOf = (pattern: RegExp, name: string): EntryVersion | null => {
+  const [, id, version] = pattern.exec(name) ?? [];
   if (id === undefined || version === undefined) {
     return null;
   }
   return { id, version: Number(version), name };
 };
+
+const versionOf = (name: string): EntryVersion | null => matchOf(VERSION_NAME, name);
+
+const setAsideOf = (name: string): EntryVersion | null => matchOf(UNREADABLE_NAME, name);
+
+const idsOf = (versions: readonly (EntryVersion | null)[]): readonly string[] => [
+  ...new Set(versions.flatMap((version) => (version === null ? [] : [version.id]))),
+];
 
 const versionName = (id: string, version: number): string => `${id}.${String(version)}.json`;
 
@@ -43,8 +54,20 @@ export class VersionedJournalFiles implements JournalFiles {
   constructor(private readonly folder: JournalFolder) {}
 
   async list(): Promise<readonly string[]> {
-    const versions = (await this.folder.names()).map(versionOf);
-    return [...new Set(versions.flatMap((version) => (version === null ? [] : [version.id])))];
+    return idsOf((await this.folder.names()).map(versionOf));
+  }
+
+  async setAsideIds(): Promise<readonly string[]> {
+    return idsOf((await this.folder.names()).map(setAsideOf));
+  }
+
+  async discardSetAside(id: string): Promise<void> {
+    for (const name of await this.folder.names()) {
+      if (setAsideOf(name)?.id !== id) {
+        continue;
+      }
+      await this.folder.delete(name);
+    }
   }
 
   async read(id: string): Promise<string | null> {

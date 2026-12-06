@@ -1,5 +1,11 @@
+import type { ProblemLog } from '../../platform/background-time';
 import type { JournalFiles } from './journal-files';
 import { type JournaledSend, JournaledSendSchema } from './journaled-send';
+
+export interface JournalListing {
+  readonly entries: readonly JournaledSend[];
+  readonly unreadable: readonly string[];
+}
 
 export type LoadedEntry = JournaledSend | 'missing' | 'unreadable';
 
@@ -15,10 +21,13 @@ const parseEntry = (id: string, text: string): JournaledSend | null => {
 };
 
 export class JournalEntryStore {
+  private readonly reported = new Set<string>();
+
   constructor(
     private readonly files: JournalFiles,
     private readonly now: () => Date,
     private readonly changed: () => void,
+    private readonly log: ProblemLog,
   ) {}
 
   ids(): Promise<readonly string[]> {
@@ -40,6 +49,22 @@ export class JournalEntryStore {
       this.changed();
     }
     return loaded;
+  }
+
+  async setAsideIds(): Promise<readonly string[]> {
+    const ids = await this.files.setAsideIds();
+    ids
+      .filter((id) => !this.reported.has(id))
+      .forEach((id) => {
+        this.reported.add(id);
+        this.log(`The send journal entry ${id} is unreadable and was set aside`);
+      });
+    return ids;
+  }
+
+  async discardSetAside(id: string): Promise<void> {
+    await this.files.discardSetAside(id);
+    this.changed();
   }
 
   async store(entry: Omit<JournaledSend, 'updatedAt'>): Promise<void> {

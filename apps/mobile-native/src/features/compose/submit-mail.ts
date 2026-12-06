@@ -1,4 +1,4 @@
-import { actionStartsOf, type OutgoingMail } from '@relay/client/mobile';
+import type { OutgoingMail } from '@relay/client/mobile';
 import { queryKeys, repliedThread } from '@relay/client/react';
 import { type MailAccount, messageIdHeaderFor } from '@relay/shared';
 import { rootNavigation } from '../../navigation/root-navigation';
@@ -14,6 +14,7 @@ import {
   type SendContext,
   subjectOfMail,
 } from './send-attempt';
+import type { SendServices } from './send-services';
 import { PREPARE_FAILED, SENDER_GONE } from './send-texts';
 
 const senderOf = async (
@@ -54,6 +55,17 @@ const attemptOf = async (
   return { attempt, earlier };
 };
 
+const journalAttempt = async (
+  { journal }: SendServices,
+  { attempt, earlier }: PreparedAttempt,
+): Promise<void> => {
+  if (earlier === null) {
+    await journal.write(firstEntryOf(attempt));
+    return;
+  }
+  await journal.resend(attempt.id, resendOf(attempt));
+};
+
 const prepare = async (
   context: SendContext,
   composer: OpenComposer,
@@ -62,22 +74,14 @@ const prepare = async (
   if (sender === null) {
     return 'sender-gone';
   }
-  const { attempt, earlier } = await attemptOf(context, composer, sender);
-  const { journal } = context.services.sends;
-  if (earlier === null) {
-    await journal.write(firstEntryOf(attempt));
-    return attempt;
-  }
-  await journal.resend(attempt.id, resendOf(attempt));
-  return attempt;
-};
-
-const markActionsInGap = async (context: SendContext, attempt: SendAttempt): Promise<void> => {
-  const { replied } = attempt;
-  if (replied === null || actionStartsOf(context.client, replied.id) === replied.actionStarts) {
-    return;
-  }
-  await context.services.sends.journal.markActed(replied.id);
+  const prepared = await attemptOf(context, composer, sender);
+  const { sends } = context.services;
+  sends.active.add(prepared.attempt.id);
+  await journalAttempt(sends, prepared).catch((error: unknown) => {
+    sends.active.delete(prepared.attempt.id);
+    throw error;
+  });
+  return prepared.attempt;
 };
 
 const refuse = (sessionId: string, notice: string): void => {
@@ -102,10 +106,6 @@ export const submitMail = async (
     refuse(sessionId, SENDER_GONE);
     return false;
   }
-  await markActionsInGap(context, prepared).catch((error: unknown) => {
-    sends.log(`Actions during the send of ${prepared.id} could not be marked: ${String(error)}`);
-  });
-  sends.active.add(prepared.id);
   closeComposedMail(rootNavigation, prepared.mail);
   queueAttempt(context, prepared);
   return true;

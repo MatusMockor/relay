@@ -14,6 +14,13 @@ export interface OpenComposer {
   readonly thread: OutgoingMail['thread'];
   readonly notice: string | null;
   readonly journalId: string | null;
+  readonly warn: boolean;
+}
+
+export interface ReopenedState {
+  readonly notice: string | null;
+  readonly journalId: string;
+  readonly warn: boolean;
 }
 
 interface ComposerSessionsValues {
@@ -28,13 +35,15 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
     accounts: readonly MailAccount[],
     origin?: ThreadOrigin,
   ) => string;
-  readonly reopen: (mail: OutgoingMail, notice: string | null, journalId: string) => string;
+  readonly reopen: (mail: OutgoingMail, state: ReopenedState) => string;
   readonly update: (id: string, session: ComposerSession) => void;
   readonly setNotice: (id: string, notice: string | null) => void;
   readonly close: (id: string) => void;
 }
 
 const INITIAL: ComposerSessionsValues = { sessions: {}, opened: 0 };
+
+const FRESH = { notice: null, journalId: null, warn: false } as const;
 
 const withoutSession = (
   sessions: Readonly<Record<string, OpenComposer>>,
@@ -51,17 +60,14 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
   };
   return {
     ...INITIAL,
-    openNewMail: (account) =>
-      add({ session: newMailSession(account), thread: null, notice: null, journalId: null }),
+    openNewMail: (account) => add({ session: newMailSession(account), thread: null, ...FRESH }),
     openReply: (detail, accounts, origin = DEFAULT_THREAD_ORIGIN) =>
       add({
         session: replySession(detail, accounts),
         thread: { threadId: detail.thread.id, origin },
-        notice: null,
-        journalId: null,
+        ...FRESH,
       }),
-    reopen: (mail, notice, journalId) =>
-      add({ session: mail.session, thread: mail.thread, notice, journalId }),
+    reopen: (mail, state) => add({ session: mail.session, thread: mail.thread, ...state }),
     update: (id, session) => {
       const composer = get().sessions[id];
       if (composer === undefined) {

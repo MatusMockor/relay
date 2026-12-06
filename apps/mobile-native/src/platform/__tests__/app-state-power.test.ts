@@ -112,7 +112,7 @@ describe('AppStatePower', () => {
       await journal.transition('queued', 'sending');
     });
     h.drafts.save('reopened', { draft: sampleDraft(), recipientText: '', subject: 'Ponuka' });
-    const release = temp.folder.holdWrites();
+    const { release } = temp.folder.holdWrites();
 
     await emitAppState('background');
     await new Promise((resolve) => setTimeout(resolve, 150));

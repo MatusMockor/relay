@@ -48,8 +48,11 @@ export const replyEntry = (id: string, threadKey: string, attempt = 1): NewJourn
     replied: { threadId: threadIdOf(threadKey), remindAt: null, actedAfter: false },
   });
 
-export const journalOn = (folder: NodeJournalFolder, owner = 'process-a'): SendJournal =>
-  new SendJournal(new VersionedJournalFiles(folder), owner, () => FIXED_NOW);
+export const journalOn = (
+  folder: NodeJournalFolder,
+  owner = 'process-a',
+  log: (line: string) => void = () => undefined,
+): SendJournal => new SendJournal(new VersionedJournalFiles(folder), owner, () => FIXED_NOW, log);
 
 export const storedEntry = (id: string, changes: Partial<JournaledSend> = {}): JournaledSend => ({
   ...newEntry(id),

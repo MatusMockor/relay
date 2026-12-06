@@ -242,7 +242,9 @@ describe('composer', () => {
     expect(stackRouteNames()).toEqual(['Inbox']);
     expect(alert).not.toHaveBeenCalled();
 
-    const reopened = useComposerSessions.getState().reopen(mail, null, 'journal-1');
+    const reopened = useComposerSessions
+      .getState()
+      .reopen(mail, { notice: null, journalId: 'journal-1', warn: false });
     await navigateInAct(() => {
       reopenComposedMail(rootNavigation, mail, reopened);
     });
@@ -272,7 +274,10 @@ describe('composer', () => {
     }
     const reopened = useComposerSessions
       .getState()
-      .reopen({ session: draft, thread: null }, null, 'journal-2');
+      .reopen(
+        { session: draft, thread: null },
+        { notice: null, journalId: 'journal-2', warn: false },
+      );
     await navigateInAct(() => {
       reopenComposedMail(rootNavigation, { session: draft, thread: null }, reopened);
     });

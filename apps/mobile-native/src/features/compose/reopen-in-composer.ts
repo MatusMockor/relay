@@ -5,7 +5,7 @@ import { sessionIdOfJournal, useComposerSessions } from './composer-sessions';
 import type { JournaledSend } from './journaled-send';
 import { mailOfEntry, warnsOf } from './journal-mail';
 import type { SendServices } from './send-services';
-import { MAYBE_SENT, SAVE_FAILED } from './send-texts';
+import { SAVE_FAILED } from './send-texts';
 
 export interface ReopenTarget {
   readonly id: string;
@@ -19,28 +19,16 @@ export const targetOfEntry = (entry: JournaledSend): ReopenTarget => ({
   warn: warnsOf(entry),
 });
 
-const noticeOf = (warn: boolean, saved: boolean): string | null => {
-  const parts = [warn ? MAYBE_SENT : null, saved ? null : SAVE_FAILED].filter(
-    (part): part is string => part !== null,
-  );
-  return parts.length === 0 ? null : parts.join(' ');
-};
-
 const opening = new Set<string>();
 
-const reopenedNotice = async (
-  sends: SendServices,
-  target: ReopenTarget,
-): Promise<string | null> => {
-  const saved = await sends.journal.reopen(target.id).then(
-    () => true,
+const reopenedNotice = (sends: SendServices, target: ReopenTarget): Promise<string | null> =>
+  sends.journal.reopen(target.id).then(
+    () => null,
     (error: unknown) => {
       sends.log(`The send ${target.id} could not be reopened: ${String(error)}`);
-      return false;
+      return SAVE_FAILED;
     },
   );
-  return noticeOf(target.warn, saved);
-};
 
 export const reopenInComposer = async (
   sends: SendServices,
@@ -53,7 +41,9 @@ export const reopenInComposer = async (
   sends.active.add(target.id);
   try {
     const notice = await reopenedNotice(sends, target);
-    const sessionId = useComposerSessions.getState().reopen(target.mail, notice, target.id);
+    const sessionId = useComposerSessions
+      .getState()
+      .reopen(target.mail, { notice, journalId: target.id, warn: target.warn });
     if (rootNavigation.isReady()) {
       reopenComposedMail(rootNavigation, target.mail, sessionId);
     }
@@ -68,5 +58,6 @@ export const openJournalEntry = (sends: SendServices, entry: JournaledSend): Pro
 
 export const openSendOf = async (sends: SendServices, fallback: ReopenTarget): Promise<void> => {
   const entry = await sends.journal.read(fallback.id).catch(() => null);
-  await reopenInComposer(sends, entry === null ? fallback : targetOfEntry(entry));
+  const target = entry === null ? fallback : targetOfEntry(entry);
+  await reopenInComposer(sends, { ...target, warn: target.warn || fallback.warn });
 };
