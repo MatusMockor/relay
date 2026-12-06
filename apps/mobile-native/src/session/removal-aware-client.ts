@@ -1,7 +1,7 @@
-import { type MailClient, MailClientError } from '@relay/client';
+import type { MailClient } from '@relay/client';
 import type { AccountId, ThreadDetail } from '@relay/shared';
 import type { RemovalLog } from '../features/accounts/removal-log';
-import { THREAD_REMOVED } from '../features/accounts/removal-texts';
+import { removedThreadError } from '../features/accounts/removal-texts';
 
 const settled = async <Answer>(
   log: RemovalLog,
@@ -24,7 +24,7 @@ const withoutRemovedThread = (
   if (!removed.has(detail.thread.accountId)) {
     return Promise.resolve(detail);
   }
-  return Promise.reject(new MailClientError({ code: 'not_found', message: THREAD_REMOVED }));
+  return Promise.reject(removedThreadError());
 };
 
 export const removalAwareClient = (inner: MailClient, log: RemovalLog): MailClient => ({

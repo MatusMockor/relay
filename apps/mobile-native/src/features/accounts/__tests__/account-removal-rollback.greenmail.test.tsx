@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { z } from 'zod';
 import {
   leaveAccounts,
+  removeAccountOnScreen,
   removeThroughPicker,
 } from '../../../../test/support/account-removal-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/accounts-world';
@@ -10,6 +11,7 @@ import { findRowFor, queryRowFor } from '../../../../test/support/inbox-driver';
 import { cachedThreadAccounts, LIST_CHANNEL } from '../../../../test/support/removal-race-driver';
 import { renderApp } from '../../../../test/support/render-app';
 import { rootNavigation } from '../../../navigation/root-navigation';
+import { THREAD_REMOVED } from '../removal-texts';
 import { threadIn } from '../../../../test/support/send-driver';
 import {
   A_SUBJECT,
@@ -66,6 +68,26 @@ describe('a mail action that fails after its account is removed against GreenMai
       rootNavigation.navigate('Thread', { threadId: thread.id });
     });
     expect(screen.queryByText('Boris píše.')).toBeNull();
-    expect(await screen.findByText('Konverzácia už v telefóne nie je.')).toBeTruthy();
+    expect(await screen.findByText(THREAD_REMOVED)).toBeTruthy();
+  });
+
+  it('shows a thread read that the removal dropped as gone, without a retry', async () => {
+    const world = await startTwoAccounts(cleanups);
+    const { session } = world;
+    await renderApp(session.client, session.services);
+    const held = session.tap.holdReply(DETAIL_CHANNEL);
+    await fireEvent.press(await findRowFor(B_SUBJECT, SYNC_TIMEOUT));
+    await held.reached;
+    await navigateInAct(() => {
+      rootNavigation.navigate('Accounts');
+    });
+    await removeAccountOnScreen(world.secondMailbox.email);
+    await leaveAccounts();
+
+    held.release();
+
+    expect(await screen.findByText(THREAD_REMOVED, {}, SYNC_TIMEOUT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Skúsiť znova' })).toBeNull();
+    expect(screen.queryByText('Boris píše.')).toBeNull();
   });
 });
