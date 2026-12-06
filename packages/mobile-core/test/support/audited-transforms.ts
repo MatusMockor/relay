@@ -2,6 +2,7 @@ import {
   AiSettingsSchema,
   AttachmentContentTypeSchema,
   AutomationEntrySchema,
+  DEFAULT_AI_SETTINGS,
   MessageSchema,
   SplitEntrySchema,
 } from '@relay/shared/domain';
@@ -38,11 +39,11 @@ const wireMessage = {
   attachments: [],
 };
 
-const storedAutomation = {
+export const SUPPORTED_AUTOMATION = {
   id: 'aut_1',
   userId: 'usr_1',
   accountId: null,
-  name: 'Faktúry',
+  name: '  Faktúry ',
   enabled: true,
   order: 2,
   preset: null,
@@ -50,7 +51,17 @@ const storedAutomation = {
   conditions: [{ type: 'fromDomain', domain: 'faktury.sk' }],
   exceptions: [],
   ai: { runner: 'claude', model: null, effort: null, instructions: null },
-  actions: ['markRead'],
+  actions: [{ type: 'markRead' }],
+};
+
+export const SUPPORTED_SPLIT = {
+  id: 'split-2',
+  userId: 'usr_1',
+  accountId: null,
+  name: 'Firma',
+  order: 1,
+  rules: [{ type: 'fromDomain', domain: 'firma.sk' }],
+  exclusive: true,
 };
 
 const newerSplit = {
@@ -64,7 +75,20 @@ const newerSplit = {
 };
 
 export const AUDITED_TRANSFORMS: readonly AuditedTransform[] = [
-  { name: 'MessageSchema', schema: MessageSchema, samples: [wireMessage] },
+  {
+    name: 'MessageSchema',
+    schema: MessageSchema,
+    samples: [
+      wireMessage,
+      {
+        ...wireMessage,
+        placements: [
+          { mailboxId: 'mailbox-inbox', uid: 42 },
+          { mailboxId: 'mailbox-all', uid: 7 },
+        ],
+      },
+    ],
+  },
   {
     name: 'AiSettingsSchema',
     schema: AiSettingsSchema,
@@ -74,13 +98,14 @@ export const AUDITED_TRANSFORMS: readonly AuditedTransform[] = [
         defaultRunner: 'codex',
         features: { oneLiners: true, summaries: true, replySuggestions: true, jiraTriage: true },
       },
+      DEFAULT_AI_SETTINGS,
     ],
   },
-  { name: 'SplitEntrySchema', schema: SplitEntrySchema, samples: [newerSplit] },
+  { name: 'SplitEntrySchema', schema: SplitEntrySchema, samples: [SUPPORTED_SPLIT, newerSplit] },
   {
     name: 'AutomationEntrySchema',
     schema: AutomationEntrySchema,
-    samples: [storedAutomation, { ...storedAutomation, actions: [{ type: 'translate' }] }],
+    samples: [SUPPORTED_AUTOMATION, { ...SUPPORTED_AUTOMATION, actions: [{ type: 'translate' }] }],
   },
   {
     name: 'AttachmentContentTypeSchema',

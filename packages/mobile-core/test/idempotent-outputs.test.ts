@@ -1,72 +1,32 @@
+import {
+  AutomationEntrySchema,
+  AutomationSchema,
+  isUnsupportedAutomation,
+  isUnsupportedSplit,
+  SplitEntrySchema,
+  SplitSchema,
+  UnsupportedAutomationSchema,
+  UnsupportedSplitSchema,
+} from '@relay/shared/domain';
 import { ipcInvokeChannels, ipcStreamChannels } from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MOBILE_RESULT_SCHEMAS } from '../src/protocol/mobile-request';
-import { AUDITED_TRANSFORMS } from './support/audited-transforms';
+import {
+  AUDITED_TRANSFORMS,
+  SUPPORTED_AUTOMATION,
+  SUPPORTED_SPLIT,
+} from './support/audited-transforms';
+import { forbiddenNodes } from './support/forbidden-nodes';
 
-const FORBIDDEN = new Set(['transform', 'pipe']);
 const AUDITED: ReadonlySet<unknown> = new Set(AUDITED_TRANSFORMS.map(({ schema }) => schema));
 
-interface SchemaNode {
-  readonly _zod: { readonly def: Record<string, unknown> & { readonly type: string } };
-}
-
-const isSchema = (value: unknown): value is SchemaNode =>
-  value instanceof z.ZodType && typeof value._zod.def.type === 'string';
-
-const childrenOf = (def: SchemaNode['_zod']['def']): unknown[] => {
-  const values = Object.entries(def).flatMap(([key, value]): unknown[] => {
-    if (key === 'checks') {
-      return [];
-    }
-    if (Array.isArray(value)) {
-      return value as unknown[];
-    }
-    if (isSchema(value)) {
-      return [value];
-    }
-    if (key === 'shape' && typeof value === 'object' && value !== null) {
-      return Object.values(value as Record<string, unknown>);
-    }
-    return [];
-  });
-  if (def.type === 'lazy' && typeof def.getter === 'function') {
-    return [...values, (def.getter as () => unknown)()];
-  }
-  return values;
-};
-
-const forbiddenNodes = (
-  root: z.ZodType,
-  label: string,
-  audited: ReadonlySet<unknown> = new Set(),
-): string[] => {
-  const seen = new Set<unknown>();
-  const found: string[] = [];
-  const visit = (node: unknown, path: string) => {
-    if (!isSchema(node) || seen.has(node)) {
-      return;
-    }
-    seen.add(node);
-    const { def } = node._zod;
-    if (audited.has(node)) {
-      childrenOf(def)
-        .filter((child) => !isSchema(child) || child._zod.def.type !== 'transform')
-        .forEach((child) => {
-          visit(child, path);
-        });
-      return;
-    }
-    if (FORBIDDEN.has(def.type)) {
-      found.push(`${path}: ${def.type}`);
-    }
-    childrenOf(def).forEach((child) => {
-      visit(child, path);
-    });
-  };
-  visit(root, label);
-  return found;
-};
+const ENTRY_DELEGATES: [string, z.ZodType][] = [
+  ['SplitSchema behind SplitEntrySchema', SplitSchema],
+  ['UnsupportedSplitSchema behind SplitEntrySchema', UnsupportedSplitSchema],
+  ['AutomationSchema behind AutomationEntrySchema', AutomationSchema],
+  ['UnsupportedAutomationSchema behind AutomationEntrySchema', UnsupportedAutomationSchema],
+];
 
 const outputSchemas = (): [string, z.ZodType][] => [
   ...Object.entries(ipcInvokeChannels).map(([channel, definition]): [string, z.ZodType] => [
@@ -81,6 +41,7 @@ const outputSchemas = (): [string, z.ZodType][] => [
     `${kind} result`,
     schema,
   ]),
+  ...ENTRY_DELEGATES,
 ];
 
 describe('bridge output schemas', () => {
@@ -88,7 +49,7 @@ describe('bridge output schemas', () => {
     expect(outputSchemas().length).toBeGreaterThan(50);
   });
 
-  it('contain no transform or pipe besides the audited ones', () => {
+  it('contain no transform, pipe or overwrite besides the audited ones', () => {
     const found = outputSchemas().flatMap(([label, schema]) =>
       forbiddenNodes(schema, label, AUDITED),
     );
@@ -102,10 +63,19 @@ describe('bridge output schemas', () => {
       samples.forEach((sample) => {
         const once = schema.parse(sample);
 
-        expect(schema.parse(once)).toEqual(once);
+        expect(schema.parse(once)).toStrictEqual(once);
       });
     },
   );
+
+  it('samples the supported split and automation paths', () => {
+    const split = SplitEntrySchema.parse(SUPPORTED_SPLIT);
+    const automation = AutomationEntrySchema.parse(SUPPORTED_AUTOMATION);
+
+    expect(isUnsupportedSplit(split)).toBe(false);
+    expect(isUnsupportedAutomation(automation)).toBe(false);
+    expect(automation.name).toBe('Faktúry');
+  });
 
   it('finds a transform or a pipe when one is present', () => {
     const transformed = z.object({ items: z.array(z.string().transform((value) => value.length)) });
@@ -116,5 +86,13 @@ describe('bridge output schemas', () => {
       'transformed: transform',
     ]);
     expect(forbiddenNodes(piped, 'piped')).toEqual(['piped: pipe']);
+  });
+
+  it('finds an overwrite that is not a known idempotent one', () => {
+    const overwritten = z.object({ name: z.string().overwrite((value) => `${value}!`) });
+    const trimmed = z.object({ name: z.string().trim().toLowerCase() });
+
+    expect(forbiddenNodes(overwritten, 'overwritten')).toEqual(['overwritten: overwrite']);
+    expect(forbiddenNodes(trimmed, 'trimmed')).toEqual([]);
   });
 });
