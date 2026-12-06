@@ -28,6 +28,7 @@ export * from './data/hooks/use-open-messages';
 export * from './data/hooks/use-message-body';
 export * from './data/hooks/use-own-emails';
 export * from './data/hooks/use-realtime-sync';
+export * from './data/hooks/use-server-search-request';
 export * from './data/hooks/use-sync-progress';
 export * from './data/hooks/use-thread-action';
 export * from './data/hooks/use-thread-list-paging';
