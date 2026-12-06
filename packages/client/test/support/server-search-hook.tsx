@@ -28,11 +28,19 @@ export interface SearchProps {
 const clients: MailClient[] = [];
 
 export const demoClient = (serverSearch: DemoServerSearchOptions = {}) => {
+  const searches: ServerSearchRequest[] = [];
   const client = createDemoMailClient({
-    serverSearch: { delayMs: SERVER_DELAY_MS, ...serverSearch },
+    serverSearch: {
+      delayMs: SERVER_DELAY_MS,
+      ...serverSearch,
+      gate: (request) => {
+        searches.push(request);
+        return undefined;
+      },
+    },
   });
   clients.push(client);
-  return { client, searches: vi.spyOn(client, 'searchServer') };
+  return { client, searches };
 };
 
 export const localClient = (bridge: RelayBridge): MailClient => {

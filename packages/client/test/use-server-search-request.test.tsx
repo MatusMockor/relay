@@ -26,11 +26,11 @@ describe('server search request', () => {
     hook.rerender({ query: 'DP' });
     hook.rerender({ query: 'DPH' });
     await advance(SERVER_SEARCH_DEBOUNCE_MS - 1);
-    expect(searches).not.toHaveBeenCalled();
+    expect(searches).toEqual([]);
     expect(hook.result.current).toEqual({ status: 'pending', key: 'DPH' });
 
     await advance(1);
-    expect(searches.mock.calls.map(([request]) => request.q)).toEqual(['DPH']);
+    expect(searches.map((request) => request.q)).toEqual(['DPH']);
     await advance(SERVER_DELAY_MS);
 
     expect(hook.result.current.status).toBe('ok');
@@ -44,7 +44,7 @@ describe('server search request', () => {
     hook.rerender({ query: 'zmluva' });
     await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS * 2);
 
-    expect(searches.mock.calls.map(([request]) => request.q)).toEqual(['DPH', 'zmluva']);
+    expect(searches.map((request) => request.q)).toEqual(['DPH', 'zmluva']);
     expect(seen.some((state) => state.status === 'ok' && state.key === 'DPH')).toBe(false);
     expect(hook.result.current.status).toBe('ok');
     expect(threadIds(hook.result.current)).toHaveLength(1);
@@ -79,7 +79,7 @@ describe('server search request', () => {
     hook.rerender({ query: 'zmluva' });
     expect(hook.result.current).toEqual({ status: 'unsupported', key: 'zmluva', threads: [] });
     await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
-    expect(searches).toHaveBeenCalledTimes(1);
+    expect(searches).toHaveLength(1);
   });
 
   it('reports failed on a rejected request and retries on demand', async () => {
@@ -113,7 +113,7 @@ describe('server search request', () => {
     expect(hook.result.current).toEqual({ status: 'offline', key: 'DPH', threads: [] });
     await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
 
-    expect(searches).not.toHaveBeenCalled();
+    expect(searches).toEqual([]);
     expect(built).toEqual([]);
   });
 
@@ -123,7 +123,7 @@ describe('server search request', () => {
     expect(hook.result.current).toEqual({ status: 'idle' });
     await advance(SERVER_SEARCH_DEBOUNCE_MS + SERVER_DELAY_MS);
 
-    expect(searches).not.toHaveBeenCalled();
+    expect(searches).toEqual([]);
     expect(built).toEqual([]);
   });
 });
