@@ -19,6 +19,8 @@ export const OPEN_STALE = 'Tento mail sa už nedá otvoriť, jeho stav sa medzit
 export const SUBJECT_TOO_LONG = 'Predmet je príliš dlhý. Skráť ho na najviac 998 znakov.';
 export const RECIPIENT_UNUSABLE = 'Niektorá adresa príjemcu sa nedá použiť. Skontroluj adresy.';
 export const SENDER_GONE = 'Účet odosielateľa už nie je v aplikácii.';
+export const STALE_COMPOSER =
+  'Stav tohto mailu sa medzitým zmenil, preto sa odtiaľto už nedá odoslať. Zruš ho a v prípade potreby napíš nový.';
 export const MAYBE_SENT =
   'Tento mail mohol už odísť. Ak ho odošleš znova, príjemca ho môže dostať dvakrát.';
 export const FAILURE_CARD_MS = 10_000;

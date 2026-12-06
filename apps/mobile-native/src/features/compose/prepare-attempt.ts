@@ -3,6 +3,7 @@ import { queryKeys, repliedThread } from '@relay/client/react';
 import { type MailAccount, messageIdHeaderFor } from '@relay/shared';
 import type { OpenComposer } from './composer-sessions';
 import type { JournaledSend, ReopenBasis } from './journaled-send';
+import { editableBy } from './journal-reopen';
 import { randomHexId, warnsOf } from './journal-mail';
 import {
   firstEntryOf,
@@ -30,16 +31,16 @@ const senderOf = async (
   return accounts.find(({ id }) => id === session.content.accountId) ?? null;
 };
 
-const attemptOf = async (
+const attemptOf = (
   context: SendContext,
   composer: OpenComposer,
   sender: MailAccount,
-): Promise<PreparedAttempt> => {
+  earlier: JournaledSend | null,
+): PreparedAttempt => {
   const { client, queryClient, services } = context;
   const { random } = services.sends;
   const mail: OutgoingMail = { session: composer.session, thread: composer.thread };
   const threadId = composer.session.content.inReplyToThreadId;
-  const earlier = await earlierOf(services.sends, composer);
   const attempt: SendAttempt = {
     id: composer.journalId ?? randomHexId(random),
     mail,
@@ -54,13 +55,13 @@ const attemptOf = async (
 const earlierOf = async (
   { journal }: SendServices,
   { journalId, basis }: OpenComposer,
-): Promise<JournaledSend | null> => {
+): Promise<JournaledSend | null | 'stale'> => {
   if (journalId === null) {
     return null;
   }
   const earlier = await journal.read(journalId);
-  if (earlier === null || basis === null) {
-    throw new Error(`The send ${journalId} left the journal, so its composer is not sent again`);
+  if (earlier === null || basis === null || !editableBy(earlier, basis)) {
+    return 'stale';
   }
   return earlier;
 };
@@ -80,13 +81,17 @@ const journalAttempt = async (
 export const prepareAttempt = async (
   context: SendContext,
   composer: OpenComposer,
-): Promise<PreparedAttempt | 'sender-gone'> => {
+): Promise<PreparedAttempt | 'sender-gone' | 'stale'> => {
   const sender = await senderOf(context, composer);
   if (sender === null) {
     return 'sender-gone';
   }
-  const prepared = await attemptOf(context, composer, sender);
   const { sends } = context.services;
+  const earlier = await earlierOf(sends, composer);
+  if (earlier === 'stale') {
+    return 'stale';
+  }
+  const prepared = attemptOf(context, composer, sender, earlier);
   sends.active.add(prepared.attempt.id);
   await journalAttempt(sends, prepared, composer.basis).catch((error: unknown) => {
     sends.active.delete(prepared.attempt.id);

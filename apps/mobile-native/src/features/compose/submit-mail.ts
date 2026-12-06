@@ -6,7 +6,7 @@ import { discardDecision } from './discard-decision';
 import { type PreparedAttempt, prepareAttempt } from './prepare-attempt';
 import { queueAttempt } from './queue-attempt';
 import type { SendContext } from './send-attempt';
-import { PREPARE_FAILED, SENDER_GONE } from './send-texts';
+import { PREPARE_FAILED, SENDER_GONE, STALE_COMPOSER } from './send-texts';
 import { dropAttempt, keepEditing } from './withdraw-attempt';
 
 const refuse = (sessionId: string, notice: string): void => {
@@ -57,6 +57,10 @@ export const submitMail = async (
   }
   if (prepared === 'sender-gone') {
     refuse(sessionId, SENDER_GONE);
+    return false;
+  }
+  if (prepared === 'stale') {
+    refuse(sessionId, STALE_COMPOSER);
     return false;
   }
   return handOver(context, sessionId, composer, prepared);

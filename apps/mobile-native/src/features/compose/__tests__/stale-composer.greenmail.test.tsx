@@ -33,6 +33,8 @@ jest.setTimeout(90_000);
 
 const CONFIRMED = 'Mail odišiel, ale nepodarilo sa to uložiť';
 const PREPARE_FAILED = 'Mail sa nepodarilo pripraviť na odoslanie. Skús to znova.';
+const STALE =
+  'Stav tohto mailu sa medzitým zmenil, preto sa odtiaľto už nedá odoslať. Zruš ho a v prípade potreby napíš nový.';
 
 describe('a composer whose journal entry changed meanwhile against GreenMail', () => {
   const cleanups: Cleanups = [];
@@ -120,9 +122,34 @@ describe('a composer whose journal entry changed meanwhile against GreenMail', (
 
     await pressSend();
 
-    expect(await screen.findByText(PREPARE_FAILED)).toBeTruthy();
+    expect(await screen.findByText(STALE)).toBeTruthy();
+    expect(screen.queryByText(PREPARE_FAILED)).toBeNull();
     expect(await journalEntries(app.services)).toEqual([]);
     await flushSends(app.services);
     expect(await receivedMails(world.recipient)).toEqual([]);
+  });
+
+  it('tells a composer whose entry was found sent meanwhile that it cannot send it', async () => {
+    const alert = spyOnAlert();
+    const world = await startSendWorld(cleanups);
+    const app = await writeAndSend(world);
+    const entry = await reopenedEntry(app);
+    if (entry === undefined) {
+      return;
+    }
+    await earlierJournal(world).transition(entry.id, 'delivered');
+
+    await pressSend();
+
+    expect(await screen.findByText(STALE)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Zrušiť' }));
+    await pressAlertButton(alert, 'Zahodiť');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('header', { name: 'Nový mail' })).toBeNull();
+    });
+    expect(await journalEntries(app.services)).toEqual([
+      expect.objectContaining({ id: entry.id, state: 'delivered' }),
+    ]);
   });
 });
