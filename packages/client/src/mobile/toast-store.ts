@@ -43,15 +43,17 @@ export const createToastStore = (): ToastStore => {
     shownLaterId = show(message);
   };
 
-  const close = (id: number): void => {
-    setToasts(toasts().filter((shown) => shown.id !== id));
+  const dropShownLater = (id: number): void => {
+    if (id !== shownLaterId || !toasts().some((shown) => shown.id === id)) {
+      return;
+    }
+    later = later.slice(1);
+    shownLaterId = null;
   };
 
-  const expire = (id: number): void => {
-    if (id === shownLaterId) {
-      later = later.slice(1);
-    }
-    close(id);
+  const close = (id: number): void => {
+    dropShownLater(id);
+    setToasts(toasts().filter((shown) => shown.id !== id));
   };
 
   const show = (
@@ -63,7 +65,7 @@ export const createToastStore = (): ToastStore => {
     timers.set(
       id,
       setTimeout(() => {
-        expire(id);
+        close(id);
       }, durationMs),
     );
     const next = { id, message, action: action ?? null, key: key ?? null, pinned };

@@ -62,4 +62,17 @@ describe('toast store', () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(messagesOf(store)).toEqual(['Správa']);
   });
+
+  it('never shows a closed delayed message again and moves on to the next one', () => {
+    vi.useFakeTimers();
+    const store = createToastStore();
+    store.showLater('Prvá neskoršia');
+    store.showLater('Druhá neskoršia');
+    const [first] = store.toasts();
+    expect(first?.message).toBe('Prvá neskoršia');
+    store.close(first?.id ?? 0);
+    expect(messagesOf(store)).toEqual(['Druhá neskoršia']);
+    vi.advanceTimersByTime(5_000);
+    expect(messagesOf(store)).toEqual([]);
+  });
 });
