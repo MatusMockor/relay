@@ -1,88 +1,18 @@
-import type { AttachmentId, AttachmentMeta } from '@relay/shared/domain';
+import type { AttachmentId } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
+import { AttachmentAmbiguousError, AttachmentTooLargeError, NotFoundError } from '../../src';
 import {
-  AttachmentAmbiguousError,
-  AttachmentTooLargeError,
-  attachmentReadLimit,
-  NotFoundError,
-  type RemoteAttachmentPart,
-} from '../../src';
-import { deliverMail, seedAccount } from '../support/fixtures';
-import {
-  attachmentHeader,
-  HeaderAttachmentExtractor,
-} from '../support/mail/header-attachment-extractor';
-import { storedByHeader } from '../support/remote-bodies';
-import { createTestEngine, type TestEngine, USER_ID } from '../support/test-engine';
-import type { FakeMailServer } from '../support/mail/fake-mail-server';
+  logo,
+  type Payload,
+  pdf,
+  readPart as read,
+  repositioned,
+  setupParts as setup,
+} from '../support/attachment-part-setup';
+import { HeaderAttachmentExtractor } from '../support/mail/header-attachment-extractor';
+import { USER_ID } from '../support/test-engine';
 
-const LIMIT = attachmentReadLimit(1_000);
 const encoder = new TextEncoder();
-
-interface Payload {
-  readonly filename: string;
-  readonly contentType: string;
-  readonly content: string;
-  readonly contentId?: string;
-}
-
-interface Setup {
-  readonly engine: TestEngine;
-  readonly server: FakeMailServer;
-  readonly ids: readonly AttachmentId[];
-}
-
-const metaOf = (payload: Payload, index: number): AttachmentMeta => ({
-  id: `att_part_${String(index)}` as AttachmentId,
-  filename: payload.filename,
-  contentType: payload.contentType,
-  size: 10,
-  contentId: payload.contentId ?? null,
-  inline: payload.contentId !== undefined,
-});
-
-const setup = async (
-  payloads: readonly Payload[],
-  stored: { readonly messageIdHeader?: string } = {},
-  storedPayloads: readonly Payload[] = payloads,
-  extractor: HeaderAttachmentExtractor = new HeaderAttachmentExtractor(),
-): Promise<Setup> => {
-  const engine = createTestEngine({ receivedAttachments: true, attachmentExtractor: extractor });
-  const { server, account } = await seedAccount(engine);
-  const headers = Object.fromEntries(
-    payloads.map((payload, index) => [
-      `X-Test-Attachment-${String(index + 1)}`,
-      attachmentHeader(payload.filename, payload.contentType, payload.content, payload.contentId),
-    ]),
-  );
-  deliverMail(server, 'INBOX', { id: 'parts', headers });
-  await engine.services.sync.syncAccount(USER_ID, account.id);
-  const message = storedByHeader(engine, 'parts', 'INBOX');
-  const attachments = storedPayloads.map(metaOf);
-  engine.db.tables.messages.set(message.id, { ...message, ...stored, attachments });
-  return { engine, server, ids: attachments.map((attachment) => attachment.id) };
-};
-
-const pdf = (content: string): Payload => ({
-  filename: 'a.pdf',
-  contentType: 'application/pdf',
-  content,
-});
-
-const logo = (content: string, contentId?: string): Payload => ({
-  filename: 'logo.png',
-  contentType: 'image/png',
-  content,
-  ...(contentId === undefined ? {} : { contentId }),
-});
-
-const read = ({ engine, ids }: Setup, index: number) =>
-  engine.services.attachments.content(USER_ID, ids[index] ?? ('att_none' as AttachmentId), LIMIT);
-
-const repositioned =
-  (positions: readonly number[]) =>
-  (parts: readonly RemoteAttachmentPart[]): RemoteAttachmentPart[] =>
-    parts.map((part, index) => ({ ...part, position: positions[index] ?? part.position }));
 
 describe('attachment reads by MIME section', () => {
   it('reads an attachment by section within the limit', async () => {
@@ -192,6 +122,7 @@ describe('attachment reads by MIME section', () => {
 
   it('reads aligned source duplicates by position without a limit', async () => {
     const context = await setup([logo('FIRST'), logo('SECOND')]);
+    context.server.parts.arrange = () => [];
     const unlimited = (index: number) =>
       context.engine.services.attachments.content(
         USER_ID,
@@ -203,6 +134,8 @@ describe('attachment reads by MIME section', () => {
 
     expect(first.content).toEqual(encoder.encode('FIRST'));
     expect(second.content).toEqual(encoder.encode('SECOND'));
+    expect(context.server.parts.reads).toEqual([]);
+    expect(context.server.fetchedMessages).toHaveLength(2);
   });
 
   it('never reads an inline text part by section', async () => {

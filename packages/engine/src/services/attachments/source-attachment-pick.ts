@@ -34,7 +34,8 @@ const byContentId = ({ candidates, meta }: SourcePick): number | null => {
   return matches[0] ?? null;
 };
 
-const sameLayout = ({ candidates, attachments }: SourcePick): boolean =>
+const sameLayout = ({ candidates, attachments, bodyLocal }: SourcePick): boolean =>
+  bodyLocal &&
   candidates.length === attachments.length &&
   candidates.every((candidate, position) => {
     const stored = attachments[position];
