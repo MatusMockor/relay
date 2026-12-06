@@ -1,6 +1,6 @@
-import { subjectWithKeyOf } from '@relay/client/mobile';
 import { useThreadDetail } from '@relay/client/react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { MANUAL_TASK_FALLBACK_TITLE, MAX_TASK_TITLE_LENGTH, manualTaskTitle } from '@relay/shared';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../../navigation/routes';
@@ -33,7 +33,12 @@ export function AddTaskScreen({ route }: AddTaskScreenProps) {
           label="Názov"
           value={task.title}
           onChangeText={task.setTitle}
-          placeholder={thread === undefined ? undefined : subjectWithKeyOf(thread)}
+          placeholder={
+            thread === undefined
+              ? undefined
+              : manualTaskTitle([undefined, thread.subject], MANUAL_TASK_FALLBACK_TITLE)
+          }
+          maxLength={MAX_TASK_TITLE_LENGTH}
           autoCapitalize="sentences"
           returnKeyType="done"
           onSubmitEditing={() => void task.submit()}

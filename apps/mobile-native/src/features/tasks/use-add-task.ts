@@ -47,8 +47,11 @@ export const useAddTask = (threadId: ThreadId): AddTask => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.taskLists() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.threadLists() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.thread(threadId) });
-    navigation.goBack();
     appToasts.show(TASK_ADDED);
+    if (!navigation.isFocused()) {
+      return;
+    }
+    navigation.goBack();
   };
 
   const submit = async (): Promise<void> => {

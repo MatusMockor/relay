@@ -5,6 +5,7 @@ export type { DemoRemoteBody } from './data/demo/demo-message-bodies';
 export { demoRoleOf, withPlacementMoved } from './data/demo/demo-message-location';
 export { parseRuleSentence } from './data/demo/demo-rule-parser';
 export type { DemoServerSearchOptions } from './data/demo/demo-server-search';
+export type { DemoTaskWriteOptions } from './data/demo/demo-manual-task';
 export type { DemoState } from './data/demo/demo-state';
 export { demoConnectionId } from './data/demo/demo-task-system-data';
 export type { DemoTaskSystemsOptions } from './data/demo/demo-task-systems';

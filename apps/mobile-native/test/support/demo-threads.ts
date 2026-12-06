@@ -25,10 +25,15 @@ export const patchLastMessage = (state: DemoState, subject: string, patch: Messa
   );
 };
 
-export const demoClientWith = (edit: (state: DemoState) => void = () => undefined): MailClient => {
+type DemoOptions = Omit<NonNullable<Parameters<typeof createDemoMailClient>[0]>, 'state'>;
+
+export const demoClientWith = (
+  edit: (state: DemoState) => void = () => undefined,
+  options: DemoOptions = {},
+): MailClient => {
   const state = buildDemoState(new Date());
   edit(state);
-  return createDemoMailClient({ state });
+  return createDemoMailClient({ ...options, state });
 };
 
 export const threadIdOf = async (client: MailClient, subject: string): Promise<ThreadId | null> => {

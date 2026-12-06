@@ -6,14 +6,14 @@ import { describe, expect, it } from 'vitest';
 const NOW = new Date('2026-12-05T09:00:00.000Z');
 const MISSING_THREAD = ThreadIdSchema.parse('thread-missing');
 
-const demoWith = (subject: string | null = null) => {
+const demoWith = (subject: string | null = null, hold?: () => Promise<void>) => {
   const state = buildDemoState(NOW);
   const [record] = [...state.threads.values()];
   expect(record).toBeDefined();
   if (record !== undefined && subject !== null) {
     record.summary = { ...record.summary, subject };
   }
-  const client = createDemoMailClient({ state, now: () => NOW });
+  const client = createDemoMailClient({ state, now: () => NOW, taskWrites: { hold } });
   return { client, threadId: record?.summary.id ?? MISSING_THREAD };
 };
 
@@ -75,5 +75,36 @@ describe('demo manual tasks', () => {
 
     await expect(created).rejects.toBeInstanceOf(MailClientError);
     await expect(created).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('rejects a title longer than 500 characters like the engine', async () => {
+    const { client, threadId } = demoWith();
+
+    const created = client.createTask({ threadId, title: 'a'.repeat(501) });
+
+    await expect(created).rejects.toBeInstanceOf(MailClientError);
+    await expect(created).rejects.toMatchObject({ code: 'validation_failed' });
+    expect((await client.listTasks({ threadId })).items).not.toContainEqual(
+      expect.objectContaining({ source: 'manual' }),
+    );
+  });
+
+  it('saves the task only once the held write is released', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { client, threadId } = demoWith('Ponuka na web', () => gate);
+
+    const created = client.createTask({ threadId });
+    await Promise.resolve();
+    const before = (await client.listTasks({ threadId })).items;
+    release();
+    const task = await created;
+
+    expect(before.map((listed) => listed.id)).not.toContain(task.id);
+    expect((await client.listTasks({ threadId })).items.map((listed) => listed.id)).toContain(
+      task.id,
+    );
   });
 });

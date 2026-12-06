@@ -1,7 +1,13 @@
 import type { MailClient } from '@relay/client';
 import type { DemoState } from '@relay/client/demo';
-import type { Task, ThreadId } from '@relay/shared';
+import {
+  MANUAL_TASK_FALLBACK_TITLE,
+  manualTaskTitle,
+  type Task,
+  type ThreadId,
+} from '@relay/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { z } from 'zod';
 import { currentRouteName } from '../../../../test/support/composer-driver';
 import {
   demoClientWith,
@@ -10,6 +16,7 @@ import {
 } from '../../../../test/support/demo-threads';
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { renderApp } from '../../../../test/support/render-app';
+import { dismissSheet } from '../../../../test/support/swipe-driver';
 
 const SHEET_TITLE = 'Pridať úlohu';
 
@@ -31,6 +38,8 @@ const openAddTask = async (client: MailClient): Promise<ThreadId | null> => {
 
 const titleField = () => screen.getByLabelText('Názov');
 
+const placeholderOf = (): string => z.string().parse(titleField().props.placeholder);
+
 const undoActions = () => screen.queryAllByRole('button', { name: /, Späť$/ });
 
 describe('AddTaskScreen', () => {
@@ -40,7 +49,8 @@ describe('AddTaskScreen', () => {
     if (threadId === null) {
       return;
     }
-    expect(titleField().props.placeholder).toBe(NEWSLETTER_SUBJECT);
+    const placeholder = placeholderOf();
+    expect(titleField().props.maxLength).toBe(500);
     expect(screen.getByRole('button', { name: 'Bez priority' })).toBeSelected();
     expect(screen.getByRole('button', { name: 'Vysoká' })).not.toBeSelected();
 
@@ -51,8 +61,65 @@ describe('AddTaskScreen', () => {
     expect(screen.queryByRole('header', { name: SHEET_TITLE })).toBeNull();
     expect(currentRouteName()).toBe('Thread');
     expect(await manualTasksOf(client, threadId)).toEqual([
-      expect.objectContaining({ title: NEWSLETTER_SUBJECT, state: 'open', priority: 'none' }),
+      expect.objectContaining({ title: placeholder, state: 'open', priority: 'none' }),
     ]);
+    expect(placeholder).toBe(NEWSLETTER_SUBJECT);
+  });
+
+  it('shows the saved title as the placeholder for a Jira thread and an empty subject', async () => {
+    const client = demoClientWith((state) => {
+      const record = [...state.threads.values()].find(
+        (candidate) => candidate.summary.subject === NEWSLETTER_SUBJECT,
+      );
+      expect(record).toBeDefined();
+      if (record === undefined) {
+        return;
+      }
+      record.summary = { ...record.summary, jiraKey: 'ABC-1', subject: '' };
+    });
+    const threadId = await threadIdOf(client, '');
+    expect(threadId).not.toBeNull();
+    if (threadId === null) {
+      return;
+    }
+    await renderApp(client);
+    await fireEvent.press(await findRowFor('ABC-1'));
+    await fireEvent.press(await screen.findByRole('button', { name: SHEET_TITLE }));
+    await screen.findByRole('header', { name: SHEET_TITLE });
+
+    const placeholder = placeholderOf();
+    await fireEvent.press(screen.getByRole('button', { name: 'Pridať' }));
+    await screen.findByText('Úloha pridaná');
+
+    expect(await manualTasksOf(client, threadId)).toEqual([
+      expect.objectContaining({ title: placeholder }),
+    ]);
+    expect(placeholder).toBe(manualTaskTitle([undefined, ''], MANUAL_TASK_FALLBACK_TITLE));
+  });
+
+  it('keeps the thread open when the sheet closes during a save', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = demoClientWith(undefined, { taskWrites: { hold: () => held } });
+    const threadId = await openAddTask(client);
+    if (threadId === null) {
+      return;
+    }
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Pridať' }));
+    await dismissSheet(SHEET_TITLE);
+    await waitFor(() => {
+      expect(screen.queryByRole('header', { name: SHEET_TITLE })).toBeNull();
+    });
+    expect(currentRouteName()).toBe('Thread');
+    release();
+
+    expect(await screen.findByText('Úloha pridaná')).toBeTruthy();
+    expect(currentRouteName()).toBe('Thread');
+    expect(screen.getByRole('header', { name: NEWSLETTER_SUBJECT })).toBeTruthy();
+    expect(await manualTasksOf(client, threadId)).toHaveLength(1);
   });
 
   it('uses the typed title and the chosen priority', async () => {

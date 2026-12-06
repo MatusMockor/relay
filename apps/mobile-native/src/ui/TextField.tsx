@@ -16,6 +16,7 @@ export interface TextFieldProps
     | 'autoCapitalize'
     | 'autoComplete'
     | 'keyboardType'
+    | 'maxLength'
     | 'onSubmitEditing'
     | 'placeholder'
     | 'returnKeyType'

@@ -24,6 +24,7 @@ import { acceptingOutbox, type DemoOutbox, sendThroughOutbox } from './demo-outb
 import { demoLookupSent } from './demo-sent-lookup';
 import { dropAccountData, removeDraft, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
+import { createDemoManualTask, type DemoTaskWriteOptions } from './demo-manual-task';
 import { createDemoTaskMethods, demoTaskFromAi } from './demo-tasks';
 import { createDemoTaskSystems, type DemoTaskSystemsOptions } from './demo-task-systems';
 import { createDemoFolders } from './demo-folders';
@@ -48,6 +49,7 @@ export interface DemoMailClientOptions {
   readonly history?: DemoHistory;
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
+  readonly taskWrites?: DemoTaskWriteOptions;
 }
 
 const run = <T>(work: () => T): Promise<T> => {
@@ -230,7 +232,8 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
         );
       }),
     ...createDemoSplits(state, now),
-    ...createDemoTaskMethods(state, now, emit),
+    ...createDemoTaskMethods(state, now),
+    ...createDemoManualTask(state, now, emit, options.taskWrites),
     ...createDemoTaskSystems(now, emit, options.taskSystems),
     getSettings: () => Promise.resolve(state.settings),
     updateSettings: (patch) =>
