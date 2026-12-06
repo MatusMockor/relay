@@ -177,6 +177,32 @@ describe('AppStatePower', () => {
     h.stop();
   });
 
+  it('keeps the queue paused when the app leaves again before the first flush ends', async () => {
+    jest.useFakeTimers();
+    const h = powerHarness(temp.folder);
+    const hang = gate();
+    queueSend(h, 60_000, () => hang.wait());
+
+    await emitAppState('background');
+    await emitAppState('active');
+    queueSend(h, 50, () => {
+      h.events.push('late commit');
+      return Promise.resolve();
+    });
+    await emitAppState('background');
+    hang.open();
+    await waitFor(() => {
+      expect(h.events).toEqual(['begin', 'suspend', 'end', 'resume', 'suspend']);
+    });
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(h.events).not.toContain('late commit');
+
+    await emitAppState('active');
+    await jest.advanceTimersByTimeAsync(50);
+    expect(h.events.slice(5)).toEqual(['begin', 'resume', 'late commit', 'end']);
+    h.stop();
+  });
+
   it('does not start a second flush for a background during the flush', async () => {
     Reflect.set(AppState, 'currentState', 'unknown');
     const posted: CorePowerEvent[] = [];

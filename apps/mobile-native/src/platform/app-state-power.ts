@@ -56,12 +56,19 @@ export class AppStatePower {
     this.last = event;
     if (event === 'resume') {
       this.steps.run(() => {
-        this.options.background?.resume();
+        this.resumeSends();
         this.target.postPower('resume');
       });
       return;
     }
     this.suspend();
+  }
+
+  private resumeSends(): void {
+    if (this.last !== 'resume') {
+      return;
+    }
+    this.options.background?.resume();
   }
 
   private suspend(): void {
