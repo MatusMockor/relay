@@ -23,6 +23,7 @@ export * from './device';
 export * from './draft';
 export * from './failed-invitation';
 export * from './folder-view';
+export * from './history-hold-extra';
 export * from './history-progress';
 export * from './ids';
 export * from './jira-event';
