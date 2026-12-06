@@ -74,4 +74,31 @@ describe('removal log', () => {
     expect([...log.pending()]).toEqual([B]);
     expect([...third.removedSince()]).toEqual([B]);
   });
+
+  it('remembers every account removed in the session after the calls settled', () => {
+    const log = new RemovalLog();
+    const ticket = log.begin();
+    log.remove(A);
+    ticket.settle();
+    log.remove(B);
+
+    expect([...log.pending()]).toEqual([]);
+    expect([...log.removedInSession()]).toEqual([A, B]);
+  });
+
+  it('tells its listeners about a removal', () => {
+    const log = new RemovalLog();
+    const seen: number[] = [];
+    const stop = log.subscribe(() => {
+      seen.push(log.removedInSession().size);
+    });
+    const before = log.removedInSession();
+
+    log.remove(A);
+    stop();
+    log.remove(B);
+
+    expect(seen).toEqual([1]);
+    expect(log.removedInSession()).not.toBe(before);
+  });
 });

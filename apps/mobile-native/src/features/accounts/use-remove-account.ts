@@ -17,9 +17,9 @@ export interface RemoveAccount {
   readonly remove: (account: MailAccount) => void;
 }
 
-const othersLeft = (queryClient: QueryClient, accountId: AccountId): boolean =>
+const accountsLeft = (queryClient: QueryClient, removed: ReadonlySet<AccountId>): boolean =>
   (queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts()) ?? []).some(
-    ({ id }) => id !== accountId,
+    ({ id }) => !removed.has(id),
   );
 
 export const useRemoveAccount = (): RemoveAccount => {
@@ -32,7 +32,7 @@ export const useRemoveAccount = (): RemoveAccount => {
   const finish = async (accountId: AccountId): Promise<void> => {
     removals.remove(accountId);
     resetScopeIfRemoved(accountId);
-    const left = othersLeft(queryClient, accountId);
+    const left = accountsLeft(queryClient, removals.removedInSession());
     await evictAccount(queryClient, accountId);
     if (left) {
       return;
@@ -52,7 +52,11 @@ export const useRemoveAccount = (): RemoveAccount => {
       appToasts.show(`Účet sa nepodarilo odobrať: ${describeError(error)}`);
       return;
     }
-    await finish(id);
+    try {
+      await finish(id);
+    } finally {
+      removing.current.delete(id);
+    }
   };
 
   const remove = (account: MailAccount): void => {

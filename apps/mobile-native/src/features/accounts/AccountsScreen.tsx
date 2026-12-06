@@ -1,6 +1,4 @@
-import { useAccounts } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
-import type { MailAccount } from '@relay/shared';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RootNavigation } from '../../navigation/routes';
@@ -11,12 +9,11 @@ import { Screen } from '../../ui/Screen';
 import { type AccountProblemKind, accountProblemsOf } from './account-problems';
 import { AccountRow } from './AccountRow';
 import { useRemoveAccount } from './use-remove-account';
-
-const NO_ACCOUNTS: readonly MailAccount[] = [];
+import { useVisibleAccounts } from './use-visible-accounts';
 
 export function AccountsScreen() {
   const navigation = useNavigation<RootNavigation>();
-  const accounts = useAccounts().data ?? NO_ACCOUNTS;
+  const accounts = useVisibleAccounts();
   const { remove } = useRemoveAccount();
   const problems = useMemo(
     () =>
