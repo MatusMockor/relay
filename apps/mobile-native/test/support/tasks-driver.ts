@@ -25,7 +25,7 @@ const SectionsSchema = z.object({
 const LabelSchema = z.string();
 
 export const openTasksTab = async (): Promise<void> => {
-  await fireEvent.press(await screen.findByRole('button', { name: 'Úlohy' }));
+  await fireEvent.press(await screen.findByRole('tab', { name: 'Úlohy' }));
   await screen.findByRole('header', { name: TASKS_TITLE });
 };
 
