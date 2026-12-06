@@ -147,13 +147,20 @@ describe('core protocol', () => {
   });
 
   it('reads a malformed mobile result with a valid id for the app to settle', () => {
-    expect(
-      readFromCore({
-        type: 'mobile.result',
-        id: 7,
-        result: { ok: true, data: { status: 'ready' } },
-      }),
-    ).toEqual({ kind: 'malformed-result', id: 7 });
+    expect(readFromCore({ type: 'mobile.result', id: 7, result: { ok: 'maybe' } })).toEqual({
+      kind: 'malformed-result',
+      id: 7,
+    });
+  });
+
+  it('leaves the data of a mobile result to the check against its request kind', () => {
+    const message = {
+      type: 'mobile.result',
+      id: 7,
+      result: { ok: true, data: { status: 'ready' } },
+    };
+
+    expect(readFromCore(message)).toEqual({ kind: 'message', message });
   });
 
   it.each([

@@ -80,9 +80,3 @@ export type MobileResultOf<Kind extends MobileRequestKind> = z.infer<
   (typeof MOBILE_RESULT_SCHEMAS)[Kind]
 >;
 export type MobileResult = MobileResultOf<MobileRequestKind>;
-
-export const MobileResultDataSchema = z.union([
-  MailPageResultSchema,
-  AttachmentFileResultSchema,
-  AttachmentSweepResultSchema,
-]);

@@ -54,7 +54,7 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
   const post = (message: ToCore) => {
     channel.post(message);
   };
-  const bridge = new TransportRelayBridge(post);
+  const bridge = new TransportRelayBridge(post, log);
   const send = (message: ToCore): boolean => {
     if (safePost(post, message)) {
       return true;
