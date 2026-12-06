@@ -1,0 +1,91 @@
+import {
+  EMPTY_SESSION,
+  localResults,
+  mergeLocal,
+  mergeServer,
+  type SearchResult,
+  type SearchSession,
+  serverResults,
+} from '@relay/client';
+import { scopeParams } from '@relay/client/mobile';
+import {
+  type ListPaging,
+  SERVER_SEARCH_DEBOUNCE_MS,
+  type ServerSearchState,
+  useServerSearchRequest,
+} from '@relay/client/react';
+import type { MailAccount } from '@relay/shared';
+import { useCallback, useRef, useState } from 'react';
+import { useAccountScope } from '../inbox/use-account-scope';
+import { useLocalSearch } from './use-local-search';
+
+export type LocalSearchStatus = 'loading' | 'failed' | 'ready';
+
+export interface SearchResults {
+  readonly local: readonly SearchResult[];
+  readonly server: readonly SearchResult[];
+  readonly serverState: ServerSearchState;
+  readonly localStatus: LocalSearchStatus;
+  readonly paging: ListPaging;
+  readonly retryLocal: () => void;
+  readonly retryServer: () => void;
+}
+
+const accountSetKey = (accounts: readonly MailAccount[]): string =>
+  accounts
+    .map((account) => account.id)
+    .sort()
+    .join(',');
+
+const withServer = (
+  session: SearchSession,
+  query: string,
+  state: ServerSearchState,
+): SearchSession => {
+  if (state.status === 'ok' || state.status === 'partial' || state.status === 'offline') {
+    return mergeServer(session, query, state.threads);
+  }
+  return session;
+};
+
+const localStatusOf = (failed: boolean, loaded: boolean): LocalSearchStatus => {
+  if (failed) {
+    return 'failed';
+  }
+  return loaded ? 'ready' : 'loading';
+};
+
+export const useSearchResults = (query: string | null): SearchResults => {
+  const { scope, accounts } = useAccountScope();
+  const local = useLocalSearch(query);
+  const [retry, setRetry] = useState(0);
+  const key = `${query ?? ''}|${scope}|${accountSetKey(accounts)}`;
+  const serverState = useServerSearchRequest({
+    key,
+    enabled: query !== null && local.settled && !local.failed,
+    online: true,
+    request: (requestId) => ({ requestId, q: query ?? '', ...scopeParams(scope) }),
+    debounceMs: SERVER_SEARCH_DEBOUNCE_MS,
+    retry,
+  });
+  const session = useRef(EMPTY_SESSION);
+  const sessionQuery = `${key}|${String(retry)}`;
+  const merged = withServer(
+    mergeLocal(session.current, sessionQuery, local.page?.items ?? []),
+    sessionQuery,
+    serverState,
+  );
+  session.current = merged;
+  const retryServer = useCallback(() => {
+    setRetry((count) => count + 1);
+  }, []);
+  return {
+    local: localResults(merged),
+    server: serverResults(merged),
+    serverState,
+    localStatus: localStatusOf(local.failed, local.page !== undefined),
+    paging: local.paging,
+    retryLocal: local.retry,
+    retryServer,
+  };
+};

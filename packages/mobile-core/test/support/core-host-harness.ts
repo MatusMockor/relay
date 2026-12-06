@@ -1,4 +1,10 @@
-import type { LocalCore, LocalCoreInput, LogLevel, Timers } from '@relay/local-runtime';
+import type {
+  HistoryCadence,
+  LocalCore,
+  LocalCoreInput,
+  LogLevel,
+  Timers,
+} from '@relay/local-runtime';
 import {
   createDevTrust,
   createSocketLink,
@@ -37,6 +43,7 @@ export interface CoreHostHarnessOptions {
   readonly createCore?: (input: LocalCoreInput) => LocalCore;
   readonly files?: AttachmentFiles;
   readonly socketFactory?: RawSocketFactory;
+  readonly historyCadence?: Partial<HistoryCadence>;
 }
 
 export interface PostedResult {
@@ -106,6 +113,7 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
     ...(options.createCore === undefined ? {} : { createCore: options.createCore }),
     ...(options.files === undefined ? {} : { files: options.files }),
+    ...(options.historyCadence === undefined ? {} : { historyCadence: options.historyCadence }),
   });
   return {
     connection,

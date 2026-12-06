@@ -43,7 +43,7 @@ const variantExtra = (variant: AppVariant): Record<string, unknown> => {
   if (variant !== 'e2e') {
     return {};
   }
-  return { e2eTrust: e2eTrust() };
+  return { e2eTrust: e2eTrust(), e2eHoldHistory: true };
 };
 
 export default (): ExpoConfig => {

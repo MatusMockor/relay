@@ -6,6 +6,7 @@ import {
 } from 'react-native-worklets';
 import { installWorkerGlue } from '../../modules/relay-worker-glue';
 import { connectAppSide } from './connect-app-side';
+import { e2eCoreOptions } from './e2e-core-options';
 import type { MobilePlatform } from './mobile-platform';
 import { installWorkerEnvironment, workerMain } from './worker-entry';
 import { createWorkerAppChannel } from './worklets-channel';
@@ -31,6 +32,6 @@ export const startWorkerCore = (platform: MobilePlatform): CoreConnection => {
   const app = createWorkerAppChannel(runtime);
   const connection = connectAppSide(app.channel, platform);
   scheduleOnRuntime(runtime, installWorkerEnvironment);
-  scheduleOnRuntime(runtime, workerMain, app.receive);
+  scheduleOnRuntime(runtime, workerMain, app.receive, e2eCoreOptions());
   return connection;
 };

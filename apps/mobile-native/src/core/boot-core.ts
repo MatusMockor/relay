@@ -6,6 +6,7 @@ import {
   type CoreHostInput,
   CoreLogLevelSchema,
   type FromCore,
+  type MobileCoreOptions,
   safePost,
   startCoreHost,
 } from '@relay/mobile-core';
@@ -28,6 +29,7 @@ export const bootCore = (
   openDatabase: CoreHostInput['openDatabase'],
   runtime: CoreRuntime,
   files: AttachmentFiles | null,
+  options: MobileCoreOptions = {},
 ): CoreHost => {
   const sent = (message: FromCore): boolean =>
     safePost((outgoing: FromCore) => channel.post(outgoing), message);
@@ -48,5 +50,6 @@ export const bootCore = (
     snippetBuilder: buildSnippet,
     sockets: link,
     ...(files === null ? {} : { files }),
+    ...options,
   });
 };

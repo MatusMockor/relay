@@ -1,4 +1,5 @@
 import { installMailDom } from '@relay/client/mail-dom';
+import type { MobileCoreOptions } from '@relay/mobile-core';
 import { scheduleOnRN } from 'react-native-worklets';
 import { bootCore } from './boot-core';
 import { nativeAttachmentFiles } from './native-attachment-files';
@@ -11,7 +12,7 @@ export function installWorkerEnvironment(): void {
   prepareWorkerGlobals();
 }
 
-export function workerMain(toApp: (message: unknown) => void): void {
+export function workerMain(toApp: (message: unknown) => void, options: MobileCoreOptions): void {
   'worklet';
   bootWorkerCore(
     (message) => {
@@ -24,6 +25,7 @@ export function workerMain(toApp: (message: unknown) => void): void {
         openWorkerDatabase,
         'worker',
         nativeAttachmentFiles(),
+        options,
       );
     },
   );

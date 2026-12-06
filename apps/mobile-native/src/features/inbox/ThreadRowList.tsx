@@ -11,7 +11,7 @@ import { useRowAccounts } from './use-row-accounts';
 import { useWallClock } from './use-wall-clock';
 
 export interface ThreadRowListProps {
-  readonly page: ThreadPage;
+  readonly page: Pick<ThreadPage, 'items'>;
   readonly paging: ListPaging;
   readonly view: MailView | null;
   readonly swipeable: boolean;
@@ -19,6 +19,7 @@ export interface ThreadRowListProps {
   readonly onOpen: (threadId: ThreadId) => void;
   readonly emptyText?: string;
   readonly refreshControl?: ReactElement<RefreshControlProps>;
+  readonly footer?: ReactElement;
 }
 
 const keyOf = (thread: ThreadSummary): string => thread.id;
@@ -32,6 +33,7 @@ export function ThreadRowList({
   onOpen,
   emptyText,
   refreshControl,
+  footer,
 }: ThreadRowListProps) {
   const now = useWallClock();
   const accountOf = useRowAccounts();
@@ -53,7 +55,12 @@ export function ThreadRowList({
       renderItem={renderItem}
       contentContainerStyle={page.items.length === 0 ? styles.emptyContent : null}
       ListEmptyComponent={<ListState kind="empty" message={emptyText} />}
-      ListFooterComponent={<ListFooter paging={paging} />}
+      ListFooterComponent={
+        <>
+          <ListFooter paging={paging} />
+          {footer}
+        </>
+      }
       onEndReached={paging.loadMore}
       onEndReachedThreshold={0.5}
       keyboardShouldPersistTaps="handled"

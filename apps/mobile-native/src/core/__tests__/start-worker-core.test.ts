@@ -2,7 +2,9 @@ import { NativeModules } from 'react-native';
 import * as worklets from 'react-native-worklets';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { memoryPlatform } from '../../../test/support/memory-platform';
+import { e2eCoreOptions } from '../e2e-core-options';
 import { startWorkerCore } from '../start-worker-core';
+import { workerMain } from '../worker-entry';
 
 describe('startWorkerCore', () => {
   const installOnWorker = jest.fn();
@@ -26,5 +28,12 @@ describe('startWorkerCore', () => {
 
     expect(createWorkletRuntime).toHaveBeenCalledTimes(1);
     expect(installOnWorker).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the core options to the worker boot', () => {
+    startWorkerCore(memoryPlatform(NO_DEV_TRUST));
+
+    const boot = scheduleOnRuntime.mock.calls.find((call) => call[1] === workerMain);
+    expect(boot?.slice(3)).toEqual([e2eCoreOptions()]);
   });
 });

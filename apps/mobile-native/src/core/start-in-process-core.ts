@@ -2,6 +2,7 @@ import { installMailDom } from '@relay/client/mail-dom';
 import type { CoreConnection } from '@relay/mobile-core';
 import { installWorkerGlobals } from '@relay/react-native-node';
 import { installMainRuntimeGlue } from '../../modules/relay-worker-glue';
+import { e2eCoreOptions } from './e2e-core-options';
 import type { MobilePlatform } from './mobile-platform';
 import { nativeAttachmentFiles } from './native-attachment-files';
 import { nativeLogOf, nativeRandomOf } from './native-globals';
@@ -15,5 +16,10 @@ export const startInProcessCore = (platform: MobilePlatform): CoreConnection => 
     log: nativeLogOf(globalThis),
   });
   installMailDom();
-  return runInProcessCore(platform, openInProcessDatabase, nativeAttachmentFiles());
+  return runInProcessCore(
+    platform,
+    openInProcessDatabase,
+    nativeAttachmentFiles(),
+    e2eCoreOptions(),
+  );
 };

@@ -5,13 +5,14 @@ import { Keyboard } from 'react-native';
 import type { MainTabNavigation } from '../../navigation/routes';
 import { ListState } from '../inbox/ListState';
 import { ThreadRowList } from '../inbox/ThreadRowList';
-import { useLocalSearch } from './use-local-search';
+import { ServerResults } from './ServerResults';
+import { useSearchResults } from './use-search-results';
 
 const SEARCHING = 'Hľadám...';
 
 export function LocalResults({ query }: { readonly query: string | null }) {
   const navigation = useNavigation<MainTabNavigation>();
-  const { page, failed, paging, retry } = useLocalSearch(query);
+  const results = useSearchResults(query);
   const open = useCallback(
     (threadId: ThreadId) => {
       Keyboard.dismiss();
@@ -19,21 +20,29 @@ export function LocalResults({ query }: { readonly query: string | null }) {
     },
     [navigation],
   );
-  if (failed) {
-    return <ListState kind="error" message="Hľadanie zlyhalo" onRetry={retry} />;
+  if (results.localStatus === 'failed') {
+    return <ListState kind="error" message="Hľadanie zlyhalo" onRetry={results.retryLocal} />;
   }
-  if (page === undefined) {
+  if (results.localStatus === 'loading') {
     return <ListState kind="loading" message={SEARCHING} />;
   }
   return (
     <ThreadRowList
-      page={page}
-      paging={paging}
+      page={{ items: results.local.map(({ thread }) => thread) }}
+      paging={results.paging}
       view={null}
       swipeable={false}
       label="Výsledky hľadania"
       emptyText="Nič sme nenašli"
       onOpen={open}
+      footer={
+        <ServerResults
+          state={results.serverState}
+          results={results.server}
+          onOpen={open}
+          onRetry={results.retryServer}
+        />
+      }
     />
   );
 }
