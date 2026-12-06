@@ -10,7 +10,10 @@ import { ManualCore } from './support/manual-core';
 import { createTestPlatform } from './support/platform-services';
 import { RecordingSockets } from './support/recording-sockets';
 
-const MALFORMED = { ok: false, error: { code: 'internal', message: 'Malformed core reply' } };
+const MALFORMED = {
+  ok: false,
+  error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
+};
 const NOW = '2026-12-06T10:00:00.000Z';
 
 interface LogRecord {

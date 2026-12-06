@@ -104,7 +104,10 @@ describe('app side post refusals', () => {
 
     connection.postPower('suspend');
 
-    expect(await pending).toEqual({ ok: false, error: TRANSPORT_LOST });
+    expect(await pending).toEqual({
+      ok: false,
+      error: { ...TRANSPORT_LOST, delivery: 'uncertain' },
+    });
     expect(await connection.bridge.invoke('local.accounts.list')).toEqual({
       ok: false,
       error: NOT_RUNNING,
