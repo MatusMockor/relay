@@ -25,12 +25,13 @@ export const fetchSections = (
   { client, head, cap }: PartRead,
   bodyParts: readonly SectionRequest[],
 ): Promise<Sections | null> =>
-  cap.run(client, allowanceOf(bodyParts), async () => {
-    const fetched = await client.fetchOne(
-      String(head.uid),
-      { uid: true, bodyParts: [...bodyParts] },
-      { uid: true },
-    );
-    const parsed = SectionsSchema.safeParse(fetched);
-    return parsed.success && parsed.data.uid === head.uid ? parsed.data : null;
-  });
+  cap
+    .single(
+      client,
+      { uid: head.uid, query: { uid: true, bodyParts: [...bodyParts] } },
+      allowanceOf(bodyParts),
+    )
+    .then((fetched) => {
+      const parsed = SectionsSchema.safeParse(fetched);
+      return parsed.success && parsed.data.uid === head.uid ? parsed.data : null;
+    });

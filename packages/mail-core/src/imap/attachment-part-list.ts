@@ -29,15 +29,16 @@ export const fetchAttachmentParts = (
       if (!sameUidValidity(mailbox, expected) || mailbox.exists === 0) {
         return null;
       }
-      const range = String(uid);
-      const fetched = await cap.run(client, SUMMARY_BYTES_PER_MESSAGE, () =>
-        client.fetchOne(range, PARTS_QUERY, { uid: true }),
+      const fetched = await cap.single(
+        client,
+        { uid, query: PARTS_QUERY },
+        SUMMARY_BYTES_PER_MESSAGE,
       );
-      if (fetched === false || fetched.uid !== uid) {
+      if (fetched === null) {
         return null;
       }
       if (fetched.bodyStructure === undefined) {
-        throw new ProviderError(`IMAP BODYSTRUCTURE of UID ${range} was not returned`);
+        throw new ProviderError(`IMAP BODYSTRUCTURE of UID ${String(uid)} was not returned`);
       }
       return {
         messageIdHeader: firstMessageId(fetched.envelope?.messageId),

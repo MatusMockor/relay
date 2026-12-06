@@ -72,13 +72,13 @@ export const recordingScriptedProvider = (
 ) =>
   new ImapMailProvider(
     new PreparingClientFactory(port, limits, (client) => {
-      const fetchOne = client.fetchOne.bind(client);
-      client.fetchOne = (range, query, options) => {
+      const fetch = client.fetch.bind(client);
+      client.fetch = (range, query, options) => {
         const parts = (query.bodyParts ?? []).map((part) =>
           typeof part === 'string' ? part : part.key,
         );
         requested.push(...(parts.length === 0 ? [] : [parts]));
-        return fetchOne(range, query, options);
+        return fetch(range, query, options);
       };
     }),
     {},

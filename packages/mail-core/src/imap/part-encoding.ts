@@ -19,22 +19,28 @@ const sectionNode = (
   return null;
 };
 
-export const partEncoding = async (
+export interface PartShape {
+  readonly encoding: string;
+  readonly encodedBytes: number;
+}
+
+export const partShape = async (
   client: ImapFlow,
   uid: number,
   section: string,
   cap: ReceiveCap,
-): Promise<string | null> => {
-  const range = String(uid);
-  const fetched = await cap.run(client, SUMMARY_BYTES_PER_MESSAGE, () =>
-    client.fetchOne(range, { uid: true, bodyStructure: true }, { uid: true }),
-  );
-  if (fetched === false || fetched.uid !== uid) {
+): Promise<PartShape | null> => {
+  const query = { uid: true, bodyStructure: true };
+  const fetched = await cap.single(client, { uid, query }, SUMMARY_BYTES_PER_MESSAGE);
+  if (fetched === null) {
     return null;
   }
   if (fetched.bodyStructure === undefined) {
-    throw new ProviderError(`IMAP BODYSTRUCTURE of UID ${range} was not returned`);
+    throw new ProviderError(`IMAP BODYSTRUCTURE of UID ${String(uid)} was not returned`);
   }
   const node = sectionNode(fetched.bodyStructure, section);
-  return node === null ? null : (node.encoding ?? '7bit').toLowerCase();
+  if (node === null) {
+    return null;
+  }
+  return { encoding: (node.encoding ?? '7bit').toLowerCase(), encodedBytes: node.size ?? 0 };
 };

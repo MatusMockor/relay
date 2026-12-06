@@ -33,7 +33,7 @@ describe('ImapMailProvider.readAttachmentPart at the end of a section', () => {
     return { server, provider };
   };
 
-  it.each<PastEndAnswer>(['literal', 'quoted', 'nil'])(
+  it.each<PastEndAnswer>(['literal', 'quoted', 'nil', 'omitted'])(
     'ends a section of whole chunks when the fetch past its end answers %s',
     async (pastEnd) => {
       const { server, provider } = await start({ sectionBytes: 2 * CHUNK, pastEnd });
@@ -47,13 +47,39 @@ describe('ImapMailProvider.readAttachmentPart at the end of a section', () => {
     },
   );
 
-  it('fails when the first chunk of a section is absent', async () => {
+  it.each<PastEndAnswer>(['literal', 'quoted', 'nil', 'omitted'])(
+    'fails when a later chunk answers %s before the declared size is reached',
+    async (pastEnd) => {
+      const { provider } = await start({ sectionBytes: 3 * CHUNK, servedBytes: CHUNK, pastEnd });
+      const sink = recordingSink();
+
+      const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+
+      expect(rejection).toBeInstanceOf(ProviderError);
+      expect(rejection instanceof Error ? rejection.message : '').toContain('ended early');
+    },
+  );
+
+  it.each<PastEndAnswer>(['nil', 'omitted'])(
+    'fails when the first chunk of a declared section answers %s',
+    async (pastEnd) => {
+      const { provider } = await start({ sectionBytes: CHUNK, servedBytes: 0, pastEnd });
+      const sink = recordingSink();
+
+      const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+
+      expect(rejection).toBeInstanceOf(ProviderError);
+      expect(sink.received()).toBe(0);
+    },
+  );
+
+  it('reads a section declared empty whose first chunk answers NIL', async () => {
     const { provider } = await start({ sectionBytes: 0, pastEnd: 'nil' });
     const sink = recordingSink();
 
-    const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+    const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
 
-    expect(rejection).toBeInstanceOf(ProviderError);
+    expect(result).toEqual({ kind: 'read', bytes: 0 });
     expect(sink.received()).toBe(0);
   });
 });

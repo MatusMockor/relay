@@ -49,7 +49,7 @@ import { listMailboxes } from './list-mailboxes';
 import { mailboxStatus } from './mailbox-status';
 import { renameMailbox } from './rename-mailbox';
 import { fetchBodyText } from './body-text-reads';
-import { type CalendarReadExpectation, fetchCalendarParts } from './calendar-part-reads';
+import { type CalendarReadExpectation, readCalendarParts } from './calendar-part-reads';
 import { fetchMessage, listUids } from './message-reads';
 import { purgeKeyword, storeKeywords } from './keyword-writes';
 import { type ReceiveCap, UNCAPPED_RECEIVE } from './receive-cap-strategy';
@@ -209,7 +209,7 @@ export class ImapMailProvider implements MailProvider {
     uid: number,
     expected?: CalendarReadExpectation,
   ): Promise<string[] | null> {
-    return fetchCalendarParts(this.connection, mailboxPath, uid, this.receiveCap, expected);
+    return readCalendarParts(this.connection, mailboxPath, uid, this.receiveCap, expected);
   }
 
   fetchAttachmentParts(

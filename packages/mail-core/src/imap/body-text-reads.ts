@@ -12,12 +12,12 @@ import type { ReceiveCap } from './receive-cap-strategy';
 const HEAD_QUERY = { uid: true, size: true, bodyStructure: true, envelope: true };
 
 const readSource = async (
-  { client, head }: PartRead,
+  { client, head, cap }: PartRead,
   maxBytes: number,
 ): Promise<RemoteBodyText | null> => {
   const query = { uid: true, source: { start: 0, maxLength: maxBytes + 1 } };
-  const fetched = await client.fetchOne(String(head.uid), query, { uid: true });
-  if (fetched === false) {
+  const fetched = await cap.single(client, { uid: head.uid, query }, maxBytes + 1);
+  if (fetched === null) {
     return null;
   }
   const parsed = SourceSchema.safeParse(fetched);
@@ -36,15 +36,10 @@ const readSource = async (
 };
 
 const readWhole = (read: PartRead, maxBytes: number): Promise<RemoteBodyText | null> =>
-  whenCapExceeded(
-    read.cap.run(read.client, maxBytes + 1, () => readSource(read, maxBytes)),
-    () => tooLarge(read.head, 0),
-  );
+  whenCapExceeded(readSource(read, maxBytes), () => tooLarge(read.head, 0));
 
 const readHead = (client: ImapFlow, uid: number, cap: ReceiveCap) =>
-  cap.run(client, SUMMARY_BYTES_PER_MESSAGE, () =>
-    client.fetchOne(String(uid), HEAD_QUERY, { uid: true }),
-  );
+  cap.single(client, { uid, query: HEAD_QUERY }, SUMMARY_BYTES_PER_MESSAGE);
 
 const readBody = async (
   client: ImapFlow,
@@ -53,7 +48,7 @@ const readBody = async (
   cap: ReceiveCap,
 ): Promise<RemoteBodyText | null> => {
   const fetched = await readHead(client, uid, cap);
-  if (fetched === false) {
+  if (fetched === null) {
     return null;
   }
   const head = BodyHeadSchema.safeParse(fetched);

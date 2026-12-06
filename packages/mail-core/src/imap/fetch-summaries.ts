@@ -34,6 +34,7 @@ export type FetchObjects = (
 export interface SummaryReads {
   readonly run: RunOptions;
   readonly fetch: FetchObjects;
+  readonly accepts?: (message: FetchMessageObject) => boolean;
 }
 
 const FULL_READS: SummaryReads = {
@@ -128,7 +129,8 @@ export const fetchSummaryBatch = (
   connection.withMailbox(path, reads.run, async (client, mailbox) => {
     requireSameUidValidity(path, uidValidity, mailbox);
     const messages = await reads.fetch(client, uids, SUMMARY_QUERY);
-    const fetched = messages.map((message) => ({ message, structure: structureOf(message) }));
+    const accepted = reads.accepts === undefined ? messages : messages.filter(reads.accepts);
+    const fetched = accepted.map((message) => ({ message, structure: structureOf(message) }));
     const snippets = await fetchPreviews(client, reads, fetched);
     const reading = labelReadingOf(client);
     return fetched.map((item) => toSummary(item, snippets.get(item.message.uid) ?? '', reading));

@@ -7,8 +7,9 @@ import {
   type ScriptedStructure,
   uidsOf,
 } from './over-returning-fetch';
+import { type ScriptedRowOptions, scriptedRows } from './scripted-rows';
 
-export interface OverReturningOptions {
+export interface OverReturningOptions extends ScriptedRowOptions {
   readonly literalBytes: number;
   readonly messages: number;
   readonly ignorePartial: boolean;
@@ -21,6 +22,9 @@ export interface OverReturningOptions {
   readonly silentSectionFetches?: boolean;
   readonly uidValidity?: number;
   readonly omitBodyStructure?: boolean;
+  readonly declaredSizes?: Readonly<Record<number, number>>;
+  readonly structurePadding?: number;
+  readonly rejectLoginsAfter?: number;
 }
 
 export interface OverReturningImapServer {
@@ -95,7 +99,7 @@ export const startOverReturningImapServer = async (
       await write(socket, `${tag} OK FETCH completed\r\n`);
       return;
     }
-    for (const uid of uids) {
+    for (const uid of scriptedRows(uids, items, options)) {
       for (const piece of fetchResponse(uid, items, script)) {
         await writePiece(socket, piece);
       }
@@ -103,10 +107,15 @@ export const startOverReturningImapServer = async (
     await write(socket, `${tag} OK FETCH completed\r\n`);
   };
 
-  const respond = async (socket: Socket, line: string): Promise<void> => {
+  const respond = async (socket: Socket, line: string, connection: number): Promise<void> => {
     received.push(line);
     const [, tag = '*', command = '', args = ''] = COMMAND.exec(line) ?? [];
     const verb = command.toUpperCase();
+    const refused = options.rejectLoginsAfter;
+    if (verb === 'LOGIN' && refused !== undefined && connection > refused) {
+      await write(socket, `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
+      return;
+    }
     if (verb === 'FETCH') {
       await fetch(socket, tag, args);
       return;
@@ -129,6 +138,7 @@ export const startOverReturningImapServer = async (
 
   const server = createServer((socket) => {
     accepted += 1;
+    const connection = accepted;
     open.add(socket);
     let pending = '';
     let queue = Promise.resolve();
@@ -145,7 +155,7 @@ export const startOverReturningImapServer = async (
       const lines = `${pending}${data.toString('latin1')}`.split('\r\n');
       pending = lines.pop() ?? '';
       lines.forEach((line) => {
-        queue = queue.then(() => respond(socket, line));
+        queue = queue.then(() => respond(socket, line, connection));
       });
     });
     void write(socket, '* OK [CAPABILITY IMAP4rev1] scripted ready\r\n');

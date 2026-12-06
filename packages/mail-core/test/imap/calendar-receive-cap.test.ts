@@ -60,7 +60,7 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
     expect(parts?.[0]).toHaveLength(200);
   });
 
-  it('rejects a read whose requested calendar section is missing from the response', async () => {
+  it('rejects a pinned read whose requested calendar section is missing', async () => {
     const scripted = await start({
       messages: 1,
       literalBytes: 200,
@@ -69,13 +69,27 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
       omitSections: ['2'],
     });
 
-    const rejection = await rejectionOf(scripted.provider.fetchCalendarParts('INBOX', 1));
+    const rejection = await rejectionOf(
+      scripted.provider.fetchCalendarParts('INBOX', 1, { uidValidity: 1 }),
+    );
 
     expect(rejection).toBeInstanceOf(ProviderError);
     expect(rejection instanceof Error ? rejection.message : '').toContain('section 2');
   });
 
-  it('rejects a read whose calendar sections come back without a message', async () => {
+  it('keeps the partial result of an unpinned read whose calendar section is missing', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      omitSections: ['2'],
+    });
+
+    await expect(scripted.provider.fetchCalendarParts('INBOX', 1)).resolves.toEqual([]);
+  });
+
+  it('rejects a pinned read whose calendar sections come back without a message', async () => {
     const scripted = await start({
       messages: 1,
       literalBytes: 200,
@@ -84,10 +98,24 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
       silentSectionFetches: true,
     });
 
-    const rejection = await rejectionOf(scripted.provider.fetchCalendarParts('INBOX', 1));
+    const rejection = await rejectionOf(
+      scripted.provider.fetchCalendarParts('INBOX', 1, { uidValidity: 1 }),
+    );
 
     expect(rejection).toBeInstanceOf(ProviderError);
     expect(rejection instanceof Error ? rejection.message : '').toContain('sections 2');
+  });
+
+  it('answers null for an unpinned read whose sections come back without a message', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      silentSectionFetches: true,
+    });
+
+    await expect(scripted.provider.fetchCalendarParts('INBOX', 1)).resolves.toBeNull();
   });
 
   it('rejects a calendar read whose UIDVALIDITY changed', async () => {
@@ -110,7 +138,7 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
     ).resolves.toHaveLength(1);
   });
 
-  it('rejects a calendar read whose structure comes back without BODYSTRUCTURE', async () => {
+  it('rejects a pinned read whose structure comes back without BODYSTRUCTURE', async () => {
     const scripted = await start({
       messages: 1,
       literalBytes: 200,
@@ -119,9 +147,23 @@ describe('ImapMailProvider.fetchCalendarParts under a receive cap', () => {
       omitBodyStructure: true,
     });
 
-    const rejection = await rejectionOf(scripted.provider.fetchCalendarParts('INBOX', 1));
+    const rejection = await rejectionOf(
+      scripted.provider.fetchCalendarParts('INBOX', 1, { uidValidity: 1 }),
+    );
 
     expect(rejection).toBeInstanceOf(ProviderError);
     expect(rejection instanceof Error ? rejection.message : '').toContain('BODYSTRUCTURE');
+  });
+
+  it('answers null for an unpinned read whose structure lacks BODYSTRUCTURE', async () => {
+    const scripted = await start({
+      messages: 1,
+      literalBytes: 200,
+      ignorePartial: false,
+      structure: 'calendar',
+      omitBodyStructure: true,
+    });
+
+    await expect(scripted.provider.fetchCalendarParts('INBOX', 1)).resolves.toBeNull();
   });
 });

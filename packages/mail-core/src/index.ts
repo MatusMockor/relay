@@ -50,7 +50,7 @@ export {
   budgetedFetch,
   FetchBudgetExceededError,
   fetchedBytes,
-  type MessageSize,
+  RESPONSE_FLOOR_BYTES,
   SOURCE_SLACK_BYTES,
   SUMMARY_BYTES_PER_MESSAGE,
 } from './imap/budgeted-fetch';

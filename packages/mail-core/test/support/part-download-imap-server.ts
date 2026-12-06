@@ -1,11 +1,14 @@
 import { type AddressInfo, createServer, type Socket } from 'node:net';
 
-export type PastEndAnswer = 'literal' | 'quoted' | 'nil';
+export type PastEndAnswer = 'literal' | 'quoted' | 'nil' | 'omitted';
 
 export interface PartDownloadOptions {
   readonly sectionBytes: number;
+  readonly servedBytes?: number;
   readonly dropAtChunk?: number;
   readonly pastEnd?: PastEndAnswer;
+  readonly repeatRows?: number;
+  readonly strayRow?: boolean;
 }
 
 export interface SectionFetch {
@@ -20,10 +23,11 @@ export interface PartDownloadImapServer {
   close(): Promise<void>;
 }
 
-const PAST_END: Readonly<Record<PastEndAnswer, string>> = {
+const PAST_END: Readonly<Record<PastEndAnswer, string | null>> = {
   literal: '{0}\r\n',
   quoted: '""',
   nil: 'NIL',
+  omitted: null,
 };
 const COMMAND = /^(\S+) (?:UID )?(\S+)(?: (.*))?$/i;
 const SECTION_CHUNK = /BODY\.PEEK\[2\]<(\d+)\.(\d+)>/i;
@@ -64,13 +68,17 @@ export const startPartDownloadImapServer = async (
     }
     const start = Number(match[1]);
     fetches.push({ connection, start });
-    const served = fetches.filter((entry) => entry.connection === connection).length;
-    if (!dropped && options.dropAtChunk === served) {
+    const count = fetches.filter((entry) => entry.connection === connection).length;
+    if (!dropped && options.dropAtChunk === count) {
       dropped = true;
       return null;
     }
-    const bytes = Math.max(Math.min(Number(match[2]), options.sectionBytes - start), 0);
+    const served = options.servedBytes ?? options.sectionBytes;
+    const bytes = Math.max(Math.min(Number(match[2]), served - start), 0);
     const empty = PAST_END[options.pastEnd ?? 'literal'];
+    if (bytes === 0 && empty === null) {
+      return '';
+    }
     const value = bytes === 0 ? empty : `{${String(bytes)}}\r\n${'x'.repeat(bytes)}`;
     return ` BODY[2]<${String(start)}> ${value}`;
   };
@@ -82,7 +90,10 @@ export const startPartDownloadImapServer = async (
       return;
     }
     const listed = ['UID 1', ...attributes(items, options)].join(' ');
-    socket.write(`* 1 FETCH (${listed}${chunk})\r\n${tag} OK FETCH completed\r\n`);
+    const row = `* 1 FETCH (${listed}${chunk})\r\n`;
+    const stray = options.strayRow === true ? '* 1 FETCH (UID 7 FLAGS ())\r\n' : '';
+    const rows = row.repeat(options.repeatRows ?? 1);
+    socket.write(`${stray}${rows}${tag} OK FETCH completed\r\n`);
   };
 
   const respond = (socket: Socket, line: string, connection: number): void => {

@@ -10,6 +10,8 @@ export interface FetchScript {
   readonly sectionBytes: Readonly<Record<string, number>>;
   readonly omitSections: readonly string[];
   readonly omitBodyStructure?: boolean;
+  readonly declaredSizes?: Readonly<Record<number, number>>;
+  readonly structurePadding?: number;
 }
 
 export type FetchPiece = string | { readonly literal: number };
@@ -19,11 +21,14 @@ const FILLER = Buffer.alloc(CHUNK_BYTES, 'x');
 const CALENDAR_HEAD = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nX-RELAY-PAD:';
 const CALENDAR_TAIL = '\r\nBEGIN:VEVENT\r\nUID:scripted\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
 
+const padParameter = (padding: number): string =>
+  padding === 0 ? '' : ` "X-RELAY-PAD" "${'p'.repeat(padding)}"`;
+
 const SECTION = /(?:BODY|BINARY)\.PEEK\[([^\]]*)\](?:<(\d+)\.(\d+)>)?/gi;
 const ENVELOPE =
   '("Thu, 01 Jan 2026 00:00:00 +0000" "Scripted" NIL NIL NIL NIL NIL NIL NIL "<scripted@relay.test>")';
-const PLAIN_LEAF = (size: number) =>
-  `("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "7BIT" ${size} 1 NIL NIL NIL NIL)`;
+const PLAIN_LEAF = (size: number, padding = 0) =>
+  `("TEXT" "PLAIN" ("CHARSET" "utf-8"${padParameter(padding)}) NIL NIL "7BIT" ${size} 1 NIL NIL NIL NIL)`;
 const CALENDAR_LEAF =
   '("TEXT" "CALENDAR" ("CHARSET" "utf-8" "METHOD" "REQUEST") NIL NIL "7BIT" 200 4 NIL NIL NIL NIL)';
 
@@ -31,7 +36,7 @@ const STATUS_LEAF = '("MESSAGE" "DELIVERY-STATUS" NIL NIL NIL "7BIT" 100 NIL NIL
 
 const structureOf = (script: FetchScript): string => {
   if (script.structure === 'plain') {
-    return PLAIN_LEAF(script.displaySize);
+    return PLAIN_LEAF(script.displaySize, script.structurePadding);
   }
   if (script.structure === 'report') {
     return `(${PLAIN_LEAF(100)}${STATUS_LEAF}${STATUS_LEAF} "REPORT" ("BOUNDARY" "b") NIL NIL NIL)`;
@@ -50,10 +55,11 @@ export const uidsOf = (set: string, messages: number): number[] =>
     return Array.from({ length: Math.max(high - low + 1, 0) }, (_, index) => low + index);
   });
 
-const attributesOf = (items: string, script: FetchScript): string[] => {
+const attributesOf = (uid: number, items: string, script: FetchScript): string[] => {
   const upper = items.toUpperCase();
+  const size = script.declaredSizes?.[uid] ?? script.declaredSize;
   const attributes: [string, string][] = [
-    ['RFC822.SIZE', `RFC822.SIZE ${script.declaredSize}`],
+    ['RFC822.SIZE', `RFC822.SIZE ${size}`],
     ['BODYSTRUCTURE', `BODYSTRUCTURE ${structureOf(script)}`],
     ['ENVELOPE', `ENVELOPE ${ENVELOPE}`],
     ['FLAGS', 'FLAGS ()'],
@@ -83,7 +89,7 @@ const sectionPieces = (items: string, script: FetchScript): FetchPiece[] =>
   });
 
 export const fetchResponse = (uid: number, items: string, script: FetchScript): FetchPiece[] => [
-  `* ${uid} FETCH (${[`UID ${uid}`, ...attributesOf(items, script)].join(' ')}`,
+  `* ${uid} FETCH (${[`UID ${uid}`, ...attributesOf(uid, items, script)].join(' ')}`,
   ...sectionPieces(items, script),
   ')\r\n',
 ];

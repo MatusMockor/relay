@@ -1,57 +1,39 @@
-import { ProviderError } from '@relay/engine';
 import type { FetchMessageObject, FetchQueryObject, ImapFlow } from 'imapflow';
+import { FetchBudgetExceededError, FetchMeter } from './fetch-meter';
 import { ReceiveCapExceededError, type ReceiveCapHandle, withReceiveCap } from './receive-cap';
+import { uidSet } from './uid-batches';
+
+export { FetchBudgetExceededError, fetchedBytes, RESPONSE_FLOOR_BYTES } from './fetch-meter';
 
 export const SUMMARY_BYTES_PER_MESSAGE = 262_144;
 export const SOURCE_SLACK_BYTES = 65_536;
 
-export class FetchBudgetExceededError extends ProviderError {
-  constructor(
-    readonly budgetBytes: number,
-    options?: ErrorOptions,
-  ) {
-    super(`IMAP fetch returned more than its budget of ${budgetBytes} bytes`, options);
-  }
-}
-
-export type MessageSize = (message: FetchMessageObject) => number;
-
-const partBytes = (parts: Map<string, Buffer> | undefined): number =>
-  [...(parts?.values() ?? [])].reduce((total, part) => total + part.length, 0);
-
-export const fetchedBytes: MessageSize = (message) =>
-  (message.source?.length ?? 0) + (message.headers?.length ?? 0) + partBytes(message.bodyParts);
-
 const collect = async (
   client: ImapFlow,
-  request: { readonly range: string; readonly query: FetchQueryObject },
+  request: { readonly uids: readonly number[]; readonly query: FetchQueryObject },
   budgetBytes: number,
-  sizeOf: MessageSize,
   cap: ReceiveCapHandle,
 ): Promise<FetchMessageObject[]> => {
+  const meter = new FetchMeter(client, { bytes: budgetBytes, rows: Number.POSITIVE_INFINITY }, cap);
+  const pending = new Set(request.uids);
   const messages: FetchMessageObject[] = [];
-  let collected = 0;
-  for await (const message of client.fetch(request.range, request.query, { uid: true })) {
-    collected += sizeOf(message);
-    if (collected > budgetBytes) {
-      client.close();
-      throw new FetchBudgetExceededError(budgetBytes);
+  for await (const message of client.fetch(uidSet(request.uids), request.query, { uid: true })) {
+    meter.charge(message);
+    if (pending.delete(message.uid)) {
+      messages.push(message);
     }
-    messages.push(message);
-    cap.narrow(budgetBytes - collected);
   }
   return messages;
 };
 
 export const budgetedFetch = (
   client: ImapFlow,
-  range: string,
+  uids: readonly number[],
   query: FetchQueryObject,
   budgetBytes: number,
-  sizeOf: MessageSize,
 ): Promise<FetchMessageObject[]> =>
   withReceiveCap(client, budgetBytes, (cap) =>
-    collect(client, { range, query }, budgetBytes, sizeOf, cap),
+    collect(client, { uids, query }, budgetBytes, cap),
   ).catch((error: unknown) => {
     if (error instanceof ReceiveCapExceededError) {
       throw new FetchBudgetExceededError(budgetBytes, { cause: error });

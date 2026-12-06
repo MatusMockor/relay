@@ -3,13 +3,14 @@ import {
   fetchedUid,
   type LimitedFailureScope,
   type LimitedFetch,
+  type RemoteMessageSummary,
   type SourceFetchLimit,
-  UidValidityChangedError,
 } from '@relay/engine';
+import { failsWholeRead } from './account-failures';
 import type { ImapConnection } from './imap-connection';
 import { fetchLimitedSummaries, fetchSourceGroup } from './limited-reads';
 import type { SourceOutcome } from './limited-source';
-import { chunk } from './uid-batches';
+import { chunk, sortedUids } from './uid-batches';
 
 const SUMMARY_GROUP_SIZE = 100;
 
@@ -25,7 +26,7 @@ export const settledOrFailure = <Result>(
   work.then(
     (value) => ({ value }),
     (error: unknown) => {
-      if (error instanceof UidValidityChangedError) {
+      if (failsWholeRead(error)) {
         throw error;
       }
       return { failure: errorMessage(error) };
@@ -38,6 +39,24 @@ export const failedItems = (
   scope: LimitedFailureScope,
 ): LimitedFetch[] => uids.map((uid) => ({ kind: 'failed', uid, reason, scope }));
 
+const missingSummary = (uid: number): LimitedFetch => ({
+  kind: 'failed',
+  uid,
+  reason: `IMAP summary of UID ${String(uid)} was not returned complete`,
+  scope: 'message',
+});
+
+const summaryOf = (uid: number, summary: RemoteMessageSummary | undefined): LimitedFetch =>
+  summary === undefined ? missingSummary(uid) : { kind: 'summary', summary };
+
+const reconciled = (
+  uids: readonly number[],
+  summaries: readonly RemoteMessageSummary[],
+): LimitedFetch[] => {
+  const byUid = new Map(summaries.map((summary) => [summary.uid, summary]));
+  return sortedUids(uids).map((uid) => summaryOf(uid, byUid.get(uid)));
+};
+
 const summaryGroup = async (
   target: LimitedTarget,
   uids: readonly number[],
@@ -45,7 +64,7 @@ const summaryGroup = async (
   const { connection, path, uidValidity } = target;
   const read = await settledOrFailure(fetchLimitedSummaries(connection, path, uidValidity, uids));
   if ('value' in read) {
-    return read.value.map((summary) => ({ kind: 'summary', summary }));
+    return reconciled(uids, read.value);
   }
   if (uids.length === 1) {
     return failedItems(uids, read.failure, 'message');
@@ -62,7 +81,7 @@ export const summaryItems = async (
   uids: readonly number[],
 ): Promise<LimitedFetch[]> => {
   const items: LimitedFetch[] = [];
-  for (const group of chunk(uids, SUMMARY_GROUP_SIZE)) {
+  for (const group of chunk(sortedUids(uids), SUMMARY_GROUP_SIZE)) {
     items.push(...(await summaryGroup(target, group)));
   }
   return items;
@@ -73,8 +92,12 @@ export const mergeByUid = (
   right: readonly LimitedFetch[],
 ): LimitedFetch[] => [...left, ...right].sort((a, b) => fetchedUid(a) - fetchedUid(b));
 
-const demoted = (outcomes: readonly SourceOutcome[]): number[] =>
-  outcomes.flatMap((outcome) => (outcome.kind === 'summary' ? [outcome.uid] : []));
+const demoted = (uids: readonly number[], outcomes: readonly SourceOutcome[]): number[] => {
+  const sourced = new Set(
+    outcomes.flatMap((outcome) => (outcome.kind === 'source' ? [outcome.message.uid] : [])),
+  );
+  return uids.filter((uid) => !sourced.has(uid));
+};
 
 const sources = (outcomes: readonly SourceOutcome[]): LimitedFetch[] =>
   outcomes.flatMap((outcome) =>
@@ -91,5 +114,5 @@ export const sourceItems = async (
   if ('failure' in read) {
     return summaryItems(target, uids);
   }
-  return mergeByUid(sources(read.value), await summaryItems(target, demoted(read.value)));
+  return mergeByUid(sources(read.value), await summaryItems(target, demoted(uids, read.value)));
 };
