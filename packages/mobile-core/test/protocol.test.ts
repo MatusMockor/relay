@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
-import { MailPaletteSchema } from '../src/protocol/mobile-request';
+import { AttachmentFileResultSchema, MailPaletteSchema } from '../src/protocol/mobile-request';
 import { DocumentNameSchema, PlatformCallSchema } from '../src/protocol/platform-call';
 import { readFromCore } from '../src/protocol/read-from-core';
 import { readToCore } from '../src/protocol/read-to-core';
@@ -78,6 +78,56 @@ const fromCoreMessages = [
 ];
 
 describe('core protocol', () => {
+  it('logs only a known message type when it drops a malformed message', () => {
+    expect(readFromCore({ type: 'tajne-heslo-123' })).toEqual({
+      kind: 'malformed',
+      line: 'Dropped a malformed message from the core (unknown type)',
+    });
+    expect(readFromCore({ type: 'log', level: 'loud', line: 'x' })).toEqual({
+      kind: 'malformed',
+      line: 'Dropped a malformed message from the core (type "log")',
+    });
+    expect(readToCore({ type: 'tajne-heslo-123' })).toEqual({
+      kind: 'reply',
+      reply: {
+        type: 'log',
+        level: 'warn',
+        line: 'Dropped a malformed message to the core (unknown type)',
+      },
+    });
+    expect(readToCore({ type: 'power', event: 'reboot' })).toMatchObject({
+      reply: { line: 'Dropped a malformed message to the core (type "power")' },
+    });
+  });
+
+  it('refuses attachment results whose folder or file name is not one plain segment', () => {
+    const result = (relativePath: string, filename = 'zmluva.pdf') =>
+      AttachmentFileResultSchema.safeParse({
+        relativePath,
+        filename,
+        contentType: 'application/pdf',
+        size: 10,
+      }).success;
+
+    expect(result('open-nonce-1/zmluva.pdf')).toBe(true);
+    expect(result('open-nonce-1/.zmluva')).toBe(true);
+    expect(
+      [
+        'open-nonce-1/.',
+        'open-nonce-1/..',
+        'open-nonce-1/zml\u0000uva.pdf',
+        'open-nonce-1/a/b',
+        '../zmluva.pdf',
+        'open-nonce-1',
+      ].map((path) => result(path)),
+    ).toEqual([false, false, false, false, false, false]);
+    expect(
+      ['.', '..', 'zml\u0000uva.pdf', 'a/b.pdf', 'a\\b.pdf'].map((name) =>
+        result('open-nonce-1/zmluva.pdf', name),
+      ),
+    ).toEqual([false, false, false, false, false]);
+  });
+
   it.each(toCoreMessages)('round-trips $type to the core', (message) => {
     expect(ToCoreSchema.parse(structuredClone(message))).toEqual(message);
   });

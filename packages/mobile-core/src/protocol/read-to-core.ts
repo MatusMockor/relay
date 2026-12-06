@@ -23,6 +23,10 @@ const PlatformResultHeadSchema = z.object({
   id: MessageIdSchema,
 });
 
+const TO_CORE_TYPES: ReadonlySet<string> = new Set(
+  ToCoreSchema.options.map((option) => option.shape.type.value),
+);
+
 export type ToCoreReading =
   | { readonly kind: 'message'; readonly message: ToCore }
   | { readonly kind: 'malformed-platform-result'; readonly id: number }
@@ -51,6 +55,6 @@ export const readToCore = (raw: unknown): ToCoreReading => {
   if (platformResult.success) {
     return { kind: 'malformed-platform-result', id: platformResult.data.id };
   }
-  const line = describeMalformed('to the core', raw);
+  const line = describeMalformed('to the core', raw, TO_CORE_TYPES);
   return { kind: 'reply', reply: { type: 'log', level: 'warn', line } };
 };

@@ -14,6 +14,10 @@ const StreamMessageHeadSchema = z.object({
   message: z.object({ streamId: IpcStreamIdSchema }),
 });
 
+const FROM_CORE_TYPES: ReadonlySet<string> = new Set(
+  FromCoreSchema.options.map((option) => option.shape.type.value),
+);
+
 export type FromCoreReading =
   | { readonly kind: 'message'; readonly message: FromCore }
   | { readonly kind: 'malformed-call'; readonly id: number }
@@ -40,5 +44,5 @@ export const readFromCore = (raw: unknown): FromCoreReading => {
   if (stream.success) {
     return { kind: 'malformed-stream', streamId: stream.data.message.streamId };
   }
-  return { kind: 'malformed', line: describeMalformed('from the core', raw) };
+  return { kind: 'malformed', line: describeMalformed('from the core', raw, FROM_CORE_TYPES) };
 };

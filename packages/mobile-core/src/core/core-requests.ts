@@ -9,8 +9,13 @@ import type {
   IpcStreamStartEnvelope,
 } from '@relay/shared/ipc';
 import type { FromCore } from '../protocol/from-core';
-import type { MobileRequest, MobileResult } from '../protocol/mobile-request';
-import { CORE_CLOSING, CORE_NOT_BOOTED, REPLY_UNDELIVERABLE } from './boot-error';
+import {
+  MOBILE_RESULT_SCHEMAS,
+  type MobileRequest,
+  type MobileResult,
+} from '../protocol/mobile-request';
+import { describeIssues, parseWith } from '../rn/payload-parse';
+import { CORE_CLOSING, CORE_NOT_BOOTED, MALFORMED_RESULT, REPLY_UNDELIVERABLE } from './boot-error';
 import { InFlightWork } from './in-flight-work';
 import type { ServedCore } from './serve-core';
 
@@ -49,7 +54,8 @@ export class CoreRequests {
   }
 
   request(id: number, request: MobileRequest): void {
-    const run: Run<MobileResult> = (served) => served.mobile(request);
+    const run: Run<MobileResult> = async (served) =>
+      this.checked(request, await served.mobile(request));
     this.work.track(this.answer(id, run, mobileReply));
   }
 
@@ -90,6 +96,21 @@ export class CoreRequests {
       this.deps.logger.error('A core request failed unexpectedly', { error });
       return failure(toApiError(error));
     }
+  }
+
+  private checked(
+    request: MobileRequest,
+    result: IpcResult<MobileResult>,
+  ): IpcResult<MobileResult> {
+    if (!result.ok) {
+      return result;
+    }
+    const parsing = parseWith(MOBILE_RESULT_SCHEMAS[request.kind])(result.data);
+    if (parsing.ok) {
+      return { ok: true, data: parsing.value as MobileResult };
+    }
+    this.deps.logger.warn(describeIssues(request.kind, parsing.issues));
+    return failure(MALFORMED_RESULT);
   }
 
   private async open(envelope: IpcStreamStartEnvelope): Promise<void> {

@@ -17,6 +17,11 @@ export const REPLY_UNDELIVERABLE: ApiErrorBody = {
   message: 'Odpoveď jadra aplikácie sa nepodarilo doručiť.',
 };
 
+export const MALFORMED_RESULT: ApiErrorBody = {
+  code: 'internal',
+  message: 'Jadro aplikácie vrátilo neplatnú odpoveď.',
+};
+
 export const bootFailed = (error: unknown): FromCore => ({
   type: 'boot.failed',
   error: toApiError(error),

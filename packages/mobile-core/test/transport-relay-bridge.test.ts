@@ -91,7 +91,8 @@ describe('TransportRelayBridge', () => {
         expect(logs).toHaveLength(4);
       });
       expect(logs.map((record) => record.level)).toEqual(['warn', 'warn', 'warn', 'warn']);
-      expect(logs[1]?.line).toContain('"nope"');
+      expect(logs[1]?.line).toBe('Dropped a malformed message to the core (unknown type)');
+      expect(logs.map((record) => record.line).join()).not.toContain('nope');
     });
 
     it('streams realtime events and stops on unsubscribe', async () => {

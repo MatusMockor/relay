@@ -36,11 +36,29 @@ export const MailPageRequestSchema = z.object({
 });
 export type MailPageRequest = z.infer<typeof MailPageRequestSchema>;
 
+const ATTACHMENT_FOLDER = /^[a-z0-9-]{8,64}$/;
+const DOT_SEGMENTS: ReadonlySet<string> = new Set(['.', '..']);
+
+const isFileSegment = (value: string): boolean =>
+  value.length > 0 &&
+  value.length <= 255 &&
+  !DOT_SEGMENTS.has(value) &&
+  !/[/\\]/.test(value) &&
+  !value.includes('\u0000');
+
+const isAttachmentPath = (value: string): boolean => {
+  const [folder = '', file = '', ...rest] = value.split('/');
+  return rest.length === 0 && ATTACHMENT_FOLDER.test(folder) && isFileSegment(file);
+};
+
+export const attachmentFolderOf = (relativePath: string): string =>
+  relativePath.split('/')[0] ?? '';
+
 export const AttachmentFileRequestSchema = z.object({
   kind: z.literal('attachment.file'),
   attachmentId: AttachmentIdSchema,
   maxBytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES),
-  folder: z.string().regex(/^[a-z0-9-]{8,64}$/),
+  folder: z.string().regex(ATTACHMENT_FOLDER),
 });
 export type AttachmentFileRequest = z.infer<typeof AttachmentFileRequestSchema>;
 
@@ -60,8 +78,8 @@ export type MobileRequestOf<Kind extends MobileRequestKind> = Extract<
 >;
 
 export const AttachmentFileResultSchema = z.object({
-  relativePath: z.string().regex(/^[a-z0-9-]{8,64}\/[^/\\]{1,255}$/),
-  filename: z.string().min(1).max(255),
+  relativePath: z.string().refine(isAttachmentPath),
+  filename: z.string().refine(isFileSegment),
   contentType: z.string().min(1).max(255),
   size: z.number().int().nonnegative(),
 });
