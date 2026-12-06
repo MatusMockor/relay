@@ -114,8 +114,9 @@ describe('RootNavigator', () => {
   });
 
   it('opens the tabs after adding the first account', async () => {
-    const accounts = flakyAccounts();
-    await renderApp(accounts.client);
+    await renderApp(
+      createDemoMailClient({ state: { ...buildDemoState(new Date()), accounts: [] } }),
+    );
     await openAddAccount();
     await fillAccount('jana@firma.sk', 'tajne-heslo');
 
