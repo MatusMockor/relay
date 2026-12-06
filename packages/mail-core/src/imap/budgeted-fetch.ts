@@ -1,4 +1,5 @@
 import type { FetchMessageObject, FetchQueryObject, ImapFlow } from 'imapflow';
+import { answersQuery } from './fetch-answer';
 import { FetchBudgetExceededError, FetchMeter } from './fetch-meter';
 import { ReceiveCapExceededError, type ReceiveCapHandle, withReceiveCap } from './receive-cap';
 import { uidSet } from './uid-batches';
@@ -19,7 +20,7 @@ const collect = async (
   const messages: FetchMessageObject[] = [];
   for await (const message of client.fetch(uidSet(request.uids), request.query, { uid: true })) {
     meter.charge(message);
-    if (pending.delete(message.uid)) {
+    if (answersQuery(request.query, message) && pending.delete(message.uid)) {
       messages.push(message);
     }
   }

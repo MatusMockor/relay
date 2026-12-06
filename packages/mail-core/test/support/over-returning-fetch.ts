@@ -94,6 +94,10 @@ export const fetchResponse = (uid: number, items: string, script: FetchScript): 
   ')\r\n',
 ];
 
+export const flagsOnlyResponse = (uid: number): FetchPiece[] => [
+  `* ${uid} FETCH (UID ${uid} FLAGS (\\Seen))\r\n`,
+];
+
 function* filler(bytes: number): Generator<Buffer> {
   for (let left = bytes; left > 0; left -= CHUNK_BYTES) {
     yield FILLER.subarray(0, Math.min(CHUNK_BYTES, left));

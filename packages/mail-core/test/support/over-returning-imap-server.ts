@@ -3,6 +3,7 @@ import {
   type FetchPiece,
   type FetchScript,
   fetchResponse,
+  flagsOnlyResponse,
   literalChunks,
   type ScriptedStructure,
   uidsOf,
@@ -99,8 +100,11 @@ export const startOverReturningImapServer = async (
       await write(socket, `${tag} OK FETCH completed\r\n`);
       return;
     }
-    for (const uid of scriptedRows(uids, items, options)) {
-      for (const piece of fetchResponse(uid, items, script)) {
+    for (const row of scriptedRows(uids, items, options)) {
+      const pieces = row.flagsOnly
+        ? flagsOnlyResponse(row.uid)
+        : fetchResponse(row.uid, items, script);
+      for (const piece of pieces) {
         await writePiece(socket, piece);
       }
     }
