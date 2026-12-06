@@ -1,5 +1,5 @@
-import { startActionRun } from '@relay/client/mobile';
-import { screen } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
+import { renderAppWithActions } from '../../../../test/support/app-with-actions';
 import { startNewMail, typeInto } from '../../../../test/support/composer-driver';
 import { rotateGreenMailPassword } from '../../../../test/support/greenmail-password';
 import { receivedMails } from '../../../../test/support/greenmail-received';
@@ -12,7 +12,12 @@ import {
   queuedEntry,
   threadIn,
 } from '../../../../test/support/send-driver';
-import { type Cleanups, type SendWorld, startSendWorld } from '../../../../test/support/send-world';
+import {
+  type Cleanups,
+  SYNC_TIMEOUT,
+  type SendWorld,
+  startSendWorld,
+} from '../../../../test/support/send-world';
 import { resetComposerSessions } from '../composer-sessions';
 import { basisOfEntry } from '../journaled-send';
 
@@ -45,16 +50,26 @@ describe('sends that race other work against GreenMail', () => {
     if (thread === undefined) {
       return;
     }
-    await renderApp(world.client, world.services);
+    const actions = await renderAppWithActions(world.client, world.services);
     await openReplyTo(QUESTION);
     await typeInto('Text', 'Posielam ponuku.');
     world.folder.refuseWrite = (text) =>
       text.includes('"state":"pending"') && text.includes('"actedAfter":true');
     const held = world.folder.holdWrites();
+    const remindAt = new Date(Date.now() + 2 * 86_400_000);
 
     await pressSend();
     await held.reached;
-    startActionRun(world.client, thread.id, 'remind', () => false);
+    await act(async () => {
+      actions.current?.remind(thread, remindAt);
+      await Promise.resolve();
+    });
+    await waitFor(async () => {
+      expect((await world.core.getThread(thread.id)).thread).toMatchObject({
+        state: 'reminder',
+        remindAt: remindAt.toISOString(),
+      });
+    }, SYNC_TIMEOUT);
     held.release();
     await queuedEntry(world.services);
     await rotateGreenMailPassword(world.sender, 'changed-elsewhere');

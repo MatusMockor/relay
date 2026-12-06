@@ -20,7 +20,7 @@ import { RecordingUrlOpener } from './recording-url-opener';
 
 const queryClients: QueryClient[] = [];
 
-const testQueryClient = (): QueryClient => {
+export const testQueryClient = (): QueryClient => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClients.push(queryClient);
   return queryClient;
