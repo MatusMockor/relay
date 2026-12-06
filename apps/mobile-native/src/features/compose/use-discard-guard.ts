@@ -31,8 +31,15 @@ export const useDiscardGuard = (sessionId: string, navigation: Dispatcher): void
       navigation.dispatch(data.action);
       return;
     }
+    useComposerSessions.getState().askDiscard(sessionId);
     Alert.alert(DISCARD_QUESTION, undefined, [
-      { text: 'Pokračovať v písaní', style: 'cancel' },
+      {
+        text: 'Pokračovať v písaní',
+        style: 'cancel',
+        onPress: () => {
+          useComposerSessions.getState().keepWriting(sessionId);
+        },
+      },
       {
         text: 'Zahodiť',
         style: 'destructive',

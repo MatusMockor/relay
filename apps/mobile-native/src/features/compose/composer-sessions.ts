@@ -15,6 +15,7 @@ export type ComposerPhase = 'editing' | 'preparing' | 'discarded';
 export interface OpenComposer {
   readonly session: ComposerSession;
   readonly phase: ComposerPhase;
+  readonly confirmingDiscard: boolean;
   readonly thread: OutgoingMail['thread'];
   readonly notice: string | null;
   readonly journalId: string | null;
@@ -47,6 +48,8 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
   readonly setBasis: (id: string, basis: ReopenBasis) => void;
   readonly startPreparing: (id: string) => boolean;
   readonly stopPreparing: (id: string) => void;
+  readonly askDiscard: (id: string) => void;
+  readonly keepWriting: (id: string) => void;
   readonly discard: (id: string) => void;
   readonly close: (id: string) => void;
 }
@@ -55,6 +58,7 @@ const INITIAL: ComposerSessionsValues = { sessions: {}, opened: 0 };
 
 const FRESH = {
   phase: 'editing',
+  confirmingDiscard: false,
   notice: null,
   journalId: null,
   basis: null,
@@ -96,7 +100,13 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
         ...FRESH,
       }),
     reopen: (mail, state) =>
-      add({ session: mail.session, thread: mail.thread, phase: 'editing', ...state }),
+      add({
+        session: mail.session,
+        thread: mail.thread,
+        phase: 'editing',
+        confirmingDiscard: false,
+        ...state,
+      }),
     update: (id, session) => {
       change(id, () => true, { session });
     },
@@ -110,8 +120,14 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
     stopPreparing: (id) => {
       change(id, ({ phase }) => phase === 'preparing', { phase: 'editing' });
     },
+    askDiscard: (id) => {
+      change(id, () => true, { confirmingDiscard: true });
+    },
+    keepWriting: (id) => {
+      change(id, () => true, { confirmingDiscard: false });
+    },
     discard: (id) => {
-      change(id, () => true, { phase: 'discarded' });
+      change(id, () => true, { phase: 'discarded', confirmingDiscard: false });
     },
     close: (id) => {
       set(({ sessions }) => ({ sessions: withoutSession(sessions, id) }));

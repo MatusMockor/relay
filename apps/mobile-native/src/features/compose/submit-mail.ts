@@ -2,6 +2,7 @@ import { type ComposerSession, isChanged } from '@relay/client/mobile';
 import { rootNavigation } from '../../navigation/root-navigation';
 import { closeComposedMail, isComposerOnTop } from './composer-navigation';
 import { type OpenComposer, useComposerSessions } from './composer-sessions';
+import { discardDecision } from './discard-decision';
 import { type PreparedAttempt, prepareAttempt } from './prepare-attempt';
 import { queueAttempt } from './queue-attempt';
 import type { SendContext } from './send-attempt';
@@ -22,8 +23,9 @@ const handOver = async (
   prepared: PreparedAttempt,
 ): Promise<boolean> => {
   const { sends } = context.services;
+  const decision = await discardDecision(sessionId);
   const current = useComposerSessions.getState().sessions[sessionId];
-  if (current === undefined || current.phase === 'discarded') {
+  if (decision === 'discard' || current === undefined) {
     await dropAttempt(sends, prepared);
     return true;
   }
