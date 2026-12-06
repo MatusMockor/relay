@@ -27,6 +27,8 @@ const BODY: SendBody = {
   },
 };
 
+const quietLog = (): void => undefined;
+
 const rejectionOf = (bridge: TransportRelayBridge): Promise<unknown> =>
   createLocalMailClient(bridge)
     .send(BODY)
@@ -39,7 +41,7 @@ const pendingSend = () => {
   const posted: ToCore[] = [];
   const bridge = new TransportRelayBridge((message) => {
     posted.push(message);
-  });
+  }, quietLog);
   const sent = rejectionOf(bridge);
   const sendId = (): number => {
     const message = posted.find(({ type }) => type === 'invoke');
@@ -103,7 +105,7 @@ describe('a send pending in the core', () => {
   });
 
   it('stays a definite rejection when the core is not running', async () => {
-    const bridge = new TransportRelayBridge(() => undefined);
+    const bridge = new TransportRelayBridge(() => undefined, quietLog);
     bridge.halt();
 
     expect(await deliveryOf(rejectionOf(bridge))).toBe(null);
@@ -112,7 +114,7 @@ describe('a send pending in the core', () => {
   it('stays a definite rejection when the request cannot be posted', async () => {
     const bridge = new TransportRelayBridge(() => {
       JSON.parse('{');
-    });
+    }, quietLog);
 
     expect(await deliveryOf(rejectionOf(bridge))).toBe(null);
   });
@@ -142,7 +144,7 @@ describe('a send pending in the core', () => {
   });
 
   it('keeps stream errors definite when the transport is lost', () => {
-    const bridge = new TransportRelayBridge(() => undefined);
+    const bridge = new TransportRelayBridge(() => undefined, quietLog);
     const errors: unknown[] = [];
     bridge.subscribe('local.events', {
       onEvent: () => undefined,
