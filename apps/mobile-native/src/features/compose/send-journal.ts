@@ -1,0 +1,142 @@
+import type { ThreadId } from '@relay/shared';
+import { isEntry, JournalEntryStore } from './journal-entry-store';
+import type { JournalFiles } from './journal-files';
+import {
+  actedEntry,
+  type DraftEdit,
+  type ExpectedAttempt,
+  holdsAttempt,
+  type JournaledSend,
+  type JournalState,
+  type NewJournaledSend,
+  reopenedEntry,
+  type ResendAttempt,
+  resentEntry,
+} from './journaled-send';
+import { KeyedSequence } from './keyed-sequence';
+
+export interface JournalListing {
+  readonly entries: readonly JournaledSend[];
+  readonly unreadable: readonly string[];
+}
+
+export class SendJournal {
+  private readonly sequence = new KeyedSequence();
+  private readonly listeners = new Set<() => void>();
+  private readonly store: JournalEntryStore;
+
+  constructor(
+    files: JournalFiles,
+    readonly owner: string,
+    now: () => Date,
+  ) {
+    this.store = new JournalEntryStore(files, now, () => {
+      this.listeners.forEach((listener) => {
+        listener();
+      });
+    });
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  write(entry: NewJournaledSend): Promise<void> {
+    return this.sequence.run(entry.id, () => this.store.store({ ...entry, owner: this.owner }));
+  }
+
+  read(id: string): Promise<JournaledSend | null> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      return isEntry(loaded) ? loaded : null;
+    });
+  }
+
+  transition(id: string, state: JournalState, error: string | null = null): Promise<void> {
+    return this.change(id, (entry) => ({ ...entry, state, error }));
+  }
+
+  reopen(id: string): Promise<void> {
+    return this.change(id, (entry) => ({ ...reopenedEntry(entry), owner: this.owner }));
+  }
+
+  resend(id: string, attempt: ResendAttempt): Promise<void> {
+    return this.change(id, (entry) => ({ ...resentEntry(entry, attempt), owner: this.owner }));
+  }
+
+  transitionIf(id: string, expected: ExpectedAttempt, state: JournalState): Promise<boolean> {
+    return this.changeIf(id, expected, (entry) => this.store.store({ ...entry, state }));
+  }
+
+  removeIf(id: string, expected: ExpectedAttempt): Promise<boolean> {
+    return this.changeIf(id, expected, () => this.store.delete(id));
+  }
+
+  saveDraft(id: string, edit: DraftEdit): Promise<void> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      if (!isEntry(loaded) || loaded.state !== 'reopened') {
+        return;
+      }
+      await this.store.store({ ...loaded, ...edit });
+    });
+  }
+
+  async markActed(threadId: ThreadId): Promise<void> {
+    const ids = await this.store.ids();
+    await Promise.all(
+      ids.map((id) =>
+        this.sequence.run(id, async () => {
+          const loaded = await this.store.load(id);
+          if (!isEntry(loaded) || loaded.replied?.threadId !== threadId) {
+            return;
+          }
+          await this.store.store(actedEntry(loaded));
+        }),
+      ),
+    );
+  }
+
+  remove(id: string): Promise<void> {
+    return this.sequence.run(id, () => this.store.delete(id));
+  }
+
+  async list(): Promise<JournalListing> {
+    const ids = await this.store.ids();
+    const loaded = await Promise.all(
+      ids.map((id) => this.sequence.run(id, () => this.store.loadOrSetAside(id))),
+    );
+    return {
+      entries: loaded.filter(isEntry),
+      unreadable: ids.filter((_, index) => loaded[index] === 'unreadable'),
+    };
+  }
+
+  private change(id: string, next: (entry: JournaledSend) => JournaledSend): Promise<void> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      if (!isEntry(loaded)) {
+        throw new Error(`The send journal entry ${id} is ${loaded}`);
+      }
+      await this.store.store(next(loaded));
+    });
+  }
+
+  private changeIf(
+    id: string,
+    expected: ExpectedAttempt,
+    apply: (entry: JournaledSend) => Promise<void>,
+  ): Promise<boolean> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      if (!isEntry(loaded) || !holdsAttempt(loaded, expected)) {
+        return false;
+      }
+      await apply(loaded);
+      return true;
+    });
+  }
+}
