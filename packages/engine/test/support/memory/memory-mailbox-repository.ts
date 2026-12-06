@@ -4,6 +4,8 @@ import { removeWhere } from './memory-account-repository';
 import type { MemoryDatabase } from './memory-database';
 
 export class MemoryMailboxRepository implements MailboxRepository {
+  failFindByRole: string | null = null;
+
   constructor(private readonly db: MemoryDatabase) {}
 
   listByAccount(userId: UserId, accountId: AccountId): Promise<Mailbox[]> {
@@ -22,6 +24,9 @@ export class MemoryMailboxRepository implements MailboxRepository {
   }
 
   findByRole(accountId: AccountId, role: MailboxRole): Promise<Mailbox | null> {
+    if (this.failFindByRole !== null) {
+      return Promise.reject(new Error(this.failFindByRole));
+    }
     const match = this.all().find((box) => box.accountId === accountId && box.role === role);
     return Promise.resolve(match ?? null);
   }

@@ -1,7 +1,7 @@
 import { DeliveryUncertainError, isEngineError, ProviderError } from '@relay/engine';
 import { z } from 'zod';
 
-const ServerReplySchema = z.object({ responseCode: z.number() });
+const ServerRejectionSchema = z.object({ responseCode: z.number().int().min(400).max(599) });
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -14,7 +14,7 @@ export const toSendError = (operation: string, error: unknown): Error => {
 };
 
 export const toDeliveryError = (error: unknown, dataSent: boolean): Error => {
-  if (!dataSent || isEngineError(error) || ServerReplySchema.safeParse(error).success) {
+  if (!dataSent || isEngineError(error) || ServerRejectionSchema.safeParse(error).success) {
     return toSendError('send', error);
   }
   return new DeliveryUncertainError(`SMTP send failed: ${messageOf(error)}`, { cause: error });

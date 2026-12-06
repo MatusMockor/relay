@@ -20,6 +20,9 @@ export interface SendIdentity {
 const isUncertain = (error: unknown): boolean =>
   !(error instanceof MailClientError) || error.delivery === 'uncertain';
 
+const nonEmpty = (header: string | null): string | null =>
+  header === null || header.trim() === '' ? null : header;
+
 const checkSender = async (client: MailClient, draft: DraftContent): Promise<void> => {
   const accounts = await client.listAccounts();
   if (!accounts.some(({ id }) => id === draft.accountId)) {
@@ -41,7 +44,7 @@ const sentOutcome = (
   }
   return {
     kind: 'sent',
-    messageIdHeader: response.messageIdHeader ?? identity.messageIdHeader,
+    messageIdHeader: nonEmpty(response.messageIdHeader) ?? identity.messageIdHeader,
     threadId: response.threadId,
   };
 };

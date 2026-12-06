@@ -1,6 +1,7 @@
 import type { AccountId } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { deliverMail, messageHeader, seedAccount } from '../support/fixtures';
+import { MemoryMailboxRepository } from '../support/memory/memory-mailbox-repository';
 import { createTestEngine, USER_ID } from '../support/test-engine';
 
 const setup = async () => {
@@ -72,6 +73,16 @@ describe('SentMessageLookup', () => {
 
     server.failSearchIn = null;
     server.failConnect = 'Server is down';
+
+    expect(await lookup(messageHeader('own'))).toEqual({ status: 'unknown' });
+  });
+
+  it('reports unknown when the local mailbox lookup fails', async () => {
+    const { engine, server, lookup } = await setup();
+    deliverMail(server, 'Sent', { id: 'own' });
+    const mailboxes = engine.repositories.mailboxes;
+    expect(mailboxes).toBeInstanceOf(MemoryMailboxRepository);
+    (mailboxes as MemoryMailboxRepository).failFindByRole = 'database is locked';
 
     expect(await lookup(messageHeader('own'))).toEqual({ status: 'unknown' });
   });

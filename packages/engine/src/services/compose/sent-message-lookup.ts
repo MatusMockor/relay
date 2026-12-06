@@ -35,6 +35,18 @@ export class SentMessageLookup {
   constructor(private readonly deps: SentMessageLookupDeps) {}
 
   async find(userId: UserId, input: SentLookupInput): Promise<SentLookup> {
+    try {
+      return await this.lookUp(userId, input);
+    } catch (error) {
+      this.deps.logger.warn('Looking up a sent mail failed', {
+        accountId: input.accountId,
+        error: errorMessage(error),
+      });
+      return UNKNOWN;
+    }
+  }
+
+  private async lookUp(userId: UserId, input: SentLookupInput): Promise<SentLookup> {
     const account = await this.deps.accounts.findById(userId, input.accountId);
     if (account === null) {
       return UNKNOWN;
@@ -43,16 +55,8 @@ export class SentMessageLookup {
     if (mailbox === null) {
       return UNKNOWN;
     }
-    try {
-      return await this.deps.sessions.with(account, (provider) =>
-        searchSent(provider, mailbox.path, input.messageIdHeader),
-      );
-    } catch (error) {
-      this.deps.logger.warn('Looking up a sent mail failed', {
-        accountId: account.id,
-        error: errorMessage(error),
-      });
-      return UNKNOWN;
-    }
+    return this.deps.sessions.with(account, (provider) =>
+      searchSent(provider, mailbox.path, input.messageIdHeader),
+    );
   }
 }

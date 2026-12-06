@@ -55,7 +55,7 @@ export class PendingCalls {
     const calls = [...this.calls.values()];
     this.calls.clear();
     calls.forEach((call) => {
-      call.resolve(failure(error));
+      call.resolve(failure(inFlight(error)));
     });
   }
 

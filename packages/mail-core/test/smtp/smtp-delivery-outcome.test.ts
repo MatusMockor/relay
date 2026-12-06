@@ -60,6 +60,24 @@ describe('SMTP delivery outcome', () => {
     expect(server?.accepted()).toBe(1);
   });
 
+  it('reports an uncertain delivery when the final reply is cut off', async () => {
+    const endpoint = await start({ partialReply: '250 2.0.0 Ok: queued' });
+
+    const failure = send(endpoint);
+
+    await expect(failure).rejects.toBeInstanceOf(DeliveryUncertainError);
+    expect(server?.accepted()).toBe(1);
+  });
+
+  it('reports a rejection when a cut-off reply is a 4xx', async () => {
+    const endpoint = await start({ partialReply: '451 4.3.0 Try again later' });
+
+    const failure = send(endpoint);
+
+    await expect(failure).rejects.toBeInstanceOf(ProviderError);
+    await expect(failure).rejects.not.toBeInstanceOf(DeliveryUncertainError);
+  });
+
   it('reports a rejection when the server answers 554 after the data', async () => {
     const endpoint = await start({ reject: 554 });
 

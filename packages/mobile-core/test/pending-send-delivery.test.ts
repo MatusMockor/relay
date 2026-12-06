@@ -1,10 +1,15 @@
 import { MailClientError } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
 import type { AccountId, SendBody } from '@relay/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createInProcessChannelPair } from '../src/channel/in-process-channel';
 import type { ToCore } from '../src/protocol/to-core';
+import { connectCore } from '../src/rn/connect-core';
 import { MALFORMED_REPLY } from '../src/rn/pending-calls';
 import { TransportRelayBridge } from '../src/rn/transport-relay-bridge';
+import { ManualCore } from './support/manual-core';
+import { createTestPlatform } from './support/platform-services';
+import { RecordingSockets } from './support/recording-sockets';
 
 const BODY: SendBody = {
   source: 'inline',
@@ -42,6 +47,28 @@ const pendingSend = () => {
     return message?.type === 'invoke' ? message.id : -1;
   };
   return { bridge, sent, sendId };
+};
+
+const sendingCore = async () => {
+  const pair = createInProcessChannelPair<unknown, unknown>({ clone: structuredClone });
+  const core = new ManualCore(pair.core);
+  const connection = connectCore({
+    channel: pair.app,
+    platform: createTestPlatform(),
+    sockets: new RecordingSockets(),
+    log: () => undefined,
+  });
+  connection.ready.catch(() => undefined);
+  const sent = createLocalMailClient(connection.bridge)
+    .send(BODY)
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
+  await vi.waitFor(() => {
+    expect(core.types()).toContain('invoke');
+  });
+  return { core, connection, sent };
 };
 
 const deliveryOf = async (sent: Promise<unknown>): Promise<string | null> => {
@@ -88,5 +115,44 @@ describe('a send pending in the core', () => {
     });
 
     expect(await deliveryOf(rejectionOf(bridge))).toBe(null);
+  });
+
+  it('is uncertain when the app shuts the core down', async () => {
+    const { connection, sent } = await sendingCore();
+
+    await connection.shutdown();
+
+    expect(await deliveryOf(sent)).toBe('uncertain');
+  });
+
+  it('is uncertain when the core reports it closed', async () => {
+    const { core, sent } = await sendingCore();
+
+    core.post({ type: 'closed' });
+
+    expect(await deliveryOf(sent)).toBe('uncertain');
+  });
+
+  it('is uncertain when the core reports a failed boot', async () => {
+    const { core, sent } = await sendingCore();
+
+    core.post({ type: 'boot.failed', error: { code: 'internal', message: 'Migrácia zlyhala' } });
+
+    expect(await deliveryOf(sent)).toBe('uncertain');
+  });
+
+  it('keeps stream errors definite when the transport is lost', () => {
+    const bridge = new TransportRelayBridge(() => undefined);
+    const errors: unknown[] = [];
+    bridge.subscribe('local.events', {
+      onEvent: () => undefined,
+      onError: (error) => errors.push(error),
+    });
+
+    bridge.transportLost();
+
+    expect(errors).toEqual([
+      { code: 'internal', message: 'Spojenie s jadrom aplikácie sa prerušilo.' },
+    ]);
   });
 });

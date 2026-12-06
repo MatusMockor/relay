@@ -9,6 +9,7 @@ export interface LostReplySmtpServer {
 export interface LostReplySmtpOptions {
   readonly reject?: number;
   readonly hold?: boolean;
+  readonly partialReply?: string;
   readonly closeAt?: 'MAIL' | 'RCPT' | 'DATA';
 }
 
@@ -41,6 +42,10 @@ const serve = (client: Socket, options: LostReplySmtpOptions, accept: () => void
     inData = false;
     accept();
     if (options.hold === true) {
+      return false;
+    }
+    if (options.partialReply !== undefined) {
+      client.end(options.partialReply);
       return false;
     }
     if (options.reject === undefined) {

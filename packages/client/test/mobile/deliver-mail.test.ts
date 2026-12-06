@@ -197,6 +197,18 @@ describe('deliverMail and afterDelivery', () => {
     });
   });
 
+  it('keeps the chosen Message-ID when the response header is empty', async () => {
+    const { client, id, reply } = await setup();
+    const blank = answering(client, [], () =>
+      Promise.resolve({ status: 'sent', messageIdHeader: '', threadId: id }),
+    );
+    expect(await deliverMail(blank, await reply(), IDENTITY)).toEqual({
+      kind: 'sent',
+      messageIdHeader: IDENTITY.messageIdHeader,
+      threadId: id,
+    });
+  });
+
   it('treats a scheduled response as accepted', async () => {
     const { client, id, reply } = await setup();
     const scheduled = answering(client, [], () =>
