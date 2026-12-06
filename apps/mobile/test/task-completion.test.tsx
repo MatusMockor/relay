@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../src/composition/AppProviders';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { toastStore } from '../src/state/toast-store';
-import { useCompleteThread } from '../src/tasks/use-complete-thread';
+import { useMobileCompleteThread } from '../src/tasks/use-mobile-complete-thread';
 import { failingOn } from './support/action-client';
 import { toastText } from './support/composer';
 import { advanceTapClock, freezeTapClock } from './support/frozen-clock';
@@ -212,12 +212,12 @@ describe('completing a thread', () => {
         {children}
       </AppProviders>
     );
-    const first = renderHook(useCompleteThread, { wrapper });
+    const first = renderHook(useMobileCompleteThread, { wrapper });
     act(() => {
       first.result.current(thread);
     });
     first.unmount();
-    const second = renderHook(useCompleteThread, { wrapper });
+    const second = renderHook(useMobileCompleteThread, { wrapper });
     const toasts = toastStore.toasts();
     expect(toasts).toHaveLength(1);
     act(() => {

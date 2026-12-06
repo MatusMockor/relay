@@ -8,7 +8,7 @@ import type { AppDependencies } from '../../src/composition/dependencies-context
 import { createQueryClient } from '../../src/composition/query-client';
 import { MobileShell } from '../../src/shell/MobileShell';
 import { forgetPressedControl } from '../../src/shell/pressed-control';
-import { resetCompletions } from '../../src/state/completion-store';
+import { completionStore } from '../../src/state/completions';
 import { resetMobileUi } from '../../src/state/mobile-ui-store';
 import { toastStore } from '../../src/state/toast-store';
 import { resetUnsentMails } from '../../src/state/unsent-store';
@@ -18,7 +18,7 @@ const queryClients = new Set<QueryClient>();
 
 const resetStores = (): void => {
   resetMobileUi();
-  resetCompletions();
+  completionStore.reset();
   toastStore.reset();
   resetUnsentMails();
   resetLayers();

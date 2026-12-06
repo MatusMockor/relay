@@ -1,20 +1,30 @@
+import type { ThreadSummary } from '@relay/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { runningActionOf } from '../../mobile/action-runs';
+import type { CompletionStore } from '../../mobile/completion-store';
+import { subjectWithKeyOf } from '../../mobile/thread-subject';
+import type { ToastSink } from '../../mobile/toast-sink';
 import {
   type ChangeResult,
   completeThread,
   type CompletionGateway,
-  describeError,
-  listOpenThreadTasks,
   revertChange,
   type ThreadChange,
-} from '@relay/client';
-import { runningActionOf, subjectWithKeyOf } from '@relay/client/mobile';
-import { findKnownThread, refreshMail, useThreadAction } from '@relay/client/react';
-import type { ThreadSummary } from '@relay/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import { useDependencies } from '../composition/dependencies-context';
-import { useMobileMailActions } from '../mail/actions/use-mobile-mail-actions';
-import { isCompletionBusy, setCompletionPhase } from '../state/completion-store';
-import { toastStore } from '../state/toast-store';
+} from '../../rules/task-completion';
+import { listOpenThreadTasks } from '../../rules/thread-open-tasks';
+import { describeError } from '../errors';
+import { useClient } from './client-context';
+import { refreshMail } from './refresh-mail';
+import { findKnownThread } from './thread-cache';
+import { useMailActions } from './use-mail-actions';
+import { useThreadAction } from './use-thread-action';
+
+export interface CompleteThreadDeps {
+  readonly toasts: ToastSink;
+  readonly completions: CompletionStore;
+  readonly now: () => Date;
+  readonly describeFailure?: (error: unknown) => string;
+}
 
 const UNDO_LABEL = 'Späť';
 const DONE = 'Hotovo';
@@ -30,15 +40,25 @@ const settledThread = (thread: ThreadSummary, known: ThreadSummary | null): Thre
   return { ...thread, unread, state, remindAt };
 };
 
-export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
-  const { client, now } = useDependencies();
+export const useCompleteThread = ({
+  toasts,
+  completions,
+  now,
+  describeFailure = describeError,
+}: CompleteThreadDeps): ((thread: ThreadSummary) => void) => {
+  const client = useClient();
   const queryClient = useQueryClient();
   const { mutateAsync } = useThreadAction();
-  const { restoreUnread } = useMobileMailActions();
+  const { restoreUnread } = useMailActions({
+    toasts,
+    now,
+    busy: completions.isBusy,
+    describeFailure,
+  });
 
   return (thread) => {
     const { id } = thread;
-    if (isCompletionBusy(id)) {
+    if (completions.isBusy(id)) {
       return;
     }
     const gateway: CompletionGateway = {
@@ -57,10 +77,10 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
       if (failure === null) {
         return;
       }
-      const message = describeError(failure.error);
+      const message = describeFailure(failure.error);
       if (undoWanted || isEmpty(change)) {
-        toastStore.closeOf(id);
-        toastStore.show(message);
+        toasts.closeOf(id);
+        toasts.show(message);
         return;
       }
       offerUndo(message);
@@ -69,7 +89,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
     const revert = async (): Promise<void> => {
       const { moved } = left;
       undoWanted = false;
-      setCompletionPhase(id, 'undoing');
+      completions.setPhase(id, 'undoing');
       report(await revertChange(gateway, before, left));
       if (!moved || left.moved || !before.unread) {
         return;
@@ -82,18 +102,18 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
       while (undoWanted && !isEmpty(left)) {
         await revert();
       }
-      setCompletionPhase(id, null);
+      completions.setPhase(id, null);
     };
 
     const offerUndo = (message: string): void => {
-      toastStore.show(message, {
+      toasts.show(message, {
         key: id,
         action: {
           label: UNDO_LABEL,
           about: `${DONE}, ${subjectWithKeyOf(thread)}`,
           run: () => {
             undoWanted = true;
-            if (isCompletionBusy(id)) {
+            if (completions.isBusy(id)) {
               return;
             }
             void finish();
@@ -112,7 +132,7 @@ export const useCompleteThread = (): ((thread: ThreadSummary) => void) => {
       await finish();
     };
 
-    setCompletionPhase(id, 'completing');
+    completions.setPhase(id, 'completing');
     offerUndo(DONE);
     void complete();
   };

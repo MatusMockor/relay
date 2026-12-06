@@ -1,6 +1,6 @@
-import { compareTaskRows, type TaskRow } from '@relay/client';
 import { activeTaskPriority, type ThreadSummary } from '@relay/shared';
-import type { CompletionPhases } from '../state/completion-store';
+import { compareTaskRows, type TaskRow } from '../rules/task-order';
+import type { CompletionPhases } from './completion-store';
 
 const positionOf = (thread: ThreadSummary): TaskRow => ({
   key: thread.id,

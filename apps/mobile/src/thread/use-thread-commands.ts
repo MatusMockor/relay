@@ -3,9 +3,9 @@ import { queryKeys, readSettledSnapshot } from '@relay/client/react';
 import type { MailAccount, ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMobileMailActions } from '../mail/actions/use-mobile-mail-actions';
-import { isCompletionBusy } from '../state/completion-store';
+import { completionStore } from '../state/completions';
 import { type MobileTab, useMobileUi } from '../state/mobile-ui-store';
-import { useCompleteThread } from '../tasks/use-complete-thread';
+import { useMobileCompleteThread } from '../tasks/use-mobile-complete-thread';
 
 export interface ThreadCommands {
   readonly done: () => void;
@@ -21,10 +21,10 @@ export const useThreadCommands = (
 ): ThreadCommands => {
   const queryClient = useQueryClient();
   const mail = useMobileMailActions();
-  const completeThread = useCompleteThread();
+  const completeThread = useMobileCompleteThread();
 
   const detailFor = (action: ThreadActionId): ThreadDetail | null => {
-    if (isCompletionBusy(threadId)) {
+    if (completionStore.isBusy(threadId)) {
       return null;
     }
     const { opened } = useMobileUi.getState();
