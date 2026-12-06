@@ -9,16 +9,19 @@ import { type E2eServers, startE2eServers } from './support/e2e-servers.ts';
 import { deliverBeforeRotation } from './support/fix-password-mails.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
+import { deliverLargeAttachmentMail, LARGE_ATTACHMENT_BYTES } from './support/large-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
 
 const FLOWS = [
   'fix-password',
   'add-account-starttls',
+  'add-account-starttls-imap',
   'add-account-and-sync',
   'restart-persists',
   'inbox-folders',
   'thread-html',
   'attachment-open',
+  'attachment-large',
 ] as const;
 type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
@@ -31,6 +34,7 @@ interface E2eUsers {
 const BEFORE_FLOW: Partial<Record<Flow, (users: E2eUsers) => Promise<void>>> = {
   'fix-password': ({ fixPassword }) => deliverBeforeRotation(fixPassword),
   'inbox-folders': ({ shared }) => deliverInboxMails(shared),
+  'attachment-large': ({ shared }) => deliverLargeAttachmentMail(shared, LARGE_ATTACHMENT_BYTES),
 };
 
 const DeviceSchema = z.string().trim().min(1).optional().catch(undefined);

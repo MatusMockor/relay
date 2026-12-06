@@ -1,0 +1,53 @@
+appId: sk.relay.mobile.e2e
+name: Otvorenie veľkej prílohy
+env:
+  LARGE_EXPECT: share
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- retry:
+    maxRetries: 4
+    commands:
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: '(Neprečítané, )?Archív dokumentov, Veľká zmluva v prílohe, .*'
+          timeout: 20000
+- tapOn: '(Neprečítané, )?Archív dokumentov, Veľká zmluva v prílohe, .*'
+- extendedWaitUntil:
+    visible: 'Otvoriť velka-zmluva.pdf'
+    timeout: 30000
+- takeScreenshot: thread-large-attachment
+- runFlow:
+    when:
+      true: ${LARGE_EXPECT === 'share'}
+    commands:
+      - tapOn: 'Otvoriť velka-zmluva.pdf'
+      - extendedWaitUntil:
+          visible:
+            id: LP.CaptionBar.TopCaption
+            text: velka-zmluva
+          timeout: 180000
+      - assertVisible:
+          id: LP.CaptionBar.BottomCaption
+          text: 'PDF Document · .*'
+      - assertVisible: 'Save to Files'
+      - takeScreenshot: share-sheet-large-pdf
+      - tapOn:
+          id: PopoverDismissRegion
+      - extendedWaitUntil:
+          notVisible:
+            id: LP.CaptionBar.TopCaption
+          timeout: 10000
+      - assertNotVisible: '.*Prílohu sa nepodarilo.*'
+- runFlow:
+    when:
+      true: ${LARGE_EXPECT === 'too-large'}
+    commands:
+      - tapOn: 'Otvoriť velka-zmluva.pdf'
+      - extendedWaitUntil:
+          visible: 'Príloha je príliš veľká na otvorenie v telefóne \(viac ako .*\)\.'
+          timeout: 10000
+      - assertNotVisible:
+          id: LP.CaptionBar.TopCaption
+      - takeScreenshot: attachment-too-large

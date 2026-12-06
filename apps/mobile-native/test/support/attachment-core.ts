@@ -63,13 +63,10 @@ const syncedMessage = async (client: MailClient): Promise<Message> => {
   return MessageSchema.parse(message);
 };
 
-export const startAttachmentCore = async (
-  mail: Omit<GreenMailMessage, 'from'>,
+export const startAttachmentCoreFor = async (
+  mailbox: GreenMailAccount,
   cleanups: Cleanups,
 ): Promise<AttachmentCore> => {
-  const mailbox = await createGreenMailMailbox();
-  cleanups.push(() => mailbox.remove());
-  await deliverMail(mailbox, { from: 'Jana <jana@example.com>', ...mail });
   cleanups.push(routeCommonJsSocketsToShims());
   const cache = cachedFiles();
   cleanups.push(() => {
@@ -90,4 +87,14 @@ export const startAttachmentCore = async (
   await client.syncNow(account.id);
   const message = await syncedMessage(client);
   return { ...core, client, mailbox, message, cache, root: cache.root };
+};
+
+export const startAttachmentCore = async (
+  mail: Omit<GreenMailMessage, 'from'>,
+  cleanups: Cleanups,
+): Promise<AttachmentCore> => {
+  const mailbox = await createGreenMailMailbox();
+  cleanups.push(() => mailbox.remove());
+  await deliverMail(mailbox, { from: 'Jana <jana@example.com>', ...mail });
+  return startAttachmentCoreFor(mailbox, cleanups);
 };

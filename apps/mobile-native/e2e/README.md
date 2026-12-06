@@ -33,13 +33,36 @@ Both app variants register the `exp+relay` scheme. Keep only one of them install
 
 1. `flows/fix-password.yaml`: before it the runner delivers `Pred zmenou hesla` to the fix-password user. The flow clears the app state, adds that user's account over IMAPS 3993 and SMTPS 3465 and changes its GreenMail password through the web server (`__greenmail/rotate`: only the fix-password user is deleted and created again with a new password, which closes its IMAP sessions and empties its mailbox, then `Po zmene hesla` is delivered to it). It waits for `Účet ... sa nevie prihlásiť.`, tries a wrong password and then the new one, expects the banner to disappear and `Po zmene hesla` to appear. The shared user is never touched, and the next flow clears the app state again.
 2. `flows/add-account-starttls.yaml`: IMAPS 3993 with TLS and SMTP 3587 with STARTTLS, the inbox appears, then the app state is cleared.
-3. `flows/add-account-and-sync.yaml`: IMAPS 3993 and SMTPS 3465 with TLS, waits for `Vitaj v Relay` and checks the 3 seeded rows, the IDN sender and the dated mail.
-4. `flows/restart-persists.yaml`: stops and relaunches the app without clearing state and expects the same rows without a new login.
-5. `flows/inbox-folders.yaml`: before it the runner delivers 205 older bulk mails, appends a mail to a `Sent` folder over IMAP and delivers the fixtures from `e2e/fixtures`. The flow pulls to refresh, switches to `Odoslané` and back, and scrolls to the oldest row, which is only on the second list page (a page has 200 threads).
-6. `flows/thread-html.yaml`: opens the hostile mail (no alert, nothing requested), taps its plain link and its `target="_blank"` link (each opens Safari and the web server sees exactly one request), taps its `javascript:` link, its `onclick` element and its `#anchor` link (the thread stays, nothing is requested), opens the newsletter (nothing requested until `Zobraziť obrázky`, then the images and the tracking pixel load and the remote font still does not) and scrolls to its end, and opens the `cid:` mail.
-7. `flows/attachment-open.yaml`: opens the PDF and the attachment without an extension in the share sheet.
+3. `flows/add-account-starttls-imap.yaml`: IMAP 3144 with STARTTLS (the split-reply front before GreenMail IMAP 3143) and SMTPS 3465 with TLS, waits for the inbox and for `Vitaj v Relay`, so the first sync ran over the upgraded connection, then the app state is cleared.
+4. `flows/add-account-and-sync.yaml`: IMAPS 3993 and SMTPS 3465 with TLS, waits for `Vitaj v Relay` and checks the 3 seeded rows, the IDN sender and the dated mail.
+5. `flows/restart-persists.yaml`: stops and relaunches the app without clearing state and expects the same rows without a new login.
+6. `flows/inbox-folders.yaml`: before it the runner delivers 205 older bulk mails, appends a mail to a `Sent` folder over IMAP and delivers the fixtures from `e2e/fixtures`. The flow pulls to refresh, switches to `Odoslané` and back, and scrolls to the oldest row, which is only on the second list page (a page has 200 threads).
+7. `flows/thread-html.yaml`: opens the hostile mail (no alert, nothing requested), taps its plain link and its `target="_blank"` link (each opens Safari and the web server sees exactly one request), taps its `javascript:` link, its `onclick` element and its `#anchor` link (the thread stays, nothing is requested), opens the newsletter (nothing requested until `Zobraziť obrázky`, then the images and the tracking pixel load and the remote font still does not) and scrolls to its end, and opens the `cid:` mail.
+8. `flows/attachment-open.yaml`: opens the PDF and the attachment without an extension in the share sheet.
+9. `flows/attachment-large.yaml`: before it the runner delivers `Veľká zmluva v prílohe` with a 20 MB PDF (`velka-zmluva.pdf`, `LARGE_ATTACHMENT_BYTES`). The flow pulls to refresh until the row appears, opens the thread and opens the PDF in the share sheet (it waits up to 3 minutes for the share sheet, because the core reads the part and writes the file in 64 KB chunks).
+
+If the measured `ATTACHMENT_OPEN_LIMIT_BYTES` in `src/platform/attachment-opener.ts` ends up below 20 MB, set `LARGE_EXPECT: too-large` in the `env` header of `flows/attachment-large.yaml`. The flow then expects `Príloha je príliš veľká na otvorenie v telefóne (viac ako ...).` under the attachment instead of the share sheet.
 
 Links and remote resources in the fixtures point at `127.0.0.1:8095` (trackers, images, links) and `localhost:8095` (the remote font), and the flows read the request counts from the web server with `runScript` (`e2e/scripts`). Each flow writes its Maestro output, including its screenshots under `takeScreenshot/`, to a folder named after the flow in `RELAY_E2E_SCREENSHOTS` (default: `relay-e2e-screenshots` in the system temp folder).
+
+## Seed large mailboxes for measurements
+
+`e2e/support/large-mails.ts` builds large mails while it sends them: the attachment is generated and base64 encoded in 57 KB chunks and streamed to GreenMail SMTP 3025, so a 20 MB attachment never sits in Node memory as one string. The same helpers have a CLI for seeding a mailbox by hand. Create the user first (`curl -X POST -H 'Content-Type: application/json' -d '{"email":"m@relay.test","login":"m@relay.test","password":"pw"}' http://127.0.0.1:8086/api/user`), then:
+
+```bash
+cd apps/mobile-native
+pnpm exec tsx e2e/support/large-mails-cli.ts attachment m@relay.test pw 20000000
+pnpm exec tsx e2e/support/large-mails-cli.ts unmatched m@relay.test pw 20000000
+pnpm exec tsx e2e/support/large-mails-cli.ts mails m@relay.test pw 20000000 30
+pnpm exec tsx e2e/support/large-mails-cli.ts plain m@relay.test pw 440
+```
+
+- `attachment`: one mail `Veľká zmluva v prílohe` with a valid PDF of exactly `<bytes>` bytes (`deliverLargeAttachmentMail`). It opens by its MIME section.
+- `unmatched`: one mail `Stránka bez zhody časti` with `velka-stranka.html` of `<bytes>` bytes (`deliverUnmatchedAttachmentMail`). The part is `text/x-amp-html` without a `Content-Disposition`: the summary lists it as an attachment, but the engine's part pick never reads inline text parts by section (imapflow would convert their charset), so the open goes through the bounded source read and the mailparser extraction (the source fallback).
+- `mails`: `<count>` mails `Veľká správa 001`, ... each with a PDF of `<bytes>` bytes (`deliverLargeMails`).
+- `plain`: `<count>` small text mails `Bežná správa 001`, ... (`deliverPlainMails`).
+
+`<bytes>` is the decoded attachment size. The message source is about 1.37 times larger (base64 with line breaks), so a mail of about 900 KB, just under the 1 MB live sync source cap, needs an attachment of 655 000 bytes (897 100 bytes of source). GreenMail keeps every message in its JVM heap (the image starts Java without `-Xmx`, so the heap is a quarter of the Docker memory): 30 mails with 20 MB attachments are about 820 MB of source.
 
 With more than one booted simulator, pass the target with `RELAY_E2E_DEVICE=<udid>`.
 
