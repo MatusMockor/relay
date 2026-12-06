@@ -35,7 +35,7 @@ export const demoClient = (serverSearch: DemoServerSearchOptions = {}) => {
       ...serverSearch,
       gate: (request) => {
         searches.push(request);
-        return undefined;
+        return serverSearch.gate?.(request);
       },
     },
   });
