@@ -12,6 +12,10 @@ import type { SocketLog, SocketToWorker } from './socket-protocol';
 
 const RESET: NodeSocketError = { code: 'ECONNRESET', message: 'read ECONNRESET' };
 const BAD_REPLY = 'Unexpected data in the STARTTLS reply';
+const PENDING_AT_RECONNECT: NodeSocketError = {
+  code: 'EPROTO',
+  message: 'Plaintext write still pending at the TLS reconnect',
+};
 
 type SocketHandler = (state: HostSocketState, value: unknown) => void;
 
@@ -20,7 +24,7 @@ export class HostConnections {
 
   constructor(
     private readonly factory: RawSocketFactory,
-    private readonly post: (message: SocketToWorker) => void,
+    private readonly post: (message: SocketToWorker) => boolean,
     private readonly log: SocketLog,
   ) {}
 
@@ -35,8 +39,8 @@ export class HostConnections {
         this.sockets.set(id, new HostSocketState(target, raw, secure));
       });
     } catch (error) {
-      this.post({ type: 'error', id, ...toNodeSocketError(error, target) });
-      this.post({ type: 'closed', id });
+      this.notify({ type: 'error', id, ...toNodeSocketError(error, target) });
+      this.notify({ type: 'closed', id });
     }
   }
 
@@ -48,6 +52,10 @@ export class HostConnections {
   }
 
   reconnectWithTls(id: number, state: HostSocketState, tls: RawTlsOptions): void {
+    if (state.writesPending) {
+      this.fail(id, state, PENDING_AT_RECONNECT);
+      return;
+    }
     const previous = state.raw;
     const onConnect = (current: HostSocketState): void => {
       this.peerVerified(id, current);
@@ -77,9 +85,9 @@ export class HostConnections {
 
   fail(id: number, state: HostSocketState, error: NodeSocketError): void {
     this.sockets.delete(id);
-    this.post({ type: 'error', id, ...error });
+    this.notify({ type: 'error', id, ...error });
     this.destroyQuietly(state.raw);
-    this.post({ type: 'closed', id });
+    this.notify({ type: 'closed', id });
   }
 
   closeAll(): void {
@@ -130,7 +138,7 @@ export class HostConnections {
   private reportConnected(id: number, authorized: boolean): SocketHandler {
     return (state) => {
       state.handshaking = false;
-      this.post({ type: 'connected', id, authorized });
+      this.notify({ type: 'connected', id, authorized });
     };
   }
 
@@ -139,7 +147,7 @@ export class HostConnections {
       return;
     }
     state.flushWritesAfterVerifiedHandshake();
-    this.post({ type: 'secured', id });
+    this.notify({ type: 'secured', id });
   }
 
   private onData(id: number, state: HostSocketState, value: unknown): void {
@@ -150,7 +158,7 @@ export class HostConnections {
     }
     const { forward, invalid } = state.received(chunk.data);
     if (forward.length > 0) {
-      this.post({ type: 'data', id, data: forward });
+      this.notify({ type: 'data', id, data: forward });
     }
     if (invalid) {
       this.fail(id, state, { code: 'EPROTO', message: BAD_REPLY });
@@ -159,14 +167,7 @@ export class HostConnections {
 
   private written(id: number, raw: RawSocket, bytes: number, error: Error | undefined): void {
     const state = this.sockets.get(id);
-    if (state === undefined) {
-      return;
-    }
-    if (state.raw !== raw) {
-      this.acknowledge(id, bytes);
-      return;
-    }
-    if (state.errored) {
+    if (state?.raw !== raw || state.errored) {
       return;
     }
     if (error !== undefined) {
@@ -178,7 +179,7 @@ export class HostConnections {
 
   private acknowledge(id: number, bytes: number): void {
     if (bytes > 0) {
-      this.post({ type: 'written', id, bytes });
+      this.notify({ type: 'written', id, bytes });
     }
   }
 
@@ -187,15 +188,29 @@ export class HostConnections {
       return;
     }
     state.errored = true;
-    this.post({ type: 'error', id, ...toNodeSocketError(value, state.target) });
+    this.notify({ type: 'error', id, ...toNodeSocketError(value, state.target) });
   }
 
   private onClose(id: number, state: HostSocketState): void {
     this.sockets.delete(id);
     if (!state.errored && state.handshaking) {
-      this.post({ type: 'error', id, ...RESET });
+      this.notify({ type: 'error', id, ...RESET });
     }
-    this.post({ type: 'closed', id });
+    this.notify({ type: 'closed', id });
+  }
+
+  private notify(message: SocketToWorker): void {
+    if (this.post(message)) {
+      return;
+    }
+    const { id } = message;
+    this.log('warn', `Failed to post the socket ${message.type} message for socket ${String(id)}`);
+    const state = this.sockets.get(id);
+    if (state === undefined) {
+      return;
+    }
+    this.sockets.delete(id);
+    this.destroyQuietly(state.raw);
   }
 
   private destroyQuietly(raw: RawSocket): void {

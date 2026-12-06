@@ -10,7 +10,7 @@ describe('socket protocol', () => {
     const logs: string[] = [];
     const received: SocketToWorker[] = [];
     const link = createSocketLink(
-      () => undefined,
+      () => true,
       (level, line) => logs.push(`${level} ${line}`),
     );
     const id = link.open((message) => received.push(message));

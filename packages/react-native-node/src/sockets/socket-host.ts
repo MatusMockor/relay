@@ -32,7 +32,7 @@ export class SocketHost {
 
   constructor(
     factory: RawSocketFactory,
-    post: (message: SocketToWorker) => void,
+    post: (message: SocketToWorker) => boolean,
     private readonly trust: DevTrust,
     private readonly log: SocketLog = () => undefined,
   ) {

@@ -28,6 +28,7 @@ export class HostSocketState {
   private readPending = true;
   private queuedWrites: QueuedWrite[] | undefined;
   private queuedBytes = 0;
+  private unacknowledgedWrites = 0;
 
   constructor(
     readonly target: SocketTarget,
@@ -47,9 +48,14 @@ export class HostSocketState {
     return this.watch !== undefined;
   }
 
+  get writesPending(): boolean {
+    return this.unacknowledgedWrites > 0;
+  }
+
   replaceRaw(raw: RawSocket): void {
     this.raw = raw;
     this.readPending = true;
+    this.unacknowledgedWrites = 0;
     this.beginTls();
   }
 
@@ -82,7 +88,11 @@ export class HostSocketState {
 
   private writeNow({ data, acknowledge }: QueuedWrite): void {
     const raw = this.raw;
+    this.unacknowledgedWrites += 1;
     raw.write(data, (error) => {
+      if (raw === this.raw) {
+        this.unacknowledgedWrites -= 1;
+      }
       acknowledge(raw, error);
     });
   }

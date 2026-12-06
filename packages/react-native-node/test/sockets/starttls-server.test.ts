@@ -8,6 +8,7 @@ import {
   startStartTlsServer,
   type StartTlsServerOptions,
 } from '../support/starttls-server';
+import { writeSplitReply } from '../support/starttls-split-reply';
 import { STARTTLS_CERT_PEM } from '../support/test-certificates';
 
 const { greenmail } = testInfra;
@@ -95,10 +96,24 @@ describe('startStartTlsServer', () => {
     client.write('A1 STARTTLS\r\n');
     await client.until(STARTTLS_REPLY);
 
-    const reply = client.chunks.slice(afterGreeting);
-    expect(reply.join('')).toBe(STARTTLS_REPLY);
-    expect(reply[0]).not.toContain('\r\n');
-    expect(STARTTLS_REPLY.startsWith(reply[0] ?? '\r\n')).toBe(true);
+    expect(client.chunks.slice(afterGreeting).join('')).toBe(STARTTLS_REPLY);
+  });
+
+  it('writes a split reply as separate socket writes', async () => {
+    const writes: string[] = [];
+    const socket = {
+      destroyed: false,
+      setNoDelay: () => undefined,
+      write: (text: string) => writes.push(text),
+    };
+
+    await new Promise<void>((resolve) => {
+      writeSplitReply(socket, STARTTLS_REPLY, resolve);
+    });
+
+    expect(writes.join('')).toBe(STARTTLS_REPLY);
+    expect(writes.length).toBeGreaterThan(1);
+    expect(writes[0]).not.toContain('\r\n');
   });
 
   it('forwards an upgraded IMAP session', async () => {

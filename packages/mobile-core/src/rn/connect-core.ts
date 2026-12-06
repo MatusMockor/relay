@@ -38,7 +38,7 @@ export interface CoreConnection {
     request: MobileRequestOf<Kind>,
   ) => Promise<IpcResult<MobileResultOf<Kind>>>;
   postPower(event: CorePowerEvent): void;
-  postSocket(message: unknown): void;
+  postSocket(message: unknown): boolean;
   shutdown(): Promise<void>;
 }
 
@@ -152,9 +152,7 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
     postPower: (event) => {
       send({ type: 'power', event });
     },
-    postSocket: (message) => {
-      send({ type: 'socket', message });
-    },
+    postSocket: (message) => send({ type: 'socket', message }),
     shutdown: () => {
       closing ??= close();
       return closing;

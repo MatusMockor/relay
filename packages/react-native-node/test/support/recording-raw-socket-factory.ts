@@ -44,9 +44,9 @@ export const recordingRawSocketFactory = (inner: RawSocketFactory): RecordingRaw
         write: (base64, onWritten) => {
           const length = byteLengthOf(base64);
           bytes.posted += length;
+          bytes.peak = Math.max(bytes.peak, bytes.posted - bytes.acknowledged);
           posted.push(Buffer.from(base64, 'base64'));
           raw.write(base64, (error) => {
-            bytes.peak = Math.max(bytes.peak, bytes.posted - bytes.acknowledged);
             if (error === undefined) {
               bytes.acknowledged += length;
             }

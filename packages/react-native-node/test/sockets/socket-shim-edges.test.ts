@@ -8,7 +8,7 @@ import * as tlsShim from '../../src/sockets/tls-shim';
 
 const installRecordingLink = () => {
   const sent: SocketToHost[] = [];
-  const link = createSocketLink((message) => sent.push(message));
+  const link = createSocketLink((message) => sent.push(message) > 0);
   installSocketLink(link);
   return { sent, link };
 };

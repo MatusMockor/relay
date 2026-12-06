@@ -12,6 +12,16 @@ import {
 const KIB = 1024;
 
 describe('relay socket write backpressure', () => {
+  it('counts a write the native side still holds in the unacknowledged peak', async () => {
+    const { factory, socket } = relayOverScriptedSocket();
+
+    socket.write('A');
+    await settled();
+
+    expect(factory.postedBytes()).toBe(1);
+    expect(factory.peakUnacknowledgedBytes()).toBe(1);
+  });
+
   it('never posts past the window', async () => {
     const { scripted, factory, socket } = relayOverScriptedSocket();
     const outcomes: unknown[] = [];

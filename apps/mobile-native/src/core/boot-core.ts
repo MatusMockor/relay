@@ -29,15 +29,15 @@ export const bootCore = (
   runtime: CoreRuntime,
   files: AttachmentFiles | null,
 ): CoreHost => {
-  const post = (message: FromCore): void => {
+  const sent = (message: FromCore): boolean =>
     safePost((outgoing: FromCore) => {
       channel.post(outgoing);
     }, message);
+  const post = (message: FromCore): void => {
+    sent(message);
   };
   const link = createSocketLink(
-    (message) => {
-      post({ type: 'socket', message });
-    },
+    (message) => sent({ type: 'socket', message }),
     (level, line) => {
       post({ type: 'log', level: SocketLogLevelSchema.parse(level), line: `[sockets] ${line}` });
     },

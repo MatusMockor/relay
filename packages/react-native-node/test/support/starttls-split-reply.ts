@@ -1,5 +1,3 @@
-import type net from 'node:net';
-
 const PAUSE_BETWEEN_PARTS_MS = 20;
 const PARTS = 3;
 
@@ -10,7 +8,17 @@ const partsOf = (text: string): string[] => {
   ).filter((part) => part.length > 0);
 };
 
-export const writeSplitReply = (socket: net.Socket, text: string, written: () => void): void => {
+export interface SplitReplySocket {
+  readonly destroyed: boolean;
+  setNoDelay(noDelay: boolean): unknown;
+  write(text: string): unknown;
+}
+
+export const writeSplitReply = (
+  socket: SplitReplySocket,
+  text: string,
+  written: () => void,
+): void => {
   const parts = partsOf(text);
   socket.setNoDelay(true);
   const writeFrom = (index: number): void => {

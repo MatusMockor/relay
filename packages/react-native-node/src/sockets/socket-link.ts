@@ -9,7 +9,7 @@ import {
 export type SocketListener = (message: SocketToWorker) => void;
 
 export interface SocketLink {
-  post(message: SocketToHost): void;
+  post(message: SocketToHost): boolean;
   receive(message: unknown): void;
   open(listener: SocketListener): number;
   listen(id: number, listener: SocketListener): void;
@@ -18,30 +18,52 @@ export interface SocketLink {
 }
 
 const LINK_CLOSED = 'The socket link was closed';
+const POST_FAILED = 'The socket message could not be posted';
 
 const consoleLog: SocketLog = (level, line) => {
   console.warn(`[sockets:${level}] ${line}`);
 };
 
+const postedSafely = (post: (message: SocketToHost) => boolean, message: SocketToHost): boolean => {
+  try {
+    return post(message);
+  } catch {
+    return false;
+  }
+};
+
 export const createSocketLink = (
-  post: (message: SocketToHost) => void,
+  post: (message: SocketToHost) => boolean,
   log: SocketLog = consoleLog,
 ): SocketLink => {
   const listeners = new Map<number, SocketListener>();
   let lastId = 0;
+  const notify = (id: number, message: SocketToWorker): void => {
+    try {
+      listeners.get(id)?.(message);
+    } catch (error) {
+      log('error', `Socket listener failed: ${String(error)}`);
+    }
+  };
   return {
-    post,
+    post: (message) => {
+      if (postedSafely(post, message)) {
+        return true;
+      }
+      log(
+        'warn',
+        `Failed to post the socket ${message.type} message for socket ${String(message.id)}`,
+      );
+      notify(message.id, { type: 'error', id: message.id, code: 'EPIPE', message: POST_FAILED });
+      return false;
+    },
     receive: (message) => {
       const parsed = SocketToWorkerSchema.safeParse(message);
       if (!parsed.success) {
         log('warn', `Dropped malformed socket message: ${describeIssues(parsed.error)}`);
         return;
       }
-      try {
-        listeners.get(parsed.data.id)?.(parsed.data);
-      } catch (error) {
-        log('error', `Socket listener failed: ${String(error)}`);
-      }
+      notify(parsed.data.id, parsed.data);
     },
     open: (listener) => {
       lastId += 1;

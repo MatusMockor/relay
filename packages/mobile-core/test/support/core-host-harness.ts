@@ -73,14 +73,12 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
   const platform = options.platform ?? createTestPlatform();
   const logs: string[] = [];
   const stallReporters: ((stall: QueueStall) => void)[] = [];
-  const toCore = { post: (_message: unknown): void => undefined };
+  const toCore = { post: (_message: unknown): boolean => false };
   const results: PostedResult[] = [];
   const socketFactory = recordingRawSocketFactory(options.socketFactory ?? nodeRawSocketFactory);
   const sockets = new SocketHost(
     socketFactory,
-    (message) => {
-      toCore.post(message);
-    },
+    (message) => toCore.post(message),
     options.trust ?? createDevTrust(TEST_TRUST_PINS),
   );
   const connection = connectCore({
@@ -89,11 +87,10 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     sockets,
     log: (level, line) => logs.push(`${level}: ${line}`),
   });
-  toCore.post = (message) => {
-    connection.postSocket(message);
-  };
+  toCore.post = (message) => connection.postSocket(message);
   const link = createSocketLink((message) => {
     pair.core.post({ type: 'socket', message });
+    return true;
   });
   installSocketLink(link);
   const open = options.openDatabase ?? openMemoryDatabase;

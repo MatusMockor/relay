@@ -84,6 +84,26 @@ describe('relay socket write edges', () => {
     expect(errors).toEqual([]);
   });
 
+  it('refuses a TLS upgrade while a plaintext write still has unposted segments', async () => {
+    const { scripted, socket, sent } = relayOverScriptedSocket();
+    const outcomes: unknown[] = [];
+    writeOutcomes(socket, Buffer.alloc(PARKING_WRITE), outcomes);
+    await settled();
+    const plainErrors = errorsOf(socket);
+
+    const secure = tlsShim.connect({ socket, host: '127.0.0.1' });
+    const secureErrors = errorsOf(secure);
+    scripted.acknowledgeWrites(4);
+    await settled();
+
+    const refusal = { code: 'EPROTO', message: 'Cannot upgrade a socket while a write is pending' };
+    expect(outcomes).toMatchObject([refusal]);
+    expect(plainErrors).toMatchObject([refusal]);
+    expect(secureErrors).toMatchObject([refusal]);
+    expect(sent.map((message) => message.type)).not.toContain('upgrade');
+    expect(scripted.written).toHaveLength(4);
+  });
+
   it('keeps the idle timeout from firing while acknowledgements show progress', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { scripted, socket } = relayOverScriptedSocket();

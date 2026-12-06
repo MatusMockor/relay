@@ -12,7 +12,7 @@ const hostOver = (factory: RawSocketFactory) => {
   const logs: string[] = [];
   const host = new SocketHost(
     factory,
-    (message) => posted.push(message),
+    (message) => posted.push(message) > 0,
     NO_DEV_TRUST,
     (level, line) => logs.push(`${level} ${line}`),
   );

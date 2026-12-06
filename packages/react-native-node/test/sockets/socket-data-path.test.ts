@@ -18,7 +18,7 @@ const CONNECT = { type: 'connect', id: 3, host: 'imap.relay.test', port: 993, tl
 const connectedHost = () => {
   const raw = scriptedRawSocket();
   const posted: SocketToWorker[] = [];
-  const host = new SocketHost(raw, (message) => posted.push(message), NO_DEV_TRUST);
+  const host = new SocketHost(raw, (message) => posted.push(message) > 0, NO_DEV_TRUST);
   host.receive(CONNECT);
   raw.connectNow();
   return { raw, posted, host };
@@ -28,7 +28,7 @@ const connectedWorkerSocket = () => {
   const sent: SocketToHost[] = [];
   const logs: string[] = [];
   const link = createSocketLink(
-    (message) => sent.push(message),
+    (message) => sent.push(message) > 0,
     (level, line) => logs.push(`${level} ${line}`),
   );
   installSocketLink(link);
@@ -158,12 +158,31 @@ describe('socket data path', () => {
     ]);
   });
 
-  it('releases the credit of writes on a socket replaced by the TLS reconnect', () => {
+  it('fails the connection on a fresh TLS reconnect while a plaintext write is pending', () => {
     const { raw, posted, host } = connectedHost();
     host.receive({ type: 'write', id: 3, data: 'AQID', whole: true });
 
     host.receive({ type: 'upgrade', id: 3, servername: 'imap.relay.test' });
     raw.failWrite(new Error('Socket is closed'));
+
+    expect(raw.methods()).toEqual(['connect', 'write', 'destroy']);
+    expect(posted.filter((message) => message.type !== 'connected')).toEqual([
+      {
+        type: 'error',
+        id: 3,
+        code: 'EPROTO',
+        message: 'Plaintext write still pending at the TLS reconnect',
+      },
+      { type: 'closed', id: 3 },
+    ]);
+  });
+
+  it('reconnects with TLS once every plaintext write was acknowledged', () => {
+    const { raw, posted, host } = connectedHost();
+    host.receive({ type: 'write', id: 3, data: 'AQID', whole: true });
+    raw.acknowledgeWrites(1);
+
+    host.receive({ type: 'upgrade', id: 3, servername: 'imap.relay.test' });
 
     expect(raw.methods()).toEqual(['connect', 'write', 'connect', 'destroy']);
     expect(posted.filter((message) => message.type !== 'connected')).toEqual([

@@ -22,6 +22,7 @@ interface Channel {
 }
 
 const connectionReset = (): Error => nodeSocketError('ECONNRESET', 'read ECONNRESET');
+const WRITE_PENDING = 'Cannot upgrade a socket while a write is pending';
 
 export class RelaySocket extends Duplex {
   connecting = false;
@@ -71,9 +72,9 @@ export class RelaySocket extends Duplex {
     const id = link.open((message) => {
       this.handle(message);
     });
-    const writer = new ChannelWriter((data, whole) => {
-      link.post({ type: 'write', id, data, whole });
-    });
+    const writer = new ChannelWriter((data, whole) =>
+      link.post({ type: 'write', id, data, whole }),
+    );
     this.channel = { link, id, writer };
     link.post({ ...request.data, id });
     return this;
@@ -88,6 +89,11 @@ export class RelaySocket extends Duplex {
       this.upgradedTo !== undefined
     ) {
       secure.failSoon('EPROTO', 'Cannot upgrade a socket that is not connected');
+      return;
+    }
+    if (channel.writer.hasParkedWrite) {
+      secure.failSoon('EPROTO', WRITE_PENDING);
+      this.destroy(nodeSocketError('EPROTO', WRITE_PENDING));
       return;
     }
     this.upgradedTo = secure;

@@ -14,11 +14,13 @@ export const relayOverScriptedSocket = () => {
   const link = createSocketLink((message) => {
     sent.push(message);
     host.receive(message);
+    return true;
   });
   const host = new SocketHost(
     factory,
     (message) => {
       link.receive(message);
+      return true;
     },
     NO_DEV_TRUST,
   );

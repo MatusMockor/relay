@@ -30,7 +30,7 @@ export const startTlsHost = ({
 }: StartTlsHostTarget = {}) => {
   const raw = scriptedRawSocket();
   const posted: SocketToWorker[] = [];
-  const socketHost = new SocketHost(raw, (message) => posted.push(message), trust);
+  const socketHost = new SocketHost(raw, (message) => posted.push(message) > 0, trust);
   socketHost.receive({ type: 'connect', id: 1, host, port, tls });
   raw.connectNow();
   const writeBase64 = (data: string, whole = true): void => {
