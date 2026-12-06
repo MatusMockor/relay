@@ -89,3 +89,17 @@ export const runCleanups = async (cleanups: Cleanups): Promise<void> => {
 
 export const restartSession = (cleanups: Cleanups, world: TwoAccounts): Promise<AppSession> =>
   startAppSession(cleanups, world.file, world.secrets);
+
+export interface StoredAccounts {
+  readonly accountIds: readonly string[];
+  readonly secrets: readonly (readonly [string, string | null])[];
+}
+
+export const storedAccounts = async (world: TwoAccounts): Promise<StoredAccounts> => {
+  const accounts = await world.session.core.listAccounts();
+  const keys = [...world.secrets.keys()].sort();
+  const secrets = await Promise.all(
+    keys.map(async (key) => [key, await world.secrets.get(key)] as const),
+  );
+  return { accountIds: accounts.map(({ id }) => id), secrets };
+};

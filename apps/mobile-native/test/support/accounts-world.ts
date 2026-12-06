@@ -34,6 +34,7 @@ export interface AppSession {
   readonly services: AppServices;
   readonly tap: CoreTap;
   readonly stop: () => Promise<void>;
+  readonly logs: readonly string[];
 }
 
 export interface CoreSetup {
@@ -101,8 +102,9 @@ export const startAppSession = async (
   const core = createLocalMailClient(connection.bridge);
   const removals = new RemovalLog();
   const client = removalAwareClient(core, removals);
-  const services = testServices(client, { removals });
-  return { core, client, removals, services, tap, stop: shutdown };
+  const logs: string[] = [];
+  const services = testServices(client, { removals, log: (line) => logs.push(line) });
+  return { core, client, removals, services, tap, stop: shutdown, logs };
 };
 
 export const addSyncedAccount = async (

@@ -36,6 +36,7 @@ import {
   restartSession,
   runCleanups,
   startTwoAccounts,
+  storedAccounts,
   type TwoAccounts,
 } from '../../../../test/support/two-accounts';
 
@@ -103,6 +104,9 @@ describe('Účty against GreenMail', () => {
     const world = await startTwoAccounts(cleanups, { secondAdded: false });
     await renderWorld(world);
     await openForm();
+    const before = await storedAccounts(world);
+    expect(before.accountIds).toEqual([world.first.id]);
+    expect(before.secrets.map(([key]) => key)).toEqual([credentialKeyOf(world.first.id)]);
 
     await fillAccount(world.firstMailbox.email, world.firstMailbox.password);
     await fillServers(IMAPS, SMTPS);
@@ -110,13 +114,16 @@ describe('Účty against GreenMail', () => {
 
     expect(await screen.findByText('Tento účet už máš pridaný.', {}, CONNECT_TIMEOUT)).toBeTruthy();
     expect(currentRouteName()).toBe('AddAccount');
-    expect(await world.session.core.listAccounts()).toHaveLength(1);
+    expect(await storedAccounts(world)).toEqual(before);
   });
 
   it('refuses a wrong password for the second account', async () => {
     const world = await startTwoAccounts(cleanups, { secondAdded: false });
     await renderWorld(world);
     await openForm();
+    const before = await storedAccounts(world);
+    expect(before.accountIds).toEqual([world.first.id]);
+    expect(before.secrets.map(([key]) => key)).toEqual([credentialKeyOf(world.first.id)]);
 
     await fillAccount(world.secondMailbox.email, 'zle-heslo');
     await fillServers(IMAPS, SMTPS);
@@ -124,7 +131,7 @@ describe('Účty against GreenMail', () => {
 
     expect(await screen.findByText(`IMAP: ${LOGIN_FAILED}`, {}, CONNECT_TIMEOUT)).toBeTruthy();
     expect(currentRouteName()).toBe('AddAccount');
-    expect(await world.session.core.listAccounts()).toHaveLength(1);
+    expect(await storedAccounts(world)).toEqual(before);
   });
 
   it('removes an account with its mail and Keychain secret', async () => {
@@ -161,7 +168,12 @@ describe('Účty against GreenMail', () => {
 
     await removeAccountOnScreen(world.secondMailbox.email);
 
-    expect(await screen.findByText(new RegExp(`^${REMOVE_FAILED_PREFIX}`))).toBeTruthy();
+    expect(
+      await screen.findByText(`${REMOVE_FAILED_PREFIX}Nastala neočakávaná chyba.`),
+    ).toBeTruthy();
+    expect(world.session.logs.some((line) => line.startsWith('Removing an account failed'))).toBe(
+      true,
+    );
     expect(accountRowLabels()).toHaveLength(2);
     expect(await world.session.core.listAccounts()).toHaveLength(2);
     expect(world.secrets.keys()).toContain(secretKey);
