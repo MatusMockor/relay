@@ -55,18 +55,34 @@ export const mergeLocal = (
   };
 };
 
+const lateLocalKeys = (
+  session: SearchSession,
+  hits: ReadonlySet<string>,
+  settledLocal: ReadonlySet<string> | undefined,
+): ReadonlySet<string> => {
+  if (settledLocal === undefined) {
+    return new Set();
+  }
+  return new Set(session.localKeys.filter((key) => hits.has(key) && !settledLocal.has(key)));
+};
+
 export const mergeServer = (
   session: SearchSession,
   query: string,
   threads: readonly ThreadSummary[],
+  settledLocal?: ReadonlySet<string>,
 ): SearchSession => {
   if (query !== session.query) {
     return session;
   }
-  const known = new Set([...session.localKeys, ...session.serverKeys]);
-  const added = [...new Set(threads.map((thread) => thread.id))].filter((key) => !known.has(key));
+  const hits = new Set(threads.map((thread) => thread.id));
+  const late = lateLocalKeys(session, hits, settledLocal);
+  const localKeys = session.localKeys.filter((key) => !late.has(key));
+  const known = new Set([...localKeys, ...session.serverKeys]);
+  const added = [...hits].filter((key) => !known.has(key));
   return {
     ...session,
+    localKeys,
     serverKeys: [...session.serverKeys, ...added],
     threads: withThreads(session.threads, threads),
   };

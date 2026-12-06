@@ -34,4 +34,22 @@ describe('search session', () => {
     expect(keys(localResults(refreshed))).toEqual([a.id]);
     expect(keys(serverResults(refreshed))).toEqual([b.id]);
   });
+
+  it('moves a server hit that the local list gained after it settled into the server section', () => {
+    const settled = mergeLocal(EMPTY_SESSION, 'q', [a]);
+    const refetched = mergeLocal(settled, 'q', [a, b, c]);
+    const answered = mergeServer(refetched, 'q', [b, a], new Set([a.id]));
+    const refreshed = mergeLocal(answered, 'q', [a, b, c]);
+
+    expect(keys(localResults(refreshed))).toEqual([a.id, c.id]);
+    expect(keys(serverResults(refreshed))).toEqual([b.id]);
+  });
+
+  it('keeps a server hit in the local section without a settled snapshot', () => {
+    const refetched = mergeLocal(EMPTY_SESSION, 'q', [a, b]);
+    const answered = mergeServer(refetched, 'q', [b]);
+
+    expect(keys(localResults(answered))).toEqual([a.id, b.id]);
+    expect(keys(serverResults(answered))).toEqual([]);
+  });
 });

@@ -19,6 +19,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useAccountScope } from '../inbox/use-account-scope';
 import { useSessionDrops, withoutAccounts } from './search-session-drops';
 import { useLocalSearch } from './use-local-search';
+import { useSettledLocal } from './use-settled-local';
 
 export type LocalSearchStatus = 'loading' | 'failed' | 'ready';
 
@@ -42,9 +43,10 @@ const withServer = (
   session: SearchSession,
   query: string,
   state: ServerSearchState,
+  settledLocal: ReadonlySet<string> | undefined,
 ): SearchSession => {
   if (state.status === 'ok' || state.status === 'partial') {
-    return mergeServer(session, query, state.threads);
+    return mergeServer(session, query, state.threads, settledLocal);
   }
   return session;
 };
@@ -61,9 +63,10 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const local = useLocalSearch(query);
   const [retry, setRetry] = useState(0);
   const key = `${query ?? ''}|${scope}|${accountSetKey(accounts)}`;
+  const enabled = query !== null && local.settled && !local.failed;
   const serverState = useServerSearchRequest({
     key,
-    enabled: query !== null && local.settled && !local.failed,
+    enabled,
     online: true,
     request: (requestId) => ({ requestId, q: query ?? '', ...scopeParams(scope) }),
     debounceMs: SERVER_SEARCH_DEBOUNCE_MS,
@@ -72,12 +75,10 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const session = useRef(EMPTY_SESSION);
   const sessionQuery = `${key}|${String(retry)}`;
   const drops = useSessionDrops(sessionQuery);
+  const withLocal = mergeLocal(session.current, sessionQuery, local.page?.items ?? []);
+  const settledLocal = useSettledLocal(withLocal, enabled);
   const merged = withoutAccounts(
-    withServer(
-      mergeLocal(session.current, sessionQuery, local.page?.items ?? []),
-      sessionQuery,
-      serverState,
-    ),
+    withServer(withLocal, sessionQuery, serverState, settledLocal),
     drops,
   );
   session.current = merged;

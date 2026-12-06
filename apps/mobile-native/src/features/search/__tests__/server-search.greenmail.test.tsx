@@ -16,6 +16,7 @@ import { memoryPlatform } from '../../../../test/support/memory-platform';
 import { renderApp } from '../../../../test/support/render-app';
 import { openSearchTab, typeSearch } from '../../../../test/support/search-driver';
 import {
+  rowLabels,
   SERVER_TITLE,
   serverRowLabels,
   serverSection,
@@ -27,6 +28,7 @@ const OLD_SUBJECT = 'Objednávka kalamár na sklad';
 const OLD_TEXT = 'Prosím objednať tri fľaše čierneho atramentu.';
 const RECENT_SUBJECT = 'Dnešná porada';
 const DAY_MS = 86_400_000;
+const OTHER_FOLDERS = ['Archive', 'Sent', 'Projekty', 'Faktury', 'Zmluvy'];
 const SYNC_TIMEOUT = { timeout: 20_000, interval: 200 };
 const SEARCH_TIMEOUT = { timeout: 30_000, interval: 200 };
 
@@ -65,6 +67,20 @@ const oldMail = (mailbox: GreenMailAccount, date: Date): string =>
     '',
   ].join('\r\n');
 
+const folderMail = (mailbox: GreenMailAccount, folder: string): string =>
+  [
+    'From: Archiv <archiv@relay.test>',
+    `To: ${mailbox.email}`,
+    `Subject: Priečinok ${folder}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <folder-${folder}-${String(Date.now())}@relay.test>`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    'Obsah priečinka.',
+    '',
+  ].join('\r\n');
+
 describe('search on the mail server against GreenMail', () => {
   const cleanups: (() => Promise<void> | void)[] = [];
 
@@ -83,6 +99,9 @@ describe('search on the mail server against GreenMail', () => {
     cleanups.push(removal);
     const sent = new Date(Date.now() - 400 * DAY_MS);
     await appendToFolder(mailbox, 'INBOX', oldMail(mailbox, sent), { internalDate: sent });
+    for (const folder of OTHER_FOLDERS) {
+      await appendToFolder(mailbox, folder, folderMail(mailbox, folder));
+    }
     await deliverMail(mailbox, { from: mailbox.email, subject: RECENT_SUBJECT, text: 'Ahoj' });
     cleanups.push(routeCommonJsSocketsToShims());
     const connection = runInProcessCore(
@@ -117,9 +136,11 @@ describe('search on the mail server against GreenMail', () => {
     await typeSearch('kalamár');
 
     await waitFor(() => {
-      expect(serverRowLabels()).toHaveLength(1);
+      expect(rowLabels()).toHaveLength(1);
     }, SEARCH_TIMEOUT);
-    expect(serverRowLabels()[0]).toContain(OLD_SUBJECT);
+    await waitFor(() => {
+      expect(serverRowLabels()).toEqual([expect.stringContaining(OLD_SUBJECT)]);
+    }, SEARCH_TIMEOUT);
     expect(screen.getByRole('header', { name: SERVER_TITLE })).toBeTruthy();
     expect(screen.getAllByTestId('thread-row')).toHaveLength(1);
 
