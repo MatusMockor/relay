@@ -1,3 +1,4 @@
+import { attachmentReadLimit } from '@relay/engine';
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
 import { mayFitWhenDecoded } from '@relay/shared/domain';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -65,7 +66,7 @@ describe('attachment.file through the source fallback against GreenMail', () => 
         ok: true,
         data: {
           status: 'too_large',
-          limitBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
+          limitBytes: attachmentReadLimit(MOBILE_SOURCE_FALLBACK_MAX_BYTES).maxSourceBytes,
           scope: 'source',
         },
       });

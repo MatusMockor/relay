@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FromCoreSchema } from '../src/protocol/from-core';
 import {
   ATTACHMENT_OPEN_LIMIT_BYTES,
+  ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES,
   AttachmentFileRequestSchema,
   AttachmentFileResultSchema,
   MailPaletteSchema,
@@ -138,10 +139,13 @@ describe('core protocol', () => {
     const tooLarge = (fields: object) =>
       AttachmentFileResultSchema.safeParse({ status: 'too_large', ...fields }).success;
     const content = (limitBytes: number) => tooLarge({ limitBytes, scope: 'content' });
+    const source = (limitBytes: number) => tooLarge({ limitBytes, scope: 'source' });
 
-    expect(tooLarge({ limitBytes: 4_000_000, scope: 'source' })).toBe(true);
+    expect(source(6_528_576)).toBe(true);
+    expect(source(ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES)).toBe(true);
     expect(content(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
     expect([0, 1.5, ATTACHMENT_OPEN_LIMIT_BYTES + 1].map(content)).toEqual([false, false, false]);
+    expect([0, ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES + 1].map(source)).toEqual([false, false]);
     expect(
       [{}, { scope: 'message' }, { scope: null }].map((scope) =>
         tooLarge({ limitBytes: 4_000_000, ...scope }),

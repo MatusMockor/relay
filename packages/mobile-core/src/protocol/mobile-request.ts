@@ -1,3 +1,4 @@
+import { attachmentReadLimit } from '@relay/engine';
 import { AttachmentIdSchema, MessageIdSchema } from '@relay/shared/domain';
 import { z } from 'zod';
 import { MailPageResultSchema } from '../mail/mail-page-result';
@@ -37,6 +38,9 @@ export const MailPageRequestSchema = z.object({
 export type MailPageRequest = z.infer<typeof MailPageRequestSchema>;
 
 export const ATTACHMENT_OPEN_LIMIT_BYTES = 25_000_000;
+export const ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES = attachmentReadLimit(
+  ATTACHMENT_OPEN_LIMIT_BYTES,
+).maxSourceBytes;
 
 const ATTACHMENT_FOLDER = /^[a-z0-9-]{8,64}$/;
 const DOT_SEGMENTS: ReadonlySet<string> = new Set(['.', '..']);
@@ -91,13 +95,17 @@ export type WrittenAttachmentFile = z.infer<typeof WrittenAttachmentFileSchema>;
 export const AttachmentLimitScopeSchema = z.enum(['content', 'source']);
 export type AttachmentLimitScope = z.infer<typeof AttachmentLimitScopeSchema>;
 
-export const AttachmentFileResultSchema = z.discriminatedUnion('status', [
-  WrittenAttachmentFileSchema,
+const tooLargeOf = <Scope extends AttachmentLimitScope>(scope: Scope, maxBytes: number) =>
   z.object({
     status: z.literal('too_large'),
-    limitBytes: z.number().int().positive().max(ATTACHMENT_OPEN_LIMIT_BYTES),
-    scope: AttachmentLimitScopeSchema,
-  }),
+    limitBytes: z.number().int().positive().max(maxBytes),
+    scope: z.literal(scope),
+  });
+
+export const AttachmentFileResultSchema = z.union([
+  WrittenAttachmentFileSchema,
+  tooLargeOf('content', ATTACHMENT_OPEN_LIMIT_BYTES),
+  tooLargeOf('source', ATTACHMENT_OPEN_SOURCE_LIMIT_BYTES),
 ]);
 export type AttachmentFileResult = z.infer<typeof AttachmentFileResultSchema>;
 

@@ -4,7 +4,7 @@ import { recordingShare } from '../../../test/support/recording-share';
 
 const CONTENT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 4 MB).';
 const SOURCE_TOO_LARGE =
-  'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu (viac ako 4 MB).';
+  'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu (viac ako 6,5 MB).';
 
 jest.setTimeout(120_000);
 

@@ -42,7 +42,7 @@ export const readSourceWithin = async (
     boundedRead(provider, location, limit.maxSourceBytes),
   );
   if (read?.kind === 'too_large') {
-    throw new AttachmentTooLargeError(limit.maxContentBytes, 'source');
+    throw new AttachmentTooLargeError(limit.maxSourceBytes, 'source');
   }
   if (read === null) {
     return null;

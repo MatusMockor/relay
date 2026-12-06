@@ -103,7 +103,10 @@ describe('source fallback cap', () => {
     const refused = engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
 
     await expect(refused).rejects.toBeInstanceOf(AttachmentTooLargeError);
-    await expect(refused).rejects.toMatchObject({ limitBytes: CAP, scope: 'source' });
+    await expect(refused).rejects.toMatchObject({
+      limitBytes: attachmentReadLimit(CAP).maxSourceBytes,
+      scope: 'source',
+    });
     expect(server.fetchedMessages).toHaveLength(1);
     expect(chunks).toEqual([]);
   });
