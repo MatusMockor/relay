@@ -12,6 +12,7 @@ import {
   flushSends,
   journalEntries,
   pressSend,
+  pressUndo,
   queuedEntry,
   textValue,
   waitForMails,
@@ -91,6 +92,27 @@ describe('sends that race their own preparation against GreenMail', () => {
     expect(await journalEntries(world.services)).toEqual([]);
     await pressSend();
     expect((await queuedEntry(world.services))?.draft.body).toBe('Upraveny text ponuky.');
+  });
+
+  it('keeps saving a reopened mail edited while its resend is prepared', async () => {
+    const world = await startSendWorld(cleanups);
+    await writeNewMail(world);
+    await pressSend();
+    await pressUndo();
+    await screen.findByRole('header', { name: 'Nový mail' });
+    const held = world.folder.holdWrites();
+
+    await pressSend();
+    await held.reached;
+    await typeInto('Text', 'Upraveny text ponuky.');
+    held.release();
+    await preparationDone(world.services);
+    await typeInto('Text', 'Druha uprava ponuky.');
+    await world.services.sends.drafts.flush();
+
+    const entries = await journalEntries(world.services);
+    expect(entries.map(({ state }) => state)).toEqual(['reopened']);
+    expect(entries[0]?.draft.body).toBe('Druha uprava ponuky.');
   });
 
   it('waits for a send being prepared before the background flush ends', async () => {

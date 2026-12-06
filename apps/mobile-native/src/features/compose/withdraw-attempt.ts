@@ -1,4 +1,5 @@
-import type { OpenComposer } from './composer-sessions';
+import { type OpenComposer, useComposerSessions } from './composer-sessions';
+import type { ReopenBasis } from './journaled-send';
 import { draftEditOf } from './journal-mail';
 import type { PreparedAttempt } from './prepare-attempt';
 import type { SendServices } from './send-services';
@@ -22,6 +23,7 @@ export const dropAttempt = async (
 export const keepEditing = async (
   sends: SendServices,
   prepared: PreparedAttempt,
+  sessionId: string,
   current: OpenComposer,
 ): Promise<void> => {
   const { id } = prepared.attempt;
@@ -33,5 +35,10 @@ export const keepEditing = async (
     sends.log(`The send ${id} could not go back to its composer: ${String(error)}`);
   });
   sends.active.delete(id);
-  sends.drafts.save(id, draftEditOf(current.session));
+  const basis: ReopenBasis = {
+    messageIdHeader: prepared.attempt.messageIdHeader,
+    states: ['reopened'],
+  };
+  useComposerSessions.getState().setBasis(sessionId, basis);
+  sends.drafts.save(id, draftEditOf(current.session), basis);
 };

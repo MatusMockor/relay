@@ -31,7 +31,7 @@ const handOver = async (
     editedSince(current.session, composer.session) ||
     !isComposerOnTop(rootNavigation, sessionId)
   ) {
-    await keepEditing(sends, prepared, current);
+    await keepEditing(sends, prepared, sessionId, current);
     return false;
   }
   closeComposedMail(rootNavigation, prepared.attempt.mail);

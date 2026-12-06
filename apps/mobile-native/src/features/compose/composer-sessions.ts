@@ -44,6 +44,7 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
   readonly reopen: (mail: OutgoingMail, state: ReopenedState) => string;
   readonly update: (id: string, session: ComposerSession) => void;
   readonly setNotice: (id: string, notice: string | null) => void;
+  readonly setBasis: (id: string, basis: ReopenBasis) => void;
   readonly startPreparing: (id: string) => boolean;
   readonly stopPreparing: (id: string) => void;
   readonly discard: (id: string) => void;
@@ -98,6 +99,9 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
       add({ session: mail.session, thread: mail.thread, phase: 'editing', ...state }),
     update: (id, session) => {
       change(id, () => true, { session });
+    },
+    setBasis: (id, basis) => {
+      change(id, () => true, { basis });
     },
     setNotice: (id, notice) => {
       change(id, () => true, { notice });
