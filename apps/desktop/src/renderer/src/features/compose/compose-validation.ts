@@ -1,6 +1,8 @@
 import { type ComposeRecipients, messageProblem } from '@relay/client';
 import type { ComposeAttachment } from './attachments/compose-attachment';
 
+export const AI_BUSY = 'Počkaj, kým AI dokončí text';
+
 export interface ComposeCheck {
   readonly recipients: ComposeRecipients;
   readonly subject: string;

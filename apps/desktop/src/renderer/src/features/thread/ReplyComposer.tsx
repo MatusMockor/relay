@@ -11,6 +11,7 @@ import { AccountSquare, type AnchorRect, Avatar, Button, Spark } from '@relay/ui
 import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';
+import { AI_BUSY } from '../compose/compose-validation';
 import { showToast } from '../../state/toast-store';
 import { type ReplyState, setUi } from '../../state/ui-store';
 import { rewriteText } from '../ai/run-ai';
@@ -77,6 +78,10 @@ export function ReplyComposer({
   useBackGuard(save);
   const send = () => {
     if (account === undefined || sending.current) {
+      return;
+    }
+    if (reply.busy) {
+      showToast(AI_BUSY);
       return;
     }
     const problem = messageProblem({

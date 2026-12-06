@@ -20,7 +20,7 @@ import { ComposeFooter } from './ComposeFooter';
 import { ComposeHeader } from './ComposeHeader';
 import { ComposePopups, type Popup } from './ComposePopups';
 import { composeContent, composeStart } from './compose-start';
-import { composeProblem } from './compose-validation';
+import { AI_BUSY, composeProblem } from './compose-validation';
 import { RECIPIENT_INPUT_IDS } from './recipients/compose-recipients';
 import { RecipientRows } from './recipients/RecipientRows';
 import { useAttachmentPicker } from './use-attachment-picker';
@@ -137,6 +137,10 @@ function ComposeForm({
   };
   const validate = (): DraftContent | null => {
     if (saving) {
+      return null;
+    }
+    if (ai.busy) {
+      showToast(AI_BUSY);
       return null;
     }
     const problem = composeProblem({

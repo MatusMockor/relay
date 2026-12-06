@@ -182,6 +182,24 @@ describe('reply composer', () => {
     });
   });
 
+  it('refuses to send a reply while AI is still rewriting it', async () => {
+    const held = gate();
+    renderApp({ demo: () => heldAi(demoClient(), held, []) });
+    await openThreadBySubject('Obed v piatok?');
+    press('r', {}, document.body);
+    const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    fireEvent.change(area, { target: { value: 'V piatok môžem.' } });
+    press('j', { ctrlKey: true }, area);
+    fireEvent.click(screen.getByRole('button', { name: 'kratšie' }));
+    press('Enter', { ctrlKey: true }, screen.getByRole('textbox', { name: 'Odpoveď' }));
+    expect(screen.getByText('Počkaj, kým AI dokončí text')).toBeDefined();
+    expect(screen.getByRole('textbox', { name: 'Odpoveď' })).toBeDefined();
+    held.open();
+    await waitFor(() => {
+      expect(useUiStore.getState().reply?.busy).toBe(false);
+    });
+  });
+
   it('restores a reply whose save failed without a stale busy flag', async () => {
     const base = demoClient();
     const aiGate = gate();
