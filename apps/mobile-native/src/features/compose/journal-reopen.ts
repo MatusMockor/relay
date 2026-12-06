@@ -14,6 +14,10 @@ export type ReopenOutcome =
 
 export const STALE_REOPEN: ReopenOutcome = { kind: 'stale' };
 
+export const editableBy = (entry: JournaledSend, basis: ReopenBasis): boolean =>
+  entry.messageIdHeader === basis.messageIdHeader &&
+  (entry.state === 'reopened' || reopensFrom(entry, basis));
+
 export const editedEntry = (
   loaded: LoadedEntry,
   edit: DraftEdit,
@@ -31,9 +35,11 @@ export const editedEntry = (
   throw new Error(`The send journal entry ${loaded.id} is ${loaded.state} and takes no edits`);
 };
 
-export const resendable = (entry: JournaledSend): JournaledSend => {
-  if (entry.state === 'delivered') {
-    throw new Error(`The send journal entry ${entry.id} was delivered and is not sent again`);
+export const resendableBy = (entry: JournaledSend, basis: ReopenBasis): JournaledSend => {
+  if (!editableBy(entry, basis)) {
+    throw new Error(
+      `The send journal entry ${entry.id} changed and is not sent from this composer`,
+    );
   }
   return entry;
 };

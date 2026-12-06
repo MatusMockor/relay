@@ -115,6 +115,59 @@ describe('sends that race their own preparation against GreenMail', () => {
     expect(entries[0]?.draft.body).toBe('Druha uprava ponuky.');
   });
 
+  const reopenAndResendHeld = async (world: SendWorld): Promise<() => void> => {
+    await writeNewMail(world);
+    await pressSend();
+    await pressUndo();
+    await screen.findByRole('header', { name: 'Nový mail' });
+    const held = world.folder.holdWrites();
+    await pressSend();
+    await held.reached;
+    await typeInto('Text', 'Prva uprava ponuky.');
+    return held.release;
+  };
+
+  it('saves the latest edit made while the resend goes back to the composer', async () => {
+    const world = await startSendWorld(cleanups);
+    const release = await reopenAndResendHeld(world);
+
+    release();
+    const rollback = world.folder.holdWrites();
+    await rollback.reached;
+    await typeInto('Text', 'Druha uprava ponuky.');
+    rollback.release();
+    await preparationDone(world.services);
+    await world.services.sends.drafts.flush();
+
+    const entries = await journalEntries(world.services);
+    expect(entries.map(({ state, draft }) => [state, draft.body])).toEqual([
+      ['reopened', 'Druha uprava ponuky.'],
+    ]);
+  });
+
+  it('warns and keeps saving when the resend cannot go back to the composer', async () => {
+    const world = await startSendWorld(cleanups);
+    const release = await reopenAndResendHeld(world);
+    world.folder.refuseWrite = (text) => text.includes('"state":"reopened"');
+
+    release();
+    await preparationDone(world.services);
+
+    expect(
+      await screen.findByText(
+        'Mail sa nepodarilo uložiť. Ak zavrieš aplikáciu, zmeny v ňom stratíš.',
+      ),
+    ).toBeTruthy();
+    expect((await journalEntries(world.services))[0]?.state).toBe('pending');
+    world.folder.refuseWrite = null;
+    await typeInto('Text', 'Uprava po chybe.');
+    await world.services.sends.drafts.flush();
+    const entries = await journalEntries(world.services);
+    expect(entries.map(({ state, draft }) => [state, draft.body])).toEqual([
+      ['reopened', 'Uprava po chybe.'],
+    ]);
+  });
+
   it('waits for a send being prepared before the background flush ends', async () => {
     const world = await startSendWorld(cleanups);
     await writeNewMail(world);

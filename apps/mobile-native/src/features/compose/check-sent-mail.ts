@@ -33,7 +33,8 @@ const resolveSent = async (
       return 'unsaved' as const;
     });
   if (delivered === 'unsaved') {
-    return 'unknown';
+    retireOpenCard(entry.id);
+    return 'confirmed';
   }
   if (!delivered) {
     return null;

@@ -37,7 +37,7 @@ interface ParsedText {
 
 export class JournalEntryStore {
   private readonly reported = new Set<string>();
-  private readonly failed = new Set<string>();
+  private readonly kept = new Map<string, number | null>();
   private readonly parsed = new Map<string, ParsedText>();
 
   constructor(
@@ -70,9 +70,11 @@ export class JournalEntryStore {
 
   async loadForListing(id: string): Promise<LoadedEntry> {
     try {
-      return await this.loadOrSetAside(id);
+      const loaded = await this.loadOrSetAside(id);
+      this.kept.delete(id);
+      return loaded;
     } catch (error) {
-      this.reportFailure(id, error);
+      await this.keep(id, error);
       return 'unreadable';
     }
   }
@@ -90,10 +92,9 @@ export class JournalEntryStore {
 
   async discardUnreadable(id: string): Promise<void> {
     await this.files.discardSetAside(id);
-    if ((await this.load(id)) === 'unreadable') {
-      await this.files.remove(id);
-    }
-    this.failed.delete(id);
+    await this.discardKept(id);
+    this.kept.delete(id);
+    this.parsed.delete(id);
     this.changed();
   }
 
@@ -123,11 +124,22 @@ export class JournalEntryStore {
     return entry;
   }
 
-  private reportFailure(id: string, error: unknown): void {
-    if (this.failed.has(id)) {
+  private async discardKept(id: string): Promise<void> {
+    const version = this.kept.get(id) ?? null;
+    if (version !== null) {
+      await this.files.removeVersion(id, version);
       return;
     }
-    this.failed.add(id);
-    this.log(`The send journal entry ${id} could not be read or set aside: ${String(error)}`);
+    if ((await this.load(id)) === 'unreadable') {
+      await this.files.remove(id);
+    }
+  }
+
+  private async keep(id: string, error: unknown): Promise<void> {
+    const version = await this.files.latestVersion(id).catch(() => null);
+    if (!this.kept.has(id)) {
+      this.log(`The send journal entry ${id} could not be read or set aside: ${String(error)}`);
+    }
+    this.kept.set(id, version);
   }
 }

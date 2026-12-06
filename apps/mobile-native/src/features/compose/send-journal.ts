@@ -2,7 +2,13 @@ import type { ThreadId } from '@relay/shared';
 import type { ProblemLog } from '../../platform/background-time';
 import { isEntry, JournalEntryStore, type JournalListing } from './journal-entry-store';
 import type { JournalFiles } from './journal-files';
-import { editedEntry, type ReopenOutcome, resendable, STALE_REOPEN } from './journal-reopen';
+import {
+  editableBy,
+  editedEntry,
+  type ReopenOutcome,
+  resendableBy,
+  STALE_REOPEN,
+} from './journal-reopen';
 import {
   actedEntry,
   type DraftEdit,
@@ -75,11 +81,22 @@ export class SendJournal {
     });
   }
 
-  resend(id: string, attempt: ResendAttempt): Promise<void> {
+  resend(id: string, attempt: ResendAttempt, basis: ReopenBasis): Promise<void> {
     return this.change(id, (entry) => ({
-      ...resentEntry(resendable(entry), attempt),
+      ...resentEntry(resendableBy(entry, basis), attempt),
       owner: this.owner,
     }));
+  }
+
+  discardIf(id: string, basis: ReopenBasis): Promise<boolean> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      if (!isEntry(loaded) || !editableBy(loaded, basis)) {
+        return false;
+      }
+      await this.store.delete(id);
+      return true;
+    });
   }
 
   transitionIf(id: string, expected: ExpectedAttempt, state: JournalState): Promise<boolean> {

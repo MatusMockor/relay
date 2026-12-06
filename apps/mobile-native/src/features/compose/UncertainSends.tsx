@@ -6,7 +6,16 @@ import { checkSentMail } from './check-sent-mail';
 import type { UncertainRow } from './journal-recovery';
 import { openRecovered } from './open-recovered';
 import type { SendContext } from './send-attempt';
-import { OPEN_LABEL, RETRY_LABEL, UNCERTAIN_CARD, UNKNOWN_TITLE } from './send-texts';
+import { appToasts } from '../../ui/toasts';
+import { retryDelivered } from './retry-delivered';
+import {
+  CONFIRMED_RETRY_FAILED,
+  CONFIRMED_TITLE,
+  OPEN_LABEL,
+  RETRY_LABEL,
+  UNCERTAIN_CARD,
+  UNKNOWN_TITLE,
+} from './send-texts';
 import { unsentRowStyles } from './unsent-row-styles';
 import { UnsentRowAction } from './UnsentRowAction';
 import type { JournalView } from './use-journal-view';
@@ -17,8 +26,34 @@ interface UncertainSendRowProps {
   readonly context: SendContext;
 }
 
-function UncertainSendRow({ row: { entry, kind }, context }: UncertainSendRowProps) {
-  const title = kind === 'unknown' ? UNKNOWN_TITLE : UNCERTAIN_CARD;
+const TITLES = {
+  'maybe-sent': UNCERTAIN_CARD,
+  unknown: UNKNOWN_TITLE,
+  confirmed: CONFIRMED_TITLE,
+} as const;
+
+const retryConfirmed = async (context: SendContext, entry: UncertainRow['entry']) => {
+  if ((await retryDelivered(context, entry)) !== 'failed') {
+    return;
+  }
+  appToasts.show(CONFIRMED_RETRY_FAILED);
+};
+
+function ConfirmedSendAction({ row: { entry }, context }: UncertainSendRowProps) {
+  return (
+    <UnsentRowAction
+      label={RETRY_LABEL}
+      about={`${CONFIRMED_TITLE}, ${entry.subject}, ${RETRY_LABEL}`}
+      onPress={() => {
+        void retryConfirmed(context, entry);
+      }}
+    />
+  );
+}
+
+function UncertainSendRow({ row, context }: UncertainSendRowProps) {
+  const { entry, kind } = row;
+  const title = TITLES[kind];
   const about = (label: string): string => `${title}, ${entry.subject}, ${label}`;
   return (
     <View style={unsentRowStyles.row}>
@@ -29,6 +64,7 @@ function UncertainSendRow({ row: { entry, kind }, context }: UncertainSendRowPro
           {entry.subject}
         </Text>
       </View>
+      {kind === 'confirmed' ? <ConfirmedSendAction row={row} context={context} /> : null}
       {kind === 'unknown' ? (
         <UnsentRowAction
           label={RETRY_LABEL}
@@ -38,13 +74,15 @@ function UncertainSendRow({ row: { entry, kind }, context }: UncertainSendRowPro
           }}
         />
       ) : null}
-      <UnsentRowAction
-        label={OPEN_LABEL}
-        about={about(OPEN_LABEL)}
-        onPress={() => {
-          void openRecovered(context, entry, kind === 'unknown');
-        }}
-      />
+      {kind === 'confirmed' ? null : (
+        <UnsentRowAction
+          label={OPEN_LABEL}
+          about={about(OPEN_LABEL)}
+          onPress={() => {
+            void openRecovered(context, entry, kind === 'unknown');
+          }}
+        />
+      )}
     </View>
   );
 }

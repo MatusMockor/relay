@@ -1,6 +1,6 @@
 import { ChangeListeners } from './change-listeners';
 
-export type CheckStatus = 'not_found' | 'unknown';
+export type CheckStatus = 'not_found' | 'unknown' | 'confirmed';
 
 export const SENT_LOOKUP_TIMEOUT_MS = 30_000;
 
@@ -44,10 +44,28 @@ export class RecoveryChecks {
       return;
     }
     this.checking.delete(id);
+    if (statusIn(this.answers, id, messageIdHeader) === 'confirmed') {
+      return;
+    }
+    this.answer(id, status === null ? null : { messageIdHeader, status });
+  }
+
+  confirm(id: string, messageIdHeader: string): void {
+    this.answer(id, { messageIdHeader, status: 'confirmed' });
+  }
+
+  forget(id: string, messageIdHeader: string): void {
+    if (this.answers.get(id)?.messageIdHeader !== messageIdHeader) {
+      return;
+    }
+    this.answer(id, null);
+  }
+
+  private answer(id: string, answer: CheckAnswer | null): void {
     const next = new Map(this.answers);
     next.delete(id);
-    if (status !== null) {
-      next.set(id, { messageIdHeader, status });
+    if (answer !== null) {
+      next.set(id, answer);
     }
     this.answers = next;
     this.listeners.notify();

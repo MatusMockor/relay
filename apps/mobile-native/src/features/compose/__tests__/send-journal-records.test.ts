@@ -60,7 +60,9 @@ describe('SendJournal records', () => {
     };
 
     await expect(journal.write(unreadable)).rejects.toThrow('would not be readable');
-    await expect(journal.resend('send-1', resend)).rejects.toThrow('would not be readable');
+    await expect(journal.resend('send-1', resend, basisOf(['pending']))).rejects.toThrow(
+      'would not be readable',
+    );
 
     const listing = await journalOn(temp.folder, 'process-b').list();
     expect(listing.unreadable).toEqual([]);

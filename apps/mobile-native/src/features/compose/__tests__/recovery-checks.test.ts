@@ -2,6 +2,19 @@ import { RecoveryChecks, statusIn } from '../recovery-checks';
 import { singleFlight } from '../single-flight';
 
 describe('recovery checks', () => {
+  it('keeps a confirmed delivery until it is forgotten for that attempt', () => {
+    const checks = new RecoveryChecks();
+    checks.confirm('send-1', '<sent@relay>');
+    checks.begin('send-1', '<sent@relay>');
+
+    checks.finish('send-1', '<sent@relay>', 'unknown');
+    checks.forget('send-1', '<other@relay>');
+
+    expect(statusIn(checks.snapshot(), 'send-1', '<sent@relay>')).toBe('confirmed');
+    checks.forget('send-1', '<sent@relay>');
+    expect(checks.snapshot().size).toBe(0);
+  });
+
   it('keeps the answer of a newer attempt when an older lookup finishes late', () => {
     const checks = new RecoveryChecks();
     expect(checks.begin('send-1', '<old@relay>')).toBe(true);

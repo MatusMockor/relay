@@ -5,6 +5,8 @@ export interface JournalFiles {
   read(id: string): Promise<string | null>;
   writeAtomically(id: string, text: string): Promise<void>;
   remove(id: string): Promise<void>;
+  latestVersion(id: string): Promise<number | null>;
+  removeVersion(id: string, version: number): Promise<void>;
   setAside(id: string): Promise<void>;
   setAsideIds(): Promise<readonly string[]>;
   discardSetAside(id: string): Promise<void>;
@@ -87,6 +89,14 @@ export class VersionedJournalFiles implements JournalFiles {
     for (const { name } of await this.versionsOf(id)) {
       await this.folder.delete(name);
     }
+  }
+
+  async latestVersion(id: string): Promise<number | null> {
+    return (await this.versionsOf(id)).at(-1)?.version ?? null;
+  }
+
+  async removeVersion(id: string, version: number): Promise<void> {
+    await this.folder.delete(versionName(id, version));
   }
 
   async setAside(id: string): Promise<void> {

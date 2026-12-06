@@ -2,7 +2,7 @@ import type { OutgoingMail } from '@relay/client/mobile';
 import { queryKeys, repliedThread } from '@relay/client/react';
 import { type MailAccount, messageIdHeaderFor } from '@relay/shared';
 import type { OpenComposer } from './composer-sessions';
-import type { JournaledSend } from './journaled-send';
+import type { JournaledSend, ReopenBasis } from './journaled-send';
 import { randomHexId, warnsOf } from './journal-mail';
 import {
   firstEntryOf,
@@ -36,10 +36,10 @@ const attemptOf = async (
   sender: MailAccount,
 ): Promise<PreparedAttempt> => {
   const { client, queryClient, services } = context;
-  const { journal, random } = services.sends;
+  const { random } = services.sends;
   const mail: OutgoingMail = { session: composer.session, thread: composer.thread };
   const threadId = composer.session.content.inReplyToThreadId;
-  const earlier = composer.journalId === null ? null : await journal.read(composer.journalId);
+  const earlier = await earlierOf(services.sends, composer);
   const attempt: SendAttempt = {
     id: composer.journalId ?? randomHexId(random),
     mail,
@@ -51,15 +51,30 @@ const attemptOf = async (
   return { attempt, earlier };
 };
 
+const earlierOf = async (
+  { journal }: SendServices,
+  { journalId, basis }: OpenComposer,
+): Promise<JournaledSend | null> => {
+  if (journalId === null) {
+    return null;
+  }
+  const earlier = await journal.read(journalId);
+  if (earlier === null || basis === null) {
+    throw new Error(`The send ${journalId} left the journal, so its composer is not sent again`);
+  }
+  return earlier;
+};
+
 const journalAttempt = async (
   { journal }: SendServices,
   { attempt, earlier }: PreparedAttempt,
+  basis: ReopenBasis | null,
 ): Promise<void> => {
-  if (earlier === null) {
+  if (earlier === null || basis === null) {
     await journal.write(firstEntryOf(attempt));
     return;
   }
-  await journal.resend(attempt.id, resendOf(attempt));
+  await journal.resend(attempt.id, resendOf(attempt), basis);
 };
 
 export const prepareAttempt = async (
@@ -73,7 +88,7 @@ export const prepareAttempt = async (
   const prepared = await attemptOf(context, composer, sender);
   const { sends } = context.services;
   sends.active.add(prepared.attempt.id);
-  await journalAttempt(sends, prepared).catch((error: unknown) => {
+  await journalAttempt(sends, prepared, composer.basis).catch((error: unknown) => {
     sends.active.delete(prepared.attempt.id);
     throw error;
   });

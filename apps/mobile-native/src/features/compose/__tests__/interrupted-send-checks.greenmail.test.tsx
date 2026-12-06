@@ -14,6 +14,7 @@ import { resetComposerSessions } from '../composer-sessions';
 jest.setTimeout(90_000);
 
 const UNKNOWN = 'Stav mailu sa nedá overiť';
+const CONFIRMED = 'Mail odišiel, ale nepodarilo sa to uložiť';
 const SHORT_LOOKUP_MS = 1_500;
 const PAST_TIMEOUT = { timeout: 10_000 };
 
@@ -49,7 +50,7 @@ describe('checking interrupted sends in Odoslané against GreenMail', () => {
     );
   });
 
-  it('keeps a send found in Odoslané visible until its delivered mark is written', async () => {
+  it('keeps a send found in Odoslané as sent, without Otvoriť, until delivered is written', async () => {
     const world = await worldWithSentFolder();
     const entry = await seedEntry(world, { state: 'sending' });
     await appendToSent(world, entry.messageIdHeader);
@@ -57,18 +58,21 @@ describe('checking interrupted sends in Odoslané against GreenMail', () => {
 
     const app = await launchApp(world);
     const retry = await screen.findByRole('button', {
-      name: `${UNKNOWN}, ${SUBJECT}, Skúsiť znova`,
+      name: `${CONFIRMED}, ${SUBJECT}, Skúsiť znova`,
     });
+    expect(screen.queryByRole('button', { name: `${CONFIRMED}, ${SUBJECT}, Otvoriť` })).toBeNull();
     expect(await journalEntries(app.services)).toEqual([
       expect.objectContaining({ id: entry.id, state: 'sending' }),
     ]);
+    const lookups = world.tap.calls('local.send.lookup').length;
     world.folder.refuseWrite = null;
     await fireEvent.press(retry);
 
-    expect(await screen.findByText(`Mail bol odoslaný: ${SUBJECT}`)).toBeTruthy();
     await waitFor(async () => {
       expect(await journalEntries(app.services)).toEqual([]);
     });
+    expect(world.tap.calls('local.send.lookup')).toHaveLength(lookups);
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
   });
 
   it('answers a lookup that never settles as unknown and lets it be checked again', async () => {

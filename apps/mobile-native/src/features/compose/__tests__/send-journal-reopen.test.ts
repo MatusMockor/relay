@@ -74,7 +74,9 @@ describe('SendJournal reopening', () => {
     await journal.write(newEntry('send-1', { state: 'delivered' }));
     const resend = { ...edit('Znova'), messageIdHeader: attemptId(2), replied: null };
 
-    await expect(journal.resend('send-1', resend)).rejects.toThrow('was delivered');
+    await expect(
+      journal.resend('send-1', resend, basisOf(['uncertain', 'delivered'])),
+    ).rejects.toThrow('is not sent from this composer');
 
     expect(await journal.read('send-1')).toMatchObject({
       state: 'delivered',

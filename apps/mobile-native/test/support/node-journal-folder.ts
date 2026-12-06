@@ -27,6 +27,7 @@ export class NodeJournalFolder implements JournalFolder {
   crashBeforeRename = false;
   refuseDelete = false;
   refuseWrite: ((text: string) => boolean) | null = null;
+  refuseRead: ((name: string) => boolean) | null = null;
   private hold: WriteHold | null = null;
 
   constructor(readonly path: string) {}
@@ -39,6 +40,9 @@ export class NodeJournalFolder implements JournalFolder {
   }
 
   async readText(name: string): Promise<string | null> {
+    if (this.refuseRead?.(name) === true) {
+      return Promise.reject(new Error('The disk refused the read'));
+    }
     return readFile(join(this.path, name), 'utf8').catch((error: unknown) => {
       expect(isMissing(error)).toBe(true);
       return null;

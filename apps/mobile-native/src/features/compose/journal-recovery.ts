@@ -26,18 +26,18 @@ export const recoveryPlan = (
   return { unsent: stepOf('unsent'), check: stepOf('check'), finish: stepOf('finish') };
 };
 
-export type UncertainKind = 'maybe-sent' | 'unknown';
+export type UncertainKind = 'maybe-sent' | 'unknown' | 'confirmed';
 
 export interface UncertainRow {
   readonly entry: JournaledSend;
   readonly kind: UncertainKind;
 }
 
-export type CheckedStatus = (entry: JournaledSend) => 'not_found' | 'unknown' | null;
+export type CheckedStatus = (entry: JournaledSend) => 'not_found' | 'unknown' | 'confirmed' | null;
 
 const checkedRow = (entry: JournaledSend, status: ReturnType<CheckedStatus>): UncertainRow[] => {
-  if (status === 'unknown') {
-    return [{ entry, kind: 'unknown' }];
+  if (status === 'unknown' || status === 'confirmed') {
+    return [{ entry, kind: status }];
   }
   if (status === 'not_found' || entry.state === 'uncertain') {
     return [{ entry, kind: 'maybe-sent' }];

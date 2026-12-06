@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import { useAppServices } from '../../app/app-services';
 import { isComposedMailClose } from './composer-navigation';
 import { isComposerChanged, useComposerSessions } from './composer-sessions';
+import { discardJournaled } from './discard-journaled';
 
 export const DISCARD_QUESTION = 'Zahodiť rozpísaný mail?';
 
@@ -20,15 +21,10 @@ export const useDiscardGuard = (sessionId: string, navigation: Dispatcher): void
   const { sends } = useAppServices();
   const discard = (action: NavigationAction): void => {
     const sessions = useComposerSessions.getState();
-    const journalId = sessions.sessions[sessionId]?.journalId ?? null;
+    const composer = sessions.sessions[sessionId];
     sessions.discard(sessionId);
     navigation.dispatch(action);
-    if (journalId === null) {
-      return;
-    }
-    sends.journal.remove(journalId).catch((error: unknown) => {
-      sends.log(`The discarded send ${journalId} could not be removed: ${String(error)}`);
-    });
+    discardJournaled(sends, composer);
   };
   usePreventRemove(changed, ({ data }) => {
     if (isComposedMailClose(data.action)) {

@@ -2,7 +2,14 @@ import { Text, View } from 'react-native';
 import { useAppServices } from '../../app/app-services';
 import type { JournaledSend } from './journaled-send';
 import { openJournalEntry } from './reopen-in-composer';
-import { DISCARD_LABEL, OPEN_LABEL, UNREADABLE_TITLE, UNSENT_TITLE } from './send-texts';
+import { appToasts } from '../../ui/toasts';
+import {
+  DISCARD_FAILED,
+  DISCARD_LABEL,
+  OPEN_LABEL,
+  UNREADABLE_TITLE,
+  UNSENT_TITLE,
+} from './send-texts';
 import { unsentRowStyles as styles } from './unsent-row-styles';
 import { UnsentRowAction as RowAction } from './UnsentRowAction';
 
@@ -42,6 +49,7 @@ export function UnreadableRow({ id }: { readonly id: string }) {
         onPress={() => {
           sends.journal.discardUnreadable(id).catch((error: unknown) => {
             sends.log(`The unreadable send ${id} could not be discarded: ${String(error)}`);
+            appToasts.show(DISCARD_FAILED);
           });
         }}
       />

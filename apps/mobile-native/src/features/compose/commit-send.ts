@@ -33,7 +33,7 @@ const followUp = async (context: SendContext, attempt: SendAttempt, outcome: Sen
 };
 
 const finishSent = async (context: SendContext, attempt: SendAttempt, outcome: SentOutcome) => {
-  if (await persistDelivered(context.services.sends, attempt.id)) {
+  if (await persistDelivered(context.services.sends, attempt)) {
     await followUp(context, attempt, outcome);
   }
   showSent();
