@@ -64,9 +64,10 @@ export class MessageFetchSteps {
     pass: MailboxPass,
     raw: RawMessage,
     mode: IngestMode,
-  ): Promise<void> {
-    await this.record(context, pass, raw, mode);
+  ): Promise<boolean> {
+    const stored = await this.record(context, pass, raw, mode);
     await this.deps.scheduler.yield();
+    return stored;
   }
 
   async ingestFetched(
@@ -89,15 +90,15 @@ export class MessageFetchSteps {
     pass: MailboxPass,
     item: FetchedItem,
     mode: IngestMode,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (item.kind === 'source') {
-      await this.ingest(context, pass, item.message, mode);
-      return;
+      return this.ingest(context, pass, item.message, mode);
     }
     const target = targetOf(context, pass, mode);
     const outcome = await this.deps.ingestor.ingestSummary(target, item.summary, 'live');
-    this.count(context, pass, item.summary.uid, outcome);
+    const stored = this.count(context, pass, item.summary.uid, outcome);
     await this.deps.scheduler.yield();
+    return stored;
   }
 
   failures(context: SyncContext, pass: MailboxPass): PassFailures {
@@ -122,9 +123,9 @@ export class MessageFetchSteps {
     pass: MailboxPass,
     raw: RawMessage,
     mode: IngestMode,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const outcome = await this.deps.ingestor.ingest(targetOf(context, pass, mode), raw);
-    this.count(context, pass, raw.uid, outcome);
+    return this.count(context, pass, raw.uid, outcome);
   }
 
   private count(
@@ -132,7 +133,7 @@ export class MessageFetchSteps {
     pass: MailboxPass,
     uid: number,
     outcome: IngestOutcome,
-  ): void {
+  ): boolean {
     if (outcome.kind === 'skipped') {
       this.deps.logger.warn('Skipping a message that could not be parsed', {
         accountId: context.account.id,
@@ -140,11 +141,12 @@ export class MessageFetchSteps {
         uid,
         error: outcome.reason,
       });
-      return;
+      return false;
     }
     if (outcome.kind === 'created') {
       context.stats.newMessages += 1;
     }
+    return true;
   }
 
   canAttachMeta(

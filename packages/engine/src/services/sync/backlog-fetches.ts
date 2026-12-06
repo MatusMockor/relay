@@ -3,7 +3,7 @@ import type { LimitedFetch, RemoteMessageMeta } from '../../model/remote-mail';
 import type { BacklogFailures } from './backlog-failures';
 import { keyOf } from './backlog-plan';
 import type { InitialProgress } from './initial-progress';
-import { type ChunkFetch, type ChunkReads, fetchChunk, isStorable } from './initial-chunk';
+import { type ChunkFetch, type ChunkReads, fetchChunk } from './initial-chunk';
 import type { WindowEntry } from './initial-window';
 import type { MailboxPass } from './mailbox-pass';
 import type { MessageFetchSteps } from './message-fetch-steps';
@@ -40,14 +40,14 @@ export class BacklogFetches {
   }
 
   async ingest(round: BacklogRound, pass: MailboxPass, item: LimitedFetch): Promise<boolean> {
-    await this.deps.steps.ingestFetched(
-      round.context,
-      pass,
-      item,
-      BACKLOG,
-      round.failures.of(pass),
-    );
-    return isStorable(item);
+    const failures = round.failures.of(pass);
+    if (item.kind === 'failed') {
+      await failures.failed(item.uid, item.reason);
+      return false;
+    }
+    const stored = await this.deps.steps.ingestItem(round.context, pass, item, BACKLOG);
+    await failures.success();
+    return stored;
   }
 
   async tryAttach(
@@ -106,7 +106,7 @@ export class BacklogFetches {
     return storedKeys;
   }
 
-  private async settleEntry(
+  async settleEntry(
     round: BacklogRound,
     entry: WindowEntry,
     item: LimitedFetch | undefined,
