@@ -1,5 +1,7 @@
-import { request } from 'node:http';
+import { get, request } from 'node:http';
 import net from 'node:net';
+import { testInfra } from '@relay/config/test-infra';
+import { createTransport } from 'nodemailer';
 import { z } from 'zod';
 import { callGreenMail } from '../../../test/support/greenmail-api';
 import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
@@ -58,6 +60,38 @@ const postStatus = (url: string): Promise<number> =>
   });
 
 const InboxSchema = z.array(z.object({ subject: z.string() }));
+const ReceivedSchema = z.object({ count: z.number(), lastSubject: z.string().nullable() });
+
+const getJson = (url: string): Promise<{ status: number; body: unknown }> =>
+  new Promise((resolve, reject) => {
+    const call = get(url, { agent: false }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => {
+        resolve({
+          status: response.statusCode ?? 0,
+          body: JSON.parse(Buffer.concat(chunks).toString()),
+        });
+      });
+    });
+    call.on('error', reject);
+  });
+
+const deliver = async (to: string, subject: string): Promise<void> => {
+  const transport = createTransport({
+    host: testInfra.greenmail.host,
+    port: testInfra.greenmail.smtpPort,
+    secure: false,
+  });
+  await transport.sendMail({ from: 'a@relay.test', to, subject, text: 'Telo' });
+  transport.close();
+};
+
+const freePorts = async () => ({
+  smtp: await freePort(),
+  imap: await freePort(),
+  web: await freePort(),
+});
 
 const inboxSubjects = async (email: string): Promise<string[]> => {
   const reply = await callGreenMail(
@@ -98,7 +132,9 @@ describe('e2e server startup', () => {
     held.push(blocker);
     const ports = { smtp: await freePort(), imap: await freePort(), web: portOf(blocker) };
 
-    await expect(startE2eServers(USER, ports)).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    await expect(
+      startE2eServers({ fixPassword: USER, recipient: USER }, ports),
+    ).rejects.toMatchObject({ code: 'EADDRINUSE' });
 
     expect(await isFree(ports.smtp)).toBe(true);
     expect(await isFree(ports.imap)).toBe(true);
@@ -107,11 +143,10 @@ describe('e2e server startup', () => {
   it('rotates the password of the fix-password user and delivers a mail after it', async () => {
     const user = await createGreenMailMailbox();
     cleanups.push(() => user.remove());
-    const servers = await startE2eServers(user, {
-      smtp: await freePort(),
-      imap: await freePort(),
-      web: await freePort(),
-    });
+    const servers = await startE2eServers(
+      { fixPassword: user, recipient: USER },
+      await freePorts(),
+    );
     cleanups.push(() => servers.close());
 
     const status = await postStatus(`${servers.webUrl}/__greenmail/rotate`);
@@ -122,5 +157,22 @@ describe('e2e server startup', () => {
       appendToFolder({ ...user, password: servers.newPassword }, 'Sent', RAW),
     ).resolves.toBeUndefined();
     expect(await inboxSubjects(user.email)).toEqual([AFTER_ROTATION_SUBJECT]);
+  });
+
+  it('answers the received count and the last subject of the recipient', async () => {
+    const recipient = await createGreenMailMailbox();
+    cleanups.push(() => recipient.remove());
+    const servers = await startE2eServers({ fixPassword: USER, recipient }, await freePorts());
+    cleanups.push(() => servers.close());
+    const url = `${servers.webUrl}/__greenmail/received`;
+
+    const empty = await getJson(url);
+    await deliver(recipient.email, 'Prvý');
+    await deliver(recipient.email, 'Druhý');
+    const filled = await getJson(url);
+
+    expect(empty.status).toBe(200);
+    expect(ReceivedSchema.parse(empty.body)).toEqual({ count: 0, lastSubject: null });
+    expect(ReceivedSchema.parse(filled.body)).toEqual({ count: 2, lastSubject: 'Druhý' });
   });
 });

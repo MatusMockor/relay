@@ -3,7 +3,8 @@ import { testInfra } from '@relay/config/test-infra';
 import { startStartTlsServer } from '@relay/react-native-node/testing';
 import { deliverAfterRotation } from './fix-password-mails.ts';
 import { type GreenMailUser, rotateGreenMailUser } from './greenmail-user.ts';
-import { LOOPBACK_WEB_PORT, startLoopbackWeb } from './loopback-web.ts';
+import { type ControlAnswer, LOOPBACK_WEB_PORT, startLoopbackWeb } from './loopback-web.ts';
+import { receivedMails } from './received-mails.ts';
 
 const STARTTLS_SMTP_PORT = 3587;
 const STARTTLS_IMAP_PORT = 3144;
@@ -22,6 +23,11 @@ const E2E_PORTS: E2ePorts = {
 
 const { greenmail } = testInfra;
 
+export interface E2eServerUsers {
+  readonly fixPassword: GreenMailUser;
+  readonly recipient: GreenMailUser;
+}
+
 export interface E2eServers {
   readonly webUrl: string;
   readonly newPassword: string;
@@ -36,12 +42,17 @@ const closeAll = async (closers: readonly Close[]): Promise<void> => {
   }
 };
 
-const rotateAndDeliver = async (user: GreenMailUser, nextPassword: string): Promise<void> => {
+const rotateAndDeliver = async (user: GreenMailUser, nextPassword: string): Promise<null> => {
   await deliverAfterRotation(await rotateGreenMailUser(user, nextPassword));
+  return null;
 };
 
+const answerReceived = async (recipient: GreenMailUser): Promise<ControlAnswer> => ({
+  json: await receivedMails(recipient.email),
+});
+
 const startAll = async (
-  fixPasswordUser: GreenMailUser,
+  users: E2eServerUsers,
   ports: E2ePorts,
   closers: Close[],
 ): Promise<E2eServers> => {
@@ -60,7 +71,10 @@ const startAll = async (
   closers.push(() => imap.close());
   const newPassword = `pw-${randomBytes(6).toString('hex')}`;
   const web = await startLoopbackWeb(
-    { 'greenmail/rotate': () => rotateAndDeliver(fixPasswordUser, newPassword) },
+    {
+      'greenmail/rotate': () => rotateAndDeliver(users.fixPassword, newPassword),
+      'greenmail/received': () => answerReceived(users.recipient),
+    },
     ports.web,
   );
   closers.push(() => web.close());
@@ -68,12 +82,12 @@ const startAll = async (
 };
 
 export const startE2eServers = async (
-  fixPasswordUser: GreenMailUser,
+  users: E2eServerUsers,
   ports: E2ePorts = E2E_PORTS,
 ): Promise<E2eServers> => {
   const closers: Close[] = [];
   try {
-    return await startAll(fixPasswordUser, ports, closers);
+    return await startAll(users, ports, closers);
   } catch (error) {
     await closeAll(closers);
     throw error;

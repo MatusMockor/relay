@@ -1,0 +1,12 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: 'Priečinok: .*'
+- extendedWaitUntil:
+    visible: ${FOLDER}
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: ${FOLDER}
+- extendedWaitUntil:
+    visible: 'Priečinok: ${FOLDER}'
+    timeout: 10000

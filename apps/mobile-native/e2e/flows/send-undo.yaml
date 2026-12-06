@@ -1,0 +1,40 @@
+appId: sk.relay.mobile.e2e
+name: Späť v okne odoslania
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/write-new-mail.yaml
+    env:
+      TO: ${EMAIL2}
+      SUBJECT: Relay E2E 4001
+      BODY: Relay E2E 4002
+- tapOn: 'Odoslať'
+- extendedWaitUntil:
+    visible: 'Odosielam mail...'
+    timeout: 5000
+- tapOn: 'Späť'
+- extendedWaitUntil:
+    visible: '.*Relay E2E 4002.*'
+    timeout: 10000
+- assertVisible: 'Nový mail'
+- assertVisible: 'Odoslať'
+- takeScreenshot: composer-after-undo
+- runFlow:
+    file: ../subflows/wait.yaml
+    env:
+      MS: '7000'
+- assertNotVisible: 'Mail odoslaný'
+- runFlow:
+    file: ../subflows/assert-received.yaml
+    env:
+      COUNT: '0'
+- tapOn: 'Zrušiť'
+- runFlow:
+    when:
+      visible: 'Zahodiť'
+    commands:
+      - tapOn: 'Zahodiť'
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000
+- assertNotVisible: 'Neodoslaný mail'

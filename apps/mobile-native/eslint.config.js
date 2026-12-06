@@ -25,6 +25,7 @@ export default [
         output: 'writable',
         WEB: 'readonly',
         PREFIX: 'readonly',
+        MS: 'readonly',
       },
     },
   },

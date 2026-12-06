@@ -1,0 +1,56 @@
+appId: sk.relay.mobile.e2e
+name: Odpoveď archivuje vlákno
+env:
+  ROW: '(Neprečítané, )?Klientka, Otázka k ponuke, .*'
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/pull-until-visible.yaml
+    env:
+      ROW: ${ROW}
+- tapOn: ${ROW}
+- extendedWaitUntil:
+    visible: 'Odpovedať'
+    timeout: 30000
+- assertVisible: 'Hotovo'
+- assertVisible: 'Pripomenúť'
+- takeScreenshot: thread-action-bar
+- tapOn: 'Odpovedať'
+- extendedWaitUntil:
+    visible: 'Odpoveď'
+    timeout: 10000
+- inputText: Relay E2E 2001
+- takeScreenshot: reply-composer
+- tapOn: 'Odoslať'
+- extendedWaitUntil:
+    visible: 'Mail odoslaný'
+    timeout: 30000
+- assertVisible: 'Priečinok: Doručená pošta'
+- extendedWaitUntil:
+    notVisible: ${ROW}
+    timeout: 15000
+- runFlow:
+    file: ../subflows/assert-received.yaml
+    env:
+      COUNT: '1'
+      SUBJECT: 'Re: Otázka k ponuke'
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Archív
+- extendedWaitUntil:
+    visible: '.*Otázka k ponuke.*'
+    timeout: 20000
+- takeScreenshot: archive-view
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Odoslané
+- extendedWaitUntil:
+    visible: '.*Otázka k ponuke.*'
+    timeout: 20000
+- takeScreenshot: sent-view
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Doručená pošta

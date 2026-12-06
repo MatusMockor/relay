@@ -20,7 +20,11 @@ export interface LoopbackWeb {
   close(): Promise<void>;
 }
 
-export type ControlAction = () => Promise<void>;
+export interface ControlAnswer {
+  readonly json: unknown;
+}
+
+export type ControlAction = () => Promise<ControlAnswer | null>;
 
 const DelaySchema = z.coerce.number().int().min(0).max(MAX_DELAY_MS).catch(0);
 
@@ -78,8 +82,13 @@ const control = async (
     response.writeHead(404).end();
     return;
   }
-  await action();
-  response.writeHead(204).end();
+  const answer = await action();
+  if (answer === null) {
+    response.writeHead(204).end();
+    return;
+  }
+  response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  response.end(JSON.stringify(answer.json));
 };
 
 const listen = (server: Server, host: string, port: number): Promise<void> =>

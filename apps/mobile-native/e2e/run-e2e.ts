@@ -11,6 +11,11 @@ import { createGreenMailUser, type GreenMailUser } from './support/greenmail-use
 import { deliverInboxMails } from './support/inbox-mails.ts';
 import { deliverLargeAttachmentMail, LARGE_ATTACHMENT_BYTES } from './support/large-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
+import {
+  deliverQuestionMail,
+  deliverSwipeMail,
+  emptyRecipientMailbox,
+} from './support/send-flow-mails.ts';
 
 const FLOWS = [
   'fix-password',
@@ -22,6 +27,12 @@ const FLOWS = [
   'thread-html',
   'attachment-open',
   'attachment-large',
+  'swipe-actions',
+  'reply-archive',
+  'new-mail',
+  'send-undo',
+  'background-send',
+  'interrupted-send',
 ] as const;
 type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
@@ -29,12 +40,26 @@ const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
 interface E2eUsers {
   readonly shared: GreenMailUser;
   readonly fixPassword: GreenMailUser;
+  readonly recipient: GreenMailUser;
 }
 
-const BEFORE_FLOW: Partial<Record<Flow, (users: E2eUsers) => Promise<void>>> = {
+type BeforeFlow = (users: E2eUsers) => Promise<void>;
+
+const emptyRecipient: BeforeFlow = ({ recipient }) => emptyRecipientMailbox(recipient);
+
+const BEFORE_FLOW: Partial<Record<Flow, BeforeFlow>> = {
   'fix-password': ({ fixPassword }) => deliverBeforeRotation(fixPassword),
   'inbox-folders': ({ shared }) => deliverInboxMails(shared),
   'attachment-large': ({ shared }) => deliverLargeAttachmentMail(shared, LARGE_ATTACHMENT_BYTES),
+  'swipe-actions': ({ shared }) => deliverSwipeMail(shared),
+  'reply-archive': async (users) => {
+    await emptyRecipient(users);
+    await deliverQuestionMail(users.shared, users.recipient);
+  },
+  'new-mail': emptyRecipient,
+  'send-undo': emptyRecipient,
+  'background-send': emptyRecipient,
+  'interrupted-send': emptyRecipient,
 };
 
 const DeviceSchema = z.string().trim().min(1).optional().catch(undefined);
@@ -52,10 +77,14 @@ const deviceArgs = (): readonly string[] => {
   return device === undefined ? [] : ['--device', device];
 };
 
-const flowEnv = ({ shared, fixPassword }: E2eUsers, servers: E2eServers): readonly string[] =>
+const flowEnv = (
+  { shared, fixPassword, recipient }: E2eUsers,
+  servers: E2eServers,
+): readonly string[] =>
   Object.entries({
     EMAIL: shared.email,
     PASSWORD: shared.password,
+    EMAIL2: recipient.email,
     FIX_EMAIL: fixPassword.email,
     FIX_PASSWORD: fixPassword.password,
     DEV_SERVER: DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER),
@@ -101,7 +130,7 @@ const firstFailingFlow = async (
 };
 
 const runFlows = async (users: E2eUsers): Promise<number> => {
-  const servers = await startE2eServers(users.fixPassword);
+  const servers = await startE2eServers(users);
   try {
     await deliverSeedMails(users.shared);
     const failed = await firstFailingFlow(users, servers);
@@ -139,7 +168,9 @@ const main = async (): Promise<number> => {
     return 1;
   }
   return withGreenMailUser((shared) =>
-    withGreenMailUser((fixPassword) => runFlows({ shared, fixPassword })),
+    withGreenMailUser((fixPassword) =>
+      withGreenMailUser((recipient) => runFlows({ shared, fixPassword, recipient })),
+    ),
   );
 };
 
