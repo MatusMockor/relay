@@ -16,6 +16,7 @@ import {
   deliverSwipeMail,
   emptyRecipientMailbox,
 } from './support/send-flow-mails.ts';
+import { appendOldSearchMail, deliverTaskMail } from './support/tab-flow-mails.ts';
 
 const FLOWS = [
   'fix-password',
@@ -33,6 +34,8 @@ const FLOWS = [
   'send-undo',
   'background-send',
   'interrupted-send',
+  'tasks',
+  'search',
 ] as const;
 type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
@@ -60,6 +63,8 @@ const BEFORE_FLOW: Partial<Record<Flow, BeforeFlow>> = {
   'send-undo': emptyRecipient,
   'background-send': emptyRecipient,
   'interrupted-send': emptyRecipient,
+  tasks: ({ shared }) => deliverTaskMail(shared),
+  search: ({ shared }) => appendOldSearchMail(shared),
 };
 
 const DeviceSchema = z.string().trim().min(1).optional().catch(undefined);

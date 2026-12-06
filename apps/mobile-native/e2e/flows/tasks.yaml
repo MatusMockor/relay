@@ -1,0 +1,76 @@
+appId: sk.relay.mobile.e2e
+name: Úloha z vlákna a jej dokončenie v Úlohách
+env:
+  ROW: '(Neprečítané, )?Právne oddelenie, Podpis zmluvy, .*'
+  TASK_ROW: '(Neprečítané, )?Podpis zmluvy, Právne oddelenie, .*'
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/pull-until-visible.yaml
+    env:
+      ROW: ${ROW}
+- tapOn: ${ROW}
+- extendedWaitUntil:
+    visible: 'Pridať úlohu'
+    timeout: 30000
+- tapOn: 'Pridať úlohu'
+- extendedWaitUntil:
+    visible: 'Vysoká'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Vysoká'
+- assertVisible:
+    text: 'Vysoká'
+    selected: true
+- takeScreenshot: add-task-sheet
+- tapOn: 'Pridať'
+- extendedWaitUntil:
+    visible: 'Úloha pridaná'
+    timeout: 15000
+- assertNotVisible: 'Priorita'
+- takeScreenshot: task-added-toast
+- tapOn: 'Späť'
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000
+- takeScreenshot: toast-over-tab-bar
+- extendedWaitUntil:
+    notVisible: 'Úloha pridaná'
+    timeout: 10000
+- tapOn: 'Úlohy'
+- extendedWaitUntil:
+    visible: 'Moje úlohy'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: task-row
+      text: ${TASK_ROW}
+      below: 'Vysoká, .*'
+    timeout: 20000
+- takeScreenshot: tasks-high
+- tapOn: 'Dokončiť úlohy: ${TASK_ROW}'
+- extendedWaitUntil:
+    visible: 'Hotovo'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible:
+      id: task-row
+      text: ${TASK_ROW}
+    timeout: 10000
+- takeScreenshot: task-done-toast
+- tapOn: '.*, Späť'
+- extendedWaitUntil:
+    visible:
+      id: task-row
+      text: ${TASK_ROW}
+      below: 'Vysoká, .*'
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: 'Hotovo'
+    timeout: 15000
+- takeScreenshot: task-undone
+- tapOn: 'Pošta'
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000
