@@ -48,19 +48,13 @@ export interface CidImageSource {
 type Read =
   | { readonly kind: 'image'; readonly contentType: string; readonly content: Uint8Array }
   | { readonly kind: 'skip' }
-  | { readonly kind: 'stop' }
   | { readonly kind: 'unreachable' };
 
 const SKIP: Read = { kind: 'skip' };
-const STOP: Read = { kind: 'stop' };
 const UNREACHABLE: Read = { kind: 'unreachable' };
 
-const refusalOf = (error: unknown): Read | null => {
-  if (error instanceof AttachmentTooLargeError) {
-    return error.scope === 'source' ? STOP : SKIP;
-  }
-  return error instanceof NotFoundError ? SKIP : null;
-};
+const isRefusal = (error: unknown): boolean =>
+  error instanceof AttachmentTooLargeError || error instanceof NotFoundError;
 
 const imageOf = (found: AttachmentContent): Read => {
   const contentType = cidMediaType(found.contentType);
@@ -93,8 +87,8 @@ export class CidImageLoader implements CidImageSource {
         return { images, incomplete: false };
       }
       const read = await this.read(userId, candidate, Math.min(this.caps.maxBytesEach, remaining));
-      if (read.kind === 'stop' || read.kind === 'unreachable') {
-        return { images, incomplete: read.kind === 'unreachable' };
+      if (read.kind === 'unreachable') {
+        return { images, incomplete: true };
       }
       if (read.kind === 'image') {
         used += read.content.byteLength;
@@ -119,9 +113,8 @@ export class CidImageLoader implements CidImageSource {
       });
       return imageOf(found);
     } catch (error) {
-      const refusal = refusalOf(error);
-      if (refusal !== null) {
-        return refusal;
+      if (isRefusal(error)) {
+        return SKIP;
       }
       this.deps.logger.warn('An inline mail image could not be read', { error });
       return UNREACHABLE;

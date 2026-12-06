@@ -22,8 +22,13 @@ import {
   readVerifiedMessage,
   sameMessageId,
 } from '../shared/verified-message-read';
+import { type PartTarget, readPartsFirst } from './attachment-part-read';
 import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
-import { findAttachment, sameAttachment } from './remote-attachment-pick';
+import { findAttachment, requireUnambiguous, sameAttachment } from './remote-attachment-pick';
+
+type Located =
+  | { readonly kind: 'part'; readonly content: Uint8Array }
+  | { readonly kind: 'source'; readonly raw: RawMessage };
 
 export interface ReceivedAttachmentReaderDeps {
   readonly lookup: MessageAttachmentLookup;
@@ -54,10 +59,15 @@ export class ReceivedAttachmentReader {
     if (meta === undefined || account === null || locations.length === 0) {
       return null;
     }
-    const raw = await this.deps.sessions.with(account, (provider) =>
-      this.firstSource(provider, message, locations, limit),
+    const target = { message, meta, index, locations };
+    const located = await this.deps.sessions.with(account, (provider) =>
+      this.locate(provider, target, limit),
     );
-    const extracted = raw === null ? null : await this.extract(message, raw.source, index, meta);
+    if (located?.kind === 'part') {
+      return { filename: meta.filename, contentType: meta.contentType, content: located.content };
+    }
+    const extracted =
+      located === null ? null : await this.extract(message, located.raw.source, index, meta);
     if (extracted === null) {
       return null;
     }
@@ -67,6 +77,35 @@ export class ReceivedAttachmentReader {
       contentType: meta.contentType,
       content: extracted.content,
     };
+  }
+
+  private async locate(
+    provider: MailProvider,
+    target: PartTarget,
+    limit: AttachmentReadLimit | undefined,
+  ): Promise<Located | null> {
+    if (limit === undefined) {
+      return this.sourceAt(provider, target.message, target.locations, undefined);
+    }
+    const byPart = await readPartsFirst(provider, target, limit);
+    if (byPart.kind === 'read') {
+      return { kind: 'part', content: byPart.content };
+    }
+    if (byPart.unmatched.length === 0) {
+      return null;
+    }
+    requireUnambiguous(target.message.attachments, target.meta);
+    return this.sourceAt(provider, target.message, byPart.unmatched, limit);
+  }
+
+  private async sourceAt(
+    provider: MailProvider,
+    message: Message,
+    locations: readonly RemoteCopyLocation[],
+    limit: AttachmentReadLimit | undefined,
+  ): Promise<Located | null> {
+    const raw = await this.firstSource(provider, message, locations, limit);
+    return raw === null ? null : { kind: 'source', raw };
   }
 
   private async firstSource(

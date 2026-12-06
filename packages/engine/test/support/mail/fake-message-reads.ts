@@ -63,7 +63,7 @@ export const readFakeCalendarParts = async (
 
 const CALENDAR_LINE = /^X-Test-Calendar:.*\r\n/gim;
 
-const messageIdOf = (text: string): string | null =>
+export const messageIdOf = (text: string): string | null =>
   /^Message-ID:\s*(.+)$/im.exec(text)?.[1]?.trim() ?? null;
 
 const bodyTextOf = (

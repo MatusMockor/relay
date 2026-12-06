@@ -1,5 +1,8 @@
 import type {
   AppendResult,
+  AttachmentChunkSink,
+  AttachmentPartRead,
+  AttachmentPartRequest,
   Disposer,
   FlagMutation,
   LabelMutation,
@@ -9,6 +12,7 @@ import type {
   RawMessage,
   RawMessageReadOptions,
   RemoteBodyText,
+  RemoteAttachmentParts,
   RemoteBodyTextOptions,
   RemoteEmailId,
   RemoteFlagChange,
@@ -108,6 +112,17 @@ export interface MailProvider {
     uid: number,
     expected?: { readonly uidValidity: number },
   ): Promise<string[] | null>;
+  fetchAttachmentParts(
+    mailboxPath: string,
+    uid: number,
+    options: { readonly uidValidity: number },
+  ): Promise<RemoteAttachmentParts | null>;
+  readAttachmentPart(
+    mailboxPath: string,
+    uid: number,
+    request: AttachmentPartRequest,
+    sink: AttachmentChunkSink,
+  ): Promise<AttachmentPartRead | null>;
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void>;
   setKeywords(
     mailboxPath: string,

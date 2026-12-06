@@ -29,6 +29,7 @@ const setupWithPayload = async (payloadLength: number): Promise<Setup> => {
   const parser = new CountingMessageParser(new SimpleMessageParser());
   const engine = createTestEngine({ receivedAttachments: true, messageParser: parser });
   const { server, account } = await seedAccount(engine);
+  server.parts.arrange = () => [];
   deliverMail(server, 'INBOX', {
     id: 'payload',
     headers: {

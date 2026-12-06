@@ -23,6 +23,15 @@ export class AttachmentTooLargeError extends ValidationError {
   }
 }
 
+export class AttachmentAmbiguousError extends EngineError {
+  constructor(filename: string | null, contentType: string) {
+    super(
+      'internal',
+      `More than one attachment named ${filename ?? '(unnamed)'} of type ${contentType} matches and none has a content id`,
+    );
+  }
+}
+
 export class ConflictError extends EngineError {
   constructor(message: string, options?: ErrorOptions) {
     super('conflict', message, options);

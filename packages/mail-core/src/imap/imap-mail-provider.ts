@@ -1,5 +1,8 @@
 import type {
   AppendResult,
+  AttachmentChunkSink,
+  AttachmentPartRead,
+  AttachmentPartRequest,
   Disposer,
   FlagMutation,
   LabelMutation,
@@ -10,6 +13,7 @@ import type {
   RawMessage,
   RawMessageReadOptions,
   RelatedSearchOptions,
+  RemoteAttachmentParts,
   RemoteBodyText,
   RemoteBodyTextOptions,
   RemoteEmailId,
@@ -26,6 +30,8 @@ import type {
   UidListOptions,
 } from '@relay/engine';
 import type { MessageFlags } from '@relay/shared/domain';
+import { fetchAttachmentParts, type PartReadExpectation } from './attachment-part-list';
+import { readAttachmentPart } from './attachment-part-read';
 import { fetchEmailIds } from './fetch-email-ids';
 import { fetchFlagChanges } from './fetch-flag-changes';
 import { fetchSince } from './fetch-since';
@@ -204,6 +210,23 @@ export class ImapMailProvider implements MailProvider {
     expected?: CalendarReadExpectation,
   ): Promise<string[] | null> {
     return fetchCalendarParts(this.connection, mailboxPath, uid, this.receiveCap, expected);
+  }
+
+  fetchAttachmentParts(
+    mailboxPath: string,
+    uid: number,
+    expected: PartReadExpectation,
+  ): Promise<RemoteAttachmentParts | null> {
+    return fetchAttachmentParts(this.connection, mailboxPath, uid, expected, this.receiveCap);
+  }
+
+  readAttachmentPart(
+    mailboxPath: string,
+    uid: number,
+    request: AttachmentPartRequest,
+    sink: AttachmentChunkSink,
+  ): Promise<AttachmentPartRead | null> {
+    return readAttachmentPart(this.connection, mailboxPath, uid, request, sink, this.receiveCap);
   }
 
   setFlags(mailboxPath: string, uids: readonly number[], mutation: FlagMutation): Promise<void> {

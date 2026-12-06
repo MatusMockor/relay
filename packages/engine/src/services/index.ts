@@ -13,6 +13,7 @@ export * from './attachments/attachment-content-service';
 export * from './attachments/attachment-reference-lock';
 export * from './attachments/attachment-sweep-options';
 export * from './attachments/attachment-sweeper';
+export { pickAttachmentPart } from './attachments/remote-attachment-pick';
 export * from './bodies/body-options';
 export * from './bodies/message-body-service';
 export * from './bodies/body-retention';

@@ -72,6 +72,30 @@ export interface RemoteAttachmentMeta {
   readonly inline: boolean;
 }
 
+export interface RemoteAttachmentPart extends RemoteAttachmentMeta {
+  readonly section: string;
+  readonly encoding: string;
+  readonly position: number;
+  readonly inlineText: boolean;
+}
+
+export interface RemoteAttachmentParts {
+  readonly messageIdHeader: string | null;
+  readonly parts: readonly RemoteAttachmentPart[];
+}
+
+export interface AttachmentPartRequest {
+  readonly uidValidity: number;
+  readonly section: string;
+  readonly maxBytes: number;
+}
+
+export type AttachmentPartRead =
+  | { readonly kind: 'read'; readonly bytes: number }
+  | { readonly kind: 'too_large' };
+
+export type AttachmentChunkSink = (chunk: Uint8Array) => Promise<void>;
+
 export interface RemoteMessageSummary extends RemoteMessageMeta {
   readonly size: number;
   readonly modseq: string | null;

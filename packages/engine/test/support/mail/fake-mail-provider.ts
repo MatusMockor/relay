@@ -1,6 +1,8 @@
 import type { MessageFlags } from '@relay/shared/domain';
 import {
   type AppendResult,
+  type AttachmentChunkSink,
+  type AttachmentPartRequest,
   type Disposer,
   type FlagMutation,
   type MailboxChange,
@@ -23,6 +25,7 @@ import {
   type UidListOptions,
 } from '../../../src';
 import { asyncItems, failingItems } from './async-items';
+import { listFakeParts, readFakePart } from './fake-attachment-parts';
 import { FakeProviderConnection } from './fake-provider-connection';
 import {
   appendFakeRecord,
@@ -175,6 +178,23 @@ export class FakeMailProvider extends FakeProviderConnection implements MailProv
   ): Promise<string[] | null> {
     return this.withMailbox(path, (mailbox, server) =>
       readFakeCalendarParts({ server, mailbox, path, uid }, expected),
+    );
+  }
+
+  fetchAttachmentParts(path: string, uid: number, options: { readonly uidValidity: number }) {
+    return this.withMailbox(path, (mailbox, server) =>
+      listFakeParts({ server, mailbox, path, uid }, options.uidValidity),
+    );
+  }
+
+  readAttachmentPart(
+    path: string,
+    uid: number,
+    request: AttachmentPartRequest,
+    sink: AttachmentChunkSink,
+  ) {
+    return this.withMailbox(path, (mailbox, server) =>
+      readFakePart({ server, mailbox, path, uid }, request, sink),
     );
   }
 

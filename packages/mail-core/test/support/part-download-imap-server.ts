@@ -1,0 +1,125 @@
+import { type AddressInfo, createServer, type Socket } from 'node:net';
+
+export interface PartDownloadOptions {
+  readonly sectionBytes: number;
+  readonly dropAtChunk?: number;
+}
+
+export interface SectionFetch {
+  readonly connection: number;
+  readonly start: number;
+}
+
+export interface PartDownloadImapServer {
+  readonly port: number;
+  connections(): number;
+  sectionFetches(): SectionFetch[];
+  close(): Promise<void>;
+}
+
+const COMMAND = /^(\S+) (?:UID )?(\S+)(?: (.*))?$/i;
+const SECTION_CHUNK = /BODY\.PEEK\[2\]<(\d+)\.(\d+)>/i;
+const MIME =
+  'Content-Type: application/pdf; name="a.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n';
+const ENVELOPE =
+  '("Thu, 01 Jan 2026 00:00:00 +0000" "Scripted" NIL NIL NIL NIL NIL NIL NIL "<scripted@relay.test>")';
+const PLAIN = '("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "7BIT" 4 1 NIL NIL NIL NIL)';
+const pdfLeaf = (bytes: number) =>
+  `("APPLICATION" "PDF" ("NAME" "a.pdf") NIL NIL "BASE64" ${String(bytes)} NIL ("ATTACHMENT" ("FILENAME" "a.pdf")) NIL NIL)`;
+const structure = (bytes: number) =>
+  `(${PLAIN}${pdfLeaf(bytes)} "MIXED" ("BOUNDARY" "b") NIL NIL NIL)`;
+
+const attributes = (items: string, options: PartDownloadOptions): string[] => {
+  const upper = items.toUpperCase();
+  return [
+    ['RFC822.SIZE', `RFC822.SIZE ${String(options.sectionBytes + 500)}`],
+    ['BODYSTRUCTURE', `BODYSTRUCTURE ${structure(options.sectionBytes)}`],
+    ['ENVELOPE', `ENVELOPE ${ENVELOPE}`],
+    ['BODY.PEEK[2.MIME]', `BODY[2.MIME] {${String(MIME.length)}}\r\n${MIME}`],
+  ]
+    .filter(([key = '']) => upper.includes(key))
+    .map(([, value = '']) => value);
+};
+
+export const startPartDownloadImapServer = async (
+  options: PartDownloadOptions,
+): Promise<PartDownloadImapServer> => {
+  const open = new Set<Socket>();
+  const fetches: SectionFetch[] = [];
+  let accepted = 0;
+  let dropped = false;
+
+  const chunkPiece = (items: string, connection: number): string | null => {
+    const match = SECTION_CHUNK.exec(items);
+    if (match === null) {
+      return '';
+    }
+    const start = Number(match[1]);
+    fetches.push({ connection, start });
+    const served = fetches.filter((entry) => entry.connection === connection).length;
+    if (!dropped && options.dropAtChunk === served) {
+      dropped = true;
+      return null;
+    }
+    const bytes = Math.max(Math.min(Number(match[2]), options.sectionBytes - start), 0);
+    return ` BODY[2]<${String(start)}> {${String(bytes)}}\r\n${'x'.repeat(bytes)}`;
+  };
+
+  const fetch = (socket: Socket, tag: string, items: string, connection: number): void => {
+    const chunk = chunkPiece(items, connection);
+    if (chunk === null) {
+      socket.destroy();
+      return;
+    }
+    const listed = ['UID 1', ...attributes(items, options)].join(' ');
+    socket.write(`* 1 FETCH (${listed}${chunk})\r\n${tag} OK FETCH completed\r\n`);
+  };
+
+  const respond = (socket: Socket, line: string, connection: number): void => {
+    const [, tag = '*', command = '', args = ''] = COMMAND.exec(line) ?? [];
+    const verb = command.toUpperCase();
+    if (verb === 'FETCH') {
+      fetch(socket, tag, args, connection);
+      return;
+    }
+    if (verb === 'SELECT' || verb === 'EXAMINE') {
+      const state = '* 1 EXISTS\r\n* OK [UIDVALIDITY 1] ok\r\n* OK [UIDNEXT 2] ok\r\n';
+      socket.write(`${state}${tag} OK [READ-WRITE] SELECT completed\r\n`);
+      return;
+    }
+    if (verb === 'LOGOUT') {
+      socket.end(`* BYE\r\n${tag} OK LOGOUT completed\r\n`);
+      return;
+    }
+    const capability = verb === 'CAPABILITY' ? '* CAPABILITY IMAP4rev1\r\n' : '';
+    socket.write(`${capability}${tag} OK ${verb} completed\r\n`);
+  };
+
+  const server = createServer((socket) => {
+    accepted += 1;
+    const connection = accepted;
+    open.add(socket);
+    let pending = '';
+    socket.on('error', () => undefined);
+    socket.on('close', () => open.delete(socket));
+    socket.on('data', (data: Buffer) => {
+      const lines = `${pending}${data.toString('latin1')}`.split('\r\n');
+      pending = lines.pop() ?? '';
+      lines.forEach((line) => {
+        respond(socket, line, connection);
+      });
+    });
+    socket.write('* OK [CAPABILITY IMAP4rev1] scripted ready\r\n');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  return {
+    port: (server.address() as AddressInfo).port,
+    connections: () => accepted,
+    sectionFetches: () => [...fetches],
+    close: async () => {
+      open.forEach((socket) => socket.destroy());
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
+};
