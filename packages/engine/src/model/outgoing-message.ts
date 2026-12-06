@@ -26,6 +26,11 @@ export interface OutgoingMessage {
   readonly attachments: readonly OutgoingAttachment[];
   readonly calendar?: OutgoingCalendarPart;
   readonly headers?: OutgoingHeaders;
+  readonly messageIdHeader?: string;
+}
+
+export interface SendIdentity {
+  readonly messageIdHeader: string;
 }
 
 export interface SentMessage {

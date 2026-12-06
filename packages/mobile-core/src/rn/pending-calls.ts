@@ -22,6 +22,8 @@ export interface PendingCall {
 
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
 
+const inFlight = (error: ApiErrorBody): ApiErrorBody => ({ ...error, delivery: 'uncertain' });
+
 export class PendingCalls {
   private readonly calls = new Map<number, PendingCall>();
 
@@ -40,11 +42,13 @@ export class PendingCalls {
     if (call === undefined) {
       return;
     }
-    call.resolve(call.kind === kind ? this.checked(call, result) : failure(MALFORMED_REPLY));
+    call.resolve(
+      call.kind === kind ? this.checked(call, result) : failure(inFlight(MALFORMED_REPLY)),
+    );
   }
 
   refuse(id: number, error: ApiErrorBody): void {
-    this.take(id)?.resolve(failure(error));
+    this.take(id)?.resolve(failure(inFlight(error)));
   }
 
   failAll(error: ApiErrorBody): void {
@@ -64,7 +68,7 @@ export class PendingCalls {
       return { ok: true, data: parsing.value };
     }
     this.malformed(call.label, parsing.issues);
-    return failure(MALFORMED_REPLY);
+    return failure(inFlight(MALFORMED_REPLY));
   }
 
   private take(id: number): PendingCall | undefined {

@@ -4,6 +4,7 @@ import type {
   OutgoingAttachment,
   OutgoingHeaders,
   OutgoingMessage,
+  SendIdentity,
 } from '../../model/outgoing-message';
 import type { AttachmentStore } from '../../ports/attachment-store';
 import type { MessageRepository } from '../../ports/message-repository';
@@ -19,6 +20,7 @@ export class OutgoingMessageBuilder {
     account: MailAccount,
     content: DraftContent,
     headers: OutgoingHeaders = {},
+    identity?: SendIdentity,
   ): Promise<OutgoingMessage> {
     const threading = await this.threading(userId, content);
     return {
@@ -32,6 +34,7 @@ export class OutgoingMessageBuilder {
       ...threading,
       attachments: await this.loadAttachments(userId, content),
       headers,
+      ...(identity === undefined ? {} : { messageIdHeader: identity.messageIdHeader }),
     };
   }
 

@@ -116,7 +116,7 @@ describe('connectCore', () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Malformed core reply' },
+      error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
     });
     expect(logs).toEqual([]);
   });
@@ -168,7 +168,11 @@ describe('connectCore', () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Spojenie s jadrom aplikácie sa prerušilo.' },
+      error: {
+        code: 'internal',
+        message: 'Spojenie s jadrom aplikácie sa prerušilo.',
+        delivery: 'uncertain',
+      },
     });
   });
 
@@ -220,7 +224,7 @@ describe('connectCore', () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: { code: 'internal', message: 'Malformed core reply' },
+      error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
     });
   });
 
@@ -236,7 +240,10 @@ describe('connectCore', () => {
     core.post({ type: 'mobile.result', id: 1, result: { ok: true, data: { status: 'gone' } } });
     core.post({ type: 'invoke.result', id: 2, result: { ok: true, data: [] } });
 
-    const malformed = { ok: false, error: { code: 'internal', message: 'Malformed core reply' } };
+    const malformed = {
+      ok: false,
+      error: { code: 'internal', message: 'Malformed core reply', delivery: 'uncertain' },
+    };
     expect(await accounts).toEqual(malformed);
     expect(await page).toEqual(malformed);
   });

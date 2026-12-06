@@ -7,13 +7,15 @@ import { useDependencies } from '../composition/dependencies-context';
 import { toastStore } from '../state/toast-store';
 import { recoverFailed, restoreUndone } from './mail-recovery';
 import { closeMail, outgoingMailOf } from './outgoing-mail';
+import { sendIdentityOf } from './send-identity';
 
 const submitted = new WeakSet<ComposerSession['initial']>();
 
-const isMissing = (queryClient: QueryClient, accountId: AccountId): boolean => {
-  const accounts = queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts());
-  return accounts?.every(({ id }) => id !== accountId) === true;
-};
+const cachedAccounts = (queryClient: QueryClient): readonly MailAccount[] | undefined =>
+  queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts());
+
+const isMissing = (queryClient: QueryClient, accountId: AccountId): boolean =>
+  cachedAccounts(queryClient)?.every(({ id }) => id !== accountId) === true;
 
 export const useSendMail = (): ((session: ComposerSession) => void) => {
   const { client, undoSendMs } = useDependencies();
@@ -27,11 +29,12 @@ export const useSendMail = (): ((session: ComposerSession) => void) => {
     }
     submitted.add(session.initial);
     const mail = outgoingMailOf(session);
+    const identity = sendIdentityOf(cachedAccounts(queryClient), session.content.accountId);
     const threadId = session.content.inReplyToThreadId;
     const replied = threadId === null ? null : repliedThread(queryClient, client, threadId);
     closeMail(mail);
     const deliver = async (): Promise<void> => {
-      const outcome = await deliverMail(client, mail, null);
+      const outcome = await deliverMail(client, mail, identity);
       if (outcome.kind !== 'sent') {
         recoverFailed(mail, outcome.error);
         return;

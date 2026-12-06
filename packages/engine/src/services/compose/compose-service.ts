@@ -13,6 +13,8 @@ import type {
   MessageId,
   ScheduledSend,
   ScheduledSendId,
+  SentLookup,
+  SentLookupInput,
   UserId,
 } from '@relay/shared/domain';
 import type { AttachmentUpload } from '../../model/attachment';
@@ -23,6 +25,7 @@ import type { DraftSender } from './draft-sender';
 import type { DraftService } from './draft-service';
 import type { ScheduledSendService } from './scheduled-send-service';
 import type { SendService } from './send-service';
+import type { SentMessageLookup } from './sent-message-lookup';
 
 export interface ComposeServiceDeps {
   readonly drafts: DraftService;
@@ -30,6 +33,7 @@ export interface ComposeServiceDeps {
   readonly draftSender: DraftSender;
   readonly sending: SendService;
   readonly scheduled: ScheduledSendService;
+  readonly sentLookup: SentMessageLookup;
   readonly clock: Clock;
 }
 
@@ -114,9 +118,19 @@ export class ComposeService {
       return { status: 'scheduled', scheduledSend };
     }
     if (body.source === 'inline') {
-      return { status: 'sent', ...(await this.deps.sending.sendNow(userId, body.draft)) };
+      return { status: 'sent', ...(await this.sendInline(userId, body)) };
     }
     return { status: 'sent', ...(await this.deps.draftSender.send(userId, body.draftId)) };
+  }
+
+  lookupSent(userId: UserId, input: SentLookupInput): Promise<SentLookup> {
+    return this.deps.sentLookup.find(userId, input);
+  }
+
+  private sendInline(userId: UserId, body: Extract<SendBody, { source: 'inline' }>) {
+    const identity =
+      body.messageIdHeader === undefined ? undefined : { messageIdHeader: body.messageIdHeader };
+    return this.deps.sending.sendNow(userId, body.draft, undefined, {}, identity);
   }
 
   private isFuture(at: string | undefined): at is string {

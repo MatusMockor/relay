@@ -1,4 +1,4 @@
-import { describeError, type MailClient } from '@relay/client';
+import { describeError, type MailClient, MailClientError } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
 import {
   newMailSession,
@@ -13,13 +13,14 @@ import {
   type RepliedThread,
   repliedThread,
 } from '@relay/client/react';
-import type { ThreadId, ThreadState, ThreadSummary } from '@relay/shared';
+import type { SendBody, SendResponse, ThreadId, ThreadState, ThreadSummary } from '@relay/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
 const NOW = new Date(2026, 10, 30, 10, 15);
 const LATER = new Date(2026, 11, 1, 8).toISOString();
 const REPLY_TEXT = 'Pozriem sa na to zajtra';
+const IDENTITY = { messageIdHeader: '<chosen-1@relay.test>' };
 
 const setup = async () => {
   const client = createDemoMailClient({ now: () => NOW });
@@ -42,7 +43,7 @@ const setup = async () => {
     await client.applyThreadAction(id, { type: 'remind', at: LATER });
   };
   const sendReply = async (via: MailClient, replied: RepliedThread) =>
-    afterDelivery(via, queryClient, await deliverMail(via, await reply(), null), replied);
+    afterDelivery(via, queryClient, await deliverMail(via, await reply(), IDENTITY), replied);
   return { client, queryClient, id, reply, stateOf, cacheThread, remind, sendReply };
 };
 
@@ -51,17 +52,32 @@ const failing = (
   change: Partial<Pick<MailClient, 'getThread' | 'applyThreadAction'>>,
 ): MailClient => ({ ...client, ...change });
 
+const answering = (
+  client: MailClient,
+  sent: SendBody[],
+  response: () => Promise<SendResponse>,
+) => ({
+  ...client,
+  send: (body: SendBody) => {
+    sent.push(body);
+    return response();
+  },
+});
+
 const rejectRead = (): Promise<never> => Promise.reject(new Error('Vlákno sa nedá načítať'));
 
 describe('deliverMail and afterDelivery', () => {
   it('reports sent with the Message-ID', async () => {
     const { client, id, reply } = await setup();
-    const outcome = await deliverMail(client, await reply(), null);
+    const sent: SendBody[] = [];
+    const recording = answering(client, sent, () => client.send(sent[0] as SendBody));
+    const outcome = await deliverMail(recording, await reply(), IDENTITY);
     expect(outcome).toEqual({
       kind: 'sent',
-      messageIdHeader: expect.stringMatching(/^<.+@.+>$/) as unknown,
+      messageIdHeader: IDENTITY.messageIdHeader,
       threadId: id,
     });
+    expect(sent).toMatchObject([{ source: 'inline', messageIdHeader: IDENTITY.messageIdHeader }]);
     const { messages } = await client.getThread(id);
     expect(messages.at(-1)?.textBody).toBe(REPLY_TEXT);
   });
@@ -79,7 +95,7 @@ describe('deliverMail and afterDelivery', () => {
       thread: null,
     };
     await client.removeAccount(session.content.accountId);
-    const outcome = await deliverMail(client, mail, null);
+    const outcome = await deliverMail(client, mail, IDENTITY);
     expect(outcome.kind).toBe('rejected');
     expect(outcome.kind === 'sent' ? null : describeError(outcome.error)).toBe(
       'Účet odosielateľa už neexistuje',
@@ -148,7 +164,7 @@ describe('deliverMail and afterDelivery', () => {
     await unreadable.cacheThread();
     const offline = failing(unreadable.client, { getThread: rejectRead });
     const snapshot = repliedThread(unreadable.queryClient, offline, unreadable.id);
-    const outcome = await deliverMail(unreadable.client, await unreadable.reply(), null);
+    const outcome = await deliverMail(unreadable.client, await unreadable.reply(), IDENTITY);
     await afterDelivery(offline, unreadable.queryClient, outcome, {
       ...snapshot,
       actedAfter: true,
@@ -167,5 +183,63 @@ describe('deliverMail and afterDelivery', () => {
     const replied = repliedThread(queryClient, archiveFails, id);
     expect(await sendReply(archiveFails, replied)).toBe('failed');
     expect(await stateOf()).toBe('inbox');
+  });
+
+  it('keeps the chosen Message-ID when the response has none', async () => {
+    const { client, id, reply } = await setup();
+    const quiet = answering(client, [], () =>
+      Promise.resolve({ status: 'sent', messageIdHeader: null, threadId: id }),
+    );
+    expect(await deliverMail(quiet, await reply(), IDENTITY)).toEqual({
+      kind: 'sent',
+      messageIdHeader: IDENTITY.messageIdHeader,
+      threadId: id,
+    });
+  });
+
+  it('treats a scheduled response as accepted', async () => {
+    const { client, id, reply } = await setup();
+    const scheduled = answering(client, [], () =>
+      Promise.resolve({
+        status: 'scheduled',
+        scheduledSend: {
+          id: 'scheduled-1',
+          userId: 'user-1',
+          accountId: 'account-1',
+          draftId: 'draft-1',
+          scheduledAt: LATER,
+          status: 'pending',
+          error: null,
+          sentAt: null,
+          createdAt: NOW.toISOString(),
+        },
+      } as SendResponse),
+    );
+    expect(await deliverMail(scheduled, await reply(), IDENTITY)).toEqual({
+      kind: 'sent',
+      messageIdHeader: IDENTITY.messageIdHeader,
+      threadId: id,
+    });
+  });
+
+  it('reports uncertain when the core marks the delivery uncertain', async () => {
+    const { client, reply } = await setup();
+    const lost = new MailClientError({
+      code: 'internal',
+      message: 'Spojenie s jadrom aplikácie sa prerušilo.',
+      delivery: 'uncertain',
+    });
+    const uncertain = answering(client, [], () => Promise.reject(lost));
+    expect(await deliverMail(uncertain, await reply(), IDENTITY)).toEqual({
+      kind: 'uncertain',
+      error: lost,
+    });
+
+    const refused = new MailClientError({ code: 'internal', message: 'Jadro aplikácie nebeží.' });
+    const rejected = answering(client, [], () => Promise.reject(refused));
+    expect(await deliverMail(rejected, await reply(), IDENTITY)).toEqual({
+      kind: 'rejected',
+      error: refused,
+    });
   });
 });

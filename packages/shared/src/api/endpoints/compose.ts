@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DraftContentPatchSchema, DraftContentSchema, DraftSchema } from '../../domain/draft';
 import { DraftIdSchema, ScheduledSendIdSchema, ThreadIdSchema } from '../../domain/ids';
+import { MessageIdHeaderSchema } from '../../domain/message-id-header';
 import { IsoDateTimeSchema } from '../../domain/primitives';
 import { ScheduledSendSchema } from '../../domain/scheduled-send';
 import { idParamsOf, OkResponseSchema } from '../common';
@@ -21,6 +22,7 @@ export const SendBodySchema = z.discriminatedUnion('source', [
   z.object({
     source: z.literal('inline'),
     draft: DraftContentSchema,
+    messageIdHeader: MessageIdHeaderSchema.optional(),
     scheduledAt: IsoDateTimeSchema.optional(),
   }),
 ]);

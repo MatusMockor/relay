@@ -27,7 +27,7 @@ export const searchRelatedRecords = (
     }
     const headers = threadHeadersOf(record);
     const candidateIds =
-      match === 'message-id'
+      match === 'message-id' && !server.looseRelatedSearch
         ? [headers.messageId]
         : [headers.messageId, ...headers.inReplyTo, ...headers.references];
     return candidateIds.some((id) => id !== null && wanted.has(id));

@@ -17,12 +17,8 @@ export interface SendIdentity {
   readonly messageIdHeader: string;
 }
 
-const isUncertain = (error: unknown): boolean => {
-  if (!(error instanceof MailClientError)) {
-    return true;
-  }
-  return 'delivery' in error && error.delivery === 'uncertain';
-};
+const isUncertain = (error: unknown): boolean =>
+  !(error instanceof MailClientError) || error.delivery === 'uncertain';
 
 const checkSender = async (client: MailClient, draft: DraftContent): Promise<void> => {
   const accounts = await client.listAccounts();
@@ -31,13 +27,21 @@ const checkSender = async (client: MailClient, draft: DraftContent): Promise<voi
   }
 };
 
-const sentOutcome = (response: SendResponse, identity: SendIdentity | null): DeliveryOutcome => {
+const sentOutcome = (
+  response: SendResponse,
+  draft: DraftContent,
+  identity: SendIdentity,
+): DeliveryOutcome => {
   if (response.status !== 'sent') {
-    return { kind: 'rejected', error: new Error('Mail sa neodoslal') };
+    return {
+      kind: 'sent',
+      messageIdHeader: identity.messageIdHeader,
+      threadId: draft.inReplyToThreadId,
+    };
   }
   return {
     kind: 'sent',
-    messageIdHeader: response.messageIdHeader ?? identity?.messageIdHeader ?? '',
+    messageIdHeader: response.messageIdHeader ?? identity.messageIdHeader,
     threadId: response.threadId,
   };
 };
@@ -45,7 +49,7 @@ const sentOutcome = (response: SendResponse, identity: SendIdentity | null): Del
 export const deliverMail = async (
   client: MailClient,
   mail: OutgoingMail,
-  identity: SendIdentity | null,
+  identity: SendIdentity,
 ): Promise<DeliveryOutcome> => {
   const draft = outgoingDraft(mail.session);
   try {
@@ -54,7 +58,8 @@ export const deliverMail = async (
     return { kind: 'rejected', error };
   }
   try {
-    return sentOutcome(await client.send({ source: 'inline', draft }), identity);
+    const body = { source: 'inline', draft, messageIdHeader: identity.messageIdHeader } as const;
+    return sentOutcome(await client.send(body), draft, identity);
   } catch (error) {
     return { kind: isUncertain(error) ? 'uncertain' : 'rejected', error };
   }

@@ -23,6 +23,7 @@ export const ApiErrorBodySchema = z.object({
   code: ApiErrorCodeSchema,
   message: z.string(),
   issues: z.array(ApiErrorIssueSchema).optional(),
+  delivery: z.literal('uncertain').optional(),
 });
 export type ApiErrorBody = z.infer<typeof ApiErrorBodySchema>;
 

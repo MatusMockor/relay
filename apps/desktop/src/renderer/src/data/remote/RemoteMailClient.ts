@@ -3,6 +3,7 @@ import {
   EventBus,
   type GoogleCalendarClient,
   type MailClient,
+  MailClientError,
   type MailEventListener,
   type TaskSystemClient,
 } from '@relay/client';
@@ -24,6 +25,8 @@ import { RemoteAiRuns } from './RemoteAiRuns';
 import { createRemoteCalendarClient } from './remote-calendar-client';
 import { createRemoteGoogleCalendarClient } from './remote-google-calendar-client';
 import { createRemoteTaskSystemClient } from './remote-task-system-client';
+
+const SENT_LOOKUP_UNSUPPORTED = 'Overenie odoslaného mailu na serveri nie je dostupné.';
 
 export interface RemoteMailClientOptions {
   readonly http: HttpApi;
@@ -103,6 +106,10 @@ const remoteMethods = (http: HttpApi): RemoteMailMethods => ({
   forwardAttachments: (id, messageId) =>
     http.call(api.draftAttachments.forward, { params: { id }, body: { messageId } }),
   send: (body) => http.call(api.compose.send, { body }),
+  lookupSentMail: () =>
+    Promise.reject(
+      new MailClientError({ code: 'not_implemented', message: SENT_LOOKUP_UNSUPPORTED }),
+    ),
   listScheduled: () => http.call(api.compose.listScheduled, {}),
   cancelScheduled: async (id: ScheduledSendId) => {
     await http.call(api.compose.cancelScheduled, { params: { id } });

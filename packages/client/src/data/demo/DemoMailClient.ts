@@ -216,6 +216,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     ...createDemoAutomationHistory(state, now, new DemoRuleUndo(state, moves, upserted)),
     ...createDemoFolders(state, now, emit),
     send: (body) => run(() => demoSend(state, body, now())),
+    lookupSentMail: () => Promise.resolve({ status: 'not_found' }),
     listScheduled: () =>
       Promise.resolve(state.scheduled.filter((item) => item.status === 'pending')),
     cancelScheduled: (scheduledSendId) =>

@@ -22,6 +22,7 @@ export const toMailOptions = (message: OutgoingMessage): Mail.Options => ({
   cc: message.cc.map(toMailAddress),
   bcc: message.bcc.map(toMailAddress),
   subject: message.subject,
+  messageId: message.messageIdHeader,
   text: message.text,
   html: message.html ?? undefined,
   inReplyTo: message.inReplyTo ?? undefined,

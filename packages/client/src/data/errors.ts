@@ -4,6 +4,7 @@ export class MailClientError extends Error {
   readonly code: ApiErrorCode;
   readonly status: number | null;
   readonly issues: readonly ApiErrorIssue[];
+  readonly delivery: 'uncertain' | null;
 
   constructor(body: ApiErrorBody, status: number | null = null) {
     super(body.message);
@@ -11,6 +12,7 @@ export class MailClientError extends Error {
     this.code = body.code;
     this.status = status;
     this.issues = body.issues ?? [];
+    this.delivery = body.delivery ?? null;
   }
 }
 

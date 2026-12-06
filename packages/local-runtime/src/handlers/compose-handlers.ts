@@ -18,6 +18,7 @@ export const createComposeHandlers = (
       return ok;
     },
     'local.send': (body) => compose.send(userId, body),
+    'local.send.lookup': (input) => compose.lookupSent(userId, input),
     'local.scheduled.list': () => compose.listScheduled(userId),
     'local.scheduled.cancel': async ({ scheduledSendId }) => {
       await compose.cancelScheduled(userId, scheduledSendId);

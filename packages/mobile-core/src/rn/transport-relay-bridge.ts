@@ -32,6 +32,7 @@ export const CORE_NOT_RUNNING: ApiErrorBody = {
 export const TRANSPORT_LOST: ApiErrorBody = {
   code: 'internal',
   message: 'Spojenie s jadrom aplikácie sa prerušilo.',
+  delivery: 'uncertain',
 };
 
 const POST_FAILED: ApiErrorBody = {

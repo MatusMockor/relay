@@ -38,6 +38,8 @@ import type {
   RealtimeEvent,
   ScheduledSend,
   ScheduledSendId,
+  SentLookup,
+  SentLookupInput,
   SendBody,
   ServerSearchRequest,
   ServerSearchResponse,
@@ -146,6 +148,7 @@ export interface Composer {
   removeDraftAttachment(draftId: DraftId, attachmentId: AttachmentId): Promise<Draft>;
   forwardAttachments(draftId: DraftId, messageId: MessageId): Promise<DraftAttachmentsForwarded>;
   send(body: SendBody): Promise<SendResponse>;
+  lookupSentMail(input: SentLookupInput): Promise<SentLookup>;
   listScheduled(): Promise<ScheduledSend[]>;
   cancelScheduled(scheduledSendId: ScheduledSendId): Promise<void>;
 }

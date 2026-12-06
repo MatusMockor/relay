@@ -63,6 +63,7 @@ import { LabelSchema } from '../domain/label';
 import { MailboxSchema } from '../domain/mailbox';
 import { MessageBodyResultSchema } from '../domain/message-body';
 import { ScheduledSendSchema } from '../domain/scheduled-send';
+import { SentLookupInputSchema, SentLookupSchema } from '../domain/sent-lookup';
 import { UserSettingsPatchSchema, UserSettingsSchema } from '../domain/settings';
 import { SplitEntriesSchema } from '../domain/split-entry';
 import { TaskSchema } from '../domain/task';
@@ -188,6 +189,7 @@ export const localInvokeChannels = {
     LocalAttachmentContentSchema,
   ),
   'local.send': invokeChannel(SendBodySchema, SendResponseSchema),
+  'local.send.lookup': invokeChannel(SentLookupInputSchema, SentLookupSchema),
   'local.scheduled.list': invokeChannel(z.undefined(), z.array(ScheduledSendSchema)),
   'local.scheduled.cancel': invokeChannel(
     z.object({ scheduledSendId: ScheduledSendIdSchema }),

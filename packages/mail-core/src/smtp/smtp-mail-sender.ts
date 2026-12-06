@@ -1,15 +1,12 @@
-import {
-  ProviderError,
-  isEngineError,
-  type MailSender,
-  type OutgoingMessage,
-  type SentMessage,
-} from '@relay/engine';
+import type { MailSender, OutgoingMessage, SentMessage } from '@relay/engine';
 import type { AccountCredentials, MailAccount } from '@relay/shared/domain';
 import type { ConnectionOptions } from 'node:tls';
 import { CredentialsMailAuthResolver } from '../auth/credentials-mail-auth-resolver';
 import type { OAuthTokenProvider } from '../auth/oauth-token-provider';
+import type { Logger } from 'nodemailer/lib/shared';
 import { composeMime } from './compose-mime';
+import { SmtpDataPhase } from './smtp-data-phase';
+import { toDeliveryError, toSendError } from './smtp-send-error';
 import { createSmtpTransport, DEFAULT_SMTP_TIMEOUTS, type SmtpTimeouts } from './smtp-transport';
 import type { TcpOpener } from './tcp-connection';
 
@@ -24,14 +21,6 @@ export interface SmtpMailSenderOptions {
 const toAddressList = (values: readonly (string | { address: string })[]): string[] =>
   values.map((value) => (typeof value === 'string' ? value : value.address));
 
-const toSendError = (operation: string, error: unknown): Error => {
-  if (isEngineError(error)) {
-    return error;
-  }
-  const message = error instanceof Error ? error.message : String(error);
-  return new ProviderError(`SMTP ${operation} failed: ${message}`, { cause: error });
-};
-
 export class SmtpMailSender implements MailSender {
   constructor(private readonly options: SmtpMailSenderOptions) {}
 
@@ -41,7 +30,8 @@ export class SmtpMailSender implements MailSender {
     message: OutgoingMessage,
   ): Promise<SentMessage> {
     const mime = await composeMime(message);
-    const transport = await this.transport(account, credentials);
+    const phase = new SmtpDataPhase();
+    const transport = await this.transport(account, credentials, phase.logger);
     try {
       const info = await transport.sendMail({ envelope: mime.envelope, raw: mime.raw });
       return {
@@ -51,7 +41,7 @@ export class SmtpMailSender implements MailSender {
         rejectedRecipients: toAddressList(info.rejected),
       };
     } catch (error) {
-      throw toSendError('send', error);
+      throw toDeliveryError(error, phase.dataSent());
     } finally {
       transport.close();
     }
@@ -68,7 +58,7 @@ export class SmtpMailSender implements MailSender {
     }
   }
 
-  private async transport(account: MailAccount, credentials: AccountCredentials) {
+  private async transport(account: MailAccount, credentials: AccountCredentials, logger?: Logger) {
     const auth = await new CredentialsMailAuthResolver(
       account,
       credentials,
@@ -81,6 +71,7 @@ export class SmtpMailSender implements MailSender {
       tls: this.options.tls,
       allowPlaintext: this.options.allowPlaintext,
       openTcp: this.options.openTcp,
+      logger,
     });
   }
 }

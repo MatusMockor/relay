@@ -33,3 +33,28 @@ describe('extra outgoing headers', () => {
     expect(raw.toString('utf8')).not.toContain('Auto-Submitted');
   });
 });
+
+const messageIdOf = (source: Buffer): string | undefined =>
+  source
+    .toString('utf8')
+    .split('\r\n')
+    .find((line) => line.startsWith('Message-ID: '))
+    ?.slice('Message-ID: '.length);
+
+describe('chosen Message-ID', () => {
+  it('uses the chosen Message-ID in the delivered and the Sent copy', async () => {
+    const composed = await composeMime({ ...message, messageIdHeader: '<abc@relay.test>' });
+
+    expect(messageIdOf(composed.raw)).toBe('<abc@relay.test>');
+    expect(messageIdOf(composed.sentCopy)).toBe('<abc@relay.test>');
+    expect(composed.messageIdHeader).toBe('<abc@relay.test>');
+  });
+
+  it('generates a Message-ID without one', async () => {
+    const composed = await composeMime(message);
+
+    expect(composed.messageIdHeader).toMatch(/^<.+@relay\.test>$/);
+    expect(messageIdOf(composed.raw)).toBe(composed.messageIdHeader);
+    expect(messageIdOf(composed.sentCopy)).toBe(composed.messageIdHeader);
+  });
+});
