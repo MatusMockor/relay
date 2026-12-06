@@ -1,6 +1,7 @@
 import type { FetchMessageObject, FetchQueryObject, ImapFlow } from 'imapflow';
 import { type FetchBudget, FetchMeter } from './fetch-meter';
 import type { ReceiveCapHandle } from './receive-cap';
+import { type StrayAllowance, StrayMeter } from './stray-meter';
 
 export const MAX_SINGLE_ROWS = 8;
 
@@ -9,16 +10,23 @@ export interface SingleFetch {
   readonly query: FetchQueryObject;
 }
 
+export interface SingleLimits {
+  readonly matched: FetchBudget;
+  readonly stray: StrayAllowance;
+}
+
 export const fetchSingle = async (
   client: ImapFlow,
   request: SingleFetch,
-  budget: FetchBudget,
+  limits: SingleLimits,
   cap: ReceiveCapHandle,
 ): Promise<FetchMessageObject | null> => {
-  const meter = new FetchMeter(client, budget, cap);
+  const meter = new FetchMeter(client, limits.matched, cap);
+  const strays = new StrayMeter(client, limits.stray);
   let kept: FetchMessageObject | null = null;
   for await (const message of client.fetch(String(request.uid), request.query, { uid: true })) {
     if (message.uid !== request.uid) {
+      strays.charge(message);
       continue;
     }
     meter.charge(message);

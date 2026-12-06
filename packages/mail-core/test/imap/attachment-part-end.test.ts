@@ -48,17 +48,71 @@ describe('ImapMailProvider.readAttachmentPart at the end of a section', () => {
   );
 
   it.each<PastEndAnswer>(['literal', 'quoted', 'nil', 'omitted'])(
-    'fails when a later chunk answers %s before the declared size is reached',
+    'ends whole chunks against an overstated size after a repeated %s answer',
     async (pastEnd) => {
-      const { provider } = await start({ sectionBytes: 3 * CHUNK, servedBytes: CHUNK, pastEnd });
+      const { server, provider } = await start({
+        sectionBytes: 3 * CHUNK,
+        servedBytes: 2 * CHUNK,
+        pastEnd,
+      });
       const sink = recordingSink();
 
-      const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+      const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
 
-      expect(rejection).toBeInstanceOf(ProviderError);
-      expect(rejection instanceof Error ? rejection.message : '').toContain('ended early');
+      expect(result).toEqual({ kind: 'read', bytes: 2 * DECODED_CHUNK });
+      expect(server.sectionFetches().map((entry) => entry.start)).toEqual([
+        0,
+        CHUNK,
+        2 * CHUNK,
+        2 * CHUNK,
+      ]);
     },
   );
+
+  it('ends a short chunk at its declared size without another fetch', async () => {
+    const { server, provider } = await start({ sectionBytes: CHUNK + 100 });
+    const sink = recordingSink();
+
+    const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
+
+    expect(result).toEqual({ kind: 'read', bytes: DECODED_CHUNK + 75 });
+    expect(server.sectionFetches().map((entry) => entry.start)).toEqual([0, CHUNK, CHUNK + 100]);
+  });
+
+  it('ends a short chunk below an overstated size once the confirmation stays empty', async () => {
+    const { server, provider } = await start({ sectionBytes: 3 * CHUNK, servedBytes: CHUNK + 100 });
+    const sink = recordingSink();
+
+    const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
+
+    expect(result).toEqual({ kind: 'read', bytes: DECODED_CHUNK + 75 });
+    expect(server.sectionFetches().map((entry) => entry.start)).toEqual([
+      0,
+      CHUNK,
+      CHUNK + 100,
+      CHUNK + 100,
+    ]);
+  });
+
+  it('continues byte-exact after a single omission below the declared size', async () => {
+    const sectionBytes = 3 * CHUNK + 4;
+    const { server, provider } = await start({ sectionBytes, omitOnceAt: CHUNK });
+    const sink = recordingSink();
+
+    const result = await provider.readAttachmentPart('INBOX', 1, PART, sink.sink);
+
+    const expected = new Uint8Array(Buffer.from('x'.repeat(sectionBytes), 'base64'));
+    expect(result).toEqual({ kind: 'read', bytes: expected.byteLength });
+    expect(sink.content()).toEqual(expected);
+    expect(server.sectionFetches().map((entry) => entry.start)).toEqual([
+      0,
+      CHUNK,
+      CHUNK,
+      2 * CHUNK,
+      3 * CHUNK,
+      3 * CHUNK + 4,
+    ]);
+  });
 
   it.each<PastEndAnswer>(['nil', 'omitted'])(
     'fails when the first chunk of a declared section answers %s',

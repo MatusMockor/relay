@@ -44,40 +44,72 @@ const fetchChunk = async (part: PartStream, offset: number): Promise<Buffer | nu
   return chunk;
 };
 
-const nextChunk = async (part: PartStream, offset: number): Promise<Buffer | null> => {
+const presentChunk = async (part: PartStream, offset: number): Promise<Buffer> => {
   const raw = await fetchChunk(part, offset);
-  if (raw === null && offset > 0) {
+  if (raw === null) {
     throw new ProviderError(`IMAP UID ${String(part.uid)} disappeared while its part was read`);
-  }
-  if (raw !== null && raw.length === 0 && offset < part.shape.encodedBytes) {
-    const at = `${String(offset)} of ${String(part.shape.encodedBytes)} bytes`;
-    throw new ProviderError(`IMAP section ${part.request.section} ended early at ${at}`);
   }
   return raw;
 };
 
-const streamChunks = async (part: PartStream): Promise<AttachmentPartRead | null> => {
-  const decoder = transferDecoder(part.shape.encoding);
-  let offset = 0;
-  let bytes = 0;
-  let last = false;
-  while (!last) {
-    const raw = await nextChunk(part, offset);
-    if (raw === null) {
-      return null;
-    }
-    offset += raw.length;
-    last = raw.length < PART_CHUNK_BYTES;
-    const decoded = last ? Buffer.concat([decoder.write(raw), decoder.end()]) : decoder.write(raw);
-    bytes += decoded.length;
-    if (bytes > part.request.maxBytes) {
-      return { kind: 'too_large' };
+const confirmedChunk = async (part: PartStream, offset: number): Promise<Buffer> => {
+  const raw = await presentChunk(part, offset);
+  if (raw.length > 0 || offset >= part.shape.encodedBytes) {
+    return raw;
+  }
+  return presentChunk(part, offset);
+};
+
+const firstChunk = async (part: PartStream): Promise<Buffer | null> => {
+  const raw = await fetchChunk(part, 0);
+  if (raw !== null && raw.length === 0 && part.shape.encodedBytes > 0) {
+    throw new ProviderError(`IMAP section ${part.request.section} came back empty`);
+  }
+  return raw;
+};
+
+class DecodedOutput {
+  private bytes = 0;
+
+  constructor(private readonly part: PartStream) {}
+
+  async deliver(decoded: Buffer): Promise<boolean> {
+    this.bytes += decoded.length;
+    if (this.bytes > this.part.request.maxBytes) {
+      return false;
     }
     if (decoded.length > 0) {
-      await part.sink(decoded);
+      await this.part.sink(decoded);
     }
+    return true;
   }
-  return { kind: 'read', bytes };
+
+  result(): AttachmentPartRead {
+    return { kind: 'read', bytes: this.bytes };
+  }
+}
+
+const TOO_LARGE: AttachmentPartRead = { kind: 'too_large' };
+
+const streamChunks = async (part: PartStream): Promise<AttachmentPartRead | null> => {
+  const decoder = transferDecoder(part.shape.encoding);
+  const output = new DecodedOutput(part);
+  let raw = await firstChunk(part);
+  if (raw === null) {
+    return null;
+  }
+  let offset = 0;
+  while (raw.length > 0) {
+    if (!(await output.deliver(decoder.write(raw)))) {
+      return TOO_LARGE;
+    }
+    offset += raw.length;
+    raw = await confirmedChunk(part, offset);
+  }
+  if (!(await output.deliver(decoder.end()))) {
+    return TOO_LARGE;
+  }
+  return output.result();
 };
 
 export const readAttachmentPart = async (

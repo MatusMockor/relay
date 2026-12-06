@@ -1,6 +1,6 @@
 import type { MailProvider } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FetchBudgetExceededError } from '../../src';
+import { FetchBudgetExceededError, ReceiveCapExceededError } from '../../src';
 import {
   type OverReturningOptions,
   startOverReturningImapServer,
@@ -94,6 +94,29 @@ describe('single-message IMAP reads against a server that floods rows', () => {
 
     expect(result).toEqual({ kind: 'read', bytes: 2 * DECODED_CHUNK + 3 });
     expect(sink.received()).toBe(2 * DECODED_CHUNK + 3);
+  });
+
+  it('fails a read when the server pushes more than 1 000 rows for other UIDs', async () => {
+    const provider = await startParts({ sectionBytes: 2 * CHUNK + 4, strayRows: 1_001 });
+    const sink = recordingSink();
+
+    const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+
+    expect(rejection).toBeInstanceOf(ReceiveCapExceededError);
+    expect(sink.received()).toBe(0);
+  });
+
+  it('fails a read when rows for other UIDs exceed 1 MiB in total', async () => {
+    const provider = await startParts({
+      sectionBytes: 2 * CHUNK + 4,
+      strayRows: 200,
+      strayPadding: 10_000,
+    });
+    const sink = recordingSink();
+
+    const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
+
+    expect(rejection).toBeInstanceOf(ReceiveCapExceededError);
   });
 
   it.each(SINGLE_READS)(

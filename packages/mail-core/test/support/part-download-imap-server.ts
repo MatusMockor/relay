@@ -9,6 +9,8 @@ export interface PartDownloadOptions {
   readonly pastEnd?: PastEndAnswer;
   readonly repeatRows?: number;
   readonly strayRows?: number;
+  readonly omitOnceAt?: number;
+  readonly strayPadding?: number;
 }
 
 export interface SectionFetch {
@@ -60,6 +62,7 @@ export const startPartDownloadImapServer = async (
   const fetches: SectionFetch[] = [];
   let accepted = 0;
   let dropped = false;
+  let omittedOnce = false;
 
   const chunkPiece = (items: string, connection: number): string | null => {
     const match = SECTION_CHUNK.exec(items);
@@ -72,6 +75,10 @@ export const startPartDownloadImapServer = async (
     if (!dropped && options.dropAtChunk === count) {
       dropped = true;
       return null;
+    }
+    if (!omittedOnce && options.omitOnceAt === start) {
+      omittedOnce = true;
+      return '';
     }
     const served = options.servedBytes ?? options.sectionBytes;
     const bytes = Math.max(Math.min(Number(match[2]), served - start), 0);
@@ -91,9 +98,10 @@ export const startPartDownloadImapServer = async (
     }
     const listed = ['UID 1', ...attributes(items, options)].join(' ');
     const row = `* 1 FETCH (${listed}${chunk})\r\n`;
+    const pad = options.strayPadding === undefined ? '' : ` $${'p'.repeat(options.strayPadding)}`;
     const stray = Array.from(
       { length: options.strayRows ?? 0 },
-      (_, index) => `* 1 FETCH (UID ${String(index + 7)} FLAGS (\\Seen))\r\n`,
+      (_, index) => `* 1 FETCH (UID ${String(index + 7)} FLAGS (\\Seen${pad}))\r\n`,
     ).join('');
     const rows = row.repeat(options.repeatRows ?? 1);
     socket.write(`${stray}${rows}${tag} OK FETCH completed\r\n`);
