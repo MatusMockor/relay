@@ -6,6 +6,8 @@ import { z } from 'zod';
 export const SERVER_TITLE = 'Staršia pošta na serveri';
 export const SERVER_PENDING = 'Hľadám na serveri...';
 export const SERVER_FAILED = 'Hľadanie na serveri zlyhalo.';
+export const LOCAL_FAILED = 'Hľadanie zlyhalo';
+export const LOCAL_RETRY = 'Skúsiť znova hľadať v telefóne';
 export const SERVER_WAIT = { timeout: 4_000, interval: 50 };
 
 export interface ArchivedThread {

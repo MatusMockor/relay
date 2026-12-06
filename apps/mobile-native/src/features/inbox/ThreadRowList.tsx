@@ -22,6 +22,7 @@ export interface ThreadRowListProps {
   readonly refreshControl?: ReactElement<RefreshControlProps>;
   readonly footer?: ReactElement;
   readonly compactEmpty?: boolean;
+  readonly emptyComponent?: ReactElement;
 }
 
 const keyOf = (thread: ThreadSummary): string => thread.id;
@@ -37,6 +38,7 @@ export function ThreadRowList({
   refreshControl,
   footer,
   compactEmpty = false,
+  emptyComponent,
 }: ThreadRowListProps) {
   const now = useWallClock();
   const accountOf = useRowAccounts();
@@ -49,6 +51,11 @@ export function ThreadRowList({
       ),
     [now, view, swipeable, accountOf, onOpen],
   );
+  const defaultEmpty = compactEmpty ? (
+    <EmptyLine text={emptyText ?? LIST_MESSAGES.empty} />
+  ) : (
+    <ListState kind="empty" message={emptyText} />
+  );
   return (
     <FlatList
       testID="thread-list"
@@ -57,13 +64,7 @@ export function ThreadRowList({
       keyExtractor={keyOf}
       renderItem={renderItem}
       contentContainerStyle={page.items.length === 0 && !compactEmpty ? styles.emptyContent : null}
-      ListEmptyComponent={
-        compactEmpty ? (
-          <EmptyLine text={emptyText ?? LIST_MESSAGES.empty} />
-        ) : (
-          <ListState kind="empty" message={emptyText} />
-        )
-      }
+      ListEmptyComponent={emptyComponent ?? defaultEmpty}
       ListFooterComponent={
         <>
           <ListFooter paging={paging} />

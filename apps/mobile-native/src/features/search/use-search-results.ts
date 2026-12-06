@@ -79,7 +79,7 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const local = useLocalSearch(query);
   const [retry, setRetry] = useState(0);
   const key = `${query ?? ''}|${scope}|${accountSetKey(accounts)}`;
-  const enabled = query !== null && local.settled && !local.failed;
+  const enabled = query !== null && local.settled;
   const serverState = useServerSearchRequest({
     key,
     enabled,

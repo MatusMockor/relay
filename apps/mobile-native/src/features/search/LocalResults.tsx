@@ -5,6 +5,7 @@ import { Keyboard } from 'react-native';
 import type { MainTabNavigation } from '../../navigation/routes';
 import { ListState } from '../inbox/ListState';
 import { ThreadRowList } from '../inbox/ThreadRowList';
+import { LocalSearchError } from './LocalSearchError';
 import { ServerResults } from './ServerResults';
 import { useSearchResults } from './use-search-results';
 
@@ -20,9 +21,6 @@ export function LocalResults({ query }: { readonly query: string | null }) {
     },
     [navigation],
   );
-  if (results.localStatus === 'failed') {
-    return <ListState kind="error" message="Hľadanie zlyhalo" onRetry={results.retryLocal} />;
-  }
   if (results.localStatus === 'loading') {
     return <ListState kind="loading" message={SEARCHING} />;
   }
@@ -36,6 +34,11 @@ export function LocalResults({ query }: { readonly query: string | null }) {
       emptyText="Nič sme nenašli"
       onOpen={open}
       compactEmpty
+      emptyComponent={
+        results.localStatus === 'failed' ? (
+          <LocalSearchError onRetry={results.retryLocal} />
+        ) : undefined
+      }
       footer={
         <ServerResults
           state={results.serverState}
