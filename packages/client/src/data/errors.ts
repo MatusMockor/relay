@@ -16,6 +16,13 @@ export class MailClientError extends Error {
   }
 }
 
+export class UserFacingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UserFacingError';
+  }
+}
+
 export const isNotFound = (error: unknown): boolean =>
   error instanceof MailClientError && error.code === 'not_found';
 

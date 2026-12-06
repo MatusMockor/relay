@@ -1,7 +1,7 @@
 import type { DraftContent, SendBody, SendResponse, ThreadId } from '@relay/shared';
 import { outgoingDraft } from '../../mobile/composer-session';
 import type { OutgoingMail } from '../../mobile/outgoing-mail';
-import { MailClientError } from '../errors';
+import { MailClientError, UserFacingError } from '../errors';
 import type { MailClient } from '../MailClient';
 
 export type DeliveryOutcome =
@@ -26,7 +26,7 @@ const nonEmpty = (header: string | null): string | null =>
 const checkSender = async (client: MailClient, draft: DraftContent): Promise<void> => {
   const accounts = await client.listAccounts();
   if (!accounts.some(({ id }) => id === draft.accountId)) {
-    throw new Error('Účet odosielateľa už neexistuje');
+    throw new UserFacingError('Účet odosielateľa už neexistuje');
   }
 };
 

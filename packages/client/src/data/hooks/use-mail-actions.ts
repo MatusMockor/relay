@@ -22,12 +22,18 @@ export interface MailActionsDeps {
   readonly toasts: ToastSink;
   readonly now: () => Date;
   readonly busy: (threadId: ThreadId) => boolean;
+  readonly describeFailure?: (error: unknown) => string;
 }
 
 const UNDO_LABEL = 'Späť';
 const REMINDER_PASSED = 'Čas pripomienky už uplynul, mail zostal v Doručenej pošte';
 
-export const useMailActions = ({ toasts, now, busy }: MailActionsDeps): MailActions => {
+export const useMailActions = ({
+  toasts,
+  now,
+  busy,
+  describeFailure = describeError,
+}: MailActionsDeps): MailActions => {
   const client = useClient();
   const { mutateAsync } = useThreadAction();
 
@@ -40,7 +46,7 @@ export const useMailActions = ({ toasts, now, busy }: MailActionsDeps): MailActi
       await mutateAsync({ threadId, action });
       return true;
     } catch (error) {
-      showError(describeError(error));
+      showError(describeFailure(error));
       return false;
     }
   };

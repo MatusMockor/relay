@@ -1,6 +1,7 @@
 export * from './mobile/account-display';
 export * from './mobile/action-runs';
 export * from './mobile/composer-session';
+export * from './mobile/error-copy';
 export * from './mobile/mail-list-params';
 export * from './mobile/mail-view';
 export * from './mobile/mail-view-labels';

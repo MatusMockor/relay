@@ -1,4 +1,4 @@
-import type { MailClient } from '@relay/client';
+import { type MailClient, UserFacingError } from '@relay/client';
 import type { ThreadAction, ThreadId } from '@relay/shared';
 import type { ProblemLog } from '../../platform/background-time';
 import type { FollowUps } from './follow-ups';
@@ -21,7 +21,7 @@ const markActed = (
     .markActed(threadId, marks.followUps.ownArchives(client, threadId, action))
     .catch((error: unknown) => {
       marks.log(`A mail action on ${threadId} could not be journaled: ${String(error)}`);
-      return Promise.reject(new Error(ACTION_MARK_FAILED));
+      return Promise.reject(new UserFacingError(ACTION_MARK_FAILED));
     });
 
 export const actionMarkingClient = (inner: MailClient, marks: ActionMarks): MailClient => {

@@ -1,4 +1,4 @@
-import { describeError } from '@relay/client';
+import { errorCopyOf } from '@relay/client/mobile';
 import { appToasts } from '../../ui/toasts';
 import type { JournalState } from './journaled-send';
 import { openCardKey } from './open-cards';
@@ -33,7 +33,8 @@ export const showSent = (): void => {
 };
 
 export const showRejected = (sends: SendServices, attempt: SendAttempt, error: unknown): void => {
-  const message = failedCard(describeError(error));
+  sends.log(`The send ${attempt.id} was rejected: ${String(error)}`);
+  const message = failedCard(errorCopyOf(error));
   showOpenCard(sends, attempt, message, ['failed', 'sending'], attempt.warn);
 };
 
