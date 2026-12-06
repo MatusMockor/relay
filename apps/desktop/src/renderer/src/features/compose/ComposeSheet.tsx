@@ -161,7 +161,7 @@ function ComposeForm({
     }
   };
   const send = (date: Date | null) => {
-    const ready = content();
+    const ready = validate();
     setPopup(null);
     if (ready === null) {
       return;
@@ -172,9 +172,7 @@ function ComposeForm({
     });
   };
   const askSend = () => {
-    if (validate() !== null) {
-      send(null);
-    }
+    send(null);
   };
   const onKey = composeShortcut({
     send: askSend,
@@ -233,6 +231,7 @@ function ComposeForm({
             placeholder="O čom píšeš"
             autoComplete="off"
             aria-label="Predmet"
+            aria-required="true"
             readOnly={saving}
             value={subject}
             onChange={(event) => {

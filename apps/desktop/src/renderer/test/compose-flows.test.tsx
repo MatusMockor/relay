@@ -118,6 +118,28 @@ describe('composing', () => {
     expect(after.items.map((item) => item.id)).toEqual(before.items.map((item) => item.id));
   });
 
+  it('refuses a scheduled send when the subject was cleared after opening the picker', async () => {
+    const client = createDemoMailClient();
+    renderApp({ demo: () => client });
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    const before = await client.listThreads({ view: 'sent' });
+    const dialog = openComposer();
+    fillRecipient(dialog, 'ondrej@example.sk');
+    const subject = within(dialog).getByRole('textbox', { name: 'Predmet' });
+    fireEvent.change(subject, { target: { value: 'Porada' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Naplánovať odoslanie/ }));
+    const picker = screen.getByRole('dialog', { name: 'Naplánovať odoslanie' });
+    const preset = within(picker).getAllByRole('button')[0];
+    expect(preset).toBeDefined();
+    fireEvent.change(subject, { target: { value: '' } });
+    fireEvent.click(preset ?? document.body);
+    expect(screen.getByRole('status').textContent).toContain('Doplň predmet správy');
+    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBe(dialog);
+    await deliverQueuedSends();
+    const after = await client.listThreads({ view: 'sent' });
+    expect(after.items.map((item) => item.id)).toEqual(before.items.map((item) => item.id));
+  });
+
   it('persists checklist ticks and prefills a reply from an AI suggestion', async () => {
     const client = createDemoMailClient({ aiStepMs: 0 });
     renderApp({ demo: () => client });

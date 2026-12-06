@@ -76,6 +76,7 @@ export function ComposerScreen({ opened }: { readonly opened: ComposerSession })
             autoCorrect="on"
             spellCheck
             enterKeyHint="next"
+            aria-required="true"
             aria-invalid={subjectProblem === null ? undefined : true}
             aria-describedby={subjectProblem === null ? undefined : `${id}-note`}
             value={content.subject}
