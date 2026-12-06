@@ -168,6 +168,9 @@ describe('compose attachments', () => {
         target: { value: 'eva@firma.sk,' },
       });
     });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Predmet' }), {
+      target: { value: 'Podklady' },
+    });
     const body = within(dialog).getByRole('textbox', { name: 'Text správy' });
     fireEvent.change(body, { target: { value: 'Posielam' } });
     paste(body, [fileOf('omyl.pdf', 100)]);
@@ -177,7 +180,7 @@ describe('compose attachments', () => {
     });
 
     press('Enter', { ctrlKey: true }, body);
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBe(dialog);
     expect(screen.getByRole('status').textContent).toContain(
       'Počkaj, kým sa dokončia zmeny príloh',
     );
@@ -187,7 +190,8 @@ describe('compose attachments', () => {
     const [draft] = (await client.listDrafts()).filter((item) => item.body === 'Posielam');
     expect(draft?.attachments).toEqual([]);
     press('Enter', { ctrlKey: true }, body);
-    expect(screen.getByRole('alertdialog')).toBeDefined();
+    expect(screen.queryByRole('dialog', { name: 'Nová správa' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Odosiela sa eva@firma.sk');
   });
 
   it('cancelling a forward removes only the copied attachments', async () => {

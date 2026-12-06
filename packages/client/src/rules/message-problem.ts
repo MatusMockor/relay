@@ -2,10 +2,10 @@ import { type ComposeRecipients, hasRecipient, invalidEntry } from './recipients
 
 export const messageProblem = ({
   recipients,
-  body,
+  subject,
 }: {
   readonly recipients: ComposeRecipients;
-  readonly body: string;
+  readonly subject: string;
 }): string | null => {
   const invalid = invalidEntry(recipients);
   if (invalid !== undefined) {
@@ -14,8 +14,8 @@ export const messageProblem = ({
   if (!hasRecipient(recipients)) {
     return 'Doplň, komu správu posielaš';
   }
-  if (body.trim() === '') {
-    return 'Správa je prázdna';
+  if (subject.trim() === '') {
+    return 'Doplň predmet správy';
   }
   return null;
 };

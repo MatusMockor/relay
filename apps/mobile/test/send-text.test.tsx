@@ -57,12 +57,22 @@ describe('exact text', () => {
     expect(drafts()).toEqual([expected]);
   });
 
-  it.each(['\n \t', ''])('still rejects an empty text: %j', async (body) => {
-    const { sent } = await renderCompose();
+  it.each(['\n \t', ''])('sends an empty text: %j', async (body) => {
+    const { drafts } = await renderCompose();
     fillNewMail('Prázdny', body);
+    send();
+    await act(() => sendQueue.flushAll());
+    expect(drafts().map(({ subject, body: text }) => ({ subject, text }))).toEqual([
+      { subject: 'Prázdny', text: body },
+    ]);
+  });
+
+  it.each([' \t', ''])('rejects an empty subject: %j', async (subject) => {
+    const { sent } = await renderCompose();
+    fillNewMail(subject, 'Ahoj');
     tap('Odoslať');
-    expect(errorOf('Text')).toBe('Správa je prázdna');
-    expect(values().body).toBe(body);
+    expect(errorOf('Predmet')).toBe('Doplň predmet správy');
+    expect(values().subject).toBe(subject);
     await act(() => sendQueue.flushAll());
     expect(sent).toEqual([]);
   });

@@ -45,7 +45,7 @@ describe('compose recipients', () => {
       target: { value: 'Ahoj' },
     });
     press('Enter', { ctrlKey: true }, within(dialog).getByRole('textbox', { name: 'Text správy' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBe(dialog);
     expect(screen.getByRole('status').textContent).toContain('Oprav neplatnú adresu zla-adresa');
     press('Backspace', {}, to);
     expect(chipsOf(dialog)).toEqual(['eva@firma.sk', 'Ján Novák']);

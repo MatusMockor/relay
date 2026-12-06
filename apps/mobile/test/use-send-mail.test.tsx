@@ -28,7 +28,7 @@ describe('useSendMail', () => {
     const start = newMailSession(account ?? ({} as never));
     const session: ComposerSession = {
       ...start,
-      content: { ...start.content, body: 'Ahoj' },
+      content: { ...start.content, subject: 'Víkend', body: 'Ahoj' },
       recipientText: 'jana@b.sk',
     };
     const run = (next: ComposerSession) => {

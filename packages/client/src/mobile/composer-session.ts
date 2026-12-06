@@ -15,7 +15,7 @@ export interface ComposerSession extends ComposerValues {
 }
 
 export interface ComposerProblem {
-  readonly field: 'recipients' | 'body';
+  readonly field: 'recipients' | 'subject';
   readonly message: string;
 }
 
@@ -82,12 +82,12 @@ export const hasSameRecipients = (a: ComposerValues, b: ComposerValues): boolean
 
 export const problemOf = (session: ComposerSession): ComposerProblem | null => {
   const recipients = recipientsOf(session);
-  const message = messageProblem({ recipients, body: session.content.body });
+  const message = messageProblem({ recipients, subject: session.content.subject });
   if (message === null) {
     return null;
   }
   const wrongRecipients = invalidEntry(recipients) !== undefined || !hasRecipient(recipients);
-  return { field: wrongRecipients ? 'recipients' : 'body', message };
+  return { field: wrongRecipients ? 'recipients' : 'subject', message };
 };
 
 export const outgoingDraft = (session: ComposerSession): DraftContent => ({

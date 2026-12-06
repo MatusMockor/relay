@@ -116,7 +116,7 @@ describe('expandable composer', () => {
     expect(isExpanded(openComposer())).toBe(true);
   });
 
-  it('keeps the popovers, the confirmation and the focus trap working when expanded', async () => {
+  it('keeps the popovers, the validation and the focus trap working when expanded', async () => {
     const { dialog } = await start();
     toggle(dialog, EXPAND);
     act(() => {
@@ -128,15 +128,18 @@ describe('expandable composer', () => {
     });
     expect(screen.getByRole('menu', { name: 'Odoslať z účtu' })).toBeDefined();
     press('Escape');
+    press('Enter', { ctrlKey: true }, field(dialog, 'Text správy'));
+    expect(screen.getByRole('status').textContent).toContain('Doplň predmet správy');
+    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBe(dialog);
+    expect(isExpanded(dialog)).toBe(true);
+    act(() => {
+      fireEvent.change(field(dialog, 'Predmet'), { target: { value: 'Porada' } });
+    });
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: /Naplánovať odoslanie/ }));
     });
     expect(screen.getByRole('dialog', { name: 'Naplánovať odoslanie' })).toBeDefined();
     press('Escape');
-    press('Enter', { ctrlKey: true }, field(dialog, 'Text správy'));
-    expect(screen.getByRole('alertdialog', { name: /^Odoslať eva@firma\.sk/ })).toBeDefined();
-    press('Escape');
-    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(isExpanded(dialog)).toBe(true);
 
     const send = within(dialog).getByRole('button', { name: /^Odoslať/ });

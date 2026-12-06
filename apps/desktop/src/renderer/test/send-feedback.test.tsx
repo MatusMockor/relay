@@ -28,13 +28,15 @@ const writeTo = (email: string) => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Komu' }), {
       target: { value: `${email}, ` },
     });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Predmet' }), {
+      target: { value: `Pre ${email}` },
+    });
   });
   const body = within(dialog).getByRole('textbox', { name: 'Text správy' });
   act(() => {
     fireEvent.change(body, { target: { value: `Správa pre ${email}` } });
   });
   press('Enter', { ctrlKey: true }, body);
-  press('Enter');
 };
 
 const sendReplyTo = async (subject: string) => {
@@ -45,7 +47,6 @@ const sendReplyTo = async (subject: string) => {
     fireEvent.change(area, { target: { value: 'Idem.' } });
   });
   press('Enter', { ctrlKey: true }, area);
-  press('Enter');
 };
 
 describe('send feedback', () => {
