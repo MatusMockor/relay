@@ -1,7 +1,8 @@
 import { MailClientError } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
-import type { AccountId, SendBody } from '@relay/shared';
+import type { AccountId, RelayBridge, SendBody } from '@relay/shared';
 import { describe, expect, it, vi } from 'vitest';
+import type { Channel } from '../src/channel/channel';
 import { createInProcessChannelPair } from '../src/channel/in-process-channel';
 import type { ToCore } from '../src/protocol/to-core';
 import { connectCore } from '../src/rn/connect-core';
@@ -29,7 +30,12 @@ const BODY: SendBody = {
 
 const quietLog = (): void => undefined;
 
-const rejectionOf = (bridge: TransportRelayBridge): Promise<unknown> =>
+const refusingInvokes = (channel: Channel<ToCore>): Channel<ToCore> => ({
+  post: (message) => (message.type === 'invoke' ? false : channel.post(message)),
+  onMessage: (listener) => channel.onMessage(listener),
+});
+
+const rejectionOf = (bridge: RelayBridge): Promise<unknown> =>
   createLocalMailClient(bridge)
     .send(BODY)
     .then(
@@ -112,11 +118,18 @@ describe('a send pending in the core', () => {
   });
 
   it('stays a definite rejection when the request cannot be posted', async () => {
-    const bridge = new TransportRelayBridge(() => {
-      JSON.parse('{');
-    }, quietLog);
+    const pair = createInProcessChannelPair<unknown, ToCore>({ clone: structuredClone });
+    const core = new ManualCore(pair.core);
+    const connection = connectCore({
+      channel: refusingInvokes(pair.app),
+      platform: createTestPlatform(),
+      sockets: new RecordingSockets(),
+      log: () => undefined,
+    });
+    connection.ready.catch(() => undefined);
 
-    expect(await deliveryOf(rejectionOf(bridge))).toBe(null);
+    expect(await deliveryOf(rejectionOf(connection.bridge))).toBe(null);
+    expect(core.types()).not.toContain('invoke');
   });
 
   it('is uncertain when the app shuts the core down', async () => {
