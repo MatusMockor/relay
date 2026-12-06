@@ -9,7 +9,12 @@ import { useWallClock } from '../inbox/use-wall-clock';
 import { CollapsedMessage } from './CollapsedMessage';
 import { MessageCard } from './MessageCard';
 
-export function ThreadContent({ detail }: { readonly detail: ThreadDetail }) {
+export interface ThreadContentProps {
+  readonly detail: ThreadDetail;
+  readonly aboveBar: boolean;
+}
+
+export function ThreadContent({ detail, aboveBar }: ThreadContentProps) {
   const { thread, messages } = detail;
   const { emails } = useOwnEmails();
   const { isOpen, toggle } = useOpenMessages(messages);
@@ -19,7 +24,10 @@ export function ThreadContent({ detail }: { readonly detail: ThreadDetail }) {
   return (
     <ScrollView
       testID="thread-scroll"
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: (aboveBar ? 0 : insets.bottom) + 24 },
+      ]}
     >
       <Text accessibilityRole="header" style={styles.subject}>
         {subjectWithKeyOf(thread)}
