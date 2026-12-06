@@ -4,6 +4,7 @@ import { budgetedFetch, SOURCE_SLACK_BYTES, SUMMARY_BYTES_PER_MESSAGE } from './
 import { requireSameUidValidity } from './fetch-batch';
 import { fetchSummaryBatch, type SummaryReads } from './fetch-summaries';
 import { labelReadingOf } from './gmail-labels';
+import { completeLimitedSummary } from './limited-summary-schema';
 import type { ImapConnection } from './imap-connection';
 import { limitedSource, type SourceOutcome } from './limited-source';
 import { fullMessageQuery } from './raw-message';
@@ -20,7 +21,7 @@ const LIMITED_SUMMARIES: SummaryReads = {
   run: LIMITED_READ,
   fetch: (client, uids, query) =>
     budgetedFetch(client, uids, query, SUMMARY_BYTES_PER_MESSAGE * uids.length),
-  accepts: (message) => message.headers !== undefined && message.headers.length > 0,
+  accepts: completeLimitedSummary,
 };
 
 export const probeSizes = (

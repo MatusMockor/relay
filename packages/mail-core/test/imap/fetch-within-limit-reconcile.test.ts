@@ -100,6 +100,23 @@ describe('ImapMailProvider.fetchWithinLimit reconciles every UID its probe confi
     expect(kinds(items)).toEqual([[1, 'failed']]);
   });
 
+  it('fails a UID whose summary comes back without its BODYSTRUCTURE', async () => {
+    const items = await read({
+      messages: 3,
+      literalBytes: 200,
+      ignorePartial: false,
+      declaredSize: LARGE,
+      omitBodyStructure: true,
+    });
+
+    expect(kinds(items)).toEqual([
+      [1, 'failed'],
+      [2, 'failed'],
+      [3, 'failed'],
+    ]);
+    expect(items[1]).toMatchObject({ scope: 'message' });
+  });
+
   it('yields summaries in UID order when the server returns them out of order', async () => {
     const items = await read({
       messages: 3,
