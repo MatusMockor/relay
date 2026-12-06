@@ -13,7 +13,7 @@ import { firstBatch } from './first-batch';
 import { freshMeta } from './fresh-meta';
 import { isHeldRole } from './held-roles';
 import type { InboxAncestors } from './inbox-ancestors';
-import type { ChunkFetch } from './initial-chunk';
+import { type ChunkFetch, storableKeys } from './initial-chunk';
 import type { InitialProgress } from './initial-progress';
 import type { MailboxWindow, WindowEntry } from './initial-window';
 import type { MailboxPass } from './mailbox-synchronizer';
@@ -165,6 +165,7 @@ export class InitialBacklog {
     const uncounted = new Set([...ancestors, ...found.entries]);
     const ordered = uncounted.size === 0 ? chunk : orderEntries([chunk, ancestors, found.entries]);
     const attached = new Set<string>();
+    const stored = new Set<string>();
     const pending: WindowEntry[] = [];
     const heldPending: WindowEntry[] = [];
     const deferredAttach = new Set<string>();
@@ -202,7 +203,7 @@ export class InitialBacklog {
     }
     const later = new Set<string>();
     const fetched = absorb(new Map(), later, await fetches.fetch(context, pending, failed));
-    if (!found.complete || !allResolved(found.entries, [new Set(fetched.keys()), attached])) {
+    if (!found.complete || !allResolved(found.entries, [storableKeys(fetched), attached])) {
       deferHeld(base, failed);
     }
     absorb(fetched, later, await fetches.attachHeld(run, heldPending, metas, attached));
@@ -230,13 +231,17 @@ export class InitialBacklog {
       if (later.has(key)) {
         continue;
       }
-      await this.settleFetched(run, entry, fetched.get(key), uncounted);
+      if (await this.settleFetched(run, entry, fetched.get(key), uncounted)) {
+        stored.add(key);
+      }
     }
     if (fallback.length > 0) {
       const extra = await fetches.fetch(context, fallback, failed);
       absorb(fetched, later, extra);
       for (const entry of fallback.filter((candidate) => !later.has(keyOf(candidate)))) {
-        await this.settleFetched(run, entry, extra.fetched.get(keyOf(entry)), uncounted);
+        if (await this.settleFetched(run, entry, extra.fetched.get(keyOf(entry)), uncounted)) {
+          stored.add(keyOf(entry));
+        }
       }
     }
     const deferred = ordered.filter((entry) => later.has(keyOf(entry)));
@@ -245,7 +250,7 @@ export class InitialBacklog {
       .filter((entry) => !failed.has(entry.pass.mailbox.id))
       .filter(
         (entry) =>
-          attached.has(keyOf(entry)) || fetched.has(keyOf(entry)) || rounds.has(keyOf(entry)),
+          attached.has(keyOf(entry)) || stored.has(keyOf(entry)) || rounds.has(keyOf(entry)),
       )
       .forEach((entry) => run.settled.add(keyOf(entry)));
     await steps.flush(context);
@@ -259,13 +264,15 @@ export class InitialBacklog {
     entry: WindowEntry,
     item: LimitedFetch | undefined,
     uncounted: ReadonlySet<WindowEntry>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const mailboxId = entry.pass.mailbox.id;
-    if (item !== undefined && !run.failed.has(mailboxId)) {
-      await this.deps.fetches.ingest(run, entry.pass, item);
+    if (run.failed.has(mailboxId)) {
+      return false;
     }
-    if (!run.failed.has(mailboxId) && !uncounted.has(entry)) {
+    const stored = item !== undefined && (await this.deps.fetches.ingest(run, entry.pass, item));
+    if (!uncounted.has(entry)) {
       run.progress.advance(mailboxId);
     }
+    return stored;
   }
 }

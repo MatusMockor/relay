@@ -3,7 +3,7 @@ import type { LimitedFetch, RemoteMessageMeta } from '../../model/remote-mail';
 import type { BacklogFailures } from './backlog-failures';
 import { keyOf } from './backlog-plan';
 import type { InitialProgress } from './initial-progress';
-import { type ChunkFetch, type ChunkReads, fetchChunk } from './initial-chunk';
+import { type ChunkFetch, type ChunkReads, fetchChunk, isStorable } from './initial-chunk';
 import type { WindowEntry } from './initial-window';
 import type { MailboxPass } from './mailbox-pass';
 import type { MessageFetchSteps } from './message-fetch-steps';
@@ -39,7 +39,7 @@ export class BacklogFetches {
     return fetchChunk(context, this.deps.reads, entries, failed);
   }
 
-  async ingest(round: BacklogRound, pass: MailboxPass, item: LimitedFetch): Promise<void> {
+  async ingest(round: BacklogRound, pass: MailboxPass, item: LimitedFetch): Promise<boolean> {
     await this.deps.steps.ingestFetched(
       round.context,
       pass,
@@ -47,6 +47,7 @@ export class BacklogFetches {
       BACKLOG,
       round.failures.of(pass),
     );
+    return isStorable(item);
   }
 
   async tryAttach(
@@ -89,22 +90,20 @@ export class BacklogFetches {
     deferred: readonly WindowEntry[],
     uncounted: ReadonlySet<WindowEntry>,
   ): Promise<Set<string>> {
-    const fetchedKeys = new Set<string>();
+    const storedKeys = new Set<string>();
     let pending = deferred;
     while (pending.length > 0) {
       const { fetched, deferred: later } = await this.fetch(round.context, pending, round.failed);
       const waiting = new Set(later.map(keyOf));
       for (const entry of pending.filter((candidate) => !waiting.has(keyOf(candidate)))) {
-        const item = fetched.get(keyOf(entry));
-        await this.settleEntry(round, entry, item, uncounted);
-        if (item !== undefined) {
-          fetchedKeys.add(keyOf(entry));
+        if (await this.settleEntry(round, entry, fetched.get(keyOf(entry)), uncounted)) {
+          storedKeys.add(keyOf(entry));
         }
       }
       await this.deps.steps.flush(round.context);
       pending = later;
     }
-    return fetchedKeys;
+    return storedKeys;
   }
 
   private async settleEntry(
@@ -112,16 +111,15 @@ export class BacklogFetches {
     entry: WindowEntry,
     item: LimitedFetch | undefined,
     uncounted: ReadonlySet<WindowEntry>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const mailboxId = entry.pass.mailbox.id;
     if (round.failed.has(mailboxId)) {
-      return;
+      return false;
     }
-    if (item !== undefined) {
-      await this.ingest(round, entry.pass, item);
-    }
+    const stored = item !== undefined && (await this.ingest(round, entry.pass, item));
     if (!uncounted.has(entry)) {
       round.progress.advance(mailboxId);
     }
+    return stored;
   }
 }

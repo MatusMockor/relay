@@ -9,6 +9,11 @@ import { skipOnUidValidityChange } from './uid-validity-guard';
 export const entryKey = (mailboxId: MailboxId, uid: number): string =>
   `${mailboxId}:${String(uid)}`;
 
+export const isStorable = (item: LimitedFetch): boolean => item.kind !== 'failed';
+
+export const storableKeys = (fetched: ReadonlyMap<string, LimitedFetch>): Set<string> =>
+  new Set([...fetched].filter(([, item]) => isStorable(item)).map(([key]) => key));
+
 export interface ChunkReads {
   readonly logger: Logger;
   readonly source: RemoteMessageSource;
