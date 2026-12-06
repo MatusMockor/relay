@@ -18,15 +18,9 @@ const ExpiredEventSchema = z.object({ id: BackgroundTaskIdSchema });
 
 type BackgroundTasksModule = z.infer<typeof BackgroundTasksModuleSchema>;
 
-interface Registration {
-  readonly begun: unknown;
-  readonly early: ReadonlySet<number>;
-}
-
 class TaskExpiries {
   private readonly waiting = new Map<number, () => void>();
   private readonly subscription: EventSubscription;
-  private early: Set<number> | null = null;
 
   constructor(emitter: NativeEventEmitter) {
     this.subscription = emitter.addListener('expired', (event: unknown) => {
@@ -38,21 +32,7 @@ class TaskExpiries {
     });
   }
 
-  register(begin: () => unknown): Registration {
-    const early = new Set<number>();
-    this.early = early;
-    try {
-      return { begun: begin(), early };
-    } finally {
-      this.early = null;
-    }
-  }
-
-  watch(id: number, early: ReadonlySet<number>, onExpired: () => void): void {
-    if (early.has(id)) {
-      queueMicrotask(onExpired);
-      return;
-    }
+  watch(id: number, onExpired: () => void): void {
     this.waiting.set(id, onExpired);
   }
 
@@ -68,7 +48,6 @@ class TaskExpiries {
   private expire(id: number): void {
     const onExpired = this.waiting.get(id);
     if (onExpired === undefined) {
-      this.early?.add(id);
       return;
     }
     this.waiting.delete(id);
@@ -81,15 +60,13 @@ const beginTask = (
   expiries: TaskExpiries,
   onExpired: () => void,
 ): BackgroundBegin => {
-  const { begun, early } = expiries.register(() =>
-    Reflect.apply(tasks.beginBackgroundTask, tasks, [BACKGROUND_TASK_NAME]),
-  );
+  const begun: unknown = Reflect.apply(tasks.beginBackgroundTask, tasks, [BACKGROUND_TASK_NAME]);
   const id = BackgroundTaskIdSchema.safeParse(begun);
   if (!id.success) {
     return begun === EXPIRED_WHILE_REGISTERING ? 'expired' : 'refused';
   }
   let ended = false;
-  expiries.watch(id.data, early, () => {
+  expiries.watch(id.data, () => {
     if (ended) {
       return;
     }

@@ -4,7 +4,6 @@ import type { BackgroundBegin } from '../background-time';
 
 interface TaskModuleStub {
   readonly calls: string[];
-  expireDuringBegin: boolean;
   answer: number | null;
   readonly beginBackgroundTask: (name: string) => number;
   readonly endBackgroundTask: (id: number) => void;
@@ -28,14 +27,10 @@ const taskModule = (): TaskModuleStub => {
   let next = 0;
   const stub: TaskModuleStub = {
     calls: [],
-    expireDuringBegin: false,
     answer: null,
     beginBackgroundTask: () => {
       next += 1;
       stub.calls.push(`begin ${String(next)}`);
-      if (stub.expireDuringBegin) {
-        expireTask(next);
-      }
       return stub.answer ?? next;
     },
     endBackgroundTask: (id) => {
@@ -64,12 +59,13 @@ describe('nativeBackgroundTasks', () => {
     DeviceEventEmitter.removeAllListeners('expired');
   });
 
-  it('listens for expiries before any task begins and keeps listening', () => {
+  it('listens for expiries once, before any task begins, and keeps listening', () => {
     const time = nativeBackgroundTasks();
 
     endOf(time?.begin(() => undefined));
+    endOf(time?.begin(() => undefined));
 
-    expect(stub.calls).toEqual(['listen expired', 'begin 1', 'end 1']);
+    expect(stub.calls).toEqual(['listen expired', 'begin 1', 'end 1', 'begin 2', 'end 2']);
   });
 
   it('reports an expiry once and not after the token ended', () => {
@@ -84,18 +80,6 @@ describe('nativeBackgroundTasks', () => {
     endOf(token);
 
     expect(expiries).toEqual(['first']);
-  });
-
-  it('keeps an expiry that arrives while the task is being registered', async () => {
-    const expiries: string[] = [];
-    const time = nativeBackgroundTasks();
-    stub.expireDuringBegin = true;
-
-    const token = time?.begin(() => expiries.push('expired'));
-    expect(typeof token).toBe('object');
-    await Promise.resolve();
-
-    expect(expiries).toEqual(['expired']);
   });
 
   it('forgets an expiry for a task nobody registers', async () => {
