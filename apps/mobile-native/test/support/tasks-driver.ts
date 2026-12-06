@@ -4,6 +4,7 @@ import { subjectWithKeyOf } from '@relay/client/mobile';
 import {
   DEFAULT_TASK_PRIORITY,
   type Task,
+  type TaskPriority,
   type TaskState,
   type ThreadId,
   type ThreadSummary,
@@ -119,7 +120,11 @@ export const addSecondTask = (state: DemoState, threadId: ThreadId = TWO_TASK_TH
   state.tasks = [...state.tasks, second];
 };
 
-export const addTaskThreads = (state: DemoState, count: number): void => {
+export const addTaskThreads = (
+  state: DemoState,
+  count: number,
+  priority: TaskPriority = 'none',
+): void => {
   addBulkThreads(state, count);
   const [template] = state.tasks;
   expect(template).toBeDefined();
@@ -137,8 +142,16 @@ export const addTaskThreads = (state: DemoState, count: number): void => {
         id: demoIds.task(`bulk-${String(index)}`),
         threadId: summary.id,
         state: 'open',
-        priority: 'none',
+        priority,
       }),
     ),
   ];
+};
+
+export const archiveBulkThreads = (state: DemoState): void => {
+  [...state.threads.values()]
+    .filter(({ summary }) => summary.subject.startsWith(BULK_SUBJECT))
+    .forEach((record) => {
+      record.summary = { ...record.summary, state: 'done', markedDone: false };
+    });
 };

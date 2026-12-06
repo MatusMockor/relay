@@ -12,6 +12,10 @@ import type { ThreadListParams } from '../MailClient';
 import { isDemoSearching, matchesDemoSearch } from './demo-search-match';
 import type { DemoState, DemoThreadRecord } from './demo-state';
 
+export interface DemoQueryRules {
+  readonly tasksInEveryState?: boolean;
+}
+
 const ownEmails = (state: DemoState): Set<string> =>
   new Set(state.accounts.map((account) => account.email));
 
@@ -36,13 +40,22 @@ const inInbox = (state: DemoState, thread: ThreadSummary, params: ThreadListPara
   return thread.splitIds.length === 0;
 };
 
-const inView = (state: DemoState, record: DemoThreadRecord, params: ThreadListParams): boolean => {
+const inView = (
+  state: DemoState,
+  record: DemoThreadRecord,
+  params: ThreadListParams,
+  rules: DemoQueryRules,
+): boolean => {
   const thread = record.summary;
   if (params.view === 'inbox') {
     return thread.state === 'inbox' && inInbox(state, thread, params);
   }
   if (params.view === 'tasks') {
-    return thread.state === 'inbox' && hasOpenTask(state, thread.id);
+    const listed =
+      rules.tasksInEveryState === true
+        ? !isHeldThreadState(thread.state)
+        : thread.state === 'inbox';
+    return listed && hasOpenTask(state, thread.id);
   }
   if (params.view === 'reminders') {
     return thread.state === 'reminder';
@@ -81,10 +94,15 @@ const inView = (state: DemoState, record: DemoThreadRecord, params: ThreadListPa
   return thread.state === params.view;
 };
 
-const inScope = (state: DemoState, record: DemoThreadRecord, params: ThreadListParams): boolean =>
+const inScope = (
+  state: DemoState,
+  record: DemoThreadRecord,
+  params: ThreadListParams,
+  rules: DemoQueryRules,
+): boolean =>
   params.everywhere === true
     ? !isHeldThreadState(record.summary.state)
-    : inView(state, record, params);
+    : inView(state, record, params, rules);
 
 const sortFor = (view: ThreadListParams['view']) => (a: ThreadSummary, b: ThreadSummary) => {
   if (view === 'reminders') {
@@ -101,12 +119,16 @@ const projected = (state: DemoState, params: ThreadListParams, thread: ThreadSum
     ? { ...thread, activeTask: activeTaskOf(state.tasks, thread) }
     : thread;
 
-export const queryThreads = (state: DemoState, params: ThreadListParams): ThreadPage => {
+export const queryThreads = (
+  state: DemoState,
+  params: ThreadListParams,
+  rules: DemoQueryRules = {},
+): ThreadPage => {
   const items = [...state.threads.values()]
     .filter(
       (record) => params.accountId === undefined || record.summary.accountId === params.accountId,
     )
-    .filter((record) => inScope(state, record, params))
+    .filter((record) => inScope(state, record, params, rules))
     .filter((record) => matchesDemoSearch(record, params))
     .map((record) => projected(state, params, record.summary))
     .sort(ordersByActiveTask(params) ? compareTaskThreads : sortFor(params.view));

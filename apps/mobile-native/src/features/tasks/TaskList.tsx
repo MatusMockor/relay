@@ -12,6 +12,7 @@ import { appCompletions } from './completions';
 import { PriorityLists } from './PriorityLists';
 import { TaskRow } from './TaskRow';
 import { useAppCompleteThread } from './use-app-complete-thread';
+import { useFillVisibleRows } from './use-fill-visible-rows';
 import { useTapPause } from './use-tap-pause';
 import { useTaskThreads } from './use-task-threads';
 
@@ -28,6 +29,7 @@ export function TaskList({ scope }: { readonly scope: AccountScope }) {
     () => (page === undefined ? [] : shownTaskThreads(page.items, phases)),
     [page, phases],
   );
+  useFillVisibleRows(threads.length, page === undefined ? null : paging);
   const open = useCallback(
     (thread: ThreadSummary) => {
       if (taps.paused()) {

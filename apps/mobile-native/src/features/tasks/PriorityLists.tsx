@@ -41,6 +41,16 @@ function SectionHeader({ label, count }: { readonly label: string; readonly coun
   );
 }
 
+function EmptyTasks({ paging }: { readonly paging: ListPaging }) {
+  if (!paging.hasMore) {
+    return <ListState kind="empty" message="Žiadne úlohy." />;
+  }
+  if (paging.failed) {
+    return null;
+  }
+  return <ListState kind="loading" message="Načítavam úlohy..." />;
+}
+
 export function PriorityLists({ threads, paging, renderRow }: PriorityListsProps) {
   const sections: PrioritySection[] = groupByPriorityOf(threads, activeTaskPriority).map(
     ({ priority, label, items }) => ({ key: priority, label, data: items }),
@@ -57,7 +67,7 @@ export function PriorityLists({ threads, paging, renderRow }: PriorityListsProps
         <SectionHeader label={section.label} count={section.data.length} />
       )}
       contentContainerStyle={sections.length === 0 ? styles.emptyContent : null}
-      ListEmptyComponent={<ListState kind="empty" message="Žiadne úlohy." />}
+      ListEmptyComponent={<EmptyTasks paging={paging} />}
       ListFooterComponent={<ListFooter paging={paging} />}
       onEndReached={paging.loadMore}
       onEndReachedThreshold={0.5}
