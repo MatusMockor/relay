@@ -67,6 +67,28 @@ describe('auditAccessibility', () => {
     expect(problems).toEqual([{ label: null, testID: 'hidden-control', problem: 'unnamed' }]);
   });
 
+  it('does not count a named header inside a control hidden from VoiceOver', async () => {
+    const problems = await auditOf(
+      <Pressable testID="header-only" accessible={false} onPress={noop}>
+        <Text accessibilityRole="header">T</Text>
+      </Pressable>,
+    );
+
+    expect(problems).toEqual([{ label: null, testID: 'header-only', problem: 'unnamed' }]);
+  });
+
+  it('does not count a named control that is itself hidden from VoiceOver', async () => {
+    const problems = await auditOf(
+      <Pressable testID="hidden-inner" accessible={false} onPress={noop}>
+        <View accessibilityElementsHidden>
+          <Pressable accessibilityRole="button" accessibilityLabel="Skryté" onPress={noop} />
+        </View>
+      </Pressable>,
+    );
+
+    expect(problems).toEqual([{ label: null, testID: 'hidden-inner', problem: 'unnamed' }]);
+  });
+
   it('reports a control inside an accessible element as unreachable', async () => {
     const problems = await auditOf(
       <View accessible accessibilityRole="header" accessibilityLabel="Riadok">

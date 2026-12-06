@@ -45,8 +45,17 @@ const isExposed = (element: TestInstance): boolean =>
 const isNamed = (element: TestInstance): boolean =>
   labelOf(element) !== null && (isTextInput(element) || roleOf(element) !== null);
 
-const hasNamedDescendant = (element: TestInstance): boolean =>
-  element.queryAll((inner) => inner !== element && isExposed(inner) && isNamed(inner)).length > 0;
+type HiddenCache = WeakMap<TestInstance, boolean>;
+
+const hasNamedControlInside = (element: TestInstance, cache: HiddenCache): boolean =>
+  element.queryAll(
+    (inner) =>
+      inner !== element &&
+      isExposed(inner) &&
+      isInteractive(inner) &&
+      isNamed(inner) &&
+      !isHiddenFromAccessibility(inner, { cache }),
+  ).length > 0;
 
 const isInsideAccessible = (element: TestInstance): boolean => {
   let ancestor = element.parent;
@@ -59,7 +68,7 @@ const isInsideAccessible = (element: TestInstance): boolean => {
   return false;
 };
 
-const problemsOf = (element: TestInstance): AccessibilityProblem[] => {
+const problemsOf = (element: TestInstance, cache: HiddenCache): AccessibilityProblem[] => {
   const label = labelOf(element);
   const found = (problem: AccessibilityProblem['problem']): AccessibilityProblem => ({
     label,
@@ -67,7 +76,7 @@ const problemsOf = (element: TestInstance): AccessibilityProblem[] => {
     problem,
   });
   if (!isExposed(element)) {
-    return hasNamedDescendant(element) ? [] : [found('unnamed')];
+    return hasNamedControlInside(element, cache) ? [] : [found('unnamed')];
   }
   const interactive = isInteractive(element);
   return [
@@ -78,12 +87,15 @@ const problemsOf = (element: TestInstance): AccessibilityProblem[] => {
   ];
 };
 
-export const auditedElements = (root: TestInstance): readonly TestInstance[] => {
-  const cache = new WeakMap<TestInstance, boolean>();
-  return root
+const visibleAudited = (root: TestInstance, cache: HiddenCache): readonly TestInstance[] =>
+  root
     .queryAll((element) => isAudited(element))
     .filter((element) => !isHiddenFromAccessibility(element, { cache }));
-};
 
-export const auditAccessibility = (root: TestInstance): readonly AccessibilityProblem[] =>
-  auditedElements(root).flatMap(problemsOf);
+export const auditedElements = (root: TestInstance): readonly TestInstance[] =>
+  visibleAudited(root, new WeakMap());
+
+export const auditAccessibility = (root: TestInstance): readonly AccessibilityProblem[] => {
+  const cache: HiddenCache = new WeakMap();
+  return visibleAudited(root, cache).flatMap((element) => problemsOf(element, cache));
+};
