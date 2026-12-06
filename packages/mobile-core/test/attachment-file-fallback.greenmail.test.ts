@@ -7,7 +7,8 @@ import {
   startAttachmentFileFixture,
 } from './support/attachment-file-fixture';
 
-const OVER_CAP_BYTES = 6_000_000;
+const OVER_SOURCE_CAP_BYTES = 6_000_000;
+const OVER_CONTENT_CAP_BYTES = 4_500_000;
 const UNDER_CAP_BYTES = 3_000_000;
 
 const unmatchedMail = (subject: string, bytes: number) => ({
@@ -48,19 +49,52 @@ describe('attachment.file through the source fallback against GreenMail', () => 
     return fixture;
   };
 
-  it('refuses an unmatched attachment over the mobile cap', { timeout: 120_000 }, async () => {
-    const fixture = await start();
-    const attachment = await fixture.receive(unmatchedMail('Veľká stránka', OVER_CAP_BYTES));
+  it(
+    'refuses an unmatched attachment whose message is over the source cap',
+    { timeout: 120_000 },
+    async () => {
+      const fixture = await start();
+      const attachment = await fixture.receive(
+        unmatchedMail('Veľká stránka', OVER_SOURCE_CAP_BYTES),
+      );
 
-    const result = await fixture.open(attachment.id, 'open-fallback-over');
+      const result = await fixture.open(attachment.id, 'open-fallback-over');
 
-    expect(mayFitWhenDecoded(attachment.size, MOBILE_SOURCE_FALLBACK_MAX_BYTES)).toBe(false);
-    expect(result).toEqual({
-      ok: true,
-      data: { status: 'too_large', limitBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES },
-    });
-    expect(fixture.filesUnderRoot()).toEqual([]);
-  });
+      expect(mayFitWhenDecoded(attachment.size, MOBILE_SOURCE_FALLBACK_MAX_BYTES)).toBe(true);
+      expect(result).toEqual({
+        ok: true,
+        data: {
+          status: 'too_large',
+          limitBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
+          scope: 'source',
+        },
+      });
+      expect(fixture.filesUnderRoot()).toEqual([]);
+    },
+  );
+
+  it(
+    'refuses an unmatched attachment whose decoded content is over the cap',
+    { timeout: 120_000 },
+    async () => {
+      const fixture = await start();
+      const attachment = await fixture.receive(
+        unmatchedMail('Väčšia stránka', OVER_CONTENT_CAP_BYTES),
+      );
+
+      const result = await fixture.open(attachment.id, 'open-fallback-content');
+
+      expect(result).toEqual({
+        ok: true,
+        data: {
+          status: 'too_large',
+          limitBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
+          scope: 'content',
+        },
+      });
+      expect(fixture.filesUnderRoot()).toEqual([]);
+    },
+  );
 
   it('opens an unmatched attachment under the mobile cap', { timeout: 120_000 }, async () => {
     const fixture = await start();

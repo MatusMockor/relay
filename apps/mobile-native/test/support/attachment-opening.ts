@@ -62,6 +62,9 @@ export const openerOver = (target: OpenerTarget, options: OpenerOptions = {}): A
     maxBytes: options.maxBytes,
   });
 
+export const mobileResults = (messages: readonly FromCore[]): number =>
+  messages.filter((message) => message.type === 'mobile.result').length;
+
 export const mobileErrors = (messages: readonly FromCore[]): string[] =>
   messages.flatMap((message) =>
     message.type === 'mobile.result' && !message.result.ok ? [message.result.error.code] : [],

@@ -110,7 +110,10 @@ export class AttachmentFileService {
 
   private refusalOf(error: unknown): IpcResult<AttachmentFileResult> {
     if (error instanceof AttachmentTooLargeError) {
-      return { ok: true, data: { status: 'too_large', limitBytes: error.limitBytes } };
+      return {
+        ok: true,
+        data: { status: 'too_large', limitBytes: error.limitBytes, scope: error.scope },
+      };
     }
     if (error instanceof NotFoundError) {
       return failure({ code: 'not_found', message: error.message });

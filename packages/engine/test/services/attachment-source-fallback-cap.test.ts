@@ -54,13 +54,13 @@ const setup = async (
 
 describe('source fallback cap', () => {
   it('refuses an unmatched attachment over the cap without reading the source', async () => {
-    const { engine, server, chunks, sink } = await setup('S'.repeat(100), 15_000, CAP);
+    const { engine, server, chunks, sink } = await setup('S'.repeat(100), 34_000, CAP);
     server.fetchedMessages.splice(0);
 
     const refused = engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
 
     await expect(refused).rejects.toBeInstanceOf(AttachmentTooLargeError);
-    await expect(refused).rejects.toMatchObject({ limitBytes: CAP });
+    await expect(refused).rejects.toMatchObject({ limitBytes: CAP, scope: 'content' });
     expect(server.fetchedMessages).toEqual([]);
     expect(chunks).toEqual([]);
   });
@@ -73,6 +73,16 @@ describe('source fallback cap', () => {
 
     expect(streamed).toEqual({ filename: 'stranka.html', contentType: 'text/html', bytes: 9_000 });
     expect(chunks.reduce((total, chunk) => total + chunk.byteLength, 0)).toBe(9_000);
+    expect(server.fetchedMessages).toHaveLength(1);
+  });
+
+  it('opens a stored size three times the cap when it may be quoted-printable', async () => {
+    const { engine, server, sink } = await setup('S'.repeat(9_000), 30_000, CAP);
+    server.fetchedMessages.splice(0);
+
+    const streamed = await engine.services.attachments.stream(USER_ID, ATTACHMENT_ID, LIMIT, sink);
+
+    expect(streamed).toMatchObject({ bytes: 9_000 });
     expect(server.fetchedMessages).toHaveLength(1);
   });
 

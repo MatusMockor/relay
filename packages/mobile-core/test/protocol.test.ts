@@ -134,13 +134,19 @@ describe('core protocol', () => {
     ).toEqual([false, false, false, false, false]);
   });
 
-  it('carries the refusing limit in a too-large attachment result', () => {
-    const tooLarge = (limitBytes: number) =>
-      AttachmentFileResultSchema.safeParse({ status: 'too_large', limitBytes }).success;
+  it('carries the refusing limit and its scope in a too-large attachment result', () => {
+    const tooLarge = (fields: object) =>
+      AttachmentFileResultSchema.safeParse({ status: 'too_large', ...fields }).success;
+    const content = (limitBytes: number) => tooLarge({ limitBytes, scope: 'content' });
 
-    expect(tooLarge(4_000_000)).toBe(true);
-    expect(tooLarge(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
-    expect([0, 1.5, ATTACHMENT_OPEN_LIMIT_BYTES + 1].map(tooLarge)).toEqual([false, false, false]);
+    expect(tooLarge({ limitBytes: 4_000_000, scope: 'source' })).toBe(true);
+    expect(content(ATTACHMENT_OPEN_LIMIT_BYTES)).toBe(true);
+    expect([0, 1.5, ATTACHMENT_OPEN_LIMIT_BYTES + 1].map(content)).toEqual([false, false, false]);
+    expect(
+      [{}, { scope: 'message' }, { scope: null }].map((scope) =>
+        tooLarge({ limitBytes: 4_000_000, ...scope }),
+      ),
+    ).toEqual([false, false, false]);
   });
 
   it('refuses an attachment request over the open limit', () => {

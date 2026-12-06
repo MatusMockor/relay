@@ -88,11 +88,15 @@ export const WrittenAttachmentFileSchema = z.object({
 });
 export type WrittenAttachmentFile = z.infer<typeof WrittenAttachmentFileSchema>;
 
+export const AttachmentLimitScopeSchema = z.enum(['content', 'source']);
+export type AttachmentLimitScope = z.infer<typeof AttachmentLimitScopeSchema>;
+
 export const AttachmentFileResultSchema = z.discriminatedUnion('status', [
   WrittenAttachmentFileSchema,
   z.object({
     status: z.literal('too_large'),
     limitBytes: z.number().int().positive().max(ATTACHMENT_OPEN_LIMIT_BYTES),
+    scope: AttachmentLimitScopeSchema,
   }),
 ]);
 export type AttachmentFileResult = z.infer<typeof AttachmentFileResultSchema>;

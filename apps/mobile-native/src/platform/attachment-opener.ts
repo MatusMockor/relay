@@ -1,6 +1,7 @@
 import { MailClientError } from '@relay/client';
 import {
   ATTACHMENT_OPEN_LIMIT_BYTES,
+  type AttachmentLimitScope,
   attachmentFolderOf,
   type CoreConnection,
 } from '@relay/mobile-core';
@@ -24,10 +25,15 @@ export interface AttachmentOpenerDeps {
   readonly maxBytes?: number;
 }
 
-const tooLarge = (limitBytes: number): MailClientError =>
+const TOO_LARGE_SUBJECTS: Readonly<Record<AttachmentLimitScope, string>> = {
+  content: 'Príloha je príliš veľká na otvorenie v telefóne',
+  source: 'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu',
+};
+
+const tooLarge = (limitBytes: number, scope: AttachmentLimitScope): MailClientError =>
   new MailClientError({
     code: 'validation_failed',
-    message: `Príloha je príliš veľká na otvorenie v telefóne (viac ako ${formatByteSize(limitBytes)}).`,
+    message: `${TOO_LARGE_SUBJECTS[scope]} (viac ako ${formatByteSize(limitBytes)}).`,
   });
 
 const downloadFailure = (error: ApiErrorBody): MailClientError => {
@@ -57,7 +63,7 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
       throw downloadFailure(result.error);
     }
     if (result.data.status === 'too_large') {
-      throw tooLarge(result.data.limitBytes);
+      throw tooLarge(result.data.limitBytes, result.data.scope);
     }
     const { relativePath, contentType } = result.data;
     if (attachmentFolderOf(relativePath) !== folder) {
@@ -72,7 +78,7 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
   return {
     open: async (attachment) => {
       if (!mayFitWhenDecoded(attachment.size, maxBytes)) {
-        throw tooLarge(maxBytes);
+        throw tooLarge(maxBytes, 'content');
       }
       await openNow(attachment);
     },

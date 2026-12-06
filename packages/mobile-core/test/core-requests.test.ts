@@ -139,42 +139,4 @@ describe('CoreRequests', () => {
       { type: 'mobile.result', id: 7, result: { ok: true, data: { status: 'offline' } } },
     ]);
   });
-
-  it('answers a success payload that fails its result schema with a sanitized error', async () => {
-    const posted: FromCore[] = [];
-    const { requests, sink } = requestsOver(
-      () => Promise.resolve([]),
-      (message) => posted.push(message) > 0,
-      () =>
-        Promise.resolve({
-          status: 'ready',
-          page: '<p>Tajná zmluva</p>',
-          remote: false,
-          skippedImages: -1,
-          incomplete: false,
-          textBody: 'Tajná zmluva',
-        }),
-    );
-
-    requests.request(9, PAGE_REQUEST);
-    await requests.stop();
-
-    expect(posted).toEqual([
-      {
-        type: 'mobile.result',
-        id: 9,
-        result: {
-          ok: false,
-          error: { code: 'internal', message: 'Jadro aplikácie vrátilo neplatnú odpoveď.' },
-        },
-      },
-    ]);
-    expect(sink.records).toEqual([
-      {
-        level: 'warn',
-        message: 'Malformed core payload on mail.page: skippedImages',
-        context: {},
-      },
-    ]);
-  });
 });

@@ -15,7 +15,11 @@ import { waitFor } from '@testing-library/react-native';
 import { type CachedFiles, cachedFiles } from './cached-files';
 import { createGreenMailMailbox } from './greenmail-mailbox';
 import { memoryPlatform } from './memory-platform';
-import { runTappedInProcessCore, type TappedCore } from './tapped-in-process-core';
+import {
+  type ChannelRewrites,
+  runTappedInProcessCore,
+  type TappedCore,
+} from './tapped-in-process-core';
 
 const { greenmail } = testInfra;
 const SYNC_TIMEOUT = { timeout: 20_000, interval: 200 };
@@ -30,7 +34,7 @@ export interface AttachmentCore extends TappedCore {
   readonly root: string;
 }
 
-const memoryDatabase: CoreHostInput['openDatabase'] = () =>
+export const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
 
 const accountBody = (mailbox: GreenMailAccount) => ({
@@ -66,6 +70,7 @@ const syncedMessage = async (client: MailClient): Promise<Message> => {
 export const startAttachmentCoreFor = async (
   mailbox: GreenMailAccount,
   cleanups: Cleanups,
+  rewrites: ChannelRewrites = {},
 ): Promise<AttachmentCore> => {
   cleanups.push(routeCommonJsSocketsToShims());
   const cache = cachedFiles();
@@ -76,6 +81,7 @@ export const startAttachmentCoreFor = async (
     memoryPlatform(createDevTrust(TEST_TRUST_PINS)),
     memoryDatabase,
     cache.files,
+    rewrites,
   );
   cleanups.push(() => core.connection.shutdown());
   await core.connection.ready;
@@ -92,9 +98,10 @@ export const startAttachmentCoreFor = async (
 export const startAttachmentCore = async (
   mail: Omit<GreenMailMessage, 'from'>,
   cleanups: Cleanups,
+  rewrites: ChannelRewrites = {},
 ): Promise<AttachmentCore> => {
   const mailbox = await createGreenMailMailbox();
   cleanups.push(() => mailbox.remove());
   await deliverMail(mailbox, { from: 'Jana <jana@example.com>', ...mail });
-  return startAttachmentCoreFor(mailbox, cleanups);
+  return startAttachmentCoreFor(mailbox, cleanups, rewrites);
 };

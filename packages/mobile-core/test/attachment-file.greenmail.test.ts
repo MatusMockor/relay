@@ -110,7 +110,10 @@ describe('attachment.file against GreenMail', () => {
 
     const result = await fixture.open(attachment.id, 'open-too-large', 100_000);
 
-    expect(result).toEqual({ ok: true, data: { status: 'too_large', limitBytes: 100_000 } });
+    expect(result).toEqual({
+      ok: true,
+      data: { status: 'too_large', limitBytes: 100_000, scope: 'content' },
+    });
     expect(fixture.filesUnderRoot()).toEqual([]);
   });
 
