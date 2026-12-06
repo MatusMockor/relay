@@ -1,0 +1,53 @@
+import type { ThreadId } from '@relay/shared';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { z } from 'zod';
+
+export interface SwipeMove {
+  readonly translationX: number;
+  readonly translationY?: number;
+  readonly startX?: number;
+  readonly ending?: 'end' | 'cancel';
+}
+
+const ENDINGS = { end: State.END, cancel: State.CANCELLED } as const;
+
+const AnimatedOffsetSchema = z.object({
+  jestAnimatedStyle: z.object({
+    value: z.object({ transform: z.tuple([z.object({ translateX: z.number() })]) }),
+  }),
+});
+
+export const swipeTestIdOf = (threadId: ThreadId): string => `swipe-${threadId}`;
+
+export const swipeRow = async (
+  threadId: ThreadId,
+  { translationX, translationY = 0, startX = 200, ending = 'end' }: SwipeMove,
+): Promise<void> => {
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId(swipeTestIdOf(threadId)), [
+      { state: State.BEGAN, x: startX, translationX: 0, translationY: 0 },
+      {
+        state: State.ACTIVE,
+        x: startX,
+        translationX: translationX / 2,
+        translationY: translationY / 2,
+      },
+      { state: State.ACTIVE, x: startX + translationX, translationX, translationY },
+      { state: ENDINGS[ending], x: startX + translationX, translationX, translationY },
+    ]);
+    await Promise.resolve();
+  });
+};
+
+export const rowOffsetOf = (threadId: ThreadId): number => {
+  const row = screen.getByTestId(`swipe-row-${threadId}`, { includeHiddenElements: true });
+  return AnimatedOffsetSchema.parse(row.props).jestAnimatedStyle.value.transform[0].translateX;
+};
+
+export const dismissSheet = async (title: string): Promise<void> => {
+  await fireEvent(screen.getByRole('header', { name: title }), 'dismissed', {
+    nativeEvent: { dismissCount: 1 },
+  });
+};

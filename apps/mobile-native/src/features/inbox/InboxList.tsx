@@ -9,6 +9,7 @@ import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { ListFooter } from './ListFooter';
 import { ListState } from './ListState';
+import { SwipeableThreadRow } from './SwipeableThreadRow';
 import { ThreadRow } from './ThreadRow';
 import { useInboxList } from './use-inbox-list';
 import { usePullToRefresh } from './use-pull-to-refresh';
@@ -36,9 +37,12 @@ export function InboxList({ view, params }: InboxListProps) {
     [navigation],
   );
   const renderItem = useCallback<ListRenderItem<ThreadSummary>>(
-    ({ item }) => (
-      <ThreadRow thread={item} now={now} view={view} account={accountOf(item)} onOpen={open} />
-    ),
+    ({ item }) =>
+      view === 'inbox' ? (
+        <SwipeableThreadRow thread={item} now={now} account={accountOf(item)} onOpen={open} />
+      ) : (
+        <ThreadRow thread={item} now={now} view={view} account={accountOf(item)} onOpen={open} />
+      ),
     [now, view, accountOf, open],
   );
   if (failed) {
