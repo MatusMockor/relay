@@ -18,8 +18,20 @@ const COMMIT_RATIO = 0.3;
 
 const IDLE: SwipeState = { phase: 'idle', dx: 0 };
 
-export const isMostlyHorizontal = (dx: number, dy: number): boolean =>
-  Math.abs(dx) > HORIZONTAL_RATIO * Math.abs(dy);
+export type SwipeLock = 'swipe' | 'scroll' | null;
+
+export const isMostlyHorizontal = (dx: number, dy: number): boolean => {
+  'worklet';
+  return Math.abs(dx) > HORIZONTAL_RATIO * Math.abs(dy);
+};
+
+export const swipeLock = (dx: number, dy: number): SwipeLock => {
+  'worklet';
+  if (Math.abs(dx) > LOCK_PX && isMostlyHorizontal(dx, dy)) {
+    return 'swipe';
+  }
+  return Math.abs(dy) > LOCK_PX ? 'scroll' : null;
+};
 
 export const swipeResult = (dx: number, width: number): SwipeResult | null => {
   if (Math.abs(dx) < Math.max(MIN_COMMIT_PX, COMMIT_RATIO * width)) {
@@ -38,10 +50,11 @@ export const moveSwipe = (state: SwipeState, dx: number, dy: number): SwipeState
   if (state.phase !== 'pending') {
     return state;
   }
-  if (Math.abs(dx) > LOCK_PX && isMostlyHorizontal(dx, dy)) {
+  const lock = swipeLock(dx, dy);
+  if (lock === 'swipe') {
     return { phase: 'swiping', dx };
   }
-  return Math.abs(dy) > LOCK_PX ? { phase: 'scrolling', dx: 0 } : state;
+  return lock === 'scroll' ? { phase: 'scrolling', dx: 0 } : state;
 };
 
 export const endSwipe = ({ phase, dx }: SwipeState, width: number): SwipeEnd => ({

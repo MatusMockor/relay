@@ -4,6 +4,7 @@ import {
   moveSwipe,
   startSwipe,
   type SwipeState,
+  swipeLock,
   swipeResult,
 } from '@relay/client/mobile';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +13,20 @@ const IDLE: SwipeState = { phase: 'idle', dx: 0 };
 const PENDING: SwipeState = { phase: 'pending', dx: 0 };
 const SCROLLING: SwipeState = { phase: 'scrolling', dx: 0 };
 const swiping = (dx: number): SwipeState => ({ phase: 'swiping', dx });
+
+describe('swipeLock', () => {
+  it.each([
+    [11, 9, null],
+    [16, 9, 'swipe'],
+    [-16, 9, 'swipe'],
+    [10, 0, null],
+    [3, 11, 'scroll'],
+    [12, 11, 'scroll'],
+    [0, 0, null],
+  ])('a move of %i, %i locks to %s', (dx, dy, lock) => {
+    expect(swipeLock(dx, dy)).toBe(lock);
+  });
+});
 
 describe('swipeResult', () => {
   it.each([
