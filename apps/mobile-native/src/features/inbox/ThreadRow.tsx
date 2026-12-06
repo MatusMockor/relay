@@ -21,9 +21,7 @@ export interface ThreadRowProps {
   readonly onSwipeAction?: (result: SwipeResult) => void;
 }
 
-const OPEN_ACTIONS: readonly AccessibilityActionInfo[] = [{ name: 'activate' }];
 const SWIPE_ACTIONS: readonly AccessibilityActionInfo[] = [
-  ...OPEN_ACTIONS,
   { name: 'done', label: 'Hotovo' },
   { name: 'remind', label: 'Pripomenúť' },
 ];
@@ -52,10 +50,6 @@ function ThreadRowButton({
     onOpen?.(thread.id);
   };
   const runAction = ({ nativeEvent: { actionName } }: AccessibilityActionEvent): void => {
-    if (actionName === 'activate') {
-      open();
-      return;
-    }
     if (onSwipeAction === undefined || (actionName !== 'done' && actionName !== 'remind')) {
       return;
     }
@@ -66,7 +60,7 @@ function ThreadRowButton({
       testID="thread-row"
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityActions={onSwipeAction === undefined ? OPEN_ACTIONS : SWIPE_ACTIONS}
+      accessibilityActions={onSwipeAction === undefined ? undefined : SWIPE_ACTIONS}
       onAccessibilityAction={runAction}
       onPress={open}
       style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}

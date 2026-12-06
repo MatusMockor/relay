@@ -178,7 +178,7 @@ describe('swipeable inbox rows', () => {
 
     const row = await findRowFor(archived.subject);
     expect(() => getByGestureTestId(swipeTestIdOf(archived.id))).toThrow();
-    expect(ActionsSchema.parse(row.props.accessibilityActions)).toEqual([{ name: 'activate' }]);
+    expect(row.props.accessibilityActions).toBeUndefined();
   });
 
   it('offers the swipe actions to VoiceOver', async () => {
@@ -188,8 +188,10 @@ describe('swipeable inbox rows', () => {
     }
 
     const row = rowFor(thread.subject);
-    const labels = ActionsSchema.parse(row.props.accessibilityActions).map(({ label }) => label);
-    expect(labels).toEqual(expect.arrayContaining(['Hotovo', 'Pripomenúť']));
+    expect(ActionsSchema.parse(row.props.accessibilityActions)).toEqual([
+      { name: 'done', label: 'Hotovo' },
+      { name: 'remind', label: 'Pripomenúť' },
+    ]);
 
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'done' } });
 
