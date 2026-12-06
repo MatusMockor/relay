@@ -7,6 +7,7 @@ import { fileUriOf } from './file-uri';
 import { oneAtATime } from './one-at-a-time';
 
 export const ATTACHMENT_OPEN_LIMIT_BYTES = 25_000_000;
+export const SMALLEST_DECODED_SHARE = 0.7;
 
 const DOWNLOAD_FAILED = 'Prílohu sa nepodarilo stiahnuť.';
 const MISSING_ON_SERVER = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
@@ -64,5 +65,12 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
       throw openFailure();
     }
   });
-  return { open: openNow };
+  return {
+    open: async (attachment) => {
+      if (attachment.size * SMALLEST_DECODED_SHARE > maxBytes) {
+        throw tooLarge(maxBytes);
+      }
+      await openNow(attachment);
+    },
+  };
 };

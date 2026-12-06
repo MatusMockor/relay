@@ -1,6 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AttachmentFileResult, CoreConnection, CoreHostInput } from '@relay/mobile-core';
+import type {
+  AttachmentFileResult,
+  CoreConnection,
+  CoreHostInput,
+  FromCore,
+} from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { AttachmentIdSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
@@ -23,11 +28,15 @@ import { fileUriOf } from '../file-uri';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
 const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 1 MB).';
+const LIMIT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
 const MISSING = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
 const OPEN_FAILED = 'Prílohu sa nepodarilo otvoriť.';
 const FILE_SCHEME = 'file://';
 
 jest.setTimeout(60_000);
+
+const mobileResults = (messages: readonly FromCore[]): number =>
+  messages.filter((message) => message.type === 'mobile.result').length;
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
@@ -78,21 +87,41 @@ describe('createAttachmentOpener', () => {
     expect(existsSync(decodeURIComponent(path))).toBe(true);
   });
 
-  it('leaves an attachment whose metadata exceeds the limit to the streaming limit', async () => {
+  it('leaves a stored size that may still fit when decoded to the streaming limit', async () => {
     const core = await startAttachmentCore(pdfMail, cleanups);
     const recorder = recordingShare();
 
     await openerOver(core, { share: recorder.share }).open({
       ...openableOf(core.message.attachments),
-      size: ATTACHMENT_OPEN_LIMIT_BYTES + 1,
+      size: ATTACHMENT_OPEN_LIMIT_BYTES * 1.3,
     });
 
+    expect(mobileResults(core.fromCore)).toBe(1);
     expect(recorder.shared).toEqual([
       {
         uri: fileUriOf(core.root, `${OPEN_NONCE}/zmluva.pdf`),
         contentType: 'application/pdf',
       },
     ]);
+  });
+
+  it('refuses at once a stored size that cannot fit even when encoded', async () => {
+    const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
+    cleanups.push(() => core.connection.shutdown());
+    await core.connection.ready;
+    const recorder = recordingShare();
+
+    await expect(
+      openerOver(core, { share: recorder.share }).open({
+        id: AttachmentIdSchema.parse('att_scan'),
+        filename: 'sken.pdf',
+        contentType: 'application/pdf',
+        size: ATTACHMENT_OPEN_LIMIT_BYTES * 1.5,
+      }),
+    ).rejects.toMatchObject({ code: 'validation_failed', message: LIMIT_TOO_LARGE });
+
+    expect(mobileResults(core.fromCore)).toBe(0);
+    expect(recorder.shared).toEqual([]);
   });
 
   it('refuses to share a file that is not in the folder of the request', async () => {
