@@ -18,7 +18,7 @@ env:
     notVisible: ${ROW}
     timeout: 10000
 - takeScreenshot: swipe-done-toast
-- tapOn: 'Späť'
+- tapOn: '.*, Späť'
 - extendedWaitUntil:
     visible: 'Neprečítané, Plánovanie, Porada o rozpočte, .*'
     timeout: 15000

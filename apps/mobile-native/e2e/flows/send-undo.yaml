@@ -12,7 +12,7 @@ name: Späť v okne odoslania
 - extendedWaitUntil:
     visible: 'Odosielam mail...'
     timeout: 5000
-- tapOn: 'Späť'
+- tapOn: '.*, Späť'
 - extendedWaitUntil:
     visible: '.*Relay E2E 4002.*'
     timeout: 10000
