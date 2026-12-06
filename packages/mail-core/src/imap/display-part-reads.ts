@@ -21,6 +21,7 @@ import {
   PartCollector,
 } from './display-part-collector';
 import { fetchSections, type PartRead, requestOf } from './display-section-fetch';
+import { ProtocolBudgetExceededError } from './protocol-budget-error';
 import { ReceiveCapExceededError, whenCapExceeded } from './receive-cap-errors';
 
 const groupAllowance = (group: DisplayGroup): number =>
@@ -50,7 +51,12 @@ const readOptional = async (
       : [{ key: group.headerSection, start: 0, maxLength: MAX_MESSAGE_HEADER_BYTES + 1 }];
   const outcome = await fetchSections(read, [...header, ...requestOf(group.leaves)]).then(
     (sections) => ({ sections, capped: false }),
-    (error: unknown) => ({ sections: null, capped: error instanceof ReceiveCapExceededError }),
+    (error: unknown) => {
+      if (error instanceof ProtocolBudgetExceededError) {
+        throw error;
+      }
+      return { sections: null, capped: error instanceof ReceiveCapExceededError };
+    },
   );
   if (outcome.sections === null) {
     collector.missed();

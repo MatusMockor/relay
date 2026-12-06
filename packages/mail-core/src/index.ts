@@ -61,6 +61,7 @@ export {
   withReceiveCap,
 } from './imap/receive-cap';
 export { type ReceiveCap, receiveCapOf } from './imap/receive-cap-strategy';
+export { ProtocolBudgetExceededError } from './imap/protocol-budget-error';
 export { sourceBatches, type UidSize } from './imap/source-batches';
 export { limitedSource, type SourceOutcome } from './imap/limited-source';
 export { ImapMailProvider, type ImapMailProviderOptions } from './imap/imap-mail-provider';

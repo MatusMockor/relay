@@ -1,6 +1,6 @@
 import type { FetchMessageObject, ImapFlow } from 'imapflow';
 import { fetchedBytes } from './fetch-meter';
-import { ReceiveCapExceededError } from './receive-cap-errors';
+import { ProtocolBudgetExceededError } from './protocol-budget-error';
 
 export const STRAY_ROW_LIMIT = 1_000;
 export const STRAY_BYTE_LIMIT = 1_048_576;
@@ -31,7 +31,6 @@ export class StrayMeter {
       return;
     }
     this.client.close();
-    const cause = new Error(`IMAP sent ${String(this.rows)} rows for other UIDs`);
-    throw new ReceiveCapExceededError(this.bytes, this.allowance.bytes, { cause });
+    throw new ProtocolBudgetExceededError(this.rows, this.bytes);
   }
 }

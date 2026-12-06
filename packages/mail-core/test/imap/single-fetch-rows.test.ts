@@ -1,6 +1,5 @@
-import type { MailProvider } from '@relay/engine';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FetchBudgetExceededError, ReceiveCapExceededError } from '../../src';
+import { FetchBudgetExceededError, ProtocolBudgetExceededError } from '../../src';
 import {
   type OverReturningOptions,
   startOverReturningImapServer,
@@ -13,31 +12,11 @@ import { recordingSink } from '../support/recording-sink';
 import { rejectionOf } from '../support/rejection';
 import { MOBILE_LIKE_LIMITS } from '../support/scripted-limits';
 import { scriptedProvider } from '../support/scripted-provider';
+import { SINGLE_READS } from '../support/single-reads';
 
 const CHUNK = 65_536;
 const DECODED_CHUNK = (CHUNK / 4) * 3;
 const PART = { uidValidity: 1, section: '2', maxBytes: 25_000_000 };
-const READ = { uidValidity: 1, maxBytes: 4_000_000 };
-
-type Read = (provider: MailProvider) => Promise<unknown>;
-
-const SINGLE_READS: readonly (readonly [string, OverReturningOptions, Read])[] = [
-  [
-    'attachment metadata',
-    { messages: 1, literalBytes: 200, ignorePartial: false },
-    (provider) => provider.fetchAttachmentParts('INBOX', 1, { uidValidity: 1 }),
-  ],
-  [
-    'body text',
-    { messages: 1, literalBytes: 200, ignorePartial: false },
-    (provider) => provider.fetchBodyText('INBOX', 1, READ),
-  ],
-  [
-    'calendar parts',
-    { messages: 1, literalBytes: 200, ignorePartial: false, structure: 'calendar' },
-    (provider) => provider.fetchCalendarParts('INBOX', 1),
-  ],
-];
 
 describe('single-message IMAP reads against a server that floods rows', () => {
   const cleanups: (() => Promise<void>)[] = [];
@@ -102,7 +81,7 @@ describe('single-message IMAP reads against a server that floods rows', () => {
 
     const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
 
-    expect(rejection).toBeInstanceOf(ReceiveCapExceededError);
+    expect(rejection).toBeInstanceOf(ProtocolBudgetExceededError);
     expect(sink.received()).toBe(0);
   });
 
@@ -116,15 +95,15 @@ describe('single-message IMAP reads against a server that floods rows', () => {
 
     const rejection = await rejectionOf(provider.readAttachmentPart('INBOX', 1, PART, sink.sink));
 
-    expect(rejection).toBeInstanceOf(ReceiveCapExceededError);
+    expect(rejection).toBeInstanceOf(ProtocolBudgetExceededError);
   });
 
   it.each(SINGLE_READS)(
     'reads %s while the server pushes a row for another UID',
-    async (_name, options, read) => {
+    async (_name, options, read, expected) => {
       const provider = await startScripted({ ...options, strayRowUid: 7 });
 
-      expect(await rejectionOf(read(provider))).not.toBeInstanceOf(Error);
+      expect(await read(provider)).toEqual(expected);
     },
   );
 
@@ -144,9 +123,12 @@ describe('single-message IMAP reads against a server that floods rows', () => {
     expect(await rejectionOf(read(provider))).toBeInstanceOf(FetchBudgetExceededError);
   });
 
-  it.each(SINGLE_READS)('reads %s once when each row comes twice', async (_name, options, read) => {
-    const provider = await startScripted({ ...options, repeatRows: 2 });
+  it.each(SINGLE_READS)(
+    'reads %s once when each row comes twice',
+    async (_name, options, read, expected) => {
+      const provider = await startScripted({ ...options, repeatRows: 2 });
 
-    expect(await rejectionOf(read(provider))).not.toBeInstanceOf(Error);
-  });
+      expect(await read(provider)).toEqual(expected);
+    },
+  );
 });
