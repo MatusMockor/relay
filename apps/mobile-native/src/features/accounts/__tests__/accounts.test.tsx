@@ -12,7 +12,6 @@ import {
 import { currentRouteName, stackRouteNames } from '../../../../test/support/composer-driver';
 import { demoClientWith } from '../../../../test/support/demo-threads';
 import { renderApp } from '../../../../test/support/render-app';
-import { resetInboxScope } from '../../inbox/use-inbox-scope';
 
 const MIN_TARGET = 44;
 const TargetSchema = z.object({ minHeight: z.number(), minWidth: z.number() });
@@ -23,10 +22,6 @@ const onlyFirstAccount = () =>
   });
 
 describe('Účty screen', () => {
-  afterEach(() => {
-    resetInboxScope();
-  });
-
   it('lists accounts with the primary mark', async () => {
     await renderApp(demoClientWith());
 

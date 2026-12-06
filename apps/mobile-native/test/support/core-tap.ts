@@ -54,8 +54,8 @@ export class CoreTap {
     this.add(channel, 'refuse', matches, times);
   }
 
-  holdRequest(channel: string, matches: InputMatch = ANY): Held {
-    return this.add(channel, 'hold-request', matches, 1);
+  holdRequest(channel: string, matches: InputMatch = ANY, times = 1): Held {
+    return this.add(channel, 'hold-request', matches, times);
   }
 
   holdReply(channel: string, matches: InputMatch = ANY): Held {
