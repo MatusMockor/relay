@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { demoClientWith } from '../../../../test/support/demo-threads';
 import { chooseAccount, queryRowFor } from '../../../../test/support/inbox-driver';
+import { expectNeverHappens } from '../../../../test/support/never-happens';
 import { renderApp } from '../../../../test/support/render-app';
 import { openSearchTab, typeSearch } from '../../../../test/support/search-driver';
 import {
@@ -26,8 +27,6 @@ const spyOnAnnouncements = () => {
 const timesSpoken = (announce: ReturnType<typeof spyOnAnnouncements>, text: string): number =>
   announce.mock.calls.filter(([spoken]) => spoken === text).length;
 
-const STALE_WAIT = { timeout: 600, interval: 25 };
-
 const releaseAndExpectNothing = async (
   server: GatedServer,
   answers: number,
@@ -39,11 +38,7 @@ const releaseAndExpectNothing = async (
   await waitFor(() => {
     expect(server.answered()).toBe(answers);
   }, SERVER_WAIT);
-  await expect(
-    waitFor(() => {
-      expect(stale()).toBe(true);
-    }, STALE_WAIT),
-  ).rejects.toThrow();
+  await expectNeverHappens(stale);
 };
 
 describe('late server search answers', () => {

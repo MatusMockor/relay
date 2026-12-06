@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { demoClientWith } from '../../../../test/support/demo-threads';
+import { expectNeverHappens } from '../../../../test/support/never-happens';
 import { renderApp } from '../../../../test/support/render-app';
 import {
   gatedLists,
@@ -53,7 +54,7 @@ describe('server search after a cached local search', () => {
     await waitFor(() => {
       expect(lists.requested()).toBe(true);
     });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    await expectNeverHappens(() => asked.count > 1);
 
     expect(asked.count).toBe(1);
     await act(() => {
