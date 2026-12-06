@@ -65,5 +65,6 @@ export interface LocalCoreInput {
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;
   readonly syncSourceLimit?: SourceFetchLimit;
+  readonly sourceFallbackMaxBytes?: number;
   readonly extensions: LocalEngineExtensions;
 }

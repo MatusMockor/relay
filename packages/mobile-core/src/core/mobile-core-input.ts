@@ -31,9 +31,11 @@ export const MOBILE_DEVICE_SETTINGS: DeviceSettings = {
 export const MOBILE_REMOTE_BODY_MAX_BYTES = 4_000_000;
 
 export const MOBILE_SYNC_SOURCE_LIMIT: SourceFetchLimit = {
-  maxSourceBytes: 1_000_000,
+  maxSourceBytes: 500_000,
   maxBatchBytes: 4_000_000,
 };
+
+export const MOBILE_SOURCE_FALLBACK_MAX_BYTES = 4_000_000;
 
 const MOBILE_MAX_LITERAL_BYTES = attachmentReadLimit(MAX_ATTACHMENT_BYTES).maxSourceBytes;
 
@@ -67,6 +69,7 @@ export const mobileCoreInput = (deps: MobileCoreDeps): LocalCoreInput => ({
   remoteBodyMaxBytes: MOBILE_REMOTE_BODY_MAX_BYTES,
   imapLimits: MOBILE_IMAP_LIMITS,
   syncSourceLimit: MOBILE_SYNC_SOURCE_LIMIT,
+  sourceFallbackMaxBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
   power: deps.power,
   googleClient: unconfiguredGoogleClient,
   googleAuthorizer: refusingGoogleAuthorizer,

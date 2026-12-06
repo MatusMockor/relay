@@ -2,6 +2,7 @@ import type { AiRunnerLocation, UserId } from '@relay/shared/domain';
 import {
   type ActionOptions,
   type AiOptions,
+  type AttachmentReadOptions,
   type BodyOptions,
   type CalendarOptions,
   createEngineServices,
@@ -62,6 +63,7 @@ export interface TestEngineOptions {
   readonly calendar?: Partial<CalendarOptions>;
   readonly actions?: Partial<ActionOptions>;
   readonly bodies?: Partial<BodyOptions>;
+  readonly attachmentReads?: Partial<AttachmentReadOptions>;
   readonly search?: Partial<SearchOptions>;
   readonly offlineWindow?: OfflineWindowPolicy;
   readonly receivedAttachments?: boolean;
@@ -159,6 +161,7 @@ export const createTestEngine = (options: TestEngineOptions = {}): TestEngine =>
       calendar: options.calendar,
       actions: options.actions,
       bodies: options.bodies,
+      attachmentReads: options.attachmentReads,
       search: options.search,
       offlineBodies: options.offlineBodies,
     },

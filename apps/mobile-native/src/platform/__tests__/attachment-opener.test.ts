@@ -7,7 +7,7 @@ import type {
   FromCore,
 } from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
-import { AttachmentIdSchema } from '@relay/shared';
+import { AttachmentIdSchema, MAX_ATTACHMENT_BYTES } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { type Cleanups, startAttachmentCore } from '../../../test/support/attachment-core';
 import {
@@ -28,7 +28,7 @@ import { fileUriOf } from '../file-uri';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
 const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 1 MB).';
-const LIMIT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
+const LIMIT_TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 26 MB).';
 const MISSING = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
 const OPEN_FAILED = 'Prílohu sa nepodarilo otvoriť.';
 const FILE_SCHEME = 'file://';
@@ -122,6 +122,30 @@ describe('createAttachmentOpener', () => {
 
     expect(mobileResults(core.fromCore)).toBe(0);
     expect(recorder.shared).toEqual([]);
+  });
+
+  it('asks the core to stream up to the shared attachment limit', async () => {
+    const asked: number[] = [];
+    const data: AttachmentFileResult = {
+      relativePath: 'open-nonce-1/zmluva.pdf',
+      filename: 'zmluva.pdf',
+      contentType: 'application/pdf',
+      size: 10,
+    };
+    const request = ((input: { readonly maxBytes?: number }) => {
+      asked.push(input.maxBytes ?? 0);
+      return Promise.resolve({ ok: true, data });
+    }) as CoreConnection['request'];
+
+    await openerOver({ connection: { request } }).open({
+      id: AttachmentIdSchema.parse('att_any'),
+      filename: 'zmluva.pdf',
+      contentType: 'application/pdf',
+      size: 10,
+    });
+
+    expect(ATTACHMENT_OPEN_LIMIT_BYTES).toBe(MAX_ATTACHMENT_BYTES);
+    expect(asked).toEqual([MAX_ATTACHMENT_BYTES]);
   });
 
   it('refuses to share a file that is not in the folder of the request', async () => {

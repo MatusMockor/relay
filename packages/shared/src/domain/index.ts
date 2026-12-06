@@ -12,6 +12,7 @@ export * from './copy-merge-work';
 export * from './google-calendar';
 export * from './attachment-file';
 export * from './attachment-external-open';
+export * from './attachment-size';
 export * from './safe-attachment-filename';
 export * from './automation';
 export * from './automation-action';

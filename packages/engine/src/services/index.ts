@@ -10,6 +10,7 @@ export * from './ai/one-liner-scheduler';
 export * from './actions/folder-read-service';
 export * from './actions/message-actions-service';
 export * from './attachments/attachment-content-service';
+export * from './attachments/attachment-read-options';
 export * from './attachments/attachment-reference-lock';
 export * from './attachments/attachment-sweep-options';
 export * from './attachments/attachment-sweeper';

@@ -1,13 +1,12 @@
 import { MailClientError } from '@relay/client';
 import { attachmentFolderOf, type CoreConnection } from '@relay/mobile-core';
-import { type ApiErrorBody, MAX_ATTACHMENT_BYTES } from '@relay/shared';
+import { type ApiErrorBody, MAX_ATTACHMENT_BYTES, mayFitWhenDecoded } from '@relay/shared';
 import type { AttachmentOpener, OpenableAttachment } from '../features/thread/attachment-opening';
 import { formatByteSize } from '../features/thread/byte-size';
 import { fileUriOf } from './file-uri';
 import { oneAtATime } from './one-at-a-time';
 
-export const ATTACHMENT_OPEN_LIMIT_BYTES = 25_000_000;
-export const SMALLEST_DECODED_SHARE = 0.7;
+export const ATTACHMENT_OPEN_LIMIT_BYTES = MAX_ATTACHMENT_BYTES;
 
 const DOWNLOAD_FAILED = 'Prílohu sa nepodarilo stiahnuť.';
 const MISSING_ON_SERVER = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
@@ -67,7 +66,7 @@ export const createAttachmentOpener = (deps: AttachmentOpenerDeps): AttachmentOp
   });
   return {
     open: async (attachment) => {
-      if (attachment.size * SMALLEST_DECODED_SHARE > maxBytes) {
+      if (!mayFitWhenDecoded(attachment.size, maxBytes)) {
         throw tooLarge(maxBytes);
       }
       await openNow(attachment);

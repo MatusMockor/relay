@@ -9,7 +9,12 @@ import {
   type GreenMailAccount,
   type GreenMailMessage,
 } from '@relay/local-runtime/testing';
-import type { AttachmentId, AttachmentMeta, Message } from '@relay/shared/domain';
+import {
+  type AttachmentId,
+  type AttachmentMeta,
+  MAX_ATTACHMENT_BYTES,
+  type Message,
+} from '@relay/shared/domain';
 import type { IpcResult } from '@relay/shared/ipc';
 import { assert, vi } from 'vitest';
 import type { AttachmentFileResult } from '../../src/protocol/mobile-request';
@@ -18,7 +23,7 @@ import { droppableSockets } from './droppable-sockets';
 import { secureAccountBody } from './greenmail-account';
 import { type NodeAttachmentFiles, nodeAttachmentFiles } from './node-attachment-files';
 
-export const OPEN_LIMIT = 25_000_000;
+export const OPEN_LIMIT = MAX_ATTACHMENT_BYTES;
 
 export interface AttachmentFileFixture {
   readonly harness: CoreHostHarness;

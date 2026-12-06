@@ -42,6 +42,8 @@ export interface GreenMailAttachment {
   readonly content: string | Buffer;
   readonly cid?: string;
   readonly contentType?: string;
+  readonly contentDisposition?: 'attachment' | 'inline';
+  readonly contentTransferEncoding?: 'base64' | 'quoted-printable';
 }
 
 export interface GreenMailMessage {

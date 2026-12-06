@@ -78,6 +78,9 @@ export const createLocalEngineServices = (
       ...(input.remoteBodyMaxBytes === undefined
         ? {}
         : { bodies: { remoteReadMaxBytes: input.remoteBodyMaxBytes } }),
+      ...(input.sourceFallbackMaxBytes === undefined
+        ? {}
+        : { attachmentReads: { sourceFallbackMaxBytes: input.sourceFallbackMaxBytes } }),
       ...(extensions.googleSyncSeconds === undefined
         ? {}
         : { calendar: { googleSyncSeconds: extensions.googleSyncSeconds } }),

@@ -27,8 +27,15 @@ import { type PartTarget, streamPartsFirst } from './attachment-part-read';
 import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
 import { requireUnambiguous } from './remote-attachment-pick';
 import { pickSourcePosition } from './source-attachment-pick';
+import type { SourceFallbackLimit } from './source-fallback-limit';
 
-type Located = { readonly kind: 'part' } | { readonly kind: 'source'; readonly raw: RawMessage };
+type Located =
+  | { readonly kind: 'part' }
+  | {
+      readonly kind: 'source';
+      readonly raw: RawMessage;
+      readonly limit: AttachmentReadLimit | undefined;
+    };
 
 interface ReadTarget extends PartTarget {
   readonly account: MailAccount;
@@ -42,6 +49,7 @@ export interface ReceivedAttachmentReaderDeps {
   readonly syncStates: SyncStateRepository;
   readonly sessions: MailProviderSessions;
   readonly parser: MessageParser;
+  readonly sourceFallback: SourceFallbackLimit;
 }
 
 export class ReceivedAttachmentReader {
@@ -62,7 +70,7 @@ export class ReceivedAttachmentReader {
       const { filename, contentType } = target.meta;
       return { filename, contentType, content: joined(chunks) };
     }
-    return located === null ? null : this.extracted(target, located.raw, limit);
+    return located === null ? null : this.extracted(target, located.raw, located.limit);
   }
 
   async stream(
@@ -81,7 +89,8 @@ export class ReceivedAttachmentReader {
       const { filename, contentType } = target.meta;
       return { filename, contentType, bytes: counting.bytes() };
     }
-    const extracted = located === null ? null : await this.extracted(target, located.raw, limit);
+    const extracted =
+      located === null ? null : await this.extracted(target, located.raw, located.limit);
     if (extracted === null) {
       return null;
     }
@@ -158,7 +167,8 @@ export class ReceivedAttachmentReader {
       return null;
     }
     requireUnambiguous(target.message.attachments, target.meta);
-    return this.sourceAt(provider, target.message, byPart.unmatched, limit);
+    const fallback = this.deps.sourceFallback.limitFor(target.meta, limit);
+    return this.sourceAt(provider, target.message, byPart.unmatched, fallback);
   }
 
   private async sourceAt(
@@ -168,7 +178,7 @@ export class ReceivedAttachmentReader {
     limit: AttachmentReadLimit | undefined,
   ): Promise<Located | null> {
     const raw = await this.firstSource(provider, message, locations, limit);
-    return raw === null ? null : { kind: 'source', raw };
+    return raw === null ? null : { kind: 'source', raw, limit };
   }
 
   private async firstSource(

@@ -31,6 +31,7 @@ import type { SplitPatternPolicy } from './ports/split-pattern-policy';
 import type { ThreadResolver } from './ports/thread-resolver';
 import type { UnitOfWork } from './ports/unit-of-work';
 import type { UnsubscribeSender } from './ports/unsubscribe-sender';
+import type { AttachmentReadOptions } from './services/attachments/attachment-read-options';
 import type { AttachmentSweepOptions } from './services/attachments/attachment-sweep-options';
 import type { BodyOptions } from './services/bodies/body-options';
 import type { SearchOptions } from './services/search/search-options';
@@ -72,6 +73,7 @@ export interface EngineOptions {
   readonly ai?: Partial<AiOptions>;
   readonly calendar?: Partial<CalendarOptions>;
   readonly attachments?: Partial<AttachmentSweepOptions>;
+  readonly attachmentReads?: Partial<AttachmentReadOptions>;
   readonly actions?: Partial<ActionOptions>;
   readonly bodies?: Partial<BodyOptions>;
   readonly search?: Partial<SearchOptions>;
