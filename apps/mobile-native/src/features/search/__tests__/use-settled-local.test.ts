@@ -4,11 +4,15 @@ import type { ThreadSummary } from '@relay/shared';
 import { renderHook } from '@testing-library/react-native';
 import { useSettledLocal } from '../use-settled-local';
 
-const [a, b] = [...buildDemoState(new Date()).threads.values()].map(({ summary }) => summary) as [
-  ThreadSummary,
-  ThreadSummary,
-  ...ThreadSummary[],
-];
+const summaries = (): readonly [ThreadSummary, ThreadSummary] | undefined => {
+  const [a, b] = [...buildDemoState(new Date()).threads.values()].map(({ summary }) => summary);
+  expect(a).toBeDefined();
+  expect(b).toBeDefined();
+  if (a === undefined || b === undefined) {
+    return undefined;
+  }
+  return [a, b];
+};
 
 interface Props {
   readonly session: SearchSession;
@@ -22,6 +26,11 @@ const settledLocal = (initial: Props) =>
 
 describe('settled local snapshot', () => {
   it('has no snapshot before the local list settles', async () => {
+    const pair = summaries();
+    if (pair === undefined) {
+      return;
+    }
+    const [a] = pair;
     const hook = await settledLocal({
       session: mergeLocal(EMPTY_SESSION, 'q|0', [a]),
       settled: false,
@@ -31,6 +40,11 @@ describe('settled local snapshot', () => {
   });
 
   it('keeps the keys from the moment the local list settled', async () => {
+    const pair = summaries();
+    if (pair === undefined) {
+      return;
+    }
+    const [a, b] = pair;
     const hook = await settledLocal({
       session: mergeLocal(EMPTY_SESSION, 'q|0', [a]),
       settled: true,
@@ -42,6 +56,11 @@ describe('settled local snapshot', () => {
   });
 
   it('takes a new snapshot for a retry of the same text', async () => {
+    const pair = summaries();
+    if (pair === undefined) {
+      return;
+    }
+    const [a, b] = pair;
     const hook = await settledLocal({
       session: mergeLocal(EMPTY_SESSION, 'q|0', [a]),
       settled: true,
