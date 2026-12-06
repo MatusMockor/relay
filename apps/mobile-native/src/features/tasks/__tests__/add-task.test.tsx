@@ -7,6 +7,7 @@ import {
   type ThreadId,
 } from '@relay/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { z } from 'zod';
 import { currentRouteName } from '../../../../test/support/composer-driver';
 import {
@@ -19,6 +20,7 @@ import { renderApp } from '../../../../test/support/render-app';
 import { dismissSheet } from '../../../../test/support/swipe-driver';
 
 const SHEET_TITLE = 'Pridať úlohu';
+const NOT_FOUND_COPY = 'Mail alebo účet sa už nenašiel.';
 
 const manualTasksOf = async (client: MailClient, threadId: ThreadId): Promise<Task[]> => {
   const { items } = await client.listTasks({ threadId });
@@ -141,7 +143,8 @@ describe('AddTaskScreen', () => {
     ]);
   });
 
-  it('keeps the input and shows the error when saving fails', async () => {
+  it('keeps the input and shows the error in Slovak when saving fails', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     const states: DemoState[] = [];
     const client = demoClientWith((state) => {
       states.push(state);
@@ -156,9 +159,13 @@ describe('AddTaskScreen', () => {
       state.threads.delete(threadId);
     });
 
+    announce.mockClear();
     await fireEvent.press(screen.getByRole('button', { name: 'Pridať' }));
 
-    expect(await screen.findByText('Konverzácia neexistuje')).toBeTruthy();
+    expect(await screen.findByText(NOT_FOUND_COPY)).toBeTruthy();
+    expect(screen.queryByText('Konverzácia neexistuje')).toBeNull();
+    expect(announce.mock.calls).toContainEqual([NOT_FOUND_COPY]);
+    expect(announce.mock.calls).not.toContainEqual(['Konverzácia neexistuje']);
     expect(screen.getByRole('header', { name: SHEET_TITLE })).toBeTruthy();
     expect(titleField().props.value).toBe('Zavolať klientovi');
     expect(screen.getByRole('button', { name: 'Urgentná' })).toBeSelected();

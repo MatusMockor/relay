@@ -1,4 +1,4 @@
-import { describeError } from '@relay/client';
+import { errorCopyOf } from '@relay/client/mobile';
 import { queryKeys, useClient } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import { DEFAULT_TASK_PRIORITY, type TaskPriority, type ThreadId } from '@relay/shared';
@@ -36,7 +36,7 @@ export const useAddTask = (threadId: ThreadId): AddTask => {
   const saving = useRef(false);
 
   const fail = (caught: unknown): void => {
-    const message = describeError(caught);
+    const message = errorCopyOf(caught);
     saving.current = false;
     setBusy(false);
     setError(message);
