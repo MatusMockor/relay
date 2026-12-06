@@ -21,12 +21,15 @@ const AnimatedOffsetSchema = z.object({
 
 export const swipeTestIdOf = (threadId: ThreadId): string => `swipe-${threadId}`;
 
-export const swipeRow = async (
-  threadId: ThreadId,
+export const swipeRow = (threadId: ThreadId, move: SwipeMove): Promise<void> =>
+  swipeGesture(swipeTestIdOf(threadId), move);
+
+export const swipeGesture = async (
+  testID: string,
   { translationX, translationY = 0, startX = 200, ending = 'end' }: SwipeMove,
 ): Promise<void> => {
   await act(async () => {
-    fireGestureHandler(getByGestureTestId(swipeTestIdOf(threadId)), [
+    fireGestureHandler(getByGestureTestId(testID), [
       { state: State.BEGAN, x: startX, translationX: 0, translationY: 0 },
       {
         state: State.ACTIVE,
@@ -41,10 +44,12 @@ export const swipeRow = async (
   });
 };
 
-export const rowOffsetOf = (threadId: ThreadId): number => {
-  const row = screen.getByTestId(`swipe-row-${threadId}`, { includeHiddenElements: true });
+export const offsetOf = (testID: string): number => {
+  const row = screen.getByTestId(testID, { includeHiddenElements: true });
   return AnimatedOffsetSchema.parse(row.props).jestAnimatedStyle.value.transform[0].translateX;
 };
+
+export const rowOffsetOf = (threadId: ThreadId): number => offsetOf(`swipe-row-${threadId}`);
 
 export const dismissSheet = async (title: string): Promise<void> => {
   await fireEvent(screen.getByRole('header', { name: title }), 'dismissed', {

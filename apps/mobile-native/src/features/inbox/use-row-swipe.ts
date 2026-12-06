@@ -4,6 +4,7 @@ import { useWindowDimensions, type ViewStyle } from 'react-native';
 import { type PanGesture, usePanGesture } from 'react-native-gesture-handler';
 import {
   type AnimatedStyle,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -29,13 +30,14 @@ const DONE_HOLD_MS = 400;
 
 const moveTo = (target: number, instant: boolean): number => {
   'worklet';
-  return instant ? target : withSpring(target, SPRING);
+  return instant ? withTiming(target, { duration: 0 }) : withSpring(target, SPRING);
 };
 
 const slideOut = (target: number, instant: boolean): number =>
   withSequence(
+    ReduceMotion.Never,
     withTiming(target, { duration: instant ? 0 : SLIDE_MS }),
-    withDelay(DONE_HOLD_MS, moveTo(0, instant)),
+    withDelay(DONE_HOLD_MS, moveTo(0, instant), ReduceMotion.Never),
   );
 
 export const useRowSwipe = (onCommit: (result: SwipeResult) => void, testID: string): RowSwipe => {

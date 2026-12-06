@@ -1,6 +1,6 @@
 import { subjectWithKeyOf } from '@relay/client/mobile';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useAppServices } from '../../app/app-services';
 import type { RootStackParamList } from '../../navigation/routes';
@@ -10,6 +10,7 @@ import { PickerSheet } from '../inbox/PickerSheet';
 import { ReminderChoiceButton } from './ReminderChoiceButton';
 import { reminderChoices } from './reminder-choices';
 import { useAppMailActions } from './use-app-mail-actions';
+import { useReminderExit } from './use-reminder-exit';
 import { useReminderThread } from './use-reminder-thread';
 
 export type ReminderSheetScreenProps = NativeStackScreenProps<RootStackParamList, 'Reminder'>;
@@ -19,14 +20,7 @@ export function ReminderSheetScreen({ route, navigation }: ReminderSheetScreenPr
   const [choices] = useState(() => reminderChoices(now()));
   const { thread, missing, latest } = useReminderThread(route.params.threadId);
   const { remind } = useAppMailActions();
-  const closed = useRef(false);
-  const close = useCallback(() => {
-    if (closed.current) {
-      return;
-    }
-    closed.current = true;
-    navigation.goBack();
-  }, [navigation]);
+  const { close, closeAfterPick } = useReminderExit(navigation, route.params.from);
   useLayoutEffect(() => {
     if (!missing) {
       return;
@@ -41,7 +35,7 @@ export function ReminderSheetScreen({ route, navigation }: ReminderSheetScreenPr
     if (current !== undefined) {
       remind(current, date);
     }
-    close();
+    closeAfterPick();
   };
   return (
     <PickerSheet title="Pripomenúť">
