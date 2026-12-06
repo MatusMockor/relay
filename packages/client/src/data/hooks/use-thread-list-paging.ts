@@ -1,6 +1,6 @@
 import type { ThreadListParams } from '../MailClient';
 import type { ThreadPage } from '@relay/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { queryKeys } from './query-keys';
 import { useClient } from './client-context';
@@ -48,7 +48,10 @@ export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage |
       ),
   });
   const pending = more.isPending && more.variables.cursor === cursor;
-  const failed = more.isError && more.variables.cursor === cursor;
+  const failed =
+    more.isError &&
+    more.variables.cursor === cursor &&
+    hashKey([more.variables.params]) === hashKey([threadListParams(params)]);
   const request = useCallback(
     (allowFailed: boolean) => {
       if (cursor === null || more.isPending || (failed && !allowFailed)) {
