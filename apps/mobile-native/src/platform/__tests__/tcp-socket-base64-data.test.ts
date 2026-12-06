@@ -155,6 +155,17 @@ describe('react-native-tcp-socket data events', () => {
     expect(Reflect.get(socket, '_bytesWritten')).toBe(3);
   });
 
+  it('normalizes a base64 string that is not canonical before counting its bytes', () => {
+    const library = loadLibrary();
+    const socket = connected(library);
+
+    socket.write('YQ', 'base64');
+
+    expect(library.nativeWrite).toHaveBeenCalledWith(socket._id, 'YQ==', expect.any(Number));
+    expect(Reflect.get(socket, '_writeBufferSize')).toBe(1);
+    expect(Reflect.get(socket, '_bytesWritten')).toBe(1);
+  });
+
   it('still encodes bytes without an encoding', () => {
     const library = loadLibrary();
     const socket = connected(library);

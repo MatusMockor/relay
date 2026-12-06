@@ -338,10 +338,10 @@ index a5553c66c659a8f582e1e7b1aded0fad87e399c5..8ba1020b01f7ac642a9a20b3a9e177f7
  }
  
 diff --git a/src/Socket.js b/src/Socket.js
-index 9913e5aad9047866b6083ca1217a53df29b5312e..c2b83254ceaa928229c0863a1d1493d9d66a9557 100644
+index 9913e5aad9047866b6083ca1217a53df29b5312e..f726fc42f5cfe92c16bae52fd2a19c27b3b9572e 100644
 --- a/src/Socket.js
 +++ b/src/Socket.js
-@@ -3,6 +3,14 @@
+@@ -3,6 +3,21 @@
  import { NativeModules } from 'react-native';
  import EventEmitter from 'eventemitter3';
  import { Buffer } from 'buffer';
@@ -353,17 +353,24 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..c2b83254ceaa928229c0863a1d1493d9
 +    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
 +    return (base64.length / 4) * 3 - padding;
 +}
++
++/**
++ * @param {string} base64
++ */
++function isCanonicalBase64(base64) {
++    return base64.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(base64);
++}
  import { nativeEventEmitter, getNextId } from './Globals';
  
  /**
-@@ -337,15 +345,19 @@ export default class Socket extends EventEmitter {
+@@ -337,15 +352,19 @@ export default class Socket extends EventEmitter {
      write(buffer, encoding, cb) {
          if (this._pending || this._destroyed) throw new Error('Socket is closed.');
  
 -        const generatedBuffer = this._generateSendBuffer(buffer, encoding);
 -        this._writeBufferSize += generatedBuffer.byteLength;
 +        const base64 =
-+            encoding === 'base64' && typeof buffer === 'string'
++            encoding === 'base64' && typeof buffer === 'string' && isCanonicalBase64(buffer)
 +                ? buffer
 +                : this._generateSendBuffer(buffer, encoding).toString('base64');
 +        const byteLength = base64ByteLength(base64);
@@ -379,7 +386,7 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..c2b83254ceaa928229c0863a1d1493d9
                  this._lastRcvMsgId = msgId;
                  this._resetTimeout();
                  if (this.writableNeedDrain && this._lastSentMsgId === msgId) {
-@@ -363,11 +375,26 @@ export default class Socket extends EventEmitter {
+@@ -363,11 +382,26 @@ export default class Socket extends EventEmitter {
          const ok = this._writeBufferSize < this.writableHighWaterMark;
          if (!ok) this.writableNeedDrain = true;
          this._lastSentMsgId = currentMsgId;
@@ -408,7 +415,7 @@ index 9913e5aad9047866b6083ca1217a53df29b5312e..c2b83254ceaa928229c0863a1d1493d9
      /**
       * Pauses the reading of data. That is, `'data'` events will not be emitted. Useful to throttle back an upload.
       */
-@@ -444,10 +471,17 @@ export default class Socket extends EventEmitter {
+@@ -444,10 +478,17 @@ export default class Socket extends EventEmitter {
          if (evt.id !== this._id) return;
          this._resetTimeout();
          if (!this._paused) {
