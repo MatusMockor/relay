@@ -34,6 +34,7 @@ describe('sends that race their own preparation against GreenMail', () => {
   const cleanups: Cleanups = [];
 
   afterEach(async () => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
     resetComposerSessions();
     for (const cleanup of cleanups.splice(0).reverse()) {
@@ -220,16 +221,15 @@ describe('sends that race their own preparation against GreenMail', () => {
     const services = { ...world.services, undoSendMs: 1 };
     await writeNewMail(world, services);
     services.sendQueue.pause();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
 
     await pressSend();
     await queuedEntry(services);
-    await act(
-      () =>
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, 20);
-        }),
-    );
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
     expect(screen.getByText('Odosielam mail...')).toBeTruthy();
+    jest.useRealTimers();
     services.sendQueue.resume();
 
     expect(await waitForMails(world.recipient, 1)).toHaveLength(1);
