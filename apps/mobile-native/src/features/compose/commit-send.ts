@@ -1,11 +1,12 @@
 import { describeError } from '@relay/client';
 import { actionStartsOf } from '@relay/client/mobile';
-import { afterDelivery, deliverMail, type DeliveryOutcome } from '@relay/client/react';
+import { afterDelivery, type DeliveryOutcome } from '@relay/client/react';
+import { handOffSend } from './hand-off-send';
+import { reconcileLateReply } from './late-reply';
 import { persistDelivered } from './persist-delivered';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { showRejected, showSent, showUncertain } from './send-cards';
 import type { SendServices } from './send-services';
-import { deliverWithin } from './send-watchdog';
 
 export type CommitResult = 'settled' | 'deferred';
 
@@ -57,12 +58,24 @@ const startSending = async (context: SendContext, attempt: SendAttempt): Promise
   return started === true;
 };
 
-const backToPending = async ({ journal, log }: SendServices, attempt: SendAttempt) => {
-  log(`The send ${attempt.id} missed the background deadline and waits for the app`);
-  const sending = { messageIdHeader: attempt.messageIdHeader, state: 'sending' as const };
-  await journal.transitionIf(attempt.id, sending, 'pending').catch((error: unknown) => {
-    log(`The send ${attempt.id} could not be written back as pending: ${String(error)}`);
-  });
+const backToPending = async (
+  { journal, log, checks }: SendServices,
+  attempt: SendAttempt,
+  reason: string,
+): Promise<boolean> => {
+  log(`The send ${attempt.id} was not handed to the core (${reason}) and is pending again`);
+  const { id, messageIdHeader } = attempt;
+  const pending = await journal
+    .transitionIf(id, { messageIdHeader, state: 'sending' }, 'pending')
+    .catch((error: unknown) => {
+      log(`The send ${id} could not be written back as pending: ${String(error)}`);
+      return false;
+    });
+  if (pending || !checks.begin(id, messageIdHeader)) {
+    return pending;
+  }
+  checks.finish(id, messageIdHeader, 'unknown');
+  return false;
 };
 
 const finishUnsent = async (
@@ -94,17 +107,21 @@ export const commitSend = async (
   if (!(await startSending(context, attempt))) {
     return 'settled';
   }
-  if (!sends.background.mayHandOff()) {
-    await backToPending(sends, attempt);
-    return 'deferred';
+  const handOff = await handOffSend(context, attempt);
+  if (handOff.kind === 'deferred') {
+    return (await backToPending(sends, attempt, 'background deadline')) ? 'deferred' : 'settled';
   }
-  const identity = { messageIdHeader: attempt.messageIdHeader };
-  const delivery = deliverMail(context.client, attempt.mail, identity);
-  const outcome = await deliverWithin(delivery, sends.sendWatchdogMs);
-  if (outcome.kind === 'sent') {
-    await finishSent(context, attempt, outcome);
+  if (handOff.kind === 'stalled') {
+    await backToPending(sends, attempt, 'no answer to the account check');
     return 'settled';
   }
-  await finishUnsent(context, attempt, outcome);
+  if (handOff.outcome.kind === 'sent') {
+    await finishSent(context, attempt, handOff.outcome);
+    return 'settled';
+  }
+  await finishUnsent(context, attempt, handOff.outcome);
+  if (handOff.late !== null) {
+    reconcileLateReply(context, attempt, handOff.late);
+  }
   return 'settled';
 };

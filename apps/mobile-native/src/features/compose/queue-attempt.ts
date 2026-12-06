@@ -5,8 +5,6 @@ import { reopenInComposer } from './reopen-in-composer';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { SENDING_CARD, UNDO_LABEL, undoAbout } from './send-texts';
 
-const NOTHING = (): void => undefined;
-
 const runCommit = async (context: SendContext, attempt: SendAttempt): Promise<void> => {
   const { sends } = context.services;
   const result = await commitSend(context, attempt).catch((error: unknown) => {
@@ -15,7 +13,7 @@ const runCommit = async (context: SendContext, attempt: SendAttempt): Promise<vo
   });
   sends.background.settled();
   if (result === 'deferred') {
-    enqueueCommit(context, attempt, 0, NOTHING);
+    queueAttempt(context, attempt);
     return;
   }
   sends.active.delete(attempt.id);

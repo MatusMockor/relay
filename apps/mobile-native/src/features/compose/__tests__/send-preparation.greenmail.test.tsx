@@ -201,15 +201,17 @@ describe('sends that race their own preparation against GreenMail', () => {
     background.release();
     held.release();
 
-    const missed = `The send ${entry?.id ?? ''} missed the background deadline and waits for the app`;
+    const missed = `The send ${entry?.id ?? ''} was not handed to the core (background deadline) and is pending again`;
     await waitFor(() => {
       expect(world.logs).toContain(missed);
     });
     await waitFor(async () => {
       expect((await journalEntries(world.services)).map(({ state }) => state)).toEqual(['pending']);
     });
+    expect(await screen.findByText('Odosielam mail...')).toBeTruthy();
     expect(await receivedMails(world.recipient)).toEqual([]);
     background.resume();
+    await flushSends(world.services);
     expect(await waitForMails(world.recipient, 1)).toHaveLength(1);
     await waitFor(async () => {
       expect(await journalEntries(world.services)).toEqual([]);
