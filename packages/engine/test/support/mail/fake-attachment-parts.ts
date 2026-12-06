@@ -43,7 +43,7 @@ const fakeParts = (source: Uint8Array): FakePart[] =>
       filename: attachment.filename,
       contentType: attachment.contentType,
       size: attachment.content.byteLength,
-      contentId: null,
+      contentId: attachment.contentId,
       inline: false,
       section: String(index + 1),
       encoding: 'binary',

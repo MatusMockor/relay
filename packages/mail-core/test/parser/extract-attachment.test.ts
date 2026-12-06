@@ -35,7 +35,7 @@ describe('extractAttachment', () => {
     const source = new Uint8Array(raw);
     const parsed = await new MailparserMessageParser(new FixedClock(new Date())).parse(source);
 
-    const first = await new MailparserAttachmentExtractor().extract(source, 0);
+    const first = await extractAttachment(source, 0);
     const second = await extractAttachment(source, 1);
 
     expect(parsed.attachments.map((attachment) => attachment.filename)).toEqual([
@@ -61,6 +61,7 @@ describe('extractAttachment', () => {
       { filename: 'rozpis.csv', contentType: 'text/csv' },
     ]);
     expect(all[0]?.content).toEqual(pdfBytes);
+    expect(all.map((attachment) => attachment.contentId)).toEqual([null, null]);
   });
 
   it('returns null for an index without an attachment', async () => {

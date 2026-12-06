@@ -1,6 +1,5 @@
 import {
   type AttachmentId,
-  type AttachmentMeta,
   isBodyLocal,
   type MailAccount,
   type Message,
@@ -26,7 +25,8 @@ import {
 import { collectingSink, countingSink, joined, sendInSlices } from './attachment-chunks';
 import { type PartTarget, streamPartsFirst } from './attachment-part-read';
 import { requireContentWithin, requireSourceWithin } from './attachment-size-check';
-import { findAttachment, requireUnambiguous, sameAttachment } from './remote-attachment-pick';
+import { requireUnambiguous } from './remote-attachment-pick';
+import { pickSourceAttachment } from './source-attachment-pick';
 
 type Located = { readonly kind: 'part' } | { readonly kind: 'source'; readonly raw: RawMessage };
 
@@ -121,7 +121,14 @@ export class ReceivedAttachmentReader {
     limit: AttachmentReadLimit | undefined,
   ): Promise<AttachmentContent | null> {
     const { message, index, meta } = target;
-    const extracted = await this.extract(message, raw.source, index, meta);
+    const candidates = await this.deps.extractor.extractAll(raw.source);
+    const extracted = pickSourceAttachment({
+      candidates,
+      attachments: message.attachments,
+      meta,
+      index,
+      bodyLocal: isBodyLocal(message),
+    });
     if (extracted === null) {
       return null;
     }
@@ -197,24 +204,5 @@ export class ReceivedAttachmentReader {
       located.map((placement) => copyLocationOf(this.deps.syncStates, placement)),
     );
     return locations.filter((location): location is RemoteCopyLocation => location !== null);
-  }
-
-  private async extract(
-    message: Message,
-    source: Uint8Array,
-    index: number,
-    meta: AttachmentMeta,
-  ): Promise<AttachmentContent | null> {
-    const indexed = await this.deps.extractor.extract(source, index);
-    if (indexed !== null && sameAttachment(indexed, meta)) {
-      return indexed;
-    }
-    const candidates = await this.deps.extractor.extractAll(source);
-    const named = findAttachment(candidates, meta);
-    if (named !== null) {
-      return named;
-    }
-    const aligned = message.attachments.length === candidates.length;
-    return isBodyLocal(message) && aligned ? indexed : null;
   }
 }

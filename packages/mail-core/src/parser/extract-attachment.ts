@@ -1,3 +1,4 @@
+import type { SourceAttachment } from '@relay/engine';
 import { type Attachment, simpleParser } from 'mailparser';
 
 export interface ExtractedAttachment {
@@ -21,6 +22,11 @@ const extracted = (attachment: Attachment): ExtractedAttachment => ({
   content: new Uint8Array(attachment.content),
 });
 
+const identified = (attachment: Attachment): SourceAttachment => ({
+  ...extracted(attachment),
+  contentId: attachment.cid ?? null,
+});
+
 export const extractAttachment = async (
   source: Uint8Array,
   index: number,
@@ -32,5 +38,5 @@ export const extractAttachment = async (
   return attachment === undefined ? null : extracted(attachment);
 };
 
-export const extractAttachments = async (source: Uint8Array): Promise<ExtractedAttachment[]> =>
-  (await parseAttachments(source)).map(extracted);
+export const extractAttachments = async (source: Uint8Array): Promise<SourceAttachment[]> =>
+  (await parseAttachments(source)).map(identified);

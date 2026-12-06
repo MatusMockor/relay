@@ -27,7 +27,7 @@ export class AttachmentAmbiguousError extends EngineError {
   constructor(filename: string | null, contentType: string) {
     super(
       'internal',
-      `More than one attachment named ${filename ?? '(unnamed)'} of type ${contentType} matches and none has a content id`,
+      `More than one attachment named ${filename ?? '(unnamed)'} of type ${contentType} matches and its identity cannot be verified`,
     );
   }
 }
