@@ -15,21 +15,14 @@ namespace jsi = facebook::jsi;
 
 namespace {
 
+using relay::ensureDirectory;
 using relay::isByteCount;
+using relay::isSymlink;
 using relay::stringArgument;
 using relay::writeLog;
 
-bool ensureDirectory(const std::string &path) {
-  return mkdir(path.c_str(), 0700) == 0 || errno == EEXIST;
-}
-
 bool isPlainSegment(const std::string &segment) {
   return !segment.empty() && segment != "." && segment != "..";
-}
-
-bool isSymlink(const std::string &path) {
-  struct stat info;
-  return lstat(path.c_str(), &info) == 0 && S_ISLNK(info.st_mode);
 }
 
 std::optional<std::string> insideRoot(const std::string &root, const std::string &relative) {

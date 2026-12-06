@@ -3,6 +3,9 @@
 #include <jsi/jsi.h>
 #include <os/log.h>
 
+#include <sys/stat.h>
+
+#include <cerrno>
 #include <cmath>
 #include <string>
 
@@ -27,6 +30,31 @@ inline os_log_type_t logTypeOf(const std::string &level) {
 
 inline void writeLog(const std::string &level, const std::string &line) {
   os_log_with_type(relayLog(), logTypeOf(level), "[%{public}s] %{public}s", level.c_str(), line.c_str());
+}
+
+inline bool isSymlink(const std::string &path) {
+  struct stat info;
+  return lstat(path.c_str(), &info) == 0 && S_ISLNK(info.st_mode);
+}
+
+inline bool isRealDirectory(const std::string &path) {
+  struct stat info;
+  return lstat(path.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+}
+
+inline bool ensureDirectory(const std::string &path) {
+  if (mkdir(path.c_str(), 0700) == 0) {
+    return true;
+  }
+  if (errno != EEXIST) {
+    return false;
+  }
+  if (isRealDirectory(path)) {
+    return true;
+  }
+  writeLog("error", "The attachment cache refused " + path + " because it is not a real directory");
+  errno = ENOTDIR;
+  return false;
 }
 
 inline std::string stringArgument(facebook::jsi::Runtime &rt, const facebook::jsi::Value *args, size_t count, size_t index) {
