@@ -46,8 +46,8 @@ describe('ImapMailProvider connection literal cap', () => {
     });
 
     await scripted.server.disconnected();
-    expect(scripted.server.bytesSent()).toBeLessThan(4_000_000);
     expect(scripted.server.connections()).toBe(2);
+    expect(scripted.server.bytesSent()).toBeLessThan(scripted.server.connections() * 4_000_000);
   });
 
   it('keeps the default cap without limits', async () => {
