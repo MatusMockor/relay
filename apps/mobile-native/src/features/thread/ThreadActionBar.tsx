@@ -29,7 +29,7 @@ const commandOf = (commands: ThreadCommands, action: ThreadActionId): ThreadComm
 };
 
 export function ThreadActionBar({ detail, origin }: ThreadActionBarProps) {
-  const actions = useThreadBarActions(detail);
+  const actions = useThreadBarActions(detail, origin);
   const commands = useThreadCommands(detail.thread.id, origin);
   const { busy, runOnce } = useBarBusy();
   const insets = useSafeAreaInsets();

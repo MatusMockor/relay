@@ -14,6 +14,16 @@ export function MailTabIcon({ color }: TabIconProps) {
   );
 }
 
+export function TasksTabIcon({ color }: TabIconProps) {
+  return (
+    <View importantForAccessibility="no-hide-descendants" style={styles.frame}>
+      <View style={[styles.box, { borderColor: color }]}>
+        <View style={[styles.tick, { borderColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
 export function SearchTabIcon({ color }: TabIconProps) {
   return (
     <View importantForAccessibility="no-hide-descendants" style={styles.frame}>
@@ -37,6 +47,22 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     marginTop: -8,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    transform: [{ rotate: '45deg' }],
+  },
+  box: {
+    width: 18,
+    height: 18,
+    borderWidth: 2,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tick: {
+    width: 5,
+    height: 9,
+    marginTop: -2,
     borderRightWidth: 2,
     borderBottomWidth: 2,
     transform: [{ rotate: '45deg' }],

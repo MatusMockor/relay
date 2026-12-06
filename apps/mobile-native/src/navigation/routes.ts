@@ -12,6 +12,7 @@ export const DEFAULT_THREAD_ORIGIN: ThreadOrigin = 'mail';
 
 export type MainTabParamList = {
   Mail: undefined;
+  Tasks: undefined;
   Search: undefined;
 };
 

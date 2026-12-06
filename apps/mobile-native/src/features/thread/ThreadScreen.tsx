@@ -28,7 +28,7 @@ export function ThreadScreen({ route, navigation }: ThreadScreenProps) {
   useMarkRead(threadId, isFetching ? null : (detail?.thread ?? null), showError);
   useRefreshOfflinePages();
   const failed = error !== null && !isFetching;
-  const withBar = useThreadBarActions(detail).length > 0;
+  const withBar = useThreadBarActions(detail, origin).length > 0;
   return (
     <Screen edges={['top', 'right', 'left']}>
       <ThreadHeader

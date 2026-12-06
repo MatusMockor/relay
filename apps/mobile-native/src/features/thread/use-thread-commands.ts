@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { RootNavigation, ThreadOrigin } from '../../navigation/routes';
 import { useAppMailActions } from '../actions/use-app-mail-actions';
 import { useComposerSessions } from '../compose/composer-sessions';
+import { appCompletions } from '../tasks/completions';
+import { useAppCompleteThread } from '../tasks/use-app-complete-thread';
 
 export type ThreadCommand = () => boolean;
 
@@ -20,13 +22,17 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const mail = useAppMailActions();
+  const completeThread = useAppCompleteThread();
   const { emails, ready } = useOwnEmails();
   const accounts = useAccounts().data ?? [];
   const openReply = useComposerSessions((state) => state.openReply);
 
   const detailFor = (action: ThreadActionId): ThreadDetail | null => {
+    if (appCompletions.isBusy(threadId)) {
+      return null;
+    }
     const detail = queryClient.getQueryData<ThreadDetail>(queryKeys.thread(threadId));
-    if (!ready || detail === undefined || !threadActions(detail, emails).includes(action)) {
+    if (!ready || detail === undefined || !threadActions(detail, emails, origin).includes(action)) {
       return null;
     }
     return detail;
@@ -43,7 +49,7 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
   };
 
   return {
-    done: () => leave('done', mail.done),
+    done: () => leave('done', origin === 'tasks' ? completeThread : mail.done),
     returnToInbox: () => leave('return', mail.returnToInbox),
     remind: () => {
       if (detailFor('remind') === null) {

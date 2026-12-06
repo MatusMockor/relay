@@ -1,6 +1,7 @@
 import { type AiOutput, compareTaskPriority, type Task } from '@relay/shared';
 import { MailClientError } from '../errors';
 import type { MailClient, TaskListParams } from '../MailClient';
+import type { DemoTaskWriteOptions } from './demo-manual-task';
 import type { DemoState } from './demo-state';
 import { demoIds } from './seed/ids';
 
@@ -30,15 +31,9 @@ const matches = (task: Task, params: TaskListParams): boolean =>
 export const createDemoTaskMethods = (
   state: DemoState,
   now: () => Date,
-): Pick<MailClient, 'listTasks' | 'updateTask'> => ({
-  listTasks: (params) =>
-    Promise.resolve({
-      items: state.tasks
-        .filter((task) => matches(task, params))
-        .sort((left, right) => compareTaskPriority(left.priority, right.priority)),
-      nextCursor: null,
-    }),
-  updateTask: (taskId, patch) => {
+  options: DemoTaskWriteOptions = {},
+): Pick<MailClient, 'listTasks' | 'updateTask'> => {
+  const update: MailClient['updateTask'] = (taskId, patch) => {
     const task = state.tasks.find((item) => item.id === taskId);
     if (task === undefined) {
       return Promise.reject(
@@ -48,5 +43,21 @@ export const createDemoTaskMethods = (
     const next = { ...task, ...patch, updatedAt: now().toISOString() };
     state.tasks = state.tasks.map((item) => (item.id === taskId ? next : item));
     return Promise.resolve(next);
-  },
-});
+  };
+  return {
+    listTasks: (params) =>
+      Promise.resolve({
+        items: state.tasks
+          .filter((task) => matches(task, params))
+          .sort((left, right) => compareTaskPriority(left.priority, right.priority)),
+        nextCursor: null,
+      }),
+    updateTask: (taskId, patch) => {
+      const hold = options.hold?.();
+      if (hold === undefined) {
+        return update(taskId, patch);
+      }
+      return hold.then(() => update(taskId, patch));
+    },
+  };
+};
