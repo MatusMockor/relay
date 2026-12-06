@@ -20,6 +20,7 @@ import {
   type SqliteDatabase,
 } from '@relay/store-sqlite/expo';
 import type { Channel } from '../channel/channel';
+import type { AttachmentFiles } from '../files/attachment-files';
 import { safePost } from '../channel/safe-post';
 import type { FromCore } from '../protocol/from-core';
 import { bootFailed } from './boot-error';
@@ -41,6 +42,7 @@ export interface CoreHostInput {
   readonly timers?: Timers;
   readonly platformCallTimeoutMs?: number;
   readonly createCore?: (input: LocalCoreInput) => LocalCore;
+  readonly files?: AttachmentFiles;
 }
 
 export interface CoreHost {
@@ -96,7 +98,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
     resources.core = core;
     await core.start();
     resources.stopWaitingForResume = await startBackgroundWhenActive(core, power, logger);
-    return serveCore(core, logger);
+    return serveCore(core, { logger, clock, files: input.files });
   };
 
   const booting = Promise.resolve()

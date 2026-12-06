@@ -1,4 +1,4 @@
-import type { Logger } from '@relay/engine';
+import type { Clock, Logger } from '@relay/engine';
 import { encodeBase64, type LocalCore } from '@relay/local-runtime';
 import {
   createIpcErrorReporter,
@@ -8,12 +8,12 @@ import {
   IpcStreamRouter,
 } from '@relay/local-runtime/ipc';
 import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
+import { AttachmentCache } from '../files/attachment-cache';
+import type { AttachmentFiles } from '../files/attachment-files';
+import { AttachmentFileService } from '../mail/attachment-file-service';
 import { CidImageLoader } from '../mail/cid-image-loader';
-import type { MailPageResult } from '../mail/mail-page-result';
 import { MailPageService } from '../mail/mail-page-service';
-import type { MobileRequest } from '../protocol/mobile-request';
-
-export type MobileRequestHandler = (request: MobileRequest) => Promise<MailPageResult>;
+import { dispatchMobileRequests, type MobileRequestHandler } from './mobile-requests';
 
 export interface ServedCore {
   readonly invokes: IpcInvokeRouter;
@@ -21,7 +21,14 @@ export interface ServedCore {
   readonly mobile: MobileRequestHandler;
 }
 
-export const serveCore = (core: LocalCore, logger: Logger): ServedCore => {
+export interface ServeCoreDeps {
+  readonly logger: Logger;
+  readonly clock: Clock;
+  readonly files?: AttachmentFiles | undefined;
+}
+
+export const serveCore = (core: LocalCore, deps: ServeCoreDeps): ServedCore => {
+  const { logger, clock, files } = deps;
   const pages = new MailPageService({
     bodies: core.services.bodies,
     cidImages: new CidImageLoader({
@@ -29,6 +36,12 @@ export const serveCore = (core: LocalCore, logger: Logger): ServedCore => {
       encodeBase64,
       logger,
     }),
+    logger,
+  });
+  const attachmentFiles = new AttachmentFileService({
+    attachments: core.services.attachments,
+    cache: files === undefined ? null : new AttachmentCache(files),
+    now: () => clock.now().getTime(),
     logger,
   });
   return {
@@ -43,6 +56,13 @@ export const serveCore = (core: LocalCore, logger: Logger): ServedCore => {
       createIpcErrorReporter(logger),
     ),
     streams: new IpcStreamRouter(createLocalStreamHandlers(core.hub)),
-    mobile: (request) => pages.build(LOCAL_USER_ID, request),
+    mobile: dispatchMobileRequests({
+      'mail.page': async (request) => ({
+        ok: true,
+        data: await pages.build(LOCAL_USER_ID, request),
+      }),
+      'attachment.file': (request) => attachmentFiles.write(LOCAL_USER_ID, request),
+      'attachment.sweep': () => attachmentFiles.sweep(),
+    }),
   };
 };

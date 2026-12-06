@@ -51,31 +51,18 @@ export interface PartTarget {
 }
 
 export type PartsFirstRead =
-  | { readonly kind: 'read'; readonly content: Uint8Array }
+  | { readonly kind: 'read' }
   | { readonly kind: 'missed'; readonly unmatched: readonly RemoteCopyLocation[] };
 
-const joined = (chunks: readonly Uint8Array[]): Uint8Array => {
-  const content = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.byteLength, 0));
-  chunks.reduce((offset, chunk) => {
-    content.set(chunk, offset);
-    return offset + chunk.byteLength;
-  }, 0);
-  return content;
-};
-
-export const readPartsFirst = async (
+export const streamPartsFirst = async (
   provider: MailProvider,
   target: PartTarget,
   limit: AttachmentReadLimit,
+  sink: AttachmentChunkSink,
 ): Promise<PartsFirstRead> => {
   const unmatched: RemoteCopyLocation[] = [];
+  const { message, meta, index } = target;
   for (const location of target.locations) {
-    const chunks: Uint8Array[] = [];
-    const sink: AttachmentChunkSink = (chunk) => {
-      chunks.push(new Uint8Array(chunk));
-      return Promise.resolve();
-    };
-    const { message, meta, index } = target;
     const outcome = await readAttachmentByPart(
       provider,
       location,
@@ -86,7 +73,7 @@ export const readPartsFirst = async (
       sink,
     );
     if (outcome === 'read') {
-      return { kind: 'read', content: joined(chunks) };
+      return { kind: 'read' };
     }
     if (outcome === 'unmatched') {
       unmatched.push(location);

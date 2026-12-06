@@ -1,5 +1,5 @@
 import type { MailClient } from '@relay/client';
-import type { MobileRequest } from '@relay/mobile-core';
+import type { MailPageRequest } from '@relay/mobile-core';
 import { AttachmentIdSchema, type Message } from '@relay/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
@@ -176,7 +176,7 @@ describe('HtmlMailView display', () => {
     if (message === undefined) {
       return;
     }
-    const requests: MobileRequest[] = [];
+    const requests: MailPageRequest[] = [];
     const blocked = await pageOf(client, message, false);
     const remote = await pageOf(client, message, true);
     expect(remote).not.toBe(blocked);
@@ -206,7 +206,7 @@ describe('HtmlMailView display', () => {
     if (message === undefined) {
       return;
     }
-    const requests: MobileRequest[] = [];
+    const requests: MailPageRequest[] = [];
     await renderWithClient(client, <LateAttachments message={message} />, {
       ...testServices(client),
       pages: demoMailPages(client, requests),

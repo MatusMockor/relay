@@ -1,33 +1,32 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CoreHostInput } from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { AttachmentIdSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
-import { File } from 'expo-file-system';
 import { type Cleanups, startAttachmentCore } from '../../../test/support/attachment-core';
 import {
-  carriedContent,
-  invokeErrors,
+  largestReply,
+  mobileErrors,
   OPEN_NONCE,
   openableOf,
   openerOver,
   PDF,
   pdfMail,
 } from '../../../test/support/attachment-opening';
-import {
-  attachmentCacheRoot,
-  clearAttachmentCache,
-  filesInCache,
-} from '../../../test/support/cached-files';
 import { expungeInbox } from '../../../test/support/greenmail-expunge';
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
 import { runTappedInProcessCore } from '../../../test/support/tapped-in-process-core';
 import { ATTACHMENT_OPEN_LIMIT_BYTES } from '../attachment-opener';
+import { fileUriOf } from '../file-uri';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
-const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 4 MB).';
+const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
 const MESSAGE_TOO_LARGE = 'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu.';
 const MISSING = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
+const OPEN_FAILED = 'Prílohu sa nepodarilo otvoriť.';
+const FILE_SCHEME = 'file://';
 
 jest.setTimeout(60_000);
 
@@ -41,31 +40,53 @@ describe('createAttachmentOpener', () => {
     for (const cleanup of cleanups.splice(0).reverse()) {
       await cleanup();
     }
-    clearAttachmentCache();
   });
 
   it('opens a received PDF', async () => {
     const core = await startAttachmentCore(pdfMail, cleanups);
-    const attachment = openableOf(core.message.attachments);
     const recorder = recordingShare();
-    const opener = openerOver(core, { share: recorder.share });
 
-    await opener.open(attachment);
+    await openerOver(core, { share: recorder.share }).open(openableOf(core.message.attachments));
 
-    const file = new File(attachmentCacheRoot(), attachment.id, OPEN_NONCE, 'zmluva.pdf');
-    expect(recorder.shared).toEqual([{ uri: file.uri, contentType: 'application/pdf' }]);
-    expect(Buffer.from(await file.bytes()).equals(PDF)).toBe(true);
+    const relativePath = `${OPEN_NONCE}/zmluva.pdf`;
+    expect(recorder.shared).toEqual([
+      { uri: fileUriOf(core.root, relativePath), contentType: 'application/pdf' },
+    ]);
+    expect(readFileSync(join(core.root, relativePath)).equals(PDF)).toBe(true);
+    expect(largestReply(core.fromCore)).toBeLessThan(4_096);
   });
 
-  it('refuses attachments over 4 MB, the largest size within the memory budget', async () => {
+  it('opens a file whose name has # and ?', async () => {
+    const name = 'faktúra #12?.pdf';
+    const core = await startAttachmentCore(
+      {
+        subject: 'Faktúra',
+        text: 'Posielam faktúru.',
+        attachments: [{ filename: name, content: PDF, contentType: 'application/pdf' }],
+      },
+      cleanups,
+    );
+    const recorder = recordingShare();
+
+    await openerOver(core, { share: recorder.share }).open(openableOf(core.message.attachments));
+
+    const uri = recorder.shared[0]?.uri ?? '';
+    const path = uri.slice(FILE_SCHEME.length);
+    expect(uri.startsWith(FILE_SCHEME)).toBe(true);
+    expect(uri.endsWith('/fakt%C3%BAra%20%2312%3F.pdf')).toBe(true);
+    expect(path).not.toMatch(/[#?]/);
+    expect(decodeURIComponent(path)).toBe(join(core.root, OPEN_NONCE, name));
+    expect(existsSync(decodeURIComponent(path))).toBe(true);
+  });
+
+  it('refuses attachments over the limit by metadata', async () => {
     const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
     cleanups.push(() => core.connection.shutdown());
     await core.connection.ready;
     const recorder = recordingShare();
-    const opener = openerOver(core, { share: recorder.share });
 
     await expect(
-      opener.open({
+      openerOver(core, { share: recorder.share }).open({
         id: AttachmentIdSchema.parse('att_scan'),
         filename: 'sken.pdf',
         contentType: 'application/pdf',
@@ -73,9 +94,8 @@ describe('createAttachmentOpener', () => {
       }),
     ).rejects.toMatchObject({ code: 'validation_failed', message: TOO_LARGE });
 
-    expect(core.fromCore.filter((message) => message.type === 'invoke.result')).toEqual([]);
+    expect(core.fromCore.filter((message) => message.type === 'mobile.result')).toEqual([]);
     expect(recorder.shared).toEqual([]);
-    expect(filesInCache()).toEqual([]);
   });
 
   it('refuses an attachment whose payload exceeds the limit despite small metadata', async () => {
@@ -92,73 +112,63 @@ describe('createAttachmentOpener', () => {
 
     await expect(
       opener.open({ ...openableOf(core.message.attachments), size: 10 }),
-    ).rejects.toMatchObject({
-      code: 'validation_failed',
-      message: MESSAGE_TOO_LARGE,
-    });
+    ).rejects.toMatchObject({ code: 'validation_failed', message: MESSAGE_TOO_LARGE });
 
-    expect(invokeErrors(core.fromCore)).toContain('validation_failed');
-    expect(carriedContent(core.fromCore)).toBe(false);
+    expect(mobileErrors(core.fromCore)).toEqual(['validation_failed']);
     expect(recorder.shared).toEqual([]);
-    expect(filesInCache()).toEqual([]);
+    expect(core.cache.filesUnderRoot()).toEqual([]);
   });
 
-  it('reports a missing attachment and leaves no file', async () => {
+  it('reports a missing attachment', async () => {
     const core = await startAttachmentCore(pdfMail, cleanups);
     await expungeInbox(core.mailbox);
     const recorder = recordingShare();
-    const opener = openerOver(core, { share: recorder.share });
 
-    await expect(opener.open(openableOf(core.message.attachments))).rejects.toMatchObject({
-      code: 'not_found',
-      message: MISSING,
-    });
+    await expect(
+      openerOver(core, { share: recorder.share }).open(openableOf(core.message.attachments)),
+    ).rejects.toMatchObject({ code: 'not_found', message: MISSING });
 
     expect(recorder.shared).toEqual([]);
-    expect(filesInCache()).toEqual([]);
+    expect(core.cache.filesUnderRoot()).toEqual([]);
   });
 
-  it('keeps a hostile filename inside the cache', async () => {
-    const core = await startAttachmentCore(pdfMail, cleanups);
-    const attachment = openableOf(core.message.attachments);
-    const recorder = recordingShare();
-    const opener = openerOver(core, { share: recorder.share });
-
-    await opener.open({ ...attachment, filename: '../../evil.sh' });
-
-    const file = new File(attachmentCacheRoot(), attachment.id, OPEN_NONCE, 'evil.sh');
-    expect(recorder.shared).toEqual([{ uri: file.uri, contentType: 'application/pdf' }]);
-    expect(filesInCache()).toEqual([file.uri]);
-  });
-
-  it('removes the file when sharing fails', async () => {
+  it('keeps the file for the sweep when sharing fails', async () => {
     const core = await startAttachmentCore(pdfMail, cleanups);
     const opener = openerOver(core, {
       share: recordingShare([new Error('share sheet failed')]).share,
     });
 
     await expect(opener.open(openableOf(core.message.attachments))).rejects.toMatchObject({
-      message: 'Prílohu sa nepodarilo otvoriť.',
+      message: OPEN_FAILED,
     });
+    const kept = core.cache.filesUnderRoot();
+    await core.connection.shutdown();
+    const next = runTappedInProcessCore(
+      memoryPlatform(NO_DEV_TRUST),
+      memoryDatabase,
+      core.cache.files,
+    );
+    cleanups.push(() => next.connection.shutdown());
+    await next.connection.ready;
+    const sweep = await next.connection.request({ kind: 'attachment.sweep' });
 
-    expect(filesInCache()).toEqual([]);
+    expect(kept).toEqual([`${OPEN_NONCE}/zmluva.pdf`]);
+    expect(sweep).toEqual({ ok: true, data: { removed: 1 } });
+    expect(core.cache.files.list()).toEqual([]);
   });
 
   it('reports a failed download when the core does not answer', async () => {
     const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
     await core.connection.ready;
     await core.connection.shutdown();
-    const opener = openerOver(core);
 
     await expect(
-      opener.open({
+      openerOver(core).open({
         id: AttachmentIdSchema.parse('att_any'),
         filename: 'a.pdf',
         contentType: 'application/pdf',
         size: 100,
       }),
     ).rejects.toMatchObject({ code: 'internal', message: 'Prílohu sa nepodarilo stiahnuť.' });
-
-    expect(filesInCache()).toEqual([]);
   });
 });

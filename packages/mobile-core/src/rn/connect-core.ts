@@ -2,9 +2,12 @@ import type { ApiErrorBody } from '@relay/shared/api';
 import type { IpcResult, RelayBridge } from '@relay/shared/ipc';
 import type { Channel } from '../channel/channel';
 import { safePost } from '../channel/safe-post';
-import type { MailPageResult } from '../mail/mail-page-result';
 import type { CoreLogLevel, FromCore } from '../protocol/from-core';
-import type { MobileRequest } from '../protocol/mobile-request';
+import type {
+  MobileRequestKind,
+  MobileRequestOf,
+  MobileResultOf,
+} from '../protocol/mobile-request';
 import { readFromCore } from '../protocol/read-from-core';
 import type { CorePowerEvent, ToCore } from '../protocol/to-core';
 import { answerMalformed } from './answer-malformed';
@@ -31,7 +34,9 @@ export interface CoreConnectionInput {
 export interface CoreConnection {
   readonly bridge: RelayBridge;
   readonly ready: Promise<void>;
-  request(request: MobileRequest): Promise<IpcResult<MailPageResult>>;
+  readonly request: <Kind extends MobileRequestKind>(
+    request: MobileRequestOf<Kind>,
+  ) => Promise<IpcResult<MobileResultOf<Kind>>>;
   postPower(event: CorePowerEvent): void;
   postSocket(message: unknown): void;
   shutdown(): Promise<void>;
@@ -142,7 +147,8 @@ export const connectCore = (input: CoreConnectionInput): CoreConnection => {
   return {
     bridge,
     ready: boot.promise,
-    request: (request) => bridge.request(request),
+    request: <Kind extends MobileRequestKind>(request: MobileRequestOf<Kind>) =>
+      bridge.request(request) as Promise<IpcResult<MobileResultOf<Kind>>>,
     postPower: (event) => {
       send({ type: 'power', event });
     },

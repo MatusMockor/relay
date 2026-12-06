@@ -13,8 +13,7 @@ import type {
   RelayBridge,
 } from '@relay/shared/ipc';
 import { safePost } from '../channel/safe-post';
-import type { MailPageResult } from '../mail/mail-page-result';
-import type { MobileRequest } from '../protocol/mobile-request';
+import type { MobileRequest, MobileResult } from '../protocol/mobile-request';
 import type { ToCore } from '../protocol/to-core';
 import { type CallKind, PendingCalls } from './pending-calls';
 
@@ -79,9 +78,9 @@ export class TransportRelayBridge implements RelayBridge {
     })) as Promise<IpcResult<IpcInvokeOutput<C>>>;
   }
 
-  request(request: MobileRequest): Promise<IpcResult<MailPageResult>> {
+  request(request: MobileRequest): Promise<IpcResult<MobileResult>> {
     return this.call('mobile', (id) => ({ type: 'mobile.invoke', id, request })) as Promise<
-      IpcResult<MailPageResult>
+      IpcResult<MobileResult>
     >;
   }
 

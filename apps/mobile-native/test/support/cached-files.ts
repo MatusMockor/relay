@@ -1,19 +1,37 @@
-import { Directory, File, Paths } from 'expo-file-system';
-import { ATTACHMENT_CACHE_FOLDER } from '../../src/platform/attachment-cache';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import type { AttachmentFiles } from '@relay/mobile-core';
+import type { NodeAttachmentFiles } from '@relay/mobile-core/testing';
+import { nativeAttachmentFiles } from '../../src/core/native-attachment-files';
+import { nodeFileGlue } from './node-file-glue';
 
-export const attachmentCacheRoot = (): Directory =>
-  new Directory(Paths.cache, ATTACHMENT_CACHE_FOLDER);
+export interface CachedFiles {
+  readonly files: AttachmentFiles;
+  readonly stand: NodeAttachmentFiles;
+  readonly root: string;
+  filesUnderRoot(): string[];
+  remove(): void;
+}
 
-const filesIn = (directory: Directory): string[] =>
-  directory
-    .list()
-    .flatMap((entry) => (entry instanceof File ? [entry.uri] : filesIn(new Directory(entry.uri))));
+const filesUnder = (root: string, directory: string = root): string[] =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? filesUnder(root, path) : [relative(root, path)];
+  });
 
-export const filesInCache = (): string[] => filesIn(new Directory(Paths.cache));
-
-export const clearAttachmentCache = (): void => {
-  const root = attachmentCacheRoot();
-  if (root.exists) {
-    root.delete();
-  }
+export const cachedFiles = (): CachedFiles => {
+  const base = mkdtempSync(join(tmpdir(), 'relay-native-attachments-'));
+  const glue = nodeFileGlue(join(base, 'attachments'));
+  const files = nativeAttachmentFiles(glue.target);
+  expect(files).not.toBeNull();
+  return {
+    files: files ?? glue.files,
+    stand: glue.files,
+    root: glue.files.root,
+    filesUnderRoot: () => filesUnder(glue.files.root).sort(),
+    remove: () => {
+      rmSync(base, { recursive: true, force: true });
+    },
+  };
 };

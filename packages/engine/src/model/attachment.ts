@@ -9,3 +9,9 @@ export interface AttachmentContent {
   readonly contentType: string;
   readonly content: Uint8Array;
 }
+
+export interface StreamedAttachment {
+  readonly filename: string | null;
+  readonly contentType: string;
+  readonly bytes: number;
+}

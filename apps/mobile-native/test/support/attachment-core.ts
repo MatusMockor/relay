@@ -12,6 +12,7 @@ import { routeCommonJsSocketsToShims, TEST_TRUST_PINS } from '@relay/react-nativ
 import { type Message, MessageSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { waitFor } from '@testing-library/react-native';
+import { type CachedFiles, cachedFiles } from './cached-files';
 import { createGreenMailMailbox } from './greenmail-mailbox';
 import { memoryPlatform } from './memory-platform';
 import { runTappedInProcessCore, type TappedCore } from './tapped-in-process-core';
@@ -25,6 +26,8 @@ export interface AttachmentCore extends TappedCore {
   readonly client: MailClient;
   readonly mailbox: GreenMailAccount;
   readonly message: Message;
+  readonly cache: CachedFiles;
+  readonly root: string;
 }
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
@@ -68,9 +71,14 @@ export const startAttachmentCore = async (
   cleanups.push(() => mailbox.remove());
   await deliverMail(mailbox, { from: 'Jana <jana@example.com>', ...mail });
   cleanups.push(routeCommonJsSocketsToShims());
+  const cache = cachedFiles();
+  cleanups.push(() => {
+    cache.remove();
+  });
   const core = runTappedInProcessCore(
     memoryPlatform(createDevTrust(TEST_TRUST_PINS)),
     memoryDatabase,
+    cache.files,
   );
   cleanups.push(() => core.connection.shutdown());
   await core.connection.ready;
@@ -80,5 +88,6 @@ export const startAttachmentCore = async (
   });
   const account = await client.createAccount(accountBody(mailbox));
   await client.syncNow(account.id);
-  return { ...core, client, mailbox, message: await syncedMessage(client) };
+  const message = await syncedMessage(client);
+  return { ...core, client, mailbox, message, cache, root: cache.root };
 };

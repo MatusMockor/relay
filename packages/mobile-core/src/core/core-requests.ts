@@ -8,9 +8,8 @@ import type {
   IpcStreamMessage,
   IpcStreamStartEnvelope,
 } from '@relay/shared/ipc';
-import type { MailPageResult } from '../mail/mail-page-result';
 import type { FromCore } from '../protocol/from-core';
-import type { MobileRequest } from '../protocol/mobile-request';
+import type { MobileRequest, MobileResult } from '../protocol/mobile-request';
 import { CORE_CLOSING, CORE_NOT_BOOTED, REPLY_UNDELIVERABLE } from './boot-error';
 import { InFlightWork } from './in-flight-work';
 import type { ServedCore } from './serve-core';
@@ -28,7 +27,7 @@ type Reply<Data> = (id: number, result: IpcResult<Data>) => FromCore;
 const failure = (error: ApiErrorBody): IpcResult<never> => ({ ok: false, error });
 
 const invokeReply: Reply<unknown> = (id, result) => ({ type: 'invoke.result', id, result });
-const mobileReply: Reply<MailPageResult> = (id, result) => ({ type: 'mobile.result', id, result });
+const mobileReply: Reply<MobileResult> = (id, result) => ({ type: 'mobile.result', id, result });
 
 export class CoreRequests {
   readonly booted: Promise<void>;
@@ -50,10 +49,7 @@ export class CoreRequests {
   }
 
   request(id: number, request: MobileRequest): void {
-    const run: Run<MailPageResult> = async (served) => ({
-      ok: true,
-      data: await served.mobile(request),
-    });
+    const run: Run<MobileResult> = (served) => served.mobile(request);
     this.work.track(this.answer(id, run, mobileReply));
   }
 

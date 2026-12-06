@@ -1,7 +1,7 @@
 import { ApiErrorBodySchema } from '@relay/shared/api';
 import { IpcStreamMessageSchema } from '@relay/shared/ipc';
 import { z } from 'zod';
-import { MailPageResultSchema } from '../mail/mail-page-result';
+import { MobileResultDataSchema } from './mobile-request';
 import { PlatformCallSchema } from './platform-call';
 import { MessageIdSchema } from './to-core';
 
@@ -14,7 +14,7 @@ export const IpcResultSchema = z.discriminatedUnion('ok', [
 ]);
 
 const MobileResultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), data: MailPageResultSchema }),
+  z.object({ ok: z.literal(true), data: MobileResultDataSchema }),
   z.object({ ok: z.literal(false), error: ApiErrorBodySchema }),
 ]);
 

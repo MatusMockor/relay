@@ -1,4 +1,5 @@
 import {
+  type AttachmentFiles,
   type Channel,
   type CoreConnection,
   type CoreHostInput,
@@ -26,10 +27,11 @@ const tapped = (channel: Channel<FromCore>, seen: FromCore[]): Channel<FromCore>
 export const runTappedInProcessCore = (
   platform: MobilePlatform,
   openDatabase: CoreHostInput['openDatabase'],
+  files: AttachmentFiles | null = null,
 ): TappedCore => {
   const pair = createInProcessChannelPair<FromCore, ToCore>();
   const fromCore: FromCore[] = [];
   const connection = connectAppSide(pair.app, platform);
-  bootCore(tapped(pair.core, fromCore), openDatabase, 'in-process');
+  bootCore(tapped(pair.core, fromCore), openDatabase, 'in-process', files);
   return { connection, fromCore };
 };
