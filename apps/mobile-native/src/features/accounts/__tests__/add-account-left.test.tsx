@@ -5,8 +5,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, screen } from '@testing-library/react-native';
 import { fillAccount, submitAccount } from '../../../../test/support/account-form-driver';
 import { renderWithClient } from '../../../../test/support/render-app';
+import { MainTabs } from '../../../navigation/MainTabs';
 import type { RootStackParamList } from '../../../navigation/routes';
-import { InboxScreen } from '../../inbox/InboxScreen';
 import { WelcomeScreen } from '../../welcome/WelcomeScreen';
 import { AddAccountScreen } from '../AddAccountScreen';
 
@@ -39,7 +39,7 @@ describe('add account after the user left', () => {
         <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="AddAccount" component={AddAccountScreen} />
-          <Stack.Screen name="Inbox" component={InboxScreen} />
+          <Stack.Screen name="Main" component={MainTabs} />
         </Stack.Navigator>
       </NavigationContainer>,
     );

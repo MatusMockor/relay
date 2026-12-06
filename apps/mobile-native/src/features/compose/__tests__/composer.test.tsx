@@ -175,7 +175,7 @@ describe('composer', () => {
     await pressAlertButton(alert, 'Zahodiť');
 
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
     expect(screen.queryByRole('header', { name: 'Nový mail' })).toBeNull();
     expect(useComposerSessions.getState().sessions).toEqual({});
@@ -189,7 +189,7 @@ describe('composer', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Zrušiť' }));
 
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
     expect(alert).not.toHaveBeenCalled();
   });
@@ -239,9 +239,9 @@ describe('composer', () => {
     });
 
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
-    expect(stackRouteNames()).toEqual(['Inbox']);
+    expect(stackRouteNames()).toEqual(['Main']);
     expect(alert).not.toHaveBeenCalled();
 
     const reopened = useComposerSessions
@@ -252,7 +252,7 @@ describe('composer', () => {
     });
 
     expect(await screen.findByRole('header', { name: 'Odpoveď' })).toBeTruthy();
-    expect(stackRouteNames()).toEqual(['Inbox', 'Thread', 'Compose']);
+    expect(stackRouteNames()).toEqual(['Main', 'Thread', 'Compose']);
     expect(stackRoutes()[1]?.params).toEqual({
       threadId: source.detail.thread.id,
       origin: 'mail',

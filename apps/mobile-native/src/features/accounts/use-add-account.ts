@@ -116,7 +116,7 @@ export const useAddAccount = (client: MailClient) => {
       if (!mounted.current) {
         return;
       }
-      navigation.reset({ index: 0, routes: [{ name: 'Inbox' }] });
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
       return;
     }
     submitting.current = false;

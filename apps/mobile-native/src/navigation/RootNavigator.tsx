@@ -9,13 +9,13 @@ import { ComposerScreen } from '../features/compose/ComposerScreen';
 import { SenderPickerScreen } from '../features/compose/SenderPickerScreen';
 import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
 import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
-import { InboxScreen } from '../features/inbox/InboxScreen';
 import { ThreadScreen } from '../features/thread/ThreadScreen';
 import { AddTaskScreen } from '../features/tasks/AddTaskScreen';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
 import { Button } from '../ui/Button';
+import { MainTabs } from './MainTabs';
 import { navigationTheme } from './navigation-theme';
 import { rootNavigation } from './root-navigation';
 import type { RootStackParamList } from './routes';
@@ -64,13 +64,13 @@ export function RootNavigator() {
   return (
     <NavigationContainer ref={rootNavigation} theme={navigationTheme}>
       <Stack.Navigator
-        initialRouteName={loaded.length === 0 ? 'Welcome' : 'Inbox'}
+        initialRouteName={loaded.length === 0 ? 'Welcome' : 'Main'}
         screenOptions={{ headerShown: false, contentStyle: styles.content }}
       >
         <Stack.Screen name="Welcome" component={WelcomeScreen} />
         <Stack.Screen name="AddAccount" component={AddAccountScreen} options={FORM_OPTIONS} />
         <Stack.Screen name="FixPassword" component={FixPasswordScreen} options={FORM_OPTIONS} />
-        <Stack.Screen name="Inbox" component={InboxScreen} />
+        <Stack.Screen name="Main" component={MainTabs} />
         <Stack.Screen name="Thread" component={ThreadScreen} />
         <Stack.Screen
           name="Compose"

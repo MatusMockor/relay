@@ -72,7 +72,7 @@ describe('sends that race their own preparation against GreenMail', () => {
 
     expect(await journalEntries(world.services)).toEqual([]);
     expect(screen.queryByText('Odosielam mail...')).toBeNull();
-    expect(currentRouteName()).toBe('Inbox');
+    expect(currentRouteName()).toBe('Mail');
     expect(await receivedMails(world.recipient)).toEqual([]);
   });
 

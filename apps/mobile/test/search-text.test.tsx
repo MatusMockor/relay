@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSearchText } from '../src/search/use-search-text';
+import { useSearchText } from '@relay/client/react';
 import { useMobileUi } from '../src/state/mobile-ui-store';
 import { advance } from './support/composer';
 import { heldBy, hold, listClient } from './support/list-clients';

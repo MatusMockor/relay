@@ -4,10 +4,11 @@ import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Button } from '../../ui/Button';
 
-export type ListStateProps =
+export type ListStateProps = (
   | { readonly kind: 'loading' }
   | { readonly kind: 'empty' }
-  | { readonly kind: 'error'; readonly onRetry: () => void };
+  | { readonly kind: 'error'; readonly onRetry: () => void }
+) & { readonly message?: string };
 
 const MESSAGES = {
   loading: 'Načítavam poštu...',
@@ -17,16 +18,17 @@ const MESSAGES = {
 
 export function ListState(props: ListStateProps) {
   const { kind } = props;
+  const message = props.message ?? MESSAGES[kind];
   useEffect(() => {
     if (kind === 'loading') {
       return;
     }
-    AccessibilityInfo.announceForAccessibility(MESSAGES[kind]);
-  }, [kind]);
+    AccessibilityInfo.announceForAccessibility(message);
+  }, [kind, message]);
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
       {props.kind === 'loading' ? <ActivityIndicator color={palette.fg2} /> : null}
-      <Text style={styles.message}>{MESSAGES[props.kind]}</Text>
+      <Text style={styles.message}>{message}</Text>
       {props.kind === 'error' ? (
         <Button label="Skúsiť znova" variant="quiet" onPress={props.onRetry} />
       ) : null}
