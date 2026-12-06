@@ -1,4 +1,7 @@
 import { createDemoMailClient, type DemoState, demoIds } from '@relay/client/demo';
+import { queryKeys } from '@relay/client/react';
+import type { ThreadPage } from '@relay/shared';
+import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { currentRouteName, settleModal } from '../../../../test/support/composer-driver';
 import { demoClientWith } from '../../../../test/support/demo-threads';
@@ -26,6 +29,11 @@ import {
 } from '../../../../test/support/search-driver';
 import { offeredActions } from '../../../../test/support/thread-actions-driver';
 import { rootNavigation } from '../../../navigation/root-navigation';
+
+const cachedSearchRows = (queryClient: QueryClient, q: string): number | undefined =>
+  queryClient.getQueryData<ThreadPage>(
+    queryKeys.threadList({ view: 'inbox', everywhere: true, q, limit: 200 }),
+  )?.items.length;
 
 const ARCHIVED_INVOICE = 'Faktúra 2026/0142 za október';
 const INBOX_INVOICE = 'Faktúra FA-2026-011 je 7 dní po splatnosti';
@@ -228,7 +236,7 @@ describe('search', () => {
       },
       { threadList: lists.threadList },
     );
-    await renderApp(client);
+    const queryClient = await renderApp(client);
     await openSearchTab();
     await typeSearch('Hromadná');
     await waitFor(() => {
@@ -259,9 +267,11 @@ describe('search', () => {
       ['Hromadná', '200'],
       [BULK_SUBJECT, '200'],
     ]);
-    await act(async () => {
+    await act(() => {
       lists.release();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    await waitFor(() => {
+      expect(cachedSearchRows(queryClient, 'Hromadná')).toBe(205);
     });
 
     expect(listedThreads()).toBe(205);

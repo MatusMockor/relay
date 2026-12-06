@@ -21,7 +21,9 @@ import {
   serverRowLabels,
   serverSection,
 } from '../../../../test/support/server-search-driver';
-import { runInProcessCore } from '../../../core/run-in-process-core';
+import type { CoreTap } from '../../../../test/support/core-tap';
+import { SEARCH_CHANNEL } from '../../../../test/support/removal-race-driver';
+import { runTappedInProcessCore } from '../../../../test/support/tapped-in-process-core';
 
 const { greenmail } = testInfra;
 const OLD_SUBJECT = 'Objednávka kalamár na sklad';
@@ -76,6 +78,7 @@ const folderMail = (mailbox: GreenMailAccount, folder: string): string =>
     `Message-ID: <folder-${folder}-${String(Date.now())}@relay.test>`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: 8bit',
     '',
     'Obsah priečinka.',
     '',
@@ -92,6 +95,7 @@ describe('search on the mail server against GreenMail', () => {
 
   const syncedCore = async (): Promise<{
     client: MailClient;
+    tap: CoreTap;
     removeMailbox: () => Promise<void>;
   }> => {
     const mailbox = await createGreenMailMailbox();
@@ -104,10 +108,12 @@ describe('search on the mail server against GreenMail', () => {
     }
     await deliverMail(mailbox, { from: mailbox.email, subject: RECENT_SUBJECT, text: 'Ahoj' });
     cleanups.push(routeCommonJsSocketsToShims());
-    const connection = runInProcessCore(
+    const { connection, tap } = runTappedInProcessCore(
       memoryPlatform(createDevTrust(TEST_TRUST_PINS)),
       memoryDatabase,
       null,
+      {},
+      undefined,
       { historyCadence: { startDelayMs: 3_600_000 } },
     );
     cleanups.push(() => connection.shutdown());
@@ -125,19 +131,23 @@ describe('search on the mail server against GreenMail', () => {
       cleanups.splice(cleanups.indexOf(removal), 1);
       return mailbox.remove();
     };
-    return { client, removeMailbox };
+    return { client, tap, removeMailbox };
   };
 
   it('finds older mail on the server and opens it', async () => {
-    const { client } = await syncedCore();
+    const { client, tap } = await syncedCore();
+    const answer = tap.holdReply(SEARCH_CHANNEL);
     await renderApp(client);
     await openSearchTab();
 
     await typeSearch('kalamár');
 
+    await answer.reached;
     await waitFor(() => {
-      expect(rowLabels()).toHaveLength(1);
+      expect(rowLabels()).toEqual([expect.stringContaining(OLD_SUBJECT)]);
     }, SEARCH_TIMEOUT);
+    expect(serverRowLabels()).toEqual([]);
+    answer.release();
     await waitFor(() => {
       expect(serverRowLabels()).toEqual([expect.stringContaining(OLD_SUBJECT)]);
     }, SEARCH_TIMEOUT);

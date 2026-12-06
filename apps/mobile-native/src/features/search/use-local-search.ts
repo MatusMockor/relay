@@ -36,7 +36,7 @@ export const useLocalSearch = (query: string | null): LocalSearch => {
   }, [refetch]);
   return {
     page,
-    settled: current && list.status !== 'pending',
+    settled: current && list.status !== 'pending' && list.isFetchedAfterMount,
     failed: page === undefined && current && list.isError,
     paging,
     key: query === null ? null : hashKey([query, scope]),
