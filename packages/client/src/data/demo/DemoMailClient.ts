@@ -24,7 +24,7 @@ import { acceptingOutbox, type DemoOutbox, sendThroughOutbox } from './demo-outb
 import { demoLookupSent } from './demo-sent-lookup';
 import { dropAccountData, removeDraft, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
-import { createDemoManualTask, type DemoTaskWriteOptions } from './demo-manual-task';
+import { createDemoManualTask } from './demo-manual-task';
 import { createDemoTaskMethods, demoTaskFromAi } from './demo-tasks';
 import { createDemoTaskSystems, type DemoTaskSystemsOptions } from './demo-task-systems';
 import { createDemoFolders } from './demo-folders';
@@ -36,7 +36,7 @@ import { DemoRuleUndo } from './demo-rule-undo';
 import { createDemoServerSearch, type DemoServerSearchOptions } from './demo-server-search';
 import { createDemoThreadList, type DemoThreadListOptions } from './demo-thread-list';
 import { demoUnsubscribe, demoUnsubscribeOptions } from './demo-unsubscribe';
-import type { DemoState } from './demo-state';
+import type { DemoState, DemoTaskWriteOptions } from './demo-state';
 import { buildDemoState } from './seed/build-state';
 import { demoIds } from './seed/ids';
 

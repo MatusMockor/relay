@@ -1,8 +1,7 @@
 import { type AiOutput, compareTaskPriority, type Task } from '@relay/shared';
 import { MailClientError } from '../errors';
 import type { MailClient, TaskListParams } from '../MailClient';
-import type { DemoTaskWriteOptions } from './demo-manual-task';
-import type { DemoState } from './demo-state';
+import type { DemoState, DemoTaskWriteOptions } from './demo-state';
 import { demoIds } from './seed/ids';
 
 export const demoTaskFromAi = (output: AiOutput, stamp: string, sequence: number): Task | null => {

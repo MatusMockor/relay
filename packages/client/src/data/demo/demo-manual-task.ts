@@ -9,12 +9,8 @@ import {
 } from '@relay/shared';
 import { MailClientError } from '../errors';
 import type { MailClient } from '../MailClient';
-import type { DemoState, DemoThreadRecord } from './demo-state';
+import type { DemoState, DemoTaskWriteOptions, DemoThreadRecord } from './demo-state';
 import { demoIds } from './seed/ids';
-
-export interface DemoTaskWriteOptions {
-  readonly hold?: () => Promise<void>;
-}
 
 const INVALID_TASK = new MailClientError({
   code: 'validation_failed',
