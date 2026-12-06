@@ -9,6 +9,7 @@ import type { SendContext } from './send-attempt';
 import { OPEN_LABEL, RETRY_LABEL, UNCERTAIN_CARD, UNKNOWN_TITLE } from './send-texts';
 import { unsentRowStyles } from './unsent-row-styles';
 import { UnsentRowAction } from './UnsentRowAction';
+import type { JournalView } from './use-journal-view';
 import { useUncertainSends } from './use-uncertain-sends';
 
 interface UncertainSendRowProps {
@@ -48,8 +49,12 @@ function UncertainSendRow({ row: { entry, kind }, context }: UncertainSendRowPro
   );
 }
 
-export function UncertainSends() {
-  const rows = useUncertainSends();
+interface UncertainSendsProps {
+  readonly view: JournalView;
+}
+
+export function UncertainSends({ view }: UncertainSendsProps) {
+  const rows = useUncertainSends(view);
   const context: SendContext = {
     client: useClient(),
     queryClient: useQueryClient(),

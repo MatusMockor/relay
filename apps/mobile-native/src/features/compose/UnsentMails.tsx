@@ -1,9 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 import { UnreadableRow, UnsentRow } from './UnsentMailRows';
+import type { JournalView } from './use-journal-view';
 import { useUnsentMails } from './use-unsent-mails';
 
-export function UnsentMails() {
-  const { entries, unreadable } = useUnsentMails();
+interface UnsentMailsProps {
+  readonly view: JournalView;
+}
+
+export function UnsentMails({ view }: UnsentMailsProps) {
+  const { entries, unreadable } = useUnsentMails(view);
   if (entries.length === 0 && unreadable.length === 0) {
     return null;
   }
