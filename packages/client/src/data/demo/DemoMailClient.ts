@@ -19,7 +19,8 @@ import { createDemoAutomations } from './demo-automations';
 import { createDemoSplits } from './demo-splits';
 import { createDemoCalendarClient } from './demo-calendar';
 import { createDemoLabels } from './demo-labels';
-import { acceptingOutbox, type DemoOutbox, demoSend, newDraftKey } from './demo-compose';
+import { demoSend, newDraftKey } from './demo-compose';
+import { acceptingOutbox, type DemoOutbox, sendThroughOutbox } from './demo-outbox';
 import { demoLookupSent } from './demo-sent-lookup';
 import { dropAccountData, removeDraft, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
@@ -218,7 +219,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     ...createDemoAutomations(state, now, createDemoAutomationApply(state, moves, upserted, now)),
     ...createDemoAutomationHistory(state, now, new DemoRuleUndo(state, moves, upserted)),
     ...createDemoFolders(state, now, emit),
-    send: (body) => outbox(body).then(() => run(() => demoSend(state, body, now()))),
+    send: sendThroughOutbox(outbox, (body) => run(() => demoSend(state, body, now()))),
     lookupSentMail: (input) => run(() => demoLookupSent(state, input)),
     listScheduled: () =>
       Promise.resolve(state.scheduled.filter((item) => item.status === 'pending')),

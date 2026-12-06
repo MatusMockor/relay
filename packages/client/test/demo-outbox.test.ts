@@ -45,4 +45,16 @@ describe('demo outbox', () => {
     await expect(client.send(body)).rejects.toBe(refusal);
     expect(await lookup()).toEqual({ status: 'not_found' });
   });
+
+  it('answers an outbox that fails before it returns a promise with a rejection', async () => {
+    const { client, body, lookup } = await setup(() => {
+      JSON.parse('nie je to JSON');
+      return Promise.resolve();
+    });
+
+    const sending = client.send(body);
+
+    await expect(sending).rejects.toBeInstanceOf(SyntaxError);
+    expect(await lookup()).toEqual({ status: 'not_found' });
+  });
 });

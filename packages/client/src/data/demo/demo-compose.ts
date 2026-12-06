@@ -4,10 +4,6 @@ import { removeDraft } from './demo-drafts';
 import type { DemoState } from './demo-state';
 import { demoIds } from './seed/ids';
 
-export type DemoOutbox = (body: SendBody) => Promise<void>;
-
-export const acceptingOutbox: DemoOutbox = () => Promise.resolve();
-
 let sequence = 0;
 const nextKey = (prefix: string): string => {
   sequence += 1;
