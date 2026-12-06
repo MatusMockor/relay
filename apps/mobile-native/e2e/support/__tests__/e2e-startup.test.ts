@@ -60,7 +60,10 @@ const postStatus = (url: string): Promise<number> =>
   });
 
 const InboxSchema = z.array(z.object({ subject: z.string() }));
-const ReceivedSchema = z.object({ count: z.number(), lastSubject: z.string().nullable() });
+const ReceivedSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), count: z.number(), lastSubject: z.string().nullable() }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
 
 const getJson = (url: string): Promise<{ status: number; body: unknown }> =>
   new Promise((resolve, reject) => {
@@ -172,7 +175,22 @@ describe('e2e server startup', () => {
     const filled = await getJson(url);
 
     expect(empty.status).toBe(200);
-    expect(ReceivedSchema.parse(empty.body)).toEqual({ count: 0, lastSubject: null });
-    expect(ReceivedSchema.parse(filled.body)).toEqual({ count: 2, lastSubject: 'Druhý' });
+    expect(ReceivedSchema.parse(empty.body)).toEqual({ ok: true, count: 0, lastSubject: null });
+    expect(ReceivedSchema.parse(filled.body)).toEqual({ ok: true, count: 2, lastSubject: 'Druhý' });
+  });
+
+  it('reports a failed receipt query instead of a count', async () => {
+    const recipient = await createGreenMailMailbox();
+    const servers = await startE2eServers({ fixPassword: USER, recipient }, await freePorts());
+    cleanups.push(() => servers.close());
+    await recipient.remove();
+
+    const answer = await getJson(`${servers.webUrl}/__greenmail/received`);
+
+    expect(answer.status).toBe(200);
+    expect(ReceivedSchema.parse(answer.body)).toEqual({
+      ok: false,
+      error: `GreenMail did not list the inbox of ${recipient.email}: HTTP 400`,
+    });
   });
 });
