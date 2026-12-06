@@ -30,11 +30,12 @@ export interface SendSetup {
   readonly folder?: JournalFolder;
   readonly time?: BackgroundTime | null;
   readonly log?: (line: string) => void;
+  readonly now?: () => Date;
 }
 
 export const testServices = (client: MailClient, setup: SendSetup = {}): AppServices => {
   const sendQueue = new DeferredQueue();
-  const now = () => new Date();
+  const now = setup.now ?? (() => new Date());
   const sends = createSendServices({
     files: new VersionedJournalFiles(setup.folder ?? new MemoryJournalFolder()),
     queue: sendQueue,

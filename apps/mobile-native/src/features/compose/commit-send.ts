@@ -32,7 +32,10 @@ const finishSent = async (
     attempt.replied === null
       ? null
       : { ...attempt.replied, actedAfter: await actedAfterOf(sends, attempt.id) };
-  const result = await afterDelivery(context.client, context.queryClient, outcome, replied);
+  const threadId = attempt.replied?.id ?? null;
+  const result = await sends.followUps.run(attempt.id, context.client, threadId, () =>
+    afterDelivery(context.client, context.queryClient, outcome, replied),
+  );
   if (result === 'done') {
     await sends.journal.remove(attempt.id).catch((error: unknown) => {
       sends.log(`The delivered send ${attempt.id} could not be removed: ${String(error)}`);

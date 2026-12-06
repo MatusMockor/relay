@@ -1,28 +1,10 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useAppServices } from '../../app/app-services';
 import type { JournaledSend } from './journaled-send';
 import { openJournalEntry } from './reopen-in-composer';
 import { DISCARD_LABEL, OPEN_LABEL, UNREADABLE_TITLE, UNSENT_TITLE } from './send-texts';
 import { unsentRowStyles as styles } from './unsent-row-styles';
-
-interface RowActionProps {
-  readonly label: string;
-  readonly about: string;
-  readonly onPress: () => void;
-}
-
-function RowAction({ label, about, onPress }: RowActionProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={about}
-      onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
-    >
-      <Text style={styles.actionLabel}>{label}</Text>
-    </Pressable>
-  );
-}
+import { UnsentRowAction as RowAction } from './UnsentRowAction';
 
 export function UnsentRow({ entry }: { readonly entry: JournaledSend }) {
   const { sends } = useAppServices();

@@ -7,6 +7,7 @@ import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { nativeAttachmentFiles } from '../core/native-attachment-files';
 import { nativeRandomOf } from '../core/native-globals';
+import { actionMarkingClient } from '../features/compose/action-marking-client';
 import { VersionedJournalFiles } from '../features/compose/journal-files';
 import { createSendServices, type SendServices } from '../features/compose/send-services';
 import { attachmentNonce } from '../platform/attachment-nonce';
@@ -97,7 +98,7 @@ export const composeMobileClient = (): MobileSession => {
     drafts: sends.drafts,
     log: logSendProblem,
   }).start();
-  const client = mobileMailClient(connection.bridge);
+  const client = actionMarkingClient(mobileMailClient(connection.bridge), sends);
   sweepAttachmentsAfterBoot(connection);
   const attachments = createAttachmentOpener({
     request: connection.request,

@@ -1,4 +1,5 @@
-import { type AddressInfo, createServer, type Socket } from 'node:net';
+import { type AddressInfo, createServer, type Server, type Socket } from 'node:net';
+import { createServer as createTlsServer } from 'node:tls';
 
 export interface LostReplySmtpServer {
   readonly port: number;
@@ -11,6 +12,7 @@ export interface LostReplySmtpOptions {
   readonly hold?: boolean;
   readonly partialReply?: string;
   readonly closeAt?: 'MAIL' | 'RCPT' | 'DATA';
+  readonly tls?: { readonly cert: string; readonly key: string };
 }
 
 const END_OF_DATA = '\r\n.\r\n';
@@ -102,14 +104,16 @@ export const startLostReplySmtpServer = async (
 ): Promise<LostReplySmtpServer> => {
   const clients = new Set<Socket>();
   let accepted = 0;
-  const server = createServer((client) => {
+  const connected = (client: Socket): void => {
     clients.add(client);
     client.on('error', () => undefined);
     client.on('close', () => clients.delete(client));
     serve(client, options, () => {
       accepted += 1;
     });
-  });
+  };
+  const server: Server =
+    options.tls === undefined ? createServer(connected) : createTlsServer(options.tls, connected);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
     port: (server.address() as AddressInfo).port,

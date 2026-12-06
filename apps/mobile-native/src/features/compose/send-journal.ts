@@ -90,18 +90,20 @@ export class SendJournal {
     });
   }
 
-  async markActed(threadId: ThreadId): Promise<void> {
+  async markActed(threadId: ThreadId, except: ReadonlySet<string> = new Set()): Promise<void> {
     const ids = await this.store.ids();
     await Promise.all(
-      ids.map((id) =>
-        this.sequence.run(id, async () => {
-          const loaded = await this.store.load(id);
-          if (!isEntry(loaded) || loaded.replied?.threadId !== threadId) {
-            return;
-          }
-          await this.store.store(actedEntry(loaded));
-        }),
-      ),
+      ids
+        .filter((id) => !except.has(id))
+        .map((id) =>
+          this.sequence.run(id, async () => {
+            const loaded = await this.store.load(id);
+            if (!isEntry(loaded) || loaded.replied?.threadId !== threadId) {
+              return;
+            }
+            await this.store.store(actedEntry(loaded));
+          }),
+        ),
     );
   }
 

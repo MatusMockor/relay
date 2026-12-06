@@ -25,3 +25,29 @@ export const recoveryPlan = (
   const stepOf = (step: Step) => idle.filter(({ state }) => STEP_OF[state] === step);
   return { unsent: stepOf('unsent'), check: stepOf('check'), finish: stepOf('finish') };
 };
+
+export type UncertainKind = 'maybe-sent' | 'unknown';
+
+export interface UncertainRow {
+  readonly entry: JournaledSend;
+  readonly kind: UncertainKind;
+}
+
+export type CheckedStatus = (entry: JournaledSend) => 'not_found' | 'unknown' | null;
+
+const checkedRow = (entry: JournaledSend, status: ReturnType<CheckedStatus>): UncertainRow[] => {
+  if (status === 'unknown') {
+    return [{ entry, kind: 'unknown' }];
+  }
+  if (status === 'not_found' || entry.state === 'uncertain') {
+    return [{ entry, kind: 'maybe-sent' }];
+  }
+  return [];
+};
+
+export const uncertainRows = (plan: RecoveryPlan, statusOf: CheckedStatus): UncertainRow[] => [
+  ...plan.unsent
+    .filter(({ uncertainSeen }) => uncertainSeen)
+    .map((entry): UncertainRow => ({ entry, kind: 'maybe-sent' })),
+  ...plan.check.flatMap((entry) => checkedRow(entry, statusOf(entry))),
+];

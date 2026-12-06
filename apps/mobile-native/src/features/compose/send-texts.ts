@@ -3,6 +3,8 @@ export const UNDO_LABEL = 'Späť';
 export const OPEN_LABEL = 'Otvoriť';
 export const SENT_CARD = 'Mail odoslaný';
 export const UNCERTAIN_CARD = 'Mail možno neodišiel';
+export const UNKNOWN_TITLE = 'Stav mailu sa nedá overiť';
+export const RETRY_LABEL = 'Skúsiť znova';
 export const UNSENT_TITLE = 'Neodoslaný mail';
 export const UNREADABLE_TITLE = 'Neodoslaný mail sa nepodarilo načítať.';
 export const DISCARD_LABEL = 'Zahodiť';
@@ -16,3 +18,5 @@ export const FAILURE_CARD_MS = 10_000;
 export const failedCard = (reason: string): string => `Odoslanie zlyhalo: ${reason}`;
 
 export const undoAbout = (subject: string): string => `Odoslanie mailu, ${subject}`;
+
+export const resolvedCard = (subject: string): string => `Mail bol odoslaný: ${subject}`;

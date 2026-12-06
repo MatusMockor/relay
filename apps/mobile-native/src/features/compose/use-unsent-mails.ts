@@ -1,52 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useAppServices } from '../../app/app-services';
-import { openJournalIds, useComposerSessions } from './composer-sessions';
+import { useMemo } from 'react';
 import type { JournalListing } from './journal-entry-store';
-import { recoveryPlan } from './journal-recovery';
-
-const NO_LISTING: JournalListing = { entries: [], unreadable: [] };
-const SEPARATOR = '\n';
+import { useJournalView } from './use-journal-view';
 
 export const useUnsentMails = (): JournalListing => {
-  const { sends } = useAppServices();
-  const [listing, setListing] = useState<JournalListing>(NO_LISTING);
-  const [active, setActive] = useState<ReadonlySet<string>>(() => sends.active.snapshot());
-  const composerIds = useComposerSessions((state) => openJournalIds(state).join(SEPARATOR));
-
-  useEffect(() => {
-    let latest = 0;
-    const refresh = (): void => {
-      latest += 1;
-      const run = latest;
-      setActive(sends.active.snapshot());
-      sends.journal.list().then(
-        (listed) => {
-          if (run !== latest) {
-            return;
-          }
-          setListing(listed);
-        },
-        (error: unknown) => {
-          sends.log(`The send journal could not be listed: ${String(error)}`);
-        },
-      );
-    };
-    refresh();
-    const stops = [sends.journal.subscribe(refresh), sends.active.subscribe(refresh)];
-    return () => {
-      latest = -1;
-      stops.forEach((stop) => {
-        stop();
-      });
-    };
-  }, [sends]);
-
-  return useMemo(() => {
-    const open = new Set([...active, ...composerIds.split(SEPARATOR).filter(Boolean)]);
-    const unsent = recoveryPlan(listing.entries, open).unsent;
-    return {
-      entries: unsent.filter(({ uncertainSeen }) => !uncertainSeen),
-      unreadable: listing.unreadable,
-    };
-  }, [listing, active, composerIds]);
+  const { plan, unreadable } = useJournalView();
+  return useMemo(
+    () => ({ entries: plan.unsent.filter(({ uncertainSeen }) => !uncertainSeen), unreadable }),
+    [plan, unreadable],
+  );
 };

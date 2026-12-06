@@ -1,0 +1,50 @@
+import { ChangeListeners } from './change-listeners';
+
+export type CheckStatus = 'not_found' | 'unknown';
+
+export interface CheckAnswer {
+  readonly messageIdHeader: string;
+  readonly status: CheckStatus;
+}
+
+export type CheckAnswers = ReadonlyMap<string, CheckAnswer>;
+
+export const statusIn = (
+  answers: CheckAnswers,
+  id: string,
+  messageIdHeader: string,
+): CheckStatus | null => {
+  const answer = answers.get(id);
+  return answer?.messageIdHeader === messageIdHeader ? answer.status : null;
+};
+
+export class RecoveryChecks {
+  private answers: CheckAnswers = new Map();
+  private readonly checking = new Map<string, string>();
+  private readonly listeners = new ChangeListeners();
+
+  readonly snapshot = (): CheckAnswers => this.answers;
+
+  readonly subscribe = (listener: () => void): (() => void) => this.listeners.add(listener);
+
+  begin(id: string, messageIdHeader: string): boolean {
+    if (this.checking.get(id) === messageIdHeader) {
+      return false;
+    }
+    this.checking.set(id, messageIdHeader);
+    return true;
+  }
+
+  finish(id: string, messageIdHeader: string, status: CheckStatus | null): void {
+    if (this.checking.get(id) === messageIdHeader) {
+      this.checking.delete(id);
+    }
+    const next = new Map(this.answers);
+    next.delete(id);
+    if (status !== null) {
+      next.set(id, { messageIdHeader, status });
+    }
+    this.answers = next;
+    this.listeners.notify();
+  }
+}

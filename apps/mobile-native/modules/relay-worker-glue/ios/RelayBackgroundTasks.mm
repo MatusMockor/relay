@@ -8,6 +8,7 @@
 
 @implementation RelayBackgroundTasks {
   NSMutableSet<NSNumber *> *_liveTasks;
+  NSMutableSet<NSNumber *> *_expiredEarly;
   os_unfair_lock _lock;
 }
 
@@ -20,6 +21,7 @@ RCT_EXPORT_MODULE()
 - (instancetype)init {
   if (self = [super init]) {
     _liveTasks = [NSMutableSet new];
+    _expiredEarly = [NSMutableSet new];
     _lock = OS_UNFAIR_LOCK_INIT;
   }
   return self;
@@ -29,10 +31,16 @@ RCT_EXPORT_MODULE()
   return @[ @"expired" ];
 }
 
-- (void)addTask:(UIBackgroundTaskIdentifier)task {
+- (BOOL)addTask:(UIBackgroundTaskIdentifier)task {
+  NSNumber *key = @(task);
   os_unfair_lock_lock(&_lock);
-  [_liveTasks addObject:@(task)];
+  BOOL expired = [_expiredEarly containsObject:key];
+  [_expiredEarly removeObject:key];
+  if (!expired) {
+    [_liveTasks addObject:key];
+  }
   os_unfair_lock_unlock(&_lock);
+  return !expired;
 }
 
 - (BOOL)takeTask:(UIBackgroundTaskIdentifier)task {
@@ -51,11 +59,22 @@ RCT_EXPORT_MODULE()
   [[UIApplication sharedApplication] endBackgroundTask:task];
 }
 
-- (void)expireTask:(UIBackgroundTaskIdentifier)task {
-  if (![self takeTask:task]) {
-    return;
+- (BOOL)takeExpiredTask:(UIBackgroundTaskIdentifier)task {
+  NSNumber *key = @(task);
+  os_unfair_lock_lock(&_lock);
+  BOOL live = [_liveTasks containsObject:key];
+  [_liveTasks removeObject:key];
+  if (!live) {
+    [_expiredEarly addObject:key];
   }
-  [self sendEventWithName:@"expired" body:@{@"id" : @(task)}];
+  os_unfair_lock_unlock(&_lock);
+  return live;
+}
+
+- (void)expireTask:(UIBackgroundTaskIdentifier)task {
+  if ([self takeExpiredTask:task]) {
+    [self sendEventWithName:@"expired" body:@{@"id" : @(task)}];
+  }
   [[UIApplication sharedApplication] endBackgroundTask:task];
 }
 
@@ -72,10 +91,9 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(beginBackgroundTask : (NSString *)name) {
                                                         }
                                                         [strongSelf expireTask:task];
                                                       }];
-  if (task == UIBackgroundTaskInvalid) {
+  if (task == UIBackgroundTaskInvalid || ![self addTask:task]) {
     return @(-1);
   }
-  [self addTask:task];
   return @(task);
 }
 
