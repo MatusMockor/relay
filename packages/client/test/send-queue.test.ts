@@ -78,4 +78,43 @@ describe('DeferredQueue pause', () => {
 
     expect(commits).toEqual(['send']);
   });
+
+  it('measures the rest of the window on an elapsed-time clock', async () => {
+    const queue = new DeferredQueue();
+    const commits: string[] = [];
+    queue.enqueue(5_000, () => {
+      commits.push('send');
+      return Promise.resolve();
+    });
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    queue.pause();
+    queue.resume();
+    await vi.advanceTimersByTimeAsync(3_999);
+    expect(commits).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(commits).toEqual(['send']);
+  });
+
+  it('keeps the whole window of a commit queued while paused across another pause', async () => {
+    const queue = new DeferredQueue();
+    const commits: string[] = [];
+    queue.pause();
+    queue.enqueue(1_000, () => {
+      commits.push('send');
+      return Promise.resolve();
+    });
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    queue.resume();
+    queue.pause();
+    queue.resume();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(commits).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(commits).toEqual(['send']);
+  });
 });

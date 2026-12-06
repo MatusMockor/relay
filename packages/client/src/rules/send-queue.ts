@@ -6,6 +6,10 @@ export interface PendingSend {
 
 type Commit = () => Promise<void>;
 
+export type ElapsedClock = () => number;
+
+const monotonicNow: ElapsedClock = () => performance.now();
+
 interface QueuedCommit {
   readonly commit: Commit;
   remainingMs: number;
@@ -19,13 +23,15 @@ export class DeferredQueue {
   private sequence = 0;
   private paused = false;
 
+  constructor(private readonly elapsed: ElapsedClock = monotonicNow) {}
+
   enqueue(delayMs: number, commit: Commit): PendingSend {
     this.sequence += 1;
     const id = this.sequence;
     const entry: QueuedCommit = {
       commit,
       remainingMs: delayMs,
-      startedAt: Date.now(),
+      startedAt: this.elapsed(),
       timer: null,
     };
     this.pending.set(id, entry);
@@ -51,8 +57,11 @@ export class DeferredQueue {
     }
     this.paused = true;
     this.pending.forEach((entry) => {
+      if (entry.timer === null) {
+        return;
+      }
       this.disarm(entry);
-      entry.remainingMs = Math.max(0, entry.remainingMs - (Date.now() - entry.startedAt));
+      entry.remainingMs = Math.max(0, entry.remainingMs - (this.elapsed() - entry.startedAt));
     });
   }
 
@@ -77,7 +86,7 @@ export class DeferredQueue {
   }
 
   private arm(id: number, entry: QueuedCommit): void {
-    entry.startedAt = Date.now();
+    entry.startedAt = this.elapsed();
     entry.timer = setTimeout(() => {
       this.pending.delete(id);
       this.track(entry.commit);
