@@ -86,6 +86,6 @@ export function RecipientField(props: RecipientFieldProps) {
 const styles = StyleSheet.create({
   row: { alignItems: 'flex-start', paddingVertical: 6 },
   label: { paddingTop: 12 },
-  chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   input: { minWidth: 120 },
 });

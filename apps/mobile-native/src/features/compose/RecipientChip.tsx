@@ -8,18 +8,26 @@ export interface RecipientChipProps {
   readonly onRemove: () => void;
 }
 
+const TOUCH_PT = 44;
+
 export function RecipientChip({ entry, onRemove }: RecipientChipProps) {
   const { address, valid } = entry;
+  const shown = address.name ?? address.email;
   return (
-    <View style={[styles.chip, valid ? null : styles.invalid]}>
-      <Text numberOfLines={1} style={[styles.text, valid ? null : styles.invalidText]}>
-        {address.name ?? address.email}
-      </Text>
+    <View testID="recipient-chip" style={styles.chip}>
+      <View style={[styles.pill, valid ? null : styles.invalid]}>
+        <Text
+          numberOfLines={1}
+          accessibilityLabel={valid ? undefined : `${shown}, neplatná adresa`}
+          style={[styles.text, valid ? null : styles.invalidText]}
+        >
+          {shown}
+        </Text>
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Odstrániť ${address.email}`}
         onPress={onRemove}
-        hitSlop={6}
         style={({ pressed }) => [styles.remove, pressed ? styles.pressed : null]}
       >
         <View importantForAccessibility="no-hide-descendants" style={styles.cross}>
@@ -32,12 +40,13 @@ export function RecipientChip({ entry, onRemove }: RecipientChipProps) {
 }
 
 const styles = StyleSheet.create({
-  chip: {
+  chip: { maxWidth: '100%', minHeight: TOUCH_PT, justifyContent: 'center' },
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    maxWidth: '100%',
     minHeight: 32,
     paddingLeft: 12,
+    paddingRight: TOUCH_PT,
     borderRadius: 16,
     backgroundColor: palette.raised,
     borderWidth: 1,
@@ -46,7 +55,15 @@ const styles = StyleSheet.create({
   invalid: { borderColor: palette.bad },
   text: { ...typography.label, flexShrink: 1, color: palette.fg },
   invalidText: { color: palette.bad },
-  remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  remove: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: TOUCH_PT,
+    height: TOUCH_PT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.6 },
   cross: { width: 10, height: 10 },
   bar: {
