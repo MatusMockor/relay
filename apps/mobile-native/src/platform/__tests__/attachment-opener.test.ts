@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CoreHostInput } from '@relay/mobile-core';
+import type { AttachmentFileResult, CoreConnection, CoreHostInput } from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { AttachmentIdSchema } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
@@ -22,8 +22,7 @@ import { ATTACHMENT_OPEN_LIMIT_BYTES } from '../attachment-opener';
 import { fileUriOf } from '../file-uri';
 
 const LARGE = Buffer.alloc(3_000_000, 7);
-const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 25 MB).';
-const MESSAGE_TOO_LARGE = 'Správa s touto prílohou je príliš veľká na stiahnutie do telefónu.';
+const TOO_LARGE = 'Príloha je príliš veľká na otvorenie v telefóne (viac ako 1 MB).';
 const MISSING = 'Príloha už na serveri nie je. Správa bola asi zmazaná.';
 const OPEN_FAILED = 'Prílohu sa nepodarilo otvoriť.';
 const FILE_SCHEME = 'file://';
@@ -79,22 +78,42 @@ describe('createAttachmentOpener', () => {
     expect(existsSync(decodeURIComponent(path))).toBe(true);
   });
 
-  it('refuses attachments over the limit by metadata', async () => {
-    const core = runTappedInProcessCore(memoryPlatform(NO_DEV_TRUST), memoryDatabase);
-    cleanups.push(() => core.connection.shutdown());
-    await core.connection.ready;
+  it('leaves an attachment whose metadata exceeds the limit to the streaming limit', async () => {
+    const core = await startAttachmentCore(pdfMail, cleanups);
     const recorder = recordingShare();
 
-    await expect(
-      openerOver(core, { share: recorder.share }).open({
-        id: AttachmentIdSchema.parse('att_scan'),
-        filename: 'sken.pdf',
-        contentType: 'application/pdf',
-        size: ATTACHMENT_OPEN_LIMIT_BYTES + 1,
-      }),
-    ).rejects.toMatchObject({ code: 'validation_failed', message: TOO_LARGE });
+    await openerOver(core, { share: recorder.share }).open({
+      ...openableOf(core.message.attachments),
+      size: ATTACHMENT_OPEN_LIMIT_BYTES + 1,
+    });
 
-    expect(core.fromCore.filter((message) => message.type === 'mobile.result')).toEqual([]);
+    expect(recorder.shared).toEqual([
+      {
+        uri: fileUriOf(core.root, `${OPEN_NONCE}/zmluva.pdf`),
+        contentType: 'application/pdf',
+      },
+    ]);
+  });
+
+  it('refuses to share a file that is not in the folder of the request', async () => {
+    const recorder = recordingShare();
+    const data: AttachmentFileResult = {
+      relativePath: 'open-other-1/zmluva.pdf',
+      filename: 'zmluva.pdf',
+      contentType: 'application/pdf',
+      size: 10,
+    };
+    const request = (() => Promise.resolve({ ok: true, data })) as CoreConnection['request'];
+
+    await expect(
+      openerOver({ connection: { request } }, { share: recorder.share }).open({
+        id: AttachmentIdSchema.parse('att_any'),
+        filename: 'zmluva.pdf',
+        contentType: 'application/pdf',
+        size: 10,
+      }),
+    ).rejects.toMatchObject({ code: 'internal', message: OPEN_FAILED });
+
     expect(recorder.shared).toEqual([]);
   });
 
@@ -112,7 +131,7 @@ describe('createAttachmentOpener', () => {
 
     await expect(
       opener.open({ ...openableOf(core.message.attachments), size: 10 }),
-    ).rejects.toMatchObject({ code: 'validation_failed', message: MESSAGE_TOO_LARGE });
+    ).rejects.toMatchObject({ code: 'validation_failed', message: TOO_LARGE });
 
     expect(mobileErrors(core.fromCore)).toEqual(['validation_failed']);
     expect(recorder.shared).toEqual([]);
