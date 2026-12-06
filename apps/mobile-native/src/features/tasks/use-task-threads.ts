@@ -3,6 +3,7 @@ import { scopeParams } from '@relay/client/mobile';
 import { type ListPaging, useThreadList, useThreadListPaging } from '@relay/client/react';
 import type { ThreadPage } from '@relay/shared';
 import { useCallback, useMemo } from 'react';
+import { useVisibleThreadPage } from '../accounts/use-visible-threads';
 
 export interface TaskThreads {
   readonly page: ThreadPage | undefined;
@@ -23,5 +24,6 @@ export const useTaskThreads = (scope: AccountScope): TaskThreads => {
   const retry = useCallback(() => {
     void refetch();
   }, [refetch]);
-  return { page, failed: page === undefined && list.isError, paging, retry };
+  const visible = useVisibleThreadPage(page);
+  return { page: visible, failed: page === undefined && list.isError, paging, retry };
 };
