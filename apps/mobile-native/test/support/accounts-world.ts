@@ -12,6 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AppServices } from '../../src/app/app-services';
+import type { JournalFolder } from '../../src/features/compose/journal-files';
 import { RemovalLog } from '../../src/features/accounts/removal-log';
 import { sessionClient } from '../../src/session/session-client';
 import type { CoreTap } from './core-tap';
@@ -39,6 +40,7 @@ export interface AppSession {
 
 export interface CoreSetup {
   readonly pageLimit?: number;
+  readonly folder?: JournalFolder;
 }
 
 export const accountBody = (mailbox: GreenMailAccount, displayName: string) => ({
@@ -102,7 +104,11 @@ export const startAppSession = async (
   const core = createLocalMailClient(connection.bridge);
   const removals = new RemovalLog();
   const logs: string[] = [];
-  const services = testServices(core, { removals, log: (line) => logs.push(line) });
+  const services = testServices(core, {
+    removals,
+    folder: setup.folder,
+    log: (line) => logs.push(line),
+  });
   const client = sessionClient(core, services.sends, removals);
   return { core, client, removals, services, tap, stop: shutdown, logs };
 };

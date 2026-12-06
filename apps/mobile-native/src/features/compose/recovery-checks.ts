@@ -50,6 +50,11 @@ export class RecoveryChecks {
     this.answer(id, status === null ? null : { messageIdHeader, status });
   }
 
+  drop(id: string): void {
+    this.checking.delete(id);
+    this.answer(id, null);
+  }
+
   confirm(id: string, messageIdHeader: string): void {
     this.answer(id, { messageIdHeader, status: 'confirmed' });
   }

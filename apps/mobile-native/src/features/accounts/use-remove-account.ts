@@ -8,6 +8,7 @@ import { useAppServices } from '../../app/app-services';
 import type { RootNavigation } from '../../navigation/routes';
 import { appToasts } from '../../ui/toasts';
 import { describeActionFailure } from '../actions/action-failure';
+import { discardAccountSends } from '../compose/discard-account-sends';
 import { resetScopeIfRemoved } from '../inbox/use-inbox-scope';
 import { accountsLeft } from './accounts-left';
 import { evictAccount } from './evict-account';
@@ -25,7 +26,8 @@ export const useRemoveAccount = (): RemoveAccount => {
   const removals = useRemovalLog();
   const navigation = useNavigation<RootNavigation>();
   const removing = useRef(new Set<AccountId>());
-  const describeFailure = describeActionFailure(useAppServices().sends.log, 'Removing an account');
+  const { sends } = useAppServices();
+  const describeFailure = describeActionFailure(sends.log, 'Removing an account');
 
   const finish = async (accountId: AccountId): Promise<void> => {
     removals.remove(accountId);
@@ -33,6 +35,7 @@ export const useRemoveAccount = (): RemoveAccount => {
     const [left] = await Promise.all([
       accountsLeft(client, queryClient, removals.removedInSession()),
       evictAccount(queryClient, accountId),
+      discardAccountSends(sends, accountId),
     ]);
     if (left) {
       return;

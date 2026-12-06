@@ -9,6 +9,7 @@ import {
   tempDatabaseFile,
 } from './accounts-world';
 import { createGreenMailMailbox } from './greenmail-mailbox';
+import { type NodeJournalFolder, tempJournalFolder } from './node-journal-folder';
 import { appendMail } from './raw-mail';
 import { RefusingSecretStore } from './refusing-secret-store';
 
@@ -31,6 +32,7 @@ export interface TwoAccounts {
   readonly second: MailAccount | null;
   readonly firstMailbox: GreenMailAccount;
   readonly secondMailbox: GreenMailAccount;
+  readonly folder: NodeJournalFolder;
 }
 
 export interface TwoAccountsSetup extends CoreSetup {
@@ -67,13 +69,16 @@ export const startTwoAccounts = async (
   await appendMail(firstMailbox, { subject: A_SUBJECT, text: 'Anna píše.', date: ago(HOUR_MS) });
   const secrets = new RefusingSecretStore();
   const file = tempDatabaseFile(cleanups);
-  const session = await startAppSession(cleanups, file, secrets, setup);
+  const journal = tempJournalFolder();
+  cleanups.push(journal.cleanup);
+  const { folder } = journal;
+  const session = await startAppSession(cleanups, file, secrets, { ...setup, folder });
   const first = await addSyncedAccount(session.core, firstMailbox, A_NAME, [A_SUBJECT]);
   const second =
     setup.secondAdded === false
       ? null
       : await addSyncedAccount(session.core, secondMailbox, B_NAME, [B_SUBJECT]);
-  return { session, secrets, file, first, second, firstMailbox, secondMailbox };
+  return { session, secrets, file, first, second, firstMailbox, secondMailbox, folder };
 };
 
 export const runCleanups = async (cleanups: Cleanups): Promise<void> => {
@@ -88,7 +93,7 @@ export const runCleanups = async (cleanups: Cleanups): Promise<void> => {
 };
 
 export const restartSession = (cleanups: Cleanups, world: TwoAccounts): Promise<AppSession> =>
-  startAppSession(cleanups, world.file, world.secrets);
+  startAppSession(cleanups, world.file, world.secrets, { folder: world.folder });
 
 export interface StoredAccounts {
   readonly accountIds: readonly string[];

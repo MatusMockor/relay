@@ -39,6 +39,18 @@ describe('recovery checks', () => {
     expect(statusIn(checks.snapshot(), 'send-1', '<new@relay>')).toBe('unknown');
   });
 
+  it('drops the answer and the running check of a discarded send', () => {
+    const checks = new RecoveryChecks();
+    checks.confirm('send-1', '<sent@relay>');
+    checks.begin('send-2', '<late@relay>');
+
+    checks.drop('send-1');
+    checks.drop('send-2');
+    checks.finish('send-2', '<late@relay>', 'unknown');
+
+    expect(checks.snapshot().size).toBe(0);
+  });
+
   it('lets a finished attempt be checked again', () => {
     const checks = new RecoveryChecks();
     checks.begin('send-1', '<a@relay>');
