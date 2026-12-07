@@ -37,6 +37,7 @@ describe('app config', () => {
       expect(config.ios?.bundleIdentifier).toBe('sk.relay.mobile');
       expect(config.extra?.e2eTrust).toBeUndefined();
       expect(config.extra?.e2eHoldHistory).toBeUndefined();
+      expect(config.extra?.e2eQuietLogs).toBeUndefined();
       expect(e2eCoreOptionsOf(config.extra)).toEqual({});
       expect(JSON.stringify(config)).not.toContain('BEGIN CERTIFICATE');
     },
@@ -61,6 +62,7 @@ describe('app config', () => {
     const config = configWith('RELAY_APP_VARIANT', 'e2e');
 
     expect(config.extra?.e2eHoldHistory).toBe(true);
+    expect(config.extra?.e2eQuietLogs).toBe(true);
     expect(e2eCoreOptionsOf(config.extra)).toEqual({
       historyCadence: { startDelayMs: 3_600_000 },
     });
