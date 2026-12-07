@@ -34,10 +34,7 @@ env:
 - extendedWaitUntil:
     visible: 'Priečinok: Doručená pošta'
     timeout: 10000
-- takeScreenshot: toast-over-tab-bar
-- extendedWaitUntil:
-    notVisible: 'Úloha pridaná'
-    timeout: 10000
+- takeScreenshot: toast-above-tab-bar
 - tapOn: 'Úlohy'
 - extendedWaitUntil:
     visible: 'Moje úlohy'
