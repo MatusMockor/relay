@@ -1,0 +1,153 @@
+appId: sk.relay.mobile.e2e
+name: Pridanie a odobratie druhého účtu
+env:
+  SECOND_ROW: '.*Pozdrav z druhého účtu.*'
+  SHARED_ROW: '.*Podpis zmluvy.*'
+---
+- runFlow: ../subflows/relaunch-inbox.yaml
+- tapOn: 'Účet: .*'
+- extendedWaitUntil:
+    visible: 'Spravovať účty'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: picker-manage-accounts
+- tapOn: 'Spravovať účty'
+- extendedWaitUntil:
+    visible: 'Pridať účet'
+    timeout: 10000
+- assertVisible:
+    id: account-row
+    text: '.*${EMAIL}.*'
+- takeScreenshot: accounts-one
+- runFlow:
+    file: ../subflows/add-imap-account.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+      EMAIL: ${SECOND_EMAIL}
+      PASSWORD: ${SECOND_PASSWORD}
+      IMAP_PORT: '3993'
+      IMAP_SECURITY: tls
+      SMTP_PORT: '3465'
+      SMTP_SECURITY: tls
+- extendedWaitUntil:
+    visible:
+      id: account-row
+      text: '.*${SECOND_EMAIL}.*'
+    timeout: 90000
+- assertVisible:
+    id: account-row
+    text: '.*${EMAIL}.*'
+- assertVisible: 'Pridať účet'
+- takeScreenshot: accounts-two
+- runFlow: ../subflows/leave-form.yaml
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000
+- assertVisible: 'Účet: Všetky účty'
+- runFlow:
+    file: ../subflows/pull-until-visible.yaml
+    env:
+      ROW: ${SECOND_ROW}
+- assertVisible: ${SHARED_ROW}
+- takeScreenshot: all-accounts-inbox
+- tapOn: 'Úlohy'
+- extendedWaitUntil:
+    visible: 'Moje úlohy'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: task-row
+      text: '.*Podpis zmluvy.*'
+      below: 'Vysoká, .*'
+    timeout: 20000
+- takeScreenshot: tasks-sections
+- tapOn: 'Hľadať'
+- extendedWaitUntil:
+    visible: 'Hľadať v pošte'
+    timeout: 10000
+- tapOn: 'Hľadať v pošte'
+- inputText: Pozdrav z druhého
+- extendedWaitUntil:
+    visible: ${SECOND_ROW}
+    timeout: 30000
+- takeScreenshot: search-local-results
+- tapOn: 'Účet: .*'
+- extendedWaitUntil:
+    visible: 'Spravovať účty'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Spravovať účty'
+- extendedWaitUntil:
+    visible: 'Odobrať ${SECOND_EMAIL}'
+    timeout: 10000
+- tapOn: 'Odobrať ${SECOND_EMAIL}'
+- extendedWaitUntil:
+    visible: 'Odobrať účet ${SECOND_EMAIL}\?'
+    timeout: 10000
+- assertVisible: 'Pošta tohto účtu sa z telefónu zmaže\. Na serveri zostane\.'
+- takeScreenshot: remove-account-alert
+- tapOn:
+    text: 'Odobrať'
+    below: 'Pošta tohto účtu sa z telefónu zmaže\. Na serveri zostane\.'
+- extendedWaitUntil:
+    notVisible:
+      id: account-row
+      text: '.*${SECOND_EMAIL}.*'
+    timeout: 20000
+- assertVisible:
+    id: account-row
+    text: '.*${EMAIL}.*'
+- takeScreenshot: accounts-after-removal
+- runFlow: ../subflows/leave-form.yaml
+- extendedWaitUntil:
+    visible: 'Hľadať v pošte'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: ${SECOND_ROW}
+    timeout: 20000
+- assertVisible: 'Nič sme nenašli'
+- takeScreenshot: search-after-removal
+- tapOn: 'Vymazať hľadanie'
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Úlohy'
+- extendedWaitUntil:
+    visible: 'Moje úlohy'
+    timeout: 10000
+- assertNotVisible: ${SECOND_ROW}
+- tapOn: 'Pošta'
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: ${SECOND_ROW}
+    timeout: 20000
+- assertVisible: ${SHARED_ROW}
+- runFlow: ../subflows/relaunch-inbox.yaml
+- extendedWaitUntil:
+    visible: ${SHARED_ROW}
+    timeout: 30000
+- assertNotVisible: ${SECOND_ROW}
+- tapOn: 'Účet: .*'
+- extendedWaitUntil:
+    visible: 'Spravovať účty'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Spravovať účty'
+- extendedWaitUntil:
+    visible:
+      id: account-row
+      text: '.*${EMAIL}.*'
+    timeout: 10000
+- assertNotVisible:
+    id: account-row
+    text: '.*${SECOND_EMAIL}.*'
+- takeScreenshot: accounts-after-relaunch
+- runFlow: ../subflows/leave-form.yaml
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000

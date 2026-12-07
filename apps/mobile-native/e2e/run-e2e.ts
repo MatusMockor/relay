@@ -10,6 +10,7 @@ import { deliverBeforeRotation } from './support/fix-password-mails.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
 import { deliverLargeAttachmentMail, LARGE_ATTACHMENT_BYTES } from './support/large-mails.ts';
+import { deliverSecondAccountMail } from './support/second-account-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
 import {
   deliverQuestionMail,
@@ -35,6 +36,7 @@ const FLOWS = [
   'background-send',
   'interrupted-send',
   'tasks',
+  'accounts',
   'search',
 ] as const;
 type Flow = (typeof FLOWS)[number];
@@ -44,6 +46,7 @@ interface E2eUsers {
   readonly shared: GreenMailUser;
   readonly fixPassword: GreenMailUser;
   readonly recipient: GreenMailUser;
+  readonly second: GreenMailUser;
 }
 
 type BeforeFlow = (users: E2eUsers) => Promise<void>;
@@ -64,6 +67,7 @@ const BEFORE_FLOW: Partial<Record<Flow, BeforeFlow>> = {
   'background-send': emptyRecipient,
   'interrupted-send': emptyRecipient,
   tasks: ({ shared }) => deliverTaskMail(shared),
+  accounts: ({ second }) => deliverSecondAccountMail(second),
   search: ({ shared }) => appendOldSearchMail(shared),
 };
 
@@ -83,7 +87,7 @@ const deviceArgs = (): readonly string[] => {
 };
 
 const flowEnv = (
-  { shared, fixPassword, recipient }: E2eUsers,
+  { shared, fixPassword, recipient, second }: E2eUsers,
   servers: E2eServers,
 ): readonly string[] =>
   Object.entries({
@@ -92,6 +96,8 @@ const flowEnv = (
     EMAIL2: recipient.email,
     FIX_EMAIL: fixPassword.email,
     FIX_PASSWORD: fixPassword.password,
+    SECOND_EMAIL: second.email,
+    SECOND_PASSWORD: second.password,
     DEV_SERVER: DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER),
     WEB: servers.webUrl,
     NEW_PASSWORD: servers.newPassword,
@@ -174,7 +180,9 @@ const main = async (): Promise<number> => {
   }
   return withGreenMailUser((shared) =>
     withGreenMailUser((fixPassword) =>
-      withGreenMailUser((recipient) => runFlows({ shared, fixPassword, recipient })),
+      withGreenMailUser((recipient) =>
+        withGreenMailUser((second) => runFlows({ shared, fixPassword, recipient, second })),
+      ),
     ),
   );
 };

@@ -1,0 +1,5 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: 'Back'
+- waitForAnimationToEnd:
+    timeout: 3000

@@ -11,7 +11,7 @@ name: Priečinky a druhá strana zoznamu
       - extendedWaitUntil:
           visible: 'Neprečítané, Útočník, Nebezpečná správa, .*'
           timeout: 20000
-- assertNotVisible: 'Účet: .*'
+- assertVisible: 'Účet: .*'
 - tapOn: 'Priečinok: Doručená pošta'
 - extendedWaitUntil:
     visible: 'Odoslané'

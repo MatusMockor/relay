@@ -1,5 +1,10 @@
 appId: ${APP_ID}
 ---
+- runFlow:
+    when:
+      visible: 'Pridať účet'
+    commands:
+      - tapOn: 'Pridať účet'
 - extendedWaitUntil:
     visible: 'Pridať IMAP účet'
     timeout: 60000
