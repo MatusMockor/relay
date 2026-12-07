@@ -19,11 +19,27 @@ The flows drive the real app against GreenMail from `docker-compose.test.yml`. O
 
 ```bash
 cd apps/mobile-native
-export RELAY_APP_VARIANT=e2e EXPO_PUBLIC_RELAY_CORE_RUNTIME=worker
+export RELAY_APP_VARIANT=e2e EXPO_PUBLIC_RELAY_CORE_RUNTIME=worker RCT_METRO_PORT=8081
+UDID=<simulator udid>
+xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
 pnpm prebuild
-pnpm ios --device "iPhone 17e"
-pnpm e2e
+xcodebuild -workspace ios/RelayE2E.xcworkspace -scheme RelayE2E -configuration Debug \
+  -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath ios/build/e2e build
+xcrun simctl install "$UDID" ios/build/e2e/Build/Products/Debug-iphonesimulator/RelayE2E.app
+pnpm start --port 8081 --clear   # in its own terminal, with the same exports
+RELAY_E2E_DEVICE="$UDID" pnpm e2e
 ```
+
+### Runs in the background, never steals focus
+
+An e2e run must not bring any window to the front or switch the Mac to another Space. Keep the simulator headless and never open the Simulator (or DeviceHub) app:
+
+- Boot, install and launch only with `xcrun simctl` (`boot`, `bootstatus`, `install`, `launch`). Do not run `open -a Simulator`. If something really has to open, use `open -g` so it stays in the background.
+- Build with `xcodebuild` and install with `xcrun simctl install` as above, not with `pnpm ios` / `expo run:ios`. Expo's run command opens Simulator.app (DeviceHub on Xcode 27) through `ensureSimulatorAppRunningAsync` and activates it in an interactive terminal, and it has no option to skip that.
+- Maestro drives the booted simulator through its XCTest runner and does not need the Simulator window. Start it with `pnpm e2e` (or `maestro test --device <udid>`) against an already booted simulator.
+- React Native DevTools: the e2e variant turns LogBox off (`extra.e2eQuietLogs`), so no "Open debugger to view warnings." banner can be tapped and nothing calls Metro's `/open-debugger`. Expo CLI has no supported option to stop the standalone DevTools shell from launching: the only switch, `EXPO_UNSTABLE_HEADLESS`, is unstable and falls back to opening a browser window, so it is not used. As a safety net `pnpm e2e` closes, before and after the run, every `react-native-devtools` process of this checkout's `@react-native/debugger-shell` whose `--frontendUrl` points at the Metro port of `RELAY_E2E_DEV_SERVER` (`e2e/support/devtools-cleanup.ts`). It never touches other apps, other checkouts or other Metro ports.
+
+Check it while a run is going: `osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'` must keep returning the app you were using, never `Simulator`, `DeviceHub` or `React Native DevTools`.
 
 The app is a development build, so a cleared app opens the dev-client launcher. Every flow therefore opens the bundle through the `exp+relay://expo-development-client` link. The link also hides the dev menu's floating tools button (`disableFab=1`), which would otherwise cover `Nový mail` and `Odoslať` in the top right corner. `pnpm e2e` passes the Metro URL from `RELAY_E2E_DEV_SERVER` (default `http://localhost:8081`). Set it when Metro runs on another port, or to `none` for a Release build that has the bundle embedded.
 
@@ -78,7 +94,7 @@ pnpm exec tsx e2e/support/large-mails-cli.ts plain m@relay.test pw 440
 
 With more than one booted simulator, pass the target with `RELAY_E2E_DEVICE=<udid>`.
 
-For the other transport, restart Metro with `EXPO_PUBLIC_RELAY_CORE_RUNTIME=in-process` (for example `pnpm start --clear`), relaunch the app and run `pnpm e2e` again.
+For the other transport, restart Metro with `EXPO_PUBLIC_RELAY_CORE_RUNTIME=in-process` (for example `pnpm start --clear`) and run `pnpm e2e` again.
 
 ## Production variant rejects the test certificate
 

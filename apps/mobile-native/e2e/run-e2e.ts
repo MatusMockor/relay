@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { appVariantOf } from '../app-variant.ts';
 import { type E2eServers, startE2eServers } from './support/e2e-servers.ts';
+import { closeDevTools } from './support/devtools-cleanup.ts';
 import { deliverBeforeRotation } from './support/fix-password-mails.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
@@ -140,7 +141,15 @@ const firstFailingFlow = async (
   return undefined;
 };
 
+const closeOurDevTools = async (): Promise<void> => {
+  const closed = await closeDevTools(DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER));
+  if (closed > 0) {
+    console.log(`[e2e] closed ${String(closed)} React Native DevTools window(s)`);
+  }
+};
+
 const runFlows = async (users: E2eUsers): Promise<number> => {
+  await closeOurDevTools();
   const servers = await startE2eServers(users);
   try {
     await deliverSeedMails(users.shared);
@@ -153,6 +162,7 @@ const runFlows = async (users: E2eUsers): Promise<number> => {
     return 0;
   } finally {
     await servers.close();
+    await closeOurDevTools();
   }
 };
 
