@@ -85,6 +85,8 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      GREENMAIL_HOST: 127.0.0.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,12 +97,20 @@ jobs:
           package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Start GreenMail
+        run: docker compose -f docker-compose.test.yml up -d --wait greenmail
       - run: >-
           pnpm turbo run test --concurrency=2
           --filter='!@relay/desktop'
           --filter='!@relay/server'
           --filter='!@relay/mail-core'
           --filter='!@relay/local-runtime'
+          --filter='!@relay/mobile-core'
+          --filter='!@relay/react-native-node'
+          --filter='!@relay/mobile-native'
+      - name: Dump GreenMail logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --tail=100 greenmail
 
   check-mail-core:
     needs: version
@@ -122,6 +132,9 @@ jobs:
         run: docker compose -f docker-compose.test.yml up -d --wait greenmail
       - run: pnpm --filter @relay/mail-core test
       - run: pnpm --filter @relay/local-runtime test
+      - run: pnpm --filter @relay/react-native-node test
+      - run: pnpm --filter @relay/mobile-core test
+      - run: pnpm --filter @relay/mobile-native test
       - name: Dump GreenMail logs on failure
         if: failure()
         run: docker compose -f docker-compose.test.yml logs --tail=100 greenmail
