@@ -15,8 +15,9 @@ import {
   useServerSearchRequest,
 } from '@relay/client/react';
 import type { MailAccount, ThreadSummary } from '@relay/shared';
-import { useCallback, useRef, useState } from 'react';
-import { useVisibleAccounts } from '../accounts/use-visible-accounts';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useRemovedAccounts, useVisibleAccounts } from '../accounts/use-visible-accounts';
+import { useVisibleThreads } from '../accounts/use-visible-threads';
 import { useAccountScope } from '../inbox/use-account-scope';
 import { useSessionDrops, withoutAccounts } from './search-session-drops';
 import { useLocalSearch } from './use-local-search';
@@ -76,6 +77,7 @@ const localStatusOf = (failed: boolean, loaded: boolean): LocalSearchStatus => {
 export const useSearchResults = (query: string | null): SearchResults => {
   const { scope } = useAccountScope();
   const accounts = useVisibleAccounts();
+  const removed = useRemovedAccounts();
   const local = useLocalSearch(query);
   const [retry, setRetry] = useState(0);
   const key = `${query ?? ''}|${scope}|${accountSetKey(accounts)}`;
@@ -91,7 +93,8 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const session = useRef(EMPTY_SESSION);
   const sessionQuery = `${key}|${String(retry)}`;
   const drops = useSessionDrops(sessionQuery);
-  const localThreads = local.page?.items ?? NO_THREADS;
+  const hidden = useMemo(() => [...drops, ...removed], [drops, removed]);
+  const localThreads = useVisibleThreads(local.page?.items ?? NO_THREADS);
   const withLocal = mergeLocal(session.current, sessionQuery, localThreads);
   const settledLocal = useSettledLocal(withLocal, enabled && local.page !== undefined);
   const merged = withoutAccounts(
@@ -99,7 +102,7 @@ export const useSearchResults = (query: string | null): SearchResults => {
       withServer(withLocal, sessionQuery, serverState, settledLocal),
       localThreads,
     ),
-    drops,
+    hidden,
   );
   session.current = merged;
   const retryServer = useCallback(() => {
