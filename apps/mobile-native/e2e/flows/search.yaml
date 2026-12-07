@@ -28,7 +28,7 @@ env:
     visible: 'Hľadať v pošte'
     timeout: 10000
 - tapOn: 'Hľadať v pošte'
-- inputText: Vitaj v Relay
+- inputText: ' Vitaj v Relay'
 - extendedWaitUntil:
     visible: ${LOCAL_ROW}
     timeout: 120000
@@ -37,7 +37,7 @@ env:
 - extendedWaitUntil:
     visible: 'Hľadaj podľa odosielateľa alebo predmetu.'
     timeout: 10000
-- inputText: kalamár
+- inputText: ' kalamár'
 - extendedWaitUntil:
     visible: 'Nič sme nenašli'
     timeout: 20000
