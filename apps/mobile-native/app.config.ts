@@ -46,6 +46,19 @@ const variantExtra = (variant: AppVariant): Record<string, unknown> => {
   return { e2eTrust: e2eTrust(), e2eHoldHistory: true, e2eQuietLogs: true };
 };
 
+const E2E_INFO_PLIST = {
+  EXDevMenuShowsAtLaunch: false,
+  EXDevMenuIsOnboardingFinished: true,
+  EXDevMenuShowFloatingActionButton: false,
+};
+
+const variantIos = (variant: AppVariant): Pick<NonNullable<ExpoConfig['ios']>, 'infoPlist'> => {
+  if (variant !== 'e2e') {
+    return {};
+  }
+  return { infoPlist: E2E_INFO_PLIST };
+};
+
 export default (): ExpoConfig => {
   const variant = appVariantOf(process.env.RELAY_APP_VARIANT);
   const identity = VARIANT_IDENTITIES[variant];
@@ -58,6 +71,7 @@ export default (): ExpoConfig => {
     ios: {
       bundleIdentifier: identity.bundleIdentifier,
       supportsTablet: false,
+      ...variantIos(variant),
     },
     plugins: ['expo-secure-store', 'expo-font'],
     extra: {
