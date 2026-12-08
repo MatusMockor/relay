@@ -7,7 +7,12 @@ import { createLocalMailClient } from '@relay/client/local';
 import { type GoogleSignInStub, startGoogleSignInStub } from '@relay/config/test-infra';
 import { deliverMail, ManualTime, MemorySecretStore } from '@relay/local-runtime/testing';
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
-import type { MailAccount, MobileGoogleConfig } from '@relay/shared/domain';
+import {
+  type MailAccount,
+  type MobileGoogleConfig,
+  type OAuthCredentials,
+  OAuthCredentialsSchema,
+} from '@relay/shared/domain';
 import { openDatabase } from '@relay/store-sqlite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type CoreHostHarness, startCoreHostHarness } from './support/core-host-harness';
@@ -100,8 +105,12 @@ describe('Google sign-in against GreenMail', () => {
     return result.ok && result.data.mode === 'local' ? result.data.account : ({} as MailAccount);
   };
 
-  const storedCredentials = async (account: MailAccount): Promise<unknown> =>
-    JSON.parse((await secrets.get(`credentials/${account.id}`)) ?? 'null') as unknown;
+  const storedCredentials = async (account: MailAccount): Promise<OAuthCredentials | null> => {
+    const raw = await secrets.get(`credentials/${account.id}`);
+    const parsed = OAuthCredentialsSchema.safeParse(JSON.parse(raw ?? 'null'));
+    expect(parsed.success).toBe(true);
+    return parsed.success ? parsed.data : null;
+  };
 
   const deliver = () =>
     deliverMail(mailbox.account, { from: mailbox.email, subject: SUBJECT, text: 'Ahoj' });
@@ -172,10 +181,9 @@ describe('Google sign-in against GreenMail', () => {
     expect(stub.grants).toEqual(['authorization_code', 'refresh_token']);
     const second = await storedCredentials(account);
     expect(second).toMatchObject({ kind: 'oauth', subject: 'google-sub-7' });
-    expect(second).not.toMatchObject({
-      accessToken: (first as { accessToken: string }).accessToken,
-    });
-    expect(second).not.toMatchObject({ expiresAt: (first as { expiresAt: string }).expiresAt });
+    expect(first).not.toBeNull();
+    expect(second?.accessToken).not.toBe(first?.accessToken);
+    expect(Date.parse(second?.expiresAt ?? '')).toBeGreaterThan(Date.parse(first?.expiresAt ?? ''));
   });
 
   it('answers cancelled when the sheet is closed', async () => {

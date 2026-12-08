@@ -44,6 +44,13 @@ describe('readGoogleRedirect', () => {
     );
   });
 
+  it('refuses any duplicate query key', () => {
+    expect(invalid(`?code=kod-1&state=${STATE}&scope=email&scope=email`)).toBeInstanceOf(
+      OAuthRedirectInvalidError,
+    );
+    expect(invalid(`?code=kod-1&state=${STATE}&scope=email&authuser=0`)).toBeNull();
+  });
+
   it('refuses code and error together', () => {
     expect(invalid(`?code=kod-1&error=access_denied&state=${STATE}`)).toBeInstanceOf(
       OAuthRedirectInvalidError,
@@ -73,6 +80,11 @@ describe('readGoogleRedirect', () => {
       'com.googleusercontent.apps.000000000000-relaye2e:/oauth2redirect/iny',
       'com.googleusercontent.apps.000000000000-relaye2e:/iny',
       'nie je url',
+      'com.googleusercontent.apps.000000000000-relaye2e:///oauth2redirect',
+      'com.googleusercontent.apps.000000000000-relaye2e:/a/../oauth2redirect',
+      'com.googleusercontent.apps.000000000000-relaye2e:/a/%2E%2E/oauth2redirect',
+      'com.googleusercontent.apps.000000000000-relaye2e:/./oauth2redirect',
+      'COM.googleusercontent.apps.000000000000-relaye2e:/oauth2redirect',
     ];
 
     expect(callbacks.map((base) => invalid(query, base))).toEqual(

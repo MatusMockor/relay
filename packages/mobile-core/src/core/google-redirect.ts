@@ -26,13 +26,36 @@ const parseUrl = (value: string): URL => {
 const hasAuthority = (url: URL): boolean =>
   url.host !== '' || url.username !== '' || url.password !== '' || url.port !== '';
 
+const schemePrefixOf = (redirectUri: string): string =>
+  redirectUri.slice(0, redirectUri.indexOf(':') + 1);
+
+const hasExactPath = (callbackUrl: string, redirectUri: string): boolean => {
+  const prefix = schemePrefixOf(redirectUri);
+  if (prefix === '' || !callbackUrl.startsWith(prefix)) {
+    return false;
+  }
+  const rest = callbackUrl.slice(prefix.length);
+  return rest === GOOGLE_REDIRECT_PATH || rest.startsWith(`${GOOGLE_REDIRECT_PATH}?`);
+};
+
+const hasUniqueKeys = (params: URLSearchParams): boolean => {
+  const keys = [...params.keys()];
+  return new Set(keys).size === keys.length;
+};
+
 const expectRedirectShape = (callbackUrl: string, redirectUri: string): URLSearchParams => {
+  if (!hasExactPath(callbackUrl, redirectUri)) {
+    throw new OAuthRedirectInvalidError();
+  }
   const callback = parseUrl(callbackUrl);
   const expected = parseUrl(redirectUri);
   if (callback.protocol !== expected.protocol || hasAuthority(callback)) {
     throw new OAuthRedirectInvalidError();
   }
   if (callback.pathname !== GOOGLE_REDIRECT_PATH || callbackUrl.includes('#')) {
+    throw new OAuthRedirectInvalidError();
+  }
+  if (!hasUniqueKeys(callback.searchParams)) {
     throw new OAuthRedirectInvalidError();
   }
   return callback.searchParams;
