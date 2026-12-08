@@ -63,15 +63,20 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
       verify: this.options.verifyConnection,
       signal,
     });
-    if (signal.aborted) {
-      await this.services.accounts.remove(this.userId, account.id);
-      throw new OAuthCancelledError();
-    }
+    await this.removeIfCancelled(account, signal);
     if (grantsGoogleCalendar(credentials.scope)) {
       await this.services.googleCalendar
         .connect(this.userId, { email: account.email, credentials })
         .catch(() => undefined);
     }
     return account;
+  }
+
+  private async removeIfCancelled(account: MailAccount, signal: AbortSignal): Promise<void> {
+    if (!signal.aborted) {
+      return;
+    }
+    await this.services.accounts.remove(this.userId, account.id);
+    throw new OAuthCancelledError();
   }
 }
