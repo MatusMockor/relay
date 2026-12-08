@@ -5,6 +5,7 @@ import {
 } from '@relay/shared/domain';
 import { ProviderError, ValidationError } from '../../errors';
 import type { ConditionalCredentialVault } from '../../ports/credential-vault';
+import { ensureReplacementActive } from './ensure-replacement-active';
 
 const WRITE_ATTEMPTS = 2;
 
@@ -14,9 +15,11 @@ export class CredentialSwap {
   async write(
     account: MailAccount,
     candidate: OAuthCredentials,
+    signal?: AbortSignal,
     attempt = 1,
   ): Promise<OAuthCredentials | null> {
     const stored = await this.stored(account);
+    ensureReplacementActive(account, signal);
     if (stored?.subject !== undefined && stored.subject !== candidate.subject) {
       throw new ValidationError(GOOGLE_ACCOUNT_MISMATCH);
     }
@@ -28,7 +31,7 @@ export class CredentialSwap {
         `Could not connect to ${account.email}: the stored credentials changed, try again`,
       );
     }
-    return this.write(account, candidate, attempt + 1);
+    return this.write(account, candidate, signal, attempt + 1);
   }
 
   async restore(

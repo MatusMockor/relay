@@ -11,6 +11,7 @@ import type { IdGenerator } from '../../ports/id-generator';
 import type { ExclusiveAccountRuns } from '../sync/account-run-queue';
 import { type ConnectionTester, describeFailure } from './connection-tester';
 import type { CredentialSwap } from './credential-swap';
+import { ensureReplacementActive } from './ensure-replacement-active';
 import { probeAccount } from './probe-account';
 
 export interface CredentialReplacement {
@@ -45,9 +46,9 @@ export class CredentialReplacer {
     if (credentials.subject === undefined) {
       throw new ValidationError(GOOGLE_IDENTITY_UNVERIFIED);
     }
-    this.ensureActive(account, signal);
+    ensureReplacementActive(account, signal);
     await this.verify(account, credentials, signal);
-    this.ensureActive(account, signal);
+    ensureReplacementActive(account, signal);
     return this.deps.runs.exclusive(account.id, () =>
       this.commit(userId, account, credentials, signal),
     );
@@ -62,8 +63,8 @@ export class CredentialReplacer {
     if ((await this.deps.accounts.findById(userId, account.id)) === null) {
       throw new NotFoundError('Account', account.id);
     }
-    this.ensureActive(account, signal);
-    const stored = await this.deps.swap.write(account, candidate);
+    ensureReplacementActive(account, signal);
+    const stored = await this.deps.swap.write(account, candidate, signal);
     const updated = await this.deps.accounts
       .update(userId, account.id, {})
       .catch(async (error: unknown) => {
@@ -86,12 +87,6 @@ export class CredentialReplacer {
     const failure = describeFailure(await this.deps.tester.test(probe, credentials, signal));
     if (failure !== null) {
       throw new ProviderError(`Could not connect to ${account.email}: ${failure}`);
-    }
-  }
-
-  private ensureActive(account: MailAccount, signal: AbortSignal | undefined): void {
-    if (signal?.aborted === true) {
-      throw new ProviderError(`Replacing the credentials of ${account.email} was cancelled`);
     }
   }
 }
