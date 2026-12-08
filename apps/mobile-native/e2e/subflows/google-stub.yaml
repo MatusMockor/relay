@@ -1,0 +1,8 @@
+appId: sk.relay.mobile.e2e
+---
+- runScript:
+    file: ../scripts/google-stub.js
+    env:
+      TOKEN: "${typeof TOKEN === 'string' ? TOKEN : ''}"
+      REFRESHES: "${typeof REFRESHES === 'string' ? REFRESHES : '-1'}"
+- assertTrue: ${output.google.error === null}
