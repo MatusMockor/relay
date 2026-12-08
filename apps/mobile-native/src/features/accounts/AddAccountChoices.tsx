@@ -18,6 +18,7 @@ export function AddAccountChoices({ origin }: AddAccountChoicesProps) {
       <Button
         label="Pridať IMAP účet"
         variant="quiet"
+        disabled={google.busy}
         onPress={() => {
           navigation.navigate('AddAccount', { origin });
         }}

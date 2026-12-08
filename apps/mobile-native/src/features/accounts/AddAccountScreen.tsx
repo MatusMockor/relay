@@ -37,6 +37,9 @@ export function AddAccountScreen({
   const errorOf = (field: keyof AccountFormValues): string | null =>
     form.fieldError?.field === field ? form.fieldError.message : null;
   const submit = () => {
+    if (google.busy) {
+      return;
+    }
     void form.submit();
   };
   return (
@@ -80,6 +83,7 @@ export function AddAccountScreen({
             accessibilityLabel="Pokračovať"
             testID="add-account-submit"
             busy={form.busy}
+            disabled={google.busy}
             onPress={submit}
           />
         </View>

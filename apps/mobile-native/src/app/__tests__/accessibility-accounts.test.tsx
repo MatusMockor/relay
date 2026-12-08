@@ -19,6 +19,7 @@ import { renderApp } from '../../../test/support/render-app';
 const KEPT = new Set([demoIds.account('efa'), demoIds.account('fl')]);
 const LOGIN_PROBLEM = 'Freelance, meno@studio.sk, Účet sa nevie prihlásiť';
 const GOOGLE = 'Prihlásiť sa cez Google';
+const GOOGLE_BUSY = 'Prihlasujem cez Google...';
 const DUPLICATE = 'Tento účet už máš pridaný.';
 const duplicate = () =>
   new MailClientError({ code: 'conflict', message: 'Account already exists' });
@@ -51,8 +52,7 @@ describe('accessibility audit of the sign-in choices', () => {
     expectNoProblems(2);
 
     await pressButton(GOOGLE);
-    expect(screen.getByRole('button', { name: GOOGLE })).toBeBusy();
-    expect(screen.getByText('Prihlasujem cez Google...')).toBeTruthy();
+    expect(screen.getByRole('button', { name: GOOGLE_BUSY })).toBeBusy();
     expectNoProblems(2);
 
     held.fail(duplicate());
@@ -67,7 +67,7 @@ describe('accessibility audit of the sign-in choices', () => {
     expectNoProblems(6);
 
     await pressButton(GOOGLE);
-    expect(screen.getByRole('button', { name: GOOGLE })).toBeBusy();
+    expect(screen.getByRole('button', { name: GOOGLE_BUSY })).toBeBusy();
     expectNoProblems(6);
 
     held.fail(duplicate());
@@ -84,7 +84,7 @@ describe('accessibility audit of the sign-in choices', () => {
     expectNoProblems(6);
 
     await pressButton(GOOGLE);
-    expect(screen.getByRole('button', { name: GOOGLE })).toBeBusy();
+    expect(screen.getByRole('button', { name: GOOGLE_BUSY })).toBeBusy();
     expectNoProblems(6);
 
     held.fail(duplicate());

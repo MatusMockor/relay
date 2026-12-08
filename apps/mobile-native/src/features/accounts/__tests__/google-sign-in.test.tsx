@@ -17,8 +17,11 @@ import { renderApp, testServices } from '../../../../test/support/render-app';
 import { rootNavigation } from '../../../navigation/root-navigation';
 
 const GOOGLE = 'Prihlásiť sa cez Google';
+const GOOGLE_BUSY = 'Prihlasujem cez Google...';
 const IMAP = 'Pridať IMAP účet';
+const SUBMIT = 'Pokračovať';
 const DUPLICATE = 'Tento účet už máš pridaný.';
+const MISSING_PASSWORD = 'Doplň heslo k schránke.';
 
 const clientWithoutAccounts = (): MailClient =>
   createDemoMailClient({ state: { ...buildDemoState(new Date()), accounts: [] } });
@@ -39,6 +42,10 @@ const settle = () =>
   });
 
 describe('Google sign-in', () => {
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('offers Google and IMAP on Welcome', async () => {
     await renderWithGoogle(clientWithoutAccounts());
 
@@ -91,6 +98,48 @@ describe('Google sign-in', () => {
     expect(await screen.findByText('Doručená pošta')).toBeTruthy();
     expect(google.requests).toHaveLength(1);
     expect(await held.client.listAccounts()).toHaveLength(1);
+  });
+
+  it('keeps the IMAP choice disabled while the sign-in runs', async () => {
+    const held = heldAccountClient();
+    const { google } = await renderWithGoogle(held.client);
+
+    await pressGoogle();
+
+    const busy = screen.getByRole('button', { name: GOOGLE_BUSY });
+    expect(busy).toBeDisabled();
+    expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
+    expect(screen.getByRole('button', { name: IMAP })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: IMAP }));
+    expect(currentRouteName()).toBe('Welcome');
+
+    held.fail(new MailClientError({ code: 'conflict', message: 'Account already exists' }));
+
+    expect(await screen.findByText(DUPLICATE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: GOOGLE })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: IMAP })).not.toBeDisabled();
+    expect(google.requests).toHaveLength(1);
+  });
+
+  it('keeps the IMAP form from submitting while the sign-in runs', async () => {
+    const held = heldAccountClient();
+    await renderWithGoogle(held.client);
+    await openAddAccount();
+    await typeInto('E-mail', 'jana@gmail.com');
+
+    await pressGoogle();
+
+    expect(screen.getByRole('button', { name: GOOGLE_BUSY })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
+    await fireEvent(screen.getByLabelText('Meno odosielateľa'), 'submitEditing');
+    expect(screen.queryByText(MISSING_PASSWORD)).toBeNull();
+
+    held.fail(new MailClientError({ code: 'conflict', message: 'Account already exists' }));
+
+    expect(await screen.findByText(DUPLICATE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: SUBMIT })).not.toBeDisabled();
+    await fireEvent(screen.getByLabelText('Meno odosielateľa'), 'submitEditing');
+    expect(await screen.findByText(MISSING_PASSWORD)).toBeTruthy();
   });
 
   it('offers Google sign-in for a Gmail address in the IMAP form', async () => {

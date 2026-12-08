@@ -5,6 +5,7 @@ import { Button } from '../../../ui/Button';
 import type { GoogleSignInState } from './use-google-sign-in';
 
 const GOOGLE_SIGN_IN = 'Prihlásiť sa cez Google';
+const GOOGLE_SIGN_IN_BUSY = 'Prihlasujem cez Google...';
 
 export interface GoogleSignInButtonProps {
   readonly google: GoogleSignInState;
@@ -15,8 +16,7 @@ export interface GoogleSignInButtonProps {
 export function GoogleSignInButton({ google, variant, loginHint }: GoogleSignInButtonProps) {
   return (
     <Button
-      label={google.busy ? 'Prihlasujem cez Google...' : GOOGLE_SIGN_IN}
-      accessibilityLabel={GOOGLE_SIGN_IN}
+      label={google.busy ? GOOGLE_SIGN_IN_BUSY : GOOGLE_SIGN_IN}
       variant={variant}
       busy={google.busy}
       onPress={() => {
