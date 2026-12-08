@@ -2,9 +2,23 @@ appId: sk.relay.mobile.e2e
 name: Pridanie a odobratie druhého účtu
 env:
   SECOND_ROW: '.*Pozdrav z druhého účtu.*'
-  SHARED_ROW: '.*Podpis zmluvy.*'
+  SHARED_ROW: '.*Veľká zmluva v prílohe.*'
+  SHARED_TASK: '.*Podpis zmluvy.*'
 ---
 - runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Hotovo
+- runFlow:
+    file: ../subflows/add-task.yaml
+    env:
+      ROW: ${SHARED_TASK}
+      PRIORITY: Vysoká
+- runFlow:
+    file: ../subflows/open-folder.yaml
+    env:
+      FOLDER: Doručená pošta
 - tapOn: 'Účet: .*'
 - extendedWaitUntil:
     visible: 'Spravovať účty'
@@ -51,16 +65,23 @@ env:
       ROW: ${SECOND_ROW}
 - assertVisible: ${SHARED_ROW}
 - takeScreenshot: all-accounts-inbox
-- tapOn: 'Úlohy'
-- extendedWaitUntil:
-    visible: 'Moje úlohy'
-    timeout: 10000
+- runFlow:
+    file: ../subflows/add-task.yaml
+    env:
+      ROW: ${SECOND_ROW}
+      PRIORITY: Stredná
+- runFlow: ../subflows/open-tasks.yaml
 - extendedWaitUntil:
     visible:
       id: task-row
-      text: '.*Podpis zmluvy.*'
+      text: ${SHARED_TASK}
       below: 'Vysoká, .*'
+      above: 'Stredná, .*'
     timeout: 20000
+- assertVisible:
+    id: task-row
+    text: ${SECOND_ROW}
+    below: 'Stredná, .*'
 - takeScreenshot: tasks-sections
 - tapOn: 'Hľadať'
 - extendedWaitUntil:
@@ -113,11 +134,11 @@ env:
 - pressKey: Enter
 - waitForAnimationToEnd:
     timeout: 3000
-- tapOn: 'Úlohy'
-- extendedWaitUntil:
-    visible: 'Moje úlohy'
-    timeout: 10000
-- assertNotVisible: ${SECOND_ROW}
+- runFlow:
+    file: ../subflows/assert-shared-task-only.yaml
+    env:
+      SHARED_TASK: ${SHARED_TASK}
+      SECOND_ROW: ${SECOND_ROW}
 - tapOn: 'Pošta'
 - extendedWaitUntil:
     visible: 'Priečinok: Doručená pošta'
@@ -131,6 +152,15 @@ env:
     visible: ${SHARED_ROW}
     timeout: 30000
 - assertNotVisible: ${SECOND_ROW}
+- runFlow:
+    file: ../subflows/assert-shared-task-only.yaml
+    env:
+      SHARED_TASK: ${SHARED_TASK}
+      SECOND_ROW: ${SECOND_ROW}
+- tapOn: 'Pošta'
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 10000
 - tapOn: 'Účet: .*'
 - extendedWaitUntil:
     visible: 'Spravovať účty'

@@ -1,0 +1,25 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: ${ROW}
+- extendedWaitUntil:
+    visible: 'Pridať úlohu'
+    timeout: 30000
+- tapOn: 'Pridať úlohu'
+- extendedWaitUntil:
+    visible: ${PRIORITY}
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: ${PRIORITY}
+- assertVisible:
+    text: ${PRIORITY}
+    selected: true
+- tapOn: 'Pridať'
+- extendedWaitUntil:
+    visible: 'Úloha pridaná'
+    timeout: 15000
+- assertNotVisible: 'Priorita'
+- tapOn: 'Späť'
+- extendedWaitUntil:
+    visible: 'Priečinok: .*'
+    timeout: 10000
