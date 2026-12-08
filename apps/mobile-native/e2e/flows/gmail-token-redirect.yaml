@@ -50,9 +50,10 @@ env:
 - assertVisible: 'Prihlásiť sa cez Google'
 - takeScreenshot: token-failure
 - runFlow: ../subflows/google-stub.yaml
+- assertTrue: ${output.google.tokenRequests === 1}
+- assertTrue: ${output.google.redirects === 1}
 - assertTrue: ${output.google.sinkRequests === 0}
-- assertTrue: ${output.google.codes === 0}
-- assertTrue: ${output.google.refreshes === 0}
+- assertTrue: ${output.google.grants === 0}
 - runFlow: ../subflows/leave-form.yaml
 - extendedWaitUntil:
     visible: 'Prihlás sa cez Google alebo pripoj inú schránku cez IMAP\..*'

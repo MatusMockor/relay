@@ -1,4 +1,4 @@
-import { get } from 'node:http';
+import { get, request } from 'node:http';
 import { z } from 'zod';
 import type { FlowFixture } from '../flow-fixture';
 import { startGmailFlow } from '../gmail-flow';
@@ -8,6 +8,8 @@ const ControlSchema = z.object({
   behavior: z.object({ token: z.string() }),
   grants: z.array(z.string()),
   sinkRequests: z.number(),
+  tokenRequests: z.number(),
+  redirectsServed: z.number(),
 });
 
 const FixtureEnvSchema = z.object({
@@ -35,6 +37,20 @@ const getJson = (url: string): Promise<Answer> =>
     });
   });
 
+const post = (url: string, body: string): Promise<number> =>
+  new Promise((resolve) => {
+    const call = request(url, { method: 'POST', agent: false }, (response) => {
+      response.resume();
+      response.on('end', () => {
+        resolve(response.statusCode ?? 0);
+      });
+    });
+    call.on('error', () => {
+      resolve(0);
+    });
+    call.end(body);
+  });
+
 describe('Gmail e2e flow fixture', () => {
   const fixtures: FlowFixture[] = [];
 
@@ -56,11 +72,34 @@ describe('Gmail e2e flow fixture', () => {
       behavior: { token: 'answer' },
       grants: [],
       sinkRequests: 0,
+      tokenRequests: 0,
+      redirectsServed: 0,
     });
     expect(await receivedMails(env.GMAIL_EMAIL)).toEqual({
       ok: true,
       count: 1,
       lastSubject: env.GMAIL_SUBJECT,
+    });
+  });
+
+  it('counts the token requests and the redirects it served', async () => {
+    const fixture = await startGmailFlow(0);
+    fixtures.push(fixture);
+    const env = FixtureEnvSchema.parse(fixture.env);
+
+    expect(await post(`${env.GOOGLE_STUB}/control`, JSON.stringify({ token: 'redirect' }))).toBe(
+      200,
+    );
+    expect(await post(`${env.GOOGLE_STUB}/token`, 'grant_type=authorization_code&code=x')).toBe(
+      307,
+    );
+    const control = await getJson(`${env.GOOGLE_STUB}/control`);
+
+    expect('body' in control ? ControlSchema.parse(control.body) : null).toMatchObject({
+      grants: [],
+      sinkRequests: 0,
+      tokenRequests: 1,
+      redirectsServed: 1,
     });
   });
 

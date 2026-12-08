@@ -38,6 +38,8 @@ export interface GoogleSignInState {
   readonly tokenForms: Record<string, string>[];
   readonly secrets: string[];
   sinkRequests: number;
+  tokenRequests: number;
+  redirectsServed: number;
 }
 
 const GOOGLE_STUB_SCOPE = 'https://mail.google.com/ openid email';
@@ -156,7 +158,9 @@ export const handleToken = async (
   raw: string,
   response: ServerResponse,
 ): Promise<void> => {
+  state.tokenRequests += 1;
   if (state.behavior.token === 'redirect') {
+    state.redirectsServed += 1;
     redirectTo(response, 307, '/sink');
     return;
   }

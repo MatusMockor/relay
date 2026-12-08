@@ -27,6 +27,8 @@ export interface GoogleSignInStub {
   readonly tokenForms: readonly Readonly<Record<string, string>>[];
   readonly secrets: readonly string[];
   readonly sinkRequests: number;
+  readonly tokenRequests: number;
+  readonly redirectsServed: number;
   pause(): Promise<void>;
   resume(): Promise<void>;
   close(): Promise<void>;
@@ -62,6 +64,8 @@ const controlView = (state: GoogleSignInState) => ({
   behavior: state.behavior,
   grants: state.grants,
   sinkRequests: state.sinkRequests,
+  tokenRequests: state.tokenRequests,
+  redirectsServed: state.redirectsServed,
 });
 
 const handleControl = (
@@ -139,6 +143,8 @@ export const startGoogleSignInStub = async (
     tokenForms: [],
     secrets: [],
     sinkRequests: 0,
+    tokenRequests: 0,
+    redirectsServed: 0,
   };
   let server: Server | null = await listen(state, options.port ?? 0);
   const { port } = server.address() as AddressInfo;
@@ -158,6 +164,12 @@ export const startGoogleSignInStub = async (
     secrets: state.secrets,
     get sinkRequests() {
       return state.sinkRequests;
+    },
+    get tokenRequests() {
+      return state.tokenRequests;
+    },
+    get redirectsServed() {
+      return state.redirectsServed;
     },
     pause,
     resume: async () => {
