@@ -8,6 +8,7 @@ import {
   type IpcResult,
   isIpcInvokeChannel,
 } from '@relay/shared/ipc';
+import type { z } from 'zod';
 import { uncertainOn } from './delivery-uncertain';
 import { safeReporter } from './safe-reporter';
 import { toApiError } from './to-api-error';
@@ -17,6 +18,10 @@ export type IpcInvokeHandler<C extends IpcInvokeChannel> = (
 ) => Promise<IpcInvokeOutput<C>> | IpcInvokeOutput<C>;
 
 export type IpcInvokeHandlers = { readonly [C in IpcInvokeChannel]?: IpcInvokeHandler<C> };
+
+export type IpcInvokeInputSchemas = {
+  readonly [C in IpcInvokeChannel]?: z.ZodType<IpcInvokeParsedInput<C>>;
+};
 
 type AnyHandler = (input: unknown) => unknown;
 
@@ -30,6 +35,7 @@ export class IpcInvokeRouter {
   constructor(
     private readonly handlers: IpcInvokeHandlers,
     reportError: IpcErrorReporter = ignoreErrors,
+    private readonly inputs: IpcInvokeInputSchemas = {},
   ) {
     this.reportError = safeReporter(reportError);
   }
@@ -47,8 +53,8 @@ export class IpcInvokeRouter {
     if (handler === undefined) {
       return this.fail('not_implemented', `IPC channel "${channel}" is not implemented yet`);
     }
-    const definition = ipcInvokeChannels[channel];
-    const parsedInput = definition.input.safeParse(input);
+    const schema = this.inputs[channel] ?? ipcInvokeChannels[channel].input;
+    const parsedInput = schema.safeParse(input);
     if (!parsedInput.success) {
       return {
         ok: false,

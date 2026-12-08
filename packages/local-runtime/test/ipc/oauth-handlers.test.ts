@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createMobileOAuthHandlers } from '../../src/handlers/mobile-oauth-handlers';
+import {
+  createMobileOAuthHandlers,
+  MOBILE_OAUTH_INPUTS,
+} from '../../src/handlers/mobile-oauth-handlers';
 import { createOAuthHandlers } from '../../src/handlers/oauth-handlers';
 import { IpcInvokeRouter } from '../../src/ipc/invoke-router';
 import { FixedGoogleAuthorizer } from '../support/fixed-google-authorizer';
@@ -41,26 +44,35 @@ describe('OAuth IPC handlers', () => {
     expect(authorizer.calls).toHaveLength(1);
   });
 
-  it('refuses synced and Calendar requests on mobile', async () => {
-    const handlers = createMobileOAuthHandlers(harness.core.oauth);
-    const router = new IpcInvokeRouter(handlers);
+  it('keeps unknown fields out of the desktop authorize input', async () => {
+    const router = new IpcInvokeRouter(createOAuthHandlers(harness.core.oauth));
 
-    const answers = await Promise.all([
-      router.dispatch({ channel: 'oauth.google.authorize', input: { mode: 'synced' } }),
-      router.dispatch({
-        channel: 'oauth.google.authorize',
-        input: { mode: 'local', calendar: true },
-      }),
-    ]);
-    const unknownKey = handlers['oauth.google.authorize']?.({
-      mode: 'local',
-      ...{ accountId: 'acc_1' },
+    const authorized = await router.dispatch({
+      channel: 'oauth.google.authorize',
+      input: { mode: 'synced', accountId: 'acc_1' },
     });
+
+    expect(authorized).toEqual({ ok: true, data: { mode: 'synced', grant: GRANT } });
+  });
+
+  it('refuses synced and Calendar requests on mobile', async () => {
+    const router = new IpcInvokeRouter(
+      createMobileOAuthHandlers(harness.core.oauth),
+      undefined,
+      MOBILE_OAUTH_INPUTS,
+    );
+
+    const answers = await Promise.all(
+      [
+        { mode: 'synced' },
+        { mode: 'local', calendar: true },
+        { mode: 'local', accountId: 'acc_1' },
+      ].map((input) => router.dispatch({ channel: 'oauth.google.authorize', input })),
+    );
 
     for (const answer of answers) {
       expect(answer).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
     }
-    await expect(unknownKey).rejects.toMatchObject({ code: 'validation_failed' });
     expect(await router.dispatch({ channel: 'oauth.google.cancel', input: undefined })).toEqual({
       ok: true,
       data: { ok: true },

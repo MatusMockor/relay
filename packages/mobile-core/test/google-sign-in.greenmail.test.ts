@@ -156,9 +156,14 @@ describe('Google sign-in against GreenMail', () => {
       mode: 'local',
       calendar: true,
     });
+    const unknownField = await bridge.invoke('oauth.google.authorize', {
+      mode: 'local',
+      ...{ accountId: 'acc_1' },
+    });
 
     expect(synced).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
     expect(calendar).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+    expect(unknownField).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
     expect(world.browser.browses).toEqual([]);
     expect(world.stub.grants).toEqual([]);
   });

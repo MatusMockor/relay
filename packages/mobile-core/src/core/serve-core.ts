@@ -10,6 +10,7 @@ import {
   IpcInvokeRouter,
   IpcStreamRouter,
   mergeInvokeHandlers,
+  MOBILE_OAUTH_INPUTS,
 } from '@relay/local-runtime/ipc';
 import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
 import { AttachmentCache } from '../files/attachment-cache';
@@ -63,6 +64,7 @@ export const serveCore = (core: LocalCore, deps: ServeCoreDeps): ServedCore => {
         createMobileOAuthHandlers(core.oauth),
       ),
       createIpcErrorReporter(logger),
+      MOBILE_OAUTH_INPUTS,
     ),
     streams: new IpcStreamRouter(createLocalStreamHandlers(core.hub)),
     mobile: dispatchMobileRequests({
