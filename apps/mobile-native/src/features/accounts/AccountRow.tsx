@@ -4,19 +4,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { fontFamily, typography } from '../../theme/typography';
 import { AccountDot } from '../inbox/AccountDot';
-import type { AccountProblemKind } from './account-problems';
+import { type AccountProblemKind, type LoginRepair, loginRepairOf } from './account-problems';
 
 export const PRIMARY_MARK = 'Hlavný';
 
 const PROBLEM_TEXT: Record<AccountProblemKind, string> = {
   login: 'Účet sa nevie prihlásiť',
+  configuration: 'Prihlásenie cez Google je nesprávne nastavené',
   sync: 'Účet sa nepodarilo synchronizovať',
+};
+
+const FIX_HINTS: Record<LoginRepair, string> = {
+  password: 'Otvorí opravu hesla',
+  google: 'Otvorí prihlásenie cez Google',
 };
 
 export interface AccountRowProps {
   readonly account: MailAccount;
   readonly problem: AccountProblemKind | null;
-  readonly onFixPassword: (() => void) | null;
+  readonly onFixLogin: (() => void) | null;
   readonly onRemove: () => void;
 }
 
@@ -43,17 +49,18 @@ function AccountInfo({ account, problem }: { account: MailAccount; problem: stri
   );
 }
 
-export function AccountRow({ account, problem, onFixPassword, onRemove }: AccountRowProps) {
+export function AccountRow({ account, problem, onFixLogin, onRemove }: AccountRowProps) {
   const problemText = problem === null ? null : PROBLEM_TEXT[problem];
   const label = labelOf(account, problemText);
+  const repair = loginRepairOf(account);
   return (
     <View style={styles.row}>
-      {problem === 'login' && onFixPassword !== null ? (
+      {problem === 'login' && onFixLogin !== null && repair !== null ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityHint="Otvorí opravu hesla"
-          onPress={onFixPassword}
+          accessibilityHint={FIX_HINTS[repair]}
+          onPress={onFixLogin}
           testID="account-row"
           style={({ pressed }) => [styles.info, pressed ? styles.pressed : null]}
         >

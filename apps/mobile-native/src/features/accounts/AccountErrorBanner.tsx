@@ -5,54 +5,81 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
-import { type AccountProblem, accountProblemsOf, repairsPassword } from './account-problems';
+import { type AccountProblem, accountProblemsOf, loginRepairOf } from './account-problems';
+import { useGoogleSignIn } from './google/use-google-sign-in';
 import { useAnnounceNewProblems } from './use-announce-new-problems';
 import { useVisibleAccounts } from './use-visible-accounts';
 
-interface ProblemCopy {
-  readonly message: string;
-  readonly action: string;
-}
+type ProblemAction = 'password' | 'google' | 'retry';
 
-const RETRY = 'Skúsiť znova';
+const ACTION_LABELS: Record<ProblemAction, string> = {
+  password: 'Opraviť heslo',
+  google: 'Prihlásiť sa znova',
+  retry: 'Skúsiť znova',
+};
 
-const opensPasswordFix = ({ account, kind }: AccountProblem): boolean =>
-  kind === 'login' && repairsPassword(account);
-
-const copyOf = (problem: AccountProblem): ProblemCopy => {
-  const { email } = problem.account;
-  if (problem.kind !== 'login') {
-    return { message: `Účet ${email} sa nepodarilo synchronizovať.`, action: RETRY };
+const actionOf = ({ account, kind }: AccountProblem): ProblemAction | null => {
+  if (kind === 'configuration') {
+    return null;
   }
-  const message = `Účet ${email} sa nevie prihlásiť.`;
-  return { message, action: opensPasswordFix(problem) ? 'Opraviť heslo' : RETRY };
+  if (kind === 'sync') {
+    return 'retry';
+  }
+  return loginRepairOf(account) ?? 'retry';
+};
+
+const messageOf = ({ account, kind }: AccountProblem): string => {
+  if (kind === 'configuration') {
+    return `Prihlásenie cez Google pre ${account.email} je v tejto verzii aplikácie nesprávne nastavené.`;
+  }
+  if (kind === 'sync') {
+    return `Účet ${account.email} sa nepodarilo synchronizovať.`;
+  }
+  return `Účet ${account.email} sa nevie prihlásiť.`;
 };
 
 function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
   const navigation = useNavigation<MainTabNavigation>();
   const client = useClient();
-  const { message, action } = copyOf(problem);
+  const google = useGoogleSignIn();
+  const action = actionOf(problem);
+  const message = messageOf(problem);
   const act = () => {
-    const accountId = problem.account.id;
-    if (opensPasswordFix(problem)) {
-      navigation.navigate('FixPassword', { accountId });
+    const { account } = problem;
+    if (action === 'password') {
+      navigation.navigate('FixPassword', { accountId: account.id });
       return;
     }
-    void client.syncNow(accountId).catch(() => undefined);
+    if (action === 'google') {
+      google.startRelogin(account);
+      return;
+    }
+    void client.syncNow(account.id).catch(() => undefined);
   };
   return (
     <View style={styles.row}>
       <View style={styles.marker} />
-      <Text style={styles.message}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={action}
-        accessibilityHint={message}
-        onPress={act}
-        style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
-      >
-        <Text style={styles.actionLabel}>{action}</Text>
-      </Pressable>
+      <View style={styles.texts}>
+        <Text style={styles.message}>{message}</Text>
+        {google.problem === null ? null : (
+          <Text accessibilityLiveRegion="polite" style={styles.problem}>
+            {google.problem}
+          </Text>
+        )}
+      </View>
+      {action === null ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={ACTION_LABELS[action]}
+          accessibilityHint={message}
+          accessibilityState={{ busy: google.busy }}
+          disabled={google.busy}
+          onPress={act}
+          style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
+        >
+          <Text style={styles.actionLabel}>{ACTION_LABELS[action]}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -61,7 +88,8 @@ export function AccountErrorBanner() {
   const accounts = useVisibleAccounts();
   const problems = useMemo(() => accountProblemsOf(accounts), [accounts]);
   const announcements = useMemo(
-    () => problems.map((problem) => ({ accountId: problem.account.id, ...copyOf(problem) })),
+    () =>
+      problems.map((problem) => ({ accountId: problem.account.id, message: messageOf(problem) })),
     [problems],
   );
   useAnnounceNewProblems(announcements);
@@ -92,7 +120,9 @@ const styles = StyleSheet.create({
     backgroundColor: `${palette.bad}14`,
   },
   marker: { alignSelf: 'stretch', width: 3, borderRadius: 2, backgroundColor: palette.bad },
-  message: { ...typography.caption, flex: 1, color: palette.fg },
+  texts: { flex: 1, gap: 4 },
+  message: { ...typography.caption, color: palette.fg },
+  problem: { ...typography.caption, color: palette.bad },
   action: {
     minHeight: 44,
     justifyContent: 'center',

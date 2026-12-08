@@ -3,9 +3,12 @@ import { buildDemoState, createDemoMailClient, demoIds } from '@relay/client/dem
 import type { MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import { openAccountsFromPicker } from '../../../../test/support/accounts-driver';
+import { DemoGoogleSignIn } from '../../../../test/support/demo-google-sign-in';
+import { demoClientWith } from '../../../../test/support/demo-threads';
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { withRealtimeFeed } from '../../../../test/support/realtime-feed';
-import { renderApp } from '../../../../test/support/render-app';
+import { renderApp, testServices } from '../../../../test/support/render-app';
 
 const LOGIN_FAILED = 'IMAP authentication failed';
 const EFABRICA_LOGIN = 'Účet meno@efabrica.sk sa nevie prihlásiť.';
@@ -39,6 +42,25 @@ const clientWithFirstAccount = (
 
 const clientFailingWith = (reason: string): MailClient =>
   clientWithFirstAccount((account) => connectFailure(account, reason)).client;
+
+const GMAIL = demoIds.account('os');
+const GMAIL_LOGIN = 'Účet meno@gmail.com sa nevie prihlásiť.';
+const SIGN_IN_AGAIN = 'Prihlásiť sa znova';
+
+const gmailFailingWith = (tokenReason: string): MailClient =>
+  demoClientWith((state) => {
+    state.accounts = state.accounts.map((account) =>
+      account.id === GMAIL
+        ? connectFailure(account, `Google token request failed: ${tokenReason}`)
+        : account,
+    );
+  });
+
+const renderWithGoogle = async (client: MailClient): Promise<DemoGoogleSignIn> => {
+  const google = new DemoGoogleSignIn(client);
+  await renderApp(client, testServices(client, { google }));
+  return google;
+};
 
 describe('account error banner', () => {
   afterEach(() => {
@@ -113,5 +135,57 @@ describe('account error banner', () => {
     });
     expect(await screen.findByRole('button', { name: 'Priečinok: Doručená pošta' })).toBeTruthy();
     expect(screen.queryByText(EFABRICA_LOGIN)).toBeNull();
+  });
+
+  it('offers Prihlásiť sa znova for a Gmail login problem', async () => {
+    const client = gmailFailingWith('invalid_grant');
+    const google = await renderWithGoogle(client);
+
+    expect(await screen.findByText(GMAIL_LOGIN)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Opraviť heslo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skúsiť znova' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: SIGN_IN_AGAIN }));
+
+    await waitFor(() => {
+      expect(google.requests).toEqual([{ accountId: GMAIL, loginHint: 'meno@gmail.com' }]);
+    });
+  });
+
+  it('offers no action for a Google configuration problem', async () => {
+    await renderWithGoogle(gmailFailingWith('invalid_client'));
+
+    expect(
+      await screen.findByText(
+        'Prihlásenie cez Google pre meno@gmail.com je v tejto verzii aplikácie nesprávne nastavené.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(GMAIL_LOGIN)).toBeNull();
+    ['Prihlásiť sa znova', 'Skúsiť znova', 'Opraviť heslo'].forEach((name) => {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    });
+  });
+
+  it('keeps Opraviť heslo for an IMAP login problem', async () => {
+    await renderWithGoogle(clientFailingWith(LOGIN_FAILED));
+
+    expect(await screen.findByText(EFABRICA_LOGIN)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Opraviť heslo' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: SIGN_IN_AGAIN })).toBeNull();
+  });
+
+  it('opens the sign-in from the Účty row of a Gmail account', async () => {
+    const client = gmailFailingWith('invalid_grant');
+    const google = await renderWithGoogle(client);
+    await openAccountsFromPicker();
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Osobný, meno@gmail.com, Účet sa nevie prihlásiť' }),
+    );
+
+    await waitFor(() => {
+      expect(google.requests).toEqual([{ accountId: GMAIL, loginHint: 'meno@gmail.com' }]);
+    });
+    expect(screen.getByHintText('Otvorí prihlásenie cez Google')).toBeTruthy();
   });
 });

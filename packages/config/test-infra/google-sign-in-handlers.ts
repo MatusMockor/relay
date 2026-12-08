@@ -12,6 +12,11 @@ export interface GoogleSignInBehavior {
   refresh: GoogleRefreshBehavior;
 }
 
+export interface GoogleIdentity {
+  readonly subject: string;
+  readonly email: string;
+}
+
 export interface GoogleSignInStubOptions {
   readonly email: string;
   readonly subject: string;
@@ -32,6 +37,7 @@ interface StoredCode {
 export interface GoogleSignInState {
   readonly options: GoogleSignInStubOptions;
   readonly behavior: GoogleSignInBehavior;
+  identity: GoogleIdentity | null;
   readonly codes: Map<string, StoredCode>;
   readonly refreshTokens: Set<string>;
   readonly grants: string[];
@@ -56,11 +62,12 @@ const GOOGLE_ISSUER = 'https://accounts.google.com';
 
 const idTokenOf = (state: GoogleSignInState, expiresInSeconds: number): string => {
   const issuedAt = Math.floor((state.options.now?.() ?? new Date()).getTime() / 1000);
+  const { subject, email } = state.identity ?? state.options;
   return [
     encodePart({ alg: 'none' }),
     encodePart({
-      sub: state.options.subject,
-      email: state.options.email,
+      sub: subject,
+      email,
       email_verified: true,
       aud: state.options.clientId,
       iss: GOOGLE_ISSUER,

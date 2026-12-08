@@ -1,7 +1,8 @@
-import type { MailAccount } from '@relay/shared';
+import type { AccountId, MailAccount } from '@relay/shared';
 
 export interface GoogleSignInRequest {
   readonly loginHint?: string;
+  readonly accountId?: AccountId;
 }
 
 export interface GoogleSignIn {

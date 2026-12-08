@@ -1,10 +1,16 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { z } from 'zod';
 
 type Element = ReturnType<typeof screen.getByText>;
 
 const EndReachedSchema = z.object({
   onEndReached: z.custom<() => void>((value) => typeof value === 'function'),
+});
+
+const RefreshableSchema = z.object({
+  refreshControl: z.object({
+    props: z.object({ onRefresh: z.custom<() => void>((value) => typeof value === 'function') }),
+  }),
 });
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -31,6 +37,13 @@ export const findRowFor = (
 
 export const reachListEnd = (): void => {
   EndReachedSchema.parse(screen.getByTestId('thread-list').props).onEndReached();
+};
+
+export const pullToRefresh = async (): Promise<void> => {
+  const { refreshControl } = RefreshableSchema.parse(screen.getByTestId('thread-list').props);
+  await act(() => {
+    refreshControl.props.onRefresh();
+  });
 };
 
 export const chooseFolder = async (current: string, next: string): Promise<void> => {

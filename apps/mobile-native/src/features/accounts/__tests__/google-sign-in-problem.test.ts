@@ -1,7 +1,7 @@
 import { MailClientError } from '@relay/client';
 import type { ApiErrorCode } from '@relay/shared';
-import { GOOGLE_SIGN_IN_CANCELLED } from '@relay/shared';
-import { googleSignInProblem } from '../google/google-sign-in-problem';
+import { GOOGLE_ACCOUNT_MISMATCH, GOOGLE_SIGN_IN_CANCELLED } from '@relay/shared';
+import { googleReloginProblem, googleSignInProblem } from '../google/google-sign-in-problem';
 
 const failure = (code: ApiErrorCode, message: string): MailClientError =>
   new MailClientError({ code, message });
@@ -84,5 +84,19 @@ describe('googleSignInProblem', () => {
     expect(googleSignInProblem('broken')).toBe(
       'Prihlásenie cez Google sa nepodarilo dokončiť. Skús to znova.',
     );
+  });
+
+  it('names the expected account when another Google account signs in again', () => {
+    const mismatch = failure('validation_failed', GOOGLE_ACCOUNT_MISMATCH);
+
+    expect(googleReloginProblem(mismatch, 'jana@gmail.com')).toBe(
+      'Prihlásil si sa iným Google účtom. Prihlás sa účtom jana@gmail.com.',
+    );
+    expect(
+      googleReloginProblem(
+        failure('validation_failed', 'Google nepotvrdil, ktorý účet si použil. Skús to znova.'),
+        'jana@gmail.com',
+      ),
+    ).toBe('Google nepotvrdil, ktorý účet si použil. Skús to znova.');
   });
 });

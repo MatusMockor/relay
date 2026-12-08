@@ -40,6 +40,7 @@ export interface GoogleAppWorld {
   readonly cleanups: Cleanups;
   start(options?: GoogleAppOptions): Promise<GoogleApp>;
   storedTexts(): string[];
+  keepAccessToken(): void;
 }
 
 interface WorldState {
@@ -51,6 +52,7 @@ interface WorldState {
   time: ManualTime;
   logs: string[];
   file: string;
+  keepsAccessToken: boolean;
 }
 
 export const useGoogleAppWorld = (): GoogleAppWorld => {
@@ -64,7 +66,10 @@ export const useGoogleAppWorld = (): GoogleAppWorld => {
     const stub = await startGoogleSignInStub({
       email: mailbox.email,
       subject: 'google-sub-7',
-      issueAccessToken: () => mailbox.issueAccessToken(),
+      issueAccessToken: () =>
+        state.keepsAccessToken
+          ? Promise.resolve(mailbox.account.password)
+          : mailbox.issueAccessToken(),
       clientId: GOOGLE_TEST_CLIENT_ID,
       now: () => time.now(),
     });
@@ -80,6 +85,7 @@ export const useGoogleAppWorld = (): GoogleAppWorld => {
       time,
       logs: [],
       file: tempDatabaseFile(cleanups),
+      keepsAccessToken: false,
     });
   });
 
@@ -141,5 +147,8 @@ export const useGoogleAppWorld = (): GoogleAppWorld => {
       [state.file, `${state.file}-wal`, `${state.file}-shm`]
         .filter((path) => existsSync(path))
         .map((path) => readFileSync(path).toString('latin1')),
+    keepAccessToken: () => {
+      state.keepsAccessToken = true;
+    },
   };
 };

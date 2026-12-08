@@ -83,7 +83,7 @@ describe('Účty screen', () => {
     });
   });
 
-  it('offers no password fix for a Gmail account that cannot log in', async () => {
+  it('offers Google sign-in instead of a password fix for a Gmail account', async () => {
     const client = demoClientWith((state) => {
       state.accounts = state.accounts.map((account) =>
         account.id === demoIds.account('os')
@@ -96,7 +96,8 @@ describe('Účty screen', () => {
     const label = 'Osobný, meno@gmail.com, Účet sa nevie prihlásiť';
 
     expect(accountRowLabels()).toContain(label);
-    expect(screen.queryByRole('button', { name: label })).toBeNull();
+    expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    expect(screen.getByHintText('Otvorí prihlásenie cez Google')).toBeTruthy();
     expect(screen.queryByHintText('Otvorí opravu hesla')).toBeNull();
   });
 

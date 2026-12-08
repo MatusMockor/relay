@@ -1,6 +1,6 @@
-import { queryKeys } from '@relay/client/react';
+import { queryKeys, useClient } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
-import { EmailAddressSchema } from '@relay/shared';
+import { EmailAddressSchema, type MailAccount } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
@@ -9,10 +9,11 @@ import type { AddAccountOrigin, RootNavigation } from '../../../navigation/route
 import { finishAccountAdd, useMountedRef } from '../finish-account-add';
 import { type RegistrationGate, useRegistrationGate } from '../registration-gate';
 import type { GoogleSignInRequest } from './google-sign-in';
-import { googleSignInProblem } from './google-sign-in-problem';
+import { googleReloginProblem, googleSignInProblem } from './google-sign-in-problem';
 
 export interface GoogleSignInState {
   readonly start: (loginHint?: string) => void;
+  readonly startRelogin: (account: MailAccount) => void;
   readonly busy: boolean;
   readonly problem: string | null;
 }
@@ -23,10 +24,11 @@ const requestOf = (loginHint: string | undefined): GoogleSignInRequest => {
 };
 
 export const useGoogleSignIn = (
-  origin: AddAccountOrigin,
+  origin?: AddAccountOrigin,
   sharedGate?: RegistrationGate,
 ): GoogleSignInState => {
   const { google } = useAppServices();
+  const client = useClient();
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const mounted = useMountedRef();
@@ -51,25 +53,52 @@ export const useGoogleSignIn = (
     }
   };
 
-  const succeed = async () => {
-    await Promise.all([
+  const refreshLists = () =>
+    Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.threadLists() }),
     ]);
-    finishAccountAdd(navigation, origin, owns);
-    settle(null);
-  };
 
-  const start = (loginHint?: string) => {
+  const begin = (): boolean => {
     if (!gate.claim()) {
-      return;
+      return false;
     }
     setBusy(true);
     setProblem(null);
-    void google.signIn(requestOf(loginHint)).then(succeed, (error: unknown) => {
-      settle(googleSignInProblem(error));
-    });
+    return true;
   };
 
-  return { start, busy, problem };
+  const start = (loginHint?: string) => {
+    if (!begin()) {
+      return;
+    }
+    void google.signIn(requestOf(loginHint)).then(
+      async () => {
+        await refreshLists();
+        finishAccountAdd(navigation, origin, owns);
+        settle(null);
+      },
+      (error: unknown) => {
+        settle(googleSignInProblem(error));
+      },
+    );
+  };
+
+  const startRelogin = (account: MailAccount) => {
+    if (!begin()) {
+      return;
+    }
+    void google.signIn({ accountId: account.id, loginHint: account.email }).then(
+      async () => {
+        await client.syncNow(account.id).catch(() => undefined);
+        await refreshLists();
+        settle(null);
+      },
+      (error: unknown) => {
+        settle(googleReloginProblem(error, account.email));
+      },
+    );
+  };
+
+  return { start, startRelogin, busy, problem };
 };
