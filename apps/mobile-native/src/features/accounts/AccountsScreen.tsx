@@ -5,7 +5,7 @@ import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Screen } from '../../ui/Screen';
-import { type AccountProblemKind, accountProblemsOf } from './account-problems';
+import { type AccountProblemKind, accountProblemsOf, repairsPassword } from './account-problems';
 import { AccountRow } from './AccountRow';
 import { AddAccountChoices } from './AddAccountChoices';
 import { useRemoveAccount } from './use-remove-account';
@@ -34,9 +34,13 @@ export function AccountsScreen() {
               key={account.id}
               account={account}
               problem={problems.get(account.id) ?? null}
-              onFixPassword={() => {
-                navigation.navigate('FixPassword', { accountId: account.id });
-              }}
+              onFixPassword={
+                repairsPassword(account)
+                  ? () => {
+                      navigation.navigate('FixPassword', { accountId: account.id });
+                    }
+                  : null
+              }
               onRemove={() => {
                 remove(account);
               }}

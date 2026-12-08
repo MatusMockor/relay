@@ -83,6 +83,23 @@ describe('Účty screen', () => {
     });
   });
 
+  it('offers no password fix for a Gmail account that cannot log in', async () => {
+    const client = demoClientWith((state) => {
+      state.accounts = state.accounts.map((account) =>
+        account.id === demoIds.account('os')
+          ? { ...account, status: 'error', lastError: `No credentials stored for account x` }
+          : account,
+      );
+    });
+    await renderApp(client);
+    await openAccountsFromPicker();
+    const label = 'Osobný, meno@gmail.com, Účet sa nevie prihlásiť';
+
+    expect(accountRowLabels()).toContain(label);
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+    expect(screen.queryByHintText('Otvorí opravu hesla')).toBeNull();
+  });
+
   it('opens the form for another account from Účty', async () => {
     await renderApp(demoClientWith());
     await openAccountsFromPicker();

@@ -16,7 +16,7 @@ const PROBLEM_TEXT: Record<AccountProblemKind, string> = {
 export interface AccountRowProps {
   readonly account: MailAccount;
   readonly problem: AccountProblemKind | null;
-  readonly onFixPassword: () => void;
+  readonly onFixPassword: (() => void) | null;
   readonly onRemove: () => void;
 }
 
@@ -48,7 +48,7 @@ export function AccountRow({ account, problem, onFixPassword, onRemove }: Accoun
   const label = labelOf(account, problemText);
   return (
     <View style={styles.row}>
-      {problem === 'login' ? (
+      {problem === 'login' && onFixPassword !== null ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}

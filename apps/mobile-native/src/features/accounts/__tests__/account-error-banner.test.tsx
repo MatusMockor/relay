@@ -77,6 +77,26 @@ describe('account error banner', () => {
     expect(screen.getByRole('button', { name: 'Opraviť heslo' })).toBeTruthy();
   });
 
+  it('retries the sync instead of a password fix for a Gmail account', async () => {
+    const synced: (AccountId | undefined)[] = [];
+    const state = buildDemoState(new Date());
+    const client = createDemoMailClient({
+      state: {
+        ...state,
+        accounts: state.accounts.map((account) =>
+          account.provider === 'gmail' ? connectFailure(account, LOGIN_FAILED) : account,
+        ),
+      },
+    });
+    await renderApp(recordingSyncs(client, synced));
+
+    expect(await screen.findByText('Účet meno@gmail.com sa nevie prihlásiť.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Opraviť heslo' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
+
+    expect(synced).toEqual([demoIds.account('os')]);
+  });
+
   it('retries the sync of an account that failed for another reason', async () => {
     const synced: (AccountId | undefined)[] = [];
     const client = clientFailingWith('IMAP select failed: Mailbox is locked');
