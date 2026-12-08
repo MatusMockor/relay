@@ -22,6 +22,9 @@ env:
 - extendedWaitUntil:
     visible: 'Priečinok: Doručená pošta'
     timeout: 120000
+- extendedWaitUntil:
+    visible: ${LOCAL_ROW}
+    timeout: 120000
 - assertNotVisible: ${SERVER_ROW}
 - tapOn: 'Hľadať'
 - extendedWaitUntil:
@@ -32,6 +35,16 @@ env:
 - extendedWaitUntil:
     visible: ${LOCAL_ROW}
     timeout: 120000
+- runFlow:
+    file: ../subflows/wait.yaml
+    env:
+      MS: '3000'
+- extendedWaitUntil:
+    notVisible: 'Hľadám na serveri\.\.\.'
+    timeout: 60000
+- assertNotVisible:
+    text: ${LOCAL_ROW}
+    below: 'Staršia pošta na serveri'
 - takeScreenshot: search-local
 - tapOn: 'Vymazať hľadanie'
 - extendedWaitUntil:
