@@ -15,7 +15,7 @@ import {
   useServerSearchRequest,
 } from '@relay/client/react';
 import type { MailAccount, ThreadSummary } from '@relay/shared';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRemovedAccounts, useVisibleAccounts } from '../accounts/use-visible-accounts';
 import { useVisibleThreads } from '../accounts/use-visible-threads';
 import { useAccountScope } from '../inbox/use-account-scope';
@@ -104,7 +104,9 @@ export const useSearchResults = (query: string | null): SearchResults => {
     ),
     hidden,
   );
-  session.current = merged;
+  useLayoutEffect(() => {
+    session.current = merged;
+  });
   const retryServer = useCallback(() => {
     setRetry((count) => count + 1);
   }, []);
