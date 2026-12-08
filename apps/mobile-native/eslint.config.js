@@ -38,7 +38,7 @@ export default [
   },
   {
     files: ['index.ts', 'src/**/*.{ts,tsx}', 'modules/**/*.ts'],
-    ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}', 'modules/**/__tests__/**'],
     rules: {
       'no-restricted-imports': [
         'error',

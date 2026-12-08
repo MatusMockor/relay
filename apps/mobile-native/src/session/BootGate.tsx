@@ -1,5 +1,9 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  type BackgroundRefreshSchedule,
+  scheduleBackgroundRefresh,
+} from '../background/schedule-background-refresh';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
 import { useRelayFonts } from '../theme/use-fonts';
@@ -19,6 +23,7 @@ type BootState =
 export interface BootGateProps {
   readonly owner: OwnedSession;
   readonly bootTimeoutMs?: number;
+  readonly refresh?: BackgroundRefreshSchedule;
   readonly children: (session: ReadySession) => ReactNode;
 }
 
@@ -31,7 +36,12 @@ const acquireSafely = (owner: OwnedSession): MobileSession | null => {
   }
 };
 
-export function BootGate({ owner, bootTimeoutMs = BOOT_TIMEOUT_MS, children }: BootGateProps) {
+export function BootGate({
+  owner,
+  bootTimeoutMs = BOOT_TIMEOUT_MS,
+  refresh,
+  children,
+}: BootGateProps) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<BootState>({ kind: 'booting' });
   const fontsReady = useRelayFonts();
@@ -51,6 +61,9 @@ export function BootGate({ owner, bootTimeoutMs = BOOT_TIMEOUT_MS, children }: B
     readyWithin(current.connection.ready, bootTimeoutMs).then(
       () => {
         settle({ kind: 'ready', session: { client: current.client, services: current.services } });
+        if (active && refresh !== undefined) {
+          void scheduleBackgroundRefresh(refresh);
+        }
       },
       () => {
         settle({ kind: 'failed' });
@@ -59,7 +72,7 @@ export function BootGate({ owner, bootTimeoutMs = BOOT_TIMEOUT_MS, children }: B
     return () => {
       active = false;
     };
-  }, [attempt, owner, bootTimeoutMs]);
+  }, [attempt, owner, bootTimeoutMs, refresh]);
 
   const retry = useCallback(() => {
     setState({ kind: 'booting' });

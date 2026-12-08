@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import appConfig from '../../../app.config';
-import { E2E_BUNDLE_IDENTIFIER, PRODUCTION_BUNDLE_IDENTIFIER } from '../../../app-variant';
+import {
+  E2E_BUNDLE_IDENTIFIER,
+  PRODUCTION_BUNDLE_IDENTIFIER,
+  refreshTaskIdentifier,
+} from '../../../app-variant';
 import { mobileCoreOptions } from '../../core/core-options';
 
 const FIXTURES = join(__dirname, '../../../../../packages/react-native-node/test/fixtures');
@@ -11,6 +15,11 @@ const STARTTLS_CERT_PEM = readFileSync(join(FIXTURES, 'starttls-cert.pem'), 'utf
 const CLIENT_ID = '123456789012-abcdef.apps.googleusercontent.com';
 const E2E_CLIENT_ID = '000000000000-relaye2e.apps.googleusercontent.com';
 const CLIENT_ID_VARIABLE = 'RELAY_GOOGLE_IOS_CLIENT_ID';
+
+const BACKGROUND_REFRESH_PLIST = {
+  UIBackgroundModes: ['fetch'],
+  BGTaskSchedulerPermittedIdentifiers: ['sk.relay.mobile.refresh'],
+};
 
 const env: Record<string, string | undefined> = process.env;
 
@@ -49,7 +58,7 @@ describe('app config', () => {
       expect(config.extra?.e2eHoldHistory).toBeUndefined();
       expect(config.extra?.e2eQuietLogs).toBeUndefined();
       expect(config.extra?.googleOAuth).toBeUndefined();
-      expect(config.ios?.infoPlist).toBeUndefined();
+      expect(config.ios?.infoPlist).toEqual(BACKGROUND_REFRESH_PLIST);
       expect(mobileCoreOptions(config.extra, PRODUCTION_BUNDLE_IDENTIFIER)).toEqual({});
       expect(JSON.stringify(config)).not.toContain('BEGIN CERTIFICATE');
     },
@@ -117,7 +126,7 @@ describe('app config', () => {
 
     expect(config.extra?.e2eGoogle).toBeUndefined();
     expect(config.extra?.e2eRoutes).toBeUndefined();
-    expect(config.ios?.infoPlist).toBeUndefined();
+    expect(config.ios?.infoPlist).toEqual(BACKGROUND_REFRESH_PLIST);
     expect(JSON.stringify(config)).not.toContain('127.0.0.1');
     expect(JSON.stringify(config)).not.toContain(E2E_CLIENT_ID);
   });
@@ -136,6 +145,28 @@ describe('app config', () => {
     ]);
     expect(config.ios?.infoPlist?.NSAppTransportSecurity).toEqual({
       NSAllowsLocalNetworking: true,
+    });
+  });
+
+  it('registers the refresh identifier and the fetch mode for both variants', () => {
+    const production = configWith({ [CLIENT_ID_VARIABLE]: CLIENT_ID });
+    const e2e = configWith({ RELAY_APP_VARIANT: 'e2e' });
+
+    expect(refreshTaskIdentifier(PRODUCTION_BUNDLE_IDENTIFIER)).toBe('sk.relay.mobile.refresh');
+    [production, e2e].forEach((config) => {
+      expect(config.ios?.infoPlist?.UIBackgroundModes).toEqual(['fetch']);
+      expect(config.ios?.infoPlist?.BGTaskSchedulerPermittedIdentifiers).toEqual([
+        refreshTaskIdentifier(config.ios?.bundleIdentifier ?? ''),
+      ]);
+    });
+    expect(e2e.ios?.infoPlist?.BGTaskSchedulerPermittedIdentifiers).toEqual([
+      'sk.relay.mobile.e2e.refresh',
+    ]);
+    expect(e2e.ios?.infoPlist).toMatchObject({
+      EXDevMenuShowsAtLaunch: false,
+      EXDevMenuIsOnboardingFinished: true,
+      EXDevMenuShowFloatingActionButton: false,
+      NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
     });
   });
 

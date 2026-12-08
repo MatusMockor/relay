@@ -8,6 +8,7 @@ import {
   appVariantOf,
   E2E_BUNDLE_IDENTIFIER,
   PRODUCTION_BUNDLE_IDENTIFIER,
+  refreshTaskIdentifier,
 } from './app-variant.ts';
 
 interface VariantIdentity {
@@ -86,11 +87,17 @@ const E2E_INFO_PLIST = {
   NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
 };
 
-const variantIos = (variant: AppVariant): Pick<NonNullable<ExpoConfig['ios']>, 'infoPlist'> => {
+const backgroundRefreshPlist = (bundleIdentifier: string) => ({
+  UIBackgroundModes: ['fetch'],
+  BGTaskSchedulerPermittedIdentifiers: [refreshTaskIdentifier(bundleIdentifier)],
+});
+
+const variantInfoPlist = (variant: AppVariant, bundleIdentifier: string) => {
+  const refresh = backgroundRefreshPlist(bundleIdentifier);
   if (variant !== 'e2e') {
-    return {};
+    return refresh;
   }
-  return { infoPlist: E2E_INFO_PLIST };
+  return { ...E2E_INFO_PLIST, ...refresh };
 };
 
 export default (): ExpoConfig => {
@@ -105,7 +112,7 @@ export default (): ExpoConfig => {
     ios: {
       bundleIdentifier: identity.bundleIdentifier,
       supportsTablet: false,
-      ...variantIos(variant),
+      infoPlist: variantInfoPlist(variant, identity.bundleIdentifier),
     },
     plugins: ['expo-secure-store', 'expo-font'],
     extra: {

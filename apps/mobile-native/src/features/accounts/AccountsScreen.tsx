@@ -2,6 +2,7 @@ import type { MailAccount } from '@relay/shared';
 import { useNavigation } from '@react-navigation/native';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DevRefreshTrigger } from '../../background/DevRefreshTrigger';
 import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
@@ -64,6 +65,7 @@ export function AccountsScreen() {
           ))}
         </View>
         <AddAccountChoices origin="accounts" />
+        {__DEV__ ? <DevRefreshTrigger /> : null}
       </ScrollView>
     </Screen>
   );

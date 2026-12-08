@@ -7,9 +7,13 @@ Pod::Spec.new do |s|
   s.authors      = "Relay"
   s.platforms    = { :ios => "16.4" }
   s.source       = { :path => "." }
-  s.source_files = "**/*.{h,m,mm}"
-  s.frameworks   = "Security"
+  s.swift_version = "5.9"
+  s.source_files = "**/*.{h,m,mm,swift}"
+  s.public_header_files = "RelayRefreshTasks.h"
+  s.frameworks   = "Security", "BackgroundTasks"
+  s.pod_target_xcconfig = { "DEFINES_MODULE" => "YES" }
   install_modules_dependencies(s)
+  s.dependency "ExpoModulesCore"
   s.dependency "RNWorklets"
   s.dependency "op-sqlite"
 end

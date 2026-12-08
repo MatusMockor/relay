@@ -1,9 +1,23 @@
 import { randomFillSync } from 'node:crypto';
 import { DeferredQueue } from '@relay/client';
-import type { CoreHostInput, CorePowerEvent, ToCore } from '@relay/mobile-core';
-import { createDevTrust } from '@relay/react-native-node/sockets';
-import { routeCommonJsSocketsToShims, TEST_TRUST_PINS } from '@relay/react-native-node/testing';
+import {
+  type CoreConnection,
+  type CoreHostInput,
+  type CorePowerEvent,
+  createInProcessChannelPair,
+  type FromCore,
+  type MobileCoreOptions,
+  type ToCore,
+} from '@relay/mobile-core';
+import { createDevTrust, type RawSocketFactory } from '@relay/react-native-node/sockets';
+import {
+  nodeRawSocketFactory,
+  routeCommonJsSocketsToShims,
+  TEST_TRUST_PINS,
+} from '@relay/react-native-node/testing';
 import { openDatabase } from '@relay/store-sqlite';
+import { connectAppSide } from '../../src/core/connect-app-side';
+import type { MobilePlatform } from '../../src/core/mobile-platform';
 import { VersionedJournalFiles } from '../../src/features/compose/journal-files';
 import { createSendServices } from '../../src/features/compose/send-services';
 import { composeSession, type SessionParts } from '../../src/session/compose-session';
@@ -18,8 +32,14 @@ import { RecordingUrlOpener } from './recording-url-opener';
 import type { Cleanups } from './send-world';
 import { runTappedInProcessCore } from './tapped-in-process-core';
 
+export interface SessionWorldOptions {
+  readonly boot?: 'normal' | 'never';
+  readonly sockets?: RawSocketFactory;
+}
+
 export interface SessionWorld {
   readonly owner: SessionOwner;
+  readonly tap: CoreTap;
   readonly folder: NodeJournalFolder;
   readonly time: RecordingBackgroundTime;
   readonly logs: string[];
@@ -33,28 +53,33 @@ const memoryDatabase: CoreHostInput['openDatabase'] = () =>
 const powerOf = (messages: readonly ToCore[]): CorePowerEvent[] =>
   messages.flatMap((message) => (message.type === 'power' ? [message.event] : []));
 
-export const startSessionWorld = (cleanups: Cleanups): SessionWorld => {
+const neverBootingCore = (platform: MobilePlatform): CoreConnection =>
+  connectAppSide(createInProcessChannelPair<FromCore, ToCore>().app, platform);
+
+export const startSessionWorld = (
+  cleanups: Cleanups,
+  { boot = 'normal', sockets = nodeRawSocketFactory }: SessionWorldOptions = {},
+): SessionWorld => {
   cleanups.push(routeCommonJsSocketsToShims());
   const temp = tempJournalFolder();
   cleanups.push(temp.cleanup);
   const logs: string[] = [];
   const time = new RecordingBackgroundTime();
-  const platform = memoryPlatform(createDevTrust(TEST_TRUST_PINS), logs);
+  const platform = { ...memoryPlatform(createDevTrust(TEST_TRUST_PINS), logs), sockets };
   const sent: (readonly ToCore[])[] = [];
   const sendQueue = new DeferredQueue();
+  const tap = new CoreTap();
+  const startCore = (options: MobileCoreOptions): CoreConnection => {
+    if (boot === 'never') {
+      sent.push([]);
+      return neverBootingCore(platform);
+    }
+    const tapped = runTappedInProcessCore(platform, memoryDatabase, null, {}, tap, options);
+    sent.push(tapped.toCore);
+    return tapped.connection;
+  };
   const parts: SessionParts = {
-    startCore: (options) => {
-      const tapped = runTappedInProcessCore(
-        platform,
-        memoryDatabase,
-        null,
-        {},
-        new CoreTap(),
-        options,
-      );
-      sent.push(tapped.toCore);
-      return tapped.connection;
-    },
+    startCore,
     options: {},
     urls: new RecordingUrlOpener(),
     sends: createSendServices({
@@ -76,6 +101,7 @@ export const startSessionWorld = (cleanups: Cleanups): SessionWorld => {
   cleanups.push(() => owner.release());
   return {
     owner,
+    tap,
     folder: temp.folder,
     time,
     logs,
