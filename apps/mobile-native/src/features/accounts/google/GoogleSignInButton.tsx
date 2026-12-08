@@ -11,15 +11,25 @@ export interface GoogleSignInButtonProps {
   readonly google: GoogleSignInState;
   readonly variant?: 'primary' | 'quiet';
   readonly loginHint?: string;
+  readonly disabled?: boolean;
 }
 
-export function GoogleSignInButton({ google, variant, loginHint }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({
+  google,
+  variant,
+  loginHint,
+  disabled = false,
+}: GoogleSignInButtonProps) {
   return (
     <Button
       label={google.busy ? GOOGLE_SIGN_IN_BUSY : GOOGLE_SIGN_IN}
       variant={variant}
       busy={google.busy}
+      disabled={disabled}
       onPress={() => {
+        if (disabled) {
+          return;
+        }
         google.start(loginHint);
       }}
     />

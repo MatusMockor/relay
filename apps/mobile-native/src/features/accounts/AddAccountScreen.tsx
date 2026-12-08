@@ -65,7 +65,9 @@ export function AddAccountScreen({
             onChange={form.change}
             errorOf={errorOf}
             onSubmit={submit}
-            belowNote={<GmailSignInHint email={form.values.email} google={google} />}
+            belowNote={
+              <GmailSignInHint email={form.values.email} google={google} disabled={form.busy} />
+            }
           />
           <ServerFields
             values={form.values}
