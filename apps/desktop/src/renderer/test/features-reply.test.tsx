@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
 import type { AiRunRequest, ThreadId } from '@relay/shared';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { demoClient, gate, heldAi, openThreadBySubject, press, settle } from './features-support';
+import { deliverQueuedSends } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
 describe('reply composer', () => {
@@ -24,8 +25,7 @@ describe('reply composer', () => {
     const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
     fireEvent.change(area, { target: { value: 'V piatok môžem.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Odoslať' }));
-    const dialog = await screen.findByRole('alertdialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Odoslať/ }));
+    expect(screen.queryByRole('textbox', { name: 'Odpoveď' })).toBeNull();
 
     await waitFor(async () => {
       const archive = await client.listThreads({ view: 'archive' });
@@ -33,6 +33,80 @@ describe('reply composer', () => {
     });
     const done = await client.listThreads({ view: 'done' });
     expect(done.items.map((item) => item.subject)).not.toContain(subject);
+  });
+
+  it('sends an empty reply right away', async () => {
+    const client = demoClient();
+    const subject = 'Obed v piatok?';
+    renderApp({ demo: () => client });
+    await openThreadBySubject(subject);
+    press('r', {}, document.body);
+    const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    fireEvent.change(area, { target: { value: '' } });
+    press('Enter', { ctrlKey: true }, area);
+    expect(screen.queryByRole('textbox', { name: 'Odpoveď' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Odosiela sa');
+
+    await waitFor(async () => {
+      const archive = await client.listThreads({ view: 'archive' });
+      expect(archive.items.map((item) => item.subject)).toContain(subject);
+    });
+  });
+
+  it('delivers a reply once when it is sent twice in a row', async () => {
+    const base = demoClient();
+    let deliveries = 0;
+    const client: MailClient = {
+      ...base,
+      send: (body) => {
+        deliveries += 1;
+        return base.send(body);
+      },
+    };
+    renderApp({ demo: () => client });
+    await openThreadBySubject('Obed v piatok?');
+    press('r', {}, document.body);
+    const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    act(() => {
+      fireEvent.keyDown(area, { key: 'Enter', ctrlKey: true });
+      fireEvent.keyDown(area, { key: 'Enter', ctrlKey: true });
+    });
+    await deliverQueuedSends();
+    expect(deliveries).toBe(1);
+  });
+
+  it('does not send a reply to a thread without anyone to answer', async () => {
+    const base = demoClient();
+    const own = (await base.listAccounts()).map((account) => ({
+      name: account.displayName,
+      email: account.email,
+    }));
+    const me = own[0] ?? { name: null, email: '' };
+    let deliveries = 0;
+    const client: MailClient = {
+      ...base,
+      getThread: async (id) => {
+        const detail = await base.getThread(id);
+        return {
+          ...detail,
+          thread: { ...detail.thread, participants: own },
+          messages: detail.messages.map((message) => ({ ...message, from: me, replyTo: [] })),
+        };
+      },
+      send: (body) => {
+        deliveries += 1;
+        return base.send(body);
+      },
+    };
+    renderApp({ demo: () => client });
+    await openThreadBySubject('Obed v piatok?');
+    press('r', {}, document.body);
+    const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    press('Enter', { ctrlKey: true }, area);
+    expect(screen.getByRole('status').textContent).toContain('Doplň, komu správu posielaš');
+    expect(screen.getByRole('textbox', { name: 'Odpoveď' })).toBe(area);
+    await deliverQueuedSends();
+    expect(deliveries).toBe(0);
   });
 
   it('restores the reply when saving its draft fails', async () => {
@@ -103,6 +177,24 @@ describe('reply composer', () => {
     await settle(50);
     expect(useUiStore.getState().reply?.busy).toBe(true);
     gates[1]?.open();
+    await waitFor(() => {
+      expect(useUiStore.getState().reply?.busy).toBe(false);
+    });
+  });
+
+  it('refuses to send a reply while AI is still rewriting it', async () => {
+    const held = gate();
+    renderApp({ demo: () => heldAi(demoClient(), held, []) });
+    await openThreadBySubject('Obed v piatok?');
+    press('r', {}, document.body);
+    const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    fireEvent.change(area, { target: { value: 'V piatok môžem.' } });
+    press('j', { ctrlKey: true }, area);
+    fireEvent.click(screen.getByRole('button', { name: 'kratšie' }));
+    press('Enter', { ctrlKey: true }, screen.getByRole('textbox', { name: 'Odpoveď' }));
+    expect(screen.getByText('Počkaj, kým AI dokončí text')).toBeDefined();
+    expect(screen.getByRole('textbox', { name: 'Odpoveď' })).toBeDefined();
+    held.open();
     await waitFor(() => {
       expect(useUiStore.getState().reply?.busy).toBe(false);
     });

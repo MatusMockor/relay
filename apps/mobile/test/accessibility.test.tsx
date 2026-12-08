@@ -183,9 +183,10 @@ describe('accessibility', () => {
     expectNamed(discard, ['Pokračovať v písaní', 'Zahodiť']);
     press('Pokračovať v písaní');
     press('Odstrániť neplatnú adresu zle');
+    write('Predmet', 'Víkend');
     send();
     expectNamed(document.querySelector<HTMLElement>('.m-toasts') ?? document.body, [
-      'Späť: Odoslanie mailu, (bez predmetu)',
+      'Späť: Odoslanie mailu, Víkend',
     ]);
     tap(UNDO);
     expectNamed(editor(), [CLOSE, 'Odoslať', 'Odstrániť príjemcu a@b.sk']);

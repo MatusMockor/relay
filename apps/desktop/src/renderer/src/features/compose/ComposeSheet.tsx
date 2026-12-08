@@ -20,7 +20,7 @@ import { ComposeFooter } from './ComposeFooter';
 import { ComposeHeader } from './ComposeHeader';
 import { ComposePopups, type Popup } from './ComposePopups';
 import { composeContent, composeStart } from './compose-start';
-import { composeProblem } from './compose-validation';
+import { AI_BUSY, composeProblem } from './compose-validation';
 import { RECIPIENT_INPUT_IDS } from './recipients/compose-recipients';
 import { RecipientRows } from './recipients/RecipientRows';
 import { useAttachmentPicker } from './use-attachment-picker';
@@ -139,9 +139,13 @@ function ComposeForm({
     if (saving) {
       return null;
     }
+    if (ai.busy) {
+      showToast(AI_BUSY);
+      return null;
+    }
     const problem = composeProblem({
       recipients,
-      body,
+      subject,
       attachments: attachments.items,
       removing: attachments.removing,
     });
@@ -160,10 +164,19 @@ function ComposeForm({
       setPopup({ kind: 'schedule', anchor: rectOf(button) });
     }
   };
-  const askSend = () => {
-    if (validate() !== null) {
-      setPopup({ kind: 'confirm' });
+  const send = (date: Date | null) => {
+    const ready = validate();
+    setPopup(null);
+    if (ready === null) {
+      return;
     }
+    close();
+    draft.whenSettled((draftId) => {
+      actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
+    });
+  };
+  const askSend = () => {
+    send(null);
   };
   const onKey = composeShortcut({
     send: askSend,
@@ -174,9 +187,6 @@ function ComposeForm({
     attach: picker.pick,
     ai,
   });
-  const first = recipients.to[0]?.address;
-  const recipientName = first?.name ?? first?.email ?? '';
-  const more = recipients.to.length + recipients.cc.length + recipients.bcc.length - 1;
   return (
     <Sheet
       label="Nová správa"
@@ -225,6 +235,7 @@ function ComposeForm({
             placeholder="O čom píšeš"
             autoComplete="off"
             aria-label="Predmet"
+            aria-required="true"
             readOnly={saving}
             value={subject}
             onChange={(event) => {
@@ -263,24 +274,12 @@ function ComposeForm({
       </div>
       <ComposePopups
         popup={popup}
-        title={`Odoslať ${recipientName}${more > 0 ? ` a ďalším (${String(more)})` : ''}${model.multi && account !== undefined ? ` z účtu ${account.displayName}` : ''}?`}
-        body={body}
         accountId={accountId}
         onClose={() => {
           setPopup(null);
         }}
         onAccount={setAccountId}
-        onSend={(date) => {
-          const ready = content();
-          setPopup(null);
-          if (ready === null) {
-            return;
-          }
-          close();
-          draft.whenSettled((draftId) => {
-            actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
-          });
-        }}
+        onSend={send}
       />
     </Sheet>
   );

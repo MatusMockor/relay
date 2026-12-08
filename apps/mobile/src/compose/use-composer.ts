@@ -65,10 +65,10 @@ export const useComposer = (opened: ComposerSession): Composer => {
     },
     changeSubject: (subject) => {
       change({ subject });
+      clearProblem('subject');
     },
     changeBody: (body) => {
       change({ body });
-      clearProblem('body');
     },
     submit: () => {
       if (sender === null) {

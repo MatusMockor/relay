@@ -73,7 +73,7 @@ Spodná lišta má tri položky: **Pošta**, **Úlohy**, **Hľadať** **[návrh]
 - Odpovedať otvorí editor s príjemcom, predmetom a účtom vyplneným rovnako ako `buildReplyDraft`.
 - Tlačidlo na písanie v Pošte otvorí nový mail. Odosielateľ je vybraný účet, pri Všetkých účtoch hlavný účet, a dá sa zmeniť.
 - Editor má polia Od, Komu, Predmet a čistý text. Komu prijíma viac adries. Kópia a skrytá kópia nie sú v prvej verzii **[návrh]**.
-- Platí rovnaká validácia adries ako na desktope. Nevalidný alebo chýbajúci príjemca zastaví odoslanie s vysvetlením pri poli. Prázdny predmet je povolený.
+- Platí rovnaká validácia adries ako na desktope. Nevalidný alebo chýbajúci príjemca zastaví odoslanie s vysvetlením pri poli. Prázdny predmet zastaví odoslanie s vysvetlením pri poli Predmet. Prázdny text je povolený.
 - Odoslanie prejde cez ukážkové dáta a mail sa objaví v Odoslaných. Správa znie "Ukážka: mail sa nikam neodoslal" a počas rovnakého času ako na desktope ponúka Späť, ktoré vráti rozpísaný text do editora. Po odoslaní sa používateľ vráti na obrazovku, z ktorej vlákno alebo nový mail otvoril. Ak aplikácia prejde do pozadia, čakajúce odoslanie sa dokončí hneď.
 - Odpoveď po uplynutí času na Späť vlákno archivuje rovnako ako na desktope (`archive`, nie `done`). Vlákno je potom v Archíve a v Odoslaných. Odpoveď z pripomenutého vlákna zruší pripomienku a vlákno s otvorenými úlohami zmizne z Úloh, rovnako ako na desktope **[návrh]**. Nový mail nič nearchivuje.
 - Zatvorenie editora so zmeneným textom sa spýta, či pokračovať v písaní alebo text zahodiť. Koncepty sa neukladajú **[návrh]**.

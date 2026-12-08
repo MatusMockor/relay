@@ -54,6 +54,7 @@ describe('sender', () => {
     openNewMail();
     pickSender(other);
     write('Komu', 'a@b.sk');
+    write('Predmet', 'Víkend');
     write('Text', 'Ahoj');
     expect(notice()).toBeNull();
     await remove(base, { id: personal });
@@ -107,6 +108,7 @@ describe('sender', () => {
     });
     openNewMail();
     write('Komu', 'a@b.sk');
+    write('Predmet', 'Víkend');
     write('Text', 'Ahoj');
     const button = screen.getByRole('button', { name: 'Odoslať' });
     const rest = (await base.listAccounts()).filter(({ id }) => id !== personal);
@@ -130,6 +132,7 @@ describe('sender', () => {
     });
     openNewMail();
     write('Komu', 'a@b.sk');
+    write('Predmet', 'Víkend');
     write('Text', 'Ahoj');
     send();
     await act(async () => {

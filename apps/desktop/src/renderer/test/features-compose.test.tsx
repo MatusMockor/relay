@@ -133,6 +133,23 @@ describe('compose sheet', () => {
     await settle();
   });
 
+  it('refuses to send while AI is still writing the body', async () => {
+    const held = gate();
+    const dialog = await openCompose(heldAi(demoClient(), held, []));
+    fireEvent.change(field(dialog, 'Komu'), { target: { value: 'ondrej@example.sk, ' } });
+    fireEvent.change(field(dialog, 'Predmet'), { target: { value: 'Pozvánka' } });
+    const body = field(dialog, 'Text správy');
+    press('j', { ctrlKey: true }, body);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'poďakuj' }));
+    press('Enter', { ctrlKey: true }, body);
+    expect(screen.getByText('Počkaj, kým AI dokončí text')).toBeDefined();
+    expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBe(dialog);
+    held.open();
+    await waitFor(() => {
+      expect((field(dialog, 'Text správy') as HTMLTextAreaElement).value).not.toBe('');
+    });
+  });
+
   it('does not run AI when Enter confirms an IME composition', async () => {
     const held = gate();
     const requests: AiRunRequest[] = [];
