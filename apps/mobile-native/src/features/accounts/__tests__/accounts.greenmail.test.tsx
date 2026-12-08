@@ -70,7 +70,7 @@ describe('Účty against GreenMail', () => {
 
   const openForm = async (): Promise<void> => {
     await openAccountsFromPicker();
-    await fireEvent.press(screen.getByRole('button', { name: 'Pridať účet' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pridať IMAP účet' }));
     await screen.findByLabelText('E-mail');
   };
 

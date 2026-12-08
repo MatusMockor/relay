@@ -15,9 +15,10 @@ import { queryKeys } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { addAccountProblems } from './add-account-pipeline';
+import { finishAccountAdd, useMountedRef } from './finish-account-add';
 import { type Protocol, securityAfterGuess } from './guessed-security';
 
 export interface FieldError {
@@ -45,14 +46,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMountedRef();
 
   const updateValues = (next: AccountFormValues) => {
     latest.current = next;
@@ -113,14 +107,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
     const found = await addAccountProblems(client, submitted, result.settings);
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
-      if (!mounted.current) {
-        return;
-      }
-      if (origin === 'accounts') {
-        navigation.popTo('Accounts');
-        return;
-      }
-      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+      finishAccountAdd(navigation, origin, mounted);
       return;
     }
     submitting.current = false;

@@ -4,10 +4,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
-import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
 import { type AccountProblemKind, accountProblemsOf } from './account-problems';
 import { AccountRow } from './AccountRow';
+import { AddAccountChoices } from './AddAccountChoices';
 import { useRemoveAccount } from './use-remove-account';
 import { useVisibleAccounts } from './use-visible-accounts';
 
@@ -43,13 +43,7 @@ export function AccountsScreen() {
             />
           ))}
         </View>
-        <Button
-          label="Pridať účet"
-          variant="quiet"
-          onPress={() => {
-            navigation.navigate('AddAccount', { origin: 'accounts' });
-          }}
-        />
+        <AddAccountChoices origin="accounts" />
       </ScrollView>
     </Screen>
   );

@@ -25,6 +25,7 @@ import { LinkingUrlOpener } from '../platform/linking-url-opener';
 import { sendAwarePower } from '../platform/send-power';
 import { shareFile } from '../platform/share-file';
 import { TcpRawSocketFactory } from '../platform/tcp-raw-socket-factory';
+import { coreGoogleSignIn } from './core-google-sign-in';
 import { CORE_TRANSPORTS } from './core-transports';
 import { coreMailPages } from './core-mail-pages';
 import { mobileMailClient } from './mobile-mail-client';
@@ -138,6 +139,7 @@ export const composeMobileClient = (): MobileSession => {
       sendQueue,
       sends,
       removals,
+      google: coreGoogleSignIn(connection.bridge),
     },
     connection: {
       ...connection,

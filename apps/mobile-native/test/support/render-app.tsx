@@ -12,8 +12,10 @@ import {
   VersionedJournalFiles,
 } from '../../src/features/compose/journal-files';
 import { createSendServices } from '../../src/features/compose/send-services';
+import type { GoogleSignIn } from '../../src/features/accounts/google/google-sign-in';
 import { RemovalLog } from '../../src/features/accounts/removal-log';
 import type { BackgroundTime } from '../../src/platform/background-time';
+import { demoGoogleSignIn } from './demo-google-sign-in';
 import { demoMailPages } from './demo-mail-pages';
 import { MemoryJournalFolder } from './memory-journal-folder';
 import { RecordingAttachmentOpener } from './recording-attachment-opener';
@@ -36,6 +38,7 @@ export interface SendSetup {
   readonly deliveredRetryMs?: readonly number[];
   readonly sendWatchdogMs?: number;
   readonly removals?: RemovalLog;
+  readonly google?: GoogleSignIn;
 }
 
 const TEST_DELIVERED_RETRY_MS: readonly number[] = [10, 10];
@@ -65,6 +68,7 @@ export const testServices = (client: MailClient, setup: SendSetup = {}): AppServ
     sendQueue,
     sends,
     removals: setup.removals ?? new RemovalLog(),
+    google: setup.google ?? demoGoogleSignIn(client),
   };
 };
 
