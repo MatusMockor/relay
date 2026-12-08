@@ -10,7 +10,16 @@ const E2E_GOOGLE = {
     tokenEndpoint: 'http://127.0.0.1:8096/token',
   },
 };
+const GMAIL_ROUTES = {
+  e2eRoutes: [
+    { from: { host: 'imap.gmail.com', port: 993 }, to: { host: '127.0.0.1', port: 3993 } },
+    { from: { host: 'smtp.gmail.com', port: 465 }, to: { host: '127.0.0.1', port: 3465 } },
+  ],
+};
+const E2E_EXTRA = { ...GOOGLE_OAUTH, ...E2E_GOOGLE, ...GMAIL_ROUTES };
 const PRODUCTION_CONFIG = { clientId: CLIENT_ID, redirectUri: REDIRECT, ephemeralSession: false };
+const NO_ENDPOINTS = 'Google sign-in is off: the e2e build has no valid test endpoints';
+const NO_ROUTES = 'Google sign-in is off: the e2e build does not route the Gmail servers';
 
 const recordingWarn = () => {
   const warnings: string[] = [];
@@ -48,11 +57,7 @@ describe('googleSignInConfig', () => {
   it('honours test endpoints only in the e2e build', () => {
     const { warnings, warn } = recordingWarn();
 
-    const config = googleSignInConfig(
-      { ...GOOGLE_OAUTH, ...E2E_GOOGLE },
-      E2E_BUNDLE_IDENTIFIER,
-      warn,
-    );
+    const config = googleSignInConfig(E2E_EXTRA, E2E_BUNDLE_IDENTIFIER, warn);
 
     expect(config).toEqual({
       clientId: CLIENT_ID,
@@ -70,18 +75,65 @@ describe('googleSignInConfig', () => {
     ['http://127.0.0.1:8096/auth', 'http://relay.test:8096/token'],
     ['http://127.0.0.1:8096/auth', 'ftp://127.0.0.1:8096/token'],
     ['http://127.0.0.1:8096/auth', 42],
-  ])('refuses test endpoints that are not loopback (%s, %s)', (authEndpoint, tokenEndpoint) => {
+  ])(
+    'turns sign-in off for test endpoints that are not loopback (%s, %s)',
+    (authEndpoint, tokenEndpoint) => {
+      const { warnings, warn } = recordingWarn();
+
+      const config = googleSignInConfig(
+        { ...E2E_EXTRA, e2eGoogle: { authEndpoint, tokenEndpoint } },
+        E2E_BUNDLE_IDENTIFIER,
+        warn,
+      );
+
+      expect(config).toBeUndefined();
+      expect(warnings).toEqual([
+        expect.stringContaining('Ignoring the e2e Google configuration'),
+        NO_ENDPOINTS,
+      ]);
+    },
+  );
+
+  it('turns sign-in off in the e2e build without test endpoints', () => {
     const { warnings, warn } = recordingWarn();
 
     const config = googleSignInConfig(
-      { ...GOOGLE_OAUTH, e2eGoogle: { authEndpoint, tokenEndpoint } },
+      { ...GOOGLE_OAUTH, ...GMAIL_ROUTES },
       E2E_BUNDLE_IDENTIFIER,
       warn,
     );
 
-    expect(config).toEqual(PRODUCTION_CONFIG);
-    expect(warnings).toEqual([expect.stringContaining('Ignoring the e2e Google configuration')]);
+    expect(config).toBeUndefined();
+    expect(warnings).toEqual([NO_ENDPOINTS]);
   });
+
+  it.each([
+    [{}, []],
+    [{ e2eRoutes: GMAIL_ROUTES.e2eRoutes.slice(0, 1) }, []],
+    [{ e2eRoutes: GMAIL_ROUTES.e2eRoutes.slice(1) }, []],
+    [
+      {
+        e2eRoutes: [
+          { from: { host: 'imap.gmail.com', port: 993 }, to: { host: 'relay.test', port: 3993 } },
+        ],
+      },
+      [expect.stringContaining('Ignoring the e2e routes')],
+    ],
+  ])(
+    'turns sign-in off in the e2e build without both Gmail routes (%#)',
+    (routes, routeWarnings) => {
+      const { warnings, warn } = recordingWarn();
+
+      const config = googleSignInConfig(
+        { ...GOOGLE_OAUTH, ...E2E_GOOGLE, ...routes },
+        E2E_BUNDLE_IDENTIFIER,
+        warn,
+      );
+
+      expect(config).toBeUndefined();
+      expect(warnings).toEqual([...routeWarnings, NO_ROUTES]);
+    },
+  );
 
   it('has no config without a client ID', () => {
     const extras: unknown[] = [

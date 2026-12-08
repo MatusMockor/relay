@@ -25,6 +25,10 @@ const E2E_EXTRA = {
     authEndpoint: 'http://127.0.0.1:8096/auth',
     tokenEndpoint: 'http://127.0.0.1:8096/token',
   },
+  e2eRoutes: [
+    { from: { host: 'imap.gmail.com', port: 993 }, to: { host: '127.0.0.1', port: 3993 } },
+    { from: { host: 'smtp.gmail.com', port: 465 }, to: { host: '127.0.0.1', port: 3465 } },
+  ],
 };
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
