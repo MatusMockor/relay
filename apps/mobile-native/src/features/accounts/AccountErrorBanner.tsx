@@ -6,7 +6,7 @@ import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { type AccountProblem, accountProblemsOf, loginRepairOf } from './account-problems';
-import { useGoogleSignIn } from './google/use-google-sign-in';
+import { type GoogleReloginState, useGoogleRelogin } from './google/use-google-relogin';
 import { useAnnounceNewProblems } from './use-announce-new-problems';
 import { useVisibleAccounts } from './use-visible-accounts';
 
@@ -38,12 +38,19 @@ const messageOf = ({ account, kind }: AccountProblem): string => {
   return `Účet ${account.email} sa nevie prihlásiť.`;
 };
 
-function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
+interface ProblemRowProps {
+  readonly problem: AccountProblem;
+  readonly relogin: GoogleReloginState;
+}
+
+function ProblemRow({ problem, relogin }: ProblemRowProps) {
   const navigation = useNavigation<MainTabNavigation>();
   const client = useClient();
-  const google = useGoogleSignIn();
   const action = actionOf(problem);
   const message = messageOf(problem);
+  const ownsRelogin = relogin.accountId === problem.account.id;
+  const busy = ownsRelogin && relogin.busy;
+  const reloginProblem = ownsRelogin ? relogin.problem : null;
   const act = () => {
     const { account } = problem;
     if (action === 'password') {
@@ -51,7 +58,7 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
       return;
     }
     if (action === 'google') {
-      google.startRelogin(account);
+      relogin.start(account);
       return;
     }
     void client.syncNow(account.id).catch(() => undefined);
@@ -61,9 +68,9 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
       <View style={styles.marker} />
       <View style={styles.texts}>
         <Text style={styles.message}>{message}</Text>
-        {google.problem === null ? null : (
+        {reloginProblem === null ? null : (
           <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {google.problem}
+            {reloginProblem}
           </Text>
         )}
       </View>
@@ -72,8 +79,8 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
           accessibilityRole="button"
           accessibilityLabel={ACTION_LABELS[action]}
           accessibilityHint={message}
-          accessibilityState={{ busy: google.busy }}
-          disabled={google.busy}
+          accessibilityState={{ busy }}
+          disabled={busy}
           onPress={act}
           style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
         >
@@ -87,6 +94,7 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
 export function AccountErrorBanner() {
   const accounts = useVisibleAccounts();
   const problems = useMemo(() => accountProblemsOf(accounts), [accounts]);
+  const relogin = useGoogleRelogin();
   const announcements = useMemo(
     () =>
       problems.map((problem) => ({ accountId: problem.account.id, message: messageOf(problem) })),
@@ -97,9 +105,9 @@ export function AccountErrorBanner() {
     return null;
   }
   return (
-    <View style={styles.banner}>
+    <View style={styles.banner} testID="account-error-banner">
       {problems.map((problem) => (
-        <ProblemRow key={problem.account.id} problem={problem} />
+        <ProblemRow key={problem.account.id} problem={problem} relogin={relogin} />
       ))}
     </View>
   );

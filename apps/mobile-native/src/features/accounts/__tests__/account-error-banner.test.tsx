@@ -1,6 +1,6 @@
-import type { MailClient } from '@relay/client';
+import { type MailClient, MailClientError } from '@relay/client';
 import { buildDemoState, createDemoMailClient, demoIds } from '@relay/client/demo';
-import type { MailAccount } from '@relay/shared';
+import { GOOGLE_ACCOUNT_MISMATCH, type MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { openAccountsFromPicker } from '../../../../test/support/accounts-driver';
@@ -46,6 +46,8 @@ const clientFailingWith = (reason: string): MailClient =>
 const GMAIL = demoIds.account('os');
 const GMAIL_LOGIN = 'Účet meno@gmail.com sa nevie prihlásiť.';
 const SIGN_IN_AGAIN = 'Prihlásiť sa znova';
+const GMAIL_ROW = 'Osobný, meno@gmail.com, Účet sa nevie prihlásiť';
+const GOOGLE = 'Prihlásiť sa cez Google';
 
 const gmailFailingWith = (tokenReason: string): MailClient =>
   demoClientWith((state) => {
@@ -179,13 +181,54 @@ describe('account error banner', () => {
     const google = await renderWithGoogle(client);
     await openAccountsFromPicker();
 
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Osobný, meno@gmail.com, Účet sa nevie prihlásiť' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: GMAIL_ROW }));
 
     await waitFor(() => {
       expect(google.requests).toEqual([{ accountId: GMAIL, loginHint: 'meno@gmail.com' }]);
     });
     expect(screen.getByHintText('Otvorí prihlásenie cez Google')).toBeTruthy();
+  });
+
+  it('shows a failed re-sign-in from Účty at the Gmail row', async () => {
+    const client = gmailFailingWith('invalid_grant');
+    const google = await renderWithGoogle(client);
+    google.refusal = new MailClientError({
+      code: 'validation_failed',
+      message: GOOGLE_ACCOUNT_MISMATCH,
+    });
+    google.hold();
+    await openAccountsFromPicker();
+    const row = screen.getByRole('button', { name: GMAIL_ROW });
+
+    await fireEvent.press(row);
+
+    expect(await screen.findByText('Prihlasujem cez Google...')).toBeTruthy();
+    expect(screen.getByRole('button', { name: GMAIL_ROW })).toBeDisabled();
+    expect(screen.getByRole('button', { name: GOOGLE })).not.toBeDisabled();
+    await act(() => {
+      google.release();
+    });
+    const mismatch = 'Prihlásil si sa iným Google účtom. Prihlás sa účtom meno@gmail.com.';
+    const shown = await screen.findByTestId('account-fix-problem');
+    expect(shown).toHaveTextContent(mismatch);
+    expect(shown.props.accessibilityLiveRegion).toBe('polite');
+    expect(screen.getAllByText(mismatch)).toHaveLength(1);
+    expect(screen.queryByText('Prihlasujem cez Google...')).toBeNull();
+  });
+
+  it('runs one sign-in at a time', async () => {
+    const client = gmailFailingWith('invalid_grant');
+    const google = await renderWithGoogle(client);
+    google.hold();
+    await openAccountsFromPicker();
+
+    await fireEvent.press(screen.getByRole('button', { name: GMAIL_ROW }));
+    await screen.findByText('Prihlasujem cez Google...');
+    await fireEvent.press(screen.getByRole('button', { name: GOOGLE }));
+
+    expect(google.requests).toEqual([{ accountId: GMAIL, loginHint: 'meno@gmail.com' }]);
+    await act(() => {
+      google.release();
+    });
   });
 });

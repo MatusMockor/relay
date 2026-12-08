@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useAppServices } from '../../app/app-services';
 
 export class RegistrationGate {
   private held = false;
@@ -16,7 +16,4 @@ export class RegistrationGate {
   }
 }
 
-export const useRegistrationGate = (shared?: RegistrationGate): RegistrationGate => {
-  const [own] = useState(() => new RegistrationGate());
-  return shared ?? own;
-};
+export const useRegistrationGate = (): RegistrationGate => useAppServices().signIns;

@@ -9,7 +9,7 @@ import { Screen } from '../../ui/Screen';
 import { type AccountProblemKind, accountProblemsOf, loginRepairOf } from './account-problems';
 import { AccountRow } from './AccountRow';
 import { AddAccountChoices } from './AddAccountChoices';
-import { useGoogleSignIn } from './google/use-google-sign-in';
+import { useGoogleRelogin } from './google/use-google-relogin';
 import { useRemoveAccount } from './use-remove-account';
 import { useVisibleAccounts } from './use-visible-accounts';
 
@@ -17,7 +17,7 @@ export function AccountsScreen() {
   const navigation = useNavigation<RootNavigation>();
   const accounts = useVisibleAccounts();
   const { remove } = useRemoveAccount();
-  const google = useGoogleSignIn('accounts');
+  const relogin = useGoogleRelogin();
   const problems = useMemo(
     () =>
       new Map<string, AccountProblemKind>(
@@ -34,7 +34,7 @@ export function AccountsScreen() {
     }
     if (repair === 'google') {
       return () => {
-        google.startRelogin(account);
+        relogin.start(account);
       };
     }
     return null;
@@ -52,13 +52,18 @@ export function AccountsScreen() {
               account={account}
               problem={problems.get(account.id) ?? null}
               onFixLogin={fixLoginOf(account)}
+              fixStatus={
+                relogin.accountId === account.id
+                  ? { busy: relogin.busy, problem: relogin.problem }
+                  : undefined
+              }
               onRemove={() => {
                 remove(account);
               }}
             />
           ))}
         </View>
-        <AddAccountChoices origin="accounts" google={google} />
+        <AddAccountChoices origin="accounts" />
       </ScrollView>
     </Screen>
   );

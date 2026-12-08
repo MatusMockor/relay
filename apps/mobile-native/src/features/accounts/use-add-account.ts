@@ -20,7 +20,7 @@ import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { addAccountProblems } from './add-account-pipeline';
 import { finishAccountAdd, useMountedRef } from './finish-account-add';
 import { type Protocol, securityAfterGuess } from './guessed-security';
-import { type RegistrationGate, useRegistrationGate } from './registration-gate';
+import { useRegistrationGate } from './registration-gate';
 
 export interface FieldError {
   readonly field: keyof AccountFormValues;
@@ -33,11 +33,7 @@ const isServerField = (field: keyof AccountFormValues): field is ServerField =>
 const guessFailed = (email: string): boolean =>
   EmailAddressSchema.safeParse(email.trim()).success && guessSettings(email) === null;
 
-export const useAddAccount = (
-  client: MailClient,
-  origin?: AddAccountOrigin,
-  sharedGate?: RegistrationGate,
-) => {
+export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => {
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<AccountFormValues>(EMPTY_ACCOUNT_FORM);
@@ -50,7 +46,7 @@ export const useAddAccount = (
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
-  const gate = useRegistrationGate(sharedGate);
+  const gate = useRegistrationGate();
   const mounted = useMountedRef();
 
   const updateValues = (next: AccountFormValues) => {
@@ -113,6 +109,7 @@ export const useAddAccount = (
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
       finishAccountAdd(navigation, origin, () => mounted.current);
+      gate.release();
       return;
     }
     gate.release();

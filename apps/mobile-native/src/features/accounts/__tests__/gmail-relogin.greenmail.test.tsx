@@ -90,12 +90,12 @@ describe('Gmail re-sign-in against GreenMail', () => {
     await fireEvent.press(screen.getByRole('button', { name: SIGN_IN_AGAIN }));
 
     expect(await findRowFor('Medzitým', SYNC_TIMEOUT)).toBeTruthy();
-    await waitFor(() => {
+    await waitFor(async () => {
       expect(screen.queryByText(loginProblem())).toBeNull();
+      expect(await client.listAccounts()).toMatchObject([
+        { id: account.id, status: 'connected', lastError: null },
+      ]);
     }, SYNC_TIMEOUT);
-    expect(await client.listAccounts()).toMatchObject([
-      { id: account.id, status: 'connected', lastError: null },
-    ]);
     const tasks = await client.listTasks({ threadId });
     expect(tasks.items.map((item) => item.id)).toEqual([task.id]);
     expect(world.sheet.openings).toHaveLength(2);
@@ -129,7 +129,7 @@ describe('Gmail re-sign-in against GreenMail', () => {
     await pullToRefresh();
 
     expect(await screen.findByText(OFFLINE, {}, SYNC_TIMEOUT)).toBeTruthy();
-    expect(screen.queryByText(loginProblem())).toBeNull();
+    expect(screen.queryByTestId('account-error-banner')).toBeNull();
     expect(screen.queryByRole('button', { name: SIGN_IN_AGAIN })).toBeNull();
 
     world.keepAccessToken();

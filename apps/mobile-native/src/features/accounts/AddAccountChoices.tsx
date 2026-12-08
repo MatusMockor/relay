@@ -3,15 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { Button } from '../../ui/Button';
 import { GoogleSignInButton, GoogleSignInProblem } from './google/GoogleSignInButton';
-import type { GoogleSignInState } from './google/use-google-sign-in';
+import { useGoogleSignIn } from './google/use-google-sign-in';
 
 export interface AddAccountChoicesProps {
   readonly origin: AddAccountOrigin;
-  readonly google: GoogleSignInState;
 }
 
-export function AddAccountChoices({ origin, google }: AddAccountChoicesProps) {
+export function AddAccountChoices({ origin }: AddAccountChoicesProps) {
   const navigation = useNavigation<RootNavigation>();
+  const google = useGoogleSignIn(origin);
   return (
     <View style={styles.choices}>
       <GoogleSignInButton google={google} />

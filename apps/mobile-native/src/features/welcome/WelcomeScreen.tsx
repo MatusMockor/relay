@@ -1,6 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { AddAccountChoices } from '../accounts/AddAccountChoices';
-import { useGoogleSignIn } from '../accounts/google/use-google-sign-in';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Screen } from '../../ui/Screen';
@@ -8,7 +7,6 @@ import { useInboxOnceAccountsExist } from './use-inbox-once-accounts-exist';
 
 export function WelcomeScreen() {
   useInboxOnceAccountsExist();
-  const google = useGoogleSignIn('welcome');
   return (
     <Screen>
       <View style={styles.body}>
@@ -28,7 +26,7 @@ export function WelcomeScreen() {
         </Text>
       </View>
       <View style={styles.actions}>
-        <AddAccountChoices origin="welcome" google={google} />
+        <AddAccountChoices origin="welcome" />
       </View>
     </Screen>
   );

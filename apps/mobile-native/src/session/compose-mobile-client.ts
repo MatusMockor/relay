@@ -10,6 +10,7 @@ import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { nativeAttachmentFiles } from '../core/native-attachment-files';
 import { nativeRandomOf } from '../core/native-globals';
+import { RegistrationGate } from '../features/accounts/registration-gate';
 import { RemovalLog } from '../features/accounts/removal-log';
 import { VersionedJournalFiles } from '../features/compose/journal-files';
 import { createSendServices, type SendServices } from '../features/compose/send-services';
@@ -140,6 +141,7 @@ export const composeMobileClient = (): MobileSession => {
       sends,
       removals,
       google: coreGoogleSignIn(connection.bridge),
+      signIns: new RegistrationGate(),
     },
     connection: {
       ...connection,

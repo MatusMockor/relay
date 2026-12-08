@@ -13,6 +13,7 @@ import {
 } from '../../src/features/compose/journal-files';
 import { createSendServices } from '../../src/features/compose/send-services';
 import type { GoogleSignIn } from '../../src/features/accounts/google/google-sign-in';
+import { RegistrationGate } from '../../src/features/accounts/registration-gate';
 import { RemovalLog } from '../../src/features/accounts/removal-log';
 import type { BackgroundTime } from '../../src/platform/background-time';
 import { demoMailPages } from './demo-mail-pages';
@@ -69,6 +70,7 @@ export const testServices = (client: MailClient, setup: SendSetup = {}): AppServ
     sends,
     removals: setup.removals ?? new RemovalLog(),
     google: setup.google ?? unconfiguredGoogleSignIn,
+    signIns: new RegistrationGate(),
   };
 };
 

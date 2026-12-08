@@ -10,11 +10,36 @@ const missingAccount = (): MailClientError =>
 
 export class DemoGoogleSignIn implements GoogleSignIn {
   readonly requests: GoogleSignInRequest[] = [];
+  refusal: MailClientError | null = null;
+  private gate: Promise<void> = Promise.resolve();
+  private openGate: () => void = () => undefined;
 
   constructor(private readonly client: MailClient) {}
 
+  hold(): void {
+    this.gate = new Promise<void>((resolve) => {
+      this.openGate = resolve;
+    });
+  }
+
+  release(): void {
+    this.openGate();
+    this.gate = Promise.resolve();
+  }
+
   signIn(request: GoogleSignInRequest): Promise<MailAccount> {
     this.requests.push(request);
+    return this.gate.then(() => this.answer(request));
+  }
+
+  cancel(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  private answer(request: GoogleSignInRequest): Promise<MailAccount> {
+    if (this.refusal !== null) {
+      return Promise.reject(this.refusal);
+    }
     return this.client
       .listAccounts()
       .then(
@@ -22,9 +47,5 @@ export class DemoGoogleSignIn implements GoogleSignIn {
           accounts.find((account) => account.id === request.accountId) ??
           Promise.reject(missingAccount()),
       );
-  }
-
-  cancel(): Promise<void> {
-    return Promise.resolve();
   }
 }
