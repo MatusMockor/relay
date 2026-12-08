@@ -1,5 +1,10 @@
 import { MemorySecretStore } from '@relay/local-runtime/testing';
-import type { DocumentName, PlatformServices } from '@relay/mobile-core';
+import {
+  type DocumentName,
+  type PlatformServices,
+  refusingAuthBrowser,
+  refusingTokenEndpoint,
+} from '@relay/mobile-core';
 import type { DevTrust } from '@relay/react-native-node/sockets';
 import { nodeRawSocketFactory } from '@relay/react-native-node/testing';
 import type { MobilePlatform } from '../../src/core/mobile-platform';
@@ -21,6 +26,8 @@ const memoryServices = (secrets: PlatformServices['secrets']): PlatformServices 
   secrets,
   documents: new MemoryDocuments(),
   urls: { open: () => Promise.resolve() },
+  authBrowser: refusingAuthBrowser,
+  tokenEndpoint: refusingTokenEndpoint,
 });
 
 export const memoryPlatform = (

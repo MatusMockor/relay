@@ -2,6 +2,7 @@ export * from './google-calendar-stub';
 export * from './jira-cloud-stub';
 export * from './linear-stub';
 export * from './github-stub';
+export * from './google-sign-in-stub';
 export * from './stub-http';
 
 export interface PostgresTestInfra {

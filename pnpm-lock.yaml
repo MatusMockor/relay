@@ -850,6 +850,9 @@ importers:
       '@relay/local-runtime':
         specifier: workspace:*
         version: link:../local-runtime
+      '@relay/mail-core':
+        specifier: workspace:*
+        version: link:../mail-core
       '@relay/react-native-node':
         specifier: workspace:*
         version: link:../react-native-node

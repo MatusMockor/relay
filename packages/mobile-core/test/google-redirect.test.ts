@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import {
+  OAuthDeniedError,
+  OAuthRedirectInvalidError,
+  readGoogleRedirect,
+} from '../src/core/google-redirect';
+
+const REDIRECT_URI = 'com.googleusercontent.apps.000000000000-relaye2e:/oauth2redirect';
+const STATE = 'stav-123';
+
+const read = (query: string, base = REDIRECT_URI): string =>
+  readGoogleRedirect(`${base}${query}`, REDIRECT_URI, STATE);
+
+const invalid = (query: string, base = REDIRECT_URI): unknown => {
+  try {
+    read(query, base);
+    return null;
+  } catch (error) {
+    return error;
+  }
+};
+
+describe('readGoogleRedirect', () => {
+  it('reads the code for the expected state', () => {
+    expect(read(`?code=kod-1&state=${STATE}`)).toBe('kod-1');
+    expect(read(`?state=${STATE}&code=kod%2F2&scope=email`)).toBe('kod/2');
+  });
+
+  it('refuses a wrong, missing or duplicate state', () => {
+    const queries = [
+      '?code=kod-1&state=iny',
+      '?code=kod-1',
+      `?code=kod-1&state=${STATE}&state=${STATE}`,
+    ];
+
+    expect(queries.map((query) => invalid(query))).toEqual(
+      queries.map(() => expect.any(OAuthRedirectInvalidError) as unknown),
+    );
+  });
+
+  it('refuses a duplicate code', () => {
+    expect(invalid(`?code=kod-1&code=kod-2&state=${STATE}`)).toBeInstanceOf(
+      OAuthRedirectInvalidError,
+    );
+  });
+
+  it('refuses code and error together', () => {
+    expect(invalid(`?code=kod-1&error=access_denied&state=${STATE}`)).toBeInstanceOf(
+      OAuthRedirectInvalidError,
+    );
+    expect(invalid(`?state=${STATE}`)).toBeInstanceOf(OAuthRedirectInvalidError);
+    expect(invalid(`?code=&state=${STATE}`)).toBeInstanceOf(OAuthRedirectInvalidError);
+  });
+
+  it('reports a denied consent', () => {
+    const error = invalid(`?error=access_denied&state=${STATE}`);
+
+    expect(error).toBeInstanceOf(OAuthDeniedError);
+    expect(error).toMatchObject({
+      code: 'provider_error',
+      message: 'Prístup k pošte v Google účte nebol povolený.',
+    });
+    expect(invalid(`?error=access_denied&state=iny`)).toBeInstanceOf(OAuthRedirectInvalidError);
+  });
+
+  it('refuses an authority, a fragment, another scheme or another path', () => {
+    const query = `?code=kod-1&state=${STATE}`;
+    const callbacks = [
+      'com.googleusercontent.apps.000000000000-relaye2e://evil.example/oauth2redirect',
+      'com.googleusercontent.apps.000000000000-relaye2e://user@/oauth2redirect',
+      'com.googleusercontent.apps.000000000000-iny:/oauth2redirect',
+      'https://relay.test/oauth2redirect',
+      'com.googleusercontent.apps.000000000000-relaye2e:/oauth2redirect/iny',
+      'com.googleusercontent.apps.000000000000-relaye2e:/iny',
+      'nie je url',
+    ];
+
+    expect(callbacks.map((base) => invalid(query, base))).toEqual(
+      callbacks.map(() => expect.any(OAuthRedirectInvalidError) as unknown),
+    );
+    expect(invalid(`${query}#fragment`)).toBeInstanceOf(OAuthRedirectInvalidError);
+    expect(invalid(`${query}#`)).toBeInstanceOf(OAuthRedirectInvalidError);
+    expect(invalid(query)).toBeNull();
+    expect(new OAuthRedirectInvalidError().message).toBe(
+      'Prihlásenie cez Google sa nepodarilo overiť. Skús to znova.',
+    );
+  });
+});

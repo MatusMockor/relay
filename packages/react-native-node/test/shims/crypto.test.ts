@@ -22,6 +22,21 @@ describe('crypto shim', () => {
     );
   });
 
+  it('digests sha256 as base64url like node', () => {
+    const verifiers = ['v'.repeat(43), 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', 'žltý kôň'];
+
+    verifiers.forEach((verifier) => {
+      expect(createHash('sha256').update(verifier).digest('base64url')).toBe(
+        nodeCreateHash('sha256').update(verifier).digest('base64url'),
+      );
+    });
+    expect(
+      createHash('sha256')
+        .update('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')
+        .digest('base64url'),
+    ).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  });
+
   it('hashes chained binary updates like node:crypto', () => {
     const digest = createHash('SHA-256')
       .update(Buffer.from([0, 1, 2]))

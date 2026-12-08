@@ -1,6 +1,11 @@
 import { DEFAULT_UNDO_SEND_MS, sendQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
-import type { CoreConnection, CoreLogLevel } from '@relay/mobile-core';
+import {
+  type CoreConnection,
+  type CoreLogLevel,
+  refusingAuthBrowser,
+  refusingTokenEndpoint,
+} from '@relay/mobile-core';
 import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
 import { nativeBackgroundTasks } from '../../modules/relay-worker-glue/background-tasks';
@@ -37,6 +42,8 @@ const mobilePlatform = (urls: UrlOpener): MobilePlatform => ({
     secrets: new KeychainSecretStore(),
     documents: new FileJsonDocuments(),
     urls,
+    authBrowser: refusingAuthBrowser,
+    tokenEndpoint: refusingTokenEndpoint,
   },
   sockets: new TcpRawSocketFactory(),
   trust: devTrust(Constants.expoConfig?.extra, nativeBundleIdentifier()),

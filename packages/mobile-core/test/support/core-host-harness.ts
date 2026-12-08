@@ -1,3 +1,4 @@
+import type { Clock } from '@relay/engine';
 import type {
   HistoryCadence,
   LocalCore,
@@ -8,8 +9,10 @@ import type {
 import {
   createDevTrust,
   createSocketLink,
+  type DevRoutes,
   type DevTrust,
   installSocketLink,
+  NO_DEV_ROUTES,
   SocketHost,
 } from '@relay/react-native-node/sockets';
 import {
@@ -19,6 +22,7 @@ import {
   TEST_TRUST_PINS,
 } from '@relay/react-native-node/testing';
 import type { RawSocketFactory } from '@relay/react-native-node/sockets';
+import type { MobileGoogleConfig } from '@relay/shared/domain';
 import { openDatabase, type QueueStall, type SnippetBuilder } from '@relay/store-sqlite';
 import type { Channel } from '../../src/channel/channel';
 import { createInProcessChannelPair } from '../../src/channel/in-process-channel';
@@ -44,6 +48,9 @@ export interface CoreHostHarnessOptions {
   readonly files?: AttachmentFiles;
   readonly socketFactory?: RawSocketFactory;
   readonly historyCadence?: Partial<HistoryCadence>;
+  readonly routes?: DevRoutes;
+  readonly clock?: Clock;
+  readonly google?: MobileGoogleConfig;
 }
 
 export interface PostedResult {
@@ -87,6 +94,8 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     socketFactory,
     (message) => toCore.post(message),
     options.trust ?? createDevTrust(TEST_TRUST_PINS),
+    () => undefined,
+    options.routes ?? NO_DEV_ROUTES,
   );
   const connection = connectCore({
     channel: pair.app,
@@ -114,6 +123,8 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     ...(options.createCore === undefined ? {} : { createCore: options.createCore }),
     ...(options.files === undefined ? {} : { files: options.files }),
     ...(options.historyCadence === undefined ? {} : { historyCadence: options.historyCadence }),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.google === undefined ? {} : { google: options.google }),
   });
   return {
     connection,

@@ -16,6 +16,7 @@
     "@relay/client": "workspace:*",
     "@relay/engine": "workspace:*",
     "@relay/local-runtime": "workspace:*",
+    "@relay/mail-core": "workspace:*",
     "@relay/react-native-node": "workspace:*",
     "@relay/shared": "workspace:*",
     "@relay/store-sqlite": "workspace:*",
