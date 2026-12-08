@@ -25,6 +25,7 @@ import { createAttachmentOpener } from '../../platform/attachment-opener';
 import { BootGate } from '../BootGate';
 import { coreMailPages } from '../core-mail-pages';
 import type { MobileSession } from '../mobile-session';
+import { SessionOwner } from '../session-owner';
 
 const testPlatform = (logs: string[]): MobilePlatform => memoryPlatform(NO_DEV_TRUST, logs);
 
@@ -71,9 +72,10 @@ describe('BootGate', () => {
       return session;
     };
     const rendered: MailClient[] = [];
+    const owner = new SessionOwner(compose);
 
     await render(
-      <BootGate compose={compose}>
+      <BootGate owner={owner}>
         {({ client }) => {
           rendered.push(client);
           return <Text>Schránka</Text>;
@@ -90,6 +92,7 @@ describe('BootGate', () => {
     expect(await screen.findByText('Schránka')).toBeTruthy();
     expect(sessions).toHaveLength(2);
     expect(rendered.at(-1)).toBe(sessions[1]?.client);
+    await owner.release();
     await Promise.all(sessions.map((session) => session.connection.shutdown()));
   });
 
@@ -103,13 +106,16 @@ describe('BootGate', () => {
       return session;
     };
 
+    const owner = new SessionOwner(compose);
+
     await render(
-      <BootGate compose={compose} bootTimeoutMs={10}>
+      <BootGate owner={owner} bootTimeoutMs={10}>
         {() => <Text>Schránka</Text>}
       </BootGate>,
     );
 
     expect(await screen.findByText('Aplikáciu sa nepodarilo spustiť')).toBeTruthy();
+    await owner.release();
     await Promise.all(sessions.map((session) => session.connection.shutdown()));
   });
 });

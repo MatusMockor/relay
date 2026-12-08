@@ -20,6 +20,7 @@ import {
   type MobileGoogleConfig,
 } from '@relay/shared/domain';
 import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
+import type { CorePowerEvent } from '../protocol/to-core';
 import { RemoteJsonDocument, RemoteSecretStore } from './core-ports';
 import { MobileGoogleAuthorizer } from './mobile-google-authorizer';
 import {
@@ -63,6 +64,7 @@ export interface MobileCoreDeps {
 export interface MobileCoreOptions {
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly google?: MobileGoogleConfig;
+  readonly initialPower?: CorePowerEvent;
 }
 
 type MobileGoogleInput = Pick<

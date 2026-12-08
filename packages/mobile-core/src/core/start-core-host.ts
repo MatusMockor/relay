@@ -25,6 +25,7 @@ import type { Channel } from '../channel/channel';
 import type { AttachmentFiles } from '../files/attachment-files';
 import { safePost } from '../channel/safe-post';
 import type { FromCore } from '../protocol/from-core';
+import type { CorePowerEvent } from '../protocol/to-core';
 import { bootFailed } from './boot-error';
 import { HostLogSink, queueStallLogger, RemotePowerEvents } from './core-ports';
 import { createCoreReceiver } from './core-receiver';
@@ -47,6 +48,7 @@ export interface CoreHostInput {
   readonly files?: AttachmentFiles;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly google?: MobileGoogleConfig;
+  readonly initialPower?: CorePowerEvent;
 }
 
 export interface CoreHost {
@@ -75,7 +77,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
       ? {}
       : { timeoutMs: input.platformCallTimeoutMs }),
   });
-  const power = new RemotePowerEvents();
+  const power = new RemotePowerEvents(input.initialPower);
   const resources: CoreResources = {};
 
   const logSafely = (message: string, error: unknown): void => {

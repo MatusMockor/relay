@@ -1,10 +1,11 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../theme/palette';
 import { typography } from '../theme/typography';
 import { useRelayFonts } from '../theme/use-fonts';
 import { readyWithin } from './ready-within';
 import type { MobileSession } from './mobile-session';
+import type { OwnedSession } from './session-owner';
 
 export type ReadySession = Pick<MobileSession, 'client' | 'services'>;
 
@@ -16,29 +17,27 @@ type BootState =
   | { readonly kind: 'failed' };
 
 export interface BootGateProps {
-  readonly compose: () => MobileSession;
+  readonly owner: OwnedSession;
   readonly bootTimeoutMs?: number;
   readonly children: (session: ReadySession) => ReactNode;
 }
 
-const composeSafely = (compose: () => MobileSession): MobileSession | null => {
+const acquireSafely = (owner: OwnedSession): MobileSession | null => {
   try {
-    return compose();
+    return owner.acquire('foreground');
   } catch (error) {
     console.log(`[relay-core:error] Failed to compose the core: ${String(error)}`);
     return null;
   }
 };
 
-export function BootGate({ compose, bootTimeoutMs = BOOT_TIMEOUT_MS, children }: BootGateProps) {
+export function BootGate({ owner, bootTimeoutMs = BOOT_TIMEOUT_MS, children }: BootGateProps) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<BootState>({ kind: 'booting' });
-  const session = useRef<MobileSession | null>(null);
   const fontsReady = useRelayFonts();
 
   useEffect(() => {
-    const current = composeSafely(compose);
-    session.current = current;
+    const current = acquireSafely(owner);
     let active = true;
     const settle = (next: BootState) => {
       if (active) {
@@ -59,18 +58,15 @@ export function BootGate({ compose, bootTimeoutMs = BOOT_TIMEOUT_MS, children }:
     );
     return () => {
       active = false;
-      void current.connection.shutdown();
     };
-  }, [attempt, compose, bootTimeoutMs]);
+  }, [attempt, owner, bootTimeoutMs]);
 
   const retry = useCallback(() => {
-    const previous = session.current;
-    session.current = null;
     setState({ kind: 'booting' });
-    void (previous?.connection.shutdown() ?? Promise.resolve()).then(() => {
+    void owner.release().then(() => {
       setAttempt((value) => value + 1);
     });
-  }, []);
+  }, [owner]);
 
   if (state.kind === 'ready') {
     return <>{children(state.session)}</>;

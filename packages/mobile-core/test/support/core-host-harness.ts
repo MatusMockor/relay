@@ -29,7 +29,7 @@ import { createInProcessChannelPair } from '../../src/channel/in-process-channel
 import type { AttachmentFiles } from '../../src/files/attachment-files';
 import { type CoreHost, type CoreHostInput, startCoreHost } from '../../src/core/start-core-host';
 import type { FromCore } from '../../src/protocol/from-core';
-import type { ToCore } from '../../src/protocol/to-core';
+import type { CorePowerEvent, ToCore } from '../../src/protocol/to-core';
 import { connectCore, type CoreConnection } from '../../src/rn/connect-core';
 import { createTestPlatform, type TestPlatform } from './platform-services';
 
@@ -51,6 +51,7 @@ export interface CoreHostHarnessOptions {
   readonly routes?: DevRoutes;
   readonly clock?: Clock;
   readonly google?: MobileGoogleConfig;
+  readonly initialPower?: CorePowerEvent;
 }
 
 export interface PostedResult {
@@ -125,6 +126,7 @@ export const startCoreHostHarness = (options: CoreHostHarnessOptions = {}): Core
     ...(options.historyCadence === undefined ? {} : { historyCadence: options.historyCadence }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.google === undefined ? {} : { google: options.google }),
+    ...(options.initialPower === undefined ? {} : { initialPower: options.initialPower }),
   });
   return {
     connection,
