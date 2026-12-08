@@ -63,6 +63,10 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
       verify: this.options.verifyConnection,
       signal,
     });
+    if (signal.aborted) {
+      await this.services.accounts.remove(this.userId, account.id);
+      throw new OAuthCancelledError();
+    }
     if (grantsGoogleCalendar(credentials.scope)) {
       await this.services.googleCalendar
         .connect(this.userId, { email: account.email, credentials })

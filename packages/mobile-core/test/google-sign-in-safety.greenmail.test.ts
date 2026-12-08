@@ -42,4 +42,22 @@ describe('Google sign-in safety against GreenMail', () => {
     expect(await bridge.invoke('local.accounts.list')).toEqual({ ok: true, data: [] });
     expect(world.secrets.keys()).toEqual([]);
   });
+
+  it('removes the account when the sign-in is cancelled while it is stored', async () => {
+    const harness = world.start();
+    const { bridge } = harness.connection;
+    const write = world.secrets.holdNextWrite();
+
+    const pending = signIn(harness);
+    await write.requested;
+    await bridge.invoke('oauth.google.cancel');
+    write.release();
+
+    expect(await pending).toEqual({
+      ok: false,
+      error: { code: 'provider_error', message: CANCELLED },
+    });
+    expect(await bridge.invoke('local.accounts.list')).toEqual({ ok: true, data: [] });
+    expect(world.secrets.keys()).toEqual([]);
+  });
 });

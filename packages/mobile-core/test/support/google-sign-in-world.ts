@@ -11,7 +11,7 @@ import {
   startGoogleSignInStub,
   testInfra,
 } from '@relay/config/test-infra';
-import { ManualTime, MemorySecretStore } from '@relay/local-runtime/testing';
+import { ManualTime } from '@relay/local-runtime/testing';
 import type { RawSocketFactory } from '@relay/react-native-node/sockets';
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
 import {
@@ -24,6 +24,7 @@ import { openDatabase } from '@relay/store-sqlite';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { type CoreHostHarness, startCoreHostHarness } from './core-host-harness';
 import { FetchTokenEndpoint, gmailRoutes, RedirectAuthBrowser } from './google-sign-in-fixture';
+import { HeldSecretStore } from './held-secret-store';
 import { createTestPlatform } from './platform-services';
 
 export interface GoogleSignInWorld {
@@ -31,7 +32,7 @@ export interface GoogleSignInWorld {
   readonly stub: GoogleSignInStub;
   readonly config: MobileGoogleConfig;
   readonly browser: RedirectAuthBrowser;
-  readonly secrets: MemorySecretStore;
+  readonly secrets: HeldSecretStore;
   readonly time: ManualTime;
   readonly databasePath: () => string;
   readonly start: (
@@ -47,7 +48,7 @@ interface WorldState {
   stub: GoogleSignInStub;
   config: MobileGoogleConfig;
   browser: RedirectAuthBrowser;
-  secrets: MemorySecretStore;
+  secrets: HeldSecretStore;
   time: ManualTime;
   directory: string;
 }
@@ -90,7 +91,7 @@ export const useGoogleSignInWorld = (): GoogleSignInWorld => {
       stub,
       config: googleTestConfig(stub),
       browser: new RedirectAuthBrowser(),
-      secrets: new MemorySecretStore(),
+      secrets: new HeldSecretStore(),
       time,
       directory,
     });
