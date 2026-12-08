@@ -2,6 +2,7 @@
 #import "RelayRefreshRegistry.h"
 
 #import <BackgroundTasks/BackgroundTasks.h>
+#import <UIKit/UIKit.h>
 #import <objc/message.h>
 #import <os/log.h>
 
@@ -174,8 +175,11 @@ RCT_EXPORT_METHOD(scheduleRefresh : (double)minutes resolve : (RCTPromiseResolve
     resolve(@"failed");
     return;
   }
-  [[NSUserDefaults standardUserDefaults] setDouble:minutes forKey:RelayRefreshMinutesKey];
-  resolve(RelaySubmitRefresh(minutes));
+  NSString *result = RelaySubmitRefresh(minutes);
+  if ([result isEqualToString:@"scheduled"]) {
+    [[NSUserDefaults standardUserDefaults] setDouble:minutes forKey:RelayRefreshMinutesKey];
+  }
+  resolve(result);
 }
 
 #if DEBUG
@@ -189,8 +193,21 @@ RCT_EXPORT_METHOD(simulateRefreshForTesting : (double)delayMs resolve : (RCTProm
     return;
   }
   int64_t delay = (int64_t)(MAX(delayMs, 0) * NSEC_PER_MSEC);
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), ^{
-    ((void (*)(id, SEL, NSString *))objc_msgSend)(scheduler, simulate, identifier);
+  dispatch_async(dispatch_get_main_queue(), ^{
+    UIApplication *application = [UIApplication sharedApplication];
+    __block UIBackgroundTaskIdentifier keepAlive = UIBackgroundTaskInvalid;
+    void (^endKeepAlive)(void) = ^{
+      if (keepAlive == UIBackgroundTaskInvalid) {
+        return;
+      }
+      [application endBackgroundTask:keepAlive];
+      keepAlive = UIBackgroundTaskInvalid;
+    };
+    keepAlive = [application beginBackgroundTaskWithName:@"relay-refresh-simulate" expirationHandler:endKeepAlive];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), ^{
+      ((void (*)(id, SEL, NSString *))objc_msgSend)(scheduler, simulate, identifier);
+      endKeepAlive();
+    });
   });
   resolve(nil);
 }

@@ -16,6 +16,9 @@ if (change.token !== undefined || change.refresh !== undefined) {
 
 const countOf = (grants, name) => grants.filter((grant) => grant === name).length;
 
+const TOKEN_BEHAVIORS = ['answer', 'redirect'];
+const REFRESH_BEHAVIORS = ['approve', 'reject', 'echo'];
+
 const read = () => {
   const answer = answerOf(http.get(CONTROL));
   const valid =
@@ -26,7 +29,9 @@ const read = () => {
     Number.isInteger(answer.tokenRequests) &&
     Number.isInteger(answer.redirectsServed) &&
     answer.behavior !== null &&
-    typeof answer.behavior === 'object';
+    typeof answer.behavior === 'object' &&
+    TOKEN_BEHAVIORS.includes(answer.behavior.token) &&
+    REFRESH_BEHAVIORS.includes(answer.behavior.refresh);
   if (!valid) {
     return {
       error: 'The Google stub control did not answer its grants',
