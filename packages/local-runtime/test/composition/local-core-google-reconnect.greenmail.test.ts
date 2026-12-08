@@ -197,4 +197,28 @@ describe('createLocalCore Google re-sign-in', () => {
 
     expect(await stored(core, account)).toEqual(before);
   });
+
+  it('binds a legacy account by its verified email', async () => {
+    const { core } = harness;
+    const account = await signedInAccount(core);
+    const signedIn = await stored(core, account);
+    assert(signedIn?.kind === 'oauth', 'the signed in account has no OAuth credentials');
+    const { subject: _subject, ...legacy } = signedIn;
+    await core.vault.set(account.id, legacy);
+    identity.email = 'iny@gmail.com';
+
+    await expect(authorize(core, account.id)).rejects.toMatchObject({
+      code: 'validation_failed',
+      message: GOOGLE_ACCOUNT_MISMATCH,
+    });
+    expect(await stored(core, account)).toEqual(legacy);
+
+    identity.email = mailbox.email.toUpperCase();
+    await authorize(core, account.id);
+
+    expect(await stored(core, account)).toMatchObject({
+      accessToken: mailbox.account.password,
+      subject: 'google-sub-1',
+    });
+  });
 });

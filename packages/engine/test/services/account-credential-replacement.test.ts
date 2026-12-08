@@ -2,47 +2,23 @@ import {
   GOOGLE_ACCOUNT_MISMATCH,
   GOOGLE_IDENTITY_UNVERIFIED,
   type MailAccount,
-  type OAuthCredentials,
 } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
+import {
+  REPLACED_EMAIL as EMAIL,
+  seedGmailWithCredentials as gmailAccount,
+  memoryAccountsOf as memoryAccounts,
+  NEW_CREDENTIALS as NEW,
+  OLD_CREDENTIALS as OLD,
+  oauthCredentials as oauth,
+  replaceCredentials as replace,
+} from '../support/credential-replacement';
 import { deliverMail, seedAccount } from '../support/fixtures';
 import type { FakeMailServer } from '../support/mail/fake-mail-server';
-import { MemoryAccountRepository } from '../support/memory/memory-account-repository';
 import { createTestEngine, type TestEngine, USER_ID } from '../support/test-engine';
-
-const EMAIL = 'jana@gmail.com';
-
-const oauth = (name: string, overrides: Partial<OAuthCredentials> = {}): OAuthCredentials => ({
-  kind: 'oauth',
-  provider: 'gmail',
-  accessToken: `access-${name}`,
-  refreshToken: `refresh-${name}`,
-  expiresAt: '2026-11-15T11:00:00.000Z',
-  scope: 'https://mail.google.com/ openid email',
-  subject: 'google-sub-1',
-  ...overrides,
-});
-
-const OLD = oauth('old');
-const NEW = oauth('new');
-
-const gmailAccount = async (engine: TestEngine, stored: OAuthCredentials = OLD) => {
-  const seeded = await seedAccount(engine, { provider: 'gmail', email: EMAIL });
-  await engine.vault.set(seeded.account.id, stored);
-  return seeded;
-};
-
-const replace = (engine: TestEngine, account: MailAccount, replacement: OAuthCredentials) =>
-  engine.services.accounts.update(USER_ID, account.id, {}, { credentials: replacement });
 
 const current = (engine: TestEngine, account: MailAccount) =>
   engine.services.accounts.require(USER_ID, account.id);
-
-const memoryAccounts = (engine: TestEngine): MemoryAccountRepository => {
-  const accounts = engine.repositories.accounts;
-  expect(accounts).toBeInstanceOf(MemoryAccountRepository);
-  return accounts as MemoryAccountRepository;
-};
 
 const holdNextConnect = (server: FakeMailServer) => {
   const hold: { held: boolean; release: () => void } = { held: false, release: () => undefined };
@@ -137,7 +113,7 @@ describe('AccountService credential replacement', () => {
     expect(await engine.vault.get(account.id)).toEqual(OLD);
   });
 
-  it('binds a legacy account by its verified email', async () => {
+  it('accepts a legacy account and stores the subject of the candidate', async () => {
     const engine = createTestEngine();
     const { subject: _subject, ...legacy } = OLD;
     const { account } = await gmailAccount(engine, legacy);

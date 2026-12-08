@@ -32,7 +32,7 @@ export const createAccountService = (
       clock,
       ids,
     }),
-    updater: new AccountUpdater(repositories.accounts, vault, tester, shared.runs),
+    updater: new AccountUpdater(repositories.accounts, vault, tester, shared.runs, ids),
     primary: new PrimaryAccountPublisher(repositories.accounts, shared.events),
     tester,
     attachments: new AccountAttachmentRelease(

@@ -1,6 +1,6 @@
 import type { AccountId, MailAccount } from '@relay/shared/domain';
 
-export const probeAccount = (account: MailAccount): MailAccount => ({
+export const probeAccount = (account: MailAccount, id: AccountId): MailAccount => ({
   ...account,
-  id: `probe_${account.id}` as AccountId,
+  id,
 });

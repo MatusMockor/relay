@@ -1,3 +1,4 @@
+import type { UpdateAccountBody } from '@relay/shared/api';
 import {
   GOOGLE_ACCOUNT_MISMATCH,
   GOOGLE_IDENTITY_UNVERIFIED,
@@ -8,6 +9,7 @@ import {
 import { NotFoundError, ProviderError, ValidationError } from '../../errors';
 import type { AccountRepository } from '../../ports/account-repository';
 import type { ConditionalCredentialVault } from '../../ports/credential-vault';
+import type { IdGenerator } from '../../ports/id-generator';
 import type { ExclusiveAccountRuns } from '../sync/account-run-queue';
 import { type ConnectionTester, describeFailure } from './connection-tester';
 import { probeAccount } from './probe-account';
@@ -22,6 +24,7 @@ export interface CredentialReplacerDeps {
   readonly vault: ConditionalCredentialVault;
   readonly tester: ConnectionTester;
   readonly runs: ExclusiveAccountRuns;
+  readonly ids: IdGenerator;
 }
 
 const WRITE_ATTEMPTS = 2;
@@ -32,9 +35,13 @@ export class CredentialReplacer {
   async replace(
     userId: UserId,
     account: MailAccount,
+    body: UpdateAccountBody,
     replacement: CredentialReplacement,
   ): Promise<MailAccount> {
     const { credentials, signal } = replacement;
+    if (Object.keys(body).length > 0) {
+      throw new ValidationError('A credential replacement takes no other account changes');
+    }
     if (account.provider !== credentials.provider) {
       throw new ValidationError(`${account.email} cannot use ${credentials.provider} credentials`);
     }
@@ -42,7 +49,7 @@ export class CredentialReplacer {
       throw new ValidationError(GOOGLE_IDENTITY_UNVERIFIED);
     }
     this.ensureActive(account, signal);
-    await this.verify(probeAccount(account), credentials, signal);
+    await this.verify(account, credentials, signal);
     this.ensureActive(account, signal);
     return this.deps.runs.exclusive(account.id, () =>
       this.commit(userId, account, credentials, signal),
@@ -63,7 +70,7 @@ export class CredentialReplacer {
     const updated = await this.deps.accounts
       .update(userId, account.id, {})
       .catch(async (error: unknown) => {
-        await this.deps.vault.setIfUnchanged(account.id, candidate, stored);
+        await this.restore(account, candidate, stored).catch(() => undefined);
         return Promise.reject(error instanceof Error ? error : new Error(String(error)));
       });
     if (updated === null) {
@@ -77,12 +84,12 @@ export class CredentialReplacer {
     account: MailAccount,
     candidate: OAuthCredentials,
     attempt = 1,
-  ): Promise<OAuthCredentials> {
+  ): Promise<OAuthCredentials | null> {
     const stored = await this.stored(account);
-    if (stored.subject !== undefined && stored.subject !== candidate.subject) {
+    if (stored?.subject !== undefined && stored.subject !== candidate.subject) {
       throw new ValidationError(GOOGLE_ACCOUNT_MISMATCH);
     }
-    if (await this.deps.vault.setIfUnchanged(account.id, stored, candidate)) {
+    if (await this.store(account, stored, candidate)) {
       return stored;
     }
     if (attempt >= WRITE_ATTEMPTS) {
@@ -93,12 +100,33 @@ export class CredentialReplacer {
     return this.write(account, candidate, attempt + 1);
   }
 
-  private async stored(account: MailAccount): Promise<OAuthCredentials> {
-    const stored = await this.deps.vault.get(account.id);
-    if (stored === null) {
-      throw new ProviderError(`No credentials stored for account ${account.email}`);
+  private async store(
+    account: MailAccount,
+    stored: OAuthCredentials | null,
+    candidate: OAuthCredentials,
+  ): Promise<boolean> {
+    if (stored !== null) {
+      return this.deps.vault.setIfUnchanged(account.id, stored, candidate);
     }
-    if (stored.kind !== 'oauth') {
+    await this.deps.vault.set(account.id, candidate);
+    return true;
+  }
+
+  private async restore(
+    account: MailAccount,
+    candidate: OAuthCredentials,
+    stored: OAuthCredentials | null,
+  ): Promise<void> {
+    if (stored === null) {
+      await this.deps.vault.delete(account.id);
+      return;
+    }
+    await this.deps.vault.setIfUnchanged(account.id, candidate, stored);
+  }
+
+  private async stored(account: MailAccount): Promise<OAuthCredentials | null> {
+    const stored = await this.deps.vault.get(account.id);
+    if (stored?.kind === 'password') {
       throw new ValidationError(`${account.email} does not sign in with OAuth`);
     }
     return stored;
@@ -109,7 +137,8 @@ export class CredentialReplacer {
     credentials: OAuthCredentials,
     signal: AbortSignal | undefined,
   ): Promise<void> {
-    const failure = describeFailure(await this.deps.tester.test(account, credentials, signal));
+    const probe = probeAccount(account, this.deps.ids.generate('account'));
+    const failure = describeFailure(await this.deps.tester.test(probe, credentials, signal));
     if (failure !== null) {
       throw new ProviderError(`Could not connect to ${account.email}: ${failure}`);
     }
