@@ -2,23 +2,33 @@ appId: sk.relay.mobile.e2e
 name: Pridanie a odobratie druhého účtu
 env:
   SECOND_ROW: '.*Pozdrav z druhého účtu.*'
-  SHARED_ROW: '.*Veľká zmluva v prílohe.*'
-  SHARED_TASK: '.*Podpis zmluvy.*'
+  SHARED_ROW: '.*Podpis zmluvy.*'
 ---
 - runFlow: ../subflows/relaunch-inbox.yaml
 - runFlow:
     file: ../subflows/open-folder.yaml
     env:
       FOLDER: Hotovo
-- runFlow:
-    file: ../subflows/add-task.yaml
-    env:
-      ROW: ${SHARED_TASK}
-      PRIORITY: Vysoká
+- tapOn: ${SHARED_ROW}
+- extendedWaitUntil:
+    visible: 'Vrátiť do Doručenej pošty'
+    timeout: 30000
+- tapOn: 'Vrátiť do Doručenej pošty'
+- extendedWaitUntil:
+    visible: 'Priečinok: Hotovo'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: ${SHARED_ROW}
+    timeout: 15000
 - runFlow:
     file: ../subflows/open-folder.yaml
     env:
       FOLDER: Doručená pošta
+- runFlow:
+    file: ../subflows/add-task.yaml
+    env:
+      ROW: ${SHARED_ROW}
+      PRIORITY: Vysoká
 - tapOn: 'Účet: .*'
 - extendedWaitUntil:
     visible: 'Spravovať účty'
@@ -74,7 +84,7 @@ env:
 - extendedWaitUntil:
     visible:
       id: task-row
-      text: ${SHARED_TASK}
+      text: ${SHARED_ROW}
       below: 'Vysoká, .*'
       above: 'Stredná, .*'
     timeout: 20000
@@ -137,7 +147,7 @@ env:
 - runFlow:
     file: ../subflows/assert-shared-task-only.yaml
     env:
-      SHARED_TASK: ${SHARED_TASK}
+      SHARED_TASK: ${SHARED_ROW}
       SECOND_ROW: ${SECOND_ROW}
 - tapOn: 'Pošta'
 - extendedWaitUntil:
@@ -155,7 +165,7 @@ env:
 - runFlow:
     file: ../subflows/assert-shared-task-only.yaml
     env:
-      SHARED_TASK: ${SHARED_TASK}
+      SHARED_TASK: ${SHARED_ROW}
       SECOND_ROW: ${SECOND_ROW}
 - tapOn: 'Pošta'
 - extendedWaitUntil:
