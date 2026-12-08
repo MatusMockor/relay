@@ -1,6 +1,9 @@
 import { createLocalMailClient } from '@relay/client/local';
 import { describe, expect, it } from 'vitest';
-import { signedIn, useGoogleSignInWorld } from './support/google-sign-in-world';
+import { signedIn, signIn, useGoogleSignInWorld } from './support/google-sign-in-world';
+import { heldSockets } from './support/held-sockets';
+
+const CANCELLED = 'Prihlásenie cez Google bolo zrušené';
 
 describe('Google sign-in safety against GreenMail', () => {
   const world = useGoogleSignInWorld();
@@ -19,5 +22,24 @@ describe('Google sign-in safety against GreenMail', () => {
     expect(failed).toMatchObject({ status: 'error' });
     expect(failed?.lastError).toContain('Google token request failed: HTTP 400');
     expect(await world.leakedSecrets(harness)).toEqual([]);
+  });
+
+  it('creates nothing when the sign-in is cancelled during verification', async () => {
+    const sockets = heldSockets();
+    const harness = world.start(undefined, sockets.factory);
+    const { bridge } = harness.connection;
+
+    const pending = signIn(harness);
+    await sockets.requested;
+    await bridge.invoke('oauth.google.cancel');
+    sockets.release();
+
+    expect(await pending).toEqual({
+      ok: false,
+      error: { code: 'provider_error', message: CANCELLED },
+    });
+    expect(world.stub.grants).toEqual(['authorization_code']);
+    expect(await bridge.invoke('local.accounts.list')).toEqual({ ok: true, data: [] });
+    expect(world.secrets.keys()).toEqual([]);
   });
 });

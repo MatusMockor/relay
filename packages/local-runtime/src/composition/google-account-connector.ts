@@ -34,6 +34,21 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
     loginHint: string | undefined,
     signal: AbortSignal,
   ): Promise<MailAccount> {
+    try {
+      return await this.register(authorization, loginHint, signal);
+    } catch (error) {
+      if (signal.aborted) {
+        throw new OAuthCancelledError();
+      }
+      throw error;
+    }
+  }
+
+  private async register(
+    authorization: GoogleAuthorization,
+    loginHint: string | undefined,
+    signal: AbortSignal,
+  ): Promise<MailAccount> {
     const { grant, config } = authorization;
     const exchanged = await exchangeGoogleCode({
       config,
@@ -54,6 +69,7 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
       email,
       credentials,
       verify: this.options.verifyConnection,
+      signal,
     });
     if (grantsGoogleCalendar(credentials.scope)) {
       await this.services.googleCalendar

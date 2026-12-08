@@ -33,6 +33,7 @@ export interface OAuthAccountInput extends AccountPreferences {
   readonly email: string;
   readonly credentials: OAuthCredentials;
   readonly verify?: boolean;
+  readonly signal?: AbortSignal;
 }
 
 export interface AccountServiceDeps {
@@ -91,7 +92,7 @@ export class AccountService {
   }
 
   createOAuth(userId: UserId, input: OAuthAccountInput): Promise<MailAccount> {
-    const { verify, credentials, provider, email, ...preferences } = input;
+    const { verify, signal, credentials, provider, email, ...preferences } = input;
     return this.register(
       userId,
       {
@@ -102,6 +103,7 @@ export class AccountService {
         credentials,
       },
       verify ?? false,
+      signal,
     );
   }
 
@@ -141,9 +143,10 @@ export class AccountService {
     userId: UserId,
     input: Parameters<AccountRegistration['register']>[1],
     verify: boolean,
+    signal?: AbortSignal,
   ): Promise<MailAccount> {
     const before = await this.deps.accounts.listByUser(userId);
-    const created = await this.deps.registration.register(userId, input, verify);
+    const created = await this.deps.registration.register(userId, input, verify, signal);
     return this.deps.primary.publish(userId, created, before);
   }
 }
