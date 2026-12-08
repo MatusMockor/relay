@@ -6,7 +6,7 @@ import { startGmailFlow } from '../gmail-flow';
 import { receivedMails } from '../received-mails';
 
 const ControlSchema = z.object({
-  behavior: z.object({ token: z.string() }),
+  behavior: z.object({ token: z.string(), refresh: z.string() }),
   grants: z.array(z.string()),
   sinkRequests: z.number(),
   tokenRequests: z.number(),
@@ -121,7 +121,7 @@ describe('Gmail e2e flow fixture', () => {
     const env = envOf(await started());
 
     expect(await controlOf(env.GOOGLE_STUB)).toEqual({
-      behavior: { token: 'answer' },
+      behavior: { token: 'answer', refresh: 'approve' },
       grants: [],
       sinkRequests: 0,
       tokenRequests: 0,
@@ -149,6 +149,25 @@ describe('Gmail e2e flow fixture', () => {
       sinkRequests: 0,
       tokenRequests: 1,
       redirectsServed: 1,
+    });
+  });
+
+  it('switches the refresh answer through the control', async () => {
+    const env = envOf(await started());
+
+    expect(await post(`${env.GOOGLE_STUB}/control`, JSON.stringify({ refresh: 'reject' }))).toBe(
+      200,
+    );
+    expect(await post(`${env.GOOGLE_STUB}/control`, JSON.stringify({ refresh: 'later' }))).toBe(
+      400,
+    );
+    expect(await post(`${env.GOOGLE_STUB}/token`, 'grant_type=refresh_token&refresh_token=x')).toBe(
+      400,
+    );
+
+    expect(await controlOf(env.GOOGLE_STUB)).toMatchObject({
+      behavior: { token: 'answer', refresh: 'reject' },
+      grants: ['refresh_token'],
     });
   });
 

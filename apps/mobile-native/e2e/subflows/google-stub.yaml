@@ -4,5 +4,6 @@ appId: sk.relay.mobile.e2e
     file: ../scripts/google-stub.js
     env:
       TOKEN: "${typeof TOKEN === 'string' ? TOKEN : ''}"
+      REFRESH: "${typeof REFRESH === 'string' ? REFRESH : ''}"
       REFRESHES: "${typeof REFRESHES === 'string' ? REFRESHES : '-1'}"
 - assertTrue: ${output.google.error === null}

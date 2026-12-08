@@ -28,6 +28,7 @@ export default [
         MS: 'readonly',
         GOOGLE_STUB: 'readonly',
         TOKEN: 'readonly',
+        REFRESH: 'readonly',
         REFRESHES: 'readonly',
       },
     },

@@ -4,10 +4,13 @@ const MAX_POLLS = 15;
 
 const answerOf = (response) => (response.status === 200 ? json(response.body) : null);
 
-if (typeof TOKEN === 'string' && TOKEN !== '') {
+const behaviorOf = (value) => (typeof value === 'string' && value !== '' ? value : undefined);
+const change = { token: behaviorOf(TOKEN), refresh: behaviorOf(REFRESH) };
+
+if (change.token !== undefined || change.refresh !== undefined) {
   http.post(CONTROL, {
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: TOKEN }),
+    body: JSON.stringify(change),
   });
 }
 
@@ -34,6 +37,7 @@ const read = () => {
       tokenRequests: -1,
       redirects: -1,
       token: null,
+      refresh: null,
     };
   }
   return {
@@ -45,6 +49,7 @@ const read = () => {
     tokenRequests: answer.tokenRequests,
     redirects: answer.redirectsServed,
     token: answer.behavior.token,
+    refresh: answer.behavior.refresh,
   };
 };
 
@@ -58,6 +63,6 @@ if (stub.error !== null) {
   console.log(`[e2e] ${stub.error}`);
 }
 console.log(
-  `[e2e] Google stub: ${String(stub.tokenRequests)} token requests, ${String(stub.redirects)} redirects, ${String(stub.codes)} code grants, ${String(stub.refreshes)} refresh grants, ${String(stub.sinkRequests)} sink requests, token ${String(stub.token)}`,
+  `[e2e] Google stub: ${String(stub.tokenRequests)} token requests, ${String(stub.redirects)} redirects, ${String(stub.codes)} code grants, ${String(stub.refreshes)} refresh grants, ${String(stub.sinkRequests)} sink requests, token ${String(stub.token)}, refresh ${String(stub.refresh)}`,
 );
 output.google = stub;

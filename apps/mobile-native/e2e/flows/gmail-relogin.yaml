@@ -1,0 +1,72 @@
+appId: sk.relay.mobile.e2e
+name: Opätovné prihlásenie Gmailu cez Google
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/open-app.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+- extendedWaitUntil:
+    visible: 'Prihlásiť sa cez Google'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: ../subflows/google-sheet.yaml
+- extendedWaitUntil:
+    visible: '.*${GMAIL_SUBJECT}.*'
+    timeout: 90000
+- runFlow:
+    file: ../subflows/google-stub.yaml
+    env:
+      REFRESH: reject
+- assertTrue: ${output.google.refresh === 'reject'}
+- runFlow:
+    file: ../subflows/wait.yaml
+    env:
+      MS: '20000'
+- runFlow:
+    file: ../subflows/pull-until-visible.yaml
+    env:
+      ROW: 'Účet ${GMAIL_EMAIL} sa nevie prihlásiť\.'
+- assertVisible: 'Prihlásiť sa znova'
+- assertNotVisible: 'Opraviť heslo'
+- takeScreenshot: relogin-banner
+- tapOn: 'Účet: .*'
+- extendedWaitUntil:
+    visible: 'Spravovať účty'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Spravovať účty'
+- extendedWaitUntil:
+    visible:
+      id: account-row
+      text: '.*${GMAIL_EMAIL}.*Účet sa nevie prihlásiť.*'
+    timeout: 10000
+- takeScreenshot: relogin-accounts-row
+- runFlow: ../subflows/leave-form.yaml
+- extendedWaitUntil:
+    visible: 'Účet ${GMAIL_EMAIL} sa nevie prihlásiť\.'
+    timeout: 10000
+- runFlow:
+    file: ../subflows/google-stub.yaml
+    env:
+      REFRESH: approve
+- assertTrue: ${output.google.refresh === 'approve'}
+- tapOn: 'Prihlásiť sa znova'
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - takeScreenshot: google-permission-alert
+      - tapOn: 'Continue'
+- extendedWaitUntil:
+    notVisible: '.*sa nevie prihlásiť.*'
+    timeout: 60000
+- assertVisible: '.*${GMAIL_SUBJECT}.*'
+- runFlow: ../subflows/google-stub.yaml
+- assertTrue: ${output.google.codes === 2}
+- assertTrue: ${output.google.sinkRequests === 0}
+- takeScreenshot: relogin-done
