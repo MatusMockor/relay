@@ -77,6 +77,28 @@ const BACK_AT_NOON = vcalendar(
   ],
 );
 
+const MOVED_THREE_DAYS = vcalendar(
+  'REQUEST',
+  [],
+  [
+    ...shifted(common('ACCEPTED'), '7').filter((line) => !line.startsWith('DTEND')),
+    'RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=Europe/Bratislava:20261130T120000',
+    'DTSTART;TZID=Europe/Bratislava:20261203T120000',
+    'DTEND;TZID=Europe/Bratislava:20261203T123000',
+  ],
+);
+
+const AT_SHIFTED_SLOT = vcalendar(
+  'REQUEST',
+  [],
+  [
+    ...shifted(common('ACCEPTED'), '8').filter((line) => !line.startsWith('DTEND')),
+    'RECURRENCE-ID;TZID=Europe/Bratislava:20261207T120000',
+    'DTSTART;TZID=Europe/Bratislava:20261210T120000',
+    'DTEND;TZID=Europe/Bratislava:20261210T123000',
+  ],
+);
+
 describe('same-slot overrides through the real parser and expander', () => {
   it('parses an override that is redundant next to its master', () => {
     const series = parsedEvents(APPLE_UPDATE).map(stored);
@@ -116,5 +138,13 @@ describe('same-slot overrides through the real parser and expander', () => {
 
     expect(override?.startsAt).toBe('2026-12-07T11:00:00.000Z');
     expect(redundancy.isRedundant(present(override), present(master), series, ZONE)).toBe(false);
+  });
+
+  it('folds an override that sits in a slot shifted days away by a this-and-future move', () => {
+    const [master] = parsedEvents(APPLE_UPDATE).map(stored);
+    const [range, override] = parsedEvents(MOVED_THREE_DAYS, AT_SHIFTED_SLOT).map(stored);
+    const series = [present(master), present(range), present(override)];
+
+    expect(redundancy.isRedundant(present(override), present(master), series, ZONE)).toBe(true);
   });
 });

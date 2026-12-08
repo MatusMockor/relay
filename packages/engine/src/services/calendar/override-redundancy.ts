@@ -46,8 +46,8 @@ export class OverrideRedundancy implements RedundancyCheck {
     const others = series.filter((row) => !isMaster(row) && row.id !== override.id);
     const instant = recurrenceInstant(override.recurrenceId ?? '');
     const window = {
-      from: new Date(instant - SEARCH_MS).toISOString(),
-      to: new Date(instant + SEARCH_MS).toISOString(),
+      from: new Date(Math.min(instant, Date.parse(override.startsAt)) - SEARCH_MS).toISOString(),
+      to: new Date(Math.max(instant, Date.parse(override.endsAt)) + SEARCH_MS).toISOString(),
       timeZone,
     };
     const slot = this.expander
