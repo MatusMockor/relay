@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
+import { expectNeverHappens } from '../../../test/support/never-happens';
 import { type Cleanups } from '../../../test/support/send-world';
 import { type SessionWorld, startSessionWorld } from '../../../test/support/session-world';
 import { runBackgroundRefresh } from '../../background/run-background-refresh';
@@ -76,7 +77,7 @@ describe('retrying the boot with one session owner', () => {
     const logs: string[] = [];
 
     const outcome = await runBackgroundRefresh({
-      hold: () => world.owner.hold('background'),
+      hold: (stopped) => world.owner.hold('background', stopped),
       expired: new AbortController().signal,
       budgetMs: 20,
       log: (line) => logs.push(line),
@@ -110,7 +111,7 @@ describe('retrying the boot with one session owner', () => {
     const logs: string[] = [];
     const refresh = () =>
       runBackgroundRefresh({
-        hold: () => world.owner.hold('background'),
+        hold: (stopped) => world.owner.hold('background', stopped),
         expired: new AbortController().signal,
         budgetMs: 10_000,
         log: (line) => logs.push(line),
@@ -136,5 +137,53 @@ describe('retrying the boot with one session owner', () => {
     hold.release();
     expect(await world.owner.acquire('background')).not.toBe(hold.session);
     expect(world.boots()).toBe(2);
+  });
+
+  it('keeps a booting core that a hold selected in the same turn as a retry', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'never' });
+    const session = await world.owner.acquire('foreground');
+
+    const held = world.owner.hold('background');
+    const retried = world.owner.releaseForRetry();
+    const hold = await held;
+    await retried;
+
+    expect(hold.session).toBe(session);
+    expect(await world.owner.acquire('foreground')).toBe(session);
+    expect(world.boots()).toBe(1);
+    hold.release();
+  });
+
+  it('counts a hold that waits for the first boot before a retry in the same turn', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'never' });
+
+    const held = world.owner.hold('background');
+    const retried = world.owner.releaseForRetry();
+    const hold = await held;
+    await retried;
+    await world.owner.releaseForRetry();
+
+    expect(await world.owner.acquire('foreground')).toBe(hold.session);
+    expect(world.boots()).toBe(1);
+    hold.release();
+  });
+
+  it('boots no core for a refresh that gave up while the old core shut down', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'never' });
+    await world.owner.acquire('foreground');
+    const logs: string[] = [];
+    const retried = world.owner.releaseForRetry();
+
+    const outcome = await runBackgroundRefresh({
+      hold: (stopped) => world.owner.hold('background', stopped),
+      expired: new AbortController().signal,
+      budgetMs: 20,
+      log: (line) => logs.push(line),
+    });
+    await retried;
+
+    expect(outcome).toBe('failed');
+    expect(logs).toEqual(['relay-background-refresh finished: failed (timeout)']);
+    await expectNeverHappens(() => world.boots() > 1);
   });
 });

@@ -25,9 +25,11 @@ export const useSignInFlight = (): SignInFlight => {
   const mounted = useMountedRef();
   const gate = useRegistrationGate();
   const latest = useRef(0);
+  const dismissed = useRef(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const dismissProblem = useCallback(() => {
+    dismissed.current = latest.current;
     setProblem(null);
   }, []);
 
@@ -46,7 +48,7 @@ export const useSignInFlight = (): SignInFlight => {
       return;
     }
     setBusy(false);
-    if (!navigation.isFocused()) {
+    if (!navigation.isFocused() || attempt <= dismissed.current) {
       return;
     }
     setProblem(next);

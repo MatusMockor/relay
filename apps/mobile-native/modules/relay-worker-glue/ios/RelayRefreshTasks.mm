@@ -203,11 +203,21 @@ RCT_EXPORT_METHOD(simulateRefreshForTesting : (double)delayMs resolve : (RCTProm
       [application endBackgroundTask:keepAlive];
       keepAlive = UIBackgroundTaskInvalid;
     };
-    keepAlive = [application beginBackgroundTaskWithName:@"relay-refresh-simulate" expirationHandler:endKeepAlive];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), ^{
+    dispatch_block_t fire = dispatch_block_create((dispatch_block_flags_t)0, ^{
       ((void (*)(id, SEL, NSString *))objc_msgSend)(scheduler, simulate, identifier);
       endKeepAlive();
     });
+    keepAlive = [application beginBackgroundTaskWithName:@"relay-refresh-simulate"
+                                       expirationHandler:^{
+                                         dispatch_block_cancel(fire);
+                                         os_log(RelayRefreshLog(), "relay-refresh simulate cancelled: no background time left");
+                                         endKeepAlive();
+                                       }];
+    if (keepAlive == UIBackgroundTaskInvalid) {
+      os_log_error(RelayRefreshLog(), "relay-refresh simulate not armed: no background time");
+      return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), fire);
   });
   resolve(nil);
 }

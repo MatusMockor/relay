@@ -7,7 +7,7 @@ import { refreshSteps } from './refresh-steps';
 export type BackgroundRefreshOutcome = 'success' | 'failed';
 
 export interface BackgroundRefreshInput {
-  readonly hold: () => Promise<SessionHold>;
+  readonly hold: (stopped: AbortSignal) => Promise<SessionHold>;
   readonly expired: AbortSignal;
   readonly budgetMs: number;
   readonly log: (line: string) => void;
@@ -20,8 +20,8 @@ export const runBackgroundRefresh = async (
 ): Promise<BackgroundRefreshOutcome> => {
   const holds: SessionHold[] = [];
   let finished = false;
-  const acquire = async (): Promise<MobileSession> => {
-    const hold = await input.hold();
+  const acquire = async (stopped: AbortSignal): Promise<MobileSession> => {
+    const hold = await input.hold(stopped);
     if (finished) {
       hold.release();
       return hold.session;

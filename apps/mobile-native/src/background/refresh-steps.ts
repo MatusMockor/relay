@@ -29,10 +29,10 @@ const syncAll = async (session: MobileSession, stopped: AbortSignal): Promise<Re
 };
 
 const runSteps = async (
-  acquire: () => Promise<MobileSession>,
+  acquire: (stopped: AbortSignal) => Promise<MobileSession>,
   stopped: AbortSignal,
 ): Promise<RefreshStep> => {
-  const session = await acquire();
+  const session = await acquire(stopped);
   if (!(await booted(session))) {
     return refreshFailed('not_ready');
   }
@@ -43,6 +43,6 @@ const runSteps = async (
 };
 
 export const refreshSteps = (
-  acquire: () => Promise<MobileSession>,
+  acquire: (stopped: AbortSignal) => Promise<MobileSession>,
   stopped: AbortSignal,
 ): Promise<RefreshStep> => runSteps(acquire, stopped).catch(() => refreshFailed('error'));

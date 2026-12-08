@@ -1,9 +1,10 @@
 import { type MailClient, MailClientError } from '@relay/client';
 import { buildDemoState, createDemoMailClient, demoIds } from '@relay/client/demo';
 import { type AccountStatus, GOOGLE_ACCOUNT_MISMATCH, type MailAccount } from '@relay/shared';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { openAccountsFromPicker } from '../../../../test/support/accounts-driver';
 import { DemoGoogleSignIn } from '../../../../test/support/demo-google-sign-in';
+import { expectNeverHappens } from '../../../../test/support/never-happens';
 import { withRealtimeFeed } from '../../../../test/support/realtime-feed';
 import { renderApp, testServices } from '../../../../test/support/render-app';
 
@@ -90,6 +91,29 @@ describe('Google re-sign-in state', () => {
 
     expect(await screen.findByText(GMAIL_LOGIN)).toBeTruthy();
     expect(screen.queryByText(MISMATCH)).toBeNull();
+  });
+
+  it('drops the problem of an attempt that settles after the account recovered', async () => {
+    const world = gmailWorld();
+    const google = await renderWithGoogle(world.client);
+    refuseAsAnotherAccount(google);
+    google.hold();
+    await fireEvent.press(await screen.findByRole('button', { name: SIGN_IN_AGAIN }));
+    await waitFor(() => {
+      expect(google.requests).toEqual([RELOGIN]);
+    });
+
+    await world.recover();
+    await waitFor(() => {
+      expect(screen.queryByText(GMAIL_LOGIN)).toBeNull();
+    });
+    await act(() => {
+      google.release();
+    });
+    await world.failAgain();
+
+    expect(await screen.findByText(GMAIL_LOGIN)).toBeTruthy();
+    await expectNeverHappens(() => screen.queryByText(MISMATCH) !== null);
   });
 
   it('clears the re-sign-in problem of an Účty row that recovered', async () => {

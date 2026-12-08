@@ -4,7 +4,7 @@ import { type BackgroundRefreshOutcome, runBackgroundRefresh } from './run-backg
 
 export interface BackgroundRefreshStart {
   readonly api: RefreshTaskApi;
-  readonly hold: () => Promise<SessionHold>;
+  readonly hold: (stopped: AbortSignal) => Promise<SessionHold>;
   readonly budgetMs: number;
   readonly log: (line: string) => void;
 }
