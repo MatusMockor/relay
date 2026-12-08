@@ -30,12 +30,17 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const owns = (): boolean => mounted.current && navigation.isFocused();
+
   const settle = (next: string | null) => {
     running.current = false;
     if (!mounted.current) {
       return;
     }
     setBusy(false);
+    if (!navigation.isFocused()) {
+      return;
+    }
     setProblem(next);
     if (next !== null) {
       AccessibilityInfo.announceForAccessibility(next);
@@ -47,7 +52,7 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.threadLists() }),
     ]);
-    finishAccountAdd(navigation, origin, mounted);
+    finishAccountAdd(navigation, origin, owns);
     settle(null);
   };
 

@@ -15,9 +15,9 @@ export const useMountedRef = (): RefObject<boolean> => {
 export const finishAccountAdd = (
   navigation: RootNavigation,
   origin: AddAccountOrigin | undefined,
-  mounted: RefObject<boolean>,
+  owns: () => boolean,
 ): void => {
-  if (!mounted.current) {
+  if (!owns()) {
     return;
   }
   if (origin === 'accounts') {

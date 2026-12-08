@@ -107,7 +107,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
     const found = await addAccountProblems(client, submitted, result.settings);
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
-      finishAccountAdd(navigation, origin, mounted);
+      finishAccountAdd(navigation, origin, () => mounted.current);
       return;
     }
     submitting.current = false;

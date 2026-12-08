@@ -17,6 +17,7 @@ import { memoryPlatform } from './memory-platform';
 export class FollowingAuthSheet implements AuthSessionBrowser {
   readonly openings: string[] = [];
   closesSheet = false;
+  closings = 0;
   private gate: Promise<void> = Promise.resolve();
   private openGate: () => void = () => undefined;
 
@@ -37,12 +38,21 @@ export class FollowingAuthSheet implements AuthSessionBrowser {
   ): Promise<WebBrowserAuthSessionResult> => {
     this.openings.push(url);
     await this.gate;
+    const result = await this.follow(url, redirectUrl);
+    this.closings += 1;
+    return result;
+  };
+
+  private async follow(
+    url: string,
+    redirectUrl: string | null | undefined,
+  ): Promise<WebBrowserAuthSessionResult> {
     if (this.closesSheet || typeof redirectUrl !== 'string') {
       return { type: WebBrowserResultType.CANCEL };
     }
     const outcome = await followAuthRedirect(url, redirectUrl);
     return outcome.type === 'success' ? outcome : { type: WebBrowserResultType.CANCEL };
-  };
+  }
 
   dismissAuthSession = (): void => undefined;
 }

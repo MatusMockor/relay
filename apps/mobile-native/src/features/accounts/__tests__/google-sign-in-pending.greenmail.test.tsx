@@ -28,6 +28,10 @@ jest.setTimeout(60_000);
 describe('Google sign-in while the sheet is open', () => {
   const world = useGoogleAppWorld();
 
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
   const pressGoogle = async (): Promise<void> => {
     await fireEvent.press(await screen.findByRole('button', { name: GOOGLE }));
   };
@@ -36,6 +40,22 @@ describe('Google sign-in while the sheet is open', () => {
     world.stub.behavior.auth = 'deny';
     world.sheet.release();
   };
+
+  const sheetClosed = async (closings: number): Promise<void> => {
+    await waitFor(() => {
+      expect(world.sheet.closings).toBe(closings);
+    }, TIMEOUT);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+  };
+
+  const idleBehindCover = () =>
+    waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: GOOGLE, includeHiddenElements: true }),
+      ).not.toBeNull();
+    }, TIMEOUT);
 
   it('returns to Účty after signing in from Účty', async () => {
     const imap = await createGreenMailMailbox();
@@ -151,6 +171,72 @@ describe('Google sign-in while the sheet is open', () => {
     }, TIMEOUT);
     expect(currentRouteName()).toBe('Welcome');
     expect(screen.queryByText(INBOX)).toBeNull();
+  });
+
+  it('drops a late problem after leaving the screen', async () => {
+    await world.start();
+    await pressGoogle();
+    await screen.findByText(INBOX, {}, TIMEOUT);
+    await openAccountsFromPicker();
+    world.sheet.hold();
+    await pressGoogle();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+
+    await act(() => {
+      rootNavigation.goBack();
+    });
+    denyHeldSheet();
+    await sheetClosed(2);
+    await openAccountsFromPicker();
+
+    expect(announce).not.toHaveBeenCalledWith(DENIED);
+    expect(screen.queryByText(DENIED)).toBeNull();
+    expect(screen.getByRole('button', { name: GOOGLE })).not.toBeDisabled();
+  });
+
+  it('announces no late problem while another screen covers Účty', async () => {
+    await world.start();
+    await pressGoogle();
+    await screen.findByText(INBOX, {}, TIMEOUT);
+    await openAccountsFromPicker();
+    world.sheet.hold();
+    await pressGoogle();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+
+    await act(() => {
+      rootNavigation.navigate('AddAccount', { origin: 'accounts' });
+    });
+    denyHeldSheet();
+    await idleBehindCover();
+    await act(() => {
+      rootNavigation.goBack();
+    });
+
+    expect(currentRouteName()).toBe('Accounts');
+    expect(announce).not.toHaveBeenCalledWith(DENIED);
+    expect(screen.queryByText(DENIED)).toBeNull();
+    expect(screen.getByRole('button', { name: GOOGLE })).not.toBeDisabled();
+  });
+
+  it('does not navigate when another screen covers the form', async () => {
+    const { client } = await world.start();
+    await openAddAccount();
+    await typeInto('E-mail', 'jana@gmail.com');
+    world.sheet.hold();
+    await pressGoogle();
+
+    await act(() => {
+      rootNavigation.navigate('Accounts');
+    });
+    world.sheet.release();
+    await waitFor(async () => {
+      expect(await client.listAccounts()).toHaveLength(1);
+    }, TIMEOUT);
+    await waitFor(() => {
+      expect(accountRowLabels()).toHaveLength(1);
+    }, TIMEOUT);
+
+    expect(stackRouteNames()).toEqual(['Welcome', 'AddAccount', 'Accounts']);
   });
 
   it('shows the problem of a failed sign-in', async () => {
