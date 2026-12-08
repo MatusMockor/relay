@@ -1,5 +1,8 @@
 appId: ${APP_ID}
 ---
+- extendedWaitUntil:
+    visible: 'Pridať (IMAP )?účet'
+    timeout: 60000
 - runFlow:
     when:
       visible: 'Pridať účet'
