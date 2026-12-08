@@ -24,6 +24,7 @@ import type { AccountUpdater } from './account-updater';
 import type { ConnectionTester } from './connection-tester';
 import { oauthProviderSettings } from './oauth-provider-settings';
 import type { PrimaryAccountPublisher } from './primary-account-publisher';
+import type { CredentialReplacement } from './replace-credentials';
 import { transientAccount } from './transient-account';
 
 export type CreateImapAccountBody = Extract<CreateAccountBody, { readonly provider: 'imap' }>;
@@ -111,10 +112,11 @@ export class AccountService {
     userId: UserId,
     accountId: AccountId,
     body: UpdateAccountBody,
+    replacement?: CredentialReplacement,
   ): Promise<MailAccount> {
     const account = await this.require(userId, accountId);
     const before = await this.deps.accounts.listByUser(userId);
-    const updated = await this.deps.updater.update(userId, account, body);
+    const updated = await this.deps.updater.update(userId, account, body, replacement);
     await this.deps.readSessions.closeAccount(accountId);
     return this.deps.primary.publish(userId, updated, before);
   }

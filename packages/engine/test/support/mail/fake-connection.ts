@@ -12,6 +12,9 @@ export const connectionFailure = (
   if (credentials.kind === 'password' && credentials.password !== server.password) {
     return new Error('Authentication failed');
   }
+  if (credentials.kind === 'oauth' && server.refusedAccessTokens.has(credentials.accessToken)) {
+    return new Error('Invalid credentials (Failure)');
+  }
   return null;
 };
 

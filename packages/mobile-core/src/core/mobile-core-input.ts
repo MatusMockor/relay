@@ -67,7 +67,11 @@ export interface MobileCoreOptions {
 
 type MobileGoogleInput = Pick<
   LocalCoreInput,
-  'googleClient' | 'googleAuthorizer' | 'tokenTransport' | 'requireVerifiedGoogleIdentity'
+  | 'googleClient'
+  | 'googleAuthorizer'
+  | 'tokenTransport'
+  | 'requireVerifiedGoogleIdentity'
+  | 'googleReconnect'
 >;
 
 const mobileGoogleInput = (
@@ -80,6 +84,7 @@ const mobileGoogleInput = (
   tokenTransport:
     config === undefined ? notConfiguredTokenTransport : new RemoteTokenTransport(config, calls),
   requireVerifiedGoogleIdentity: true,
+  googleReconnect: true,
 });
 
 export const mobileCoreInput = (

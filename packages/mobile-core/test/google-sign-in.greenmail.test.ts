@@ -158,7 +158,7 @@ describe('Google sign-in against GreenMail', () => {
     });
     const unknownField = await bridge.invoke('oauth.google.authorize', {
       mode: 'local',
-      ...{ accountId: 'acc_1' },
+      ...{ accountEmail: 'jana@gmail.com' },
     });
 
     expect(synced).toMatchObject({ ok: false, error: { code: 'validation_failed' } });

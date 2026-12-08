@@ -3,6 +3,7 @@ import { AccountAttachmentRelease } from '../attachments/account-attachment-rele
 import type { AttachmentSweeper } from '../attachments/attachment-sweeper';
 import type { EngineEvents } from '../shared/engine-events';
 import type { LingeringSessions } from '../shared/lingering-sessions';
+import type { ExclusiveAccountRuns } from '../sync/account-run-queue';
 import { AccountRegistration } from './account-registration';
 import { AccountService } from './account-service';
 import { AccountUpdater } from './account-updater';
@@ -15,6 +16,7 @@ export const createAccountService = (
     readonly events: EngineEvents;
     readonly attachmentSweeper: AttachmentSweeper;
     readonly readSessions: LingeringSessions;
+    readonly runs: ExclusiveAccountRuns;
   },
 ): AccountService => {
   const { repositories, credentialVault: vault, clock, idGenerator: ids, logger } = deps;
@@ -30,7 +32,7 @@ export const createAccountService = (
       clock,
       ids,
     }),
-    updater: new AccountUpdater(repositories.accounts, vault, tester),
+    updater: new AccountUpdater(repositories.accounts, vault, tester, shared.runs),
     primary: new PrimaryAccountPublisher(repositories.accounts, shared.events),
     tester,
     attachments: new AccountAttachmentRelease(

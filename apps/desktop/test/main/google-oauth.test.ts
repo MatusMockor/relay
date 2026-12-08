@@ -105,7 +105,11 @@ describe('Google OAuth loopback flow', () => {
     });
     const coordinator = new GoogleOAuthCoordinator(
       new GoogleLoopbackFlow(configSource(), new StubBrowser('ignore')),
-      { connect: () => Promise.reject(new Error('not used')) },
+      {
+        connect: () => Promise.reject(new Error('not used')),
+        reconnect: () => Promise.reject(new Error('not used')),
+      },
+      { reconnect: false },
     );
     const pending = coordinator.authorize({ mode: 'synced' });
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -130,7 +134,9 @@ describe('Google OAuth loopback flow', () => {
             finishFirst = reject;
           });
         },
+        reconnect: () => Promise.reject(new Error('not used')),
       },
+      { reconnect: false },
     );
     const first = coordinator.authorize({ mode: 'local' });
     await expect.poll(() => connections).toBe(1);
@@ -152,7 +158,11 @@ describe('Google OAuth loopback flow', () => {
   it('returns the grant to the renderer in synced mode', async () => {
     const coordinator = new GoogleOAuthCoordinator(
       new GoogleLoopbackFlow(configSource(), new StubBrowser('approve')),
-      { connect: () => Promise.reject(new Error('not used')) },
+      {
+        connect: () => Promise.reject(new Error('not used')),
+        reconnect: () => Promise.reject(new Error('not used')),
+      },
+      { reconnect: false },
     );
     const result = await coordinator.authorize({ mode: 'synced' });
     expect(result.mode).toBe('synced');

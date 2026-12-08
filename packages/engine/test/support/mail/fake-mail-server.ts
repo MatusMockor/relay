@@ -105,6 +105,7 @@ export class FakeMailServer {
   connections = 0;
   openConnections = 0;
   failConnect: string | null = null;
+  readonly refusedAccessTokens = new Set<string>();
   failOperations: string | null = null;
   failFlagWrites: string | null = null;
   beforeFlagWrite: (() => Promise<void>) | null = null;

@@ -49,6 +49,7 @@ export type LocalCoreOverrides = Partial<
     | 'tokenTransport'
     | 'verifyGoogleAccounts'
     | 'requireVerifiedGoogleIdentity'
+    | 'googleReconnect'
   >
 >;
 
