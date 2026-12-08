@@ -10,9 +10,7 @@ export function LocalSearchError({ onRetry }: { readonly onRetry: () => void }) 
   useAnnouncement(LOCAL_FAILED);
   return (
     <View style={styles.box}>
-      <Text accessibilityLiveRegion="polite" style={styles.message}>
-        {LOCAL_FAILED}
-      </Text>
+      <Text style={styles.message}>{LOCAL_FAILED}</Text>
       <Button
         label="Skúsiť znova"
         accessibilityLabel="Skúsiť znova hľadať v telefóne"

@@ -112,7 +112,7 @@ describe('search on the mail server', () => {
     await typeSearch('DPH');
 
     const pending = await screen.findByText(SERVER_PENDING, {}, SERVER_WAIT);
-    expect(pending).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(pending).not.toHaveProp('accessibilityLiveRegion');
     expect(announce).toHaveBeenCalledWith(SERVER_PENDING);
     expect(screen.getByRole('header', { name: SERVER_TITLE })).toBeTruthy();
     expect(serverRowLabels()).toEqual([]);

@@ -25,11 +25,7 @@ export interface ServerResultsProps {
 
 function Announced({ text }: { readonly text: string }) {
   useAnnouncement(text);
-  return (
-    <Text accessibilityLiveRegion="polite" style={styles.message}>
-      {text}
-    </Text>
-  );
+  return <Text style={styles.message}>{text}</Text>;
 }
 
 function Section({ children }: { readonly children: ReactNode }) {
