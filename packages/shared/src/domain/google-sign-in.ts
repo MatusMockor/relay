@@ -4,6 +4,15 @@ import { EmailAddressSchema } from './primitives';
 
 export const GOOGLE_SIGN_IN_CANCELLED = 'Prihlásenie cez Google bolo zrušené';
 
+export const GOOGLE_SIGN_IN_NOT_CONFIGURED =
+  'Prihlásenie cez Google v tejto verzii aplikácie nie je nastavené.';
+
+export const GOOGLE_SIGN_IN_DENIED = 'Prístup k pošte v Google účte nebol povolený.';
+
+export const GOOGLE_SIGN_IN_INVALID = 'Prihlásenie cez Google sa nepodarilo overiť. Skús to znova.';
+
+export const GOOGLE_IDENTITY_UNVERIFIED = 'Google nepotvrdil, ktorý účet si použil. Skús to znova.';
+
 export const GOOGLE_REDIRECT_PATH = '/oauth2redirect';
 
 const GOOGLE_CLIENT_ID_SUFFIX = '.apps.googleusercontent.com';

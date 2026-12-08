@@ -5,11 +5,11 @@ import type {
   GoogleClientConfigSource,
 } from '@relay/local-runtime';
 import type { TokenTransport } from '@relay/mail-core';
-import type { MobileGoogleConfig } from '@relay/shared/domain';
+import { GOOGLE_SIGN_IN_NOT_CONFIGURED, type MobileGoogleConfig } from '@relay/shared/domain';
 
 export class GoogleSignInNotConfiguredError extends EngineError {
   constructor() {
-    super('validation_failed', 'Prihlásenie cez Google v tejto verzii aplikácie nie je nastavené.');
+    super('validation_failed', GOOGLE_SIGN_IN_NOT_CONFIGURED);
   }
 }
 

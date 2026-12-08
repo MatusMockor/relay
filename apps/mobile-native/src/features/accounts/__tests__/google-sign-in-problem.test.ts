@@ -23,6 +23,36 @@ describe('googleSignInProblem', () => {
     ).toBe('Prihlásenie cez Google sa nepodarilo dokončiť. Skontroluj pripojenie a skús to znova.');
   });
 
+  it('names a token failure, a missing refresh token and a deadline in Slovak', () => {
+    const failed = 'Prihlásenie cez Google sa nepodarilo dokončiť. Skús to znova.';
+
+    expect(
+      [
+        failure('provider_error', 'Google did not return a refresh token'),
+        failure('provider_error', 'Google token endpoint returned an invalid response'),
+        failure('internal', 'Unexpected internal error'),
+        failure('validation_failed', 'Google token request is not allowed'),
+      ].map(googleSignInProblem),
+    ).toEqual([failed, failed, failed, failed]);
+    expect(googleSignInProblem(failure('internal', 'Platform call oauth.token timed out'))).toBe(
+      'Prihlásenie cez Google sa nepodarilo dokončiť. Skontroluj pripojenie a skús to znova.',
+    );
+    expect(googleSignInProblem(failure('internal', 'Platform call oauth.browse timed out'))).toBe(
+      'Prihlásenie cez Google trvalo príliš dlho. Skús to znova.',
+    );
+  });
+
+  it('asks to sign in with Google again when Gmail refuses the token', () => {
+    const error = failure(
+      'provider_error',
+      'Could not connect to jana@gmail.com: IMAP: AUTHENTICATIONFAILED Invalid credentials',
+    );
+
+    expect(googleSignInProblem(error)).toBe(
+      'Gmail neprijal prihlásenie cez Google. Skús sa prihlásiť znova.',
+    );
+  });
+
   it('classifies a mail server connection failure', () => {
     const error = failure(
       'provider_error',
@@ -40,10 +70,19 @@ describe('googleSignInProblem', () => {
     );
   });
 
-  it('shows the message of any other error', () => {
-    const notConfigured = 'Prihlásenie cez Google v tejto verzii aplikácie nie je nastavené.';
+  it('shows the Slovak sign-in messages and hides any other text', () => {
+    const shown = [
+      'Prihlásenie cez Google v tejto verzii aplikácie nie je nastavené.',
+      'Prístup k pošte v Google účte nebol povolený.',
+      'Prihlásenie cez Google sa nepodarilo overiť. Skús to znova.',
+      'Google nepotvrdil, ktorý účet si použil. Skús to znova.',
+    ];
 
-    expect(googleSignInProblem(failure('validation_failed', notConfigured))).toBe(notConfigured);
-    expect(googleSignInProblem('broken')).toBe('Neznáma chyba');
+    expect(
+      shown.map((message) => googleSignInProblem(failure('validation_failed', message))),
+    ).toEqual(shown);
+    expect(googleSignInProblem('broken')).toBe(
+      'Prihlásenie cez Google sa nepodarilo dokončiť. Skús to znova.',
+    );
   });
 });

@@ -1,17 +1,21 @@
 import { OAuthFlowError } from '@relay/local-runtime';
-import { GOOGLE_REDIRECT_PATH } from '@relay/shared/domain';
+import {
+  GOOGLE_REDIRECT_PATH,
+  GOOGLE_SIGN_IN_DENIED,
+  GOOGLE_SIGN_IN_INVALID,
+} from '@relay/shared/domain';
 
 const ACCESS_DENIED = 'access_denied';
 
 export class OAuthDeniedError extends OAuthFlowError {
   constructor() {
-    super('Prístup k pošte v Google účte nebol povolený.');
+    super(GOOGLE_SIGN_IN_DENIED);
   }
 }
 
 export class OAuthRedirectInvalidError extends OAuthFlowError {
   constructor() {
-    super('Prihlásenie cez Google sa nepodarilo overiť. Skús to znova.');
+    super(GOOGLE_SIGN_IN_INVALID);
   }
 }
 

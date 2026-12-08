@@ -1,5 +1,5 @@
 import { EngineError } from '@relay/engine';
-import { GOOGLE_SIGN_IN_CANCELLED } from '@relay/shared/domain';
+import { GOOGLE_IDENTITY_UNVERIFIED, GOOGLE_SIGN_IN_CANCELLED } from '@relay/shared/domain';
 
 const FILE_EXAMPLE = '{ "clientId": "...apps.googleusercontent.com", "clientSecret": "..." }';
 
@@ -39,6 +39,6 @@ export class OAuthCancelledError extends OAuthFlowError {
 
 export class GoogleIdentityUnverifiedError extends EngineError {
   constructor() {
-    super('validation_failed', 'Google nepotvrdil, ktorý účet si použil. Skús to znova.');
+    super('validation_failed', GOOGLE_IDENTITY_UNVERIFIED);
   }
 }
