@@ -44,6 +44,25 @@ describe('readGoogleRedirect', () => {
     );
   });
 
+  it('refuses malformed percent escapes and raw control characters', () => {
+    const queries = [
+      `?code=kod%2&state=${STATE}`,
+      `?code=kod%zz1&state=${STATE}`,
+      `?code=kod%FF&state=${STATE}`,
+      `?code=kod%&state=${STATE}`,
+      `?code=kod\t1&state=${STATE}`,
+      `?code=kod\n1&state=${STATE}`,
+      `?code=kod\u00001&state=${STATE}`,
+      `?code=kod\u007f1&state=${STATE}`,
+      `?code=kod-1&state=${STATE}%`,
+    ];
+
+    expect(queries.map((query) => invalid(query))).toEqual(
+      queries.map(() => expect.any(OAuthRedirectInvalidError) as unknown),
+    );
+    expect(read(`?code=kod%20a%2Bb+c&state=${STATE}`)).toBe('kod a+b c');
+  });
+
   it('refuses a duplicate code', () => {
     expect(invalid(`?code=kod-1&code=kod-2&state=${STATE}`)).toBeInstanceOf(
       OAuthRedirectInvalidError,

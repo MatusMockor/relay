@@ -38,13 +38,42 @@ const hasExactPath = (callbackUrl: string, redirectUri: string): boolean => {
   return rest === GOOGLE_REDIRECT_PATH || rest.startsWith(`${GOOGLE_REDIRECT_PATH}?`);
 };
 
+const isControl = (code: number): boolean => code < 0x20 || code === 0x7f;
+
+const hasControl = (value: string): boolean => {
+  for (let index = 0; index < value.length; index += 1) {
+    if (isControl(value.charCodeAt(index))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const decodes = (part: string): boolean => {
+  try {
+    decodeURIComponent(part.replaceAll('+', ' '));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const hasCleanEncoding = (callbackUrl: string): boolean => {
+  if (hasControl(callbackUrl)) {
+    return false;
+  }
+  const queryStart = callbackUrl.indexOf('?');
+  const query = queryStart === -1 ? '' : callbackUrl.slice(queryStart + 1);
+  return query.split(/[&=]/).every(decodes);
+};
+
 const hasUniqueKeys = (params: URLSearchParams): boolean => {
   const keys = [...params.keys()];
   return new Set(keys).size === keys.length;
 };
 
 const expectRedirectShape = (callbackUrl: string, redirectUri: string): URLSearchParams => {
-  if (!hasExactPath(callbackUrl, redirectUri)) {
+  if (!hasCleanEncoding(callbackUrl) || !hasExactPath(callbackUrl, redirectUri)) {
     throw new OAuthRedirectInvalidError();
   }
   const callback = parseUrl(callbackUrl);
