@@ -33,10 +33,13 @@ export interface GoogleSignInWorld {
   readonly browser: RedirectAuthBrowser;
   readonly secrets: MemorySecretStore;
   readonly time: ManualTime;
-  databasePath(): string;
-  start(google?: MobileGoogleConfig | null, socketFactory?: RawSocketFactory): CoreHostHarness;
-  storedCredentials(account: MailAccount): Promise<OAuthCredentials | null>;
-  leakedSecrets(harness: CoreHostHarness): Promise<readonly string[]>;
+  readonly databasePath: () => string;
+  readonly start: (
+    google?: MobileGoogleConfig | null,
+    socketFactory?: RawSocketFactory,
+  ) => CoreHostHarness;
+  readonly storedCredentials: (account: MailAccount) => Promise<OAuthCredentials | null>;
+  readonly leakedSecrets: (harness: CoreHostHarness) => Promise<readonly string[]>;
 }
 
 interface WorldState {
