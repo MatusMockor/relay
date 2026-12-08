@@ -35,10 +35,7 @@ env:
     visible: 'Priečinok: Doručená pošta'
     timeout: 10000
 - takeScreenshot: toast-above-tab-bar
-- tapOn: 'Úlohy'
-- extendedWaitUntil:
-    visible: 'Moje úlohy'
-    timeout: 10000
+- runFlow: ../subflows/open-tasks.yaml
 - extendedWaitUntil:
     visible:
       id: task-row
@@ -55,7 +52,6 @@ env:
       id: task-row
       text: ${TASK_ROW}
     timeout: 10000
-- takeScreenshot: task-done-toast
 - tapOn: '.*, Späť'
 - extendedWaitUntil:
     visible:
@@ -67,6 +63,36 @@ env:
     notVisible: 'Hotovo'
     timeout: 15000
 - takeScreenshot: task-undone
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow: ../subflows/open-tasks.yaml
+- extendedWaitUntil:
+    visible:
+      id: task-row
+      text: ${TASK_ROW}
+      below: 'Vysoká, .*'
+    timeout: 20000
+- tapOn: 'Dokončiť úlohy: ${TASK_ROW}'
+- extendedWaitUntil:
+    visible: 'Hotovo'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible:
+      id: task-row
+      text: ${TASK_ROW}
+    timeout: 10000
+- takeScreenshot: task-done-toast
+- extendedWaitUntil:
+    notVisible: 'Hotovo'
+    timeout: 15000
+- runFlow: ../subflows/relaunch-inbox.yaml
+- runFlow: ../subflows/open-tasks.yaml
+- extendedWaitUntil:
+    visible: 'Žiadne úlohy\.'
+    timeout: 20000
+- assertNotVisible:
+    id: task-row
+    text: ${TASK_ROW}
+- takeScreenshot: task-done-relaunched
 - tapOn: 'Pošta'
 - extendedWaitUntil:
     visible: 'Priečinok: Doručená pošta'
