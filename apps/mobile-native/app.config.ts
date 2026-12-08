@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { GoogleIosClientIdSchema } from '@relay/shared/google-ios-client-id';
 import type { ExpoConfig } from 'expo/config';
 import { z } from 'zod';
 import {
@@ -39,17 +40,50 @@ const e2eTrust = () => {
   };
 };
 
-const variantExtra = (variant: AppVariant): Record<string, unknown> => {
-  if (variant !== 'e2e') {
+const E2E_GOOGLE_IOS_CLIENT_ID = '000000000000-relaye2e.apps.googleusercontent.com';
+
+const E2E_GOOGLE = {
+  authEndpoint: 'http://127.0.0.1:8096/auth',
+  tokenEndpoint: 'http://127.0.0.1:8096/token',
+};
+
+const E2E_ROUTES = [
+  { from: { host: 'imap.gmail.com', port: 993 }, to: { host: '127.0.0.1', port: 3993 } },
+  { from: { host: 'smtp.gmail.com', port: 465 }, to: { host: '127.0.0.1', port: 3465 } },
+];
+
+const googleOAuthOf = (clientId: string | undefined): Record<string, unknown> => {
+  if (clientId === undefined) {
     return {};
   }
-  return { e2eTrust: e2eTrust(), e2eHoldHistory: true, e2eQuietLogs: true };
+  const parsed = GoogleIosClientIdSchema.safeParse(clientId);
+  if (!parsed.success) {
+    throw new Error(
+      'RELAY_GOOGLE_IOS_CLIENT_ID is not an iOS OAuth client ID (<number>-<hash>.apps.googleusercontent.com)',
+    );
+  }
+  return { googleOAuth: { iosClientId: parsed.data } };
+};
+
+const variantExtra = (variant: AppVariant): Record<string, unknown> => {
+  if (variant !== 'e2e') {
+    return googleOAuthOf(process.env.RELAY_GOOGLE_IOS_CLIENT_ID);
+  }
+  return {
+    e2eTrust: e2eTrust(),
+    e2eHoldHistory: true,
+    e2eQuietLogs: true,
+    googleOAuth: { iosClientId: E2E_GOOGLE_IOS_CLIENT_ID },
+    e2eGoogle: E2E_GOOGLE,
+    e2eRoutes: E2E_ROUTES,
+  };
 };
 
 const E2E_INFO_PLIST = {
   EXDevMenuShowsAtLaunch: false,
   EXDevMenuIsOnboardingFinished: true,
   EXDevMenuShowFloatingActionButton: false,
+  NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
 };
 
 const variantIos = (variant: AppVariant): Pick<NonNullable<ExpoConfig['ios']>, 'infoPlist'> => {

@@ -2,20 +2,21 @@ import type { Clock } from '@relay/engine';
 import type { OAuthCredentials } from '@relay/shared/domain';
 import type { OAuthTokenRefresher } from '../oauth-token-provider';
 import type { GoogleOAuthClientConfig } from './google-oauth-config';
-import { requestGoogleToken, type FetchFunction } from './google-token-endpoint';
+import { requestGoogleToken } from './google-token-endpoint';
+import { fetchTokenTransport, type TokenTransport } from './token-transport';
 
 export class GoogleOAuthTokenRefresher implements OAuthTokenRefresher {
   constructor(
     private readonly config: GoogleOAuthClientConfig,
     private readonly clock: Clock,
-    private readonly fetchFn: FetchFunction = fetch,
+    private readonly transport: TokenTransport = fetchTokenTransport(),
   ) {}
 
   async refresh(credentials: OAuthCredentials): Promise<OAuthCredentials> {
     const token = await requestGoogleToken(
       this.config,
       { grant_type: 'refresh_token', refresh_token: credentials.refreshToken },
-      this.fetchFn,
+      this.transport,
     );
     return {
       ...credentials,

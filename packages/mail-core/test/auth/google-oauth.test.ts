@@ -103,6 +103,7 @@ describe('Google OAuth helpers', () => {
         expiresAt: '2026-11-15T10:59:59.000Z',
         scope: 'https://mail.google.com/ openid email',
       },
+      identity: null,
     });
     expect(Object.fromEntries(stub.requests[0] ?? [])).toEqual({
       client_id: 'client-123',
@@ -133,6 +134,48 @@ describe('Google OAuth helpers', () => {
       body: { access_token: 'x', expires_in: 10, token_type: 'Bearer' },
     });
     await expect(exchangeGoogleCode(input)).rejects.toThrow(/refresh token/);
+  });
+
+  it('keeps the ID token email when other claims have unexpected types', async () => {
+    stub.respondWith({
+      status: 200,
+      body: {
+        access_token: 'access-1',
+        refresh_token: 'refresh-1',
+        expires_in: 3599,
+        token_type: 'Bearer',
+        id_token: fakeIdToken({ email: 'matus@gmail.com', sub: '42', aud: 42 }),
+      },
+    });
+
+    const result = await exchangeGoogleCode({
+      config: config(),
+      code: 'code-1',
+      codeVerifier: 'verifier-1',
+      redirectUri: 'http://127.0.0.1:53111/callback',
+      now: NOW,
+    });
+
+    expect(result.email).toBe('matus@gmail.com');
+    expect(result.identity).toBeNull();
+  });
+
+  it('names only known OAuth error codes in a failed token request', async () => {
+    const input = {
+      config: config(),
+      code: 'c',
+      codeVerifier: 'v',
+      redirectUri: 'http://127.0.0.1/cb',
+    };
+
+    stub.respondWith({ status: 400, body: { error: 'echo refresh-secret-1' } });
+    const echoed = await exchangeGoogleCode(input).catch((error: unknown) => error);
+    stub.respondWith({ status: 400, body: { error: 'invalid_scope' } });
+    const known = await exchangeGoogleCode(input).catch((error: unknown) => error);
+
+    expect(echoed).toBeInstanceOf(ProviderError);
+    expect(echoed).toMatchObject({ message: 'Google token request failed: HTTP 400' });
+    expect(known).toMatchObject({ message: 'Google token request failed: invalid_scope' });
   });
 
   it('refreshes credentials and keeps the refresh token when Google omits it', async () => {

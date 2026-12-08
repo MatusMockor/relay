@@ -1,0 +1,10 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: 'Prihlásiť sa cez Google'
+- takeScreenshot: google-sheet-opening
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - takeScreenshot: google-permission-alert
+      - tapOn: 'Continue'

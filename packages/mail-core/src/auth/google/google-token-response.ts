@@ -20,3 +20,13 @@ export const GoogleIdTokenClaimsSchema = z.object({
   email_verified: z.boolean().optional(),
   sub: z.string().optional(),
 });
+
+export const GoogleIdTokenIdentitySchema = z.object({
+  sub: z.string().min(1),
+  email: z.string().optional(),
+  email_verified: z.boolean().optional(),
+  aud: z.union([z.string(), z.array(z.string())]).optional(),
+  iss: z.string().optional(),
+  exp: z.number().optional(),
+});
+export type GoogleIdTokenIdentityClaims = z.infer<typeof GoogleIdTokenIdentitySchema>;

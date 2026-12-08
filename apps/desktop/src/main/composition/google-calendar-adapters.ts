@@ -1,7 +1,7 @@
 import { HttpGoogleCalendarGateway, IcalCalendarParser } from '@relay/calendar';
 import { type Clock, type GoogleCalendarAdapters, isEngineError } from '@relay/engine';
 import { type GoogleClientConfigSource, LazyGoogleTokenRefresher } from '@relay/local-runtime';
-import { GoogleCalendarAccessTokens } from '@relay/mail-core';
+import { fetchTokenTransport, GoogleCalendarAccessTokens } from '@relay/mail-core';
 import type { SecretStoreGoogleCalendarCredentials } from '../secure/secret-store-google-calendar-credentials';
 
 export interface GoogleCalendarAdaptersInput {
@@ -29,7 +29,11 @@ export const createGoogleCalendarAdapters = (
 ): GoogleCalendarAdapters => ({
   gateway: new HttpGoogleCalendarGateway({
     tokens: new GoogleCalendarAccessTokens({
-      refresher: new LazyGoogleTokenRefresher(input.configSource, input.clock, input.fetch),
+      refresher: new LazyGoogleTokenRefresher(
+        input.configSource,
+        input.clock,
+        fetchTokenTransport(input.fetch),
+      ),
       store: input.credentials,
       clock: input.clock,
     }),

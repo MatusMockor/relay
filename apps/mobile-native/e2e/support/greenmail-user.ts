@@ -48,8 +48,11 @@ const postUser = async (email: string, password: string): Promise<string | null>
   }
 };
 
-export const createGreenMailUser = async (): Promise<GreenMailUserResult> => {
-  const email = `e2e-${randomBytes(6).toString('hex')}@relay.test`;
+const randomE2eEmail = (): string => `e2e-${randomBytes(6).toString('hex')}@relay.test`;
+
+export const createGreenMailUser = async (
+  email: string = randomE2eEmail(),
+): Promise<GreenMailUserResult> => {
   const password = `pw-${randomBytes(6).toString('hex')}`;
   const failure = await postUser(email, password);
   if (failure !== null) {

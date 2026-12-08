@@ -3,10 +3,12 @@ import { setUpTests } from 'react-native-reanimated';
 import { resetInboxScope } from '../../src/features/inbox/use-inbox-scope';
 import { appCompletions } from '../../src/features/tasks/completions';
 import { appToasts } from '../../src/ui/toasts';
+import { authSessionNative, installAuthSessionNative } from './auth-session-native';
 import { releaseRenderedApps } from './render-app';
 import { nativeLoadDecisions } from './webview-native';
 
 setUpTests();
+installAuthSessionNative();
 
 jest.mock('react-native-worklets', () =>
   jest.requireActual<object>('react-native-worklets/src/mock'),
@@ -30,4 +32,5 @@ afterEach(async () => {
   appCompletions.reset();
   resetInboxScope();
   nativeLoadDecisions.splice(0);
+  authSessionNative.reset();
 });

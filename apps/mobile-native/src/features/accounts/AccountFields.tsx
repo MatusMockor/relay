@@ -1,4 +1,5 @@
 import { type AccountFormValues, presetFor } from '@relay/client/accounts';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
@@ -13,9 +14,17 @@ export interface AccountFieldsProps {
   readonly errorOf: (field: AccountField) => string | null;
   readonly onSubmit: () => void;
   readonly refs: FieldRefs;
+  readonly belowNote?: ReactNode;
 }
 
-export function AccountFields({ values, onChange, errorOf, onSubmit, refs }: AccountFieldsProps) {
+export function AccountFields({
+  values,
+  onChange,
+  errorOf,
+  onSubmit,
+  refs,
+  belowNote,
+}: AccountFieldsProps) {
   const note = presetFor(values.email)?.note;
   return (
     <View style={styles.fields}>
@@ -56,6 +65,7 @@ export function AccountFields({ values, onChange, errorOf, onSubmit, refs }: Acc
         error={errorOf('password')}
       />
       {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
+      {belowNote}
       <TextField
         ref={refs.senderName}
         label="Meno odosielateľa"

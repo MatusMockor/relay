@@ -1,14 +1,12 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
-import type { RootStackParamList } from '../../navigation/routes';
+import { AddAccountChoices } from '../accounts/AddAccountChoices';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
-import { Button } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
+import { useInboxOnceAccountsExist } from './use-inbox-once-accounts-exist';
 
-export function WelcomeScreen({
-  navigation,
-}: NativeStackScreenProps<RootStackParamList, 'Welcome'>) {
+export function WelcomeScreen() {
+  useInboxOnceAccountsExist();
   return (
     <Screen>
       <View style={styles.body}>
@@ -23,17 +21,12 @@ export function WelcomeScreen({
           Relay
         </Text>
         <Text style={styles.lead}>
-          Pripoj e-mailovú schránku cez IMAP. Nastavenia servera doplníme podľa adresy, ty len zadáš
-          heslo.
+          Prihlás sa cez Google alebo pripoj inú schránku cez IMAP. Nastavenia servera doplníme
+          podľa adresy.
         </Text>
       </View>
       <View style={styles.actions}>
-        <Button
-          label="Pridať IMAP účet"
-          onPress={() => {
-            navigation.navigate('AddAccount', { origin: 'welcome' });
-          }}
-        />
+        <AddAccountChoices origin="welcome" />
       </View>
     </Screen>
   );

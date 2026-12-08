@@ -16,9 +16,10 @@ export const runInProcessCore = (
   openDatabase: CoreHostInput['openDatabase'],
   files: AttachmentFiles | null = null,
   options: MobileCoreOptions = {},
+  host: Pick<CoreHostInput, 'clock'> = {},
 ): CoreConnection => {
   const pair = createInProcessChannelPair<FromCore, ToCore>();
   const connection = connectAppSide(pair.app, platform);
-  bootCore(pair.core, openDatabase, 'in-process', files, options);
+  bootCore(pair.core, openDatabase, 'in-process', files, options, host);
   return connection;
 };

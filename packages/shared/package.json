@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./domain": "./src/domain/index.ts",
+    "./google-ios-client-id": "./src/domain/google-ios-client-id.ts",
     "./api": "./src/api/index.ts",
     "./realtime": "./src/realtime/index.ts",
     "./ipc": "./src/ipc/index.ts",

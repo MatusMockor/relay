@@ -12,6 +12,8 @@ import { ipcInvokeChannels, ipcStreamChannels } from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MOBILE_RESULT_SCHEMAS } from '../src/protocol/mobile-request';
+import { AuthBrowseResultSchema } from '../src/protocol/platform-call';
+import { TokenHttpResponseSchema } from '../src/protocol/token-grant';
 import {
   AUDITED_TRANSFORMS,
   SUPPORTED_AUTOMATION,
@@ -20,6 +22,11 @@ import {
 import { forbiddenNodes } from './support/forbidden-nodes';
 
 const AUDITED: ReadonlySet<unknown> = new Set(AUDITED_TRANSFORMS.map(({ schema }) => schema));
+
+const PLATFORM_RESULTS: [string, z.ZodType][] = [
+  ['oauth.browse result', AuthBrowseResultSchema],
+  ['oauth.token result', TokenHttpResponseSchema],
+];
 
 const ENTRY_DELEGATES: [string, z.ZodType][] = [
   ['SplitSchema behind SplitEntrySchema', SplitSchema],
@@ -41,6 +48,7 @@ const outputSchemas = (): [string, z.ZodType][] => [
     `${kind} result`,
     schema,
   ]),
+  ...PLATFORM_RESULTS,
   ...ENTRY_DELEGATES,
 ];
 

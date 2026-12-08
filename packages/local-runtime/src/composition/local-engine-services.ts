@@ -8,6 +8,7 @@ import {
   HttpsUnsubscribeSender,
   isUnsafeRegex,
   MailparserAttachmentExtractor,
+  type TokenTransport,
 } from '@relay/mail-core';
 import type { SecretStoreCredentialVault } from '../secrets/secret-store-credential-vault';
 import { DeviceOfflineWindow } from '../settings/device-offline-window';
@@ -18,6 +19,7 @@ import { createMailAdapters, type MailAdapters } from './mail-adapters';
 export interface LocalEngineShared {
   readonly vault: SecretStoreCredentialVault;
   readonly publisher: EventPublisher;
+  readonly tokenTransport: TokenTransport;
 }
 
 export interface LocalEngineServices {
@@ -37,6 +39,7 @@ export const createLocalEngineServices = (
     ids: input.ids,
     messages: store.repositories.messages,
     googleClient: input.googleClient,
+    tokenTransport: shared.tokenTransport,
     allowPlaintext: input.allowPlaintextMail ?? false,
     ...(input.openTcp === undefined ? {} : { openTcp: input.openTcp }),
     ...(input.imapLimits === undefined ? {} : { imapLimits: input.imapLimits }),

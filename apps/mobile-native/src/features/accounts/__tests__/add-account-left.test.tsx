@@ -1,16 +1,14 @@
 import type { MailClient } from '@relay/client';
 import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
-import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, screen } from '@testing-library/react-native';
-import { fillAccount, submitAccount } from '../../../../test/support/account-form-driver';
-import { renderWithClient } from '../../../../test/support/render-app';
-import { MainTabs } from '../../../navigation/MainTabs';
-import type { RootStackParamList } from '../../../navigation/routes';
-import { WelcomeScreen } from '../../welcome/WelcomeScreen';
-import { AddAccountScreen } from '../AddAccountScreen';
-
-const Stack = createNativeStackNavigator<RootStackParamList>();
+import {
+  fillAccount,
+  openAddAccount,
+  submitAccount,
+} from '../../../../test/support/account-form-driver';
+import { currentRouteName, stackRouteNames } from '../../../../test/support/composer-driver';
+import { renderApp } from '../../../../test/support/render-app';
+import { rootNavigation } from '../../../navigation/root-navigation';
 
 const slowAccountClient = () => {
   const demo = createDemoMailClient({
@@ -30,34 +28,23 @@ const slowAccountClient = () => {
 };
 
 describe('add account after the user left', () => {
-  it('does not reset the navigation when the account is created later', async () => {
+  it('opens the inbox from Welcome when the account is created after leaving the form', async () => {
     const { client, pending } = slowAccountClient();
-    const navigation = createNavigationContainerRef<RootStackParamList>();
-    await renderWithClient(
-      client,
-      <NavigationContainer ref={navigation}>
-        <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="Welcome" component={WelcomeScreen} />
-          <Stack.Screen name="AddAccount" component={AddAccountScreen} />
-          <Stack.Screen name="Main" component={MainTabs} />
-        </Stack.Navigator>
-      </NavigationContainer>,
-    );
-    await act(() => {
-      navigation.navigate('AddAccount');
-    });
+    await renderApp(client);
+    await openAddAccount();
     await fillAccount('jana@firma.sk', 'tajne-heslo');
     await submitAccount();
 
     await act(() => {
-      navigation.goBack();
+      rootNavigation.goBack();
     });
+    expect(currentRouteName()).toBe('Welcome');
     await act(async () => {
       pending.finish();
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-    expect(navigation.getCurrentRoute()?.name).toBe('Welcome');
-    expect(screen.queryByText('Doručená pošta')).toBeNull();
+    expect(await screen.findByText('Doručená pošta')).toBeTruthy();
+    expect(stackRouteNames()).toEqual(['Main']);
   });
 });

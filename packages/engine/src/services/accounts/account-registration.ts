@@ -39,7 +39,12 @@ export interface AccountRegistrationDeps {
 export class AccountRegistration {
   constructor(private readonly deps: AccountRegistrationDeps) {}
 
-  async register(userId: UserId, input: NewAccountInput, verify: boolean): Promise<MailAccount> {
+  async register(
+    userId: UserId,
+    input: NewAccountInput,
+    verify: boolean,
+    signal?: AbortSignal,
+  ): Promise<MailAccount> {
     if ((await this.deps.accounts.findByEmail(userId, input.email)) !== null) {
       throw new ConflictError(`Account ${input.email} already exists`);
     }
@@ -61,10 +66,15 @@ export class AccountRegistration {
       createdAt: this.deps.clock.now().toISOString(),
     };
     if (verify) {
-      const failure = describeFailure(await this.deps.tester.test(account, input.credentials));
+      const failure = describeFailure(
+        await this.deps.tester.test(account, input.credentials, signal),
+      );
       if (failure !== null) {
         throw new ProviderError(`Could not connect to ${input.email}: ${failure}`);
       }
+    }
+    if (signal?.aborted === true) {
+      throw new ProviderError(`Adding ${input.email} was cancelled`);
     }
     const created = await this.deps.accounts.create(account);
     try {

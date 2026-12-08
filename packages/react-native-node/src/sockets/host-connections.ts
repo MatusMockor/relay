@@ -36,11 +36,16 @@ export class HostConnections {
     return this.sockets.get(id);
   }
 
-  open(id: number, target: SocketTarget, tls: RawTlsOptions | undefined): void {
+  open(
+    id: number,
+    target: SocketTarget,
+    tls: RawTlsOptions | undefined,
+    peerName: string | undefined,
+  ): void {
     const secure = tls !== undefined;
     try {
       this.connect(id, target, tls, this.reportConnected(id, secure), (raw) => {
-        this.sockets.set(id, new HostSocketState(target, raw, secure));
+        this.sockets.set(id, new HostSocketState(target, raw, secure, peerName));
       });
     } catch (error) {
       this.notify({ type: 'error', id, ...toNodeSocketError(error, target) });

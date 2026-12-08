@@ -30,6 +30,7 @@ export const bootCore = (
   runtime: CoreRuntime,
   files: AttachmentFiles | null,
   options: MobileCoreOptions = {},
+  host: Pick<CoreHostInput, 'clock'> = {},
 ): CoreHost => {
   const sent = (message: FromCore): boolean =>
     safePost((outgoing: FromCore) => channel.post(outgoing), message);
@@ -51,5 +52,6 @@ export const bootCore = (
     sockets: link,
     ...(files === null ? {} : { files }),
     ...options,
+    ...host,
   });
 };

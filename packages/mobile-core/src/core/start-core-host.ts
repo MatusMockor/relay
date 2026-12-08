@@ -12,6 +12,7 @@ import {
   type Timers,
 } from '@relay/local-runtime';
 import type { SocketLink } from '@relay/react-native-node/sockets';
+import type { MobileGoogleConfig } from '@relay/shared/domain';
 import {
   bundledMigrations,
   createSqliteLocalStore,
@@ -45,6 +46,7 @@ export interface CoreHostInput {
   readonly createCore?: (input: LocalCoreInput) => LocalCore;
   readonly files?: AttachmentFiles;
   readonly historyCadence?: Partial<HistoryCadence>;
+  readonly google?: MobileGoogleConfig;
 }
 
 export interface CoreHost {

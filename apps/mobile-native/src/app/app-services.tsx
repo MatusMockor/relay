@@ -1,6 +1,7 @@
 import type { DeferredQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
 import { createContext, type ReactNode, useContext } from 'react';
+import type { GoogleSignIn } from '../features/accounts/google/google-sign-in';
 import type { RemovalLog } from '../features/accounts/removal-log';
 import type { SendServices } from '../features/compose/send-services';
 import type { AttachmentOpener } from '../features/thread/attachment-opening';
@@ -15,6 +16,7 @@ export interface AppServices {
   readonly sendQueue: DeferredQueue;
   readonly sends: SendServices;
   readonly removals: RemovalLog;
+  readonly google: GoogleSignIn;
 }
 
 const AppServicesContext = createContext<AppServices | null>(null);

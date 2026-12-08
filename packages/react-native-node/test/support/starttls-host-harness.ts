@@ -1,3 +1,4 @@
+import { type DevRoutes, NO_DEV_ROUTES } from '../../src/sockets/dev-routes';
 import { type DevTrust, NO_DEV_TRUST } from '../../src/sockets/dev-trust';
 import { SocketHost } from '../../src/sockets/socket-host';
 import type { SocketToWorker } from '../../src/sockets/socket-protocol';
@@ -8,6 +9,7 @@ export interface StartTlsHostTarget {
   readonly port?: number;
   readonly tls?: boolean;
   readonly trust?: DevTrust;
+  readonly routes?: DevRoutes;
 }
 
 const base64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64');
@@ -27,10 +29,17 @@ export const startTlsHost = ({
   port = 3143,
   tls = false,
   trust = NO_DEV_TRUST,
+  routes = NO_DEV_ROUTES,
 }: StartTlsHostTarget = {}) => {
   const raw = scriptedRawSocket();
   const posted: SocketToWorker[] = [];
-  const socketHost = new SocketHost(raw, (message) => posted.push(message) > 0, trust);
+  const socketHost = new SocketHost(
+    raw,
+    (message) => posted.push(message) > 0,
+    trust,
+    undefined,
+    routes,
+  );
   socketHost.receive({ type: 'connect', id: 1, host, port, tls });
   raw.connectNow();
   const writeBase64 = (data: string, whole = true): void => {

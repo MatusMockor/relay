@@ -9,20 +9,26 @@ import {
   noUploadAttachments,
   type PowerEvents,
   RandomIdGenerator,
-  refusingGoogleAuthorizer,
   type Timers,
   unavailableUnsubscribeSender,
-  unconfiguredGoogleClient,
 } from '@relay/local-runtime';
 import {
   DEFAULT_DEVICE_SETTINGS,
   type DeviceSettings,
   DeviceSettingsSchema,
   MAX_ATTACHMENT_BYTES,
+  type MobileGoogleConfig,
 } from '@relay/shared/domain';
 import { LOCAL_USER_ID } from '@relay/store-sqlite/expo';
 import { RemoteJsonDocument, RemoteSecretStore } from './core-ports';
+import { MobileGoogleAuthorizer } from './mobile-google-authorizer';
+import {
+  mobileGoogleClient,
+  notConfiguredAuthorizer,
+  notConfiguredTokenTransport,
+} from './mobile-google-client';
 import type { PlatformCalls } from './platform-calls';
+import { RemoteTokenTransport } from './remote-token-transport';
 
 export const MOBILE_DEVICE_SETTINGS: DeviceSettings = {
   ...DEFAULT_DEVICE_SETTINGS,
@@ -56,7 +62,25 @@ export interface MobileCoreDeps {
 
 export interface MobileCoreOptions {
   readonly historyCadence?: Partial<HistoryCadence>;
+  readonly google?: MobileGoogleConfig;
 }
+
+type MobileGoogleInput = Pick<
+  LocalCoreInput,
+  'googleClient' | 'googleAuthorizer' | 'tokenTransport' | 'requireVerifiedGoogleIdentity'
+>;
+
+const mobileGoogleInput = (
+  config: MobileGoogleConfig | undefined,
+  calls: PlatformCalls,
+): MobileGoogleInput => ({
+  googleClient: mobileGoogleClient(config),
+  googleAuthorizer:
+    config === undefined ? notConfiguredAuthorizer : new MobileGoogleAuthorizer(config, calls),
+  tokenTransport:
+    config === undefined ? notConfiguredTokenTransport : new RemoteTokenTransport(config, calls),
+  requireVerifiedGoogleIdentity: true,
+});
 
 export const mobileCoreInput = (
   deps: MobileCoreDeps,
@@ -79,8 +103,7 @@ export const mobileCoreInput = (
   syncSourceLimit: MOBILE_SYNC_SOURCE_LIMIT,
   sourceFallbackMaxBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
   power: deps.power,
-  googleClient: unconfiguredGoogleClient,
-  googleAuthorizer: refusingGoogleAuthorizer,
+  ...mobileGoogleInput(options.google, deps.calls),
   unsubscribeSender: unavailableUnsubscribeSender,
   extensions: disabledExtensions(),
   ...(options.historyCadence === undefined ? {} : { historyCadence: options.historyCadence }),

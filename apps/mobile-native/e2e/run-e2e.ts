@@ -1,15 +1,15 @@
-import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { appVariantOf } from '../app-variant.ts';
 import { type E2eServers, startE2eServers } from './support/e2e-servers.ts';
 import { deliverBeforeRotation } from './support/fix-password-mails.ts';
+import { type FlowFixtureStart, NO_FIXTURE } from './support/flow-fixture.ts';
+import { startGmailFlow } from './support/gmail-flow.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
 import { deliverLargeAttachmentMail, LARGE_ATTACHMENT_BYTES } from './support/large-mails.ts';
+import { envArgs, runMaestroFlow } from './support/maestro.ts';
 import { deliverSecondAccountMail } from './support/second-account-mails.ts';
 import { deliverSeedMails } from './support/seed-mails.ts';
 import {
@@ -38,6 +38,8 @@ const FLOWS = [
   'tasks',
   'accounts',
   'search',
+  'gmail-token-redirect',
+  'gmail-sign-in',
 ] as const;
 type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
@@ -69,28 +71,23 @@ const BEFORE_FLOW: Partial<Record<Flow, BeforeFlow>> = {
   tasks: ({ shared }) => deliverTaskMail(shared),
   accounts: ({ second }) => deliverSecondAccountMail(second),
   search: ({ shared }) => appendOldSearchMail(shared),
+  'gmail-sign-in': emptyRecipient,
 };
 
-const DeviceSchema = z.string().trim().min(1).optional().catch(undefined);
+const FLOW_FIXTURES: Partial<Record<Flow, () => Promise<FlowFixtureStart>>> = {
+  'gmail-token-redirect': () => startGmailFlow(),
+  'gmail-sign-in': () => startGmailFlow(),
+};
+
+const NO_FIXTURE_START: FlowFixtureStart = { ok: true, fixture: NO_FIXTURE };
+
 const DevServerSchema = z.string().trim().min(1).catch('http://localhost:8081');
-const ScreenshotDirSchema = z.string().trim().min(1).catch(join(tmpdir(), 'relay-e2e-screenshots'));
-
-const outputDir = (flow: Flow): string => {
-  const dir = join(ScreenshotDirSchema.parse(process.env.RELAY_E2E_SCREENSHOTS), flow);
-  mkdirSync(dir, { recursive: true });
-  return dir;
-};
-
-const deviceArgs = (): readonly string[] => {
-  const device = DeviceSchema.parse(process.env.RELAY_E2E_DEVICE);
-  return device === undefined ? [] : ['--device', device];
-};
 
 const flowEnv = (
   { shared, fixPassword, recipient, second }: E2eUsers,
   servers: E2eServers,
 ): readonly string[] =>
-  Object.entries({
+  envArgs({
     EMAIL: shared.email,
     PASSWORD: shared.password,
     EMAIL2: recipient.email,
@@ -101,31 +98,26 @@ const flowEnv = (
     DEV_SERVER: DevServerSchema.parse(process.env.RELAY_E2E_DEV_SERVER),
     WEB: servers.webUrl,
     NEW_PASSWORD: servers.newPassword,
-  }).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
+  });
 
 const runFlow = async (flow: Flow, users: E2eUsers, servers: E2eServers): Promise<boolean> => {
   console.log(`\n[e2e] ${flow}`);
   await BEFORE_FLOW[flow]?.(users);
-  const maestro = spawn(
-    'maestro',
-    [
-      'test',
-      ...deviceArgs(),
-      '--test-output-dir',
-      outputDir(flow),
+  const startFixture = FLOW_FIXTURES[flow];
+  const started = startFixture === undefined ? NO_FIXTURE_START : await startFixture();
+  if (!started.ok) {
+    console.error(`[e2e] ${started.reason}`);
+    return false;
+  }
+  const { fixture } = started;
+  try {
+    return await runMaestroFlow(flow, join(FLOWS_DIR, `${flow}.yaml`), [
       ...flowEnv(users, servers),
-      join(FLOWS_DIR, `${flow}.yaml`),
-    ],
-    { stdio: 'inherit' },
-  );
-  return new Promise((resolve) => {
-    maestro.on('error', () => {
-      resolve(false);
-    });
-    maestro.on('exit', (code) => {
-      resolve(code === 0);
-    });
-  });
+      ...envArgs(fixture.env),
+    ]);
+  } finally {
+    await fixture.close();
+  }
 };
 
 const firstFailingFlow = async (

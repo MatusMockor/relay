@@ -1,6 +1,6 @@
 import { createDevTrust, type DevTrust, NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { z } from 'zod';
-import { E2E_BUNDLE_IDENTIFIER } from '../../app-variant';
+import { e2eExtraOf, type ExtraWarning, warnOnConsole } from './e2e-extra';
 
 const E2eTrustExtraSchema = z.object({
   e2eTrust: z.object({
@@ -10,34 +10,19 @@ const E2eTrustExtraSchema = z.object({
   }),
 });
 
-const hasE2eTrust = (extra: unknown): boolean =>
-  typeof extra === 'object' && extra !== null && Reflect.get(extra, 'e2eTrust') !== undefined;
-
-const warnOnConsole = (line: string): void => {
-  console.warn(line);
-};
+const E2E_TRUST = { key: 'e2eTrust', label: 'trust', schema: E2eTrustExtraSchema };
 
 export const devTrust = (
   extra: unknown,
   nativeBundleIdentifier: string | undefined,
-  warn: (line: string) => void = warnOnConsole,
+  warn: ExtraWarning = warnOnConsole,
 ): DevTrust => {
-  if (hasE2eTrust(extra) && nativeBundleIdentifier !== E2E_BUNDLE_IDENTIFIER) {
-    warn(
-      `Ignoring the e2e trust configuration: ${String(nativeBundleIdentifier)} is not the e2e build`,
-    );
-    return NO_DEV_TRUST;
-  }
-  const configured = E2eTrustExtraSchema.safeParse(extra);
-  if (!configured.success && hasE2eTrust(extra)) {
-    warn(`Ignoring the e2e trust configuration: ${configured.error.message}`);
-    return NO_DEV_TRUST;
-  }
-  if (!configured.success) {
+  const configured = e2eExtraOf(extra, nativeBundleIdentifier, E2E_TRUST, warn);
+  if (configured === undefined) {
     return NO_DEV_TRUST;
   }
   try {
-    return createDevTrust(configured.data.e2eTrust.pins);
+    return createDevTrust(configured.e2eTrust.pins);
   } catch (error) {
     warn(`Ignoring the e2e trust pins: ${String(error)}`);
     return NO_DEV_TRUST;

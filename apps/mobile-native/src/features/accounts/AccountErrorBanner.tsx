@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
-import { type AccountProblem, accountProblemsOf } from './account-problems';
+import { type AccountProblem, accountProblemsOf, repairsPassword } from './account-problems';
 import { useAnnounceNewProblems } from './use-announce-new-problems';
 import { useVisibleAccounts } from './use-visible-accounts';
 
@@ -14,10 +14,19 @@ interface ProblemCopy {
   readonly action: string;
 }
 
-const copyOf = ({ account, kind }: AccountProblem): ProblemCopy =>
-  kind === 'login'
-    ? { message: `Účet ${account.email} sa nevie prihlásiť.`, action: 'Opraviť heslo' }
-    : { message: `Účet ${account.email} sa nepodarilo synchronizovať.`, action: 'Skúsiť znova' };
+const RETRY = 'Skúsiť znova';
+
+const opensPasswordFix = ({ account, kind }: AccountProblem): boolean =>
+  kind === 'login' && repairsPassword(account);
+
+const copyOf = (problem: AccountProblem): ProblemCopy => {
+  const { email } = problem.account;
+  if (problem.kind !== 'login') {
+    return { message: `Účet ${email} sa nepodarilo synchronizovať.`, action: RETRY };
+  }
+  const message = `Účet ${email} sa nevie prihlásiť.`;
+  return { message, action: opensPasswordFix(problem) ? 'Opraviť heslo' : RETRY };
+};
 
 function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
   const navigation = useNavigation<MainTabNavigation>();
@@ -25,7 +34,7 @@ function ProblemRow({ problem }: { readonly problem: AccountProblem }) {
   const { message, action } = copyOf(problem);
   const act = () => {
     const accountId = problem.account.id;
-    if (problem.kind === 'login') {
+    if (opensPasswordFix(problem)) {
       navigation.navigate('FixPassword', { accountId });
       return;
     }

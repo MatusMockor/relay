@@ -1,4 +1,5 @@
 import type { EngineServices, Repositories } from '@relay/engine';
+import { fetchTokenTransport } from '@relay/mail-core';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import { AiLocationGate } from '../ai/ai-location-gate';
 import type { HistoryProgressSource } from '../background/history/history-progress-source';
@@ -40,9 +41,11 @@ export const createLocalCore = (input: LocalCoreInput): LocalCore => {
   const vault = new SecretStoreCredentialVault(
     new NamespacedSecretStore(input.secrets, CREDENTIALS_SECRET_NAMESPACE),
   );
+  const tokenTransport = input.tokenTransport ?? fetchTokenTransport();
   const engine = createLocalEngineServices(input, {
     vault,
     publisher: new HubEventPublisher(hub),
+    tokenTransport,
   });
   const { services } = engine;
   const aiGate = new AiLocationGate(() => services.ai.locationFor(userId));
@@ -51,6 +54,9 @@ export const createLocalCore = (input: LocalCoreInput): LocalCore => {
     input.googleAuthorizer,
     new EngineGoogleAccountConnector(services, userId, {
       verifyConnection: input.verifyGoogleAccounts ?? true,
+      requireVerifiedIdentity: input.requireVerifiedGoogleIdentity ?? false,
+      transport: tokenTransport,
+      clock: input.clock,
     }),
     input.oauthFlights ?? new SingleFlightOAuth(),
   );

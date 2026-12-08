@@ -22,6 +22,24 @@ const platformCalls = [
   { type: 'document.read', name: 'device-settings' },
   { type: 'document.write', name: 'device-settings', value: { offlineWindow: '3m' } },
   { type: 'url.open', url: 'https://example.com/' },
+  {
+    type: 'oauth.browse',
+    flightId: 'let-1',
+    url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=x',
+    redirectUri: 'com.googleusercontent.apps.1-a:/oauth2redirect',
+    ephemeral: false,
+  },
+  { type: 'oauth.dismiss', flightId: 'let-1' },
+  {
+    type: 'oauth.token',
+    grant: {
+      grant: 'authorization_code',
+      code: 'kod',
+      codeVerifier: 'v'.repeat(43),
+      redirectUri: 'com.googleusercontent.apps.1-a:/oauth2redirect',
+    },
+  },
+  { type: 'oauth.token', grant: { grant: 'refresh_token', refreshToken: 'obnova' } },
 ];
 
 const pageRequest = {

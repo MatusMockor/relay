@@ -18,14 +18,20 @@ import { Screen } from '../../ui/Screen';
 import { AccountFields } from './AccountFields';
 import { ConnectionProblems } from './ConnectionProblems';
 import { useFieldRefs } from './field-refs';
+import { GmailSignInHint } from './google/GmailSignInHint';
+import { useGoogleSignIn } from './google/use-google-sign-in';
 import { ServerFields } from './ServerFields';
+import { useRegistrationGate } from './registration-gate';
 import { useAddAccount } from './use-add-account';
 import { useRevealFieldError } from './use-reveal-field-error';
 
 export function AddAccountScreen({
   route,
 }: NativeStackScreenProps<RootStackParamList, 'AddAccount'>) {
-  const form = useAddAccount(useClient(), route.params?.origin);
+  const origin = route.params?.origin;
+  const gate = useRegistrationGate();
+  const form = useAddAccount(useClient(), origin, gate);
+  const google = useGoogleSignIn(origin ?? 'welcome', gate);
   const refs = useFieldRefs();
   const scroll = useRef<ScrollViewInstance>(null);
   const content = useRef<HostInstance>(null);
@@ -58,6 +64,9 @@ export function AddAccountScreen({
             onChange={form.change}
             errorOf={errorOf}
             onSubmit={submit}
+            belowNote={
+              <GmailSignInHint email={form.values.email} google={google} disabled={form.busy} />
+            }
           />
           <ServerFields
             values={form.values}
@@ -75,6 +84,7 @@ export function AddAccountScreen({
             accessibilityLabel="Pokračovať"
             testID="add-account-submit"
             busy={form.busy}
+            disabled={google.busy}
             onPress={submit}
           />
         </View>

@@ -7,6 +7,7 @@ export interface ButtonProps {
   readonly onPress: () => void;
   readonly variant?: 'primary' | 'quiet';
   readonly busy?: boolean;
+  readonly disabled?: boolean;
   readonly accessibilityLabel?: string;
   readonly testID?: string;
 }
@@ -16,23 +17,25 @@ export function Button({
   onPress,
   variant = 'primary',
   busy = false,
+  disabled = false,
   accessibilityLabel,
   testID,
 }: ButtonProps) {
   const primary = variant === 'primary';
+  const inactive = busy || disabled;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [
         styles.button,
         primary ? styles.primary : styles.quiet,
         pressed && styles.pressed,
-        busy && styles.busy,
+        inactive && styles.inactive,
       ]}
     >
       {busy ? <ActivityIndicator color={primary ? palette.accentInk : palette.fg} /> : null}
@@ -54,7 +57,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: palette.accent },
   quiet: { backgroundColor: palette.raised, borderWidth: 1, borderColor: palette.line },
   pressed: { opacity: 0.85 },
-  busy: { opacity: 0.75 },
+  inactive: { opacity: 0.75 },
   label: typography.label,
   primaryLabel: { color: palette.accentInk, fontFamily: typography.title.fontFamily },
   quietLabel: { color: palette.fg },

@@ -1,4 +1,5 @@
 import { EngineError } from '@relay/engine';
+import { GOOGLE_IDENTITY_UNVERIFIED, GOOGLE_SIGN_IN_CANCELLED } from '@relay/shared/domain';
 
 const FILE_EXAMPLE = '{ "clientId": "...apps.googleusercontent.com", "clientSecret": "..." }';
 
@@ -27,5 +28,17 @@ export class OAuthConfigInvalidError extends EngineError {
 export class OAuthFlowError extends EngineError {
   constructor(message: string) {
     super('provider_error', message);
+  }
+}
+
+export class OAuthCancelledError extends OAuthFlowError {
+  constructor() {
+    super(GOOGLE_SIGN_IN_CANCELLED);
+  }
+}
+
+export class GoogleIdentityUnverifiedError extends EngineError {
+  constructor() {
+    super('validation_failed', GOOGLE_IDENTITY_UNVERIFIED);
   }
 }

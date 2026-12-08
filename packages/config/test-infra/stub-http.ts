@@ -19,7 +19,7 @@ export interface StubServer {
 
 export type StubHandler = (request: IncomingMessage, raw: string, response: ServerResponse) => void;
 
-const readBody = async (request: IncomingMessage): Promise<string> => {
+export const readBody = async (request: IncomingMessage): Promise<string> => {
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));

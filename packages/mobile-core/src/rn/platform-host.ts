@@ -1,9 +1,18 @@
+import { ValidationError } from '@relay/engine';
 import type { SecretStore, UrlOpener } from '@relay/local-runtime';
 import { toApiError } from '@relay/local-runtime/ipc';
 import type { ApiErrorBody } from '@relay/shared/api';
+import type { z } from 'zod';
 import { safePost } from '../channel/safe-post';
-import type { DocumentName, PlatformCall, PlatformResult } from '../protocol/platform-call';
+import {
+  AuthBrowseResultSchema,
+  type DocumentName,
+  type PlatformCall,
+  type PlatformResult,
+} from '../protocol/platform-call';
+import { TokenHttpResponseSchema } from '../protocol/token-grant';
 import type { ToCore } from '../protocol/to-core';
+import type { AuthBrowser, TokenEndpoint } from './google-platform';
 
 export interface PlatformDocuments {
   read(name: DocumentName): Promise<unknown>;
@@ -14,11 +23,21 @@ export interface PlatformServices {
   readonly secrets: SecretStore;
   readonly documents: PlatformDocuments;
   readonly urls: UrlOpener;
+  readonly authBrowser: AuthBrowser;
+  readonly tokenEndpoint: TokenEndpoint;
 }
 
 const UNDELIVERABLE: ApiErrorBody = {
   code: 'internal',
   message: 'Platform result could not be sent to the core',
+};
+
+const checked = async (schema: z.ZodType, work: Promise<unknown>, call: string) => {
+  const parsed = schema.safeParse(await work);
+  if (!parsed.success) {
+    throw new ValidationError(`Unexpected app result for ${call}`);
+  }
+  return parsed.data;
 };
 
 const perform = (services: PlatformServices, call: PlatformCall): Promise<unknown> => {
@@ -37,6 +56,16 @@ const perform = (services: PlatformServices, call: PlatformCall): Promise<unknow
       return services.documents.write(call.name, call.value);
     case 'url.open':
       return services.urls.open(call.url);
+    case 'oauth.browse':
+      return checked(
+        AuthBrowseResultSchema,
+        services.authBrowser.browse(call.flightId, call.url, call.redirectUri, call.ephemeral),
+        call.type,
+      );
+    case 'oauth.dismiss':
+      return services.authBrowser.dismiss(call.flightId);
+    case 'oauth.token':
+      return checked(TokenHttpResponseSchema, services.tokenEndpoint.post(call.grant), call.type);
   }
 };
 

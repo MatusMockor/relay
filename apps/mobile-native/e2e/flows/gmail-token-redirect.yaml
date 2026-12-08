@@ -1,0 +1,69 @@
+appId: sk.relay.mobile.e2e
+name: Presmerovanie tokenu cez Google sa odmietne
+env:
+  TOKEN_FAILED: 'Prihlásenie cez Google sa nepodarilo dokončiť\. Skontroluj pripojenie a skús to znova\.'
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/open-app.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+- runFlow:
+    file: ../subflows/google-stub.yaml
+    env:
+      TOKEN: redirect
+- assertTrue: ${output.google.token === 'redirect'}
+- extendedWaitUntil:
+    visible: 'Pridať IMAP účet'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            visible: 'Pridať IMAP účet'
+          commands:
+            - tapOn: 'Pridať IMAP účet'
+      - extendedWaitUntil:
+          visible:
+            id: field-email
+          timeout: 5000
+- tapOn:
+    id: field-email
+- inputText: ${GMAIL_EMAIL}
+- extendedWaitUntil:
+    visible: 'Pri IMAP použi heslo aplikácie\.'
+    timeout: 10000
+- tapOn: 'Pred uložením overíme prihlásenie.*'
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: 'Prihlásiť sa cez Google'
+- takeScreenshot: gmail-hint
+- runFlow: ../subflows/google-sheet.yaml
+- extendedWaitUntil:
+    visible: ${TOKEN_FAILED}
+    timeout: 60000
+- assertVisible: 'Prihlásiť sa cez Google'
+- takeScreenshot: token-failure
+- runFlow: ../subflows/google-stub.yaml
+- assertTrue: ${output.google.tokenRequests === 1}
+- assertTrue: ${output.google.redirects === 1}
+- assertTrue: ${output.google.sinkRequests === 0}
+- assertTrue: ${output.google.grants === 0}
+- runFlow: ../subflows/leave-form.yaml
+- extendedWaitUntil:
+    visible: 'Prihlás sa cez Google alebo pripoj inú schránku cez IMAP\..*'
+    timeout: 10000
+- stopApp
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Prihlás sa cez Google alebo pripoj inú schránku cez IMAP\..*'
+    timeout: 30000
+- assertNotVisible: 'Priečinok: Doručená pošta'
+- takeScreenshot: no-account-after-relaunch

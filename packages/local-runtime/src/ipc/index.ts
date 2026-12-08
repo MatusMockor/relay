@@ -5,6 +5,8 @@ export {
   type LocalIpcDeps,
 } from '../handlers/local-handlers';
 export { createSendHandlers } from '../handlers/compose-handlers';
+export { createMobileOAuthHandlers, MOBILE_OAUTH_INPUTS } from '../handlers/mobile-oauth-handlers';
+export { createOAuthHandlers } from '../handlers/oauth-handlers';
 export { createTaskHandlers } from '../handlers/task-handlers';
 export { mergeInvokeHandlers, mergeStreamHandlers } from '../handlers/merge-handlers';
 export * from './delivery-uncertain';

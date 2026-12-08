@@ -15,10 +15,12 @@ import { queryKeys } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { addAccountProblems } from './add-account-pipeline';
+import { finishAccountAdd, useMountedRef } from './finish-account-add';
 import { type Protocol, securityAfterGuess } from './guessed-security';
+import { type RegistrationGate, useRegistrationGate } from './registration-gate';
 
 export interface FieldError {
   readonly field: keyof AccountFormValues;
@@ -31,7 +33,11 @@ const isServerField = (field: keyof AccountFormValues): field is ServerField =>
 const guessFailed = (email: string): boolean =>
   EmailAddressSchema.safeParse(email.trim()).success && guessSettings(email) === null;
 
-export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => {
+export const useAddAccount = (
+  client: MailClient,
+  origin?: AddAccountOrigin,
+  sharedGate?: RegistrationGate,
+) => {
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<AccountFormValues>(EMPTY_ACCOUNT_FORM);
@@ -44,15 +50,8 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const gate = useRegistrationGate(sharedGate);
+  const mounted = useMountedRef();
 
   const updateValues = (next: AccountFormValues) => {
     latest.current = next;
@@ -96,34 +95,27 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
   };
 
   const submit = async () => {
-    if (submitting.current) {
+    if (!gate.claim()) {
       return;
     }
     const submitted = latest.current;
     const result = validateAccountForm(submitted, latestSecurity.current);
     setProblems([]);
     if (!result.ok) {
+      gate.release();
       setFieldError({ field: result.field, message: result.error });
       setServersOpen((open) => open || isServerField(result.field));
       return;
     }
     setFieldError(null);
-    submitting.current = true;
     setBusy(true);
     const found = await addAccountProblems(client, submitted, result.settings);
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
-      if (!mounted.current) {
-        return;
-      }
-      if (origin === 'accounts') {
-        navigation.popTo('Accounts');
-        return;
-      }
-      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+      finishAccountAdd(navigation, origin, () => mounted.current);
       return;
     }
-    submitting.current = false;
+    gate.release();
     if (mounted.current) {
       setProblems(found);
       setBusy(false);

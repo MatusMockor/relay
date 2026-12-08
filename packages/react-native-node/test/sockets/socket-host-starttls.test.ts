@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createDevRoutes } from '../../src/sockets/dev-routes';
 import { createDevTrust, NO_DEV_TRUST } from '../../src/sockets/dev-trust';
 import { after, startTlsHost, textOf } from '../support/starttls-host-harness';
 import {
@@ -148,6 +149,30 @@ describe('SocketHost STARTTLS upgrade', () => {
       },
     });
     expect(direct.raw.methods()).toContain('destroy');
+  });
+
+  it('upgrades a routed connection with the loopback name and its pin', () => {
+    const routed = startTlsHost({
+      host: 'smtp.gmail.com',
+      port: 587,
+      trust: createDevTrust(TEST_TRUST_PINS),
+      routes: createDevRoutes([
+        { from: { host: 'smtp.gmail.com', port: 587 }, to: { host: '127.0.0.1', port: 3587 } },
+      ]),
+    });
+    routed.write('STARTTLS\r\n');
+    routed.raw.push('220 ready\r\n');
+
+    routed.send('upgrade');
+
+    expect(routed.raw.calls[0]).toEqual({
+      method: 'connect',
+      options: { host: '127.0.0.1', port: 3587 },
+    });
+    expect(routed.raw.calls).toContainEqual({
+      method: 'startTls',
+      options: { servername: '127.0.0.1', pinnedCertificatePem: STARTTLS_CERT_PEM },
+    });
   });
 
   it('passes no pin with NO_DEV_TRUST or for a non-loopback host', () => {

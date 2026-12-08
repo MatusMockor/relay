@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { resolveTestInfra } from '../test-infra/index';
+import {
+  GOOGLE_TEST_CLIENT_ID,
+  gmailTestRoutes,
+  googleTestConfig,
+  resolveTestInfra,
+} from '../test-infra/index';
 
 describe('resolveTestInfra', () => {
   it('defaults to the ports from docker-compose.test.yml', () => {
@@ -35,5 +40,31 @@ describe('docker-compose.test.yml', () => {
     );
 
     expect(compose).not.toContain('greenmail.auth.disabled');
+  });
+});
+
+describe('Google test fixtures', () => {
+  it('builds the test client config from the stub endpoints', () => {
+    expect(
+      googleTestConfig({
+        authUrl: 'http://127.0.0.1:1/auth',
+        tokenUrl: 'http://127.0.0.1:1/token',
+      }),
+    ).toEqual({
+      clientId: GOOGLE_TEST_CLIENT_ID,
+      redirectUri: 'com.googleusercontent.apps.000000000000-relaye2e:/oauth2redirect',
+      authEndpoint: 'http://127.0.0.1:1/auth',
+      tokenEndpoint: 'http://127.0.0.1:1/token',
+      ephemeralSession: true,
+    });
+  });
+
+  it('routes the Gmail hosts to the GreenMail TLS ports', () => {
+    const { greenmail } = resolveTestInfra({ GREENMAIL_IMAPS_PORT: '4993' });
+
+    expect(gmailTestRoutes(greenmail)).toEqual([
+      { from: { host: 'imap.gmail.com', port: 993 }, to: { host: '127.0.0.1', port: 4993 } },
+      { from: { host: 'smtp.gmail.com', port: 465 }, to: { host: '127.0.0.1', port: 3465 } },
+    ]);
   });
 });

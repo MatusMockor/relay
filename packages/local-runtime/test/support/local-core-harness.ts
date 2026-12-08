@@ -39,7 +39,17 @@ export interface LocalCoreHarness {
 }
 
 export type LocalCoreOverrides = Partial<
-  Pick<LocalCoreInput, 'unsubscribeSender' | 'attachmentExtractor'>
+  Pick<
+    LocalCoreInput,
+    | 'unsubscribeSender'
+    | 'attachmentExtractor'
+    | 'clock'
+    | 'googleClient'
+    | 'googleAuthorizer'
+    | 'tokenTransport'
+    | 'verifyGoogleAccounts'
+    | 'requireVerifiedGoogleIdentity'
+  >
 >;
 
 export const startLocalCore = (overrides: LocalCoreOverrides = {}): LocalCoreHarness => {

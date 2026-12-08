@@ -38,7 +38,7 @@ env:
 - takeScreenshot: picker-manage-accounts
 - tapOn: 'Spravovať účty'
 - extendedWaitUntil:
-    visible: 'Pridať účet'
+    visible: 'Pridať IMAP účet'
     timeout: 10000
 - assertVisible:
     id: account-row
@@ -62,7 +62,7 @@ env:
 - assertVisible:
     id: account-row
     text: '.*${EMAIL}.*'
-- assertVisible: 'Pridať účet'
+- assertVisible: 'Pridať IMAP účet'
 - takeScreenshot: accounts-two
 - runFlow: ../subflows/leave-form.yaml
 - extendedWaitUntil:

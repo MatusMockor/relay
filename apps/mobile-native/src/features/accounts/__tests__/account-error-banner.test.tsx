@@ -1,6 +1,6 @@
 import type { MailClient } from '@relay/client';
 import { buildDemoState, createDemoMailClient, demoIds } from '@relay/client/demo';
-import type { AccountId, MailAccount } from '@relay/shared';
+import type { MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { findRowFor } from '../../../../test/support/inbox-driver';
@@ -40,14 +40,6 @@ const clientWithFirstAccount = (
 const clientFailingWith = (reason: string): MailClient =>
   clientWithFirstAccount((account) => connectFailure(account, reason)).client;
 
-const recordingSyncs = (client: MailClient, synced: (AccountId | undefined)[]): MailClient => ({
-  ...client,
-  syncNow: (accountId) => {
-    synced.push(accountId);
-    return client.syncNow(accountId);
-  },
-});
-
 describe('account error banner', () => {
   afterEach(() => {
     jest.restoreAllMocks();
@@ -75,21 +67,6 @@ describe('account error banner', () => {
 
     expect(await screen.findByText(EFABRICA_LOGIN)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Opraviť heslo' })).toBeTruthy();
-  });
-
-  it('retries the sync of an account that failed for another reason', async () => {
-    const synced: (AccountId | undefined)[] = [];
-    const client = clientFailingWith('IMAP select failed: Mailbox is locked');
-    await renderApp(recordingSyncs(client, synced));
-    await findRowFor('Obed v piatok?');
-
-    expect(
-      await screen.findByText('Účet meno@efabrica.sk sa nepodarilo synchronizovať.'),
-    ).toBeTruthy();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
-
-    expect(synced).toEqual([demoIds.account('efa')]);
   });
 
   it('announces each newly failing account once', async () => {

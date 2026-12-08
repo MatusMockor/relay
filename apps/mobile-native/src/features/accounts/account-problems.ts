@@ -25,6 +25,8 @@ const failureKindOf = (account: MailAccount): ConnectionProblemKind | null => {
   return problems[0]?.kind ?? 'other';
 };
 
+export const repairsPassword = (account: MailAccount): boolean => account.provider === 'imap';
+
 export const isOffline = (accounts: readonly MailAccount[]): boolean =>
   accounts.length > 0 && accounts.every((account) => failureKindOf(account) === 'unreachable');
 
