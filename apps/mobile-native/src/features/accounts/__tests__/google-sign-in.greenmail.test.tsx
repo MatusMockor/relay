@@ -43,16 +43,17 @@ describe('Google sign-in against GreenMail', () => {
 
   beforeEach(async () => {
     mailbox = createGoogleMailbox(testInfra.greenmail);
+    time = new ManualTime();
     stub = await startGoogleSignInStub({
       email: mailbox.email,
       subject: 'google-sub-7',
       issueAccessToken: () => mailbox.issueAccessToken(),
       clientId: GOOGLE_TEST_CLIENT_ID,
+      now: () => time.now(),
     });
     config = googleTestConfig(stub);
     sheet = new FollowingAuthSheet();
     secrets = new MemorySecretStore();
-    time = new ManualTime();
     logs = [];
     cleanups.push(
       () => stub.close(),

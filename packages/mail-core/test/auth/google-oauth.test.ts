@@ -136,6 +136,30 @@ describe('Google OAuth helpers', () => {
     await expect(exchangeGoogleCode(input)).rejects.toThrow(/refresh token/);
   });
 
+  it('keeps the ID token email when other claims have unexpected types', async () => {
+    stub.respondWith({
+      status: 200,
+      body: {
+        access_token: 'access-1',
+        refresh_token: 'refresh-1',
+        expires_in: 3599,
+        token_type: 'Bearer',
+        id_token: fakeIdToken({ email: 'matus@gmail.com', sub: '42', aud: 42 }),
+      },
+    });
+
+    const result = await exchangeGoogleCode({
+      config: config(),
+      code: 'code-1',
+      codeVerifier: 'verifier-1',
+      redirectUri: 'http://127.0.0.1:53111/callback',
+      now: NOW,
+    });
+
+    expect(result.email).toBe('matus@gmail.com');
+    expect(result.identity).toBeNull();
+  });
+
   it('names only known OAuth error codes in a failed token request', async () => {
     const input = {
       config: config(),

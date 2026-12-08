@@ -79,6 +79,7 @@ export const useGoogleSignInWorld = (): GoogleSignInWorld => {
       subject: 'google-sub-7',
       issueAccessToken: () => mailbox.issueAccessToken(),
       clientId: GOOGLE_TEST_CLIENT_ID,
+      now: () => time.now(),
     });
     const directory = await mkdtemp(join(tmpdir(), 'relay-google-'));
     Object.assign(state, {

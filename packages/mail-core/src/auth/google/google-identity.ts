@@ -1,10 +1,13 @@
-import { readIdTokenClaims } from './google-id-token';
+import { readIdTokenPayload } from './google-id-token';
+import { GoogleIdTokenIdentitySchema } from './google-token-response';
 
 export interface GoogleIdentity {
   readonly subject: string;
   readonly email: string | null;
   readonly emailVerified: boolean;
   readonly audience: readonly string[];
+  readonly issuer: string | null;
+  readonly expiresAt: Date | null;
 }
 
 const audienceOf = (audience: string | readonly string[] | undefined): readonly string[] => {
@@ -18,15 +21,17 @@ const audienceOf = (audience: string | readonly string[] | undefined): readonly 
 };
 
 export const readIdTokenIdentity = (idToken: string | undefined): GoogleIdentity | null => {
-  const claims = readIdTokenClaims(idToken);
-  const subject = claims?.sub ?? '';
-  if (claims === null || subject === '') {
+  const claims = GoogleIdTokenIdentitySchema.safeParse(readIdTokenPayload(idToken));
+  if (!claims.success) {
     return null;
   }
+  const { sub, email, email_verified: emailVerified, aud, iss, exp } = claims.data;
   return {
-    subject,
-    email: claims.email ?? null,
-    emailVerified: claims.email_verified === true,
-    audience: audienceOf(claims.aud),
+    subject: sub,
+    email: email ?? null,
+    emailVerified: emailVerified === true,
+    audience: audienceOf(aud),
+    issuer: iss ?? null,
+    expiresAt: exp === undefined ? null : new Date(exp * 1000),
   };
 };

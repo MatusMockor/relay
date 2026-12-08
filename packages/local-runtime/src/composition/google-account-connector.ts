@@ -1,25 +1,17 @@
 import type { Clock, EngineServices } from '@relay/engine';
-import { grantsGoogleCalendar, ValidationError } from '@relay/engine';
-import {
-  exchangeGoogleCode,
-  type GoogleCodeExchangeResult,
-  type TokenTransport,
-} from '@relay/mail-core';
-import type { MailAccount, OAuthCredentials, UserId } from '@relay/shared/domain';
+import { grantsGoogleCalendar } from '@relay/engine';
+import { exchangeGoogleCode, type TokenTransport } from '@relay/mail-core';
+import type { MailAccount, UserId } from '@relay/shared/domain';
 import type { GoogleAuthorization } from '../oauth/google-authorizer';
-import { GoogleIdentityUnverifiedError, OAuthCancelledError } from '../oauth/oauth-errors';
+import { OAuthCancelledError } from '../oauth/oauth-errors';
 import type { GoogleAccountConnector } from '../oauth/google-oauth-coordinator';
+import { hintedAccount, verifiedAccount } from './google-connected-account';
 
 export interface GoogleAccountConnectorOptions {
   readonly verifyConnection: boolean;
   readonly requireVerifiedIdentity: boolean;
   readonly transport: TokenTransport;
   readonly clock: Clock;
-}
-
-interface ConnectedGoogleAccount {
-  readonly email: string;
-  readonly credentials: OAuthCredentials;
 }
 
 export class EngineGoogleAccountConnector implements GoogleAccountConnector {
@@ -62,7 +54,7 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
       throw new OAuthCancelledError();
     }
     const { email, credentials } = this.options.requireVerifiedIdentity
-      ? verifiedAccount(exchanged, config.clientId)
+      ? verifiedAccount(exchanged, config.clientId, this.options.clock.now())
       : hintedAccount(exchanged, loginHint);
     const account = await this.services.accounts.createOAuth(this.userId, {
       provider: 'gmail',
@@ -79,32 +71,3 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
     return account;
   }
 }
-
-const hintedAccount = (
-  exchanged: GoogleCodeExchangeResult,
-  loginHint: string | undefined,
-): ConnectedGoogleAccount => {
-  const email = exchanged.email ?? loginHint ?? null;
-  if (email === null) {
-    throw new ValidationError('Google nevrátil e-mailovú adresu účtu');
-  }
-  return { email, credentials: exchanged.credentials };
-};
-
-const verifiedAccount = (
-  exchanged: GoogleCodeExchangeResult,
-  clientId: string,
-): ConnectedGoogleAccount => {
-  const { identity } = exchanged;
-  const audienceMatches =
-    identity !== null &&
-    identity.audience.length > 0 &&
-    identity.audience.every((audience) => audience === clientId);
-  if (!audienceMatches || !identity.emailVerified || identity.email === null) {
-    throw new GoogleIdentityUnverifiedError();
-  }
-  return {
-    email: identity.email,
-    credentials: { ...exchanged.credentials, subject: identity.subject },
-  };
-};

@@ -19,12 +19,21 @@ const VERIFIER = 'v'.repeat(43);
 const UNVERIFIED = 'Google nepotvrdil, ktorý účet si použil. Skús to znova.';
 const CONFIG = { clientId: CLIENT_ID, clientSecret: null, tokenEndpoint: TOKEN_URL };
 
-const verifiedClaims = (email: string) => ({
+const IN_AN_HOUR = Date.parse('2026-11-15T09:00:00.000Z') / 1000;
+
+const verifiedClaims = (email: string): Record<string, unknown> => ({
   sub: 'google-sub-1',
   email,
   email_verified: true,
   aud: CLIENT_ID,
+  iss: 'https://accounts.google.com',
+  exp: IN_AN_HOUR,
 });
+
+const withoutClaim = (claim: string): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(verifiedClaims('jana@gmail.com')).filter(([key]) => key !== claim),
+  );
 
 const codeReply = (claims: Record<string, unknown> | null) => ({
   access_token: 'access-1',
@@ -158,7 +167,9 @@ describe('createLocalCore Google sign-in', () => {
 
   it('binds the account to a verified Google identity', async () => {
     const { core } = start({ requireVerifiedGoogleIdentity: true });
-    transport.answer(codeReply(verifiedClaims('jana@gmail.com')));
+    transport.answer(
+      codeReply({ ...verifiedClaims('jana@gmail.com'), iss: 'accounts.google.com' }),
+    );
 
     const account = await signIn(core, 'iny@gmail.com');
 
@@ -179,6 +190,11 @@ describe('createLocalCore Google sign-in', () => {
         aud: 'iny-klient.apps.googleusercontent.com',
       }),
       codeReply({ ...verifiedClaims('jana@gmail.com'), email_verified: false }),
+      codeReply(withoutClaim('iss')),
+      codeReply({ ...verifiedClaims('jana@gmail.com'), iss: 'https://accounts.relay.test' }),
+      codeReply({ ...verifiedClaims('jana@gmail.com'), exp: IN_AN_HOUR - 3600 }),
+      codeReply(withoutClaim('exp')),
+      codeReply(verifiedClaims('jana-at-gmail.com')),
     ];
 
     for (const reply of replies) {
@@ -191,7 +207,7 @@ describe('createLocalCore Google sign-in', () => {
       });
     }
 
-    expect(transport.forms).toHaveLength(3);
+    expect(transport.forms).toHaveLength(replies.length);
     expect(await core.services.accounts.list(LOCAL_USER_ID)).toEqual([]);
   });
 

@@ -20,6 +20,7 @@ export interface GoogleSignInStubOptions {
   readonly port?: number;
   readonly expiresInSeconds?: number;
   readonly control?: boolean;
+  readonly now?: () => Date;
 }
 
 interface StoredCode {
@@ -49,17 +50,24 @@ const s256 = (verifier: string): string =>
 const encodePart = (value: object): string =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
 
-const idTokenOf = (state: GoogleSignInState): string =>
-  [
+const GOOGLE_ISSUER = 'https://accounts.google.com';
+
+const idTokenOf = (state: GoogleSignInState, expiresInSeconds: number): string => {
+  const issuedAt = Math.floor((state.options.now?.() ?? new Date()).getTime() / 1000);
+  return [
     encodePart({ alg: 'none' }),
     encodePart({
       sub: state.options.subject,
       email: state.options.email,
       email_verified: true,
       aud: state.options.clientId,
+      iss: GOOGLE_ISSUER,
+      iat: issuedAt,
+      exp: issuedAt + expiresInSeconds,
     }),
     'sig',
   ].join('.');
+};
 
 const redirectTo = (response: ServerResponse, status: number, location: string): void => {
   response.writeHead(status, { location });
@@ -116,7 +124,7 @@ const issueTokens = async (
   const refreshToken = randomValue('refresh');
   state.refreshTokens.add(refreshToken);
   state.secrets.push(refreshToken);
-  return { ...common, refresh_token: refreshToken, id_token: idTokenOf(state) };
+  return { ...common, refresh_token: refreshToken, id_token: idTokenOf(state, common.expires_in) };
 };
 
 const codeMatches = (state: GoogleSignInState, form: Record<string, string>): boolean => {
