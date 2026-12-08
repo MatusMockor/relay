@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   type BackgroundRefreshSchedule,
   scheduleBackgroundRefresh,
@@ -9,7 +9,7 @@ import { typography } from '../theme/typography';
 import { useRelayFonts } from '../theme/use-fonts';
 import { readyWithin } from './ready-within';
 import type { MobileSession } from './mobile-session';
-import type { OwnedSession } from './session-owner';
+import type { OwnedSession, SessionKind } from './session-owner';
 
 export type ReadySession = Pick<MobileSession, 'client' | 'services'>;
 
@@ -27,13 +27,30 @@ export interface BootGateProps {
   readonly children: (session: ReadySession) => ReactNode;
 }
 
-const acquireSafely = (owner: OwnedSession): MobileSession | null => {
+const kindNow = (): SessionKind =>
+  AppState.currentState === 'active' ? 'foreground' : 'background';
+
+const acquireSafely = async (owner: OwnedSession): Promise<MobileSession | null> => {
   try {
-    return owner.acquire('foreground');
+    return await owner.acquire(kindNow());
   } catch (error) {
     console.log(`[relay-core:error] Failed to compose the core: ${String(error)}`);
     return null;
   }
+};
+
+const bootSession = async (
+  owner: OwnedSession,
+  timeoutMs: number,
+): Promise<MobileSession | null> => {
+  const session = await acquireSafely(owner);
+  if (session === null) {
+    return null;
+  }
+  return readyWithin(session.connection.ready, timeoutMs).then(
+    () => session,
+    () => null,
+  );
 };
 
 export function BootGate({
@@ -52,29 +69,21 @@ export function BootGate({
   }, [refresh]);
 
   useEffect(() => {
-    const current = acquireSafely(owner);
     let active = true;
-    const settle = (next: BootState) => {
-      if (active) {
-        setState(next);
+    void bootSession(owner, bootTimeoutMs).then((current) => {
+      if (!active) {
+        return;
       }
-    };
-    if (current === null) {
-      settle({ kind: 'failed' });
-      return undefined;
-    }
-    readyWithin(current.connection.ready, bootTimeoutMs).then(
-      () => {
-        settle({ kind: 'ready', session: { client: current.client, services: current.services } });
-        const schedule = refreshRef.current;
-        if (active && schedule !== undefined) {
-          void scheduleBackgroundRefresh(schedule);
-        }
-      },
-      () => {
-        settle({ kind: 'failed' });
-      },
-    );
+      if (current === null) {
+        setState({ kind: 'failed' });
+        return;
+      }
+      setState({ kind: 'ready', session: { client: current.client, services: current.services } });
+      const schedule = refreshRef.current;
+      if (schedule !== undefined) {
+        void scheduleBackgroundRefresh(schedule);
+      }
+    });
     return () => {
       active = false;
     };

@@ -82,7 +82,7 @@ describe('background refresh against GreenMail', () => {
     refresh: Refresh,
     sender: GreenMailAccount,
   ): Promise<{ readonly session: MobileSession; readonly account: MailAccount }> => {
-    const session = refresh.world.owner.acquire('background');
+    const session = await refresh.world.owner.acquire('background');
     await session.connection.ready;
     const account = await session.client.createAccount(accountBody(sender));
     await session.client.syncNow(account.id);
@@ -135,7 +135,9 @@ describe('background refresh against GreenMail', () => {
 
   it('fails within the budget when the account list hangs', async () => {
     const refresh = refreshIn();
-    await refresh.world.owner.acquire('background').connection.ready;
+    await (
+      await refresh.world.owner.acquire('background')
+    ).connection.ready;
     const held = refresh.world.tap.holdRequest('local.accounts.list');
 
     const [outcome, elapsed] = await elapsedOf(refresh.run({ budgetMs: 300 }));
@@ -259,7 +261,7 @@ describe('background refresh against GreenMail', () => {
     expect(await running).toBe('success');
     await findRowFor('Počas behu', SYNC_TIMEOUT);
     expect(refresh.world.boots()).toBe(1);
-    const session = refresh.world.owner.acquire('foreground');
+    const session = await refresh.world.owner.acquire('foreground');
     expect((await subjectsOf(session)).filter((subject) => subject === 'Počas behu')).toHaveLength(
       1,
     );

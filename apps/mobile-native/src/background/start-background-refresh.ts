@@ -4,7 +4,7 @@ import { type BackgroundRefreshOutcome, runBackgroundRefresh } from './run-backg
 
 export interface BackgroundRefreshStart {
   readonly api: RefreshTaskApi;
-  readonly hold: () => SessionHold;
+  readonly hold: () => Promise<SessionHold>;
   readonly budgetMs: number;
   readonly log: (line: string) => void;
 }
@@ -38,6 +38,7 @@ export const startBackgroundRefresh = (input: BackgroundRefreshStart): (() => vo
   };
   const stopStarted = api.onStarted(run);
   const stopExpired = api.onExpired((id) => {
+    seen.add(id);
     expiries.get(id)?.abort();
   });
   const pending = api.takePending();

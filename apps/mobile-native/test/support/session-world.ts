@@ -1,4 +1,6 @@
 import { randomFillSync } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DeferredQueue } from '@relay/client';
 import {
   type CoreConnection,
@@ -33,7 +35,7 @@ import type { Cleanups } from './send-world';
 import { runTappedInProcessCore } from './tapped-in-process-core';
 
 export interface SessionWorldOptions {
-  readonly boot?: 'normal' | 'never';
+  readonly boot?: 'normal' | 'never' | 'fail-first';
   readonly sockets?: RawSocketFactory;
 }
 
@@ -50,6 +52,12 @@ export interface SessionWorld {
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
   openDatabase(':memory:', { transactionScope: 'explicit' });
+
+const missingDatabase: CoreHostInput['openDatabase'] = () =>
+  openDatabase(join(tmpdir(), 'relay-missing-directory', 'relay.sqlite'), {
+    transactionScope: 'explicit',
+    readonly: true,
+  });
 
 const powerOf = (messages: readonly ToCore[]): CorePowerEvent[] =>
   messages.flatMap((message) => (message.type === 'power' ? [message.event] : []));
@@ -71,15 +79,23 @@ export const startSessionWorld = (
   const sendQueue = new DeferredQueue();
   const tap = new CoreTap();
   const order: string[] = [];
+  const closed = (connection: CoreConnection): CoreConnection => ({
+    ...connection,
+    shutdown: () =>
+      connection.shutdown().then(() => {
+        order.push('closed');
+      }),
+  });
   const startCore = (options: MobileCoreOptions): CoreConnection => {
     order.push('core');
     if (boot === 'never') {
       sent.push([]);
-      return neverBootingCore(platform);
+      return closed(neverBootingCore(platform));
     }
-    const tapped = runTappedInProcessCore(platform, memoryDatabase, null, {}, tap, options);
+    const database = boot === 'fail-first' && sent.length === 0 ? missingDatabase : memoryDatabase;
+    const tapped = runTappedInProcessCore(platform, database, null, {}, tap, options);
     sent.push(tapped.toCore);
-    return tapped.connection;
+    return closed(tapped.connection);
   };
   const parts: SessionParts = {
     startCore,

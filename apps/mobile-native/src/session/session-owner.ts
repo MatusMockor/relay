@@ -10,7 +10,7 @@ export interface SessionHold {
 }
 
 export interface OwnedSession {
-  acquire(kind: SessionKind): MobileSession;
+  acquire(kind: SessionKind): Promise<MobileSession>;
   releaseForRetry(): Promise<void>;
 }
 
@@ -25,17 +25,24 @@ interface Owned {
 const keptForRetry = ({ boot, holders }: Owned): boolean =>
   boot === 'ready' || (boot === 'booting' && holders > 0);
 
+const replaceable = ({ boot, holders }: Owned): boolean => boot === 'failed' && holders === 0;
+
+const shutDown = (owned: Owned): Promise<void> =>
+  owned.session.connection.shutdown().catch(() => undefined);
+
 export class SessionOwner implements OwnedSession {
   private owned: Owned | null = null;
+  private composing: Promise<Owned> | null = null;
+  private closing: Promise<void> = Promise.resolve();
 
   constructor(private readonly compose: ComposeSession) {}
 
-  acquire(kind: SessionKind): MobileSession {
-    return this.ownedFor(kind).session;
+  async acquire(kind: SessionKind): Promise<MobileSession> {
+    return (await this.ownedFor(kind)).session;
   }
 
-  hold(kind: SessionKind): SessionHold {
-    const owned = this.ownedFor(kind);
+  async hold(kind: SessionKind): Promise<SessionHold> {
+    const owned = await this.ownedFor(kind);
     owned.holders += 1;
     let held = true;
     return {
@@ -51,21 +58,47 @@ export class SessionOwner implements OwnedSession {
   }
 
   async releaseForRetry(): Promise<void> {
-    if (this.owned === null || keptForRetry(this.owned)) {
-      return;
+    if (this.owned !== null && !keptForRetry(this.owned)) {
+      this.detach();
     }
-    await this.release();
+    await this.closing;
   }
 
   async release(): Promise<void> {
-    const { owned } = this;
-    this.owned = null;
-    await owned?.session.connection.shutdown();
+    await this.composing?.catch(() => undefined);
+    this.detach();
+    await this.closing;
   }
 
-  private ownedFor(kind: SessionKind): Owned {
-    this.owned ??= this.own(this.compose(kind));
-    return this.owned;
+  private ownedFor(kind: SessionKind): Promise<Owned> {
+    if (this.owned !== null && replaceable(this.owned)) {
+      this.detach();
+    }
+    if (this.owned !== null) {
+      return Promise.resolve(this.owned);
+    }
+    this.composing ??= this.composeAfterClosing(kind);
+    return this.composing;
+  }
+
+  private async composeAfterClosing(kind: SessionKind): Promise<Owned> {
+    try {
+      await this.closing;
+      const owned = this.own(this.compose(kind));
+      this.owned = owned;
+      return owned;
+    } finally {
+      this.composing = null;
+    }
+  }
+
+  private detach(): void {
+    const { owned } = this;
+    if (owned === null) {
+      return;
+    }
+    this.owned = null;
+    this.closing = this.closing.then(() => shutDown(owned));
   }
 
   private own(session: MobileSession): Owned {

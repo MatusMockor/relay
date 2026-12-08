@@ -36,23 +36,23 @@ describe('retrying the boot with one session owner', () => {
   it('boots a fresh core when a still booting core has no holder', async () => {
     const world = startSessionWorld(cleanups, { boot: 'never' });
     await showBootError(world);
-    const hung = world.owner.acquire('foreground');
+    const hung = await world.owner.acquire('foreground');
 
     await retry();
 
     expect(world.boots()).toBe(2);
-    expect(world.owner.acquire('foreground')).not.toBe(hung);
+    expect(await world.owner.acquire('foreground')).not.toBe(hung);
   });
 
   it('keeps a still booting core while a background run holds it', async () => {
     const world = startSessionWorld(cleanups, { boot: 'never' });
-    const hold = world.owner.hold('background');
+    const hold = await world.owner.hold('background');
     await showBootError(world);
 
     await retry();
 
     expect(world.boots()).toBe(1);
-    expect(world.owner.acquire('foreground')).toBe(hold.session);
+    expect(await world.owner.acquire('foreground')).toBe(hold.session);
 
     hold.release();
     await retry();
@@ -62,12 +62,12 @@ describe('retrying the boot with one session owner', () => {
 
   it('keeps a core that finished booting', async () => {
     const world = startSessionWorld(cleanups);
-    const session = world.owner.acquire('background');
+    const session = await world.owner.acquire('background');
     await session.connection.ready;
 
     await world.owner.releaseForRetry();
 
-    expect(world.owner.acquire('foreground')).toBe(session);
+    expect(await world.owner.acquire('foreground')).toBe(session);
     expect(world.boots()).toBe(1);
   });
 
@@ -82,10 +82,59 @@ describe('retrying the boot with one session owner', () => {
       log: (line) => logs.push(line),
     });
     await world.owner.releaseForRetry();
-    world.owner.acquire('foreground');
+    await world.owner.acquire('foreground');
 
     expect(outcome).toBe('failed');
     expect(logs).toEqual(['relay-background-refresh finished: failed (timeout)']);
+    expect(world.boots()).toBe(2);
+  });
+
+  it('waits for the old core to shut down before a hold boots a new one', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'never' });
+    await world.owner.acquire('foreground');
+
+    const retried = world.owner.releaseForRetry();
+    const hold = await world.owner.hold('background');
+    await retried;
+    hold.release();
+
+    expect(world.startOrder().filter((step) => step !== 'random' && step !== 'opening')).toEqual([
+      'core',
+      'closed',
+      'core',
+    ]);
+  });
+
+  it('boots a fresh core for the next refresh after a failed background boot', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'fail-first' });
+    const logs: string[] = [];
+    const refresh = () =>
+      runBackgroundRefresh({
+        hold: () => world.owner.hold('background'),
+        expired: new AbortController().signal,
+        budgetMs: 10_000,
+        log: (line) => logs.push(line),
+      });
+
+    expect(await refresh()).toBe('failed');
+    expect(await refresh()).toBe('success');
+
+    expect(logs).toEqual([
+      'relay-background-refresh finished: failed (not_ready)',
+      'relay-background-refresh finished: success',
+    ]);
+    expect(world.boots()).toBe(2);
+  });
+
+  it('keeps a failed core while a background run still holds it', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'fail-first' });
+    const hold = await world.owner.hold('background');
+    await expect(hold.session.connection.ready).rejects.toBeDefined();
+
+    expect(await world.owner.acquire('background')).toBe(hold.session);
+
+    hold.release();
+    expect(await world.owner.acquire('background')).not.toBe(hold.session);
     expect(world.boots()).toBe(2);
   });
 });

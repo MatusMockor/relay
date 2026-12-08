@@ -7,7 +7,7 @@ import { refreshSteps } from './refresh-steps';
 export type BackgroundRefreshOutcome = 'success' | 'failed';
 
 export interface BackgroundRefreshInput {
-  readonly hold: () => SessionHold;
+  readonly hold: () => Promise<SessionHold>;
   readonly expired: AbortSignal;
   readonly budgetMs: number;
   readonly log: (line: string) => void;
@@ -19,8 +19,13 @@ export const runBackgroundRefresh = async (
   input: BackgroundRefreshInput,
 ): Promise<BackgroundRefreshOutcome> => {
   const holds: SessionHold[] = [];
-  const acquire = (): MobileSession => {
-    const hold = input.hold();
+  let finished = false;
+  const acquire = async (): Promise<MobileSession> => {
+    const hold = await input.hold();
+    if (finished) {
+      hold.release();
+      return hold.session;
+    }
     holds.push(hold);
     return hold.session;
   };
@@ -29,6 +34,7 @@ export const runBackgroundRefresh = async (
     input.log(`relay-background-refresh finished: ${outcomeOf(step)}`);
     return step.ok ? 'success' : 'failed';
   } finally {
+    finished = true;
     holds.forEach((hold) => {
       hold.release();
     });

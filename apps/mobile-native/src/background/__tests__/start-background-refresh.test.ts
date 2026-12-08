@@ -64,7 +64,9 @@ describe('startBackgroundRefresh', () => {
     const api = new MemoryRefreshTaskApi();
     api.launchBeforeSubscribe('twenty-seconds-old', 20_000);
     const world = startSessionWorld(cleanups);
-    await world.owner.acquire('background').connection.ready;
+    await (
+      await world.owner.acquire('background')
+    ).connection.ready;
     const held = world.tap.holdRequest('local.accounts.list');
     const logs: string[] = [];
     const startedAt = Date.now();
@@ -135,6 +137,17 @@ describe('startBackgroundRefresh', () => {
       { id: 'second', success: false, accepted: true },
       { id: 'third', success: false, accepted: false },
     ]);
+  });
+
+  it('never runs a refresh that expired before it reached JavaScript', async () => {
+    const api = new MemoryRefreshTaskApi();
+    const { world, logs } = started(api);
+
+    api.expire('expired-first');
+    api.launch('expired-first');
+
+    await expectNeverHappens(() => api.finishes.length > 0 || world.boots() > 0);
+    expect(logs).toEqual([]);
   });
 
   it('schedules the next refresh after the core is ready', async () => {

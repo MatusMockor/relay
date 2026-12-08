@@ -1,6 +1,6 @@
 import { deliverMail, type GreenMailAccount } from '@relay/local-runtime/testing';
-import { render, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { render, screen, waitFor } from '@testing-library/react-native';
+import { AppState, Text } from 'react-native';
 import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
 import { findRowFor } from '../../../test/support/inbox-driver';
 import { expectNeverHappens } from '../../../test/support/never-happens';
@@ -36,7 +36,7 @@ describe('session owner', () => {
   };
 
   const bootForBackground = async (world: SessionWorld): Promise<MobileSession> => {
-    const session = world.owner.acquire('background');
+    const session = await world.owner.acquire('background');
     await session.connection.ready;
     return session;
   };
@@ -49,7 +49,9 @@ describe('session owner', () => {
   it('starts the core before it composes the parts that need its native glue', async () => {
     const world = startSessionWorld(cleanups);
 
-    await world.owner.acquire('foreground').connection.ready;
+    await (
+      await world.owner.acquire('foreground')
+    ).connection.ready;
 
     expect(world.startOrder()).toEqual(['core', 'random', 'opening']);
   });
@@ -59,7 +61,7 @@ describe('session owner', () => {
 
     const session = await bootForBackground(world);
 
-    expect(world.owner.acquire('background')).toBe(session);
+    expect(await world.owner.acquire('background')).toBe(session);
     expect(world.boots()).toBe(1);
     expect(await session.client.listAccounts()).toEqual([]);
     await waitFor(() => {
@@ -115,6 +117,25 @@ describe('session owner', () => {
     const world = startSessionWorld(cleanups);
 
     await bootForBackground(world);
+
+    await waitFor(() => {
+      expect(world.powerPosts()).toEqual(['resume']);
+    });
+    expect(world.boots()).toBe(1);
+  });
+
+  it('boots a root mounted in the background suspended and resumes it on active', async () => {
+    const world = startSessionWorld(cleanups);
+
+    await render(<BootGate owner={world.owner}>{() => <Text>Schránka</Text>}</BootGate>);
+    await screen.findByText('Schránka');
+
+    await waitFor(() => {
+      expect(world.logs).toContainEqual(expect.stringContaining(CORE_WAITS_FOR_RESUME));
+    });
+    await expectNeverHappens(() => world.powerPosts().length > 0);
+
+    await becomeActive();
 
     await waitFor(() => {
       expect(world.powerPosts()).toEqual(['resume']);
