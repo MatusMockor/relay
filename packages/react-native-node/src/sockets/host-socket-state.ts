@@ -34,6 +34,7 @@ export class HostSocketState {
     readonly target: SocketTarget,
     public raw: RawSocket,
     public secure: boolean,
+    readonly peerName?: string,
   ) {}
 
   get fresh(): boolean {

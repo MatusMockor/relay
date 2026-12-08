@@ -93,8 +93,9 @@ export class SocketHost {
       return;
     }
     const target = this.routes.routeFor(host, port);
-    const name = target.host === host ? (servername ?? host) : target.host;
-    this.connections.open(id, target, tls ? this.tlsOptions(target, name) : undefined);
+    const peerName = target.host === host ? undefined : target.host;
+    const name = peerName ?? servername ?? host;
+    this.connections.open(id, target, tls ? this.tlsOptions(target, name) : undefined, peerName);
   }
 
   private write(id: number, state: HostSocketState, data: string, whole: boolean): void {
@@ -112,7 +113,7 @@ export class SocketHost {
   }
 
   private upgrade(id: number, state: HostSocketState, servername: string): void {
-    const tls = this.tlsOptions(state.target, servername);
+    const tls = this.tlsOptions(state.target, state.peerName ?? servername);
     if (state.fresh) {
       this.connections.reconnectWithTls(id, state, tls);
       return;
