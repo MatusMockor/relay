@@ -94,7 +94,7 @@ function ProblemRow({ problem, relogin }: ProblemRowProps) {
 export function AccountErrorBanner() {
   const accounts = useVisibleAccounts();
   const problems = useMemo(() => accountProblemsOf(accounts), [accounts]);
-  const relogin = useGoogleRelogin();
+  const relogin = useGoogleRelogin(accounts);
   const announcements = useMemo(
     () =>
       problems.map((problem) => ({ accountId: problem.account.id, message: messageOf(problem) })),

@@ -17,7 +17,7 @@ import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
-import { addAccountProblems } from './add-account-pipeline';
+import { ADD_FAILED, addAccountProblems } from './add-account-pipeline';
 import { finishAccountAdd, useMountedRef } from './finish-account-add';
 import { type Protocol, securityAfterGuess } from './guessed-security';
 import { useRegistrationGate } from './registration-gate';
@@ -121,6 +121,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
       await register();
     } catch {
       if (mounted.current) {
+        setProblems([ADD_FAILED]);
         setBusy(false);
       }
     } finally {

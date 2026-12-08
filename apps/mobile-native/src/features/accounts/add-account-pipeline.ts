@@ -8,7 +8,7 @@ import {
 import type { ImapSmtpSettings } from '@relay/shared';
 
 const DUPLICATE_ACCOUNT = 'Tento účet už máš pridaný.';
-const ADD_FAILED = 'Účet sa nepodarilo pridať. Skús to znova.';
+export const ADD_FAILED = 'Účet sa nepodarilo pridať. Skús to znova.';
 
 const failureMessages = (failure: unknown, settings: ImapSmtpSettings): readonly string[] => {
   const problems = classifyConnectionError(failure, settings);

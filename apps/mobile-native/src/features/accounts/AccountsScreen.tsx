@@ -19,7 +19,7 @@ export function AccountsScreen() {
   const navigation = useNavigation<RootNavigation>();
   const accounts = useVisibleAccounts();
   const { remove } = useRemoveAccount();
-  const relogin = useGoogleRelogin();
+  const relogin = useGoogleRelogin(accounts);
   const { backgroundRefresh } = useAppServices();
   const problems = useMemo(
     () =>
