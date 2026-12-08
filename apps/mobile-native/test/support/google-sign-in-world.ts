@@ -1,10 +1,10 @@
 import { request } from 'node:http';
-import { followAuthRedirect } from '@relay/config/test-infra';
+import { followAuthRedirect, gmailTestRoutes, testInfra } from '@relay/config/test-infra';
 import type { ManualTime, MemorySecretStore } from '@relay/local-runtime/testing';
 import type { CoreConnection } from '@relay/mobile-core';
-import { createDevTrust } from '@relay/react-native-node/sockets';
+import { createDevRoutes, createDevTrust } from '@relay/react-native-node/sockets';
 import { TEST_TRUST_PINS } from '@relay/react-native-node/testing';
-import { googleIosRedirectUri, type MobileGoogleConfig } from '@relay/shared/domain';
+import type { MobileGoogleConfig } from '@relay/shared/domain';
 import { nodeOpSqlite } from '@relay/store-sqlite/testing';
 import { openOpSqliteDatabase } from '@relay/store-sqlite/op-sqlite';
 import { WebBrowserResultType, type WebBrowserAuthSessionResult } from 'expo-web-browser';
@@ -12,21 +12,7 @@ import type { TokenPost } from '../../modules/relay-worker-glue/token-post';
 import { runInProcessCore } from '../../src/core/run-in-process-core';
 import { type AuthSessionBrowser, ExpoAuthBrowser } from '../../src/platform/expo-auth-browser';
 import { NativeTokenEndpoint } from '../../src/platform/native-token-endpoint';
-import { gmailRoutes } from './google-mailbox';
 import { memoryPlatform } from './memory-platform';
-
-export const GOOGLE_TEST_CLIENT_ID = '000000000000-relaye2e.apps.googleusercontent.com';
-
-export const googleTestConfig = (stub: {
-  readonly authUrl: string;
-  readonly tokenUrl: string;
-}): MobileGoogleConfig => ({
-  clientId: GOOGLE_TEST_CLIENT_ID,
-  redirectUri: googleIosRedirectUri(GOOGLE_TEST_CLIENT_ID),
-  authEndpoint: stub.authUrl,
-  tokenEndpoint: stub.tokenUrl,
-  ephemeralSession: true,
-});
 
 export class FollowingAuthSheet implements AuthSessionBrowser {
   readonly openings: string[] = [];
@@ -95,7 +81,7 @@ export const startGoogleCore = (setup: GoogleCoreSetup): CoreConnection =>
         authBrowser: new ExpoAuthBrowser(setup.config, setup.sheet),
         tokenEndpoint: new NativeTokenEndpoint(setup.config, nodeTokenPost),
       },
-      gmailRoutes(),
+      createDevRoutes(gmailTestRoutes(testInfra.greenmail)),
     ),
     (onQueueStall) => openOpSqliteDatabase(nodeOpSqlite(setup.file), { onQueueStall }),
     null,

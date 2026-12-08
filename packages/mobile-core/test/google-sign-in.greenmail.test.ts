@@ -4,7 +4,15 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLocalMailClient } from '@relay/client/local';
-import { type GoogleSignInStub, startGoogleSignInStub } from '@relay/config/test-infra';
+import {
+  createGoogleMailbox,
+  GOOGLE_TEST_CLIENT_ID,
+  type GoogleMailbox,
+  type GoogleSignInStub,
+  googleTestConfig,
+  startGoogleSignInStub,
+  testInfra,
+} from '@relay/config/test-infra';
 import { deliverMail, ManualTime, MemorySecretStore } from '@relay/local-runtime/testing';
 import { routeNodeSocketsToShims } from '@relay/react-native-node/testing';
 import {
@@ -17,12 +25,8 @@ import { openDatabase } from '@relay/store-sqlite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type CoreHostHarness, startCoreHostHarness } from './support/core-host-harness';
 import {
-  createGoogleMailbox,
   FetchTokenEndpoint,
-  GOOGLE_TEST_CLIENT_ID,
-  type GoogleMailbox,
   gmailRoutes,
-  googleTestConfig,
   RedirectAuthBrowser,
 } from './support/google-sign-in-fixture';
 import { createTestPlatform } from './support/platform-services';
@@ -52,7 +56,7 @@ describe('Google sign-in against GreenMail', () => {
   });
 
   beforeEach(async () => {
-    mailbox = createGoogleMailbox();
+    mailbox = createGoogleMailbox(testInfra.greenmail);
     stub = await startGoogleSignInStub({
       email: mailbox.email,
       subject: 'google-sub-7',

@@ -1,7 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { MailClient } from '@relay/client';
 import { createLocalMailClient } from '@relay/client/local';
-import { type GoogleSignInStub, startGoogleSignInStub } from '@relay/config/test-infra';
+import {
+  createGoogleMailbox,
+  GOOGLE_TEST_CLIENT_ID,
+  type GoogleMailbox,
+  type GoogleSignInStub,
+  googleTestConfig,
+  startGoogleSignInStub,
+  testInfra,
+} from '@relay/config/test-infra';
 import { deliverMail, ManualTime, MemorySecretStore } from '@relay/local-runtime/testing';
 import { routeCommonJsSocketsToShims } from '@relay/react-native-node/testing';
 import { GOOGLE_SIGN_IN_CANCELLED, type MobileGoogleConfig } from '@relay/shared/domain';
@@ -9,13 +17,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { type Cleanups, tempDatabaseFile } from '../../../../test/support/accounts-world';
 import { accountRowLabels, openAccountsFromPicker } from '../../../../test/support/accounts-driver';
 import { currentRouteName } from '../../../../test/support/composer-driver';
-import { createGoogleMailbox, type GoogleMailbox } from '../../../../test/support/google-mailbox';
-import {
-  FollowingAuthSheet,
-  GOOGLE_TEST_CLIENT_ID,
-  googleTestConfig,
-  startGoogleCore,
-} from '../../../../test/support/google-sign-in-world';
+import { FollowingAuthSheet, startGoogleCore } from '../../../../test/support/google-sign-in-world';
 import { findRowFor } from '../../../../test/support/inbox-driver';
 import { releaseRenderedApps, renderApp, testServices } from '../../../../test/support/render-app';
 import { coreGoogleSignIn } from '../../../session/core-google-sign-in';
@@ -40,7 +42,7 @@ describe('Google sign-in against GreenMail', () => {
   let logs: string[];
 
   beforeEach(async () => {
-    mailbox = createGoogleMailbox();
+    mailbox = createGoogleMailbox(testInfra.greenmail);
     stub = await startGoogleSignInStub({
       email: mailbox.email,
       subject: 'google-sub-7',

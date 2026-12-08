@@ -1,3 +1,5 @@
+import { GOOGLE_TEST_CLIENT_ID, GOOGLE_TEST_REDIRECT_URI } from '@relay/config/test-infra';
+import { googleIosRedirectUri } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import {
   OAuthDeniedError,
@@ -5,7 +7,7 @@ import {
   readGoogleRedirect,
 } from '../src/core/google-redirect';
 
-const REDIRECT_URI = 'com.googleusercontent.apps.000000000000-relaye2e:/oauth2redirect';
+const REDIRECT_URI = GOOGLE_TEST_REDIRECT_URI;
 const STATE = 'stav-123';
 
 const read = (query: string, base = REDIRECT_URI): string =>
@@ -21,6 +23,10 @@ const invalid = (query: string, base = REDIRECT_URI): unknown => {
 };
 
 describe('readGoogleRedirect', () => {
+  it('uses the redirect URI of the shared Google test client', () => {
+    expect(googleIosRedirectUri(GOOGLE_TEST_CLIENT_ID)).toBe(REDIRECT_URI);
+  });
+
   it('reads the code for the expected state', () => {
     expect(read(`?code=kod-1&state=${STATE}`)).toBe('kod-1');
     expect(read(`?state=${STATE}&code=kod%2F2&scope=email`)).toBe('kod/2');
