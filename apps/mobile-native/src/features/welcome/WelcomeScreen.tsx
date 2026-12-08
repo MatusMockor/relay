@@ -3,8 +3,10 @@ import { AddAccountChoices } from '../accounts/AddAccountChoices';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Screen } from '../../ui/Screen';
+import { useInboxOnceAccountsExist } from './use-inbox-once-accounts-exist';
 
 export function WelcomeScreen() {
+  useInboxOnceAccountsExist();
   return (
     <Screen>
       <View style={styles.body}>

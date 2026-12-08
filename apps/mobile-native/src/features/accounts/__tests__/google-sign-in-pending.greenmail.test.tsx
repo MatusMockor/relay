@@ -1,5 +1,3 @@
-import { queryKeys } from '@relay/client/react';
-import type { MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { openAddAccount, typeInto } from '../../../../test/support/account-form-driver';
@@ -153,8 +151,8 @@ describe('Google sign-in while the sheet is open', () => {
     expect(new URL(opening ?? '').searchParams.get('login_hint')).toBe('jana@gmail.com');
   });
 
-  it('keeps the account but does not navigate after leaving the form', async () => {
-    const { queryClient } = await world.start();
+  it('opens the inbox when the account arrives after going back to Welcome', async () => {
+    const { client } = await world.start();
     await openAddAccount();
     await typeInto('E-mail', 'jana@gmail.com');
     world.sheet.hold();
@@ -163,14 +161,12 @@ describe('Google sign-in while the sheet is open', () => {
     await act(() => {
       rootNavigation.goBack();
     });
+    expect(currentRouteName()).toBe('Welcome');
     world.sheet.release();
 
-    await waitFor(() => {
-      const accounts = queryClient.getQueryData<readonly MailAccount[]>(queryKeys.accounts());
-      expect(accounts?.map(({ provider }) => provider)).toEqual(['gmail']);
-    }, TIMEOUT);
-    expect(currentRouteName()).toBe('Welcome');
-    expect(screen.queryByText(INBOX)).toBeNull();
+    expect(await screen.findByText(INBOX, {}, TIMEOUT)).toBeTruthy();
+    expect(stackRouteNames()).toEqual(['Main']);
+    expect((await client.listAccounts()).map(({ provider }) => provider)).toEqual(['gmail']);
   });
 
   it('drops a late problem after leaving the screen', async () => {
