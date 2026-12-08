@@ -63,6 +63,19 @@ describe('ExpoAuthBrowser', () => {
     expect(await result).toEqual({ type: 'success', url: CALLBACK });
   });
 
+  it('compares the origin and path of an endpoint that has a query', async () => {
+    const browser = new ExpoAuthBrowser({
+      ...E2E,
+      authEndpoint: 'http://127.0.0.1:8096/auth?hl=sk',
+    });
+
+    const result = browser.browse('f1', 'http://127.0.0.1:8096/auth?hl=sk&state=s', REDIRECT, true);
+    await flushed();
+    authSessionNative.settle({ type: 'success', url: CALLBACK });
+
+    expect(await result).toEqual({ type: 'success', url: CALLBACK });
+  });
+
   it.each([
     [{ type: 'cancel' }],
     [{ type: 'dismiss' }],
@@ -88,6 +101,10 @@ describe('ExpoAuthBrowser', () => {
     [PRODUCTION, 'http://accounts.google.com/o/oauth2/v2/auth?state=s', REDIRECT],
     [PRODUCTION, 'http://127.0.0.1:8096/auth?state=s', REDIRECT],
     [PRODUCTION, 'not a url', REDIRECT],
+    [PRODUCTION, 'https://jana:heslo@accounts.google.com/o/oauth2/v2/auth?state=s', REDIRECT],
+    [PRODUCTION, 'https://jana@accounts.google.com/o/oauth2/v2/auth?state=s', REDIRECT],
+    [PRODUCTION, `${GOOGLE_AUTH_URL}#state=iny`, REDIRECT],
+    [PRODUCTION, `${GOOGLE_AUTH_URL}#`, REDIRECT],
     [PRODUCTION, GOOGLE_AUTH_URL, 'com.googleusercontent.apps.1-other:/oauth2redirect'],
     [E2E, GOOGLE_AUTH_URL, REDIRECT],
     [E2E, 'http://127.0.0.1:8097/auth?state=s', REDIRECT],

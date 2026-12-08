@@ -14,6 +14,8 @@ const CANCEL: AuthBrowseResult = { type: 'cancel' };
 
 const SuccessSchema = z.object({ type: z.literal('success'), url: z.string() });
 
+const parsedUrl = (value: string): URL | null => (URL.canParse(value) ? new URL(value) : null);
+
 export class ExpoAuthBrowser implements AuthBrowser {
   private activeFlight: string | undefined;
 
@@ -65,7 +67,17 @@ export class ExpoAuthBrowser implements AuthBrowser {
   }
 
   private allows(url: string, redirectUri: string): boolean {
-    const endpoint = this.config.authEndpoint ?? GOOGLE_AUTH_ENDPOINT;
-    return redirectUri === this.config.redirectUri && url.startsWith(`${endpoint}?`);
+    const page = parsedUrl(url);
+    const endpoint = parsedUrl(this.config.authEndpoint ?? GOOGLE_AUTH_ENDPOINT);
+    return (
+      redirectUri === this.config.redirectUri &&
+      page !== null &&
+      endpoint !== null &&
+      page.origin === endpoint.origin &&
+      page.pathname === endpoint.pathname &&
+      page.username === '' &&
+      page.password === '' &&
+      !url.includes('#')
+    );
   }
 }
