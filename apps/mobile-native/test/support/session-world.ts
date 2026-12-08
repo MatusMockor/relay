@@ -45,6 +45,7 @@ export interface SessionWorld {
   readonly logs: string[];
   readonly boots: () => number;
   readonly powerPosts: () => CorePowerEvent[];
+  readonly startOrder: () => readonly string[];
 }
 
 const memoryDatabase: CoreHostInput['openDatabase'] = () =>
@@ -69,7 +70,9 @@ export const startSessionWorld = (
   const sent: (readonly ToCore[])[] = [];
   const sendQueue = new DeferredQueue();
   const tap = new CoreTap();
+  const order: string[] = [];
   const startCore = (options: MobileCoreOptions): CoreConnection => {
+    order.push('core');
     if (boot === 'never') {
       sent.push([]);
       return neverBootingCore(platform);
@@ -82,18 +85,23 @@ export const startSessionWorld = (
     startCore,
     options: {},
     urls: new RecordingUrlOpener(),
-    sends: createSendServices({
-      files: new VersionedJournalFiles(temp.folder),
-      queue: sendQueue,
-      time,
-      random: (bytes) => {
-        randomFillSync(bytes);
-      },
-      now: () => new Date(),
-      log: (line) => logs.push(line),
-    }),
+    composeSends: () =>
+      createSendServices({
+        files: new VersionedJournalFiles(temp.folder),
+        queue: sendQueue,
+        time,
+        random: (bytes) => {
+          order.push('random');
+          randomFillSync(bytes);
+        },
+        now: () => new Date(),
+        log: (line) => logs.push(line),
+      }),
     sendQueue,
-    opening: { share: recordingShare().share, root: NO_ROOT, nonce: sequentialNonces() },
+    composeOpening: () => {
+      order.push('opening');
+      return { share: recordingShare().share, root: NO_ROOT, nonce: sequentialNonces() };
+    },
     log: (level, line) => logs.push(`${level}: ${line}`),
     dispose: () => undefined,
   };
@@ -107,5 +115,6 @@ export const startSessionWorld = (
     logs,
     boots: () => sent.length,
     powerPosts: () => sent.flatMap(powerOf),
+    startOrder: () => order,
   };
 };

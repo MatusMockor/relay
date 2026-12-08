@@ -46,6 +46,14 @@ describe('session owner', () => {
     await resumeApp();
   };
 
+  it('starts the core before it composes the parts that need its native glue', async () => {
+    const world = startSessionWorld(cleanups);
+
+    await world.owner.acquire('foreground').connection.ready;
+
+    expect(world.startOrder()).toEqual(['core', 'random', 'opening']);
+  });
+
   it('boots one core for a background acquire without a mounted root', async () => {
     const world = startSessionWorld(cleanups);
 

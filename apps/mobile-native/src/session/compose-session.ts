@@ -19,9 +19,9 @@ export interface SessionParts {
   readonly startCore: (options: MobileCoreOptions) => CoreConnection;
   readonly options: MobileCoreOptions;
   readonly urls: UrlOpener;
-  readonly sends: SendServices;
+  readonly composeSends: () => SendServices;
   readonly sendQueue: DeferredQueue;
-  readonly opening: Omit<AttachmentOpenerDeps, 'request'>;
+  readonly composeOpening: () => Omit<AttachmentOpenerDeps, 'request'>;
   readonly log: (level: CoreLogLevel, line: string) => void;
   readonly dispose: () => void;
   readonly backgroundRefresh?: Pick<RefreshTaskApi, 'simulateForTesting'>;
@@ -59,7 +59,7 @@ const startSendPower = (
 
 export const composeSession = (kind: SessionKind, parts: SessionParts): MobileSession => {
   const connection = parts.startCore(coreOptionsFor(kind, parts.options));
-  const { sends } = parts;
+  const sends = parts.composeSends();
   const stopPower = startSendPower(kind, connection, sends);
   const removals = new RemovalLog();
   const client = sessionClient(mobileMailClient(connection.bridge), sends, removals);
@@ -69,7 +69,10 @@ export const composeSession = (kind: SessionKind, parts: SessionParts): MobileSe
     services: {
       pages: coreMailPages(connection),
       urls: parts.urls,
-      attachments: createAttachmentOpener({ ...parts.opening, request: connection.request }),
+      attachments: createAttachmentOpener({
+        ...parts.composeOpening(),
+        request: connection.request,
+      }),
       now: () => new Date(),
       undoSendMs: DEFAULT_UNDO_SEND_MS,
       sendQueue: parts.sendQueue,

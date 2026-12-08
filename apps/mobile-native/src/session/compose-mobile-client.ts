@@ -97,13 +97,13 @@ const nativeSessionParts = (): SessionParts => {
     startCore: (coreOptions) => reportBoot(CORE_TRANSPORTS[CORE_RUNTIME](platform, coreOptions)),
     options,
     urls,
-    sends: composeSendServices(tasks),
+    composeSends: () => composeSendServices(tasks),
     sendQueue,
-    opening: {
+    composeOpening: () => ({
       share: shareFile,
       root: nativeAttachmentFiles()?.root ?? '',
       nonce: attachmentNonce,
-    },
+    }),
     log: logToConsole,
     dispose: () => {
       tasks?.dispose();
