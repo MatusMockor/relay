@@ -11,8 +11,7 @@ export interface SignInFlight {
   readonly busy: boolean;
   readonly problem: string | null;
   readonly navigation: RootNavigation;
-  readonly begin: () => boolean;
-  readonly settle: (problem: string | null) => void;
+  readonly run: (work: () => Promise<string | null>) => void;
   readonly owns: () => boolean;
   readonly refreshLists: () => Promise<unknown>;
 }
@@ -49,12 +48,25 @@ export const useSignInFlight = (): SignInFlight => {
     }
   };
 
+  const run = (work: () => Promise<string | null>) => {
+    if (!begin()) {
+      return;
+    }
+    let outcome: string | null = null;
+    void (async () => {
+      try {
+        outcome = await work();
+      } finally {
+        settle(outcome);
+      }
+    })().catch(() => undefined);
+  };
+
   return {
     busy,
     problem,
     navigation,
-    begin,
-    settle,
+    run,
     owns: () => mounted.current && navigation.isFocused(),
     refreshLists: () =>
       Promise.all([

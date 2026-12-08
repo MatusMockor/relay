@@ -19,20 +19,17 @@ export const useGoogleRelogin = (): GoogleReloginState => {
   const [accountId, setAccountId] = useState<AccountId | null>(null);
 
   const start = (account: MailAccount) => {
-    if (!flight.begin()) {
-      return;
-    }
-    setAccountId(account.id);
-    void google.signIn({ accountId: account.id, loginHint: account.email }).then(
-      async () => {
-        await client.syncNow(account.id).catch(() => undefined);
-        await flight.refreshLists();
-        flight.settle(null);
-      },
-      (error: unknown) => {
-        flight.settle(googleReloginProblem(error, account.email));
-      },
-    );
+    flight.run(async () => {
+      setAccountId(account.id);
+      try {
+        await google.signIn({ accountId: account.id, loginHint: account.email });
+      } catch (error) {
+        return googleReloginProblem(error, account.email);
+      }
+      await client.syncNow(account.id).catch(() => undefined);
+      await flight.refreshLists();
+      return null;
+    });
   };
 
   return { start, accountId, busy: flight.busy, problem: flight.problem };

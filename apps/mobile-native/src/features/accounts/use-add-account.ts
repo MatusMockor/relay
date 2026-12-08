@@ -90,15 +90,11 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
     updateSecurity({ ...latestSecurity.current, [protocol]: next });
   };
 
-  const submit = async () => {
-    if (!gate.claim()) {
-      return;
-    }
+  const register = async (): Promise<void> => {
     const submitted = latest.current;
     const result = validateAccountForm(submitted, latestSecurity.current);
     setProblems([]);
     if (!result.ok) {
-      gate.release();
       setFieldError({ field: result.field, message: result.error });
       setServersOpen((open) => open || isServerField(result.field));
       return;
@@ -109,13 +105,26 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
     if (found.length === 0) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
       finishAccountAdd(navigation, origin, () => mounted.current);
-      gate.release();
       return;
     }
-    gate.release();
     if (mounted.current) {
       setProblems(found);
       setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!gate.claim()) {
+      return;
+    }
+    try {
+      await register();
+    } catch {
+      if (mounted.current) {
+        setBusy(false);
+      }
+    } finally {
+      gate.release();
     }
   };
 

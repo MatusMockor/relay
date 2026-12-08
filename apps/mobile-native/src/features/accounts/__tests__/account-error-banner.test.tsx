@@ -231,4 +231,19 @@ describe('account error banner', () => {
       google.release();
     });
   });
+
+  it('starts the next sign-in after a refused re-sign-in', async () => {
+    const client = gmailFailingWith('invalid_grant');
+    const google = await renderWithGoogle(client);
+    google.refusal = new MailClientError({ code: 'provider_error', message: 'Gmail refused' });
+    await openAccountsFromPicker();
+    await fireEvent.press(screen.getByRole('button', { name: GMAIL_ROW }));
+    await screen.findByTestId('account-fix-problem');
+
+    await fireEvent.press(screen.getByRole('button', { name: GOOGLE }));
+
+    await waitFor(() => {
+      expect(google.requests).toEqual([{ accountId: GMAIL, loginHint: 'meno@gmail.com' }, {}]);
+    });
+  });
 });

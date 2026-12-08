@@ -22,19 +22,16 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
   const flight = useSignInFlight();
 
   const start = (loginHint?: string) => {
-    if (!flight.begin()) {
-      return;
-    }
-    void google.signIn(requestOf(loginHint)).then(
-      async () => {
-        await flight.refreshLists();
-        finishAccountAdd(flight.navigation, origin, flight.owns);
-        flight.settle(null);
-      },
-      (error: unknown) => {
-        flight.settle(googleSignInProblem(error));
-      },
-    );
+    flight.run(async () => {
+      try {
+        await google.signIn(requestOf(loginHint));
+      } catch (error) {
+        return googleSignInProblem(error);
+      }
+      await flight.refreshLists();
+      finishAccountAdd(flight.navigation, origin, flight.owns);
+      return null;
+    });
   };
 
   return { start, busy: flight.busy, problem: flight.problem };
