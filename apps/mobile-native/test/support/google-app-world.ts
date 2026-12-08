@@ -58,6 +58,7 @@ export const useGoogleAppWorld = (): GoogleAppWorld => {
   const state = {} as WorldState;
 
   beforeEach(async () => {
+    state.sheet = new FollowingAuthSheet();
     const time = new ManualTime();
     const mailbox = createGoogleMailbox(testInfra.greenmail);
     const stub = await startGoogleSignInStub({
@@ -75,7 +76,6 @@ export const useGoogleAppWorld = (): GoogleAppWorld => {
       mailbox,
       stub,
       config: googleTestConfig(stub),
-      sheet: new FollowingAuthSheet(),
       secrets: new MemorySecretStore(),
       time,
       logs: [],
@@ -85,9 +85,13 @@ export const useGoogleAppWorld = (): GoogleAppWorld => {
 
   afterEach(async () => {
     state.sheet.release();
+    const failures: unknown[] = [];
     for (const cleanup of cleanups.splice(0).reverse()) {
-      await cleanup();
+      await Promise.resolve()
+        .then(cleanup)
+        .catch((error: unknown) => failures.push(error));
     }
+    expect(failures).toEqual([]);
   });
 
   const start = async ({ configured = true, before }: GoogleAppOptions = {}) => {

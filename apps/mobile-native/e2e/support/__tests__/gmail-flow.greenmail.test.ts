@@ -67,14 +67,24 @@ const post = (url: string, body: string): Promise<number> =>
 
 const occupiedPort = async (): Promise<{ port: number; close: () => Promise<void> }> => {
   const server = createServer();
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
+  const listening = await new Promise<boolean>((resolve) => {
+    server.once('error', () => {
+      resolve(false);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      resolve(true);
+    });
   });
+  expect(listening).toBe(true);
   const address = server.address();
   return {
     port: typeof address === 'object' && address !== null ? address.port : 0,
     close: () =>
       new Promise<void>((resolve) => {
+        if (!server.listening) {
+          resolve();
+          return;
+        }
         server.close(() => {
           resolve();
         });
