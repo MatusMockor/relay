@@ -21,7 +21,11 @@ export function MessageCard({ message, ownEmails, now, onCollapse }: MessageCard
   return (
     <View style={styles.card} testID="message-card">
       {onCollapse === undefined ? (
-        <View accessible accessibilityLabel={messageLabelOf(message, ownEmails, now, detail)}>
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={messageLabelOf(message, ownEmails, now, detail)}
+        >
           {header}
         </View>
       ) : (

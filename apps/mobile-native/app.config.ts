@@ -43,7 +43,20 @@ const variantExtra = (variant: AppVariant): Record<string, unknown> => {
   if (variant !== 'e2e') {
     return {};
   }
-  return { e2eTrust: e2eTrust() };
+  return { e2eTrust: e2eTrust(), e2eHoldHistory: true, e2eQuietLogs: true };
+};
+
+const E2E_INFO_PLIST = {
+  EXDevMenuShowsAtLaunch: false,
+  EXDevMenuIsOnboardingFinished: true,
+  EXDevMenuShowFloatingActionButton: false,
+};
+
+const variantIos = (variant: AppVariant): Pick<NonNullable<ExpoConfig['ios']>, 'infoPlist'> => {
+  if (variant !== 'e2e') {
+    return {};
+  }
+  return { infoPlist: E2E_INFO_PLIST };
 };
 
 export default (): ExpoConfig => {
@@ -58,6 +71,7 @@ export default (): ExpoConfig => {
     ios: {
       bundleIdentifier: identity.bundleIdentifier,
       supportsTablet: false,
+      ...variantIos(variant),
     },
     plugins: ['expo-secure-store', 'expo-font'],
     extra: {

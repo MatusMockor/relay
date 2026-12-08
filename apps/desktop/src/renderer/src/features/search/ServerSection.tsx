@@ -1,16 +1,12 @@
-import { resultCount } from '@relay/client';
+import { OFFLINE_NOTE, PARTIAL_NOTE, resultCount, type SearchResult } from '@relay/client';
 import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
-import type { SearchResult } from './search-session';
-import type { ServerSearchState } from './use-server-search';
+import type { DesktopServerSearchState } from './use-server-search';
 
-export const OFFLINE_NOTE =
-  'Si offline. Staršie maily nájdem len podľa odosielateľa a predmetu, text prehľadám po pripojení.';
-export const PARTIAL_NOTE = 'Server neodpovedal včas, staršia pošta nemusí byť úplná.';
 const SERVER_TITLE = 'Staršia pošta na serveri';
 
 export interface ServerSectionProps {
-  readonly state: ServerSearchState;
+  readonly state: DesktopServerSearchState;
   readonly results: readonly SearchResult[];
   readonly renderRow: (result: SearchResult) => ReactNode;
 }

@@ -5,6 +5,7 @@ import {
   type CoreHostInput,
   createInProcessChannelPair,
   type FromCore,
+  type MobileCoreOptions,
   type ToCore,
 } from '@relay/mobile-core';
 import { bootCore } from '../../src/core/boot-core';
@@ -75,6 +76,7 @@ export const runTappedInProcessCore = (
   files: AttachmentFiles | null = null,
   rewrites: ChannelRewrites = {},
   tap: CoreTap = new CoreTap(),
+  options: MobileCoreOptions = {},
 ): TappedCore => {
   const pair = createInProcessChannelPair<FromCore, ToCore>();
   const fromCore: FromCore[] = [];
@@ -88,6 +90,7 @@ export const runTappedInProcessCore = (
     openDatabase,
     'in-process',
     files,
+    options,
   );
   return { connection, fromCore, toCore, tap };
 };

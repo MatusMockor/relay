@@ -91,6 +91,31 @@ describe('KeychainSecretStore', () => {
     );
   });
 
+  it('deletes a missing key without an error', async () => {
+    const { native, items } = nativeKeychain();
+    const store = new KeychainSecretStore();
+
+    await expect(store.delete('credentials/missing')).resolves.toBeUndefined();
+
+    expect(native.deleteValueWithKeyAsync).toHaveBeenCalledTimes(1);
+    expect(items.size).toBe(0);
+    expect(await store.get('credentials/missing')).toBeNull();
+  });
+
+  it('rejects when the Keychain refuses the delete', async () => {
+    const { native, items } = nativeKeychain();
+    const store = new KeychainSecretStore();
+    await store.set('credentials/a', 'one');
+    native.deleteValueWithKeyAsync.mockRejectedValueOnce(
+      new Error('User interaction is not allowed.'),
+    );
+
+    await expect(store.delete('credentials/a')).rejects.toThrow('User interaction is not allowed.');
+
+    expect(items.size).toBe(1);
+    expect(await store.get('credentials/a')).toBe('one');
+  });
+
   it('treats a non-string Keychain value as missing', async () => {
     const { native } = nativeKeychain();
     native.getValueWithKeyAsync.mockResolvedValueOnce(42 as unknown as string);

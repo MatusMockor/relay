@@ -64,7 +64,7 @@ describe('a send prepared while the discard question is open against GreenMail',
     await flushSends(world.services);
     expect(screen.queryByText('Odosielam mail...')).toBeNull();
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
     expect(await receivedMails(world.recipient)).toEqual([]);
   });

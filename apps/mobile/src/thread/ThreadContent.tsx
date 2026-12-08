@@ -14,7 +14,7 @@ import { accountLike } from '../mail/account-display';
 import { ReminderSheet } from '../mail/ReminderSheet';
 import { ThreadSubject } from '../mail/ThreadSubject';
 import { useAccountScope } from '../mail/use-account-scope';
-import { useCompletions } from '../state/completion-store';
+import { completionStore } from '../state/completions';
 import type { MobileTab } from '../state/mobile-ui-store';
 import { MessageCard } from './MessageCard';
 import { ThreadActions } from './ThreadActions';
@@ -51,7 +51,7 @@ export function ThreadContent({ detail, origin, heading }: ThreadContentProps) {
   const { emails, ready } = useOwnEmails();
   const { isOpen, toggle } = useOpenMessages(messages);
   const commands = useThreadCommands(thread.id, origin, emails);
-  const busy = useCompletions(({ phases }) => phases.has(thread.id));
+  const busy = completionStore.usePhases((phases) => phases.has(thread.id));
   const [reminding, setReminding] = useState(false);
   const allowed = ready && !busy ? threadActions(detail, emails) : NO_ACTIONS;
   const actions = allowed.filter((action) => action !== 'reply' || emails.size > 0);

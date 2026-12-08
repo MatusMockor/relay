@@ -1,6 +1,7 @@
 import { type Clock, EngineError } from '@relay/engine';
 import {
   createLocalCore,
+  type HistoryCadence,
   type LocalCore,
   type LocalCoreInput,
   type LocalStore,
@@ -43,6 +44,7 @@ export interface CoreHostInput {
   readonly platformCallTimeoutMs?: number;
   readonly createCore?: (input: LocalCoreInput) => LocalCore;
   readonly files?: AttachmentFiles;
+  readonly historyCadence?: Partial<HistoryCadence>;
 }
 
 export interface CoreHost {
@@ -92,7 +94,7 @@ export const startCoreHost = (input: CoreHostInput): CoreHost => {
     const store = createSqliteLocalStore(database);
     resources.store = store;
     const createCore = input.createCore ?? createLocalCore;
-    const core = createCore(mobileCoreInput({ store, calls, power, logger, clock, timers }));
+    const core = createCore(mobileCoreInput({ store, calls, power, logger, clock, timers }, input));
     resources.core = core;
     await core.start();
     resources.stopWaitingForResume = await startBackgroundWhenActive(core, power, logger);

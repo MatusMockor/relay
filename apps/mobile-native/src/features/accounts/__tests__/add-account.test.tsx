@@ -36,6 +36,8 @@ describe('add account', () => {
     expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('993');
     expect(screen.getByLabelText('SMTP server')).toHaveDisplayValue('smtp.firma.sk');
     expect(screen.getByLabelText('Port SMTP')).toHaveDisplayValue('465');
+    expect(screen.getByRole('header', { name: 'Prijímanie (IMAP)' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Odosielanie (SMTP)' })).toBeTruthy();
   });
 
   it('keeps every field when several changes arrive before a render', async () => {

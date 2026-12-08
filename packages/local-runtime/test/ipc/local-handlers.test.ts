@@ -79,6 +79,7 @@ const DESKTOP_LOCAL_CHANNELS = [
   'local.taskSystems.disconnect',
   'local.taskSystems.list',
   'local.taskSystems.tasks',
+  'local.tasks.create',
   'local.tasks.list',
   'local.tasks.update',
   'local.threads.action',

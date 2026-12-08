@@ -1,14 +1,16 @@
 import { primaryAccountOf } from '@relay/client';
 import { useNavigation } from '@react-navigation/native';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { RootNavigation } from '../../navigation/routes';
+import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
+import { useVisibleAccounts } from '../accounts/use-visible-accounts';
 import { useComposerSessions } from '../compose/composer-sessions';
 import { useAccountScope } from './use-account-scope';
 
 export function ComposeButton() {
-  const navigation = useNavigation<RootNavigation>();
-  const { accounts, current } = useAccountScope();
+  const navigation = useNavigation<MainTabNavigation>();
+  const { current } = useAccountScope();
+  const accounts = useVisibleAccounts();
   const openNewMail = useComposerSessions((state) => state.openNewMail);
   const account = current ?? primaryAccountOf(accounts);
   if (account === null) {

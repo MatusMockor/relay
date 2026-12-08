@@ -1,0 +1,6 @@
+appId: sk.relay.mobile.e2e
+---
+- tapOn: 'Úlohy'
+- extendedWaitUntil:
+    visible: 'Moje úlohy'
+    timeout: 10000

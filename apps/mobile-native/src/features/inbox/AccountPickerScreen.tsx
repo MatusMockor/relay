@@ -2,7 +2,9 @@ import { type AccountScope, accountHue } from '@relay/client';
 import { accountLabel, ALL_ACCOUNTS_LABEL } from '@relay/client/mobile';
 import { useNavigation } from '@react-navigation/native';
 import type { RootNavigation } from '../../navigation/routes';
+import { useRemovedAccounts, withoutRemoved } from '../accounts/use-visible-accounts';
 import { AccountDot } from './AccountDot';
+import { ManageAccountsAction } from './ManageAccountsAction';
 import { PickerChoice } from './PickerChoice';
 import { PickerSheet } from './PickerSheet';
 import { useAccountScope } from './use-account-scope';
@@ -10,7 +12,8 @@ import { useInboxScope } from './use-inbox-scope';
 
 export function AccountPickerScreen() {
   const navigation = useNavigation<RootNavigation>();
-  const { accounts, scope } = useAccountScope();
+  const { accounts: listed, scope } = useAccountScope();
+  const accounts = withoutRemoved(listed, useRemovedAccounts());
   const selectScope = useInboxScope((state) => state.selectScope);
   const choose = (next: AccountScope) => {
     selectScope(next);
@@ -37,6 +40,11 @@ export function AccountPickerScreen() {
           }}
         />
       ))}
+      <ManageAccountsAction
+        onPress={() => {
+          navigation.replace('Accounts');
+        }}
+      />
     </PickerSheet>
   );
 }

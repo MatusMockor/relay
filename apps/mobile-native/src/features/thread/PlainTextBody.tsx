@@ -44,21 +44,21 @@ export function PlainTextBody({ text }: { readonly text: string }) {
   const own = paragraphsOf(text, false);
   const quoted = paragraphsOf(text, true);
   const foldable = quoted.length > 0 && own.length > 0;
+  const foldLabel = showQuoted ? 'Skryť citovaný text' : 'Zobraziť citovaný text';
   return (
     <View style={styles.body}>
       <Paragraphs paragraphs={own} />
       {foldable ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={foldLabel}
           accessibilityState={{ expanded: showQuoted }}
           onPress={() => {
             setShowQuoted((shown) => !shown);
           }}
           style={styles.fold}
         >
-          <Text style={styles.foldLabel}>
-            {showQuoted ? 'Skryť citovaný text' : 'Zobraziť citovaný text'}
-          </Text>
+          <Text style={styles.foldLabel}>{foldLabel}</Text>
         </Pressable>
       ) : null}
       {quoted.length > 0 && (showQuoted || !foldable) ? (

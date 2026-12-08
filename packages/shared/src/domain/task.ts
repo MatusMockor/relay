@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TaskIdSchema, ThreadIdSchema, UserIdSchema } from './ids';
+import { MAX_TASK_TITLE_LENGTH } from './manual-task-title';
 import { IsoDateTimeSchema, JiraKeySchema } from './primitives';
 import { DEFAULT_TASK_PRIORITY, TaskPrioritySchema } from './task-priority';
 
@@ -28,7 +29,7 @@ export const MANUAL_TASK_FALLBACK_TITLE = 'Úloha';
 
 export const ManualTaskInputSchema = z.object({
   threadId: ThreadIdSchema,
-  title: z.string().trim().max(500).optional(),
+  title: z.string().trim().max(MAX_TASK_TITLE_LENGTH).optional(),
   priority: TaskPrioritySchema.optional(),
 });
 export type ManualTaskInput = z.infer<typeof ManualTaskInputSchema>;

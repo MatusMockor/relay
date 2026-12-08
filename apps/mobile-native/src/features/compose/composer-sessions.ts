@@ -7,7 +7,7 @@ import {
 } from '@relay/client/mobile';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { create } from 'zustand';
-import { DEFAULT_THREAD_ORIGIN, type ThreadOrigin } from '../../navigation/routes';
+import type { ThreadOrigin } from '../../navigation/routes';
 import type { ReopenBasis } from './journaled-send';
 
 export type ComposerPhase = 'editing' | 'preparing' | 'discarded';
@@ -40,7 +40,7 @@ export interface ComposerSessionsState extends ComposerSessionsValues {
   readonly openReply: (
     detail: ThreadDetail,
     accounts: readonly MailAccount[],
-    origin?: ThreadOrigin,
+    origin: ThreadOrigin,
   ) => string;
   readonly reopen: (mail: OutgoingMail, state: ReopenedState) => string;
   readonly update: (id: string, session: ComposerSession) => void;
@@ -93,7 +93,7 @@ export const useComposerSessions = create<ComposerSessionsState>((set, get) => {
   return {
     ...INITIAL,
     openNewMail: (account) => add({ session: newMailSession(account), thread: null, ...FRESH }),
-    openReply: (detail, accounts, origin = DEFAULT_THREAD_ORIGIN) =>
+    openReply: (detail, accounts, origin) =>
       add({
         session: replySession(detail, accounts),
         thread: { threadId: detail.thread.id, origin },

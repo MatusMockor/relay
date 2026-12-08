@@ -2,6 +2,7 @@ import { isOwnMessage } from './own-emails';
 import type { ThreadDetail, ThreadState } from '@relay/shared';
 
 export type ThreadActionId = 'done' | 'remind' | 'return' | 'reply';
+export type ThreadActionOrigin = 'mail' | 'tasks' | 'search';
 
 const ACTIONS: Readonly<Record<ThreadState, readonly ThreadActionId[]>> = {
   inbox: ['done', 'remind', 'reply'],
@@ -13,11 +14,23 @@ const ACTIONS: Readonly<Record<ThreadState, readonly ThreadActionId[]>> = {
 
 const OWN_ONLY: readonly ThreadActionId[] = ['reply'];
 
-export const threadActions = (
+const mailActions = (
   { thread, messages }: ThreadDetail,
   ownEmails: ReadonlySet<string>,
 ): readonly ThreadActionId[] => {
   const ownOnly =
     messages.length > 0 && messages.every((message) => isOwnMessage(message, ownEmails));
   return ownOnly ? OWN_ONLY : ACTIONS[thread.state];
+};
+
+export const threadActions = (
+  detail: ThreadDetail,
+  ownEmails: ReadonlySet<string>,
+  origin: ThreadActionOrigin = 'mail',
+): readonly ThreadActionId[] => {
+  const actions = mailActions(detail, ownEmails);
+  if (origin !== 'tasks') {
+    return actions;
+  }
+  return ['done', ...actions.filter((action) => action !== 'done')];
 };

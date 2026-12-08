@@ -31,7 +31,7 @@ export function WelcomeScreen({
         <Button
           label="Pridať IMAP účet"
           onPress={() => {
-            navigation.navigate('AddAccount');
+            navigation.navigate('AddAccount', { origin: 'welcome' });
           }}
         />
       </View>

@@ -1,9 +1,9 @@
 import type { RecipientEntry } from '@relay/client';
 import { type ComposerSession, hasSameRecipients, problemOf, senderIn } from '@relay/client/mobile';
-import { useAccounts } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import type { AccountId, DraftContent, MailAccount } from '@relay/shared';
 import { useState } from 'react';
+import { useVisibleAccounts } from '../accounts/use-visible-accounts';
 import { useComposerSession } from './composer-sessions';
 import { useComposerEdit } from './edit-composer';
 import { type FieldIssue, outgoingProblemOf } from './outgoing-problem';
@@ -24,14 +24,12 @@ export interface Composer {
   readonly cancel: () => void;
 }
 
-const NO_ACCOUNTS: readonly MailAccount[] = [];
-
 export const useComposer = (
   sessionId: string,
   onSubmit: (sessionId: string) => void,
 ): Composer | null => {
   const navigation = useNavigation();
-  const accounts = useAccounts().data ?? NO_ACCOUNTS;
+  const accounts = useVisibleAccounts();
   const composer = useComposerSession(sessionId);
   const update = useComposerEdit();
   const [problem, setProblem] = useState<FieldIssue | null>(null);

@@ -12,6 +12,24 @@ interface ImapSession {
   close(): void;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export interface AppendOptions {
+  readonly internalDate?: Date;
+}
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
+
+const imapDateTime = (date: Date): string => {
+  const day = twoDigits(date.getUTCDate());
+  const month = MONTHS[date.getUTCMonth()] ?? 'Jan';
+  const time = [date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()].map(twoDigits);
+  return `"${day}-${month}-${String(date.getUTCFullYear())} ${time.join(':')} +0000"`;
+};
+
+const internalDateOf = ({ internalDate }: AppendOptions): string =>
+  internalDate === undefined ? '' : ` ${imapDateTime(internalDate)}`;
+
 const quoted = (value: string): string => `"${value.replace(/["\\]/g, '\\$&')}"`;
 
 const openSession = (): ImapSession => {
@@ -68,6 +86,7 @@ export const appendToFolder = async (
   user: GreenMailUser,
   folder: string,
   raw: string,
+  options: AppendOptions = {},
 ): Promise<void> => {
   const session = openSession();
   try {
@@ -75,7 +94,9 @@ export const appendToFolder = async (
     expectOk(await command(session, 'a1', `LOGIN ${quoted(user.email)} ${quoted(user.password)}`));
     await command(session, 'a2', `CREATE ${quoted(folder)}`);
     const message = Buffer.from(raw, 'utf8');
-    session.send(`a3 APPEND ${quoted(folder)} (\\Seen) {${String(message.length)}}`);
+    session.send(
+      `a3 APPEND ${quoted(folder)} (\\Seen)${internalDateOf(options)} {${String(message.length)}}`,
+    );
     await session.next(/^\+/);
     session.write(`${raw}\r\n`);
     expectOk(await session.next(/^a3 (?:OK|NO|BAD)/));

@@ -1,0 +1,72 @@
+appId: sk.relay.mobile.e2e
+name: Hľadanie v telefóne a staršej pošty na serveri
+env:
+  LOCAL_ROW: '(Neprečítané, )?Tím Relay, Vitaj v Relay, .*'
+  SERVER_ROW: '(Neprečítané, )?Starožitnosti, Starý kalamár z povaly, .*'
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/open-app.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+- runFlow:
+    file: ../subflows/add-imap-account.yaml
+    env:
+      APP_ID: sk.relay.mobile.e2e
+      IMAP_PORT: '3993'
+      IMAP_SECURITY: tls
+      SMTP_PORT: '3465'
+      SMTP_SECURITY: tls
+- extendedWaitUntil:
+    visible: 'Priečinok: Doručená pošta'
+    timeout: 120000
+- scrollUntilVisible:
+    element: ${LOCAL_ROW}
+    direction: DOWN
+    timeout: 120000
+- assertNotVisible: ${SERVER_ROW}
+- tapOn: 'Hľadať'
+- extendedWaitUntil:
+    visible: 'Hľadať v pošte'
+    timeout: 10000
+- tapOn: 'Hľadať v pošte'
+- inputText: ' Vitaj v Relay'
+- extendedWaitUntil:
+    visible: ${LOCAL_ROW}
+    timeout: 120000
+- runFlow:
+    file: ../subflows/wait.yaml
+    env:
+      MS: '3000'
+- extendedWaitUntil:
+    notVisible: 'Hľadám na serveri\.\.\.'
+    timeout: 60000
+- assertNotVisible:
+    text: ${LOCAL_ROW}
+    below: 'Staršia pošta na serveri'
+- takeScreenshot: search-local
+- tapOn: 'Vymazať hľadanie'
+- extendedWaitUntil:
+    visible: 'Hľadaj podľa odosielateľa alebo predmetu.'
+    timeout: 10000
+- inputText: ' kalamár'
+- extendedWaitUntil:
+    visible: 'Nič sme nenašli'
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      text: ${SERVER_ROW}
+      below: 'Staršia pošta na serveri'
+    timeout: 60000
+- assertVisible: 'Nič sme nenašli'
+- assertNotVisible:
+    text: ${SERVER_ROW}
+    index: 1
+- takeScreenshot: search-server
+- tapOn: ${SERVER_ROW}
+- extendedWaitUntil:
+    visible: '.*Kalamár z povaly sme vyčistili.*'
+    timeout: 30000
+- takeScreenshot: search-server-thread

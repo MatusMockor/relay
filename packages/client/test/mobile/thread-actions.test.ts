@@ -65,6 +65,24 @@ describe('thread actions', () => {
     expect(threadActions({ ...inState('done'), messages: [] }, OWN)).toEqual(['return', 'reply']);
   });
 
+  it('offers done first for a thread opened from Úlohy', () => {
+    const ownOnly = { ...inState('done'), messages: from('meno@efabrica.sk') };
+    expect(threadActions(inState('inbox'), OWN, 'tasks')).toEqual(['done', 'remind', 'reply']);
+    expect(threadActions(inState('reminder'), OWN, 'tasks')).toEqual(['done', 'return', 'reply']);
+    expect(threadActions(inState('done'), OWN, 'tasks')).toEqual(['done', 'return', 'reply']);
+    expect(threadActions(ownOnly, OWN, 'tasks')).toEqual(['done', 'reply']);
+    expect(threadActions(inState('inbox'), OWN, 'mail')).toEqual(['done', 'remind', 'reply']);
+    expect(threadActions(inState('reminder'), OWN, 'mail')).toEqual(['return', 'reply']);
+    expect(threadActions(inState('done'), OWN, 'mail')).toEqual(['return', 'reply']);
+    expect(threadActions(ownOnly, OWN, 'mail')).toEqual(['reply']);
+  });
+
+  it.each(STATES)('keeps the mail actions for a thread opened from Hľadať: %s', (state) => {
+    expect(threadActions(inState(state), OWN, 'search')).toEqual(
+      threadActions(inState(state), OWN),
+    );
+  });
+
   it('keeps its input unchanged', () => {
     const detail = inState('inbox');
     const before = structuredClone(detail);

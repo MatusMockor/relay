@@ -9,7 +9,7 @@ import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { nativeAttachmentFiles } from '../core/native-attachment-files';
 import { nativeRandomOf } from '../core/native-globals';
-import { actionMarkingClient } from '../features/compose/action-marking-client';
+import { RemovalLog } from '../features/accounts/removal-log';
 import { VersionedJournalFiles } from '../features/compose/journal-files';
 import { createSendServices, type SendServices } from '../features/compose/send-services';
 import { attachmentNonce } from '../platform/attachment-nonce';
@@ -26,6 +26,7 @@ import { CORE_TRANSPORTS } from './core-transports';
 import { coreMailPages } from './core-mail-pages';
 import { mobileMailClient } from './mobile-mail-client';
 import type { MobileSession } from './mobile-session';
+import { sessionClient } from './session-client';
 
 const logToConsole = (level: CoreLogLevel, line: string): void => {
   console.log(`[relay-core:${level}] ${line}`);
@@ -101,7 +102,8 @@ export const composeMobileClient = (): MobileSession => {
     drafts: sends.drafts,
     log: logSendProblem,
   }).start();
-  const client = actionMarkingClient(mobileMailClient(connection.bridge), sends);
+  const removals = new RemovalLog();
+  const client = sessionClient(mobileMailClient(connection.bridge), sends, removals);
   sweepAttachmentsAfterBoot(connection);
   const attachments = createAttachmentOpener({
     request: connection.request,
@@ -119,6 +121,7 @@ export const composeMobileClient = (): MobileSession => {
       undoSendMs: DEFAULT_UNDO_SEND_MS,
       sendQueue,
       sends,
+      removals,
     },
     connection: {
       ...connection,

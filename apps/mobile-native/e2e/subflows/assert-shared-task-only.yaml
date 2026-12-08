@@ -1,0 +1,13 @@
+appId: sk.relay.mobile.e2e
+---
+- runFlow: open-tasks.yaml
+- extendedWaitUntil:
+    visible:
+      id: task-row
+      text: ${SHARED_TASK}
+      below: 'Vysoká, .*'
+    timeout: 20000
+- assertNotVisible:
+    id: task-row
+    text: ${SECOND_ROW}
+- assertNotVisible: 'Stredná, .*'

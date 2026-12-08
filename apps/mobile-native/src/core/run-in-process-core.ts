@@ -4,6 +4,7 @@ import {
   type CoreHostInput,
   createInProcessChannelPair,
   type FromCore,
+  type MobileCoreOptions,
   type ToCore,
 } from '@relay/mobile-core';
 import { bootCore } from './boot-core';
@@ -14,9 +15,10 @@ export const runInProcessCore = (
   platform: MobilePlatform,
   openDatabase: CoreHostInput['openDatabase'],
   files: AttachmentFiles | null = null,
+  options: MobileCoreOptions = {},
 ): CoreConnection => {
   const pair = createInProcessChannelPair<FromCore, ToCore>();
   const connection = connectAppSide(pair.app, platform);
-  bootCore(pair.core, openDatabase, 'in-process', files);
+  bootCore(pair.core, openDatabase, 'in-process', files, options);
   return connection;
 };

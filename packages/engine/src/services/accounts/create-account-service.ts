@@ -40,6 +40,5 @@ export const createAccountService = (
     ),
     events: shared.events,
     readSessions: shared.readSessions,
-    logger,
   });
 };

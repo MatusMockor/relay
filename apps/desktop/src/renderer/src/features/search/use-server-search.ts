@@ -1,91 +1,61 @@
-import type { MailClient } from '@relay/client';
-import { useClient } from '@relay/client/react';
-import type { ServerSearchStatus, ThreadSummary } from '@relay/shared';
-import { useEffect, useRef, useState } from 'react';
+import {
+  SERVER_SEARCH_DEBOUNCE_MS,
+  type ServerSearchState,
+  useServerSearchRequest,
+} from '@relay/client/react';
+import { useRef } from 'react';
 import { useUiStore } from '../../state/ui-store';
 import type { SearchFilters } from '../../state/search-filters';
 import { serverSearchRequest } from './search-filters';
 import { searchKeyOf } from './search-key';
 import { useOnline } from './use-online';
 
-export const SERVER_SEARCH_DEBOUNCE_MS = 300;
-
-export type ServerSearchState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'pending'; readonly key: string }
-  | {
-      readonly status: ServerSearchStatus;
-      readonly key: string;
-      readonly threads: readonly ThreadSummary[];
-    };
-
-const IDLE: ServerSearchState = { status: 'idle' };
-const unsupportedClients = new WeakSet<MailClient>();
-
-let requestCounter = 0;
-
-const nextRequestId = (): string => {
-  requestCounter += 1;
-  return `search-${String(requestCounter)}`;
-};
+export type DesktopServerSearchState = Exclude<ServerSearchState, { readonly status: 'failed' }>;
 
 const searchable = (q: string, filters: SearchFilters): boolean =>
   q !== '' && filters.scope === 'everywhere';
 
-export const useServerSearch = (query: string, filters: SearchFilters): ServerSearchState => {
-  const client = useClient();
+const asDesktop = (state: ServerSearchState, key: string): DesktopServerSearchState => {
+  if (state.status === 'idle') {
+    return state;
+  }
+  if (state.status === 'failed') {
+    return { status: 'skipped', key, threads: [] };
+  }
+  return { ...state, key };
+};
+
+type SettledState = Exclude<
+  DesktopServerSearchState,
+  { readonly status: 'idle' } | { readonly status: 'pending' }
+>;
+
+const isSettled = (state: DesktopServerSearchState): state is SettledState =>
+  state.status !== 'idle' && state.status !== 'pending';
+
+export const useServerSearch = (
+  query: string,
+  filters: SearchFilters,
+): DesktopServerSearchState => {
   const online = useOnline();
   const scope = useUiStore((state) => state.scope);
-  const [state, setState] = useState<ServerSearchState>(IDLE);
   const q = query.trim();
   const key = searchKeyOf(q, filters);
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
-  const enabled = searchable(q, filters) && online && !unsupportedClients.has(client);
-  useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-    let live = true;
-    const requestId = nextRequestId();
-    const timer = setTimeout(() => {
-      client.searchServer(serverSearchRequest(filtersRef.current, q, scope, requestId)).then(
-        (response) => {
-          if (!live || response.requestId !== requestId) {
-            return;
-          }
-          if (response.status === 'unsupported') {
-            unsupportedClients.add(client);
-          }
-          setState({
-            status: response.status,
-            key,
-            threads: response.hits.map((hit) => hit.thread),
-          });
-        },
-        () => {
-          if (live) {
-            setState({ status: 'skipped', key, threads: [] });
-          }
-        },
-      );
-    }, SERVER_SEARCH_DEBOUNCE_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [client, enabled, key, q, scope]);
-  if (!searchable(q, filters)) {
-    return IDLE;
+  const held = useRef<SettledState | null>(null);
+  const state = useServerSearchRequest({
+    key: JSON.stringify([key, scope]),
+    enabled: searchable(q, filters),
+    online,
+    request: (requestId) => serverSearchRequest(filters, q, scope, requestId),
+    debounceMs: SERVER_SEARCH_DEBOUNCE_MS,
+    retry: 0,
+  });
+  const current = asDesktop(state, key);
+  if (online && isSettled(current)) {
+    held.current = current;
   }
-  if (unsupportedClients.has(client)) {
-    return { status: 'unsupported', key, threads: [] };
+  if (current.status === 'pending' && held.current?.key === key) {
+    return held.current;
   }
-  if (!online) {
-    return { status: 'offline', key, threads: [] };
-  }
-  if (state.status === 'idle' || state.key !== key) {
-    return { status: 'pending', key };
-  }
-  return state;
+  return current;
 };

@@ -53,7 +53,9 @@ export function ProtocolFields(props: ProtocolFieldsProps) {
   const last = protocol === 'smtp';
   return (
     <View style={styles.group}>
-      <Text style={styles.title}>{title}</Text>
+      <Text accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
       <View style={styles.row}>
         <View style={styles.host}>
           <TextField

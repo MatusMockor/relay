@@ -105,7 +105,9 @@ describe('composer validation', () => {
     if (source === null) {
       return;
     }
-    const sessionId = useComposerSessions.getState().openReply(source.detail, source.accounts);
+    const sessionId = useComposerSessions
+      .getState()
+      .openReply(source.detail, source.accounts, 'mail');
     const onSubmit = jest.fn<undefined, [string]>();
     await renderWithClient(
       client,

@@ -12,6 +12,7 @@ import {
   VersionedJournalFiles,
 } from '../../src/features/compose/journal-files';
 import { createSendServices } from '../../src/features/compose/send-services';
+import { RemovalLog } from '../../src/features/accounts/removal-log';
 import type { BackgroundTime } from '../../src/platform/background-time';
 import { demoMailPages } from './demo-mail-pages';
 import { MemoryJournalFolder } from './memory-journal-folder';
@@ -34,6 +35,7 @@ export interface SendSetup {
   readonly lookupTimeoutMs?: number;
   readonly deliveredRetryMs?: readonly number[];
   readonly sendWatchdogMs?: number;
+  readonly removals?: RemovalLog;
 }
 
 const TEST_DELIVERED_RETRY_MS: readonly number[] = [10, 10];
@@ -62,6 +64,7 @@ export const testServices = (client: MailClient, setup: SendSetup = {}): AppServ
     undoSendMs: 60_000,
     sendQueue,
     sends,
+    removals: setup.removals ?? new RemovalLog(),
   };
 };
 

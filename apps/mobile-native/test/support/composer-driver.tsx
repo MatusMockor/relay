@@ -60,7 +60,7 @@ export const openReplyComposer = async (
   detail: ThreadDetail,
   accounts: readonly MailAccount[],
 ): Promise<string> => {
-  const sessionId = useComposerSessions.getState().openReply(detail, accounts);
+  const sessionId = useComposerSessions.getState().openReply(detail, accounts, 'mail');
   await openComposer(sessionId);
   await screen.findByRole('header', { name: 'Odpoveď' });
   return sessionId;

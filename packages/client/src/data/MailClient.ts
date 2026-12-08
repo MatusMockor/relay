@@ -27,6 +27,7 @@ import type {
   OfflineStats,
   Label,
   LabelId,
+  ManualTaskInput,
   MailAccount,
   Mailbox,
   MailboxId,
@@ -175,6 +176,7 @@ export interface Organizer {
     since: string,
   ): Promise<UndoAutomationSinceResponse>;
   listTasks(params: TaskListParams): Promise<TaskPage>;
+  createTask(input: ManualTaskInput): Promise<Task>;
   updateTask(taskId: TaskId, patch: UpdateTaskBody): Promise<Task>;
   updateChecklistItem(
     threadId: ThreadId,

@@ -52,7 +52,7 @@ const openFromThread = async (
   await screen.findByRole('header', { name: NEWSLETTER_SUBJECT });
   await fireEvent.press(await screen.findByRole('button', { name: 'Pripomenúť' }));
   await screen.findByRole('header', { name: 'Pripomenúť' });
-  expect(stackRouteNames()).toEqual(['Inbox', 'Thread', 'Reminder']);
+  expect(stackRouteNames()).toEqual(['Main', 'Thread', 'Reminder']);
   return { client, threadId };
 };
 
@@ -122,9 +122,9 @@ describe('ReminderSheetScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: `${first.label}, ${phrase}` }));
 
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
-    expect(stackRouteNames()).toEqual(['Inbox']);
+    expect(stackRouteNames()).toEqual(['Main']);
     expect(await screen.findByText(`Pripomenie sa ${phrase}`)).toBeTruthy();
     await waitFor(async () => {
       expect((await client.getThread(threadId)).thread.state).toBe('reminder');
@@ -142,7 +142,7 @@ describe('ReminderSheetScreen', () => {
     await waitFor(() => {
       expect(currentRouteName()).toBe('Thread');
     });
-    expect(stackRouteNames()).toEqual(['Inbox', 'Thread']);
+    expect(stackRouteNames()).toEqual(['Main', 'Thread']);
     expect(screen.getByRole('header', { name: NEWSLETTER_SUBJECT })).toBeTruthy();
     expect((await client.getThread(threadId)).thread.state).toBe('inbox');
   });

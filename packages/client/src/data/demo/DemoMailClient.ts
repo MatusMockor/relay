@@ -24,6 +24,7 @@ import { acceptingOutbox, type DemoOutbox, sendThroughOutbox } from './demo-outb
 import { demoLookupSent } from './demo-sent-lookup';
 import { dropAccountData, removeDraft, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
+import { createDemoManualTask } from './demo-manual-task';
 import { createDemoTaskMethods, demoTaskFromAi } from './demo-tasks';
 import { createDemoTaskSystems, type DemoTaskSystemsOptions } from './demo-task-systems';
 import { createDemoFolders } from './demo-folders';
@@ -32,10 +33,10 @@ import { createDemoMarkRead } from './demo-mark-read';
 import { createDemoMessageBodies, type DemoRemoteBodies } from './demo-message-bodies';
 import { DemoMoves } from './demo-moves';
 import { DemoRuleUndo } from './demo-rule-undo';
-import { queryThreads } from './demo-query';
 import { createDemoServerSearch, type DemoServerSearchOptions } from './demo-server-search';
+import { createDemoThreadList, type DemoThreadListOptions } from './demo-thread-list';
 import { demoUnsubscribe, demoUnsubscribeOptions } from './demo-unsubscribe';
-import type { DemoState } from './demo-state';
+import type { DemoState, DemoTaskWriteOptions } from './demo-state';
 import { buildDemoState } from './seed/build-state';
 import { demoIds } from './seed/ids';
 
@@ -48,6 +49,8 @@ export interface DemoMailClientOptions {
   readonly history?: DemoHistory;
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
+  readonly taskWrites?: DemoTaskWriteOptions;
+  readonly threadList?: DemoThreadListOptions;
 }
 
 const run = <T>(work: () => T): Promise<T> => {
@@ -108,7 +111,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
   return {
     kind: 'demo',
     ...createDemoCalendarClient(now),
-    listThreads: (params) => Promise.resolve(queryThreads(state, params)),
+    ...createDemoThreadList(state, options.threadList),
     ...createDemoServerSearch(state, options.serverSearch),
     getThread: (threadId) =>
       run(() => {
@@ -230,7 +233,8 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
         );
       }),
     ...createDemoSplits(state, now),
-    ...createDemoTaskMethods(state, now),
+    ...createDemoTaskMethods(state, now, options.taskWrites),
+    ...createDemoManualTask(state, now, emit, options.taskWrites),
     ...createDemoTaskSystems(now, emit, options.taskSystems),
     getSettings: () => Promise.resolve(state.settings),
     updateSettings: (patch) =>

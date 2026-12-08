@@ -1,5 +1,3 @@
-import { useRef } from 'react';
-import type { SearchFilters } from '../../state/search-filters';
 import {
   EMPTY_SESSION,
   localResults,
@@ -7,14 +5,16 @@ import {
   mergeServer,
   type SearchResult,
   serverResults,
-} from './search-session';
+} from '@relay/client';
+import { useRef } from 'react';
+import type { SearchFilters } from '../../state/search-filters';
 import { type LocalSearchStatus, useLocalSearch } from './use-local-search';
-import { type ServerSearchState, useServerSearch } from './use-server-search';
+import { type DesktopServerSearchState, useServerSearch } from './use-server-search';
 
 export interface SearchResults {
   readonly local: readonly SearchResult[];
   readonly server: readonly SearchResult[];
-  readonly serverState: ServerSearchState;
+  readonly serverState: DesktopServerSearchState;
   readonly localStatus: LocalSearchStatus;
 }
 

@@ -84,7 +84,7 @@ describe('thread action bar', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Hotovo' }));
 
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
     expect(await screen.findByText('Hotovo')).toBeTruthy();
     await waitFor(() => {
@@ -149,7 +149,7 @@ describe('thread action bar', () => {
 
     expect(useComposerSessions.getState().opened).toBe(1);
     expect(Object.keys(useComposerSessions.getState().sessions)).toHaveLength(1);
-    expect(stackRouteNames()).toEqual(['Inbox', 'Thread', 'Compose']);
+    expect(stackRouteNames()).toEqual(['Main', 'Thread', 'Compose']);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Zrušiť' }));
     await waitFor(() => {
@@ -160,7 +160,7 @@ describe('thread action bar', () => {
     await fireEvent.press(done);
 
     await waitFor(() => {
-      expect(stackRouteNames()).toEqual(['Inbox']);
+      expect(stackRouteNames()).toEqual(['Main']);
     });
     expect(await screen.findByText('Hotovo')).toBeTruthy();
     expect(counted.applied('done')).toBe(1);
@@ -217,7 +217,7 @@ describe('thread action bar', () => {
     await screen.findByRole('header', { name: 'Odpoveď' });
     const [session] = Object.values(useComposerSessions.getState().sessions);
     expect(session?.thread).toEqual({ threadId, origin: 'mail' });
-    expect(stackRouteNames()).toEqual(['Inbox', 'Thread', 'Compose']);
+    expect(stackRouteNames()).toEqual(['Main', 'Thread', 'Compose']);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Zrušiť' }));
 

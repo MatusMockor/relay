@@ -54,7 +54,7 @@ describe('sending mail against GreenMail', () => {
     const detail = original === undefined ? null : await world.client.getThread(original.id);
     expect(entry?.state).toBe('pending');
     await waitFor(() => {
-      expect(currentRouteName()).toBe('Inbox');
+      expect(currentRouteName()).toBe('Mail');
     });
 
     await flushSends(world.services);
@@ -70,7 +70,7 @@ describe('sending mail against GreenMail', () => {
       expect(await threadIn(world.client, 'sent', QUESTION)).toBeDefined();
       expect(await threadIn(world.client, 'inbox', QUESTION)).toBeUndefined();
     }, SYNC_TIMEOUT);
-    expect(currentRouteName()).toBe('Inbox');
+    expect(currentRouteName()).toBe('Mail');
     expect(await journalEntries(world.services)).toEqual([]);
   });
 
@@ -101,7 +101,7 @@ describe('sending mail against GreenMail', () => {
 
     expect(await screen.findByRole('header', { name: 'Odpoveď' })).toBeTruthy();
     expect(textValue('Text')).toBe(REPLY_TEXT);
-    expect(stackRouteNames()).toEqual(['Inbox', 'Thread', 'Compose']);
+    expect(stackRouteNames()).toEqual(['Main', 'Thread', 'Compose']);
     expect(await journalEntries(world.services)).toEqual([
       expect.objectContaining({ id: entry?.id, state: 'reopened' }),
     ]);

@@ -3,7 +3,7 @@ import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '../../state/search-f
 import { useUiStore } from '../../state/ui-store';
 import { openSearchResult, showResultsInList } from './search-actions';
 import { type SearchChip, toggleChip } from './search-filters';
-import type { SearchResult } from './search-session';
+import type { SearchResult } from '@relay/client';
 import { readRecentSearches } from './recent-searches';
 import { type SearchResults, useSearchResults } from './use-search-results';
 

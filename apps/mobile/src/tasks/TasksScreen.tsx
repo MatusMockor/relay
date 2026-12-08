@@ -1,16 +1,15 @@
-import { scopeParams } from '@relay/client/mobile';
+import { scopeParams, shownTaskThreads } from '@relay/client/mobile';
 import type { ThreadSummary } from '@relay/shared';
 import { useCallback } from 'react';
 import { AccountControl } from '../mail/AccountControl';
 import { type ArrangeThreads, type RenderItems, ThreadRows } from '../mail/ThreadRows';
 import { useAccountScope, useValidScope } from '../mail/use-account-scope';
 import { useTapPause } from '../shell/use-tap-guard';
-import { useCompletions } from '../state/completion-store';
+import { completionStore } from '../state/completions';
 import { useMobileUi } from '../state/mobile-ui-store';
 import { PriorityLists } from './PriorityLists';
-import { shownTaskThreads } from './task-threads';
 import { TaskRow } from './TaskRow';
-import { useCompleteThread } from './use-complete-thread';
+import { useMobileCompleteThread } from './use-mobile-complete-thread';
 
 const renderLists = (threads: readonly ThreadSummary[], renderItems: RenderItems) => (
   <PriorityLists threads={threads} renderItems={renderItems} />
@@ -20,8 +19,8 @@ export function TasksScreen() {
   const scope = useValidScope();
   const { accounts } = useAccountScope();
   const openThread = useMobileUi((state) => state.openThread);
-  const phases = useCompletions((state) => state.phases);
-  const complete = useCompleteThread();
+  const phases = completionStore.usePhases((phases) => phases);
+  const complete = useMobileCompleteThread();
   const { pauseTaps, guardTap } = useTapPause();
   const arrange = useCallback<ArrangeThreads>(
     (threads) => shownTaskThreads(threads, phases),

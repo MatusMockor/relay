@@ -27,6 +27,7 @@ import { createRemoteGoogleCalendarClient } from './remote-google-calendar-clien
 import { createRemoteTaskSystemClient } from './remote-task-system-client';
 
 const SENT_LOOKUP_UNSUPPORTED = 'Overenie odoslaného mailu na serveri nie je dostupné.';
+const MANUAL_TASK_UNSUPPORTED = 'Pridanie úlohy na serveri nie je dostupné.';
 
 export interface RemoteMailClientOptions {
   readonly http: HttpApi;
@@ -131,6 +132,10 @@ const remoteMethods = (http: HttpApi): RemoteMailMethods => ({
     }),
   ...createRemoteAutomationHistory(http),
   listTasks: (query) => http.call(api.tasks.list, { query }),
+  createTask: () =>
+    Promise.reject(
+      new MailClientError({ code: 'not_implemented', message: MANUAL_TASK_UNSUPPORTED }),
+    ),
   updateTask: (id: TaskId, body) => http.call(api.tasks.update, { params: { id }, body }),
   updateChecklistItem: (id, body) =>
     http.call(api.threads.updateChecklist, { params: { id }, body }),

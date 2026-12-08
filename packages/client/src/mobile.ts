@@ -1,5 +1,6 @@
 export * from './mobile/account-display';
 export * from './mobile/action-runs';
+export * from './mobile/completion-store';
 export * from './mobile/composer-session';
 export * from './mobile/error-copy';
 export * from './mobile/mail-list-params';
@@ -12,6 +13,7 @@ export * from './mobile/recipient-text';
 export * from './mobile/row-time';
 export * from './mobile/summary-sender';
 export * from './mobile/swipe-gesture';
+export * from './mobile/task-threads';
 export * from './mobile/text-links';
 export * from './mobile/text-paragraphs';
 export * from './mobile/thread-actions';

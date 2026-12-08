@@ -1,7 +1,7 @@
 import { Highlight } from '../list/Highlight';
 import { PaletteOption } from './PaletteOption';
 import { searchDateLabel } from './search-date';
-import type { SearchResult } from './search-session';
+import type { SearchResult } from '@relay/client';
 
 export interface SearchResultRowProps {
   readonly id: string;

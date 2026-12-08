@@ -4,6 +4,7 @@ import type {
   ServerSearchResponse,
   ServerSearchStatus,
 } from '@relay/shared';
+import { MailClientError } from '../errors';
 import type { ServerSearcher } from '../MailClient';
 import { matchesDemoSearch } from './demo-search-match';
 import type { DemoState, DemoThreadRecord } from './demo-state';
@@ -12,9 +13,16 @@ export interface DemoServerSearchOptions {
   readonly delayMs?: number;
   readonly offline?: () => boolean;
   readonly status?: () => ServerSearchStatus;
+  readonly fails?: () => boolean;
+  readonly gate?: (request: ServerSearchRequest) => Promise<void> | undefined;
 }
 
 const DEFAULT_DELAY_MS = 900;
+
+const SEARCH_FAILED = new MailClientError({
+  code: 'internal',
+  message: 'Hľadanie na serveri zlyhalo.',
+});
 
 const hitOf = (record: DemoThreadRecord): ServerSearchHit[] => {
   const last = record.messages.at(-1);
@@ -57,14 +65,25 @@ const statusOf = (options: DemoServerSearchOptions): ServerSearchStatus => {
   return options.status?.() ?? 'ok';
 };
 
+const answerLater = (
+  state: DemoState,
+  request: ServerSearchRequest,
+  options: DemoServerSearchOptions,
+): Promise<ServerSearchResponse> =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (options.fails?.() === true) {
+        reject(SEARCH_FAILED);
+        return;
+      }
+      resolve(answer(state, request, statusOf(options)));
+    }, options.delayMs ?? DEFAULT_DELAY_MS);
+  });
+
 export const createDemoServerSearch = (
   state: DemoState,
   options: DemoServerSearchOptions = {},
 ): ServerSearcher => ({
   searchServer: (request) =>
-    new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(answer(state, request, statusOf(options)));
-      }, options.delayMs ?? DEFAULT_DELAY_MS);
-    }),
+    (options.gate?.(request) ?? Promise.resolve()).then(() => answerLater(state, request, options)),
 });

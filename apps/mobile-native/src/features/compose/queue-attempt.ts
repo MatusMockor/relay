@@ -35,6 +35,14 @@ const enqueueCommit = (
 export const queueAttempt = (context: SendContext, attempt: SendAttempt): void => {
   const { undoSendMs, sends } = context.services;
   const queued: { pending: PendingSend | null } = { pending: null };
+  const cancel = (): boolean => {
+    if (queued.pending?.cancel() !== true) {
+      return false;
+    }
+    sends.queued.delete(attempt.id);
+    sends.background.settled();
+    return true;
+  };
   const card = appToasts.show(SENDING_CARD, {
     durationMs: null,
     pinned: true,
@@ -42,15 +50,25 @@ export const queueAttempt = (context: SendContext, attempt: SendAttempt): void =
       label: UNDO_LABEL,
       about: undoAbout(attempt.subject),
       run: () => {
-        if (queued.pending?.cancel() !== true) {
+        if (!cancel()) {
           return;
         }
-        sends.background.settled();
         void reopenInComposer(sends, attempt);
       },
     },
   });
+  sends.queued.add(attempt.id, {
+    accountId: attempt.mail.session.content.accountId,
+    cancel: () => {
+      if (!cancel()) {
+        return;
+      }
+      appToasts.close(card);
+      sends.active.delete(attempt.id);
+    },
+  });
   queued.pending = enqueueCommit(context, attempt, undoSendMs, () => {
+    sends.queued.delete(attempt.id);
     appToasts.close(card);
   });
 };

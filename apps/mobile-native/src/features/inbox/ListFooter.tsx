@@ -20,7 +20,12 @@ export function ListFooter({ paging }: { readonly paging: ListPaging }) {
     return null;
   }
   return (
-    <View style={styles.footer} accessible accessibilityLabel={LOADING_MORE}>
+    <View
+      style={styles.footer}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={LOADING_MORE}
+    >
       <ActivityIndicator color={palette.fg2} />
     </View>
   );

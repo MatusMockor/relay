@@ -1,13 +1,13 @@
-const MAX_TITLE_LENGTH = 500;
+export const MAX_TASK_TITLE_LENGTH = 500;
 
 const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
 
 const truncate = (value: string): string => {
-  if (value.length <= MAX_TITLE_LENGTH) {
+  if (value.length <= MAX_TASK_TITLE_LENGTH) {
     return value;
   }
-  const cut = value.slice(0, MAX_TITLE_LENGTH);
-  if (isHighSurrogate(cut.charCodeAt(MAX_TITLE_LENGTH - 1))) {
+  const cut = value.slice(0, MAX_TASK_TITLE_LENGTH);
+  if (isHighSurrogate(cut.charCodeAt(MAX_TASK_TITLE_LENGTH - 1))) {
     return cut.slice(0, -1);
   }
   return cut;

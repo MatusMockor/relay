@@ -4,7 +4,7 @@ import { LocalSection } from './LocalSection';
 import { paletteKeyHandler } from './palette-keys';
 import { RecentSearches } from './RecentSearches';
 import { closeSearchPalette } from './search-actions';
-import type { SearchResult } from './search-session';
+import type { SearchResult } from '@relay/client';
 import { SearchChips } from './SearchChips';
 import { SearchKeys } from './SearchKeys';
 import { SearchResultRow } from './SearchResultRow';

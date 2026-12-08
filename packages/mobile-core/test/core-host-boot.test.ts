@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLocalCore, type Timers } from '@relay/local-runtime';
+import { createLocalCore, type LocalCoreInput, type Timers } from '@relay/local-runtime';
 import { ManualTime } from '@relay/local-runtime/testing';
 import { createSocketLink } from '@relay/react-native-node/sockets';
 import { openDatabase } from '@relay/store-sqlite';
@@ -190,6 +190,21 @@ describe('core host boot and shutdown', () => {
     await harness.host.close();
 
     expect(order).toEqual(['core', 'store']);
+  });
+
+  it('passes the history cadence to the core', async () => {
+    const inputs: LocalCoreInput[] = [];
+    const harness = startCoreHostHarness({
+      historyCadence: { startDelayMs: 3_600_000 },
+      createCore: (input) => {
+        inputs.push(input);
+        return createLocalCore(input);
+      },
+    });
+    await harness.connection.ready;
+    await harness.close();
+
+    expect(inputs.map((input) => input.historyCadence)).toEqual([{ startDelayMs: 3_600_000 }]);
   });
 
   it('ignores a second shutdown', async () => {

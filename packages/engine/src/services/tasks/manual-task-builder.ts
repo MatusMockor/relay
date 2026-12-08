@@ -3,6 +3,7 @@ import {
   MANUAL_TASK_FALLBACK_TITLE,
   ManualTaskInputSchema,
   type ManualTaskInput,
+  manualTaskTitle,
   type Task,
   type UserId,
 } from '@relay/shared/domain';
@@ -10,7 +11,6 @@ import { NotFoundError, ValidationError } from '../../errors';
 import type { Clock } from '../../ports/clock';
 import type { IdGenerator } from '../../ports/id-generator';
 import type { ThreadRepository } from '../../ports/thread-repository';
-import { manualTaskTitle } from './manual-task-title';
 
 export class ManualTaskBuilder {
   constructor(

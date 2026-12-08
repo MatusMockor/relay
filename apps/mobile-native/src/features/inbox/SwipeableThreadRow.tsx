@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
-import type { RootNavigation } from '../../navigation/routes';
+import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { useAppMailActions } from '../actions/use-app-mail-actions';
 import type { RowAccount } from './row-account';
@@ -26,7 +26,7 @@ export function SwipeableThreadRow({
   account = null,
   onOpen,
 }: SwipeableThreadRowProps) {
-  const navigation = useNavigation<RootNavigation>();
+  const navigation = useNavigation<MainTabNavigation>();
   const { done } = useAppMailActions();
   const [reminding, setReminding] = useState(false);
   const act = (result: SwipeResult): void => {

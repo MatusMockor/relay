@@ -2,6 +2,7 @@ import { attachmentReadLimit, type Clock, type Logger, type SourceFetchLimit } f
 import {
   DeviceSettingsStore,
   disabledExtensions,
+  type HistoryCadence,
   type ImapResponseLimits,
   type LocalCoreInput,
   type LocalStore,
@@ -53,7 +54,14 @@ export interface MobileCoreDeps {
   readonly timers: Timers;
 }
 
-export const mobileCoreInput = (deps: MobileCoreDeps): LocalCoreInput => ({
+export interface MobileCoreOptions {
+  readonly historyCadence?: Partial<HistoryCadence>;
+}
+
+export const mobileCoreInput = (
+  deps: MobileCoreDeps,
+  options: MobileCoreOptions = {},
+): LocalCoreInput => ({
   userId: LOCAL_USER_ID,
   store: deps.store,
   secrets: new RemoteSecretStore(deps.calls),
@@ -75,4 +83,5 @@ export const mobileCoreInput = (deps: MobileCoreDeps): LocalCoreInput => ({
   googleAuthorizer: refusingGoogleAuthorizer,
   unsubscribeSender: unavailableUnsubscribeSender,
   extensions: disabledExtensions(),
+  ...(options.historyCadence === undefined ? {} : { historyCadence: options.historyCadence }),
 });

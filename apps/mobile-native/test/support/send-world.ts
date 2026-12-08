@@ -9,7 +9,7 @@ import type { MailAccount } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { waitFor } from '@testing-library/react-native';
 import type { AppServices } from '../../src/app/app-services';
-import { actionMarkingClient } from '../../src/features/compose/action-marking-client';
+import { sessionClient } from '../../src/session/session-client';
 import type { CoreTap } from './core-tap';
 import { createGreenMailMailbox } from './greenmail-mailbox';
 import { memoryPlatform } from './memory-platform';
@@ -76,7 +76,7 @@ export const newAppProcess = (
   setup: ProcessSetup = {},
 ): AppProcess => {
   const services = testServices(core, { ...setup, folder, log: (line) => logs.push(line) });
-  return { client: actionMarkingClient(core, services.sends), services };
+  return { client: sessionClient(core, services.sends, services.removals), services };
 };
 
 const startCore = async (cleanups: Cleanups, pins: readonly DevTrustPin[]) => {

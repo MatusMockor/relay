@@ -37,3 +37,7 @@ export interface DemoState {
   scheduled: ScheduledSend[];
   settings: UserSettings;
 }
+
+export interface DemoTaskWriteOptions {
+  readonly hold?: () => Promise<void>;
+}

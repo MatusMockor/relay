@@ -1,5 +1,6 @@
 import type { AccountScope } from '@relay/client';
 import type { MailView } from '@relay/client/mobile';
+import type { AccountId } from '@relay/shared';
 import { create } from 'zustand';
 
 interface InboxScopeValues {
@@ -26,4 +27,11 @@ export const useInboxScope = create<InboxScopeState>((set) => ({
 
 export const resetInboxScope = (): void => {
   useInboxScope.setState(INITIAL);
+};
+
+export const resetScopeIfRemoved = (accountId: AccountId): void => {
+  if (useInboxScope.getState().scope !== accountId) {
+    return;
+  }
+  useInboxScope.setState({ scope: 'all' });
 };

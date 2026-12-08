@@ -1,5 +1,6 @@
 import type { AccountFormValues } from '@relay/client/accounts';
 import { useClient } from '@relay/client/react';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useRef } from 'react';
 import {
   type HostInstance,
@@ -9,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import type { RootStackParamList } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Button } from '../../ui/Button';
@@ -20,8 +22,10 @@ import { ServerFields } from './ServerFields';
 import { useAddAccount } from './use-add-account';
 import { useRevealFieldError } from './use-reveal-field-error';
 
-export function AddAccountScreen() {
-  const form = useAddAccount(useClient());
+export function AddAccountScreen({
+  route,
+}: NativeStackScreenProps<RootStackParamList, 'AddAccount'>) {
+  const form = useAddAccount(useClient(), route.params?.origin);
   const refs = useFieldRefs();
   const scroll = useRef<ScrollViewInstance>(null);
   const content = useRef<HostInstance>(null);

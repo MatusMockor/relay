@@ -1,4 +1,5 @@
 import { scopeParams } from '@relay/client/mobile';
+import { useSearchText } from '@relay/client/react';
 import { useRef } from 'react';
 import { AccountControl } from '../mail/AccountControl';
 import { ThreadRow } from '../mail/ThreadRow';
@@ -6,7 +7,6 @@ import { ThreadRows } from '../mail/ThreadRows';
 import { useAccountScope, useValidScope } from '../mail/use-account-scope';
 import { useMobileUi } from '../state/mobile-ui-store';
 import { SearchField } from './SearchField';
-import { useSearchText } from './use-search-text';
 
 export function SearchScreen() {
   const scope = useValidScope();

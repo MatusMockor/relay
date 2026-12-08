@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import appConfig from '../../../app.config';
+import { e2eCoreOptionsOf } from '../../core/e2e-core-options';
 
 const FIXTURES = join(__dirname, '../../../../../packages/react-native-node/test/fixtures');
 const GREENMAIL_CERT_PEM = readFileSync(join(FIXTURES, 'greenmail-cert.pem'), 'utf8');
@@ -35,6 +36,10 @@ describe('app config', () => {
       expect(config.name).toBe('Relay');
       expect(config.ios?.bundleIdentifier).toBe('sk.relay.mobile');
       expect(config.extra?.e2eTrust).toBeUndefined();
+      expect(config.extra?.e2eHoldHistory).toBeUndefined();
+      expect(config.extra?.e2eQuietLogs).toBeUndefined();
+      expect(config.ios?.infoPlist).toBeUndefined();
+      expect(e2eCoreOptionsOf(config.extra)).toEqual({});
       expect(JSON.stringify(config)).not.toContain('BEGIN CERTIFICATE');
     },
   );
@@ -51,6 +56,26 @@ describe('app config', () => {
         { port: 3587, certificatePem: STARTTLS_CERT_PEM },
         { port: 3144, certificatePem: STARTTLS_CERT_PEM },
       ],
+    });
+  });
+
+  it('holds the history backfill in the e2e build', () => {
+    const config = configWith('RELAY_APP_VARIANT', 'e2e');
+
+    expect(config.extra?.e2eHoldHistory).toBe(true);
+    expect(config.extra?.e2eQuietLogs).toBe(true);
+    expect(e2eCoreOptionsOf(config.extra)).toEqual({
+      historyCadence: { startDelayMs: 3_600_000 },
+    });
+  });
+
+  it('keeps the dev menu closed at launch and hides its floating button in the e2e build', () => {
+    const config = configWith('RELAY_APP_VARIANT', 'e2e');
+
+    expect(config.ios?.infoPlist).toEqual({
+      EXDevMenuShowsAtLaunch: false,
+      EXDevMenuIsOnboardingFinished: true,
+      EXDevMenuShowFloatingActionButton: false,
     });
   });
 

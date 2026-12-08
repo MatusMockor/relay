@@ -12,6 +12,7 @@ import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
 import { openDatabase } from '@relay/store-sqlite';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
+import { auditAccessibility } from '../../../test/support/accessibility-audit';
 import { NO_ROOT, sequentialNonces } from '../../../test/support/attachment-opening';
 import { memoryPlatform } from '../../../test/support/memory-platform';
 import { recordingShare } from '../../../test/support/recording-share';
@@ -82,8 +83,9 @@ describe('BootGate', () => {
 
     expect(await screen.findByText('Aplikáciu sa nepodarilo spustiť')).toBeTruthy();
     expect(screen.queryByText('Schránka')).toBeNull();
+    expect(auditAccessibility(screen.container)).toEqual([]);
 
-    await fireEvent.press(screen.getByText('Skúsiť znova'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
 
     expect(await screen.findByText('Schránka')).toBeTruthy();
     expect(sessions).toHaveLength(2);

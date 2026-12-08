@@ -114,6 +114,7 @@ export const createLocalMailClient = (
     undoAutomationSince: (automationId, since) =>
       unwrap(bridge.invoke('local.automations.undoSince', { automationId, since })),
     listTasks: (query) => unwrap(bridge.invoke('local.tasks.list', query)),
+    createTask: (input) => unwrap(bridge.invoke('local.tasks.create', input)),
     updateTask: (taskId, patch) => unwrap(bridge.invoke('local.tasks.update', { taskId, patch })),
     updateChecklistItem: (threadId, item) =>
       unwrap(bridge.invoke('local.threads.updateChecklist', { threadId, item })),

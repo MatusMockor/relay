@@ -12,6 +12,7 @@ export function RemoteImagesNotice({ onShow }: RemoteImagesNoticeProps) {
       <Text style={styles.text}>Obrázky z internetu sú skryté.</Text>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Zobraziť obrázky"
         onPress={onShow}
         hitSlop={4}
         style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}

@@ -16,7 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import type { RootNavigation } from '../../navigation/routes';
+import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { addAccountProblems } from './add-account-pipeline';
 import { type Protocol, securityAfterGuess } from './guessed-security';
 
@@ -31,7 +31,7 @@ const isServerField = (field: keyof AccountFormValues): field is ServerField =>
 const guessFailed = (email: string): boolean =>
   EmailAddressSchema.safeParse(email.trim()).success && guessSettings(email) === null;
 
-export const useAddAccount = (client: MailClient) => {
+export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => {
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<AccountFormValues>(EMPTY_ACCOUNT_FORM);
@@ -116,7 +116,11 @@ export const useAddAccount = (client: MailClient) => {
       if (!mounted.current) {
         return;
       }
-      navigation.reset({ index: 0, routes: [{ name: 'Inbox' }] });
+      if (origin === 'accounts') {
+        navigation.popTo('Accounts');
+        return;
+      }
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
       return;
     }
     submitting.current = false;

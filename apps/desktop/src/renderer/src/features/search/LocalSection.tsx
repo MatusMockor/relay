@@ -1,7 +1,7 @@
 import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
 import { localCount } from './local-count';
-import type { SearchResult } from './search-session';
+import type { SearchResult } from '@relay/client';
 import type { SearchResults } from './use-search-results';
 
 export const LOCAL_ERROR_NOTE = 'Lokálne hľadanie zlyhalo. Skús to znova.';
