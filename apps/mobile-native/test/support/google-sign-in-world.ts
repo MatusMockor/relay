@@ -17,12 +17,26 @@ import { memoryPlatform } from './memory-platform';
 export class FollowingAuthSheet implements AuthSessionBrowser {
   readonly openings: string[] = [];
   closesSheet = false;
+  private gate: Promise<void> = Promise.resolve();
+  private openGate: () => void = () => undefined;
+
+  hold(): void {
+    this.gate = new Promise<void>((resolve) => {
+      this.openGate = resolve;
+    });
+  }
+
+  release(): void {
+    this.openGate();
+    this.gate = Promise.resolve();
+  }
 
   openAuthSessionAsync = async (
     url: string,
     redirectUrl?: string | null,
   ): Promise<WebBrowserAuthSessionResult> => {
     this.openings.push(url);
+    await this.gate;
     if (this.closesSheet || typeof redirectUrl !== 'string') {
       return { type: WebBrowserResultType.CANCEL };
     }
