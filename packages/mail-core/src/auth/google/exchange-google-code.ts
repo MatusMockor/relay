@@ -1,8 +1,10 @@
 import { ProviderError } from '@relay/engine';
 import type { OAuthCredentials } from '@relay/shared/domain';
 import { readIdTokenEmail } from './google-id-token';
+import { type GoogleIdentity, readIdTokenIdentity } from './google-identity';
 import type { GoogleOAuthClientConfig } from './google-oauth-config';
-import { requestGoogleToken, type FetchFunction } from './google-token-endpoint';
+import { requestGoogleToken } from './google-token-endpoint';
+import type { TokenTransport } from './token-transport';
 
 export interface ExchangeGoogleCodeInput {
   readonly config: GoogleOAuthClientConfig;
@@ -10,12 +12,13 @@ export interface ExchangeGoogleCodeInput {
   readonly codeVerifier: string;
   readonly redirectUri: string;
   readonly now?: Date;
-  readonly fetch?: FetchFunction;
+  readonly transport?: TokenTransport;
 }
 
 export interface GoogleCodeExchangeResult {
   readonly credentials: OAuthCredentials;
   readonly email: string | null;
+  readonly identity: GoogleIdentity | null;
 }
 
 export const exchangeGoogleCode = async (
@@ -29,7 +32,7 @@ export const exchangeGoogleCode = async (
       code_verifier: input.codeVerifier,
       redirect_uri: input.redirectUri,
     },
-    input.fetch,
+    input.transport,
   );
   if (!token.refresh_token) {
     throw new ProviderError('Google did not return a refresh token');
@@ -45,5 +48,6 @@ export const exchangeGoogleCode = async (
       scope: token.scope ?? null,
     },
     email: readIdTokenEmail(token.id_token),
+    identity: readIdTokenIdentity(token.id_token),
   };
 };

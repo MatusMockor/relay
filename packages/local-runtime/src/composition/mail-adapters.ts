@@ -23,6 +23,7 @@ import {
   type ImapResponseLimits,
   SmtpMailSender,
   type TcpOpener,
+  type TokenTransport,
 } from '@relay/mail-core';
 import type { GoogleClientConfigSource } from '../oauth/google-client-config-source';
 import { LazyGoogleTokenRefresher } from '../oauth/lazy-google-token-refresher';
@@ -33,6 +34,7 @@ export interface MailAdaptersInput {
   readonly ids: IdGenerator;
   readonly messages: MessageRepository;
   readonly googleClient: GoogleClientConfigSource;
+  readonly tokenTransport: TokenTransport;
   readonly allowPlaintext: boolean;
   readonly openTcp?: TcpOpener;
   readonly imapLimits?: ImapResponseLimits;
@@ -50,7 +52,9 @@ export interface MailAdapters {
 
 export const createMailAdapters = (input: MailAdaptersInput): MailAdapters => {
   const tokens = new RefreshingOAuthTokenProvider({
-    refreshers: { gmail: new LazyGoogleTokenRefresher(input.googleClient, input.clock) },
+    refreshers: {
+      gmail: new LazyGoogleTokenRefresher(input.googleClient, input.clock, input.tokenTransport),
+    },
     vault: input.vault,
     clock: input.clock,
   });

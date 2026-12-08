@@ -103,6 +103,7 @@ describe('Google OAuth helpers', () => {
         expiresAt: '2026-11-15T10:59:59.000Z',
         scope: 'https://mail.google.com/ openid email',
       },
+      identity: null,
     });
     expect(Object.fromEntries(stub.requests[0] ?? [])).toEqual({
       client_id: 'client-123',

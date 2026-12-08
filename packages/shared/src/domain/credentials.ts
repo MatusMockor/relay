@@ -15,6 +15,7 @@ export const OAuthCredentialsSchema = z.object({
   refreshToken: z.string().min(1),
   expiresAt: IsoDateTimeSchema,
   scope: z.string().nullable(),
+  subject: z.string().min(1).optional(),
 });
 export type OAuthCredentials = z.infer<typeof OAuthCredentialsSchema>;
 

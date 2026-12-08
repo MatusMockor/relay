@@ -1,4 +1,4 @@
-import { GoogleIdTokenClaimsSchema } from './google-token-response';
+import { GoogleIdTokenClaimsSchema, type GoogleIdTokenClaims } from './google-token-response';
 
 const decodePayload = (payload: string): unknown => {
   try {
@@ -8,7 +8,7 @@ const decodePayload = (payload: string): unknown => {
   }
 };
 
-export const readIdTokenEmail = (idToken: string | undefined): string | null => {
+export const readIdTokenClaims = (idToken: string | undefined): GoogleIdTokenClaims | null => {
   const payload = idToken?.split('.')[1];
   if (!payload) {
     return null;
@@ -17,5 +17,8 @@ export const readIdTokenEmail = (idToken: string | undefined): string | null => 
   if (!claims.success) {
     return null;
   }
-  return claims.data.email ?? null;
+  return claims.data;
 };
+
+export const readIdTokenEmail = (idToken: string | undefined): string | null =>
+  readIdTokenClaims(idToken)?.email ?? null;

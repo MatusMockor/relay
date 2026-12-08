@@ -14,7 +14,7 @@ import type {
   SourceFetchLimit,
   UnsubscribeSender,
 } from '@relay/engine';
-import type { ImapResponseLimits, TcpOpener } from '@relay/mail-core';
+import type { ImapResponseLimits, TcpOpener, TokenTransport } from '@relay/mail-core';
 import type { UserId } from '@relay/shared/domain';
 import type { HistoryCadence } from '../background/history/history-cadence';
 import type { GoogleAuthorizer } from '../oauth/google-authorizer';
@@ -52,6 +52,7 @@ export interface LocalCoreInput {
   readonly power: PowerEvents;
   readonly googleClient: GoogleClientConfigSource;
   readonly googleAuthorizer: GoogleAuthorizer;
+  readonly tokenTransport?: TokenTransport;
   readonly oauthFlights?: SingleFlightOAuth;
   readonly openTcp?: TcpOpener;
   readonly scheduler?: Scheduler;
@@ -62,6 +63,7 @@ export interface LocalCoreInput {
   readonly remoteBodyMaxBytes?: number;
   readonly imapLimits?: ImapResponseLimits;
   readonly verifyGoogleAccounts?: boolean;
+  readonly requireVerifiedGoogleIdentity?: boolean;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;
   readonly syncSourceLimit?: SourceFetchLimit;

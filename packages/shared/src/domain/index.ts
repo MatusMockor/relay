@@ -10,6 +10,7 @@ export * from './calendar-event';
 export * from './calendar-subscription';
 export * from './copy-merge-work';
 export * from './google-calendar';
+export * from './google-sign-in';
 export * from './attachment-file';
 export * from './attachment-external-open';
 export * from './safe-attachment-filename';

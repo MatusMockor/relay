@@ -2,7 +2,7 @@ import { googleScopesFor } from '@relay/mail-core';
 import type { MailAccount } from '@relay/shared/domain';
 import type { GoogleAuthorizeInput, GoogleAuthorizeOutput } from '@relay/shared/ipc';
 import type { GoogleAuthorization, GoogleAuthorizer } from './google-authorizer';
-import { OAuthFlowError } from './oauth-errors';
+import { OAuthCancelledError } from './oauth-errors';
 import { SingleFlightOAuth } from './single-flight-oauth';
 
 export interface GoogleAccountConnector {
@@ -42,7 +42,7 @@ export class GoogleOAuthCoordinator {
       ...(input.loginHint === undefined ? {} : { loginHint: input.loginHint }),
     });
     if (signal.aborted) {
-      throw new OAuthFlowError('Prihlásenie cez Google bolo zrušené');
+      throw new OAuthCancelledError();
     }
     if (input.mode === 'synced') {
       return { mode: 'synced', grant: authorization.grant };

@@ -1,13 +1,25 @@
-import type { EngineServices } from '@relay/engine';
+import type { Clock, EngineServices } from '@relay/engine';
 import { grantsGoogleCalendar, ValidationError } from '@relay/engine';
-import { exchangeGoogleCode } from '@relay/mail-core';
-import type { MailAccount, UserId } from '@relay/shared/domain';
+import {
+  exchangeGoogleCode,
+  type GoogleCodeExchangeResult,
+  type TokenTransport,
+} from '@relay/mail-core';
+import type { MailAccount, OAuthCredentials, UserId } from '@relay/shared/domain';
 import type { GoogleAuthorization } from '../oauth/google-authorizer';
-import { OAuthFlowError } from '../oauth/oauth-errors';
+import { GoogleIdentityUnverifiedError, OAuthCancelledError } from '../oauth/oauth-errors';
 import type { GoogleAccountConnector } from '../oauth/google-oauth-coordinator';
 
 export interface GoogleAccountConnectorOptions {
   readonly verifyConnection: boolean;
+  readonly requireVerifiedIdentity: boolean;
+  readonly transport: TokenTransport;
+  readonly clock: Clock;
+}
+
+interface ConnectedGoogleAccount {
+  readonly email: string;
+  readonly credentials: OAuthCredentials;
 }
 
 export class EngineGoogleAccountConnector implements GoogleAccountConnector {
@@ -28,25 +40,55 @@ export class EngineGoogleAccountConnector implements GoogleAccountConnector {
       code: grant.code,
       codeVerifier: grant.codeVerifier,
       redirectUri: grant.redirectUri,
+      now: this.options.clock.now(),
+      transport: this.options.transport,
     });
     if (signal.aborted) {
-      throw new OAuthFlowError('Prihlásenie cez Google bolo zrušené');
+      throw new OAuthCancelledError();
     }
-    const email = exchanged.email ?? loginHint ?? null;
-    if (email === null) {
-      throw new ValidationError('Google nevrátil e-mailovú adresu účtu');
-    }
+    const { email, credentials } = this.options.requireVerifiedIdentity
+      ? verifiedAccount(exchanged, config.clientId)
+      : hintedAccount(exchanged, loginHint);
     const account = await this.services.accounts.createOAuth(this.userId, {
       provider: 'gmail',
       email,
-      credentials: exchanged.credentials,
+      credentials,
       verify: this.options.verifyConnection,
     });
-    if (grantsGoogleCalendar(exchanged.credentials.scope)) {
+    if (grantsGoogleCalendar(credentials.scope)) {
       await this.services.googleCalendar
-        .connect(this.userId, { email: account.email, credentials: exchanged.credentials })
+        .connect(this.userId, { email: account.email, credentials })
         .catch(() => undefined);
     }
     return account;
   }
 }
+
+const hintedAccount = (
+  exchanged: GoogleCodeExchangeResult,
+  loginHint: string | undefined,
+): ConnectedGoogleAccount => {
+  const email = exchanged.email ?? loginHint ?? null;
+  if (email === null) {
+    throw new ValidationError('Google nevrátil e-mailovú adresu účtu');
+  }
+  return { email, credentials: exchanged.credentials };
+};
+
+const verifiedAccount = (
+  exchanged: GoogleCodeExchangeResult,
+  clientId: string,
+): ConnectedGoogleAccount => {
+  const { identity } = exchanged;
+  const audienceMatches =
+    identity !== null &&
+    identity.audience.length > 0 &&
+    identity.audience.every((audience) => audience === clientId);
+  if (!audienceMatches || !identity.emailVerified || identity.email === null) {
+    throw new GoogleIdentityUnverifiedError();
+  }
+  return {
+    email: identity.email,
+    credentials: { ...exchanged.credentials, subject: identity.subject },
+  };
+};

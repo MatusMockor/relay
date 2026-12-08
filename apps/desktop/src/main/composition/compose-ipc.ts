@@ -9,6 +9,7 @@ import {
   createIpcErrorReporter,
   createLocalInvokeHandlers,
   createLocalStreamHandlers,
+  createOAuthHandlers,
   IpcInvokeRouter,
   IpcStreamRouter,
   type LocalIpcDeps,
@@ -31,7 +32,6 @@ import {
   createNotificationInvokeHandlers,
   createNotificationStreamHandlers,
 } from '../handlers/notification-handlers';
-import { createOAuthHandlers } from '../handlers/oauth-handlers';
 import { createGoogleCalendarOAuthHandlers } from '../handlers/google-calendar-oauth-handlers';
 import { createSecureHandlers } from '../handlers/secure-handlers';
 import { createSessionHandlers } from '../handlers/session-handlers';

@@ -31,7 +31,14 @@ export {
   type GoogleCodeExchangeResult,
 } from './auth/google/exchange-google-code';
 export { GoogleOAuthTokenRefresher } from './auth/google/google-oauth-token-refresher';
-export { type FetchFunction, GoogleTokenRejectedError } from './auth/google/google-token-endpoint';
+export { GoogleTokenRejectedError } from './auth/google/google-token-endpoint';
+export { type GoogleIdentity, readIdTokenIdentity } from './auth/google/google-identity';
+export {
+  type FetchFunction,
+  fetchTokenTransport,
+  type TokenHttpResponse,
+  type TokenTransport,
+} from './auth/google/token-transport';
 export {
   createOAuthState,
   createPkceChallenge,
