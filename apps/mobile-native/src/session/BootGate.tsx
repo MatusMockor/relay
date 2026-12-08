@@ -76,9 +76,10 @@ export function BootGate({
 
   const retry = useCallback(() => {
     setState({ kind: 'booting' });
-    void owner.release().then(() => {
+    const acquireAgain = (): void => {
       setAttempt((value) => value + 1);
-    });
+    };
+    void owner.releaseFailedBoot().then(acquireAgain, acquireAgain);
   }, [owner]);
 
   if (state.kind === 'ready') {

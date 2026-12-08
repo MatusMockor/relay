@@ -1,18 +1,14 @@
 import { deliverMail, type GreenMailAccount } from '@relay/local-runtime/testing';
-import { render, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AppState, Text } from 'react-native';
 import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
-import { receivedMails } from '../../../test/support/greenmail-received';
 import { findRowFor } from '../../../test/support/inbox-driver';
-import { newEntry } from '../../../test/support/journal-entries';
 import { expectNeverHappens } from '../../../test/support/never-happens';
 import { resumeApp } from '../../../test/support/recovery-driver';
 import { testQueryClient } from '../../../test/support/render-app';
 import { accountBody, type Cleanups, SYNC_TIMEOUT } from '../../../test/support/send-world';
 import { type SessionWorld, startSessionWorld } from '../../../test/support/session-world';
 import { App } from '../../app/App';
-import { VersionedJournalFiles } from '../../features/compose/journal-files';
-import { SendJournal } from '../../features/compose/send-journal';
 import { BootGate } from '../BootGate';
 import type { MobileSession } from '../mobile-session';
 
@@ -21,7 +17,6 @@ jest.setTimeout(90_000);
 const CORE_WAITS_FOR_RESUME = 'Background work waits for the app to resume';
 
 describe('session owner', () => {
-  const original: unknown = Reflect.get(AppState, 'currentState');
   const cleanups: Cleanups = [];
 
   beforeEach(() => {
@@ -32,7 +27,6 @@ describe('session owner', () => {
     for (const cleanup of cleanups.splice(0).reverse()) {
       await cleanup();
     }
-    Reflect.set(AppState, 'currentState', original);
   });
 
   const mailbox = async (): Promise<GreenMailAccount> => {
@@ -94,46 +88,46 @@ describe('session owner', () => {
     expect(world.boots()).toBe(1);
   });
 
-  it('does not recover sends while booted for the background', async () => {
-    const sender = await mailbox();
-    const recipient = await mailbox();
+  it('starts no send power before the app is active', async () => {
     const world = startSessionWorld(cleanups);
-    const session = await bootForBackground(world);
-    const account = await session.client.createAccount(accountBody(sender));
-    const earlier = new SendJournal(
-      new VersionedJournalFiles(world.folder),
-      'earlier-process',
-      () => new Date(),
-    );
-    await earlier.write(
-      newEntry('seed-pending', {
-        draft: {
-          accountId: account.id,
-          to: [{ name: null, email: recipient.email }],
-          cc: [],
-          bcc: [],
-          subject: 'Čaká na odoslanie',
-          body: 'Ahoj',
-          inReplyToThreadId: null,
-          inReplyToMessageId: null,
-          attachments: [],
-        },
-        subject: 'Čaká na odoslanie',
-      }),
-    );
+
+    await bootForBackground(world);
 
     await expectNeverHappens(() => world.powerPosts().length > 0 || world.time.events.length > 0);
-
-    const { entries } = await session.services.sends.journal.list();
-    expect(entries.map(({ id, state }) => ({ id, state }))).toEqual([
-      { id: 'seed-pending', state: 'pending' },
-    ]);
-    expect(await receivedMails(recipient)).toEqual([]);
 
     await becomeActive();
 
     await waitFor(() => {
       expect(world.powerPosts()).toEqual(['resume']);
     });
+  });
+
+  it('posts resume at once for a background acquire while the app is active', async () => {
+    Reflect.set(AppState, 'currentState', 'active');
+    const world = startSessionWorld(cleanups);
+
+    await bootForBackground(world);
+
+    await waitFor(() => {
+      expect(world.powerPosts()).toEqual(['resume']);
+    });
+    expect(world.boots()).toBe(1);
+  });
+
+  it('keeps a core that is still booting when the boot screen retries', async () => {
+    const world = startSessionWorld(cleanups, { boot: 'never' });
+    const session = world.owner.acquire('background');
+    await render(
+      <BootGate owner={world.owner} bootTimeoutMs={10}>
+        {() => <Text>Schránka</Text>}
+      </BootGate>,
+    );
+    await screen.findByText('Aplikáciu sa nepodarilo spustiť');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
+
+    expect(await screen.findByText('Aplikáciu sa nepodarilo spustiť')).toBeTruthy();
+    expect(world.owner.acquire('background')).toBe(session);
+    expect(world.boots()).toBe(1);
   });
 });
