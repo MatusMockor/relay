@@ -42,13 +42,16 @@ describe('fetchTokenTransport', () => {
   it('answers a null body for a non JSON reply', async () => {
     const plain = await startPlainTextServer();
 
-    const response = await fetchTokenTransport().postForm(plain.url, { grant_type: 'x' });
+    try {
+      const response = await fetchTokenTransport().postForm(plain.url, { grant_type: 'x' });
 
-    expect(response).toEqual({ status: 502, body: null });
-    await new Promise<void>((resolve) =>
-      plain.server.close(() => {
-        resolve();
-      }),
-    );
+      expect(response).toEqual({ status: 502, body: null });
+    } finally {
+      await new Promise<void>((resolve) =>
+        plain.server.close(() => {
+          resolve();
+        }),
+      );
+    }
   });
 });

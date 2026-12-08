@@ -1,4 +1,5 @@
 import { get, request } from 'node:http';
+import { createServer } from 'node:net';
 import { z } from 'zod';
 import type { FlowFixture } from '../flow-fixture';
 import { startGmailFlow } from '../gmail-flow';
@@ -18,24 +19,37 @@ const FixtureEnvSchema = z.object({
   GOOGLE_STUB: z.string().regex(/^http:\/\/127\.0\.0\.1:\d+$/),
 });
 
-type Answer = { readonly status: number; readonly body: unknown } | { readonly failed: true };
+type Answer = { readonly status: number; readonly text: string } | { readonly failed: true };
 
-const getJson = (url: string): Promise<Answer> =>
+const getText = (url: string): Promise<Answer> =>
   new Promise((resolve) => {
     const call = get(url, { agent: false }, (response) => {
       const chunks: Buffer[] = [];
       response.on('data', (chunk: Buffer) => chunks.push(chunk));
       response.on('end', () => {
-        resolve({
-          status: response.statusCode ?? 0,
-          body: JSON.parse(Buffer.concat(chunks).toString()),
-        });
+        resolve({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString() });
       });
     });
     call.on('error', () => {
       resolve({ failed: true });
     });
   });
+
+const jsonOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+};
+
+const controlOf = async (stubUrl: string) => {
+  const answer = await getText(`${stubUrl}/control`);
+  expect(answer).toMatchObject({ status: 200 });
+  const parsed = ControlSchema.safeParse('text' in answer ? jsonOf(answer.text) : null);
+  expect(parsed.success).toBe(true);
+  return parsed.success ? parsed.data : null;
+};
 
 const post = (url: string, body: string): Promise<number> =>
   new Promise((resolve) => {
@@ -51,6 +65,23 @@ const post = (url: string, body: string): Promise<number> =>
     call.end(body);
   });
 
+const occupiedPort = async (): Promise<{ port: number; close: () => Promise<void> }> => {
+  const server = createServer();
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  return {
+    port: typeof address === 'object' && address !== null ? address.port : 0,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
+};
+
 describe('Gmail e2e flow fixture', () => {
   const fixtures: FlowFixture[] = [];
 
@@ -60,15 +91,26 @@ describe('Gmail e2e flow fixture', () => {
     }
   });
 
+  const started = async (): Promise<FlowFixture | null> => {
+    const start = await startGmailFlow(0);
+    expect(start).toMatchObject({ ok: true });
+    if (!start.ok) {
+      return null;
+    }
+    fixtures.push(start.fixture);
+    return start.fixture;
+  };
+
+  const envOf = (fixture: FlowFixture | null) => {
+    const env = FixtureEnvSchema.safeParse(fixture?.env);
+    expect(env.success).toBe(true);
+    return env.success ? env.data : { GMAIL_EMAIL: '', GMAIL_SUBJECT: '', GOOGLE_STUB: '' };
+  };
+
   it('seeds a Gmail mailbox and serves the Google stub control', async () => {
-    const fixture = await startGmailFlow(0);
-    fixtures.push(fixture);
-    const env = FixtureEnvSchema.parse(fixture.env);
+    const env = envOf(await started());
 
-    const control = await getJson(`${env.GOOGLE_STUB}/control`);
-
-    expect(control).toMatchObject({ status: 200 });
-    expect('body' in control ? ControlSchema.parse(control.body) : null).toEqual({
+    expect(await controlOf(env.GOOGLE_STUB)).toEqual({
       behavior: { token: 'answer' },
       grants: [],
       sinkRequests: 0,
@@ -83,9 +125,7 @@ describe('Gmail e2e flow fixture', () => {
   });
 
   it('counts the token requests and the redirects it served', async () => {
-    const fixture = await startGmailFlow(0);
-    fixtures.push(fixture);
-    const env = FixtureEnvSchema.parse(fixture.env);
+    const env = envOf(await started());
 
     expect(await post(`${env.GOOGLE_STUB}/control`, JSON.stringify({ token: 'redirect' }))).toBe(
       200,
@@ -93,9 +133,8 @@ describe('Gmail e2e flow fixture', () => {
     expect(await post(`${env.GOOGLE_STUB}/token`, 'grant_type=authorization_code&code=x')).toBe(
       307,
     );
-    const control = await getJson(`${env.GOOGLE_STUB}/control`);
 
-    expect('body' in control ? ControlSchema.parse(control.body) : null).toMatchObject({
+    expect(await controlOf(env.GOOGLE_STUB)).toMatchObject({
       grants: [],
       sinkRequests: 0,
       tokenRequests: 1,
@@ -104,12 +143,23 @@ describe('Gmail e2e flow fixture', () => {
   });
 
   it('closes the stub and deletes the mailbox', async () => {
-    const fixture = await startGmailFlow(0);
-    const env = FixtureEnvSchema.parse(fixture.env);
+    const fixture = await started();
+    const env = envOf(fixture);
+    fixtures.splice(0);
 
-    await fixture.close();
+    await fixture?.close();
 
-    expect(await getJson(`${env.GOOGLE_STUB}/control`)).toEqual({ failed: true });
+    expect(await getText(`${env.GOOGLE_STUB}/control`)).toEqual({ failed: true });
     expect(await receivedMails(env.GMAIL_EMAIL)).toMatchObject({ ok: false });
+  });
+
+  it('answers a failure when the stub port is taken', async () => {
+    const taken = await occupiedPort();
+
+    const start = await startGmailFlow(taken.port);
+    await taken.close();
+
+    expect(start.ok).toBe(false);
+    expect(start.ok ? '' : start.reason).toContain('EADDRINUSE');
   });
 });

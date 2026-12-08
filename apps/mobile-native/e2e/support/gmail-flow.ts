@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { GOOGLE_TEST_CLIENT_ID, startGoogleSignInStub, testInfra } from '@relay/config/test-infra';
 import { createTransport } from 'nodemailer';
-import type { FlowFixture } from './flow-fixture.ts';
+import type { FlowFixtureStart } from './flow-fixture.ts';
 import { createGreenMailUser, type GreenMailUser } from './greenmail-user.ts';
 
 export const GOOGLE_STUB_PORT = 8096;
@@ -28,9 +28,11 @@ const deliverGmailMail = async (user: GreenMailUser, subject: string): Promise<v
   }
 };
 
-const startStub = async (user: GreenMailUser, id: string, subject: string, port: number) => {
-  await deliverGmailMail(user, subject);
-  return startGoogleSignInStub({
+const reasonOf = (failure: unknown): string =>
+  failure instanceof Error ? failure.message : String(failure);
+
+const startStub = (user: GreenMailUser, id: string, port: number) =>
+  startGoogleSignInStub({
     email: user.email,
     subject: `google-e2e-${id}`,
     issueAccessToken: () => Promise.resolve(user.password),
@@ -39,27 +41,35 @@ const startStub = async (user: GreenMailUser, id: string, subject: string, port:
     control: true,
     expiresInSeconds: ACCESS_TOKEN_SECONDS,
   });
-};
 
-export const startGmailFlow = async (port: number = GOOGLE_STUB_PORT): Promise<FlowFixture> => {
+export const startGmailFlow = async (
+  port: number = GOOGLE_STUB_PORT,
+): Promise<FlowFixtureStart> => {
   const id = randomBytes(6).toString('hex');
   const created = await createGreenMailUser(`gmail-e2e-${id}@gmail.com`);
   if (!created.ok) {
-    throw new Error(created.reason);
+    return { ok: false, reason: created.reason };
   }
   const { user } = created;
   const subject = `Pozdrav z Gmailu ${id}`;
   try {
-    const stub = await startStub(user, id, subject, port);
+    await deliverGmailMail(user, subject);
+    const stub = await startStub(user, id, port);
     return {
-      env: { GMAIL_EMAIL: user.email, GMAIL_SUBJECT: subject, GOOGLE_STUB: stub.url },
-      close: async () => {
-        await stub.close();
-        await user.remove();
+      ok: true,
+      fixture: {
+        env: { GMAIL_EMAIL: user.email, GMAIL_SUBJECT: subject, GOOGLE_STUB: stub.url },
+        close: async () => {
+          try {
+            await stub.close();
+          } finally {
+            await user.remove();
+          }
+        },
       },
     };
   } catch (error) {
     await user.remove();
-    throw error;
+    return { ok: false, reason: `The Gmail fixture did not start: ${reasonOf(error)}` };
   }
 };

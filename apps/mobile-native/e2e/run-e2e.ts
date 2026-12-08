@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { appVariantOf } from '../app-variant.ts';
 import { type E2eServers, startE2eServers } from './support/e2e-servers.ts';
 import { deliverBeforeRotation } from './support/fix-password-mails.ts';
-import { type FlowFixture, NO_FIXTURE } from './support/flow-fixture.ts';
+import { type FlowFixtureStart, NO_FIXTURE } from './support/flow-fixture.ts';
 import { startGmailFlow } from './support/gmail-flow.ts';
 import { createGreenMailUser, type GreenMailUser } from './support/greenmail-user.ts';
 import { deliverInboxMails } from './support/inbox-mails.ts';
@@ -74,10 +74,12 @@ const BEFORE_FLOW: Partial<Record<Flow, BeforeFlow>> = {
   'gmail-sign-in': emptyRecipient,
 };
 
-const FLOW_FIXTURES: Partial<Record<Flow, () => Promise<FlowFixture>>> = {
+const FLOW_FIXTURES: Partial<Record<Flow, () => Promise<FlowFixtureStart>>> = {
   'gmail-token-redirect': () => startGmailFlow(),
   'gmail-sign-in': () => startGmailFlow(),
 };
+
+const NO_FIXTURE_START: FlowFixtureStart = { ok: true, fixture: NO_FIXTURE };
 
 const DevServerSchema = z.string().trim().min(1).catch('http://localhost:8081');
 
@@ -102,7 +104,12 @@ const runFlow = async (flow: Flow, users: E2eUsers, servers: E2eServers): Promis
   console.log(`\n[e2e] ${flow}`);
   await BEFORE_FLOW[flow]?.(users);
   const startFixture = FLOW_FIXTURES[flow];
-  const fixture = startFixture === undefined ? NO_FIXTURE : await startFixture();
+  const started = startFixture === undefined ? NO_FIXTURE_START : await startFixture();
+  if (!started.ok) {
+    console.error(`[e2e] ${started.reason}`);
+    return false;
+  }
+  const { fixture } = started;
   try {
     return await runMaestroFlow(flow, join(FLOWS_DIR, `${flow}.yaml`), [
       ...flowEnv(users, servers),
