@@ -35,7 +35,7 @@ export interface GoogleSignInStub {
 const BEHAVIOR_VALUES: Readonly<Record<keyof GoogleSignInBehavior, readonly string[]>> = {
   auth: ['approve', 'deny', 'tamper-state'],
   token: ['answer', 'redirect'],
-  refresh: ['approve', 'reject'],
+  refresh: ['approve', 'reject', 'echo'],
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

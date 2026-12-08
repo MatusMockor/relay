@@ -9,6 +9,14 @@ import { fetchTokenTransport, type TokenTransport } from './token-transport';
 
 const REJECTED_GRANTS = new Set(['invalid_grant', 'unauthorized_client', 'invalid_client']);
 
+const KNOWN_OAUTH_ERRORS = new Set([
+  ...REJECTED_GRANTS,
+  'invalid_request',
+  'unsupported_grant_type',
+  'invalid_scope',
+  'access_denied',
+]);
+
 export class GoogleTokenRejectedError extends ProviderError {
   constructor(readonly reason: string) {
     super(`Google token request failed: ${reason}`);
@@ -16,6 +24,14 @@ export class GoogleTokenRejectedError extends ProviderError {
 }
 
 const isSuccess = (status: number): boolean => status >= 200 && status < 300;
+
+const failureReason = (status: number, body: unknown): string => {
+  const parsed = GoogleTokenErrorSchema.safeParse(body);
+  if (parsed.success && KNOWN_OAUTH_ERRORS.has(parsed.data.error)) {
+    return parsed.data.error;
+  }
+  return `HTTP ${String(status)}`;
+};
 
 export const requestGoogleToken = async (
   config: GoogleOAuthClientConfig,
@@ -28,8 +44,7 @@ export const requestGoogleToken = async (
   }
   const response = await transport.postForm(config.tokenEndpoint ?? GOOGLE_TOKEN_ENDPOINT, form);
   if (!isSuccess(response.status)) {
-    const parsedError = GoogleTokenErrorSchema.safeParse(response.body);
-    const reason = parsedError.success ? parsedError.data.error : `HTTP ${String(response.status)}`;
+    const reason = failureReason(response.status, response.body);
     if (REJECTED_GRANTS.has(reason)) {
       throw new GoogleTokenRejectedError(reason);
     }

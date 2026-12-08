@@ -136,6 +136,24 @@ describe('Google OAuth helpers', () => {
     await expect(exchangeGoogleCode(input)).rejects.toThrow(/refresh token/);
   });
 
+  it('names only known OAuth error codes in a failed token request', async () => {
+    const input = {
+      config: config(),
+      code: 'c',
+      codeVerifier: 'v',
+      redirectUri: 'http://127.0.0.1/cb',
+    };
+
+    stub.respondWith({ status: 400, body: { error: 'echo refresh-secret-1' } });
+    const echoed = await exchangeGoogleCode(input).catch((error: unknown) => error);
+    stub.respondWith({ status: 400, body: { error: 'invalid_scope' } });
+    const known = await exchangeGoogleCode(input).catch((error: unknown) => error);
+
+    expect(echoed).toBeInstanceOf(ProviderError);
+    expect(echoed).toMatchObject({ message: 'Google token request failed: HTTP 400' });
+    expect(known).toMatchObject({ message: 'Google token request failed: invalid_scope' });
+  });
+
   it('refreshes credentials and keeps the refresh token when Google omits it', async () => {
     stub.respondWith({
       status: 200,

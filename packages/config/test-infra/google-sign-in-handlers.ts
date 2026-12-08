@@ -4,7 +4,7 @@ import { sendJson } from './stub-http';
 
 export type GoogleAuthBehavior = 'approve' | 'deny' | 'tamper-state';
 export type GoogleTokenBehavior = 'answer' | 'redirect';
-export type GoogleRefreshBehavior = 'approve' | 'reject';
+export type GoogleRefreshBehavior = 'approve' | 'reject' | 'echo';
 
 export interface GoogleSignInBehavior {
   auth: GoogleAuthBehavior;
@@ -155,6 +155,11 @@ export const handleToken = async (
   const form = Object.fromEntries(new URLSearchParams(raw));
   state.tokenForms.push(form);
   state.grants.push(form.grant_type ?? '');
+  if (form.grant_type === 'refresh_token' && state.behavior.refresh === 'echo') {
+    const echoed = form.refresh_token ?? '';
+    sendJson(response, 400, { error: echoed, error_description: echoed });
+    return;
+  }
   if (!grantAccepted(state, form)) {
     sendJson(response, 400, { error: 'invalid_grant' });
     return;
