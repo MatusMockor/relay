@@ -21,6 +21,7 @@ import { useFieldRefs } from './field-refs';
 import { GmailSignInHint } from './google/GmailSignInHint';
 import { useGoogleSignIn } from './google/use-google-sign-in';
 import { ServerFields } from './ServerFields';
+import { useRegistrationGate } from './registration-gate';
 import { useAddAccount } from './use-add-account';
 import { useRevealFieldError } from './use-reveal-field-error';
 
@@ -28,8 +29,9 @@ export function AddAccountScreen({
   route,
 }: NativeStackScreenProps<RootStackParamList, 'AddAccount'>) {
   const origin = route.params?.origin;
-  const form = useAddAccount(useClient(), origin);
-  const google = useGoogleSignIn(origin ?? 'welcome');
+  const gate = useRegistrationGate();
+  const form = useAddAccount(useClient(), origin, gate);
+  const google = useGoogleSignIn(origin ?? 'welcome', gate);
   const refs = useFieldRefs();
   const scroll = useRef<ScrollViewInstance>(null);
   const content = useRef<HostInstance>(null);
@@ -37,9 +39,6 @@ export function AddAccountScreen({
   const errorOf = (field: keyof AccountFormValues): string | null =>
     form.fieldError?.field === field ? form.fieldError.message : null;
   const submit = () => {
-    if (google.busy) {
-      return;
-    }
     void form.submit();
   };
   return (

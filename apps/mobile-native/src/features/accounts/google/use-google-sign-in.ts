@@ -2,11 +2,12 @@ import { queryKeys } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { useAppServices } from '../../../app/app-services';
 import type { AddAccountOrigin, RootNavigation } from '../../../navigation/routes';
 import { finishAccountAdd, useMountedRef } from '../finish-account-add';
+import { type RegistrationGate, useRegistrationGate } from '../registration-gate';
 import type { GoogleSignInRequest } from './google-sign-in';
 import { googleSignInProblem } from './google-sign-in-problem';
 
@@ -21,19 +22,22 @@ const requestOf = (loginHint: string | undefined): GoogleSignInRequest => {
   return parsed.success ? { loginHint: parsed.data } : {};
 };
 
-export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => {
+export const useGoogleSignIn = (
+  origin: AddAccountOrigin,
+  sharedGate?: RegistrationGate,
+): GoogleSignInState => {
   const { google } = useAppServices();
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const mounted = useMountedRef();
-  const running = useRef(false);
+  const gate = useRegistrationGate(sharedGate);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const owns = (): boolean => mounted.current && navigation.isFocused();
 
   const settle = (next: string | null) => {
-    running.current = false;
+    gate.release();
     if (!mounted.current) {
       return;
     }
@@ -57,10 +61,9 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
   };
 
   const start = (loginHint?: string) => {
-    if (running.current) {
+    if (!gate.claim()) {
       return;
     }
-    running.current = true;
     setBusy(true);
     setProblem(null);
     void google.signIn(requestOf(loginHint)).then(succeed, (error: unknown) => {
