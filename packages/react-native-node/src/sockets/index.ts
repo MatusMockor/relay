@@ -1,4 +1,11 @@
 export {
+  createDevRoutes,
+  type DevRoute,
+  type DevRouteEndpoint,
+  type DevRoutes,
+  NO_DEV_ROUTES,
+} from './dev-routes';
+export {
   createDevTrust,
   type DevTrust,
   type DevTrustPin,

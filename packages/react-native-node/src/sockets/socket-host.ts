@@ -1,4 +1,5 @@
 import { base64ByteLength, decodedChunk } from './base64-chunk';
+import { type DevRoutes, NO_DEV_ROUTES } from './dev-routes';
 import type { DevTrust } from './dev-trust';
 import { HostConnections } from './host-connections';
 import type { HostSocketState } from './host-socket-state';
@@ -35,6 +36,7 @@ export class SocketHost {
     post: (message: SocketToWorker) => boolean,
     private readonly trust: DevTrust,
     private readonly log: SocketLog = () => undefined,
+    private readonly routes: DevRoutes = NO_DEV_ROUTES,
   ) {
     this.connections = new HostConnections(factory, post, log);
   }
@@ -90,12 +92,9 @@ export class SocketHost {
     if (this.connections.get(id) !== undefined) {
       return;
     }
-    const target = { host, port };
-    this.connections.open(
-      id,
-      target,
-      tls ? this.tlsOptions(target, servername ?? host) : undefined,
-    );
+    const target = this.routes.routeFor(host, port);
+    const name = target.host === host ? (servername ?? host) : target.host;
+    this.connections.open(id, target, tls ? this.tlsOptions(target, name) : undefined);
   }
 
   private write(id: number, state: HostSocketState, data: string, whole: boolean): void {
