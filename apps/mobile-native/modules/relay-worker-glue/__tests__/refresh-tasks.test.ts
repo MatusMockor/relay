@@ -13,26 +13,28 @@ describe('refresh task binding', () => {
   it('validates the native module and its events', async () => {
     const native = refreshTasksNative();
     const api = refreshTasksOf(native);
-    const started: string[] = [];
+    const started: unknown[] = [];
     const expired: string[] = [];
 
-    const stopStarted = api.onStarted((id) => started.push(id));
+    const stopStarted = api.onStarted((refresh) => started.push(refresh));
     const stopExpired = api.onExpired((id) => expired.push(id));
+    DeviceEventEmitter.emit('refreshStarted', { id: 'refresh-1', elapsedMs: 120 });
     DeviceEventEmitter.emit('refreshStarted', { id: 'refresh-1' });
-    DeviceEventEmitter.emit('refreshStarted', { id: 7 });
+    DeviceEventEmitter.emit('refreshStarted', { id: 'refresh-1', elapsedMs: -1 });
+    DeviceEventEmitter.emit('refreshStarted', { id: 7, elapsedMs: 0 });
     DeviceEventEmitter.emit('refreshStarted', {});
     DeviceEventEmitter.emit('refreshExpired', { id: 'refresh-1' });
     DeviceEventEmitter.emit('refreshExpired', 'refresh-1');
     stopStarted();
     stopExpired();
-    DeviceEventEmitter.emit('refreshStarted', { id: 'refresh-2' });
+    DeviceEventEmitter.emit('refreshStarted', { id: 'refresh-2', elapsedMs: 0 });
 
-    expect(started).toEqual(['refresh-1']);
+    expect(started).toEqual([{ id: 'refresh-1', elapsedMs: 120 }]);
     expect(expired).toEqual(['refresh-1']);
 
+    native.pending = { id: 'refresh-3', elapsedMs: 20_000 };
+    expect(api.takePending()).toEqual({ id: 'refresh-3', elapsedMs: 20_000 });
     native.pending = 'refresh-3';
-    expect(api.takePending()).toBe('refresh-3');
-    native.pending = 42;
     expect(api.takePending()).toBeNull();
 
     expect(await api.finish('refresh-3', true)).toBe(true);
@@ -82,7 +84,10 @@ describe('refresh task binding', () => {
     const warn = (message: string) => warnings.push(message);
 
     const missing = refreshTasksOf(undefined, warn);
-    const incomplete = refreshTasksOf({ takePendingRefresh: () => 'refresh-1' }, warn);
+    const incomplete = refreshTasksOf(
+      { takePendingRefresh: () => ({ id: 'refresh-1', elapsedMs: 0 }) },
+      warn,
+    );
 
     for (const api of [missing, incomplete]) {
       const stop = api.onStarted(() => undefined);

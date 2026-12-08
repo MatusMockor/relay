@@ -61,9 +61,7 @@ static NSString *RelaySubmitRefresh(double minutes) {
   return RelayScheduleFailure(error);
 }
 
-@implementation RelayRefreshTasks {
-  BOOL _observing;
-}
+@implementation RelayRefreshTasks
 
 RCT_EXPORT_MODULE()
 
@@ -76,23 +74,28 @@ RCT_EXPORT_MODULE()
 }
 
 - (void)startObserving {
-  _observing = YES;
   [RelayRefreshRegistry shared].emitter = self;
+  [RelayRefreshTasks deliverPending];
 }
 
 - (void)stopObserving {
-  _observing = NO;
   RelayRefreshRegistry *registry = [RelayRefreshRegistry shared];
   if (registry.emitter == self) {
     registry.emitter = nil;
   }
 }
 
-- (void)emit:(NSString *)event taskId:(NSString *)taskId {
-  if (!_observing) {
++ (void)deliverPending {
+  RelayRefreshRegistry *registry = [RelayRefreshRegistry shared];
+  RelayRefreshTasks *emitter = registry.emitter;
+  if (emitter == nil) {
     return;
   }
-  [self sendEventWithName:event body:@{@"id" : taskId}];
+  NSDictionary<NSString *, id> *started = [registry claimPending];
+  if (started == nil) {
+    return;
+  }
+  [emitter sendEventWithName:RelayRefreshStarted body:started];
 }
 
 + (void)registerLaunchHandler {
@@ -131,7 +134,7 @@ RCT_EXPORT_MODULE()
   task.expirationHandler = ^{
     [RelayRefreshTasks expire:taskId];
   };
-  [registry.emitter emit:RelayRefreshStarted taskId:taskId];
+  [self deliverPending];
 }
 
 + (void)complete:(BGTask *)task success:(BOOL)success {
@@ -145,13 +148,13 @@ RCT_EXPORT_MODULE()
   if (task == nil) {
     return;
   }
-  [registry.emitter emit:RelayRefreshExpired taskId:taskId];
+  [registry.emitter sendEventWithName:RelayRefreshExpired body:@{@"id" : taskId}];
   [self complete:task success:NO];
 }
 
 RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(takePendingRefresh) {
-  NSString *pending = [[RelayRefreshRegistry shared] takePending];
-  return pending == nil ? (id)[NSNull null] : pending;
+  NSDictionary<NSString *, id> *started = [[RelayRefreshRegistry shared] claimPending];
+  return started == nil ? (id)[NSNull null] : started;
 }
 
 RCT_EXPORT_METHOD(finishRefresh : (NSString *)taskId success : (BOOL)success resolve : (

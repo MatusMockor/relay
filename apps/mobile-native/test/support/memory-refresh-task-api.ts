@@ -2,6 +2,8 @@ import type {
   RefreshListener,
   RefreshScheduleResult,
   RefreshTaskApi,
+  StartedListener,
+  StartedRefresh,
 } from '../../src/background/refresh-task-api';
 
 export interface RecordedFinish {
@@ -14,12 +16,12 @@ export class MemoryRefreshTaskApi implements RefreshTaskApi {
   readonly finishes: RecordedFinish[] = [];
   readonly schedules: number[] = [];
   scheduleAnswer: RefreshScheduleResult = 'scheduled';
-  private pending: string | null = null;
-  private readonly started = new Set<RefreshListener>();
+  private pending: StartedRefresh | null = null;
+  private readonly started = new Set<StartedListener>();
   private readonly expired = new Set<RefreshListener>();
   private readonly completed = new Set<string>();
 
-  onStarted(listener: RefreshListener): () => void {
+  onStarted(listener: StartedListener): () => void {
     this.started.add(listener);
     return () => {
       this.started.delete(listener);
@@ -33,7 +35,7 @@ export class MemoryRefreshTaskApi implements RefreshTaskApi {
     };
   }
 
-  takePending(): string | null {
+  takePending(): StartedRefresh | null {
     const { pending } = this;
     this.pending = null;
     return pending;
@@ -51,17 +53,13 @@ export class MemoryRefreshTaskApi implements RefreshTaskApi {
     return Promise.resolve(this.scheduleAnswer);
   }
 
-  listeners(): number {
-    return this.started.size + this.expired.size;
+  launchBeforeSubscribe(id: string, elapsedMs = 0): void {
+    this.pending = { id, elapsedMs };
   }
 
-  launchBeforeSubscribe(id: string): void {
-    this.pending = id;
-  }
-
-  launch(id: string): void {
+  launch(id: string, elapsedMs = 0): void {
     this.started.forEach((listener) => {
-      listener(id);
+      listener({ id, elapsedMs });
     });
   }
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   type BackgroundRefreshSchedule,
@@ -45,6 +45,11 @@ export function BootGate({
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<BootState>({ kind: 'booting' });
   const fontsReady = useRelayFonts();
+  const refreshRef = useRef(refresh);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     const current = acquireSafely(owner);
@@ -61,8 +66,9 @@ export function BootGate({
     readyWithin(current.connection.ready, bootTimeoutMs).then(
       () => {
         settle({ kind: 'ready', session: { client: current.client, services: current.services } });
-        if (active && refresh !== undefined) {
-          void scheduleBackgroundRefresh(refresh);
+        const schedule = refreshRef.current;
+        if (active && schedule !== undefined) {
+          void scheduleBackgroundRefresh(schedule);
         }
       },
       () => {
@@ -72,7 +78,7 @@ export function BootGate({
     return () => {
       active = false;
     };
-  }, [attempt, owner, bootTimeoutMs, refresh]);
+  }, [attempt, owner, bootTimeoutMs]);
 
   const retry = useCallback(() => {
     setState({ kind: 'booting' });

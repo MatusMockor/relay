@@ -194,8 +194,7 @@ describe('background refresh against GreenMail', () => {
 
     expect(await refresh.run()).toBe('failed');
 
-    expect(refresh.logs).toHaveLength(1);
-    expect(refresh.logs[0]).toMatch(/^relay-background-refresh finished: failed \(sync \S+: .+\)$/);
+    expect(refresh.logs).toEqual([`${FINISHED} failed (sync_failed)`]);
     expect(refresh.logs[0]).not.toContain(sender.password);
     expect(refresh.logs[0]).not.toContain(rotated.password);
   });

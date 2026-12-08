@@ -12,6 +12,9 @@ export const withinDeadline = (
   if (expired.aborted) {
     return Promise.resolve(refreshFailed('expired'));
   }
+  if (budgetMs <= 0) {
+    return Promise.resolve(refreshFailed('timeout'));
+  }
   const stop = new AbortController();
   return new Promise<RefreshStep>((resolve) => {
     const settle = (step: RefreshStep): void => {

@@ -1,6 +1,10 @@
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import { z } from 'zod';
-import type { RefreshListener, RefreshTaskApi } from '../../src/background/refresh-task-api';
+import type {
+  RefreshListener,
+  RefreshTaskApi,
+  StartedListener,
+} from '../../src/background/refresh-task-api';
 import { inertRefreshTasks } from './inert-refresh-tasks';
 
 const callable = z.custom<(...args: unknown[]) => unknown>((value) => typeof value === 'function');
@@ -14,8 +18,12 @@ const RefreshTasksModuleSchema = z.object({
   simulateRefreshForTesting: callable.optional(),
 });
 const RefreshIdSchema = z.string().min(1).max(128);
-const RefreshEventSchema = z.object({ id: RefreshIdSchema });
-const PendingSchema = RefreshIdSchema.nullable().catch(null);
+const ExpiredEventSchema = z.object({ id: RefreshIdSchema });
+const StartedSchema = z.object({
+  id: RefreshIdSchema,
+  elapsedMs: z.number().nonnegative(),
+});
+const PendingSchema = StartedSchema.nullable().catch(null);
 const FinishedSchema = z.boolean().catch(false);
 const ScheduleResultSchema = z
   .enum(['scheduled', 'unavailable', 'too_many', 'not_permitted', 'failed'])
@@ -36,28 +44,41 @@ const callQuietly = async (
   }
 };
 
-const listenTo = (
+const listenTo = <Body>(
   emitter: NativeEventEmitter,
   event: 'refreshStarted' | 'refreshExpired',
-  listener: RefreshListener,
+  schema: z.ZodType<Body>,
+  listener: (body: Body) => void,
 ): (() => void) => {
   const subscription = emitter.addListener(event, (body: unknown) => {
-    const parsed = RefreshEventSchema.safeParse(body);
+    const parsed = schema.safeParse(body);
     if (!parsed.success) {
       return;
     }
-    listener(parsed.data.id);
+    listener(parsed.data);
   });
   return () => {
     subscription.remove();
   };
 };
 
+const onStartedOf =
+  (emitter: NativeEventEmitter) =>
+  (listener: StartedListener): (() => void) =>
+    listenTo(emitter, 'refreshStarted', StartedSchema, listener);
+
+const onExpiredOf =
+  (emitter: NativeEventEmitter) =>
+  (listener: RefreshListener): (() => void) =>
+    listenTo(emitter, 'refreshExpired', ExpiredEventSchema, ({ id }) => {
+      listener(id);
+    });
+
 const linkedApi = (module: RefreshTasksModule): RefreshTaskApi => {
   const emitter = new NativeEventEmitter(module);
   const api: RefreshTaskApi = {
-    onStarted: (listener) => listenTo(emitter, 'refreshStarted', listener),
-    onExpired: (listener) => listenTo(emitter, 'refreshExpired', listener),
+    onStarted: onStartedOf(emitter),
+    onExpired: onExpiredOf(emitter),
     takePending: () => {
       try {
         return PendingSchema.parse(Reflect.apply(module.takePendingRefresh, module, []));

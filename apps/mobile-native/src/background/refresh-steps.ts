@@ -13,7 +13,7 @@ const syncAll = async (session: MobileSession, stopped: AbortSignal): Promise<Re
   const { bridge } = session.connection;
   const accounts = await bridge.invoke('local.accounts.list');
   if (!accounts.ok) {
-    return refreshFailed(`accounts ${accounts.error.code}`);
+    return refreshFailed('accounts_failed');
   }
   if (accounts.data.length === 0) {
     return REFRESHED;
@@ -23,7 +23,7 @@ const syncAll = async (session: MobileSession, stopped: AbortSignal): Promise<Re
   }
   const synced = await bridge.invoke('local.sync.now', {});
   if (!synced.ok) {
-    return refreshFailed(`sync ${synced.error.code}: ${synced.error.message}`);
+    return refreshFailed('sync_failed');
   }
   return REFRESHED;
 };
@@ -34,7 +34,7 @@ const runSteps = async (
 ): Promise<RefreshStep> => {
   const session = acquire();
   if (!(await booted(session))) {
-    return refreshFailed('boot');
+    return refreshFailed('not_ready');
   }
   if (stopped.aborted) {
     return STOPPED;
@@ -45,7 +45,4 @@ const runSteps = async (
 export const refreshSteps = (
   acquire: () => MobileSession,
   stopped: AbortSignal,
-): Promise<RefreshStep> =>
-  runSteps(acquire, stopped).catch((error: unknown) =>
-    refreshFailed(`error ${error instanceof Error ? error.name : typeof error}`),
-  );
+): Promise<RefreshStep> => runSteps(acquire, stopped).catch(() => refreshFailed('error'));

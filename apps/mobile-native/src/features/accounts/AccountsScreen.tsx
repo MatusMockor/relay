@@ -3,6 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DevRefreshTrigger } from '../../background/DevRefreshTrigger';
+import { useAppServices } from '../../app/app-services';
 import type { RootNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
@@ -19,6 +20,7 @@ export function AccountsScreen() {
   const accounts = useVisibleAccounts();
   const { remove } = useRemoveAccount();
   const relogin = useGoogleRelogin();
+  const { backgroundRefresh } = useAppServices();
   const problems = useMemo(
     () =>
       new Map<string, AccountProblemKind>(
@@ -65,7 +67,9 @@ export function AccountsScreen() {
           ))}
         </View>
         <AddAccountChoices origin="accounts" />
-        {__DEV__ ? <DevRefreshTrigger /> : null}
+        {__DEV__ && backgroundRefresh !== undefined ? (
+          <DevRefreshTrigger api={backgroundRefresh} />
+        ) : null}
       </ScrollView>
     </Screen>
   );

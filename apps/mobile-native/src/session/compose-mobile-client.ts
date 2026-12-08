@@ -4,6 +4,7 @@ import type { CoreConnection, CoreLogLevel, MobileCoreOptions } from '@relay/mob
 import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
 import { nativeBackgroundTasks } from '../../modules/relay-worker-glue/background-tasks';
+import { nativeRefreshTasks } from '../../modules/relay-worker-glue/refresh-tasks';
 import type { BackgroundTime } from '../platform/background-time';
 import { mobileCoreOptions } from '../core/core-options';
 import { CORE_RUNTIME } from '../core/core-runtime-setting';
@@ -107,6 +108,7 @@ const nativeSessionParts = (): SessionParts => {
     dispose: () => {
       tasks?.dispose();
     },
+    backgroundRefresh: nativeRefreshTasks,
   };
 };
 

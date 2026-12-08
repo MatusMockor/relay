@@ -1,6 +1,7 @@
 import { DEFAULT_UNDO_SEND_MS, type DeferredQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
 import type { CoreConnection, CoreLogLevel, MobileCoreOptions } from '@relay/mobile-core';
+import type { RefreshTaskApi } from '../background/refresh-task-api';
 import { RegistrationGate } from '../features/accounts/registration-gate';
 import { RemovalLog } from '../features/accounts/removal-log';
 import type { SendServices } from '../features/compose/send-services';
@@ -23,6 +24,7 @@ export interface SessionParts {
   readonly opening: Omit<AttachmentOpenerDeps, 'request'>;
   readonly log: (level: CoreLogLevel, line: string) => void;
   readonly dispose: () => void;
+  readonly backgroundRefresh?: Pick<RefreshTaskApi, 'simulateForTesting'>;
 }
 
 const coreOptionsFor = (kind: SessionKind, options: MobileCoreOptions): MobileCoreOptions =>
@@ -75,6 +77,7 @@ export const composeSession = (kind: SessionKind, parts: SessionParts): MobileSe
       removals,
       google: coreGoogleSignIn(connection.bridge),
       signIns: new RegistrationGate(),
+      backgroundRefresh: parts.backgroundRefresh,
     },
     connection: {
       ...connection,

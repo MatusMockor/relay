@@ -10,6 +10,7 @@
 - (instancetype)initWithTask:(BGTask *)task {
   if (self = [super init]) {
     _task = task;
+    _startedAt = [[NSProcessInfo processInfo] systemUptime];
     _lock = OS_UNFAIR_LOCK_INIT;
   }
   return self;
@@ -66,12 +67,17 @@
   return entry;
 }
 
-- (NSString *)takePending {
+- (NSDictionary<NSString *, id> *)claimPending {
   os_unfair_lock_lock(&_lock);
   NSString *pending = _pending;
+  RelayRefreshTaskEntry *entry = pending == nil ? nil : _entries[pending];
   _pending = nil;
   os_unfair_lock_unlock(&_lock);
-  return pending;
+  if (pending == nil || entry == nil) {
+    return nil;
+  }
+  NSTimeInterval elapsed = MAX([[NSProcessInfo processInfo] systemUptime] - entry.startedAt, 0);
+  return @{@"id" : pending, @"elapsedMs" : @(round(elapsed * 1000.0))};
 }
 
 @end

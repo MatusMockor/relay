@@ -1,5 +1,5 @@
 import type { MobileSession } from '../session/mobile-session';
-import type { RefreshTaskApi } from './refresh-task-api';
+import type { RefreshTaskApi, StartedRefresh } from './refresh-task-api';
 import { type BackgroundRefreshOutcome, runBackgroundRefresh } from './run-background-refresh';
 
 export interface BackgroundRefreshStart {
@@ -20,7 +20,7 @@ export const startBackgroundRefresh = (input: BackgroundRefreshStart): (() => vo
       () => undefined,
     );
   };
-  const run = (id: string): void => {
+  const run = ({ id, elapsedMs }: StartedRefresh): void => {
     if (seen.has(id)) {
       return;
     }
@@ -30,7 +30,7 @@ export const startBackgroundRefresh = (input: BackgroundRefreshStart): (() => vo
     void runBackgroundRefresh({
       acquire: input.acquire,
       expired: expiry.signal,
-      budgetMs: input.budgetMs,
+      budgetMs: Math.max(0, input.budgetMs - elapsedMs),
       log: input.log,
     })
       .catch((): BackgroundRefreshOutcome => 'failed')
