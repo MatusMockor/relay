@@ -1,5 +1,5 @@
 import type { ServerSearchRequest, ServerSearchStatus, ThreadSummary } from '@relay/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MailClient } from '../MailClient';
 import { useClient } from './client-context';
 
@@ -45,7 +45,9 @@ export const useServerSearchRequest = (input: ServerSearchRequestInput): ServerS
   const { key, enabled, online, debounceMs, retry } = input;
   const [answer, setAnswer] = useState<Answer | null>(null);
   const requestRef = useRef(input.request);
-  requestRef.current = input.request;
+  useLayoutEffect(() => {
+    requestRef.current = input.request;
+  });
   const active = enabled && online && !unsupportedClients.has(client);
   useEffect(() => {
     if (!active) {
