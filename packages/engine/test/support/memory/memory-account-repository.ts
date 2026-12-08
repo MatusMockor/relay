@@ -6,6 +6,7 @@ import { inAccountOrder, nextAccountPosition } from './memory-account-order';
 export class MemoryAccountRepository implements AccountRepository {
   beforeUpdate: (() => Promise<void>) | null = null;
   failUpdate: string | null = null;
+  beforeDelete: (() => Promise<void>) | null = null;
 
   constructor(private readonly db: MemoryDatabase) {}
 
@@ -104,10 +105,11 @@ export class MemoryAccountRepository implements AccountRepository {
     return Promise.resolve();
   }
 
-  delete(userId: UserId, accountId: AccountId): Promise<boolean> {
+  async delete(userId: UserId, accountId: AccountId): Promise<boolean> {
+    await this.beforeDelete?.();
     const tables = this.db.tables;
     if (tables.accounts.get(accountId)?.userId !== userId) {
-      return Promise.resolve(false);
+      return false;
     }
     tables.accounts.delete(accountId);
     tables.accountPositions.delete(accountId);
@@ -119,7 +121,7 @@ export class MemoryAccountRepository implements AccountRepository {
     removeWhere(tables.syncRetries, (retry) => retry.accountId === accountId);
     removeWhere(tables.drafts, (stored) => stored.draft.accountId === accountId);
     removeWhere(tables.scheduledSends, (item) => item.accountId === accountId);
-    return Promise.resolve(true);
+    return true;
   }
 }
 

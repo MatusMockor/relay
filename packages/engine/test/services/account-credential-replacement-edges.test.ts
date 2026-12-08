@@ -116,4 +116,36 @@ describe('AccountService credential replacement edges', () => {
     expect(probes).toHaveLength(2);
     expect(new Set([...probes, account.id]).size).toBe(3);
   });
+
+  it('leaves no secret behind when a removal races the repair', async () => {
+    const engine = createTestEngine();
+    const { account } = await gmailAccount(engine);
+    const accounts = memoryAccounts(engine);
+    accounts.beforeDelete = async () => {
+      accounts.beforeDelete = null;
+      await replace(engine, account, NEW);
+      expect(await engine.vault.get(account.id)).toEqual(NEW);
+    };
+
+    await engine.services.accounts.remove(USER_ID, account.id);
+
+    expect(accounts.beforeDelete).toBeNull();
+    expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toBeNull();
+    expect(await engine.vault.get(account.id)).toBeNull();
+  });
+
+  it('keeps the original error when restoring existing credentials fails', async () => {
+    const engine = createTestEngine();
+    const { account } = await gmailAccount(engine);
+    const accounts = memoryAccounts(engine);
+    accounts.failUpdate = 'disk full';
+    accounts.beforeUpdate = () => {
+      engine.vault.failSetIfUnchanged = 'keychain locked';
+      return Promise.resolve();
+    };
+
+    await expect(replace(engine, account, NEW)).rejects.toThrow('disk full');
+
+    expect(await engine.vault.get(account.id)).toEqual(NEW);
+  });
 });

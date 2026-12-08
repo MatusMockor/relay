@@ -126,12 +126,17 @@ export class AccountService {
     const attachments = await this.deps.attachments.attachmentsOf(userId, accountId);
     await this.deps.vault.delete(accountId);
     await this.deps.accounts.delete(userId, accountId);
+    await this.deleteSecretWrittenMeanwhile(accountId);
     await this.deps.readSessions.closeAccount(accountId);
     await this.deps.attachments.release(accountId, attachments);
     await this.deps.events.emit(userId, 'account.removed', { accountId });
     if (account.isPrimary) {
       await this.deps.primary.promoteFirst(userId);
     }
+  }
+
+  private deleteSecretWrittenMeanwhile(accountId: AccountId): Promise<void> {
+    return this.deps.vault.delete(accountId);
   }
 
   testConnection(body: TestConnectionBody): Promise<TestConnectionResponse> {

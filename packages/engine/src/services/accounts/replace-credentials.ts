@@ -1,6 +1,5 @@
 import type { UpdateAccountBody } from '@relay/shared/api';
 import {
-  GOOGLE_ACCOUNT_MISMATCH,
   GOOGLE_IDENTITY_UNVERIFIED,
   type MailAccount,
   type OAuthCredentials,
@@ -8,10 +7,10 @@ import {
 } from '@relay/shared/domain';
 import { NotFoundError, ProviderError, ValidationError } from '../../errors';
 import type { AccountRepository } from '../../ports/account-repository';
-import type { ConditionalCredentialVault } from '../../ports/credential-vault';
 import type { IdGenerator } from '../../ports/id-generator';
 import type { ExclusiveAccountRuns } from '../sync/account-run-queue';
 import { type ConnectionTester, describeFailure } from './connection-tester';
+import type { CredentialSwap } from './credential-swap';
 import { probeAccount } from './probe-account';
 
 export interface CredentialReplacement {
@@ -21,13 +20,11 @@ export interface CredentialReplacement {
 
 export interface CredentialReplacerDeps {
   readonly accounts: AccountRepository;
-  readonly vault: ConditionalCredentialVault;
+  readonly swap: CredentialSwap;
   readonly tester: ConnectionTester;
   readonly runs: ExclusiveAccountRuns;
   readonly ids: IdGenerator;
 }
-
-const WRITE_ATTEMPTS = 2;
 
 export class CredentialReplacer {
   constructor(private readonly deps: CredentialReplacerDeps) {}
@@ -66,70 +63,18 @@ export class CredentialReplacer {
       throw new NotFoundError('Account', account.id);
     }
     this.ensureActive(account, signal);
-    const stored = await this.write(account, candidate);
+    const stored = await this.deps.swap.write(account, candidate);
     const updated = await this.deps.accounts
       .update(userId, account.id, {})
       .catch(async (error: unknown) => {
-        await this.restore(account, candidate, stored).catch(() => undefined);
+        await this.deps.swap.restore(account, candidate, stored).catch(() => undefined);
         return Promise.reject(error instanceof Error ? error : new Error(String(error)));
       });
     if (updated === null) {
-      await this.deps.vault.delete(account.id);
+      await this.deps.swap.discard(account);
       throw new NotFoundError('Account', account.id);
     }
     return updated;
-  }
-
-  private async write(
-    account: MailAccount,
-    candidate: OAuthCredentials,
-    attempt = 1,
-  ): Promise<OAuthCredentials | null> {
-    const stored = await this.stored(account);
-    if (stored?.subject !== undefined && stored.subject !== candidate.subject) {
-      throw new ValidationError(GOOGLE_ACCOUNT_MISMATCH);
-    }
-    if (await this.store(account, stored, candidate)) {
-      return stored;
-    }
-    if (attempt >= WRITE_ATTEMPTS) {
-      throw new ProviderError(
-        `Could not connect to ${account.email}: the stored credentials changed, try again`,
-      );
-    }
-    return this.write(account, candidate, attempt + 1);
-  }
-
-  private async store(
-    account: MailAccount,
-    stored: OAuthCredentials | null,
-    candidate: OAuthCredentials,
-  ): Promise<boolean> {
-    if (stored !== null) {
-      return this.deps.vault.setIfUnchanged(account.id, stored, candidate);
-    }
-    await this.deps.vault.set(account.id, candidate);
-    return true;
-  }
-
-  private async restore(
-    account: MailAccount,
-    candidate: OAuthCredentials,
-    stored: OAuthCredentials | null,
-  ): Promise<void> {
-    if (stored === null) {
-      await this.deps.vault.delete(account.id);
-      return;
-    }
-    await this.deps.vault.setIfUnchanged(account.id, candidate, stored);
-  }
-
-  private async stored(account: MailAccount): Promise<OAuthCredentials | null> {
-    const stored = await this.deps.vault.get(account.id);
-    if (stored?.kind === 'password') {
-      throw new ValidationError(`${account.email} does not sign in with OAuth`);
-    }
-    return stored;
   }
 
   private async verify(

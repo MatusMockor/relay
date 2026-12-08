@@ -124,6 +124,7 @@ export class MemoryCredentialVault implements ConditionalCredentialVault {
   beforeSet: (() => Promise<void>) | null = null;
   beforeGet: (() => Promise<void>) | null = null;
   beforeSetIfUnchanged: (() => void) | null = null;
+  failSetIfUnchanged: string | null = null;
 
   async get(accountId: AccountId): Promise<AccountCredentials | null> {
     await this.beforeGet?.();
@@ -144,6 +145,9 @@ export class MemoryCredentialVault implements ConditionalCredentialVault {
     next: AccountCredentials,
   ): Promise<boolean> {
     this.beforeSetIfUnchanged?.();
+    if (this.failSetIfUnchanged !== null) {
+      return Promise.reject(new Error(this.failSetIfUnchanged));
+    }
     if (!isDeepStrictEqual(this.entries.get(accountId) ?? null, expected)) {
       return Promise.resolve(false);
     }

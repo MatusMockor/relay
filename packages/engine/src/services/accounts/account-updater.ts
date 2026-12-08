@@ -6,6 +6,7 @@ import type { ConditionalCredentialVault } from '../../ports/credential-vault';
 import type { IdGenerator } from '../../ports/id-generator';
 import type { ExclusiveAccountRuns } from '../sync/account-run-queue';
 import { type ConnectionTester, describeFailure } from './connection-tester';
+import { CredentialSwap } from './credential-swap';
 import { type CredentialReplacement, CredentialReplacer } from './replace-credentials';
 
 export class AccountUpdater {
@@ -18,7 +19,13 @@ export class AccountUpdater {
     runs: ExclusiveAccountRuns,
     ids: IdGenerator,
   ) {
-    this.replacer = new CredentialReplacer({ accounts, vault, tester, runs, ids });
+    this.replacer = new CredentialReplacer({
+      accounts,
+      swap: new CredentialSwap(vault),
+      tester,
+      runs,
+      ids,
+    });
   }
 
   async update(
