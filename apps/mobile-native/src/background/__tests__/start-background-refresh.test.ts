@@ -32,7 +32,7 @@ describe('startBackgroundRefresh', () => {
     const logs: string[] = [];
     const stop = startBackgroundRefresh({
       api,
-      acquire: () => world.owner.acquire('background'),
+      hold: () => world.owner.hold('background'),
       budgetMs,
       log: (line) => logs.push(line),
     });
@@ -72,7 +72,7 @@ describe('startBackgroundRefresh', () => {
     cleanups.push(
       startBackgroundRefresh({
         api,
-        acquire: () => world.owner.acquire('background'),
+        hold: () => world.owner.hold('background'),
         budgetMs: BACKGROUND_REFRESH_BUDGET_MS,
         log: (line) => logs.push(line),
       }),

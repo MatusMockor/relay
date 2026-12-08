@@ -1,10 +1,10 @@
-import type { MobileSession } from '../session/mobile-session';
+import type { SessionHold } from '../session/session-owner';
 import type { RefreshTaskApi, StartedRefresh } from './refresh-task-api';
 import { type BackgroundRefreshOutcome, runBackgroundRefresh } from './run-background-refresh';
 
 export interface BackgroundRefreshStart {
   readonly api: RefreshTaskApi;
-  readonly acquire: () => MobileSession;
+  readonly hold: () => SessionHold;
   readonly budgetMs: number;
   readonly log: (line: string) => void;
 }
@@ -28,7 +28,7 @@ export const startBackgroundRefresh = (input: BackgroundRefreshStart): (() => vo
     const expiry = new AbortController();
     expiries.set(id, expiry);
     void runBackgroundRefresh({
-      acquire: input.acquire,
+      hold: input.hold,
       expired: expiry.signal,
       budgetMs: Math.max(0, input.budgetMs - elapsedMs),
       log: input.log,

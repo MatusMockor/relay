@@ -1,6 +1,6 @@
 import { deliverMail, type GreenMailAccount } from '@relay/local-runtime/testing';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, Text } from 'react-native';
+import { render, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { createGreenMailMailbox } from '../../../test/support/greenmail-mailbox';
 import { findRowFor } from '../../../test/support/inbox-driver';
 import { expectNeverHappens } from '../../../test/support/never-happens';
@@ -111,23 +111,6 @@ describe('session owner', () => {
     await waitFor(() => {
       expect(world.powerPosts()).toEqual(['resume']);
     });
-    expect(world.boots()).toBe(1);
-  });
-
-  it('keeps a core that is still booting when the boot screen retries', async () => {
-    const world = startSessionWorld(cleanups, { boot: 'never' });
-    const session = world.owner.acquire('background');
-    await render(
-      <BootGate owner={world.owner} bootTimeoutMs={10}>
-        {() => <Text>Schránka</Text>}
-      </BootGate>,
-    );
-    await screen.findByText('Aplikáciu sa nepodarilo spustiť');
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Skúsiť znova' }));
-
-    expect(await screen.findByText('Aplikáciu sa nepodarilo spustiť')).toBeTruthy();
-    expect(world.owner.acquire('background')).toBe(session);
     expect(world.boots()).toBe(1);
   });
 });

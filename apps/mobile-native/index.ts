@@ -22,7 +22,7 @@ const refresh = { tasks: nativeRefreshTasks, log: logRefresh };
 
 startBackgroundRefresh({
   api: nativeRefreshTasks,
-  acquire: () => sessions.acquire('background'),
+  hold: () => sessions.hold('background'),
   budgetMs: BACKGROUND_REFRESH_BUDGET_MS,
   log: logRefresh,
 });

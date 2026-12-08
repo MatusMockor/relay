@@ -85,7 +85,7 @@ export function BootGate({
     const acquireAgain = (): void => {
       setAttempt((value) => value + 1);
     };
-    void owner.releaseFailedBoot().then(acquireAgain, acquireAgain);
+    void owner.releaseForRetry().then(acquireAgain, acquireAgain);
   }, [owner]);
 
   if (state.kind === 'ready') {

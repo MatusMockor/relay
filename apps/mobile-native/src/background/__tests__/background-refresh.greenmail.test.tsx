@@ -70,7 +70,7 @@ describe('background refresh against GreenMail', () => {
         expired = new AbortController().signal,
       } = {}) =>
         runBackgroundRefresh({
-          acquire: () => world.owner.acquire('background'),
+          hold: () => world.owner.hold('background'),
           expired,
           budgetMs,
           log: (line) => logs.push(line),

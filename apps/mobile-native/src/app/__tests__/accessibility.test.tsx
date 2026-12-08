@@ -30,7 +30,7 @@ import { rootNavigation } from '../../navigation/root-navigation';
 const MORNING = new Date(2026, 11, 8, 10, 0);
 
 const renderAt = (client: MailClient) =>
-  renderApp(client, { ...testServices(client), now: () => MORNING });
+  renderApp(client, testServices(client, { now: () => MORNING }));
 
 const renderInbox = async (failing = false) => {
   const client = auditedClient(failing);
