@@ -15,6 +15,7 @@ import {
   type ParsedCalendar,
   type StoredCalendarEvent,
 } from '../../../src';
+import { storedOccurrences } from './weekly-slots';
 
 export class MapCalendarParser implements CalendarParser {
   private readonly calendars = new Map<string, ParsedCalendar>();
@@ -32,20 +33,7 @@ export class MapCalendarParser implements CalendarParser {
 
 export class StoredTimesExpander implements CalendarExpander {
   expand(series: CalendarSeries, window: CalendarWindow): ExpandedOccurrence[] {
-    const rows = [...(series.master === null ? [] : [series.master]), ...series.overrides];
-    return rows
-      .filter(
-        (row) =>
-          Date.parse(row.startsAt) < Date.parse(window.to) &&
-          Date.parse(row.endsAt) > Date.parse(window.from),
-      )
-      .map((row) => ({
-        event: row,
-        recurrenceId: row.recurrenceId,
-        start: row.startsAt,
-        end: row.endsAt,
-        allDay: row.allDay,
-      }));
+    return storedOccurrences(series, window);
   }
 
   seriesRangeEnd(master: StoredCalendarEvent): string | null {

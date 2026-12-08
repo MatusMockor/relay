@@ -11,8 +11,11 @@ import type { CalendarEventRepository } from '../../ports/calendar-event-reposit
 import type { Clock } from '../../ports/clock';
 import type { InvitationTiming, InvitationTimingResolver } from './invitation-timing';
 import type { OccurrenceQuery } from './occurrence-query';
+import type { RedundancyCheck } from './override-redundancy';
 import { canRespond } from './rsvp-policy';
 import { effectiveEvent, type SeriesMembership } from './effective-event';
+import { linkedSeries } from './linked-series';
+import { seriesRepresentatives } from './series-representatives';
 
 const MAX_CONFLICTS = 5;
 
@@ -22,6 +25,7 @@ export interface InvitationQueryDeps {
   readonly timing: InvitationTimingResolver;
   readonly occurrences: OccurrenceQuery;
   readonly membership: SeriesMembership;
+  readonly redundancy: RedundancyCheck;
   readonly clock: Clock;
 }
 
@@ -33,9 +37,14 @@ export class InvitationQuery {
     threadId: ThreadId,
     timeZone: string,
   ): Promise<CalendarInvitation[]> {
-    const linked = await this.deps.events.listByThread(userId, threadId);
+    const invites = (await this.deps.events.listByThread(userId, threadId)).filter(
+      (event) => event.source.kind === 'invite',
+    );
+    const linked = await linkedSeries(this.deps.events, this.deps.membership, invites);
     const described = await Promise.all(
-      linked.map((event) => this.describe(userId, event, timeZone)),
+      seriesRepresentatives(linked, (override, master, series) =>
+        this.deps.redundancy.isRedundant(override, master, series, timeZone),
+      ).map(({ shown, series }) => this.present(userId, shown, series, timeZone)),
     );
     return described.filter((invitation) => invitation !== null);
   }
@@ -48,12 +57,24 @@ export class InvitationQuery {
     if (event.source.kind !== 'invite') {
       return null;
     }
-    const account = await this.deps.accounts.findById(userId, event.source.accountId);
+    const series = await this.deps.events.findSeries(event.source, event.uid);
+    const shown = effectiveEvent(event, series, this.deps.membership);
+    return this.present(userId, shown, series, timeZone);
+  }
+
+  private async present(
+    userId: UserId,
+    shown: StoredCalendarEvent,
+    series: readonly StoredCalendarEvent[],
+    timeZone: string,
+  ): Promise<CalendarInvitation | null> {
+    if (shown.source.kind !== 'invite') {
+      return null;
+    }
+    const account = await this.deps.accounts.findById(userId, shown.source.accountId);
     if (account === null) {
       return null;
     }
-    const series = await this.deps.events.findSeries(event.source, event.uid);
-    const shown = effectiveEvent(event, series, this.deps.membership);
     const now = this.deps.clock.now().toISOString();
     const timing = this.deps.timing.resolve(shown, series, timeZone, now);
     return {

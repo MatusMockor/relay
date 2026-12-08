@@ -9,6 +9,7 @@ import type { RemoteRsvp } from './remote-rsvp';
 import { DEFAULT_FEED_REFRESH_SECONDS, DueSubscriptions } from './due-subscriptions';
 import { InvitationQuery } from './invitation-query';
 import { InvitationTimingResolver } from './invitation-timing';
+import { OverrideRedundancy } from './override-redundancy';
 import { InviteResponses } from './invite-responses';
 import { OccurrenceQuery } from './occurrence-query';
 import { FeedLoader } from './feed-loader';
@@ -53,6 +54,7 @@ export const createCalendarComponents = (
     timing: new InvitationTimingResolver(calendar.expander),
     occurrences,
     membership: calendar.expander,
+    redundancy: new OverrideRedundancy(calendar.expander),
     clock,
   });
   const loader = new FeedLoader(calendar, ids);
