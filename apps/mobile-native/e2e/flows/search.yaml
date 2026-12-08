@@ -22,8 +22,9 @@ env:
 - extendedWaitUntil:
     visible: 'Priečinok: Doručená pošta'
     timeout: 120000
-- extendedWaitUntil:
-    visible: ${LOCAL_ROW}
+- scrollUntilVisible:
+    element: ${LOCAL_ROW}
+    direction: DOWN
     timeout: 120000
 - assertNotVisible: ${SERVER_ROW}
 - tapOn: 'Hľadať'
