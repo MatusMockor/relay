@@ -1,11 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import appConfig from '../../../app.config';
-import { e2eCoreOptionsOf } from '../../core/e2e-core-options';
+import { E2E_BUNDLE_IDENTIFIER, PRODUCTION_BUNDLE_IDENTIFIER } from '../../../app-variant';
+import { mobileCoreOptions } from '../../core/core-options';
 
 const FIXTURES = join(__dirname, '../../../../../packages/react-native-node/test/fixtures');
 const GREENMAIL_CERT_PEM = readFileSync(join(FIXTURES, 'greenmail-cert.pem'), 'utf8');
 const STARTTLS_CERT_PEM = readFileSync(join(FIXTURES, 'starttls-cert.pem'), 'utf8');
+
+const CLIENT_ID = '123456789012-abcdef.apps.googleusercontent.com';
+const E2E_CLIENT_ID = '000000000000-relaye2e.apps.googleusercontent.com';
+const CLIENT_ID_VARIABLE = 'RELAY_GOOGLE_IOS_CLIENT_ID';
 
 const env: Record<string, string | undefined> = process.env;
 
@@ -17,13 +22,18 @@ const setEnv = (name: string, value: string | undefined): void => {
   env[name] = value;
 };
 
-const configWith = (name: string, value: string | undefined) => {
-  const previous = env[name];
-  setEnv(name, value);
+const configWith = (values: Record<string, string | undefined>) => {
+  const applied = Object.entries({ [CLIENT_ID_VARIABLE]: undefined, ...values });
+  const previous = applied.map(([name]) => [name, env[name]] as const);
+  applied.forEach(([name, value]) => {
+    setEnv(name, value);
+  });
   try {
     return appConfig();
   } finally {
-    setEnv(name, previous);
+    previous.forEach(([name, value]) => {
+      setEnv(name, value);
+    });
   }
 };
 
@@ -31,21 +41,22 @@ describe('app config', () => {
   it.each([undefined, 'garbage'])(
     'production configuration has no test trust (variant %s)',
     (variant) => {
-      const config = configWith('RELAY_APP_VARIANT', variant);
+      const config = configWith({ RELAY_APP_VARIANT: variant });
 
       expect(config.name).toBe('Relay');
       expect(config.ios?.bundleIdentifier).toBe('sk.relay.mobile');
       expect(config.extra?.e2eTrust).toBeUndefined();
       expect(config.extra?.e2eHoldHistory).toBeUndefined();
       expect(config.extra?.e2eQuietLogs).toBeUndefined();
+      expect(config.extra?.googleOAuth).toBeUndefined();
       expect(config.ios?.infoPlist).toBeUndefined();
-      expect(e2eCoreOptionsOf(config.extra)).toEqual({});
+      expect(mobileCoreOptions(config.extra, PRODUCTION_BUNDLE_IDENTIFIER)).toEqual({});
       expect(JSON.stringify(config)).not.toContain('BEGIN CERTIFICATE');
     },
   );
 
   it('pins only the GreenMail and STARTTLS test ports, IMAP STARTTLS on 3144 included', () => {
-    const config = configWith('RELAY_APP_VARIANT', 'e2e');
+    const config = configWith({ RELAY_APP_VARIANT: 'e2e' });
 
     expect(config.name).toBe('Relay E2E');
     expect(config.ios?.bundleIdentifier).toBe('sk.relay.mobile.e2e');
@@ -60,22 +71,71 @@ describe('app config', () => {
   });
 
   it('holds the history backfill in the e2e build', () => {
-    const config = configWith('RELAY_APP_VARIANT', 'e2e');
+    const config = configWith({ RELAY_APP_VARIANT: 'e2e' });
 
     expect(config.extra?.e2eHoldHistory).toBe(true);
     expect(config.extra?.e2eQuietLogs).toBe(true);
-    expect(e2eCoreOptionsOf(config.extra)).toEqual({
-      historyCadence: { startDelayMs: 3_600_000 },
+    expect(mobileCoreOptions(config.extra, E2E_BUNDLE_IDENTIFIER).historyCadence).toEqual({
+      startDelayMs: 3_600_000,
     });
   });
 
   it('keeps the dev menu closed at launch and hides its floating button in the e2e build', () => {
-    const config = configWith('RELAY_APP_VARIANT', 'e2e');
+    const config = configWith({ RELAY_APP_VARIANT: 'e2e' });
 
-    expect(config.ios?.infoPlist).toEqual({
+    expect(config.ios?.infoPlist).toMatchObject({
       EXDevMenuShowsAtLaunch: false,
       EXDevMenuIsOnboardingFinished: true,
       EXDevMenuShowFloatingActionButton: false,
+    });
+  });
+
+  it('reads the Google iOS client ID from the environment', () => {
+    const config = configWith({ [CLIENT_ID_VARIABLE]: CLIENT_ID });
+
+    expect(config.extra?.googleOAuth).toEqual({ iosClientId: CLIENT_ID });
+    expect(mobileCoreOptions(config.extra, PRODUCTION_BUNDLE_IDENTIFIER)).toEqual({
+      google: {
+        clientId: CLIENT_ID,
+        redirectUri: 'com.googleusercontent.apps.123456789012-abcdef:/oauth2redirect',
+        ephemeralSession: false,
+      },
+    });
+  });
+
+  it.each(['', 'garbage', '123456789012-abcdef', 'x-abcdef.apps.googleusercontent.com'])(
+    'refuses a malformed client ID (%j)',
+    (value) => {
+      expect(() => configWith({ [CLIENT_ID_VARIABLE]: value })).toThrow(
+        'RELAY_GOOGLE_IOS_CLIENT_ID is not an iOS OAuth client ID (<number>-<hash>.apps.googleusercontent.com)',
+      );
+    },
+  );
+
+  it('keeps test endpoints, routes and local networking out of production', () => {
+    const config = configWith({ [CLIENT_ID_VARIABLE]: CLIENT_ID });
+
+    expect(config.extra?.e2eGoogle).toBeUndefined();
+    expect(config.extra?.e2eRoutes).toBeUndefined();
+    expect(config.ios?.infoPlist).toBeUndefined();
+    expect(JSON.stringify(config)).not.toContain('127.0.0.1');
+    expect(JSON.stringify(config)).not.toContain(E2E_CLIENT_ID);
+  });
+
+  it('points the e2e build at the test Google endpoints and routes Gmail to GreenMail', () => {
+    const config = configWith({ RELAY_APP_VARIANT: 'e2e', [CLIENT_ID_VARIABLE]: CLIENT_ID });
+
+    expect(config.extra?.googleOAuth).toEqual({ iosClientId: E2E_CLIENT_ID });
+    expect(config.extra?.e2eGoogle).toEqual({
+      authEndpoint: 'http://127.0.0.1:8096/auth',
+      tokenEndpoint: 'http://127.0.0.1:8096/token',
+    });
+    expect(config.extra?.e2eRoutes).toEqual([
+      { from: { host: 'imap.gmail.com', port: 993 }, to: { host: '127.0.0.1', port: 3993 } },
+      { from: { host: 'smtp.gmail.com', port: 465 }, to: { host: '127.0.0.1', port: 3465 } },
+    ]);
+    expect(config.ios?.infoPlist?.NSAppTransportSecurity).toEqual({
+      NSAllowsLocalNetworking: true,
     });
   });
 
@@ -84,7 +144,7 @@ describe('app config', () => {
     ['in-process', 'in-process'],
     ['unknown', 'worker'],
   ])('reads the core runtime %s as %s', (value, expected) => {
-    const config = configWith('EXPO_PUBLIC_RELAY_CORE_RUNTIME', value);
+    const config = configWith({ EXPO_PUBLIC_RELAY_CORE_RUNTIME: value });
 
     expect(config.extra?.coreRuntime).toBe(expected);
   });

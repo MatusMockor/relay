@@ -22,6 +22,7 @@ export const connectAppSide = (
     (level, line) => {
       platform.log(SocketLogLevelSchema.parse(level), `[sockets] ${line}`);
     },
+    platform.routes,
   );
   const connection = connectCore({
     channel,

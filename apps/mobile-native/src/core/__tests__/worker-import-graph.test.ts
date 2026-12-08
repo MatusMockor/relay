@@ -5,6 +5,11 @@ const APP_ROOT = resolve(__dirname, '../../..');
 const WORKSPACE_ROOT = resolve(APP_ROOT, '../..');
 const WORKER_ENTRY = join(APP_ROOT, 'src/core/worker-entry.ts');
 const APP_ENTRY = join(APP_ROOT, 'index.ts');
+const GOOGLE_APP_SIDE = [
+  'src/platform/expo-auth-browser.ts',
+  'src/platform/native-token-endpoint.ts',
+  'modules/relay-worker-glue/token-post.ts',
+];
 
 const isForbiddenOnWorker = (specifier: string): boolean =>
   specifier.startsWith('@op-engineering/op-sqlite') ||
@@ -61,6 +66,13 @@ describe('worker entry import graph', () => {
   it('does not reach the in-process database', () => {
     expect(graph.files.some((file) => file.endsWith('open-in-process-database.ts'))).toBe(false);
   });
+
+  it('keeps the Google sheet and the token glue off the worker', () => {
+    expect(graph.files.filter((file) => GOOGLE_APP_SIDE.some((end) => file.endsWith(end)))).toEqual(
+      [],
+    );
+    expect(graph.bareSpecifiers).not.toContain('expo-web-browser');
+  });
 });
 
 describe('React Native runtime import graph', () => {
@@ -68,6 +80,13 @@ describe('React Native runtime import graph', () => {
 
   it('reaches the worker transport', () => {
     expect(graph.files.some((file) => file.endsWith('src/core/start-worker-core.ts'))).toBe(true);
+  });
+
+  it('reaches the Google sheet and the token glue', () => {
+    GOOGLE_APP_SIDE.forEach((end) => {
+      expect(graph.files.some((file) => file.endsWith(end))).toBe(true);
+    });
+    expect(graph.bareSpecifiers).toContain('expo-web-browser');
   });
 
   it('loads the gesture and animation runtime on the React Native runtime', () => {

@@ -1,15 +1,11 @@
 import { DEFAULT_UNDO_SEND_MS, sendQueue } from '@relay/client';
 import type { UrlOpener } from '@relay/local-runtime';
-import {
-  type CoreConnection,
-  type CoreLogLevel,
-  refusingAuthBrowser,
-  refusingTokenEndpoint,
-} from '@relay/mobile-core';
+import type { CoreConnection, CoreLogLevel, MobileCoreOptions } from '@relay/mobile-core';
 import Constants from 'expo-constants';
 import { nativeBundleIdentifier } from '../../modules/relay-worker-glue';
 import { nativeBackgroundTasks } from '../../modules/relay-worker-glue/background-tasks';
 import type { BackgroundTime } from '../platform/background-time';
+import { mobileCoreOptions } from '../core/core-options';
 import { CORE_RUNTIME } from '../core/core-runtime-setting';
 import type { MobilePlatform } from '../core/mobile-platform';
 import { nativeAttachmentFiles } from '../core/native-attachment-files';
@@ -19,9 +15,11 @@ import { VersionedJournalFiles } from '../features/compose/journal-files';
 import { createSendServices, type SendServices } from '../features/compose/send-services';
 import { attachmentNonce } from '../platform/attachment-nonce';
 import { createAttachmentOpener } from '../platform/attachment-opener';
+import { devRoutes } from '../platform/dev-routes';
 import { devTrust } from '../platform/dev-trust';
 import { ExpoJournalFolder } from '../platform/expo-journal-folder';
 import { FileJsonDocuments } from '../platform/file-json-documents';
+import { googlePlatformServices } from '../platform/google-platform-services';
 import { KeychainSecretStore } from '../platform/keychain-secret-store';
 import { LinkingUrlOpener } from '../platform/linking-url-opener';
 import { sendAwarePower } from '../platform/send-power';
@@ -37,16 +35,21 @@ const logToConsole = (level: CoreLogLevel, line: string): void => {
   console.log(`[relay-core:${level}] ${line}`);
 };
 
-const mobilePlatform = (urls: UrlOpener): MobilePlatform => ({
+const mobilePlatform = (
+  urls: UrlOpener,
+  options: MobileCoreOptions,
+  extra: unknown,
+  bundleIdentifier: string | undefined,
+): MobilePlatform => ({
   services: {
     secrets: new KeychainSecretStore(),
     documents: new FileJsonDocuments(),
     urls,
-    authBrowser: refusingAuthBrowser,
-    tokenEndpoint: refusingTokenEndpoint,
+    ...googlePlatformServices(options.google),
   },
   sockets: new TcpRawSocketFactory(),
-  trust: devTrust(Constants.expoConfig?.extra, nativeBundleIdentifier()),
+  trust: devTrust(extra, bundleIdentifier),
+  routes: devRoutes(extra, bundleIdentifier),
   log: logToConsole,
 });
 
@@ -100,7 +103,13 @@ const composeSendServices = (time: BackgroundTime | null): SendServices =>
 
 export const composeMobileClient = (): MobileSession => {
   const urls = new LinkingUrlOpener();
-  const connection = CORE_TRANSPORTS[CORE_RUNTIME](mobilePlatform(urls));
+  const extra = Constants.expoConfig?.extra;
+  const bundleIdentifier = nativeBundleIdentifier();
+  const options = mobileCoreOptions(extra, bundleIdentifier);
+  const connection = CORE_TRANSPORTS[CORE_RUNTIME](
+    mobilePlatform(urls, options, extra, bundleIdentifier),
+    options,
+  );
   reportBoot(connection);
   const tasks = nativeBackgroundTasks();
   const sends = composeSendServices(tasks);
