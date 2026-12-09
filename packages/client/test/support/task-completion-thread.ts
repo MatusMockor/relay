@@ -1,4 +1,10 @@
-import { readSettledSnapshot, useMarkRead, useThreadLoad } from '@relay/client/react';
+import { type ThreadActionId, type ThreadActionOrigin, threadActions } from '@relay/client/mobile';
+import {
+  readSettledSnapshot,
+  useMarkRead,
+  useOwnEmails,
+  useThreadLoad,
+} from '@relay/client/react';
 import type { ThreadDetail, ThreadSummary } from '@relay/shared';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect, onTestFinished } from 'vitest';
@@ -7,7 +13,13 @@ import type { CompletionWorld } from './task-completion-world';
 
 export interface OpenedThread {
   readonly thread: () => ThreadSummary;
+  readonly actions: (origin: ThreadActionOrigin) => readonly ThreadActionId[];
   readonly close: () => void;
+}
+
+interface OpenedView {
+  readonly detail: ThreadDetail | null;
+  readonly emails: ReadonlySet<string> | null;
 }
 
 const ignore = (): void => undefined;
@@ -17,10 +29,11 @@ export const openThread = async ({
   queryClient,
 }: CompletionWorld): Promise<OpenedThread> => {
   const opened = renderHook(
-    (): ThreadDetail | null => {
+    (): OpenedView => {
       const { data, isFetching } = useThreadLoad(UNREAD_TASK);
       useMarkRead(UNREAD_TASK, isFetching ? null : (data?.thread ?? null), ignore);
-      return data ?? null;
+      const own = useOwnEmails();
+      return { detail: data ?? null, emails: own.ready ? own.emails : null };
     },
     { wrapper },
   );
@@ -36,14 +49,18 @@ export const openThread = async ({
   };
   onTestFinished(close);
   await waitFor(() => {
-    expect(opened.result.current).not.toBeNull();
+    expect(opened.result.current.detail).not.toBeNull();
+    expect(opened.result.current.emails).not.toBeNull();
   });
+  const detail = (): ThreadDetail => {
+    const current = opened.result.current.detail;
+    expect(current).not.toBeNull();
+    return current as ThreadDetail;
+  };
   return {
-    thread: () => {
-      const detail = opened.result.current;
-      expect(detail).not.toBeNull();
-      return readSettledSnapshot(queryClient, (detail as ThreadDetail).thread);
-    },
+    thread: () => readSettledSnapshot(queryClient, detail().thread),
+    actions: (origin) =>
+      threadActions(detail(), opened.result.current.emails ?? new Set<string>(), origin),
     close,
   };
 };
