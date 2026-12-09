@@ -56,9 +56,9 @@ describe('thread list paging across lists', () => {
     expect(cursors()).toEqual(['1', '1']);
   });
 
-  it('does not show a page of one list loading in another list', async () => {
+  it('loads a page of another list while a page of the first list is loading', async () => {
     const page = hold();
-    const { base, client } = listClient((list) => heldNextPage(page)(pagedBy(1)(list)));
+    const { base, client, cursors } = listClient((list) => heldNextPage(page)(pagedBy(1)(list)));
     const sent = (await base.listThreads({ view: 'sent' })).items.map(({ id }) => id);
     const { result, rerender } = renderPagedList(client, INBOX);
     await waitFor(() => {
@@ -75,7 +75,17 @@ describe('thread list paging across lists', () => {
       expect(idsOf(result.current.page)).toEqual(sent.slice(0, 1));
     });
     expect(result.current.paging).toMatchObject({ hasMore: true, loadingMore: false });
+    act(() => {
+      result.current.paging.loadMore();
+    });
+    await waitFor(() => {
+      expect(result.current.paging.loadingMore).toBe(true);
+    });
+    expect(cursors()).toEqual(['1', '1']);
     page.release();
+    await waitFor(() => {
+      expect(idsOf(result.current.page)).toEqual(sent.slice(0, 2));
+    });
   });
 
   it('starts a page once when it is asked for twice before a render', async () => {

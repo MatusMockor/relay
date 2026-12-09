@@ -29,20 +29,18 @@ interface PageRequest {
   readonly cursor: string;
 }
 
-const isRequestFor = (
-  request: PageRequest | undefined,
-  params: ThreadListParams,
-  cursor: string | null,
-): boolean =>
-  request !== undefined &&
-  request.cursor === cursor &&
-  hashKey([request.params]) === hashKey([threadListParams(params)]);
+const requestKey = (params: ThreadListParams, cursor: string | null): string =>
+  hashKey([threadListParams(params), cursor]);
+
+const isRequestFor = (request: PageRequest | undefined, key: string): boolean =>
+  request !== undefined && requestKey(request.params, request.cursor) === key;
 
 export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage | undefined) => {
   const client = useClient();
   const queryClient = useQueryClient();
   const cursor = page?.nextCursor ?? null;
-  const started = useRef(false);
+  const key = requestKey(params, cursor);
+  const started = useRef(new Set<string>());
   const more = useMutation({
     mutationFn: (request: PageRequest): Promise<ThreadPage> =>
       whileWatchingChanges(
@@ -56,22 +54,22 @@ export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage |
           return fresh;
         },
       ),
-    onSettled: () => {
-      started.current = false;
+    onSettled: (_page, _error, request) => {
+      started.current.delete(requestKey(request.params, request.cursor));
     },
   });
-  const current = isRequestFor(more.variables, params, cursor);
+  const current = isRequestFor(more.variables, key);
   const pending = more.isPending && current;
   const failed = more.isError && current;
   const request = useCallback(
     (allowFailed: boolean) => {
-      if (cursor === null || started.current || (failed && !allowFailed)) {
+      if (cursor === null || started.current.has(key) || (failed && !allowFailed)) {
         return;
       }
-      started.current = true;
+      started.current.add(key);
       more.mutate({ params: threadListParams(params), cursor });
     },
-    [cursor, failed, more, params],
+    [cursor, failed, key, more, params],
   );
   const loadMore = useCallback(() => {
     request(false);
