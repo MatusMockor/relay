@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { longBack, messagesOf, undo } from '../support/toast-store-edges';
 
 const showLater = (store: ToastStore, ...messages: readonly string[]): void => {
-  messages.forEach(store.showLater);
+  messages.forEach((message) => {
+    store.showLater(message);
+  });
 };
 
 describe('later toasts', () => {
