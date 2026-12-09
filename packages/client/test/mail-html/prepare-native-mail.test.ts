@@ -24,6 +24,13 @@ describe('native mail preparation', () => {
     expect(remoteOf(prepareNativeMail(SVG_IMAGE_MAIL, MAIL_PAPER))).toBe(true);
   });
 
+  it.each(['<p>&nbsp;</p><style>p{color:red}</style>', '<div> </div>', '<br>'])(
+    'never prepares an empty message: %j',
+    (html) => {
+      expect(prepareNativeMail(html, MAIL_PAPER)).toStrictEqual({ status: 'empty' });
+    },
+  );
+
   it('keeps the shared limits', () => {
     expect(prepareNativeMail(null, MAIL_PAPER)).toStrictEqual({ status: 'empty' });
     expect(prepareNativeMail('   ', MAIL_PAPER)).toStrictEqual({ status: 'empty' });
