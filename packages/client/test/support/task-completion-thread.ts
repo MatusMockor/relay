@@ -1,10 +1,5 @@
 import { type ThreadActionId, type ThreadActionOrigin, threadActions } from '@relay/client/mobile';
-import {
-  readSettledSnapshot,
-  useMarkRead,
-  useOwnEmails,
-  useThreadLoad,
-} from '@relay/client/react';
+import { readSettledSnapshot, useMarkRead, useOwnEmails, useThreadLoad } from '@relay/client/react';
 import type { ThreadDetail, ThreadSummary } from '@relay/shared';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect, onTestFinished } from 'vitest';
