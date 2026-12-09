@@ -1,7 +1,7 @@
 import type { ThreadListParams } from '../MailClient';
 import type { ThreadPage } from '@relay/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
 import { queryKeys } from './query-keys';
 import { useClient } from './client-context';
 import { appendPage } from './thread-pages';
@@ -29,10 +29,20 @@ interface PageRequest {
   readonly cursor: string;
 }
 
+const isRequestFor = (
+  request: PageRequest | undefined,
+  params: ThreadListParams,
+  cursor: string | null,
+): boolean =>
+  request !== undefined &&
+  request.cursor === cursor &&
+  hashKey([request.params]) === hashKey([threadListParams(params)]);
+
 export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage | undefined) => {
   const client = useClient();
   const queryClient = useQueryClient();
   const cursor = page?.nextCursor ?? null;
+  const started = useRef(false);
   const more = useMutation({
     mutationFn: (request: PageRequest): Promise<ThreadPage> =>
       whileWatchingChanges(
@@ -46,14 +56,19 @@ export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage |
           return fresh;
         },
       ),
+    onSettled: () => {
+      started.current = false;
+    },
   });
-  const pending = more.isPending && more.variables.cursor === cursor;
-  const failed = more.isError && more.variables.cursor === cursor;
+  const current = isRequestFor(more.variables, params, cursor);
+  const pending = more.isPending && current;
+  const failed = more.isError && current;
   const request = useCallback(
     (allowFailed: boolean) => {
-      if (cursor === null || more.isPending || (failed && !allowFailed)) {
+      if (cursor === null || started.current || (failed && !allowFailed)) {
         return;
       }
+      started.current = true;
       more.mutate({ params: threadListParams(params), cursor });
     },
     [cursor, failed, more, params],
