@@ -1,12 +1,17 @@
 export type SwipeResult = 'done' | 'remind';
 
-export const EDGE_PX = 24;
+const EDGE_PX = 24;
 const LOCK_PX = 10;
 const HORIZONTAL_RATIO = 1.5;
 const MIN_COMMIT_PX = 96;
 const COMMIT_RATIO = 0.3;
 
 export type SwipeLock = 'swipe' | 'scroll' | null;
+
+export const startsAtEdge = (startX: number): boolean => {
+  'worklet';
+  return startX < EDGE_PX;
+};
 
 export const isMostlyHorizontal = (dx: number, dy: number): boolean => {
   'worklet';

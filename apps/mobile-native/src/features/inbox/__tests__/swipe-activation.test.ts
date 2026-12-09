@@ -81,6 +81,8 @@ describe('settleSwipeActivation', () => {
 describe('swipeOffsetOf', () => {
   it('keeps the row still for a drag that starts inside the left edge', () => {
     expect(swipeOffsetOf(10, 300)).toBe(0);
+    expect(swipeOffsetOf(23, 300)).toBe(0);
     expect(swipeOffsetOf(24, 300)).toBe(300);
+    expect(swipeOffsetOf(25, 300)).toBe(300);
   });
 });

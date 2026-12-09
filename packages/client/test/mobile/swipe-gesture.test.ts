@@ -1,4 +1,4 @@
-import { EDGE_PX, swipeLock, swipeResult } from '@relay/client/mobile';
+import { startsAtEdge, swipeLock, swipeResult } from '@relay/client/mobile';
 import { describe, expect, it } from 'vitest';
 
 describe('swipeLock', () => {
@@ -32,8 +32,13 @@ describe('swipeLock', () => {
 });
 
 describe('swipe start', () => {
-  it('ignores touches that start within 24 px of the left edge', () => {
-    expect(EDGE_PX).toBe(24);
+  it.each([
+    [0, true],
+    [23, true],
+    [24, false],
+    [25, false],
+  ])('a touch that starts at %i px is at the left edge: %s', (x, edge) => {
+    expect(startsAtEdge(x)).toBe(edge);
   });
 });
 

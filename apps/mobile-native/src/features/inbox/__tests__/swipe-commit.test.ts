@@ -25,6 +25,9 @@ describe('swipeCommit', () => {
 
   it('ignores a start inside the edge', () => {
     expect(swipeCommit(end({ startX: 12, translationX: 200 }))).toBeNull();
+    expect(swipeCommit(end({ startX: 23, translationX: 200 }))).toBeNull();
+    expect(swipeCommit(end({ startX: 24, translationX: 200 }))).toBe('done');
+    expect(swipeCommit(end({ startX: 25, translationX: 200 }))).toBe('done');
   });
 
   it('ignores a diagonal movement', () => {
