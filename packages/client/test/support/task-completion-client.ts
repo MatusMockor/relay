@@ -13,24 +13,6 @@ import { expect } from 'vitest';
 
 export const UNREAD_TASK = demoIds.thread('c-web482');
 
-export interface Hold {
-  readonly released: Promise<void>;
-  readonly release: () => void;
-}
-
-export const hold = (): Hold => {
-  const gate = { open: (): void => undefined };
-  const released = new Promise<void>((resolve) => {
-    gate.open = resolve;
-  });
-  return {
-    released,
-    release: () => {
-      gate.open();
-    },
-  };
-};
-
 export interface TaskUpdate {
   readonly taskId: TaskId;
   readonly state: TaskState | undefined;
@@ -103,11 +85,6 @@ export const failingUpdate =
   (failed: (index: number) => boolean, message = 'Úlohu sa nepodarilo vrátiť') =>
   (_update: unknown, index: number): Promise<void> =>
     failed(index) ? Promise.reject(new Error(message)) : Promise.resolve();
-
-export const failingOn =
-  (type: ThreadAction['type'], message: string) =>
-  (action: ThreadAction): Promise<void> =>
-    action.type === type ? Promise.reject(new Error(message)) : Promise.resolve();
 
 const positionOf = (thread: ThreadSummary) => ({
   key: thread.id,

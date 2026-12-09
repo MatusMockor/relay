@@ -1,6 +1,7 @@
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { allDone, hold, taskStates } from '../support/task-completion-client';
+import { hold } from '../support/action-gates';
+import { allDone, taskStates } from '../support/task-completion-client';
 import {
   completeAfterOlder,
   renderDone,

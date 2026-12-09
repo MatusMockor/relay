@@ -2,7 +2,8 @@ import { createCompletionStore, createToastStore } from '@relay/client/mobile';
 import { useCompleteThread } from '@relay/client/react';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { hold, taskClient, taskStates, UNREAD_TASK } from '../support/task-completion-client';
+import { hold } from '../support/action-gates';
+import { taskClient, taskStates, UNREAD_TASK } from '../support/task-completion-client';
 import { expectFinished, toastText } from '../support/task-completion-toasts';
 import { providers, testQueryClient } from '../support/task-completion-world';
 

@@ -1,9 +1,9 @@
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { hold } from '../support/action-gates';
 import {
   disposeActionClients,
   expectFinished,
-  hold,
   recordMutations,
 } from '../support/mail-actions-client';
 import { LATER, mailActionsWorld, resetToastStores } from '../support/mail-actions-hook';

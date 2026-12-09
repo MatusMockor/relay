@@ -1,6 +1,7 @@
 import { act, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
-import { type Hold, hold, taskStates } from './task-completion-client';
+import { type Hold, hold } from './action-gates';
+import { taskStates } from './task-completion-client';
 import { openThread } from './task-completion-thread';
 import { expectFinished, toastText, undo } from './task-completion-toasts';
 import { renderCompletion, without, type WorldOptions } from './task-completion-world';

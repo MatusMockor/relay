@@ -3,7 +3,8 @@ import { applyRealtimeEvent } from '@relay/client/react';
 import { activeTaskPriority, type TaskId } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { hold, listTaskThreads, taskStates } from '../support/task-completion-client';
+import { hold } from '../support/action-gates';
+import { listTaskThreads, taskStates } from '../support/task-completion-client';
 import { expectFinished, toastTexts } from '../support/task-completion-toasts';
 import { type CompletionWorld, renderCompletion, without } from '../support/task-completion-world';
 

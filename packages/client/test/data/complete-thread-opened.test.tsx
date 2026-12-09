@@ -1,7 +1,8 @@
 import { remindPresets } from '@relay/client';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { hold, taskStates } from '../support/task-completion-client';
+import { hold } from '../support/action-gates';
+import { taskStates } from '../support/task-completion-client';
 import { openThread } from '../support/task-completion-thread';
 import { expectFinished, toastTexts, undo } from '../support/task-completion-toasts';
 import { renderCompletion, without } from '../support/task-completion-world';

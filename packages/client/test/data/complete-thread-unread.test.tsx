@@ -1,6 +1,7 @@
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { failingOn, failingUpdate, hold, taskStates } from '../support/task-completion-client';
+import { failingOn, hold } from '../support/action-gates';
+import { failingUpdate, taskStates } from '../support/task-completion-client';
 import {
   expectFinished,
   expectToast,

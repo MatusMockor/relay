@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { failingReads, heldReads, hold, waitingFor } from '../support/archive-replied-gates';
+import { hold } from '../support/action-gates';
+import { failingReads, heldReads, waitingFor } from '../support/archive-replied-gates';
 import { advance, closeReplyWorlds, replyWorld, UNDO_MS } from '../support/archive-replied-world';
 
 const NOW = new Date(2026, 10, 30, 10, 15);

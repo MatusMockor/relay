@@ -2,7 +2,8 @@ import { remindPresets } from '@relay/client';
 import type { ThreadSummary } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { allDone, failingOn, hold, taskStates } from '../support/task-completion-client';
+import { failingOn, hold } from '../support/action-gates';
+import { allDone, taskStates } from '../support/task-completion-client';
 import { expectFinished, toastText, undo } from '../support/task-completion-toasts';
 import { type CompletionWorld, renderCompletion } from '../support/task-completion-world';
 

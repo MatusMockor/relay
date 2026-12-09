@@ -3,7 +3,8 @@ import { threadActions } from '@relay/client/mobile';
 import type { ThreadDetail } from '@relay/shared';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { disposeActionClients, expectFinished, failingOn } from '../support/mail-actions-client';
+import { failingOn } from '../support/action-gates';
+import { disposeActionClients, expectFinished } from '../support/mail-actions-client';
 import { cacheDetail, findInbox, markReadWorld } from '../support/mark-read-hook';
 
 afterEach(() => {

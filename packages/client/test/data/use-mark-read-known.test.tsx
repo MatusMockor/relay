@@ -1,7 +1,8 @@
 import { findCachedThread, queryKeys } from '@relay/client/react';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { disposeActionClients, expectFinished, hold } from '../support/mail-actions-client';
+import { hold } from '../support/action-gates';
+import { disposeActionClients, expectFinished } from '../support/mail-actions-client';
 import {
   cacheDetail,
   cacheInbox,

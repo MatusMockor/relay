@@ -5,12 +5,8 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { type ReactNode, StrictMode } from 'react';
 import { expect } from 'vitest';
-import {
-  type ActionClientOptions,
-  actionClient,
-  type Hold,
-  testQueryClient,
-} from './mail-actions-client';
+import type { Hold } from './action-gates';
+import { type ActionClientOptions, actionClient, testQueryClient } from './mail-actions-client';
 
 export const STALE = { updatedAt: 1 };
 

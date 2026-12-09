@@ -1,11 +1,7 @@
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  disposeActionClients,
-  expectFinished,
-  failingOn,
-  hold,
-} from '../support/mail-actions-client';
+import { failingOn, hold } from '../support/action-gates';
+import { disposeActionClients, expectFinished } from '../support/mail-actions-client';
 import { mailActionsWorld, resetToastStores } from '../support/mail-actions-hook';
 
 afterEach(() => {

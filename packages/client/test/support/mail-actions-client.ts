@@ -18,11 +18,6 @@ export interface ActionClientOptions {
   readonly intercept?: (action: ThreadAction) => Promise<void>;
 }
 
-export interface Hold {
-  readonly released: Promise<void>;
-  readonly release: () => void;
-}
-
 const clients: MailClient[] = [];
 
 export const actionClient = ({
@@ -47,24 +42,6 @@ export const disposeActionClients = (): void => {
   clients.splice(0).forEach((client) => {
     client.dispose();
   });
-};
-
-export const failingOn =
-  (type: ActionType, message: string) =>
-  (action: ThreadAction): Promise<void> =>
-    action.type === type ? Promise.reject(new Error(message)) : Promise.resolve();
-
-export const hold = (): Hold => {
-  const gate = { open: (): void => undefined };
-  const released = new Promise<void>((resolve) => {
-    gate.open = resolve;
-  });
-  return {
-    released,
-    release: () => {
-      gate.open();
-    },
-  };
 };
 
 export const testQueryClient = (): QueryClient =>

@@ -1,14 +1,8 @@
 import type { ThreadSummary } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import {
-  allDone,
-  failingOn,
-  failingUpdate,
-  hold,
-  taskStates,
-  UNREAD_TASK,
-} from '../support/task-completion-client';
+import { failingOn, hold } from '../support/action-gates';
+import { allDone, failingUpdate, taskStates, UNREAD_TASK } from '../support/task-completion-client';
 import { openThread } from '../support/task-completion-thread';
 import {
   expectFinished,

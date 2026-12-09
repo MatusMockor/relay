@@ -2,7 +2,8 @@ import { queryKeys } from '@relay/client/react';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { failingOn, hold, listTaskThreads, taskStates } from '../support/task-completion-client';
+import { failingOn, hold } from '../support/action-gates';
+import { listTaskThreads, taskStates } from '../support/task-completion-client';
 import { expectFinished, hasUndo, toastTexts, undoOf } from '../support/task-completion-toasts';
 import { idsOf, renderCompletion, without } from '../support/task-completion-world';
 

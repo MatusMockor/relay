@@ -1,24 +1,6 @@
 import type { MailClient } from '@relay/client';
 import type { ThreadAction } from '@relay/shared';
 
-export interface Hold {
-  readonly released: Promise<void>;
-  readonly release: () => void;
-}
-
-export const hold = (): Hold => {
-  const state = { release: (): void => undefined };
-  const released = new Promise<void>((resolve) => {
-    state.release = resolve;
-  });
-  return {
-    released,
-    release: () => {
-      state.release();
-    },
-  };
-};
-
 export const waitingFor =
   (type: ThreadAction['type'], released: Promise<void>, error?: string) =>
   async (action: ThreadAction): Promise<void> => {
