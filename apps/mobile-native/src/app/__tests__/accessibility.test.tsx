@@ -53,6 +53,7 @@ describe('accessibility audit', () => {
   it('names the login problem banner and every control on Opraviť heslo', async () => {
     await renderAt(demoClientWith(failLoginOf('efa')));
     await screen.findByText(/sa nevie prihlásiť/);
+    await findRowFor(NEWSLETTER_SUBJECT);
     expectNoProblems(18);
 
     await pressButton('Opraviť heslo');
