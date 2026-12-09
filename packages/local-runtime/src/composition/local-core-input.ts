@@ -64,6 +64,7 @@ export interface LocalCoreInput {
   readonly imapLimits?: ImapResponseLimits;
   readonly verifyGoogleAccounts?: boolean;
   readonly requireVerifiedGoogleIdentity?: boolean;
+  readonly googleReconnect?: boolean;
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;
   readonly syncSourceLimit?: SourceFetchLimit;

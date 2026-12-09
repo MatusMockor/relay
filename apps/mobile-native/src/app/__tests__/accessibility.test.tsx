@@ -1,3 +1,4 @@
+import type { MailClient } from '@relay/client';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   auditedClient,
@@ -14,7 +15,7 @@ import {
   NEWSLETTER_SUBJECT,
 } from '../../../test/support/demo-threads';
 import { findRowFor } from '../../../test/support/inbox-driver';
-import { renderApp } from '../../../test/support/render-app';
+import { renderApp, testServices } from '../../../test/support/render-app';
 import { openSearchTab, typeSearch } from '../../../test/support/search-driver';
 import {
   SERVER_FAILED,
@@ -26,16 +27,21 @@ import { openTasksTab } from '../../../test/support/tasks-driver';
 import { findToastAction } from '../../../test/support/toast-driver';
 import { rootNavigation } from '../../navigation/root-navigation';
 
+const MORNING = new Date(2026, 11, 8, 10, 0);
+
+const renderAt = (client: MailClient) =>
+  renderApp(client, testServices(client, { now: () => MORNING }));
+
 const renderInbox = async (failing = false) => {
   const client = auditedClient(failing);
-  await renderApp(client);
+  await renderAt(client);
   await findRowFor(NEWSLETTER_SUBJECT);
   return client;
 };
 
 describe('accessibility audit', () => {
   it('names every control on the onboarding screens', async () => {
-    await renderApp(demoClientWith((state) => (state.accounts = [])));
+    await renderAt(demoClientWith((state) => (state.accounts = [])));
     await screen.findByLabelText('Pridať IMAP účet');
     expectNoProblems(1);
 
@@ -45,8 +51,9 @@ describe('accessibility audit', () => {
   });
 
   it('names the login problem banner and every control on Opraviť heslo', async () => {
-    await renderApp(demoClientWith(failLoginOf('efa')));
+    await renderAt(demoClientWith(failLoginOf('efa')));
     await screen.findByText(/sa nevie prihlásiť/);
+    await findRowFor(NEWSLETTER_SUBJECT);
     expectNoProblems(18);
 
     await pressButton('Opraviť heslo');

@@ -1,4 +1,5 @@
 import 'react-native-gesture-handler/jestSetup';
+import { AppState } from 'react-native';
 import { setUpTests } from 'react-native-reanimated';
 import { resetInboxScope } from '../../src/features/inbox/use-inbox-scope';
 import { appCompletions } from '../../src/features/tasks/completions';
@@ -25,6 +26,10 @@ jest.mock(
   () =>
     jest.requireActual<{ webViewNativeModule: unknown }>('./webview-native').webViewNativeModule,
 );
+
+beforeEach(() => {
+  Reflect.set(AppState, 'currentState', 'active');
+});
 
 afterEach(async () => {
   await releaseRenderedApps();

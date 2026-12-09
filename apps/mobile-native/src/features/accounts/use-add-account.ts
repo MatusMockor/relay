@@ -17,10 +17,10 @@ import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
-import { addAccountProblems } from './add-account-pipeline';
+import { ADD_FAILED, addAccountProblems } from './add-account-pipeline';
 import { finishAccountAdd, useMountedRef } from './finish-account-add';
 import { type Protocol, securityAfterGuess } from './guessed-security';
-import { type RegistrationGate, useRegistrationGate } from './registration-gate';
+import { useRegistrationGate } from './registration-gate';
 
 export interface FieldError {
   readonly field: keyof AccountFormValues;
@@ -33,11 +33,7 @@ const isServerField = (field: keyof AccountFormValues): field is ServerField =>
 const guessFailed = (email: string): boolean =>
   EmailAddressSchema.safeParse(email.trim()).success && guessSettings(email) === null;
 
-export const useAddAccount = (
-  client: MailClient,
-  origin?: AddAccountOrigin,
-  sharedGate?: RegistrationGate,
-) => {
+export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => {
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<AccountFormValues>(EMPTY_ACCOUNT_FORM);
@@ -50,7 +46,7 @@ export const useAddAccount = (
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
-  const gate = useRegistrationGate(sharedGate);
+  const gate = useRegistrationGate();
   const mounted = useMountedRef();
 
   const updateValues = (next: AccountFormValues) => {
@@ -94,15 +90,11 @@ export const useAddAccount = (
     updateSecurity({ ...latestSecurity.current, [protocol]: next });
   };
 
-  const submit = async () => {
-    if (!gate.claim()) {
-      return;
-    }
+  const register = async (): Promise<void> => {
     const submitted = latest.current;
     const result = validateAccountForm(submitted, latestSecurity.current);
     setProblems([]);
     if (!result.ok) {
-      gate.release();
       setFieldError({ field: result.field, message: result.error });
       setServersOpen((open) => open || isServerField(result.field));
       return;
@@ -115,10 +107,25 @@ export const useAddAccount = (
       finishAccountAdd(navigation, origin, () => mounted.current);
       return;
     }
-    gate.release();
     if (mounted.current) {
       setProblems(found);
       setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!gate.claim()) {
+      return;
+    }
+    try {
+      await register();
+    } catch {
+      if (mounted.current) {
+        setProblems([ADD_FAILED]);
+        setBusy(false);
+      }
+    } finally {
+      gate.release();
     }
   };
 

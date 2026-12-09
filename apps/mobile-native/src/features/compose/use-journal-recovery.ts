@@ -16,7 +16,9 @@ export const useJournalRecovery = (): void => {
         services.sends.log(`The send journal could not be recovered: ${String(error)}`);
       }),
     );
-    void recover();
+    if (AppState.currentState === 'active') {
+      void recover();
+    }
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') {
         return;

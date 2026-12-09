@@ -1,5 +1,6 @@
+import { ValidationError } from '@relay/engine';
 import { googleScopesFor } from '@relay/mail-core';
-import type { MailAccount } from '@relay/shared/domain';
+import type { AccountId, MailAccount } from '@relay/shared/domain';
 import type { GoogleAuthorizeInput, GoogleAuthorizeOutput } from '@relay/shared/ipc';
 import type { GoogleAuthorization, GoogleAuthorizer } from './google-authorizer';
 import { OAuthCancelledError } from './oauth-errors';
@@ -11,16 +12,33 @@ export interface GoogleAccountConnector {
     loginHint: string | undefined,
     signal: AbortSignal,
   ): Promise<MailAccount>;
+  reconnect(
+    authorization: GoogleAuthorization,
+    accountId: AccountId,
+    signal: AbortSignal,
+  ): Promise<MailAccount>;
 }
+
+export interface GoogleOAuthCoordinatorOptions {
+  readonly reconnect: boolean;
+}
+
+export type GoogleOAuthCoordinatorInput = GoogleAuthorizeInput & {
+  readonly accountId?: AccountId;
+};
 
 export class GoogleOAuthCoordinator {
   constructor(
     private readonly flow: GoogleAuthorizer,
     private readonly localConnector: GoogleAccountConnector,
+    private readonly options: GoogleOAuthCoordinatorOptions,
     private readonly flights: SingleFlightOAuth = new SingleFlightOAuth(),
   ) {}
 
-  authorize(input: GoogleAuthorizeInput): Promise<GoogleAuthorizeOutput> {
+  async authorize(input: GoogleOAuthCoordinatorInput): Promise<GoogleAuthorizeOutput> {
+    if (input.accountId !== undefined && (!this.options.reconnect || input.mode !== 'local')) {
+      throw new ValidationError('Signing in again to an existing account is not available here');
+    }
     return this.flights.run((signal) => this.run(input, signal));
   }
 
@@ -33,7 +51,7 @@ export class GoogleOAuthCoordinator {
   }
 
   private async run(
-    input: GoogleAuthorizeInput,
+    input: GoogleOAuthCoordinatorInput,
     signal: AbortSignal,
   ): Promise<GoogleAuthorizeOutput> {
     const authorization = await this.flow.authorize({
@@ -46,6 +64,12 @@ export class GoogleOAuthCoordinator {
     }
     if (input.mode === 'synced') {
       return { mode: 'synced', grant: authorization.grant };
+    }
+    if (input.accountId !== undefined) {
+      return {
+        mode: 'local',
+        account: await this.localConnector.reconnect(authorization, input.accountId, signal),
+      };
     }
     return {
       mode: 'local',

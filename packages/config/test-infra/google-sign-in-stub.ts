@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
+  type GoogleIdentity,
+  type GoogleRefreshBehavior,
   type GoogleSignInBehavior,
   type GoogleSignInState,
   type GoogleSignInStubOptions,
@@ -11,6 +13,7 @@ import { parseJsonOrNull, readBody, sendJson } from './stub-http';
 
 export type {
   GoogleAuthBehavior,
+  GoogleIdentity,
   GoogleRefreshBehavior,
   GoogleSignInBehavior,
   GoogleSignInStubOptions,
@@ -29,6 +32,8 @@ export interface GoogleSignInStub {
   readonly sinkRequests: number;
   readonly tokenRequests: number;
   readonly redirectsServed: number;
+  setIdentity(identity: GoogleIdentity): void;
+  setRefresh(refresh: GoogleRefreshBehavior): void;
   pause(): Promise<void>;
   resume(): Promise<void>;
   close(): Promise<void>;
@@ -143,6 +148,7 @@ export const startGoogleSignInStub = async (
   const state: GoogleSignInState = {
     options,
     behavior: { auth: 'approve', token: 'answer', refresh: 'approve' },
+    identity: null,
     codes: new Map(),
     refreshTokens: new Set(),
     grants: [],
@@ -176,6 +182,12 @@ export const startGoogleSignInStub = async (
     },
     get redirectsServed() {
       return state.redirectsServed;
+    },
+    setIdentity: (identity) => {
+      state.identity = identity;
+    },
+    setRefresh: (refresh) => {
+      state.behavior.refresh = refresh;
     },
     pause,
     resume: async () => {

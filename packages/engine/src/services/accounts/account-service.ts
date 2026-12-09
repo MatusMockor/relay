@@ -15,15 +15,18 @@ import type {
 import { NotFoundError, NotImplementedError } from '../../errors';
 import type { AccountRepository } from '../../ports/account-repository';
 import type { CredentialVault } from '../../ports/credential-vault';
+import type { Logger } from '../../ports/logger';
 import type { MailboxRepository } from '../../ports/mailbox-repository';
 import type { AccountAttachmentRelease } from '../attachments/account-attachment-release';
 import type { EngineEvents } from '../shared/engine-events';
+import { errorMessage } from '../shared/mail-provider-sessions';
 import type { LingeringSessions } from '../shared/lingering-sessions';
 import type { AccountRegistration, AccountPreferences } from './account-registration';
 import type { AccountUpdater } from './account-updater';
 import type { ConnectionTester } from './connection-tester';
 import { oauthProviderSettings } from './oauth-provider-settings';
 import type { PrimaryAccountPublisher } from './primary-account-publisher';
+import type { CredentialReplacement } from './replace-credentials';
 import { transientAccount } from './transient-account';
 
 export type CreateImapAccountBody = Extract<CreateAccountBody, { readonly provider: 'imap' }>;
@@ -47,6 +50,7 @@ export interface AccountServiceDeps {
   readonly attachments: AccountAttachmentRelease;
   readonly events: EngineEvents;
   readonly readSessions: Pick<LingeringSessions, 'closeAccount'>;
+  readonly logger: Logger;
 }
 
 export class AccountService {
@@ -111,10 +115,11 @@ export class AccountService {
     userId: UserId,
     accountId: AccountId,
     body: UpdateAccountBody,
+    replacement?: CredentialReplacement,
   ): Promise<MailAccount> {
     const account = await this.require(userId, accountId);
     const before = await this.deps.accounts.listByUser(userId);
-    const updated = await this.deps.updater.update(userId, account, body);
+    const updated = await this.deps.updater.update(userId, account, body, replacement);
     await this.deps.readSessions.closeAccount(accountId);
     return this.deps.primary.publish(userId, updated, before);
   }
@@ -124,12 +129,22 @@ export class AccountService {
     const attachments = await this.deps.attachments.attachmentsOf(userId, accountId);
     await this.deps.vault.delete(accountId);
     await this.deps.accounts.delete(userId, accountId);
+    await this.deleteSecretWrittenMeanwhile(accountId);
     await this.deps.readSessions.closeAccount(accountId);
     await this.deps.attachments.release(accountId, attachments);
     await this.deps.events.emit(userId, 'account.removed', { accountId });
     if (account.isPrimary) {
       await this.deps.primary.promoteFirst(userId);
     }
+  }
+
+  private async deleteSecretWrittenMeanwhile(accountId: AccountId): Promise<void> {
+    await this.deps.vault.delete(accountId).catch((error: unknown) => {
+      this.deps.logger.warn('Deleting the secret of a removed account failed', {
+        accountId,
+        error: errorMessage(error),
+      });
+    });
   }
 
   testConnection(body: TestConnectionBody): Promise<TestConnectionResponse> {

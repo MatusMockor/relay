@@ -44,6 +44,7 @@ export const createDesktopCoreInput = (deps: DesktopCoreInputDeps): LocalCoreInp
     googleClient: deps.googleClient,
     googleAuthorizer: deps.googleAuthorizer,
     oauthFlights: deps.oauthFlights,
+    googleReconnect: false,
     allowPlaintextMail: runtime.allowPlaintextMail ?? false,
     verifyGoogleAccounts: runtime.verifyGoogleAccounts ?? true,
     ...(runtime.historyCadence === undefined ? {} : { historyCadence: runtime.historyCadence }),

@@ -58,6 +58,7 @@ export const createLocalCore = (input: LocalCoreInput): LocalCore => {
       transport: tokenTransport,
       clock: input.clock,
     }),
+    { reconnect: input.googleReconnect ?? false },
     input.oauthFlights ?? new SingleFlightOAuth(),
   );
   return {

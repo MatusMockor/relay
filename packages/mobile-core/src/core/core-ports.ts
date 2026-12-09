@@ -70,7 +70,8 @@ export class RemoteJsonDocument<Value> implements JsonDocument<Value> {
 export class RemotePowerEvents implements PowerEvents {
   private readonly suspend = new EventHub<null>();
   private readonly resume = new EventHub<null>();
-  private latest: CorePowerEvent | undefined;
+
+  constructor(private latest?: CorePowerEvent) {}
 
   get suspended(): boolean {
     return this.latest === 'suspend';

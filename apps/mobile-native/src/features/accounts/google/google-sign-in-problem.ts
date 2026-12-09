@@ -1,6 +1,7 @@
 import { MailClientError } from '@relay/client';
 import { classifyConnectionError } from '@relay/client/accounts';
 import {
+  GOOGLE_ACCOUNT_MISMATCH,
   GOOGLE_IDENTITY_UNVERIFIED,
   GOOGLE_SIGN_IN_CANCELLED,
   GOOGLE_SIGN_IN_DENIED,
@@ -55,4 +56,11 @@ export const googleSignInProblem = (error: unknown): string | null => {
     return connectionProblem(error);
   }
   return SHOWN.has(message) ? message : SIGN_IN_FAILED;
+};
+
+export const googleReloginProblem = (error: unknown, email: string): string | null => {
+  if (messageOf(error) === GOOGLE_ACCOUNT_MISMATCH) {
+    return `${GOOGLE_ACCOUNT_MISMATCH} Prihlás sa účtom ${email}.`;
+  }
+  return googleSignInProblem(error);
 };

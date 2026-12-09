@@ -3,20 +3,40 @@ import type { AccountCredentials, MailAccount, UserId } from '@relay/shared/doma
 import { NotFoundError, ProviderError, ValidationError } from '../../errors';
 import type { AccountChanges, AccountRepository } from '../../ports/account-repository';
 import type { ConditionalCredentialVault } from '../../ports/credential-vault';
+import type { IdGenerator } from '../../ports/id-generator';
+import type { ExclusiveAccountRuns } from '../sync/account-run-queue';
 import { type ConnectionTester, describeFailure } from './connection-tester';
+import { CredentialSwap } from './credential-swap';
+import { type CredentialReplacement, CredentialReplacer } from './replace-credentials';
 
 export class AccountUpdater {
+  private readonly replacer: CredentialReplacer;
+
   constructor(
     private readonly accounts: AccountRepository,
     private readonly vault: ConditionalCredentialVault,
     private readonly tester: ConnectionTester,
-  ) {}
+    runs: ExclusiveAccountRuns,
+    ids: IdGenerator,
+  ) {
+    this.replacer = new CredentialReplacer({
+      accounts,
+      swap: new CredentialSwap(vault),
+      tester,
+      runs,
+      ids,
+    });
+  }
 
   async update(
     userId: UserId,
     account: MailAccount,
     body: UpdateAccountBody,
+    replacement?: CredentialReplacement,
   ): Promise<MailAccount> {
+    if (replacement !== undefined) {
+      return this.replacer.replace(userId, account, body, replacement);
+    }
     const credentials = await this.credentials(account, body);
     if (credentials !== null) {
       await this.verify({ ...account, settings: body.settings ?? account.settings }, credentials);

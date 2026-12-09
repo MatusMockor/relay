@@ -40,6 +40,7 @@ const FLOWS = [
   'search',
   'gmail-token-redirect',
   'gmail-sign-in',
+  'gmail-relogin',
 ] as const;
 type Flow = (typeof FLOWS)[number];
 const FLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'flows');
@@ -77,6 +78,7 @@ const BEFORE_FLOW: Partial<Record<Flow, BeforeFlow>> = {
 const FLOW_FIXTURES: Partial<Record<Flow, () => Promise<FlowFixtureStart>>> = {
   'gmail-token-redirect': () => startGmailFlow(),
   'gmail-sign-in': () => startGmailFlow(),
+  'gmail-relogin': () => startGmailFlow(),
 };
 
 const NO_FIXTURE_START: FlowFixtureStart = { ok: true, fixture: NO_FIXTURE };

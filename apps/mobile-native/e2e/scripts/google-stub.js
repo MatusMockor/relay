@@ -4,14 +4,20 @@ const MAX_POLLS = 15;
 
 const answerOf = (response) => (response.status === 200 ? json(response.body) : null);
 
-if (typeof TOKEN === 'string' && TOKEN !== '') {
+const behaviorOf = (value) => (typeof value === 'string' && value !== '' ? value : undefined);
+const change = { token: behaviorOf(TOKEN), refresh: behaviorOf(REFRESH) };
+
+if (change.token !== undefined || change.refresh !== undefined) {
   http.post(CONTROL, {
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: TOKEN }),
+    body: JSON.stringify(change),
   });
 }
 
 const countOf = (grants, name) => grants.filter((grant) => grant === name).length;
+
+const TOKEN_BEHAVIORS = ['answer', 'redirect'];
+const REFRESH_BEHAVIORS = ['approve', 'reject', 'echo'];
 
 const read = () => {
   const answer = answerOf(http.get(CONTROL));
@@ -23,7 +29,9 @@ const read = () => {
     Number.isInteger(answer.tokenRequests) &&
     Number.isInteger(answer.redirectsServed) &&
     answer.behavior !== null &&
-    typeof answer.behavior === 'object';
+    typeof answer.behavior === 'object' &&
+    TOKEN_BEHAVIORS.includes(answer.behavior.token) &&
+    REFRESH_BEHAVIORS.includes(answer.behavior.refresh);
   if (!valid) {
     return {
       error: 'The Google stub control did not answer its grants',
@@ -34,6 +42,7 @@ const read = () => {
       tokenRequests: -1,
       redirects: -1,
       token: null,
+      refresh: null,
     };
   }
   return {
@@ -45,6 +54,7 @@ const read = () => {
     tokenRequests: answer.tokenRequests,
     redirects: answer.redirectsServed,
     token: answer.behavior.token,
+    refresh: answer.behavior.refresh,
   };
 };
 
@@ -58,6 +68,6 @@ if (stub.error !== null) {
   console.log(`[e2e] ${stub.error}`);
 }
 console.log(
-  `[e2e] Google stub: ${String(stub.tokenRequests)} token requests, ${String(stub.redirects)} redirects, ${String(stub.codes)} code grants, ${String(stub.refreshes)} refresh grants, ${String(stub.sinkRequests)} sink requests, token ${String(stub.token)}`,
+  `[e2e] Google stub: ${String(stub.tokenRequests)} token requests, ${String(stub.redirects)} redirects, ${String(stub.codes)} code grants, ${String(stub.refreshes)} refresh grants, ${String(stub.sinkRequests)} sink requests, token ${String(stub.token)}, refresh ${String(stub.refresh)}`,
 );
 output.google = stub;

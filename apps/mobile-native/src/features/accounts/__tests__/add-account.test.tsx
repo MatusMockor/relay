@@ -197,4 +197,23 @@ describe('add account', () => {
     expect(screen.getByLabelText('Port IMAP')).toHaveDisplayValue('abc');
     expect(announce).toHaveBeenCalledWith(message);
   });
+
+  it('shows a generic problem when the submit fails unexpectedly', async () => {
+    const client = clientWithoutAccounts();
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const unreadable = new Error('unreadable');
+    Object.setPrototypeOf(unreadable, revoked.proxy);
+    await startAddingAccount({
+      ...client,
+      testConnection: () => Promise.reject(unreadable),
+    });
+
+    await fillAccount('jana@firma.sk', 'tajne-heslo');
+    await submitAccount();
+
+    expect(await screen.findByText('Účet sa nepodarilo pridať. Skús to znova.')).toBeTruthy();
+    expect(screen.getByLabelText('Pokračovať')).not.toBeDisabled();
+    expect(await client.listAccounts()).toEqual([]);
+  });
 });

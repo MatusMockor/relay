@@ -1,15 +1,12 @@
-import { queryKeys } from '@relay/client/react';
-import { useNavigation } from '@react-navigation/native';
 import { EmailAddressSchema } from '@relay/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { useCallback, useState } from 'react';
 import { useAppServices } from '../../../app/app-services';
-import type { AddAccountOrigin, RootNavigation } from '../../../navigation/routes';
-import { finishAccountAdd, useMountedRef } from '../finish-account-add';
-import { type RegistrationGate, useRegistrationGate } from '../registration-gate';
+import type { AddAccountOrigin } from '../../../navigation/routes';
+import { finishAccountAdd } from '../finish-account-add';
+import { useGateReleased } from '../registration-gate';
 import type { GoogleSignInRequest } from './google-sign-in';
 import { googleSignInProblem } from './google-sign-in-problem';
+import { SIGN_IN_BUSY, useSignInFlight } from './use-sign-in-flight';
 
 export interface GoogleSignInState {
   readonly start: (loginHint?: string) => void;
@@ -22,54 +19,29 @@ const requestOf = (loginHint: string | undefined): GoogleSignInRequest => {
   return parsed.success ? { loginHint: parsed.data } : {};
 };
 
-export const useGoogleSignIn = (
-  origin: AddAccountOrigin,
-  sharedGate?: RegistrationGate,
-): GoogleSignInState => {
+export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => {
   const { google } = useAppServices();
-  const navigation = useNavigation<RootNavigation>();
-  const queryClient = useQueryClient();
-  const mounted = useMountedRef();
-  const gate = useRegistrationGate(sharedGate);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const owns = (): boolean => mounted.current && navigation.isFocused();
-
-  const settle = (next: string | null) => {
-    gate.release();
-    if (!mounted.current) {
-      return;
-    }
-    setBusy(false);
-    if (!navigation.isFocused()) {
-      return;
-    }
-    setProblem(next);
-    if (next !== null) {
-      AccessibilityInfo.announceForAccessibility(next);
-    }
-  };
-
-  const succeed = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts() }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.threadLists() }),
-    ]);
-    finishAccountAdd(navigation, origin, owns);
-    settle(null);
-  };
+  const flight = useSignInFlight();
+  const [refused, setRefused] = useState(false);
+  useGateReleased(
+    useCallback(() => {
+      setRefused(false);
+    }, []),
+  );
 
   const start = (loginHint?: string) => {
-    if (!gate.claim()) {
-      return;
-    }
-    setBusy(true);
-    setProblem(null);
-    void google.signIn(requestOf(loginHint)).then(succeed, (error: unknown) => {
-      settle(googleSignInProblem(error));
+    const claimed = flight.run(async () => {
+      try {
+        await google.signIn(requestOf(loginHint));
+      } catch (error) {
+        return googleSignInProblem(error);
+      }
+      await flight.refreshLists();
+      finishAccountAdd(flight.navigation, origin, flight.owns);
+      return null;
     });
+    setRefused(!claimed);
   };
 
-  return { start, busy, problem };
+  return { start, busy: flight.busy, problem: refused ? SIGN_IN_BUSY : flight.problem };
 };

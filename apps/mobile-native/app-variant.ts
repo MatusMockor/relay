@@ -14,3 +14,6 @@ export const appVariantOf = (value: unknown): AppVariant => {
   }
   return parsed.data;
 };
+
+export const refreshTaskIdentifier = (bundleIdentifier: string): string =>
+  `${bundleIdentifier}.refresh`;

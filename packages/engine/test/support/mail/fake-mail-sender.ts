@@ -1,4 +1,4 @@
-import type { AccountCredentials, MailAccount } from '@relay/shared/domain';
+import type { AccountCredentials, AccountId, MailAccount } from '@relay/shared/domain';
 import type { MailSender, OutgoingMessage, SentMessage } from '../../../src';
 import { buildRawMessage } from './raw-message';
 
@@ -10,6 +10,8 @@ export interface SentRecord {
 
 export class FakeMailSender implements MailSender {
   readonly sent: SentRecord[] = [];
+  readonly verified: { readonly accountId: AccountId; readonly credentials: AccountCredentials }[] =
+    [];
   failSend: string | null = null;
   rejectWith: Error | null = null;
   failVerify: string | null = null;
@@ -54,7 +56,8 @@ export class FakeMailSender implements MailSender {
     return sent;
   }
 
-  verify(_account: MailAccount, _credentials: AccountCredentials): Promise<void> {
+  verify(account: MailAccount, credentials: AccountCredentials): Promise<void> {
+    this.verified.push({ accountId: account.id, credentials });
     if (this.failVerify !== null) {
       return Promise.reject(new Error(this.failVerify));
     }

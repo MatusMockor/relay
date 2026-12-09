@@ -216,7 +216,12 @@ export const createEngineServices = (deps: EngineDeps): EngineServices => {
   const bodies = createMessageBodyService(deps, readSessions);
   forwarder.bind(new ComposeMailForwarder(compose, bodies, deps.logger));
   return {
-    accounts: createAccountService(deps, { events, attachmentSweeper, readSessions }),
+    accounts: createAccountService(deps, {
+      events,
+      attachmentSweeper,
+      readSessions,
+      runs: sync.runs,
+    }),
     accountOrder: new AccountOrderService({ unitOfWork, events }),
     settings: new SettingsService({
       settings: repositories.settings,

@@ -2,6 +2,7 @@ export type { AccountPreferences, NewAccountInput } from './accounts/account-reg
 export * from './accounts/account-order-service';
 export * from './accounts/account-service';
 export { oauthProviderSettings } from './accounts/oauth-provider-settings';
+export type { CredentialReplacement } from './accounts/replace-credentials';
 export * from './ai/ai-service';
 export * from './ai/create-ai-service';
 export * from './ai/external-ai-job-settlement';
