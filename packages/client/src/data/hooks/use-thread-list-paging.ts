@@ -1,7 +1,7 @@
 import type { ThreadListParams } from '../MailClient';
 import type { ThreadPage } from '@relay/shared';
 import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { queryKeys } from './query-keys';
 import { useClient } from './client-context';
 import { appendPage } from './thread-pages';
@@ -29,11 +29,32 @@ interface PageRequest {
   readonly cursor: string;
 }
 
+type PageStatus = 'pending' | 'failed';
+
+type PageStatuses = ReadonlyMap<string, PageStatus>;
+
 const requestKey = (params: ThreadListParams, cursor: string | null): string =>
   hashKey([threadListParams(params), cursor]);
 
-const isRequestFor = (request: PageRequest | undefined, key: string): boolean =>
-  request !== undefined && requestKey(request.params, request.cursor) === key;
+const withStatus = (statuses: PageStatuses, key: string, status: PageStatus | null) => {
+  const next = new Map(statuses);
+  next.delete(key);
+  if (status === null) {
+    return next;
+  }
+  return next.set(key, status);
+};
+
+const useMounted = () => {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return mounted;
+};
 
 export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage | undefined) => {
   const client = useClient();
@@ -41,7 +62,9 @@ export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage |
   const cursor = page?.nextCursor ?? null;
   const key = requestKey(params, cursor);
   const started = useRef(new Set<string>());
-  const more = useMutation({
+  const mounted = useMounted();
+  const [statuses, setStatuses] = useState<PageStatuses>(() => new Map());
+  const { mutateAsync } = useMutation({
     mutationFn: (request: PageRequest): Promise<ThreadPage> =>
       whileWatchingChanges(
         queryClient,
@@ -54,22 +77,36 @@ export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage |
           return fresh;
         },
       ),
-    onSettled: (_page, _error, request) => {
-      started.current.delete(requestKey(request.params, request.cursor));
-    },
   });
-  const current = isRequestFor(more.variables, key);
-  const pending = more.isPending && current;
-  const failed = more.isError && current;
+  const settle = useCallback(
+    (settled: string, status: PageStatus | null) => {
+      started.current.delete(settled);
+      if (!mounted.current) {
+        return;
+      }
+      setStatuses((latest) => withStatus(latest, settled, status));
+    },
+    [mounted],
+  );
+  const status = statuses.get(key);
+  const failed = status === 'failed';
   const request = useCallback(
     (allowFailed: boolean) => {
       if (cursor === null || started.current.has(key) || (failed && !allowFailed)) {
         return;
       }
       started.current.add(key);
-      more.mutate({ params: threadListParams(params), cursor });
+      setStatuses((latest) => withStatus(latest, key, 'pending'));
+      mutateAsync({ params: threadListParams(params), cursor }).then(
+        () => {
+          settle(key, null);
+        },
+        () => {
+          settle(key, 'failed');
+        },
+      );
     },
-    [cursor, failed, key, more, params],
+    [cursor, failed, key, mutateAsync, params, settle],
   );
   const loadMore = useCallback(() => {
     request(false);
@@ -77,5 +114,5 @@ export const useThreadListPaging = (params: ThreadListParams, page: ThreadPage |
   const retry = useCallback(() => {
     request(true);
   }, [request]);
-  return { hasMore: cursor !== null, loadingMore: pending, failed, loadMore, retry };
+  return { hasMore: cursor !== null, loadingMore: status === 'pending', failed, loadMore, retry };
 };
