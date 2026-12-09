@@ -9,11 +9,13 @@ import { useRegistrationGate } from '../registration-gate';
 
 export type SignInWork = (registered: () => void) => Promise<string | null>;
 
+export const SIGN_IN_BUSY = 'Prebieha iné prihlásenie. Skús to o chvíľu.';
+
 export interface SignInFlight {
   readonly busy: boolean;
   readonly problem: string | null;
   readonly navigation: RootNavigation;
-  readonly run: (work: SignInWork) => void;
+  readonly run: (work: SignInWork) => boolean;
   readonly dismissProblem: () => void;
   readonly owns: () => boolean;
   readonly refreshLists: () => Promise<unknown>;
@@ -35,6 +37,7 @@ export const useSignInFlight = (): SignInFlight => {
 
   const begin = (): number | null => {
     if (!gate.claim()) {
+      AccessibilityInfo.announceForAccessibility(SIGN_IN_BUSY);
       return null;
     }
     latest.current += 1;
@@ -57,10 +60,10 @@ export const useSignInFlight = (): SignInFlight => {
     }
   };
 
-  const run = (work: SignInWork) => {
+  const run = (work: SignInWork): boolean => {
     const attempt = begin();
     if (attempt === null) {
-      return;
+      return false;
     }
     let held = true;
     const registered = () => {
@@ -79,6 +82,7 @@ export const useSignInFlight = (): SignInFlight => {
         settle(attempt, outcome);
       }
     })().catch(() => undefined);
+    return true;
   };
 
   return {

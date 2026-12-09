@@ -55,11 +55,7 @@ export function AccountsScreen() {
               account={account}
               problem={problems.get(account.id) ?? null}
               onFixLogin={fixLoginOf(account)}
-              fixStatus={
-                relogin.accountId === account.id
-                  ? { busy: relogin.busy, problem: relogin.problem }
-                  : undefined
-              }
+              fixStatus={relogin.statusOf(account.id)}
               onRemove={() => {
                 remove(account);
               }}

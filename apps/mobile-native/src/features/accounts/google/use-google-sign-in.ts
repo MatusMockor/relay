@@ -1,10 +1,11 @@
 import { EmailAddressSchema } from '@relay/shared';
+import { useState } from 'react';
 import { useAppServices } from '../../../app/app-services';
 import type { AddAccountOrigin } from '../../../navigation/routes';
 import { finishAccountAdd } from '../finish-account-add';
 import type { GoogleSignInRequest } from './google-sign-in';
 import { googleSignInProblem } from './google-sign-in-problem';
-import { useSignInFlight } from './use-sign-in-flight';
+import { SIGN_IN_BUSY, useSignInFlight } from './use-sign-in-flight';
 
 export interface GoogleSignInState {
   readonly start: (loginHint?: string) => void;
@@ -20,9 +21,10 @@ const requestOf = (loginHint: string | undefined): GoogleSignInRequest => {
 export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => {
   const { google } = useAppServices();
   const flight = useSignInFlight();
+  const [refused, setRefused] = useState(false);
 
   const start = (loginHint?: string) => {
-    flight.run(async () => {
+    const claimed = flight.run(async () => {
       try {
         await google.signIn(requestOf(loginHint));
       } catch (error) {
@@ -32,7 +34,8 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
       finishAccountAdd(flight.navigation, origin, flight.owns);
       return null;
     });
+    setRefused(!claimed);
   };
 
-  return { start, busy: flight.busy, problem: flight.problem };
+  return { start, busy: flight.busy, problem: refused ? SIGN_IN_BUSY : flight.problem };
 };

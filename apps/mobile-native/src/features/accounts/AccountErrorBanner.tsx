@@ -48,9 +48,9 @@ function ProblemRow({ problem, relogin }: ProblemRowProps) {
   const client = useClient();
   const action = actionOf(problem);
   const message = messageOf(problem);
-  const ownsRelogin = relogin.accountId === problem.account.id;
-  const busy = ownsRelogin && relogin.busy;
-  const reloginProblem = ownsRelogin ? relogin.problem : null;
+  const status = relogin.statusOf(problem.account.id);
+  const busy = status?.busy ?? false;
+  const reloginProblem = status?.problem ?? null;
   const act = () => {
     const { account } = problem;
     if (action === 'password') {
