@@ -1,8 +1,9 @@
 import { useClient } from '@relay/client/react';
 import type { AccountId, MailAccount } from '@relay/shared';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAppServices } from '../../../app/app-services';
 import { accountProblemsOf } from '../account-problems';
+import { useGateReleased } from '../registration-gate';
 import { googleReloginProblem } from './google-sign-in-problem';
 import { SIGN_IN_BUSY, useSignInFlight } from './use-sign-in-flight';
 
@@ -37,6 +38,11 @@ export const useGoogleRelogin = (accounts: readonly MailAccount[]): GoogleRelogi
   const { dismissProblem } = flight;
   const [accountId, setAccountId] = useState<AccountId | null>(null);
   const [refusedId, setRefusedId] = useState<AccountId | null>(null);
+  useGateReleased(
+    useCallback(() => {
+      setRefusedId(null);
+    }, []),
+  );
   const failing = failsLogin(accounts, accountId);
   const recovers = recovered(accounts, accountId);
 

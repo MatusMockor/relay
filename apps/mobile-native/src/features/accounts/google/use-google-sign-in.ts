@@ -1,8 +1,9 @@
 import { EmailAddressSchema } from '@relay/shared';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAppServices } from '../../../app/app-services';
 import type { AddAccountOrigin } from '../../../navigation/routes';
 import { finishAccountAdd } from '../finish-account-add';
+import { useGateReleased } from '../registration-gate';
 import type { GoogleSignInRequest } from './google-sign-in';
 import { googleSignInProblem } from './google-sign-in-problem';
 import { SIGN_IN_BUSY, useSignInFlight } from './use-sign-in-flight';
@@ -22,6 +23,11 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
   const { google } = useAppServices();
   const flight = useSignInFlight();
   const [refused, setRefused] = useState(false);
+  useGateReleased(
+    useCallback(() => {
+      setRefused(false);
+    }, []),
+  );
 
   const start = (loginHint?: string) => {
     const claimed = flight.run(async () => {

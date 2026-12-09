@@ -145,7 +145,7 @@ describe('Google re-sign-in state', () => {
     expect(await screen.findByText(MISMATCH)).toBeTruthy();
   });
 
-  it('tells an Účty row that another sign-in is still running', async () => {
+  it('tells an Účty row that another sign-in runs until it ends', async () => {
     const world = gmailWorld();
     const google = await renderWithGoogle(world.client);
     google.hold();
@@ -159,9 +159,16 @@ describe('Google re-sign-in state', () => {
 
     expect(await screen.findByTestId('account-fix-problem')).toHaveTextContent(SIGN_IN_BUSY);
     expect(google.requests).toEqual([RELOGIN]);
+    await act(() => {
+      google.release();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(SIGN_IN_BUSY)).toBeNull();
+    });
   });
 
-  it('tells the Google button that another sign-in is still running', async () => {
+  it('tells the Google button that another sign-in runs until it ends', async () => {
     const world = gmailWorld();
     const google = await renderWithGoogle(world.client);
     google.hold();
@@ -175,6 +182,13 @@ describe('Google re-sign-in state', () => {
 
     expect(await screen.findByText(SIGN_IN_BUSY)).toBeTruthy();
     expect(google.requests).toEqual([RELOGIN]);
+    await act(() => {
+      google.release();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(SIGN_IN_BUSY)).toBeNull();
+    });
   });
 
   it('clears the re-sign-in problem of an Účty row that recovered', async () => {
