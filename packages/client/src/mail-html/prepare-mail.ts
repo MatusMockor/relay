@@ -1,6 +1,5 @@
 import { NATIVE_CLEAN_RULES } from './clean-mail-body';
 import { type MailLook, mailLook, type MailPalette } from './mail-palette';
-import { buildMailPage } from './mail-page';
 import { hasNativeRemoteImages } from './native-remote-images';
 import { hasVisibleContent, type SafeMailHtml, safeMailHtml } from './safe-mail-html';
 
@@ -9,7 +8,6 @@ export const MAX_HTML_LENGTH = 5_000_000;
 export interface ReadyMail {
   readonly status: 'ready';
   readonly html: SafeMailHtml;
-  readonly blockedPage: string;
   readonly remote: boolean;
   readonly look: MailLook;
 }
@@ -27,7 +25,6 @@ const prepare = (rawHtml: string, palette: MailPalette): PreparedMail => {
   return {
     status: 'ready',
     html,
-    blockedPage: buildMailPage(html, { allowRemote: false, look }),
     remote: hasNativeRemoteImages(html),
     look,
   };

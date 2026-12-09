@@ -48,7 +48,9 @@ const summaryOf = (html: string) => {
     ? {
         status: prepared.status,
         remote: prepared.remote,
-        blockedPage: canonicalHtml(prepared.blockedPage),
+        blockedPage: canonicalHtml(
+          buildNativeMailPage(prepared.html, { allowRemote: false, look: prepared.look }),
+        ),
       }
     : { status: prepared.status };
 };
