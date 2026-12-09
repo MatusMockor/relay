@@ -16,6 +16,21 @@ The 100 users cap in production is a lifetime quota of the project, separate fro
 
 Verification and the security assessment apply to a whole Google Cloud project, not to one OAuth client.
 
+## Open decision: the scope Google will approve for IMAP
+
+`https://mail.google.com/` is the only scope that gives IMAP and SMTP access, so Relay cannot sign in to Gmail over IMAP with anything narrower. Google's approval rules are stricter than that technical need:
+
+- The IMAP/SMTP OAuth guide says the app must show full use of `https://mail.google.com/` to qualify for approval.
+- Google's scope guidance says IMAP apps should request it only if they also need to delete threads and messages immediately and permanently, bypassing Trash. Apps that do not should migrate to the Gmail API with narrower scopes.
+
+Relay has no permanent delete today, on iPhone or on desktop. Before submitting for verification, pick one:
+
+1. Add a real "delete forever" action (for example in Trash and Spam) on iPhone and show it in the demo video, then submit on IMAP.
+2. Submit as is and argue that a full IMAP mail client needs the scope. Rejection is likely given the wording above.
+3. Move Gmail accounts from IMAP/SMTP to the Gmail API with narrower scopes (`gmail.modify`, `gmail.send`). Large change in mail-core: a new provider adapter for sync, actions and sending.
+
+This does not block publishing the consent screen as unverified (100 new users cap); it decides what happens after that.
+
 ## Recommended setup: a separate project for the iPhone app
 
 The desktop project also serves the optional self-hosted sync server (`GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` must be the desktop client, and the server stores the mail credentials), and desktop AI features send mail content to the user's own Claude Code or Codex. The server makes a security assessment likely. The AI transfer needs its own Limited Use answer: Google forbids transferring the data for training generalized models, and whether Anthropic or OpenAI train on it depends on the user's account settings with them, which Relay does not check.
@@ -50,7 +65,8 @@ The iPhone app has none of that: local mode only, no server, no AI, scopes `http
 ## Before submitting for verification
 
 - The homepage `relay.codevo.app` must describe the iPhone app. Today it describes only the desktop app; reviewers check that the homepage matches the app that asks for access.
-- The privacy policy must cover the iPhone app (done in the codevo site, branch `docs/relay-privacy-iphone`).
+- The live privacy policy at `https://relay.codevo.app/en/privacy` must cover the iPhone app. The change is MatusMockor/codevo#2; merge and deploy it, then check the live page before submitting.
+- The scope decision above is made and, for option 1 or 3, shipped in the build the reviewer installs.
 - The terms of service still name only the desktop app; extend them to the iPhone app.
 - The app must be installable by the reviewer (TestFlight public link or App Store).
 
