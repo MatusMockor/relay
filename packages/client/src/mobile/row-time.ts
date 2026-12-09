@@ -2,7 +2,7 @@ import { describeWhen, listTimeLabel } from '../lib/dates';
 import type { ThreadSummary } from '@relay/shared';
 import type { MailView } from './mail-view';
 
-export interface RowTime {
+interface RowTime {
   readonly at: string;
   readonly text: string;
   readonly spoken: string;

@@ -1,9 +1,9 @@
 // @vitest-environment node
 import type { OutgoingMail } from '@relay/client/mobile';
 import { newMailSession } from '@relay/client/mobile';
-import { deliverMail } from '@relay/client/react';
 import type { IpcResult } from '@relay/shared/ipc';
 import { afterEach, describe, expect, it } from 'vitest';
+import { deliverMail } from '../support/deliver-mail';
 import type { Fault } from '../support/faulty-bridge';
 import { type Cleanups, startLocalSendWorld } from '../support/local-send-world';
 

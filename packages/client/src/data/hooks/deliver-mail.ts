@@ -88,10 +88,3 @@ export const dispatchMail = (
     return Promise.resolve({ kind: 'rejected', error });
   }
 };
-
-export const deliverMail = async (
-  client: MailClient,
-  mail: OutgoingMail,
-  identity: SendIdentity | null,
-): Promise<DeliveryOutcome> =>
-  (await checkMailSender(client, mail)) ?? dispatchMail(client, mail, identity);

@@ -11,7 +11,6 @@ export * from './mobile/outgoing-mail';
 export * from './mobile/own-emails';
 export * from './mobile/recipient-text';
 export * from './mobile/row-time';
-export * from './mobile/summary-sender';
 export * from './mobile/swipe-gesture';
 export * from './mobile/task-threads';
 export * from './mobile/text-links';

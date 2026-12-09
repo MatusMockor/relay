@@ -20,8 +20,6 @@ const lastSeparator = (text: string): number => {
   return last;
 };
 
-export const hasSeparator = (text: string): boolean => /[,;\n]/.test(text);
-
 export const splitRecipientText = (text: string): RecipientText => {
   const last = lastSeparator(text);
   if (last === -1) {

@@ -1,5 +1,4 @@
-import { type MailCleanRules, NATIVE_CLEAN_RULES, SHARED_CLEAN_RULES } from './clean-mail-body';
-import { hasRemoteImages } from './html-mail';
+import { type MailCleanRules, NATIVE_CLEAN_RULES } from './clean-mail-body';
 import { type MailLook, mailLook, type MailPalette } from './mail-palette';
 import { buildMailPage } from './mail-page';
 import { hasNativeRemoteImages } from './native-remote-images';
@@ -24,7 +23,6 @@ interface MailProfile {
   readonly hasRemoteImages: (html: string) => boolean;
 }
 
-const SHARED_PROFILE: MailProfile = { rules: SHARED_CLEAN_RULES, hasRemoteImages };
 const NATIVE_PROFILE: MailProfile = {
   rules: NATIVE_CLEAN_RULES,
   hasRemoteImages: hasNativeRemoteImages,
@@ -63,7 +61,5 @@ const preparing =
       return { status: 'failed' };
     }
   };
-
-export const prepareMail: PrepareMail = preparing(SHARED_PROFILE);
 
 export const prepareNativeMail: PrepareMail = preparing(NATIVE_PROFILE);

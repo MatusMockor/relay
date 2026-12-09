@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { installMailDom } from '@relay/client/mail-dom';
-import { buildNativeMailPage, MAIL_PAPER, prepareMail } from '@relay/client/mail-html';
+import { buildNativeMailPage, MAIL_PAPER, prepareNativeMail } from '@relay/client/mail-html';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dangerIn, NO_DANGER } from '../support/mail-danger';
 
@@ -27,7 +27,7 @@ describe('resource hint links under the worker DOM', () => {
   it.each([false, true])(
     'drops preconnect and dns-prefetch links (allowRemote %s)',
     (allowRemote) => {
-      const mail = prepareMail(MAIL, MAIL_PAPER);
+      const mail = prepareNativeMail(MAIL, MAIL_PAPER);
       expect(mail.status).toBe('ready');
       if (mail.status !== 'ready') {
         return;
