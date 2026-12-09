@@ -21,7 +21,7 @@ const isArchive = (input: unknown): boolean =>
   localInvokeChannels['local.threads.action'].input.safeParse(input).data?.action.type ===
   'archive';
 
-describe('deliverMail and afterDelivery', () => {
+describe('checkMailSender, dispatchMail and afterDelivery', () => {
   const cleanups: Cleanups = [];
 
   afterEach(async () => {

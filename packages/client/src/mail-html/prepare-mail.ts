@@ -1,4 +1,4 @@
-import { type MailCleanRules, NATIVE_CLEAN_RULES } from './clean-mail-body';
+import { NATIVE_CLEAN_RULES } from './clean-mail-body';
 import { type MailLook, mailLook, type MailPalette } from './mail-palette';
 import { buildMailPage } from './mail-page';
 import { hasNativeRemoteImages } from './native-remote-images';
@@ -18,18 +18,8 @@ export type PreparedMail = ReadyMail | { readonly status: 'empty' | 'failed' };
 
 type PrepareMail = (rawHtml: string | null, palette: MailPalette) => PreparedMail;
 
-interface MailProfile {
-  readonly rules: MailCleanRules;
-  readonly hasRemoteImages: (html: string) => boolean;
-}
-
-const NATIVE_PROFILE: MailProfile = {
-  rules: NATIVE_CLEAN_RULES,
-  hasRemoteImages: hasNativeRemoteImages,
-};
-
-const prepare = (rawHtml: string, palette: MailPalette, profile: MailProfile): PreparedMail => {
-  const html = safeMailHtml(rawHtml, profile.rules);
+const prepare = (rawHtml: string, palette: MailPalette): PreparedMail => {
+  const html = safeMailHtml(rawHtml, NATIVE_CLEAN_RULES);
   if (!hasVisibleContent(html)) {
     return { status: 'empty' };
   }
@@ -38,28 +28,24 @@ const prepare = (rawHtml: string, palette: MailPalette, profile: MailProfile): P
     status: 'ready',
     html,
     blockedPage: buildMailPage(html, { allowRemote: false, look }),
-    remote: profile.hasRemoteImages(html),
+    remote: hasNativeRemoteImages(html),
     look,
   };
 };
 
-const preparing =
-  (profile: MailProfile): PrepareMail =>
-  (rawHtml, palette) => {
-    if (rawHtml === null) {
-      return { status: 'empty' };
-    }
-    if (rawHtml.length > MAX_HTML_LENGTH) {
-      return { status: 'failed' };
-    }
-    if (rawHtml.trim() === '') {
-      return { status: 'empty' };
-    }
-    try {
-      return prepare(rawHtml, palette, profile);
-    } catch {
-      return { status: 'failed' };
-    }
-  };
-
-export const prepareNativeMail: PrepareMail = preparing(NATIVE_PROFILE);
+export const prepareNativeMail: PrepareMail = (rawHtml, palette) => {
+  if (rawHtml === null) {
+    return { status: 'empty' };
+  }
+  if (rawHtml.length > MAX_HTML_LENGTH) {
+    return { status: 'failed' };
+  }
+  if (rawHtml.trim() === '') {
+    return { status: 'empty' };
+  }
+  try {
+    return prepare(rawHtml, palette);
+  } catch {
+    return { status: 'failed' };
+  }
+};

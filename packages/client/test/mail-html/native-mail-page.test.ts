@@ -58,6 +58,14 @@ const heightRulesFor = (page: string, pick: (document: Document) => Element) => 
   ];
 };
 
+const TEXT_SIZE_RULE =
+  'html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}';
+
+const headRulesOf = (page: string): (string | null)[] =>
+  [...new JSDOM(page).window.document.head.querySelectorAll('style')].map(
+    ({ textContent }) => textContent,
+  );
+
 const viewportsOf = (page: string): string[] =>
   [...new JSDOM(page).window.document.querySelectorAll('meta[name="viewport"]')].map(
     (meta) => meta.getAttribute('content') ?? '',
@@ -86,6 +94,21 @@ describe('native mail page', () => {
           declarations.filter(({ important, value }) => important && value.includes('100')),
         ).toEqual([]);
       });
+  });
+
+  it('keeps iOS from enlarging the text, before and after consent', () => {
+    const htmlBody = '<style>html{color:red}</style><p>Ahoj</p><img src="https://relay.sk/a.png">';
+    const native = safeNativeMailHtml(htmlBody);
+    const shared = safeMailHtml(htmlBody);
+    const pages = [false, true].flatMap((allowRemote) => [
+      buildNativeMailPage(native, { allowRemote, look: mailLook(native, MAIL_PAPER) }),
+      buildMailPage(shared, { allowRemote, look: mailLook(shared, MAIL_PAPER) }),
+    ]);
+
+    expect(pages).toHaveLength(4);
+    pages.forEach((page) => {
+      expect(headRulesOf(page)).toContain(TEXT_SIZE_RULE);
+    });
   });
 
   it('adds the height rule only to the native page', () => {

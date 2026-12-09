@@ -15,7 +15,7 @@ const answering =
   () =>
     Promise.resolve(result);
 
-describe('deliverMail against the answers of the core', () => {
+describe('checkMailSender and dispatchMail against the answers of the core', () => {
   const cleanups: Cleanups = [];
 
   afterEach(async () => {
