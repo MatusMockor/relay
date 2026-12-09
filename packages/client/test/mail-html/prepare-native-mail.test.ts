@@ -17,7 +17,10 @@ const remoteOf = (mail: PreparedMail): boolean | null =>
 
 describe('native mail preparation', () => {
   it('drops the mail viewport', () => {
-    expect(htmlOf(prepareNativeMail(VIEWPORT_MAIL, MAIL_PAPER))).not.toContain('viewport');
+    const mail = prepareNativeMail(VIEWPORT_MAIL, MAIL_PAPER);
+    expect(mail.status).toBe('ready');
+    expect(htmlOf(mail)).toContain('<p>Ahoj</p>');
+    expect(htmlOf(mail)).not.toContain('viewport');
   });
 
   it('offers remote images for an SVG image', () => {
