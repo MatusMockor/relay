@@ -1,4 +1,9 @@
-import { EDGE_PX, isMostlyHorizontal, type SwipeResult, swipeResult } from '@relay/client/mobile';
+import {
+  isMostlyHorizontal,
+  startsAtEdge,
+  type SwipeResult,
+  swipeResult,
+} from '@relay/client/mobile';
 
 export interface SwipeEnd {
   readonly startX: number;
@@ -15,7 +20,7 @@ export const swipeCommit = ({
   width,
   canceled,
 }: SwipeEnd): SwipeResult | null => {
-  if (canceled || startX < EDGE_PX) {
+  if (canceled || startsAtEdge(startX)) {
     return null;
   }
   if (!isMostlyHorizontal(translationX, translationY)) {

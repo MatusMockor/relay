@@ -4,7 +4,7 @@ import {
   buildNativeMailPage,
   MAIL_PAPER,
   mailLook,
-  prepareMail,
+  prepareNativeMail,
   safeMailHtml,
   safeNativeMailHtml,
 } from '@relay/client/mail-html';
@@ -43,12 +43,14 @@ const withJsdom = <T>(work: () => T): T => {
 };
 
 const summaryOf = (html: string) => {
-  const prepared = prepareMail(html, MAIL_PAPER);
+  const prepared = prepareNativeMail(html, MAIL_PAPER);
   return prepared.status === 'ready'
     ? {
         status: prepared.status,
         remote: prepared.remote,
-        blockedPage: canonicalHtml(prepared.blockedPage),
+        blockedPage: canonicalHtml(
+          buildNativeMailPage(prepared.html, { allowRemote: false, look: prepared.look }),
+        ),
       }
     : { status: prepared.status };
 };

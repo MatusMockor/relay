@@ -2,7 +2,7 @@ import {
   MAIL_PAPER,
   MAX_ATTRIBUTES,
   MAX_HTML_LENGTH,
-  prepareMail,
+  prepareNativeMail,
   safeMailHtml,
 } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ describe('mail preparation limits', () => {
   ])('cleans a long run of < in %s in linear time', (_name, html) => {
     expect(
       durationOf(() => {
-        expect(prepareMail(html, MAIL_PAPER).status).toBe('ready');
+        expect(prepareNativeMail(html, MAIL_PAPER).status).toBe('ready');
       }),
     ).toBeLessThan(LIMIT_MS);
   });
@@ -35,7 +35,7 @@ describe('mail preparation limits', () => {
 
     expect(
       durationOf(() => {
-        expect(prepareMail(html, MAIL_PAPER).status).not.toBe('empty');
+        expect(prepareNativeMail(html, MAIL_PAPER).status).not.toBe('empty');
       }),
     ).toBeLessThan(LIMIT_MS);
   });
@@ -44,12 +44,14 @@ describe('mail preparation limits', () => {
     const withAttributes = (count: number, tag: string) =>
       `<${tag} ${Array.from({ length: count }, (_, index) => `data-a${String(index)}="x"`).join(' ')}>Ahoj</${tag}>`;
 
-    expect(prepareMail(withAttributes(MAX_ATTRIBUTES, 'p'), MAIL_PAPER).status).toBe('ready');
-    expect(prepareMail(withAttributes(MAX_ATTRIBUTES + 1, 'p'), MAIL_PAPER).status).toBe('failed');
-    expect(prepareMail(withAttributes(MAX_ATTRIBUTES + 1, 'body'), MAIL_PAPER).status).toBe(
+    expect(prepareNativeMail(withAttributes(MAX_ATTRIBUTES, 'p'), MAIL_PAPER).status).toBe('ready');
+    expect(prepareNativeMail(withAttributes(MAX_ATTRIBUTES + 1, 'p'), MAIL_PAPER).status).toBe(
       'failed',
     );
-    expect(prepareMail(withAttributes(MAX_ATTRIBUTES + 1, 'button'), MAIL_PAPER).status).toBe(
+    expect(prepareNativeMail(withAttributes(MAX_ATTRIBUTES + 1, 'body'), MAIL_PAPER).status).toBe(
+      'failed',
+    );
+    expect(prepareNativeMail(withAttributes(MAX_ATTRIBUTES + 1, 'button'), MAIL_PAPER).status).toBe(
       'failed',
     );
   });
@@ -73,12 +75,12 @@ describe('mail preparation limits', () => {
 
   it('prepares a mail up to the length limit and refuses a longer one', () => {
     expect(MAX_HTML_LENGTH).toBe(5_000_000);
-    expect(prepareMail(`<p>${'a'.repeat(MAX_HTML_LENGTH - 7)}</p>`, MAIL_PAPER).status).toBe(
+    expect(prepareNativeMail(`<p>${'a'.repeat(MAX_HTML_LENGTH - 7)}</p>`, MAIL_PAPER).status).toBe(
       'ready',
     );
-    expect(prepareMail(`<p>${'a'.repeat(MAX_HTML_LENGTH - 6)}</p>`, MAIL_PAPER).status).toBe(
+    expect(prepareNativeMail(`<p>${'a'.repeat(MAX_HTML_LENGTH - 6)}</p>`, MAIL_PAPER).status).toBe(
       'failed',
     );
-    expect(prepareMail(' '.repeat(MAX_HTML_LENGTH + 1), MAIL_PAPER).status).toBe('failed');
+    expect(prepareNativeMail(' '.repeat(MAX_HTML_LENGTH + 1), MAIL_PAPER).status).toBe('failed');
   });
 });

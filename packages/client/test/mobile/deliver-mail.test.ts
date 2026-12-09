@@ -2,17 +2,12 @@
 import { randomBytes } from 'node:crypto';
 import { describeError } from '@relay/client';
 import { type OutgoingMail, replySession, startActionRun } from '@relay/client/mobile';
-import {
-  afterDelivery,
-  deliverMail,
-  queryKeys,
-  type RepliedThread,
-  repliedThread,
-} from '@relay/client/react';
+import { afterDelivery, queryKeys, type RepliedThread, repliedThread } from '@relay/client/react';
 import { type IpcResult, localInvokeChannels } from '@relay/shared/ipc';
 import type { ThreadState } from '@relay/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
+import { deliverMail } from '../support/deliver-mail';
 import { type Cleanups, startLocalSendWorld } from '../support/local-send-world';
 
 const REPLY_TEXT = 'Pozriem sa na to zajtra';
@@ -26,7 +21,7 @@ const isArchive = (input: unknown): boolean =>
   localInvokeChannels['local.threads.action'].input.safeParse(input).data?.action.type ===
   'archive';
 
-describe('deliverMail and afterDelivery', () => {
+describe('checkMailSender, dispatchMail and afterDelivery', () => {
   const cleanups: Cleanups = [];
 
   afterEach(async () => {

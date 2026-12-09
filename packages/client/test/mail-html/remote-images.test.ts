@@ -19,7 +19,7 @@ describe('remote image detection', () => {
   );
 
   it.each(REMOTE_IMAGE_MAILS)(
-    'keeps the shared detector of desktop and apps/mobile unchanged for %s',
+    'keeps the shared detector of desktop unchanged for %s',
     (_name, html) => {
       expect(hasRemoteImages(safeMailHtml(html))).toBe(false);
     },

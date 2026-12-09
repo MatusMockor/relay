@@ -1,24 +1,17 @@
-export interface SwipeState {
-  readonly phase: 'idle' | 'pending' | 'swiping' | 'scrolling';
-  readonly dx: number;
-}
-
 export type SwipeResult = 'done' | 'remind';
 
-export interface SwipeEnd {
-  readonly state: SwipeState;
-  readonly result: SwipeResult | null;
-}
-
-export const EDGE_PX = 24;
-export const LOCK_PX = 10;
+const EDGE_PX = 24;
+const LOCK_PX = 10;
 const HORIZONTAL_RATIO = 1.5;
 const MIN_COMMIT_PX = 96;
 const COMMIT_RATIO = 0.3;
 
-const IDLE: SwipeState = { phase: 'idle', dx: 0 };
-
 export type SwipeLock = 'swipe' | 'scroll' | null;
+
+export const startsAtEdge = (startX: number): boolean => {
+  'worklet';
+  return startX < EDGE_PX;
+};
 
 export const isMostlyHorizontal = (dx: number, dy: number): boolean => {
   'worklet';
@@ -39,27 +32,3 @@ export const swipeResult = (dx: number, width: number): SwipeResult | null => {
   }
   return dx > 0 ? 'done' : 'remind';
 };
-
-export const startSwipe = (x: number): SwipeState =>
-  x < EDGE_PX ? IDLE : { phase: 'pending', dx: 0 };
-
-export const moveSwipe = (state: SwipeState, dx: number, dy: number): SwipeState => {
-  if (state.phase === 'swiping') {
-    return { phase: 'swiping', dx };
-  }
-  if (state.phase !== 'pending') {
-    return state;
-  }
-  const lock = swipeLock(dx, dy);
-  if (lock === 'swipe') {
-    return { phase: 'swiping', dx };
-  }
-  return lock === 'scroll' ? { phase: 'scrolling', dx: 0 } : state;
-};
-
-export const endSwipe = ({ phase, dx }: SwipeState, width: number): SwipeEnd => ({
-  state: IDLE,
-  result: phase === 'swiping' ? swipeResult(dx, width) : null,
-});
-
-export const cancelSwipe = (): SwipeState => IDLE;
