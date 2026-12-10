@@ -20,6 +20,7 @@ export * from './data/hooks/thread-changes';
 export * from './data/hooks/thread-pages';
 export * from './data/hooks/thread-range';
 export * from './data/hooks/use-complete-thread';
+export * from './data/hooks/use-delete-forever';
 export * from './data/hooks/use-history-progress';
 export * from './data/hooks/use-mail-actions';
 export * from './data/hooks/use-mail-queries';

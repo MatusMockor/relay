@@ -9,6 +9,8 @@ import {
 import { renderApp } from '../../../../test/support/render-app';
 
 const PERSONAL_INBOX_THREADS = 5;
+const TRASHED_SUBJECT = 'Posledné lístky na BA Dev Days';
+const SPAM_SUBJECT = 'Zarobte 5 000 € týždenne bez rizika';
 const INBOX_THREADS_WITHOUT_PERSONAL = 9;
 
 describe('inbox pickers', () => {
@@ -21,7 +23,7 @@ describe('inbox pickers', () => {
     expect(await screen.findByText('Priečinok')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Doručená pošta' })).toBeSelected();
     expect(screen.getByRole('button', { name: 'Archív' })).not.toBeSelected();
-    ['Pripomenuté', 'Hotovo', 'Odoslané'].forEach((label) => {
+    ['Pripomenuté', 'Hotovo', 'Odoslané', 'Spam', 'Kôš'].forEach((label) => {
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
     });
 
@@ -31,6 +33,27 @@ describe('inbox pickers', () => {
     expect(await findRowFor('Merge request !409 bol zlúčený')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Obed v piatok\?/ })).toBeNull();
     expect(screen.queryByText('Priečinok')).toBeNull();
+  });
+
+  it('lists Kôš without swipe actions', async () => {
+    await renderApp(createDemoMailClient());
+    await findRowFor('Obed v piatok?');
+
+    await chooseFolder('Doručená pošta', 'Kôš');
+
+    const row = await findRowFor(TRASHED_SUBJECT);
+    expect(row.props.accessibilityActions).toBeUndefined();
+    expect(screen.queryByRole('button', { name: /Obed v piatok\?/ })).toBeNull();
+  });
+
+  it('lists Spam', async () => {
+    await renderApp(createDemoMailClient());
+    await findRowFor('Obed v piatok?');
+
+    await chooseFolder('Doručená pošta', 'Spam');
+
+    expect(await findRowFor(SPAM_SUBJECT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Obed v piatok\?/ })).toBeNull();
   });
 
   it('switches to one account and back to Všetky účty', async () => {

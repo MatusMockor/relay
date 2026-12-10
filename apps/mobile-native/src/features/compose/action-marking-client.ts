@@ -1,6 +1,7 @@
 import { type MailClient, UserFacingError } from '@relay/client';
 import type { ThreadAction, ThreadId } from '@relay/shared';
 import type { ProblemLog } from '../../platform/background-time';
+import { releaseDeletedThread } from './deleted-thread-release';
 import type { FollowUps } from './follow-ups';
 import type { SendJournal } from './send-journal';
 import { ACTION_MARK_FAILED } from './send-texts';
@@ -30,6 +31,11 @@ export const actionMarkingClient = (inner: MailClient, marks: ActionMarks): Mail
     applyThreadAction: async (threadId, action) => {
       await markActed(client, marks, threadId, action);
       return inner.applyThreadAction(threadId, action);
+    },
+    deleteThreadForever: async (threadId) => {
+      const deletion = await inner.deleteThreadForever(threadId);
+      await releaseDeletedThread(inner, marks, threadId);
+      return deletion;
     },
   };
   return client;

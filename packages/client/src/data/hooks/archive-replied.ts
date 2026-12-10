@@ -1,6 +1,7 @@
 import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { actionStartsOf, runningActionOf } from '../../mobile/action-runs';
+import { MailClientError } from '../errors';
 import type { MailClient } from '../MailClient';
 import { queryKeys } from './query-keys';
 import { findCachedThread } from './thread-cache';
@@ -72,16 +73,27 @@ const hasNewReminder = (replied: RepliedThread, checked: CheckedThread): boolean
   );
 };
 
-const readChecked = async (client: MailClient, id: ThreadId): Promise<CheckedThread | null> => {
+const GONE = 'gone';
+
+const isGone = (error: unknown): boolean =>
+  error instanceof MailClientError && error.code === 'not_found';
+
+const readChecked = async (
+  client: MailClient,
+  id: ThreadId,
+): Promise<CheckedThread | typeof GONE | null> => {
   try {
     return await readSettled(client, id, MAX_THREAD_READS);
-  } catch {
-    return null;
+  } catch (error) {
+    return isGone(error) ? GONE : null;
   }
 };
 
 const decide = async (client: MailClient, replied: RepliedThread): Promise<Decision> => {
   const checked = await readChecked(client, replied.id);
+  if (checked === GONE) {
+    return { keep: true, starts: replied.actionStarts };
+  }
   if (checked === null) {
     return { keep: actedSince(client, replied), starts: replied.actionStarts };
   }
@@ -100,8 +112,8 @@ const archiveUnlessActed = (
     try {
       await client.applyThreadAction(id, { type: 'archive' });
       return 'archived';
-    } catch {
-      return 'failed';
+    } catch (error) {
+      return isGone(error) ? 'kept' : 'failed';
     }
   });
 

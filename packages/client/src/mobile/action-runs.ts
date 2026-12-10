@@ -2,6 +2,8 @@ import type { ThreadId } from '@relay/shared';
 import type { MailClient } from '../data/MailClient';
 import type { MailActionType } from './undo-action';
 
+export type ActionRunType = MailActionType | 'deleteForever';
+
 export interface ActionRun {
   readonly isLatest: () => boolean;
   readonly allowRepeat: () => void;
@@ -9,7 +11,7 @@ export interface ActionRun {
 }
 
 interface RunEntry {
-  readonly type: MailActionType;
+  readonly type: ActionRunType;
   blocksRepeat: boolean;
   work: Promise<unknown> | null;
 }
@@ -51,7 +53,7 @@ const trackWork = (entry: RunEntry, work: Promise<unknown>): void => {
 export const startActionRun = (
   client: MailClient,
   threadId: ThreadId,
-  type: MailActionType,
+  type: ActionRunType,
   busy: (threadId: ThreadId) => boolean,
 ): ActionRun | null => {
   const runs = runsOf(client);

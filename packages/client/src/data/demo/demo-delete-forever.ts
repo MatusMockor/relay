@@ -1,4 +1,4 @@
-import type { RealtimeEvent, ThreadDeletion } from '@relay/shared';
+import { DELETION_COPY, type RealtimeEvent, type ThreadDeletion } from '@relay/shared';
 import { MailClientError } from '../errors';
 import type { ThreadReader } from '../MailClient';
 import { run } from './demo-run';
@@ -18,7 +18,7 @@ const deleteForever = (
   if (!HELD.has(summary.state)) {
     throw new MailClientError({
       code: 'validation_failed',
-      message: 'Natrvalo sa dá vymazať len konverzácia v Koši alebo v Spame.',
+      message: DELETION_COPY.notHeld,
     });
   }
   state.threads.delete(summary.id);

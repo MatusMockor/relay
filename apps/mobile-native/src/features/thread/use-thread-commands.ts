@@ -4,10 +4,12 @@ import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RootNavigation, ThreadOrigin } from '../../navigation/routes';
+import { useAppDeleteForever } from '../actions/use-app-delete-forever';
 import { useAppMailActions } from '../actions/use-app-mail-actions';
 import { useComposerSessions } from '../compose/composer-sessions';
 import { appCompletions } from '../tasks/completions';
 import { useAppCompleteThread } from '../tasks/use-app-complete-thread';
+import { confirmDeleteForever } from './confirm-delete-forever';
 
 export type ThreadCommand = () => boolean;
 
@@ -16,6 +18,7 @@ export interface ThreadCommands {
   readonly returnToInbox: ThreadCommand;
   readonly remind: ThreadCommand;
   readonly trash: ThreadCommand;
+  readonly deleteForever: ThreadCommand;
   readonly reply: ThreadCommand;
 }
 
@@ -23,6 +26,7 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
   const navigation = useNavigation<RootNavigation>();
   const queryClient = useQueryClient();
   const mail = useAppMailActions();
+  const deleteForever = useAppDeleteForever();
   const completeThread = useAppCompleteThread();
   const { emails, ready } = useOwnEmails();
   const accounts = useAccounts().data ?? [];
@@ -53,6 +57,13 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
     done: () => leave('done', origin === 'tasks' ? completeThread : mail.done),
     returnToInbox: () => leave('return', mail.returnToInbox),
     trash: () => leave('trash', mail.trash),
+    deleteForever: () => {
+      if (detailFor('deleteForever') === null) {
+        return false;
+      }
+      confirmDeleteForever(() => leave('deleteForever', deleteForever));
+      return false;
+    },
     remind: () => {
       if (detailFor('remind') === null) {
         return false;

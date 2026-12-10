@@ -14,7 +14,8 @@ import {
   LONG_THREAD_SUBJECT,
   NEWSLETTER_SUBJECT,
 } from '../../../test/support/demo-threads';
-import { findRowFor } from '../../../test/support/inbox-driver';
+import { TRASHED_SUBJECT } from '../../../test/support/delete-forever-driver';
+import { chooseFolder, findRowFor } from '../../../test/support/inbox-driver';
 import { renderApp, testServices } from '../../../test/support/render-app';
 import { openSearchTab, typeSearch } from '../../../test/support/search-driver';
 import {
@@ -67,7 +68,7 @@ describe('accessibility audit', () => {
 
     await pressButton('Priečinok: Doručená pošta');
     await screen.findByRole('header', { name: 'Priečinok' });
-    expectNoProblems(5);
+    expectNoProblems(7);
     await pressButton('Doručená pošta');
 
     await pressButton('Účet: Všetky účty');
@@ -97,6 +98,14 @@ describe('accessibility audit', () => {
       rootNavigation.navigate('Reminder', { threadId, from: 'thread' });
     });
     await screen.findByRole('header', { name: 'Pripomenúť' });
+    expectNoProblems(4);
+  });
+
+  it('names every control in a thread in Kôš', async () => {
+    await renderInbox();
+    await chooseFolder('Doručená pošta', 'Kôš');
+    await fireEvent.press(await findRowFor(TRASHED_SUBJECT));
+    await screen.findByRole('button', { name: 'Vymazať natrvalo' });
     expectNoProblems(4);
   });
 

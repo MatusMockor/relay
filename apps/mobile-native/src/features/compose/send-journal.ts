@@ -24,6 +24,7 @@ import {
   resentEntry,
   sendingEntry,
 } from './journaled-send';
+import { releasedEntry, type ThreadRelease } from './journal-thread-release';
 import { KeyedSequence } from './keyed-sequence';
 
 export class SendJournal {
@@ -123,21 +124,14 @@ export class SendJournal {
     });
   }
 
-  async markActed(threadId: ThreadId, except: ReadonlySet<string> = new Set()): Promise<void> {
-    const ids = await this.store.ids();
-    await Promise.all(
-      ids
-        .filter((id) => !except.has(id))
-        .map((id) =>
-          this.sequence.run(id, async () => {
-            const loaded = await this.store.load(id);
-            if (!isEntry(loaded) || loaded.replied?.threadId !== threadId) {
-              return;
-            }
-            await this.store.store(actedEntry(loaded));
-          }),
-        ),
+  markActed(threadId: ThreadId, except: ReadonlySet<string> = new Set()): Promise<void> {
+    return this.rewriteEach((entry) =>
+      except.has(entry.id) || entry.replied?.threadId !== threadId ? null : actedEntry(entry),
     );
+  }
+
+  releaseThread(release: ThreadRelease): Promise<void> {
+    return this.rewriteEach((entry) => releasedEntry(entry, release));
   }
 
   remove(id: string): Promise<void> {
@@ -156,6 +150,24 @@ export class SendJournal {
     const kept = ids.filter((_id, index) => loaded[index] === 'unreadable');
     const setAside = await this.store.setAsideIds();
     return { entries: loaded.filter(isEntry), unreadable: [...new Set([...setAside, ...kept])] };
+  }
+
+  private async rewriteEach(
+    rewrite: (entry: JournaledSend) => JournaledSend | null,
+  ): Promise<void> {
+    const ids = await this.store.ids();
+    await Promise.all(
+      ids.map((id) =>
+        this.sequence.run(id, async () => {
+          const loaded = await this.store.load(id);
+          const next = isEntry(loaded) ? rewrite(loaded) : null;
+          if (next === null) {
+            return;
+          }
+          await this.store.store(next);
+        }),
+      ),
+    );
   }
 
   private change(id: string, next: (entry: JournaledSend) => JournaledSend): Promise<void> {
