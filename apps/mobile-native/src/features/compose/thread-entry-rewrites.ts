@@ -1,6 +1,6 @@
 import type { ThreadId } from '@relay/shared';
 import { isEntry, type JournalEntryStore } from './journal-entry-store';
-import { releasedEntry, type ThreadRelease } from './journal-thread-release';
+import { releasedEntry, type ThreadRelease, unrepliedEntry } from './journal-thread-release';
 import { actedEntry, holdsAttempt, type JournaledSend } from './journaled-send';
 import type { KeyedSequence } from './keyed-sequence';
 
@@ -21,6 +21,10 @@ export class ThreadEntryRewrites {
 
   release(release: ThreadRelease): Promise<void> {
     return this.each((entry) => releasedEntry(entry, release), new Set());
+  }
+
+  dropReplies(threadId: ThreadId): Promise<void> {
+    return this.each((entry) => unrepliedEntry(entry, threadId), new Set());
   }
 
   releaseSending(

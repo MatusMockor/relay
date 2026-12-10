@@ -44,3 +44,6 @@ export const releasedEntry = (
     thread: releasedThread(entry.thread, release),
   };
 };
+
+export const unrepliedEntry = (entry: JournaledSend, threadId: ThreadId): JournaledSend | null =>
+  entry.replied?.threadId === threadId ? { ...entry, replied: null } : null;

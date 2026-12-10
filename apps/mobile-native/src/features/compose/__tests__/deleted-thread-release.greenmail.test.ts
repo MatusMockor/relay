@@ -19,18 +19,22 @@ describe('releasing sends after a deletion forever, against GreenMail', () => {
     }
   });
 
-  it('keeps the entries when the thread cannot be read for another reason', async () => {
+  it('cancels the archive but keeps the references when the thread cannot be read', async () => {
     const trashed = await trashedReplyWorld(cleanups, false);
     const { world, thread } = trashed;
-    const entry = await seedReply(trashed, 'failed');
+    const entry = await seedReply(trashed, 'delivered');
     const before = await world.services.sends.journal.read(entry.id);
     world.tap.refuse('local.threads.get');
 
     await world.client.deleteThreadForever(thread.id);
 
-    expect(await world.services.sends.journal.read(entry.id)).toEqual(before);
+    expect(await world.services.sends.journal.read(entry.id)).toEqual({
+      ...before,
+      replied: null,
+      updatedAt: expect.any(String) as unknown,
+    });
     expect(world.logs).toContain(
-      `Sends replying to the deleted thread ${thread.id} were kept, it could not be read`,
+      `Sends replying to the deleted thread ${thread.id} kept their references, it could not be read`,
     );
   });
 

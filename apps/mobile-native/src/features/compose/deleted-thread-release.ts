@@ -18,6 +18,12 @@ export const survivorsOf = (
 ): Promise<MessageIds | 'unknown'> =>
   idsOf(client, threadId).catch((error: unknown) => (isNotFound(error) ? null : 'unknown'));
 
+const keptBy =
+  (marks: ActionMarks, threadId: ThreadId) =>
+  (error: unknown): void => {
+    marks.log(`Sends replying to the deleted thread ${threadId} kept it: ${String(error)}`);
+  };
+
 export const releaseDeletedThread = async (
   client: MailClient,
   marks: ActionMarks,
@@ -26,12 +32,13 @@ export const releaseDeletedThread = async (
 ): Promise<void> => {
   const survivors = await survivorsOf(client, threadId);
   if (survivors === 'unknown') {
-    marks.log(`Sends replying to the deleted thread ${threadId} were kept, it could not be read`);
+    marks.log(
+      `Sends replying to the deleted thread ${threadId} kept their references, it could not be read`,
+    );
+    await marks.journal.dropReplies(threadId).catch(keptBy(marks, threadId));
     return;
   }
   const release = { threadId, survivors };
   marks.releases.record(release, before);
-  await marks.journal.releaseThread(release).catch((error: unknown) => {
-    marks.log(`Sends replying to the deleted thread ${threadId} kept it: ${String(error)}`);
-  });
+  await marks.journal.releaseThread(release).catch(keptBy(marks, threadId));
 };

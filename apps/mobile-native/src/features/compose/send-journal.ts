@@ -134,6 +134,10 @@ export class SendJournal {
     return this.rewrites.release(release);
   }
 
+  dropReplies(threadId: ThreadId): Promise<void> {
+    return this.rewrites.dropReplies(threadId);
+  }
+
   releaseSending(
     id: string,
     messageIdHeader: string,
