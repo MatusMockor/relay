@@ -189,6 +189,7 @@ export class MessageActionsService implements ThreadReadMarker {
       case 'undone':
       case 'trash':
       case 'restore':
+      case 'undoTrash':
       case 'reportSpam':
       case 'notSpam':
         return this.deps.stateMoves.handle(context, action.type);

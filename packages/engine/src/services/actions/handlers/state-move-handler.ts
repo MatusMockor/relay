@@ -5,7 +5,7 @@ import type { LabelRepository } from '../../../ports/label-repository';
 import type { PendingWorkRepository } from '../../../ports/pending-work-repository';
 import type { UnitOfWork } from '../../../ports/unit-of-work';
 import { MailCopies } from '../../shared/mail-copies';
-import { forgetMoveOrigins, recordMoveOrigins } from '../../shared/move-origins';
+import { forgetMoveOrigins, orderedTrashTime, recordMoveOrigins } from '../../shared/move-origins';
 import { recordProviderOps } from '../../shared/provider-ops';
 import { refreshThread } from '../../shared/thread-refresh';
 import type { ProviderOpSink } from '../provider-op-sink';
@@ -50,7 +50,11 @@ const applyOrigins = async (
       origin.kind === 'move-origin' && markedDone
         ? origin.remember.map((placement) => ({ ...placement, markedDone }))
         : origin.remember;
-    const refs = await recordMoveOrigins(pendingWork, accountId, origin.kind, remember, now);
+    const createdAt =
+      origin.kind === 'trash-origin' && remember.length > 0
+        ? await orderedTrashTime(pendingWork, accountId, now)
+        : now;
+    const refs = await recordMoveOrigins(pendingWork, accountId, origin.kind, remember, createdAt);
     recorded.push(...(origin.kind === 'move-origin' ? refs : []));
   }
   return recorded;

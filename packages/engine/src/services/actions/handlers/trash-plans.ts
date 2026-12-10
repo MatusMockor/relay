@@ -9,6 +9,7 @@ import {
   plan,
   returnTo,
   settledState,
+  type StateMovePlan,
   type StateMovePlanner,
 } from './state-move-plan';
 
@@ -34,8 +35,12 @@ export const trash: StateMovePlanner = (messages, thread, copies) => {
   };
 };
 
-export const restore: StateMovePlanner = (messages, _thread, copies) => {
-  const moves = copiesIn(copies, messages, ['trash']).map(({ message, placement, origin }) => ({
+const restoreCopies = (
+  trashed: readonly LocatedMessage[],
+  messages: readonly LocatedMessage[],
+  copies: MailCopies,
+): StateMovePlan => {
+  const moves = trashed.map(({ message, placement, origin }) => ({
     messageId: message.id,
     source: placement,
     ...returnTo(origin, RESTORE_TARGETS),
@@ -45,3 +50,18 @@ export const restore: StateMovePlanner = (messages, _thread, copies) => {
     origins: [{ kind: 'trash-origin', remember: [], forget: uniqueIds(moves) }],
   };
 };
+
+const lastTrashed = (trashed: readonly LocatedMessage[]): LocatedMessage[] => {
+  const times = trashed.flatMap(({ trashedAt }) => (trashedAt === undefined ? [] : [trashedAt]));
+  if (times.length === 0) {
+    return [...trashed];
+  }
+  const latest = times.reduce((last, time) => (time > last ? time : last));
+  return trashed.filter(({ trashedAt }) => trashedAt === latest);
+};
+
+export const restore: StateMovePlanner = (messages, _thread, copies) =>
+  restoreCopies(copiesIn(copies, messages, ['trash']), messages, copies);
+
+export const undoTrash: StateMovePlanner = (messages, _thread, copies) =>
+  restoreCopies(lastTrashed(copiesIn(copies, messages, ['trash'])), messages, copies);

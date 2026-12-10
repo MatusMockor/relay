@@ -24,7 +24,7 @@ export const undoActionOf = (
     return null;
   }
   if (type === 'trash') {
-    return { type: 'restore' };
+    return { type: 'undoTrash' };
   }
   if (type === 'done') {
     return { type: 'undone' };

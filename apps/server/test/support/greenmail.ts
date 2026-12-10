@@ -49,6 +49,7 @@ export interface TestMail {
   readonly subject: string;
   readonly body: string;
   readonly messageId?: string;
+  readonly inReplyTo?: string;
 }
 
 export const rawMail = (mail: TestMail): Buffer =>
@@ -58,6 +59,9 @@ export const rawMail = (mail: TestMail): Buffer =>
       `To: ${mail.to}`,
       `Subject: ${mail.subject}`,
       `Message-ID: ${mail.messageId ?? `<${randomUUID()}@relay.test>`}`,
+      ...(mail.inReplyTo === undefined
+        ? []
+        : [`In-Reply-To: ${mail.inReplyTo}`, `References: ${mail.inReplyTo}`]),
       `Date: ${new Date().toUTCString()}`,
       'MIME-Version: 1.0',
       'Content-Type: text/plain; charset=utf-8',

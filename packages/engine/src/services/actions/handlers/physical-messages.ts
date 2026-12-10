@@ -31,7 +31,11 @@ const preferred = (candidate: LocatedMessage, current: LocatedMessage): boolean 
 
 const merged = (current: LocatedMessage, candidate: LocatedMessage): LocatedMessage => {
   const [best, other] = preferred(candidate, current) ? [candidate, current] : [current, candidate];
-  return { ...best, origin: best.origin ?? other.origin };
+  return {
+    ...best,
+    origin: best.origin ?? other.origin,
+    trashedAt: best.trashedAt ?? other.trashedAt,
+  };
 };
 
 export const onePerMessage = (

@@ -15,7 +15,7 @@ export class DemoTrashOrigins {
   }
 
   settle(action: ThreadAction, thread: ThreadSummary): ThreadSummary {
-    if (action.type !== 'restore') {
+    if (action.type !== 'restore' && action.type !== 'undoTrash') {
       return thread;
     }
     const markedDone = this.doneBefore.get(thread.id);

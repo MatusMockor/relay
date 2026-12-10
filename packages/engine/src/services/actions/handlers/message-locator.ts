@@ -10,7 +10,7 @@ import {
 import type { HeldOriginWork } from '../../../model/pending-work';
 import type { MailboxRepository } from '../../../ports/mailbox-repository';
 import type { PendingWorkRepository } from '../../../ports/pending-work-repository';
-import { type MoveOrigin, moveOrigins } from '../../shared/move-origins';
+import { type MoveOrigin, moveOrigins, moveOriginTimes } from '../../shared/move-origins';
 import { roleMapLookup } from '../../shared/mailbox-role-of';
 import { PendingMoves } from '../../shared/pending-moves';
 import type { ThreadActionContext } from '../thread-action-context';
@@ -32,20 +32,29 @@ const liveMoveOrigin = (origin: MoveOrigin | undefined, mailboxes: LiveMailboxes
 
 const HELD_KINDS = ['trash-origin', 'spam-origin'] as const;
 
+interface HeldRecords {
+  readonly origins: ReadonlyMap<MessageId, MoveOrigin>;
+  readonly times: ReadonlyMap<MessageId, string>;
+}
+
 const heldOriginsOf = (
   messageId: MessageId,
-  origins: Readonly<Record<(typeof HELD_KINDS)[number], ReadonlyMap<MessageId, MoveOrigin>>>,
+  held: Readonly<Record<(typeof HELD_KINDS)[number], HeldRecords>>,
   mailboxes: LiveMailboxes,
 ): HeldOriginWork[] =>
   HELD_KINDS.flatMap((kind) => {
-    const origin = liveOrigin(origins[kind].get(messageId), mailboxes);
+    const origin = liveOrigin(held[kind].origins.get(messageId), mailboxes);
     if (origin === undefined) {
       return [];
     }
+    const recordedAt = held[kind].times.get(messageId);
     return [
-      origin.mailboxId === undefined
-        ? { kind, role: origin.role }
-        : { kind, role: origin.role, mailboxId: origin.mailboxId },
+      {
+        kind,
+        role: origin.role,
+        ...(origin.mailboxId === undefined ? {} : { mailboxId: origin.mailboxId }),
+        ...(recordedAt === undefined ? {} : { recordedAt }),
+      },
     ];
   });
 
@@ -54,7 +63,9 @@ interface LocatorState {
   readonly roleOf: MailboxRoleOf;
   readonly pending: PendingMoves;
   readonly trashed: ReadonlyMap<MessageId, MoveOrigin>;
+  readonly trashedAt: ReadonlyMap<MessageId, string>;
   readonly reported: ReadonlyMap<MessageId, MoveOrigin>;
+  readonly reportedAt: ReadonlyMap<MessageId, string>;
   readonly moved: ReadonlyMap<MessageId, MoveOrigin>;
 }
 
@@ -74,10 +85,14 @@ const locatedAt = (
     role,
     mailboxId,
     origin: liveOrigin(origins.get(message.id), roles),
+    trashedAt: state.trashedAt.get(message.id),
     moveOrigin: liveMoveOrigin(state.moved.get(message.id), roles),
     heldOrigins: heldOriginsOf(
       message.id,
-      { 'trash-origin': trashed, 'spam-origin': reported },
+      {
+        'trash-origin': { origins: trashed, times: state.trashedAt },
+        'spam-origin': { origins: reported, times: state.reportedAt },
+      },
       roles,
     ),
     moving: target !== undefined,
@@ -100,7 +115,9 @@ export class MessageLocator {
       roleOf: roleMapLookup(roles),
       pending: await PendingMoves.load(pendingWork, accountId),
       trashed: await moveOrigins(pendingWork, accountId, 'trash-origin'),
+      trashedAt: await moveOriginTimes(pendingWork, accountId, 'trash-origin'),
       reported: await moveOrigins(pendingWork, accountId, 'spam-origin'),
+      reportedAt: await moveOriginTimes(pendingWork, accountId, 'spam-origin'),
       moved: await moveOrigins(pendingWork, accountId, 'move-origin'),
     };
     return context.messages.flatMap((message) =>
