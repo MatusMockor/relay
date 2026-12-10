@@ -17,8 +17,9 @@ export const expungeMessages = async (
   if (targets.length === 0) {
     return NOTHING;
   }
+  const scope = { path, uidValidity: BigInt(uidValidity) };
   return connection.withMailbox(path, EXPUNGE, async (client, mailbox) => {
-    requireSameUidValidity(path, BigInt(uidValidity), mailbox);
-    return expungeOnClient(client, path, targets);
+    requireSameUidValidity(path, scope.uidValidity, mailbox);
+    return expungeOnClient(client, scope, targets);
   });
 };

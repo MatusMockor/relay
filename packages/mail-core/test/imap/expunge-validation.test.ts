@@ -1,6 +1,7 @@
 import { MAX_EXPUNGE_TARGETS, ProviderError, ValidationError } from '@relay/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { verifyTargets } from '../../src/imap/expunge-identities';
+import { identitiesByUid } from '../../src/imap/identity-rows';
 import { searchAmong } from '../../src/imap/scoped-search';
 import { ExpungeHarness } from '../support/expunge-harness';
 
@@ -53,6 +54,19 @@ describe('expunge response validation', () => {
     const client = { search: () => Promise.resolve([0]) };
 
     await expect(searchAmong(client, [1])).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it('rejects conflicting identity rows for one UID and merges partial ones', () => {
+    const requested = new Set([1]);
+    const first = { uid: 1, envelope: { messageId: '<a@relay.test>' } };
+
+    expect(() =>
+      identitiesByUid([first, { uid: 1, envelope: { messageId: '<b@relay.test>' } }], requested),
+    ).toThrow(ProviderError);
+    expect(identitiesByUid([first, { uid: 1 }], requested).get(1)).toEqual({
+      emailId: null,
+      messageId: '<a@relay.test>',
+    });
   });
 
   it('rejects an identity row for a UID that was not asked for', async () => {

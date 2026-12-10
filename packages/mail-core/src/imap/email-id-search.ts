@@ -1,7 +1,8 @@
 import { ProviderError, ValidationError } from '@relay/engine';
-import { GmailMessageIdSchema, ImapUidSchema } from '@relay/shared/domain';
+import { GmailMessageIdSchema, ImapUidListSchema } from '@relay/shared/domain';
 import type { ImapFlow, SearchObject } from 'imapflow';
 import { z } from 'zod';
+import { identitiesByUid } from './identity-rows';
 import type { ImapConnection } from './imap-connection';
 import { requireAccepted } from './imap-results';
 import { chunk, sortedUids, uidSet } from './uid-batches';
@@ -12,8 +13,6 @@ const SEARCH = { operation: 'search', retryOnDisconnect: true } as const;
 const IDS_PER_SEARCH = 50;
 
 const EmailIdListSchema = z.array(GmailMessageIdSchema);
-const UidListSchema = z.array(ImapUidSchema);
-const EmailIdRowSchema = z.object({ uid: ImapUidSchema, emailId: z.string().optional() });
 
 const parseEmailIds = (emailIds: readonly string[]): string[] => {
   const parsed = EmailIdListSchema.safeParse(emailIds);
@@ -33,7 +32,7 @@ const queryOf = (emailIds: readonly string[]): SearchObject => {
 
 const searchHits = async (client: EmailIdClient, emailIds: readonly string[]) => {
   const found = requireAccepted('search', await client.search(queryOf(emailIds), { uid: true }));
-  const parsed = UidListSchema.safeParse(found);
+  const parsed = ImapUidListSchema.safeParse(found);
   if (!parsed.success) {
     throw new ProviderError('IMAP search returned invalid UIDs');
   }
@@ -45,19 +44,12 @@ const confirmedEmailIds = async (client: EmailIdClient, uids: readonly number[])
     return new Set<string>();
   }
   const rows = await client.fetchAll(uidSet(uids), { uid: true }, { uid: true });
-  const requested = new Set(uids);
-  const confirmed = new Map<number, string>();
-  for (const row of rows) {
-    const parsed = EmailIdRowSchema.safeParse(row);
-    if (!parsed.success || !requested.has(parsed.data.uid)) {
-      throw new ProviderError('IMAP fetch returned an invalid email id row');
-    }
-    confirmed.set(parsed.data.uid, parsed.data.emailId ?? '');
-  }
-  if (confirmed.size !== requested.size) {
+  const identities = identitiesByUid(rows, new Set(uids));
+  const emailIds = uids.map((uid) => identities.get(uid)?.emailId ?? null);
+  if (emailIds.some((emailId) => !GmailMessageIdSchema.safeParse(emailId).success)) {
     throw new ProviderError('IMAP fetch did not confirm every searched message');
   }
-  return new Set(confirmed.values());
+  return new Set(emailIds.flatMap((emailId) => emailId ?? []));
 };
 
 const searchOnClient = async (client: EmailIdClient, emailIds: readonly string[]) => {

@@ -1,4 +1,4 @@
-export const MAX_EXPUNGE_TARGETS = 500;
+export { MAX_EXPUNGE_TARGETS } from '@relay/shared/domain';
 
 export interface ExpungeTarget {
   readonly uid: number;

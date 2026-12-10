@@ -108,6 +108,28 @@ describe('ImapMailProvider.expunge against GreenMail', () => {
     expect(await harness.inbox()).toContainEqual({ uid: bystander, deleted: true });
   });
 
+  it('never falls back to a plain EXPUNGE when UIDPLUS disappears after the check', async () => {
+    const provider = harness.provider({
+      prepare: (client) => {
+        const search = client.search.bind(client);
+        client.search = async (...args: Parameters<typeof search>) => {
+          client.capabilities.delete('UIDPLUS');
+          return search(...args);
+        };
+      },
+    });
+
+    const result = await provider.expunge('INBOX', {
+      uidValidity,
+      targets: [target(doomed, '<doomed@relay.test>')],
+    });
+
+    expect(result.expunged).toEqual([doomed]);
+    expect(harness.sent('UID EXPUNGE')).toBe(1);
+    expect(harness.sent('EXPUNGE')).toBe(0);
+    expect(await harness.inbox()).toContainEqual({ uid: bystander, deleted: true });
+  });
+
   it('rejects a changed UIDVALIDITY before touching any message', async () => {
     const expunge = harness.provider().expunge('INBOX', {
       uidValidity: uidValidity + 1,
@@ -117,6 +139,30 @@ describe('ImapMailProvider.expunge against GreenMail', () => {
     await expect(expunge).rejects.toBeInstanceOf(UidValidityChangedError);
     expect(harness.sent('UID STORE')).toBe(0);
     expect(await harness.inbox()).toHaveLength(4);
+  });
+
+  it('stops before the STORE when UIDVALIDITY changes after the identity fetch', async () => {
+    const provider = harness.provider({
+      prepare: (client) => {
+        const fetchAll = client.fetchAll.bind(client);
+        client.fetchAll = async (...args: Parameters<typeof fetchAll>) => {
+          const rows = await fetchAll(...args);
+          if (client.mailbox !== false) {
+            client.mailbox.uidValidity += 1n;
+          }
+          return rows;
+        };
+      },
+    });
+
+    const expunge = provider.expunge('INBOX', {
+      uidValidity,
+      targets: [target(doomed, '<doomed@relay.test>')],
+    });
+
+    await expect(expunge).rejects.toBeInstanceOf(UidValidityChangedError);
+    expect(harness.sent('UID STORE')).toBe(0);
+    expect(harness.sent('UID EXPUNGE')).toBe(0);
   });
 
   it('keeps every message when the server rejects the STORE', async () => {

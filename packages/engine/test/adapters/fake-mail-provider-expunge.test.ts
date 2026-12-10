@@ -59,6 +59,24 @@ describe('FakeMailProvider expunge', () => {
     expect(server.mailbox('Trash').messages.size).toBe(1);
   });
 
+  it('refuses when UIDVALIDITY changes while the expunge waits', async () => {
+    const server = standardServer();
+    const uid = deliverMail(server, 'Trash', { id: 'kept' });
+    server.expunges.beforeExpunge = () => {
+      server.resetUidValidity('Trash');
+      return Promise.resolve();
+    };
+    const provider = await connectedProvider(server);
+
+    await expect(
+      provider.expunge('Trash', {
+        uidValidity: 1,
+        targets: [{ uid, messageId: messageHeader('kept'), emailId: null }],
+      }),
+    ).rejects.toBeInstanceOf(UidValidityChangedError);
+    expect(server.mailbox('Trash').messages.size).toBe(1);
+  });
+
   it('forgets a Gmail message expunged from Trash unless it is configured to survive', async () => {
     const server = gmailServer();
     const gone = deliverMail(server, 'Trash', { id: 'gone', emailId: '101' });

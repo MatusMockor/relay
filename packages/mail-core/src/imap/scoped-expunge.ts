@@ -3,68 +3,93 @@ import {
   type ExpungeTarget,
   ExpungeUnsupportedError,
   ProviderError,
+  UidValidityChangedError,
 } from '@relay/engine';
 import type { ImapFlow } from 'imapflow';
-import { type CapabilityClient, hasCapability } from './imap-capabilities';
+import { hasCapability } from './imap-capabilities';
 import { requireAccepted } from './imap-results';
-import { type IdentityClient, verifyTargets } from './expunge-identities';
-import { searchAmong } from './scoped-search';
-import { type SearchClient, sortedUids, uidSet } from './uid-batches';
+import { verifyTargets } from './expunge-identities';
+import { presentAmong, searchAmong } from './scoped-search';
+import { uidExpunge } from './uid-expunge';
+import { sortedUids, uidSet } from './uid-batches';
 
-export type ExpungeClient = CapabilityClient &
-  IdentityClient &
-  SearchClient &
-  Pick<ImapFlow, 'messageFlagsAdd' | 'messageFlagsRemove' | 'messageDelete'>;
+export interface ExpungeScope {
+  readonly path: string;
+  readonly uidValidity: bigint;
+}
 
 const DELETED = ['\\Deleted'];
 
-const unflag = async (client: ExpungeClient, uids: readonly number[]): Promise<void> => {
+const requireSelection = (client: ImapFlow, scope: ExpungeScope): void => {
+  const live = client.mailbox === false ? null : client.mailbox;
+  if (live !== null && live.uidValidity === scope.uidValidity) {
+    return;
+  }
+  const current = live === null ? 0 : Number(live.uidValidity);
+  throw new UidValidityChangedError(scope.path, Number(scope.uidValidity), current);
+};
+
+const unflag = async (client: ImapFlow, uids: readonly number[]): Promise<void> => {
   if (uids.length === 0) {
     return;
   }
   await client.messageFlagsRemove(uidSet(uids), DELETED, { uid: true }).catch(() => false);
 };
 
-const expungeMatched = async (client: ExpungeClient, matched: readonly number[]): Promise<void> => {
-  if (matched.length === 0) {
+const flag = async (client: ImapFlow, scope: ExpungeScope, uids: readonly number[]) => {
+  if (uids.length === 0) {
     return;
+  }
+  requireSelection(client, scope);
+  requireAccepted(
+    'store flags',
+    await client.messageFlagsAdd(uidSet(uids), DELETED, { uid: true }),
+  );
+};
+
+const expungeMatched = async (
+  client: ImapFlow,
+  scope: ExpungeScope,
+  matched: readonly number[],
+): Promise<number[]> => {
+  if (matched.length === 0) {
+    return [];
   }
   const preflagged = new Set(await searchAmong(client, matched, { deleted: true }));
   const flagging = matched.filter((uid) => !preflagged.has(uid));
-  if (flagging.length > 0) {
-    requireAccepted(
-      'store flags',
-      await client.messageFlagsAdd(uidSet(flagging), DELETED, { uid: true }),
-    );
-  }
-  const failure = await client.messageDelete(uidSet(matched), { uid: true }).then(
-    (expunged) => (expunged ? null : new Error('rejected')),
-    (error: unknown) => error,
+  await flag(client, scope, flagging);
+  requireSelection(client, scope);
+  const failure = await uidExpunge(client, uidSet(matched)).then(
+    () => null,
+    (error: unknown) => error ?? new Error('rejected'),
   );
-  if (failure === null) {
-    return;
+  if (failure !== null) {
+    await unflag(client, flagging);
+    throw new ProviderError('IMAP UID EXPUNGE was rejected by the server', { cause: failure });
   }
-  await unflag(client, flagging);
-  throw new ProviderError('IMAP UID EXPUNGE was rejected by the server', { cause: failure });
+  const remaining = await presentAmong(client, matched);
+  await unflag(
+    client,
+    flagging.filter((uid) => remaining.includes(uid)),
+  );
+  return remaining;
 };
 
 export const expungeOnClient = async (
-  client: ExpungeClient,
-  path: string,
+  client: ImapFlow,
+  scope: ExpungeScope,
   targets: readonly ExpungeTarget[],
 ): Promise<ExpungeResult> => {
   if (!hasCapability(client, 'UIDPLUS')) {
-    throw new ExpungeUnsupportedError(path);
+    throw new ExpungeUnsupportedError(scope.path);
   }
   const uids = targets.map((target) => target.uid);
-  const present = await searchAmong(client, uids);
-  const { matched, mismatched } = await verifyTargets(client, targets, present);
-  await expungeMatched(client, matched);
-  const remaining = await searchAmong(client, matched);
+  const searched = await searchAmong(client, uids);
+  const { present, matched, mismatched } = await verifyTargets(client, targets, searched);
+  const remaining = await expungeMatched(client, scope, matched);
   const presentSet = new Set(present);
-  const remainingSet = new Set(remaining);
   return {
-    expunged: matched.filter((uid) => !remainingSet.has(uid)),
+    expunged: matched.filter((uid) => !remaining.includes(uid)),
     absent: sortedUids(uids).filter((uid) => !presentSet.has(uid)),
     mismatched,
     remaining,

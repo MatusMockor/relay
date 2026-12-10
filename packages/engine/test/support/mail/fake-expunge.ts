@@ -78,6 +78,10 @@ export const expungeFakeRecords = async (
   const gate = controls.beforeExpunge;
   controls.beforeExpunge = null;
   await gate?.();
+  const changed = refusalOf(server, mailbox, request);
+  if (changed !== null) {
+    return Promise.reject(changed);
+  }
   if (controls.failExpunge !== null) {
     return Promise.reject(controls.failExpunge);
   }

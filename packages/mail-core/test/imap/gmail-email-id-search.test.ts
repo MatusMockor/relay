@@ -73,9 +73,11 @@ describe('ImapMailProvider.searchEmailIds against a scripted Gmail server', () =
   it('rejects malformed ids before connecting', async () => {
     await start();
 
-    await expect(provider.searchEmailIds(ALL_MAIL, ['gm-abc'])).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    for (const malformed of ['gm-abc', '99999999999999999999']) {
+      await expect(provider.searchEmailIds(ALL_MAIL, [malformed])).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+    }
     expect(searches()).toEqual([]);
   });
 });
