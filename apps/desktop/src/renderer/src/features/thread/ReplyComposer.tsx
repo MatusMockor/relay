@@ -84,10 +84,7 @@ export function ReplyComposer({
       showToast(AI_BUSY);
       return;
     }
-    const problem = messageProblem({
-      recipients: { to: entriesOf(recipients), cc: [], bcc: [] },
-      subject: replySubject(detail.thread.subject),
-    });
+    const problem = messageProblem({ to: entriesOf(recipients), cc: [], bcc: [] });
     if (problem !== null) {
       showToast(problem);
       return;

@@ -1,10 +1,11 @@
-import type { RecipientEntry } from '@relay/client';
+import { missingSubject, type RecipientEntry } from '@relay/client';
 import { type ComposerSession, hasSameRecipients, problemOf, senderIn } from '@relay/client/mobile';
 import { useNavigation } from '@react-navigation/native';
 import type { AccountId, DraftContent, MailAccount } from '@relay/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useVisibleAccounts } from '../accounts/use-visible-accounts';
-import { useComposerSession } from './composer-sessions';
+import { confirmMissingSubject } from './confirm-missing-subject';
+import { useComposerSession, useComposerSessions } from './composer-sessions';
 import { useComposerEdit } from './edit-composer';
 import { type FieldIssue, outgoingProblemOf } from './outgoing-problem';
 import { MAYBE_SENT } from './send-texts';
@@ -27,12 +28,14 @@ export interface Composer {
 export const useComposer = (
   sessionId: string,
   onSubmit: (sessionId: string) => void,
+  focusSubject: () => void,
 ): Composer | null => {
   const navigation = useNavigation();
   const accounts = useVisibleAccounts();
   const composer = useComposerSession(sessionId);
   const update = useComposerEdit();
   const [problem, setProblem] = useState<FieldIssue | null>(null);
+  const confirming = useRef(false);
   if (composer === null) {
     return null;
   }
@@ -44,6 +47,29 @@ export const useComposer = (
   };
   const clearProblem = (field: FieldIssue['field']): void => {
     setProblem((current) => (current?.field === field ? null : current));
+  };
+  const blocked = (current: ComposerSession): boolean => {
+    const found = problemOf(current) ?? outgoingProblemOf(current);
+    setProblem(found);
+    return found !== null;
+  };
+  const submitChecked = (current: ComposerSession): void => {
+    const from = senderIn(accounts, current.content.accountId);
+    if (from === null || blocked(current)) {
+      return;
+    }
+    update(sessionId, { ...current, content: { ...current.content, accountId: from.id } });
+    onSubmit(sessionId);
+  };
+  const sendCurrent = (): void => {
+    const current = useComposerSessions.getState().sessions[sessionId]?.session;
+    if (current !== undefined) {
+      submitChecked(current);
+    }
+  };
+  const settle = (next: () => void) => (): void => {
+    confirming.current = false;
+    next();
   };
 
   return {
@@ -73,16 +99,22 @@ export const useComposer = (
       change({ body });
     },
     submit: () => {
-      if (sender === null) {
+      if (sender === null || confirming.current) {
         return;
       }
-      const found = problemOf(session) ?? outgoingProblemOf(session);
-      setProblem(found);
-      if (found !== null) {
+      if (!missingSubject(session.content.subject)) {
+        submitChecked(session);
         return;
       }
-      update(sessionId, { ...session, content: { ...session.content, accountId: sender.id } });
-      onSubmit(sessionId);
+      if (blocked(session)) {
+        return;
+      }
+      confirming.current = true;
+      confirmMissingSubject({
+        onBack: settle(focusSubject),
+        onSend: settle(sendCurrent),
+        onDismiss: settle(() => undefined),
+      });
     },
     cancel: () => {
       navigation.goBack();

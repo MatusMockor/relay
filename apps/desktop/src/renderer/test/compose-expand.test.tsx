@@ -129,12 +129,13 @@ describe('expandable composer', () => {
     expect(screen.getByRole('menu', { name: 'Odoslať z účtu' })).toBeDefined();
     press('Escape');
     press('Enter', { ctrlKey: true }, field(dialog, 'Text správy'));
-    expect(screen.getByRole('status').textContent).toContain('Doplň predmet správy');
+    expect(within(dialog).getByRole('alert').textContent).toContain('Správa nemá predmet.');
     expect(screen.getByRole('dialog', { name: 'Nová správa' })).toBe(dialog);
     expect(isExpanded(dialog)).toBe(true);
     act(() => {
       fireEvent.change(field(dialog, 'Predmet'), { target: { value: 'Porada' } });
     });
+    expect(within(dialog).queryByRole('alert')).toBeNull();
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: /Naplánovať odoslanie/ }));
     });
