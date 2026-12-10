@@ -11,6 +11,7 @@ import type { AccountRepository } from '../../ports/account-repository';
 import type { MessageRepository } from '../../ports/message-repository';
 import type { ThreadRepository } from '../../ports/thread-repository';
 import type { ReminderScheduler } from '../reminders/reminder-service';
+import type { AccountWriteSerializer } from '../shared/account-write-guard';
 import type { EngineEvents } from '../shared/engine-events';
 import type { ThreadReadMarker } from '../threads/thread-query-service';
 import type { LabelHandler } from './handlers/label-handler';
@@ -45,6 +46,7 @@ export interface MessageActionsServiceDeps {
   readonly labels: LabelHandler;
   readonly reminders: ReminderScheduler;
   readonly events: EngineEvents;
+  readonly guard: AccountWriteSerializer;
 }
 
 export class MessageActionsService implements ThreadReadMarker {
@@ -54,19 +56,30 @@ export class MessageActionsService implements ThreadReadMarker {
     return this.apply(userId, threadId, { type: 'markRead' });
   }
 
-  async pin(userId: UserId, threadId: ThreadId): Promise<ThreadSummary> {
-    const thread = await this.deps.pins.pin(await this.context(userId, threadId));
-    await this.deps.events.emit(userId, 'thread.upserted', { thread });
-    return thread;
+  pin(userId: UserId, threadId: ThreadId): Promise<ThreadSummary> {
+    return this.guarded(userId, threadId, async (context) => {
+      const thread = await this.deps.pins.pin(context);
+      await this.deps.events.emit(userId, 'thread.upserted', { thread });
+      return thread;
+    });
   }
 
-  async applyTracked(
+  applyTracked(
     userId: UserId,
     threadId: ThreadId,
     action: TrackedAction,
     options: TrackedActionOptions = {},
   ): Promise<TrackedChange> {
-    const context: ThreadActionContext = { ...(await this.context(userId, threadId)), ...options };
+    return this.guarded(userId, threadId, (stored) =>
+      this.applyTrackedOn({ ...stored, ...options }, action),
+    );
+  }
+
+  private async applyTrackedOn(
+    context: ThreadActionContext,
+    action: TrackedAction,
+  ): Promise<TrackedChange> {
+    const { userId } = context;
     const written = writtenBy(action, context.messages);
     const outcome = await this.locationOrFlags(context, action).catch(
       async (error: unknown): Promise<StateMoveOutcome> => ({
@@ -119,33 +132,38 @@ export class MessageActionsService implements ThreadReadMarker {
     return stored;
   }
 
-  async revert(
+  revert(
     userId: UserId,
     threadId: ThreadId,
     messageIds: readonly MessageId[],
     revert: MessageRevert,
   ): Promise<ThreadSummary> {
-    const context = await this.context(userId, threadId);
     const targets = new Set<string>(messageIds);
-    const thread = await this.revertOn(
-      { ...context, messages: context.messages.filter((message) => targets.has(message.id)) },
-      revert,
-    );
-    await this.deps.events.emit(userId, 'thread.upserted', { thread });
-    return thread;
+    return this.guarded(userId, threadId, async (context) => {
+      const thread = await this.revertOn(
+        { ...context, messages: context.messages.filter((message) => targets.has(message.id)) },
+        revert,
+      );
+      await this.deps.events.emit(userId, 'thread.upserted', { thread });
+      return thread;
+    });
   }
 
   async apply(userId: UserId, threadId: ThreadId, action: ThreadAction): Promise<ThreadSummary> {
     if (action.type === 'remind') {
-      return this.deps.reminders.schedule(userId, threadId, action.at);
+      const { at } = action;
+      return this.guarded(userId, threadId, () =>
+        this.deps.reminders.schedule(userId, threadId, at),
+      );
     }
     if (action.type === 'cancelReminder') {
-      return this.deps.reminders.cancel(userId, threadId);
+      return this.guarded(userId, threadId, () => this.deps.reminders.cancel(userId, threadId));
     }
-    const context = await this.context(userId, threadId);
-    const thread = await this.dispatch(context, action);
-    await this.deps.events.emit(userId, 'thread.upserted', { thread });
-    return thread;
+    return this.guarded(userId, threadId, async (context) => {
+      const thread = await this.dispatch(context, action);
+      await this.deps.events.emit(userId, 'thread.upserted', { thread });
+      return thread;
+    });
   }
 
   private revertOn(context: ThreadActionContext, revert: MessageRevert): Promise<ThreadSummary> {
@@ -187,6 +205,20 @@ export class MessageActionsService implements ThreadReadMarker {
       case 'undoMove':
         return this.deps.moves.undo(context);
     }
+  }
+
+  private async guarded<Result>(
+    userId: UserId,
+    threadId: ThreadId,
+    work: (context: ThreadActionContext) => Promise<Result>,
+  ): Promise<Result> {
+    const thread = await this.deps.threads.findById(userId, threadId);
+    if (thread === null) {
+      throw new NotFoundError('Thread', threadId);
+    }
+    return this.deps.guard.run(thread.accountId, async () =>
+      work(await this.context(userId, threadId)),
+    );
   }
 
   private async context(userId: UserId, threadId: ThreadId): Promise<ThreadActionContext> {

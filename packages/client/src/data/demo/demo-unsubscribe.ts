@@ -1,5 +1,7 @@
 import { NO_UNSUBSCRIBE, type ThreadSummary, type UnsubscribeOptions } from '@relay/shared';
 import { MailClientError } from '../errors';
+import type { ThreadReader } from '../MailClient';
+import { run } from './demo-run';
 
 const DEMO_UNSUBSCRIBE: Readonly<Record<string, UnsubscribeOptions>> = {
   'redakcia@frontend-tyzdennik.sk': {
@@ -34,3 +36,13 @@ export const demoUnsubscribe = (thread: ThreadSummary, confirmed: string): void 
     throw new MailClientError({ code: 'conflict', message: 'Odkaz na odhlásenie sa zmenil' });
   }
 };
+
+export const createDemoUnsubscribe = (
+  summaryOf: (threadId: string) => ThreadSummary,
+): Pick<ThreadReader, 'getUnsubscribeOptions' | 'unsubscribe'> => ({
+  getUnsubscribeOptions: (threadId) => run(() => demoUnsubscribeOptions(summaryOf(threadId))),
+  unsubscribe: (threadId, url) =>
+    run(() => {
+      demoUnsubscribe(summaryOf(threadId), url);
+    }),
+});

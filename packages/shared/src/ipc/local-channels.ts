@@ -68,6 +68,7 @@ import { UserSettingsPatchSchema, UserSettingsSchema } from '../domain/settings'
 import { SplitEntriesSchema } from '../domain/split-entry';
 import { ManualTaskInputSchema, TaskSchema } from '../domain/task';
 import { ThreadAiStateSchema, ThreadDetailSchema, ThreadSummarySchema } from '../domain/thread';
+import { ThreadDeletionSchema } from '../domain/thread-deletion';
 import { ThreadActionSchema } from '../domain/thread-action';
 import { UnsubscribeOptionsSchema, UnsubscribeRequestSchema } from '../domain/unsubscribe';
 import { RealtimeEventSchema } from '../realtime/events';
@@ -92,6 +93,10 @@ export const localInvokeChannels = {
   'local.threads.action': invokeChannel(
     z.object({ threadId: ThreadIdSchema, action: ThreadActionSchema }),
     ThreadSummarySchema,
+  ),
+  'local.threads.deleteForever': invokeChannel(
+    z.object({ threadId: ThreadIdSchema }),
+    ThreadDeletionSchema,
   ),
   'local.threads.markFolderRead': invokeChannel(
     MarkFolderReadBodySchema,

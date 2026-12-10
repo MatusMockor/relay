@@ -23,9 +23,9 @@ Verification and the security assessment apply to a whole Google Cloud project, 
 - The IMAP/SMTP OAuth guide says the app must show full use of `https://mail.google.com/` to qualify for approval.
 - Google's scope guidance says IMAP apps should request it only if they also need to delete threads and messages immediately and permanently, bypassing Trash. Apps that do not should migrate to the Gmail API with narrower scopes.
 
-Relay has no permanent delete today, on iPhone or on desktop. Before submitting for verification, pick one:
+The engine and the local runtime now have permanent deletion of a thread in Trash or Spam (`local.threads.deleteForever`, scoped `UID EXPUNGE`, Gmail permanence verified by X-GM-MSGID). The iPhone button comes in a follow-up PR. Google still decides whether deleting from Trash or Spam satisfies the "bypassing Trash" wording; a working demo shows the feature, approval stays Google's decision. Before submitting for verification, pick one:
 
-1. Add a real "delete forever" action (for example in Trash and Spam) on iPhone and show it in the demo video, then submit on IMAP.
+1. Ship the "delete forever" action in Trash and Spam on iPhone and show it in the demo video, then submit on IMAP.
 2. Submit as is and argue that a full IMAP mail client needs the scope. Rejection is likely given the wording above.
 3. Move Gmail accounts from IMAP/SMTP to the Gmail API with narrower scopes (`gmail.modify`, `gmail.send`). Large change in mail-core: a new provider adapter for sync, actions and sending.
 
@@ -69,6 +69,10 @@ The iPhone app has none of that: local mode only, no server, no AI, scopes `http
 - The scope decision above is made and, for option 1 or 3, shipped in the build the reviewer installs.
 - The terms of service still name only the desktop app; extend them to the iPhone app.
 - The app must be installable by the reviewer (TestFlight public link or App Store).
+- Release gate for delete forever on Gmail, checked by hand on a real Gmail account with the build that ships:
+  - delete a thread from Trash and one from Spam, once with the Gmail IMAP setting "Auto-Expunge" on and once with it off;
+  - check in the Gmail web client that the messages are gone from Trash, Spam and All Mail, also when All Mail is hidden from IMAP;
+  - check that a message Gmail still holds is reported as not deleted.
 
 ## Texts for the verification form
 

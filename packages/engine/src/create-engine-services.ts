@@ -67,6 +67,9 @@ import { ThreadAiPreparer } from './services/threads/thread-ai-preparer';
 import { ThreadChecklistService } from './services/threads/thread-checklist-service';
 import { ThreadQueryService } from './services/threads/thread-query-service';
 import { UnsubscribeService } from './services/unsubscribe/unsubscribe-service';
+import { createThreadDeletionService } from './services/deletion/create-thread-deletion-service';
+import type { ThreadDeletionService } from './services/deletion/thread-deletion-service';
+import { AccountWriteGuard } from './services/shared/account-write-guard';
 
 export interface EngineServices {
   readonly accounts: AccountService;
@@ -81,6 +84,7 @@ export interface EngineServices {
   readonly checklist: ThreadChecklistService;
   readonly unsubscribe: UnsubscribeService;
   readonly actions: MessageActionsService;
+  readonly deletion: ThreadDeletionService;
   readonly folderRead: FolderReadService;
   readonly reminders: ReminderService;
   readonly tasks: TaskService;
@@ -153,12 +157,14 @@ export const createEngineServices = (deps: EngineDeps): EngineServices => {
     splits: repositories.splits,
     accounts: repositories.accounts,
   });
+  const guard = new AccountWriteGuard();
   const { actions, folderRead, mirror } = createMessageActionComponents(deps, {
     events,
     sessions,
     reminders,
     replayer,
     folders: inbox,
+    guard,
   });
   const threads = new ThreadQueryService({
     threads: repositories.threads,
@@ -252,6 +258,7 @@ export const createEngineServices = (deps: EngineDeps): EngineServices => {
       ...(deps.unsubscribeSender === undefined ? {} : { sender: deps.unsubscribeSender }),
     }),
     actions,
+    deletion: createThreadDeletionService(deps, { events, sessions, runs: sync.runs, guard }),
     folderRead,
     reminders,
     tasks,

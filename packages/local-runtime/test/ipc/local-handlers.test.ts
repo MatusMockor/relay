@@ -83,6 +83,7 @@ const DESKTOP_LOCAL_CHANNELS = [
   'local.tasks.list',
   'local.tasks.update',
   'local.threads.action',
+  'local.threads.deleteForever',
   'local.threads.get',
   'local.threads.list',
   'local.threads.markFolderRead',

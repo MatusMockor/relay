@@ -35,7 +35,9 @@ import { DemoMoves } from './demo-moves';
 import { DemoRuleUndo } from './demo-rule-undo';
 import { createDemoServerSearch, type DemoServerSearchOptions } from './demo-server-search';
 import { createDemoThreadList, type DemoThreadListOptions } from './demo-thread-list';
-import { demoUnsubscribe, demoUnsubscribeOptions } from './demo-unsubscribe';
+import { createDemoUnsubscribe } from './demo-unsubscribe';
+import { createDemoDeleteForever } from './demo-delete-forever';
+import { run } from './demo-run';
 import type { DemoState, DemoTaskWriteOptions } from './demo-state';
 import { buildDemoState } from './seed/build-state';
 import { demoIds } from './seed/ids';
@@ -52,14 +54,6 @@ export interface DemoMailClientOptions {
   readonly taskWrites?: DemoTaskWriteOptions;
   readonly threadList?: DemoThreadListOptions;
 }
-
-const run = <T>(work: () => T): Promise<T> => {
-  try {
-    return Promise.resolve(work());
-  } catch (error) {
-    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
-  }
-};
 
 const notFound = (what: string) =>
   new MailClientError({ code: 'not_found', message: `${what} neexistuje` });
@@ -134,12 +128,8 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     applyThreadAction: (threadId, action) =>
       run(() => upserted(moves.apply(record(threadId), action))),
     ...createDemoMarkRead(state, moves, upserted),
-    getUnsubscribeOptions: (threadId) =>
-      run(() => demoUnsubscribeOptions(record(threadId).summary)),
-    unsubscribe: (threadId, url) =>
-      run(() => {
-        demoUnsubscribe(record(threadId).summary, url);
-      }),
+    ...createDemoUnsubscribe((threadId) => record(threadId).summary),
+    ...createDemoDeleteForever(state, record, emit, now),
     downloadAttachment: () => Promise.reject(notFound('Príloha')),
     updateChecklistItem: (threadId, item) =>
       run(() => {

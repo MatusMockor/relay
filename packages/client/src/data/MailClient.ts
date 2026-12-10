@@ -61,6 +61,7 @@ import type {
   ThreadId,
   ThreadListQuery,
   ThreadPage,
+  ThreadDeletion,
   ThreadSummary,
   UndoAutomationActivityResponse,
   UndoAutomationSinceResponse,
@@ -110,6 +111,7 @@ export interface ThreadReader {
   prepareThreadAi(threadId: ThreadId, timeZone: string): Promise<ThreadAiState>;
   requestThreadSummary(threadId: ThreadId, timeZone: string): Promise<ThreadAiState>;
   applyThreadAction(threadId: ThreadId, action: ThreadAction): Promise<ThreadSummary>;
+  deleteThreadForever(threadId: ThreadId): Promise<ThreadDeletion>;
   markFolderRead(folder: MarkFolderReadBody): Promise<MarkFolderReadResponse>;
   getUnsubscribeOptions(threadId: ThreadId): Promise<UnsubscribeOptions>;
   unsubscribe(threadId: ThreadId, confirmedUrl: UnsubscribeUrl): Promise<void>;
