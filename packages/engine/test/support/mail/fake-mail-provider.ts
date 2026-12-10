@@ -4,6 +4,8 @@ import {
   type AttachmentChunkSink,
   type AttachmentPartRequest,
   type Disposer,
+  type ExpungeRequest,
+  type ExpungeResult,
   type FlagMutation,
   type MailboxChange,
   type MailProvider,
@@ -34,6 +36,7 @@ import {
   purgeFakeKeyword,
   renameFakeMailbox,
 } from './fake-mailbox-admin';
+import { expungeFakeRecords, searchFakeEmailIds } from './fake-expunge';
 import { emailIdOf, scanFlagChanges, statusOf, toRemote } from './fake-records';
 import { fetchFakeWithinLimit } from './fake-limited-fetch';
 import { readFakeBodyText, readFakeCalendarParts, readFakeMessage } from './fake-message-reads';
@@ -220,6 +223,18 @@ export class FakeMailProvider extends FakeProviderConnection implements MailProv
   move(mailboxPath: string, uids: readonly number[], targetPath: string): Promise<MoveResult> {
     return this.withMailbox(mailboxPath, (mailbox, server) =>
       moveRecords(mailbox, server, uids, targetPath),
+    );
+  }
+
+  expunge(path: string, request: ExpungeRequest): Promise<ExpungeResult> {
+    return this.withMailbox(path, (mailbox, server) =>
+      expungeFakeRecords(server, mailbox, request),
+    );
+  }
+
+  searchEmailIds(path: string, emailIds: readonly string[]): Promise<string[]> {
+    return this.withMailbox(path, (mailbox, server) =>
+      searchFakeEmailIds(server, mailbox, emailIds),
     );
   }
 

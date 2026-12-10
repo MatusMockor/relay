@@ -10,6 +10,7 @@ export type * from './parsed-message';
 export type * from './message-merge';
 export type * from './placement-ingest';
 export type * from './pending-work';
+export type * from './remote-expunge';
 export type * from './remote-mail';
 export type * from './split-match-subject';
 export type * from './sync-retry';

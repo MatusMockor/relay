@@ -8,6 +8,7 @@ import type {
 } from '../../../src';
 import { present } from '../present';
 import { FakeAttachmentPartControls } from './fake-attachment-parts';
+import { FakeExpungeControls } from './fake-expunge';
 import { FakeLimitControls } from './fake-limited-fetch';
 import {
   deliverGmail,
@@ -84,6 +85,7 @@ export class FakeMailServer {
   readonly uidFetches: { path: string; uids: number[] }[] = [];
   readonly limits = new FakeLimitControls();
   readonly parts = new FakeAttachmentPartControls();
+  readonly expunges = new FakeExpungeControls();
   readonly emailIdFetches: { path: string; uidValidity: number; uids: number[] }[] = [];
   readonly flagScans: { path: string; uids: number[] | null }[] = [];
   readonly labelWrites: LabelWrite[] = [];
