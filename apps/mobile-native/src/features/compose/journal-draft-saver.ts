@@ -1,3 +1,4 @@
+import type { DraftContent } from '@relay/shared';
 import type { DraftEdit, ReopenBasis } from './journaled-send';
 import type { ReleasedThreads } from './released-threads';
 import type { SendJournal } from './send-journal';
@@ -43,6 +44,10 @@ export class JournalDraftSaver {
       this.writePending(id);
     }, JOURNAL_DRAFT_DEBOUNCE_MS);
     this.pending.set(id, { edit, basis, timer });
+  }
+
+  queuedDrafts(): readonly DraftContent[] {
+    return [...this.pending.values()].map(({ edit }) => edit.draft);
   }
 
   async flush(): Promise<void> {

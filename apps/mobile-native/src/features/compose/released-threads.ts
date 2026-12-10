@@ -8,9 +8,12 @@ import {
   lastingRelease,
   type LastingRelease,
   lastingThread,
+  parentsIn,
 } from './lasting-release';
 
 type Release<T> = (value: T) => T;
+
+export type QueuedDrafts = () => readonly DraftContent[];
 
 const releasedSession = (
   session: ComposerSession,
@@ -50,15 +53,21 @@ const refersTo = ({ session, thread }: OpenComposer, { threadId }: ThreadRelease
   session.initial.content.inReplyToThreadId === threadId ||
   thread?.threadId === threadId;
 
+const composerDrafts = (): readonly DraftContent[] =>
+  Object.values(useComposerSessions.getState().sessions).flatMap(({ session }) => [
+    session.content,
+    session.initial.content,
+  ]);
+
 export class ReleasedThreads {
   private readonly lasting: LastingRelease[] = [];
 
+  constructor(private readonly queued: QueuedDrafts = () => []) {}
+
   record(release: ThreadRelease, before: ReadonlySet<string> | null): void {
-    const lasting = lastingRelease(release, before);
-    const now = lasting === null ? releasedMailBy(release) : fromLasting(lasting);
-    if (lasting !== null) {
-      this.lasting.push(lasting);
-    }
+    const lasting = lastingRelease(release, before ?? this.referencedIn(release));
+    const now = fromLasting(lasting);
+    this.lasting.push(lasting);
     useComposerSessions.setState(({ sessions }) => ({
       sessions: Object.fromEntries(
         Object.entries(sessions).map(([id, composer]) => [
@@ -67,6 +76,10 @@ export class ReleasedThreads {
         ]),
       ),
     }));
+  }
+
+  private referencedIn({ threadId }: ThreadRelease): ReadonlySet<string> {
+    return parentsIn([...composerDrafts(), ...this.queued()], threadId);
   }
 
   draft<T extends DraftContent>(draft: T): T {

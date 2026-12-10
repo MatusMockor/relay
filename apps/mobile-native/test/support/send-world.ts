@@ -68,6 +68,7 @@ export interface ProcessSetup {
   readonly now?: () => Date;
   readonly lookupTimeoutMs?: number;
   readonly sendWatchdogMs?: number;
+  readonly survivorReadMs?: number;
   readonly time?: BackgroundTime;
 }
 

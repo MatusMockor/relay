@@ -11,11 +11,16 @@ export const releasedRetry = async (
   if (outcome.kind !== 'rejected') {
     return null;
   }
-  const release = await goneParentRelease(context.client, attempt.mail, outcome.error);
+  const { journal, log, releases, survivorReadMs } = context.services.sends;
+  const release = await goneParentRelease(
+    context.client,
+    attempt.mail,
+    outcome.error,
+    survivorReadMs,
+  );
   if (release === null) {
     return null;
   }
-  const { journal, log } = context.services.sends;
   const entry = await journal
     .releaseSending(attempt.id, attempt.messageIdHeader, release)
     .catch((error: unknown) => {
@@ -28,7 +33,7 @@ export const releasedRetry = async (
   log(`The send ${attempt.id} replied to a deleted message and is sent again without it`);
   return {
     ...attempt,
-    mail: releasedMailBy(release)(attempt.mail),
+    mail: releases.mail(releasedMailBy(release)(attempt.mail)),
     replied: entry.replied === null ? null : attempt.replied,
   };
 };

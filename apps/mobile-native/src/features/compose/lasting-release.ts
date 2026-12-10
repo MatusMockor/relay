@@ -8,16 +8,23 @@ export interface LastingRelease {
 
 export const lastingRelease = (
   { threadId, survivors }: ThreadRelease,
-  before: ReadonlySet<string> | null,
-): LastingRelease | null => {
+  before: ReadonlySet<string>,
+): LastingRelease => {
   if (survivors === null) {
     return { threadId, gone: 'thread' };
   }
-  if (before === null) {
-    return null;
-  }
   return { threadId, gone: new Set([...before].filter((id) => !survivors.has(id))) };
 };
+
+export const parentsIn = (
+  drafts: readonly DraftContent[],
+  threadId: ThreadId,
+): ReadonlySet<string> =>
+  new Set(
+    drafts.flatMap(({ inReplyToThreadId, inReplyToMessageId }) =>
+      inReplyToThreadId === threadId && inReplyToMessageId !== null ? [inReplyToMessageId] : [],
+    ),
+  );
 
 export const lastingDraft = <T extends DraftContent>(
   draft: T,

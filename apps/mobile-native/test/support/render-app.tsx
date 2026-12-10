@@ -38,6 +38,7 @@ export interface SendSetup {
   readonly lookupTimeoutMs?: number;
   readonly deliveredRetryMs?: readonly number[];
   readonly sendWatchdogMs?: number;
+  readonly survivorReadMs?: number;
   readonly removals?: RemovalLog;
   readonly google?: GoogleSignIn;
 }
@@ -59,6 +60,7 @@ export const testServices = (client: MailClient, setup: SendSetup = {}): AppServ
     lookupTimeoutMs: setup.lookupTimeoutMs,
     deliveredRetryMs: setup.deliveredRetryMs ?? TEST_DELIVERED_RETRY_MS,
     sendWatchdogMs: setup.sendWatchdogMs,
+    survivorReadMs: setup.survivorReadMs,
   });
   return {
     pages: demoMailPages(client),

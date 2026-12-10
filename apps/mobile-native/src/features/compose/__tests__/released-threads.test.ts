@@ -103,6 +103,21 @@ describe('ReleasedThreads', () => {
     expect(releases.mail(reopenedReply(NEWER)).session.content.inReplyToMessageId).toBe(NEWER);
   });
 
+  it('releases a queued edit of an open composer when the thread was not read before', () => {
+    const releases = new ReleasedThreads();
+    const id = openReopened(GONE);
+
+    releases.record({ threadId: THREAD, survivors: new Set([KEPT]) }, null);
+
+    expect(composerOf(id)?.session.content.inReplyToMessageId).toBeNull();
+    expect(releases.edit(editOf(GONE)).draft).toMatchObject({
+      inReplyToThreadId: THREAD,
+      inReplyToMessageId: null,
+    });
+    expect(releases.edit(editOf(KEPT)).draft.inReplyToMessageId).toBe(KEPT);
+    expect(releases.edit(editOf(NEWER)).draft.inReplyToMessageId).toBe(NEWER);
+  });
+
   it('leaves composers on other threads alone', () => {
     const releases = new ReleasedThreads();
     const id = openReopened(GONE);
