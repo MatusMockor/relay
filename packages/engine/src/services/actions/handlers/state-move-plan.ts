@@ -11,7 +11,7 @@ import {
 } from '@relay/shared/domain';
 import type { HeldOriginWork, MoveOriginWork } from '../../../model/pending-work';
 import type { MailCopies } from '../../shared/mail-copies';
-import type { MoveOrigin, MoveOriginKind } from '../../shared/move-origins';
+import type { MoveOrigin, MoveOriginKind, RecordedOriginWork } from '../../shared/move-origins';
 
 export type StateMoveAction =
   | 'done'
@@ -47,7 +47,7 @@ export interface PlannedMove extends MoveTarget {
 
 export interface OriginChanges {
   readonly kind: MoveOriginKind;
-  readonly remember: readonly MoveOriginWork[];
+  readonly remember: readonly RecordedOriginWork[];
   readonly forget: readonly MessageId[];
 }
 

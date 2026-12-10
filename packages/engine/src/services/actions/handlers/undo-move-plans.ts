@@ -70,11 +70,12 @@ const heldOrigins = (recorded: readonly LocatedMessage[]): OriginChanges[] =>
     remember: firstPerMessage(recorded).flatMap(({ message, moveOrigin }) =>
       (moveOrigin?.held ?? [])
         .filter((held) => held.kind === kind)
-        .map((held) =>
-          held.mailboxId === undefined
-            ? { messageId: message.id, role: held.role }
-            : { messageId: message.id, role: held.role, mailboxId: held.mailboxId },
-        ),
+        .map(({ role, mailboxId, recordedAt }) => ({
+          messageId: message.id,
+          role,
+          ...(mailboxId === undefined ? {} : { mailboxId }),
+          ...(recordedAt === undefined ? {} : { recordedAt }),
+        })),
     ),
     forget: [],
   }));

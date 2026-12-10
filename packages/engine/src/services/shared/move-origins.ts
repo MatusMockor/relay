@@ -37,21 +37,42 @@ export const moveOriginTimes = async (
   return new Map(origins.map(({ payload, createdAt }) => [payload.messageId, createdAt]));
 };
 
+export interface RecordedOriginWork extends MoveOriginWork {
+  readonly recordedAt?: string;
+}
+
+export const orderedTrashTime = async (
+  pendingWork: PendingWorkRepository,
+  accountId: AccountId,
+  now: string,
+): Promise<string> => {
+  const origins = await pendingWork.list(accountId, 'trash-origin');
+  const newest = origins.reduce(
+    (latest, { createdAt }) => (createdAt > latest ? createdAt : latest),
+    '',
+  );
+  if (newest === '') {
+    return now;
+  }
+  const next = new Date(Date.parse(newest) + 1).toISOString();
+  return next > now ? next : now;
+};
+
 export const recordMoveOrigins = async (
   pendingWork: PendingWorkRepository,
   accountId: AccountId,
   kind: MoveOriginKind,
-  origins: readonly MoveOriginWork[],
+  origins: readonly RecordedOriginWork[],
   createdAt: string,
 ): Promise<MoveOriginRef[]> => {
   const recorded: MoveOriginRef[] = [];
-  for (const origin of origins) {
+  for (const { recordedAt, ...origin } of origins) {
     const stored = await pendingWork.put({
       accountId,
       kind,
       ref: origin.messageId,
       payload: origin,
-      createdAt,
+      createdAt: recordedAt ?? createdAt,
     });
     recorded.push({ messageId: origin.messageId, revision: stored.revision });
   }

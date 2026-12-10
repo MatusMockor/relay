@@ -32,20 +32,29 @@ const liveMoveOrigin = (origin: MoveOrigin | undefined, mailboxes: LiveMailboxes
 
 const HELD_KINDS = ['trash-origin', 'spam-origin'] as const;
 
+interface HeldRecords {
+  readonly origins: ReadonlyMap<MessageId, MoveOrigin>;
+  readonly times: ReadonlyMap<MessageId, string>;
+}
+
 const heldOriginsOf = (
   messageId: MessageId,
-  origins: Readonly<Record<(typeof HELD_KINDS)[number], ReadonlyMap<MessageId, MoveOrigin>>>,
+  held: Readonly<Record<(typeof HELD_KINDS)[number], HeldRecords>>,
   mailboxes: LiveMailboxes,
 ): HeldOriginWork[] =>
   HELD_KINDS.flatMap((kind) => {
-    const origin = liveOrigin(origins[kind].get(messageId), mailboxes);
+    const origin = liveOrigin(held[kind].origins.get(messageId), mailboxes);
     if (origin === undefined) {
       return [];
     }
+    const recordedAt = held[kind].times.get(messageId);
     return [
-      origin.mailboxId === undefined
-        ? { kind, role: origin.role }
-        : { kind, role: origin.role, mailboxId: origin.mailboxId },
+      {
+        kind,
+        role: origin.role,
+        ...(origin.mailboxId === undefined ? {} : { mailboxId: origin.mailboxId }),
+        ...(recordedAt === undefined ? {} : { recordedAt }),
+      },
     ];
   });
 
@@ -56,6 +65,7 @@ interface LocatorState {
   readonly trashed: ReadonlyMap<MessageId, MoveOrigin>;
   readonly trashedAt: ReadonlyMap<MessageId, string>;
   readonly reported: ReadonlyMap<MessageId, MoveOrigin>;
+  readonly reportedAt: ReadonlyMap<MessageId, string>;
   readonly moved: ReadonlyMap<MessageId, MoveOrigin>;
 }
 
@@ -79,7 +89,10 @@ const locatedAt = (
     moveOrigin: liveMoveOrigin(state.moved.get(message.id), roles),
     heldOrigins: heldOriginsOf(
       message.id,
-      { 'trash-origin': trashed, 'spam-origin': reported },
+      {
+        'trash-origin': { origins: trashed, times: state.trashedAt },
+        'spam-origin': { origins: reported, times: state.reportedAt },
+      },
       roles,
     ),
     moving: target !== undefined,
@@ -104,6 +117,7 @@ export class MessageLocator {
       trashed: await moveOrigins(pendingWork, accountId, 'trash-origin'),
       trashedAt: await moveOriginTimes(pendingWork, accountId, 'trash-origin'),
       reported: await moveOrigins(pendingWork, accountId, 'spam-origin'),
+      reportedAt: await moveOriginTimes(pendingWork, accountId, 'spam-origin'),
       moved: await moveOrigins(pendingWork, accountId, 'move-origin'),
     };
     return context.messages.flatMap((message) =>

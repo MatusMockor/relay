@@ -43,6 +43,7 @@ export interface HeldOriginWork {
   readonly kind: 'trash-origin' | 'spam-origin';
   readonly role: MailboxRole;
   readonly mailboxId?: MailboxId;
+  readonly recordedAt?: string;
 }
 
 export interface MoveOriginWork {
