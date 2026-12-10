@@ -19,6 +19,7 @@ export type StateMoveAction =
   | 'undone'
   | 'trash'
   | 'restore'
+  | 'undoTrash'
   | 'reportSpam'
   | 'notSpam';
 
@@ -28,6 +29,7 @@ export interface LocatedMessage {
   readonly role: MailboxRole | undefined;
   readonly mailboxId: MailboxId | undefined;
   readonly origin: MoveOrigin | undefined;
+  readonly trashedAt?: string;
   readonly moveOrigin?: MoveOrigin;
   readonly heldOrigins?: readonly HeldOriginWork[];
   readonly moving: boolean;

@@ -44,10 +44,13 @@ describe('undoActionOf', () => {
     expect(undoActionOf(before, 'undone', NOW)).toEqual({ type: undo });
   });
 
-  it.each(['inbox', 'done'] as const)('restores a thread trashed from %s', async (state) => {
-    const before = await threadWith({ state, remindAt: FUTURE });
-    expect(undoActionOf(before, 'trash', NOW)).toEqual({ type: 'restore' });
-  });
+  it.each(['inbox', 'done'] as const)(
+    'undoes the trash of a thread trashed from %s',
+    async (state) => {
+      const before = await threadWith({ state, remindAt: FUTURE });
+      expect(undoActionOf(before, 'trash', NOW)).toEqual({ type: 'undoTrash' });
+    },
+  );
 
   it.each([
     ['done', 'reminder'],

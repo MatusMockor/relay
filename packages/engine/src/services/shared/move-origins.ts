@@ -28,6 +28,15 @@ export const moveOrigins = async (
   return new Map(origins.map(({ payload }) => [payload.messageId, payload]));
 };
 
+export const moveOriginTimes = async (
+  pendingWork: PendingWorkRepository,
+  accountId: AccountId,
+  kind: MoveOriginKind,
+): Promise<Map<MessageId, string>> => {
+  const origins = await pendingWork.list(accountId, kind);
+  return new Map(origins.map(({ payload, createdAt }) => [payload.messageId, createdAt]));
+};
+
 export const recordMoveOrigins = async (
   pendingWork: PendingWorkRepository,
   accountId: AccountId,

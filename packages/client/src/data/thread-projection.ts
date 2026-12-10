@@ -42,6 +42,7 @@ export const projectThreadAction = (
   if (
     action.type === 'undone' ||
     action.type === 'restore' ||
+    action.type === 'undoTrash' ||
     action.type === 'notSpam' ||
     action.type === 'cancelReminder'
   ) {

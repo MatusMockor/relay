@@ -10,7 +10,7 @@ import {
   type StateMovePlan,
   type StateMovePlanner,
 } from './state-move-plan';
-import { restore, trash } from './trash-plans';
+import { restore, trash, undoTrash } from './trash-plans';
 
 const archive: StateMovePlanner = (messages) =>
   moveTo('done', inRoles(messages, ['inbox']), 'archive');
@@ -26,6 +26,7 @@ const PLANNERS: Readonly<Record<StateMoveAction, StateMovePlanner>> = {
   ),
   trash,
   restore,
+  undoTrash,
   reportSpam,
   notSpam,
 };

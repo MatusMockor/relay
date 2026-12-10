@@ -87,8 +87,8 @@ describe('undoing a mail action', () => {
     await expectFinished(queryClient, ['trash']);
     expect(await stored(thread)).toMatchObject({ state: 'trash', unread: false });
     undo();
-    await expectFinished(queryClient, ['trash', 'restore', 'markUnread']);
-    expect(types()).toEqual(['trash', 'restore', 'markUnread']);
+    await expectFinished(queryClient, ['trash', 'undoTrash', 'markUnread']);
+    expect(types()).toEqual(['trash', 'undoTrash', 'markUnread']);
     expect(await stored(thread)).toMatchObject({ state: 'inbox', unread: true });
   });
 });

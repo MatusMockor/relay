@@ -132,7 +132,7 @@ export const useThreadCommands = (items: readonly ListItem[]) => {
       showToast('Už je v koši');
       return;
     }
-    apply(item.thread, { type: 'trash' }, 'Presunuté do koša', { type: 'restore' });
+    apply(item.thread, { type: 'trash' }, 'Presunuté do koša', { type: 'undoTrash' });
   };
   const markRead = (thread: ThreadSummary) => {
     if (!thread.unread) {
