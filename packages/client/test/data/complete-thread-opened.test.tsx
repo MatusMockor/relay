@@ -39,7 +39,7 @@ describe('a thread opened in Úlohy', () => {
       await waitFor(() => {
         expect(world.busyShown()).toBe(false);
       });
-      expect(again.actions(origin)).toEqual(['done', 'remind', 'reply']);
+      expect(again.actions(origin)).toEqual(['done', 'remind', 'trash', 'reply']);
       expect(again.thread().state).toBe('inbox');
       again.close();
       expect(types()).toEqual(['markRead']);

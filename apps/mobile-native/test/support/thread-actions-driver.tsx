@@ -19,6 +19,7 @@ export const BAR_LABELS = [
   'Hotovo',
   'Pripomenúť',
   'Vrátiť do Doručenej pošty',
+  'Do koša',
   'Odpovedať',
 ] as const;
 

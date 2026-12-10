@@ -82,7 +82,7 @@ describe('task rows after a completion', () => {
 
     await pushThread(CHATA, CHATA_SUBJECT);
     await waitFor(() => {
-      expect(offeredActions()).toEqual([RETURN, 'Odpovedať']);
+      expect(offeredActions()).toEqual([RETURN, 'Do koša', 'Odpovedať']);
     });
     const returnButton = barButton(RETURN);
     expect(returnButton).not.toBeNull();

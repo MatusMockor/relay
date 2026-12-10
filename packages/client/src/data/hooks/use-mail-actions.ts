@@ -15,6 +15,7 @@ export interface MailActions {
   readonly done: (thread: ThreadSummary) => void;
   readonly remind: (thread: ThreadSummary, at: Date) => void;
   readonly returnToInbox: (thread: ThreadSummary) => void;
+  readonly trash: (thread: ThreadSummary) => void;
   readonly restoreUnread: (before: ThreadSummary) => Promise<void>;
 }
 
@@ -108,6 +109,9 @@ export const useMailActions = ({
     returnToInbox: (thread) => {
       const type = thread.state === 'reminder' ? 'cancelReminder' : 'undone';
       apply(thread, { type }, 'Vrátené do Doručenej pošty');
+    },
+    trash: (thread) => {
+      apply(thread, { type: 'trash' }, 'Presunuté do koša');
     },
     restoreUnread,
   };

@@ -76,4 +76,19 @@ describe('undoing a mail action', () => {
     expect(types()).toEqual(['remind', 'cancelReminder', 'markUnread']);
     expect(await stored(thread)).toMatchObject({ state: 'inbox', unread: true });
   });
+
+  it('moves a thread to Trash and restores it unread on Späť', async () => {
+    const { run, undo, types, latestToast, stored, first, queryClient } = mailActionsWorld();
+    const thread = await first('inbox', true);
+    run(({ trash }) => {
+      trash(thread);
+    });
+    expect(latestToast()?.message).toBe('Presunuté do koša');
+    await expectFinished(queryClient, ['trash']);
+    expect(await stored(thread)).toMatchObject({ state: 'trash', unread: false });
+    undo();
+    await expectFinished(queryClient, ['trash', 'restore', 'markUnread']);
+    expect(types()).toEqual(['trash', 'restore', 'markUnread']);
+    expect(await stored(thread)).toMatchObject({ state: 'inbox', unread: true });
+  });
 });

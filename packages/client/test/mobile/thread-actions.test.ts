@@ -24,17 +24,20 @@ describe('thread actions', () => {
     expect(received.messages.length).toBeGreaterThan(0);
   });
 
-  it('offers done, remind and reply in the inbox', () => {
-    expect(threadActions(inState('inbox'), OWN)).toEqual(['done', 'remind', 'reply']);
+  it('offers done, remind, trash and reply in the inbox', () => {
+    expect(threadActions(inState('inbox'), OWN)).toEqual(['done', 'remind', 'trash', 'reply']);
   });
 
   it('offers return and reply for a reminder', () => {
     expect(threadActions(inState('reminder'), OWN)).toEqual(['return', 'reply']);
   });
 
-  it.each([true, false])('offers return and reply when done, with markedDone %s', (markedDone) => {
-    expect(threadActions(inState('done', markedDone), OWN)).toEqual(['return', 'reply']);
-  });
+  it.each([true, false])(
+    'offers return, trash and reply when done, with markedDone %s',
+    (markedDone) => {
+      expect(threadActions(inState('done', markedDone), OWN)).toEqual(['return', 'trash', 'reply']);
+    },
+  );
 
   it.each(['trash', 'spam'] as const)('offers nothing in %s', (state) => {
     expect(threadActions(inState(state), OWN)).toEqual([]);
@@ -51,7 +54,7 @@ describe('thread actions', () => {
 
   it('needs every message to be own, from any own account', () => {
     const mixed = { ...inState('done'), messages: from('meno@efabrica.sk', 'iny@firma.sk') };
-    expect(threadActions(mixed, OWN)).toEqual(['return', 'reply']);
+    expect(threadActions(mixed, OWN)).toEqual(['return', 'trash', 'reply']);
     const both = { ...inState('done'), messages: from('meno@efabrica.sk', 'Meno@gmail.com') };
     expect(threadActions(both, new Set(['meno@efabrica.sk', 'meno@gmail.com']))).toEqual(['reply']);
   });
@@ -60,20 +63,40 @@ describe('thread actions', () => {
     const anonymous = received.messages.map((message) => ({ ...message, from: null }));
     expect(threadActions({ ...inState('done'), messages: anonymous }, OWN)).toEqual([
       'return',
+      'trash',
       'reply',
     ]);
-    expect(threadActions({ ...inState('done'), messages: [] }, OWN)).toEqual(['return', 'reply']);
+    expect(threadActions({ ...inState('done'), messages: [] }, OWN)).toEqual([
+      'return',
+      'trash',
+      'reply',
+    ]);
   });
 
   it('offers done first for a thread opened from Úlohy', () => {
     const ownOnly = { ...inState('done'), messages: from('meno@efabrica.sk') };
-    expect(threadActions(inState('inbox'), OWN, 'tasks')).toEqual(['done', 'remind', 'reply']);
+    expect(threadActions(inState('inbox'), OWN, 'tasks')).toEqual([
+      'done',
+      'remind',
+      'trash',
+      'reply',
+    ]);
     expect(threadActions(inState('reminder'), OWN, 'tasks')).toEqual(['done', 'return', 'reply']);
-    expect(threadActions(inState('done'), OWN, 'tasks')).toEqual(['done', 'return', 'reply']);
+    expect(threadActions(inState('done'), OWN, 'tasks')).toEqual([
+      'done',
+      'return',
+      'trash',
+      'reply',
+    ]);
     expect(threadActions(ownOnly, OWN, 'tasks')).toEqual(['done', 'reply']);
-    expect(threadActions(inState('inbox'), OWN, 'mail')).toEqual(['done', 'remind', 'reply']);
+    expect(threadActions(inState('inbox'), OWN, 'mail')).toEqual([
+      'done',
+      'remind',
+      'trash',
+      'reply',
+    ]);
     expect(threadActions(inState('reminder'), OWN, 'mail')).toEqual(['return', 'reply']);
-    expect(threadActions(inState('done'), OWN, 'mail')).toEqual(['return', 'reply']);
+    expect(threadActions(inState('done'), OWN, 'mail')).toEqual(['return', 'trash', 'reply']);
     expect(threadActions(ownOnly, OWN, 'mail')).toEqual(['reply']);
   });
 
