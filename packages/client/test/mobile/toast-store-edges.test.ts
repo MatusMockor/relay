@@ -133,9 +133,13 @@ describe('toast store edges', () => {
   });
 
   it('shows a queued message while only a pinned card without a button is on screen', () => {
+    vi.useFakeTimers();
     const store = createToastStore();
     store.show('Mažem A', { key: 'a', pinned: true, durationMs: null });
-    store.showLater('Čakajúca správa');
-    expect(messagesOf(store)).toEqual(['Mažem A', 'Čakajúca správa']);
+    store.showLater('Prvá čakajúca');
+    store.showLater('Druhá čakajúca');
+    expect(messagesOf(store)).toEqual(['Mažem A', 'Prvá čakajúca']);
+    vi.advanceTimersByTime(5_000);
+    expect(messagesOf(store)).toEqual(['Mažem A', 'Druhá čakajúca']);
   });
 });
