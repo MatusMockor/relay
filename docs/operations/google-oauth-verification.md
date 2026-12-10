@@ -16,7 +16,7 @@ The 100 users cap in production is a lifetime quota of the project, separate fro
 
 Verification and the security assessment apply to a whole Google Cloud project, not to one OAuth client.
 
-## Open decision: the scope Google will approve for IMAP
+## Scope decision: the scope Google will approve for IMAP (option 1 chosen)
 
 `https://mail.google.com/` is the only scope that gives IMAP and SMTP access, so Relay cannot sign in to Gmail over IMAP with anything narrower. Google's approval rules are stricter than that technical need:
 
@@ -29,7 +29,7 @@ The iPhone app can permanently delete a thread in Trash or Spam: the **Vymazať 
 2. Submit as is and argue that a full IMAP mail client needs the scope. Rejection is likely given the wording above.
 3. Move Gmail accounts from IMAP/SMTP to the Gmail API with narrower scopes (`gmail.modify`, `gmail.send`). Large change in mail-core: a new provider adapter for sync, actions and sending.
 
-This does not block publishing the consent screen as unverified (100 new users cap); it decides what happens after that.
+Option 1 is decided; options 2 and 3 are kept only as the fallback if Google rejects it. The decision does not block publishing the consent screen as unverified (100 new users cap).
 
 ## Recommended setup: a separate project for the iPhone app
 
