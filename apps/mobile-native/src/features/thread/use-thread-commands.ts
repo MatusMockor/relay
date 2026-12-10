@@ -15,6 +15,7 @@ export interface ThreadCommands {
   readonly done: ThreadCommand;
   readonly returnToInbox: ThreadCommand;
   readonly remind: ThreadCommand;
+  readonly trash: ThreadCommand;
   readonly reply: ThreadCommand;
 }
 
@@ -51,6 +52,7 @@ export const useThreadCommands = (threadId: ThreadId, origin: ThreadOrigin): Thr
   return {
     done: () => leave('done', origin === 'tasks' ? completeThread : mail.done),
     returnToInbox: () => leave('return', mail.returnToInbox),
+    trash: () => leave('trash', mail.trash),
     remind: () => {
       if (detailFor('remind') === null) {
         return false;

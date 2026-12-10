@@ -18,6 +18,7 @@ const LABELS: Readonly<Record<ThreadActionId, string>> = {
   done: 'Hotovo',
   remind: 'Pripomenúť',
   return: 'Vrátiť do Doručenej pošty',
+  trash: 'Do koša',
   reply: 'Odpovedať',
 };
 
@@ -56,6 +57,8 @@ export function ThreadActionBar({ detail, origin }: ThreadActionBarProps) {
         >
           <Text
             numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
             style={[styles.label, action === 'reply' ? styles.replyLabel : null]}
           >
             {LABELS[action]}
@@ -81,7 +84,7 @@ const styles = StyleSheet.create({
     flexBasis: 0,
     minWidth: 44,
     minHeight: 44,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',

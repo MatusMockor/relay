@@ -61,7 +61,7 @@ describe('marking a thread read', () => {
     const shown = queryClient.getQueryData<ThreadDetail>(queryKeys.thread(id));
     expect(shown?.thread.unread).toBe(true);
     expect(opened.result.current.data?.thread.id).toBe(id);
-    expect(threadActions(shown ?? detail, new Set())).toEqual(['done', 'remind', 'reply']);
+    expect(threadActions(shown ?? detail, new Set())).toEqual(['done', 'remind', 'trash', 'reply']);
     await expectFinished(queryClient, ['markRead']);
     expect(types()).toEqual(['markRead']);
     expect(errors).toEqual(['Neoznačené']);

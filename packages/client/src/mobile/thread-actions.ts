@@ -1,13 +1,13 @@
 import { isOwnMessage } from './own-emails';
 import type { ThreadDetail, ThreadState } from '@relay/shared';
 
-export type ThreadActionId = 'done' | 'remind' | 'return' | 'reply';
+export type ThreadActionId = 'done' | 'remind' | 'return' | 'trash' | 'reply';
 export type ThreadActionOrigin = 'mail' | 'tasks' | 'search';
 
 const ACTIONS: Readonly<Record<ThreadState, readonly ThreadActionId[]>> = {
-  inbox: ['done', 'remind', 'reply'],
-  reminder: ['return', 'reply'],
-  done: ['return', 'reply'],
+  inbox: ['done', 'remind', 'trash', 'reply'],
+  reminder: ['return', 'trash', 'reply'],
+  done: ['return', 'trash', 'reply'],
   trash: [],
   spam: [],
 };

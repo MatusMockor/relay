@@ -1,12 +1,13 @@
 import type { ThreadAction, ThreadState, ThreadSummary } from '@relay/shared';
 
-export type MailActionType = 'done' | 'remind' | 'undone' | 'cancelReminder';
+export type MailActionType = 'done' | 'remind' | 'undone' | 'cancelReminder' | 'trash';
 
-const STATE_BEFORE: Readonly<Record<MailActionType, ThreadState>> = {
-  done: 'inbox',
-  remind: 'inbox',
-  undone: 'done',
-  cancelReminder: 'reminder',
+const STATES_BEFORE: Readonly<Record<MailActionType, readonly ThreadState[]>> = {
+  done: ['inbox'],
+  remind: ['inbox'],
+  undone: ['done'],
+  cancelReminder: ['reminder'],
+  trash: ['inbox', 'reminder', 'done'],
 };
 
 const remindAgain = (remindAt: string | null, now: Date): ThreadAction | null =>
@@ -19,8 +20,11 @@ export const undoActionOf = (
   type: MailActionType,
   now: Date,
 ): ThreadAction | null => {
-  if (before.state !== STATE_BEFORE[type]) {
+  if (!STATES_BEFORE[type].includes(before.state)) {
     return null;
+  }
+  if (type === 'trash') {
+    return { type: 'restore' };
   }
   if (type === 'done') {
     return { type: 'undone' };

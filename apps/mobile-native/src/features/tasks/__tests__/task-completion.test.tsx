@@ -202,7 +202,11 @@ describe('task completion', () => {
   });
 
   it.each([
-    ['an inbox thread', ['Hotovo', 'Pripomenúť', 'Odpovedať'], (_state: DemoState) => undefined],
+    [
+      'an inbox thread',
+      ['Hotovo', 'Pripomenúť', 'Do koša', 'Odpovedať'],
+      (_state: DemoState) => undefined,
+    ],
     [
       'a thread of own messages',
       ['Hotovo', 'Odpovedať'],

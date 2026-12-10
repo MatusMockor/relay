@@ -44,6 +44,14 @@ describe('undoActionOf', () => {
     expect(undoActionOf(before, 'undone', NOW)).toEqual({ type: undo });
   });
 
+  it.each(['inbox', 'reminder', 'done'] as const)(
+    'restores a thread trashed from %s',
+    async (state) => {
+      const before = await threadWith({ state, remindAt: FUTURE });
+      expect(undoActionOf(before, 'trash', NOW)).toEqual({ type: 'restore' });
+    },
+  );
+
   it.each([
     ['done', 'reminder'],
     ['done', 'done'],
@@ -53,6 +61,8 @@ describe('undoActionOf', () => {
     ['undone', 'inbox'],
     ['undone', 'trash'],
     ['undone', 'spam'],
+    ['trash', 'trash'],
+    ['trash', 'spam'],
   ] as const)('has no undo for %s from %s', async (type, state) => {
     const before = await threadWith({ state, remindAt: FUTURE, markedDone: true });
     expect(undoActionOf(before, type, NOW)).toBeNull();

@@ -194,7 +194,7 @@ describe('search', () => {
       origin: 'search',
     });
     await waitFor(() => {
-      expect(offeredActions()).toEqual(['Vrátiť do Doručenej pošty', 'Odpovedať']);
+      expect(offeredActions()).toEqual(['Vrátiť do Doručenej pošty', 'Do koša', 'Odpovedať']);
     });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
