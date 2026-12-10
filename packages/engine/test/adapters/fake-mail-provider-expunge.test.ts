@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ExpungeUnsupportedError, ProviderError, UidValidityChangedError } from '../../src';
+import {
+  ExpungeUnsupportedError,
+  ProviderError,
+  UidValidityChangedError,
+  ValidationError,
+} from '../../src';
 import { deliverMail, messageHeader, standardServer } from '../support/fixtures';
 import { FakeMailProvider } from '../support/mail/fake-mail-provider';
 import type { FakeMailServer } from '../support/mail/fake-mail-server';
@@ -39,6 +44,14 @@ describe('FakeMailProvider expunge', () => {
       remaining: [],
     });
     expect([...server.mailbox('Trash').messages.keys()]).toEqual([second]);
+  });
+
+  it('rejects an invalid request like the IMAP adapter, even with no targets', async () => {
+    const provider = await connectedProvider(standardServer());
+
+    await expect(provider.expunge('Trash', { uidValidity: 0, targets: [] })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('refuses without UIDPLUS and on a changed UIDVALIDITY', async () => {

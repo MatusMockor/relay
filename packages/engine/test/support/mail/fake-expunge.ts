@@ -4,7 +4,9 @@ import {
   type ExpungeTarget,
   ExpungeUnsupportedError,
   ProviderError,
+  ValidationError,
 } from '../../../src';
+import { ExpungeRequestSchema } from '@relay/shared/domain';
 import { ensureAllMail } from './fake-gmail-messages';
 import type { FakeMailbox, FakeMailServer, RemoteMessageRecord } from './fake-mail-server';
 import { uidValidityMismatch } from './fake-uid-validity';
@@ -68,6 +70,9 @@ export const expungeFakeRecords = async (
 ): Promise<ExpungeResult> => {
   const controls = server.expunges;
   controls.requests.push({ path: mailbox.path, request });
+  if (!ExpungeRequestSchema.safeParse(request).success) {
+    return Promise.reject(new ValidationError('Invalid expunge request'));
+  }
   if (request.targets.length === 0) {
     return { expunged: [], absent: [], mismatched: [], remaining: [] };
   }
