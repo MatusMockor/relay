@@ -15,7 +15,7 @@ export class FakeExpungeControls {
   readonly requests: { path: string; request: ExpungeRequest }[] = [];
   readonly emailIdSearches: { path: string; emailIds: string[] }[] = [];
   readonly survivors = new Set<string>();
-  failExpunge: Error | null = null;
+  failExpungeIn: string | null = null;
   failEmailIdSearchIn: string | null = null;
   beforeExpunge: (() => Promise<void>) | null = null;
 }
@@ -87,8 +87,8 @@ export const expungeFakeRecords = async (
   if (changed !== null) {
     return Promise.reject(changed);
   }
-  if (controls.failExpunge !== null) {
-    return Promise.reject(controls.failExpunge);
+  if (controls.failExpungeIn === mailbox.path) {
+    return Promise.reject(new ProviderError(`Expunge in ${mailbox.path} failed`));
   }
   const absent = request.targets.filter((target) => !mailbox.messages.has(target.uid));
   const present = request.targets.filter((target) => mailbox.messages.has(target.uid));

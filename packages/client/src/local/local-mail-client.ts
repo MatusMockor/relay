@@ -45,6 +45,8 @@ export const createLocalMailClient = (
       unwrap(bridge.invoke('local.threads.requestSummary', { threadId, timeZone })),
     applyThreadAction: (threadId, action) =>
       unwrap(bridge.invoke('local.threads.action', { threadId, action })),
+    deleteThreadForever: (threadId) =>
+      unwrap(bridge.invoke('local.threads.deleteForever', { threadId })),
     markFolderRead: (folder) => unwrap(bridge.invoke('local.threads.markFolderRead', folder)),
     getUnsubscribeOptions: (threadId) =>
       unwrap(bridge.invoke('local.threads.unsubscribeOptions', { threadId })),

@@ -28,6 +28,7 @@ import { createRemoteTaskSystemClient } from './remote-task-system-client';
 
 const SENT_LOOKUP_UNSUPPORTED = 'Overenie odoslaného mailu na serveri nie je dostupné.';
 const MANUAL_TASK_UNSUPPORTED = 'Pridanie úlohy na serveri nie je dostupné.';
+const DELETE_FOREVER_UNSUPPORTED = 'Trvalé vymazanie na serveri nie je dostupné.';
 
 export interface RemoteMailClientOptions {
   readonly http: HttpApi;
@@ -58,6 +59,10 @@ const remoteMethods = (http: HttpApi): RemoteMailMethods => ({
   requestThreadSummary: (id, timeZone) =>
     http.call(api.threads.requestSummary, { params: { id }, query: { timeZone } }),
   applyThreadAction: (id, body) => http.call(api.threads.action, { params: { id }, body }),
+  deleteThreadForever: () =>
+    Promise.reject(
+      new MailClientError({ code: 'not_implemented', message: DELETE_FOREVER_UNSUPPORTED }),
+    ),
   markFolderRead: (body) => http.call(api.threads.markFolderRead, { body }),
   getUnsubscribeOptions: (id) => http.call(api.threads.unsubscribeOptions, { params: { id } }),
   unsubscribe: async (id, url) => {

@@ -11,6 +11,7 @@ export * from './ai/inbound-mail-filter';
 export * from './ai/one-liner-scheduler';
 export * from './actions/folder-read-service';
 export * from './actions/message-actions-service';
+export * from './deletion/thread-deletion-service';
 export * from './attachments/attachment-content-service';
 export * from './attachments/attachment-read-options';
 export * from './attachments/attachment-reference-lock';

@@ -226,6 +226,23 @@ Actions load the thread's messages with their placements and pick placements, no
 - Folder deletion (`trashed-copies`) moves the folder's placements to Trash with the same transition as the trash action.
 - `MovedCopyMerger`: when a verified COPYUID target `(mailbox, uid)` already belongs to another message (sync ingested the target first), the moving placement is removed onto that twin, which takes over its origins. On a label-based account a pending move also finds its twin by `email_id` in the target mailbox, which covers legacy groups the merge skipped.
 
+### Delete forever (`ThreadDeletionService`)
+
+Permanent deletion is a separate, online-only operation outside `ThreadAction`. It has no undo and no provider op: it runs against the server and commits locally only what the server confirmed.
+
+- Only for threads whose state is trash or spam. Only placements in Trash or Spam role mailboxes are expunged. A Sent copy of a reply (plain IMAP) stays, and so does the thread that holds it.
+- Serialization: `AccountRunQueue.exclusive` (no sync, history or search ingest meanwhile), then `AccountWriteGuard` (per-account serializer). Every `MessageActionsService` entry point (reminders included) runs inside the same guard from its fresh read through local commit, so a restore or move issued during deletion waits and then reads the result.
+- Refusal: while the thread or any Gmail alias (`findByEmailId`) has a pending `provider-op` or a `PENDING_UID` placement, deletion refuses and leaves it to sync. It never replays pending ops.
+- Identity: Gmail targets carry the stored `email_id` and are expunged only when the live X-GM-MSGID matches. Plain IMAP targets carry only the stored Message-ID (never an OBJECTID `EMAILID`) plus the UIDVALIDITY of the mailbox sync state, checked live in the same SELECT. A message without that identity or sync state is skipped and reported as kept. Provenance relies on two rules: UIDVALIDITY must strictly increase, and a UIDVALIDITY change drops every positive placement of the mailbox. There is no per-placement UIDVALIDITY.
+- Wire: `MailProvider.expunge` refuses servers without UIDPLUS (or the IMAP4rev2 fold) before any STORE. It sends a checked STORE `\Deleted` only for verified UIDs that were not flagged before, then its own `UID EXPUNGE`. A plain `EXPUNGE` is never sent. If the EXPUNGE is rejected, only the flags it set are cleared. A UID counts as absent only when both SEARCH and FETCH omit it.
+- Batches of at most 500 UIDs. On plain IMAP, each batch commits in one unit of work. That unit removes the expunged and absent placements, records thread-refresh work through `SyncJournal.expunged` (so a crash after commit is still refreshed by the next sync), and forgets the trash, spam and move origins of the removed messages. If a batch fails on a UIDVALIDITY change, its messages are kept and the loop goes on. Any other failure marks that batch unknown, keeps the later batches untouched and stops. Touched threads are refreshed and published in `finally`. A refresh failure does not hide a committed deletion.
+- Gmail permanence: placements stay until the verdict. After the expunge, `searchEmailIds` looks for each X-GM-MSGID in All Mail, Trash and Spam, and all three must be in the mailbox list. Each message ends up in one of three outcomes:
+  - Not found anywhere: confirmed. Every alias placement is removed in one unit of work with its refresh journal.
+  - Found: a survivor, and its placements are kept.
+  - A mailbox is missing or a search failed: unknown, and its placements are kept.
+- Result `{ deleted, kept, unknown, thread }` counts thread messages. Nothing deleted raises a Slovak `ConflictError` or `ProviderError` instead.
+- Remote desktop mode answers `not_implemented`. Emptying the whole Trash is a follow-up.
+
 ### Read side
 
 - `listByThread` returns logical messages with their `placements`. Thread detail, AI requests, MCP `get_thread`, thread summary counts and participants therefore contain each Gmail message once.

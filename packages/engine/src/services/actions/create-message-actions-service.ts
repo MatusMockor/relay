@@ -1,5 +1,6 @@
 import type { EngineDeps } from '../../engine-deps';
 import type { ReminderScheduler } from '../reminders/reminder-service';
+import type { AccountWriteSerializer } from '../shared/account-write-guard';
 import type { EngineEvents } from '../shared/engine-events';
 import type { MailProviderSessions } from '../shared/mail-provider-sessions';
 import { MailboxEvents } from '../sync/mailbox-events';
@@ -31,6 +32,7 @@ export const createMessageActionComponents = (
     readonly reminders: ReminderScheduler;
     readonly replayer: ProviderOpReplayer;
     readonly folders: FolderThreadLister;
+    readonly guard: AccountWriteSerializer;
   },
 ): MessageActionComponents => {
   const { repositories, unitOfWork, logger, clock } = deps;
@@ -76,6 +78,7 @@ export const createMessageActionComponents = (
     }),
     reminders: shared.reminders,
     events: shared.events,
+    guard: shared.guard,
   });
   const folderRead = new FolderReadService({
     folders: shared.folders,

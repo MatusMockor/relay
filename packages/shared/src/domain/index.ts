@@ -69,6 +69,7 @@ export * from './theme';
 export * from './thread';
 export * from './thread-active-task';
 export * from './thread-action';
+export * from './thread-deletion';
 export * from './time-zone';
 export * from './user';
 export * from './unsubscribe';
