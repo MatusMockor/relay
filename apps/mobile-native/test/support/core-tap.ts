@@ -1,8 +1,9 @@
 import type { FromCore, ToCore } from '@relay/mobile-core';
 
 type InvokeResult = Extract<FromCore, { type: 'invoke.result' }>;
-type RuleKind = 'refuse' | 'hold-request' | 'hold-reply' | 'drop-reply';
+type RuleKind = 'refuse' | 'hold-request' | 'hold-reply' | 'drop-reply' | 'rewrite-reply';
 type InputMatch = (input: unknown) => boolean;
+export type ReplyRewrite = (result: InvokeResult['result']) => InvokeResult['result'];
 
 export interface Held {
   readonly reached: Promise<void>;
@@ -19,10 +20,13 @@ interface Rule {
   readonly kind: RuleKind;
   readonly matches: InputMatch;
   readonly gate: Gate;
+  readonly rewrite: ReplyRewrite;
   remaining: number;
 }
 
 const ANY: InputMatch = () => true;
+
+const AS_IS: ReplyRewrite = (result) => result;
 
 const REFUSED: InvokeResult['result'] = {
   ok: false,
@@ -66,6 +70,10 @@ export class CoreTap {
     return this.add(channel, 'drop-reply', ANY, 1).reached;
   }
 
+  rewriteReplies(channel: string, rewrite: ReplyRewrite): void {
+    this.add(channel, 'rewrite-reply', ANY, Number.POSITIVE_INFINITY, rewrite);
+  }
+
   clear(): void {
     this.rules.splice(0);
   }
@@ -106,14 +114,24 @@ export class CoreTap {
     if (rule.kind === 'drop-reply') {
       return;
     }
+    if (rule.kind === 'rewrite-reply') {
+      deliver({ ...message, result: rule.rewrite(message.result) });
+      return;
+    }
     void rule.gate.opened.then(() => {
       deliver(message);
     });
   }
 
-  private add(channel: string, kind: RuleKind, matches: InputMatch, times: number): Gate {
+  private add(
+    channel: string,
+    kind: RuleKind,
+    matches: InputMatch,
+    times: number,
+    rewrite: ReplyRewrite = AS_IS,
+  ): Gate {
     const gate = newGate();
-    this.rules.push({ channel, kind, matches, gate, remaining: times });
+    this.rules.push({ channel, kind, matches, gate, rewrite, remaining: times });
     return gate;
   }
 

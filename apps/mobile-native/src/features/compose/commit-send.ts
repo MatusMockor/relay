@@ -1,46 +1,26 @@
 import { describeError } from '@relay/client';
 import { actionStartsOf } from '@relay/client/mobile';
-import { afterDelivery, type DeliveryOutcome } from '@relay/client/react';
+import type { DeliveryOutcome } from '@relay/client/react';
 import { handOffSend } from './hand-off-send';
-import type { ExpectedAttempt } from './journaled-send';
 import { reconcileLateReply } from './late-reply';
 import { persistDelivered } from './persist-delivered';
+import { releasedRetry } from './released-retry';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { showRejected, showSent, showUncertain } from './send-cards';
 import type { SendServices } from './send-services';
+import { followUpSent } from './sent-follow-up';
 
-export type CommitResult = 'settled' | 'deferred';
+export type CommitResult =
+  | { readonly kind: 'settled' }
+  | { readonly kind: 'deferred'; readonly attempt: SendAttempt };
+
+const SETTLED: CommitResult = { kind: 'settled' };
 
 type SentOutcome = Extract<DeliveryOutcome, { kind: 'sent' }>;
 
-const actedAfterOf = async ({ journal }: SendServices, id: string): Promise<boolean> =>
-  (await journal.read(id).catch(() => null))?.replied?.actedAfter ?? false;
-
-const followUp = async (context: SendContext, attempt: SendAttempt, outcome: SentOutcome) => {
-  const { sends } = context.services;
-  const replied =
-    attempt.replied === null
-      ? null
-      : { ...attempt.replied, actedAfter: await actedAfterOf(sends, attempt.id) };
-  const threadId = attempt.replied?.id ?? null;
-  const result = await sends.followUps.run(attempt.id, context.client, threadId, () =>
-    afterDelivery(context.client, context.queryClient, outcome, replied),
-  );
-  if (result !== 'done') {
-    return;
-  }
-  const delivered: ExpectedAttempt = {
-    messageIdHeader: attempt.messageIdHeader,
-    state: 'delivered',
-  };
-  await sends.journal.removeIf(attempt.id, delivered).catch((error: unknown) => {
-    sends.log(`The delivered send ${attempt.id} could not be removed: ${String(error)}`);
-  });
-};
-
 const finishSent = async (context: SendContext, attempt: SendAttempt, outcome: SentOutcome) => {
   if (await persistDelivered(context.services.sends, attempt)) {
-    await followUp(context, attempt, outcome);
+    await followUpSent(context, attempt, outcome);
   }
   showSent();
 };
@@ -101,32 +81,41 @@ const finishUnsent = async (
   showUncertain(sends, attempt);
 };
 
-export const commitSend = async (
-  context: SendContext,
-  attempt: SendAttempt,
-): Promise<CommitResult> => {
+const sendClaimed = async (context: SendContext, attempt: SendAttempt): Promise<CommitResult> => {
   const { sends } = context.services;
-  if (!sends.background.mayHandOff()) {
-    return 'deferred';
-  }
-  if (!(await startSending(context, attempt))) {
-    return 'settled';
-  }
   const handOff = await handOffSend(context, attempt);
   if (handOff.kind === 'deferred') {
-    return (await backToPending(sends, attempt, 'background deadline')) ? 'deferred' : 'settled';
+    const pending = await backToPending(sends, attempt, 'background deadline');
+    return pending ? { kind: 'deferred', attempt } : SETTLED;
   }
   if (handOff.kind === 'stalled') {
     await backToPending(sends, attempt, 'no answer to the account check');
-    return 'settled';
+    return SETTLED;
   }
   if (handOff.outcome.kind === 'sent') {
     await finishSent(context, attempt, handOff.outcome);
-    return 'settled';
+    return SETTLED;
+  }
+  const retried = await releasedRetry(context, attempt, handOff.outcome);
+  if (retried !== null) {
+    return sendClaimed(context, retried);
   }
   await finishUnsent(context, attempt, handOff.outcome);
   if (handOff.late !== null) {
     reconcileLateReply(context, attempt, handOff.late);
   }
-  return 'settled';
+  return SETTLED;
+};
+
+export const commitSend = async (
+  context: SendContext,
+  attempt: SendAttempt,
+): Promise<CommitResult> => {
+  if (!context.services.sends.background.mayHandOff()) {
+    return { kind: 'deferred', attempt };
+  }
+  if (!(await startSending(context, attempt))) {
+    return SETTLED;
+  }
+  return sendClaimed(context, attempt);
 };

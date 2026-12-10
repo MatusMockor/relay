@@ -27,7 +27,7 @@ const releasedMail = (
   thread: Release<OutgoingMail['thread']>,
 ): OutgoingMail => ({ session: releasedSession(mail.session, draft), thread: thread(mail.thread) });
 
-const fromRelease =
+export const releasedMailBy =
   (release: ThreadRelease): Release<OutgoingMail> =>
   (mail) =>
     releasedMail(
@@ -55,7 +55,7 @@ export class ReleasedThreads {
 
   record(release: ThreadRelease, before: ReadonlySet<string> | null): void {
     const lasting = lastingRelease(release, before);
-    const now = lasting === null ? fromRelease(release) : fromLasting(lasting);
+    const now = lasting === null ? releasedMailBy(release) : fromLasting(lasting);
     if (lasting !== null) {
       this.lasting.push(lasting);
     }

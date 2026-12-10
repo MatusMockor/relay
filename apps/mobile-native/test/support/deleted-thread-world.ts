@@ -62,9 +62,10 @@ export const trashedReplyWorld = async (
 export const seedReply = async (
   { world, thread }: TrashedWorld,
   state: NewJournaledSend['state'],
+  repliedSubject = TRASHED,
 ): Promise<NewJournaledSend> => {
   const { messages } = await world.core.getThread(thread.id);
-  const question = messages.find(({ subject }) => subject === TRASHED);
+  const question = messages.find(({ subject }) => subject === repliedSubject);
   expect(question).toBeDefined();
   return seedEntry(world, {
     state,

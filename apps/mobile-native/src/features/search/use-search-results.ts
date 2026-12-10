@@ -19,7 +19,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRemovedAccounts, useVisibleAccounts } from '../accounts/use-visible-accounts';
 import { useVisibleThreads } from '../accounts/use-visible-threads';
 import { useAccountScope } from '../inbox/use-account-scope';
-import { useSessionDrops, withoutAccounts } from './search-session-drops';
+import { useSessionDrops, withoutDrops } from './search-session-drops';
 import { useLocalSearch } from './use-local-search';
 import { useSettledLocal } from './use-settled-local';
 
@@ -93,11 +93,14 @@ export const useSearchResults = (query: string | null): SearchResults => {
   const session = useRef(EMPTY_SESSION);
   const sessionQuery = `${key}|${String(retry)}`;
   const drops = useSessionDrops(sessionQuery);
-  const hidden = useMemo(() => [...drops, ...removed], [drops, removed]);
+  const hidden = useMemo(
+    () => ({ ...drops, accounts: [...drops.accounts, ...removed] }),
+    [drops, removed],
+  );
   const localThreads = useVisibleThreads(local.page?.items ?? NO_THREADS);
   const withLocal = mergeLocal(session.current, sessionQuery, localThreads);
   const settledLocal = useSettledLocal(withLocal, enabled && local.page !== undefined);
-  const merged = withoutAccounts(
+  const merged = withoutDrops(
     withLocalSummaries(
       withServer(withLocal, sessionQuery, serverState, settledLocal),
       localThreads,

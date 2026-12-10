@@ -9,6 +9,7 @@ import type { MailAccount } from '@relay/shared';
 import { openDatabase } from '@relay/store-sqlite';
 import { waitFor } from '@testing-library/react-native';
 import type { AppServices } from '../../src/app/app-services';
+import type { BackgroundTime } from '../../src/platform/background-time';
 import { sessionClient } from '../../src/session/session-client';
 import type { CoreTap } from './core-tap';
 import { createGreenMailMailbox } from './greenmail-mailbox';
@@ -67,6 +68,7 @@ export interface ProcessSetup {
   readonly now?: () => Date;
   readonly lookupTimeoutMs?: number;
   readonly sendWatchdogMs?: number;
+  readonly time?: BackgroundTime;
 }
 
 export const newAppProcess = (

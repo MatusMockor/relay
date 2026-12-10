@@ -1,4 +1,4 @@
-import { type MailClient, MailClientError } from '@relay/client';
+import { isNotFound, type MailClient } from '@relay/client';
 import type { ThreadId } from '@relay/shared';
 import type { ActionMarks } from './action-marking-client';
 
@@ -12,10 +12,11 @@ const idsOf = (client: MailClient, threadId: ThreadId): Promise<MessageIds> =>
 export const messageIdsBefore = (client: MailClient, threadId: ThreadId): Promise<MessageIds> =>
   idsOf(client, threadId).catch(() => null);
 
-const survivorsOf = (client: MailClient, threadId: ThreadId): Promise<MessageIds | 'unknown'> =>
-  idsOf(client, threadId).catch((error: unknown) =>
-    error instanceof MailClientError && error.code === 'not_found' ? null : 'unknown',
-  );
+export const survivorsOf = (
+  client: MailClient,
+  threadId: ThreadId,
+): Promise<MessageIds | 'unknown'> =>
+  idsOf(client, threadId).catch((error: unknown) => (isNotFound(error) ? null : 'unknown'));
 
 export const releaseDeletedThread = async (
   client: MailClient,

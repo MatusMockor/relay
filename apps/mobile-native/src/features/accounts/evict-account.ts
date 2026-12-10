@@ -1,7 +1,7 @@
 import { queryKeys } from '@relay/client/react';
 import type { AccountId, ThreadDetail, ThreadPage } from '@relay/shared';
 import type { Query, QueryClient } from '@tanstack/react-query';
-import { dropFromSearchSessions } from '../search/search-session-drops';
+import { dropAccountFromSearchSessions } from '../search/search-session-drops';
 
 const LIST_PARAMS_INDEX = 3;
 
@@ -43,7 +43,7 @@ export const evictAccount = async (
     predicate: (query) => accountOfList(query) === accountId,
   });
   removeThreadDetails(queryClient, accountId);
-  dropFromSearchSessions(queryClient, accountId);
+  dropAccountFromSearchSessions(queryClient, accountId);
   void queryClient.invalidateQueries({ queryKey: queryKeys.threadLists() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.taskLists() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });

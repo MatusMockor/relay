@@ -1,15 +1,20 @@
 import type { SearchSession } from '@relay/client';
-import type { AccountId } from '@relay/shared';
+import type { AccountId, ThreadId } from '@relay/shared';
 import { type QueryClient, skipToken, useQuery } from '@tanstack/react-query';
 
-const NO_DROPS: readonly AccountId[] = [];
+export interface SessionDrops {
+  readonly accounts: readonly AccountId[];
+  readonly threads: readonly ThreadId[];
+}
+
+const NO_DROPS: SessionDrops = { accounts: [], threads: [] };
 
 export const searchSessionKeys = {
   all: () => ['mobile', 'search-session'] as const,
   of: (session: string) => ['mobile', 'search-session', session] as const,
 };
 
-export const useSessionDrops = (session: string): readonly AccountId[] =>
+export const useSessionDrops = (session: string): SessionDrops =>
   useQuery({
     queryKey: searchSessionKeys.of(session),
     queryFn: skipToken,
@@ -17,24 +22,35 @@ export const useSessionDrops = (session: string): readonly AccountId[] =>
     staleTime: Number.POSITIVE_INFINITY,
   }).data ?? NO_DROPS;
 
-export const dropFromSearchSessions = (queryClient: QueryClient, accountId: AccountId): void => {
-  queryClient.setQueriesData<readonly AccountId[]>(
-    { queryKey: searchSessionKeys.all() },
-    (drops) => (drops === undefined ? drops : [...drops, accountId]),
+const addDrop = (queryClient: QueryClient, add: (drops: SessionDrops) => SessionDrops): void => {
+  queryClient.setQueriesData<SessionDrops>({ queryKey: searchSessionKeys.all() }, (drops) =>
+    drops === undefined ? drops : add(drops),
   );
 };
 
-export const withoutAccounts = (
-  session: SearchSession,
-  drops: readonly AccountId[],
-): SearchSession => {
-  if (drops.length === 0) {
+export const dropAccountFromSearchSessions = (
+  queryClient: QueryClient,
+  accountId: AccountId,
+): void => {
+  addDrop(queryClient, (drops) => ({ ...drops, accounts: [...drops.accounts, accountId] }));
+};
+
+export const dropThreadFromSearchSessions = (
+  queryClient: QueryClient,
+  threadId: ThreadId,
+): void => {
+  addDrop(queryClient, (drops) => ({ ...drops, threads: [...drops.threads, threadId] }));
+};
+
+export const withoutDrops = (session: SearchSession, drops: SessionDrops): SearchSession => {
+  if (drops.accounts.length === 0 && drops.threads.length === 0) {
     return session;
   }
-  const dropped = new Set(drops);
+  const accounts = new Set<string>(drops.accounts);
+  const threads = new Set<string>(drops.threads);
   const kept = (key: string): boolean => {
     const thread = session.threads.get(key);
-    return thread !== undefined && !dropped.has(thread.accountId);
+    return thread !== undefined && !accounts.has(thread.accountId) && !threads.has(thread.id);
   };
   return {
     ...session,

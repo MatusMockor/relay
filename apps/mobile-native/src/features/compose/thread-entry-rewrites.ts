@@ -1,7 +1,7 @@
 import type { ThreadId } from '@relay/shared';
 import { isEntry, type JournalEntryStore } from './journal-entry-store';
 import { releasedEntry, type ThreadRelease } from './journal-thread-release';
-import { actedEntry, type JournaledSend } from './journaled-send';
+import { actedEntry, holdsAttempt, type JournaledSend } from './journaled-send';
 import type { KeyedSequence } from './keyed-sequence';
 
 type Rewrite = (entry: JournaledSend) => JournaledSend | null;
@@ -21,6 +21,25 @@ export class ThreadEntryRewrites {
 
   release(release: ThreadRelease): Promise<void> {
     return this.each((entry) => releasedEntry(entry, release), new Set());
+  }
+
+  releaseSending(
+    id: string,
+    messageIdHeader: string,
+    release: ThreadRelease,
+  ): Promise<JournaledSend | null> {
+    return this.sequence.run(id, async () => {
+      const loaded = await this.store.load(id);
+      if (!isEntry(loaded) || !holdsAttempt(loaded, { messageIdHeader, state: 'sending' })) {
+        return null;
+      }
+      const released = releasedEntry(loaded, release);
+      if (released === null) {
+        return loaded;
+      }
+      await this.store.store(released);
+      return released;
+    });
   }
 
   private async each(rewrite: Rewrite, skipped: ReadonlySet<string>): Promise<void> {

@@ -134,6 +134,14 @@ export class SendJournal {
     return this.rewrites.release(release);
   }
 
+  releaseSending(
+    id: string,
+    messageIdHeader: string,
+    release: ThreadRelease,
+  ): Promise<JournaledSend | null> {
+    return this.rewrites.releaseSending(id, messageIdHeader, release);
+  }
+
   remove(id: string): Promise<void> {
     return this.sequence.run(id, () => this.store.delete(id));
   }

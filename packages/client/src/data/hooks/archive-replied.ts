@@ -18,6 +18,10 @@ export interface RepliedThread {
 
 export type ArchiveResult = 'archived' | 'kept' | 'failed';
 
+export type ArchiveGuard = () => Promise<boolean>;
+
+export const alwaysWanted: ArchiveGuard = () => Promise.resolve(true);
+
 interface CheckedThread {
   readonly thread: ThreadSummary;
   readonly starts: number;
@@ -104,9 +108,10 @@ const archiveUnlessActed = (
   client: MailClient,
   id: ThreadId,
   starts: number,
+  stillWanted: ArchiveGuard,
 ): Promise<ArchiveResult> =>
   serializedThreadAction(client, id, async () => {
-    if (actionStartsOf(client, id) !== starts) {
+    if (!(await stillWanted()) || actionStartsOf(client, id) !== starts) {
       return 'kept';
     }
     try {
@@ -120,10 +125,11 @@ const archiveUnlessActed = (
 export const archiveReplied = async (
   client: MailClient,
   replied: RepliedThread,
+  stillWanted: ArchiveGuard = alwaysWanted,
 ): Promise<ArchiveResult> => {
   const { keep, starts } = await decide(client, replied);
   if (keep) {
     return 'kept';
   }
-  return archiveUnlessActed(client, replied.id, starts);
+  return archiveUnlessActed(client, replied.id, starts, stillWanted);
 };

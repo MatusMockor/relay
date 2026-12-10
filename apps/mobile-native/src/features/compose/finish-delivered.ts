@@ -2,6 +2,7 @@ import type { MailClient } from '@relay/client';
 import { actionStartsOf } from '@relay/client/mobile';
 import { afterDelivery, type DeliveryOutcome, type RepliedThread } from '@relay/client/react';
 import type { JournaledSend } from './journaled-send';
+import { replyStillWanted } from './reply-still-wanted';
 import type { SendContext } from './send-attempt';
 
 const repliedOf = (client: MailClient, { replied }: JournaledSend): RepliedThread | null =>
@@ -31,8 +32,9 @@ export const finishDelivered = async (context: SendContext, id: string): Promise
     return;
   }
   const attempt = { messageIdHeader: entry.messageIdHeader, state: entry.state };
+  const stillWanted = replyStillWanted(journal, id);
   const result = await followUps.run(id, client, entry.replied?.threadId ?? null, () =>
-    afterDelivery(client, queryClient, outcomeOf(entry), repliedOf(client, entry)),
+    afterDelivery(client, queryClient, outcomeOf(entry), repliedOf(client, entry), stillWanted),
   );
   if (result !== 'done') {
     return;
