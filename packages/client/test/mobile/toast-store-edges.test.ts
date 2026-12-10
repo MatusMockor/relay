@@ -120,4 +120,26 @@ describe('toast store edges', () => {
     vi.advanceTimersByTime(1);
     expect(messagesOf(store)).toEqual([]);
   });
+
+  it('keeps a pinned card without a button when another plain message arrives', () => {
+    const store = createToastStore();
+    store.show('Mažem A', { key: 'a', pinned: true, durationMs: null });
+    store.show('Mažem B', { key: 'b', pinned: true, durationMs: null });
+    store.show('Správa');
+    store.show('Iná správa');
+    expect(messagesOf(store)).toEqual(['Mažem A', 'Mažem B', 'Iná správa']);
+    store.show('Vymazané A', { key: 'a' });
+    expect(messagesOf(store)).toEqual(['Mažem B', 'Vymazané A']);
+  });
+
+  it('shows a queued message while only a pinned card without a button is on screen', () => {
+    vi.useFakeTimers();
+    const store = createToastStore();
+    store.show('Mažem A', { key: 'a', pinned: true, durationMs: null });
+    store.showLater('Prvá čakajúca');
+    store.showLater('Druhá čakajúca');
+    expect(messagesOf(store)).toEqual(['Mažem A', 'Prvá čakajúca']);
+    vi.advanceTimersByTime(5_000);
+    expect(messagesOf(store)).toEqual(['Mažem A', 'Druhá čakajúca']);
+  });
 });

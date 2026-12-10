@@ -22,3 +22,11 @@ it('sends no account for all accounts and no split for Dôležité', () => {
     view: 'inbox',
   });
 });
+
+it('lists Spam and Kôš without a split', () => {
+  expect(mailListParams({ view: 'trash', scope: 'all', splitId })).toStrictEqual({ view: 'trash' });
+  expect(mailListParams({ view: 'spam', scope, splitId })).toStrictEqual({
+    view: 'spam',
+    accountId: scope,
+  });
+});

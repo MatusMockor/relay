@@ -1,3 +1,4 @@
+export type { DemoDeletions } from './data/demo/demo-delete-forever';
 export type { DemoOutbox } from './data/demo/demo-outbox';
 export { dropAccountData } from './data/demo/demo-drafts';
 export { DemoHistory, type DemoHistorySeed } from './data/demo/demo-history';

@@ -1,19 +1,19 @@
 import type { PendingSend } from '@relay/client';
 import { appToasts } from '../../ui/toasts';
-import { commitSend } from './commit-send';
+import { type CommitResult, commitSend } from './commit-send';
 import { reopenInComposer } from './reopen-in-composer';
 import type { SendAttempt, SendContext } from './send-attempt';
 import { SENDING_CARD, UNDO_LABEL, undoAbout } from './send-texts';
 
 const runCommit = async (context: SendContext, attempt: SendAttempt): Promise<void> => {
   const { sends } = context.services;
-  const result = await commitSend(context, attempt).catch((error: unknown) => {
+  const result = await commitSend(context, attempt).catch((error: unknown): CommitResult => {
     sends.log(`The send ${attempt.id} failed unexpectedly: ${String(error)}`);
-    return 'settled' as const;
+    return { kind: 'settled' };
   });
   sends.background.settled();
-  if (result === 'deferred') {
-    queueAttempt(context, attempt);
+  if (result.kind === 'deferred') {
+    queueAttempt(context, result.attempt);
     return;
   }
   sends.active.delete(attempt.id);

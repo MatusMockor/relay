@@ -1,6 +1,10 @@
-import type { ThreadActionId } from '@relay/client/mobile';
+import {
+  DELETE_FOREVER_HINT,
+  DELETE_FOREVER_LABEL,
+  type ThreadActionId,
+} from '@relay/client/mobile';
 import type { ThreadDetail } from '@relay/shared';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, type TextStyle, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ThreadOrigin } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
@@ -19,6 +23,7 @@ const LABELS: Readonly<Record<ThreadActionId, string>> = {
   remind: 'Pripomenúť',
   return: 'Vrátiť do Doručenej pošty',
   trash: 'Do koša',
+  deleteForever: DELETE_FOREVER_LABEL,
   reply: 'Odpovedať',
 };
 
@@ -44,6 +49,7 @@ export function ThreadActionBar({ detail, origin }: ThreadActionBarProps) {
           key={action}
           accessibilityRole="button"
           accessibilityLabel={LABELS[action]}
+          accessibilityHint={action === 'deleteForever' ? DELETE_FOREVER_HINT : undefined}
           accessibilityState={{ disabled: busy }}
           disabled={busy}
           onPress={() => {
@@ -59,7 +65,7 @@ export function ThreadActionBar({ detail, origin }: ThreadActionBarProps) {
             numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
-            style={[styles.label, action === 'reply' ? styles.replyLabel : null]}
+            style={[styles.label, LABEL_STYLES[action] ?? null]}
           >
             {LABELS[action]}
           </Text>
@@ -101,4 +107,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   replyLabel: { color: palette.accentInk },
+  destructiveLabel: { color: palette.bad },
 });
+
+const LABEL_STYLES: Partial<Record<ThreadActionId, TextStyle>> = {
+  reply: styles.replyLabel,
+  deleteForever: styles.destructiveLabel,
+};

@@ -28,9 +28,14 @@ const outcomeOf = (sends: SendServices, { id, basis }: ReopenRequest) =>
     return null;
   });
 
-const openComposer = (request: ReopenRequest, entry: JournaledSend, notice: string | null) => {
+const openComposer = (
+  sends: SendServices,
+  request: ReopenRequest,
+  entry: JournaledSend,
+  notice: string | null,
+) => {
   const read = mailOfEntry(entry);
-  const mail = request.adjust?.(read) ?? read;
+  const mail = sends.releases.mail(request.adjust?.(read) ?? read);
   const warn = request.warn || warnsOf(entry);
   const sessionId = useComposerSessions
     .getState()
@@ -57,10 +62,10 @@ const applyOutcome = (
   }
   if (outcome.kind === 'unsaved') {
     sends.log(`The send ${request.id} could not be reopened: ${String(outcome.error)}`);
-    openComposer(request, outcome.entry, SAVE_FAILED);
+    openComposer(sends, request, outcome.entry, SAVE_FAILED);
     return;
   }
-  openComposer(request, outcome.entry, null);
+  openComposer(sends, request, outcome.entry, null);
 };
 
 export const reopenJournaled = async (

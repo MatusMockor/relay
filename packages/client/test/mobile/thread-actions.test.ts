@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const OWN = new Set(['meno@efabrica.sk']);
 const STATES: readonly ThreadState[] = ['inbox', 'reminder', 'done', 'trash', 'spam'];
+const OPEN_STATES: readonly ThreadState[] = ['inbox', 'reminder', 'done'];
 
 describe('thread actions', () => {
   let received: ThreadDetail;
@@ -39,11 +40,20 @@ describe('thread actions', () => {
     },
   );
 
-  it.each(['trash', 'spam'] as const)('offers nothing in %s', (state) => {
-    expect(threadActions(inState(state), OWN)).toEqual([]);
+  it.each(['trash', 'spam'] as const)('offers only delete forever in %s', (state) => {
+    expect(threadActions(inState(state), OWN)).toEqual(['deleteForever']);
+    expect(threadActions(inState(state), OWN, 'tasks')).toEqual(['done', 'deleteForever']);
   });
 
-  it.each(STATES)('offers only reply when every message is own: %s', (state) => {
+  it.each(['trash', 'spam'] as const)(
+    'offers delete forever in %s when every message is own',
+    (state) => {
+      const messages = from('meno@efabrica.sk', 'Meno@eFabrica.sk');
+      expect(threadActions({ ...inState(state), messages }, OWN)).toEqual(['deleteForever']);
+    },
+  );
+
+  it.each(OPEN_STATES)('offers only reply when every message is own: %s', (state) => {
     const messages = from('Meno@eFabrica.sk', 'meno@efabrica.sk');
     expect(messages).toHaveLength(2);
     expect(threadActions({ ...inState(state), messages }, OWN)).toEqual(['reply']);

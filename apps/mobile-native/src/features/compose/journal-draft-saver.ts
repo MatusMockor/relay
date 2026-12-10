@@ -1,4 +1,6 @@
+import type { DraftContent } from '@relay/shared';
 import type { DraftEdit, ReopenBasis } from './journaled-send';
+import type { ReleasedThreads } from './released-threads';
 import type { SendJournal } from './send-journal';
 
 export const JOURNAL_DRAFT_DEBOUNCE_MS = 500;
@@ -33,6 +35,7 @@ export class JournalDraftSaver {
     private readonly journal: SendJournal,
     private readonly timers: Timers,
     private readonly failed: DraftSaveFailure = () => undefined,
+    private readonly releases: ReleasedThreads | null = null,
   ) {}
 
   save(id: string, edit: DraftEdit, basis: ReopenBasis): void {
@@ -41,6 +44,10 @@ export class JournalDraftSaver {
       this.writePending(id);
     }, JOURNAL_DRAFT_DEBOUNCE_MS);
     this.pending.set(id, { edit, basis, timer });
+  }
+
+  queuedDrafts(): readonly DraftContent[] {
+    return [...this.pending.values()].map(({ edit }) => edit.draft);
   }
 
   async flush(): Promise<void> {
@@ -65,7 +72,8 @@ export class JournalDraftSaver {
       return;
     }
     this.cancel(id);
-    const write = this.journal.saveDraft(id, entry.edit, entry.basis).catch((error: unknown) => {
+    const edit = this.releases?.edit(entry.edit) ?? entry.edit;
+    const write = this.journal.saveDraft(id, edit, entry.basis).catch((error: unknown) => {
       this.failed(id, error);
     });
     this.writing.add(write);

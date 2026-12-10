@@ -10,7 +10,6 @@ import {
   STALE_REOPEN,
 } from './journal-reopen';
 import {
-  actedEntry,
   type DraftEdit,
   type ExpectedAttempt,
   holdsAttempt,
@@ -24,12 +23,15 @@ import {
   resentEntry,
   sendingEntry,
 } from './journaled-send';
+import type { ThreadRelease } from './journal-thread-release';
+import { ThreadEntryRewrites } from './thread-entry-rewrites';
 import { KeyedSequence } from './keyed-sequence';
 
 export class SendJournal {
   private readonly sequence = new KeyedSequence();
   private readonly listeners = new Set<() => void>();
   private readonly store: JournalEntryStore;
+  private readonly rewrites: ThreadEntryRewrites;
 
   constructor(
     files: JournalFiles,
@@ -43,6 +45,7 @@ export class SendJournal {
       });
     };
     this.store = new JournalEntryStore(files, now, changed, log);
+    this.rewrites = new ThreadEntryRewrites(this.store, this.sequence);
   }
 
   subscribe(listener: () => void): () => void {
@@ -123,21 +126,24 @@ export class SendJournal {
     });
   }
 
-  async markActed(threadId: ThreadId, except: ReadonlySet<string> = new Set()): Promise<void> {
-    const ids = await this.store.ids();
-    await Promise.all(
-      ids
-        .filter((id) => !except.has(id))
-        .map((id) =>
-          this.sequence.run(id, async () => {
-            const loaded = await this.store.load(id);
-            if (!isEntry(loaded) || loaded.replied?.threadId !== threadId) {
-              return;
-            }
-            await this.store.store(actedEntry(loaded));
-          }),
-        ),
-    );
+  markActed(threadId: ThreadId, except: ReadonlySet<string> = new Set()): Promise<void> {
+    return this.rewrites.markActed(threadId, except);
+  }
+
+  releaseThread(release: ThreadRelease): Promise<void> {
+    return this.rewrites.release(release);
+  }
+
+  dropReplies(threadId: ThreadId): Promise<void> {
+    return this.rewrites.dropReplies(threadId);
+  }
+
+  releaseSending(
+    id: string,
+    messageIdHeader: string,
+    release: ThreadRelease,
+  ): Promise<JournaledSend | null> {
+    return this.rewrites.releaseSending(id, messageIdHeader, release);
   }
 
   remove(id: string): Promise<void> {

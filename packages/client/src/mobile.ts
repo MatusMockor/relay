@@ -2,6 +2,8 @@ export * from './mobile/account-display';
 export * from './mobile/action-runs';
 export * from './mobile/completion-store';
 export * from './mobile/composer-session';
+export * from './mobile/delete-forever-failure';
+export * from './mobile/delete-forever-texts';
 export * from './mobile/error-copy';
 export * from './mobile/mail-list-params';
 export * from './mobile/mail-view';

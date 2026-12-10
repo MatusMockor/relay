@@ -4,6 +4,7 @@ import {
   journalOn,
   newEntry,
   sampleDraft,
+  threadIdOf,
 } from '../../../../test/support/journal-entries';
 import {
   tempJournalFolder,
@@ -11,6 +12,7 @@ import {
 } from '../../../../test/support/node-journal-folder';
 import { JOURNAL_DRAFT_DEBOUNCE_MS, JournalDraftSaver, systemTimers } from '../journal-draft-saver';
 import type { DraftEdit } from '../journaled-send';
+import { ReleasedThreads } from '../released-threads';
 import type { SendJournal } from '../send-journal';
 
 const edit = (body: string): DraftEdit => ({
@@ -118,5 +120,24 @@ describe('JournalDraftSaver', () => {
     await saver.flush();
 
     expect(failures).toEqual(['send-1']);
+  });
+
+  it('releases a deleted thread from an edit that was waiting for its debounce', async () => {
+    const journal = await reopenedJournal();
+    const releases = new ReleasedThreads();
+    const saver = new JournalDraftSaver(journal, systemTimers, () => undefined, releases);
+    const stale: DraftEdit = {
+      ...edit('Odpoveď'),
+      draft: sampleDraft({ body: 'Odpoveď', inReplyToThreadId: threadIdOf('gone') }),
+    };
+
+    saver.save('send-1', stale, PENDING);
+    releases.record({ threadId: threadIdOf('gone'), survivors: null }, null);
+    await saver.flush();
+
+    expect((await journal.read('send-1'))?.draft).toMatchObject({
+      body: 'Odpoveď',
+      inReplyToThreadId: null,
+    });
   });
 });

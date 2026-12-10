@@ -36,7 +36,7 @@ import { DemoRuleUndo } from './demo-rule-undo';
 import { createDemoServerSearch, type DemoServerSearchOptions } from './demo-server-search';
 import { createDemoThreadList, type DemoThreadListOptions } from './demo-thread-list';
 import { createDemoUnsubscribe } from './demo-unsubscribe';
-import { createDemoDeleteForever } from './demo-delete-forever';
+import { createDemoDeleteForever, type DemoDeletions } from './demo-delete-forever';
 import { run } from './demo-run';
 import type { DemoState, DemoTaskWriteOptions } from './demo-state';
 import { buildDemoState } from './seed/build-state';
@@ -51,6 +51,7 @@ export interface DemoMailClientOptions {
   readonly history?: DemoHistory;
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
+  readonly deletions?: DemoDeletions;
   readonly taskWrites?: DemoTaskWriteOptions;
   readonly threadList?: DemoThreadListOptions;
 }
@@ -129,7 +130,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
       run(() => upserted(moves.apply(record(threadId), action))),
     ...createDemoMarkRead(state, moves, upserted),
     ...createDemoUnsubscribe((threadId) => record(threadId).summary),
-    ...createDemoDeleteForever(state, record, emit, now),
+    ...createDemoDeleteForever(state, record, emit, now, options.deletions),
     downloadAttachment: () => Promise.reject(notFound('Príloha')),
     updateChecklistItem: (threadId, item) =>
       run(() => {

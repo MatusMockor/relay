@@ -6,4 +6,6 @@ export const MAIL_VIEW_LABELS: Readonly<Record<MailView, string>> = {
   done: 'Hotovo',
   archive: 'Archív',
   sent: 'Odoslané',
+  spam: 'Spam',
+  trash: 'Kôš',
 };

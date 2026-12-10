@@ -23,9 +23,9 @@ Verification and the security assessment apply to a whole Google Cloud project, 
 - The IMAP/SMTP OAuth guide says the app must show full use of `https://mail.google.com/` to qualify for approval.
 - Google's scope guidance says IMAP apps should request it only if they also need to delete threads and messages immediately and permanently, bypassing Trash. Apps that do not should migrate to the Gmail API with narrower scopes.
 
-The engine and the local runtime now have permanent deletion of a thread in Trash or Spam (`local.threads.deleteForever`, scoped `UID EXPUNGE`, Gmail permanence verified by X-GM-MSGID). The iPhone button comes in a follow-up PR. Google still decides whether deleting from Trash or Spam satisfies the "bypassing Trash" wording; a working demo shows the feature, approval stays Google's decision. Before submitting for verification, pick one:
+The iPhone app can permanently delete a thread in Trash or Spam: the **Vymazať natrvalo** ("Delete forever") button in the Kôš (Trash) and Spam folders, after a confirmation (`local.threads.deleteForever`, scoped `UID EXPUNGE`, Gmail permanence verified by X-GM-MSGID). Option 1 below is the chosen path. Google still decides whether deleting from Trash or Spam satisfies the "bypassing Trash" wording; a working demo shows the feature, approval stays Google's decision. The options were:
 
-1. Ship the "delete forever" action in Trash and Spam on iPhone and show it in the demo video, then submit on IMAP.
+1. Ship the "delete forever" action in Trash and Spam on iPhone and show it in the demo video, then submit on IMAP. Chosen and shipped.
 2. Submit as is and argue that a full IMAP mail client needs the scope. Rejection is likely given the wording above.
 3. Move Gmail accounts from IMAP/SMTP to the Gmail API with narrower scopes (`gmail.modify`, `gmail.send`). Large change in mail-core: a new provider adapter for sync, actions and sending.
 
@@ -82,7 +82,7 @@ The iPhone app has none of that: local mode only, no server, no AI, scopes `http
 
 ### Justification for `https://mail.google.com/`
 
-> Relay is a full mail client. It reads the user's Gmail mailbox over IMAP (messages, folders, labels, flags), marks threads as read when the user opens them, sends mail and replies over SMTP, and lets the user archive threads and move them back to the inbox. Gmail IMAP and SMTP access with OAuth (XOAUTH2) requires the https://mail.google.com/ scope; no narrower scope grants IMAP and SMTP access. The data is used only to show and manage the user's own mail on the user's device.
+> Relay is a full mail client. It reads the user's Gmail mailbox over IMAP (messages, folders, labels, flags), marks threads as read when the user opens them, sends mail and replies over SMTP, lets the user archive threads, move them back to the inbox or to Trash, and permanently deletes threads in Trash or Spam immediately when the user chooses "Delete forever" (IMAP STORE \Deleted and UID EXPUNGE). Gmail IMAP and SMTP access with OAuth (XOAUTH2) requires the https://mail.google.com/ scope; no narrower scope grants IMAP and SMTP access. The data is used only to show and manage the user's own mail on the user's device.
 
 ### Justification for `openid` and `email`
 
@@ -104,9 +104,10 @@ Upload as an unlisted YouTube video, in English, 2 to 4 minutes, recorded on an 
 2. Tap Google sign-in and record the whole Google sheet as it appears, through the consent screen with the requested scopes. Do not cut this part. Add a caption with the OAuth client ID, so reviewers can match it to the project.
 3. Grant access and return to the app. Show the inbox loading from Gmail.
 4. Show each use of the scope: open an unread thread (read, marked as read), search, archive a thread with **Hotovo** and bring it back to the inbox (organize), write and send a reply (send). Show each change in Gmail on the web.
-5. Open Accounts, show the signed-in email address (`email` scope).
-6. Remove the account in the app and say that this deletes its mail from the phone and the stored token. Show `myaccount.google.com/permissions` where the user can also revoke access at Google.
-7. Mention that the app has no server, no AI and no analytics.
+5. Show permanent deletion on a separate received thread that has no reply from this account, for example a newsletter (not the thread replied to in step 4: a reply in Sent is not in Trash, so it stays and search still finds it). Move that thread to Trash with **Do koša** ("Move to Trash"), open the folder picker and choose **Kôš** (Trash), open the thread, tap **Vymazať natrvalo** ("Delete forever") and confirm. Then show in Gmail on the web that the thread is neither in Trash nor found by a search. Add a caption that translates the Slovak labels.
+6. Open Accounts, show the signed-in email address (`email` scope).
+7. Remove the account in the app and say that this deletes its mail from the phone and the stored token. Show `myaccount.google.com/permissions` where the user can also revoke access at Google.
+8. Mention that the app has no server, no AI and no analytics.
 
 ## After verification
 

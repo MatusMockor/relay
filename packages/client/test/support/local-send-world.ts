@@ -9,6 +9,7 @@ import {
 import {
   createGreenMailAccount,
   deliverMail as deliverToGreenMail,
+  type GreenMailAccount,
   imapAccountBody,
   startLocalCore,
 } from '@relay/local-runtime/testing';
@@ -27,6 +28,7 @@ export interface LocalSendWorld {
   readonly faults: Map<string, Fault>;
   readonly accountId: AccountId;
   readonly threadId: ThreadId;
+  readonly mailbox: GreenMailAccount;
 }
 
 const startClient = (cleanups: Cleanups) => {
@@ -71,5 +73,5 @@ export const startLocalSendWorld = async (cleanups: Cleanups): Promise<LocalSend
     },
     { timeout: 20_000, interval: 200 },
   );
-  return { client, faults, accountId: account.id, threadId };
+  return { client, faults, accountId: account.id, threadId, mailbox: sender };
 };

@@ -1,12 +1,7 @@
-export const NOT_HELD = 'Natrvalo sa dá vymazať len konverzácia v Koši alebo v Spame.';
+import { DELETION_COPY } from '@relay/shared/domain';
 
-export const SYNCING =
-  'Konverzácia sa ešte synchronizuje so serverom pošty. Skús to znova o chvíľu.';
-
-export const UNVERIFIABLE =
-  'Trvalé vymazanie sa nepodarilo overiť na serveri pošty. Synchronizuj schránku a skús to znova.';
-
-export const UNSUPPORTED =
-  'Server pošty nepodporuje bezpečné trvalé vymazanie, preto správy ostali zachované.';
-
-export const FAILED = 'Konverzáciu sa nepodarilo natrvalo vymazať na serveri pošty';
+export const NOT_HELD = DELETION_COPY.notHeld;
+export const SYNCING = DELETION_COPY.syncing;
+export const UNVERIFIABLE = DELETION_COPY.unverifiable;
+export const UNSUPPORTED = DELETION_COPY.unsupported;
+export const FAILED = DELETION_COPY.failed;

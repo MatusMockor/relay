@@ -1,6 +1,7 @@
 import type { ThreadDetail, ThreadId, ThreadSummary } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { actionStartsOf, runningActionOf } from '../../mobile/action-runs';
+import { MailClientError } from '../errors';
 import type { MailClient } from '../MailClient';
 import { queryKeys } from './query-keys';
 import { findCachedThread } from './thread-cache';
@@ -16,6 +17,10 @@ export interface RepliedThread {
 }
 
 export type ArchiveResult = 'archived' | 'kept' | 'failed';
+
+export type ArchiveGuard = () => Promise<boolean>;
+
+export const alwaysWanted: ArchiveGuard = () => Promise.resolve(true);
 
 interface CheckedThread {
   readonly thread: ThreadSummary;
@@ -72,16 +77,27 @@ const hasNewReminder = (replied: RepliedThread, checked: CheckedThread): boolean
   );
 };
 
-const readChecked = async (client: MailClient, id: ThreadId): Promise<CheckedThread | null> => {
+const GONE = 'gone';
+
+const isGone = (error: unknown): boolean =>
+  error instanceof MailClientError && error.code === 'not_found';
+
+const readChecked = async (
+  client: MailClient,
+  id: ThreadId,
+): Promise<CheckedThread | typeof GONE | null> => {
   try {
     return await readSettled(client, id, MAX_THREAD_READS);
-  } catch {
-    return null;
+  } catch (error) {
+    return isGone(error) ? GONE : null;
   }
 };
 
 const decide = async (client: MailClient, replied: RepliedThread): Promise<Decision> => {
   const checked = await readChecked(client, replied.id);
+  if (checked === GONE) {
+    return { keep: true, starts: replied.actionStarts };
+  }
   if (checked === null) {
     return { keep: actedSince(client, replied), starts: replied.actionStarts };
   }
@@ -92,26 +108,28 @@ const archiveUnlessActed = (
   client: MailClient,
   id: ThreadId,
   starts: number,
+  stillWanted: ArchiveGuard,
 ): Promise<ArchiveResult> =>
   serializedThreadAction(client, id, async () => {
-    if (actionStartsOf(client, id) !== starts) {
+    if (!(await stillWanted()) || actionStartsOf(client, id) !== starts) {
       return 'kept';
     }
     try {
       await client.applyThreadAction(id, { type: 'archive' });
       return 'archived';
-    } catch {
-      return 'failed';
+    } catch (error) {
+      return isGone(error) ? 'kept' : 'failed';
     }
   });
 
 export const archiveReplied = async (
   client: MailClient,
   replied: RepliedThread,
+  stillWanted: ArchiveGuard = alwaysWanted,
 ): Promise<ArchiveResult> => {
   const { keep, starts } = await decide(client, replied);
   if (keep) {
     return 'kept';
   }
-  return archiveUnlessActed(client, replied.id, starts);
+  return archiveUnlessActed(client, replied.id, starts, stillWanted);
 };
