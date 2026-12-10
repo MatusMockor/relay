@@ -22,6 +22,8 @@ export interface GmailImapStub {
 export interface GmailImapStubOptions {
   readonly permanentFlags?: string;
   readonly rejectCharsetSearch?: boolean;
+  readonly ignoreMsgIdSearch?: boolean;
+  readonly dropFetchRows?: boolean;
 }
 
 interface Session {
@@ -57,9 +59,11 @@ const handlers = (
     'UID SEARCH': (command, line, session) =>
       session.selected === null || rejectsSearch(line, options)
         ? []
-        : searchResponse(session.selected, command.args),
+        : searchResponse(session.selected, command.args, options),
     'UID FETCH': (_command, line, session) =>
-      session.selected === null ? [] : fetchResponse(session.selected, line),
+      session.selected === null || options.dropFetchRows === true
+        ? []
+        : fetchResponse(session.selected, line),
     CREATE: (command) => createMailbox(mailboxes, command.args[0] ?? ''),
     RENAME: (command) => renameMailboxes(mailboxes, command.args[0] ?? '', command.args[1] ?? ''),
     DELETE: (command) => deleteMailbox(mailboxes, command.args[0] ?? ''),

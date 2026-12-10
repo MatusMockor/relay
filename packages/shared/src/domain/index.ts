@@ -31,6 +31,7 @@ export * from './e2e-quiet-logs-extra';
 export * from './e2e-routes-extra';
 export * from './history-progress';
 export * from './ids';
+export * from './imap-identity';
 export * from './jira-event';
 export * from './jira-subject';
 export * from './label';

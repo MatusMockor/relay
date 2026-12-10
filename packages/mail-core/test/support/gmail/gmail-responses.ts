@@ -34,8 +34,29 @@ export const statusResponse = (mailbox: StubMailbox): string[] => {
   return [`* STATUS ${quote(mailbox.path)} (${counts.join(' ')})`];
 };
 
-export const searchResponse = (mailbox: StubMailbox, args: readonly string[]): string[] => {
-  const uids = mailbox.messages.map(({ uid }) => uid);
+const wantedMsgIds = (args: readonly string[]): Set<string> =>
+  new Set(
+    args.flatMap((arg, index) =>
+      arg.toUpperCase() === 'X-GM-MSGID' ? [args[index + 1] ?? ''] : [],
+    ),
+  );
+
+const matchingMsgIds = (mailbox: StubMailbox, args: readonly string[]): number[] => {
+  const wanted = wantedMsgIds(args);
+  return mailbox.messages
+    .filter((message) => wanted.size === 0 || wanted.has(message.msgId))
+    .map(({ uid }) => uid);
+};
+
+export const searchResponse = (
+  mailbox: StubMailbox,
+  args: readonly string[],
+  options: { readonly ignoreMsgIdSearch?: boolean } = {},
+): string[] => {
+  const uids =
+    options.ignoreMsgIdSearch === true
+      ? mailbox.messages.map(({ uid }) => uid)
+      : matchingMsgIds(mailbox, args);
   const rangeIndex = args.findIndex((arg) => arg.toUpperCase() === 'UID');
   const range = rangeIndex === -1 ? undefined : args[rangeIndex + 1];
   const found = range === undefined ? uids : uidSet(range, uids);

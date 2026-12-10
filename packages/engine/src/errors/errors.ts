@@ -88,6 +88,14 @@ export class UidValidityChangedError extends ProviderError {
   }
 }
 
+export class ExpungeUnsupportedError extends ProviderError {
+  constructor(readonly mailboxPath: string) {
+    super(
+      `IMAP server lacks UIDPLUS, so ${mailboxPath} cannot be expunged by UID without an unscoped EXPUNGE`,
+    );
+  }
+}
+
 export class MessageSourceTooLargeError extends ProviderError {
   constructor(
     readonly maxSourceBytes: number,

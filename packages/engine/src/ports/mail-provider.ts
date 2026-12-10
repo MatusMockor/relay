@@ -26,6 +26,7 @@ import type {
   RemoteThreadHeaders,
   SourceFetchLimit,
 } from '../model/remote-mail';
+import type { ExpungeRequest, ExpungeResult } from '../model/remote-expunge';
 import type { MessageFlags } from '@relay/shared/domain';
 
 export interface UidRange {
@@ -132,6 +133,8 @@ export interface MailProvider {
   purgeKeyword(mailboxPath: string, keyword: string): Promise<void>;
   setLabels(mailboxPath: string, uids: readonly number[], mutation: LabelMutation): Promise<void>;
   move(mailboxPath: string, uids: readonly number[], targetPath: string): Promise<MoveResult>;
+  expunge(mailboxPath: string, request: ExpungeRequest): Promise<ExpungeResult>;
+  searchEmailIds(mailboxPath: string, emailIds: readonly string[]): Promise<string[]>;
   append(
     mailboxPath: string,
     source: Uint8Array,
