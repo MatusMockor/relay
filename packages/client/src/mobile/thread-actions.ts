@@ -6,7 +6,7 @@ export type ThreadActionOrigin = 'mail' | 'tasks' | 'search';
 
 const ACTIONS: Readonly<Record<ThreadState, readonly ThreadActionId[]>> = {
   inbox: ['done', 'remind', 'trash', 'reply'],
-  reminder: ['return', 'trash', 'reply'],
+  reminder: ['return', 'reply'],
   done: ['return', 'trash', 'reply'],
   trash: [],
   spam: [],

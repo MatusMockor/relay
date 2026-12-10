@@ -28,8 +28,8 @@ describe('thread actions', () => {
     expect(threadActions(inState('inbox'), OWN)).toEqual(['done', 'remind', 'trash', 'reply']);
   });
 
-  it('offers return, trash and reply for a reminder', () => {
-    expect(threadActions(inState('reminder'), OWN)).toEqual(['return', 'trash', 'reply']);
+  it('offers return and reply for a reminder', () => {
+    expect(threadActions(inState('reminder'), OWN)).toEqual(['return', 'reply']);
   });
 
   it.each([true, false])(
@@ -81,12 +81,7 @@ describe('thread actions', () => {
       'trash',
       'reply',
     ]);
-    expect(threadActions(inState('reminder'), OWN, 'tasks')).toEqual([
-      'done',
-      'return',
-      'trash',
-      'reply',
-    ]);
+    expect(threadActions(inState('reminder'), OWN, 'tasks')).toEqual(['done', 'return', 'reply']);
     expect(threadActions(inState('done'), OWN, 'tasks')).toEqual([
       'done',
       'return',
@@ -100,7 +95,7 @@ describe('thread actions', () => {
       'trash',
       'reply',
     ]);
-    expect(threadActions(inState('reminder'), OWN, 'mail')).toEqual(['return', 'trash', 'reply']);
+    expect(threadActions(inState('reminder'), OWN, 'mail')).toEqual(['return', 'reply']);
     expect(threadActions(inState('done'), OWN, 'mail')).toEqual(['return', 'trash', 'reply']);
     expect(threadActions(ownOnly, OWN, 'mail')).toEqual(['reply']);
   });

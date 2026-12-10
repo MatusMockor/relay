@@ -43,7 +43,7 @@ describe('thread action bar', () => {
     expect(offeredActions()).toEqual(['Hotovo', 'Pripomenúť', 'Do koša', 'Odpovedať']);
   });
 
-  it('offers return, trash and reply for a reminder and for a done thread', async () => {
+  it('offers return and reply for a reminder, and trash too for a done thread', async () => {
     const client = createDemoMailClient();
     const reminded = await threadIdOf(client, NEWSLETTER_SUBJECT);
     const done = await threadIdOf(client, LONG_THREAD_SUBJECT);
@@ -59,7 +59,7 @@ describe('thread action bar', () => {
     await screen.findByRole('button', { name: 'Nový mail' });
 
     await pushThread(reminded, NEWSLETTER_SUBJECT);
-    expect(offeredActions()).toEqual(['Vrátiť do Doručenej pošty', 'Do koša', 'Odpovedať']);
+    expect(offeredActions()).toEqual(['Vrátiť do Doručenej pošty', 'Odpovedať']);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
     await pushThread(done, LONG_THREAD_SUBJECT);

@@ -7,7 +7,7 @@ const STATES_BEFORE: Readonly<Record<MailActionType, readonly ThreadState[]>> = 
   remind: ['inbox'],
   undone: ['done'],
   cancelReminder: ['reminder'],
-  trash: ['inbox', 'reminder', 'done'],
+  trash: ['inbox', 'done'],
 };
 
 const remindAgain = (remindAt: string | null, now: Date): ThreadAction | null =>
