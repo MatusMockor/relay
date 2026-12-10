@@ -125,7 +125,12 @@ export class ThreadDeletionService {
           return false;
         },
       );
-    outcomes.mark(idsWith(scope.messages, verdict.confirmed), committed ? 'deleted' : 'unknown');
+    const confirmed = idsWith(scope.messages, verdict.confirmed);
+    if (committed) {
+      outcomes.settle(confirmed, 'deleted');
+      return;
+    }
+    outcomes.mark(confirmed, 'unknown');
   }
 
   private async syncStates(scope: DeletionScope): Promise<Map<MailboxId, MailboxSyncState>> {

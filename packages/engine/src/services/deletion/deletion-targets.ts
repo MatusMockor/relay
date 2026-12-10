@@ -64,6 +64,9 @@ export const planDeletion = (
   const groups = new Map<MailboxId, Grouped>();
   const skipped = new Set<MessageId>();
   for (const message of scope.messages) {
+    if (!message.placements.some((placement) => held.has(placement.mailboxId))) {
+      skipped.add(message.id);
+    }
     for (const placement of message.placements) {
       const mailbox = held.get(placement.mailboxId);
       if (mailbox === undefined) {

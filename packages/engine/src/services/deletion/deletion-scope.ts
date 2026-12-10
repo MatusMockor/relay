@@ -2,6 +2,7 @@ import {
   type MailAccount,
   type Mailbox,
   type Message,
+  type MessageId,
   PENDING_UID,
   type ThreadSummary,
   type UserId,
@@ -44,19 +45,36 @@ const aliasesOf = async (
   return [...found.values()];
 };
 
+const targetsScope = async (
+  repositories: ScopeRepositories,
+  userId: UserId,
+  ids: ReadonlySet<string>,
+  messageId: MessageId,
+): Promise<boolean> => {
+  if (ids.has(messageId)) {
+    return true;
+  }
+  const current = await repositories.messages.findById(userId, messageId);
+  return current !== null && ids.has(current.id);
+};
+
 const assertSettled = async (
   repositories: ScopeRepositories,
+  userId: UserId,
   account: MailAccount,
   aliases: readonly Message[],
 ): Promise<void> => {
-  const ids = new Set<string>(aliases.map((message) => message.id));
-  const ops = await repositories.pendingWork.list(account.id, 'provider-op');
-  const pendingOp = ops.some((op) => ids.has(op.payload.messageId));
   const pendingUid = aliases.some((message) =>
     message.placements.some((placement) => placement.uid === PENDING_UID),
   );
-  if (pendingOp || pendingUid) {
+  if (pendingUid) {
     throw new ConflictError(SYNCING);
+  }
+  const ids = new Set<string>(aliases.map((message) => message.id));
+  for (const op of await repositories.pendingWork.list(account.id, 'provider-op')) {
+    if (await targetsScope(repositories, userId, ids, op.payload.messageId)) {
+      throw new ConflictError(SYNCING);
+    }
   }
 };
 
@@ -79,7 +97,7 @@ export const loadDeletionScope = async (
   const messages = await repositories.messages.listByThread(userId, threadId);
   const gmail = labelsMessages(account);
   const aliases = gmail ? await aliasesOf(repositories, account, messages) : messages;
-  await assertSettled(repositories, account, aliases);
+  await assertSettled(repositories, userId, account, aliases);
   const mailboxes = await repositories.mailboxes.listForSync(account.id);
   return { userId, thread, account, gmail, messages, aliases, mailboxes };
 };

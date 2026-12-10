@@ -18,6 +18,10 @@ export class DeletionOutcomes {
     }
   }
 
+  settle(messageIds: readonly MessageId[], outcome: MessageOutcome): void {
+    messageIds.forEach((messageId) => this.outcomes.set(messageId, outcome));
+  }
+
   touch(threadIds: readonly ThreadId[]): void {
     threadIds.forEach((threadId) => this.touched.add(threadId));
   }

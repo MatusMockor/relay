@@ -1,7 +1,8 @@
+import { MessageIdSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { ConflictError } from '../../src';
 import { onlyThread, uidsIn } from '../support/delete-forever';
-import { deliverMail } from '../support/fixtures';
+import { deliverMail, present } from '../support/fixtures';
 import { seedGmailAccount } from '../support/gmail-move-setup';
 import type { FakeMailServer } from '../support/mail/fake-mail-server';
 import { createTestEngine, type TestEngine, USER_ID } from '../support/test-engine';
@@ -64,6 +65,25 @@ describe('ThreadDeletionService on Gmail', () => {
     expect(
       [...server.mailbox('Archive').messages.values()].map((record) => record.emailId),
     ).toEqual(['102']);
+  });
+
+  it('counts an unsynced alias as deleted once Gmail confirms its X-GM-MSGID is gone', async () => {
+    const engine = createTestEngine();
+    const { account, thread } = await trashedGmailThread(engine, () => undefined);
+    const [message] = await engine.repositories.messages.listByThread(USER_ID, thread.id);
+    const spam = present(await engine.repositories.mailboxes.findByPath(account.id, 'Spam'));
+    const alias = MessageIdSchema.parse('gmail-alias');
+    engine.db.tables.messages.set(alias, {
+      ...present(message),
+      id: alias,
+      placements: [{ mailboxId: spam.id, uid: 9 }],
+    });
+    await engine.repositories.syncStates.delete(spam.id);
+
+    const result = await engine.services.deletion.deleteForever(USER_ID, thread.id);
+
+    expect(result).toEqual({ threadId: thread.id, deleted: 2, kept: 0, unknown: 0, thread: null });
+    expect(engine.db.tables.messages.size).toBe(0);
   });
 
   it('reports an unknown outcome when a mailbox cannot be searched and keeps its placements', async () => {

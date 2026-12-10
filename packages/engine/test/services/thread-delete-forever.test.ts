@@ -1,3 +1,4 @@
+import { MessageIdSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { ConflictError, NotFoundError, ProviderError, ValidationError } from '../../src';
 import { gate, sentReply, settle, trashedThread, uidsIn } from '../support/delete-forever';
@@ -44,7 +45,7 @@ describe('ThreadDeletionService on plain IMAP', () => {
 
     const result = await engine.services.deletion.deleteForever(USER_ID, thread.id);
 
-    expect(result).toMatchObject({ deleted: 1, kept: 0, unknown: 0 });
+    expect(result).toMatchObject({ deleted: 1, kept: 1, unknown: 0 });
     expect(result.thread?.id).toBe(thread.id);
     expect(uidsIn(server, 'Trash')).toEqual([]);
     expect(uidsIn(server, 'Sent')).toHaveLength(1);
@@ -115,6 +116,27 @@ describe('ThreadDeletionService on plain IMAP', () => {
     await expect(deletion).rejects.toBeInstanceOf(ConflictError);
     await expect(deletion).rejects.toThrow(/ešte synchronizuje/);
     expect(uidsIn(server, 'Trash')).toHaveLength(1);
+  });
+
+  it('refuses while a provider operation keyed by a merged-away message id is pending', async () => {
+    const engine = createTestEngine();
+    const { account, server, thread } = await trashedThread(engine);
+    const [message] = await engine.repositories.messages.listByThread(USER_ID, thread.id);
+    const loser = MessageIdSchema.parse('merged-away-message');
+    engine.db.tables.messageAliases.set(loser, present(message).id);
+    await engine.repositories.pendingWork.put({
+      accountId: account.id,
+      kind: 'provider-op',
+      ref: 'pending-flag',
+      payload: { messageId: loser, change: { kind: 'move', role: 'inbox' } },
+      createdAt: OLDER,
+    });
+
+    await expect(engine.services.deletion.deleteForever(USER_ID, thread.id)).rejects.toThrow(
+      /ešte synchronizuje/,
+    );
+    expect(uidsIn(server, 'Trash')).toHaveLength(1);
+    expect(server.expunges.requests).toEqual([]);
   });
 
   it('keeps a message whose mailbox has no synced UIDVALIDITY and reports it', async () => {
