@@ -15,6 +15,7 @@ import { demoRoleOf, withPlacementsOf, withSinglePlacement } from './demo-messag
 import { applyReadFlags } from './demo-read-flags';
 import { DemoReminders } from './demo-reminders';
 import type { DemoState, DemoThreadRecord } from './demo-state';
+import { DemoTrashOrigins } from './demo-trash-origins';
 
 interface DemoMoveOrigin {
   readonly sequence: number;
@@ -48,6 +49,7 @@ export class DemoMoves {
   private readonly claims = new Map<string, number>();
   private sequence = 0;
   readonly reminders = new DemoReminders();
+  private readonly trashOrigins = new DemoTrashOrigins();
 
   constructor(private readonly state: DemoState) {}
 
@@ -77,7 +79,8 @@ export class DemoMoves {
       return this.undo(record);
     }
     record.messages = applyReadFlags(record.messages, action);
-    record.summary = projectThreadAction(record.summary, action);
+    this.trashOrigins.remember(action, record.summary);
+    record.summary = this.trashOrigins.settle(action, projectThreadAction(record.summary, action));
     return record.summary;
   }
 

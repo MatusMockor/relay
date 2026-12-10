@@ -75,6 +75,12 @@ describe('Do koša in the thread action bar', () => {
     await waitFor(async () => {
       expect((await client.getThread(threadId)).thread.state).toBe('trash');
     });
+
+    await fireEvent.press(toastAction('Späť'));
+
+    await waitFor(async () => {
+      expect((await client.getThread(threadId)).thread.state).toBe('done');
+    });
   });
 
   it('trashes once on a double tap', async () => {
