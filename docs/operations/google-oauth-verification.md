@@ -64,10 +64,10 @@ The iPhone app has none of that: local mode only, no server, no AI, scopes `http
 
 ## Before submitting for verification
 
-- The homepage `relay.codevo.app` must describe the iPhone app. Today it describes only the desktop app; reviewers check that the homepage matches the app that asks for access.
-- The live privacy policy at `https://relay.codevo.app/en/privacy` must cover the iPhone app. The change is MatusMockor/codevo#2; merge and deploy it, then check the live page before submitting.
-- The scope decision above is made and, for option 1 or 3, shipped in the build the reviewer installs.
-- The terms of service still name only the desktop app; extend them to the iPhone app.
+- The homepage `relay.codevo.app` and the terms of service at `https://relay.codevo.app/en/terms` must describe the iPhone app; reviewers check that the homepage matches the app that asks for access. The change is MatusMockor/codevo#3.
+- The live privacy policy at `https://relay.codevo.app/en/privacy` must cover the iPhone app. The change is MatusMockor/codevo#2.
+- Merge and deploy codevo#2 and codevo#3 together: the homepage links to the privacy policy, and both describe the iPhone app only once both are live. Check the live homepage, privacy policy and terms (SK and EN) before submitting.
+- The scope decision above is made and shipped in the build the reviewer installs: option 1, **Vymazať natrvalo** in Kôš and Spam (MatusMockor/relay#193), together with **Do koša** to move a thread to Trash.
 - The app must be installable by the reviewer (TestFlight public link or App Store).
 - Release gate for delete forever on Gmail, checked by hand on a real Gmail account with the build that ships:
   - delete a thread from Trash and one from Spam, once with the Gmail IMAP setting "Auto-Expunge" on and once with it off;
