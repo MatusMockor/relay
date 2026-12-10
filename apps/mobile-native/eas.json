@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "version": ">= 28.2.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "node": "24.13.1",
+      "pnpm": "10.34.9",
+      "env": {
+        "RELAY_APP_VARIANT": "production",
+        "ELECTRON_SKIP_BINARY_DOWNLOAD": "1"
+      }
+    },
+    "preview": {
+      "extends": "production",
+      "distribution": "store"
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {}
+    }
+  }
+}

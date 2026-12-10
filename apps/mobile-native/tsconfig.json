@@ -5,5 +5,14 @@
     "types": ["jest", "node"],
     "lib": ["ES2023"]
   },
-  "include": ["src", "test", "e2e", "modules", "index.ts", "app.config.ts", "app-variant.ts"]
+  "include": [
+    "src",
+    "test",
+    "e2e",
+    "modules",
+    "index.ts",
+    "app.config.ts",
+    "app-variant.ts",
+    "ios-privacy-manifest.ts"
+  ]
 }

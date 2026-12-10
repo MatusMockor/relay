@@ -10,6 +10,7 @@ import {
   PRODUCTION_BUNDLE_IDENTIFIER,
   refreshTaskIdentifier,
 } from './app-variant.ts';
+import { PRIVACY_MANIFEST } from './ios-privacy-manifest.ts';
 
 interface VariantIdentity {
   readonly name: string;
@@ -20,6 +21,10 @@ const VARIANT_IDENTITIES: Record<AppVariant, VariantIdentity> = {
   production: { name: 'Relay', bundleIdentifier: PRODUCTION_BUNDLE_IDENTIFIER },
   e2e: { name: 'Relay E2E', bundleIdentifier: E2E_BUNDLE_IDENTIFIER },
 };
+
+const EAS_OWNER = 'codevoapps-team';
+const EAS_PROJECT_ID = '36005aa3-b73e-4c5d-968b-01b331c60607';
+const MARKETING_VERSION = '1.0.0';
 
 const coreRuntimeSchema = z.enum(['worker', 'in-process']).catch('worker');
 
@@ -54,6 +59,9 @@ const E2E_ROUTES = [
 ];
 
 const googleOAuthOf = (clientId: string | undefined): Record<string, unknown> => {
+  if (clientId === undefined && process.env.EAS_BUILD === 'true') {
+    throw new Error('RELAY_GOOGLE_IOS_CLIENT_ID must be set for an EAS build');
+  }
   if (clientId === undefined) {
     return {};
   }
@@ -93,11 +101,14 @@ const backgroundRefreshPlist = (bundleIdentifier: string) => ({
 });
 
 const variantInfoPlist = (variant: AppVariant, bundleIdentifier: string) => {
-  const refresh = backgroundRefreshPlist(bundleIdentifier);
+  const shared = {
+    ITSAppUsesNonExemptEncryption: false,
+    ...backgroundRefreshPlist(bundleIdentifier),
+  };
   if (variant !== 'e2e') {
-    return refresh;
+    return shared;
   }
-  return { ...E2E_INFO_PLIST, ...refresh };
+  return { ...E2E_INFO_PLIST, ...shared };
 };
 
 export default (): ExpoConfig => {
@@ -105,17 +116,20 @@ export default (): ExpoConfig => {
   const identity = VARIANT_IDENTITIES[variant];
   return {
     name: identity.name,
+    owner: EAS_OWNER,
     slug: 'relay',
-    version: '0.0.0',
+    version: MARKETING_VERSION,
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
     ios: {
       bundleIdentifier: identity.bundleIdentifier,
       supportsTablet: false,
       infoPlist: variantInfoPlist(variant, identity.bundleIdentifier),
+      privacyManifests: PRIVACY_MANIFEST,
     },
     plugins: ['expo-secure-store', 'expo-font'],
     extra: {
+      eas: { projectId: EAS_PROJECT_ID },
       coreRuntime: coreRuntimeSchema.parse(process.env.EXPO_PUBLIC_RELAY_CORE_RUNTIME),
       ...variantExtra(variant),
     },
