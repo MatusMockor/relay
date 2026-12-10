@@ -14,6 +14,7 @@ import { randomHexId } from './journal-mail';
 import { QueuedSends } from './queued-sends';
 import { DELIVERED_WRITE_RETRY_MS } from './persist-delivered';
 import { RecoveryChecks } from './recovery-checks';
+import { ReleasedThreads } from './released-threads';
 import { SendJournal } from './send-journal';
 import { SAVE_FAILED } from './send-texts';
 import { SEND_REPLY_WATCHDOG_MS } from './send-watchdog';
@@ -27,6 +28,7 @@ export interface SendServices {
   readonly active: ActiveSends;
   readonly queued: QueuedSends;
   readonly followUps: FollowUps;
+  readonly releases: ReleasedThreads;
   readonly checks: RecoveryChecks;
   readonly random: RandomBytes;
   readonly log: ProblemLog;
@@ -68,10 +70,12 @@ export const createSendServices = ({
   deliveredRetryMs = DELIVERED_WRITE_RETRY_MS,
 }: SendServicesInput): SendServices => {
   const journal = new SendJournal(files, randomHexId(random), now, log);
-  const drafts = new JournalDraftSaver(journal, timers, (id, error) => {
+  const releases = new ReleasedThreads();
+  const failed = (id: string, error: unknown): void => {
     log(`The edited draft ${id} could not be saved: ${String(error)}`);
     warnComposer(id);
-  });
+  };
+  const drafts = new JournalDraftSaver(journal, timers, failed, releases);
   return {
     journal,
     drafts,
@@ -79,6 +83,7 @@ export const createSendServices = ({
     active: new ActiveSends(),
     queued: new QueuedSends(),
     followUps: new FollowUps(),
+    releases,
     checks: new RecoveryChecks(lookupTimeoutMs),
     random,
     log,

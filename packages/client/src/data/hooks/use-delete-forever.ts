@@ -1,9 +1,9 @@
 import type { ThreadDeletion, ThreadId, ThreadSummary } from '@relay/shared';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { startActionRun } from '../../mobile/action-runs';
+import { deleteForeverFailureOf } from '../../mobile/delete-forever-failure';
 import { DELETE_FOREVER_PROGRESS, deletedForeverText } from '../../mobile/delete-forever-texts';
 import type { ToastSink } from '../../mobile/toast-sink';
-import { describeError } from '../errors';
 import { useClient } from './client-context';
 import { queryKeys } from './query-keys';
 import { serializedThreadAction } from './thread-action-queue';
@@ -30,7 +30,7 @@ const refetchMail = (queryClient: QueryClient): void => {
 export const useDeleteForever = ({
   toasts,
   busy,
-  describeFailure = describeError,
+  describeFailure = deleteForeverFailureOf,
 }: DeleteForeverDeps): DeleteForever => {
   const client = useClient();
   const queryClient = useQueryClient();

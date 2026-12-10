@@ -10,7 +10,6 @@ import {
   STALE_REOPEN,
 } from './journal-reopen';
 import {
-  actedEntry,
   type DraftEdit,
   type ExpectedAttempt,
   holdsAttempt,
@@ -24,13 +23,15 @@ import {
   resentEntry,
   sendingEntry,
 } from './journaled-send';
-import { releasedEntry, type ThreadRelease } from './journal-thread-release';
+import type { ThreadRelease } from './journal-thread-release';
+import { ThreadEntryRewrites } from './thread-entry-rewrites';
 import { KeyedSequence } from './keyed-sequence';
 
 export class SendJournal {
   private readonly sequence = new KeyedSequence();
   private readonly listeners = new Set<() => void>();
   private readonly store: JournalEntryStore;
+  private readonly rewrites: ThreadEntryRewrites;
 
   constructor(
     files: JournalFiles,
@@ -44,6 +45,7 @@ export class SendJournal {
       });
     };
     this.store = new JournalEntryStore(files, now, changed, log);
+    this.rewrites = new ThreadEntryRewrites(this.store, this.sequence);
   }
 
   subscribe(listener: () => void): () => void {
@@ -125,13 +127,11 @@ export class SendJournal {
   }
 
   markActed(threadId: ThreadId, except: ReadonlySet<string> = new Set()): Promise<void> {
-    return this.rewriteEach((entry) =>
-      except.has(entry.id) || entry.replied?.threadId !== threadId ? null : actedEntry(entry),
-    );
+    return this.rewrites.markActed(threadId, except);
   }
 
   releaseThread(release: ThreadRelease): Promise<void> {
-    return this.rewriteEach((entry) => releasedEntry(entry, release));
+    return this.rewrites.release(release);
   }
 
   remove(id: string): Promise<void> {
@@ -150,24 +150,6 @@ export class SendJournal {
     const kept = ids.filter((_id, index) => loaded[index] === 'unreadable');
     const setAside = await this.store.setAsideIds();
     return { entries: loaded.filter(isEntry), unreadable: [...new Set([...setAside, ...kept])] };
-  }
-
-  private async rewriteEach(
-    rewrite: (entry: JournaledSend) => JournaledSend | null,
-  ): Promise<void> {
-    const ids = await this.store.ids();
-    await Promise.all(
-      ids.map((id) =>
-        this.sequence.run(id, async () => {
-          const loaded = await this.store.load(id);
-          const next = isEntry(loaded) ? rewrite(loaded) : null;
-          if (next === null) {
-            return;
-          }
-          await this.store.store(next);
-        }),
-      ),
-    );
   }
 
   private change(id: string, next: (entry: JournaledSend) => JournaledSend): Promise<void> {

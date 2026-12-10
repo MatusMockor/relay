@@ -1,4 +1,4 @@
-import type { ThreadId } from '@relay/shared';
+import type { DraftContent, ThreadId } from '@relay/shared';
 import type { JournaledSend } from './journaled-send';
 
 export interface ThreadRelease {
@@ -6,9 +6,12 @@ export interface ThreadRelease {
   readonly survivors: ReadonlySet<string> | null;
 }
 
-type Draft = JournaledSend['draft'];
+type ThreadRef = { readonly threadId: ThreadId } | null;
 
-const releasedDraft = (draft: Draft, { threadId, survivors }: ThreadRelease): Draft => {
+export const releasedDraft = <T extends DraftContent>(
+  draft: T,
+  { threadId, survivors }: ThreadRelease,
+): T => {
   if (draft.inReplyToThreadId !== threadId) {
     return draft;
   }
@@ -21,8 +24,10 @@ const releasedDraft = (draft: Draft, { threadId, survivors }: ThreadRelease): Dr
   return { ...draft, inReplyToMessageId: null };
 };
 
-const threadOf = (entry: JournaledSend, { threadId, survivors }: ThreadRelease) =>
-  survivors === null && entry.thread?.threadId === threadId ? null : entry.thread;
+export const releasedThread = <T extends ThreadRef>(
+  thread: T,
+  { threadId, survivors }: ThreadRelease,
+): T | null => (survivors === null && thread?.threadId === threadId ? null : thread);
 
 export const releasedEntry = (
   entry: JournaledSend,
@@ -36,6 +41,6 @@ export const releasedEntry = (
     ...entry,
     replied: replied ? null : entry.replied,
     draft: releasedDraft(entry.draft, release),
-    thread: threadOf(entry, release),
+    thread: releasedThread(entry.thread, release),
   };
 };

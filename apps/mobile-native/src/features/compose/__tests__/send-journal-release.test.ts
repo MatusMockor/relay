@@ -70,4 +70,17 @@ describe('SendJournal after a thread was deleted forever', () => {
     expect((await journal.read('send-1'))?.draft.inReplyToMessageId).toBe(REPLIED);
     expect(await journal.read('send-2')).toEqual(before);
   });
+
+  it('does not read the entries an action excludes', async () => {
+    const journal = journalOn(temp.folder);
+    await journal.write(replyEntry('send-1', 'acted'));
+    await journal.write(replyEntry('send-2', 'acted'));
+    temp.folder.refuseRead = (name) => name.includes('send-1');
+
+    await journal.markActed(threadIdOf('acted'), new Set(['send-1']));
+
+    temp.folder.refuseRead = null;
+    expect(await journal.read('send-1')).toMatchObject({ replied: { actedAfter: false } });
+    expect(await journal.read('send-2')).toMatchObject({ replied: { actedAfter: true } });
+  });
 });

@@ -18,7 +18,9 @@ export const disposeDeleteForeverWorlds = (): void => {
   });
 };
 
-export const deleteForeverWorld = (gate: () => Promise<void> = () => Promise.resolve()) => {
+export const deleteForeverWorld = (
+  gate: (threadId: ThreadId) => Promise<void> = () => Promise.resolve(),
+) => {
   const base = createDemoMailClient();
   const toasts = createToastStore();
   worlds.push({ base, toasts });
@@ -27,7 +29,7 @@ export const deleteForeverWorld = (gate: () => Promise<void> = () => Promise.res
     ...base,
     deleteThreadForever: async (threadId) => {
       calls.push(threadId);
-      await gate();
+      await gate(threadId);
       return base.deleteThreadForever(threadId);
     },
   };
@@ -45,8 +47,8 @@ export const deleteForeverWorld = (gate: () => Promise<void> = () => Promise.res
       hook.result.current(thread);
     });
   };
-  const cachedTrash = async (): Promise<ThreadSummary> => {
-    const params = { view: 'trash' } as const;
+  const cachedTrash = async (view: 'trash' | 'spam' = 'trash'): Promise<ThreadSummary> => {
+    const params = { view };
     const page = await base.listThreads(params);
     queryClient.setQueryData<ThreadPage>(queryKeys.threadList(params), page);
     const thread = page.items[0] as ThreadSummary;

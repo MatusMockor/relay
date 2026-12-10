@@ -7,7 +7,6 @@ import {
   journalEntries,
   pressSend,
   queuedEntry,
-  threadIn,
   waitForMails,
 } from '../../../../test/support/send-driver';
 import { type Cleanups, SYNC_TIMEOUT } from '../../../../test/support/send-world';
@@ -55,7 +54,7 @@ describe('replies to a thread deleted forever, against GreenMail', () => {
     expect(world.tap.calls('local.threads.action').filter(isArchive)).toEqual([]);
     const survived = await world.core.getThread(thread.id);
     expect(survived.messages.map(({ subject }) => subject)).toEqual([REPLY]);
-    expect(await threadIn(world.core, 'trash', REPLY)).toBeUndefined();
+    expect((await world.core.listThreads({ view: 'trash' })).items).toEqual([]);
   });
 
   it('reopens an unsent reply without the deleted thread and sends it', async () => {

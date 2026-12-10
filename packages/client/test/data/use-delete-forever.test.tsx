@@ -1,4 +1,9 @@
-import { DELETE_FOREVER_PROGRESS, DELETED_FOREVER } from '@relay/client/mobile';
+import { MailClientError } from '@relay/client';
+import {
+  DELETE_FOREVER_FAILED,
+  DELETE_FOREVER_PROGRESS,
+  DELETED_FOREVER,
+} from '@relay/client/mobile';
 import { DELETION_COPY } from '@relay/shared';
 import { queryKeys } from '@relay/client/react';
 import { act, cleanup, waitFor } from '@testing-library/react';
@@ -78,5 +83,47 @@ describe('deleting a thread forever', () => {
     });
     expect(world.calls).toEqual([thread.id, thread.id]);
     await expect(world.base.getThread(thread.id)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('shows the connection copy, not the raw provider error, by default', async () => {
+    const failure = new MailClientError({
+      code: 'provider_error',
+      message: `${DELETION_COPY.failed}: ECONNRESET`,
+    });
+    const world = deleteForeverWorld(() => Promise.reject(failure));
+    const thread = await world.cachedTrash();
+
+    world.deleteForever(thread);
+
+    await waitFor(() => {
+      expect(world.messages()).toEqual([DELETE_FOREVER_FAILED]);
+    });
+  });
+
+  it('keeps the progress of another deletion when one finishes', async () => {
+    const first = hold();
+    const second = hold();
+    let firstId: string | null = null;
+    const world = deleteForeverWorld((threadId) =>
+      threadId === firstId ? first.released : second.released,
+    );
+    const one = await world.cachedTrash();
+    const two = await world.cachedTrash('spam');
+    firstId = one.id;
+
+    world.deleteForever(one);
+    world.deleteForever(two);
+    act(first.release);
+
+    await waitFor(() => {
+      expect(world.toasts.toasts()).toMatchObject([
+        { message: DELETE_FOREVER_PROGRESS, key: two.id, pinned: true },
+        { message: DELETED_FOREVER },
+      ]);
+    });
+    act(second.release);
+    await waitFor(() => {
+      expect(world.messages()).toEqual([DELETED_FOREVER]);
+    });
   });
 });
