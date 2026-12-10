@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { AddAccountChoices } from '../accounts/AddAccountChoices';
+import { PrivacyPolicyLink } from '../accounts/PrivacyPolicyLink';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
 import { Screen } from '../../ui/Screen';
@@ -27,6 +28,7 @@ export function WelcomeScreen() {
       </View>
       <View style={styles.actions}>
         <AddAccountChoices origin="welcome" />
+        <PrivacyPolicyLink />
       </View>
     </Screen>
   );

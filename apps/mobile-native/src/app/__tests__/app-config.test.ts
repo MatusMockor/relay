@@ -16,7 +16,8 @@ const CLIENT_ID = '123456789012-abcdef.apps.googleusercontent.com';
 const E2E_CLIENT_ID = '000000000000-relaye2e.apps.googleusercontent.com';
 const CLIENT_ID_VARIABLE = 'RELAY_GOOGLE_IOS_CLIENT_ID';
 
-const BACKGROUND_REFRESH_PLIST = {
+const PRODUCTION_INFO_PLIST = {
+  ITSAppUsesNonExemptEncryption: false,
   UIBackgroundModes: ['fetch'],
   BGTaskSchedulerPermittedIdentifiers: ['sk.relay.mobile.refresh'],
 };
@@ -32,7 +33,11 @@ const setEnv = (name: string, value: string | undefined): void => {
 };
 
 const configWith = (values: Record<string, string | undefined>) => {
-  const applied = Object.entries({ [CLIENT_ID_VARIABLE]: undefined, ...values });
+  const applied = Object.entries({
+    [CLIENT_ID_VARIABLE]: undefined,
+    EAS_BUILD: undefined,
+    ...values,
+  });
   const previous = applied.map(([name]) => [name, env[name]] as const);
   applied.forEach(([name, value]) => {
     setEnv(name, value);
@@ -58,7 +63,7 @@ describe('app config', () => {
       expect(config.extra?.e2eHoldHistory).toBeUndefined();
       expect(config.extra?.e2eQuietLogs).toBeUndefined();
       expect(config.extra?.googleOAuth).toBeUndefined();
-      expect(config.ios?.infoPlist).toEqual(BACKGROUND_REFRESH_PLIST);
+      expect(config.ios?.infoPlist).toEqual(PRODUCTION_INFO_PLIST);
       expect(mobileCoreOptions(config.extra, PRODUCTION_BUNDLE_IDENTIFIER)).toEqual({});
       expect(JSON.stringify(config)).not.toContain('BEGIN CERTIFICATE');
     },
@@ -121,12 +126,23 @@ describe('app config', () => {
     },
   );
 
+  it('refuses an EAS build without the Google client ID', () => {
+    expect(() => configWith({ EAS_BUILD: 'true' })).toThrow(
+      'RELAY_GOOGLE_IOS_CLIENT_ID must be set for an EAS build',
+    );
+    expect(
+      configWith({ EAS_BUILD: 'true', [CLIENT_ID_VARIABLE]: CLIENT_ID }).extra?.googleOAuth,
+    ).toEqual({
+      iosClientId: CLIENT_ID,
+    });
+  });
+
   it('keeps test endpoints, routes and local networking out of production', () => {
     const config = configWith({ [CLIENT_ID_VARIABLE]: CLIENT_ID });
 
     expect(config.extra?.e2eGoogle).toBeUndefined();
     expect(config.extra?.e2eRoutes).toBeUndefined();
-    expect(config.ios?.infoPlist).toEqual(BACKGROUND_REFRESH_PLIST);
+    expect(config.ios?.infoPlist).toEqual(PRODUCTION_INFO_PLIST);
     expect(JSON.stringify(config)).not.toContain('127.0.0.1');
     expect(JSON.stringify(config)).not.toContain(E2E_CLIENT_ID);
   });
@@ -167,6 +183,35 @@ describe('app config', () => {
       EXDevMenuIsOnboardingFinished: true,
       EXDevMenuShowFloatingActionButton: false,
       NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+    });
+  });
+
+  it('carries the EAS project and the App Store declarations for both variants', () => {
+    const production = configWith({});
+    const e2e = configWith({ RELAY_APP_VARIANT: 'e2e' });
+
+    [production, e2e].forEach((config) => {
+      expect(config.owner).toBe('codevoapps-team');
+      expect(config.version).toBe('1.0.0');
+      expect(config.extra?.eas).toEqual({ projectId: '36005aa3-b73e-4c5d-968b-01b331c60607' });
+      expect(config.ios?.buildNumber).toBeUndefined();
+      expect(config.ios?.infoPlist?.ITSAppUsesNonExemptEncryption).toBe(false);
+      expect(config.ios?.privacyManifests).toMatchObject({
+        NSPrivacyTracking: false,
+        NSPrivacyTrackingDomains: [],
+        NSPrivacyCollectedDataTypes: [],
+      });
+      expect(
+        config.ios?.privacyManifests?.NSPrivacyAccessedAPITypes?.map(
+          ({ NSPrivacyAccessedAPIType, NSPrivacyAccessedAPITypeReasons }) =>
+            `${NSPrivacyAccessedAPIType}:${NSPrivacyAccessedAPITypeReasons.join(',')}`,
+        ),
+      ).toEqual([
+        'NSPrivacyAccessedAPICategoryUserDefaults:CA92.1',
+        'NSPrivacyAccessedAPICategoryFileTimestamp:C617.1',
+        'NSPrivacyAccessedAPICategorySystemBootTime:35F9.1',
+        'NSPrivacyAccessedAPICategoryDiskSpace:E174.1',
+      ]);
     });
   });
 

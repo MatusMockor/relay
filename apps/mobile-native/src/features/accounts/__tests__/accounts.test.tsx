@@ -11,7 +11,9 @@ import {
 } from '../../../../test/support/accounts-driver';
 import { currentRouteName, stackRouteNames } from '../../../../test/support/composer-driver';
 import { demoClientWith } from '../../../../test/support/demo-threads';
-import { renderApp } from '../../../../test/support/render-app';
+import { RecordingUrlOpener } from '../../../../test/support/recording-url-opener';
+import { renderApp, testServices } from '../../../../test/support/render-app';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 
 const MIN_TARGET = 44;
 const TargetSchema = z.object({ minHeight: z.number(), minWidth: z.number() });
@@ -109,5 +111,26 @@ describe('Účty screen', () => {
 
     expect(await screen.findByLabelText('E-mail')).toBeTruthy();
     expect(stackRouteNames()).toEqual(['Main', 'Accounts', 'AddAccount']);
+  });
+
+  it('opens the privacy policy from Účty', async () => {
+    const client = demoClientWith();
+    const urls = new RecordingUrlOpener();
+    await renderApp(client, { ...testServices(client), urls });
+    await openAccountsFromPicker();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Zásady ochrany súkromia' }));
+
+    expect(urls.opened).toEqual(['https://relay.codevo.app/privacy']);
+  });
+
+  it('opens the privacy policy from Welcome before any account exists', async () => {
+    const client = createDemoMailClient({ state: { ...buildDemoState(new Date()), accounts: [] } });
+    const urls = new RecordingUrlOpener();
+    await renderApp(client, { ...testServices(client), urls });
+
+    await fireEvent.press(await screen.findByRole('link', { name: 'Zásady ochrany súkromia' }));
+
+    expect(urls.opened).toEqual(['https://relay.codevo.app/privacy']);
   });
 });

@@ -12,6 +12,7 @@ import { type AccountProblemKind, accountProblemsOf, loginRepairOf } from './acc
 import { AccountRow } from './AccountRow';
 import { AddAccountChoices } from './AddAccountChoices';
 import { useGoogleRelogin } from './google/use-google-relogin';
+import { PrivacyPolicyLink } from './PrivacyPolicyLink';
 import { useRemoveAccount } from './use-remove-account';
 import { useVisibleAccounts } from './use-visible-accounts';
 
@@ -66,6 +67,7 @@ export function AccountsScreen() {
         {__DEV__ && backgroundRefresh !== undefined ? (
           <DevRefreshTrigger api={backgroundRefresh} />
         ) : null}
+        <PrivacyPolicyLink />
       </ScrollView>
     </Screen>
   );
