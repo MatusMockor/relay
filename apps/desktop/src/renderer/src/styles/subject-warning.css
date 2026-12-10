@@ -1,0 +1,39 @@
+.subj-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 14px 0;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warn-tint-6);
+  box-shadow: inset 0 0 0 1px var(--warn-tint-35);
+  color: var(--warn);
+  font-size: var(--fs-sm);
+  flex-wrap: wrap;
+  animation: fadein 0.15s ease-out;
+}
+.subj-warn > svg {
+  flex: none;
+}
+.subj-warn .msg {
+  flex: 1;
+  min-width: 120px;
+  color: var(--fg2);
+  font-weight: var(--w-medium);
+}
+.subj-warn .btn.warn {
+  color: var(--warn);
+  border-color: var(--warn-tint-40);
+  background: var(--warn-tint-6);
+  font-weight: var(--w-semibold);
+}
+.subj-warn .btn.warn:hover {
+  color: var(--warn);
+  border-color: var(--warn-tint-40);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .subj-warn {
+    animation: none;
+  }
+}

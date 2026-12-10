@@ -106,11 +106,13 @@ describe('composer session', () => {
       field: 'recipients',
       message: 'Doplň, komu správu posielaš',
     });
-    expect(problemOf(edited({ to: [JANA], subject: '  ', body: 'Ahoj' }))).toEqual({
-      field: 'subject',
-      message: 'Doplň predmet správy',
-    });
     expect(problemOf(edited({ to: [JANA], subject: 'Víkend' }))).toBeNull();
+  });
+
+  it('lets a mail without a subject go out with an empty subject', () => {
+    const session = edited({ to: [JANA], subject: '  ', body: 'Ahoj' });
+    expect(problemOf(session)).toBeNull();
+    expect(outgoingDraft(session).subject).toBe('');
   });
 
   it('accepts a reply without text, because its subject is derived', () => {

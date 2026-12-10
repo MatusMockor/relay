@@ -28,6 +28,9 @@ import { useComposeAi } from './use-compose-ai';
 import { useComposeDraft } from './use-compose-draft';
 import { composeShortcut } from './compose-shortcuts';
 import { usePublishRecipient } from './use-publish-recipient';
+import { SubjectField } from './SubjectField';
+import { SubjectWarningBar } from './subject-warning/SubjectWarningBar';
+import { useComposeSend } from './use-compose-send';
 
 function ComposeForm({
   init,
@@ -145,7 +148,6 @@ function ComposeForm({
     }
     const problem = composeProblem({
       recipients,
-      subject,
       attachments: attachments.items,
       removing: attachments.removing,
     });
@@ -159,30 +161,26 @@ function ComposeForm({
     setVisible((current) => new Set([...current, kind]));
     setTimeout(() => document.getElementById(RECIPIENT_INPUT_IDS[kind])?.focus(), 0);
   };
-  const askSchedule = (button: HTMLElement | null) => {
-    if (validate() !== null && button !== null) {
+  const sending = useComposeSend({
+    subject,
+    validate,
+    openSchedule: (button) => {
       setPopup({ kind: 'schedule', anchor: rectOf(button) });
-    }
-  };
-  const send = (date: Date | null) => {
-    const ready = validate();
-    setPopup(null);
-    if (ready === null) {
-      return;
-    }
-    close();
-    draft.whenSettled((draftId) => {
-      actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
-    });
-  };
-  const askSend = () => {
-    send(null);
-  };
-  const onKey = composeShortcut({
-    send: askSend,
-    schedule: () => {
-      askSchedule(document.getElementById('nm-sched'));
     },
+    closePopup: () => {
+      setPopup(null);
+    },
+    deliver: (ready, date) => {
+      close();
+      draft.whenSettled((draftId) => {
+        actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
+      });
+    },
+  });
+  const onKey = composeShortcut({
+    send: sending.warned ? sending.sendAnyway : sending.askSend,
+    schedule: sending.scheduleFromKeys,
+    dismissWarning: sending.warned ? sending.backToSubject : null,
     reveal,
     attach: picker.pick,
     ai,
@@ -228,23 +226,16 @@ function ComposeForm({
             document.getElementById('nm-subj')?.focus();
           }}
         />
-        <div className="nm-f">
-          <span className="lb">Predmet</span>
-          <input
-            id="nm-subj"
-            placeholder="O čom píšeš"
-            autoComplete="off"
-            aria-label="Predmet"
-            aria-required="true"
-            readOnly={saving}
-            value={subject}
-            onChange={(event) => {
-              if (!saving) {
-                setSubject(event.target.value);
-              }
-            }}
-          />
-        </div>
+        <SubjectField
+          value={subject}
+          readOnly={saving}
+          onChange={(value) => {
+            if (!saving) {
+              setSubject(value);
+              sending.subjectChanged();
+            }
+          }}
+        />
         <div className={`cmp-b${ai.busy ? ' busy' : ''}`}>
           <textarea
             id="nm-t"
@@ -262,12 +253,15 @@ function ComposeForm({
         </div>
         <AttachmentChips items={attachments.items} onRemove={attachments.remove} />
         {ai.open ? <AiBar {...ai.bar} /> : null}
+        {sending.warned ? (
+          <SubjectWarningBar onBack={sending.backToSubject} onSend={sending.sendAnyway} />
+        ) : null}
         <ComposeFooter
           empty={ai.empty}
           onAi={ai.toggle}
           onAttach={picker.pick}
-          onSchedule={askSchedule}
-          onSend={askSend}
+          onSchedule={sending.askSchedule}
+          onSend={sending.askSend}
         />
         {picker.fallback}
         {drop.active ? <div className="nm-drop-hint">Pusti súbory sem a priložia sa</div> : null}
@@ -279,7 +273,7 @@ function ComposeForm({
           setPopup(null);
         }}
         onAccount={setAccountId}
-        onSend={send}
+        onSend={sending.send}
       />
     </Sheet>
   );

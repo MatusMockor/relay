@@ -4,6 +4,7 @@ import type { ComposeAi } from './use-compose-ai';
 export interface ComposeShortcutActions {
   readonly send: () => void;
   readonly schedule: () => void;
+  readonly dismissWarning: (() => void) | null;
   readonly reveal: (kind: RecipientKind) => void;
   readonly attach: () => void;
   readonly ai: ComposeAi;
@@ -28,6 +29,9 @@ export const composeShortcut =
     const key = event.key.toLowerCase();
     if (mod && event.key === 'Enter') {
       event.preventDefault();
+      if (event.repeat) {
+        return true;
+      }
       if (event.shiftKey) {
         actions.schedule();
         return true;
@@ -44,6 +48,11 @@ export const composeShortcut =
     if (mod && key === 'j') {
       event.preventDefault();
       actions.ai.toggle();
+      return true;
+    }
+    if (event.key === 'Escape' && actions.dismissWarning !== null) {
+      event.preventDefault();
+      actions.dismissWarning();
       return true;
     }
     if (event.key === 'Escape' && actions.ai.open) {
