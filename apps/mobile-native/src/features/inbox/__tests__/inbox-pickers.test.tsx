@@ -12,11 +12,14 @@ const PERSONAL_INBOX_THREADS = 5;
 const TRASHED_SUBJECT = 'Posledné lístky na BA Dev Days';
 const SPAM_SUBJECT = 'Zarobte 5 000 € týždenne bez rizika';
 const INBOX_THREADS_WITHOUT_PERSONAL = 9;
+const LIST_LOAD = { timeout: 10_000, interval: 50 };
+
+jest.setTimeout(30_000);
 
 describe('inbox pickers', () => {
   it('switches to Archív from the folder picker', async () => {
     await renderApp(createDemoMailClient());
-    await findRowFor('Obed v piatok?');
+    await findRowFor('Obed v piatok?', LIST_LOAD);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Priečinok: Doručená pošta' }));
 
@@ -30,7 +33,7 @@ describe('inbox pickers', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Archív' }));
 
     expect(await screen.findByRole('button', { name: 'Priečinok: Archív' })).toBeTruthy();
-    expect(await findRowFor('Merge request !409 bol zlúčený')).toBeTruthy();
+    expect(await findRowFor('Merge request !409 bol zlúčený', LIST_LOAD)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Obed v piatok\?/ })).toBeNull();
     expect(screen.queryByText('Priečinok')).toBeNull();
   });

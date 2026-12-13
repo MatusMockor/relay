@@ -27,11 +27,34 @@ export const flushSends = async (services: AppServices): Promise<void> => {
 export const journalEntries = async (services: AppServices): Promise<readonly JournaledSend[]> =>
   (await services.sends.journal.list()).entries;
 
-export const queuedEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
-  await screen.findByText('Odosielam mail...');
+const SENDING_CARD = 'Odosielam mail...';
+
+const onlyEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
   const entries = await journalEntries(services);
   expect(entries).toHaveLength(1);
   return entries[0];
+};
+
+export const queuedEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
+  await screen.findByText(SENDING_CARD);
+  return onlyEntry(services);
+};
+
+const nextEventLoopTurn = (): Promise<void> =>
+  new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+export const queuedEntryOnStoppedClock = async (
+  services: AppServices,
+): Promise<JournaledSend | undefined> => {
+  while (screen.queryByText(SENDING_CARD) === null) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+      await nextEventLoopTurn();
+    });
+  }
+  return onlyEntry(services);
 };
 
 export const threadIn = async (
