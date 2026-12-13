@@ -6,19 +6,35 @@ import {
   BREAKOUT_BAND,
   COMMENT_JOINS,
   OPEN_STYLE_END,
+  PRESERVED_BYTES,
   STYLE_BREAKOUTS,
 } from '../support/style-breakouts';
 
 const DARK_DESIGNED = { darkDesigned: true } as const;
 
-const pageOf = (html: string, allowRemote: boolean): { kind: string; page: Document } => {
+interface BuiltPage {
+  readonly kind: string;
+  readonly sanitized: string;
+  readonly page: Document;
+}
+
+const pageOf = (html: string, allowRemote: boolean): BuiltPage => {
   const mail = prepareNativeMail(html, DARK, DARK_DESIGNED);
   expect(mail.status).toBe('ready');
   const kind = mail.status === 'ready' ? mail.look.kind : '';
+  const sanitized = mail.status === 'ready' ? mail.html : '';
   const page =
     mail.status === 'ready' ? buildNativeMailPage(mail.html, { allowRemote, look: mail.look }) : '';
-  return { kind, page: new DOMParser().parseFromString(page, 'text/html') };
+  return { kind, sanitized, page: new DOMParser().parseFromString(page, 'text/html') };
 };
+
+const cssIn = (document: Document): string =>
+  [
+    ...[...document.body.querySelectorAll('style')].map((style) => style.textContent),
+    ...[...document.body.querySelectorAll('[style]')].map(
+      (element) => element.getAttribute('style') ?? '',
+    ),
+  ].join('\n');
 
 const handlersIn = (document: Document): string[] =>
   [...document.querySelectorAll('*')].flatMap((element) =>
@@ -42,12 +58,22 @@ describe('rewritten style sheets', () => {
 
   it.each(COMMENT_JOINS)('never joins CSS tokens across a comment: %s', (_name, html) => {
     for (const allowRemote of [false, true]) {
-      const { page } = pageOf(html, allowRemote);
+      const { page, sanitized } = pageOf(html, allowRemote);
       const output = page.documentElement.outerHTML;
-      expect(newActiveCss(html, output)).toEqual([]);
+      expect(newActiveCss(sanitized, output)).toEqual([]);
       expect(output).not.toMatch(/(?:^|[;{"\s])color\s*:\s*red/i);
     }
   });
+
+  it.each(PRESERVED_BYTES)(
+    'keeps the bytes outside color values or falls back: %s',
+    (_name, html, bytes) => {
+      const { sanitized, page } = pageOf(html, true);
+
+      expect(cssIn(new DOMParser().parseFromString(sanitized, 'text/html'))).toContain(bytes);
+      expect(cssIn(page)).toContain(bytes);
+    },
+  );
 
   it('keeps the comment that splits the style end in the rewritten sheet', () => {
     const { page } = pageOf(`${BREAKOUT_BAND}<style>.a{color:#111}</sty/**/le>{}</style>`, true);

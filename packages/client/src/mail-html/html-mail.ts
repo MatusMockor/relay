@@ -64,11 +64,16 @@ interface ThemedMail {
 const needsRewrite = ({ kind, palette }: MailLook): boolean =>
   kind === 'plain' || (kind === 'adaptive' && palette.scheme === 'dark');
 
-const rewrite = (html: string, look: MailLook): string | null => {
+const recolored = (html: string, look: MailLook): string | null => {
   if (look.kind === 'darkened') {
     return withDarkColors(html, look.palette);
   }
   return needsRewrite(look) ? withNeutralColors(html) : html;
+};
+
+const rewrite = (html: string, look: MailLook): string | null => {
+  const stripped = withoutInlineSchemes(html);
+  return stripped === null ? null : recolored(stripped, look);
 };
 
 const rewritten = (html: string, look: MailLook): string | null => {
@@ -93,7 +98,7 @@ export const buildMailFrame = (
   html: string,
   { allowRemote, look, csp }: MailDocumentOptions,
 ): MailFrame => {
-  const mail = themed(withoutInlineSchemes(html), look);
+  const mail = themed(html, look);
   const safe = allowRemote ? mail.html : withBlockedImagePlaceholders(mail.html);
   return { page: documentOf(safe, { allowRemote, look: mail.look, csp }), look: mail.look };
 };

@@ -1,5 +1,6 @@
 import { isPaintlessToken, withoutImportant } from './color-policy';
 import { isDarkSurface } from './color-tone';
+import { asciiLower, cssTrim } from './css-chars';
 import { parseCssColor } from './css-color';
 import { type Declaration, parseDeclarations, valueTokens } from './css-text';
 
@@ -21,7 +22,7 @@ const isDarkPaint = (token: string): boolean => {
   if (isPaintlessToken(token)) {
     return true;
   }
-  const color = parseCssColor(token.toLowerCase());
+  const color = parseCssColor(token);
   return color !== null && (color.a === 0 || isDarkSurface(color));
 };
 
@@ -31,7 +32,7 @@ const isSafeBackground = (value: string): boolean => {
 };
 
 const isSafeText = (value: string): boolean => {
-  const plain = withoutImportant(value).trim().toLowerCase();
+  const plain = asciiLower(cssTrim(withoutImportant(value)));
   if (INHERITED.has(plain)) {
     return true;
   }
@@ -40,11 +41,10 @@ const isSafeText = (value: string): boolean => {
 };
 
 const isSafeDeclaration = ({ property, value }: Declaration): boolean => {
-  const name = property.toLowerCase();
-  if (TEXT_COLORS.has(name)) {
+  if (TEXT_COLORS.has(property)) {
     return isSafeText(value);
   }
-  return !BACKGROUNDS.has(name) || isSafeBackground(value);
+  return !BACKGROUNDS.has(property) || isSafeBackground(value);
 };
 
 export const isSafeDarkRule = (body: string): boolean =>

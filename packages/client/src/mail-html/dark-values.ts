@@ -1,12 +1,12 @@
 import { isPaintlessToken, withoutImportant } from './color-policy';
 import { colorText } from './color-text';
+import { asciiLower } from './css-chars';
 import { parseCssColor, type Rgba } from './css-color';
-import { valueTokens } from './css-text';
+import { colorTokensOf, tokenEdits } from './css-edits';
+import type { CssEdit } from './css-splice';
+import { type Declaration, valueTokens } from './css-text';
 import { type Backdrop, darkLine, darkSurface, darkText } from './dark-colors';
 
-const IMAGE =
-  /^(?:url|image-set|-webkit-image-set|cross-fade|(?:-webkit-|-moz-)?(?:repeating-)?(?:linear|radial|conic)-gradient)\(/i;
-const PAINTED_IMAGE = /(?:url|image-set|cross-fade|element|gradient)\(/i;
 const LAYOUT: ReadonlySet<string> = new Set(['round', 'space', 'text', 'border', 'padding']);
 const KEYWORDS: ReadonlySet<string> = new Set([
   'inherit',
@@ -15,37 +15,6 @@ const KEYWORDS: ReadonlySet<string> = new Set([
   'revert',
   'currentcolor',
 ]);
-
-type TokenMap = (token: string) => string | null;
-
-const importantOf = (value: string): string =>
-  withoutImportant(value) === value ? '' : '!important';
-
-const replaced = (plain: string, tokens: readonly string[], mapped: readonly string[]): string => {
-  const parts: string[] = [];
-  let cursor = 0;
-  tokens.forEach((token, index) => {
-    const at = plain.indexOf(token, cursor);
-    parts.push(plain.slice(cursor, at), mapped[index] ?? token);
-    cursor = at + token.length;
-  });
-  parts.push(plain.slice(cursor));
-  return parts.join('');
-};
-
-const mapTokens = (value: string, map: TokenMap): string | null => {
-  const plain = withoutImportant(value);
-  const tokens = valueTokens(plain);
-  const mapped = tokens?.map(map) ?? [null];
-  const kept = mapped.filter((token) => token !== null);
-  if (tokens === null || kept.length < mapped.length) {
-    return null;
-  }
-  if (kept.every((token, index) => token === tokens[index])) {
-    return value;
-  }
-  return `${replaced(plain, tokens, kept)}${importantOf(value)}`;
-};
 
 const mappedColor = (token: string, map: (color: Rgba) => Rgba): string | null => {
   const color = parseCssColor(token);
@@ -57,42 +26,36 @@ const mappedColor = (token: string, map: (color: Rgba) => Rgba): string | null =
 };
 
 const isLayoutPart = (part: string): boolean =>
-  part === '' || isPaintlessToken(part) || LAYOUT.has(part.toLowerCase());
+  part === '' || isPaintlessToken(part) || LAYOUT.has(asciiLower(part));
 
-const isLayoutToken = (token: string): boolean =>
-  IMAGE.test(token) || token.split('/').every(isLayoutPart);
+const isLayoutToken = (token: string): boolean => token.split('/').every(isLayoutPart);
 
-const backgroundToken =
-  (surface: Rgba, paired: boolean): TokenMap =>
-  (token) => {
-    if (isLayoutToken(token)) {
-      return token;
-    }
-    return mappedColor(token, (color) => darkSurface(color, surface, paired));
-  };
+export const darkBackgroundEdits = (
+  declaration: Declaration,
+  surface: Rgba,
+  paired: boolean,
+): CssEdit[] | null =>
+  tokenEdits(declaration, (token) =>
+    isLayoutToken(token)
+      ? token
+      : mappedColor(token, (color) => darkSurface(color, surface, paired)),
+  );
 
-export const darkBackgroundValue = (value: string, surface: Rgba, paired: boolean): string | null =>
-  mapTokens(value, backgroundToken(surface, paired));
+export const darkLineEdits = (declaration: Declaration, surface: Rgba): CssEdit[] =>
+  tokenEdits(
+    declaration,
+    (token) => mappedColor(token, (color) => darkLine(color, surface)) ?? token,
+  ) ?? [];
 
-export const hasImage = (value: string): boolean => PAINTED_IMAGE.test(value);
-
-export const darkLineValue = (value: string, surface: Rgba): string =>
-  mapTokens(value, (token) => mappedColor(token, (color) => darkLine(color, surface)) ?? token) ??
-  value;
-
-export const darkTextValue = (value: string, backdrop: Backdrop): string | null => {
-  const plain = withoutImportant(value).trim();
-  if (KEYWORDS.has(plain.toLowerCase())) {
-    return value;
-  }
-  const mapped = mappedColor(plain, (color) => darkText(color, backdrop));
-  if (mapped === null) {
+export const darkTextEdits = (declaration: Declaration, backdrop: Backdrop): CssEdit[] | null => {
+  if (colorTokensOf(declaration)?.length !== 1) {
     return null;
   }
-  if (mapped === plain) {
-    return value;
-  }
-  return `${mapped}${importantOf(value)}`;
+  return tokenEdits(declaration, (token) =>
+    KEYWORDS.has(asciiLower(token))
+      ? token
+      : mappedColor(token, (color) => darkText(color, backdrop)),
+  );
 };
 
 export const solidColorIn = (value: string): Rgba | null =>

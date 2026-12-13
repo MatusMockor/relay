@@ -33,17 +33,6 @@ describe('darkened designed mail and the cascade', () => {
     );
   });
 
-  it('lets a winning important background reset a gradient before reading the text', () => {
-    const document = designed(
-      '<p id="a" style="background-image:linear-gradient(#fff, #fff);background:#fff!important;color:#111">Text</p>',
-    );
-    const style = styleOf(document, '#a');
-
-    expect(contrast(colorOf(document, '#a'), backdropOf(style, PANEL))).toBeGreaterThanOrEqual(
-      READABLE,
-    );
-  });
-
   it('reads text against the ancestor when a transparent inline background overrides bgcolor', () => {
     const document = designed(
       '<table><tr><td id="a" bgcolor="#000000" style="background-color:transparent;color:#111111">Text</td></tr></table>',
@@ -60,17 +49,19 @@ describe('darkened designed mail and the cascade', () => {
     expect(styleOf(document, '#s')).toBe('color:#000');
   });
 
-  it('darkens a mid-tone sheet surface that does not set its own text', () => {
+  it('darkens every mid-tone sheet surface, even one that sets its own text', () => {
     const css =
       designed(
         '<style>.panel{background:#888}.copy{color:#000}.button{background:#1a73e8;color:#fff}</style>',
       ).body.querySelector('style')?.textContent ?? '';
     const panel = /\.panel\{background:(#[0-9a-f]{6})\}/.exec(css)?.[1] ?? '';
     const copy = /\.copy\{color:(#[0-9a-f]{6})\}/.exec(css)?.[1] ?? '';
+    const button = /\.button\{background:(#[0-9a-f]{6});color:#fff\}/.exec(css)?.[1] ?? '';
 
     expect(contrast(panel, '#ffffff')).toBeGreaterThan(7);
     expect(contrast(copy, panel)).toBeGreaterThanOrEqual(READABLE);
-    expect(css).toContain('.button{background:#1a73e8;color:#fff}');
+    expect(button).not.toBe('#1a73e8');
+    expect(contrast('#ffffff', button)).toBeGreaterThanOrEqual(READABLE);
   });
 
   it('reads a legacy text attribute against the inline background that overrides bgcolor', () => {

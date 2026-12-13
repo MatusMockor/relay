@@ -39,7 +39,7 @@ describe('mail kind safety', () => {
     const html = '<p style="color:#111;-webkit-text-fill-color:#111;font-weight:bold">A</p>';
 
     expect(classifyMail(html, 'dark')).toBe('plain');
-    expect(withNeutralColors(html)).toContain('style="font-weight:bold"');
+    expect(withNeutralColors(html)).toContain('style=";;font-weight:bold"');
     expect(classifyMail('<p style="-webkit-text-fill-color:#000080">A</p>', 'dark')).toBe(
       'designed',
     );
@@ -49,7 +49,7 @@ describe('mail kind safety', () => {
     const html = '<p style="font-weight:bold;/* note */color:#111">A</p>';
 
     expect(classifyMail(html, 'dark')).toBe('plain');
-    expect(withNeutralColors(html)).toContain('style="font-weight:bold"');
+    expect(withNeutralColors(html)).toContain('style="font-weight:bold;/* note */"');
     expect(classifyMail('<p style="/* x */color:#000080">A</p>', 'dark')).toBe('designed');
   });
 
@@ -57,11 +57,17 @@ describe('mail kind safety', () => {
     '<style>p{color:#111;& span{color:#222}}</style><p>A</p>',
     '<style>p{color:#111}}</style><p>A</p>',
     '<style>p{color:#111</style><p>A</p>',
-    '<style>p{content:"{"}</style><p>A</p>',
     '<p style="color:#111;font-family:\'Arial">A</p>',
     '<p style="color:rgb(0,0,0">A</p>',
   ])('treats CSS it cannot parse reliably as designed: %s', (html) => {
     expect(classifyMail(html, 'dark')).toBe('designed');
+  });
+
+  it('reads braces inside strings and unquoted urls', () => {
+    expect(classifyMail('<style>p{content:"{"}</style><p>A</p>', 'dark')).toBe('plain');
+    expect(classifyMail('<style>p{list-style-image:url(a{b)}</style><p>A</p>', 'dark')).toBe(
+      'plain',
+    );
   });
 
   it('still reads media and keyframe groups', () => {

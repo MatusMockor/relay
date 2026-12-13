@@ -46,3 +46,47 @@ export const STYLE_BREAKOUTS: readonly (readonly [string, string])[] = [
     `${BREAKOUT_BAND}<style style="color:#111;--m:>/**/<">.a{color:#111;content:"x" onload="alert(1)"}</style><p class="a">A</p>`,
   ],
 ];
+
+const NBSP = '\u00a0';
+const SPLIT_URL_TEXT = 'url(https://img.example/a/**/b.gif)';
+const ESCAPED_URL = '\\75 rl(https://img.example/p.gif)';
+
+const BYTES: readonly (readonly [string, string, string])[] = [
+  [
+    'an unquoted url with a comment inside inline',
+    `<p class="a" style="color:#111;list-style-image:${SPLIT_URL_TEXT}">A</p>`,
+    `list-style-image:${SPLIT_URL_TEXT}`,
+  ],
+  [
+    'an unquoted url with a comment inside in a sheet',
+    `<style>.a{color:#111;list-style-image:${SPLIT_URL_TEXT}}</style><p class="a">A</p>`,
+    `list-style-image:${SPLIT_URL_TEXT}`,
+  ],
+  [
+    'an escaped url function inline',
+    `<p class="a" style="color:#111;list-style-image:${ESCAPED_URL}">A</p>`,
+    `list-style-image:${ESCAPED_URL}`,
+  ],
+  [
+    'an escaped url function in a background',
+    `<p class="a" style="color:#111;background-image:${ESCAPED_URL}">A</p>`,
+    `background-image:${ESCAPED_URL}`,
+  ],
+  [
+    'a no-break space before a property name',
+    `<p class="a" style="color:#111;${NBSP}font-weight:bold">A</p>`,
+    `${NBSP}font-weight:bold`,
+  ],
+  [
+    'a no-break space before a color property',
+    `<p class="a" style="${NBSP}color:#111;font-size:12px">A</p>`,
+    `${NBSP}color:#111`,
+  ],
+];
+
+export const PRESERVED_BYTES: readonly (readonly [string, string, string])[] = BYTES.flatMap(
+  ([name, html, bytes]): (readonly [string, string, string])[] => [
+    [`${name} of plain mail`, html, bytes],
+    [`${name} of designed mail`, `${BREAKOUT_BAND}${html}`, bytes],
+  ],
+);

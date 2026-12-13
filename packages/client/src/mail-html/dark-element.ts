@@ -1,4 +1,5 @@
 import type { Rgba } from './css-color';
+import { spliceStyle } from './css-splice';
 import { parseDeclarations } from './css-text';
 import {
   darkBackgroundAttribute,
@@ -7,43 +8,11 @@ import {
   declaresTextAttribute,
 } from './dark-attributes';
 import type { Backdrop } from './dark-colors';
-import {
-  type BlockContext,
-  type DarkBlock,
-  darkDeclarations,
-  declaresText,
-  ownSurface,
-} from './dark-declarations';
+import { darkDeclarations, declaresText, ownSurface } from './dark-declarations';
 
 export interface DarkElement {
   readonly surface: Backdrop | undefined;
 }
-
-const darkStyle = (element: Element, context: BlockContext): DarkBlock | null => {
-  const style = element.getAttribute('style');
-  if (style === null) {
-    return { text: '', surface: undefined };
-  }
-  const block = darkDeclarations(style, context);
-  if (block !== null && block.text !== style) {
-    element.setAttribute('style', block.text);
-  }
-  return block;
-};
-
-const hasLegacyImage = (element: Element): boolean =>
-  (element.getAttribute('background') ?? '').trim() !== '';
-
-const attributeSurface = (
-  element: Element,
-  surface: Rgba,
-  paired: boolean,
-): Backdrop | null | undefined => {
-  if (!hasLegacyImage(element)) {
-    return darkBackgroundAttribute(element, surface, paired);
-  }
-  return paired ? 'own' : null;
-};
 
 export const darkElement = (
   element: Element,
@@ -51,23 +20,17 @@ export const darkElement = (
   inherited: Backdrop,
 ): DarkElement | null => {
   const declarations = parseDeclarations(element.getAttribute('style') ?? '');
-  const textElsewhere = declaresTextAttribute(element);
-  const paired = textElsewhere || (declarations !== null && declaresText(declarations));
-  const attribute = attributeSurface(element, surface, paired);
+  const paired =
+    declaresTextAttribute(element) || (declarations !== null && declaresText(declarations));
+  const attribute = darkBackgroundAttribute(element, surface, paired);
   if (declarations === null || attribute === null) {
     return null;
   }
-  darkBorderAttribute(element, surface);
-  const block = darkStyle(element, {
-    surface,
-    inherited,
-    attribute,
-    textElsewhere,
-    imagesAllowed: true,
-  });
-  const own = block === null ? undefined : ownSurface(block.surface, attribute);
-  if (block === null || !darkTextAttributes(element, own ?? inherited)) {
+  const block = darkDeclarations(declarations, { surface, inherited, attribute, paired });
+  if (block === null || !spliceStyle(element, block.edits)) {
     return null;
   }
-  return { surface: own };
+  darkBorderAttribute(element, surface);
+  const own = ownSurface(block.surface, attribute);
+  return darkTextAttributes(element, own ?? inherited) ? { surface: own } : null;
 };

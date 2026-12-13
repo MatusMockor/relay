@@ -1,3 +1,5 @@
+import { asciiLower, cssTrim } from './css-chars';
+
 export interface Rgba {
   readonly r: number;
   readonly g: number;
@@ -70,7 +72,7 @@ const alpha = (part: string | undefined): number => {
 };
 
 const fromRgb = (inner: string): Rgba | null => {
-  const parts = inner.split(/[\s,/]+/).filter((part) => part !== '');
+  const parts = inner.split(/[ \t\n\r\f,/]+/).filter((part) => part !== '');
   if (parts.length < 3 || parts.length > 4 || !parts.every((part) => NUMBER.test(part))) {
     return null;
   }
@@ -84,7 +86,7 @@ const fromRgb = (inner: string): Rgba | null => {
 };
 
 export const parseCssColor = (token: string): Rgba | null => {
-  const value = token.trim().toLowerCase();
+  const value = asciiLower(cssTrim(token));
   if (HEX.test(value)) {
     return fromHex(value);
   }

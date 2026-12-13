@@ -1,4 +1,6 @@
-import { parseDeclarations, serializeDeclarations } from './css-text';
+import { deletionOf } from './css-edits';
+import { spliceStyle } from './css-splice';
+import { parseDeclarations } from './css-text';
 import { SCHEME_NAMES } from './dark-support';
 import { intactHtml } from './intact-html';
 
@@ -6,17 +8,13 @@ const SCHEME = /color-scheme/i;
 
 const hasScheme = (element: Element): boolean => SCHEME.test(element.getAttribute('style') ?? '');
 
-const stripScheme = (element: Element): void => {
+const stripScheme = (element: Element): boolean => {
   const declarations = parseDeclarations(element.getAttribute('style') ?? '');
-  if (declarations === null) {
-    element.removeAttribute('style');
-    return;
-  }
-  const kept = declarations.filter(({ property }) => !SCHEME_NAMES.has(property.toLowerCase()));
-  element.setAttribute('style', serializeDeclarations(kept));
+  const schemes = declarations?.filter(({ property }) => SCHEME_NAMES.has(property));
+  return schemes !== undefined && spliceStyle(element, schemes.map(deletionOf));
 };
 
-export const withoutInlineSchemes = (html: string): string => {
+export const withoutInlineSchemes = (html: string): string | null => {
   if (!SCHEME.test(html)) {
     return html;
   }
@@ -25,6 +23,5 @@ export const withoutInlineSchemes = (html: string): string => {
   if (styled.length === 0) {
     return html;
   }
-  styled.forEach(stripScheme);
-  return intactHtml(html, document) ?? html;
+  return styled.every(stripScheme) ? intactHtml(document) : null;
 };

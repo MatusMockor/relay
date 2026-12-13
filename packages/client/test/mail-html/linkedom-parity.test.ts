@@ -93,10 +93,11 @@ describe('mail sanitizer under the worker DOM', () => {
 
   it.each(ALL_INPUTS)('builds a native page with nothing live from %s', (_name, input) => {
     expect(dangerIn(safeMailHtml(input))).toStrictEqual(NO_DANGER);
-    expect(nativeDangerIn(safeNativeMailHtml(input))).toStrictEqual(NO_DANGER);
+    const sanitized = safeNativeMailHtml(input);
+    expect(nativeDangerIn(sanitized)).toStrictEqual(NO_DANGER);
     [...nativePages(input), ...nativePages(input, true)].forEach((page) => {
       expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);
-      expect(newActiveCss(input, page)).toEqual([]);
+      expect(newActiveCss(sanitized, page)).toEqual([]);
     });
     withJsdom(() => nativePages(input)).forEach((page) => {
       expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);

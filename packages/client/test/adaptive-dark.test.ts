@@ -53,7 +53,7 @@ describe('adaptive mail in a dark theme', () => {
 
     expect(mailLook(html, DARK).kind).toBe('adaptive');
     expect(frame.colorOf('#a')).toBe(APP_TEXT);
-    expect(frame.document.body.querySelector('style')?.textContent).toBe('.card{}');
+    expect(frame.document.body.querySelector('style')?.textContent).toBe('.card{;}');
   });
 
   it('keeps rules inside dark media blocks verbatim and in place', () => {
