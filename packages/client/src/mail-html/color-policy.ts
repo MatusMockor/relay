@@ -10,6 +10,8 @@ export type TextColorVerdict = 'keep' | 'drop' | 'muted' | 'foreign';
 const IMPORTANT = /!\s*important$/i;
 const OPAQUE = 0.95;
 const LENGTH = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[a-z]+|%)?$/i;
+export const LINE_PROPERTY =
+  /^(?:border|outline)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?$/;
 const LINK_SELECTOR = /(?:^|[\s>+~,(])a(?:$|[\s>+~,):.[#])|hyperlink/i;
 
 const INHERITED: ReadonlySet<string> = new Set([

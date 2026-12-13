@@ -1,5 +1,5 @@
 import { NATIVE_CLEAN_RULES } from './clean-mail-body';
-import { type MailLook, mailLook, type MailPalette } from './mail-palette';
+import { type MailLook, mailLook, type MailLookOptions, type MailPalette } from './mail-palette';
 import { hasNativeRemoteImages } from './native-remote-images';
 import { hasVisibleContent, type SafeMailHtml, safeMailHtml } from './safe-mail-html';
 
@@ -14,14 +14,18 @@ export interface ReadyMail {
 
 export type PreparedMail = ReadyMail | { readonly status: 'empty' | 'failed' };
 
-type PrepareMail = (rawHtml: string | null, palette: MailPalette) => PreparedMail;
+type PrepareMail = (
+  rawHtml: string | null,
+  palette: MailPalette,
+  options?: MailLookOptions,
+) => PreparedMail;
 
-const prepare = (rawHtml: string, palette: MailPalette): PreparedMail => {
+const prepare = (rawHtml: string, palette: MailPalette, options: MailLookOptions): PreparedMail => {
   const html = safeMailHtml(rawHtml, NATIVE_CLEAN_RULES);
   if (!hasVisibleContent(html)) {
     return { status: 'empty' };
   }
-  const look = mailLook(html, palette);
+  const look = mailLook(html, palette, options);
   return {
     status: 'ready',
     html,
@@ -30,7 +34,7 @@ const prepare = (rawHtml: string, palette: MailPalette): PreparedMail => {
   };
 };
 
-export const prepareNativeMail: PrepareMail = (rawHtml, palette) => {
+export const prepareNativeMail: PrepareMail = (rawHtml, palette, options = {}) => {
   if (rawHtml === null) {
     return { status: 'empty' };
   }
@@ -41,7 +45,7 @@ export const prepareNativeMail: PrepareMail = (rawHtml, palette) => {
     return { status: 'empty' };
   }
   try {
-    return prepare(rawHtml, palette);
+    return prepare(rawHtml, palette, options);
   } catch {
     return { status: 'failed' };
   }

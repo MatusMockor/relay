@@ -8,6 +8,7 @@ export * from './core/start-core-host';
 export * from './files/attachment-files';
 export * from './files/safe-filename';
 export * from './mail/mail-page-result';
+export * from './mail/mobile-mail-look';
 export * from './protocol/from-core';
 export * from './protocol/mobile-request';
 export * from './protocol/platform-call';

@@ -16,6 +16,10 @@ const MailWebViewSchema = z.object({
 });
 
 const HeightSchema = z.object({ height: z.number() });
+const BackgroundSchema = z.object({ backgroundColor: z.string() });
+const StyledSchema = z.object({ style: z.custom<StyleProp<ViewStyle>>(() => true) });
+
+export const MAIL_FRAME = 'mail-frame';
 
 export interface LoadRequest {
   readonly url: string;
@@ -35,6 +39,14 @@ export const mailWebViewHtml = (): string => mailWebView().newSource.html;
 
 export const mailWebViewHeight = (): number =>
   HeightSchema.parse(StyleSheet.flatten(mailWebView().style)).height;
+
+export const mailWebViewBackground = (): string =>
+  BackgroundSchema.parse(StyleSheet.flatten(mailWebView().style)).backgroundColor;
+
+export const mailFrameBackground = (): string =>
+  BackgroundSchema.parse(
+    StyleSheet.flatten(StyledSchema.parse(screen.getByTestId(MAIL_FRAME).props).style),
+  ).backgroundColor;
 
 let lockIdentifier = 0;
 

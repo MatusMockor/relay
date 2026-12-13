@@ -18,7 +18,7 @@ export function HtmlMailView({ page }: HtmlMailViewProps) {
     useMailNavigation(page, urls);
   const { height, onMessage } = useMailHeight(webViewKey);
   return (
-    <View style={styles.frame}>
+    <View testID="mail-frame" style={styles.frame}>
       <WebView
         key={webViewKey}
         testID="mail-webview"
@@ -50,6 +50,6 @@ export function HtmlMailView({ page }: HtmlMailViewProps) {
 }
 
 const styles = StyleSheet.create({
-  frame: { overflow: 'hidden' },
-  web: { backgroundColor: palette.panel },
+  frame: { overflow: 'hidden', backgroundColor: palette.panel },
+  web: { backgroundColor: 'transparent' },
 });

@@ -2,7 +2,10 @@ import { MAIL_FRAME_SCRIPT } from '@relay/client/mail-html';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Linking, Pressable, Text } from 'react-native';
+import { palette } from '../../../theme/palette';
 import {
+  mailFrameBackground,
+  mailWebViewBackground,
   mailWebViewHtml,
   mailWebViewProps,
   requestLoad,
@@ -67,6 +70,8 @@ describe('HtmlMailView navigation', () => {
       cacheEnabled: false,
       incognito: true,
     });
+    expect(mailWebViewBackground()).toBe('transparent');
+    expect(mailFrameBackground()).toBe(palette.panel);
     const lock = await requestLoad({ url: 'relay://x', navigationType: 'click' });
     expect(nativeLoadDecisions).toEqual([{ shouldStart: false, lockIdentifier: lock }]);
     expect(canOpenURL).not.toHaveBeenCalled();

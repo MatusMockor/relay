@@ -1,5 +1,6 @@
 import {
   isBlankBackground,
+  LINE_PROPERTY,
   MUTED_COLOR,
   textColorVerdict,
   withLineColors,
@@ -17,8 +18,6 @@ const BACKGROUNDS: ReadonlySet<string> = new Set([
   'background-color',
   'background-image',
 ]);
-const LINE =
-  /^(?:border|outline)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?$/;
 
 const neutralColor = (declaration: Declaration, link: boolean): Neutralized => {
   if (link) {
@@ -46,7 +45,7 @@ const neutralDeclaration = (declaration: Declaration, link: boolean): Neutralize
   if (BACKGROUNDS.has(property)) {
     return isBlankBackground(declaration.value) ? null : FOREIGN;
   }
-  if (!LINE.test(property)) {
+  if (!LINE_PROPERTY.test(property)) {
     return declaration;
   }
   const value = withLineColors(declaration.value);
