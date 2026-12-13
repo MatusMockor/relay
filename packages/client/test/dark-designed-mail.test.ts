@@ -70,11 +70,12 @@ describe('designed mail darkened for a dark theme', () => {
   });
 
   it('keeps the hue of a light tint and makes it a dark surface', () => {
-    const document = designed('<div id="a" style="background-color:#e8f0fe">Info</div>');
+    const document = designed('<div id="a" style="background-color:#fef3c7">Akcia</div>');
     const tint = declaredIn(styleOf(document, '#a'), 'background-color');
-    const { r, b } = hueChannels(tint);
+    const { r, g, b } = hueChannels(tint);
 
-    expect(b).toBeGreaterThan(r);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
     expect(contrast(tint, '#ffffff')).toBeGreaterThan(10);
   });
 
@@ -118,7 +119,7 @@ describe('designed mail darkened for a dark theme', () => {
 
   it('remaps bgcolor and legacy text attributes', () => {
     const document = darkDocumentOf(
-      '<table bgcolor="ffffff"><tr><td id="a" bgcolor="#f1f3f4"><font id="f" color="#333333">Text</font></td><td id="b" bgcolor="#1a73e8">Pás</td></tr></table>',
+      '<table bgcolor="ffffff"><tr><td id="a" bgcolor="#f1f3f4"><font id="f" color="#333333">Text</font></td><td id="b" bgcolor="#1a73e8">Pás</td><td id="c" bgcolor="#1a73e8" style="color:#fff">Pás</td></tr></table>',
     );
 
     expect(document.querySelector('table')?.getAttribute('bgcolor')).toBe(PANEL);
@@ -128,7 +129,10 @@ describe('designed mail darkened for a dark theme', () => {
     expect(
       contrast(document.querySelector('#f')?.getAttribute('color') ?? '', PANEL),
     ).toBeGreaterThanOrEqual(READABLE);
-    expect(document.querySelector('#b')?.getAttribute('bgcolor')).toBe('#1a73e8');
+    expect(document.querySelector('#c')?.getAttribute('bgcolor')).toBe('#1a73e8');
+    const band = document.querySelector('#b')?.getAttribute('bgcolor') ?? '';
+    expect(hueChannels(band).b).toBeGreaterThan(hueChannels(band).r);
+    expect(contrast(band, '#ffffff')).toBeGreaterThan(7);
   });
 
   it('remaps style sheet rules and keeps the sender dark rules verbatim', () => {
@@ -145,11 +149,13 @@ describe('designed mail darkened for a dark theme', () => {
     );
   });
 
-  it('darkens the newsletter fixture and keeps its blue band', () => {
+  it('darkens the newsletter fixture and keeps the blue of its band', () => {
     const document = darkDocumentOf(NEWSLETTER);
+    const band = document.querySelector('table')?.getAttribute('bgcolor') ?? '';
 
     expect(darkLookOf(NEWSLETTER).kind).toBe('darkened');
-    expect(document.querySelector('table')?.getAttribute('bgcolor')).toBe('#1a73e8');
+    expect(hueChannels(band).b).toBeGreaterThan(hueChannels(band).r);
+    expect(contrast(band, '#ffffff')).toBeGreaterThan(7);
     expect(document.querySelector('td[style*="92400e"]')).toBeNull();
   });
 });

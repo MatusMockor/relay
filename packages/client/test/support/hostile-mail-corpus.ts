@@ -1,3 +1,5 @@
+import { STYLE_BREAKOUTS } from './style-breakouts';
+
 export interface HostileMail {
   readonly name: string;
   readonly input: string;
@@ -170,4 +172,5 @@ export const PARSER_BREAKOUTS: readonly ParserBreakout[] = [
   { name: 'a noscript', input: `<noscript>${PAYLOAD}</noscript>` },
   { name: 'a template', input: `<template>${PAYLOAD}</template>` },
   { name: 'a comment closed by --!>', input: `<!-- a --!>${PAYLOAD}-->` },
+  ...STYLE_BREAKOUTS.map(([name, input]) => ({ name, input })),
 ];

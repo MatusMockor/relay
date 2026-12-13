@@ -61,18 +61,3 @@ export const cssRules = (css: string): CssRule[] | null => {
   }
   return blocks.length === 0 ? rules : null;
 };
-
-export const withRuleBodies = (
-  css: string,
-  rules: readonly CssRule[],
-  bodies: readonly string[],
-): string => {
-  const parts: string[] = [];
-  let position = 0;
-  rules.forEach((rule, index) => {
-    parts.push(css.slice(position, rule.start), bodies[index] ?? rule.body);
-    position = rule.end;
-  });
-  parts.push(css.slice(position));
-  return parts.join('');
-};

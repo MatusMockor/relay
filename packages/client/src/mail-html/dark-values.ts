@@ -6,7 +6,8 @@ import { type Backdrop, darkLine, darkSurface, darkText } from './dark-colors';
 
 const IMAGE =
   /^(?:url|image-set|-webkit-image-set|cross-fade|(?:-webkit-|-moz-)?(?:repeating-)?(?:linear|radial|conic)-gradient)\(/i;
-const LAYOUT: ReadonlySet<string> = new Set(['/', 'round', 'space', 'text', 'border', 'padding']);
+const GRADIENT = /gradient\(/i;
+const LAYOUT: ReadonlySet<string> = new Set(['round', 'space', 'text', 'border', 'padding']);
 const KEYWORDS: ReadonlySet<string> = new Set([
   'inherit',
   'initial',
@@ -55,17 +56,25 @@ const mappedColor = (token: string, map: (color: Rgba) => Rgba): string | null =
   return mapped === color ? token : colorText(mapped);
 };
 
+const isLayoutPart = (part: string): boolean =>
+  part === '' || isPaintlessToken(part) || LAYOUT.has(part.toLowerCase());
+
+const isLayoutToken = (token: string): boolean =>
+  IMAGE.test(token) || token.split('/').every(isLayoutPart);
+
 const backgroundToken =
-  (surface: Rgba): TokenMap =>
+  (surface: Rgba, paired: boolean): TokenMap =>
   (token) => {
-    if (isPaintlessToken(token) || LAYOUT.has(token.toLowerCase()) || IMAGE.test(token)) {
+    if (isLayoutToken(token)) {
       return token;
     }
-    return mappedColor(token, (color) => darkSurface(color, surface));
+    return mappedColor(token, (color) => darkSurface(color, surface, paired));
   };
 
-export const darkBackgroundValue = (value: string, surface: Rgba): string | null =>
-  mapTokens(value, backgroundToken(surface));
+export const darkBackgroundValue = (value: string, surface: Rgba, paired: boolean): string | null =>
+  mapTokens(value, backgroundToken(surface, paired));
+
+export const hasGradient = (value: string): boolean => GRADIENT.test(value);
 
 export const darkLineValue = (value: string, surface: Rgba): string =>
   mapTokens(value, (token) => mappedColor(token, (color) => darkLine(color, surface)) ?? token) ??

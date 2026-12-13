@@ -88,7 +88,7 @@ export const buildMailDocument = (
   html: string,
   { allowRemote, look, csp }: MailDocumentOptions,
 ): string => {
-  const safe = withoutInlineSchemes(allowRemote ? html : withBlockedImagePlaceholders(html));
-  const mail = themed(safe, look);
-  return documentOf(mail.html, { allowRemote, look: mail.look, csp });
+  const mail = themed(withoutInlineSchemes(html), look);
+  const safe = allowRemote ? mail.html : withBlockedImagePlaceholders(mail.html);
+  return documentOf(safe, { allowRemote, look: mail.look, csp });
 };

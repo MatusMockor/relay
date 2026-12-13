@@ -1,8 +1,10 @@
 import { isBlankBackground, isLinkSelector, MUTED_COLOR, textColorVerdict } from './color-policy';
-import { withoutCssComments } from './css-comments';
-import { type CssRule, cssRules, withRuleBodies } from './css-rules';
+import { type CssRule, cssRules } from './css-rules';
+import { commentFreeCss } from './css-source';
 import { isSafeDarkRule } from './dark-rule-policy';
+import { intactHtml } from './intact-html';
 import { neutralizeDeclarations } from './neutral-declarations';
+import { rewrittenSheet } from './sheet-text';
 
 const COLORED = '[style], [bgcolor], [background], font[color], body[text]';
 const TEXT_ATTRIBUTES: Readonly<Record<string, string>> = { body: 'text', font: 'color' };
@@ -15,8 +17,9 @@ const neutralRuleBody = (rule: CssRule): string | null => {
 };
 
 const neutralizeSheet = (style: Element): boolean => {
-  const css = withoutCssComments(style.textContent);
-  const rules = cssRules(css);
+  const source = style.textContent;
+  const stripped = commentFreeCss(source);
+  const rules = cssRules(stripped.css);
   if (rules === null) {
     return false;
   }
@@ -25,10 +28,14 @@ const neutralizeSheet = (style: Element): boolean => {
   if (neutral.length < bodies.length) {
     return false;
   }
-  if (neutral.some((body, index) => body !== rules[index]?.body)) {
-    style.textContent = withRuleBodies(css, rules, neutral);
+  if (neutral.every((body, index) => body === rules[index]?.body)) {
+    return true;
   }
-  return true;
+  const sheet = rewrittenSheet(source, stripped, rules, neutral);
+  if (sheet !== null) {
+    style.textContent = sheet;
+  }
+  return sheet !== null;
 };
 
 const neutralizeStyle = (element: Element, link: boolean): boolean => {
@@ -91,8 +98,5 @@ export const neutralizeColors = (document: Document): boolean =>
 
 export const withNeutralColors = (html: string): string | null => {
   const document = new DOMParser().parseFromString(html, 'text/html');
-  if (!neutralizeColors(document)) {
-    return null;
-  }
-  return document.documentElement.outerHTML;
+  return neutralizeColors(document) ? intactHtml(document) : null;
 };
