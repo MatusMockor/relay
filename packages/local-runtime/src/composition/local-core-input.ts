@@ -62,6 +62,7 @@ export interface LocalCoreInput {
   readonly allowPlaintextMail?: boolean;
   readonly remoteBodyMaxBytes?: number;
   readonly imapLimits?: ImapResponseLimits;
+  readonly imapCompression?: boolean;
   readonly verifyGoogleAccounts?: boolean;
   readonly requireVerifiedGoogleIdentity?: boolean;
   readonly googleReconnect?: boolean;

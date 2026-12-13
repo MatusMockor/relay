@@ -41,6 +41,7 @@ describe('mobileCoreInput', () => {
     const input = mobileCoreInput(depsOf());
 
     expect(input.imapLimits).toEqual(MOBILE_IMAP_LIMITS);
+    expect(input.imapCompression).toBe(false);
     expect(input.remoteBodyMaxBytes).toBe(MOBILE_REMOTE_BODY_MAX_BYTES);
     expect(input.syncSourceLimit).toEqual({ maxSourceBytes: 500_000, maxBatchBytes: 4_000_000 });
     expect(input.sourceFallbackMaxBytes).toBe(MOBILE_SOURCE_FALLBACK_MAX_BYTES);

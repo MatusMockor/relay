@@ -43,6 +43,7 @@ export const createLocalEngineServices = (
     allowPlaintext: input.allowPlaintextMail ?? false,
     ...(input.openTcp === undefined ? {} : { openTcp: input.openTcp }),
     ...(input.imapLimits === undefined ? {} : { imapLimits: input.imapLimits }),
+    ...(input.imapCompression === undefined ? {} : { imapCompression: input.imapCompression }),
   });
   const attachments = input.attachments(store.attachmentReferences);
   const services = createEngineServices({

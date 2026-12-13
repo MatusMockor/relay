@@ -50,6 +50,7 @@ export type LocalCoreOverrides = Partial<
     | 'verifyGoogleAccounts'
     | 'requireVerifiedGoogleIdentity'
     | 'googleReconnect'
+    | 'imapCompression'
   >
 >;
 

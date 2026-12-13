@@ -18,6 +18,7 @@ export interface DefaultMailProviderFactoryOptions {
   readonly allowPlaintext?: boolean;
   readonly provider?: ImapMailProviderOptions;
   readonly imapLimits?: ImapResponseLimits;
+  readonly imapCompression?: boolean;
 }
 
 export class DefaultMailProviderFactory implements MailProviderFactory {
@@ -31,6 +32,7 @@ export class DefaultMailProviderFactory implements MailProviderFactory {
       tls: this.options.tls,
       allowPlaintext: this.options.allowPlaintext,
       limits: this.options.imapLimits,
+      compression: this.options.imapCompression,
     });
     return new ImapMailProvider(
       clients,
