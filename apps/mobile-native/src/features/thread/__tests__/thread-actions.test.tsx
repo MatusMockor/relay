@@ -60,6 +60,7 @@ describe('thread action bar', () => {
 
     await pushThread(reminded, NEWSLETTER_SUBJECT);
     expect(offeredActions()).toEqual(['Vrátiť do Doručenej pošty', 'Odpovedať']);
+    expect(barButton('Vrátiť do Doručenej pošty')).toHaveTextContent('Vrátiť');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Späť' }));
     await pushThread(done, LONG_THREAD_SUBJECT);
