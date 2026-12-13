@@ -14,6 +14,7 @@ import {
   pressSend,
   pressUndo,
   queuedEntry,
+  queuedEntryOnStoppedClock,
   textValue,
   waitForMails,
 } from '../../../../test/support/send-driver';
@@ -226,7 +227,7 @@ describe('sends that race their own preparation against GreenMail', () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
 
     await pressSend();
-    await queuedEntry(services);
+    await queuedEntryOnStoppedClock(services);
     await act(async () => {
       await jest.advanceTimersByTimeAsync(60_000);
     });

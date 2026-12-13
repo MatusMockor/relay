@@ -3,6 +3,7 @@ import type { FolderView, ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { AppServices } from '../../src/app/app-services';
 import type { JournaledSend } from '../../src/features/compose/journaled-send';
+import { SENDING_CARD } from '../../src/features/compose/send-texts';
 import { findRowFor } from './inbox-driver';
 import { findToastAction } from './toast-driver';
 import { receivedMails, type ReceivedMail } from './greenmail-received';
@@ -27,11 +28,36 @@ export const flushSends = async (services: AppServices): Promise<void> => {
 export const journalEntries = async (services: AppServices): Promise<readonly JournaledSend[]> =>
   (await services.sends.journal.list()).entries;
 
-export const queuedEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
-  await screen.findByText('Odosielam mail...');
+const onlyEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
   const entries = await journalEntries(services);
   expect(entries).toHaveLength(1);
   return entries[0];
+};
+
+export const queuedEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
+  await screen.findByText(SENDING_CARD);
+  return onlyEntry(services);
+};
+
+const nextEventLoopTurn = (): Promise<void> =>
+  new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+const STOPPED_CLOCK_WAIT_MS = 30_000;
+
+export const queuedEntryOnStoppedClock = async (
+  services: AppServices,
+): Promise<JournaledSend | undefined> => {
+  const deadline = jest.getRealSystemTime() + STOPPED_CLOCK_WAIT_MS;
+  while (screen.queryByText(SENDING_CARD) === null && jest.getRealSystemTime() < deadline) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+      await nextEventLoopTurn();
+    });
+  }
+  expect(screen.queryByText(SENDING_CARD)).not.toBeNull();
+  return onlyEntry(services);
 };
 
 export const threadIn = async (
