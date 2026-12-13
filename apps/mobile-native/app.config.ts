@@ -25,6 +25,12 @@ const VARIANT_IDENTITIES: Record<AppVariant, VariantIdentity> = {
 const EAS_OWNER = 'codevoapps-team';
 const EAS_PROJECT_ID = '36005aa3-b73e-4c5d-968b-01b331c60607';
 const MARKETING_VERSION = '1.0.0';
+const SPLASH_SCREEN = {
+  image: './assets/splash-icon.png',
+  imageWidth: 160,
+  resizeMode: 'contain',
+  backgroundColor: '#0d0f14',
+};
 
 const coreRuntimeSchema = z.enum(['worker', 'in-process']).catch('worker');
 
@@ -121,13 +127,14 @@ export default (): ExpoConfig => {
     version: MARKETING_VERSION,
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
+    icon: './assets/icon.png',
     ios: {
       bundleIdentifier: identity.bundleIdentifier,
       supportsTablet: false,
       infoPlist: variantInfoPlist(variant, identity.bundleIdentifier),
       privacyManifests: PRIVACY_MANIFEST,
     },
-    plugins: ['expo-secure-store', 'expo-font'],
+    plugins: ['expo-secure-store', 'expo-font', ['expo-splash-screen', SPLASH_SCREEN]],
     extra: {
       eas: { projectId: EAS_PROJECT_ID },
       coreRuntime: coreRuntimeSchema.parse(process.env.EXPO_PUBLIC_RELAY_CORE_RUNTIME),
