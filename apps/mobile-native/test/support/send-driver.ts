@@ -3,6 +3,7 @@ import type { FolderView, ThreadSummary } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { AppServices } from '../../src/app/app-services';
 import type { JournaledSend } from '../../src/features/compose/journaled-send';
+import { SENDING_CARD } from '../../src/features/compose/send-texts';
 import { findRowFor } from './inbox-driver';
 import { findToastAction } from './toast-driver';
 import { receivedMails, type ReceivedMail } from './greenmail-received';
@@ -26,8 +27,6 @@ export const flushSends = async (services: AppServices): Promise<void> => {
 
 export const journalEntries = async (services: AppServices): Promise<readonly JournaledSend[]> =>
   (await services.sends.journal.list()).entries;
-
-const SENDING_CARD = 'Odosielam mail...';
 
 const onlyEntry = async (services: AppServices): Promise<JournaledSend | undefined> => {
   const entries = await journalEntries(services);
