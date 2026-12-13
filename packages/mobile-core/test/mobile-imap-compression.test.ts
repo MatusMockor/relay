@@ -1,6 +1,8 @@
 import { createLocalCore, StructuredLogger, systemClock, systemTimers } from '@relay/local-runtime';
 import {
+  type ClosingTcpEndpoint,
   type CompressOfferingImapServer,
+  startClosingTcpEndpoint,
   startCompressOfferingImapServer,
 } from '@relay/mail-core/testing';
 import { createSqliteLocalStore, openDatabase } from '@relay/store-sqlite';
@@ -13,17 +15,20 @@ const COMPRESS = /^\S+ COMPRESS DEFLATE$/i;
 
 describe('mobile IMAP compression', () => {
   let server: CompressOfferingImapServer;
+  let smtp: ClosingTcpEndpoint;
   const cleanups: (() => Promise<void> | void)[] = [];
 
   beforeEach(async () => {
     server = await startCompressOfferingImapServer();
+    cleanups.push(() => server.close());
+    smtp = await startClosingTcpEndpoint();
+    cleanups.push(() => smtp.close());
   });
 
   afterEach(async () => {
     for (const cleanup of cleanups.splice(0).reverse()) {
       await cleanup();
     }
-    await server.close();
   });
 
   const mobileCore = () => {
@@ -49,7 +54,7 @@ describe('mobile IMAP compression', () => {
     const result = await mobileCore().services.accounts.testConnection({
       settings: {
         imap: { host: '127.0.0.1', port: server.port, secure: false },
-        smtp: { host: '127.0.0.1', port: 1, secure: false },
+        smtp: { host: '127.0.0.1', port: smtp.port, secure: false },
         username: 'compress@relay.test',
       },
       password: 'compress-secret',

@@ -19,13 +19,17 @@ const COMPRESS = /^\S+ COMPRESS DEFLATE$/i;
 
 describe('IMAP compression', () => {
   let server: CompressOfferingImapServer;
+  const cleanups: (() => Promise<void>)[] = [];
 
   beforeEach(async () => {
     server = await startCompressOfferingImapServer();
+    cleanups.push(() => server.close());
   });
 
   afterEach(async () => {
-    await server.close();
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
   });
 
   const listThroughProvider = async (imapCompression?: boolean) => {

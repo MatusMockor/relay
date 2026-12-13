@@ -1,4 +1,5 @@
 import { type AddressInfo, createServer, type Socket } from 'node:net';
+import { listenOnLoopback } from './loopback-listen';
 import { constants, createDeflateRaw, createInflateRaw } from 'node:zlib';
 
 export interface CompressOfferingImapServer {
@@ -102,7 +103,7 @@ export const startCompressOfferingImapServer = async (): Promise<CompressOfferin
     socket.on('close', () => sockets.delete(socket));
     openSession(socket, onLine);
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await listenOnLoopback(server);
 
   return {
     port: (server.address() as AddressInfo).port,
