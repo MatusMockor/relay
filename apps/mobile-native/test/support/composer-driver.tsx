@@ -108,7 +108,7 @@ export interface SubmitProbeProps {
 }
 
 export function SubmitProbe({ sessionId, onSubmit }: SubmitProbeProps) {
-  const composer = useComposer(sessionId, onSubmit);
+  const composer = useComposer(sessionId, onSubmit, () => undefined);
   if (composer?.sender == null) {
     return null;
   }

@@ -78,6 +78,19 @@ describe('ComposeService', () => {
     );
   });
 
+  it('sends a message with an empty subject unchanged', async () => {
+    const engine = createTestEngine();
+    const { reply } = await setup(engine);
+
+    const response = await engine.services.compose.send(USER_ID, {
+      source: 'inline',
+      draft: { ...reply, subject: '' },
+    });
+
+    expect(response.status).toBe('sent');
+    expect(present(engine.sender.sent[0]).message.subject).toBe('');
+  });
+
   it('reports a delivered message as sent even when draft cleanup fails', async () => {
     const engine = createTestEngine();
     const { reply } = await setup(engine);

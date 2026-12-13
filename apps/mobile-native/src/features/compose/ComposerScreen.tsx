@@ -35,11 +35,17 @@ const INPUT_LOOK = {
 export function ComposerScreen({ route, navigation }: ComposerScreenProps) {
   const { sessionId } = route.params;
   const send = useSendMail();
-  const composer = useComposer(sessionId, (id) => {
-    void send(id);
-  });
   const subjectField = useRef<TextInputInstance>(null);
   const bodyField = useRef<TextInputInstance>(null);
+  const composer = useComposer(
+    sessionId,
+    (id) => {
+      void send(id);
+    },
+    () => {
+      subjectField.current?.focus();
+    },
+  );
   useDiscardGuard(sessionId, navigation);
   if (composer === null) {
     return <Screen edges={SCREEN_EDGES}>{null}</Screen>;

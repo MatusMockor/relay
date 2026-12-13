@@ -5,18 +5,16 @@ export const AI_BUSY = 'Počkaj, kým AI dokončí text';
 
 export interface ComposeCheck {
   readonly recipients: ComposeRecipients;
-  readonly subject: string;
   readonly attachments: readonly ComposeAttachment[];
   readonly removing: boolean;
 }
 
 export const composeProblem = ({
   recipients,
-  subject,
   attachments,
   removing,
 }: ComposeCheck): string | null => {
-  const problem = messageProblem({ recipients, subject });
+  const problem = messageProblem(recipients);
   if (problem !== null) {
     return problem;
   }

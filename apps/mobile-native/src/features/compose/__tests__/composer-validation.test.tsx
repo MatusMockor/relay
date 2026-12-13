@@ -4,8 +4,10 @@ import { NavigationContainer } from '@react-navigation/native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   currentRouteName,
+  pressAlertButton,
   renderInbox,
   replyOf,
+  spyOnAlert,
   startNewMail,
   SubmitProbe,
   typeInto,
@@ -38,10 +40,7 @@ describe('composer validation', () => {
     await startNewMail();
     await typeInto('Komu', 'nie-je-adresa');
     await typeInto('Text', 'Ahoj');
-    const expected = messageProblem({
-      recipients: { to: parseRecipients('nie-je-adresa'), cc: [], bcc: [] },
-      subject: '',
-    });
+    const expected = messageProblem({ to: parseRecipients('nie-je-adresa'), cc: [], bcc: [] });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Odoslať' }));
 
@@ -49,7 +48,8 @@ describe('composer validation', () => {
     expect(await screen.findByText(expected ?? '')).toBeTruthy();
   });
 
-  it('stops sending without a subject and explains it at the field', async () => {
+  it('asks before sending without a subject and stays to add it', async () => {
+    const alert = spyOnAlert();
     await renderInbox();
     await startNewMail();
     await typeInto('Komu', 'jana@firma.sk');
@@ -57,9 +57,26 @@ describe('composer validation', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Odoslať' }));
 
-    expect(await screen.findByText('Doplň predmet správy')).toBeTruthy();
-    expect(screen.getByLabelText('Predmet').props.accessibilityHint).toBe('Doplň predmet správy');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0]?.slice(0, 2)).toEqual([
+      'Odoslať bez predmetu?',
+      'Správa nemá predmet.',
+    ]);
+    await pressAlertButton(alert, 'Doplniť predmet');
     expect(currentRouteName()).toBe('Compose');
+    expect(screen.getByLabelText('Predmet').props.accessibilityHint).toBeUndefined();
+  });
+
+  it('does not ask when there is a recipient problem', async () => {
+    const alert = spyOnAlert();
+    await renderInbox();
+    await startNewMail();
+    await typeInto('Text', 'Ahoj');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Odoslať' }));
+
+    expect(await screen.findByText('Doplň, komu správu posielaš')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it('allows an empty body', async () => {

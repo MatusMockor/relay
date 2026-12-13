@@ -34,6 +34,18 @@ describe('extra outgoing headers', () => {
   });
 });
 
+describe('empty subject', () => {
+  it('builds the message without a Subject header', async () => {
+    const { raw, sentCopy } = await composeMime({ ...message, subject: '' });
+
+    for (const source of [raw, sentCopy]) {
+      const lines = source.toString('utf8').split('\r\n');
+      expect(lines.some((line) => line.toLowerCase().startsWith('subject:'))).toBe(false);
+      expect(lines).toContain('To: uctovnicka@relay.test');
+    }
+  });
+});
+
 const messageIdOf = (source: Buffer): string | undefined =>
   source
     .toString('utf8')

@@ -2,7 +2,10 @@ import { type ComposerProblem, type ComposerSession, outgoingDraft } from '@rela
 import { DraftContentSchema } from '@relay/shared';
 import { RECIPIENT_UNUSABLE, SUBJECT_TOO_LONG } from './send-texts';
 
-export type FieldIssue = ComposerProblem;
+export interface FieldIssue {
+  readonly field: ComposerProblem['field'] | 'subject';
+  readonly message: string;
+}
 
 export const outgoingProblemOf = (session: ComposerSession): FieldIssue | null => {
   const parsed = DraftContentSchema.safeParse(outgoingDraft(session));

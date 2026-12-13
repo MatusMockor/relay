@@ -14,6 +14,7 @@ export * from './rules/address-parsing';
 export * from './rules/inbox-tabs';
 export * from './rules/jira-display';
 export * from './rules/message-problem';
+export * from './rules/missing-subject';
 export * from './rules/name-colors';
 export * from './rules/presets';
 export * from './rules/priority-groups';

@@ -155,6 +155,28 @@ describe('sending mail against GreenMail', () => {
     });
   });
 
+  it('sends new mail without a subject once it is confirmed', async () => {
+    const alert = spyOnAlert();
+    const world = await startSendWorld(cleanups, [QUESTION]);
+    await renderApp(world.client, world.services);
+    await startNewMail();
+    await typeInto('Komu', world.recipient.email);
+    await typeInto('Text', 'Dobry den, posielam ponuku.');
+
+    await pressSend();
+    expect(currentRouteName()).toBe('Compose');
+    await pressAlertButton(alert, 'Odoslať');
+    await queuedEntry(world.services);
+    await flushSends(world.services);
+
+    const [mail] = await waitForMails(world.recipient, 1);
+    expect(mail?.subject ?? '').toBe('');
+    expect(mail?.source).toContain('posielam ponuku');
+    await waitFor(async () => {
+      expect(await journalEntries(world.services)).toEqual([]);
+    });
+  });
+
   it('sends once on a double tap', async () => {
     const world = await startSendWorld(cleanups, [QUESTION]);
     await renderApp(world.client, world.services);

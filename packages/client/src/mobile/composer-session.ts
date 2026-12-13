@@ -1,7 +1,7 @@
 import { primaryAccountOf } from '../rules/accounts';
 import { entriesOf, mergeEntries, parseRecipients, validAddresses } from '../rules/address-parsing';
 import { messageProblem } from '../rules/message-problem';
-import { type ComposeRecipients, hasRecipient, invalidEntry } from '../rules/recipients';
+import type { ComposeRecipients } from '../rules/recipients';
 import { buildReplyDraft } from '../rules/reply-draft';
 import type { AccountId, Address, DraftContent, MailAccount, ThreadDetail } from '@relay/shared';
 
@@ -15,7 +15,7 @@ export interface ComposerSession extends ComposerValues {
 }
 
 export interface ComposerProblem {
-  readonly field: 'recipients' | 'subject';
+  readonly field: 'recipients';
   readonly message: string;
 }
 
@@ -81,13 +81,11 @@ export const hasSameRecipients = (a: ComposerValues, b: ComposerValues): boolean
 };
 
 export const problemOf = (session: ComposerSession): ComposerProblem | null => {
-  const recipients = recipientsOf(session);
-  const message = messageProblem({ recipients, subject: session.content.subject });
+  const message = messageProblem(recipientsOf(session));
   if (message === null) {
     return null;
   }
-  const wrongRecipients = invalidEntry(recipients) !== undefined || !hasRecipient(recipients);
-  return { field: wrongRecipients ? 'recipients' : 'subject', message };
+  return { field: 'recipients', message };
 };
 
 export const outgoingDraft = (session: ComposerSession): DraftContent => ({
