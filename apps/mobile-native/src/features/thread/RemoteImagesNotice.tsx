@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { typography } from '../../theme/typography';
+import { SfSymbol } from '../../ui/SfSymbol';
 
 export interface RemoteImagesNoticeProps {
   readonly onShow: () => void;
@@ -9,15 +10,17 @@ export interface RemoteImagesNoticeProps {
 export function RemoteImagesNotice({ onShow }: RemoteImagesNoticeProps) {
   return (
     <View style={styles.notice}>
-      <Text style={styles.text}>Obrázky z internetu sú skryté.</Text>
+      <SfSymbol name="photo" color={palette.muted} size={15} />
+      <Text numberOfLines={1} style={styles.text}>
+        Obrázky sú skryté
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Zobraziť obrázky"
         onPress={onShow}
-        hitSlop={4}
         style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
       >
-        <Text style={styles.label}>Zobraziť obrázky</Text>
+        <Text style={styles.label}>Zobraziť</Text>
       </Pressable>
     </View>
   );
@@ -27,14 +30,11 @@ const styles = StyleSheet.create({
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-    paddingLeft: 12,
-    borderRadius: 12,
-    backgroundColor: palette.raised,
+    gap: 8,
+    marginVertical: -8,
   },
-  text: { ...typography.caption, flex: 1, color: palette.fg2 },
-  button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
-  pressed: { opacity: 0.7 },
-  label: { ...typography.label, color: palette.accent },
+  text: { ...typography.caption, flex: 1, color: palette.muted },
+  button: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingLeft: 12 },
+  pressed: { opacity: 0.5 },
+  label: { ...typography.caption, fontFamily: typography.label.fontFamily, color: palette.accent },
 });

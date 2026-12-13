@@ -87,7 +87,7 @@ describe('accessibility audit', () => {
     const client = await renderInbox();
     const threadId = await openThreadOf(client, NEWSLETTER_SUBJECT);
     await screen.findByRole('button', { name: 'Otvoriť zmluva.pdf' });
-    await screen.findByText('Obrázky z internetu sú skryté.');
+    await screen.findByText('Obrázky sú skryté');
     expectNoProblems(8);
 
     await pressButton('Pridať úlohu');
