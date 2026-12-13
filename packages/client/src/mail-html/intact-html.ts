@@ -1,3 +1,5 @@
+import { addsActiveCss } from './active-css';
+
 const RAW_TEXT: ReadonlySet<string> = new Set(['style', 'title', 'textarea', 'xmp', 'noscript']);
 
 const attributesOf = (element: Element): string =>
@@ -19,8 +21,11 @@ const elementPrint = (element: Element): string =>
 const fingerprint = (root: ParentNode): string =>
   [...root.querySelectorAll('*')].map(elementPrint).join('\u0002');
 
-export const intactHtml = (document: Document): string | null => {
+export const intactHtml = (source: string, document: Document): string | null => {
   const html = document.documentElement.outerHTML;
   const reparsed = new DOMParser().parseFromString(html, 'text/html');
-  return fingerprint(reparsed) === fingerprint(document) ? html : null;
+  if (fingerprint(reparsed) !== fingerprint(document) || addsActiveCss(source, html)) {
+    return null;
+  }
+  return html;
 };

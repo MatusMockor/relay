@@ -6,7 +6,7 @@ import {
   darkBackgroundValue,
   darkLineValue,
   darkTextValue,
-  hasGradient,
+  hasImage,
   solidColorIn,
 } from './dark-values';
 
@@ -15,14 +15,25 @@ interface Painted {
   readonly value: string | null;
 }
 
+export type BlockSurface = Backdrop | 'clear' | undefined;
+
 export interface DarkBlock {
   readonly text: string;
-  readonly surface: Backdrop | undefined;
+  readonly surface: BlockSurface;
+}
+
+export interface BlockContext {
+  readonly surface: Rgba;
+  readonly inherited: Backdrop;
+  readonly attribute: Backdrop | undefined;
+  readonly textElsewhere: boolean;
+  readonly imagesAllowed: boolean;
 }
 
 const TEXT_COLORS: ReadonlySet<string> = new Set(['color', '-webkit-text-fill-color']);
-const COLORED_BACKGROUNDS: ReadonlySet<string> = new Set(['background', 'background-color']);
-const BACKGROUNDS: ReadonlySet<string> = new Set([...COLORED_BACKGROUNDS, 'background-image']);
+const COLORS: ReadonlySet<string> = new Set(['background', 'background-color']);
+const IMAGES: ReadonlySet<string> = new Set(['background', 'background-image']);
+const BACKGROUNDS: ReadonlySet<string> = new Set([...COLORS, ...IMAGES]);
 
 const nameOf = ({ property }: Painted): string => property.toLowerCase();
 
@@ -32,6 +43,18 @@ const isImportant = ({ value }: Declaration): boolean => withoutImportant(value)
 
 export const declaresText = (declarations: readonly Declaration[]): boolean =>
   declarations.some((declaration) => TEXT_COLORS.has(nameOf(declaration)));
+
+const winnerIndex = (declarations: readonly Declaration[], names: ReadonlySet<string>): number => {
+  const indexes = declarations.flatMap((item, index) => (names.has(nameOf(item)) ? [index] : []));
+  const important = indexes.filter((index) => {
+    const item = declarations[index];
+    return item !== undefined && isImportant(item);
+  });
+  return important.at(-1) ?? indexes.at(-1) ?? -1;
+};
+
+const isImaged = (declarations: readonly Declaration[]): boolean =>
+  hasImage(declarations[winnerIndex(declarations, IMAGES)]?.value ?? '');
 
 const paintOf = (declaration: Declaration, surface: Rgba, paired: boolean): Painted => {
   const name = nameOf(declaration);
@@ -44,27 +67,23 @@ const paintOf = (declaration: Declaration, surface: Rgba, paired: boolean): Pain
   return declaration;
 };
 
-const winningBackground = (declarations: readonly Declaration[]): number => {
-  const colored = declarations.flatMap((declaration, index) =>
-    COLORED_BACKGROUNDS.has(nameOf(declaration)) ? [{ declaration, index }] : [],
-  );
-  const winner =
-    colored.filter(({ declaration }) => isImportant(declaration)).at(-1) ?? colored.at(-1);
-  return winner?.index ?? -1;
-};
+const lineOf = (declaration: Declaration, surface: Rgba): Painted =>
+  LINE_PROPERTY.test(nameOf(declaration))
+    ? { ...declaration, value: darkLineValue(declaration.value, surface) }
+    : declaration;
 
 const surfaceOf = (
   declarations: readonly Declaration[],
   painted: readonly Declaration[],
-): Backdrop | undefined => {
-  if (painted.some((item) => BACKGROUNDS.has(nameOf(item)) && hasGradient(item.value))) {
-    return 'own';
+): BlockSurface => {
+  const index = winnerIndex(painted, COLORS);
+  if (index < 0) {
+    return undefined;
   }
-  const index = winningBackground(painted);
   const after = painted[index]?.value ?? '';
   const color = solidColorIn(after);
   if (color === null) {
-    return undefined;
+    return 'clear';
   }
   return after === declarations[index]?.value ? 'own' : color;
 };
@@ -74,25 +93,49 @@ const textOf = (declaration: Declaration, backdrop: Backdrop): Painted =>
     ? { ...declaration, value: darkTextValue(declaration.value, backdrop) }
     : declaration;
 
-export const darkDeclarations = (
-  text: string,
-  surface: Rgba,
-  inherited: Backdrop,
-  textElsewhere = false,
-): DarkBlock | null => {
-  const declarations = parseDeclarations(text);
-  const paired = textElsewhere || (declarations !== null && declaresText(declarations));
-  const painted = declarations?.map((item) => paintOf(item, surface, paired)) ?? [];
-  const solid = painted.filter(isDeclaration);
-  if (declarations === null || solid.length < painted.length) {
+export const ownSurface = (
+  surface: BlockSurface,
+  attribute: Backdrop | undefined,
+): Backdrop | undefined => {
+  if (surface === 'clear') {
+    return undefined;
+  }
+  return surface ?? attribute;
+};
+
+const paintedBlock = (
+  declarations: readonly Declaration[],
+  context: BlockContext,
+  paired: boolean,
+): { readonly painted: Painted[]; readonly surface: BlockSurface } | null => {
+  if (!isImaged(declarations)) {
+    const painted = declarations.map((item) => paintOf(item, context.surface, paired));
+    const solid = painted.filter(isDeclaration);
+    return solid.length < painted.length
+      ? null
+      : { painted, surface: surfaceOf(declarations, solid) };
+  }
+  if (!paired || !context.imagesAllowed) {
     return null;
   }
-  const own = surfaceOf(declarations, solid);
-  const results = solid.map((declaration) => textOf(declaration, own ?? inherited));
+  return { painted: declarations.map((item) => lineOf(item, context.surface)), surface: 'own' };
+};
+
+export const darkDeclarations = (text: string, context: BlockContext): DarkBlock | null => {
+  const declarations = parseDeclarations(text);
+  const paired = context.textElsewhere || (declarations !== null && declaresText(declarations));
+  const block = declarations === null ? null : paintedBlock(declarations, context, paired);
+  if (declarations === null || block === null) {
+    return null;
+  }
+  const backdrop = ownSurface(block.surface, context.attribute) ?? context.inherited;
+  const results = block.painted.map((item) =>
+    isDeclaration(item) ? textOf(item, backdrop) : item,
+  );
   const done = results.filter(isDeclaration);
+  const same = done.every((item, index) => item.value === declarations[index]?.value);
   if (done.length < results.length) {
     return null;
   }
-  const same = done.every((item, index) => item.value === declarations[index]?.value);
-  return { text: same ? text : serializeDeclarations(done), surface: own };
+  return { text: same ? text : serializeDeclarations(done), surface: block.surface };
 };

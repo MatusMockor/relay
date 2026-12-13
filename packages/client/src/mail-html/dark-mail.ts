@@ -1,4 +1,4 @@
-import { commentFreeCss } from './css-source';
+import { withoutCssComments } from './css-comments';
 import { parseCssColor, type Rgba } from './css-color';
 import { type CssRule, cssRules } from './css-rules';
 import { COLOR_ATTRIBUTES } from './dark-attributes';
@@ -14,13 +14,19 @@ const darkRuleBody = (rule: CssRule, surface: Rgba): string | null => {
   if (rule.dark && isSafeDarkRule(rule.body)) {
     return rule.body;
   }
-  return darkDeclarations(rule.body, surface, surface)?.text ?? null;
+  const context = {
+    surface,
+    inherited: surface,
+    attribute: undefined,
+    textElsewhere: false,
+    imagesAllowed: false,
+  };
+  return darkDeclarations(rule.body, context)?.text ?? null;
 };
 
 const darkSheet = (style: Element, surface: Rgba): boolean => {
   const source = style.textContent;
-  const stripped = commentFreeCss(source);
-  const rules = cssRules(stripped.css);
+  const rules = cssRules(withoutCssComments(source));
   const bodies = rules?.map((rule) => darkRuleBody(rule, surface));
   const dark = bodies?.filter((body) => body !== null) ?? [];
   if (rules === null || dark.length < rules.length) {
@@ -29,7 +35,7 @@ const darkSheet = (style: Element, surface: Rgba): boolean => {
   if (dark.every((body, index) => body === rules[index]?.body)) {
     return true;
   }
-  const sheet = rewrittenSheet(source, stripped, rules, dark);
+  const sheet = rewrittenSheet(source, rules, dark);
   if (sheet !== null) {
     style.textContent = sheet;
   }
@@ -74,5 +80,5 @@ export const darkenColors = (document: Document, palette: MailPalette): boolean 
 
 export const withDarkColors = (html: string, palette: MailPalette): string | null => {
   const document = new DOMParser().parseFromString(html, 'text/html');
-  return darkenColors(document, palette) ? intactHtml(document) : null;
+  return darkenColors(document, palette) ? intactHtml(html, document) : null;
 };

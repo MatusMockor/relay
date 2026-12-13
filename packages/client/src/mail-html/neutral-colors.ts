@@ -1,6 +1,6 @@
 import { isBlankBackground, isLinkSelector, MUTED_COLOR, textColorVerdict } from './color-policy';
 import { type CssRule, cssRules } from './css-rules';
-import { commentFreeCss } from './css-source';
+import { withoutCssComments } from './css-comments';
 import { isSafeDarkRule } from './dark-rule-policy';
 import { intactHtml } from './intact-html';
 import { neutralizeDeclarations } from './neutral-declarations';
@@ -18,8 +18,7 @@ const neutralRuleBody = (rule: CssRule): string | null => {
 
 const neutralizeSheet = (style: Element): boolean => {
   const source = style.textContent;
-  const stripped = commentFreeCss(source);
-  const rules = cssRules(stripped.css);
+  const rules = cssRules(withoutCssComments(source));
   if (rules === null) {
     return false;
   }
@@ -31,7 +30,7 @@ const neutralizeSheet = (style: Element): boolean => {
   if (neutral.every((body, index) => body === rules[index]?.body)) {
     return true;
   }
-  const sheet = rewrittenSheet(source, stripped, rules, neutral);
+  const sheet = rewrittenSheet(source, rules, neutral);
   if (sheet !== null) {
     style.textContent = sheet;
   }
@@ -98,5 +97,5 @@ export const neutralizeColors = (document: Document): boolean =>
 
 export const withNeutralColors = (html: string): string | null => {
   const document = new DOMParser().parseFromString(html, 'text/html');
-  return neutralizeColors(document) ? intactHtml(document) : null;
+  return neutralizeColors(document) ? intactHtml(html, document) : null;
 };

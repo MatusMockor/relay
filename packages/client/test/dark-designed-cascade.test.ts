@@ -1,6 +1,7 @@
 import { DESIGNED_LOOK } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 import {
+  backdropOf,
   contrast,
   darkDocumentOf,
   darkLookOf,
@@ -24,6 +25,30 @@ describe('darkened designed mail and the cascade', () => {
       '<p id="a" style="background:#fff!important;background-color:#000;color:#000">Text</p>',
     );
 
+    const style = styleOf(document, '#a');
+
+    expect(declaredIn(style, 'background')).toBe(`${PANEL}!important`);
+    expect(contrast(colorOf(document, '#a'), backdropOf(style, PANEL))).toBeGreaterThanOrEqual(
+      READABLE,
+    );
+  });
+
+  it('lets a winning important background reset a gradient before reading the text', () => {
+    const document = designed(
+      '<p id="a" style="background-image:linear-gradient(#fff, #fff);background:#fff!important;color:#111">Text</p>',
+    );
+    const style = styleOf(document, '#a');
+
+    expect(contrast(colorOf(document, '#a'), backdropOf(style, PANEL))).toBeGreaterThanOrEqual(
+      READABLE,
+    );
+  });
+
+  it('reads text against the ancestor when a transparent inline background overrides bgcolor', () => {
+    const document = designed(
+      '<table><tr><td id="a" bgcolor="#000000" style="background-color:transparent;color:#111111">Text</td></tr></table>',
+    );
+
     expect(contrast(colorOf(document, '#a'), PANEL)).toBeGreaterThanOrEqual(READABLE);
   });
 
@@ -33,12 +58,6 @@ describe('darkened designed mail and the cascade', () => {
     );
 
     expect(styleOf(document, '#s')).toBe('color:#000');
-  });
-
-  it('keeps the text the sender paired with a gradient', () => {
-    const style = 'background:linear-gradient(#fff, #fff);color:#000';
-
-    expect(styleOf(designed(`<p id="a" style="${style}">Text</p>`), '#a')).toBe(style);
   });
 
   it('darkens a mid-tone sheet surface that does not set its own text', () => {
@@ -59,7 +78,9 @@ describe('darkened designed mail and the cascade', () => {
       '<body bgcolor="#000000" text="#000000" style="background:#ffffff"><p>Text</p></body>',
     );
 
-    expect(contrast(document.body.getAttribute('text') ?? '', PANEL)).toBeGreaterThanOrEqual(
+    const backdrop = backdropOf(document.body.getAttribute('style') ?? '', PANEL);
+
+    expect(contrast(document.body.getAttribute('text') ?? '', backdrop)).toBeGreaterThanOrEqual(
       READABLE,
     );
   });

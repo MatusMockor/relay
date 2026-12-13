@@ -1,5 +1,6 @@
 import { parseDeclarations, serializeDeclarations } from './css-text';
 import { SCHEME_NAMES } from './dark-support';
+import { intactHtml } from './intact-html';
 
 const SCHEME = /color-scheme/i;
 
@@ -25,5 +26,5 @@ export const withoutInlineSchemes = (html: string): string => {
     return html;
   }
   styled.forEach(stripScheme);
-  return document.documentElement.outerHTML;
+  return intactHtml(html, document) ?? html;
 };

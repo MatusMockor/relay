@@ -6,7 +6,7 @@ import { type Backdrop, darkLine, darkSurface, darkText } from './dark-colors';
 
 const IMAGE =
   /^(?:url|image-set|-webkit-image-set|cross-fade|(?:-webkit-|-moz-)?(?:repeating-)?(?:linear|radial|conic)-gradient)\(/i;
-const GRADIENT = /gradient\(/i;
+const PAINTED_IMAGE = /(?:url|image-set|cross-fade|element|gradient)\(/i;
 const LAYOUT: ReadonlySet<string> = new Set(['round', 'space', 'text', 'border', 'padding']);
 const KEYWORDS: ReadonlySet<string> = new Set([
   'inherit',
@@ -74,7 +74,7 @@ const backgroundToken =
 export const darkBackgroundValue = (value: string, surface: Rgba, paired: boolean): string | null =>
   mapTokens(value, backgroundToken(surface, paired));
 
-export const hasGradient = (value: string): boolean => GRADIENT.test(value);
+export const hasImage = (value: string): boolean => PAINTED_IMAGE.test(value);
 
 export const darkLineValue = (value: string, surface: Rgba): string =>
   mapTokens(value, (token) => mappedColor(token, (color) => darkLine(color, surface)) ?? token) ??

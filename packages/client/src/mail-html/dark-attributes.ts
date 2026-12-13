@@ -8,7 +8,7 @@ const TEXT_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const COLOR_ATTRIBUTES =
-  '[bgcolor], [bordercolor], font[color], body[text], body[link], body[vlink], body[alink]';
+  '[bgcolor], [background], [bordercolor], font[color], body[text], body[link], body[vlink], body[alink]';
 
 const colorAttribute = (element: Element, name: string): Rgba | null | undefined => {
   const value = element.getAttribute(name);

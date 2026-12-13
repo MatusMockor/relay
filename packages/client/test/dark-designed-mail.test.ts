@@ -99,22 +99,16 @@ describe('designed mail darkened for a dark theme', () => {
     expect(b).toBeGreaterThan(r);
   });
 
-  it('keeps background images and gradients and maps only the color in a shorthand', () => {
-    const document = darkDocumentOf(
-      [
-        '<div id="a" style="background:#ffffff url(https://img.example/hero.png) no-repeat center / cover">A</div>',
-        '<div id="b" style="background-image:linear-gradient(#fff, #eee)">B</div>',
-        '<div id="c" style="background:linear-gradient(90deg, #fff 0%, #ddd 100%), #fafafa">C</div>',
-      ].join(''),
+  it('keeps a background image or gradient with the text the sender paired with it', () => {
+    const hero =
+      'background:#ffffff url(https://img.example/hero.png) no-repeat center / cover;color:#000';
+    const fade = 'background:linear-gradient(90deg, #fff 0%, #ddd 100%), #fafafa;color:#202124';
+    const document = designed(
+      `<div id="a" style="${hero}">A</div><div id="b" style="${fade}">B</div>`,
     );
 
-    expect(declaredIn(styleOf(document, '#a'), 'background')).toBe(
-      `${PANEL} url(https://img.example/hero.png) no-repeat center / cover`,
-    );
-    expect(styleOf(document, '#b')).toBe('background-image:linear-gradient(#fff, #eee)');
-    expect(declaredIn(styleOf(document, '#c'), 'background')).toMatch(
-      /^linear-gradient\(90deg, #fff 0%, #ddd 100%\), #[0-9a-f]{6}$/,
-    );
+    expect(styleOf(document, '#a')).toBe(hero);
+    expect(styleOf(document, '#b')).toBe(fade);
   });
 
   it('remaps bgcolor and legacy text attributes', () => {

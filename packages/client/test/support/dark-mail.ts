@@ -47,3 +47,8 @@ export const hueChannels = (hex: string): { r: number; g: number; b: number } =>
   const [r = 0, g = 0, b = 0] = channels(hex);
   return { r, g, b };
 };
+
+export const backdropOf = (style: string, fallback: string): string => {
+  const value = declaredIn(style, 'background') || declaredIn(style, 'background-color');
+  return /#[0-9a-f]{6}/i.exec(value)?.[0] ?? fallback;
+};

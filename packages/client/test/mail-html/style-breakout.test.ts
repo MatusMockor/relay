@@ -1,7 +1,13 @@
 import { buildNativeMailPage, prepareNativeMail } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 import { DARK } from '../support/mail-fixtures';
-import { BREAKOUT_BAND, OPEN_STYLE_END, STYLE_BREAKOUTS } from '../support/style-breakouts';
+import { newActiveCss } from '../support/active-css';
+import {
+  BREAKOUT_BAND,
+  COMMENT_JOINS,
+  OPEN_STYLE_END,
+  STYLE_BREAKOUTS,
+} from '../support/style-breakouts';
 
 const DARK_DESIGNED = { darkDesigned: true } as const;
 
@@ -31,6 +37,15 @@ describe('rewritten style sheets', () => {
       page.querySelectorAll('style').forEach((style) => {
         expect(style.textContent).not.toMatch(/<\/style/i);
       });
+    }
+  });
+
+  it.each(COMMENT_JOINS)('never joins CSS tokens across a comment: %s', (_name, html) => {
+    for (const allowRemote of [false, true]) {
+      const { page } = pageOf(html, allowRemote);
+      const output = page.documentElement.outerHTML;
+      expect(newActiveCss(html, output)).toEqual([]);
+      expect(output).not.toMatch(/(?:^|[;{"\s])color\s*:\s*red/i);
     }
   });
 

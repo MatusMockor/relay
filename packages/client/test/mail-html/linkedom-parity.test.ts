@@ -12,6 +12,7 @@ import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canonicalHtml } from '../support/canonical-html';
 import { HOSTILE_MAIL_CORPUS, PARSER_BREAKOUTS } from '../support/hostile-mail-corpus';
+import { newActiveCss } from '../support/active-css';
 import { dangerIn, nativeDangerIn, NO_DANGER } from '../support/mail-danger';
 import { GOOGLE_SECURITY_ALERT } from '../support/google-security-alert';
 import { DARK, GOOGLE_CALENDAR, NEWSLETTER, OUTLOOK_INVITE } from '../support/mail-fixtures';
@@ -95,6 +96,7 @@ describe('mail sanitizer under the worker DOM', () => {
     expect(nativeDangerIn(safeNativeMailHtml(input))).toStrictEqual(NO_DANGER);
     [...nativePages(input), ...nativePages(input, true)].forEach((page) => {
       expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);
+      expect(newActiveCss(input, page)).toEqual([]);
     });
     withJsdom(() => nativePages(input)).forEach((page) => {
       expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);

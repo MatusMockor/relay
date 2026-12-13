@@ -40,13 +40,18 @@ export const mailWebViewHtml = (): string => mailWebView().newSource.html;
 export const mailWebViewHeight = (): number =>
   HeightSchema.parse(StyleSheet.flatten(mailWebView().style)).height;
 
-export const mailWebViewBackground = (): string =>
-  BackgroundSchema.parse(StyleSheet.flatten(mailWebView().style)).backgroundColor;
+const backgroundOf = (testId: string): string => {
+  const styled = StyledSchema.safeParse(screen.getByTestId(testId).props);
+  const background = BackgroundSchema.safeParse(
+    styled.success ? StyleSheet.flatten(styled.data.style) : null,
+  );
+  expect(background.success).toBe(true);
+  return background.success ? background.data.backgroundColor : '';
+};
 
-export const mailFrameBackground = (): string =>
-  BackgroundSchema.parse(
-    StyleSheet.flatten(StyledSchema.parse(screen.getByTestId(MAIL_FRAME).props).style),
-  ).backgroundColor;
+export const mailWebViewBackground = (): string => backgroundOf(MAIL_WEBVIEW);
+
+export const mailFrameBackground = (): string => backgroundOf(MAIL_FRAME);
 
 let lockIdentifier = 0;
 

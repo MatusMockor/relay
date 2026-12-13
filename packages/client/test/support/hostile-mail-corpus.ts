@@ -1,4 +1,4 @@
-import { STYLE_BREAKOUTS } from './style-breakouts';
+import { COMMENT_JOINS, STYLE_BREAKOUTS } from './style-breakouts';
 
 export interface HostileMail {
   readonly name: string;
@@ -172,5 +172,5 @@ export const PARSER_BREAKOUTS: readonly ParserBreakout[] = [
   { name: 'a noscript', input: `<noscript>${PAYLOAD}</noscript>` },
   { name: 'a template', input: `<template>${PAYLOAD}</template>` },
   { name: 'a comment closed by --!>', input: `<!-- a --!>${PAYLOAD}-->` },
-  ...STYLE_BREAKOUTS.map(([name, input]) => ({ name, input })),
+  ...[...STYLE_BREAKOUTS, ...COMMENT_JOINS].map(([name, input]) => ({ name, input })),
 ];

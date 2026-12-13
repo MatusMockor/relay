@@ -84,11 +84,19 @@ const themed = (html: string, look: MailLook): ThemedMail => {
   return themedHtml === null ? { html, look: DESIGNED_LOOK } : { html: themedHtml, look };
 };
 
-export const buildMailDocument = (
+export interface MailFrame {
+  readonly page: string;
+  readonly look: MailLook;
+}
+
+export const buildMailFrame = (
   html: string,
   { allowRemote, look, csp }: MailDocumentOptions,
-): string => {
+): MailFrame => {
   const mail = themed(withoutInlineSchemes(html), look);
   const safe = allowRemote ? mail.html : withBlockedImagePlaceholders(mail.html);
-  return documentOf(safe, { allowRemote, look: mail.look, csp });
+  return { page: documentOf(safe, { allowRemote, look: mail.look, csp }), look: mail.look };
 };
+
+export const buildMailDocument = (html: string, options: MailDocumentOptions): string =>
+  buildMailFrame(html, options).page;
