@@ -187,7 +187,8 @@ describe('HtmlMailView display', () => {
       urls: new RecordingUrlOpener(),
     });
 
-    expect(await screen.findByText('Obrázky z internetu sú skryté.')).toBeTruthy();
+    expect(await screen.findByText('Obrázky sú skryté')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Zobraziť obrázky' })).toHaveTextContent('Zobraziť');
     expect(mailWebViewHtml()).toBe(blocked);
     expect(requests.map(({ allowRemote }) => allowRemote)).toEqual([false]);
 
@@ -197,7 +198,7 @@ describe('HtmlMailView display', () => {
       expect(mailWebViewHtml()).toBe(remote);
     });
     expect(requests.map(({ allowRemote }) => allowRemote)).toEqual([false, true]);
-    expect(screen.queryByText('Obrázky z internetu sú skryté.')).toBeNull();
+    expect(screen.queryByText('Obrázky sú skryté')).toBeNull();
   });
 
   it('builds a new page when inline parts arrive after the first page', async () => {
