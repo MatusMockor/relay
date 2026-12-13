@@ -7,7 +7,6 @@ export type Backdrop = Rgba | 'own';
 export type SurfaceMap = (color: Rgba) => Rgba | null;
 
 const LIGHT_SURFACE = 0.3;
-const PAIRLESS_SURFACE = 0.05;
 const PANEL_SURFACE = 0.05;
 const BLANK_ALPHA = 0.05;
 const NEUTRAL_SATURATION = 0.25;
@@ -37,10 +36,12 @@ const darkened = (color: Rgba, surface: Rgba, lift: number): Rgba => {
 export const isPanelSurface = (color: Rgba): boolean =>
   color.a >= 1 && luminanceOf(color) <= PANEL_SURFACE;
 
-export const darkSurface = (color: Rgba, surface: Rgba, paired: boolean): Rgba =>
-  isLighterThan(color, paired ? LIGHT_SURFACE : PAIRLESS_SURFACE)
-    ? darkened(color, surface, 0)
-    : color;
+export const darkSurface = (color: Rgba, surface: Rgba, paired: boolean): Rgba | null => {
+  if (color.a <= BLANK_ALPHA || paired) {
+    return isLighterThan(color, LIGHT_SURFACE) ? darkened(color, surface, 0) : color;
+  }
+  return isLighterThan(color, LIGHT_SURFACE) ? darkened(color, surface, 0) : null;
+};
 
 export const sheetSurface =
   (panel: Rgba): SurfaceMap =>

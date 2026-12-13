@@ -42,6 +42,9 @@ export const darkBackgroundAttribute = (
     return color;
   }
   const mapped = darkSurface(color, surface, paired);
+  if (mapped === null) {
+    return null;
+  }
   setMapped(element, 'bgcolor', color, mapped);
   return mapped === color ? 'own' : mapped;
 };

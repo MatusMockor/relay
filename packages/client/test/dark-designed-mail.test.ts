@@ -114,7 +114,7 @@ describe('designed mail darkened for a dark theme', () => {
 
   it('remaps bgcolor and legacy text attributes', () => {
     const document = darkDocumentOf(
-      '<table bgcolor="ffffff"><tr><td id="a" bgcolor="#f1f3f4"><font id="f" color="#333333">Text</font></td><td id="b" bgcolor="#1a73e8">Pás</td><td id="c" bgcolor="#1a73e8" style="color:#fff">Pás</td></tr></table>',
+      '<table bgcolor="ffffff"><tr><td id="a" bgcolor="#f1f3f4"><font id="f" color="#333333">Text</font></td><td id="c" bgcolor="#1a73e8" style="color:#fff">Pás</td></tr></table>',
     );
 
     expect(document.querySelector('table')?.getAttribute('bgcolor')).toBe(PANEL);
@@ -125,9 +125,6 @@ describe('designed mail darkened for a dark theme', () => {
       contrast(document.querySelector('#f')?.getAttribute('color') ?? '', PANEL),
     ).toBeGreaterThanOrEqual(READABLE);
     expect(document.querySelector('#c')?.getAttribute('bgcolor')).toBe('#1a73e8');
-    const band = document.querySelector('#b')?.getAttribute('bgcolor') ?? '';
-    expect(hueChannels(band).b).toBeGreaterThan(hueChannels(band).r);
-    expect(contrast(band, '#ffffff')).toBeGreaterThan(7);
   });
 
   it('maps light style sheet backgrounds to the panel and checks their text against it', () => {
@@ -150,13 +147,18 @@ describe('designed mail darkened for a dark theme', () => {
     );
   });
 
-  it('darkens the newsletter fixture and keeps the blue of its band', () => {
-    const document = darkDocumentOf(NEWSLETTER);
-    const band = document.querySelector('table')?.getAttribute('bgcolor') ?? '';
+  it('keeps the paper for the newsletter fixture whose blue band has no text color of its own', () => {
+    expect(darkLookOf(NEWSLETTER)).toBe(DESIGNED_LOOK);
+  });
 
-    expect(darkLookOf(NEWSLETTER).kind).toBe('darkened');
-    expect(hueChannels(band).b).toBeGreaterThan(hueChannels(band).r);
-    expect(contrast(band, '#ffffff')).toBeGreaterThan(7);
-    expect(document.querySelector('td[style*="92400e"]')).toBeNull();
+  it.each([
+    ['a dark inline surface', '<span style="background:#3f3f3f">Text</span>'],
+    ['a mid-tone inline surface', '<span style="background:#1a73e8">Text</span>'],
+    ['a dark bgcolor', '<table><tr><td bgcolor="#3f3f3f">Text</td></tr></table>'],
+  ])('keeps the paper for %s without its own text color', (_name, body) => {
+    expect(
+      darkLookOf(`${BAND}<style>.outer{color:#606060}</style><div class="outer">${body}</div>`),
+    ).toBe(DESIGNED_LOOK);
+    expect(darkLookOf(`${BAND}${body}`)).toBe(DESIGNED_LOOK);
   });
 });
