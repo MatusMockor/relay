@@ -44,15 +44,19 @@ const nextEventLoopTurn = (): Promise<void> =>
     setImmediate(resolve);
   });
 
+const STOPPED_CLOCK_WAIT_MS = 30_000;
+
 export const queuedEntryOnStoppedClock = async (
   services: AppServices,
 ): Promise<JournaledSend | undefined> => {
-  while (screen.queryByText(SENDING_CARD) === null) {
+  const deadline = jest.getRealSystemTime() + STOPPED_CLOCK_WAIT_MS;
+  while (screen.queryByText(SENDING_CARD) === null && jest.getRealSystemTime() < deadline) {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
       await nextEventLoopTurn();
     });
   }
+  expect(screen.queryByText(SENDING_CARD)).not.toBeNull();
   return onlyEntry(services);
 };
 
