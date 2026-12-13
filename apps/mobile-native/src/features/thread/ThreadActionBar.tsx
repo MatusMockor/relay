@@ -34,7 +34,7 @@ export function ThreadActionBar({ detail, origin }: ThreadActionBarProps) {
     runOnce(commandOf(commands, action));
   };
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom - 6, 8) }]}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {actions.map((action) =>
         action === 'reply' ? (
           <ThreadBarReply key={action} busy={busy} onPress={press(action)} />
@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     paddingTop: 6,
     paddingHorizontal: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
