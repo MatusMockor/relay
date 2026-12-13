@@ -38,6 +38,7 @@ export interface MailAdaptersInput {
   readonly allowPlaintext: boolean;
   readonly openTcp?: TcpOpener;
   readonly imapLimits?: ImapResponseLimits;
+  readonly imapCompression?: boolean;
 }
 
 export interface MailAdapters {
@@ -63,6 +64,7 @@ export const createMailAdapters = (input: MailAdaptersInput): MailAdapters => {
       tokens,
       allowPlaintext: input.allowPlaintext,
       ...(input.imapLimits === undefined ? {} : { imapLimits: input.imapLimits }),
+      ...(input.imapCompression === undefined ? {} : { imapCompression: input.imapCompression }),
     }),
     mailSender: new SmtpMailSender({
       tokens,

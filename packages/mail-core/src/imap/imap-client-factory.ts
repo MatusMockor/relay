@@ -27,6 +27,7 @@ export interface ImapClientSettings {
   readonly tls?: ConnectionOptions;
   readonly allowPlaintext?: boolean;
   readonly limits?: ImapResponseLimits;
+  readonly compression?: boolean;
 }
 
 export interface ImapClientOverrides {
@@ -68,6 +69,7 @@ export class ImapClientFactory {
       socketTimeout: timeouts.socketMs,
       autoIdleDelay: overrides.autoIdleDelayMs,
       maxIdleTime: overrides.maxIdleTimeMs,
+      disableCompression: this.settings.compression === false,
       ...responseLimits(this.settings.limits),
     });
   }

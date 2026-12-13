@@ -107,6 +107,7 @@ export const mobileCoreInput = (
   timers: deps.timers,
   remoteBodyMaxBytes: MOBILE_REMOTE_BODY_MAX_BYTES,
   imapLimits: MOBILE_IMAP_LIMITS,
+  imapCompression: false,
   syncSourceLimit: MOBILE_SYNC_SOURCE_LIMIT,
   sourceFallbackMaxBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
   power: deps.power,
