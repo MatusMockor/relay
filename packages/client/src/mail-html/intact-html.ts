@@ -4,9 +4,7 @@ const attributesOf = (element: Element): string =>
   element
     .getAttributeNames()
     .sort()
-    .map((name) => [name, element.getAttribute(name) ?? ''])
-    .filter(([, value]) => value !== '')
-    .map(([name, value]) => `${name ?? ''}=${value ?? ''}`)
+    .map((name) => `${name}=${element.getAttribute(name) ?? ''}`)
     .join('\u0000');
 
 const elementPrint = (element: Element): string =>

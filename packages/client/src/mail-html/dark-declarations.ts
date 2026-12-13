@@ -1,9 +1,9 @@
 import { LINE_PROPERTY, withoutImportant } from './color-policy';
-import type { Rgba } from './css-color';
+import { parseCssColor, type Rgba } from './css-color';
 import { allEdits } from './css-edits';
 import type { CssEdit } from './css-splice';
 import type { Declaration } from './css-text';
-import { type Backdrop, darkSurface } from './dark-colors';
+import type { Backdrop, SurfaceMap } from './dark-colors';
 import { darkBackgroundEdits, darkLineEdits, darkTextEdits, solidColorIn } from './dark-values';
 
 export type BlockSurface = Backdrop | 'clear' | undefined;
@@ -11,14 +11,13 @@ export type BlockSurface = Backdrop | 'clear' | undefined;
 export interface DarkBlock {
   readonly edits: readonly CssEdit[];
   readonly surface: BlockSurface;
-  readonly textChanged: boolean;
 }
 
 export interface BlockContext {
-  readonly surface: Rgba;
+  readonly panel: Rgba;
+  readonly surfaces: SurfaceMap;
   readonly inherited: Backdrop;
   readonly attribute: Backdrop | undefined;
-  readonly paired: boolean;
 }
 
 const TEXT_COLORS: ReadonlySet<string> = new Set(['color', '-webkit-text-fill-color']);
@@ -27,8 +26,20 @@ const BACKGROUNDS: ReadonlySet<string> = new Set([...COLORS, 'background-image']
 
 const isImportant = ({ value }: Declaration): boolean => withoutImportant(value) !== value;
 
+const isText = ({ property }: Declaration): boolean => TEXT_COLORS.has(property);
+
+const isExplicitText = (declaration: Declaration): boolean =>
+  isText(declaration) && parseCssColor(withoutImportant(declaration.value)) !== null;
+
 export const declaresText = (declarations: readonly Declaration[]): boolean =>
-  declarations.some(({ property }) => TEXT_COLORS.has(property));
+  declarations.some(isExplicitText);
+
+const inheritsTextOnSurface = (
+  declarations: readonly Declaration[],
+  surface: Backdrop | undefined,
+): boolean =>
+  surface !== undefined &&
+  declarations.some((declaration) => isText(declaration) && !isExplicitText(declaration));
 
 const winnerOf = (declarations: readonly Declaration[]): Declaration | undefined => {
   const colors = declarations.filter(({ property }) => COLORS.has(property));
@@ -44,7 +55,7 @@ const surfaceOf = (declarations: readonly Declaration[], context: BlockContext):
   if (color === null) {
     return 'clear';
   }
-  const mapped = darkSurface(color, context.surface, context.paired);
+  const mapped = context.surfaces(color) ?? color;
   return mapped === color ? 'own' : mapped;
 };
 
@@ -60,11 +71,9 @@ export const ownSurface = (
 
 const paintEdits = (declaration: Declaration, context: BlockContext): CssEdit[] | null => {
   if (BACKGROUNDS.has(declaration.property)) {
-    return darkBackgroundEdits(declaration, context.surface, context.paired);
+    return darkBackgroundEdits(declaration, context.surfaces);
   }
-  return LINE_PROPERTY.test(declaration.property)
-    ? darkLineEdits(declaration, context.surface)
-    : [];
+  return LINE_PROPERTY.test(declaration.property) ? darkLineEdits(declaration, context.panel) : [];
 };
 
 export const darkDeclarations = (
@@ -72,15 +81,19 @@ export const darkDeclarations = (
   context: BlockContext,
 ): DarkBlock | null => {
   const surface = surfaceOf(declarations, context);
-  const backdrop = ownSurface(surface, context.attribute) ?? context.inherited;
+  const own = ownSurface(surface, context.attribute);
+  if (inheritsTextOnSurface(declarations, own)) {
+    return null;
+  }
+  const backdrop = own ?? context.inherited;
   const paint = allEdits(declarations.map((declaration) => paintEdits(declaration, context)));
   const text = allEdits(
     declarations.map((declaration) =>
-      TEXT_COLORS.has(declaration.property) ? darkTextEdits(declaration, backdrop) : [],
+      isText(declaration) ? darkTextEdits(declaration, backdrop) : [],
     ),
   );
   if (paint === null || text === null) {
     return null;
   }
-  return { edits: [...paint, ...text], surface, textChanged: text.length > 0 };
+  return { edits: [...paint, ...text], surface };
 };

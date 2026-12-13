@@ -44,7 +44,7 @@ const identAt = (css: string, start: number): Ident => {
 const closingAt = (css: string, start: number, isEnd: (char: string) => boolean): number => {
   let index = start;
   while (index < css.length && !isEnd(css.charAt(index))) {
-    index += css.charAt(index) === '\\' ? 2 : 1;
+    index = css.charAt(index) === '\\' ? escapeEnd(css, index) : index + 1;
   }
   return Math.min(css.length, index);
 };
@@ -70,13 +70,21 @@ const commentEnd = (css: string, start: number): number => {
   return end < 0 ? css.length : end + 2;
 };
 
+const NEWLINES: ReadonlySet<string> = new Set(['\n', '\r', '\f']);
+
 export const maskCss = (css: string): string | null => {
+  if (css.includes('\f')) {
+    return null;
+  }
   const parts: string[] = [];
   let index = 0;
   while (index < css.length) {
     const char = css.charAt(index);
     if (QUOTES.has(char)) {
-      const close = closingAt(css, index + 1, (next) => next === char || next === '\n');
+      const close = closingAt(css, index + 1, (next) => next === char || NEWLINES.has(next));
+      if (css.charAt(close) !== char) {
+        return null;
+      }
       parts.push(enclosed(css, index, close));
       index = close + 1;
       continue;

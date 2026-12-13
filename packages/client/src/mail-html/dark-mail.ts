@@ -2,7 +2,7 @@ import { parseCssColor, type Rgba } from './css-color';
 import { COLOR_ATTRIBUTES } from './dark-attributes';
 import { type Backdrop, isPanelSurface } from './dark-colors';
 import { darkElement } from './dark-element';
-import { landsOnKeptSurface } from './dark-kept-surfaces';
+import { landsOffPanel } from './dark-off-panel';
 import { darkSheets } from './dark-sheets';
 import { intactHtml } from './intact-html';
 import type { MailPalette } from './mail-palette';
@@ -53,7 +53,7 @@ export const darkenColors = (document: Document, palette: MailPalette): boolean 
   }
   const recolored = darkSheets(document, surface);
   const surfaces = recolored === null ? null : darkElements(document, surface);
-  return recolored !== null && surfaces !== null && !landsOnKeptSurface(surfaces, recolored);
+  return recolored !== null && surfaces !== null && !landsOffPanel(surfaces, recolored, surface);
 };
 
 export const withDarkColors = (html: string, palette: MailPalette): string | null => {

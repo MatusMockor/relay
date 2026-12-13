@@ -4,6 +4,8 @@ import { fromHsla, type Hsla, toHsla } from './hsl-color';
 
 export type Backdrop = Rgba | 'own';
 
+export type SurfaceMap = (color: Rgba) => Rgba | null;
+
 const LIGHT_SURFACE = 0.3;
 const PAIRLESS_SURFACE = 0.05;
 const PANEL_SURFACE = 0.05;
@@ -39,6 +41,20 @@ export const darkSurface = (color: Rgba, surface: Rgba, paired: boolean): Rgba =
   isLighterThan(color, paired ? LIGHT_SURFACE : PAIRLESS_SURFACE)
     ? darkened(color, surface, 0)
     : color;
+
+export const sheetSurface =
+  (panel: Rgba): SurfaceMap =>
+  (color) => {
+    if (color.a === 0) {
+      return color;
+    }
+    return color.a >= 1 && luminanceOf(color) > LIGHT_SURFACE ? panel : null;
+  };
+
+export const isPanelColor = (color: Rgba, panel: Rgba): boolean =>
+  color.a >= 1 &&
+  Math.max(Math.abs(color.r - panel.r), Math.abs(color.g - panel.g), Math.abs(color.b - panel.b)) <=
+    1;
 
 export const darkLine = (color: Rgba, surface: Rgba): Rgba =>
   isLighterThan(color, LIGHT_SURFACE) ? darkened(color, surface, LINE_LIFT) : color;

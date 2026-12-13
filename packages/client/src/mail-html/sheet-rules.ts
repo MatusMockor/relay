@@ -6,7 +6,7 @@ export type RuleEdits = (rule: CssRule) => readonly CssEdit[] | null;
 
 export const sheetRules = (sheet: Element): CssRule[] | null => {
   const masked = maskCss(sheet.textContent);
-  return masked === null ? null : cssRules(masked);
+  return masked === null || masked.includes('\\') ? null : cssRules(masked);
 };
 
 export const sheetEdits = (rules: readonly CssRule[], edit: RuleEdits): CssEdit[] | null => {

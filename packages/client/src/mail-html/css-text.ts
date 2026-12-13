@@ -15,6 +15,8 @@ export interface CssToken {
   readonly end: number;
 }
 
+const BLOCKS = /[{}[\]]/;
+
 interface Range {
   readonly start: number;
   readonly end: number;
@@ -74,7 +76,8 @@ const declarationOf = (masked: string, { start, end }: Range): Declaration[] => 
 
 export const parseDeclarations = (text: string): Declaration[] | null => {
   const masked = maskCss(text);
-  const ranges = masked === null ? null : splitTopLevel(masked, (char) => char === ';');
+  const ranges =
+    masked === null || BLOCKS.test(masked) ? null : splitTopLevel(masked, (char) => char === ';');
   if (masked === null || ranges === null) {
     return null;
   }

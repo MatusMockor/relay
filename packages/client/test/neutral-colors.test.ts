@@ -32,7 +32,7 @@ describe('neutral mail colors', () => {
     const document = neutral(OUTLOOK_INVITE);
     const css = document.querySelector('style')?.textContent ?? '';
 
-    expect(styleOf(document, 'a span')).toBe('');
+    expect(styleOf(document, 'a span')).toBe(';');
     expect(css).toContain('span.MsoHyperlink{mso-style-priority:99;;text-decoration:underline}');
     expect(css).toContain('a:visited{}');
     expect(css).not.toContain('color:black');

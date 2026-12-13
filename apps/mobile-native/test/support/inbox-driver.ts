@@ -15,6 +15,8 @@ const RefreshableSchema = z.object({
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+export const LIST_LOAD = { timeout: 10_000, interval: 50 } as const;
+
 export const rowLabelOf = (row: Element): string => z.string().parse(row.props.accessibilityLabel);
 
 const rowsFor = (subject: string): Element[] =>

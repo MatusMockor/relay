@@ -49,19 +49,31 @@ describe('darkened designed mail and the cascade', () => {
     expect(styleOf(document, '#s')).toBe('color:#000');
   });
 
-  it('darkens every mid-tone sheet surface, even one that sets its own text', () => {
-    const css =
-      designed(
-        '<style>.panel{background:#888}.copy{color:#000}.button{background:#1a73e8;color:#fff}</style>',
-      ).body.querySelector('style')?.textContent ?? '';
-    const panel = /\.panel\{background:(#[0-9a-f]{6})\}/.exec(css)?.[1] ?? '';
+  it('maps a light yellow sheet card to the panel so child text stays readable', () => {
+    const document = designed(
+      '<style>.card{background:#ff0}.copy{color:#666}</style><div class="card"><p class="copy">Text</p></div>',
+    );
+    const css = document.body.querySelector('style')?.textContent ?? '';
     const copy = /\.copy\{color:(#[0-9a-f]{6})\}/.exec(css)?.[1] ?? '';
-    const button = /\.button\{background:(#[0-9a-f]{6});color:#fff\}/.exec(css)?.[1] ?? '';
 
-    expect(contrast(panel, '#ffffff')).toBeGreaterThan(7);
-    expect(contrast(copy, panel)).toBeGreaterThanOrEqual(READABLE);
-    expect(button).not.toBe('#1a73e8');
-    expect(contrast('#ffffff', button)).toBeGreaterThanOrEqual(READABLE);
+    expect(css).toContain(`.card{background:${PANEL}}`);
+    expect(contrast(copy, PANEL)).toBeGreaterThanOrEqual(READABLE);
+  });
+
+  it.each([
+    ['a mid-tone sheet surface', '.panel{background:#888}.copy{color:#000}'],
+    ['a brand sheet surface with its own text', '.button{background:#1a73e8;color:#fff}'],
+    ['a dark sheet surface', '.card{background-color:#202124;color:#e8eaed}'],
+    ['a translucent sheet surface', '.card{background:rgba(255,255,255,0.8)}'],
+  ])('keeps the paper for %s', (_name, css) => {
+    expect(darkLookOf(`${BAND}<style>${css}</style><p class="copy">A</p>`)).toBe(DESIGNED_LOOK);
+  });
+
+  it('keeps the paper when recolored sheet text reaches a darkened tinted surface', () => {
+    const html = `${BAND}<style>.copy{color:#666}</style><div style="background:#ff0"><p class="copy">Text</p></div>`;
+
+    expect(darkLookOf(html)).toBe(DESIGNED_LOOK);
+    expect(darkLookOf(html.replace('#ff0', '#fff')).kind).toBe('darkened');
   });
 
   it('reads a legacy text attribute against the inline background that overrides bgcolor', () => {

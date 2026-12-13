@@ -9,7 +9,14 @@ export interface CssEdit {
 const HEX = /^#[0-9a-f]{6}$/;
 const RGBA = /^rgba\(\d{1,3},\d{1,3},\d{1,3},(?:0|1|0\.\d{1,3})\)$/;
 const STYLE_END = /<\/style/i;
-const FIXED: ReadonlySet<string> = new Set(['', MUTED_COLOR, LINE_COLOR, `color:${MUTED_COLOR};`]);
+const KEPT_STYLE = ';';
+const FIXED: ReadonlySet<string> = new Set([
+  '',
+  KEPT_STYLE,
+  MUTED_COLOR,
+  LINE_COLOR,
+  `color:${MUTED_COLOR};`,
+]);
 
 const isSafeText = ({ text }: CssEdit): boolean =>
   FIXED.has(text) || HEX.test(text) || RGBA.test(text);
@@ -60,11 +67,16 @@ export const splicedCss = (source: string, edits: readonly CssEdit[]): string | 
   return output;
 };
 
+const keptStyleEdit = (edit: CssEdit): CssEdit =>
+  edit.text === '' ? { ...edit, text: KEPT_STYLE } : edit;
+
 export const spliceStyle = (element: Element, edits: readonly CssEdit[]): boolean => {
   if (edits.length === 0) {
     return true;
   }
-  const style = splicedCss(element.getAttribute('style') ?? '', edits);
+  const source = element.getAttribute('style') ?? '';
+  const spliced = splicedCss(source, edits);
+  const style = spliced === '' ? splicedCss(source, edits.map(keptStyleEdit)) : spliced;
   if (style !== null) {
     element.setAttribute('style', style);
   }

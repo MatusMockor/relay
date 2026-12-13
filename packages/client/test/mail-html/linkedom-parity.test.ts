@@ -145,6 +145,16 @@ describe('mail sanitizer under the worker DOM', () => {
     expect(summaryOf(html)).toStrictEqual(withJsdom(() => summaryOf(html)));
   });
 
+  it('keeps an emptied style attribute under both parsers', () => {
+    const input = '<p style="color:#242424">A</p><p>B</p>';
+    const styled = (page: string): number =>
+      new JSDOM(page).window.document.body.querySelectorAll('p[style]').length;
+
+    expect(nativePages(input).map(styled)).toEqual([1, 1]);
+    expect(withJsdom(() => nativePages(input)).map(styled)).toEqual([1, 1]);
+    expect(nativePages(input)[0]).toContain('<p style=";">A</p>');
+  });
+
   it('darkens a designed mail the same under linkedom and jsdom', () => {
     const pages = nativePages(GOOGLE_SECURITY_ALERT, true);
 

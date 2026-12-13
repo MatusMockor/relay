@@ -45,6 +45,19 @@ describe('css declarations', () => {
     ]);
   });
 
+  it('reads a hex escape that ends with a line break inside a string', () => {
+    const properties = parseDeclarations(
+      'background:#fff;font-family:"\\41\nrial";color:#000',
+    )?.map(({ property }) => property);
+
+    expect(properties).toEqual(['background', 'font-family', 'color']);
+  });
+
+  it('refuses a string that ends at a form feed or a line break', () => {
+    expect(parseDeclarations("font-family:'a\fb';color:#111")).toBeNull();
+    expect(parseDeclarations("font-family:'a\n;color:#111")).toBeNull();
+  });
+
   it('refuses an escaped function name', () => {
     expect(parseDeclarations('list-style-image:\\75 rl(a/*b*/c)')).toBeNull();
   });

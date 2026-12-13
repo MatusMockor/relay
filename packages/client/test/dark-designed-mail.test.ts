@@ -1,3 +1,4 @@
+import { DESIGNED_LOOK } from '@relay/client/mail-html';
 import { describe, expect, it } from 'vitest';
 import {
   contrast,
@@ -129,17 +130,23 @@ describe('designed mail darkened for a dark theme', () => {
     expect(contrast(band, '#ffffff')).toBeGreaterThan(7);
   });
 
-  it('remaps style sheet rules and keeps the sender dark rules verbatim', () => {
-    const sheet =
-      '.card{background:#fff;color:#202124}@media (prefers-color-scheme: dark){.card{background:#202124;color:#e8eaed}}';
+  it('maps light style sheet backgrounds to the panel and checks their text against it', () => {
     const document = designed(
-      `<style>${sheet}</style><div class="card" style="border:1px solid #1a73e8">A</div>`,
+      '<style>.card{background:#fff;color:#202124}</style><div class="card" style="border:1px solid #1a73e8">A</div>',
     );
     const css = document.body.querySelector('style')?.textContent ?? '';
+    const text = /color:(#[0-9a-f]{6})/.exec(css)?.[1] ?? '';
 
-    expect(css).toMatch(/^\.card\{background:#101319;color:#[0-9a-f]{6}\}@media/);
-    expect(css).toContain(
-      '@media (prefers-color-scheme: dark){.card{background:#202124;color:#e8eaed}}',
+    expect(css).toBe(`.card{background:${PANEL};color:${text}}`);
+    expect(contrast(text, PANEL)).toBeGreaterThanOrEqual(READABLE);
+  });
+
+  it('keeps the paper for a sender dark rule that paints its own dark background', () => {
+    const sheet =
+      '.card{background:#fff;color:#202124}@media (prefers-color-scheme: dark){.card{background:#202124;color:#e8eaed}}';
+
+    expect(darkLookOf(`${BAND}<style>${sheet}</style><div class="card">A</div>`)).toBe(
+      DESIGNED_LOOK,
     );
   });
 

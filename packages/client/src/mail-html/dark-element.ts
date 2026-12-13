@@ -7,7 +7,7 @@ import {
   darkTextAttributes,
   declaresTextAttribute,
 } from './dark-attributes';
-import type { Backdrop } from './dark-colors';
+import { type Backdrop, darkSurface } from './dark-colors';
 import { darkDeclarations, declaresText, ownSurface } from './dark-declarations';
 
 export interface DarkElement {
@@ -26,11 +26,19 @@ export const darkElement = (
   if (declarations === null || attribute === null) {
     return null;
   }
-  const block = darkDeclarations(declarations, { surface, inherited, attribute, paired });
+  const block = darkDeclarations(declarations, {
+    panel: surface,
+    surfaces: (color) => darkSurface(color, surface, paired),
+    inherited,
+    attribute,
+  });
   if (block === null || !spliceStyle(element, block.edits)) {
     return null;
   }
   darkBorderAttribute(element, surface);
   const own = ownSurface(block.surface, attribute);
+  if (inherited === 'own' && own !== undefined) {
+    return null;
+  }
   return darkTextAttributes(element, own ?? inherited) ? { surface: own } : null;
 };

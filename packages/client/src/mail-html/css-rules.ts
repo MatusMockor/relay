@@ -1,5 +1,6 @@
 export interface CssRule {
   readonly selector: string;
+  readonly head: number;
   readonly body: string;
   readonly start: number;
   readonly end: number;
@@ -15,14 +16,15 @@ type Block =
   | {
       readonly kind: 'rule';
       readonly selector: string;
+      readonly head: number;
       readonly start: number;
       readonly dark: boolean;
     };
 
-const blockOf = (selector: string, start: number, dark: boolean): Block => {
+const blockOf = (selector: string, head: number, dark: boolean): Block => {
   const prelude = selector.trim();
   if (!GROUP_RULE.test(prelude)) {
-    return { kind: 'rule', selector, start, dark };
+    return { kind: 'rule', selector, head, start: head + selector.length + 1, dark };
   }
   return {
     kind: 'group',
@@ -44,7 +46,7 @@ export const cssRules = (css: string): CssRule[] | null => {
       if (parent?.kind === 'rule') {
         return null;
       }
-      blocks.push(blockOf(css.slice(selectorStart, index), index + 1, parent?.dark ?? false));
+      blocks.push(blockOf(css.slice(selectorStart, index), selectorStart, parent?.dark ?? false));
       selectorStart = index + 1;
     }
     if (char === '}') {
@@ -52,8 +54,8 @@ export const cssRules = (css: string): CssRule[] | null => {
         return null;
       }
       if (parent.kind === 'rule') {
-        const { selector, start, dark } = parent;
-        rules.push({ selector, start, dark, body: css.slice(start, index), end: index });
+        const { selector, head, start, dark } = parent;
+        rules.push({ selector, head, start, dark, body: css.slice(start, index), end: index });
       }
       blocks.pop();
       selectorStart = index + 1;

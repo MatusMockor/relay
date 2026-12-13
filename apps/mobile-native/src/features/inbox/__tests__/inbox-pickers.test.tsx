@@ -4,6 +4,7 @@ import {
   chooseAccount,
   chooseFolder,
   findRowFor,
+  LIST_LOAD,
   rowFor,
 } from '../../../../test/support/inbox-driver';
 import { renderApp } from '../../../../test/support/render-app';
@@ -12,7 +13,6 @@ const PERSONAL_INBOX_THREADS = 5;
 const TRASHED_SUBJECT = 'Posledné lístky na BA Dev Days';
 const SPAM_SUBJECT = 'Zarobte 5 000 € týždenne bez rizika';
 const INBOX_THREADS_WITHOUT_PERSONAL = 9;
-const LIST_LOAD = { timeout: 10_000, interval: 50 };
 
 jest.setTimeout(30_000);
 
