@@ -7,11 +7,19 @@ import { useGoogleSignIn } from './google/use-google-sign-in';
 
 export interface AddAccountChoicesProps {
   readonly origin: AddAccountOrigin;
+  readonly openForm?: 'push' | 'replace';
 }
 
-export function AddAccountChoices({ origin }: AddAccountChoicesProps) {
+export function AddAccountChoices({ origin, openForm = 'push' }: AddAccountChoicesProps) {
   const navigation = useNavigation<RootNavigation>();
   const google = useGoogleSignIn(origin);
+  const openImapForm = () => {
+    if (openForm === 'replace') {
+      navigation.replace('AddAccount', { origin });
+      return;
+    }
+    navigation.navigate('AddAccount', { origin });
+  };
   return (
     <View style={styles.choices}>
       <GoogleSignInButton google={google} />
@@ -19,9 +27,7 @@ export function AddAccountChoices({ origin }: AddAccountChoicesProps) {
         label="Pridať IMAP účet"
         variant="quiet"
         disabled={google.busy}
-        onPress={() => {
-          navigation.navigate('AddAccount', { origin });
-        }}
+        onPress={openImapForm}
       />
       <GoogleSignInProblem problem={google.problem} />
     </View>

@@ -46,6 +46,22 @@ describe('accessibility audit of Účty', () => {
     expectNoProblems(5);
   });
 
+  it('names Pridať účet and every choice on the add sheet', async () => {
+    await renderApp(twoAccountsOneFailing());
+    await pressButton('Účet: Všetky účty');
+    const add = await screen.findByRole('button', { name: 'Pridať účet' });
+    expect(screen.getByHintText('Ponúkne prihlásenie cez Google alebo pridanie IMAP účtu')).toBe(
+      add,
+    );
+    expectNoProblems(5);
+
+    await pressButton('Pridať účet');
+    await screen.findByRole('header', { name: 'Pridať účet' });
+    expect(screen.getByRole('button', { name: 'Prihlásiť sa cez Google' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pridať IMAP účet' })).toBeTruthy();
+    expectNoProblems(2);
+  });
+
   it.each([
     ['login', 'invalid_grant', 'Osobný, meno@gmail.com, Účet sa nevie prihlásiť'],
     [

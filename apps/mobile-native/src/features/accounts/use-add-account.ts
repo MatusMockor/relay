@@ -15,12 +15,13 @@ import { queryKeys } from '@relay/client/react';
 import { useNavigation } from '@react-navigation/native';
 import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { ADD_FAILED, addAccountProblems } from './add-account-pipeline';
 import { finishAccountAdd, useMountedRef } from './finish-account-add';
+import { SIGN_IN_BUSY } from './google/use-sign-in-flight';
 import { type Protocol, securityAfterGuess } from './guessed-security';
-import { useRegistrationGate } from './registration-gate';
+import { useGateReleased, useRegistrationGate } from './registration-gate';
 
 export interface FieldError {
   readonly field: keyof AccountFormValues;
@@ -48,6 +49,11 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
   const [busy, setBusy] = useState(false);
   const gate = useRegistrationGate();
   const mounted = useMountedRef();
+  useGateReleased(
+    useCallback(() => {
+      setProblems((current) => (current.includes(SIGN_IN_BUSY) ? [] : current));
+    }, []),
+  );
 
   const updateValues = (next: AccountFormValues) => {
     latest.current = next;
@@ -115,6 +121,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
 
   const submit = async () => {
     if (!gate.claim()) {
+      setProblems([SIGN_IN_BUSY]);
       return;
     }
     try {

@@ -9,6 +9,7 @@ import { ReminderSheetScreen } from '../features/actions/ReminderSheetScreen';
 import { ComposerScreen } from '../features/compose/ComposerScreen';
 import { SenderPickerScreen } from '../features/compose/SenderPickerScreen';
 import { AccountPickerScreen } from '../features/inbox/AccountPickerScreen';
+import { AddAccountSheetScreen } from '../features/inbox/AddAccountSheetScreen';
 import { FolderPickerScreen } from '../features/inbox/FolderPickerScreen';
 import { ThreadScreen } from '../features/thread/ThreadScreen';
 import { AddTaskScreen } from '../features/tasks/AddTaskScreen';
@@ -82,6 +83,7 @@ export function RootNavigator() {
         <Stack.Group screenOptions={PICKER_OPTIONS}>
           <Stack.Screen name="FolderPicker" component={FolderPickerScreen} />
           <Stack.Screen name="AccountPicker" component={AccountPickerScreen} />
+          <Stack.Screen name="AddAccountSheet" component={AddAccountSheetScreen} />
           <Stack.Screen name="SenderPicker" component={SenderPickerScreen} />
           <Stack.Screen name="Reminder" component={ReminderSheetScreen} />
           <Stack.Screen name="AddTask" component={AddTaskScreen} />
