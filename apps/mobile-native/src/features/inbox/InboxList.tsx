@@ -6,8 +6,10 @@ import { useCallback } from 'react';
 import { RefreshControl } from 'react-native';
 import type { MainTabNavigation } from '../../navigation/routes';
 import { palette } from '../../theme/palette';
+import { FirstSyncState } from './FirstSyncState';
 import { ListState } from './ListState';
 import { ThreadRowList } from './ThreadRowList';
+import { useFirstSync } from './use-first-sync';
 import { useInboxList } from './use-inbox-list';
 import { usePullToRefresh } from './use-pull-to-refresh';
 
@@ -19,6 +21,7 @@ export interface InboxListProps {
 export function InboxList({ view, params }: InboxListProps) {
   const { page, failed, paging, refetch } = useInboxList(params);
   const { refreshing, refresh } = usePullToRefresh(refetch);
+  const firstSync = useFirstSync(view);
   const navigation = useNavigation<MainTabNavigation>();
   const open = useCallback(
     (threadId: ThreadId) => {
@@ -40,6 +43,7 @@ export function InboxList({ view, params }: InboxListProps) {
       swipeable={view === 'inbox'}
       label="Konverzácie"
       onOpen={open}
+      emptyComponent={firstSync ? <FirstSyncState /> : undefined}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.fg2} />
       }
