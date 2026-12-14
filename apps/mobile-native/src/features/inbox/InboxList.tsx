@@ -21,7 +21,7 @@ export interface InboxListProps {
 export function InboxList({ view, params }: InboxListProps) {
   const { page, failed, paging, refetch } = useInboxList(params);
   const { refreshing, refresh } = usePullToRefresh(refetch);
-  const firstSync = useFirstSync();
+  const firstSync = useFirstSync(view);
   const navigation = useNavigation<MainTabNavigation>();
   const open = useCallback(
     (threadId: ThreadId) => {
@@ -43,7 +43,7 @@ export function InboxList({ view, params }: InboxListProps) {
       swipeable={view === 'inbox'}
       label="Konverzácie"
       onOpen={open}
-      emptyComponent={firstSync === null ? undefined : <FirstSyncState counts={firstSync.counts} />}
+      emptyComponent={firstSync ? <FirstSyncState /> : undefined}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.fg2} />
       }

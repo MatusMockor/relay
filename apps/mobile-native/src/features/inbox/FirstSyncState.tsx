@@ -1,25 +1,17 @@
-import { useEffect } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { palette } from '../../theme/palette';
 import { fontFamily, typography } from '../../theme/typography';
-import type { SyncCounts } from './first-sync';
-import { syncCountText } from './sync-count';
+import { useAnnouncement } from '../../ui/use-announcement';
 
 export const FIRST_SYNC_MESSAGES = {
   title: 'Načítavam tvoju poštu',
   line: 'Prvé načítanie môže chvíľu trvať. Správy sa budú zobrazovať postupne.',
 } as const;
 
-export interface FirstSyncStateProps {
-  readonly counts: SyncCounts | null;
-}
+const ANNOUNCEMENT = `${FIRST_SYNC_MESSAGES.title}. ${FIRST_SYNC_MESSAGES.line}`;
 
-export function FirstSyncState({ counts }: FirstSyncStateProps) {
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(
-      `${FIRST_SYNC_MESSAGES.title}. ${FIRST_SYNC_MESSAGES.line}`,
-    );
-  }, []);
+export function FirstSyncState() {
+  useAnnouncement(ANNOUNCEMENT);
   return (
     <View testID="first-sync-state" style={styles.center}>
       <ActivityIndicator color={palette.fg2} />
@@ -29,11 +21,6 @@ export function FirstSyncState({ counts }: FirstSyncStateProps) {
         </Text>
         <Text style={styles.line}>{FIRST_SYNC_MESSAGES.line}</Text>
       </View>
-      {counts === null ? null : (
-        <Text accessibilityLiveRegion="none" style={styles.counts}>
-          {syncCountText(counts)}
-        </Text>
-      )}
     </View>
   );
 }
@@ -52,11 +39,5 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     color: palette.fg3,
     textAlign: 'center',
-  },
-  counts: {
-    ...typography.caption,
-    color: palette.muted,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
   },
 });

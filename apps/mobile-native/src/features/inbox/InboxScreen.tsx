@@ -14,7 +14,7 @@ export function InboxScreen() {
   useRealtimeSync();
   useJournalRecovery();
   const { view, params } = useInboxParams();
-  const firstSyncShown = useFirstSyncShown(params);
+  const firstSyncShown = useFirstSyncShown(view, params);
   return (
     <Screen edges={['top', 'right', 'left']}>
       <InboxHeader />
