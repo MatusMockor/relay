@@ -9,6 +9,7 @@ import { missing } from './fake-records';
 export abstract class FakeProviderConnection {
   protected connected = false;
   protected readonly listeners = new Set<ChangeListener>();
+  private readonly inFlight = new Set<(error: Error) => void>();
 
   constructor(
     protected readonly server: FakeMailServer | null,
@@ -43,6 +44,15 @@ export abstract class FakeProviderConnection {
     }
     this.connected = false;
     return Promise.resolve();
+  }
+
+  abort(): void {
+    void this.close();
+    const pending = [...this.inFlight];
+    this.inFlight.clear();
+    pending.forEach((reject) => {
+      reject(new Error('Connection was interrupted'));
+    });
   }
 
   protected readRecords<Item>(
@@ -83,6 +93,12 @@ export abstract class FakeProviderConnection {
     if (this.server.failOperations !== null) {
       return Promise.reject(new Error(this.server.failOperations));
     }
-    return operation(this.server);
+    const server = this.server;
+    return new Promise<Result>((resolve, reject) => {
+      this.inFlight.add(reject);
+      operation(server)
+        .then(resolve, reject)
+        .finally(() => this.inFlight.delete(reject));
+    });
   }
 }

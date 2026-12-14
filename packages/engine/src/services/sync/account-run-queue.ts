@@ -40,11 +40,14 @@ export class AccountRunQueue<SyncResult> implements ExclusiveAccountRuns {
   }
 
   exclusive<Result>(accountId: AccountId, work: () => Promise<Result>): Promise<Result> {
-    this.waiting.set(accountId, (this.waiting.get(accountId) ?? 0) + 1);
-    return this.startWhenIdle(accountId, 'exclusive', () => {
-      this.release(accountId);
-      return work();
-    });
+    return this.afterOthers(accountId, 'exclusive', work);
+  }
+
+  refresh<Result>(accountId: AccountId, work: () => Promise<Result>): Promise<Result> | null {
+    if (this.hasPendingSync(accountId)) {
+      return null;
+    }
+    return this.afterOthers(accountId, 'sync', work);
   }
 
   hasPendingSync(accountId: AccountId): boolean {
@@ -53,6 +56,18 @@ export class AccountRunQueue<SyncResult> implements ExclusiveAccountRuns {
 
   hasPendingWork(accountId: AccountId): boolean {
     return this.hasPendingSync(accountId) || (this.waiting.get(accountId) ?? 0) > 0;
+  }
+
+  private afterOthers<Result>(
+    accountId: AccountId,
+    kind: RunKind,
+    work: () => Promise<Result>,
+  ): Promise<Result> {
+    this.waiting.set(accountId, (this.waiting.get(accountId) ?? 0) + 1);
+    return this.startWhenIdle(accountId, kind, () => {
+      this.release(accountId);
+      return work();
+    });
   }
 
   private async startWhenIdle<Result>(

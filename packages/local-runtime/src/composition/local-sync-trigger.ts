@@ -13,4 +13,7 @@ export const createLocalSyncTrigger = (
         : [await services.sync.syncAccount(userId, accountId)];
     assertSynced(reports);
   },
+  refreshFolder: async (request) => {
+    assertSynced(await services.sync.refreshFolders(userId, request));
+  },
 });

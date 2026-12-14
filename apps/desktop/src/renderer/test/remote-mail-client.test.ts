@@ -152,14 +152,16 @@ describe('RemoteMailClient', () => {
     expect((await store.load())?.refreshToken).toBe('refresh-1');
   });
 
-  it('asks the server to sync now for one or all accounts', async () => {
+  it('asks the server to sync now for one or all accounts, also for a folder refresh', async () => {
     server.handle('sync.now', () => ({ body: { accepted: true } }));
     const remote = connect();
     await remote.syncNow();
     await remote.syncNow(AccountIdSchema.parse('acc-1'));
+    await remote.refreshFolder({ role: 'inbox' });
+    await remote.refreshFolder({ role: 'sent', accountIds: [AccountIdSchema.parse('acc-2')] });
     expect(
       server.requests.filter((item) => item.key === 'sync.now').map((item) => item.body),
-    ).toEqual([{}, { accountId: 'acc-1' }]);
+    ).toEqual([{}, { accountId: 'acc-1' }, {}, { accountId: 'acc-2' }]);
     expect(server.requests.at(-1)).toMatchObject({ method: 'POST', url: '/sync' });
   });
 

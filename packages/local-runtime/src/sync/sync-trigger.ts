@@ -1,8 +1,9 @@
 import { ProviderError } from '@relay/engine';
-import type { AccountId, HistoryProgress } from '@relay/shared/domain';
+import type { AccountId, FolderRefreshRequest, HistoryProgress } from '@relay/shared/domain';
 
 export interface SyncTrigger {
   syncNow(accountId?: AccountId): Promise<void>;
+  refreshFolder(request: FolderRefreshRequest): Promise<void>;
 }
 
 export interface HistoryProgressList {

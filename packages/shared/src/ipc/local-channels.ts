@@ -44,6 +44,7 @@ import { MailAccountSchema } from '../domain/account';
 import { AiJobSchema } from '../domain/ai';
 import { AutomationEntriesSchema } from '../domain/automation-entry';
 import { DraftSchema, MAX_ATTACHMENT_BYTES } from '../domain/draft';
+import { FolderRefreshRequestSchema } from '../domain/folder-refresh';
 import { HistoryProgressSchema } from '../domain/history-progress';
 import { OfflineStatsSchema } from '../domain/offline-window';
 import {
@@ -156,6 +157,7 @@ export const localInvokeChannels = {
     z.object({ accountId: AccountIdSchema.optional() }),
     OkResponseSchema,
   ),
+  'local.sync.folder': invokeChannel(FolderRefreshRequestSchema, OkResponseSchema),
   'local.sync.history': invokeChannel(z.undefined(), z.array(HistoryProgressSchema)),
   'local.sync.offline': invokeChannel(z.undefined(), OfflineStatsSchema),
   'local.settings.get': invokeChannel(z.undefined(), UserSettingsSchema),

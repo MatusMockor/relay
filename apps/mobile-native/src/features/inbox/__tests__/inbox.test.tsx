@@ -142,14 +142,14 @@ describe('inbox', () => {
     expect(await screen.findByText('Poštu sa nepodarilo načítať')).toBeTruthy();
   });
 
-  it('syncs every account on pull to refresh and then reloads the list', async () => {
+  it('refreshes the inbox of every account on pull to refresh and then reloads the list', async () => {
     const demo = createDemoMailClient({ now: () => NOW });
     const calls: string[] = [];
     const client: MailClient = {
       ...demo,
-      syncNow: (accountId) => {
-        calls.push(`sync:${accountId ?? 'all'}`);
-        return demo.syncNow(accountId);
+      refreshFolder: (request) => {
+        calls.push(`refresh:${request.role}:${request.accountIds?.join(',') ?? 'all'}`);
+        return demo.refreshFolder(request);
       },
       listThreads: (params) => {
         calls.push('list');
@@ -170,7 +170,7 @@ describe('inbox', () => {
     });
 
     await waitFor(() => {
-      expect(calls.slice(before)).toEqual(['sync:all', 'list']);
+      expect(calls.slice(before)).toEqual(['refresh:inbox:all', 'list']);
     });
   });
 

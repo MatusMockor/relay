@@ -74,6 +74,7 @@ export const createLocalMailClient = (
       unwrap(bridge.invoke('local.accounts.reorder', { accountIds: [...accountIds] })),
     testConnection: (body) => unwrap(bridge.invoke('local.accounts.testConnection', body)),
     syncNow: (accountId) => ignore(bridge.invoke('local.sync.now', { accountId })),
+    refreshFolder: (request) => ignore(bridge.invoke('local.sync.folder', request)),
     historyProgress: () => unwrap(bridge.invoke('local.sync.history')),
     offlineStats: () => unwrap(bridge.invoke('local.sync.offline')),
     listDrafts: () => unwrap(bridge.invoke('local.drafts.list')),

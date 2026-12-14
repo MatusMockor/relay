@@ -1,10 +1,13 @@
 import type { MailAccount } from '@relay/shared/domain';
-import { ProviderError } from '../../errors';
+import { ConnectionInterruptedError, ProviderError } from '../../errors';
 import type { CredentialVault } from '../../ports/credential-vault';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { MailProviderFactory } from '../../ports/mail-provider-factory';
 
 export class MailProviderSessions {
+  private readonly live = new Set<MailProvider>();
+  private readonly interrupted = new WeakSet<MailProvider>();
+
   constructor(
     private readonly factory: MailProviderFactory,
     private readonly vault: CredentialVault,
@@ -31,11 +34,30 @@ export class MailProviderSessions {
     work: (provider: MailProvider) => Promise<Result>,
   ): Promise<Result> {
     const provider = await this.open(account);
+    this.live.add(provider);
     try {
       return await work(provider);
+    } catch (error) {
+      if (this.interrupted.has(provider)) {
+        throw new ConnectionInterruptedError(`Connection to ${account.email} was interrupted`, {
+          cause: error,
+        });
+      }
+      throw error;
     } finally {
+      this.live.delete(provider);
       await provider.close().catch(() => undefined);
     }
+  }
+
+  interruptAll(): number {
+    const providers = [...this.live];
+    this.live.clear();
+    providers.forEach((provider) => {
+      this.interrupted.add(provider);
+      provider.abort();
+    });
+    return providers.length;
   }
 }
 

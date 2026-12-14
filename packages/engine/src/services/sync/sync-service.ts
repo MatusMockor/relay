@@ -1,4 +1,10 @@
-import type { AccountId, HistoryProgress, UserId } from '@relay/shared/domain';
+import type {
+  AccountId,
+  FolderRefreshRequest,
+  HistoryProgress,
+  MailboxRole,
+  UserId,
+} from '@relay/shared/domain';
 import { NotFoundError } from '../../errors';
 import type { HistorySliceReport } from '../../model/history-backfill';
 import type { Disposer } from '../../model/remote-mail';
@@ -10,6 +16,11 @@ import type { EngineEvents } from '../shared/engine-events';
 import { errorMessage, type MailProviderSessions } from '../shared/mail-provider-sessions';
 import type { AccountSynchronizer, SyncReport } from './account-synchronizer';
 import type { AccountRunQueue } from './account-run-queue';
+import {
+  deferredRefresh,
+  type FolderRefresher,
+  type FolderRefreshReport,
+} from './folder-refresher';
 import type { HistoryBackfill } from './history/history-backfill';
 import type { HistoryProgressReader } from './history/history-progress';
 
@@ -17,6 +28,7 @@ export interface SyncServiceDeps {
   readonly accounts: AccountRepository;
   readonly mailboxes: MailboxRepository;
   readonly synchronizer: AccountSynchronizer;
+  readonly folders: FolderRefresher;
   readonly sessions: MailProviderSessions;
   readonly history: HistoryBackfill | null;
   readonly runs: AccountRunQueue<SyncReport>;
@@ -40,6 +52,42 @@ export class SyncService {
         this.deps.synchronizer.run(userId, account),
       ),
     );
+  }
+
+  async refreshFolders(
+    userId: UserId,
+    request: FolderRefreshRequest,
+  ): Promise<FolderRefreshReport[]> {
+    const accounts = await this.deps.accounts.listByUser(userId);
+    const wanted = accounts.filter(
+      (account) => request.accountIds === undefined || request.accountIds.includes(account.id),
+    );
+    return Promise.all(
+      wanted.map((account) => this.refreshFolder(userId, account.id, request.role)),
+    );
+  }
+
+  interruptConnections(): number {
+    return this.deps.sessions.interruptAll();
+  }
+
+  private refreshFolder(
+    userId: UserId,
+    accountId: AccountId,
+    role: MailboxRole,
+  ): Promise<FolderRefreshReport> {
+    const run = this.runs.refresh(accountId, () =>
+      this.requireAccount(userId, accountId).then((account) =>
+        this.deps.folders.run(userId, account, role),
+      ),
+    );
+    this.syncAccount(userId, accountId).catch((error: unknown) => {
+      this.deps.logger.warn('Sync after a folder refresh failed', {
+        accountId,
+        error: errorMessage(error),
+      });
+    });
+    return run ?? Promise.resolve(deferredRefresh(accountId));
   }
 
   async backfillHistory(userId: UserId, accountId: AccountId): Promise<HistorySliceReport> {

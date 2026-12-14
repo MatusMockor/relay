@@ -30,6 +30,7 @@ export * from './history-hold-extra';
 export * from './e2e-quiet-logs-extra';
 export * from './e2e-routes-extra';
 export * from './history-progress';
+export * from './folder-refresh';
 export * from './ids';
 export * from './imap-identity';
 export * from './jira-event';

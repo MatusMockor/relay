@@ -5,6 +5,7 @@ import type { EventHub } from '../events/event-hub';
 import type { PowerEvents } from '../platform/power-events';
 import type { Timers } from '../platform/timers';
 import { AccountSyncScheduler } from './account-sync-scheduler';
+import { ConnectionInterrupter } from './connection-interrupter';
 import { type DueJob, DueWorkTicker } from './due-work-ticker';
 import { HistoryBackfillScheduler } from './history-backfill-scheduler';
 import type { HistoryCadence, HistoryLoopState } from './history/history-cadence';
@@ -17,6 +18,7 @@ import { PowerAwareLifecycle } from './power-aware-lifecycle';
 export interface LocalBackgroundDeps {
   readonly listAccounts: () => Promise<readonly MailAccount[]>;
   readonly syncAccount: (accountId: AccountId) => Promise<void>;
+  readonly interruptConnections?: () => number;
   readonly backfillHistory: (accountId: AccountId) => Promise<HistorySliceReport>;
   readonly onHistoryState?: (accountId: AccountId, state: HistoryLoopState) => void;
   readonly historyCadence?: Partial<HistoryCadence>;
@@ -93,12 +95,17 @@ export const createLocalBackground = (deps: LocalBackgroundDeps): LocalBackgroun
           timers: deps.timers,
           logger: logger.child({ worker: 'offline-window' }),
         });
+  const interrupter =
+    deps.interruptConnections === undefined
+      ? null
+      : new ConnectionInterrupter(deps.interruptConnections, logger);
   const workers = [
     scheduler,
     idle,
     ticker,
     history,
     ...(offlineWindow === null ? [] : [offlineWindow]),
+    ...(interrupter === null ? [] : [interrupter]),
   ];
   const lifecycle = new PowerAwareLifecycle(workers, deps.power, logger);
   let unsubscribe: (() => void) | null = null;

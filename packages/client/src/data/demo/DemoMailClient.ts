@@ -178,6 +178,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     ...createDemoAccountOrder(state, now, emit),
     testConnection: (body) => Promise.resolve(demoTestConnection(body)),
     syncNow: () => Promise.resolve(),
+    refreshFolder: () => Promise.resolve(),
     historyProgress: () => run(() => history.progress(state.accounts)),
     offlineStats: () => Promise.resolve(DEMO_OFFLINE_STATS),
     listDrafts: () => Promise.resolve([...state.drafts]),

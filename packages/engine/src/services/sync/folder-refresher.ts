@@ -1,0 +1,130 @@
+import type { AccountId, MailAccount, MailboxRole, UserId } from '@relay/shared/domain';
+import type { PendingWork } from '../../model/pending-work';
+import type { Clock } from '../../ports/clock';
+import type { Logger } from '../../ports/logger';
+import type { SplitRepository } from '../../ports/split-repository';
+import type { ProviderOpReplayer } from '../actions/provider-op-replayer';
+import { errorMessage, type MailProviderSessions } from '../shared/mail-provider-sessions';
+import type { SyncReport } from './account-synchronizer';
+import type { ArrivalNotifier } from './arrival-notifier';
+import type { ChangeFlusher } from './change-flusher';
+import { completedSyncState } from './completed-sync-state';
+import type { MailboxEvents } from './mailbox-events';
+import { countsChanged, unchangedSince } from './mailbox-pass';
+import type { MailboxRefresher } from './mailbox-refresher';
+import { selectMailboxes } from './mailbox-selection';
+import type { MailboxPass, MailboxSynchronizer } from './mailbox-synchronizer';
+import type { InboxArrival } from './sync-arrivals';
+import type { SyncContext, SyncStats } from './sync-context';
+import { SyncJournal } from './sync-journal';
+import type { SyncOptions } from './sync-options';
+import type { SyncReporter } from './sync-reporter';
+import { skipOnUidValidityChange } from './uid-validity-guard';
+
+export interface FolderRefreshReport extends SyncReport {
+  readonly deferred: boolean;
+}
+
+export interface FolderRefresherDeps {
+  readonly splits: SplitRepository;
+  readonly sessions: MailProviderSessions;
+  readonly refresher: MailboxRefresher;
+  readonly replayer: ProviderOpReplayer;
+  readonly flusher: ChangeFlusher;
+  readonly mailboxSync: MailboxSynchronizer;
+  readonly mailboxEvents: MailboxEvents;
+  readonly notifier: ArrivalNotifier;
+  readonly reporter: SyncReporter;
+  readonly clock: Clock;
+  readonly logger: Logger;
+  readonly options: SyncOptions;
+}
+
+export const deferredRefresh = (accountId: AccountId): FolderRefreshReport => ({
+  accountId,
+  ok: true,
+  error: null,
+  deferred: true,
+  newMessages: 0,
+  updatedThreads: 0,
+});
+
+export class FolderRefresher {
+  constructor(private readonly deps: FolderRefresherDeps) {}
+
+  async run(userId: UserId, account: MailAccount, role: MailboxRole): Promise<FolderRefreshReport> {
+    const stats: SyncStats = { newMessages: 0, updatedThreads: 0 };
+    const arrivals: InboxArrival[] = [];
+    const arrivalWork: PendingWork<'message-effects'>[] = [];
+    const startedAt = this.deps.clock.now().toISOString();
+    try {
+      const refreshed = await this.deps.sessions.with(account, (provider) =>
+        this.refresh(
+          {
+            userId,
+            account,
+            provider,
+            splits: [],
+            mailboxRoles: new Map(),
+            journal: new SyncJournal(account.id, this.deps.clock),
+            stats,
+            arrivals,
+            arrivalWork,
+          },
+          role,
+        ),
+      );
+      await this.deps.notifier.notify({ userId, account, startedAt, arrivals }, arrivalWork);
+      return { accountId: account.id, ok: true, error: null, deferred: !refreshed, ...stats };
+    } catch (error) {
+      const message = errorMessage(error);
+      this.deps.logger.warn('Folder refresh failed', { accountId: account.id, error: message });
+      return { accountId: account.id, ok: false, error: message, deferred: false, ...stats };
+    } finally {
+      await this.idle(userId, account.id);
+    }
+  }
+
+  private async refresh(base: SyncContext, role: MailboxRole): Promise<boolean> {
+    const splits = await this.deps.splits.listForAccount(base.userId, base.account.id);
+    const context: SyncContext = { ...base, splits };
+    const mailboxes = await this.deps.refresher.refresh(context);
+    await this.deps.replayer.replayPending(context.account, context.provider);
+    await this.deps.flusher.flush(context);
+    const selected = selectMailboxes(mailboxes, this.deps.options).filter(
+      ([, selectedRole]) => selectedRole === role,
+    );
+    const passes: MailboxPass[] = [];
+    for (const [mailbox, selectedRole] of selected) {
+      passes.push(await this.deps.mailboxSync.open(context, mailbox, selectedRole));
+    }
+    if (passes.length === 0 || passes.some((pass) => completedSyncState(pass.state) === null)) {
+      return false;
+    }
+    if (passes.some(countsChanged)) {
+      await this.deps.mailboxEvents.mailboxesChanged(context);
+    }
+    for (const pass of passes.filter((candidate) => !unchangedSince(candidate))) {
+      await this.fetch(context, pass);
+    }
+    await this.deps.flusher.flush(context);
+    await this.deps.replayer.replayPending(context.account, context.provider);
+    return true;
+  }
+
+  private async fetch(context: SyncContext, pass: MailboxPass): Promise<void> {
+    const fetched = await skipOnUidValidityChange(this.deps.logger, context, pass.mailbox, () =>
+      this.deps.mailboxSync.fetch(context, pass, true).then(() => pass),
+    );
+    if (fetched === null) {
+      return;
+    }
+    await this.deps.mailboxSync.reconcile(context, pass, false);
+  }
+
+  private async idle(userId: UserId, accountId: AccountId): Promise<void> {
+    await this.deps.reporter
+      .progress(userId, accountId, { mailboxId: null, phase: 'idle', processed: 0, total: null })
+      .catch(() => undefined);
+  }
+}

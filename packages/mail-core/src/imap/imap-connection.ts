@@ -16,15 +16,21 @@ const isFinal = (error: unknown): boolean =>
   error instanceof FetchBudgetExceededError ||
   error instanceof ProtocolBudgetExceededError;
 
+const ABORTED = 'Connection was interrupted';
+
 export type MailboxWork<Result> = (client: ImapFlow, mailbox: MailboxObject) => Promise<Result>;
 
 export class ImapConnection {
   private client: ImapFlow | null = null;
   private connecting: Promise<ImapFlow> | null = null;
+  private aborted = false;
 
   constructor(private readonly factory: ImapClientFactory) {}
 
   async acquire(): Promise<ImapFlow> {
+    if (this.aborted) {
+      throw new Error(ABORTED);
+    }
     if (this.client?.usable) {
       return this.client;
     }
@@ -87,6 +93,13 @@ export class ImapConnection {
     });
   }
 
+  abort(): void {
+    this.aborted = true;
+    const client = this.client;
+    this.client = null;
+    client?.close();
+  }
+
   private async acquireOrFail(operation: string): Promise<ImapFlow> {
     return this.acquire().catch((error: unknown) => {
       throw toProviderError(`${operation} (connect)`, error);
@@ -105,6 +118,10 @@ export class ImapConnection {
       client.close();
       throw error;
     });
+    if (this.aborted) {
+      client.close();
+      throw new Error(ABORTED);
+    }
     this.client = client;
     return client;
   }

@@ -1,12 +1,13 @@
 import type { AccountId, MailAccount, UserId } from '@relay/shared/domain';
+import { ConnectionInterruptedError } from '../../errors';
 import type { PendingWork } from '../../model/pending-work';
 import type { Clock } from '../../ports/clock';
 import type { ProviderOpReplayer } from '../actions/provider-op-replayer';
 import type { Logger } from '../../ports/logger';
-import type { PendingWorkRepository } from '../../ports/pending-work-repository';
 import type { SplitRepository } from '../../ports/split-repository';
 import type { SplitSnapshotGuard } from '../splits/split-snapshot-guard';
 import { errorMessage, type MailProviderSessions } from '../shared/mail-provider-sessions';
+import type { ArrivalNotifier } from './arrival-notifier';
 import type { ChangeFlusher } from './change-flusher';
 import { completedSyncState } from './completed-sync-state';
 import type { DeferredStatusProbe } from './deferred-status-probe';
@@ -20,7 +21,7 @@ import type { MailboxPass, MailboxSynchronizer } from './mailbox-synchronizer';
 import type { ReconcileScans } from './reconcile-scans';
 import type { RetryScheduleCandidates } from './retry-schedule-candidates';
 import type { SyncBackfill } from './sync-backfill';
-import type { InboxArrival, SyncArrivalBatch, SyncArrivalListener } from './sync-arrivals';
+import type { InboxArrival } from './sync-arrivals';
 import type { SyncContext, SyncStats } from './sync-context';
 import type { SyncOptions } from './sync-options';
 import type { SyncReporter } from './sync-reporter';
@@ -38,7 +39,6 @@ export interface SyncReport {
 export interface AccountSynchronizerDeps {
   readonly splits: SplitRepository;
   readonly splitGuard: SplitSnapshotGuard;
-  readonly pendingWork: PendingWorkRepository;
   readonly sessions: MailProviderSessions;
   readonly refresher: MailboxRefresher;
   readonly deferredStatuses: DeferredStatusProbe;
@@ -52,7 +52,7 @@ export interface AccountSynchronizerDeps {
   readonly backfill: SyncBackfill;
   readonly replayer: ProviderOpReplayer;
   readonly reporter: SyncReporter;
-  readonly arrivals: SyncArrivalListener;
+  readonly notifier: ArrivalNotifier;
   readonly clock: Clock;
   readonly logger: Logger;
   readonly options: SyncOptions;
@@ -93,6 +93,10 @@ export class AccountSynchronizer {
       );
     } catch (error) {
       const message = errorMessage(error);
+      if (error instanceof ConnectionInterruptedError) {
+        await this.interrupted(userId, account);
+        return { accountId: account.id, ok: false, error: message, ...stats };
+      }
       this.deps.logger.error('Account sync failed', { accountId: account.id, error: message });
       await reporter.status(userId, account.id, 'error', {
         error: message,
@@ -109,23 +113,24 @@ export class AccountSynchronizer {
       processed: stats.newMessages,
       total: null,
     });
-    await this.notifyArrivals({ userId, account, startedAt, arrivals }, arrivalWork);
+    await this.deps.notifier.notify({ userId, account, startedAt, arrivals }, arrivalWork);
     return { accountId: account.id, ok: true, error: null, ...stats };
   }
 
-  private async notifyArrivals(
-    batch: SyncArrivalBatch,
-    work: readonly PendingWork<'message-effects'>[],
-  ): Promise<void> {
-    try {
-      await this.deps.arrivals.onArrivals(batch);
-      await this.deps.pendingWork.remove(work);
-    } catch (error) {
-      this.deps.logger.warn('Handling new inbox mail failed', {
-        accountId: batch.account.id,
-        error: errorMessage(error),
-      });
-    }
+  private async interrupted(userId: UserId, account: MailAccount): Promise<void> {
+    this.deps.logger.info('Account sync interrupted', { accountId: account.id });
+    await this.deps.reporter.status(
+      userId,
+      account.id,
+      account.status === 'syncing' ? 'connected' : account.status,
+      { error: account.lastError, lastSyncedAt: account.lastSyncedAt },
+    );
+    await this.deps.reporter.progress(userId, account.id, {
+      mailboxId: null,
+      phase: 'idle',
+      processed: 0,
+      total: null,
+    });
   }
 
   private async syncMailboxes(base: SyncContext): Promise<void> {

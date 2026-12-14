@@ -7,6 +7,8 @@ import { SplitMembershipEvaluator } from '../splits/split-membership-evaluator';
 import { SplitSnapshotGuard } from '../splits/split-snapshot-guard';
 import { AccountRunQueue } from './account-run-queue';
 import { AccountSynchronizer, type SyncReport } from './account-synchronizer';
+import { ArrivalNotifier } from './arrival-notifier';
+import { FolderRefresher } from './folder-refresher';
 import { ChangeFlusher } from './change-flusher';
 import { createMessageFetchers } from './create-message-fetchers';
 import type { CalendarPartsSink } from './calendar-parts-sink';
@@ -139,6 +141,25 @@ export const createSyncComponents = (
     events: mailboxEvents,
     ids,
   });
+  const notifier = new ArrivalNotifier({
+    arrivals: shared.arrivals,
+    pendingWork: repositories.pendingWork,
+    logger,
+  });
+  const folders = new FolderRefresher({
+    splits: repositories.splits,
+    sessions: shared.sessions,
+    refresher,
+    replayer: shared.replayer,
+    flusher,
+    mailboxSync,
+    mailboxEvents,
+    notifier,
+    reporter,
+    clock,
+    logger,
+    options,
+  });
   const synchronizer = new AccountSynchronizer({
     splits: repositories.splits,
     splitGuard: new SplitSnapshotGuard({
@@ -152,7 +173,6 @@ export const createSyncComponents = (
       }),
       events: shared.events,
     }),
-    pendingWork: repositories.pendingWork,
     sessions: shared.sessions,
     refresher,
     deferredStatuses: new DeferredStatusProbe({
@@ -180,7 +200,7 @@ export const createSyncComponents = (
     ]),
     replayer: shared.replayer,
     reporter,
-    arrivals: shared.arrivals,
+    notifier,
     clock,
     logger,
     options,
@@ -190,6 +210,7 @@ export const createSyncComponents = (
     accounts: repositories.accounts,
     mailboxes: repositories.mailboxes,
     synchronizer,
+    folders,
     sessions: shared.sessions,
     history: createHistoryBackfill(deps, { ingestor, flusher, options }),
     runs,
