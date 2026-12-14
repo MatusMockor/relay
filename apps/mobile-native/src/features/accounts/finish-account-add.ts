@@ -12,6 +12,18 @@ export const useMountedRef = (): RefObject<boolean> => {
   return mounted;
 };
 
+const finishers: Record<AddAccountOrigin, (navigation: RootNavigation) => void> = {
+  welcome: (navigation) => {
+    navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+  },
+  accounts: (navigation) => {
+    navigation.popTo('Accounts');
+  },
+  inbox: (navigation) => {
+    navigation.popTo('Main', { screen: 'Mail' });
+  },
+};
+
 export const finishAccountAdd = (
   navigation: RootNavigation,
   origin: AddAccountOrigin | undefined,
@@ -20,9 +32,5 @@ export const finishAccountAdd = (
   if (!owns()) {
     return;
   }
-  if (origin === 'accounts') {
-    navigation.popTo('Accounts');
-    return;
-  }
-  navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+  finishers[origin ?? 'welcome'](navigation);
 };

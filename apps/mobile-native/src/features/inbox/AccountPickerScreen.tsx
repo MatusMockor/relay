@@ -3,8 +3,8 @@ import { accountLabel, ALL_ACCOUNTS_LABEL } from '@relay/client/mobile';
 import { useNavigation } from '@react-navigation/native';
 import type { RootNavigation } from '../../navigation/routes';
 import { useRemovedAccounts, withoutRemoved } from '../accounts/use-visible-accounts';
+import { AccountActions } from './AccountActions';
 import { AccountDot } from './AccountDot';
-import { ManageAccountsAction } from './ManageAccountsAction';
 import { PickerChoice } from './PickerChoice';
 import { PickerSheet } from './PickerSheet';
 import { useAccountScope } from './use-account-scope';
@@ -40,8 +40,11 @@ export function AccountPickerScreen() {
           }}
         />
       ))}
-      <ManageAccountsAction
-        onPress={() => {
+      <AccountActions
+        onAdd={() => {
+          navigation.replace('AddAccountSheet');
+        }}
+        onManage={() => {
           navigation.replace('Accounts');
         }}
       />

@@ -1,7 +1,7 @@
 import { ALL_ACCOUNTS_LABEL } from '@relay/client/mobile';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { z } from 'zod';
-import { MANAGE_ACCOUNTS } from '../../src/features/inbox/ManageAccountsAction';
+import { MANAGE_ACCOUNTS } from '../../src/features/inbox/AccountActions';
 
 export { MANAGE_ACCOUNTS };
 

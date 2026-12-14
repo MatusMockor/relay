@@ -6,6 +6,7 @@ import {
   pressButton,
 } from '../../../test/support/accessibility-screens';
 import { ACCOUNTS_TITLE, MANAGE_ACCOUNTS } from '../../../test/support/accounts-driver';
+import { ADD_ACCOUNT } from '../../features/inbox/AccountActions';
 import { demoClientWith } from '../../../test/support/demo-threads';
 import { renderApp } from '../../../test/support/render-app';
 
@@ -44,6 +45,19 @@ describe('accessibility audit of Účty', () => {
     await screen.findByRole('header', { name: ACCOUNTS_TITLE });
     expect(screen.getByRole('button', { name: LOGIN_PROBLEM })).toBeTruthy();
     expectNoProblems(5);
+  });
+
+  it('names Pridať účet and every choice on the add sheet', async () => {
+    await renderApp(twoAccountsOneFailing());
+    await pressButton('Účet: Všetky účty');
+    await screen.findByRole('button', { name: ADD_ACCOUNT });
+    expectNoProblems(5);
+
+    await pressButton(ADD_ACCOUNT);
+    await screen.findByRole('header', { name: ADD_ACCOUNT });
+    expect(screen.getByRole('button', { name: 'Prihlásiť sa cez Google' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pridať IMAP účet' })).toBeTruthy();
+    expectNoProblems(2);
   });
 
   it.each([

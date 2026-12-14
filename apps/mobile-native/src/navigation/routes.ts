@@ -10,7 +10,7 @@ export type ThreadOrigin = 'mail' | 'tasks' | 'search';
 
 export const DEFAULT_THREAD_ORIGIN: ThreadOrigin = 'mail';
 
-export type AddAccountOrigin = 'welcome' | 'accounts';
+export type AddAccountOrigin = 'welcome' | 'accounts' | 'inbox';
 
 export type MainTabParamList = {
   Mail: undefined;
@@ -27,6 +27,7 @@ export type RootStackParamList = {
   Thread: { readonly threadId: ThreadId; readonly origin?: ThreadOrigin };
   FolderPicker: undefined;
   AccountPicker: undefined;
+  AddAccountSheet: undefined;
   Compose: { readonly sessionId: string };
   SenderPicker: { readonly sessionId: string };
   Reminder: { readonly threadId: ThreadId; readonly from: 'list' | 'thread' };
