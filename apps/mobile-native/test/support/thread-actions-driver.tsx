@@ -12,7 +12,7 @@ import { ThreadScreen } from '../../src/features/thread/ThreadScreen';
 import { rootNavigation } from '../../src/navigation/root-navigation';
 import type { RootStackParamList } from '../../src/navigation/routes';
 import { navigateInAct } from './composer-driver';
-import { findRowFor } from './inbox-driver';
+import { findRowFor, LIST_LOAD } from './inbox-driver';
 import { renderApp, renderWithClient } from './render-app';
 
 export const BAR_LABELS = [
@@ -32,7 +32,7 @@ export const offeredActions = (): readonly BarLabel[] =>
 
 export const openThreadFromList = async (client: MailClient, subject: string): Promise<void> => {
   await renderApp(client);
-  await fireEvent.press(await findRowFor(subject));
+  await fireEvent.press(await findRowFor(subject, LIST_LOAD));
   await screen.findByRole('header', { name: subject });
 };
 

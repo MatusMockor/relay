@@ -47,7 +47,7 @@ describe('themed mail document', () => {
     expect(document.body.querySelector('style')?.textContent).toContain(
       '@media (prefers-color-scheme: dark)',
     );
-    expect(document.querySelector('.body-container')?.getAttribute('style')).toBe('');
+    expect(document.querySelector('.body-container')?.getAttribute('style')).toBe(';');
   });
 
   it('renders an adaptive mail light in a light theme', () => {

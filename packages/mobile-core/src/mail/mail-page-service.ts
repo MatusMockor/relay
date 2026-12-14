@@ -11,6 +11,7 @@ import type { MessageBodyResult, MessageId, UserId } from '@relay/shared/domain'
 import type { MailPageRequest } from '../protocol/mobile-request';
 import type { CidImageSource } from './cid-image-loader';
 import type { MailPageResult } from './mail-page-result';
+import { MOBILE_MAIL_LOOK } from './mobile-mail-look';
 
 export interface MessageBodies {
   get(userId: UserId, messageId: MessageId): Promise<MessageBodyResult>;
@@ -42,7 +43,7 @@ export class MailPageService {
       return { status: body.status };
     }
     const { textBody } = body;
-    const mail = prepareNativeMail(body.htmlBody, request.palette);
+    const mail = prepareNativeMail(body.htmlBody, request.palette, MOBILE_MAIL_LOOK);
     if (mail.status !== 'ready') {
       return { status: mail.status, textBody };
     }

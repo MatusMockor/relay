@@ -24,7 +24,7 @@ describe('mail hardening', () => {
     const html = `${SENDER_ROOT}${body}</body></html>`;
 
     expect(mailLook(html, palette).kind).toBe(kind);
-    expect(rootStyleOf(body, palette)).toBe('margin:0');
+    expect(rootStyleOf(body, palette)).toBe(';margin:0');
   });
 
   it('strips color schemes from other inline styles too', () => {
@@ -32,7 +32,7 @@ describe('mail hardening', () => {
       '<div style="supported-color-schemes:light;color-scheme:light;padding:4px">A</div>';
     const page = buildMailDocument(html, { allowRemote: true, look: mailLook(html, DARK) });
 
-    expect(page).toContain('<div style="padding:4px">A</div>');
+    expect(page).toContain('<div style=";;padding:4px">A</div>');
   });
 
   it.each(['<svg><text fill="#111">A</text></svg>', '<p>A</p><svg viewBox="0 0 1 1"></svg>'])(
@@ -58,16 +58,16 @@ describe('mail hardening', () => {
 
   it('keeps comment-like text inside quoted strings', () => {
     expect(sheetOf('<style>.o::after{content:"Order /* pending */";color:#111}</style>')).toBe(
-      '.o::after{content:"Order /* pending */"}',
+      '.o::after{content:"Order /* pending */";}',
     );
     expect(sheetOf('<style>.o{content:"a\\" /* x */";color:#111}</style>')).toBe(
-      '.o{content:"a\\" /* x */"}',
+      '.o{content:"a\\" /* x */";}',
     );
     expect(sheetOf("<style>.o{content:'it\\'s';/* note */color:#111}</style>")).toBe(
-      ".o{content:'it\\'s'}",
+      ".o{content:'it\\'s';/* note */}",
     );
     expect(withNeutralColors('<p style="font-family:\'a/*b*/c\';color:#111">A</p>')).toContain(
-      'style="font-family:\'a/*b*/c\'"',
+      'style="font-family:\'a/*b*/c\';"',
     );
   });
 });

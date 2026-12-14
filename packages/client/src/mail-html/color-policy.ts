@@ -1,4 +1,5 @@
 import { isBlankBackgroundColor, isNeutral, readsOnBothSchemes, textToneOf } from './color-tone';
+import { asciiLower, cssTrim, cssTrimEnd } from './css-chars';
 import { parseCssColor } from './css-color';
 import { valueTokens } from './css-text';
 
@@ -7,9 +8,11 @@ export const LINE_COLOR = 'var(--relay-mail-line)';
 
 export type TextColorVerdict = 'keep' | 'drop' | 'muted' | 'foreign';
 
-const IMPORTANT = /!\s*important$/i;
+const IMPORTANT = /![ \t\n\r\f]*important$/i;
 const OPAQUE = 0.95;
 const LENGTH = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[a-z]+|%)?$/i;
+export const LINE_PROPERTY =
+  /^(?:border|outline)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?$/;
 const LINK_SELECTOR = /(?:^|[\s>+~,(])a(?:$|[\s>+~,):.[#])|hyperlink/i;
 
 const INHERITED: ReadonlySet<string> = new Set([
@@ -43,17 +46,17 @@ const NO_PAINT: ReadonlySet<string> = new Set([
   'content-box',
 ]);
 
-const importantAt = (value: string): number => IMPORTANT.exec(value.trimEnd())?.index ?? -1;
+const importantAt = (value: string): number => IMPORTANT.exec(cssTrimEnd(value))?.index ?? -1;
 
 export const withoutImportant = (value: string): string => {
   const index = importantAt(value);
-  return index < 0 ? value : value.slice(0, index).trimEnd();
+  return index < 0 ? value : cssTrimEnd(value.slice(0, index));
 };
 
 export const isLinkSelector = (selector: string): boolean => LINK_SELECTOR.test(selector);
 
 export const textColorVerdict = (value: string): TextColorVerdict => {
-  const plain = withoutImportant(value).trim().toLowerCase();
+  const plain = asciiLower(cssTrim(withoutImportant(value)));
   if (INHERITED.has(plain)) {
     return 'keep';
   }
@@ -72,12 +75,12 @@ export const textColorVerdict = (value: string): TextColorVerdict => {
 };
 
 export const isPaintlessToken = (token: string): boolean => {
-  const lower = token.toLowerCase();
+  const lower = asciiLower(token);
   return NO_PAINT.has(lower) || LENGTH.test(lower);
 };
 
 const isNoPaintToken = (token: string): boolean => {
-  const lower = token.toLowerCase();
+  const lower = asciiLower(token);
   if (isPaintlessToken(lower)) {
     return true;
   }
@@ -88,17 +91,7 @@ const isNoPaintToken = (token: string): boolean => {
 export const isBlankBackground = (value: string): boolean =>
   valueTokens(withoutImportant(value))?.every(isNoPaintToken) ?? false;
 
-const lineToken = (token: string): string => {
+export const lineToken = (token: string): string => {
   const color = parseCssColor(token);
   return color !== null && color.a > 0 && isNeutral(color) ? LINE_COLOR : token;
-};
-
-export const withLineColors = (value: string): string => {
-  const important = importantAt(value) < 0 ? '' : ' !important';
-  const tokens = valueTokens(withoutImportant(value)) ?? [];
-  const mapped = tokens.map(lineToken);
-  if (mapped.every((token, index) => token === tokens[index])) {
-    return value;
-  }
-  return `${mapped.join(' ')}${important}`;
 };

@@ -2,8 +2,10 @@ import type { MailLook } from './mail-palette';
 
 const FONT = '14px/1.5 -apple-system,"Segoe UI",Inter,sans-serif';
 
+const CENTERED: ReadonlySet<string> = new Set(['designed', 'darkened']);
+
 const centered = (look: MailLook): string =>
-  look.kind === 'designed' ? ';margin-left:auto;margin-right:auto' : '';
+  CENTERED.has(look.kind) ? ';margin-left:auto;margin-right:auto' : '';
 
 export const mailBaseStyle = (look: MailLook): string => {
   const { background, text, link, muted, line } = look.palette;

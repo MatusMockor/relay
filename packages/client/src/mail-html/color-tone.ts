@@ -27,6 +27,11 @@ export const luminanceOf = (color: Rgba): number => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
+export const contrastOf = (first: Rgba, second: Rgba): number => {
+  const [light, dark] = [luminanceOf(first), luminanceOf(second)].sort((a, b) => b - a);
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+};
+
 export const isNeutral = (color: Rgba): boolean => chromaOf(color) <= NEUTRAL_CHROMA;
 
 export const isBlankBackgroundColor = (color: Rgba): boolean =>

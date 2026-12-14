@@ -1,5 +1,5 @@
 import {
-  buildMailDocument,
+  buildMailFrame,
   hasRemoteImages,
   MAIL_FRAME_SANDBOX,
   mailLook,
@@ -19,8 +19,8 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
   const remote = hasRemoteImages(html);
   const palette = useMailPalette(MAIL_PALETTE_TOKENS);
   const look = useMemo(() => mailLook(html, palette), [html, palette]);
-  const page = useMemo(
-    () => buildMailDocument(html, { allowRemote, look }),
+  const frame = useMemo(
+    () => buildMailFrame(html, { allowRemote, look }),
     [html, allowRemote, look],
   );
   return (
@@ -46,9 +46,9 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
         title={title}
         sandbox={MAIL_FRAME_SANDBOX}
         referrerPolicy="no-referrer"
-        srcDoc={page}
-        data-kind={look.kind}
-        data-scheme={look.palette.scheme}
+        srcDoc={frame.page}
+        data-kind={frame.look.kind}
+        data-scheme={frame.look.palette.scheme}
         style={{ height }}
         onLoad={() => {
           onLoad();

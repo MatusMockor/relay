@@ -22,6 +22,7 @@ import { RecordingUrlOpener } from '../../../../test/support/recording-url-opene
 import { renderWithClient, testServices } from '../../../../test/support/render-app';
 import { HtmlMailView } from '../HtmlMailView';
 import { MessageBody } from '../MessageBody';
+import { palette } from '../../../theme/palette';
 import { mailPageRequest } from '../use-mail-page';
 import { MAX_MAIL_HEIGHT, MIN_MAIL_HEIGHT } from '../use-mail-height';
 
@@ -49,6 +50,10 @@ function SwitchingView() {
 }
 
 const nextPage = () => fireEvent.press(screen.getByRole('button', { name: 'Ďalšia stránka' }));
+const DESIGNED_HTML = [
+  '<table width="100%" bgcolor="#ffffff"><tr><td style="color:#202124">Bezpečnostné upozornenie</td></tr>',
+  '<tr><td><a href="https://accounts.example/aktivita" style="background-color:#4184f3;color:#ffffff;padding:10px 24px">Skontrolovať aktivitu</a></td></tr></table>',
+].join('');
 const CID_HTML = '<p>Logo <img src="cid:logo@relay" alt="logo"></p>';
 
 const pageOf = async (
@@ -220,5 +225,27 @@ describe('HtmlMailView display', () => {
     await waitFor(() => {
       expect(requests.map(({ inlineParts }) => inlineParts.length)).toEqual([0, 1]);
     });
+  });
+
+  it('shows a designed mail darkened on the app panel', async () => {
+    const { client, message } = await newsletterWith(DESIGNED_HTML);
+    expect(message).toBeDefined();
+    if (message === undefined) {
+      return;
+    }
+    await renderWithClient(client, <MessageBody message={message} />, {
+      ...testServices(client),
+      pages: demoMailPages(client),
+      urls: new RecordingUrlOpener(),
+    });
+    await screen.findByTestId('mail-webview');
+
+    const page = mailWebViewHtml();
+    expect(page).toContain('<html style="color-scheme:dark!important">');
+    expect(page).toContain(`html{margin:0;padding:0;background:${palette.panel};`);
+    expect(page).toContain(`bgcolor="${palette.panel}"`);
+    expect(page).toContain('background-color:#4184f3;color:#ffffff');
+    expect(page).not.toContain('color:#202124');
+    expect(page).not.toContain('#f3f4f6');
   });
 });

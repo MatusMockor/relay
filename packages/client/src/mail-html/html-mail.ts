@@ -1,4 +1,5 @@
 import { withBlockedImagePlaceholders } from './blocked-images';
+import { withDarkColors } from './dark-mail';
 import { mailBaseStyle } from './mail-base-style';
 import { DESIGNED_LOOK, type MailLook } from './mail-palette';
 import { withoutInlineSchemes } from './inline-schemes';
@@ -63,24 +64,44 @@ interface ThemedMail {
 const needsRewrite = ({ kind, palette }: MailLook): boolean =>
   kind === 'plain' || (kind === 'adaptive' && palette.scheme === 'dark');
 
-const neutralHtml = (html: string): string | null => {
+const recolored = (html: string, look: MailLook): string | null => {
+  if (look.kind === 'darkened') {
+    return withDarkColors(html, look.palette);
+  }
+  return needsRewrite(look) ? withNeutralColors(html) : html;
+};
+
+const rewrite = (html: string, look: MailLook): string | null => {
+  const stripped = withoutInlineSchemes(html);
+  return stripped === null ? null : recolored(stripped, look);
+};
+
+const rewritten = (html: string, look: MailLook): string | null => {
   try {
-    return withNeutralColors(html);
+    return rewrite(html, look);
   } catch {
     return null;
   }
 };
 
 const themed = (html: string, look: MailLook): ThemedMail => {
-  const neutral = needsRewrite(look) ? neutralHtml(html) : html;
-  return neutral === null ? { html, look: DESIGNED_LOOK } : { html: neutral, look };
+  const themedHtml = rewritten(html, look);
+  return themedHtml === null ? { html, look: DESIGNED_LOOK } : { html: themedHtml, look };
 };
 
-export const buildMailDocument = (
+export interface MailFrame {
+  readonly page: string;
+  readonly look: MailLook;
+}
+
+export const buildMailFrame = (
   html: string,
   { allowRemote, look, csp }: MailDocumentOptions,
-): string => {
-  const safe = withoutInlineSchemes(allowRemote ? html : withBlockedImagePlaceholders(html));
-  const mail = themed(safe, look);
-  return documentOf(mail.html, { allowRemote, look: mail.look, csp });
+): MailFrame => {
+  const mail = themed(html, look);
+  const safe = allowRemote ? mail.html : withBlockedImagePlaceholders(mail.html);
+  return { page: documentOf(safe, { allowRemote, look: mail.look, csp }), look: mail.look };
 };
+
+export const buildMailDocument = (html: string, options: MailDocumentOptions): string =>
+  buildMailFrame(html, options).page;

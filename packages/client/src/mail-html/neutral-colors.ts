@@ -1,46 +1,31 @@
 import { isBlankBackground, isLinkSelector, MUTED_COLOR, textColorVerdict } from './color-policy';
-import { withoutCssComments } from './css-comments';
-import { type CssRule, cssRules, withRuleBodies } from './css-rules';
+import type { CssRule } from './css-rules';
+import { type CssEdit, spliceSheet, spliceStyle } from './css-splice';
 import { isSafeDarkRule } from './dark-rule-policy';
-import { neutralizeDeclarations } from './neutral-declarations';
+import { intactHtml } from './intact-html';
+import { neutralEdits } from './neutral-declarations';
+import { sheetEdits, sheetRules } from './sheet-rules';
 
 const COLORED = '[style], [bgcolor], [background], font[color], body[text]';
+const MUTED_STYLE = `color:${MUTED_COLOR};`;
 const TEXT_ATTRIBUTES: Readonly<Record<string, string>> = { body: 'text', font: 'color' };
 
-const neutralRuleBody = (rule: CssRule): string | null => {
+const neutralRuleEdits = (rule: CssRule): readonly CssEdit[] | null => {
   if (!rule.dark) {
-    return neutralizeDeclarations(rule.body, isLinkSelector(rule.selector));
+    return neutralEdits(rule.body, isLinkSelector(rule.selector));
   }
-  return isSafeDarkRule(rule.body) ? rule.body : null;
+  return isSafeDarkRule(rule.body) ? [] : null;
 };
 
 const neutralizeSheet = (style: Element): boolean => {
-  const css = withoutCssComments(style.textContent);
-  const rules = cssRules(css);
-  if (rules === null) {
-    return false;
-  }
-  const bodies = rules.map(neutralRuleBody);
-  const neutral = bodies.filter((body) => body !== null);
-  if (neutral.length < bodies.length) {
-    return false;
-  }
-  if (neutral.some((body, index) => body !== rules[index]?.body)) {
-    style.textContent = withRuleBodies(css, rules, neutral);
-  }
-  return true;
+  const rules = sheetRules(style);
+  const edits = rules === null ? null : sheetEdits(rules, neutralRuleEdits);
+  return edits !== null && spliceSheet(style, edits);
 };
 
 const neutralizeStyle = (element: Element, link: boolean): boolean => {
-  const style = element.getAttribute('style');
-  if (style === null) {
-    return true;
-  }
-  const neutral = neutralizeDeclarations(style, link);
-  if (neutral !== null && neutral !== style) {
-    element.setAttribute('style', neutral);
-  }
-  return neutral !== null;
+  const edits = neutralEdits(element.getAttribute('style') ?? '', link);
+  return edits !== null && spliceStyle(element, edits);
 };
 
 const neutralizeTextAttribute = (element: Element, link: boolean): boolean => {
@@ -54,10 +39,7 @@ const neutralizeTextAttribute = (element: Element, link: boolean): boolean => {
     return verdict === 'keep';
   }
   element.removeAttribute(name);
-  if (verdict === 'muted') {
-    element.setAttribute('style', `color:${MUTED_COLOR};${element.getAttribute('style') ?? ''}`);
-  }
-  return true;
+  return verdict !== 'muted' || spliceStyle(element, [{ start: 0, end: 0, text: MUTED_STYLE }]);
 };
 
 const neutralizeBackground = (element: Element): boolean => {
@@ -91,8 +73,5 @@ export const neutralizeColors = (document: Document): boolean =>
 
 export const withNeutralColors = (html: string): string | null => {
   const document = new DOMParser().parseFromString(html, 'text/html');
-  if (!neutralizeColors(document)) {
-    return null;
-  }
-  return document.documentElement.outerHTML;
+  return neutralizeColors(document) ? intactHtml(document) : null;
 };

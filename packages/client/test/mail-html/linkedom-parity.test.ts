@@ -12,8 +12,10 @@ import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canonicalHtml } from '../support/canonical-html';
 import { HOSTILE_MAIL_CORPUS, PARSER_BREAKOUTS } from '../support/hostile-mail-corpus';
+import { newActiveCss } from '../support/active-css';
 import { dangerIn, nativeDangerIn, NO_DANGER } from '../support/mail-danger';
-import { GOOGLE_CALENDAR, NEWSLETTER, OUTLOOK_INVITE } from '../support/mail-fixtures';
+import { GOOGLE_SECURITY_ALERT } from '../support/google-security-alert';
+import { DARK, GOOGLE_CALENDAR, NEWSLETTER, OUTLOOK_INVITE } from '../support/mail-fixtures';
 
 const FIXTURES: readonly (readonly [string, string])[] = [
   ['an Outlook invite', OUTLOOK_INVITE],
@@ -55,9 +57,9 @@ const summaryOf = (html: string) => {
     : { status: prepared.status };
 };
 
-const nativePages = (input: string): string[] => {
+const nativePages = (input: string, dark = false): string[] => {
   const html = safeNativeMailHtml(input);
-  const look = mailLook(html, MAIL_PAPER);
+  const look = dark ? mailLook(html, DARK, { darkDesigned: true }) : mailLook(html, MAIL_PAPER);
   return [false, true].map((allowRemote) => buildNativeMailPage(html, { allowRemote, look }));
 };
 
@@ -91,9 +93,11 @@ describe('mail sanitizer under the worker DOM', () => {
 
   it.each(ALL_INPUTS)('builds a native page with nothing live from %s', (_name, input) => {
     expect(dangerIn(safeMailHtml(input))).toStrictEqual(NO_DANGER);
-    expect(nativeDangerIn(safeNativeMailHtml(input))).toStrictEqual(NO_DANGER);
-    nativePages(input).forEach((page) => {
+    const sanitized = safeNativeMailHtml(input);
+    expect(nativeDangerIn(sanitized)).toStrictEqual(NO_DANGER);
+    [...nativePages(input), ...nativePages(input, true)].forEach((page) => {
       expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);
+      expect(newActiveCss(sanitized, page)).toEqual([]);
     });
     withJsdom(() => nativePages(input)).forEach((page) => {
       expect(nativeDangerIn(page)).toStrictEqual(NO_DANGER);
@@ -139,5 +143,24 @@ describe('mail sanitizer under the worker DOM', () => {
 
   it.each(FIXTURES)('prepares %s the same under linkedom and jsdom', (_name, html) => {
     expect(summaryOf(html)).toStrictEqual(withJsdom(() => summaryOf(html)));
+  });
+
+  it('keeps an emptied style attribute under both parsers', () => {
+    const input = '<p style="color:#242424">A</p><p>B</p>';
+    const styled = (page: string): number =>
+      new JSDOM(page).window.document.body.querySelectorAll('p[style]').length;
+
+    expect(nativePages(input).map(styled)).toEqual([1, 1]);
+    expect(withJsdom(() => nativePages(input)).map(styled)).toEqual([1, 1]);
+    expect(nativePages(input)[0]).toContain('<p style=";">A</p>');
+  });
+
+  it('darkens a designed mail the same under linkedom and jsdom', () => {
+    const pages = nativePages(GOOGLE_SECURITY_ALERT, true);
+
+    expect(pages.map(canonicalHtml)).toStrictEqual(
+      withJsdom(() => nativePages(GOOGLE_SECURITY_ALERT, true)).map(canonicalHtml),
+    );
+    expect(pages[0]).toContain(`bgcolor="${DARK.background}"`);
   });
 });

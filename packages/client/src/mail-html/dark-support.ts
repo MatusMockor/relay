@@ -1,5 +1,5 @@
-import { withoutCssComments } from './css-comments';
 import { cssRules, DARK_MEDIA } from './css-rules';
+import { maskCss } from './css-mask';
 import { parseDeclarations } from './css-text';
 
 const DARK = /\bdark\b/i;
@@ -10,7 +10,7 @@ export const SCHEME_NAMES: ReadonlySet<string> = new Set([
 
 const declaresDark = (declarations: string): boolean =>
   (parseDeclarations(declarations) ?? []).some(
-    ({ property, value }) => SCHEME_NAMES.has(property.toLowerCase()) && DARK.test(value),
+    ({ property, value }) => SCHEME_NAMES.has(property) && DARK.test(value),
   );
 
 const metaDeclaresDark = (meta: Element): boolean =>
@@ -18,7 +18,7 @@ const metaDeclaresDark = (meta: Element): boolean =>
   DARK.test(meta.getAttribute('content') ?? '');
 
 const sheetDeclaresDark = (style: Element): boolean => {
-  const css = withoutCssComments(style.textContent);
+  const css = maskCss(style.textContent) ?? '';
   return DARK_MEDIA.test(css) || (cssRules(css) ?? []).some((rule) => declaresDark(rule.body));
 };
 

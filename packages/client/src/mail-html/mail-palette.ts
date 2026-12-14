@@ -1,4 +1,5 @@
 import { classifyMail, type MailKind, type MailScheme } from './classify-mail';
+import { withDarkColors } from './dark-mail';
 
 export interface MailColors {
   readonly background: string;
@@ -12,9 +13,15 @@ export interface MailPalette extends MailColors {
   readonly scheme: MailScheme;
 }
 
+export type MailLookKind = MailKind | 'darkened';
+
 export interface MailLook {
-  readonly kind: MailKind;
+  readonly kind: MailLookKind;
   readonly palette: MailPalette;
+}
+
+export interface MailLookOptions {
+  readonly darkDesigned?: boolean;
 }
 
 export const MAIL_PAPER: MailPalette = {
@@ -36,7 +43,24 @@ const kindOf = (html: string, scheme: MailScheme): MailKind => {
   }
 };
 
-export const mailLook = (html: string, palette: MailPalette): MailLook => {
+const darkens = (html: string, palette: MailPalette): boolean => {
+  try {
+    return withDarkColors(html, palette) !== null;
+  } catch {
+    return false;
+  }
+};
+
+const designedLook = (html: string, palette: MailPalette, options: MailLookOptions): MailLook =>
+  options.darkDesigned === true && palette.scheme === 'dark' && darkens(html, palette)
+    ? { kind: 'darkened', palette }
+    : DESIGNED_LOOK;
+
+export const mailLook = (
+  html: string,
+  palette: MailPalette,
+  options: MailLookOptions = {},
+): MailLook => {
   const kind = kindOf(html, palette.scheme);
-  return kind === 'designed' ? DESIGNED_LOOK : { kind, palette };
+  return kind === 'designed' ? designedLook(html, palette, options) : { kind, palette };
 };

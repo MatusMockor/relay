@@ -1,3 +1,5 @@
+import { asciiLower, cssTrim } from './css-chars';
+
 export interface Rgba {
   readonly r: number;
   readonly g: number;
@@ -49,6 +51,16 @@ const NAMED: ReadonlyMap<string, string> = new Map(
   }),
 );
 
+const SYSTEM: ReadonlySet<string> = new Set([
+  'windowtext',
+  'buttontext',
+  'canvastext',
+  'window',
+  'canvas',
+]);
+
+export const isSystemColor = (token: string): boolean => SYSTEM.has(asciiLower(cssTrim(token)));
+
 const clamp = (value: number, max: number): number => Math.min(max, Math.max(0, value));
 
 const fromHex = (hex: string): Rgba => {
@@ -69,9 +81,25 @@ const alpha = (part: string | undefined): number => {
   return part.endsWith('%') ? Number.parseFloat(part) / 100 : Number.parseFloat(part);
 };
 
+const CSS_SPACES = /[ \t\n\r\f]+/;
+
+const commaParts = (inner: string): string[] | null => {
+  const parts = inner.split(',').map(cssTrim);
+  return parts.length === 3 || parts.length === 4 ? parts : null;
+};
+
+const spaceParts = (inner: string): string[] | null => {
+  const [channels = '', opacity, ...rest] = inner.split('/');
+  const parts = cssTrim(channels).split(CSS_SPACES);
+  if (parts.length !== 3 || rest.length > 0) {
+    return null;
+  }
+  return opacity === undefined ? parts : [...parts, cssTrim(opacity)];
+};
+
 const fromRgb = (inner: string): Rgba | null => {
-  const parts = inner.split(/[\s,/]+/).filter((part) => part !== '');
-  if (parts.length < 3 || parts.length > 4 || !parts.every((part) => NUMBER.test(part))) {
+  const parts = inner.includes(',') ? commaParts(inner) : spaceParts(inner);
+  if (parts === null || !parts.every((part) => NUMBER.test(part))) {
     return null;
   }
   const [r = '0', g = '0', b = '0', a] = parts;
@@ -84,7 +112,7 @@ const fromRgb = (inner: string): Rgba | null => {
 };
 
 export const parseCssColor = (token: string): Rgba | null => {
-  const value = token.trim().toLowerCase();
+  const value = asciiLower(cssTrim(token));
   if (HEX.test(value)) {
     return fromHex(value);
   }
