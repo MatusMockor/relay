@@ -1,8 +1,8 @@
-import { EmailAddressSchema } from '@relay/shared';
+import { EmailAddressSchema, type MailAccount } from '@relay/shared';
 import { useCallback, useState } from 'react';
 import { useAppServices } from '../../../app/app-services';
 import type { AddAccountOrigin } from '../../../navigation/routes';
-import { finishAccountAdd } from '../finish-account-add';
+import { useFinishAccountAdd } from '../finish-account-add';
 import { useGateReleased } from '../registration-gate';
 import type { GoogleSignInRequest } from './google-sign-in';
 import { googleSignInProblem } from './google-sign-in-problem';
@@ -22,6 +22,7 @@ const requestOf = (loginHint: string | undefined): GoogleSignInRequest => {
 export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => {
   const { google } = useAppServices();
   const flight = useSignInFlight();
+  const finishAccountAdd = useFinishAccountAdd(origin);
   const [refused, setRefused] = useState(false);
   useGateReleased(
     useCallback(() => {
@@ -31,13 +32,14 @@ export const useGoogleSignIn = (origin: AddAccountOrigin): GoogleSignInState => 
 
   const start = (loginHint?: string) => {
     const claimed = flight.run(async () => {
+      let account: MailAccount;
       try {
-        await google.signIn(requestOf(loginHint));
+        account = await google.signIn(requestOf(loginHint));
       } catch (error) {
         return googleSignInProblem(error);
       }
       await flight.refreshLists();
-      finishAccountAdd(flight.navigation, origin, flight.owns);
+      finishAccountAdd(flight.navigation, account.id, flight.owns);
       return null;
     });
     setRefused(!claimed);

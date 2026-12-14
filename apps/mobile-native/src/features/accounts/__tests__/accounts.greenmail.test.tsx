@@ -94,10 +94,12 @@ describe('Účty against GreenMail', () => {
     expect(added).toBeDefined();
     await leaveAccounts();
     expect(await findRowFor(B_SUBJECT, SYNC_TIMEOUT)).toBeTruthy();
-    expect(queryRowFor(A_SUBJECT)).not.toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: `Účet: ${ALL_ACCOUNTS_LABEL}` }));
+    expect(queryRowFor(A_SUBJECT)).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: `Účet: ${added?.displayName ?? ''}` }),
+    );
     expect(await screen.findByRole('button', { name: A_NAME })).toBeTruthy();
-    expect(screen.getByRole('button', { name: added?.displayName ?? '' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: added?.displayName ?? '' })).toBeSelected();
   });
 
   it('refuses an account that is already added', async () => {

@@ -68,12 +68,27 @@ env:
 - extendedWaitUntil:
     visible: 'Priečinok: Doručená pošta'
     timeout: 10000
-- assertVisible: 'Účet: Všetky účty'
+- assertNotVisible: 'Účet: Všetky účty'
 - runFlow:
     file: ../subflows/pull-until-visible.yaml
     env:
       ROW: ${SECOND_ROW}
-- assertVisible: ${SHARED_ROW}
+- assertNotVisible: ${SHARED_ROW}
+- takeScreenshot: new-account-inbox
+- tapOn: 'Účet: .*'
+- extendedWaitUntil:
+    visible: 'Spravovať účty'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Všetky účty'
+- extendedWaitUntil:
+    visible: 'Účet: Všetky účty'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: ${SHARED_ROW}
+    timeout: 20000
+- assertVisible: ${SECOND_ROW}
 - takeScreenshot: all-accounts-inbox
 - runFlow:
     file: ../subflows/add-task.yaml
