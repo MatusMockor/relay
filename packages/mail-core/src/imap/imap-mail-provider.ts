@@ -283,4 +283,9 @@ export class ImapMailProvider implements MailProvider {
   async close(): Promise<void> {
     await Promise.all([this.watchers.disposeAll(), this.connection.close()]);
   }
+
+  abort(): void {
+    this.connection.abort();
+    void this.watchers.disposeAll();
+  }
 }

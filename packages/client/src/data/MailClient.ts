@@ -10,6 +10,7 @@ import type {
   AutomationHistoryResponse,
   AutomationId,
   AutomationReplaceItem,
+  FolderRefreshRequest,
   AutomationPreviewBody,
   AutomationPreviewResponse,
   ChecklistResponse,
@@ -132,6 +133,7 @@ export interface AccountManager {
   testConnection(body: TestConnectionBody): Promise<TestConnectionResponse>;
   listMailboxes(accountId: AccountId): Promise<Mailbox[]>;
   syncNow(accountId?: AccountId): Promise<void>;
+  refreshFolder(request: FolderRefreshRequest): Promise<void>;
   historyProgress(): Promise<HistoryProgress[]>;
   offlineStats(): Promise<OfflineStats>;
 }

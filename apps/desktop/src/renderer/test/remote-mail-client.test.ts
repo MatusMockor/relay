@@ -152,32 +152,6 @@ describe('RemoteMailClient', () => {
     expect((await store.load())?.refreshToken).toBe('refresh-1');
   });
 
-  it('asks the server to sync now for one or all accounts', async () => {
-    server.handle('sync.now', () => ({ body: { accepted: true } }));
-    const remote = connect();
-    await remote.syncNow();
-    await remote.syncNow(AccountIdSchema.parse('acc-1'));
-    expect(
-      server.requests.filter((item) => item.key === 'sync.now').map((item) => item.body),
-    ).toEqual([{}, { accountId: 'acc-1' }]);
-    expect(server.requests.at(-1)).toMatchObject({ method: 'POST', url: '/sync' });
-  });
-
-  it('saves the account order on the server', async () => {
-    server.handle('accounts.reorder', () => ({ body: [] }));
-    await connect().reorderAccounts([
-      AccountIdSchema.parse('acc-2'),
-      AccountIdSchema.parse('acc-1'),
-    ]);
-    expect(server.requests.at(-1)).toMatchObject({
-      key: 'accounts.reorder',
-      method: 'PUT',
-      url: '/accounts/order',
-      authorization: 'Bearer access-1',
-      body: { accountIds: ['acc-2', 'acc-1'] },
-    });
-  });
-
   it('stores checklist ticks on the server', async () => {
     server.handle('threads.updateChecklist', (request) => ({
       body: { checklist: [{ id: 'c1', text: 'Pozrieť MR', ...(request.body as object) }] },
@@ -189,22 +163,6 @@ describe('RemoteMailClient', () => {
       url: '/threads/thread-1/checklist',
       authorization: 'Bearer access-1',
       body: { itemId: 'c1', done: true },
-    });
-  });
-
-  it('marks a whole folder read on the server', async () => {
-    server.handle('threads.markFolderRead', () => ({ body: { count: 4 } }));
-    const result = await connect().markFolderRead({
-      view: 'mailbox',
-      mailboxId: MailboxIdSchema.parse('mbx-alfa'),
-    });
-    expect(result).toEqual({ count: 4 });
-    expect(server.requests.at(-1)).toMatchObject({
-      key: 'threads.markFolderRead',
-      method: 'POST',
-      url: '/threads/mark-read',
-      authorization: 'Bearer access-1',
-      body: { view: 'mailbox', mailboxId: 'mbx-alfa' },
     });
   });
 

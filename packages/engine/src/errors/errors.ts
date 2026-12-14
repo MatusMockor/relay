@@ -52,6 +52,8 @@ export class ProviderError extends EngineError {
 
 export class ProviderReadInterruptedError extends ProviderError {}
 
+export class ConnectionInterruptedError extends ProviderError {}
+
 export class DeliveryUncertainError extends ProviderError {
   readonly delivery = 'uncertain' as const;
 }

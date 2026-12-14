@@ -94,6 +94,7 @@ export class FakeMailServer {
   readonly uidSearches: UidRange[] = [];
   readonly uidQueries: { path: string; options: UidListOptions }[] = [];
   onUidSearch: ((range: UidRange) => void) | null = null;
+  onFlagScan: ((path: string) => void) | null = null;
   failFetchUid: number | null = null;
   failFetchError: Error | null = null;
   refuseOversizedSources = false;
@@ -127,6 +128,7 @@ export class FakeMailServer {
   failKeywordPurge: string | null = null;
   beforeNextFetch: ((path: string) => void) | null = null;
   beforeNextConnect: (() => Promise<void>) | null = null;
+  beforeNextAppend: (() => Promise<void>) | null = null;
   afterMove: ((sourcePath: string) => void) | null = null;
   private modseq = 1n;
   private gmailIds = 0;

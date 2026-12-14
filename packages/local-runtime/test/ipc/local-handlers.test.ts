@@ -72,6 +72,7 @@ const DESKTOP_LOCAL_CHANNELS = [
   'local.splits.list',
   'local.splits.preview',
   'local.splits.replace',
+  'local.sync.folder',
   'local.sync.history',
   'local.sync.now',
   'local.sync.offline',

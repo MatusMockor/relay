@@ -29,6 +29,7 @@ export const createLocalCoreBackground = (
     syncAccount: async (accountId) => {
       await services.sync.syncAccount(userId, accountId);
     },
+    interruptConnections: () => services.sync.interruptConnections(),
     backfillHistory: (accountId) => services.sync.backfillHistory(userId, accountId),
     onHistoryState: relayHistoryState({
       progress: () => history,

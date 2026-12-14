@@ -93,6 +93,15 @@ const remoteMethods = (http: HttpApi): RemoteMailMethods => ({
   syncNow: async (accountId) => {
     await http.call(api.sync.now, { body: accountId === undefined ? {} : { accountId } });
   },
+  refreshFolder: async ({ accountIds }) => {
+    if (accountIds === undefined) {
+      await http.call(api.sync.now, { body: {} });
+      return;
+    }
+    await Promise.all(
+      accountIds.map((accountId) => http.call(api.sync.now, { body: { accountId } })),
+    );
+  },
   historyProgress: () => Promise.resolve([]),
   offlineStats: () => Promise.resolve({ local: 0, remote: 0 }),
   listDrafts: () => http.call(api.compose.listDrafts, {}),

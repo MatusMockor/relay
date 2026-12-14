@@ -7,6 +7,9 @@ import { SplitMembershipEvaluator } from '../splits/split-membership-evaluator';
 import { SplitSnapshotGuard } from '../splits/split-snapshot-guard';
 import { AccountRunQueue } from './account-run-queue';
 import { AccountSynchronizer, type SyncReport } from './account-synchronizer';
+import { CalendarHold } from './calendar-hold';
+import { ArrivalNotifier } from './arrival-notifier';
+import { FolderRefresher } from './folder-refresher';
 import { ChangeFlusher } from './change-flusher';
 import { createMessageFetchers } from './create-message-fetchers';
 import type { CalendarPartsSink } from './calendar-parts-sink';
@@ -139,20 +142,45 @@ export const createSyncComponents = (
     events: mailboxEvents,
     ids,
   });
+  const splitGuard = new SplitSnapshotGuard({
+    splits: repositories.splits,
+    evaluator: new SplitMembershipEvaluator({
+      splits: repositories.splits,
+      messages: repositories.messages,
+      threads: repositories.threads,
+      matcher: deps.splitMatcher,
+      unitOfWork,
+    }),
+    events: shared.events,
+  });
+  const calendarHold = new CalendarHold({
+    syncStates: repositories.syncStates,
+    calendarParts: shared.calendarParts,
+  });
+  const notifier = new ArrivalNotifier({
+    arrivals: shared.arrivals,
+    pendingWork: repositories.pendingWork,
+    logger,
+  });
+  const folders = new FolderRefresher({
+    splits: repositories.splits,
+    splitGuard,
+    sessions: shared.sessions,
+    refresher,
+    replayer: shared.replayer,
+    flusher,
+    mailboxSync,
+    mailboxEvents,
+    calendarHold,
+    notifier,
+    reporter,
+    clock,
+    logger,
+    options,
+  });
   const synchronizer = new AccountSynchronizer({
     splits: repositories.splits,
-    splitGuard: new SplitSnapshotGuard({
-      splits: repositories.splits,
-      evaluator: new SplitMembershipEvaluator({
-        splits: repositories.splits,
-        messages: repositories.messages,
-        threads: repositories.threads,
-        matcher: deps.splitMatcher,
-        unitOfWork,
-      }),
-      events: shared.events,
-    }),
-    pendingWork: repositories.pendingWork,
+    splitGuard,
     sessions: shared.sessions,
     refresher,
     deferredStatuses: new DeferredStatusProbe({
@@ -165,6 +193,7 @@ export const createSyncComponents = (
     mailboxSync,
     scans,
     initialSync: fetchers.initialSync,
+    calendarHold,
     retries: new RetryScheduleCandidates({ syncRetries: repositories.syncRetries, options }),
     flusher,
     backfill: new SyncBackfills([
@@ -180,7 +209,7 @@ export const createSyncComponents = (
     ]),
     replayer: shared.replayer,
     reporter,
-    arrivals: shared.arrivals,
+    notifier,
     clock,
     logger,
     options,
@@ -190,6 +219,7 @@ export const createSyncComponents = (
     accounts: repositories.accounts,
     mailboxes: repositories.mailboxes,
     synchronizer,
+    folders,
     sessions: shared.sessions,
     history: createHistoryBackfill(deps, { ingestor, flusher, options }),
     runs,

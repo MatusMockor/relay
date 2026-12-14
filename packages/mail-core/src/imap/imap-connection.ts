@@ -16,19 +16,32 @@ const isFinal = (error: unknown): boolean =>
   error instanceof FetchBudgetExceededError ||
   error instanceof ProtocolBudgetExceededError;
 
+const ABORTED = 'Connection was interrupted';
+
 export type MailboxWork<Result> = (client: ImapFlow, mailbox: MailboxObject) => Promise<Result>;
 
 export class ImapConnection {
   private client: ImapFlow | null = null;
   private connecting: Promise<ImapFlow> | null = null;
+  private aborted = false;
+  private readonly clients = new Set<ImapFlow>();
+  private stopped: () => void = () => undefined;
+  private readonly stop = new Promise<null>((resolve) => {
+    this.stopped = () => {
+      resolve(null);
+    };
+  });
 
   constructor(private readonly factory: ImapClientFactory) {}
 
   async acquire(): Promise<ImapFlow> {
+    if (this.aborted) {
+      throw new Error(ABORTED);
+    }
     if (this.client?.usable) {
       return this.client;
     }
-    this.connecting ??= this.open().finally(() => {
+    this.connecting ??= this.unlessAborted(this.open()).finally(() => {
       this.connecting = null;
     });
     return this.connecting;
@@ -82,9 +95,24 @@ export class ImapConnection {
     if (!client) {
       return;
     }
-    await client.logout().catch(() => {
+    await Promise.race([
+      client.logout().catch(() => {
+        client.close();
+      }),
+      this.stop,
+    ]);
+    this.clients.delete(client);
+  }
+
+  abort(): void {
+    this.aborted = true;
+    this.client = null;
+    const clients = [...this.clients];
+    this.clients.clear();
+    clients.forEach((client) => {
       client.close();
     });
+    this.stopped();
   }
 
   private async acquireOrFail(operation: string): Promise<ImapFlow> {
@@ -93,8 +121,19 @@ export class ImapConnection {
     });
   }
 
+  private async unlessAborted(opening: Promise<ImapFlow>): Promise<ImapFlow> {
+    opening.catch(() => undefined);
+    const opened = await Promise.race([opening, this.stop]);
+    if (opened === null) {
+      throw new Error(ABORTED);
+    }
+    return opened;
+  }
+
   private async open(): Promise<ImapFlow> {
     const client = await this.factory.create();
+    this.refuseIfAborted(client);
+    this.clients.add(client);
     client.on('error', () => {
       this.drop(client);
     });
@@ -105,11 +144,21 @@ export class ImapConnection {
       client.close();
       throw error;
     });
+    this.refuseIfAborted(client);
     this.client = client;
     return client;
   }
 
+  private refuseIfAborted(client: ImapFlow): void {
+    if (!this.aborted) {
+      return;
+    }
+    client.close();
+    throw new Error(ABORTED);
+  }
+
   private drop(client: ImapFlow): void {
+    this.clients.delete(client);
     if (this.client !== client) {
       return;
     }

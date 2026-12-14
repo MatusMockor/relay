@@ -11,25 +11,34 @@ export interface ExclusiveAccountRuns {
   exclusive<Result>(accountId: AccountId, work: () => Promise<Result>): Promise<Result>;
 }
 
+interface QueuedSync<SyncResult> {
+  readonly generation: number;
+  run: Promise<SyncResult> | null;
+}
+
 export class AccountRunQueue<SyncResult> implements ExclusiveAccountRuns {
   private readonly active = new Map<AccountId, ActiveRun>();
-  private readonly queued = new Map<AccountId, Promise<SyncResult>>();
+  private readonly queued = new Map<AccountId, QueuedSync<SyncResult>>();
   private readonly waiting = new Map<AccountId, number>();
 
-  sync(accountId: AccountId, work: () => Promise<SyncResult>): Promise<SyncResult> {
+  sync(accountId: AccountId, work: () => Promise<SyncResult>, generation = 0): Promise<SyncResult> {
     const queued = this.queued.get(accountId);
-    if (queued !== undefined) {
-      return queued;
+    if (queued?.generation === generation && queued.run !== null) {
+      return queued.run;
     }
-    if (!this.active.has(accountId)) {
+    if (queued === undefined && !this.active.has(accountId)) {
       return this.start(accountId, 'sync', work);
     }
-    const next = this.startWhenIdle(accountId, 'sync', () => {
-      this.queued.delete(accountId);
+    const entry: QueuedSync<SyncResult> = { generation, run: null };
+    this.queued.set(accountId, entry);
+    const run = this.startWhenIdle(accountId, 'sync', () => {
+      if (this.queued.get(accountId) === entry) {
+        this.queued.delete(accountId);
+      }
       return work();
     });
-    this.queued.set(accountId, next);
-    return next;
+    entry.run = run;
+    return run;
   }
 
   history<Result>(accountId: AccountId, work: () => Promise<Result>): Promise<Result> | null {
@@ -40,11 +49,14 @@ export class AccountRunQueue<SyncResult> implements ExclusiveAccountRuns {
   }
 
   exclusive<Result>(accountId: AccountId, work: () => Promise<Result>): Promise<Result> {
-    this.waiting.set(accountId, (this.waiting.get(accountId) ?? 0) + 1);
-    return this.startWhenIdle(accountId, 'exclusive', () => {
-      this.release(accountId);
-      return work();
-    });
+    return this.afterOthers(accountId, 'exclusive', work);
+  }
+
+  refresh<Result>(accountId: AccountId, work: () => Promise<Result>): Promise<Result> | null {
+    if (this.hasPendingSync(accountId)) {
+      return null;
+    }
+    return this.afterOthers(accountId, 'sync', work);
   }
 
   hasPendingSync(accountId: AccountId): boolean {
@@ -53,6 +65,18 @@ export class AccountRunQueue<SyncResult> implements ExclusiveAccountRuns {
 
   hasPendingWork(accountId: AccountId): boolean {
     return this.hasPendingSync(accountId) || (this.waiting.get(accountId) ?? 0) > 0;
+  }
+
+  private afterOthers<Result>(
+    accountId: AccountId,
+    kind: RunKind,
+    work: () => Promise<Result>,
+  ): Promise<Result> {
+    this.waiting.set(accountId, (this.waiting.get(accountId) ?? 0) + 1);
+    return this.startWhenIdle(accountId, kind, () => {
+      this.release(accountId);
+      return work();
+    });
   }
 
   private async startWhenIdle<Result>(

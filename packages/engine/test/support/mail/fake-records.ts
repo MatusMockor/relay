@@ -87,5 +87,6 @@ export const scanFlagChanges = (
   uids: readonly number[] | undefined,
 ): RemoteFlagChange[] => {
   server.flagScans.push({ path, uids: uids === undefined ? null : [...uids] });
+  server.onFlagScan?.(path);
   return flagChangesOf(mailbox, BigInt(sinceModseq), uids);
 };

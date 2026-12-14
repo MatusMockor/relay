@@ -115,4 +115,24 @@ describe('SyncService calendar holds around an unfinished initial sync', () => {
     expect(masterStatus(engine)).toBe('cancelled');
     expect(inviteWork(engine)).toEqual([]);
   });
+
+  it('does not hold inbox invitations of a finished account when a later folder fails', async () => {
+    const engine = createTestEngine({ sync: { batchSize: 1 } });
+    const seeded = await seedAccount(engine);
+    const { server } = seeded;
+    expect((await sync(engine, seeded)).ok).toBe(true);
+    deliverRequest(engine, seeded);
+    deliverMail(server, 'Archive', { id: 'filed', date: day(2) });
+    server.beforeNextFetch = () => {
+      server.beforeNextFetch = (path) => {
+        expect(path).toBe('Archive');
+        server.interruptStreamAfter = 0;
+      };
+    };
+
+    expect((await sync(engine, seeded)).ok).toBe(false);
+
+    expect(masterStatus(engine)).not.toBeNull();
+    expect(inviteWork(engine)).toEqual([]);
+  });
 });

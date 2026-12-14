@@ -2,6 +2,7 @@ export type { DemoDeletions } from './data/demo/demo-delete-forever';
 export type { DemoOutbox } from './data/demo/demo-outbox';
 export { dropAccountData } from './data/demo/demo-drafts';
 export { DemoHistory, type DemoHistorySeed } from './data/demo/demo-history';
+export { DemoRefreshes } from './data/demo/demo-refreshes';
 export type { DemoRemoteBody } from './data/demo/demo-message-bodies';
 export { demoRoleOf, withPlacementMoved } from './data/demo/demo-message-location';
 export { parseRuleSentence } from './data/demo/demo-rule-parser';

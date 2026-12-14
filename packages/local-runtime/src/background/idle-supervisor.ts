@@ -34,18 +34,18 @@ export class IdleSupervisor {
     const wanted = new Set(accountIds);
     const removed = [...this.slots.keys()].filter((accountId) => !wanted.has(accountId));
     await Promise.all(removed.map((accountId) => this.release(accountId)));
-    await Promise.all(
-      [...wanted]
-        .filter((accountId) => !this.slots.has(accountId))
-        .map((accountId) => this.begin(accountId)),
-    );
+    [...wanted]
+      .filter((accountId) => !this.slots.has(accountId))
+      .forEach((accountId) => {
+        this.begin(accountId);
+      });
   }
 
   async stopAll(): Promise<void> {
     await Promise.all([...this.slots.keys()].map((accountId) => this.release(accountId)));
   }
 
-  private async begin(accountId: AccountId): Promise<void> {
+  private begin(accountId: AccountId): void {
     const slot: WatchSlot = {
       attempts: 0,
       stop: null,
@@ -54,7 +54,7 @@ export class IdleSupervisor {
       cancelled: false,
     };
     this.slots.set(accountId, slot);
-    await this.track(slot, this.attempt(accountId, slot));
+    void this.track(slot, this.attempt(accountId, slot));
   }
 
   private track(slot: WatchSlot, attempt: Promise<void>): Promise<void> {

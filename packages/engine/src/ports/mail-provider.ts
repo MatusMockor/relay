@@ -142,4 +142,5 @@ export interface MailProvider {
   ): Promise<AppendResult>;
   idle(mailboxPath: string, onChange: (change: MailboxChange) => void): Promise<Disposer>;
   close(): Promise<void>;
+  abort(): void;
 }

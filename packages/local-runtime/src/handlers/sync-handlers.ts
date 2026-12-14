@@ -15,6 +15,10 @@ export const createSyncHandlers = (
     await trigger.syncNow(accountId);
     return { ok: true };
   },
+  'local.sync.folder': async (request) => {
+    await trigger.refreshFolder(request);
+    return { ok: true };
+  },
   'local.sync.history': () => history.list(),
   'local.sync.offline': () => offline.stats(),
 });

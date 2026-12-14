@@ -5,6 +5,7 @@ import type { EventHub } from '../events/event-hub';
 import type { PowerEvents } from '../platform/power-events';
 import type { Timers } from '../platform/timers';
 import { AccountSyncScheduler } from './account-sync-scheduler';
+import { ConnectionInterrupter } from './connection-interrupter';
 import { type DueJob, DueWorkTicker } from './due-work-ticker';
 import { HistoryBackfillScheduler } from './history-backfill-scheduler';
 import type { HistoryCadence, HistoryLoopState } from './history/history-cadence';
@@ -17,6 +18,7 @@ import { PowerAwareLifecycle } from './power-aware-lifecycle';
 export interface LocalBackgroundDeps {
   readonly listAccounts: () => Promise<readonly MailAccount[]>;
   readonly syncAccount: (accountId: AccountId) => Promise<void>;
+  readonly interruptConnections?: () => number;
   readonly backfillHistory: (accountId: AccountId) => Promise<HistorySliceReport>;
   readonly onHistoryState?: (accountId: AccountId, state: HistoryLoopState) => void;
   readonly historyCadence?: Partial<HistoryCadence>;
@@ -48,6 +50,7 @@ const isWatchable = (account: MailAccount): boolean =>
 export interface LocalBackground {
   readonly lifecycle: PowerAwareLifecycle;
   readonly scheduler: AccountSyncScheduler;
+  readonly idle: IdleWorker;
   readonly history: HistoryBackfillScheduler;
   readonly ticker: DueWorkTicker;
   readonly offlineWindow: OfflineWindowReactor | null;
@@ -93,7 +96,12 @@ export const createLocalBackground = (deps: LocalBackgroundDeps): LocalBackgroun
           timers: deps.timers,
           logger: logger.child({ worker: 'offline-window' }),
         });
+  const interrupter =
+    deps.interruptConnections === undefined
+      ? null
+      : new ConnectionInterrupter(deps.interruptConnections, logger);
   const workers = [
+    ...(interrupter === null ? [] : [interrupter]),
     scheduler,
     idle,
     ticker,
@@ -112,6 +120,7 @@ export const createLocalBackground = (deps: LocalBackgroundDeps): LocalBackgroun
   return {
     lifecycle,
     scheduler,
+    idle,
     history,
     ticker,
     offlineWindow,

@@ -16,6 +16,8 @@ export const DEFAULT_IDLE_OPTIONS: IdleWatcherOptions = {
   backoff: DEFAULT_BACKOFF,
 };
 
+const DISPOSED = 'IDLE watcher was disposed';
+
 type ChangeListener = (change: MailboxChange) => void;
 
 export class IdleWatcher {
@@ -24,13 +26,21 @@ export class IdleWatcher {
   private started = false;
   private attempts = 0;
   private timer: NodeJS.Timeout | null = null;
+  private signalDisposed: () => void = () => undefined;
+  private readonly disposal = new Promise<never>((_resolve, reject) => {
+    this.signalDisposed = () => {
+      reject(new Error(DISPOSED));
+    };
+  });
 
   constructor(
     private readonly factory: ImapClientFactory,
     private readonly mailboxPath: string,
     private readonly onChange: ChangeListener,
     private readonly options: IdleWatcherOptions = DEFAULT_IDLE_OPTIONS,
-  ) {}
+  ) {
+    this.disposal.catch(() => undefined);
+  }
 
   async start(): Promise<void> {
     await this.open(false).catch((error: unknown) => {
@@ -38,20 +48,17 @@ export class IdleWatcher {
     });
   }
 
-  async dispose(): Promise<void> {
+  dispose(): Promise<void> {
     this.disposed = true;
+    this.signalDisposed();
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
     }
     const client = this.client;
     this.client = null;
-    if (!client) {
-      return;
-    }
-    await client.logout().catch(() => {
-      client.close();
-    });
+    client?.close();
+    return Promise.resolve();
   }
 
   private async open(reconnected: boolean): Promise<void> {
@@ -60,23 +67,30 @@ export class IdleWatcher {
       maxIdleTimeMs: this.options.maxIdleTimeMs,
     });
     this.attach(client);
-    const mailbox = await client
-      .connect()
-      .then(() => client.mailboxOpen(this.mailboxPath, { readOnly: true }))
-      .catch((error: unknown) => {
-        client.close();
-        throw error;
-      });
-    if (this.disposed) {
-      await client.logout();
-      return;
-    }
     this.client = client;
+    this.refuseIfDisposed(client);
+    const opening = client
+      .connect()
+      .then(() => client.mailboxOpen(this.mailboxPath, { readOnly: true }));
+    opening.catch(() => undefined);
+    const mailbox = await Promise.race([opening, this.disposal]).catch((error: unknown) => {
+      client.close();
+      throw error;
+    });
+    this.refuseIfDisposed(client);
     this.started = true;
     this.attempts = 0;
     if (reconnected) {
       this.onChange({ type: 'exists', mailboxPath: this.mailboxPath, count: mailbox.exists });
     }
+  }
+
+  private refuseIfDisposed(client: ImapFlow): void {
+    if (!this.disposed) {
+      return;
+    }
+    client.close();
+    throw new Error(DISPOSED);
   }
 
   private attach(client: ImapFlow): void {

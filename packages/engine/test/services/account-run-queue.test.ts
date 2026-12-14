@@ -52,3 +52,50 @@ describe('AccountRunQueue exclusive runs', () => {
     expect(queue.hasPendingWork(ACCOUNT)).toBe(false);
   });
 });
+
+describe('AccountRunQueue refresh runs', () => {
+  it('skips the refresh while a sync is running or queued', async () => {
+    const queue = new AccountRunQueue<string>();
+    const sync = deferred();
+    const running = queue.sync(ACCOUNT, async () => {
+      await sync.promise;
+      return 'synced';
+    });
+
+    expect(queue.refresh(ACCOUNT, () => Promise.resolve('refreshed'))).toBeNull();
+    sync.resolve();
+    await expect(running).resolves.toBe('synced');
+    await expect(queue.refresh(ACCOUNT, () => Promise.resolve('refreshed'))).resolves.toBe(
+      'refreshed',
+    );
+  });
+
+  it('makes history yield and runs before a sync queued after it', async () => {
+    const queue = new AccountRunQueue<string>();
+    const log: string[] = [];
+    const history = deferred();
+    const running = queue.history(ACCOUNT, async () => {
+      await history.promise;
+      log.push('history');
+    });
+
+    const refresh = queue.refresh(ACCOUNT, () => {
+      log.push('refresh');
+      return Promise.resolve('refreshed');
+    });
+    expect(queue.hasPendingWork(ACCOUNT)).toBe(true);
+    const sync = queue.sync(ACCOUNT, () => {
+      log.push('sync');
+      return Promise.resolve('synced');
+    });
+    expect(queue.refresh(ACCOUNT, () => Promise.resolve('again'))).toBeNull();
+    history.resolve();
+
+    await expect(Promise.all([running, refresh, sync])).resolves.toEqual([
+      undefined,
+      'refreshed',
+      'synced',
+    ]);
+    expect(log).toEqual(['history', 'refresh', 'sync']);
+  });
+});

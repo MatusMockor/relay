@@ -11,6 +11,7 @@ import type { MailClient, Unsubscribe } from '../MailClient';
 import { createDemoAccountOrder } from './demo-account-order';
 import { demoAccountFrom, demoTestConnection } from './demo-accounts';
 import { DEMO_OFFLINE_STATS, DemoHistory } from './demo-history';
+import { DemoRefreshes } from './demo-refreshes';
 import { runDemoAi } from './demo-ai';
 import { createDemoAttachments } from './demo-attachments';
 import { createDemoAutomationApply } from './demo-automation-apply';
@@ -49,6 +50,7 @@ export interface DemoMailClientOptions {
   readonly serverSearch?: DemoServerSearchOptions;
   readonly remoteBodies?: DemoRemoteBodies;
   readonly history?: DemoHistory;
+  readonly refreshes?: DemoRefreshes;
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
   readonly deletions?: DemoDeletions;
@@ -73,6 +75,8 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
   const history = options.history ?? new DemoHistory();
   const outbox = options.outbox ?? acceptingOutbox;
   history.bind(emit, now);
+  const refreshes = options.refreshes ?? new DemoRefreshes();
+  refreshes.bind(emit, now);
   const upserted = (thread: ThreadSummary): ThreadSummary => {
     emit({ type: 'thread.upserted', at: now().toISOString(), data: { thread } });
     return thread;
@@ -178,6 +182,7 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     ...createDemoAccountOrder(state, now, emit),
     testConnection: (body) => Promise.resolve(demoTestConnection(body)),
     syncNow: () => Promise.resolve(),
+    refreshFolder: (request) => refreshes.refresh(request, state.accounts),
     historyProgress: () => run(() => history.progress(state.accounts)),
     offlineStats: () => Promise.resolve(DEMO_OFFLINE_STATS),
     listDrafts: () => Promise.resolve([...state.drafts]),
