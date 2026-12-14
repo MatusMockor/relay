@@ -8,6 +8,7 @@ import type { ProviderOpReplayer } from '../actions/provider-op-replayer';
 import { errorMessage, type MailProviderSessions } from '../shared/mail-provider-sessions';
 import type { SyncReport } from './account-synchronizer';
 import type { ArrivalNotifier } from './arrival-notifier';
+import type { CalendarHold } from './calendar-hold';
 import type { ChangeFlusher } from './change-flusher';
 import { completedSyncState } from './completed-sync-state';
 import type { MailboxEvents } from './mailbox-events';
@@ -35,6 +36,7 @@ export interface FolderRefresherDeps {
   readonly flusher: ChangeFlusher;
   readonly mailboxSync: MailboxSynchronizer;
   readonly mailboxEvents: MailboxEvents;
+  readonly calendarHold: CalendarHold;
   readonly notifier: ArrivalNotifier;
   readonly reporter: SyncReporter;
   readonly clock: Clock;
@@ -54,13 +56,18 @@ export const deferredRefresh = (accountId: AccountId): FolderRefreshReport => ({
 export class FolderRefresher {
   constructor(private readonly deps: FolderRefresherDeps) {}
 
-  async run(userId: UserId, account: MailAccount, role: MailboxRole): Promise<FolderRefreshReport> {
+  async run(
+    userId: UserId,
+    account: MailAccount,
+    role: MailboxRole,
+    generation: number,
+  ): Promise<FolderRefreshReport> {
     const stats: SyncStats = { newMessages: 0, updatedThreads: 0 };
     const arrivals: InboxArrival[] = [];
     const arrivalWork: PendingWork<'message-effects'>[] = [];
     const startedAt = this.deps.clock.now().toISOString();
     try {
-      const refreshed = await this.deps.sessions.interruptible(account, (provider) =>
+      const refreshed = await this.deps.sessions.interruptible(account, generation, (provider) =>
         this.refresh(
           {
             userId,
@@ -90,14 +97,18 @@ export class FolderRefresher {
   private async refresh(base: SyncContext, role: MailboxRole): Promise<boolean> {
     const splits = await this.deps.splits.listForAccount(base.userId, base.account.id);
     const context: SyncContext = { ...base, splits };
+    return this.deps.splitGuard.around(context.userId, context.account.id, splits, () =>
+      this.refreshRole(context, role),
+    );
+  }
+
+  private async refreshRole(context: SyncContext, role: MailboxRole): Promise<boolean> {
     const mailboxes = await this.deps.refresher.refresh(context);
     await this.deps.replayer.replayPending(context.account, context.provider);
     await this.deps.flusher.flush(context);
-    const selected = selectMailboxes(mailboxes, this.deps.options).filter(
-      ([, selectedRole]) => selectedRole === role,
-    );
+    const selected = selectMailboxes(mailboxes, this.deps.options);
     const passes: MailboxPass[] = [];
-    for (const [mailbox, selectedRole] of selected) {
+    for (const [mailbox, selectedRole] of selected.filter(([, other]) => other === role)) {
       passes.push(await this.deps.mailboxSync.open(context, mailbox, selectedRole));
     }
     if (passes.length === 0 || passes.some((pass) => completedSyncState(pass.state) === null)) {
@@ -106,25 +117,33 @@ export class FolderRefresher {
     if (passes.some(countsChanged)) {
       await this.deps.mailboxEvents.mailboxesChanged(context);
     }
+    const unopened = selected.filter(([, other]) => other !== role).map(([mailbox]) => mailbox);
+    const holdCalendar = await this.deps.calendarHold.holds(context, passes, unopened);
     let complete = true;
     for (const pass of passes.filter((candidate) => !unchangedSince(candidate))) {
-      complete = (await this.fetch(context, pass)) && complete;
+      complete = (await this.fetch(context, pass, holdCalendar)) && complete;
     }
     await this.deps.flusher.flush(context);
     await this.deps.replayer.replayPending(context.account, context.provider);
-    await this.deps.splitGuard.settle(context.userId, context.account.id, splits);
     return complete;
   }
 
-  private async fetch(context: SyncContext, pass: MailboxPass): Promise<boolean> {
-    const fetched = await skipOnUidValidityChange(this.deps.logger, context, pass.mailbox, () =>
-      this.deps.mailboxSync.fetch(context, pass, true).then(() => pass),
+  private async fetch(
+    context: SyncContext,
+    pass: MailboxPass,
+    holdCalendar: boolean,
+  ): Promise<boolean> {
+    const fetched = await skipOnUidValidityChange(
+      this.deps.logger,
+      context,
+      pass.mailbox,
+      async () => {
+        await this.deps.mailboxSync.fetch(context, pass, holdCalendar);
+        await this.deps.mailboxSync.reconcile(context, pass, false);
+        return context.provider.status(pass.mailbox.path);
+      },
     );
-    if (fetched === null) {
-      return false;
-    }
-    await this.deps.mailboxSync.reconcile(context, pass, false);
-    return true;
+    return fetched?.uidValidity === pass.status.uidValidity;
   }
 
   private async idle(userId: UserId, accountId: AccountId): Promise<void> {

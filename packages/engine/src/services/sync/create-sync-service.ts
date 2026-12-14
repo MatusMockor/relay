@@ -7,6 +7,7 @@ import { SplitMembershipEvaluator } from '../splits/split-membership-evaluator';
 import { SplitSnapshotGuard } from '../splits/split-snapshot-guard';
 import { AccountRunQueue } from './account-run-queue';
 import { AccountSynchronizer, type SyncReport } from './account-synchronizer';
+import { CalendarHold } from './calendar-hold';
 import { ArrivalNotifier } from './arrival-notifier';
 import { FolderRefresher } from './folder-refresher';
 import { ChangeFlusher } from './change-flusher';
@@ -152,6 +153,10 @@ export const createSyncComponents = (
     }),
     events: shared.events,
   });
+  const calendarHold = new CalendarHold({
+    syncStates: repositories.syncStates,
+    calendarParts: shared.calendarParts,
+  });
   const notifier = new ArrivalNotifier({
     arrivals: shared.arrivals,
     pendingWork: repositories.pendingWork,
@@ -166,6 +171,7 @@ export const createSyncComponents = (
     flusher,
     mailboxSync,
     mailboxEvents,
+    calendarHold,
     notifier,
     reporter,
     clock,
@@ -187,6 +193,7 @@ export const createSyncComponents = (
     mailboxSync,
     scans,
     initialSync: fetchers.initialSync,
+    calendarHold,
     retries: new RetryScheduleCandidates({ syncRetries: repositories.syncRetries, options }),
     flusher,
     backfill: new SyncBackfills([

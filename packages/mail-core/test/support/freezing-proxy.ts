@@ -6,22 +6,23 @@ export interface FreezingProxy {
   readonly port: number;
   readonly connections: () => number;
   freeze(): void;
+  freezeFrom(connection: number): void;
   thaw(): void;
   close(): Promise<void>;
 }
 
 export const startFreezingProxy = async (host: string, port: number): Promise<FreezingProxy> => {
   const sockets = new Set<Socket>();
-  const state = { frozen: false, connections: 0 };
+  const state = { frozen: false, connections: 0, freezeFrom: Number.POSITIVE_INFINITY };
   const track = (socket: Socket): Socket => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => socket.destroy());
     return socket;
   };
-  const forward = (from: Socket, to: Socket): void => {
+  const forward = (from: Socket, to: Socket, connection: number): void => {
     from.on('data', (chunk: Buffer) => {
-      if (state.frozen) {
+      if (state.frozen || connection >= state.freezeFrom) {
         return;
       }
       to.write(chunk);
@@ -30,10 +31,11 @@ export const startFreezingProxy = async (host: string, port: number): Promise<Fr
   };
   const server = createServer((client) => {
     state.connections += 1;
+    const connection = state.connections;
     track(client);
     const upstream = track(new Socket());
-    forward(client, upstream);
-    forward(upstream, client);
+    forward(client, upstream, connection);
+    forward(upstream, client, connection);
     upstream.connect(port, host);
   });
   await listenOnLoopback(server);
@@ -45,8 +47,12 @@ export const startFreezingProxy = async (host: string, port: number): Promise<Fr
     freeze: () => {
       state.frozen = true;
     },
+    freezeFrom: (connection) => {
+      state.freezeFrom = connection;
+    },
     thaw: () => {
       state.frozen = false;
+      state.freezeFrom = Number.POSITIVE_INFINITY;
     },
     close: () =>
       new Promise<void>((resolve) => {

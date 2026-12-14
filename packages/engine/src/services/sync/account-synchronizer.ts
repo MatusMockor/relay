@@ -15,6 +15,7 @@ import type { SplitRepository } from '../../ports/split-repository';
 import type { SplitSnapshotGuard } from '../splits/split-snapshot-guard';
 import { errorMessage, type MailProviderSessions } from '../shared/mail-provider-sessions';
 import type { ArrivalNotifier } from './arrival-notifier';
+import type { CalendarHold } from './calendar-hold';
 import type { ChangeFlusher } from './change-flusher';
 import { completedSyncState } from './completed-sync-state';
 import type { DeferredStatusProbe } from './deferred-status-probe';
@@ -54,6 +55,7 @@ export interface AccountSynchronizerDeps {
   readonly mailboxSync: MailboxSynchronizer;
   readonly scans: ReconcileScans;
   readonly initialSync: InitialSync;
+  readonly calendarHold: CalendarHold;
   readonly retries: RetryScheduleCandidates;
   readonly flusher: ChangeFlusher;
   readonly backfill: SyncBackfill;
@@ -82,7 +84,7 @@ const inboxPart = (
 export class AccountSynchronizer {
   constructor(private readonly deps: AccountSynchronizerDeps) {}
 
-  async run(userId: UserId, account: MailAccount): Promise<SyncReport> {
+  async run(userId: UserId, account: MailAccount, generation: number): Promise<SyncReport> {
     const stats: SyncStats = { newMessages: 0, updatedThreads: 0 };
     const arrivals: InboxArrival[] = [];
     const arrivalWork: PendingWork<'message-effects'>[] = [];
@@ -99,7 +101,7 @@ export class AccountSynchronizer {
       total: null,
     });
     try {
-      await this.deps.sessions.interruptible(account, (provider) =>
+      await this.deps.sessions.interruptible(account, generation, (provider) =>
         this.syncMailboxes({
           userId,
           account,
@@ -157,6 +159,12 @@ export class AccountSynchronizer {
   private async syncMailboxes(base: SyncContext): Promise<void> {
     const splits = await this.deps.splits.listForAccount(base.userId, base.account.id);
     const context: SyncContext = { ...base, splits };
+    await this.deps.splitGuard.around(context.userId, context.account.id, splits, () =>
+      this.syncSelected(context),
+    );
+  }
+
+  private async syncSelected(context: SyncContext): Promise<void> {
     const mailboxes = await this.deps.refresher.refresh(context);
     await this.deps.replayer.replayPending(context.account, context.provider);
     await this.deps.flusher.flush(context);
@@ -168,11 +176,16 @@ export class AccountSynchronizer {
       total: mailboxes.length,
     });
     const rescans = await this.deps.rescans.pending(context.account.id);
-    const inbox = await this.round(context, inboxPart(selected, true), rescans, () =>
-      Promise.resolve(true),
+    const others = inboxPart(selected, false);
+    const inbox = await this.round(context, inboxPart(selected, true), rescans, (opened) =>
+      this.deps.calendarHold.holds(
+        context,
+        opened,
+        others.map(([mailbox]) => mailbox),
+      ),
     );
-    const rest = await this.round(context, inboxPart(selected, false), rescans, (opened) =>
-      this.deps.initialSync.holdsCalendar(context, [...inbox.passes, ...opened]),
+    const rest = await this.round(context, others, rescans, (opened) =>
+      this.deps.calendarHold.holds(context, [...inbox.passes, ...opened]),
     );
     const passes = [...inbox.passes, ...rest.passes];
     if (passes.some(countsChanged)) {
@@ -195,7 +208,6 @@ export class AccountSynchronizer {
     await this.deps.backfill.run(context, mailboxes);
     await this.deps.flusher.flush(context);
     await this.deps.replayer.replayPending(context.account, context.provider);
-    await this.deps.splitGuard.settle(context.userId, context.account.id, splits);
   }
 
   private async round(

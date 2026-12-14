@@ -13,7 +13,7 @@ import { type LocalCoreHarness, startLocalCore } from '../support/local-core-har
 const QUICK_MS = 4_000;
 
 const connectionsGrow = async (proxy: FreezingProxy, from: number): Promise<void> => {
-  for (let tries = 0; tries < 200 && proxy.connections() === from; tries += 1) {
+  for (let tries = 0; tries < 200 && proxy.connections() <= from; tries += 1) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   expect(proxy.connections()).toBeGreaterThan(from);
@@ -125,6 +125,30 @@ describe('suspend while mail connections are dead', () => {
       expect(
         await core.services.accounts.list(LOCAL_USER_ID).then((accounts) => accounts[0]?.status),
       ).not.toBe('error');
+    },
+    QUICK_MS,
+  );
+
+  it(
+    'resumes and suspends again at once while IMAP IDLE logs in on a dead connection',
+    async () => {
+      const { core, power } = harness;
+      await startBackground();
+      power.emitSuspend();
+      await core.background.lifecycle.pause();
+      const opened = proxy.connections();
+      proxy.freezeFrom(opened + 2);
+
+      const started = Date.now();
+      power.emitResume();
+      await core.background.lifecycle.resume();
+      await connectionsGrow(proxy, opened + 1);
+      power.emitSuspend();
+      await core.background.lifecycle.pause();
+
+      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(proxy.connections()).toBe(opened + 2);
+      expect(core.background.lifecycle.isRunning).toBe(false);
     },
     QUICK_MS,
   );

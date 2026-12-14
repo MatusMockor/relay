@@ -49,7 +49,7 @@ describe('IMAP IDLE supervisor against GreenMail', () => {
 
     await supervisor.reconcile([account.id]);
 
-    expect(supervisor.watching()).toEqual([account.id]);
+    await expect.poll(() => supervisor.watching(), { timeout: 5_000 }).toEqual([account.id]);
     expect(proxy.openConnections()).toBeGreaterThan(0);
     await supervisor.reconcile([]);
     expect(supervisor.watching()).toEqual([]);

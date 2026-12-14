@@ -9,6 +9,7 @@ type ProviderWork<Result> = (provider: MailProvider) => Promise<Result>;
 export class MailProviderSessions {
   private readonly live = new Set<MailProvider>();
   private readonly interrupted = new WeakSet<MailProvider>();
+  private interruptions = 0;
 
   constructor(
     private readonly factory: MailProviderFactory,
@@ -30,15 +31,22 @@ export class MailProviderSessions {
     }
   }
 
-  async openInterruptible(account: MailAccount): Promise<MailProvider> {
+  generation(): number {
+    return this.interruptions;
+  }
+
+  async openInterruptible(account: MailAccount, generation: number): Promise<MailProvider> {
     const provider = await this.create(account);
     this.live.add(provider);
+    if (generation !== this.interruptions) {
+      this.interrupt(provider);
+    }
     try {
-      await this.connect(account, provider);
+      await provider.connect();
       return provider;
     } catch (error) {
       this.live.delete(provider);
-      throw error;
+      throw this.explain(account, provider, connectFailure(account, error));
     }
   }
 
@@ -47,32 +55,43 @@ export class MailProviderSessions {
     this.live.delete(provider);
   }
 
-  async interruptible<Result>(account: MailAccount, work: ProviderWork<Result>): Promise<Result> {
-    const provider = await this.create(account);
-    this.live.add(provider);
+  async interruptible<Result>(
+    account: MailAccount,
+    generation: number,
+    work: ProviderWork<Result>,
+  ): Promise<Result> {
+    const provider = await this.openInterruptible(account, generation);
     try {
-      await this.connect(account, provider);
       return await work(provider);
     } catch (error) {
-      if (this.interrupted.has(provider)) {
-        throw new ConnectionInterruptedError(`Connection to ${account.email} was interrupted`, {
-          cause: error,
-        });
-      }
-      throw error;
+      throw this.explain(account, provider, error);
     } finally {
       await this.closeInterruptible(provider);
     }
   }
 
   interruptAll(): number {
+    this.interruptions += 1;
     const providers = [...this.live];
-    this.live.clear();
     providers.forEach((provider) => {
-      this.interrupted.add(provider);
-      provider.abort();
+      this.interrupt(provider);
     });
     return providers.length;
+  }
+
+  private interrupt(provider: MailProvider): void {
+    this.live.delete(provider);
+    this.interrupted.add(provider);
+    provider.abort();
+  }
+
+  private explain(account: MailAccount, provider: MailProvider, error: unknown): unknown {
+    if (!this.interrupted.has(provider)) {
+      return error;
+    }
+    return new ConnectionInterruptedError(`Connection to ${account.email} was interrupted`, {
+      cause: error,
+    });
   }
 
   private async create(account: MailAccount): Promise<MailProvider> {

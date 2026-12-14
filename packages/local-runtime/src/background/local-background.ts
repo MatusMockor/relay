@@ -100,12 +100,12 @@ export const createLocalBackground = (deps: LocalBackgroundDeps): LocalBackgroun
       ? null
       : new ConnectionInterrupter(deps.interruptConnections, logger);
   const workers = [
+    ...(interrupter === null ? [] : [interrupter]),
     scheduler,
     idle,
     ticker,
     history,
     ...(offlineWindow === null ? [] : [offlineWindow]),
-    ...(interrupter === null ? [] : [interrupter]),
   ];
   const lifecycle = new PowerAwareLifecycle(workers, deps.power, logger);
   let unsubscribe: (() => void) | null = null;

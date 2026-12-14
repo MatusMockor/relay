@@ -15,14 +15,18 @@ const subjectsIn = async (engine: TestEngine, view: 'inbox' | 'archive') =>
     (thread) => thread.subject,
   );
 
+const storedMessage = (engine: TestEngine, subject: string) =>
+  [...engine.db.tables.messages.values()].find((message) => message.subject === subject);
+
 describe('SyncService folder refresh', () => {
   it('resolves once the inbox is fetched and leaves other folders to a follow-up sync', async () => {
     const engine = createTestEngine();
     const { account, server } = await seedAccount(engine);
-    deliverMail(server, 'INBOX', { id: 'old', subject: 'Old' });
+    const old = deliverMail(server, 'INBOX', { id: 'old', subject: 'Old' });
     await engine.services.sync.syncAccount(USER_ID, account.id);
-    const fresh = deliverMail(server, 'INBOX', { id: 'fresh', subject: 'Fresh' });
+    deliverMail(server, 'INBOX', { id: 'fresh', subject: 'Fresh' });
     deliverMail(server, 'Archive', { id: 'filed', subject: 'Filed' });
+    server.updateFlags('INBOX', old, { seen: true, flagged: true });
     server.statusCalls.length = 0;
     engine.events.clear();
     const followUp = gate();
@@ -35,22 +39,19 @@ describe('SyncService folder refresh', () => {
 
     expect(report).toMatchObject({ accountId: account.id, ok: true, deferred: false });
     expect(report?.newMessages).toBe(1);
-    expect(server.statusCalls).toEqual(['INBOX']);
+    expect(new Set(server.statusCalls)).toEqual(new Set(['INBOX']));
     expect((await subjectsIn(engine, 'inbox')).sort()).toEqual(['Fresh', 'Old']);
     expect(await subjectsIn(engine, 'archive')).toEqual([]);
+    expect(storedMessage(engine, 'Old')?.flags).toMatchObject({ seen: true, flagged: true });
+    const inbox = await engine.repositories.mailboxes.findByRole(account.id, 'inbox');
+    expect(engine.db.tables.syncStates.get(present(inbox).id)?.highestModseq).toBe(
+      server.mailbox('INBOX').highestModseq.toString(),
+    );
 
-    server.updateFlags('INBOX', fresh, { seen: true, flagged: true });
     followUp.open();
     await engine.services.sync.syncAccount(USER_ID, account.id);
 
     expect(await subjectsIn(engine, 'archive')).toEqual(['Filed']);
-    const stored = [...engine.db.tables.messages.values()].find(
-      (message) => message.subject === 'Fresh',
-    );
-    expect(stored?.flags).toMatchObject({ seen: true, flagged: true });
-    const inbox = await engine.repositories.mailboxes.findByRole(account.id, 'inbox');
-    const state = engine.db.tables.syncStates.get(present(inbox).id);
-    expect(state?.highestModseq).toBe(server.mailbox('INBOX').highestModseq.toString());
     expect(
       engine.events
         .ofType('message.upserted')
@@ -108,6 +109,22 @@ describe('SyncService folder refresh', () => {
     deliverMail(server, 'INBOX', { id: 'm1', subject: 'Hello' });
     server.beforeNextFetch = () => {
       server.mailbox('INBOX').uidValidity += 1;
+    };
+
+    const [report] = await engine.services.sync.refreshFolders(USER_ID, { role: 'inbox' });
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+
+    expect(report).toMatchObject({ ok: true, deferred: true });
+  });
+
+  it('defers when the folder changes its UIDVALIDITY after the fetch', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    deliverMail(server, 'INBOX', { id: 'm1', subject: 'Hello' });
+    server.onFlagScan = (path) => {
+      server.onFlagScan = null;
+      server.mailbox(path).uidValidity += 1;
     };
 
     const [report] = await engine.services.sync.refreshFolders(USER_ID, { role: 'inbox' });

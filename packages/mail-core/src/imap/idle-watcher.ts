@@ -56,6 +56,8 @@ export class IdleWatcher {
       maxIdleTimeMs: this.options.maxIdleTimeMs,
     });
     this.attach(client);
+    this.client = client;
+    this.refuseIfDisposed(client);
     const mailbox = await client
       .connect()
       .then(() => client.mailboxOpen(this.mailboxPath, { readOnly: true }))
@@ -63,16 +65,20 @@ export class IdleWatcher {
         client.close();
         throw error;
       });
-    if (this.disposed) {
-      client.close();
-      return;
-    }
-    this.client = client;
+    this.refuseIfDisposed(client);
     this.started = true;
     this.attempts = 0;
     if (reconnected) {
       this.onChange({ type: 'exists', mailboxPath: this.mailboxPath, count: mailbox.exists });
     }
+  }
+
+  private refuseIfDisposed(client: ImapFlow): void {
+    if (!this.disposed) {
+      return;
+    }
+    client.close();
+    throw new Error('IDLE watcher was disposed');
   }
 
   private attach(client: ImapFlow): void {

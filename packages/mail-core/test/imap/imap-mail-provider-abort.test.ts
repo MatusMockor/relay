@@ -1,6 +1,6 @@
 import type { GreenMailUser } from '@relay/config/test-infra';
 import { ProviderError } from '@relay/engine';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialsMailAuthResolver, ImapClientFactory, ImapMailProvider } from '../../src';
 import { buildAccount, passwordCredentials } from '../support/accounts';
 import { type FreezingProxy, startFreezingProxy } from '../support/freezing-proxy';
@@ -8,6 +8,12 @@ import { createGreenMailUser, deleteGreenMailUser, greenmailImap } from '../supp
 import { createTokenProvider } from '../support/provider-harness';
 
 const QUICK_MS = 2_000;
+
+const connectedTo = async (proxy: FreezingProxy, count: number): Promise<void> => {
+  await vi.waitFor(() => {
+    expect(proxy.connections()).toBe(count);
+  });
+};
 
 describe('ImapMailProvider abort', () => {
   let user: GreenMailUser;
@@ -57,10 +63,27 @@ describe('ImapMailProvider abort', () => {
     async () => {
       proxy.freeze();
       const connecting = provider.connect();
+      await connectedTo(proxy, 1);
 
       provider.abort();
 
       await expect(connecting).rejects.toThrow();
+    },
+    QUICK_MS,
+  );
+
+  it(
+    'fails an IDLE watcher stuck logging in on a dead connection at once',
+    async () => {
+      proxy.freeze();
+      const watching = provider.idle('INBOX', () => undefined);
+      await connectedTo(proxy, 1);
+
+      provider.abort();
+
+      await expect(watching).rejects.toThrow();
+      await expect(provider.idle('INBOX', () => undefined)).rejects.toThrow();
+      expect(proxy.connections()).toBe(1);
     },
     QUICK_MS,
   );

@@ -4,6 +4,7 @@ import type { ImapClientFactory } from './imap-client-factory';
 
 export class IdleWatchers {
   private readonly watchers = new Set<IdleWatcher>();
+  private closed = false;
 
   constructor(
     private readonly factory: ImapClientFactory,
@@ -11,6 +12,9 @@ export class IdleWatchers {
   ) {}
 
   async watch(mailboxPath: string, onChange: (change: MailboxChange) => void): Promise<Disposer> {
+    if (this.closed) {
+      throw new Error('IDLE watchers were closed');
+    }
     const watcher = new IdleWatcher(this.factory, mailboxPath, onChange, this.options);
     this.watchers.add(watcher);
     await watcher.start().catch(async (error: unknown) => {
@@ -25,6 +29,7 @@ export class IdleWatchers {
   }
 
   async disposeAll(): Promise<void> {
+    this.closed = true;
     const watchers = [...this.watchers];
     this.watchers.clear();
     await Promise.all(watchers.map((watcher) => watcher.dispose()));

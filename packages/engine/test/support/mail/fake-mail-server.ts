@@ -94,6 +94,7 @@ export class FakeMailServer {
   readonly uidSearches: UidRange[] = [];
   readonly uidQueries: { path: string; options: UidListOptions }[] = [];
   onUidSearch: ((range: UidRange) => void) | null = null;
+  onFlagScan: ((path: string) => void) | null = null;
   failFetchUid: number | null = null;
   failFetchError: Error | null = null;
   refuseOversizedSources = false;

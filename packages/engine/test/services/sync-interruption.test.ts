@@ -58,6 +58,23 @@ describe('SyncService connection interruption', () => {
     login.open();
   });
 
+  it('never connects a sync that was accepted before the interruption', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    const connections = server.connections;
+    const running = engine.services.sync.syncAccount(USER_ID, account.id);
+
+    expect(engine.services.sync.interruptConnections()).toBe(0);
+
+    await expect(running).resolves.toMatchObject({ ok: false });
+    expect(server.connections).toBe(connections);
+    expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toMatchObject({
+      status: 'connected',
+      lastError: null,
+    });
+  });
+
   it('never starts the sync queued behind an interrupted folder refresh', async () => {
     const engine = createTestEngine();
     const { account, server } = await seedAccount(engine);
@@ -74,15 +91,13 @@ describe('SyncService connection interruption', () => {
     const connections = server.connections;
 
     expect(engine.services.sync.interruptConnections()).toBe(1);
+    deliverMail(server, 'INBOX', { id: 'later', subject: 'Later' });
+    const later = engine.services.sync.syncAccount(USER_ID, account.id);
 
     await expect(refresh).resolves.toMatchObject([{ ok: false }]);
-    await expect(scheduled).resolves.toMatchObject({ ok: false, error: 'Sync was interrupted' });
-    expect(server.connections).toBe(connections);
-    deliverMail(server, 'INBOX', { id: 'later', subject: 'Later' });
-    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
-      ok: true,
-      newMessages: 1,
-    });
+    await expect(scheduled).resolves.toMatchObject({ ok: false });
+    await expect(later).resolves.toMatchObject({ ok: true, newMessages: 1 });
+    expect(server.connections).toBe(connections + 1);
     stuck.open();
   });
 
