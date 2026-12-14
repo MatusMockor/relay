@@ -1,7 +1,7 @@
 import { ThreadListQuerySchema } from '@relay/shared/api';
 import type { MailAccount } from '@relay/shared/domain';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type FreezingProxy,
   startFreezingProxy,
@@ -60,6 +60,9 @@ describe('suspend while mail connections are dead', () => {
     await core.background.start();
     await time.advance(0);
     await core.background.scheduler.idle();
+    await vi.waitFor(() => {
+      expect(core.background.idle.watching()).toEqual([account.id]);
+    });
   };
 
   it(

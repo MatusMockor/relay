@@ -83,6 +83,25 @@ describe('SyncService connection interruption', () => {
     });
   });
 
+  it('never connects syncs or refreshes whose accounts were still being listed at the interruption', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    const connections = server.connections;
+    const syncing = engine.services.sync.syncUser(USER_ID);
+    engine.services.sync.interruptConnections();
+    await expect(syncing).resolves.toMatchObject([{ ok: false }]);
+
+    const refreshing = engine.services.sync.refreshFolders(USER_ID, { role: 'inbox' });
+    engine.services.sync.interruptConnections();
+    await expect(refreshing).resolves.toMatchObject([{ ok: false }]);
+
+    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(server.connections).toBe(connections + 1);
+  });
+
   it('keeps the account healthy when credentials fail to load during an interruption', async () => {
     const engine = createTestEngine();
     const { account, server } = await seedAccount(engine);

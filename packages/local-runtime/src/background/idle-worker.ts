@@ -13,6 +13,10 @@ export class IdleWorker implements BackgroundWorker {
     private readonly listWatchable: () => Promise<readonly AccountId[]>,
   ) {}
 
+  watching(): AccountId[] {
+    return this.supervisor.watching();
+  }
+
   async start(): Promise<void> {
     this.running = true;
     this.generation += 1;

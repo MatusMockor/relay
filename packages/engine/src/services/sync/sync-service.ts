@@ -47,7 +47,10 @@ export class SyncService {
   }
 
   syncAccount(userId: UserId, accountId: AccountId): Promise<SyncReport> {
-    const generation = this.deps.sessions.generation();
+    return this.syncFrom(userId, accountId, this.deps.sessions.generation());
+  }
+
+  private syncFrom(userId: UserId, accountId: AccountId, generation: number): Promise<SyncReport> {
     return this.runs.sync(
       accountId,
       () =>
@@ -62,12 +65,13 @@ export class SyncService {
     userId: UserId,
     request: FolderRefreshRequest,
   ): Promise<FolderRefreshReport[]> {
+    const generation = this.deps.sessions.generation();
     const accounts = await this.deps.accounts.listByUser(userId);
     const wanted = accounts.filter(
       (account) => request.accountIds === undefined || request.accountIds.includes(account.id),
     );
     return Promise.all(
-      wanted.map((account) => this.refreshFolder(userId, account.id, request.role)),
+      wanted.map((account) => this.refreshFolder(userId, account.id, request.role, generation)),
     );
   }
 
@@ -79,14 +83,14 @@ export class SyncService {
     userId: UserId,
     accountId: AccountId,
     role: MailboxRole,
+    generation: number,
   ): Promise<FolderRefreshReport> {
-    const generation = this.deps.sessions.generation();
     const run = this.runs.refresh(accountId, () =>
       this.requireAccount(userId, accountId).then((account) =>
         this.deps.folders.run(userId, account, role, generation),
       ),
     );
-    this.syncAccount(userId, accountId).catch((error: unknown) => {
+    this.syncFrom(userId, accountId, generation).catch((error: unknown) => {
       this.deps.logger.warn('Sync after a folder refresh failed', {
         accountId,
         error: errorMessage(error),
@@ -141,15 +145,17 @@ export class SyncService {
   }
 
   async syncUser(userId: UserId): Promise<SyncReport[]> {
+    const generation = this.deps.sessions.generation();
     const accounts = await this.deps.accounts.listByUser(userId);
-    return Promise.all(accounts.map((account) => this.syncAccount(userId, account.id)));
+    return Promise.all(accounts.map((account) => this.syncFrom(userId, account.id, generation)));
   }
 
   async syncAllAccounts(): Promise<SyncReport[]> {
+    const generation = this.deps.sessions.generation();
     const accounts = await this.deps.accounts.listSyncable();
     const reports: SyncReport[] = [];
     for (const account of accounts) {
-      reports.push(await this.syncAccount(account.userId, account.id));
+      reports.push(await this.syncFrom(account.userId, account.id, generation));
     }
     return reports;
   }

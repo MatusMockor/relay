@@ -50,6 +50,7 @@ const isWatchable = (account: MailAccount): boolean =>
 export interface LocalBackground {
   readonly lifecycle: PowerAwareLifecycle;
   readonly scheduler: AccountSyncScheduler;
+  readonly idle: IdleWorker;
   readonly history: HistoryBackfillScheduler;
   readonly ticker: DueWorkTicker;
   readonly offlineWindow: OfflineWindowReactor | null;
@@ -119,6 +120,7 @@ export const createLocalBackground = (deps: LocalBackgroundDeps): LocalBackgroun
   return {
     lifecycle,
     scheduler,
+    idle,
     history,
     ticker,
     offlineWindow,
