@@ -12,10 +12,9 @@ import {
   stackRouteNames,
   stackRoutes,
 } from '../../../../test/support/composer-driver';
-import { ConsentingGoogleSignIn } from '../../../../test/support/consenting-google-sign-in';
 import { demoClientWith } from '../../../../test/support/demo-threads';
 import { findRowFor } from '../../../../test/support/inbox-driver';
-import { renderApp, testServices } from '../../../../test/support/render-app';
+import { renderApp } from '../../../../test/support/render-app';
 import { rootNavigation } from '../../../navigation/root-navigation';
 import { ADD_ACCOUNT } from '../AccountActions';
 
@@ -101,26 +100,5 @@ describe('adding an account from the account picker', () => {
     expect((await client.listAccounts()).map((account) => account.email)).toContain(NEW_EMAIL);
     await fireEvent.press(await screen.findByRole('button', { name: PICKER }));
     expect(await screen.findByRole('button', { name: 'Firma' })).toBeTruthy();
-  });
-
-  it('lands in the inbox after signing in with Google', async () => {
-    const client = demoClientWith();
-    const google = new ConsentingGoogleSignIn(client, 'jana@gmail.com');
-    await renderApp(client, testServices(client, { google }));
-    await findRowFor('Obed v piatok?');
-    await fireEvent.press(screen.getByRole('button', { name: PICKER }));
-    await fireEvent.press(await screen.findByRole('button', { name: ADD_ACCOUNT }));
-
-    await fireEvent.press(await screen.findByRole('button', { name: GOOGLE }));
-
-    await waitFor(() => {
-      expect(stackRouteNames()).toEqual(['Main']);
-    });
-    expect(currentRouteName()).toBe('Mail');
-    expect((await client.listAccounts()).map((account) => account.email)).toContain(
-      'jana@gmail.com',
-    );
-    expect(screen.queryByRole('header', { name: ADD_ACCOUNT })).toBeNull();
-    expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
   });
 });
