@@ -1,5 +1,6 @@
 import { createDemoMailClient } from '@relay/client/demo';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { palette } from '../../../theme/palette';
 import { currentRouteName, stackRouteNames } from '../../../../test/support/composer-driver';
 import {
   LONG_THREAD_SUBJECT,
@@ -26,6 +27,14 @@ describe('Do koša in the thread action bar', () => {
 
     expect(trash).toBeEnabled();
     expect(trash.props.accessibilityState).toEqual({ disabled: false });
+  });
+
+  it('shows the short title Kôš in the destructive colour', async () => {
+    await openThreadFromList(createDemoMailClient(), NEWSLETTER_SUBJECT);
+
+    const title = within(screen.getByRole('button', { name: 'Do koša' })).getByText('Kôš');
+
+    expect(title).toHaveStyle({ color: palette.bad });
   });
 
   it('moves the thread to Trash, returns to the list and restores it on Späť', async () => {

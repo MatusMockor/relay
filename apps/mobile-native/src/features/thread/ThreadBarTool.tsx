@@ -13,13 +13,13 @@ export interface ThreadBarToolProps {
 
 export function ThreadBarTool({ action, busy, onPress }: ThreadBarToolProps) {
   const item = THREAD_BAR_ITEMS[action];
-  const destructive = action === 'deleteForever';
+  const destructive = item.destructive === true;
   const color = destructive ? palette.bad : palette.fg2;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={item.label}
-      accessibilityHint={destructive ? DELETE_FOREVER_HINT : undefined}
+      accessibilityHint={action === 'deleteForever' ? DELETE_FOREVER_HINT : undefined}
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={onPress}
