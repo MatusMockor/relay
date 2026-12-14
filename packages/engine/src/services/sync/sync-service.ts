@@ -39,19 +39,32 @@ export interface SyncServiceDeps {
 
 const DEFAULT_INBOX_PATH = 'INBOX';
 
+const interruptedSync = (accountId: AccountId): SyncReport => ({
+  accountId,
+  ok: false,
+  error: 'Sync was interrupted',
+  newMessages: 0,
+  updatedThreads: 0,
+});
+
 export class SyncService {
   private readonly runs: AccountRunQueue<SyncReport>;
+  private interruptions = 0;
 
   constructor(private readonly deps: SyncServiceDeps) {
     this.runs = deps.runs;
   }
 
   syncAccount(userId: UserId, accountId: AccountId): Promise<SyncReport> {
-    return this.runs.sync(accountId, () =>
-      this.requireAccount(userId, accountId).then((account) =>
+    const requested = this.interruptions;
+    return this.runs.sync(accountId, () => {
+      if (this.interruptions !== requested) {
+        return Promise.resolve(interruptedSync(accountId));
+      }
+      return this.requireAccount(userId, accountId).then((account) =>
         this.deps.synchronizer.run(userId, account),
-      ),
-    );
+      );
+    });
   }
 
   async refreshFolders(
@@ -68,6 +81,7 @@ export class SyncService {
   }
 
   interruptConnections(): number {
+    this.interruptions += 1;
     return this.deps.sessions.interruptAll();
   }
 
@@ -76,11 +90,15 @@ export class SyncService {
     accountId: AccountId,
     role: MailboxRole,
   ): Promise<FolderRefreshReport> {
-    const run = this.runs.refresh(accountId, () =>
-      this.requireAccount(userId, accountId).then((account) =>
+    const requested = this.interruptions;
+    const run = this.runs.refresh(accountId, () => {
+      if (this.interruptions !== requested) {
+        return Promise.resolve(deferredRefresh(accountId));
+      }
+      return this.requireAccount(userId, accountId).then((account) =>
         this.deps.folders.run(userId, account, role),
-      ),
-    );
+      );
+    });
     this.syncAccount(userId, accountId).catch((error: unknown) => {
       this.deps.logger.warn('Sync after a folder refresh failed', {
         accountId,
@@ -97,7 +115,7 @@ export class SyncService {
     }
     const run = this.runs.history(accountId, async () => {
       const account = await this.requireAccount(userId, accountId);
-      return this.deps.sessions.with(account, (provider) =>
+      return this.deps.sessions.interruptible(account, (provider) =>
         history.slice(
           { userId, account, provider },
           { shouldYield: () => this.runs.hasPendingWork(accountId) },
@@ -151,7 +169,7 @@ export class SyncService {
   async watchAccount(userId: UserId, accountId: AccountId): Promise<Disposer> {
     const account = await this.requireAccount(userId, accountId);
     const inbox = await this.deps.mailboxes.findByRole(accountId, 'inbox');
-    const provider = await this.deps.sessions.open(account);
+    const provider = await this.deps.sessions.openInterruptible(account);
     const stop = await this.startIdle(provider, inbox?.path ?? DEFAULT_INBOX_PATH, () => {
       this.syncAccount(userId, accountId).catch((error: unknown) => {
         this.deps.logger.warn('Sync triggered by IDLE failed', {
@@ -164,7 +182,7 @@ export class SyncService {
       try {
         await stop();
       } finally {
-        await provider.close();
+        await this.deps.sessions.closeInterruptible(provider);
       }
     };
   }
@@ -177,7 +195,7 @@ export class SyncService {
     try {
       return await provider.idle(path, onChange);
     } catch (error) {
-      await provider.close().catch(() => undefined);
+      await this.deps.sessions.closeInterruptible(provider);
       throw error;
     }
   }

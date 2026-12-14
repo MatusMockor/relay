@@ -141,6 +141,17 @@ export const createSyncComponents = (
     events: mailboxEvents,
     ids,
   });
+  const splitGuard = new SplitSnapshotGuard({
+    splits: repositories.splits,
+    evaluator: new SplitMembershipEvaluator({
+      splits: repositories.splits,
+      messages: repositories.messages,
+      threads: repositories.threads,
+      matcher: deps.splitMatcher,
+      unitOfWork,
+    }),
+    events: shared.events,
+  });
   const notifier = new ArrivalNotifier({
     arrivals: shared.arrivals,
     pendingWork: repositories.pendingWork,
@@ -148,6 +159,7 @@ export const createSyncComponents = (
   });
   const folders = new FolderRefresher({
     splits: repositories.splits,
+    splitGuard,
     sessions: shared.sessions,
     refresher,
     replayer: shared.replayer,
@@ -162,17 +174,7 @@ export const createSyncComponents = (
   });
   const synchronizer = new AccountSynchronizer({
     splits: repositories.splits,
-    splitGuard: new SplitSnapshotGuard({
-      splits: repositories.splits,
-      evaluator: new SplitMembershipEvaluator({
-        splits: repositories.splits,
-        messages: repositories.messages,
-        threads: repositories.threads,
-        matcher: deps.splitMatcher,
-        unitOfWork,
-      }),
-      events: shared.events,
-    }),
+    splitGuard,
     sessions: shared.sessions,
     refresher,
     deferredStatuses: new DeferredStatusProbe({

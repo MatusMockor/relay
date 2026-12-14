@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { setupReply } from '../support/compose-setup';
+import { deliverMail, seedAccount } from '../support/fixtures';
+import { createTestEngine, USER_ID } from '../support/test-engine';
+
+const gate = () => {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+};
+
+describe('SyncService connection interruption', () => {
+  it('fails a sync stuck on a dead connection fast without marking the account broken', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    const listing = gate();
+    const stuck = gate();
+    server.afterNextList = () => {
+      listing.open();
+      return stuck.opened;
+    };
+    const running = engine.services.sync.syncAccount(USER_ID, account.id);
+    await listing.opened;
+
+    expect(engine.services.sync.interruptConnections()).toBe(1);
+
+    await expect(running).resolves.toMatchObject({ ok: false });
+    expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toMatchObject({
+      status: 'connected',
+      lastError: null,
+    });
+    deliverMail(server, 'INBOX', { id: 'after', subject: 'After' });
+    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
+      ok: true,
+      newMessages: 1,
+    });
+    stuck.open();
+  });
+
+  it('interrupts a sync that is still logging in', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    const login = gate();
+    server.beforeNextConnect = () => login.opened;
+    const running = engine.services.sync.syncAccount(USER_ID, account.id);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(engine.services.sync.interruptConnections()).toBe(1);
+
+    await expect(running).resolves.toMatchObject({ ok: false });
+    expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toMatchObject({
+      status: 'connected',
+    });
+    login.open();
+  });
+
+  it('never starts the sync queued behind an interrupted folder refresh', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    const listing = gate();
+    const stuck = gate();
+    server.afterNextList = () => {
+      listing.open();
+      return stuck.opened;
+    };
+    const refresh = engine.services.sync.refreshFolders(USER_ID, { role: 'inbox' });
+    await listing.opened;
+    const scheduled = engine.services.sync.syncAccount(USER_ID, account.id);
+    const connections = server.connections;
+
+    expect(engine.services.sync.interruptConnections()).toBe(1);
+
+    await expect(refresh).resolves.toMatchObject([{ ok: false }]);
+    await expect(scheduled).resolves.toMatchObject({ ok: false, error: 'Sync was interrupted' });
+    expect(server.connections).toBe(connections);
+    deliverMail(server, 'INBOX', { id: 'later', subject: 'Later' });
+    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
+      ok: true,
+      newMessages: 1,
+    });
+    stuck.open();
+  });
+
+  it('fetches new inbox mail before it opens the other folders', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    deliverMail(server, 'INBOX', { id: 'fresh', subject: 'Fresh' });
+    deliverMail(server, 'Archive', { id: 'filed', subject: 'Filed' });
+    server.statusCalls.length = 0;
+    const openedBeforeInboxFetch: string[][] = [];
+    server.beforeNextFetch = () => {
+      openedBeforeInboxFetch.push([...server.statusCalls]);
+    };
+
+    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
+      ok: true,
+      newMessages: 2,
+    });
+
+    expect(openedBeforeInboxFetch).toEqual([['INBOX']]);
+    expect(server.statusCalls.length).toBeGreaterThan(1);
+  });
+
+  it('leaves the Sent copy of a sent message alone', async () => {
+    const engine = createTestEngine();
+    const { server, reply } = await setupReply(engine);
+    const draft = await engine.services.compose.createDraft(USER_ID, reply);
+    const appending = gate();
+    const release = gate();
+    server.beforeNextAppend = () => {
+      appending.open();
+      return release.opened;
+    };
+    const sending = engine.services.compose.send(USER_ID, { source: 'draft', draftId: draft.id });
+    await appending.opened;
+
+    expect(engine.services.sync.interruptConnections()).toBe(0);
+    release.open();
+
+    await expect(sending).resolves.toMatchObject({ status: 'sent' });
+    expect(server.mailbox('Sent').messages.size).toBe(1);
+  });
+});

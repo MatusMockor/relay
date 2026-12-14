@@ -38,7 +38,7 @@ export class IdleWatcher {
     });
   }
 
-  async dispose(): Promise<void> {
+  dispose(): Promise<void> {
     this.disposed = true;
     if (this.timer) {
       clearTimeout(this.timer);
@@ -46,12 +46,8 @@ export class IdleWatcher {
     }
     const client = this.client;
     this.client = null;
-    if (!client) {
-      return;
-    }
-    await client.logout().catch(() => {
-      client.close();
-    });
+    client?.close();
+    return Promise.resolve();
   }
 
   private async open(reconnected: boolean): Promise<void> {
@@ -68,7 +64,7 @@ export class IdleWatcher {
         throw error;
       });
     if (this.disposed) {
-      await client.logout();
+      client.close();
       return;
     }
     this.client = client;

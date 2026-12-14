@@ -10,6 +10,7 @@ export abstract class FakeProviderConnection {
   protected connected = false;
   protected readonly listeners = new Set<ChangeListener>();
   private readonly inFlight = new Set<(error: Error) => void>();
+  private aborted = false;
 
   constructor(
     protected readonly server: FakeMailServer | null,
@@ -20,12 +21,15 @@ export abstract class FakeProviderConnection {
     if (this.server === null) {
       return Promise.reject(new Error('Unknown host'));
     }
+    if (this.aborted) {
+      return Promise.reject(new Error('Connection was interrupted'));
+    }
     if (this.connected) {
       return Promise.resolve();
     }
     const gate = takeConnectGate(this.server);
     if (gate !== null) {
-      return gate.then(() => this.connect());
+      return this.abortable(gate.then(() => this.connect()));
     }
     const failure = connectionFailure(this.server, this.credentials);
     if (failure !== null) {
@@ -47,6 +51,7 @@ export abstract class FakeProviderConnection {
   }
 
   abort(): void {
+    this.aborted = true;
     void this.close();
     const pending = [...this.inFlight];
     this.inFlight.clear();
@@ -93,12 +98,13 @@ export abstract class FakeProviderConnection {
     if (this.server.failOperations !== null) {
       return Promise.reject(new Error(this.server.failOperations));
     }
-    const server = this.server;
+    return this.abortable(operation(this.server));
+  }
+
+  private abortable<Result>(work: Promise<Result>): Promise<Result> {
     return new Promise<Result>((resolve, reject) => {
       this.inFlight.add(reject);
-      operation(server)
-        .then(resolve, reject)
-        .finally(() => this.inFlight.delete(reject));
+      work.then(resolve, reject).finally(() => this.inFlight.delete(reject));
     });
   }
 }

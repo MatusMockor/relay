@@ -1,4 +1,11 @@
-import type { AccountId, MailAccount, UserId } from '@relay/shared/domain';
+import type {
+  AccountId,
+  MailAccount,
+  Mailbox,
+  MailboxId,
+  MailboxRole,
+  UserId,
+} from '@relay/shared/domain';
 import { ConnectionInterruptedError } from '../../errors';
 import type { PendingWork } from '../../model/pending-work';
 import type { Clock } from '../../ports/clock';
@@ -12,7 +19,7 @@ import type { ChangeFlusher } from './change-flusher';
 import { completedSyncState } from './completed-sync-state';
 import type { DeferredStatusProbe } from './deferred-status-probe';
 import type { InitialSync } from './initial-sync';
-import type { LabelRescans } from './label-rescans';
+import type { LabelRescan, LabelRescans } from './label-rescans';
 import type { MailboxEvents } from './mailbox-events';
 import { countsChanged, unchangedSince } from './mailbox-pass';
 import type { MailboxRefresher } from './mailbox-refresher';
@@ -58,6 +65,20 @@ export interface AccountSynchronizerDeps {
   readonly options: SyncOptions;
 }
 
+type SelectedMailbox = readonly [Mailbox, MailboxRole];
+type PendingRescans = ReadonlyMap<MailboxId, LabelRescan>;
+
+interface SyncRound {
+  readonly passes: readonly MailboxPass[];
+  readonly fetched: readonly MailboxPass[];
+  readonly skipped: boolean;
+}
+
+const inboxPart = (
+  selected: readonly SelectedMailbox[],
+  inbox: boolean,
+): readonly SelectedMailbox[] => selected.filter(([, role]) => (role === 'inbox') === inbox);
+
 export class AccountSynchronizer {
   constructor(private readonly deps: AccountSynchronizerDeps) {}
 
@@ -78,7 +99,7 @@ export class AccountSynchronizer {
       total: null,
     });
     try {
-      await this.deps.sessions.with(account, (provider) =>
+      await this.deps.sessions.interruptible(account, (provider) =>
         this.syncMailboxes({
           userId,
           account,
@@ -146,14 +167,47 @@ export class AccountSynchronizer {
       processed: selected.length,
       total: mailboxes.length,
     });
+    const rescans = await this.deps.rescans.pending(context.account.id);
+    const inbox = await this.round(context, inboxPart(selected, true), rescans, () =>
+      Promise.resolve(true),
+    );
+    const rest = await this.round(context, inboxPart(selected, false), rescans, (opened) =>
+      this.deps.initialSync.holdsCalendar(context, [...inbox.passes, ...opened]),
+    );
+    const passes = [...inbox.passes, ...rest.passes];
+    if (passes.some(countsChanged)) {
+      await this.deps.mailboxEvents.mailboxesChanged(context);
+    }
+    await this.deps.initialSync.run(context, {
+      passes,
+      skipped: inbox.skipped || rest.skipped,
+    });
+    const fetched = [...inbox.fetched, ...rest.fetched];
+    for (const pass of fetched) {
+      const rescan = rescans.get(pass.mailbox.id);
+      await this.deps.mailboxSync.reconcile(context, pass, rescan !== undefined);
+      if (rescan !== undefined) {
+        await this.deps.rescans.done(rescan);
+      }
+    }
+    const opened = new Set(passes.map((pass) => pass.mailbox.id));
+    await this.deps.deferredStatuses.settle(context, mailboxes, opened);
+    await this.deps.backfill.run(context, mailboxes);
+    await this.deps.flusher.flush(context);
+    await this.deps.replayer.replayPending(context.account, context.provider);
+    await this.deps.splitGuard.settle(context.userId, context.account.id, splits);
+  }
+
+  private async round(
+    context: SyncContext,
+    selected: readonly SelectedMailbox[],
+    rescans: PendingRescans,
+    holdCalendar: (opened: readonly MailboxPass[]) => Promise<boolean>,
+  ): Promise<SyncRound> {
     const passes: MailboxPass[] = [];
     for (const [mailbox, role] of selected) {
       passes.push(await this.deps.mailboxSync.open(context, mailbox, role));
     }
-    if (passes.some(countsChanged)) {
-      await this.deps.mailboxEvents.mailboxesChanged(context);
-    }
-    const rescans = await this.deps.rescans.pending(context.account.id);
     const retries = await this.deps.retries.of(passes);
     const incremental = passes.filter(
       (pass) =>
@@ -168,25 +222,9 @@ export class AccountSynchronizer {
       new Set(incremental.map((pass) => pass.mailbox.id)),
     );
     const fetched = await this.fetchIncremental(context, incremental, {
-      holdCalendar: await this.deps.initialSync.holdsCalendar(context, passes),
+      holdCalendar: await holdCalendar(passes),
     });
-    await this.deps.initialSync.run(context, {
-      passes,
-      skipped: fetched.length < incremental.length,
-    });
-    for (const pass of fetched) {
-      const rescan = rescans.get(pass.mailbox.id);
-      await this.deps.mailboxSync.reconcile(context, pass, rescan !== undefined);
-      if (rescan !== undefined) {
-        await this.deps.rescans.done(rescan);
-      }
-    }
-    const opened = new Set(passes.map((pass) => pass.mailbox.id));
-    await this.deps.deferredStatuses.settle(context, mailboxes, opened);
-    await this.deps.backfill.run(context, mailboxes);
-    await this.deps.flusher.flush(context);
-    await this.deps.replayer.replayPending(context.account, context.provider);
-    await this.deps.splitGuard.settle(context.userId, context.account.id, splits);
+    return { passes, fetched, skipped: fetched.length < incremental.length };
   }
 
   private async fetchIncremental(

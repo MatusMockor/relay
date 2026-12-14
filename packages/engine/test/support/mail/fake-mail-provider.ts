@@ -243,9 +243,12 @@ export class FakeMailProvider extends FakeProviderConnection implements MailProv
     source: Uint8Array,
     flags: Partial<MessageFlags>,
   ): Promise<AppendResult> {
-    return this.withMailbox(mailboxPath, (mailbox, server) =>
-      Promise.resolve(appendFakeRecord(server, mailbox, source, flags)),
-    );
+    return this.withMailbox(mailboxPath, async (mailbox, server) => {
+      const gate = server.beforeNextAppend;
+      server.beforeNextAppend = null;
+      await gate?.();
+      return appendFakeRecord(server, mailbox, source, flags);
+    });
   }
 
   idle(mailboxPath: string, onChange: (change: MailboxChange) => void): Promise<Disposer> {

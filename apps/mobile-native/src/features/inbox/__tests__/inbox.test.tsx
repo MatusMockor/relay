@@ -1,5 +1,5 @@
 import type { MailClient } from '@relay/client';
-import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
+import { buildDemoState, createDemoMailClient, DemoRefreshes } from '@relay/client/demo';
 import { createLocalMailClient } from '@relay/client/local';
 import type { CoreHostInput } from '@relay/mobile-core';
 import { NO_DEV_TRUST } from '@relay/react-native-node/sockets';
@@ -143,16 +143,13 @@ describe('inbox', () => {
   });
 
   it('refreshes the inbox of every account on pull to refresh and then reloads the list', async () => {
-    const demo = createDemoMailClient({ now: () => NOW });
+    const refreshes = new DemoRefreshes();
+    const demo = createDemoMailClient({ now: () => NOW, refreshes });
     const calls: string[] = [];
     const client: MailClient = {
       ...demo,
-      refreshFolder: (request) => {
-        calls.push(`refresh:${request.role}:${request.accountIds?.join(',') ?? 'all'}`);
-        return demo.refreshFolder(request);
-      },
       listThreads: (params) => {
-        calls.push('list');
+        calls.push(`list:${String(refreshes.requests.length)}`);
         return demo.listThreads(params);
       },
     };
@@ -170,8 +167,9 @@ describe('inbox', () => {
     });
 
     await waitFor(() => {
-      expect(calls.slice(before)).toEqual(['refresh:inbox:all', 'list']);
+      expect(calls.slice(before)).toEqual(['list:1']);
     });
+    expect(refreshes.requests).toEqual([{ role: 'inbox' }]);
   });
 
   it('names the latest sender and falls back to the first participant', async () => {

@@ -49,4 +49,20 @@ describe('a split edit racing a sync', () => {
         .some((event) => event.data.thread.splitIds.includes(split.id)),
     ).toBe(true);
   });
+
+  it('files mail of a folder refresh by the new splits when they change meanwhile', async () => {
+    const matcher = new EditDuringIngest();
+    const engine = createTestEngine({ splitMatcher: matcher });
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    matcher.engine = engine;
+    deliverMail(server, 'INBOX', { id: 'p1', from: PARTNER, subject: 'Ponuka' });
+
+    const [report] = await engine.services.sync.refreshFolders(USER_ID, { role: 'inbox' });
+
+    expect(report).toMatchObject({ ok: true, deferred: false, newMessages: 1 });
+    const split = present((await engine.services.splits.list(USER_ID))[0]);
+    expect(threadBySubject(engine, 'Ponuka').splitIds).toEqual([split.id]);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+  });
 });

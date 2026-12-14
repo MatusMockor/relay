@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliverMail, seedAccount } from '../support/fixtures';
+import { deliverMail, present, seedAccount } from '../support/fixtures';
 import { createTestEngine, type TestEngine, USER_ID } from '../support/test-engine';
 
 const gate = () => {
@@ -21,9 +21,10 @@ describe('SyncService folder refresh', () => {
     const { account, server } = await seedAccount(engine);
     deliverMail(server, 'INBOX', { id: 'old', subject: 'Old' });
     await engine.services.sync.syncAccount(USER_ID, account.id);
-    deliverMail(server, 'INBOX', { id: 'fresh', subject: 'Fresh' });
+    const fresh = deliverMail(server, 'INBOX', { id: 'fresh', subject: 'Fresh' });
     deliverMail(server, 'Archive', { id: 'filed', subject: 'Filed' });
     server.statusCalls.length = 0;
+    engine.events.clear();
     const followUp = gate();
     server.afterNextList = () => {
       server.beforeNextConnect = () => followUp.opened;
@@ -38,10 +39,23 @@ describe('SyncService folder refresh', () => {
     expect((await subjectsIn(engine, 'inbox')).sort()).toEqual(['Fresh', 'Old']);
     expect(await subjectsIn(engine, 'archive')).toEqual([]);
 
+    server.updateFlags('INBOX', fresh, { seen: true, flagged: true });
     followUp.open();
     await engine.services.sync.syncAccount(USER_ID, account.id);
 
     expect(await subjectsIn(engine, 'archive')).toEqual(['Filed']);
+    const stored = [...engine.db.tables.messages.values()].find(
+      (message) => message.subject === 'Fresh',
+    );
+    expect(stored?.flags).toMatchObject({ seen: true, flagged: true });
+    const inbox = await engine.repositories.mailboxes.findByRole(account.id, 'inbox');
+    const state = engine.db.tables.syncStates.get(present(inbox).id);
+    expect(state?.highestModseq).toBe(server.mailbox('INBOX').highestModseq.toString());
+    expect(
+      engine.events
+        .ofType('message.upserted')
+        .filter((event) => event.data.message.subject === 'Fresh'),
+    ).toHaveLength(1);
   });
 
   it('returns at once while a long sync of the account is still running', async () => {
@@ -87,6 +101,21 @@ describe('SyncService folder refresh', () => {
     expect(reports.map((report) => report.accountId)).toEqual([other.account.id]);
   });
 
+  it('defers when the folder changes its UIDVALIDITY between STATUS and FETCH', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    deliverMail(server, 'INBOX', { id: 'm1', subject: 'Hello' });
+    server.beforeNextFetch = () => {
+      server.mailbox('INBOX').uidValidity += 1;
+    };
+
+    const [report] = await engine.services.sync.refreshFolders(USER_ID, { role: 'inbox' });
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+
+    expect(report).toMatchObject({ ok: true, deferred: true });
+  });
+
   it('defers to the full sync while the initial sync of the folder is unfinished', async () => {
     const engine = createTestEngine();
     const { account, server } = await seedAccount(engine);
@@ -97,35 +126,5 @@ describe('SyncService folder refresh', () => {
 
     expect(report).toMatchObject({ ok: true, deferred: true, newMessages: 0 });
     expect(await subjectsIn(engine, 'inbox')).toEqual(['Hello']);
-  });
-});
-
-describe('SyncService connection interruption', () => {
-  it('fails a sync stuck on a dead connection fast without marking the account broken', async () => {
-    const engine = createTestEngine();
-    const { account, server } = await seedAccount(engine);
-    await engine.services.sync.syncAccount(USER_ID, account.id);
-    const listing = gate();
-    const stuck = gate();
-    server.afterNextList = () => {
-      listing.open();
-      return stuck.opened;
-    };
-    const running = engine.services.sync.syncAccount(USER_ID, account.id);
-    await listing.opened;
-
-    expect(engine.services.sync.interruptConnections()).toBe(1);
-
-    await expect(running).resolves.toMatchObject({ ok: false });
-    expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toMatchObject({
-      status: 'connected',
-      lastError: null,
-    });
-    deliverMail(server, 'INBOX', { id: 'after', subject: 'After' });
-    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
-      ok: true,
-      newMessages: 1,
-    });
-    stuck.open();
   });
 });

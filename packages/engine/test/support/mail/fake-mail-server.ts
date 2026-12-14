@@ -127,6 +127,7 @@ export class FakeMailServer {
   failKeywordPurge: string | null = null;
   beforeNextFetch: ((path: string) => void) | null = null;
   beforeNextConnect: (() => Promise<void>) | null = null;
+  beforeNextAppend: (() => Promise<void>) | null = null;
   afterMove: ((sourcePath: string) => void) | null = null;
   private modseq = 1n;
   private gmailIds = 0;

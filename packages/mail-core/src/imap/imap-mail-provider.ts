@@ -286,5 +286,6 @@ export class ImapMailProvider implements MailProvider {
 
   abort(): void {
     this.connection.abort();
+    void this.watchers.disposeAll();
   }
 }

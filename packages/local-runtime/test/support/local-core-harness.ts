@@ -34,6 +34,7 @@ export interface LocalCoreHarness {
   readonly ports: RecordingPorts;
   readonly secrets: MemorySecretStore;
   readonly time: ManualTime;
+  readonly power: TestPowerEvents;
   readonly events: RealtimeEvent[];
   close(): Promise<void>;
 }
@@ -61,6 +62,7 @@ export const startLocalCore = (overrides: LocalCoreOverrides = {}): LocalCoreHar
   const secrets = new MemorySecretStore();
   const ids = new RandomIds();
   const time = new ManualTime();
+  const power = new TestPowerEvents();
   const ports: RecordingPorts = {
     scheduler: new CountingScheduler(),
     tcp: new RecordingTcpOpener(),
@@ -76,7 +78,7 @@ export const startLocalCore = (overrides: LocalCoreOverrides = {}): LocalCoreHar
     clock: systemClock,
     logger: createTestLogger().logger,
     timers: time,
-    power: new TestPowerEvents(),
+    power,
     openTcp: ports.tcp.open,
     scheduler: ports.scheduler,
     intervalTimer: ports.intervalTimer,
@@ -95,6 +97,7 @@ export const startLocalCore = (overrides: LocalCoreOverrides = {}): LocalCoreHar
     ports,
     secrets,
     time,
+    power,
     events,
     close: async () => {
       await core.close();

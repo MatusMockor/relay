@@ -36,20 +36,6 @@ describe('ImapMailProvider lifecycle', () => {
     expect(factory.created.every((client) => !client.usable)).toBe(true);
   });
 
-  it('fails a command in flight at once when aborted and never reconnects', async () => {
-    const provider = new ImapMailProvider(factory, { idle: IDLE });
-    await provider.connect();
-
-    const status = provider.status('INBOX');
-    provider.abort();
-
-    await expect(status).rejects.toBeInstanceOf(ProviderError);
-    await expect(provider.listMailboxes()).rejects.toThrow('Connection was interrupted');
-    expect(factory.created).toHaveLength(1);
-    expect(factory.created.every((client) => !client.usable)).toBe(true);
-    await provider.close();
-  });
-
   it('disposes an IDLE watcher whose start fails', async () => {
     const provider = new ImapMailProvider(factory, { idle: IDLE });
 

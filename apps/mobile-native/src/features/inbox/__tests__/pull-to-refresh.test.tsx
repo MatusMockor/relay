@@ -1,5 +1,5 @@
 import type { MailClient } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
+import { createDemoMailClient, DemoRefreshes } from '@relay/client/demo';
 import { ClientProvider } from '@relay/client/react';
 import type { AccountId, FolderRefreshRequest } from '@relay/shared';
 import { act, renderHook } from '@testing-library/react-native';
@@ -11,27 +11,12 @@ import { REFRESH_SPINNER_CAP_MS, usePullToRefresh } from '../use-pull-to-refresh
 
 const NOW = new Date('2026-12-04T10:00:00.000Z');
 const INBOX: FolderRefreshRequest = { role: 'inbox' };
+const SLOW_REFRESH_MS = 60_000;
+const QUICK_REFRESH_MS = 1_000;
 
-const pendingRefresh = () => {
-  const requests: FolderRefreshRequest[] = [];
-  let finish: () => void = () => undefined;
-  const demo = createDemoMailClient({ now: () => NOW });
-  const client: MailClient = {
-    ...demo,
-    refreshFolder: (request) => {
-      requests.push(request);
-      return new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-    },
-  };
-  return {
-    client,
-    requests,
-    finish: () => {
-      finish();
-    },
-  };
+const demoRefreshing = (durationMs: number) => {
+  const refreshes = new DemoRefreshes(durationMs);
+  return { refreshes, client: createDemoMailClient({ now: () => NOW, refreshes }) };
 };
 
 const renderRefresh = async (client: MailClient, afterSync: () => Promise<unknown>) => {
@@ -41,16 +26,25 @@ const renderRefresh = async (client: MailClient, afterSync: () => Promise<unknow
   return renderHook(() => usePullToRefresh(INBOX, afterSync), { wrapper });
 };
 
+const pass = async (ms: number): Promise<void> => {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+};
+
 describe('usePullToRefresh', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW });
+  });
+
   afterEach(() => {
     jest.useRealTimers();
   });
 
   it('hides the spinner after the cap while the refresh goes on and reloads the list later', async () => {
-    jest.useFakeTimers({ now: NOW });
-    const refresh = pendingRefresh();
+    const { client, refreshes } = demoRefreshing(SLOW_REFRESH_MS);
     const reloads: string[] = [];
-    const { result } = await renderRefresh(refresh.client, () => {
+    const { result } = await renderRefresh(client, () => {
       reloads.push('list');
       return Promise.resolve();
     });
@@ -59,44 +53,39 @@ describe('usePullToRefresh', () => {
       result.current.refresh();
     });
     expect(result.current.refreshing).toBe(true);
-    expect(refresh.requests).toEqual([INBOX]);
+    expect(refreshes.requests).toEqual([INBOX]);
 
-    await act(() => {
-      jest.advanceTimersByTime(REFRESH_SPINNER_CAP_MS - 1);
-    });
+    await pass(REFRESH_SPINNER_CAP_MS - 1);
     expect(result.current.refreshing).toBe(true);
-    await act(() => {
-      jest.advanceTimersByTime(1);
-    });
+    await pass(1);
     expect(result.current.refreshing).toBe(false);
     expect(reloads).toEqual([]);
 
-    await act(async () => {
-      refresh.finish();
-      await Promise.resolve();
-    });
+    await pass(SLOW_REFRESH_MS);
     expect(reloads).toEqual(['list']);
     expect(result.current.refreshing).toBe(false);
   });
 
   it('stops the spinner as soon as the refresh is done', async () => {
-    const refresh = pendingRefresh();
-    const { result } = await renderRefresh(refresh.client, () => Promise.resolve());
+    const { client } = demoRefreshing(QUICK_REFRESH_MS);
+    const reloads: string[] = [];
+    const { result } = await renderRefresh(client, () => {
+      reloads.push('list');
+      return Promise.resolve();
+    });
 
     await act(() => {
       result.current.refresh();
     });
-    await act(async () => {
-      refresh.finish();
-      await Promise.resolve();
-    });
+    await pass(QUICK_REFRESH_MS);
 
     expect(result.current.refreshing).toBe(false);
+    expect(reloads).toEqual(['list']);
   });
 
   it('resets the spinner when the app leaves the foreground and keeps it off on return', async () => {
-    const refresh = pendingRefresh();
-    const { result } = await renderRefresh(refresh.client, () => Promise.resolve());
+    const { client } = demoRefreshing(SLOW_REFRESH_MS);
+    const { result } = await renderRefresh(client, () => Promise.resolve());
     await act(() => {
       result.current.refresh();
     });
