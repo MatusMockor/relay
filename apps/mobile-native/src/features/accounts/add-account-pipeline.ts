@@ -5,7 +5,11 @@ import {
   classifyConnectionTest,
   optionalText,
 } from '@relay/client/accounts';
-import type { ImapSmtpSettings } from '@relay/shared';
+import type { AccountId, ImapSmtpSettings } from '@relay/shared';
+
+export type AddAccountOutcome =
+  | { readonly added: AccountId }
+  | { readonly problems: readonly string[] };
 
 const DUPLICATE_ACCOUNT = 'Tento účet už máš pridaný.';
 export const ADD_FAILED = 'Účet sa nepodarilo pridať. Skús to znova.';
@@ -25,28 +29,28 @@ const connectAndCreate = async (
   client: MailClient,
   values: AccountFormValues,
   settings: ImapSmtpSettings,
-): Promise<readonly string[]> => {
+): Promise<AddAccountOutcome> => {
   const { password } = values;
   const checked = await client.testConnection({ settings, password });
   const problems = classifyConnectionTest(checked, settings);
   if (problems.length > 0) {
-    return problems.map((problem) => problem.message);
+    return { problems: problems.map((problem) => problem.message) };
   }
-  await client.createAccount({
+  const account = await client.createAccount({
     provider: 'imap',
     email: values.email.trim(),
     password,
     settings,
     senderName: optionalText(values.senderName),
   });
-  return [];
+  return { added: account.id };
 };
 
-export const addAccountProblems = (
+export const addImapAccount = (
   client: MailClient,
   values: AccountFormValues,
   settings: ImapSmtpSettings,
-): Promise<readonly string[]> =>
-  connectAndCreate(client, values, settings).catch((failure: unknown) =>
-    failureMessages(failure, settings),
-  );
+): Promise<AddAccountOutcome> =>
+  connectAndCreate(client, values, settings).catch((failure: unknown) => ({
+    problems: failureMessages(failure, settings),
+  }));

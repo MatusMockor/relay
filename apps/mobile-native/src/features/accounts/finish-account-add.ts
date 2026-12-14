@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react';
+import type { AccountId } from '@relay/shared';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
+import { useInboxScope } from '../inbox/use-inbox-scope';
 
 export const useMountedRef = (): RefObject<boolean> => {
   const mounted = useRef(true);
@@ -24,13 +26,23 @@ const finishers: Record<AddAccountOrigin, (navigation: RootNavigation) => void> 
   },
 };
 
+const KEEPS_SCOPE: ReadonlySet<AddAccountOrigin> = new Set(['welcome']);
+
+export interface AddedAccount {
+  readonly origin: AddAccountOrigin | undefined;
+  readonly accountId: AccountId;
+}
+
 export const finishAccountAdd = (
   navigation: RootNavigation,
-  origin: AddAccountOrigin | undefined,
+  { origin = 'welcome', accountId }: AddedAccount,
   owns: () => boolean,
 ): void => {
   if (!owns()) {
     return;
   }
-  finishers[origin ?? 'welcome'](navigation);
+  if (!KEEPS_SCOPE.has(origin)) {
+    useInboxScope.getState().selectScope(accountId);
+  }
+  finishers[origin](navigation);
 };

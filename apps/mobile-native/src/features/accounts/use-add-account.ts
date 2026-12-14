@@ -17,7 +17,7 @@ import { EmailAddressSchema } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
-import { ADD_FAILED, addAccountProblems } from './add-account-pipeline';
+import { ADD_FAILED, addImapAccount } from './add-account-pipeline';
 import { finishAccountAdd, useMountedRef } from './finish-account-add';
 import { SIGN_IN_BUSY } from './google/use-sign-in-flight';
 import { type Protocol, securityAfterGuess } from './guessed-security';
@@ -107,14 +107,14 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
     }
     setFieldError(null);
     setBusy(true);
-    const found = await addAccountProblems(client, submitted, result.settings);
-    if (found.length === 0) {
+    const outcome = await addImapAccount(client, submitted, result.settings);
+    if ('added' in outcome) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
-      finishAccountAdd(navigation, origin, () => mounted.current);
+      finishAccountAdd(navigation, { origin, accountId: outcome.added }, () => mounted.current);
       return;
     }
     if (mounted.current) {
-      setProblems(found);
+      setProblems(outcome.problems);
       setBusy(false);
     }
   };

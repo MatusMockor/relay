@@ -98,7 +98,7 @@ describe('adding an account from the account picker', () => {
     });
     expect(currentRouteName()).toBe('Mail');
     expect((await client.listAccounts()).map((account) => account.email)).toContain(NEW_EMAIL);
-    await fireEvent.press(await screen.findByRole('button', { name: PICKER }));
-    expect(await screen.findByRole('button', { name: 'Firma' })).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Účet: Firma' }));
+    expect(await screen.findByRole('button', { name: 'Firma' })).toBeSelected();
   });
 });
