@@ -35,10 +35,18 @@ export class MailProviderSessions {
     return this.interruptions;
   }
 
+  current(generation: number): boolean {
+    return generation === this.interruptions;
+  }
+
   async openInterruptible(account: MailAccount, generation: number): Promise<MailProvider> {
-    const provider = await this.create(account);
+    this.refuseStale(account, generation);
+    const provider = await this.create(account).catch((error: unknown) => {
+      this.refuseStale(account, generation, error);
+      throw error;
+    });
     this.live.add(provider);
-    if (generation !== this.interruptions) {
+    if (!this.current(generation)) {
       this.interrupt(provider);
     }
     try {
@@ -85,13 +93,18 @@ export class MailProviderSessions {
     provider.abort();
   }
 
+  private refuseStale(account: MailAccount, generation: number, cause?: unknown): void {
+    if (this.current(generation)) {
+      return;
+    }
+    throw interruptedError(account, cause);
+  }
+
   private explain(account: MailAccount, provider: MailProvider, error: unknown): unknown {
     if (!this.interrupted.has(provider)) {
       return error;
     }
-    return new ConnectionInterruptedError(`Connection to ${account.email} was interrupted`, {
-      cause: error,
-    });
+    return interruptedError(account, error);
   }
 
   private async create(account: MailAccount): Promise<MailProvider> {
@@ -114,6 +127,9 @@ export class MailProviderSessions {
     }
   }
 }
+
+const interruptedError = (account: MailAccount, cause: unknown): ConnectionInterruptedError =>
+  new ConnectionInterruptedError(`Connection to ${account.email} was interrupted`, { cause });
 
 const connectFailure = (account: MailAccount, error: unknown): ProviderError =>
   new ProviderError(`Could not connect to ${account.email}: ${errorMessage(error)}`, {

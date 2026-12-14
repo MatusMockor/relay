@@ -20,12 +20,10 @@ describe('ImapMailProvider abort', () => {
   let proxy: FreezingProxy;
   let provider: ImapMailProvider;
 
-  beforeEach(async () => {
-    user = await createGreenMailUser();
-    proxy = await startFreezingProxy(greenmailImap.host, greenmailImap.port);
-    provider = new ImapMailProvider(
+  const providerThroughProxy = (secure: boolean): ImapMailProvider =>
+    new ImapMailProvider(
       new ImapClientFactory({
-        endpoint: { host: proxy.host, port: proxy.port, secure: false },
+        endpoint: { host: proxy.host, port: proxy.port, secure },
         allowPlaintext: true,
         auth: new CredentialsMailAuthResolver(
           buildAccount(user),
@@ -34,6 +32,11 @@ describe('ImapMailProvider abort', () => {
         ),
       }),
     );
+
+  beforeEach(async () => {
+    user = await createGreenMailUser();
+    proxy = await startFreezingProxy(greenmailImap.host, greenmailImap.port);
+    provider = providerThroughProxy(false);
   });
 
   afterEach(async () => {
@@ -98,6 +101,22 @@ describe('ImapMailProvider abort', () => {
       provider.abort();
 
       await expect(closing).resolves.toBeUndefined();
+    },
+    QUICK_MS,
+  );
+
+  it(
+    'fails an IDLE watcher stuck in the TLS handshake on a dead connection at once',
+    async () => {
+      const secure = providerThroughProxy(true);
+      proxy.freeze();
+      const watching = secure.idle('INBOX', () => undefined);
+      await connectedTo(proxy, 1);
+
+      secure.abort();
+
+      await expect(watching).rejects.toThrow();
+      await secure.close();
     },
     QUICK_MS,
   );

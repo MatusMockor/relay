@@ -63,11 +63,41 @@ describe('SyncService connection interruption', () => {
     const { account, server } = await seedAccount(engine);
     await engine.services.sync.syncAccount(USER_ID, account.id);
     const connections = server.connections;
+    let credentialReads = 0;
+    engine.vault.beforeGet = () => {
+      credentialReads += 1;
+      return Promise.resolve();
+    };
+    engine.events.clear();
     const running = engine.services.sync.syncAccount(USER_ID, account.id);
 
     expect(engine.services.sync.interruptConnections()).toBe(0);
 
     await expect(running).resolves.toMatchObject({ ok: false });
+    expect(server.connections).toBe(connections);
+    expect(credentialReads).toBe(0);
+    expect(engine.events.ofType('account.status')).toEqual([]);
+    expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toMatchObject({
+      status: 'connected',
+      lastError: null,
+    });
+  });
+
+  it('keeps the account healthy when credentials fail to load during an interruption', async () => {
+    const engine = createTestEngine();
+    const { account, server } = await seedAccount(engine);
+    await engine.services.sync.syncAccount(USER_ID, account.id);
+    const connections = server.connections;
+    engine.vault.beforeGet = () => {
+      engine.vault.beforeGet = null;
+      engine.services.sync.interruptConnections();
+      return Promise.reject(new Error('Keychain timed out'));
+    };
+
+    await expect(engine.services.sync.syncAccount(USER_ID, account.id)).resolves.toMatchObject({
+      ok: false,
+    });
+
     expect(server.connections).toBe(connections);
     expect(await engine.repositories.accounts.findById(USER_ID, account.id)).toMatchObject({
       status: 'connected',

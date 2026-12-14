@@ -86,6 +86,9 @@ export class AccountSynchronizer {
 
   async run(userId: UserId, account: MailAccount, generation: number): Promise<SyncReport> {
     const stats: SyncStats = { newMessages: 0, updatedThreads: 0 };
+    if (!this.deps.sessions.current(generation)) {
+      return { accountId: account.id, ok: false, error: 'Sync was interrupted', ...stats };
+    }
     const arrivals: InboxArrival[] = [];
     const arrivalWork: PendingWork<'message-effects'>[] = [];
     const startedAt = this.deps.clock.now().toISOString();
