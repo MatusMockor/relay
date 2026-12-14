@@ -18,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { AddAccountOrigin, RootNavigation } from '../../navigation/routes';
 import { ADD_FAILED, addImapAccount } from './add-account-pipeline';
-import { finishAccountAdd, useMountedRef } from './finish-account-add';
+import { useFinishAccountAdd, useMountedRef } from './finish-account-add';
 import { SIGN_IN_BUSY } from './google/use-sign-in-flight';
 import { type Protocol, securityAfterGuess } from './guessed-security';
 import { useGateReleased, useRegistrationGate } from './registration-gate';
@@ -49,6 +49,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
   const [busy, setBusy] = useState(false);
   const gate = useRegistrationGate();
   const mounted = useMountedRef();
+  const finishAccountAdd = useFinishAccountAdd(origin);
   useGateReleased(
     useCallback(() => {
       setProblems((current) => (current.includes(SIGN_IN_BUSY) ? [] : current));
@@ -110,7 +111,7 @@ export const useAddAccount = (client: MailClient, origin?: AddAccountOrigin) => 
     const outcome = await addImapAccount(client, submitted, result.settings);
     if ('added' in outcome) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
-      finishAccountAdd(navigation, { origin, accountId: outcome.added }, () => mounted.current);
+      finishAccountAdd(navigation, outcome.added, () => mounted.current);
       return;
     }
     if (mounted.current) {

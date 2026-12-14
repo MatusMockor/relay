@@ -58,6 +58,26 @@ describe('scope after a Google sign-in', () => {
     expect(await screen.findByRole('button', { name: await gmailPill(client) })).toBeTruthy();
   });
 
+  it('switches to the Gmail account even after leaving Účty during the sign-in', async () => {
+    const client = await startWithImapAccount();
+    await openAccountsFromPicker();
+    world.sheet.hold();
+    await pressButton(GOOGLE);
+
+    await act(() => {
+      rootNavigation.goBack();
+    });
+    world.sheet.release();
+
+    await waitFor(async () => {
+      expect(await client.listAccounts()).toHaveLength(2);
+    }, TIMEOUT);
+    expect(
+      await screen.findByRole('button', { name: await gmailPill(client) }, TIMEOUT),
+    ).toBeTruthy();
+    expect(stackRouteNames()).toEqual(['Main']);
+  });
+
   it('shows a Gmail account added on Účty when going back to the inbox', async () => {
     const client = await startWithImapAccount();
     await openAccountsFromPicker();
