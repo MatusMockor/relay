@@ -44,7 +44,11 @@ function SwipeableThreadRowCard({
     },
     [navigation, thread],
   );
-  const { gesture, style, offset, reset, snapZero } = useRowSwipe(act, `swipe-${thread.id}`);
+  const { gesture, style, offset, reset, snapZero } = useRowSwipe(
+    act,
+    `swipe-${thread.id}`,
+    thread.id,
+  );
   const recycledId = useRef(thread.id);
   useEffect(() => {
     if (recycledId.current === thread.id) {

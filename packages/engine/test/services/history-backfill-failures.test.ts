@@ -120,4 +120,15 @@ describe('history backfill failures', () => {
       { accountId: seeded.account.id, count: 3 },
     ]);
   });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'falls back to the default txBatch when configured with %s',
+    async (invalidBatch) => {
+      const { engine, seeded } = await setup(3, invalidBatch);
+
+      await backfillUntilDone(engine, seeded.account.id);
+
+      expect(historyThreadIds(engine)).toHaveLength(3);
+    },
+  );
 });

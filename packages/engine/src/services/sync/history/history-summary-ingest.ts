@@ -8,13 +8,24 @@ import type { HistoryTarget } from './history-mailboxes';
 
 const DEFAULT_HISTORY_TX_BATCH = 25;
 
+const resolveTxBatch = (value: number | undefined): number => {
+  if (value === undefined || !Number.isFinite(value) || value < 1) {
+    return DEFAULT_HISTORY_TX_BATCH;
+  }
+  return Math.floor(value);
+};
+
 export class HistorySummaryIngest {
+  private readonly txBatch: number;
+
   constructor(
     private readonly ingestor: MessageIngestor,
     private readonly unitOfWork: UnitOfWork,
     private readonly logger: Logger,
-    private readonly txBatch = DEFAULT_HISTORY_TX_BATCH,
-  ) {}
+    txBatch?: number,
+  ) {
+    this.txBatch = resolveTxBatch(txBatch);
+  }
 
   async ingest(
     context: SyncContext,

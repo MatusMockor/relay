@@ -1,5 +1,5 @@
 import type { SwipeResult } from '@relay/client/mobile';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useWindowDimensions, type ViewStyle } from 'react-native';
 import { GestureStateManager, type PanGesture, usePanGesture } from 'react-native-gesture-handler';
 import {
@@ -44,9 +44,15 @@ const slideOut = (target: number, instant: boolean): number =>
     withDelay(DONE_HOLD_MS, moveTo(0, instant), ReduceMotion.Never),
   );
 
-export const useRowSwipe = (onCommit: (result: SwipeResult) => void, testID: string): RowSwipe => {
+export const useRowSwipe = (
+  onCommit: (result: SwipeResult) => void,
+  testID: string,
+  rowKey?: string,
+): RowSwipe => {
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const activeKeyRef = useRef(rowKey);
+  activeKeyRef.current = rowKey;
   const instant = useSharedValue(reducedMotion);
   const offset = useSharedValue(0);
   const startX = useSharedValue(0);
@@ -59,16 +65,21 @@ export const useRowSwipe = (onCommit: (result: SwipeResult) => void, testID: str
   }, [instant, reducedMotion]);
 
   const decide = (end: SwipeEnd): void => {
+    const stillSameRow = activeKeyRef.current === rowKey;
     if (end.canceled) {
-      offset.set(moveTo(0, instant.get()));
+      if (stillSameRow) {
+        offset.set(moveTo(0, instant.get()));
+      }
       return;
     }
     const result = swipeCommit(end);
     if (result === null) {
-      offset.set(moveTo(0, instant.get()));
+      if (stillSameRow) {
+        offset.set(moveTo(0, instant.get()));
+      }
       return;
     }
-    if (result === 'done') {
+    if (result === 'done' && stillSameRow) {
       offset.set(slideOut(end.width, instant.get()));
     }
     onCommit(result);

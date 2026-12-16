@@ -1,11 +1,11 @@
 import { describeWhen, plural } from '@relay/client';
 import { useThreadDetail } from '@relay/client/react';
-import { displaySubject, type Message, type ThreadDetail } from '@relay/shared';
+import { displaySubject, type Message, type MessageId, type ThreadDetail } from '@relay/shared';
 import { AccountSquare } from '@relay/ui';
-import { Fragment } from 'react';
+import { Fragment, useCallback } from 'react';
 import { useThreadAiPending } from '../../data/hooks/use-thread-ai';
 import { setUi, useUiStore } from '../../state/ui-store';
-import { useMailActions } from '../mail/MailActionsProvider';
+import { useMailCommands } from '../mail/MailActionsProvider';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 import { AiSummary } from './AiSummary';
 import { InvitationCards } from './InvitationCards';
@@ -80,17 +80,33 @@ export function ThreadView() {
   const reply = useUiStore((state) => state.reply);
   const expanded = useUiStore((state) => state.expanded);
   const model = useAccountsModel();
-  const actions = useMailActions();
+  const actions = useMailCommands();
   const { data: detail, error } = useThreadDetail(threadId);
   useMissingThreadFallback(threadId, error);
   const pending = useThreadAiPending(detail?.thread ?? null);
+  const detailThreadId = detail?.thread.id ?? null;
+  const onToggle = useCallback(
+    (messageId: MessageId) => {
+      if (detailThreadId === null) {
+        return;
+      }
+      toggle(`${detailThreadId}:${messageId}`);
+    },
+    [detailThreadId],
+  );
+  const onForward = useCallback(
+    (messageId: MessageId) => {
+      if (detailThreadId === null) {
+        return;
+      }
+      actions.compose.forward(detailThreadId, messageId);
+    },
+    [actions, detailThreadId],
+  );
   if (detail === null || detail === undefined) {
     return <div className="t-scroll" aria-busy="true" />;
   }
   const own = new Set(model.accounts.map((account) => account.email));
-  const forward = (message: Message) => () => {
-    actions.compose.forward(detail.thread.id, message.id);
-  };
   const last = detail.messages.at(-1);
   const earlier = detail.messages.slice(0, -1);
   const recipient =
@@ -116,19 +132,15 @@ export function ThreadView() {
                 message={message}
                 mine={isMine(message, own)}
                 recipientName={recipient}
-                onCollapse={() => {
-                  toggle(key);
-                }}
-                onForward={forward(message)}
+                onCollapse={onToggle}
+                onForward={onForward}
               />
             ) : (
               <CollapsedMessage
                 key={message.id}
                 message={message}
                 mine={isMine(message, own)}
-                onExpand={() => {
-                  toggle(key);
-                }}
+                onExpand={onToggle}
               />
             );
           })}
@@ -138,7 +150,7 @@ export function ThreadView() {
               message={last}
               mine={isMine(last, own)}
               recipientName={recipient}
-              onForward={forward(last)}
+              onForward={onForward}
             />
           )}
         </div>
