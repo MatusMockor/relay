@@ -1,8 +1,10 @@
 import type { MailView } from '@relay/client/mobile';
 import type { ListPaging } from '@relay/client/react';
 import type { ThreadId, ThreadPage, ThreadSummary } from '@relay/shared';
-import { type ReactElement, useCallback } from 'react';
-import { FlatList, type ListRenderItem, type RefreshControlProps, StyleSheet } from 'react-native';
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { type ReactElement, useCallback, useMemo } from 'react';
+import { type RefreshControlProps, StyleSheet } from 'react-native';
+import { usePrefetchThread } from '../thread/use-prefetch-thread';
 import { EmptyLine } from './EmptyLine';
 import { ListFooter } from './ListFooter';
 import { LIST_MESSAGES, ListState } from './ListState';
@@ -26,6 +28,7 @@ export interface ThreadRowListProps {
 }
 
 const keyOf = (thread: ThreadSummary): string => thread.id;
+const DRAW_DISTANCE = 500;
 
 export function ThreadRowList({
   page,
@@ -42,14 +45,32 @@ export function ThreadRowList({
 }: ThreadRowListProps) {
   const now = useWallClock();
   const accountOf = useRowAccounts();
+  const prefetch = usePrefetchThread();
+  const extraData = useMemo(
+    () => ({ now, view, swipeable, accountOf }),
+    [now, view, swipeable, accountOf],
+  );
   const renderItem = useCallback<ListRenderItem<ThreadSummary>>(
     ({ item }) =>
       swipeable ? (
-        <SwipeableThreadRow thread={item} now={now} account={accountOf(item)} onOpen={onOpen} />
+        <SwipeableThreadRow
+          thread={item}
+          now={now}
+          account={accountOf(item)}
+          onOpen={onOpen}
+          onPrefetch={prefetch}
+        />
       ) : (
-        <ThreadRow thread={item} now={now} view={view} account={accountOf(item)} onOpen={onOpen} />
+        <ThreadRow
+          thread={item}
+          now={now}
+          view={view}
+          account={accountOf(item)}
+          onOpen={onOpen}
+          onPrefetch={prefetch}
+        />
       ),
-    [now, view, swipeable, accountOf, onOpen],
+    [now, view, swipeable, accountOf, onOpen, prefetch],
   );
   const defaultEmpty = compactEmpty ? (
     <EmptyLine text={emptyText ?? LIST_MESSAGES.empty} />
@@ -57,13 +78,17 @@ export function ThreadRowList({
     <ListState kind="empty" message={emptyText} />
   );
   return (
-    <FlatList
+    <FlashList
       testID="thread-list"
       accessibilityLabel={label}
       data={page.items}
+      extraData={extraData}
       keyExtractor={keyOf}
       renderItem={renderItem}
-      contentContainerStyle={page.items.length === 0 && !compactEmpty ? styles.emptyContent : null}
+      drawDistance={DRAW_DISTANCE}
+      contentContainerStyle={
+        page.items.length === 0 && !compactEmpty ? styles.emptyContent : undefined
+      }
       ListEmptyComponent={emptyComponent ?? defaultEmpty}
       ListFooterComponent={
         <>

@@ -90,6 +90,10 @@ export class MemoryUnitOfWork implements UnitOfWork {
     return next;
   }
 
+  runBatch<Result>(work: () => Promise<Result>): Promise<Result> {
+    return this.run(() => work());
+  }
+
   private async isolated<Result>(
     work: (repositories: Repositories) => Promise<Result>,
   ): Promise<Result> {

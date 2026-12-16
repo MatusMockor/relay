@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ActiveTransaction, TransactionScope } from './transaction-scope';
 
 class AsyncLocalTransactionScope implements TransactionScope {
+  readonly reentrant = true;
   private readonly storage = new AsyncLocalStorage<ActiveTransaction>();
 
   current(): ActiveTransaction | null {

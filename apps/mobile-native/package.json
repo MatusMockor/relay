@@ -29,6 +29,7 @@
     "@relay/react-native-node": "workspace:*",
     "@relay/shared": "workspace:*",
     "@relay/store-sqlite": "workspace:*",
+    "@shopify/flash-list": "2.3.3",
     "@tanstack/react-query": "5.90.21",
     "expo": "58.0.25",
     "expo-constants": "58.0.16",

@@ -20,6 +20,14 @@ const stallOptions = (options: OpenExpoDatabaseOptions): QueueStallOptions | und
   return { onStall: options.onQueueStall, stallAfterMs: options.stallAfterMs };
 };
 
+const optimizeQuietly = (sqlite: ExpoSqliteLike): void => {
+  try {
+    sqlite.execSync('PRAGMA optimize');
+  } catch {
+    return;
+  }
+};
+
 export const openExpoDatabase = (
   sqlite: ExpoSqliteLike,
   options: OpenExpoDatabaseOptions = {},
@@ -33,6 +41,7 @@ export const openExpoDatabase = (
     queue: new SerialQueue(stallOptions(options)),
     transactions: explicitTransactionScope(),
     close: () => {
+      optimizeQuietly(sqlite);
       client.close();
     },
   };

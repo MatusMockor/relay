@@ -21,7 +21,7 @@ export const createHistoryBackfill = (
   if (store === undefined) {
     return null;
   }
-  const { repositories, clock, logger } = deps;
+  const { repositories, unitOfWork, clock, logger } = deps;
   return new HistoryBackfill({
     mailboxes: repositories.mailboxes,
     syncStates: repositories.syncStates,
@@ -29,7 +29,12 @@ export const createHistoryBackfill = (
     mailbox: new HistoryMailboxBackfill({
       store,
       cursors: new HistoryCursors(store, clock),
-      summaries: new HistorySummaryIngest(sync.ingestor, logger),
+      summaries: new HistorySummaryIngest(
+        sync.ingestor,
+        unitOfWork,
+        logger,
+        sync.options.history.txBatch,
+      ),
       flusher: sync.flusher,
       logger,
       options: sync.options.history,

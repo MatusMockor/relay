@@ -1,6 +1,7 @@
 import { messageTimeLabel } from '@relay/client';
-import { isBodyLocal, type Message } from '@relay/shared';
+import { isBodyLocal, type Message, type MessageId } from '@relay/shared';
 import { Avatar, Icon, IconButton } from '@relay/ui';
+import { memo } from 'react';
 import { AttachmentList } from '../attachments/AttachmentList';
 import { MessageBody } from './MessageBody';
 import { MessageCopies } from './MessageCopies';
@@ -11,11 +12,11 @@ export interface MessageViewProps {
   readonly message: Message;
   readonly mine: boolean;
   readonly recipientName: string;
-  readonly onCollapse?: () => void;
-  readonly onForward?: () => void;
+  readonly onCollapse?: (messageId: MessageId) => void;
+  readonly onForward?: (messageId: MessageId) => void;
 }
 
-export function MessageView({
+function MessageViewCard({
   message,
   mine,
   recipientName,
@@ -47,12 +48,23 @@ export function MessageView({
         {onCollapse === undefined ? (
           <div className="mh-main">{header}</div>
         ) : (
-          <button type="button" className="mh-main" onClick={onCollapse}>
+          <button
+            type="button"
+            className="mh-main"
+            onClick={() => {
+              onCollapse(message.id);
+            }}
+          >
             {header}
           </button>
         )}
         {onForward === undefined ? null : (
-          <IconButton label="Preposlať túto správu" onClick={onForward}>
+          <IconButton
+            label="Preposlať túto správu"
+            onClick={() => {
+              onForward(message.id);
+            }}
+          >
             <Icon name="forwardMail" />
           </IconButton>
         )}
@@ -72,17 +84,25 @@ export function MessageView({
   );
 }
 
-export function CollapsedMessage({
+export const MessageView = memo(MessageViewCard);
+
+function CollapsedMessageRow({
   message,
   mine,
   onExpand,
 }: {
   readonly message: Message;
   readonly mine: boolean;
-  readonly onExpand: () => void;
+  readonly onExpand: (messageId: MessageId) => void;
 }) {
   return (
-    <button type="button" className="m-c" onClick={onExpand}>
+    <button
+      type="button"
+      className="m-c"
+      onClick={() => {
+        onExpand(message.id);
+      }}
+    >
       {mine ? (
         <MeAvatar size="sm" name={message.from?.name ?? message.from?.email} />
       ) : (
@@ -98,3 +118,5 @@ export function CollapsedMessage({
     </button>
   );
 }
+
+export const CollapsedMessage = memo(CollapsedMessageRow);

@@ -4,6 +4,7 @@ import { deliverMail, present, type SeededAccount, seedAccount } from '../suppor
 import { backfillUntilDone, seedHistory, storedMessages } from '../support/history';
 import { MemoryPendingWorkRepository } from '../support/memory/memory-pending-work-repository';
 import { MemoryThreadRepository } from '../support/memory/memory-thread-repository';
+import { DEFAULT_HISTORY_OPTIONS } from '../../src/services/sync/sync-options';
 import { createTestEngine, type TestEngine, USER_ID } from '../support/test-engine';
 
 interface Setup {
@@ -12,8 +13,12 @@ interface Setup {
   readonly inbox: Mailbox;
 }
 
-const setup = async (history: number): Promise<Setup> => {
-  const engine = createTestEngine();
+const setup = async (history: number, txBatch?: number): Promise<Setup> => {
+  const engine = createTestEngine(
+    txBatch === undefined
+      ? undefined
+      : { sync: { history: { ...DEFAULT_HISTORY_OPTIONS, txBatch } } },
+  );
   const seeded = await seedAccount(engine);
   seedHistory(seeded.server, 'INBOX', history);
   await engine.services.sync.syncAccount(USER_ID, seeded.account.id);
@@ -45,7 +50,7 @@ const upsertedThreadIds = (engine: TestEngine): ThreadId[] =>
 
 describe('history backfill failures', () => {
   it('keeps history threads silent when a regular sync flushes work left by a failed batch', async () => {
-    const { engine, seeded } = await setup(5);
+    const { engine, seeded } = await setup(5, 2);
     memoryPendingWork(engine).failPutAfter = 2;
 
     await expect(engine.services.sync.backfillHistory(USER_ID, seeded.account.id)).rejects.toThrow(
@@ -115,4 +120,15 @@ describe('history backfill failures', () => {
       { accountId: seeded.account.id, count: 3 },
     ]);
   });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'falls back to the default txBatch when configured with %s',
+    async (invalidBatch) => {
+      const { engine, seeded } = await setup(3, invalidBatch);
+
+      await backfillUntilDone(engine, seeded.account.id);
+
+      expect(historyThreadIds(engine)).toHaveLength(3);
+    },
+  );
 });

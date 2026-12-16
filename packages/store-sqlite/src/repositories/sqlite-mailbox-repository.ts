@@ -11,7 +11,7 @@ export class SqliteMailboxRepository implements MailboxRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   listByAccount(userId: UserId, accountId: AccountId): Promise<Mailbox[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       db
         .select({ mailbox: mailboxes })
         .from(mailboxes)
@@ -24,18 +24,18 @@ export class SqliteMailboxRepository implements MailboxRepository {
   }
 
   listForSync(accountId: AccountId): Promise<Mailbox[]> {
-    return this.executor.execute((db) => this.listAll(db, accountId));
+    return this.executor.read((db) => this.listAll(db, accountId));
   }
 
   findById(mailboxId: MailboxId): Promise<Mailbox | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db.select().from(mailboxes).where(eq(mailboxes.id, mailboxId)).get();
       return row === undefined ? null : toMailbox(row);
     });
   }
 
   findByRole(accountId: AccountId, role: MailboxRole): Promise<Mailbox | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select()
         .from(mailboxes)
@@ -47,7 +47,7 @@ export class SqliteMailboxRepository implements MailboxRepository {
   }
 
   findByPath(accountId: AccountId, path: string): Promise<Mailbox | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select()
         .from(mailboxes)

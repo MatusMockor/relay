@@ -19,8 +19,21 @@ export interface AppProps {
   readonly queryClient?: QueryClient;
 }
 
+const MOBILE_STALE_TIME_MS = 15_000;
+
+const defaultQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: MOBILE_STALE_TIME_MS,
+        retry: 1,
+        refetchOnWindowFocus: false,
+      },
+    },
+  });
+
 export function App({ client, services, queryClient: providedQueryClient }: AppProps) {
-  const [queryClient] = useState(() => providedQueryClient ?? new QueryClient());
+  const [queryClient] = useState(() => providedQueryClient ?? defaultQueryClient());
   const fontsReady = useRelayFonts();
   return (
     <GestureHandlerRootView style={styles.screen}>

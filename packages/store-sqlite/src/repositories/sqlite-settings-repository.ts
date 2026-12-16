@@ -15,7 +15,7 @@ export class SqliteSettingsRepository implements SettingsRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   find(userId: UserId): Promise<UserSettings | null> {
-    return this.executor.execute((db) => read(db, userId));
+    return this.executor.read((db) => read(db, userId));
   }
 
   save(userId: UserId, value: UserSettings): Promise<UserSettings> {

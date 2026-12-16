@@ -19,7 +19,7 @@ export class SqliteAccountRepository implements AccountRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   listByUser(userId: UserId): Promise<MailAccount[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       db
         .select()
         .from(accounts)
@@ -35,11 +35,11 @@ export class SqliteAccountRepository implements AccountRepository {
   }
 
   findById(userId: UserId, accountId: AccountId): Promise<MailAccount | null> {
-    return this.executor.execute((db) => this.find(db, userId, accountId));
+    return this.executor.read((db) => this.find(db, userId, accountId));
   }
 
   findByEmail(userId: UserId, email: string): Promise<MailAccount | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select()
         .from(accounts)
@@ -50,7 +50,7 @@ export class SqliteAccountRepository implements AccountRepository {
   }
 
   listSyncable(): Promise<MailAccount[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       db
         .select()
         .from(accounts)

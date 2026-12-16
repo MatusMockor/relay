@@ -7,6 +7,7 @@ import {
   type TaskPriority,
 } from '@relay/shared';
 import { AccountSquare, cx, PriorityIcon } from '@relay/ui';
+import { memo } from 'react';
 import type { ListItem } from '../mail/list-items';
 import { accountLike } from '../mail/use-accounts-model';
 import { RowActions } from '../shell/RowActions';
@@ -86,10 +87,32 @@ export interface ListRowProps {
   readonly selected: boolean;
   readonly context: RowContext;
   readonly onOpen: (item: ListItem) => void;
+  readonly onPrefetch?: (item: ListItem) => void;
   readonly position?: RowPosition;
 }
 
-export function ListRow({ item, selected, context, onOpen, position }: ListRowProps) {
+const sameContext = (left: RowContext, right: RowContext): boolean =>
+  left.view === right.view &&
+  left.query === right.query &&
+  left.unified === right.unified &&
+  left.oneLiners === right.oneLiners &&
+  left.time === right.time &&
+  left.account === right.account &&
+  left.task === right.task &&
+  left.priority === right.priority;
+
+const samePosition = (left: RowPosition | undefined, right: RowPosition | undefined): boolean =>
+  left?.index === right?.index && left?.setSize === right?.setSize;
+
+const sameRowProps = (prev: ListRowProps, next: ListRowProps): boolean =>
+  prev.item === next.item &&
+  prev.selected === next.selected &&
+  prev.onOpen === next.onOpen &&
+  prev.onPrefetch === next.onPrefetch &&
+  samePosition(prev.position, next.position) &&
+  sameContext(prev.context, next.context);
+
+function ListRowItem({ item, selected, context, onOpen, onPrefetch, position }: ListRowProps) {
   const showThreadMenu = useThreadMenu();
   const thread = item.kind === 'thread' ? item.thread : null;
   const subject =
@@ -115,6 +138,9 @@ export function ListRow({ item, selected, context, onOpen, position }: ListRowPr
       aria-selected={selected}
       aria-posinset={position === undefined ? undefined : position.index + 1}
       aria-setsize={position?.setSize}
+      onMouseDown={() => {
+        onPrefetch?.(item);
+      }}
       onClick={() => {
         onOpen(item);
       }}
@@ -166,3 +192,5 @@ export function ListRow({ item, selected, context, onOpen, position }: ListRowPr
     </div>
   );
 }
+
+export const ListRow = memo(ListRowItem, sameRowProps);

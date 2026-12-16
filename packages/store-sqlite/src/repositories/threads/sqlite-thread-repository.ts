@@ -17,7 +17,7 @@ export class SqliteThreadRepository implements ThreadRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   queryFolder(userId: UserId, query: ThreadFolderQuery): Promise<Page<ThreadSummary>> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const limit = assertPageLimit(query.limit);
       if (ordersByActiveTask(query)) {
         return queryTaskFolder(db, userId, query, limit);
@@ -38,13 +38,13 @@ export class SqliteThreadRepository implements ThreadRepository {
   }
 
   findById(userId: UserId, threadId: ThreadId): Promise<ThreadSummary | null> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       this.findWhere(db, and(eq(threads.userId, userId), eq(threads.id, threadId))),
     );
   }
 
   findByIdForAccount(accountId: AccountId, threadId: ThreadId): Promise<ThreadSummary | null> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       this.findWhere(db, and(eq(threads.accountId, accountId), eq(threads.id, threadId))),
     );
   }

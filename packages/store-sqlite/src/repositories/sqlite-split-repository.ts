@@ -18,15 +18,15 @@ export class SqliteSplitRepository implements SplitRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   listByUser(userId: UserId): Promise<Split[]> {
-    return this.executor.execute((db) => supportedSplits(this.listOwned(db, userId)));
+    return this.executor.read((db) => supportedSplits(this.listOwned(db, userId)));
   }
 
   listUnsupported(userId: UserId): Promise<UnsupportedSplit[]> {
-    return this.executor.execute((db) => this.listOwned(db, userId).filter(isUnsupportedSplit));
+    return this.executor.read((db) => this.listOwned(db, userId).filter(isUnsupportedSplit));
   }
 
   listForAccount(userId: UserId, accountId: AccountId): Promise<Split[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       supportedSplits(
         this.listWhere(
           db,

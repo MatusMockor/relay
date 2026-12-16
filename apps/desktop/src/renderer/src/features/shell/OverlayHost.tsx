@@ -1,5 +1,5 @@
 import { useThreadList } from '@relay/client/react';
-import { Toast } from '@relay/ui';
+import { type AnchorRect, Toast } from '@relay/ui';
 import { undoLast, useToastStore } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { ComposeHost } from '../compose/ComposeSheet';
@@ -15,21 +15,17 @@ import { SearchPalette } from '../search/SearchPalette';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { ShortcutsSheet } from '../shortcuts/ShortcutsSheet';
 
-function AccountsPopover() {
-  const overlay = useUiStore((state) => state.overlay);
+function AccountsPopover({ anchor }: { readonly anchor: AnchorRect }) {
   const scope = useUiStore((state) => state.scope);
   const model = useAccountsModel();
   const inbox = useThreadList({ view: 'inbox' });
-  if (overlay?.kind !== 'accounts') {
-    return null;
-  }
   const unread = (id: string) =>
     (inbox.data?.items ?? []).filter(
       (thread) => thread.unread && (id === 'all' || thread.accountId === id),
     ).length;
   return (
     <AccountMenu
-      anchor={overlay.anchor}
+      anchor={anchor}
       title="Účty"
       accounts={model.accounts}
       current={scope}
@@ -59,12 +55,12 @@ export function OverlayHost() {
       {overlay?.kind === 'settings' ? (
         <SettingsSheet section={overlay.section} adding={overlay.adding} />
       ) : null}
-      <ComposeHost />
-      <ReminderHost />
-      <MoveHost />
-      <LabelHost />
-      <RuleFromMailHost />
-      <AccountsPopover />
+      {overlay?.kind === 'compose' ? <ComposeHost /> : null}
+      {overlay?.kind === 'remind' ? <ReminderHost /> : null}
+      {overlay?.kind === 'move' ? <MoveHost /> : null}
+      {overlay?.kind === 'labels' ? <LabelHost /> : null}
+      {overlay?.kind === 'ruleFromMail' ? <RuleFromMailHost /> : null}
+      {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
       <div className="toasts">
         {failure === null ? null : <Toast key={failure.id} message={failure.message} />}
         {toast === null ? null : (

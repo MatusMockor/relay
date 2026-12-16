@@ -7,6 +7,7 @@ export interface ActiveTransaction {
 }
 
 export interface TransactionScope {
+  readonly reentrant: boolean;
   current(): ActiveTransaction | null;
   runWithin<Result>(active: ActiveTransaction, work: () => Promise<Result>): Promise<Result>;
 }

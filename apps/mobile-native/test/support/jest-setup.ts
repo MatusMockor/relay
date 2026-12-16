@@ -21,6 +21,11 @@ jest.mock(
     jest.requireActual<{ default: unknown }>('react-native-safe-area-context/jest/mock').default,
 );
 
+jest.mock('@shopify/flash-list', () => {
+  const { FlatList } = jest.requireActual<{ FlatList: unknown }>('react-native');
+  return { FlashList: FlatList };
+});
+
 jest.mock(
   'react-native-webview/lib/NativeRNCWebViewModule',
   () =>

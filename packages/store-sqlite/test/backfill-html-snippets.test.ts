@@ -108,12 +108,22 @@ describe('backfillHtmlSnippets', () => {
     });
   });
 
-  it('runs as part of migrate when a snippet builder is given', async () => {
+  it('runs as part of migrate when a snippet builder is given and skips subsequent launches', async () => {
     const store = await setup();
+    let calls = 0;
+    const countedBuilder: SnippetBuilder = (text, html) => {
+      calls += 1;
+      return readableSnippet(text, html);
+    };
 
-    migrate(store.database, { snippetBuilder: readableSnippet });
+    migrate(store.database, { snippetBuilder: countedBuilder });
 
     expect(snippetOf(store, 'messages', messageId('body-2'))).toBe('Zásielka je na ceste k Vám.');
     expect(snippetOf(store, 'threads', 'thr-geis')).toBe('Zásielka je na ceste k Vám.');
+    const firstCalls = calls;
+    expect(firstCalls).toBeGreaterThan(0);
+
+    migrate(store.database, { snippetBuilder: countedBuilder });
+    expect(calls).toBe(firstCalls);
   });
 });

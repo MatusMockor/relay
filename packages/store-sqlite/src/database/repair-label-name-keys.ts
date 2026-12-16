@@ -5,7 +5,7 @@ import type { SqliteDatabase } from './sqlite-database';
 
 const PARKED = '\u0002';
 
-const hasNameKey = (database: SqliteDatabase): boolean =>
+export const hasNameKey = (database: SqliteDatabase): boolean =>
   database.db
     .all<{ name: string }>(sql`select name from pragma_table_info('labels')`)
     .some((column) => column.name === 'name_key');

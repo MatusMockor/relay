@@ -8,6 +8,8 @@ export const MOBILE_PRAGMAS = [
   'PRAGMA synchronous = NORMAL',
   'PRAGMA busy_timeout = 5000',
   'PRAGMA foreign_keys = ON',
+  'PRAGMA temp_store = MEMORY',
+  'PRAGMA cache_size = -16000',
 ] as const;
 
 const closeQuietly = (db: OpSqliteDatabaseLike): void => {

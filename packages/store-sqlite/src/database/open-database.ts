@@ -24,6 +24,8 @@ export interface NodeSqliteDatabase extends SqliteDatabase {
 
 const IN_MEMORY = ':memory:';
 const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
+const DESKTOP_CACHE_SIZE_KB = -32_000;
+const DESKTOP_MMAP_SIZE_BYTES = 268_435_456;
 const DEFAULT_TRANSACTION_SCOPE: TransactionScopeKind = 'async-local';
 const TRANSACTION_SCOPE_ENV = 'RELAY_SQLITE_TX_SCOPE';
 
@@ -54,11 +56,25 @@ export const resolveTransactionScopeKind = (
 const applyPragmas = (sqlite: Database.Database, path: string, options: OpenDatabaseOptions) => {
   sqlite.pragma(`busy_timeout = ${String(options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS)}`);
   sqlite.pragma('foreign_keys = ON');
+  sqlite.pragma('temp_store = MEMORY');
   if (path === IN_MEMORY || options.readonly === true) {
     return;
   }
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('synchronous = NORMAL');
+  sqlite.pragma(`cache_size = ${String(DESKTOP_CACHE_SIZE_KB)}`);
+  sqlite.pragma(`mmap_size = ${String(DESKTOP_MMAP_SIZE_BYTES)}`);
+};
+
+const optimizeQuietly = (sqlite: Database.Database, options: OpenDatabaseOptions): void => {
+  if (options.readonly === true || !sqlite.open) {
+    return;
+  }
+  try {
+    sqlite.pragma('optimize');
+  } catch {
+    return;
+  }
 };
 
 export const openDatabase = (
@@ -76,6 +92,7 @@ export const openDatabase = (
     queue: new SerialQueue(),
     transactions,
     close: () => {
+      optimizeQuietly(sqlite, options);
       client.close();
     },
   };

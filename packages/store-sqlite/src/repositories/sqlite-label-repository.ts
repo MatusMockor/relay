@@ -17,7 +17,7 @@ export class SqliteLabelRepository implements LabelRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   list(userId: UserId, accountId: AccountId | null): Promise<Label[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       db
         .select({ label: labels })
         .from(labels)
@@ -35,11 +35,11 @@ export class SqliteLabelRepository implements LabelRepository {
   }
 
   findById(userId: UserId, labelId: LabelId): Promise<Label | null> {
-    return this.executor.execute((db) => this.find(db, userId, labelId));
+    return this.executor.read((db) => this.find(db, userId, labelId));
   }
 
   findByName(accountId: AccountId, name: string): Promise<Label | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select()
         .from(labels)
@@ -54,7 +54,7 @@ export class SqliteLabelRepository implements LabelRepository {
     kind: LabelKind,
     remoteName: string,
   ): Promise<Label | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select()
         .from(labels)
@@ -71,7 +71,7 @@ export class SqliteLabelRepository implements LabelRepository {
   }
 
   listByKind(accountId: AccountId, kind: LabelKind): Promise<Label[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       db
         .select()
         .from(labels)

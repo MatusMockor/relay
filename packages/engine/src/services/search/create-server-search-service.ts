@@ -43,7 +43,7 @@ export const createServerSearchService = (
       ingest: new SearchHitIngest({
         runs: sync.runs,
         sessions,
-        summaries: new HistorySummaryIngest(sync.ingestor, logger),
+        summaries: new HistorySummaryIngest(sync.ingestor, deps.unitOfWork, logger),
         flusher: sync.flusher,
         clock,
         logger,

@@ -18,6 +18,7 @@ export interface ThreadRowProps {
   readonly view?: MailView | null;
   readonly account?: RowAccount | null;
   readonly onOpen?: (threadId: ThreadId) => void;
+  readonly onPrefetch?: (threadId: ThreadId) => void;
   readonly onSwipeAction?: (result: SwipeResult) => void;
 }
 
@@ -35,6 +36,7 @@ function ThreadRowButton({
   view = null,
   account = null,
   onOpen,
+  onPrefetch,
   onSwipeAction,
 }: ThreadRowProps) {
   const sender = rowSenderOf(thread);
@@ -49,6 +51,9 @@ function ThreadRowButton({
   const open = (): void => {
     onOpen?.(thread.id);
   };
+  const prefetch = (): void => {
+    onPrefetch?.(thread.id);
+  };
   const runAction = ({ nativeEvent: { actionName } }: AccessibilityActionEvent): void => {
     if (onSwipeAction === undefined || (actionName !== 'done' && actionName !== 'remind')) {
       return;
@@ -62,6 +67,7 @@ function ThreadRowButton({
       accessibilityLabel={label}
       accessibilityActions={onSwipeAction === undefined ? undefined : SWIPE_ACTIONS}
       onAccessibilityAction={runAction}
+      onPressIn={prefetch}
       onPress={open}
       style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
     >

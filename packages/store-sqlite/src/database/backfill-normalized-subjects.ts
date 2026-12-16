@@ -5,7 +5,7 @@ import type { SqliteDatabase } from './sqlite-database';
 
 const BATCH_SIZE = 500;
 
-const hasNormalizedSubject = (database: SqliteDatabase): boolean =>
+export const hasNormalizedSubject = (database: SqliteDatabase): boolean =>
   database.db
     .all<{ name: string }>(sql`select name from pragma_table_info('messages')`)
     .some((column) => column.name === 'normalized_subject');

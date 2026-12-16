@@ -29,12 +29,15 @@ describe('openDatabase and migrate', () => {
     expect(database.sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
   });
 
-  it('uses WAL journaling for file databases', () => {
+  it('uses WAL journaling and tuning pragmas for file databases', () => {
     const directory = createTempDirectory();
     directories.push(directory);
     const database = openDatabase(tempDatabasePath(directory));
     opened.push(database);
     expect(database.sqlite.pragma('journal_mode', { simple: true })).toBe('wal');
+    expect(database.sqlite.pragma('temp_store', { simple: true })).toBe(2);
+    expect(database.sqlite.pragma('cache_size', { simple: true })).toBe(-32_000);
+    expect(database.sqlite.pragma('mmap_size', { simple: true })).toBe(268_435_456);
   });
 
   it('creates every domain table and the full-text index', () => {
