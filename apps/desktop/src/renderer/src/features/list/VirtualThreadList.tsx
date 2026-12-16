@@ -20,10 +20,11 @@ export interface VirtualThreadListProps {
   readonly now: Date;
   readonly contextOf: RowContextOf;
   readonly onOpen: (item: ListItem) => void;
+  readonly onPrefetch?: (item: ListItem) => void;
 }
 
 export function VirtualThreadList(props: VirtualThreadListProps) {
-  const { layout, selectedKey, paging, now, contextOf, onOpen } = props;
+  const { layout, selectedKey, paging, now, contextOf, onOpen, onPrefetch } = props;
   const { scrollRef, virtualizer, items } = useListVirtualizer(props);
   const measured = virtualizer.measurementsCache;
   const setSize = paging.hasMore ? -1 : layout.rows;
@@ -58,13 +59,13 @@ export function VirtualThreadList(props: VirtualThreadListProps) {
                   key={entry.key}
                   className="a-slot"
                   data-index={virtual.index}
-                  ref={virtualizer.measureElement}
                   style={{ top: virtual.start - top }}
                 >
                   <ListRow
                     item={entry.item}
                     selected={entry.key === selectedKey}
                     onOpen={onOpen}
+                    onPrefetch={onPrefetch}
                     context={contextOf(entry.item, now)}
                     position={{ index: entry.position, setSize }}
                   />

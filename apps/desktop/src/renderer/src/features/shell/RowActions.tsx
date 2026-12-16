@@ -6,7 +6,7 @@ import { setUi, useUiStore } from '../../state/ui-store';
 import { rectOf } from '../folders/rect';
 import { actionView } from '../mail/action-view';
 import type { ListItem } from '../mail/list-items';
-import { useMailActions } from '../mail/MailActionsProvider';
+import { useMailCommands } from '../mail/MailActionsProvider';
 
 interface ActionSpec {
   readonly id: 'done' | 'remind' | 'reply' | 'move' | 'labels' | 'spam' | 'trash';
@@ -45,7 +45,7 @@ export const rowActionLabels = (view: FolderView, item: ListItem, inRow: boolean
 
 export function RowActions({ item, inRow }: { readonly item: ListItem; readonly inRow: boolean }) {
   const folder = useUiStore((state) => state.folder);
-  const actions = useMailActions();
+  const actions = useMailCommands();
   const run = (spec: ActionSpec, event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (spec.id === 'done') {

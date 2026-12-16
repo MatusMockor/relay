@@ -16,7 +16,7 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
   const ref = useRef<HTMLIFrameElement>(null);
   const { height, onLoad } = useFrameHeight(ref);
   const listenForHistory = useFrameHistoryInputs(ref);
-  const remote = hasRemoteImages(html);
+  const remote = useMemo(() => hasRemoteImages(html), [html]);
   const palette = useMailPalette(MAIL_PALETTE_TOKENS);
   const look = useMemo(() => mailLook(html, palette), [html, palette]);
   const frame = useMemo(

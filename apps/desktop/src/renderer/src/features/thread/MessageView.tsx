@@ -1,6 +1,7 @@
 import { messageTimeLabel } from '@relay/client';
 import { isBodyLocal, type Message } from '@relay/shared';
 import { Avatar, Icon, IconButton } from '@relay/ui';
+import { memo } from 'react';
 import { AttachmentList } from '../attachments/AttachmentList';
 import { MessageBody } from './MessageBody';
 import { MessageCopies } from './MessageCopies';
@@ -15,7 +16,7 @@ export interface MessageViewProps {
   readonly onForward?: () => void;
 }
 
-export function MessageView({
+function MessageViewCard({
   message,
   mine,
   recipientName,
@@ -72,7 +73,9 @@ export function MessageView({
   );
 }
 
-export function CollapsedMessage({
+export const MessageView = memo(MessageViewCard);
+
+function CollapsedMessageRow({
   message,
   mine,
   onExpand,
@@ -98,3 +101,5 @@ export function CollapsedMessage({
     </button>
   );
 }
+
+export const CollapsedMessage = memo(CollapsedMessageRow);

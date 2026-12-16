@@ -7,6 +7,7 @@ import { useScopedSyncState } from '../mail/use-scoped-sync-state';
 import { priorityOfItem } from '../tasks/thread-priorities';
 import { usePendingPriorities } from '../tasks/use-pending-priorities';
 import { useOpenItem } from '../mail/use-open-item';
+import { usePrefetchSelectedThread, usePrefetchThread } from '../mail/use-prefetch-thread';
 import { EmptyFolder, InboxZero, InitialSyncState, NoHits } from './EmptyState';
 import { buildListLayout } from './list-entries';
 import { useRowContext } from './use-row-context';
@@ -40,6 +41,8 @@ export function ThreadList() {
   const settings = useUserSettings();
   const splits = useSplits();
   const openItem = useOpenItem();
+  const prefetchItem = usePrefetchThread();
+  usePrefetchSelectedThread(items, selectedKey);
   const contextOf = useRowContext();
   const pending = usePendingPriorities();
   const sync = useScopedSyncState();
@@ -90,6 +93,7 @@ export function ThreadList() {
         now={now}
         contextOf={contextOf}
         onOpen={openItem}
+        onPrefetch={prefetchItem}
       />
     </>
   );
