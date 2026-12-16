@@ -23,6 +23,7 @@ export interface RowSwipe {
   readonly style: AnimatedStyle<ViewStyle>;
   readonly offset: SharedValue<number>;
   readonly reset: () => void;
+  readonly snapZero: () => void;
 }
 
 const SPRING = { duration: 250, dampingRatio: 1, reduceMotion: ReduceMotion.Never } as const;
@@ -124,5 +125,9 @@ export const useRowSwipe = (onCommit: (result: SwipeResult) => void, testID: str
     offset.set(moveTo(0, instant.get()));
   }, [offset, instant]);
 
-  return { gesture, style, offset, reset };
+  const snapZero = useCallback(() => {
+    offset.set(0);
+  }, [offset]);
+
+  return { gesture, style, offset, reset, snapZero };
 };

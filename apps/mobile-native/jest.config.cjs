@@ -19,6 +19,7 @@ const TRANSFORMED_PACKAGES = [
   '@react-native(-community)?',
   'expo(-[^/]+)?',
   '@expo(-google-fonts)?',
+  '@shopify',
   'linkedom',
 ];
 

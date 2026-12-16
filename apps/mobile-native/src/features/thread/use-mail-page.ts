@@ -6,9 +6,10 @@ import {
   type MailPageResult,
 } from '@relay/mobile-core';
 import type { Message, MessageId } from '@relay/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { useAppServices } from '../../app/app-services';
 import { NATIVE_MAIL_PALETTE } from '../../theme/mail-palette';
+import type { MailPages } from './mail-pages';
 
 const MAX_INLINE_PARTS = 50;
 const PAGE_GC_MS = 5 * 60_000;
@@ -42,10 +43,9 @@ export const mailPageRequest = (message: Message, allowRemote: boolean): MailPag
   inlineParts: inlinePartsOf(message),
 });
 
-export const useMailPage = (message: Message, allowRemote: boolean) => {
-  const { pages } = useAppServices();
+export const mailPageQueryOptions = (pages: MailPages, message: Message, allowRemote: boolean) => {
   const request = mailPageRequest(message, allowRemote);
-  return useQuery<MailPageResult>({
+  return queryOptions<MailPageResult>({
     queryKey: mailPageKey(message.id, request.palette.scheme, allowRemote, request.inlineParts),
     queryFn: () => pages.page(request),
     staleTime: (query) => (REFETCHED.has(query.state.data?.status ?? '') ? 0 : Infinity),
@@ -55,4 +55,9 @@ export const useMailPage = (message: Message, allowRemote: boolean) => {
     refetchOnReconnect: true,
     placeholderData: keepPreviousData,
   });
+};
+
+export const useMailPage = (message: Message, allowRemote: boolean) => {
+  const { pages } = useAppServices();
+  return useQuery(mailPageQueryOptions(pages, message, allowRemote));
 };

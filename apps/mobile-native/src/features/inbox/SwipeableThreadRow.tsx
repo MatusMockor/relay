@@ -1,7 +1,7 @@
 import type { SwipeResult } from '@relay/client/mobile';
 import { useNavigation } from '@react-navigation/native';
 import type { ThreadId, ThreadSummary } from '@relay/shared';
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
@@ -18,26 +18,42 @@ export interface SwipeableThreadRowProps {
   readonly now: Date;
   readonly account?: RowAccount | null;
   readonly onOpen?: (threadId: ThreadId) => void;
+  readonly onPrefetch?: (threadId: ThreadId) => void;
 }
 
-export function SwipeableThreadRow({
+function SwipeableThreadRowCard({
   thread,
   now,
   account = null,
   onOpen,
+  onPrefetch,
 }: SwipeableThreadRowProps) {
   const navigation = useNavigation<MainTabNavigation>();
   const { done } = useAppMailActions();
+  const doneRef = useRef(done);
+  doneRef.current = done;
   const [reminding, setReminding] = useState(false);
-  const act = (result: SwipeResult): void => {
-    if (result === 'done') {
-      done(thread);
+  const act = useCallback(
+    (result: SwipeResult): void => {
+      if (result === 'done') {
+        doneRef.current(thread);
+        return;
+      }
+      setReminding(true);
+      navigation.navigate('Reminder', { threadId: thread.id, from: 'list' });
+    },
+    [navigation, thread],
+  );
+  const { gesture, style, offset, reset, snapZero } = useRowSwipe(act, `swipe-${thread.id}`);
+  const recycledId = useRef(thread.id);
+  useEffect(() => {
+    if (recycledId.current === thread.id) {
       return;
     }
-    setReminding(true);
-    navigation.navigate('Reminder', { threadId: thread.id, from: 'list' });
-  };
-  const { gesture, style, offset, reset } = useRowSwipe(act, `swipe-${thread.id}`);
+    recycledId.current = thread.id;
+    setReminding(false);
+    snapZero();
+  }, [thread.id, snapZero]);
   useEffect(() => {
     if (!reminding) {
       return undefined;
@@ -58,6 +74,7 @@ export function SwipeableThreadRow({
             view="inbox"
             account={account}
             onOpen={onOpen}
+            onPrefetch={onPrefetch}
             onSwipeAction={act}
           />
         </Animated.View>
@@ -65,6 +82,8 @@ export function SwipeableThreadRow({
     </View>
   );
 }
+
+export const SwipeableThreadRow = memo(SwipeableThreadRowCard);
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden' },

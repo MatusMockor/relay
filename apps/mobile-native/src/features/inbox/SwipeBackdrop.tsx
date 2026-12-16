@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { palette } from '../../theme/palette';
@@ -7,7 +8,7 @@ export interface SwipeBackdropProps {
   readonly offset: SharedValue<number>;
 }
 
-export function SwipeBackdrop({ offset }: SwipeBackdropProps) {
+function SwipeBackdropView({ offset }: SwipeBackdropProps) {
   const doneStyle = useAnimatedStyle(() => ({ opacity: offset.get() > 0 ? 1 : 0 }));
   const remindStyle = useAnimatedStyle(() => ({ opacity: offset.get() < 0 ? 1 : 0 }));
   return (
@@ -26,6 +27,8 @@ export function SwipeBackdrop({ offset }: SwipeBackdropProps) {
     </View>
   );
 }
+
+export const SwipeBackdrop = memo(SwipeBackdropView);
 
 const styles = StyleSheet.create({
   side: {

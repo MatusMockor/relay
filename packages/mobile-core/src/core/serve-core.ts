@@ -18,6 +18,7 @@ import type { AttachmentFiles } from '../files/attachment-files';
 import { AttachmentFileService } from '../mail/attachment-file-service';
 import { CidImageLoader } from '../mail/cid-image-loader';
 import { MailPageService } from '../mail/mail-page-service';
+import { stripThreadBodies } from '../mail/strip-thread-bodies';
 import { dispatchMobileRequests, type MobileRequestHandler } from './mobile-requests';
 
 export interface ServedCore {
@@ -59,6 +60,10 @@ export const serveCore = (core: LocalCore, deps: ServeCoreDeps): ServedCore => {
           history: core.history,
           hub: core.hub,
         }),
+        {
+          'local.threads.get': async ({ threadId }) =>
+            stripThreadBodies(await core.services.threads.getDetail(LOCAL_USER_ID, threadId)),
+        },
         createSendHandlers(core.services, LOCAL_USER_ID),
         createTaskHandlers(core.services, LOCAL_USER_ID),
         createMobileOAuthHandlers(core.oauth),
