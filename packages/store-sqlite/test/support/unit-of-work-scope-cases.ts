@@ -118,6 +118,21 @@ export const defineUnitOfWorkScopeCases = (
     expect(await accountIds(store)).toEqual([]);
   });
 
+  it('batches root repository writes without deadlocking in either scope', async () => {
+    let sawTransaction = false;
+    await store.unitOfWork.runBatch(async () => {
+      sawTransaction = store.database.client.inTransaction;
+      await store.repositories.accounts.create(buildAccount());
+      await store.unitOfWork.run(async (repositories) => {
+        await repositories.mailboxes.upsertMany(accountId('acc-1'), [buildMailbox()]);
+      });
+    });
+
+    expect(sawTransaction).toBe(!options.explicitScope);
+    expect(await accountIds(store)).toEqual(['acc-1']);
+    expect(await store.repositories.mailboxes.listForSync(accountId('acc-1'))).toHaveLength(1);
+  });
+
   it.skipIf(!options.explicitScope)(
     'does not expose the transaction to concurrent callers',
     async () => {

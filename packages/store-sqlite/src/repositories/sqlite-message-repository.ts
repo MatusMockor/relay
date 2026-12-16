@@ -45,7 +45,7 @@ export class SqliteMessageRepository implements MessageRepository {
   constructor(private readonly executor: SqliteExecutor) {}
 
   findById(userId: UserId, messageId: MessageId): Promise<Message | null> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       this.first(
         db,
         db
@@ -58,7 +58,7 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   findHeaders(userId: UserId, messageId: MessageId): Promise<MessageHeaders | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select({ headers: messages.headers })
         .from(messages)
@@ -69,7 +69,7 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   listByThread(userId: UserId, threadId: ThreadId): Promise<Message[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       this.hydrate(
         db,
         db
@@ -83,11 +83,11 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   findByLocation(location: MessageLocation): Promise<Message | null> {
-    return this.executor.execute((db) => this.first(db, findRowsAtLocation(db, location)));
+    return this.executor.read((db) => this.first(db, findRowsAtLocation(db, location)));
   }
 
   findByMessageIdHeaders(accountId: AccountId, headers: readonly string[]): Promise<Message[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       this.hydrate(
         db,
         chunked(headers)
@@ -106,7 +106,7 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   findByEmailId(accountId: AccountId, emailId: string): Promise<Message[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       this.hydrate(
         db,
         db
@@ -124,7 +124,7 @@ export class SqliteMessageRepository implements MessageRepository {
     normalizedSubject: string,
     window: SubjectSearchWindow,
   ): Promise<ThreadId | null> {
-    return this.executor.execute((db) => {
+    return this.executor.read((db) => {
       const row = db
         .select({ threadId: messages.threadId })
         .from(messages)
@@ -146,11 +146,11 @@ export class SqliteMessageRepository implements MessageRepository {
     accountId: AccountId,
     messageIds: readonly string[],
   ): Promise<ThreadId | null> {
-    return this.executor.execute((db) => findThreadIdByReplyTo(db, accountId, messageIds));
+    return this.executor.read((db) => findThreadIdByReplyTo(db, accountId, messageIds));
   }
 
   listThreadIdsByLabel(labelId: LabelId): Promise<ThreadId[]> {
-    return this.executor.execute((db) =>
+    return this.executor.read((db) =>
       db
         .selectDistinct({ threadId: messages.threadId })
         .from(messageLabels)
@@ -162,7 +162,7 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   listUids(mailboxId: MailboxId): Promise<number[]> {
-    return this.executor.execute((db) => listPlacedUids(db, mailboxId));
+    return this.executor.read((db) => listPlacedUids(db, mailboxId));
   }
 
   upsert(message: Message, headers: MessageHeaders): Promise<Message> {
@@ -175,7 +175,7 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   listMatchSubjects(accountId: AccountId, page: PageRequest): Promise<Page<StoredMatchSubject>> {
-    return this.executor.execute((db) => listMatchSubjects(db, accountId, page));
+    return this.executor.read((db) => listMatchSubjects(db, accountId, page));
   }
 
   updateFlags(messageId: MessageId, flags: MessageFlags): Promise<void> {
@@ -212,7 +212,7 @@ export class SqliteMessageRepository implements MessageRepository {
   }
 
   matchPlacement(identity: PlacementIdentity): Promise<PlacementMatch | null> {
-    return this.executor.execute((db) => matchPlacementIn(db, identity));
+    return this.executor.read((db) => matchPlacementIn(db, identity));
   }
 
   place(request: PlaceRequest): Promise<PlaceOutcome> {

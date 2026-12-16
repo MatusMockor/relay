@@ -1,6 +1,6 @@
 import type { SqliteDatabase } from '../database/sqlite-database';
-import { runAtomically } from './run-atomically';
-import { runInOpenTransaction } from './run-in-open-transaction';
+import { runAtomically, runDirect } from './run-atomically';
+import { readInOpenTransaction, runInOpenTransaction } from './run-in-open-transaction';
 import type { SqliteExecutor, SqliteOperation } from './sqlite-executor';
 
 export class QueuedExecutor implements SqliteExecutor {
@@ -11,5 +11,12 @@ export class QueuedExecutor implements SqliteExecutor {
       return runInOpenTransaction(this.database, operation);
     }
     return this.database.queue.enqueue(() => runAtomically(this.database, operation), 'operation');
+  }
+
+  read<Result>(operation: SqliteOperation<Result>): Promise<Result> {
+    if (this.database.transactions.current() !== null) {
+      return readInOpenTransaction(this.database, operation);
+    }
+    return this.database.queue.enqueue(() => runDirect(this.database, operation), 'operation');
   }
 }

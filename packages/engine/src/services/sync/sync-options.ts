@@ -5,6 +5,7 @@ export interface HistoryOptions {
   readonly sliceMessages: number;
   readonly sliceMs: number;
   readonly batch: number;
+  readonly txBatch?: number;
   readonly sliceSearches: number;
 }
 

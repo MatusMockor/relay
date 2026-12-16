@@ -35,6 +35,7 @@ export const createMessageFetchers = (deps: MessageFetchersDeps): MessageFetcher
     fetches: new BacklogFetches({
       steps,
       reads: { logger: deps.logger, source, limit: deps.options.sourceLimit },
+      unitOfWork: deps.unitOfWork,
     }),
     relatives: new TrashRelatives(search),
     ancestors: new InboxAncestors({ messages: deps.messages, search }),

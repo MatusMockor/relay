@@ -135,6 +135,7 @@ describe('normalized subject backfill', () => {
       NO_HEADERS,
     );
     first.sqlite.prepare('update messages set normalized_subject = null').run();
+    first.sqlite.pragma('user_version = 0');
     first.close();
 
     const second = openDatabase(path);
@@ -167,6 +168,7 @@ describe('normalized subject backfill', () => {
       );
     }
     store.database.sqlite.prepare('update messages set normalized_subject = null').run();
+    store.database.sqlite.pragma('user_version = 0');
 
     migrate(store.database);
 

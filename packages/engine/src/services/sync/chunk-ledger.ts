@@ -41,26 +41,33 @@ export class ChunkLedger {
     missed: (entry: WindowEntry) => void,
   ): Promise<void> {
     const fallback: WindowEntry[] = [];
-    for (const entry of entries) {
-      if (this.attached.has(keyOf(entry))) {
-        this.advance(entry);
-        continue;
-      }
-      if (this.deferredAttach.has(keyOf(entry))) {
-        await this.attachDeferred(entry, fallback);
-        continue;
-      }
-      if (!this.waiting(entry)) {
-        await this.store(entry, missed);
-      }
-    }
+    await this.fetches.settleLocalBatches(
+      entries,
+      (entry) => this.fetched.get(keyOf(entry)),
+      async (entry) => {
+        if (this.attached.has(keyOf(entry))) {
+          this.advance(entry);
+          return;
+        }
+        if (this.deferredAttach.has(keyOf(entry))) {
+          await this.attachDeferred(entry, fallback);
+          return;
+        }
+        if (!this.waiting(entry)) {
+          await this.store(entry, missed);
+        }
+      },
+    );
     if (fallback.length === 0) {
       return;
     }
     this.absorb(await this.fetches.fetch(this.round.context, fallback, this.round.failed));
-    for (const entry of fallback.filter((candidate) => !this.waiting(candidate))) {
-      await this.store(entry, missed);
-    }
+    const ready = fallback.filter((candidate) => !this.waiting(candidate));
+    await this.fetches.settleLocalBatches(
+      ready,
+      (entry) => this.fetched.get(keyOf(entry)),
+      (entry) => this.store(entry, missed),
+    );
   }
 
   private advance(entry: WindowEntry): void {

@@ -15,6 +15,13 @@ export class SqliteUnitOfWork implements UnitOfWork {
     return this.database.queue.enqueue(() => this.runInTransaction(work), 'unit-of-work');
   }
 
+  runBatch<Result>(work: () => Promise<Result>): Promise<Result> {
+    if (!this.database.transactions.reentrant) {
+      return work();
+    }
+    return this.run(() => work());
+  }
+
   private async runInTransaction<Result>(
     work: (repositories: Repositories) => Promise<Result>,
   ): Promise<Result> {

@@ -29,6 +29,8 @@ describe('openOpSqliteDatabase', () => {
       synchronous: pragma('synchronous'),
       busyTimeout: pragma('busy_timeout'),
       foreignKeys: pragma('foreign_keys'),
+      tempStore: pragma('temp_store'),
+      cacheSize: pragma('cache_size'),
     };
     database.close();
 
@@ -37,6 +39,8 @@ describe('openOpSqliteDatabase', () => {
       synchronous: { synchronous: 1 },
       busyTimeout: { timeout: 5000 },
       foreignKeys: { foreign_keys: 1 },
+      tempStore: { temp_store: 2 },
+      cacheSize: { cache_size: -16000 },
     });
   });
 

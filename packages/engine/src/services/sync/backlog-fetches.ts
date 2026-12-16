@@ -1,5 +1,6 @@
 import type { MailboxId } from '@relay/shared/domain';
 import type { LimitedFetch, RemoteMessageMeta } from '../../model/remote-mail';
+import { runInBatch, type UnitOfWork } from '../../ports/unit-of-work';
 import type { BacklogFailures } from './backlog-failures';
 import { keyOf } from './backlog-plan';
 import type { InitialProgress } from './initial-progress';
@@ -10,12 +11,14 @@ import type { MessageFetchSteps } from './message-fetch-steps';
 import type { SyncContext } from './sync-context';
 
 export const BACKLOG = { publish: false, live: false, holdCalendar: true } as const;
+export const BACKLOG_TX_BATCH = 25;
 
 const NOTHING: ChunkFetch = { fetched: new Map(), deferred: [] };
 
 export interface BacklogFetchesDeps {
   readonly steps: MessageFetchSteps;
   readonly reads: ChunkReads;
+  readonly unitOfWork: UnitOfWork;
 }
 
 export interface BacklogRound {
@@ -27,6 +30,10 @@ export interface BacklogRound {
 
 export class BacklogFetches {
   constructor(private readonly deps: BacklogFetchesDeps) {}
+
+  inBatch<Result>(work: () => Promise<Result>): Promise<Result> {
+    return runInBatch(this.deps.unitOfWork, work);
+  }
 
   fetch(
     context: SyncContext,
@@ -95,15 +102,52 @@ export class BacklogFetches {
     while (pending.length > 0) {
       const { fetched, deferred: later } = await this.fetch(round.context, pending, round.failed);
       const waiting = new Set(later.map(keyOf));
-      for (const entry of pending.filter((candidate) => !waiting.has(keyOf(candidate)))) {
-        if (await this.settleEntry(round, entry, fetched.get(keyOf(entry)), uncounted)) {
-          storedKeys.add(keyOf(entry));
-        }
-      }
+      const ready = pending.filter((candidate) => !waiting.has(keyOf(candidate)));
+      await this.settleLocalBatches(
+        ready,
+        (entry) => fetched.get(keyOf(entry)),
+        async (entry) => {
+          if (await this.settleEntry(round, entry, fetched.get(keyOf(entry)), uncounted)) {
+            storedKeys.add(keyOf(entry));
+          }
+        },
+      );
       await this.deps.steps.flush(round.context);
       pending = later;
     }
     return storedKeys;
+  }
+
+  async settleLocalBatches(
+    entries: readonly WindowEntry[],
+    itemOf: (entry: WindowEntry) => LimitedFetch | undefined,
+    settleOne: (entry: WindowEntry) => Promise<void>,
+  ): Promise<void> {
+    let batch: WindowEntry[] = [];
+    const flushBatch = async (): Promise<void> => {
+      if (batch.length === 0) {
+        return;
+      }
+      const current = batch;
+      batch = [];
+      await this.inBatch(async () => {
+        for (const entry of current) {
+          await settleOne(entry);
+        }
+      });
+    };
+    for (const entry of entries) {
+      if (itemOf(entry)?.kind === 'summary') {
+        await flushBatch();
+        await settleOne(entry);
+        continue;
+      }
+      batch.push(entry);
+      if (batch.length >= BACKLOG_TX_BATCH) {
+        await flushBatch();
+      }
+    }
+    await flushBatch();
   }
 
   async settleEntry(
