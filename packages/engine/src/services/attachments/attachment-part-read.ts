@@ -1,5 +1,5 @@
 import type { AccountId, AttachmentMeta, Message } from '@relay/shared/domain';
-import { AttachmentTooLargeError } from '../../errors';
+import { AttachmentTooLargeError, ProviderReadInterruptedError } from '../../errors';
 import type { AttachmentReadLimit } from '../../model/attachment-read-limit';
 import type {
   AttachmentChunkSink,
@@ -7,11 +7,8 @@ import type {
   RemoteAttachmentParts,
 } from '../../model/remote-mail';
 import type { MailProvider } from '../../ports/mail-provider';
-import {
-  readReachable,
-  type RemoteCopyLocation,
-  sameMessageId,
-} from '../shared/verified-message-read';
+import { reachable } from '../shared/provider-reachability';
+import { type RemoteCopyLocation, sameMessageId } from '../shared/verified-message-read';
 import { pickAttachmentPart } from './remote-attachment-pick';
 import type { RemotePartsCache } from './remote-parts-cache';
 
@@ -22,23 +19,34 @@ export interface PartReadContext {
   readonly partsCache?: RemotePartsCache;
 }
 
+type PartsLookup =
+  | { readonly kind: 'listed'; readonly listed: RemoteAttachmentParts }
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'failed' };
+
 const partsAt = async (
   provider: MailProvider,
   location: RemoteCopyLocation,
   context?: PartReadContext,
-): Promise<RemoteAttachmentParts | null> => {
+): Promise<PartsLookup> => {
   const cached = context?.partsCache?.get(context.accountId, location) ?? null;
   if (cached !== null) {
-    return cached;
+    return { kind: 'listed', listed: cached };
   }
   const { path, uid, uidValidity } = location;
-  const listed = await readReachable(provider, () =>
-    provider.fetchAttachmentParts(path, uid, { uidValidity }),
-  );
-  if (listed !== null) {
+  try {
+    const listed = await provider.fetchAttachmentParts(path, uid, { uidValidity });
+    if (listed === null) {
+      return { kind: 'gone' };
+    }
     context?.partsCache?.set(context.accountId, location, listed);
+    return { kind: 'listed', listed };
+  } catch (error) {
+    if (error instanceof ProviderReadInterruptedError || !(await reachable(provider))) {
+      throw error;
+    }
+    return { kind: 'failed' };
   }
-  return listed;
 };
 
 export const readAttachmentByPart = async (
@@ -52,11 +60,14 @@ export const readAttachmentByPart = async (
   context?: PartReadContext,
 ): Promise<PartReadOutcome> => {
   const { path, uid, uidValidity } = location;
-  const listed = await partsAt(provider, location, context);
-  if (listed === null || !sameMessageId(message, listed)) {
+  const lookup = await partsAt(provider, location, context);
+  if (lookup.kind === 'failed') {
+    return limit === undefined ? 'unmatched' : 'gone';
+  }
+  if (lookup.kind === 'gone' || !sameMessageId(message, lookup.listed)) {
     return 'gone';
   }
-  const part = pickAttachmentPart(listed.parts, meta, index);
+  const part = pickAttachmentPart(lookup.listed.parts, meta, index);
   if (part === null) {
     return 'unmatched';
   }

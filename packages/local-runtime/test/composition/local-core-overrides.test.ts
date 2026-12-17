@@ -71,7 +71,14 @@ describe('createLocalCore overrides', () => {
       from: 'Jana Nováková <jana@example.com>',
       subject: 'Faktúra',
       text: 'Posielam faktúru v prílohe.',
-      attachments: [{ filename: 'faktura.txt', content: 'Suma: 120 EUR' }],
+      attachments: [
+        {
+          filename: 'faktura.html',
+          content: 'Suma: 120 EUR',
+          contentType: 'text/x-amp-html',
+          contentDisposition: 'inline',
+        },
+      ],
     });
     const threadId = await syncedThread({ attachmentExtractor: extractor });
     const [message] =

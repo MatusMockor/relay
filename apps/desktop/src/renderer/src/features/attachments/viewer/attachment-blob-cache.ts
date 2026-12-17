@@ -51,7 +51,7 @@ export class AttachmentBlobCache {
         }
         entry.bytes = blob.size;
         this.totalBytes += blob.size;
-        this.evict(attachment.id);
+        this.evict();
       },
       () => {
         if (this.entries.get(attachment.id) === entry) {
@@ -83,7 +83,7 @@ export class AttachmentBlobCache {
     this.totalBytes -= existing.bytes;
   }
 
-  private evict(keep: AttachmentId): void {
+  private evict(keep?: AttachmentId): void {
     for (const id of this.entries.keys()) {
       if (this.entries.size <= this.maxEntries && this.totalBytes <= this.maxBytes) {
         return;

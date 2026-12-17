@@ -125,4 +125,46 @@ describe('attachment cache and prefetching', () => {
 
     expect(calls).toBe(3);
   });
+
+  it('evicts a slow older download in LRU order when a newer download finishes first', async () => {
+    let calls = 0;
+    const holder: { resolve?: (blob: Blob) => void } = {};
+    const slowPromise = new Promise<Blob>((resolve) => {
+      holder.resolve = resolve;
+    });
+    const cache = new AttachmentBlobCache(
+      (attachment) => {
+        calls += 1;
+        if (attachment.id === 'att-slow' && calls === 1) {
+          return slowPromise;
+        }
+        return Promise.resolve(new Blob([new Uint8Array(attachment.size)]));
+      },
+      { maxBytes: 15, maxEntries: 10 },
+    );
+    const meta = (id: string, size: number): AttachmentMeta => ({
+      id: id as AttachmentMeta['id'],
+      filename: `${id}.pdf`,
+      contentType: 'application/pdf',
+      size,
+      contentId: null,
+      inline: false,
+    });
+    const slow = meta('att-slow', 10);
+    const fast = meta('att-fast', 10);
+
+    const slowPending = cache.load(slow);
+    const fastBlob = await cache.load(fast);
+    expect(fastBlob.size).toBe(10);
+
+    holder.resolve?.(new Blob([new Uint8Array(10)]));
+    const slowBlob = await slowPending;
+    expect(slowBlob.size).toBe(10);
+
+    await cache.load(fast);
+    expect(calls).toBe(2);
+
+    await cache.load(slow);
+    expect(calls).toBe(3);
+  });
 });
