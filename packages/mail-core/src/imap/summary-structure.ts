@@ -83,6 +83,7 @@ const toPart = (
   ...attachment,
   section: node.part ?? 'TEXT',
   encoding: (node.encoding ?? '7bit').toLowerCase(),
+  encodedBytes: node.size ?? 0,
   position,
   inlineText: isInlineText(node),
 });

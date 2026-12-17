@@ -13,14 +13,17 @@ import type { AttachmentExtractor } from '../../ports/attachment-extractor';
 import type { MailProvider } from '../../ports/mail-provider';
 import type { MessageAttachmentLookup } from '../../ports/message-attachment-lookup';
 import type { SyncStateRepository } from '../../ports/sync-state-repository';
-import type { MailProviderSessions } from '../shared/mail-provider-sessions';
+import type { LingeringSessions } from '../shared/lingering-sessions';
 import type { PlacementLocations } from '../shared/placement-locations';
+import { SingleFlight } from '../shared/single-flight';
 import { copyLocationOf, type RemoteCopyLocation } from '../shared/verified-message-read';
 import { collectingSink, countingSink, joined, sendInSlices } from './attachment-chunks';
-import { type PartTarget, streamPartsFirst } from './attachment-part-read';
+import { type PartReadContext, type PartTarget, streamPartsFirst } from './attachment-part-read';
 import { requireContentWithin } from './attachment-size-check';
 import { readSourceWithin } from './bounded-source-read';
+import type { ReceivedAttachmentCache } from './received-attachment-cache';
 import { requireUnambiguous } from './remote-attachment-pick';
+import type { RemotePartsCache } from './remote-parts-cache';
 import { pickSourcePosition } from './source-attachment-pick';
 import type { SourceFallbackLimit } from './source-fallback-limit';
 
@@ -42,11 +45,18 @@ export interface ReceivedAttachmentReaderDeps {
   readonly accounts: AccountRepository;
   readonly locations: PlacementLocations;
   readonly syncStates: SyncStateRepository;
-  readonly sessions: MailProviderSessions;
+  readonly sessions: Pick<LingeringSessions, 'with'>;
   readonly sourceFallback: SourceFallbackLimit;
+  readonly cache?: ReceivedAttachmentCache;
+  readonly partsCache?: RemotePartsCache;
 }
 
+const flightKey = (userId: UserId, attachmentId: AttachmentId): string =>
+  `${userId}:${attachmentId}`;
+
 export class ReceivedAttachmentReader {
+  private readonly flights = new SingleFlight<string, AttachmentContent | null>();
+
   constructor(private readonly deps: ReceivedAttachmentReaderDeps) {}
 
   async read(
@@ -54,17 +64,24 @@ export class ReceivedAttachmentReader {
     attachmentId: AttachmentId,
     limit?: AttachmentReadLimit,
   ): Promise<AttachmentContent | null> {
-    const target = await this.target(userId, attachmentId);
-    if (target === null) {
+    const message = await this.deps.lookup.findByAttachmentId(userId, attachmentId);
+    if (message === null) {
       return null;
     }
-    const chunks: Uint8Array[] = [];
-    const located = await this.locateIn(target, limit, collectingSink(chunks));
-    if (located?.kind === 'part') {
-      const { filename, contentType } = target.meta;
-      return { filename, contentType, content: joined(chunks) };
+    if (limit !== undefined) {
+      return this.readFromMessage(userId, message, attachmentId, limit);
     }
-    return located === null ? null : this.extracted(target, located.raw, located.limit);
+    const cached = this.deps.cache?.get(userId, attachmentId) ?? null;
+    if (cached !== null) {
+      return cached;
+    }
+    return this.flights.run(flightKey(userId, attachmentId), async () => {
+      const content = await this.readFromMessage(userId, message, attachmentId, undefined);
+      if (content !== null) {
+        this.deps.cache?.set(userId, attachmentId, content);
+      }
+      return content;
+    });
   }
 
   async stream(
@@ -73,7 +90,11 @@ export class ReceivedAttachmentReader {
     limit: AttachmentReadLimit,
     sink: AttachmentChunkSink,
   ): Promise<StreamedAttachment | null> {
-    const target = await this.target(userId, attachmentId);
+    const message = await this.deps.lookup.findByAttachmentId(userId, attachmentId);
+    if (message === null) {
+      return null;
+    }
+    const target = await this.targetFor(userId, message, attachmentId);
     if (target === null) {
       return null;
     }
@@ -93,11 +114,30 @@ export class ReceivedAttachmentReader {
     return { filename, contentType, bytes: content.byteLength };
   }
 
-  private async target(userId: UserId, attachmentId: AttachmentId): Promise<ReadTarget | null> {
-    const message = await this.deps.lookup.findByAttachmentId(userId, attachmentId);
-    if (message === null) {
+  private async readFromMessage(
+    userId: UserId,
+    message: Message,
+    attachmentId: AttachmentId,
+    limit: AttachmentReadLimit | undefined,
+  ): Promise<AttachmentContent | null> {
+    const target = await this.targetFor(userId, message, attachmentId);
+    if (target === null) {
       return null;
     }
+    const chunks: Uint8Array[] = [];
+    const located = await this.locateIn(target, limit, collectingSink(chunks));
+    if (located?.kind === 'part') {
+      const { filename, contentType } = target.meta;
+      return { filename, contentType, content: joined(chunks) };
+    }
+    return located === null ? null : this.extracted(target, located.raw, located.limit);
+  }
+
+  private async targetFor(
+    userId: UserId,
+    message: Message,
+    attachmentId: AttachmentId,
+  ): Promise<ReadTarget | null> {
     const index = message.attachments.findIndex((attachment) => attachment.id === attachmentId);
     const meta = message.attachments[index];
     const account = await this.deps.accounts.findById(userId, message.accountId);
@@ -146,23 +186,34 @@ export class ReceivedAttachmentReader {
 
   private async locate(
     provider: MailProvider,
-    target: PartTarget,
+    target: ReadTarget,
     limit: AttachmentReadLimit | undefined,
     sink: AttachmentChunkSink,
   ): Promise<Located | null> {
-    if (limit === undefined) {
-      return this.sourceAt(provider, target.message, target.locations, undefined);
-    }
-    const byPart = await streamPartsFirst(provider, target, limit, sink);
+    const partContext = this.partContext(target, limit);
+    const byPart = await streamPartsFirst(provider, target, limit, sink, partContext);
     if (byPart.kind === 'read') {
       return { kind: 'part' };
     }
     if (byPart.unmatched.length === 0) {
       return null;
     }
+    if (limit === undefined) {
+      return this.sourceAt(provider, target.message, byPart.unmatched, undefined);
+    }
     requireUnambiguous(target.message.attachments, target.meta);
     const fallback = this.deps.sourceFallback.limitFor(limit);
     return this.sourceAt(provider, target.message, byPart.unmatched, fallback);
+  }
+
+  private partContext(
+    target: ReadTarget,
+    limit: AttachmentReadLimit | undefined,
+  ): PartReadContext | undefined {
+    if (limit !== undefined || this.deps.partsCache === undefined) {
+      return undefined;
+    }
+    return { accountId: target.account.id, partsCache: this.deps.partsCache };
   }
 
   private async sourceAt(

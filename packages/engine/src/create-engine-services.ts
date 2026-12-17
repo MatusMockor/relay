@@ -209,7 +209,7 @@ export const createEngineServices = (deps: EngineDeps): EngineServices => {
     }),
     google.inviteRsvp,
   );
-  const attachments = createAttachmentContentService(deps, sessions);
+  const attachments = createAttachmentContentService(deps, readSessions);
   const attachmentSweeper = createAttachmentSweeper(deps);
   const compose = createComposeService(deps, {
     events,

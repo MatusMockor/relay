@@ -1,11 +1,11 @@
 import type { AttachmentMeta } from '@relay/shared';
 import { cx, Icon, TooltipButton } from '@relay/ui';
-import type { MouseEvent } from 'react';
+import { type MouseEvent, useEffect, useRef } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { nameOf, previewKindOf } from './attachment-kind';
 import { formatSize } from './format-size';
 import { TypeBadge } from './TypeBadge';
-import { useAttachmentLoader } from './use-attachment-loader';
+import { useAttachmentCache } from './use-attachment-loader';
 import { useBlobAction } from './use-blob-action';
 
 export interface AttachmentChipProps {
@@ -13,6 +13,7 @@ export interface AttachmentChipProps {
   readonly onPreview: () => void;
 }
 
+const HOVER_PREFETCH_DELAY_MS = 120;
 const noQuickLook = (): Promise<void> => Promise.resolve();
 
 const statusOf = (attachment: AttachmentMeta, saving: boolean, opening: boolean): string => {
@@ -27,8 +28,25 @@ const statusOf = (attachment: AttachmentMeta, saving: boolean, opening: boolean)
 
 export function AttachmentChip({ attachment, onPreview }: AttachmentChipProps) {
   const { platform } = useAppContext();
-  const load = useAttachmentLoader();
+  const cache = useAttachmentCache();
+  const load = cache.load;
   const opener = platform.attachmentOpener;
+  const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPrefetch = () => {
+    if (prefetchTimer.current === null) {
+      return;
+    }
+    clearTimeout(prefetchTimer.current);
+    prefetchTimer.current = null;
+  };
+  const schedulePrefetch = () => {
+    cancelPrefetch();
+    prefetchTimer.current = setTimeout(() => {
+      prefetchTimer.current = null;
+      cache.prefetch(attachment);
+    }, HOVER_PREFETCH_DELAY_MS);
+  };
+  useEffect(() => cancelPrefetch, []);
   const save = useBlobAction(
     load,
     (blob, name) => {
@@ -41,6 +59,7 @@ export function AttachmentChip({ attachment, onPreview }: AttachmentChipProps) {
   const name = nameOf(attachment);
   const busy = save.busy || quickLook.busy;
   const open = (event: MouseEvent<HTMLButtonElement>) => {
+    cancelPrefetch();
     event.currentTarget.focus();
     if (usesQuickLook) {
       quickLook.run(attachment);
@@ -55,6 +74,10 @@ export function AttachmentChip({ attachment, onPreview }: AttachmentChipProps) {
         className="att-open"
         aria-label={`Zobraziť náhľad ${name}`}
         disabled={quickLook.busy}
+        onMouseEnter={schedulePrefetch}
+        onMouseLeave={cancelPrefetch}
+        onFocus={schedulePrefetch}
+        onBlur={cancelPrefetch}
         onClick={open}
       >
         <TypeBadge attachment={attachment} />

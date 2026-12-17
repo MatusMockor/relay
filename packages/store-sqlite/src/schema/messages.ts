@@ -61,6 +61,9 @@ export const messages = sqliteTable(
       table.normalizedSubject,
       table.dateTs,
     ),
+    index('messages_user_attachments_idx')
+      .on(table.userId, table.attachments)
+      .where(sql`attachments != '[]'`),
   ],
 );
 

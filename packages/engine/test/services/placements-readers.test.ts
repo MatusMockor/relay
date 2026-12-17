@@ -111,10 +111,14 @@ describe('placement readers', () => {
     server.fetchedMessages.length = 0;
 
     expect(await attachmentText(engine)).toBe('PDF');
-    expect(server.fetchedMessages).toEqual([
+    expect(server.parts.listings).toEqual([
       { path: 'INBOX', uid: placementOf(message, inbox).uid },
       { path: 'Archive', uid: placementOf(message, allMail).uid },
     ]);
+    expect(server.parts.reads.map(({ path, uid }) => ({ path, uid }))).toEqual([
+      { path: 'Archive', uid: placementOf(message, allMail).uid },
+    ]);
+    expect(server.fetchedMessages).toEqual([]);
   });
 
   it('reads a received attachment from All Mail when the inbox UIDVALIDITY was reset', async () => {
@@ -129,9 +133,10 @@ describe('placement readers', () => {
     server.fetchedMessages.length = 0;
 
     expect(await attachmentText(engine)).toBe('PDF');
-    expect(server.fetchedMessages).toEqual([
+    expect(server.parts.reads.map(({ path, uid }) => ({ path, uid }))).toEqual([
       { path: 'Archive', uid: placementOf(message, allMail).uid },
     ]);
+    expect(server.fetchedMessages).toEqual([]);
   });
 
   it('reads a received attachment from All Mail when the inbox UID holds another message', async () => {
@@ -147,10 +152,14 @@ describe('placement readers', () => {
     server.fetchedMessages.length = 0;
 
     expect(await attachmentText(engine)).toBe('PDF');
-    expect(server.fetchedMessages).toEqual([
+    expect(server.parts.listings).toEqual([
       { path: 'INBOX', uid: inboxUid },
       { path: 'Archive', uid: placementOf(message, allMail).uid },
     ]);
+    expect(server.parts.reads.map(({ path, uid }) => ({ path, uid }))).toEqual([
+      { path: 'Archive', uid: placementOf(message, allMail).uid },
+    ]);
+    expect(server.fetchedMessages).toEqual([]);
   });
 
   it('reads a received attachment from All Mail when the inbox placement is pending', async () => {
@@ -159,9 +168,13 @@ describe('placement readers', () => {
     server.fetchedMessages.length = 0;
 
     expect(await attachmentText(engine)).toBe('PDF');
-    expect(server.fetchedMessages).toEqual([
+    expect(server.parts.listings).toEqual([
       { path: 'Archive', uid: placementOf(message, allMail).uid },
     ]);
+    expect(server.parts.reads.map(({ path, uid }) => ({ path, uid }))).toEqual([
+      { path: 'Archive', uid: placementOf(message, allMail).uid },
+    ]);
+    expect(server.fetchedMessages).toEqual([]);
   });
 
   it('resolves a server search hit by its All Mail UID to the logical message', async () => {

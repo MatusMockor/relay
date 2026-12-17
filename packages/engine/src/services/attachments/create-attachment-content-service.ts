@@ -1,14 +1,18 @@
 import type { EngineDeps } from '../../engine-deps';
-import type { MailProviderSessions } from '../shared/mail-provider-sessions';
+import type { LingeringSessions } from '../shared/lingering-sessions';
 import { PlacementLocations } from '../shared/placement-locations';
 import { AttachmentContentService } from './attachment-content-service';
 import { DEFAULT_ATTACHMENT_READ_OPTIONS } from './attachment-read-options';
+import { ReceivedAttachmentCache } from './received-attachment-cache';
 import { ReceivedAttachmentReader } from './received-attachment-reader';
+import { RemotePartsCache } from './remote-parts-cache';
 import { sourceFallbackLimitOf } from './source-fallback-limit';
+
+const PARTS_CACHE_ENTRIES = 64;
 
 export const createAttachmentContentService = (
   deps: EngineDeps,
-  sessions: MailProviderSessions,
+  sessions: Pick<LingeringSessions, 'with'>,
 ): AttachmentContentService => {
   const lookup = deps.messageAttachmentLookup;
   const extractor = deps.attachmentExtractor;
@@ -24,6 +28,14 @@ export const createAttachmentContentService = (
           syncStates: deps.repositories.syncStates,
           sessions,
           sourceFallback: sourceFallbackLimitOf(reads.sourceFallbackMaxBytes),
+          cache: new ReceivedAttachmentCache(deps.clock, {
+            maxBytes: reads.cacheBytes,
+            maxEntries: reads.cacheEntries,
+            ttlMs: reads.cacheTtlMs,
+          }),
+          partsCache: new RemotePartsCache(
+            reads.cacheBytes > 0 && reads.cacheEntries > 0 ? PARTS_CACHE_ENTRIES : 0,
+          ),
         });
   return new AttachmentContentService(deps.attachmentStore, received);
 };

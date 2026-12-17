@@ -1,4 +1,5 @@
 import { AttachmentIdSchema } from '@relay/shared/domain';
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteMessageAttachmentLookup, LOCAL_USER_ID } from '../src';
 import { buildMessage, NO_HEADERS, userId } from './support/fixtures';
@@ -52,5 +53,18 @@ describe('SqliteMessageAttachmentLookup', () => {
     });
     expect(await lookup.findByAttachmentId(LOCAL_USER_ID, attachmentId('att-3'))).toBeNull();
     expect(await lookup.findByAttachmentId(userId('intruder'), attachmentId('att-1'))).toBeNull();
+  });
+
+  it('uses the partial attachments index instead of scanning every message body', () => {
+    const plan = store.database.db.all<{ detail: string }>(sql`
+      EXPLAIN QUERY PLAN
+      SELECT * FROM messages
+      WHERE user_id = ${LOCAL_USER_ID}
+        AND attachments != '[]'
+        AND instr(attachments, 'att-1') > 0
+        AND exists (select 1 from json_each(attachments) where json_extract(json_each.value, '$.id') = 'att-1')
+    `);
+
+    expect(plan.map((row) => row.detail).join(' ')).toContain('messages_user_attachments_idx');
   });
 });

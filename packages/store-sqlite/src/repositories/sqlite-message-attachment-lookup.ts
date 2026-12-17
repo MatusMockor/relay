@@ -16,6 +16,8 @@ export class SqliteMessageAttachmentLookup implements MessageAttachmentLookup {
         .where(
           and(
             eq(messages.userId, userId),
+            sql`${messages.attachments} != '[]'`,
+            sql`instr(${messages.attachments}, ${attachmentId}) > 0`,
             sql`exists (select 1 from json_each(${messages.attachments}) where json_extract(json_each.value, '$.id') = ${attachmentId})`,
           ),
         )

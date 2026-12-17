@@ -82,9 +82,18 @@ export const createLocalEngineServices = (
       ...(input.remoteBodyMaxBytes === undefined
         ? {}
         : { bodies: { remoteReadMaxBytes: input.remoteBodyMaxBytes } }),
-      ...(input.sourceFallbackMaxBytes === undefined
+      ...(input.sourceFallbackMaxBytes === undefined && input.attachmentCacheBytes === undefined
         ? {}
-        : { attachmentReads: { sourceFallbackMaxBytes: input.sourceFallbackMaxBytes } }),
+        : {
+            attachmentReads: {
+              ...(input.sourceFallbackMaxBytes === undefined
+                ? {}
+                : { sourceFallbackMaxBytes: input.sourceFallbackMaxBytes }),
+              ...(input.attachmentCacheBytes === undefined
+                ? {}
+                : { cacheBytes: input.attachmentCacheBytes }),
+            },
+          }),
       ...(extensions.googleSyncSeconds === undefined
         ? {}
         : { calendar: { googleSyncSeconds: extensions.googleSyncSeconds } }),
