@@ -38,17 +38,19 @@ export const usePreviewContent = (
     };
     setContent(LOADING);
     load(target)
-      .then(readBlobBytes)
-      .then((bytes) => {
+      .then((blob) => {
         if (type === TEXT_TYPE) {
-          show({ status: 'text', text: decodeText(bytes, target.contentType) });
-          return;
+          return readBlobBytes(blob).then((bytes) => {
+            show({ status: 'text', text: decodeText(bytes, target.contentType) });
+          });
         }
         if (!active) {
-          return;
+          return undefined;
         }
-        url = URL.createObjectURL(new Blob([bytes], { type }));
+        const typed = blob.type === type ? blob : blob.slice(0, blob.size, type);
+        url = URL.createObjectURL(typed);
         show({ status: 'url', url });
+        return undefined;
       })
       .catch((error: unknown) => {
         show({ status: 'error', message: describeError(error) });

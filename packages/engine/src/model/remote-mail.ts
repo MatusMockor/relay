@@ -75,6 +75,7 @@ export interface RemoteAttachmentMeta {
 export interface RemoteAttachmentPart extends RemoteAttachmentMeta {
   readonly section: string;
   readonly encoding: string;
+  readonly encodedBytes?: number;
   readonly position: number;
   readonly inlineText: boolean;
 }
@@ -88,6 +89,8 @@ export interface AttachmentPartRequest {
   readonly uidValidity: number;
   readonly section: string;
   readonly maxBytes: number;
+  readonly encoding?: string;
+  readonly encodedBytes?: number;
 }
 
 export type AttachmentPartRead =

@@ -23,6 +23,9 @@ const charsToString = (chars: Uint8Array): string => {
 const sextet = (value: number, shift: number): number => ENCODE[(value >> shift) & 63] ?? PAD;
 
 export const encodeBase64 = (bytes: Uint8Array): string => {
+  if (typeof Buffer === 'function') {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  }
   const chars = new Uint8Array(Math.ceil(bytes.length / 3) * 4).fill(PAD);
   for (let index = 0, out = 0; index < bytes.length; index += 3, out += 4) {
     const remaining = bytes.length - index;

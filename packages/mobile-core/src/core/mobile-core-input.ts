@@ -110,6 +110,7 @@ export const mobileCoreInput = (
   imapCompression: false,
   syncSourceLimit: MOBILE_SYNC_SOURCE_LIMIT,
   sourceFallbackMaxBytes: MOBILE_SOURCE_FALLBACK_MAX_BYTES,
+  attachmentCacheBytes: 0,
   power: deps.power,
   ...mobileGoogleInput(options.google, deps.calls),
   unsubscribeSender: unavailableUnsubscribeSender,

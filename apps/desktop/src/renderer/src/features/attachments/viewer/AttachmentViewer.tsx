@@ -1,9 +1,8 @@
 import type { AttachmentMeta } from '@relay/shared';
 import { Icon, Sheet } from '@relay/ui';
-import { useState } from 'react';
-import { nameOf } from '../attachment-kind';
-import { useAttachmentLoader } from '../use-attachment-loader';
-import { AttachmentBlobCache } from './attachment-blob-cache';
+import { useEffect, useState } from 'react';
+import { nameOf, previewTypeOf } from '../attachment-kind';
+import { useAttachmentCache } from '../use-attachment-loader';
 import { AttachmentPreview } from './AttachmentPreview';
 import { usePreviewKeys } from './use-preview-keys';
 import { useViewerActions } from './use-viewer-actions';
@@ -21,14 +20,53 @@ const STEP_KEYS: ReadonlyMap<string, number> = new Map([
   ['ArrowRight', 1],
 ]);
 
+const adjacentOf = (
+  attachments: readonly AttachmentMeta[],
+  current: number,
+): readonly AttachmentMeta[] => {
+  const count = attachments.length;
+  if (count < 2) {
+    return [];
+  }
+  const nextIndex = (current + 1) % count;
+  const prevIndex = (current - 1 + count) % count;
+  const indices = nextIndex === prevIndex ? [nextIndex] : [nextIndex, prevIndex];
+  return indices
+    .map((position) => attachments[position])
+    .filter((item): item is AttachmentMeta => item !== undefined);
+};
+
 export function AttachmentViewer({ attachments, initialIndex, onClose }: AttachmentViewerProps) {
-  const loader = useAttachmentLoader();
-  const [cache] = useState(() => new AttachmentBlobCache(loader));
+  const cache = useAttachmentCache();
   const actions = useViewerActions(cache.load);
   const [index, setIndex] = useState(initialIndex);
   const count = attachments.length;
   const current = Math.min(index, count - 1);
   const attachment = attachments[current];
+  useEffect(() => {
+    if (attachment === undefined || count < 2) {
+      return undefined;
+    }
+    let cancelled = false;
+    const prefetchNeighbors = () => {
+      if (cancelled) {
+        return;
+      }
+      adjacentOf(attachments, current).forEach((neighbor) => {
+        cache.prefetch(neighbor);
+      });
+    };
+    if (previewTypeOf(attachment) === null) {
+      prefetchNeighbors();
+      return () => {
+        cancelled = true;
+      };
+    }
+    void cache.load(attachment).then(prefetchNeighbors, () => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [attachment, attachments, cache, count, current]);
   const step = (delta: number) => {
     setIndex((value) => (Math.min(value, count - 1) + delta + count) % count);
   };

@@ -1,5 +1,9 @@
 import type { AttachmentId, AttachmentMeta, Message } from '@relay/shared/domain';
-import { attachmentReadLimit, type RemoteAttachmentPart } from '../../src';
+import {
+  attachmentReadLimit,
+  type AttachmentReadOptions,
+  type RemoteAttachmentPart,
+} from '../../src';
 import { deliverMail, seedAccount } from './fixtures';
 import { attachmentHeader, HeaderAttachmentExtractor } from './mail/header-attachment-extractor';
 import type { FakeMailServer } from './mail/fake-mail-server';
@@ -37,8 +41,13 @@ export const setupParts = async (
   stored: StoredOverrides = {},
   storedPayloads: readonly Payload[] = payloads,
   extractor: HeaderAttachmentExtractor = new HeaderAttachmentExtractor(),
+  attachmentReads?: Partial<AttachmentReadOptions>,
 ): Promise<PartSetup> => {
-  const engine = createTestEngine({ receivedAttachments: true, attachmentExtractor: extractor });
+  const engine = createTestEngine({
+    receivedAttachments: true,
+    attachmentExtractor: extractor,
+    ...(attachmentReads === undefined ? {} : { attachmentReads }),
+  });
   const { server, account } = await seedAccount(engine);
   const headers = Object.fromEntries(
     payloads.map((payload, index) => [

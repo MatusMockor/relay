@@ -302,6 +302,13 @@
       "when": 1796511918912,
       "tag": "0042_sync_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797539081330,
+      "tag": "0043_message_attachments_index",
+      "breakpoints": true
     }
   ]
 }

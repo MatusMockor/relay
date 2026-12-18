@@ -1,0 +1,1 @@
+CREATE INDEX `messages_user_attachments_idx` ON `messages` (`user_id`,`attachments`) WHERE attachments != '[]';

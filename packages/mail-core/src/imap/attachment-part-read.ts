@@ -15,7 +15,7 @@ import { SinkGuard } from './sink-guard';
 import { transferDecoder } from './transfer-decoders';
 
 export const PART_CHUNK_BYTES = 65_536;
-const PART_RECEIVE_BYTES = PART_CHUNK_BYTES + SOURCE_SLACK_BYTES;
+const UNCAPPED_CHUNK_BYTES = 1_048_576;
 
 interface PartStream {
   readonly client: ImapFlow;
@@ -24,18 +24,19 @@ interface PartStream {
   readonly sink: AttachmentChunkSink;
   readonly cap: ReceiveCap;
   readonly shape: PartShape;
+  readonly chunkBytes: number;
 }
 
 const fetchAnswer = async (part: PartStream, offset: number): Promise<ChunkAnswer | null> => {
-  const { client, uid, request, cap } = part;
+  const { client, uid, request, cap, chunkBytes } = part;
   const key = request.section;
-  const query = { uid: true, bodyParts: [{ key, start: offset, maxLength: PART_CHUNK_BYTES }] };
-  const fetched = await cap.single(client, { uid, query }, PART_RECEIVE_BYTES);
+  const query = { uid: true, bodyParts: [{ key, start: offset, maxLength: chunkBytes }] };
+  const fetched = await cap.single(client, { uid, query }, chunkBytes + SOURCE_SLACK_BYTES);
   if (fetched === null) {
     return null;
   }
   const answer = answerOf(fetched.bodyParts, key.toLowerCase());
-  if (answer.raw.length > PART_CHUNK_BYTES) {
+  if (answer.raw.length > chunkBytes) {
     throw new ProviderError(`IMAP section ${key} of UID ${String(uid)} came back out of range`);
   }
   return answer;
@@ -95,6 +96,44 @@ class DecodedOutput {
 
 const TOO_LARGE: AttachmentPartRead = { kind: 'too_large' };
 
+const resolveShape = (
+  client: ImapFlow,
+  uid: number,
+  request: AttachmentPartRequest,
+  cap: ReceiveCap,
+): Promise<PartShape | null> => {
+  if (request.encoding !== undefined && request.encodedBytes !== undefined) {
+    return Promise.resolve({
+      encoding: request.encoding.toLowerCase(),
+      encodedBytes: request.encodedBytes,
+    });
+  }
+  return partShape(client, uid, request.section, cap);
+};
+
+const fetchWholePart = async (part: PartStream): Promise<AttachmentPartRead | null> => {
+  const { client, uid, request, cap } = part;
+  const key = request.section;
+  const query = { uid: true, bodyParts: [key] };
+  const fetched = await cap.single(client, { uid, query }, Number.POSITIVE_INFINITY);
+  if (fetched === null) {
+    return null;
+  }
+  const answer = answerOf(fetched.bodyParts, key.toLowerCase());
+  if (answer.raw.length === 0 && !explicitlyEmpty(answer, part.shape.encodedBytes)) {
+    throw new ProviderError(`IMAP section ${key} came back without content`);
+  }
+  const decoder = transferDecoder(part.shape.encoding);
+  const output = new DecodedOutput(part);
+  if (answer.raw.length > 0 && !(await output.deliver(decoder.write(answer.raw)))) {
+    return TOO_LARGE;
+  }
+  if (!(await output.deliver(decoder.end()))) {
+    return TOO_LARGE;
+  }
+  return output.result();
+};
+
 const streamChunks = async (part: PartStream): Promise<AttachmentPartRead | null> => {
   const decoder = transferDecoder(part.shape.encoding);
   const output = new DecodedOutput(part);
@@ -133,11 +172,24 @@ export const readAttachmentPart = async (
         if (!sameUidValidity(mailbox, request) || mailbox.exists === 0) {
           return null;
         }
-        const shape = await partShape(client, uid, request.section, cap);
+        const shape = await resolveShape(client, uid, request, cap);
         if (shape === null) {
           return null;
         }
-        return streamChunks({ client, uid, request, sink: guard.deliver, cap, shape });
+        const chunkBytes = cap.bounded ? PART_CHUNK_BYTES : UNCAPPED_CHUNK_BYTES;
+        const part: PartStream = {
+          client,
+          uid,
+          request,
+          sink: guard.deliver,
+          cap,
+          shape,
+          chunkBytes,
+        };
+        if (!cap.bounded && !Number.isFinite(request.maxBytes)) {
+          return fetchWholePart(part);
+        }
+        return streamChunks(part);
       },
     )
     .catch((error: unknown) => guard.rethrow(error));

@@ -19,12 +19,14 @@ export interface PartDownloadOptions {
 export interface SectionFetch {
   readonly connection: number;
   readonly start: number;
+  readonly full?: boolean;
 }
 
 export interface PartDownloadImapServer {
   readonly port: number;
   connections(): number;
   sectionFetches(): SectionFetch[];
+  bodyStructureFetches(): number;
   close(): Promise<void>;
 }
 
@@ -36,6 +38,7 @@ const PAST_END: Readonly<Record<PastEndAnswer, string | null>> = {
 };
 const COMMAND = /^(\S+) (?:UID )?(\S+)(?: (.*))?$/i;
 const SECTION_CHUNK = /BODY\.PEEK\[2\]<(\d+)\.(\d+)>/i;
+const SECTION_FULL = /BODY\.PEEK\[2\](?!<)/i;
 const MIME =
   'Content-Type: application/pdf; name="a.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n';
 const ENVELOPE =
@@ -78,13 +81,28 @@ export const startPartDownloadImapServer = async (
   const open = new Set<Socket>();
   const fetches: SectionFetch[] = [];
   let accepted = 0;
+  let structureFetches = 0;
   let dropped = false;
   let omittedOnce = false;
+
+  const fullPiece = (items: string, connection: number): string => {
+    if (!SECTION_FULL.test(items)) {
+      return '';
+    }
+    fetches.push({ connection, start: 0, full: true });
+    const served = options.servedBytes ?? options.sectionBytes;
+    const empty = PAST_END[options.pastEnd ?? 'literal'];
+    if (served === 0 && empty === null) {
+      return '';
+    }
+    const value = served === 0 ? empty : `{${String(served)}}\r\n${'x'.repeat(served)}`;
+    return ` BODY[2] ${value}`;
+  };
 
   const chunkPiece = (items: string, connection: number): string | null => {
     const match = SECTION_CHUNK.exec(items);
     if (match === null) {
-      return '';
+      return fullPiece(items, connection);
     }
     const start = Number(match[1]);
     fetches.push({ connection, start });
@@ -108,6 +126,9 @@ export const startPartDownloadImapServer = async (
   };
 
   const fetch = (socket: Socket, tag: string, items: string, connection: number): void => {
+    if (items.toUpperCase().includes('BODYSTRUCTURE')) {
+      structureFetches += 1;
+    }
     const chunk = chunkPiece(items, connection);
     if (chunk === null) {
       socket.destroy();
@@ -166,6 +187,7 @@ export const startPartDownloadImapServer = async (
     port: (server.address() as AddressInfo).port,
     connections: () => accepted,
     sectionFetches: () => [...fetches],
+    bodyStructureFetches: () => structureFetches,
     close: async () => {
       open.forEach((socket) => socket.destroy());
       await new Promise((resolve) => server.close(resolve));

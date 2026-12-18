@@ -1,5 +1,5 @@
 import { AttachmentIdSchema } from '@relay/shared/domain';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSqliteMessageAttachmentLookup, LOCAL_USER_ID } from '../src';
 import { buildMessage, NO_HEADERS, userId } from './support/fixtures';
 import { seedAccount } from './support/seed';
@@ -52,5 +52,30 @@ describe('SqliteMessageAttachmentLookup', () => {
     });
     expect(await lookup.findByAttachmentId(LOCAL_USER_ID, attachmentId('att-3'))).toBeNull();
     expect(await lookup.findByAttachmentId(userId('intruder'), attachmentId('att-1'))).toBeNull();
+  });
+
+  it('uses the partial attachments index instead of scanning every message body', async () => {
+    const lookup = createSqliteMessageAttachmentLookup(store.database);
+    const captured: { sql: string; params: unknown[] }[] = [];
+    const originalPrepare = store.database.sqlite.prepare.bind(store.database.sqlite);
+    const spy = vi.spyOn(store.database.sqlite, 'prepare').mockImplementation((query) => {
+      const statement = originalPrepare(query);
+      const originalGet = statement.get.bind(statement);
+      statement.get = (...params: unknown[]) => {
+        captured.push({ sql: query, params });
+        return originalGet(...params);
+      };
+      return statement;
+    });
+
+    await lookup.findByAttachmentId(LOCAL_USER_ID, attachmentId('att-1'));
+    spy.mockRestore();
+
+    const target = captured.find((entry) => entry.sql.includes('json_each'));
+    expect(target).toBeDefined();
+    const plan = store.database.sqlite
+      .prepare(`EXPLAIN QUERY PLAN ${target?.sql ?? ''}`)
+      .all(...(target?.params ?? [])) as { detail: string }[];
+    expect(plan.map((row) => row.detail).join(' ')).toContain('messages_user_attachments_idx');
   });
 });
