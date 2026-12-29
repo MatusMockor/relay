@@ -28,6 +28,7 @@ import { surviveOutage } from './outage-steps';
 import { changeOwnMessage } from './own-message-steps';
 import { afterRestart } from './restart-steps';
 import { connectWorkspaces } from './slack-connect-steps';
+import { searchMessages } from './search-steps';
 import { DRAFT_TEXTS, leaveDraft, mentionMember } from './slack-draft-steps';
 import { checkThread, readConversations, receiveLive, writeMessages } from './slack-steps';
 import type { SourcesContext } from './sources-context';
@@ -55,6 +56,7 @@ const PARTS: Readonly<Record<string, Part>> = {
   live: receiveLive,
   outage: surviveOutage,
   unified: checkUnifiedList,
+  search: searchMessages,
   agents: checkAgentOverview,
   launcher: checkLauncher,
   discord: checkDiscord,
