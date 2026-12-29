@@ -151,12 +151,13 @@ describe('launching from Discord in the settings', () => {
 
   it('replaces a saved token only after another question', async () => {
     discord.state = { ...discord.state, application: savedApplication };
-    discord.asksToReplace = true;
+    discord.changes = [{ kind: 'token' }];
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Zmeniť token' }));
     press('Som to ja', await verifyToken());
     const dialog = await screen.findByRole('alertdialog', { name: 'Nahradiť Discord aplikáciu?' });
     expect(dialog.textContent).toContain('Token bota: nový');
+    expect(dialog.textContent).not.toContain('Služba sa vypne');
     fireEvent.click(within(dialog).getByRole('button', { name: /^Nahradiť/ }));
 
     await waitFor(() => {
@@ -235,6 +236,20 @@ describe('launching from Discord in the settings', () => {
     await waitFor(() => {
       expect(discord.sent('restart')).toHaveLength(1);
     });
+  });
+
+  it('says what a new owner loses before the replacement', async () => {
+    discord.state = { ...discord.state, application: savedApplication };
+    discord.changes = [
+      { kind: 'value', name: 'DISCORD_OWNER_ID', before: OWNER_ID, after: APPLICATION_ID },
+    ];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmeniť token' }));
+    press('Som to ja', await verifyToken());
+    const dialog = await screen.findByRole('alertdialog', { name: 'Nahradiť Discord aplikáciu?' });
+
+    expect(dialog.textContent).toContain('Služba sa vypne');
+    expect(dialog.textContent).toContain('história sa neprenesie');
   });
 
   it('shows the result of the check and a failed one', async () => {

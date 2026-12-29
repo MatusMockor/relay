@@ -1,69 +1,29 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { FakeT3Server } from '@relay/agent-launch/testing';
-import {
-  acquireInstanceLock,
-  openBridgeDatabase,
-  SqliteDefaultModelRepository,
-  TerminalSetup,
-} from '@relay/discord-bridge';
+import { acquireInstanceLock } from '@relay/discord-bridge';
 import {
   APPLICATION_ID,
   type FakeDiscord,
   OWNER_ID,
   STRANGER_ID,
 } from '@relay/discord-bridge/testing';
-import { NamespacedSecretStore } from '@relay/local-runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DiscordSettingsStore } from '../../src/main/discord-launch/setup/discord-settings-store';
-import { TerminalTakeover } from '../../src/main/discord-launch/setup/terminal-takeover';
-import { T3ConnectionStore } from '../../src/main/launcher/t3/t3-connection-store';
-import { EncryptedFileSecretStore } from '../../src/main/secure/encrypted-file-secret-store';
-import { AesTestCipher } from './support/aes-test-cipher';
 import { DiscordLaunchHarness } from './support/discord-launch-harness';
-import { DISCORD_MIGRATIONS, DISCORD_TOKEN, startFakeDiscord } from './support/discord-service';
+import { startFakeDiscord } from './support/discord-service';
 import { createTempDir, type TempDir } from './support/temp-dir';
-
-const MODEL = { instanceId: 'agent-1', driverKind: 'codex', model: 'model-1' };
+import {
+  createTerminalSetup,
+  originalsOf,
+  TERMINAL_MODEL,
+  type TerminalFiles,
+} from './support/terminal-setup';
 
 let dir: TempDir;
 let discord: FakeDiscord;
 let t3: FakeT3Server;
 let harness: DiscordLaunchHarness;
-let configDir: string;
-let dataDir: string;
-
-const originals = async (): Promise<Record<string, string>> => {
-  const files = [
-    join(configDir, 'env'),
-    join(configDir, 'discord-token'),
-    ...(await readdir(dataDir))
-      .filter((name) => name.startsWith('agent-bridge.sqlite'))
-      .map((name) => join(dataDir, name)),
-  ];
-  return Object.fromEntries(
-    await Promise.all(files.map(async (path) => [path, await readFile(path, 'base64')] as const)),
-  );
-};
-
-const createTerminalSetup = async (): Promise<void> => {
-  configDir = dir.file('home/.config/agent-bridge');
-  dataDir = dir.file('home/bridge-data');
-  await mkdir(configDir, { recursive: true, mode: 0o700 });
-  const tokenFile = join(configDir, 'discord-token');
-  await writeFile(tokenFile, `${DISCORD_TOKEN}\n`, { mode: 0o600 });
-  const lines = [
-    `DISCORD_APPLICATION_ID=${APPLICATION_ID}`,
-    `DISCORD_OWNER_ID=${OWNER_ID}`,
-    `DISCORD_BOT_TOKEN_FILE=${tokenFile}`,
-    `AGENT_BRIDGE_DATA_DIR=${dataDir}`,
-    `T3_MCP_URL=${t3.mcpUrl}`,
-  ];
-  await writeFile(join(configDir, 'env'), `${lines.join('\n')}\n`, { mode: 0o600 });
-  const database = await openBridgeDatabase(dataDir);
-  await new SqliteDefaultModelRepository(database.db).save(MODEL);
-  database.close();
-};
+let terminalFiles: TerminalFiles;
 
 const verificationOf = async (): Promise<string> => {
   const found = await harness.call('local.discordLaunch.verify', { source: 'terminal' });
@@ -81,7 +41,7 @@ beforeEach(async () => {
   discord = await startFakeDiscord();
   t3 = await FakeT3Server.start();
   harness = new DiscordLaunchHarness(dir, discord, t3);
-  await createTerminalSetup();
+  terminalFiles = await createTerminalSetup(dir, t3.mcpUrl);
   await harness.allow();
 });
 
@@ -94,7 +54,7 @@ afterEach(async () => {
 
 describe('taking over a setup made in the terminal', () => {
   it('is offered, copies the data after a confirmation and leaves the originals alone', async () => {
-    const before = await originals();
+    const before = await originalsOf(terminalFiles);
     const offered = await harness.call('local.discordLaunch.state');
     expect(offered).toMatchObject({ application: null, canTakeOver: true });
 
@@ -109,12 +69,13 @@ describe('taking over a setup made in the terminal', () => {
 
     expect(await harness.call('local.discordLaunch.state')).toMatchObject({
       application: { id: APPLICATION_ID, ownerId: OWNER_ID },
-      connection: { serverUrl: t3.mcpUrl, state: 'missing' },
+      connection: { serverUrl: null, state: 'missing' },
+      defaultServerUrl: t3.mcpUrl,
       enabled: false,
       canTakeOver: false,
     });
-    expect(await harness.call('local.discordLaunch.defaultModel')).toEqual(MODEL);
-    expect(await originals()).toEqual(before);
+    expect(await harness.call('local.discordLaunch.defaultModel')).toEqual(TERMINAL_MODEL);
+    expect(await originalsOf(terminalFiles)).toEqual(before);
   });
 
   it('takes the history also when Relay already has a database of its own', async () => {
@@ -122,12 +83,12 @@ describe('taking over a setup made in the terminal', () => {
 
     expect((await saveTerminal(await verificationOf())).ok).toBe(true);
 
-    expect(await harness.call('local.discordLaunch.defaultModel')).toEqual(MODEL);
+    expect(await harness.call('local.discordLaunch.defaultModel')).toEqual(TERMINAL_MODEL);
   });
 
   it('asks for a new check when the terminal setup changed in the meantime', async () => {
     const verificationId = await verificationOf();
-    const envFile = join(configDir, 'env');
+    const envFile = join(terminalFiles.configDir, 'env');
     const changed = (await readFile(envFile, 'utf8')).replace(OWNER_ID, STRANGER_ID);
     await writeFile(envFile, changed, { mode: 0o600 });
 
@@ -139,33 +100,10 @@ describe('taking over a setup made in the terminal', () => {
     expect(await harness.call('local.discordLaunch.defaultModel')).toBeNull();
   });
 
-  it('brings the data of Relay back when the settings cannot be saved', async () => {
-    const terminal = new TerminalSetup({ HOME: dir.file('home') });
-    const secrets = new NamespacedSecretStore(
-      new EncryptedFileSecretStore(dir.file('other.bin'), new AesTestCipher()),
-      'discord-launch',
-    );
-    const ownDir = dir.file('own');
-    const takeover = new TerminalTakeover({
-      terminal,
-      settings: new DiscordSettingsStore(secrets),
-      connections: new T3ConnectionStore(secrets),
-      dataDir: ownDir,
-      migrationsFolder: DISCORD_MIGRATIONS,
-    });
-    const refused = takeover.complete(await takeover.read(), () =>
-      Promise.reject(new Error('disk is full')),
-    );
-
-    await expect(refused).rejects.toThrow('disk is full');
-    expect(await readdir(ownDir)).toEqual(['agent-bridge.lock']);
-    expect(await new T3ConnectionStore(secrets).load()).toBeNull();
-  });
-
   it('keeps the lock of the terminal service it took over after its settings moved', async () => {
     await saveTerminal(await verificationOf());
-    await rm(join(configDir, 'env'));
-    const terminal = await acquireInstanceLock([dataDir]);
+    await rm(join(terminalFiles.configDir, 'env'));
+    const terminal = await acquireInstanceLock([terminalFiles.dataDir]);
     await harness.call('local.discordLaunch.setEnabled', { enabled: true });
     await harness.reach('error');
     const { service } = await harness.call('local.discordLaunch.state');
@@ -176,7 +114,7 @@ describe('taking over a setup made in the terminal', () => {
   });
 
   it('is refused while the terminal service runs', async () => {
-    const terminal = await acquireInstanceLock([dataDir]);
+    const terminal = await acquireInstanceLock([terminalFiles.dataDir]);
     const refused = await verifyTerminal();
     terminal.release();
 
@@ -188,7 +126,7 @@ describe('taking over a setup made in the terminal', () => {
   });
 
   it('does not run beside the terminal service even with its own application', async () => {
-    const terminal = await acquireInstanceLock([dataDir]);
+    const terminal = await acquireInstanceLock([terminalFiles.dataDir]);
     await harness.setUp();
     await harness.call('local.discordLaunch.setEnabled', { enabled: true });
     await harness.reach('error');
@@ -208,9 +146,9 @@ describe('taking over a setup made in the terminal', () => {
     }, 15_000);
     await harness.call('local.discordLaunch.setEnabled', { enabled: false });
     await harness.reach('off');
-    expect(await readdir(dataDir)).toContain('discord-connections.json');
+    expect(await readdir(terminalFiles.dataDir)).toContain('discord-connections.json');
 
-    await writeFile(join(configDir, 'env'), 'DISCORD_OWNER_ID=me\n', { mode: 0o600 });
+    await writeFile(join(terminalFiles.configDir, 'env'), 'DISCORD_OWNER_ID=me\n', { mode: 0o600 });
     const broken = await verifyTerminal();
     expect(broken).toMatchObject({ ok: false, error: { code: 'conflict' } });
     expect(JSON.stringify(broken)).toContain('DISCORD_OWNER_ID');

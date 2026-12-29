@@ -23,10 +23,9 @@ export {
 export {
   type BridgeDatabase,
   createIdentifyWindows,
-  type DatabaseImport,
+  copyBridgeDatabase,
+  type DatabaseCopy,
   FileIdentifyWindowRepository,
-  type ImportedDatabase,
-  importBridgeDatabase,
   openBridgeDatabase,
   SqliteDefaultModelRepository,
   SqliteIdentifyWindowRepository,
@@ -42,7 +41,7 @@ export {
 } from './runtime/stop-grace';
 export type { StopCause } from './runtime/stop-request';
 export { systemClock } from './runtime/system-clock';
-export { isSameFile } from './secrets/file-access';
+export { isInside, isSameFile } from './secrets/file-access';
 export { FileT3SessionStore, T3SessionSchema } from './secrets/file-t3-session-store';
 export { readPrivateFile, writePrivateFile } from './secrets/private-file';
 export { PartialWriteError } from './secrets/private-file-set';

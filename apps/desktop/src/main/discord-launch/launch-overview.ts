@@ -9,7 +9,7 @@ import type {
 import type { LauncherConnections } from '../launcher/launcher-connections';
 import type { ServicePhase, ServiceStatus } from './process/service-status';
 import type { ServiceSupervisor } from './process/service-supervisor';
-import type { DiscordSettingsStore } from './setup/discord-settings-store';
+import type { DiscordSettings, DiscordSettingsStore } from './setup/discord-settings-store';
 import type { LaunchPreferencesStore } from './setup/launch-preferences';
 import type { TerminalTakeover } from './setup/terminal-takeover';
 
@@ -46,6 +46,17 @@ const describeService = (
   };
 };
 
+const describeApplication = (
+  { applicationId: id, applicationName: name, ownerId }: DiscordSettings,
+  registeredId: string | null,
+): DiscordLaunchApplication => ({
+  id,
+  name,
+  ownerId,
+  installUrl: installLink(id),
+  commandsRegistered: registeredId === id,
+});
+
 export class LaunchOverview {
   constructor(private readonly deps: LaunchOverviewDeps) {}
 
@@ -53,28 +64,14 @@ export class LaunchOverview {
     const { connections, defaultServerUrl, preferences, supervisor, takeover } = this.deps;
     const { enabled, registeredApplicationId } = await preferences.load();
     const connection = await connections.current();
+    const settings = await this.deps.settings.load();
     return {
-      application: await this.application(registeredApplicationId),
+      application: settings && describeApplication(settings, registeredApplicationId),
       connection,
-      defaultServerUrl,
+      defaultServerUrl: settings?.t3ServerUrl ?? defaultServerUrl,
       enabled,
       service: describeService(supervisor.status, connection),
       canTakeOver: await takeover.isOffered(),
-    };
-  }
-
-  private async application(registeredId: string | null): Promise<DiscordLaunchApplication | null> {
-    const settings = await this.deps.settings.load();
-    if (settings === null) {
-      return null;
-    }
-    const { applicationId: id, applicationName: name, ownerId } = settings;
-    return {
-      id,
-      name,
-      ownerId,
-      installUrl: installLink(id),
-      commandsRegistered: registeredId === id,
     };
   }
 }

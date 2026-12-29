@@ -2,6 +2,7 @@ import type { TerminalSetup } from '@relay/discord-bridge';
 import type { DeviceSettingsStore } from '@relay/local-runtime';
 import type { T3ConnectionStore } from '../../launcher/t3/t3-connection-store';
 import type { StartCommand } from '../process/service-supervisor';
+import type { DataFolders } from '../setup/data-folders';
 import type { DiscordSettingsStore } from '../setup/discord-settings-store';
 import type { LaunchPreferencesStore } from '../setup/launch-preferences';
 
@@ -12,7 +13,7 @@ export interface ServicePlannerDeps {
   readonly connections: Pick<T3ConnectionStore, 'load'>;
   readonly terminal: Pick<TerminalSetup, 'dataDir'>;
   readonly defaultServerUrl: string;
-  readonly dataDir: string;
+  readonly folders: Pick<DataFolders, 'pathOf'>;
   readonly migrationsFolder: string;
   readonly discordApiUrl: string | null;
 }
@@ -33,16 +34,20 @@ export class ServicePlanner {
     if (settings === null) {
       return null;
     }
-    const { applicationName: _applicationName, terminalDataDir, ...identity } = settings;
+    const { applicationId, botToken, dataFolder, ownerId, replyStyle, t3ServerUrl } = settings;
+    const { terminalDataDir } = settings;
     const connection = await this.deps.connections.load();
-    const { dataDir, defaultServerUrl, discordApiUrl, migrationsFolder, terminal } = this.deps;
+    const { defaultServerUrl, discordApiUrl, folders, migrationsFolder, terminal } = this.deps;
     const currentTerminalDir = await terminal.dataDir();
     return {
       type: 'start',
       settings: {
-        ...identity,
-        t3McpUrl: connection?.mcpUrl ?? defaultServerUrl,
-        dataDir,
+        applicationId,
+        ownerId,
+        botToken,
+        replyStyle,
+        t3McpUrl: connection?.mcpUrl ?? t3ServerUrl ?? defaultServerUrl,
+        dataDir: folders.pathOf(dataFolder),
         sharedDir: terminalDataDir ?? currentTerminalDir,
         lockedDirs: [currentTerminalDir],
         migrationsFolder,

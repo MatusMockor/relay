@@ -1,4 +1,4 @@
-import { ConflictError } from '@relay/engine';
+import { ConflictError, type Logger } from '@relay/engine';
 import { EventHub } from '@relay/local-runtime';
 import type {
   DiscordLaunchRegistration,
@@ -15,6 +15,7 @@ import type { ServiceSupervisor } from './process/service-supervisor';
 import type { ServiceControl } from './service/service-control';
 import type { ApplicationDesk } from './setup/application-desk';
 import type { CommandRegistration } from './setup/command-registration';
+import type { DataFolders } from './setup/data-folders';
 import type { LaunchPreferencesStore } from './setup/launch-preferences';
 
 export interface DiscordLaunchChanged {
@@ -29,6 +30,8 @@ export interface DiscordLaunchDeps {
   readonly registration: CommandRegistration;
   readonly control: ServiceControl;
   readonly supervisor: Pick<ServiceSupervisor, 'changes'>;
+  readonly folders: Pick<DataFolders, 'recover'>;
+  readonly logger: Logger;
 }
 
 export class DiscordLaunch {
@@ -40,6 +43,9 @@ export class DiscordLaunch {
   start(): void {
     this.stopListening = this.deps.supervisor.changes.subscribe(() => {
       this.changed();
+    });
+    void this.deps.folders.recover().catch((error: unknown) => {
+      this.deps.logger.warn('An interrupted takeover was not cleaned up', { error });
     });
     void this.deps.control.start();
   }

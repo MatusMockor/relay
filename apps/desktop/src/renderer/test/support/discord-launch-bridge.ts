@@ -1,4 +1,5 @@
 import type {
+  DiscordLaunchChange,
   DiscordLaunchCheck,
   DiscordLaunchFound,
   DiscordLaunchRegistration,
@@ -80,7 +81,7 @@ export class DiscordLaunchBridgeStub {
     canTakeOver: false,
   };
   verification = foundApplication();
-  asksToReplace = false;
+  changes: DiscordLaunchChange[] = [];
   reportsChanges = true;
   registration: DiscordLaunchRegistration = {
     status: 'registered',
@@ -159,8 +160,8 @@ export class DiscordLaunchBridgeStub {
   }
 
   private save({ confirmed }: DiscordLaunchSaveInput): unknown {
-    if (this.asksToReplace && !confirmed) {
-      return { status: 'confirmation-required', changes: [{ kind: 'token' }] };
+    if (this.changes.length > 0 && !confirmed) {
+      return { status: 'confirmation-required', changes: this.changes };
     }
     this.change({ application: savedApplication, canTakeOver: false });
     return { status: 'saved', state: this.state };

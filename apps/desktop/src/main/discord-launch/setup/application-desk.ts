@@ -12,8 +12,12 @@ import type {
   DiscordLaunchVerification,
   DiscordLaunchVerifyInput,
 } from '@relay/shared/domain';
+import type { DataFolders } from './data-folders';
 import type { DiscordSettingsStore } from './discord-settings-store';
+import type { IdentityRetirement } from './identity-retirement';
 import { SecretSettingsRepository } from './secret-settings-repository';
+import { EnteredSettingsWriter } from './settings-writer';
+import { TerminalSettingsWriter } from './terminal-settings-writer';
 import type { TerminalTakeover } from './terminal-takeover';
 
 interface Candidate {
@@ -37,6 +41,8 @@ export interface ApplicationDeskDeps {
   readonly inspector: ApplicationInspector;
   readonly settings: DiscordSettingsStore;
   readonly takeover: Pick<TerminalTakeover, 'read' | 'complete'>;
+  readonly folders: Pick<DataFolders, 'fresh'>;
+  readonly retirement: Pick<IdentityRetirement, 'retire'>;
   readonly newId: () => string;
 }
 
@@ -107,17 +113,12 @@ export class ApplicationDesk {
   }
 
   private repositoryFor({ application, terminal }: Pending): SecretSettingsRepository {
-    const { settings, takeover } = this.deps;
-    const { name: applicationName } = application;
-    if (terminal === undefined) {
-      return new SecretSettingsRepository(settings, { applicationName });
-    }
-    const { dataDir, replyStyles } = terminal;
-    return new SecretSettingsRepository(
-      settings,
-      { applicationName, replyStyle: replyStyles.discord ?? null, terminalDataDir: dataDir },
-      (save) => takeover.complete(terminal, save),
-    );
+    const { settings } = this.deps;
+    const writer =
+      terminal === undefined
+        ? new EnteredSettingsWriter(this.deps)
+        : new TerminalSettingsWriter(this.deps, terminal);
+    return new SecretSettingsRepository(settings, application.name, writer);
   }
 
   private async candidate(input: DiscordLaunchVerifyInput): Promise<Candidate> {

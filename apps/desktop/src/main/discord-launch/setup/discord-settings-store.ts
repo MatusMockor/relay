@@ -1,5 +1,9 @@
 import { parseJsonOrNull, type SecretStore } from '@relay/local-runtime';
-import { DiscordBotTokenSchema, DiscordUserIdSchema } from '@relay/shared/domain';
+import {
+  DiscordBotTokenSchema,
+  DiscordUserIdSchema,
+  LauncherServerUrlSchema,
+} from '@relay/shared/domain';
 import { z } from 'zod';
 
 const SETTINGS_KEY = 'settings';
@@ -10,7 +14,9 @@ const DiscordSettingsSchema = z.object({
   ownerId: DiscordUserIdSchema,
   botToken: DiscordBotTokenSchema,
   replyStyle: z.string().min(1).nullable(),
-  terminalDataDir: z.string().min(1).nullable().default(null),
+  terminalDataDir: z.string().min(1).nullable(),
+  t3ServerUrl: LauncherServerUrlSchema.nullable(),
+  dataFolder: z.uuid(),
 });
 export type DiscordSettings = z.infer<typeof DiscordSettingsSchema>;
 

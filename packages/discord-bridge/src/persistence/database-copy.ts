@@ -7,10 +7,14 @@ import { ensurePrivateDirectory } from '../secrets/private-directory';
 import { checkPrivateFile } from '../secrets/private-file';
 import { type BridgeDatabase, DATABASE_FILE, openBridgeDatabase } from './bridge-database';
 
-export interface DatabaseSource {
+export interface DatabaseCopy {
   readonly from: string;
-  readonly workDir: string;
+  readonly to: string;
   readonly migrationsFolder?: string | undefined;
+}
+
+export interface DatabaseSource extends Omit<DatabaseCopy, 'to'> {
+  readonly workDir: string;
 }
 
 const copyIfPresent = async (from: string, to: string): Promise<boolean> => {
@@ -26,32 +30,41 @@ const copyIfPresent = async (from: string, to: string): Promise<boolean> => {
   }
 };
 
-const openCopy = ({ from, migrationsFolder }: DatabaseSource, directory: string) =>
-  openBridgeDatabase(directory, migrationsFolder).catch((): never => {
+const openCopy = async ({
+  from,
+  migrationsFolder,
+  to,
+}: DatabaseCopy): Promise<BridgeDatabase | null> => {
+  const [original, copy] = [join(from, DATABASE_FILE), join(to, DATABASE_FILE)];
+  await ensurePrivateDirectory(to);
+  if (!(await copyIfPresent(original, copy))) {
+    return null;
+  }
+  await copyIfPresent(`${original}-wal`, `${copy}-wal`);
+  return openBridgeDatabase(to, migrationsFolder).catch((): never => {
     throw new ConfigurationError(
       `Databázu z ${from} sa nepodarilo prečítať. Pôvodné súbory ostali bez zmeny.`,
     );
   });
+};
+
+export const copyBridgeDatabase = async (copy: DatabaseCopy): Promise<void> => {
+  const database = await openCopy(copy);
+  database?.close();
+};
 
 export const withDatabaseCopy = async <Value>(
-  source: DatabaseSource,
-  use: (copy: BridgeDatabase, path: string) => Promise<Value>,
+  { workDir, ...source }: DatabaseSource,
+  use: (copy: BridgeDatabase) => Promise<Value>,
 ): Promise<Value | null> => {
-  const directory = join(source.workDir, `import-${randomUUID()}`);
-  const original = join(source.from, DATABASE_FILE);
-  const path = join(directory, DATABASE_FILE);
-  await ensurePrivateDirectory(source.workDir);
-  await ensurePrivateDirectory(directory);
+  const directory = join(workDir, `copy-${randomUUID()}`);
+  await ensurePrivateDirectory(workDir);
   try {
-    if (!(await copyIfPresent(original, path))) {
-      return null;
-    }
-    await copyIfPresent(`${original}-wal`, `${path}-wal`);
-    const copy = await openCopy(source, directory);
+    const copy = await openCopy({ ...source, to: directory });
     try {
-      return await use(copy, path);
+      return copy && (await use(copy));
     } finally {
-      copy.close();
+      copy?.close();
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

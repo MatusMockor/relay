@@ -5,14 +5,8 @@ import type {
   SetupDraft,
   StoredSettings,
 } from '@relay/discord-bridge';
-import type { DiscordSettings, DiscordSettingsStore } from './discord-settings-store';
-
-export type SettingsExtras = Pick<DiscordSettings, 'applicationName'> &
-  Partial<Pick<DiscordSettings, 'replyStyle' | 'terminalDataDir'>>;
-
-type Save = () => Promise<void>;
-
-const saveDirectly = (save: Save): Promise<void> => save();
+import type { DiscordSettingsStore } from './discord-settings-store';
+import type { SettingsWriter } from './settings-writer';
 
 const valueChange = (name: string, before: string | null, after: string): SettingsChange[] => {
   if (before === after) {
@@ -31,8 +25,8 @@ const valueChange = (name: string, before: string | null, after: string): Settin
 export class SecretSettingsRepository implements SettingsRepository {
   constructor(
     private readonly store: DiscordSettingsStore,
-    private readonly extras: SettingsExtras,
-    private readonly around: (save: Save) => Promise<void> = saveDirectly,
+    private readonly applicationName: string,
+    private readonly writer: SettingsWriter,
   ) {}
 
   async load(): Promise<StoredSettings | null> {
@@ -41,7 +35,7 @@ export class SecretSettingsRepository implements SettingsRepository {
 
   async rename(): Promise<void> {
     const stored = await this.store.load();
-    const { applicationName } = this.extras;
+    const { applicationName } = this;
     if (stored !== null && stored.applicationName !== applicationName) {
       await this.store.save({ ...stored, applicationName });
     }
@@ -49,12 +43,7 @@ export class SecretSettingsRepository implements SettingsRepository {
 
   async prepare(draft: SetupDraft): Promise<PreparedSettings> {
     const stored = await this.store.load();
-    const {
-      applicationName,
-      replyStyle = stored?.replyStyle ?? null,
-      terminalDataDir = stored?.terminalDataDir ?? null,
-    } = this.extras;
-    const settings = { ...draft, applicationName, replyStyle, terminalDataDir };
+    const { applicationName, writer } = this;
     return {
       replacesExisting: stored !== null,
       changes: [
@@ -62,7 +51,7 @@ export class SecretSettingsRepository implements SettingsRepository {
         ...valueChange('Vlastník', stored?.ownerId ?? null, draft.ownerId),
         ...(stored?.botToken === draft.botToken ? [] : [{ kind: 'token' as const }]),
       ],
-      commit: () => this.around(() => this.store.save(settings)),
+      commit: () => writer.write({ ...draft, applicationName }, stored),
     };
   }
 }

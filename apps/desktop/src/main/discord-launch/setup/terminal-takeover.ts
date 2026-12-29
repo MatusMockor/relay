@@ -2,20 +2,27 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   acquireInstanceLock,
   type BridgeConfig,
-  importBridgeDatabase,
+  ConfigurationError,
+  copyBridgeDatabase,
+  isInside,
   type TerminalSetup,
 } from '@relay/discord-bridge';
 import { ConflictError } from '@relay/engine';
 import { LauncherServerUrlSchema } from '@relay/shared/domain';
-import type { T3ConnectionStore } from '../../launcher/t3/t3-connection-store';
-import type { DiscordSettingsStore } from './discord-settings-store';
+import type { DataFolders } from './data-folders';
+import type { DiscordSettings, DiscordSettingsStore } from './discord-settings-store';
+
+export type TakenSettings = Pick<
+  DiscordSettings,
+  'dataFolder' | 'replyStyle' | 't3ServerUrl' | 'terminalDataDir'
+>;
 
 export interface TerminalTakeoverDeps {
   readonly terminal: TerminalSetup;
   readonly settings: Pick<DiscordSettingsStore, 'load'>;
-  readonly connections: T3ConnectionStore;
-  readonly dataDir: string;
+  readonly folders: DataFolders;
   readonly migrationsFolder: string;
+  readonly baseDir: string;
 }
 
 export class TerminalTakeover {
@@ -30,24 +37,50 @@ export class TerminalTakeover {
 
   async read(): Promise<BridgeConfig> {
     const config = await this.deps.terminal.load();
-    await this.whileStopped([config.dataDir], () => Promise.resolve());
+    await this.refuseOwnData(config);
+    await this.whileStopped(config, () => Promise.resolve());
     return config;
   }
 
-  async complete(verified: BridgeConfig, saveSettings: () => Promise<void>): Promise<void> {
-    const { dataDir, migrationsFolder } = this.deps;
-    await this.whileStopped([verified.dataDir, dataDir], async () => {
+  async complete(
+    verified: BridgeConfig,
+    save: (taken: TakenSettings) => Promise<void>,
+  ): Promise<void> {
+    await this.refuseOwnData(verified);
+    await this.whileStopped(verified, async () => {
       await this.refuseChanged(verified);
-      const from = verified.dataDir;
-      const imported = await importBridgeDatabase({ from, to: dataDir, migrationsFolder });
-      try {
-        await saveSettings();
-      } catch (error) {
-        await imported.undo();
-        throw error;
-      }
+      await this.takeOver(verified, save);
     });
-    await this.rememberAddress(verified.t3McpUrl);
+  }
+
+  private async takeOver(
+    { dataDir, replyStyles, t3McpUrl }: BridgeConfig,
+    save: (taken: TakenSettings) => Promise<void>,
+  ): Promise<void> {
+    const { folders, migrationsFolder } = this.deps;
+    const dataFolder = await folders.stage((to) =>
+      copyBridgeDatabase({ from: dataDir, to, migrationsFolder }),
+    );
+    try {
+      await save({
+        dataFolder,
+        replyStyle: replyStyles.discord ?? null,
+        t3ServerUrl: LauncherServerUrlSchema.safeParse(t3McpUrl).data ?? null,
+        terminalDataDir: dataDir,
+      });
+    } catch (error) {
+      await folders.discard(dataFolder);
+      throw error;
+    }
+    await folders.keep(dataFolder).catch(() => undefined);
+  }
+
+  private async refuseOwnData({ dataDir }: BridgeConfig): Promise<void> {
+    if (await isInside(this.deps.baseDir, dataDir)) {
+      throw new ConfigurationError(
+        `Služba z terminálu má údaje v ${dataDir}, kde ich má Relay. Nastav jej v AGENT_BRIDGE_DATA_DIR iný priečinok.`,
+      );
+    }
   }
 
   private async refuseChanged(verified: BridgeConfig): Promise<void> {
@@ -56,19 +89,8 @@ export class TerminalTakeover {
     }
   }
 
-  private async rememberAddress(address: string): Promise<void> {
-    const { connections } = this.deps;
-    const serverUrl = LauncherServerUrlSchema.safeParse(address);
-    if (serverUrl.success && (await connections.load()) === null) {
-      await connections.sessionsOf(serverUrl.data).clear();
-    }
-  }
-
-  private async whileStopped(
-    directories: readonly string[],
-    work: () => Promise<void>,
-  ): Promise<void> {
-    const lock = await acquireInstanceLock(directories);
+  private async whileStopped({ dataDir }: BridgeConfig, work: () => Promise<void>): Promise<void> {
+    const lock = await acquireInstanceLock([dataDir]);
     try {
       await work();
     } finally {

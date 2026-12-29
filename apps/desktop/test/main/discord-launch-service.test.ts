@@ -91,10 +91,7 @@ describe('the Discord service run by Relay', () => {
     });
 
     discord.closeOnIdentify = null;
-    const verificationId = await harness.verify('fake.other-token_value');
-    const save = { verificationId, ownerId: null };
-    await harness.call('local.discordLaunch.save', { ...save, confirmed: false });
-    await harness.call('local.discordLaunch.save', { ...save, confirmed: true });
+    await harness.replace('fake.other-token_value');
     await harness.reach('sign-in-required');
     await connections(1);
   });

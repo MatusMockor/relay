@@ -37,5 +37,11 @@ const describeChange = (change: DiscordLaunchChange): string => {
   return `${change.name}: ${change.before ?? 'nenastavené'} → ${change.after}`;
 };
 
-export const replacementText = ({ changes }: PendingReplacement): string =>
-  `Doterajšie nastavenie sa nahradí. ${changes.map(describeChange).join(', ')}.`;
+const NEW_IDENTITY =
+  ' Služba sa vypne, do T3 Code sa prihlásiš znova a doterajšia história sa neprenesie.';
+
+export const replacementText = ({ changes }: PendingReplacement): string => {
+  const isNewIdentity = changes.some(({ kind }) => kind === 'value');
+  const text = `Doterajšie nastavenie sa nahradí. ${changes.map(describeChange).join(', ')}.`;
+  return isNewIdentity ? `${text}${NEW_IDENTITY}` : text;
+};

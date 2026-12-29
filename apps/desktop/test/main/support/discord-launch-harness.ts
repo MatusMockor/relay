@@ -92,6 +92,14 @@ export class DiscordLaunchHarness {
     });
   }
 
+  async replace(token?: string): Promise<void> {
+    const save = { verificationId: await this.verify(token), ownerId: null };
+    const asked = await this.call('local.discordLaunch.save', { ...save, confirmed: false });
+    expect(asked.status).toBe('confirmation-required');
+    const saved = await this.call('local.discordLaunch.save', { ...save, confirmed: true });
+    expect(saved.status).toBe('saved');
+  }
+
   signIn() {
     this.t3.addPairingCode(PAIRING_CODE);
     return this.call('local.discordLaunch.signIn', {

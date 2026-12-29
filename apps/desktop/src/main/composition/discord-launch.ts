@@ -22,7 +22,9 @@ import { ServiceControl } from '../discord-launch/service/service-control';
 import { ServicePlanner } from '../discord-launch/service/service-plan';
 import { ApplicationDesk } from '../discord-launch/setup/application-desk';
 import { CommandRegistration } from '../discord-launch/setup/command-registration';
+import { DataFolders } from '../discord-launch/setup/data-folders';
 import { DiscordSettingsStore } from '../discord-launch/setup/discord-settings-store';
+import { IdentityRetirement } from '../discord-launch/setup/identity-retirement';
 import {
   LaunchPreferencesSchema,
   LaunchPreferencesStore,
@@ -63,8 +65,9 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
   const { clock, deviceSettings, env, secrets, timers } = input;
   const { apiUrl: discordApiUrl, commandLine, migrationsFolder } = input.service;
   const logger = input.logger.child({ component: 'discord-launch' });
-  const dataDir = join(input.userData, DATA_FOLDER);
   const settings = new DiscordSettingsStore(secrets);
+  const baseDir = join(input.userData, DATA_FOLDER);
+  const folders = new DataFolders(baseDir, settings);
   const t3 = new T3ConnectionStore(secrets);
   const connections = new LauncherConnections(t3, clock, logger, DISCORD_CLIENT_NAME);
   const preferences = new LaunchPreferencesStore(
@@ -74,8 +77,8 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
   const takeover = new TerminalTakeover({
     terminal,
     settings,
-    connections: t3,
-    dataDir,
+    folders,
+    baseDir,
     migrationsFolder,
   });
   const planner = new ServicePlanner({
@@ -85,7 +88,7 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
     connections: t3,
     terminal,
     defaultServerUrl: DEFAULT_T3_MCP_URL,
-    dataDir,
+    folders,
     migrationsFolder,
     discordApiUrl,
   });
@@ -95,10 +98,13 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
     clock,
     logger,
   });
+  const control = new ServiceControl({ planner, supervisor, deviceSettings, logger });
   const applications = new ApplicationDesk({
     inspector: new DiscordApplicationInspector(discordApiUrl ?? undefined),
     settings,
     takeover,
+    folders,
+    retirement: new IdentityRetirement({ preferences, control, connections }),
     newId: randomUUID,
   });
   const launch = new DiscordLaunch({
@@ -114,8 +120,10 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
     connections,
     preferences,
     registration: new CommandRegistration({ settings, preferences, discordApiUrl, logger }),
-    control: new ServiceControl({ planner, supervisor, deviceSettings, logger }),
+    control,
     supervisor,
+    folders,
+    logger,
   });
   return {
     handlers: {
@@ -125,7 +133,7 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
       doctor: new ServiceDoctor(planner, t3, clock),
       models: new LauncherModelDesk({
         runtimes: new T3DirectorySource(t3, clock),
-        defaultModels: new ServiceDefaultModels(dataDir, migrationsFolder),
+        defaultModels: new ServiceDefaultModels({ settings, folders, migrationsFolder }),
       }),
     },
     start: () => {
