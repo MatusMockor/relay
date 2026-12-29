@@ -1,4 +1,6 @@
 const MAX_LINK_LENGTH = 2000;
+const MAX_PLAIN_LINK_LENGTH = 300;
+const PLAIN_LINK = /^[\w./:?=&@-]+$/;
 
 export const singleLine = (text: string, maxLength: number): string =>
   clip(text.replace(/\s+/g, ' ').trim(), maxLength, '...');
@@ -21,4 +23,12 @@ export const safeLink = (value: string | null): string | null => {
     return null;
   }
   return url.href;
+};
+
+export const plainLink = (value: string | null): string | null => {
+  const link = safeLink(value);
+  if (link === null || link !== value || link.length > MAX_PLAIN_LINK_LENGTH) {
+    return null;
+  }
+  return PLAIN_LINK.test(link) ? link : null;
 };
