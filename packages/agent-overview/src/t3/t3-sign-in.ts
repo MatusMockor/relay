@@ -10,10 +10,15 @@ import { createT3Transport } from './t3-transport';
 const REDIRECT_URI = 'http://127.0.0.1/callback';
 const READ_SCOPE = 'orchestration:read';
 
-export interface T3SignInInput {
+const SIGN_OUT_TIMEOUT_MS = 5_000;
+
+interface T3Request {
   readonly mcpUrl: string;
-  readonly pairingCode: string;
   readonly signal: AbortSignal;
+}
+
+export interface T3SignInInput extends T3Request {
+  readonly pairingCode: string;
 }
 
 const signInFailed = (message: string): AgentSourceError =>
@@ -86,9 +91,15 @@ export class T3SignIn {
     };
   }
 
+  async signOut(credentials: T3Credentials): Promise<void> {
+    const { mcpUrl, accessToken } = credentials;
+    const input = { mcpUrl, signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) };
+    await this.revoke(createT3Transport(this.transport, mcpUrl), input, accessToken);
+  }
+
   private async send<Schema extends z.ZodType>(
     transport: HttpTransport,
-    input: T3SignInInput,
+    input: T3Request,
     step: { path: string; body: string; type: string; refusal: string },
     schema: Schema,
   ): Promise<z.output<Schema>> {
@@ -104,7 +115,7 @@ export class T3SignIn {
 
   private post(
     transport: HttpTransport,
-    input: T3SignInInput,
+    input: T3Request,
     step: { path: string; body: string; type: string },
   ): Promise<HttpReply> {
     return transport.send({
@@ -125,7 +136,7 @@ export class T3SignIn {
     return code;
   }
 
-  private revoke(transport: HttpTransport, input: T3SignInInput, token: string) {
+  private revoke(transport: HttpTransport, input: T3Request, token: string) {
     return this.post(transport, input, {
       path: 'revoke',
       body: new URLSearchParams({ token }).toString(),

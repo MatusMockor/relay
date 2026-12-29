@@ -38,6 +38,20 @@ describe('T3SignIn', () => {
     });
   });
 
+  it('ends the session on the server when signing out', async () => {
+    const client = new T3SignIn(new NodeHttpTransport());
+    await client.signOut({
+      mcpUrl: stub.mcpUrl,
+      accessToken: 't3-token',
+      expiresAt: '2026-01-30T00:00:00.000Z',
+    });
+    expect(stub.oauthCalls).toEqual(['revoke']);
+    await stub.stop();
+    await expect(
+      client.signOut({ mcpUrl: stub.mcpUrl, accessToken: 'gone', expiresAt: '' }),
+    ).resolves.toBeUndefined();
+  });
+
   it('gives back a token that could also write', async () => {
     stub.grantedScope = 'orchestration:read orchestration:operate';
     await expect(signIn('READ-ABC')).rejects.toMatchObject({ status: 'signInRequired' });

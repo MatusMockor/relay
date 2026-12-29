@@ -3,13 +3,16 @@ import type { AddressInfo } from 'node:net';
 import { OAuthFlowError } from '@relay/local-runtime';
 import { FAILURE_PAGE, SUCCESS_PAGE } from './callback-page';
 
-const CALLBACK_PATH = '/oauth/callback';
+const DEFAULT_CALLBACK_PATH = '/oauth/callback';
+const DEFAULT_SERVICE = 'Google';
 const LOOPBACK_HOST = '127.0.0.1';
 
 export interface LoopbackReceiverOptions {
   readonly expectedState: string;
   readonly timeoutMs: number;
   readonly signal?: AbortSignal;
+  readonly service?: string;
+  readonly callbackPath?: string;
 }
 
 export interface LoopbackReceiver {
@@ -20,13 +23,13 @@ export interface LoopbackReceiver {
 
 type Outcome = { readonly code: string } | { readonly error: OAuthFlowError };
 
-const readOutcome = (url: URL, expectedState: string): Outcome | null => {
+const readOutcome = (url: URL, expectedState: string, service: string): Outcome | null => {
   if (url.searchParams.get('state') !== expectedState) {
     return null;
   }
   const error = url.searchParams.get('error');
   if (error !== null) {
-    return { error: new OAuthFlowError(`Google odmietol prihlásenie (${error})`) };
+    return { error: new OAuthFlowError(`${service} odmietol prihlásenie (${error})`) };
   }
   const code = url.searchParams.get('code');
   if (code === null || code === '') {
@@ -47,6 +50,8 @@ const respond = (response: ServerResponse, status: number, html: string): void =
 export const startLoopbackReceiver = async (
   options: LoopbackReceiverOptions,
 ): Promise<LoopbackReceiver> => {
+  const service = options.service ?? DEFAULT_SERVICE;
+  const callbackPath = options.callbackPath ?? DEFAULT_CALLBACK_PATH;
   let settle: (outcome: Outcome) => void = () => undefined;
   const code = new Promise<string>((resolve, reject) => {
     settle = (outcome) => {
@@ -66,11 +71,11 @@ export const startLoopbackReceiver = async (
       return;
     }
     const url = new URL(request.url ?? '', base);
-    if (request.method !== 'GET' || url.pathname !== CALLBACK_PATH) {
+    if (request.method !== 'GET' || url.pathname !== callbackPath) {
       respond(response, 404, FAILURE_PAGE);
       return;
     }
-    const outcome = readOutcome(url, options.expectedState);
+    const outcome = readOutcome(url, options.expectedState, service);
     if (outcome === null) {
       respond(response, 400, FAILURE_PAGE);
       return;
@@ -92,10 +97,10 @@ export const startLoopbackReceiver = async (
   });
 
   const timeout = setTimeout(() => {
-    settle({ error: new OAuthFlowError('Prihlásenie cez Google vypršalo') });
+    settle({ error: new OAuthFlowError(`Prihlásenie cez ${service} vypršalo`) });
   }, options.timeoutMs);
   const onAbort = () => {
-    settle({ error: new OAuthFlowError('Prihlásenie cez Google bolo zrušené') });
+    settle({ error: new OAuthFlowError(`Prihlásenie cez ${service} bolo zrušené`) });
   };
   options.signal?.addEventListener('abort', onAbort, { once: true });
   if (options.signal?.aborted === true) {
@@ -113,7 +118,7 @@ export const startLoopbackReceiver = async (
 
   const { port } = server.address() as AddressInfo;
   return {
-    redirectUri: `http://${LOOPBACK_HOST}:${String(port)}${CALLBACK_PATH}`,
+    redirectUri: `http://${LOOPBACK_HOST}:${String(port)}${callbackPath}`,
     code,
     close,
   };

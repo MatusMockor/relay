@@ -52,6 +52,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@relay/agent-overview':
+        specifier: workspace:*
+        version: link:../../packages/agent-overview
       '@relay/ai':
         specifier: workspace:*
         version: link:../../packages/ai

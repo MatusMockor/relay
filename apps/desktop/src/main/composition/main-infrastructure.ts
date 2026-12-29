@@ -35,6 +35,7 @@ export interface PlatformInfrastructure {
   readonly calendarFeeds: SecretStoreCalendarFeedSecrets;
   readonly googleCalendarCredentials: SecretStoreGoogleCalendarCredentials;
   readonly taskSystemSecrets: SecretStoreTaskSystemSecrets;
+  readonly agentOverviewSecrets: SecretStore;
   readonly deviceSettings: DeviceSettingsStore;
 }
 
@@ -63,6 +64,7 @@ export const createPlatformInfrastructure = (
     taskSystemSecrets: new SecretStoreTaskSystemSecrets(
       new NamespacedSecretStore(secrets, 'task-systems'),
     ),
+    agentOverviewSecrets: new NamespacedSecretStore(secrets, 'agent-overview'),
     deviceSettings: new DeviceSettingsStore(
       new JsonFile(input.paths.deviceSettings, DeviceSettingsSchema),
     ),
@@ -83,5 +85,6 @@ export const createMainInfrastructure = (
   calendarFeeds: platform.calendarFeeds,
   googleCalendarCredentials: platform.googleCalendarCredentials,
   taskSystemSecrets: platform.taskSystemSecrets,
+  agentOverviewSecrets: platform.agentOverviewSecrets,
   deviceSettings: platform.deviceSettings,
 });

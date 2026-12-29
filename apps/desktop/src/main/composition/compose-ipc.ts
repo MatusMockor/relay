@@ -18,6 +18,11 @@ import {
 } from '@relay/local-runtime/ipc';
 import type { NotificationRequest, PreviewKeyEvent, TrackpadScrollEvent } from '@relay/shared/ipc';
 import {
+  type AgentOverviewHandlerDeps,
+  createAgentOverviewInvokeHandlers,
+  createAgentOverviewStreamHandlers,
+} from '../agent-overview/agent-overview-handlers';
+import {
   type AiHandlerDeps,
   createAiInvokeHandlers,
   createAiStreamHandlers,
@@ -64,6 +69,7 @@ export interface MainProcessContext {
   readonly oauth?: GoogleOAuthCoordinator;
   readonly calendarOAuth?: GoogleCalendarOAuthCoordinator;
   readonly ai?: AiHandlerDeps;
+  readonly agentOverview?: AgentOverviewHandlerDeps;
   readonly local?: LocalIpcDeps;
   readonly attachmentPicker?: AttachmentPicker;
   readonly attachmentLauncher?: AttachmentLauncher;
@@ -93,6 +99,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.oauth, createOAuthHandlers),
       optional(context.calendarOAuth, createGoogleCalendarOAuthHandlers),
       optional(context.ai, createAiInvokeHandlers),
+      optional(context.agentOverview, createAgentOverviewInvokeHandlers),
       optional(context.local, createLocalInvokeHandlers),
       optional(context.attachmentPicker, createAttachmentPickerHandlers),
       optional(context.attachmentLauncher, createAttachmentLauncherHandlers),
@@ -106,6 +113,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
   streams: new IpcStreamRouter(
     mergeStreamHandlers(
       optional(context.ai, createAiStreamHandlers),
+      optional(context.agentOverview, createAgentOverviewStreamHandlers),
       optional(context.local, (local) => createLocalStreamHandlers(local.hub)),
       optional(context.updates, createUpdateStreamHandlers),
       optional(context.threadOpens, createNotificationStreamHandlers),

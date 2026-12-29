@@ -25,6 +25,7 @@ export class HermesStub {
   readonly profiles = new Map<string, HermesStubProfile>();
   accessToken = 'access-1';
   refreshToken = 'refresh-1';
+  authorizationCode = 'code-1';
   isSilent = false;
   private rotations = 1;
   private readonly tickets = new Set<string>();
@@ -82,7 +83,7 @@ export class HermesStub {
     }
     const body = JSON.parse(raw) as Record<string, string>;
     if (request.url === '/auth/native/token') {
-      return body.code === 'code-1' ? this.issue() : { status: 400, body: {} };
+      return body.code === this.authorizationCode ? this.issue() : { status: 400, body: {} };
     }
     return body.refresh_token === this.refreshToken ? this.issue() : { status: 401, body: {} };
   }
