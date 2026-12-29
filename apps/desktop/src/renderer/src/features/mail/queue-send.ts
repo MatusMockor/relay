@@ -1,8 +1,14 @@
 import { sendQueue } from '@relay/client';
+import type { DraftId } from '@relay/shared';
 import type { SessionGuard } from '../../session/session-guard';
 import { closeUndo, dismissToast, settleToast, showToast } from '../../state/toast-store';
-import { holdUnsavedWork, type SaveWork } from '../../state/unsaved-work';
-import { forgetReturned, rememberReturned, type ReturnedSend } from './returned-sends';
+import { holdUnsavedWork } from '../../state/unsaved-work';
+import {
+  forgetReturned,
+  nameReturnedDraft,
+  rememberReturned,
+  type ReturnedSend,
+} from './returned-sends';
 
 export interface QueuedSend {
   readonly undoMs: number;
@@ -10,7 +16,7 @@ export interface QueuedSend {
   readonly sending: string;
   readonly sent: string;
   readonly send: () => Promise<unknown>;
-  readonly keep: SaveWork;
+  readonly keep: () => Promise<DraftId>;
   readonly returned: ReturnedSend;
   readonly afterSent: () => Promise<void> | void;
   readonly onFailure: (error: unknown) => Promise<void>;
@@ -26,9 +32,12 @@ export const queueSend = (message: QueuedSend): void => {
         return false;
       },
     );
-  const release = holdUnsavedWork(() => {
+  const forget = () => {
+    forgetReturned(new Set([message.returned.id]));
+  };
+  const release = holdUnsavedWork(async () => {
     rememberReturned(message.returned);
-    return message.keep();
+    nameReturnedDraft(message.returned.id, await message.keep());
   });
   const pending = sendQueue.enqueue(message.undoMs, async () => {
     release();
@@ -37,7 +46,7 @@ export const queueSend = (message: QueuedSend): void => {
       dismissToast(toastId);
       return;
     }
-    forgetReturned(message.returned);
+    forget();
     if (message.sameSession()) {
       settleToast(toastId, message.sent);
     }
@@ -49,7 +58,7 @@ export const queueSend = (message: QueuedSend): void => {
     undo: () => {
       if (pending.cancel()) {
         release();
-        forgetReturned(message.returned);
+        forget();
         message.onUndo();
       }
     },

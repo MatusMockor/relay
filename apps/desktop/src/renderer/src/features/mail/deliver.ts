@@ -21,8 +21,9 @@ export const keepAsDraft = async (
   client: MailClient,
   content: DraftContent,
   draftId: string | null,
-): Promise<void> => {
-  await (draftId === null
+): Promise<DraftId> => {
+  const { id } = await (draftId === null
     ? client.createDraft(content)
     : client.updateDraft(draftId as DraftId, withoutAttachments(content)));
+  return id;
 };

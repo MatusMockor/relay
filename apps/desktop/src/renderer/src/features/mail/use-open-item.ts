@@ -13,7 +13,7 @@ export const useOpenItem = () => {
   const actions = useMailCommands();
   const client = useClient();
   const queryClient = useQueryClient();
-  const openDraft = useOpenDraft();
+  const { openDraft } = useOpenDraft();
   return useCallback(
     (item: ListItem | null) => {
       if (item === null) {

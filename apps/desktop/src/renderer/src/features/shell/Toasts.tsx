@@ -1,38 +1,14 @@
 import { Toast } from '@relay/ui';
-import { dismissNotice, type NoticeEntry, useNoticeStore } from '../../state/notice-store';
 import { undoLast, useToastStore } from '../../state/toast-store';
-
-function NoticeToast({ notice }: { readonly notice: NoticeEntry }) {
-  const { id, message, action } = notice;
-  const close = () => {
-    dismissNotice(id);
-  };
-  return (
-    <Toast
-      message={message}
-      action={
-        action === undefined
-          ? undefined
-          : {
-              label: action.label,
-              run: () => {
-                close();
-                action.run();
-              },
-            }
-      }
-      onClose={close}
-    />
-  );
-}
+import { useReturnedSends } from '../mail/use-returned-sends';
 
 export function Toasts() {
   const { toast, failure } = useToastStore();
-  const notices = useNoticeStore((state) => state.notices);
+  const returned = useReturnedSends();
   return (
     <div className="toasts">
-      {notices.map((notice) => (
-        <NoticeToast key={notice.id} notice={notice} />
+      {returned.map(({ key, message, action, close }) => (
+        <Toast key={key} message={message} action={action} onClose={close} />
       ))}
       {failure === null ? null : (
         <Toast key={failure.id} message={failure.message} detail={failure.detail} />

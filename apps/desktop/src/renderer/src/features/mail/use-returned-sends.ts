@@ -1,38 +1,62 @@
 import { useDrafts } from '@relay/client/react';
-import { useEffect } from 'react';
-import { showNotice } from '../../state/notice-store';
-import { matchReturned, type ReturnedDraft, takeReturned } from './returned-sends';
+import type { ToastAction } from '@relay/ui';
+import { useEffect, useMemo } from 'react';
+import { isGone, type ReturnedNotice, returnedNoticesOf } from './returned-notices';
+import { loadReturned, settleReturned, useReturnedStore } from './returned-store';
 import { useAccountsModel } from './use-accounts-model';
-import { type OpenDraft, useOpenDraft } from './use-open-draft';
+import { useOpenDraft } from './use-open-draft';
 
-const announce = ({ send, draft }: ReturnedDraft, openDraft: OpenDraft): void => {
-  const mail = `Mail „${send.subject === '' ? '(bez predmetu)' : send.subject}“`;
-  if (draft === null) {
-    showNotice({ message: `${mail} sa neodoslal a v Konceptoch sa nenašiel.` });
-    return;
-  }
-  showNotice({
-    message: `${mail} sa neodoslal, je v Konceptoch.`,
-    action: {
-      label: 'Otvoriť',
-      run: () => {
-        openDraft(draft);
-      },
-    },
-  });
-};
+export interface ReturnedToast {
+  readonly key: string;
+  readonly message: string;
+  readonly action: ToastAction;
+  readonly close: () => void;
+}
 
-export const useReturnedSends = (): void => {
+export const useReturnedSends = (): readonly ReturnedToast[] => {
   const { accounts } = useAccountsModel();
   const drafts = useDrafts().data;
-  const openDraft = useOpenDraft();
+  const stored = useReturnedStore((state) => state.returned);
+  const { openDraft, openDrafts } = useOpenDraft();
+  useEffect(loadReturned, []);
+  const returned = useMemo(() => {
+    const known = new Set(accounts.map(({ id }) => id));
+    return stored.filter(({ accountId }) => known.has(accountId));
+  }, [accounts, stored]);
   useEffect(() => {
-    if (drafts === undefined) {
-      return;
+    if (drafts !== undefined) {
+      settleReturned((send) => returned.includes(send) && isGone(send, drafts));
     }
-    const returned = takeReturned(new Set(accounts.map(({ id }) => id)));
-    matchReturned(returned, drafts).forEach((item) => {
-      announce(item, openDraft);
-    });
-  }, [accounts, drafts, openDraft]);
+  }, [drafts, returned]);
+  if (drafts === undefined) {
+    return [];
+  }
+  const actionOf = ({ draft, sends }: ReturnedNotice, close: () => void): ToastAction => {
+    if (draft !== null) {
+      return {
+        label: 'Otvoriť',
+        run: () => {
+          openDraft(draft);
+        },
+      };
+    }
+    return {
+      label: 'Otvoriť Koncepty',
+      run: () => {
+        close();
+        openDrafts(sends.map(({ accountId }) => accountId));
+      },
+    };
+  };
+  return returnedNoticesOf(returned, drafts).map((notice) => {
+    const close = () => {
+      settleReturned((send) => notice.sends.includes(send));
+    };
+    return {
+      key: notice.key,
+      message: notice.message,
+      action: actionOf(notice, close),
+      close,
+    };
+  });
 };

@@ -1,83 +1,53 @@
-import {
-  AccountIdSchema,
-  type AccountId,
-  type Draft,
-  type DraftContent,
-  ThreadIdSchema,
-} from '@relay/shared';
+import { AccountIdSchema, type DraftContent, type DraftId, DraftIdSchema } from '@relay/shared';
 import { z } from 'zod';
 import { readStored, writeStored } from '../emoji/stored-value';
 
 const RETURNED_KEY = 'relay.mail.returned';
-const RETURNED_MAX = 5;
 
 const ReturnedSendSchema = z.object({
+  id: z.string().min(1),
   accountId: AccountIdSchema,
-  draftId: z.string().nullable(),
+  draftId: DraftIdSchema.nullable(),
   subject: z.string(),
-  inReplyToThreadId: ThreadIdSchema.nullable(),
 });
 
 export type ReturnedSend = Readonly<z.infer<typeof ReturnedSendSchema>>;
 
-const read = (): readonly ReturnedSend[] =>
+export const readReturned = (): readonly ReturnedSend[] =>
   readStored(RETURNED_KEY, z.array(ReturnedSendSchema), []);
 
-const isSame = (left: ReturnedSend, right: ReturnedSend): boolean =>
-  left.accountId === right.accountId &&
-  left.draftId === right.draftId &&
-  left.subject === right.subject &&
-  left.inReplyToThreadId === right.inReplyToThreadId;
-
 export const returnedSendOf = (
-  { accountId, subject, inReplyToThreadId }: DraftContent,
+  { accountId, subject }: DraftContent,
   draftId: string | null,
-): ReturnedSend => ({ accountId, draftId, subject, inReplyToThreadId });
+): ReturnedSend => ({
+  id: crypto.randomUUID(),
+  accountId,
+  draftId: draftId as DraftId | null,
+  subject,
+});
+
+const isSameDraft = (left: ReturnedSend, right: ReturnedSend): boolean =>
+  left.draftId !== null && left.draftId === right.draftId;
 
 export const rememberReturned = (send: ReturnedSend): void => {
-  writeStored(RETURNED_KEY, [...read(), send].slice(-RETURNED_MAX));
+  const others = readReturned().filter((item) => item.id !== send.id && !isSameDraft(item, send));
+  writeStored(RETURNED_KEY, [...others, send]);
 };
 
-export const forgetReturned = (send: ReturnedSend): void => {
-  const stored = read();
-  const index = stored.findIndex((item) => isSame(item, send));
-  if (index >= 0) {
-    writeStored(RETURNED_KEY, stored.toSpliced(index, 1));
-  }
-};
-
-export const takeReturned = (accountIds: ReadonlySet<AccountId>): readonly ReturnedSend[] => {
-  const stored = read();
-  const taken = stored.filter(({ accountId }) => accountIds.has(accountId));
-  if (taken.length > 0) {
+export const nameReturnedDraft = (id: string, draftId: DraftId): void => {
+  const stored = readReturned();
+  if (stored.some((item) => item.id === id)) {
     writeStored(
       RETURNED_KEY,
-      stored.filter(({ accountId }) => !accountIds.has(accountId)),
+      stored.map((item) => (item.id === id ? { ...item, draftId } : item)),
     );
   }
-  return taken;
 };
 
-const isDraftOf = (send: ReturnedSend, draft: Draft): boolean =>
-  send.draftId === null
-    ? draft.accountId === send.accountId &&
-      draft.subject === send.subject &&
-      draft.inReplyToThreadId === send.inReplyToThreadId
-    : draft.id === send.draftId;
-
-export interface ReturnedDraft {
-  readonly send: ReturnedSend;
-  readonly draft: Draft | null;
-}
-
-export const matchReturned = (
-  sends: readonly ReturnedSend[],
-  drafts: readonly Draft[],
-): readonly ReturnedDraft[] => {
-  const left = [...drafts].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  return sends.map((send) => {
-    const index = left.findIndex((draft) => isDraftOf(send, draft));
-    const [draft = null] = index < 0 ? [] : left.splice(index, 1);
-    return { send, draft };
-  });
+export const forgetReturned = (ids: ReadonlySet<string>): void => {
+  const stored = readReturned();
+  const left = stored.filter(({ id }) => !ids.has(id));
+  if (left.length < stored.length) {
+    writeStored(RETURNED_KEY, left);
+  }
 };

@@ -1,39 +1,91 @@
-import type { Draft } from '@relay/shared';
-import { useCallback } from 'react';
-import { composeOverlay } from '../../state/compose-overlay';
-import { setUi } from '../../state/ui-store';
-import { useMailCommands } from './MailActionsProvider';
+import { describeError, type MailClient } from '@relay/client';
+import { queryKeys, useClient } from '@relay/client/react';
+import type { AccountId, Draft } from '@relay/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { guardSession } from '../../session/session-guard';
+import { showToast } from '../../state/toast-store';
+import { useUiStore } from '../../state/ui-store';
+import { saveEditors } from '../../state/unsaved-work';
+import { selectFolder, selectScope } from './navigation';
+import { settleReturned } from './returned-store';
+import { showDraft } from './show-draft';
 
-export type OpenDraft = (draft: Draft) => void;
+export interface DraftOpener {
+  readonly openDraft: (draft: Draft) => void;
+  readonly openDrafts: (accountIds: readonly AccountId[]) => void;
+}
 
-const isSimpleReply = ({ to, cc, bcc, attachments }: Draft): boolean =>
-  to.length <= 1 && cc.length === 0 && bcc.length === 0 && attachments.length === 0;
+let latest = 0;
 
-export const useOpenDraft = (): OpenDraft => {
-  const actions = useMailCommands();
-  return useCallback(
-    (draft) => {
-      if (draft.inReplyToThreadId !== null && isSimpleReply(draft)) {
-        actions.compose.startReply(draft.inReplyToThreadId, draft.accountId, draft.body);
-        setUi((state) => ({
-          reply: state.reply === null ? null : { ...state.reply, draftId: draft.id },
-        }));
+const isBeingEdited = ({ id }: Draft): boolean => {
+  const { reply, overlay } = useUiStore.getState();
+  return reply?.draftId === id || (overlay?.kind === 'compose' && overlay.init.draftId === id);
+};
+
+const currentOf = (client: MailClient, draft: Draft): Promise<Draft | undefined> =>
+  client.listDrafts().then(
+    (drafts) => drafts.find(({ id }) => id === draft.id),
+    () => draft,
+  );
+
+const outsideScope = (accountIds: readonly AccountId[]): boolean => {
+  const { scope } = useUiStore.getState();
+  return scope !== 'all' && accountIds.some((id) => id !== scope);
+};
+
+export const useOpenDraft = (): DraftOpener => {
+  const client = useClient();
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const sameSession = guardSession(client);
+    const afterSaving = async (open: () => Promise<void>): Promise<void> => {
+      latest += 1;
+      const request = latest;
+      const saved = await saveEditors();
+      if (!sameSession() || request !== latest) {
         return;
       }
-      setUi({
-        overlay: composeOverlay({
-          draftId: draft.id,
-          to: draft.to,
-          cc: draft.cc,
-          bcc: draft.bcc,
-          subject: draft.subject,
-          body: draft.body,
-          accountId: draft.accountId,
-          inReplyToThreadId: draft.inReplyToThreadId ?? undefined,
-          inReplyToMessageId: draft.inReplyToMessageId ?? undefined,
-        }),
-      });
-    },
-    [actions],
-  );
+      if (saved) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
+        showToast('Rozpísaný text je v Konceptoch');
+      }
+      await open();
+    };
+    const report = (error: unknown) => {
+      showToast(`Rozpísaný text sa nepodarilo uložiť: ${describeError(error)}`);
+    };
+    const show = async (draft: Draft): Promise<void> => {
+      const request = latest;
+      const current = await currentOf(client, draft);
+      if (!sameSession() || request !== latest) {
+        return;
+      }
+      if (current === undefined) {
+        settleReturned((send) => send.draftId === draft.id);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
+        showToast('Koncept už neexistuje, bol odoslaný alebo zmazaný');
+        return;
+      }
+      showDraft(current);
+    };
+    return {
+      openDraft: (draft) => {
+        if (isBeingEdited(draft)) {
+          settleReturned((send) => send.draftId === draft.id);
+          return;
+        }
+        void afterSaving(() => show(draft)).catch(report);
+      },
+      openDrafts: (accountIds) => {
+        void afterSaving(() => {
+          if (outsideScope(accountIds)) {
+            selectScope('all');
+          }
+          selectFolder({ kind: 'view', view: 'drafts' });
+          return Promise.resolve();
+        }).catch(report);
+      },
+    };
+  }, [client, queryClient]);
 };
