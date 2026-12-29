@@ -8,6 +8,8 @@ export interface BridgeConfig {
   readonly botToken: string;
   readonly t3McpUrl: string;
   readonly dataDir: string;
+  readonly sharedDir: string;
+  readonly migrationsFolder?: string;
   readonly replyStyles: ReplyStyles;
 }
 
@@ -21,6 +23,7 @@ export const loadBridgeConfig = async (
     botToken: await loadBotToken(env),
     t3McpUrl: env.T3_MCP_URL,
     dataDir: env.AGENT_BRIDGE_DATA_DIR,
+    sharedDir: env.AGENT_BRIDGE_DATA_DIR,
     replyStyles: await loadReplyStyles(env),
   };
 };

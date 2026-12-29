@@ -7,10 +7,18 @@ export { ConfigurationError } from './config/configuration-error';
 export { type Environment, loadEnvironment } from './config/env-file';
 export { registerDiscordCommands } from './discord';
 export { summarizeFailure } from './discord/log';
+export type { DoctorAdvice } from './doctor/doctor-advice';
 export type { CheckResult, DoctorCheck } from './doctor/doctor-check';
 export { runCheck } from './doctor/run-check';
 export {
+  acquireInstanceLock,
+  AlreadyRunningError,
+  type InstanceLock,
+} from './instance/instance-lock';
+export {
   type BridgeDatabase,
+  createIdentifyWindows,
+  FileIdentifyWindowRepository,
   openBridgeDatabase,
   SqliteDefaultModelRepository,
   SqliteIdentifyWindowRepository,
@@ -27,7 +35,8 @@ export {
 export type { StopCause } from './runtime/stop-request';
 export { systemClock } from './runtime/system-clock';
 export { isSameFile } from './secrets/file-access';
-export { FileT3SessionStore } from './secrets/file-t3-session-store';
+export { FileT3SessionStore, T3SessionSchema } from './secrets/file-t3-session-store';
 export { readPrivateFile, writePrivateFile } from './secrets/private-file';
 export { PartialWriteError } from './secrets/private-file-set';
 export * from './setup';
+export * from './service';

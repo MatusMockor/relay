@@ -8,7 +8,7 @@ import { readPrivateFile, writePrivateFile } from './private-file';
 
 const SESSION_FILE = 't3-session.json';
 
-const T3SessionSchema = z.object({
+export const T3SessionSchema = z.object({
   accessToken: z.string().min(1),
   expiresAt: z.iso.datetime({ offset: true }),
   environmentId: z.string().min(1),

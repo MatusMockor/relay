@@ -17,14 +17,14 @@ export interface BridgeDatabase {
 const DATABASE_FILE = 'agent-bridge.sqlite';
 const SIDE_FILE_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
 const LOCK_WAIT_MS = 25;
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
+const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
-const connect = (path: string): BridgeDatabase => {
+const connect = (path: string, migrationsFolder: string): BridgeDatabase => {
   const sqlite = new Database(path, { timeout: LOCK_WAIT_MS });
   try {
     sqlite.pragma('journal_mode = WAL');
     const db = drizzle({ client: sqlite });
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    migrate(db, { migrationsFolder });
     return {
       db,
       close: () => {
@@ -37,12 +37,15 @@ const connect = (path: string): BridgeDatabase => {
   }
 };
 
-export const openBridgeDatabase = async (dataDir: string): Promise<BridgeDatabase> => {
+export const openBridgeDatabase = async (
+  dataDir: string,
+  migrationsFolder: string = DEFAULT_MIGRATIONS_FOLDER,
+): Promise<BridgeDatabase> => {
   await ensurePrivateDirectory(dataDir);
   const path = join(dataDir, DATABASE_FILE);
   await ensurePrivateFile(path);
   for (const suffix of SIDE_FILE_SUFFIXES) {
     await checkPrivateFile(`${path}${suffix}`);
   }
-  return retryWhileBusy(() => connect(path));
+  return retryWhileBusy(() => connect(path, migrationsFolder));
 };

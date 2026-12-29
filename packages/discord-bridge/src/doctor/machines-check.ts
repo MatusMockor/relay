@@ -5,6 +5,7 @@ import {
   type MachineStatus,
   T3ClientError,
 } from '@relay/agent-launch';
+import { type DoctorAdvice, TERMINAL_ADVICE } from './doctor-advice';
 import { type CheckResult, type DoctorCheck, failed, passed, warned } from './doctor-check';
 
 const STATUS_NAMES: Readonly<Record<MachineStatus, string>> = {
@@ -32,17 +33,21 @@ const describe = ({ certainty, machines }: MachineReport): CheckResult => {
   return warned(detail);
 };
 
-const describeFailure = (error: unknown): CheckResult => {
+const describeFailure = (error: unknown, advice: DoctorAdvice): CheckResult => {
   if (!(error instanceof T3ClientError)) {
     throw error;
   }
   if (error.failure.kind === 'sign-in-required') {
-    return failed('T3 Code vyžaduje nové prihlásenie. Spusti: agent-bridge t3-sign-in');
+    return failed(`T3 Code vyžaduje nové prihlásenie. ${advice.signIn}`);
   }
-  return failed('T3 Code neodpovedá. Skontroluj, či beží, a adresu T3_MCP_URL.');
+  return failed(`T3 Code neodpovedá. Skontroluj, či beží, a ${advice.checkedAddress}.`);
 };
 
-export const machinesCheck = (directory: MachineReporter): DoctorCheck => ({
+export const machinesCheck = (
+  directory: MachineReporter,
+  advice: DoctorAdvice = TERMINAL_ADVICE,
+): DoctorCheck => ({
   name: 'Stroje',
-  run: () => directory.machineReport().then(describe, describeFailure),
+  run: () =>
+    directory.machineReport().then(describe, (error: unknown) => describeFailure(error, advice)),
 });

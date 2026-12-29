@@ -2,6 +2,7 @@ import {
   CachedAgentDirectory,
   type Clock,
   type T3Client,
+  type T3SessionStore,
   T3McpClient,
   T3SessionService,
 } from '@relay/agent-launch';
@@ -18,17 +19,19 @@ export interface T3Services {
 export interface T3ServicesOptions {
   readonly config: Pick<BridgeConfig, 'dataDir' | 't3McpUrl'>;
   readonly clock: Clock;
+  readonly t3Sessions?: T3SessionStore | undefined;
   readonly answerWithinMs?: number;
 }
 
 export const createT3Services = ({
   config,
   clock,
+  t3Sessions,
   answerWithinMs,
 }: T3ServicesOptions): T3Services => {
   const sessions = new T3SessionService({
     mcpUrl: config.t3McpUrl,
-    store: new FileT3SessionStore(config.dataDir),
+    store: t3Sessions ?? new FileT3SessionStore(config.dataDir),
     clock,
   });
   const client = new T3McpClient({

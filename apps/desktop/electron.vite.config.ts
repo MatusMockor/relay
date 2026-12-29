@@ -16,6 +16,10 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(import.meta.dirname, 'src/main/index.ts'),
+          'discord-bridge-service': resolve(
+            import.meta.dirname,
+            'src/main/discord-bridge-service.ts',
+          ),
           'mcp-mail-stdio': resolve(import.meta.dirname, 'src/main/mcp-mail-stdio.ts'),
         },
         output: { banner: esmCommonJsShim },

@@ -6,6 +6,7 @@ import {
   isLoopbackUrl,
   LaunchService,
   ProjectRegistrar,
+  type T3SessionStore,
 } from '@relay/agent-launch';
 import type { BridgeConfig } from '../config/bridge-config';
 import { DISCORD_ATTACHMENT_HOSTS, type GatewayFatalReason, createDiscordBridge } from '../discord';
@@ -13,10 +14,10 @@ import { LocalFolders } from '../folders/local-folders';
 import type { BridgeLog } from '../logging';
 import {
   SqliteDefaultModelRepository,
-  SqliteIdentifyWindowRepository,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
   SqliteMessageArchiveRepository,
+  createIdentifyWindows,
   openBridgeDatabase,
 } from '../persistence';
 import { BridgeApp } from '../runtime/bridge-app';
@@ -28,13 +29,14 @@ export interface BridgeAppOptions {
   readonly clock: Clock;
   readonly log: BridgeLog;
   readonly onFatal: (reason: GatewayFatalReason) => void;
+  readonly t3Sessions?: T3SessionStore | undefined;
   readonly discordApiUrl?: string;
 }
 
 export const createBridgeApp = async (options: BridgeAppOptions): Promise<BridgeApp> => {
-  const { config, clock, log, onFatal, discordApiUrl } = options;
-  const { client, sessions, directory } = createT3Services({ config, clock });
-  const database = await openBridgeDatabase(config.dataDir);
+  const { config, clock, log, onFatal, t3Sessions, discordApiUrl } = options;
+  const { client, sessions, directory } = createT3Services({ config, clock, t3Sessions });
+  const database = await openBridgeDatabase(config.dataDir, config.migrationsFolder);
   const files = new HttpsFileFetcher({ allowedHosts: { discord: DISCORD_ATTACHMENT_HOSTS } });
   const launcher = new LaunchService({
     client,
@@ -55,7 +57,7 @@ export const createBridgeApp = async (options: BridgeAppOptions): Promise<Bridge
     preferences: new SqliteLaunchPreferenceRepository(database.db),
     defaultModels: new SqliteDefaultModelRepository(database.db),
     archive: new SqliteMessageArchiveRepository(database.db),
-    identifyWindows: new SqliteIdentifyWindowRepository(database.db),
+    identifyWindows: createIdentifyWindows(config.sharedDir, database.db),
     clock,
     log,
     onFatal,

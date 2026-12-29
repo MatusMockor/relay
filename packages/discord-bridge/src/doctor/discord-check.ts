@@ -7,7 +7,7 @@ import {
   identifyBlockedUntil,
   toIdentifyReport,
 } from '../discord';
-import { SqliteIdentifyWindowRepository, openBridgeDatabase } from '../persistence';
+import { createIdentifyWindows, openBridgeDatabase } from '../persistence';
 import { type CheckResult, type DoctorCheck, failed, passed, warned } from './doctor-check';
 
 export interface DiscordCheckOptions {
@@ -27,11 +27,13 @@ type StoredCount = { isRead: true; window: IdentifyWindow | null } | { isRead: f
 
 const readWindow = async ({
   dataDir,
+  sharedDir,
+  migrationsFolder,
   applicationId,
 }: BridgeConfig): Promise<IdentifyWindow | null> => {
-  const database = await openBridgeDatabase(dataDir);
+  const database = await openBridgeDatabase(dataDir, migrationsFolder);
   try {
-    return await new SqliteIdentifyWindowRepository(database.db).find(applicationId);
+    return await createIdentifyWindows(sharedDir, database.db).find(applicationId);
   } finally {
     database.close();
   }

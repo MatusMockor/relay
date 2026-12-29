@@ -5,8 +5,10 @@ import { ConfigurationError } from '../config/configuration-error';
 
 const ACCESS_FOR_OTHERS = 0o077;
 
-export const isMissing = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT';
+export const hasErrorCode = (error: unknown, code: string): boolean =>
+  error instanceof Error && 'code' in error && error.code === code;
+
+export const isMissing = (error: unknown): boolean => hasErrorCode(error, 'ENOENT');
 
 export const readStats = async (
   path: string,
