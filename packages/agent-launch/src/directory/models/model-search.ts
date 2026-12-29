@@ -1,128 +1,110 @@
 import type { ModelReference } from '../../contract';
-import type { T3Provider } from '../../ports';
+import type { Clock, T3Provider } from '../../ports';
 import { ModelQueries } from './model-queries';
 import { ProviderModels } from './provider-models';
 
 export type SearchModels = (search: string) => Promise<T3Provider[]>;
 
 const AT_ONCE = 6;
-const SEARCHES_PER_RUN = 60;
-const SEARCHES_PER_LIST = 400;
-
-export const signatureOf = (providers: readonly T3Provider[]): string =>
-  JSON.stringify(
-    providers.map(({ providerInstanceId, models, omittedModels }) => [
-      providerInstanceId,
-      models,
-      omittedModels ?? 0,
-    ]),
-  );
 
 export class ModelSearch {
   private readonly queries = new ModelQueries();
   private readonly models: Map<string, ProviderModels>;
-  private searchesLeft = SEARCHES_PER_LIST;
-  private running: Promise<void> | null = null;
+  private readonly checking = new Map<string, Promise<void>>();
+  private exploring: Promise<void> | null = null;
 
   constructor(
-    private readonly listed: readonly T3Provider[],
+    listed: readonly T3Provider[],
     private readonly search: SearchModels,
+    private readonly clock: Clock,
   ) {
     this.models = new Map(
       listed.map((provider) => [provider.providerInstanceId, new ProviderModels(provider)]),
     );
-    this.learnWords();
   }
 
   get isSettled(): boolean {
-    return this.isComplete() || this.searchesLeft <= 0 || this.queries.isEmpty;
+    return this.exploring === null && this.nextQuery() === null;
   }
 
-  run(wanted: readonly ModelReference[] = []): Promise<void> {
-    this.queries.want(this.unknown(wanted));
-    this.running ??= this.explore().finally(() => {
-      this.running = null;
+  get isOutdated(): boolean {
+    return [...this.models.values()].some(({ isOutdated }) => isOutdated);
+  }
+
+  async run(wanted: readonly ModelReference[] = []): Promise<void> {
+    const checks = this.unchecked(wanted).map((model) => this.check(model));
+    this.exploring ??= this.explore().finally(() => {
+      this.exploring = null;
     });
-    return this.running;
+    await Promise.all([...checks, this.exploring]);
   }
 
-  providers(wanted: readonly ModelReference[] = []): T3Provider[] {
-    return this.listed.map((listed) => {
-      const provider = this.models.get(listed.providerInstanceId)?.toProvider() ?? listed;
-      const unconfirmed = wanted.filter((reference) => this.isUnconfirmed(listed, reference));
-      const ids = new Set(unconfirmed.map(({ model }) => model));
-      return { ...provider, models: [...provider.models, ...[...ids].map((id) => ({ id }))] };
-    });
-  }
-
-  private isUnconfirmed(provider: T3Provider, wanted: ModelReference): boolean {
-    const { providerInstanceId, driverKind } = provider;
-    const models = this.models.get(providerInstanceId);
-    const isSameProvider =
-      providerInstanceId === wanted.instanceId || driverKind === wanted.driverKind;
-    return (
-      isSameProvider &&
-      models !== undefined &&
-      !models.has(wanted.model) &&
-      models.mayOffer(wanted.model)
+  providers(current: readonly T3Provider[], wanted: readonly ModelReference[] = []): T3Provider[] {
+    return current.map(
+      (provider) =>
+        this.models.get(provider.providerInstanceId)?.completed(provider, wanted) ?? provider,
     );
   }
 
-  private unknown(wanted: readonly ModelReference[]): string[] {
-    return wanted
-      .filter((reference) =>
-        this.listed.some((provider) => this.isUnconfirmed(provider, reference)),
-      )
-      .map(({ model }) => model);
+  private unchecked(wanted: readonly ModelReference[]): string[] {
+    const now = this.now();
+    const providers = [...this.models.values()];
+    const due = wanted.filter((reference) =>
+      providers.some((provider) => provider.needsCheck(reference, now)),
+    );
+    return [...new Set(due.map(({ model }) => model))];
+  }
+
+  private check(model: string): Promise<void> {
+    const running =
+      this.checking.get(model) ??
+      this.ask(model, (provider, answer) => {
+        provider.acceptCheck(model, answer, this.now());
+      })
+        .catch(() => undefined)
+        .finally(() => this.checking.delete(model));
+    this.checking.set(model, running);
+    return running;
   }
 
   private async explore(): Promise<void> {
-    const left = { searches: SEARCHES_PER_RUN };
-    const workers = Array.from({ length: AT_ONCE }, () => this.work(left));
-    await Promise.all(workers);
+    await Promise.all(Array.from({ length: AT_ONCE }, () => this.work()));
   }
 
-  private async work(left: { searches: number }): Promise<void> {
-    while (left.searches > 0 && this.searchesLeft > 0 && !this.isComplete()) {
-      const query = this.queries.next();
-      if (query === null) {
+  private async work(): Promise<void> {
+    for (let query = this.nextQuery(); query !== null; query = this.nextQuery()) {
+      this.queries.begin(query);
+      try {
+        await this.ask(query, (provider, answer) => {
+          provider.accept(answer);
+        });
+      } catch {
+        this.queries.cancel(query);
         return;
       }
-      left.searches -= 1;
-      this.searchesLeft -= 1;
-      const isAnswered = await this.ask(query);
-      if (!isAnswered) {
-        left.searches = 0;
+    }
+  }
+
+  private async ask(
+    query: string,
+    accept: (provider: ProviderModels, answer: T3Provider) => void,
+  ): Promise<void> {
+    for (const answer of await this.search(query)) {
+      const provider = this.models.get(answer.providerInstanceId);
+      if (provider !== undefined) {
+        accept(provider, answer);
       }
     }
   }
 
-  private isComplete(): boolean {
-    return [...this.models.values()].every(({ isComplete }) => isComplete);
+  private now(): number {
+    return this.clock.now().getTime();
   }
 
-  private async ask(query: string): Promise<boolean> {
-    try {
-      this.accept(query, await this.search(query));
-      return true;
-    } catch {
-      this.queries.putBack(query);
-      return false;
-    }
-  }
-
-  private accept(query: string, answers: readonly T3Provider[]): void {
-    const isCut = answers.map(
-      (answer) => this.models.get(answer.providerInstanceId)?.accept(query, answer).isCut,
-    );
-    if (isCut.includes(true)) {
-      this.queries.refine(query);
-    }
-    this.learnWords();
-  }
-
-  private learnWords(): void {
+  private nextQuery(): string | null {
     const unfinished = [...this.models.values()].filter(({ isComplete }) => !isComplete);
-    this.queries.learn(unfinished.flatMap(({ texts }) => texts));
+    return unfinished.length === 0
+      ? null
+      : this.queries.next(unfinished.flatMap(({ texts }) => texts));
   }
 }

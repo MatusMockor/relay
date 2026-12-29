@@ -5,6 +5,7 @@ import type {
   T3Client,
   T3EnvironmentLinks,
   T3Project,
+  T3Provider,
 } from '../ports';
 import { isUsable } from './directory-mapper';
 import type { ModelSearch } from './models/model-search';
@@ -40,8 +41,8 @@ export class DirectorySnapshot {
     });
   }
 
-  modelSearch(environmentId: string, { providers }: T3Capabilities): ModelSearch {
-    return this.searches.of(environmentId, providers.filter(isUsable));
+  modelSearch(environmentId: string, providers: readonly T3Provider[]): ModelSearch {
+    return this.searches.of(environmentId, providers);
   }
 
   knownLinks(): T3EnvironmentLinks | null {
