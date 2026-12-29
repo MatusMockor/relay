@@ -17,3 +17,4 @@ export type * from './sync-retry';
 export type * from './sync-state';
 export type * from './task-system';
 export type * from './thread-query';
+export type * from './chat';
