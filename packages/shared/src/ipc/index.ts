@@ -10,6 +10,7 @@ export * from './chat-channels';
 export * from './context-menu-channels';
 export * from './define';
 export * from './google-calendar-channels';
+export * from './launcher-channels';
 export * from './local-channels';
 export * from './menu-channels';
 export * from './notification-channels';
