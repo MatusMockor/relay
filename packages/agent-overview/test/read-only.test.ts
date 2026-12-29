@@ -7,6 +7,7 @@ import {
   createAgentSources,
   HermesAuthClient,
   type HermesCredentials,
+  HermesSession,
   NodeHttpTransport,
   type T3Credentials,
 } from '../src';
@@ -14,6 +15,7 @@ import { type HermesReadMethod, HermesSocket } from '../src/hermes/hermes-socket
 import { AllowlistTransport } from '../src/http/allowlist-transport';
 import { sshForwardArguments } from '../src/ssh/ssh-command';
 import { T3McpClient, type T3ReadTool } from '../src/t3/t3-mcp-client';
+import { createT3AuthTransport, createT3ReadTransport } from '../src/t3/t3-transport';
 import { HermesStub } from './support/hermes-stub';
 import { MemoryCredentials } from './support/memory-credentials';
 import { COMPANY_ID, PaperclipStub } from './support/paperclip-stub';
@@ -65,6 +67,18 @@ describe('read-only client layer', () => {
     expect(stub.requests).toEqual([]);
   });
 
+  it.each([
+    ['reading', createT3ReadTransport, '/oauth/mcp/register'],
+    ['reading', createT3ReadTransport, '/oauth/mcp/token'],
+    ['reading', createT3ReadTransport, '/oauth/mcp/revoke'],
+    ['signing in', createT3AuthTransport, '/mcp'],
+  ])('keeps T3 Code %s apart: %o %s', async (_name, createTransport, path) => {
+    const transport = createTransport(new NodeHttpTransport(), `${stub.url}/mcp`);
+    const call = transport.send({ method: 'POST', url: new URL(path, stub.url), signal });
+    await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
+    expect(stub.requests).toEqual([]);
+  });
+
   it('refuses Hermes methods that change something', async () => {
     const hermes = await new HermesStub().start();
     const auth = new HermesAuthClient(new NodeHttpTransport(), {
@@ -100,7 +114,7 @@ describe('AgentSourceCollector', () => {
       config: EMPTY_AGENT_OVERVIEW_CONFIG,
       transport: new NodeHttpTransport(),
       t3Credentials: new MemoryCredentials<T3Credentials>(),
-      hermesCredentials: new MemoryCredentials<HermesCredentials>(),
+      hermesSession: new HermesSession(new MemoryCredentials<HermesCredentials>()),
     });
 
   it('reports sources without configuration', async () => {

@@ -28,7 +28,7 @@ export const connectPaperclip = (
 ): PaperclipLink => {
   if (connection.kind === 'direct') {
     return {
-      origin: connection.baseUrl,
+      origin: new URL(connection.baseUrl).origin,
       transport: new NodeHttpTransport(),
       close: () => undefined,
     };

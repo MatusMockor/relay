@@ -3,12 +3,13 @@ import {
   AgentSourceCollector,
   HermesAuthClient,
   type HermesCredentials,
+  HermesSession,
   NodeHttpTransport,
 } from '../src';
-import { HermesAgentSource } from '../src/hermes/hermes-agent-source';
+import { hermesCredentials, hermesSource } from './support/hermes-source';
 import { HermesStub } from './support/hermes-stub';
 import { MemoryCredentials } from './support/memory-credentials';
-import { NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
+import { OLD, readSource, RECENT, statesByTitle } from './support/reading';
 
 const seconds = (iso: string) => Date.parse(iso) / 1000;
 
@@ -17,21 +18,10 @@ let stub: HermesStub;
 const config = () => ({ baseUrl: stub.url, signInProvider: 'sample' });
 
 const credentials = (patch: Partial<HermesCredentials> = {}) =>
-  new MemoryCredentials<HermesCredentials>({
-    baseUrl: stub.url,
-    provider: 'sample',
-    accessToken: 'access-1',
-    refreshToken: 'refresh-1',
-    ...patch,
-  });
+  hermesCredentials({ baseUrl: stub.url, ...patch });
 
 const sourceWith = (store = credentials()) =>
-  new HermesAgentSource({
-    config: config(),
-    credentials: store,
-    transport: new NodeHttpTransport(),
-    now: () => NOW,
-  });
+  hermesSource({ baseUrl: stub.url, session: new HermesSession(store) });
 
 const session = (id: string, patch = {}) => ({
   id,

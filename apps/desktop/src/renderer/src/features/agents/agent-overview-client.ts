@@ -14,6 +14,7 @@ export interface AgentOverviewClient {
   snapshot(): Promise<AgentOverview>;
   refresh(): Promise<AgentOverview>;
   watch(listener: (event: AgentOverviewEvent) => void): () => void;
+  follow(listener: () => void): () => void;
   setup(): Promise<AgentOverviewSetup>;
   configure(change: AgentConfigChange): Promise<AgentOverviewSetup>;
   signIn(input: AgentSignInInput): Promise<AgentOverviewSetup>;
@@ -33,6 +34,8 @@ export const createAgentOverviewClient = (bridge: RelayBridge): AgentOverviewCli
   refresh: () => unwrap(bridge.invoke('local.agents.refresh')),
   watch: (listener) =>
     bridge.subscribe('local.agents.view', { onEvent: listener, onError: () => undefined }),
+  follow: (listener) =>
+    bridge.subscribe('local.agents.events', { onEvent: listener, onError: () => undefined }),
   setup: () => unwrap(bridge.invoke('local.agents.setup')),
   configure: (change) => unwrap(bridge.invoke('local.agents.configure', change)),
   signIn: (input) => unwrap(bridge.invoke('local.agents.signIn', input)),

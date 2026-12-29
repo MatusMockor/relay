@@ -2,7 +2,7 @@ import type { AgentRun } from '@relay/shared/domain';
 import { isRecent } from '../core/finished-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
-import { hermesUrl } from './hermes-auth-client';
+import { hermesUrl } from './hermes-url';
 import type { HermesActiveSession, HermesListedSession } from './hermes-schemas';
 
 const WORKING = new Set(['working', 'starting', 'streaming', 'resuming']);
