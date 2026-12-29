@@ -14,6 +14,7 @@ import type {
 } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import type { ChatActivity } from '../shared/chat-activity';
+import { ChatGapPatience } from '../shared/chat-gap-patience';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest, SyncStateStep } from '../shared/chat-ingest';
 import { isRetained, retentionCutoff, retentionCutoffTs } from '../shared/chat-retention-window';
@@ -35,8 +36,10 @@ interface Pass {
 }
 
 export class ChatConversationSync {
+  private readonly patience = new ChatGapPatience();
+
   constructor(
-    private readonly deps: Pick<ChatDeps, 'repositories' | 'clock'>,
+    private readonly deps: Pick<ChatDeps, 'repositories' | 'clock' | 'logger'>,
     private readonly gateway: ChatGateway,
     private readonly ingest: ChatIngest,
     private readonly activity: ChatActivity,
@@ -76,13 +79,14 @@ export class ChatConversationSync {
   private async begin(pass: Pass): Promise<number> {
     await this.startReading(pass.connection, pass.conversation);
     const page = await this.fetch(pass, null);
+    const held = this.holds(pass.conversation.id, page.incomplete);
     const records = await this.ingest.apply({
       connection: pass.connection,
       conversationId: pass.conversation.id,
       messages: page.messages,
       source: 'page',
       announce: true,
-      syncState: this.begun(pass.conversation.id, page),
+      syncState: this.begun(pass.conversation.id, page, held),
     });
     await this.keepOrder(pass.conversation.id, records);
     return 1;
@@ -95,10 +99,12 @@ export class ChatConversationSync {
   ): Promise<number> {
     const seen = new Set<ChatTs>();
     let calls = 0;
+    let incomplete = false;
     let cursor: string | null = null;
     while (signal?.aborted !== true) {
       const page: RemoteChatMessagePage = await this.fetch(pass, cursor);
       calls += 1;
+      incomplete = incomplete || page.incomplete;
       page.messages.forEach(({ ts }) => seen.add(ts));
       const batch = {
         connection: pass.connection,
@@ -108,14 +114,24 @@ export class ChatConversationSync {
         announce: true,
       } as const;
       if (page.nextCursor === null) {
-        const removedIds = known.filter(({ ts }) => !seen.has(ts)).map(({ id }) => id);
-        await this.ingest.apply({ ...batch, removedIds, syncState: this.resumed(seen) });
+        const missing = incomplete ? [] : known.filter(({ ts }) => !seen.has(ts));
+        const removedIds = missing.map(({ id }) => id);
+        const held = this.holds(pass.conversation.id, incomplete);
+        await this.ingest.apply({ ...batch, removedIds, syncState: this.resumed(seen, held) });
         return calls;
       }
       await this.ingest.apply(batch);
       cursor = page.nextCursor;
     }
     return calls;
+  }
+
+  private holds(conversationId: ChatConversationId, incomplete: boolean): boolean {
+    const held = this.patience.holds(conversationId, incomplete);
+    if (incomplete && !held) {
+      this.deps.logger.warn('Moved past chat messages that stay unreadable', { conversationId });
+    }
+    return held;
   }
 
   private async settledMessages(
@@ -164,27 +180,33 @@ export class ChatConversationSync {
     );
   }
 
-  private begun(conversationId: ChatConversationId, page: RemoteChatMessagePage): SyncStateStep {
+  private begun(
+    conversationId: ChatConversationId,
+    page: RemoteChatMessagePage,
+    held: boolean,
+  ): SyncStateStep {
     const syncedAt = this.deps.clock.now().toISOString();
+    const reached = held ? oldestTsOf(page.messages) : newestTsOf(page.messages);
     return (current) => ({
       conversationId,
-      newestTs: laterChatTs(current?.newestTs ?? null, newestTsOf(page.messages)),
+      newestTs: laterChatTs(current?.newestTs ?? null, reached),
       oldestTs: current?.oldestTs ?? oldestTsOf(page.messages),
-      historyComplete: current?.historyComplete ?? page.nextCursor === null,
+      historyComplete: current?.historyComplete ?? (page.nextCursor === null && !held),
       syncedAt,
     });
   }
 
-  private resumed(seen: ReadonlySet<ChatTs>): SyncStateStep {
+  private resumed(seen: ReadonlySet<ChatTs>, held: boolean): SyncStateStep {
     const syncedAt = this.deps.clock.now().toISOString();
     const fetched = [...seen].map((ts) => ({ ts }));
+    const reached = held ? null : newestTsOf(fetched);
     return (current) => {
       if (current === null) {
         return null;
       }
       return {
         ...current,
-        newestTs: laterChatTs(current.newestTs, newestTsOf(fetched)),
+        newestTs: laterChatTs(current.newestTs, reached),
         oldestTs: current.oldestTs ?? oldestTsOf(fetched),
         syncedAt,
       };

@@ -16,18 +16,19 @@ export interface ChatDisconnectorParts {
 
 export class ChatDisconnector {
   constructor(
-    private readonly deps: Pick<ChatDeps, 'repositories' | 'secrets' | 'events'>,
+    private readonly deps: Pick<ChatDeps, 'repositories' | 'providers' | 'secrets' | 'events'>,
     private readonly parts: ChatDisconnectorParts,
   ) {}
 
   disconnect(id: ChatConnectionId): Promise<void> {
     return this.parts.serializer.run(id, async () => {
-      await this.parts.gateway.connection(id);
+      const { provider, createdAt } = await this.parts.gateway.connection(id);
       await this.parts.sessions.stop(id);
       this.parts.reads.drop(id);
       this.parts.files.dropConnection(id);
       await this.deps.secrets.delete(id);
       await this.deps.repositories.connections.deleteWithData(id);
+      this.deps.providers.get(provider)?.release({ connectionId: id, connectedAt: createdAt });
       await this.deps.events.publish({ type: 'connection.changed', connectionId: id });
       await this.deps.events.publish({ type: 'reset' });
     });

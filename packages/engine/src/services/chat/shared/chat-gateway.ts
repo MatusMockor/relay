@@ -92,7 +92,13 @@ export class ChatGateway {
     }
     return {
       provider,
-      access: { connectionId: id, selfMemberId: record.selfMemberId, credentials },
+      access: {
+        connectionId: id,
+        connectedAt: record.createdAt,
+        externalWorkspaceId: record.externalWorkspaceId,
+        selfMemberId: record.selfMemberId,
+        credentials,
+      },
     };
   }
 
