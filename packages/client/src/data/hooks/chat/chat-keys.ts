@@ -26,6 +26,7 @@ export const chatKeys = {
   thread: (conversationId: ChatConversationId, threadTs: ChatTs) =>
     ['chat', 'messages', conversationId, 'thread', threadTs] as const,
   searches: () => ['chat', 'search'] as const,
+  storedSearches: () => ['chat', 'search', { source: 'stored' }] as const,
   search: (input: SearchChatInput) => ['chat', 'search', input] as const,
   file: (messageId: ChatMessageId, fileId: string) => ['chat', 'files', messageId, fileId] as const,
 };

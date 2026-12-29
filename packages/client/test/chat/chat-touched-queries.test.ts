@@ -18,6 +18,8 @@ const SEARCH: SearchChatInput = {
   limit: 30,
 };
 
+const STORED: SearchChatInput = { ...SEARCH, source: 'stored' };
+
 const shifted = (ts: ChatTs | undefined, seconds: number): ChatTs =>
   `${String(Number(ts?.split('.')[0]) + seconds)}.000000`;
 
@@ -43,7 +45,8 @@ describe('chat queries touched by an event', () => {
     return {
       window: isStale(chatKeys.historyWindows(conversationId)),
       list: isStale(chatKeys.messageList(conversationId)),
-      search: isStale(chatKeys.searches()),
+      search: isStale(chatKeys.search(SEARCH)),
+      stored: isStale(chatKeys.search(STORED)),
     };
   };
 
@@ -54,6 +57,7 @@ describe('chat queries touched by an event', () => {
     page = { ...listed, messages: listed.messages.slice(0, 3), hasNewer: true };
     queryClient.setQueryData(chatKeys.messageList(conversationId), listed);
     queryClient.setQueryData(chatKeys.search(SEARCH), await client.searchMessages(SEARCH));
+    queryClient.setQueryData(chatKeys.search(STORED), await client.searchMessages(STORED));
     loadWindow(true);
   });
 
@@ -64,7 +68,14 @@ describe('chat queries touched by an event', () => {
       window: false,
       list: true,
       search: false,
+      stored: true,
     });
+  });
+
+  it('leaves the stored results alone when only a reaction changes', async () => {
+    const ts = page.messages[1]?.ts ?? '';
+
+    expect((await announce([{ ts, kind: 'updated' }])).stored).toBe(false);
   });
 
   it('refreshes the window when a message in it changes', async () => {

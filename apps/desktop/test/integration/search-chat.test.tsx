@@ -40,7 +40,15 @@ import {
   type SlackDesktop,
   startSlackDesktop,
 } from './support/slack-desktop';
-import { ACME, JANA, LONG, said, SEVERKA, TEXTS } from './support/slack-seed';
+import {
+  ACME,
+  GENERAL as GENERAL_ID,
+  JANA,
+  LONG,
+  said,
+  SEVERKA,
+  TEXTS,
+} from './support/slack-seed';
 
 const GENERAL = chatConversationFolder(places.general);
 const WORKSPACE = chatWorkspaceFolder(ACME_ID);
@@ -210,6 +218,25 @@ describe('searching Slack messages', () => {
     await waitFor(() => {
       expect(notes()).toEqual([CHAT_INCOMPLETE_NOTE]);
     });
+  });
+
+  it('adds a message that arrives while the search is open without asking Slack again', async () => {
+    await openChatSearch(slack, WORKSPACE);
+    searchFor('rozpočet');
+    await slackAnswered();
+    expect(rowsIn(STORED)).toEqual([]);
+
+    const { ts, user, text } = said(JANA, 'Nový rozpočet je hotový.', 1);
+    slack.acme.socket.sendEvent({
+      type: 'message',
+      channel: GENERAL_ID,
+      channel_type: 'channel',
+      ts,
+      user,
+      text,
+    });
+    await findRows(STORED, ['Nový rozpočet je hotový.']);
+    expect(askedSlack(slack)).toHaveLength(1);
   });
 
   it('drops the messages of a conversation hidden meanwhile', async () => {

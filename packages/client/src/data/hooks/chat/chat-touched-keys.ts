@@ -46,6 +46,9 @@ const touchedWindows = (
     .map(([key]) => key);
 };
 
+const touchedStoredSearches = ({ changes }: MessagesChanged): QueryKey[] =>
+  changes?.every(({ kind }) => kind === 'updated') === true ? [] : [chatKeys.storedSearches()];
+
 const touchedSearches = (
   queryClient: QueryClient,
   { conversationId, changes = [] }: MessagesChanged,
@@ -61,5 +64,9 @@ const touchedSearches = (
 
 export const touchedChatKeys = (queryClient: QueryClient, event: ChatEvent): QueryKey[] =>
   event.type === 'messages.changed'
-    ? [...touchedWindows(queryClient, event), ...touchedSearches(queryClient, event)]
+    ? [
+        ...touchedWindows(queryClient, event),
+        ...touchedStoredSearches(event),
+        ...touchedSearches(queryClient, event),
+      ]
     : [];
