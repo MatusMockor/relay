@@ -4,7 +4,7 @@ import type { Dialog } from './dialog';
 
 const OWNER_ID_HELP = [
   'Zadaj svoje ID používateľa Discordu. Iba tento účet bude môcť službu používať.',
-  'V Discorde zapni Nastavenia > Rozšírené > Režim vývojára, klikni pravým na svoj profil a zvoľ Kopírovať ID používateľa.',
+  'V Discorde zapni User Settings > Advanced > Developer Mode, klikni pravým na svoj profil a zvoľ Copy User ID.',
 ].join('\n');
 
 const describeOwner = (owner: ApplicationOwner): string => {

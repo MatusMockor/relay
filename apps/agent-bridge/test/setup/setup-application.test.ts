@@ -33,7 +33,7 @@ describe('the owner in agent-bridge setup', () => {
 
     expect(exitCode).toBe(0);
     expect(text).toContain(reason);
-    expect(text).toContain('Režim vývojára');
+    expect(text).toContain('Copy User ID');
     expect(text).toContain('17 až 20 číslic');
     expect(text).not.toContain(Prompt.isOwner);
     expect(await savedOwner(harness)).toBe(STRANGER_ID);

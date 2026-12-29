@@ -13,13 +13,11 @@ export interface SetupStepsOptions {
   readonly launcher: string;
 }
 
-const pairingHelp = (allowEdits: boolean): string =>
-  [
-    'Párovací kód vytvoríš v T3 Code v Settings > Sharing & access,',
-    allowEdits ? '  úroveň zvoľ takú, ktorá povoľuje úpravy súborov.' : '  úroveň zvoľ Supervised.',
-    'Alebo príkazom:',
-    '  t3 auth pairing create --scope orchestration:read --scope orchestration:operate --ttl 5m --label agent-bridge',
-  ].join('\n');
+const PAIRING_HELP = [
+  'Párovací kód vytvoríš v T3 Code: Settings > Sharing & access > Create link.',
+  'Oprávnenia nechaj na Standard a skopíruj iba kód, nie celý odkaz. Alebo použi príkaz:',
+  '  t3 auth pairing create --scope orchestration:read --scope orchestration:operate --ttl 5m --label agent-bridge',
+].join('\n');
 
 const outcomeOf = (exitCode: ExitCode): StepOutcome =>
   exitCode === ExitCode.ok ? 'done' : 'failed';
@@ -67,7 +65,7 @@ const signIn = ({ context, dialog, launcher }: SetupStepsOptions): SetupStep => 
       'Povoliť aj akciu Opraviť vo vlastnej vetve (úpravy súborov)?',
       false,
     );
-    dialog.tell(pairingHelp(allowEdits));
+    dialog.tell(PAIRING_HELP);
     for (let attempt = 0; attempt < dialog.maxAttempts; attempt += 1) {
       const code = await dialog.askSecret('Párovací kód (nezobrazí sa, Enter preskočí): ');
       if (code === '') {

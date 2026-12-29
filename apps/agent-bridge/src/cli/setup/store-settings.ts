@@ -44,7 +44,7 @@ export class StoreSettings {
       return { isStored: false, wasInterrupted: false };
     }
     const { wasInterrupted } = await this.save(draft, true);
-    dialog.tell(MESSAGES.saved);
+    dialog.tell(`${MESSAGES.saved} Ak služba beží, reštartuj ju.`);
     return { isStored: true, wasInterrupted };
   }
 

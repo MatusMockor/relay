@@ -70,6 +70,7 @@ describe('agent-bridge setup over an existing configuration', () => {
     const { exitCode, text } = await finish();
 
     expect(exitCode).toBe(0);
+    expect(text).toContain('Ak služba beží, reštartuj ju.');
     expect(text).toContain(`DISCORD_APPLICATION_ID: ${OLD_APPLICATION_ID} -> ${APPLICATION_ID}`);
     expect(await harness.configuration()).toEqual({
       env: `${quotingData(existing(harness)).join('\n')}\n`,
