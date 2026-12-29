@@ -1,4 +1,4 @@
-import { loadEnvironment } from '../config/env-file';
+import { loadEnvironment } from '@relay/discord-bridge';
 import { type CliContext, type CommandHandler, ExitCode, printLine } from './cli-context';
 import {
   BRIDGE_USAGE,

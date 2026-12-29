@@ -1,5 +1,5 @@
+import { applicationResponse, TEAM } from '@relay/discord-bridge/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { TEAM, applicationResponse } from './support/application-fixture';
 import { Prompt } from './support/prompts';
 import { CTRL_C } from './support/scripted-terminal';
 import { OTHER_TOKEN, SetupHarness, TOKEN } from './support/setup-harness';

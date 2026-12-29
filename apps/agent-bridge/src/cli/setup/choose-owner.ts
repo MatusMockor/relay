@@ -1,5 +1,4 @@
-import { SnowflakeSchema } from '../../config/bridge-env';
-import type { ApplicationOwner } from '../../setup';
+import { type ApplicationOwner, SnowflakeSchema } from '@relay/discord-bridge';
 import type { Dialog } from './dialog';
 
 const OWNER_ID_HELP = [

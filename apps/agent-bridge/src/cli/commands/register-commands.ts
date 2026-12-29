@@ -1,6 +1,4 @@
-import { loadBotToken } from '../../config/bot-token';
-import { parseBridgeEnv } from '../../config/bridge-env';
-import { registerDiscordCommands } from '../../discord';
+import { loadBotToken, parseBridgeEnv, registerDiscordCommands } from '@relay/discord-bridge';
 import { type CommandHandler, ExitCode, printLine } from '../cli-context';
 
 export const registerCommands: CommandHandler = async ({ env: raw, stdout, discordApiUrl }) => {

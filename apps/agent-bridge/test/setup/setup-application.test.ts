@@ -1,7 +1,6 @@
 import { parseEnv } from 'node:util';
+import { applicationResponse, STRANGER_ID, TEAM } from '@relay/discord-bridge/testing';
 import { describe, expect, it } from 'vitest';
-import { STRANGER_ID } from '../discord/support/interactions';
-import { TEAM, applicationResponse } from './support/application-fixture';
 import { Prompt, SKIP_STEPS } from './support/prompts';
 import { type FinishedSetup, SetupHarness, TOKEN } from './support/setup-harness';
 

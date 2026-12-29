@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { APPLICATION_ID, OWNER_ID, STRANGER_ID } from '@relay/discord-bridge/testing';
 import { describe, expect, it } from 'vitest';
-import { APPLICATION_ID, OWNER_ID, STRANGER_ID } from '../discord/support/interactions';
 import { Prompt, SKIP_STEPS } from './support/prompts';
 import { OTHER_TOKEN, SetupHarness, TOKEN } from './support/setup-harness';
 

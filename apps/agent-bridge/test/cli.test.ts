@@ -1,9 +1,9 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { FakeT3Server } from '@relay/agent-launch/testing';
+import { openBridgeDatabase, SqliteIdentifyWindowRepository } from '@relay/discord-bridge';
+import { APPLICATION_ID } from '@relay/discord-bridge/testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { SqliteIdentifyWindowRepository, openBridgeDatabase } from '../src/persistence';
-import { APPLICATION_ID } from './discord/support/interactions';
 import { BOT_TOKEN, CliHarness, PAIRING_CODE } from './support/cli-harness';
 
 const sessionFile = (harness: CliHarness): string => join(harness.dataDir, 't3-session.json');

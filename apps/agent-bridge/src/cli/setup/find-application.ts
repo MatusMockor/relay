@@ -1,10 +1,15 @@
 import { isAbsolute } from 'node:path';
-import { parseBotToken, requireBotToken } from '../../config/bot-token';
-import { ConfigurationError } from '../../config/configuration-error';
-import { readPrivateFile } from '../../secrets/private-file';
-import type { ApplicationInspector, InspectedApplication } from '../../setup';
+import {
+  type ApplicationInspector,
+  ConfigurationError,
+  type InspectedApplication,
+  parseBotToken,
+  readPrivateFile,
+  requireBotToken,
+} from '@relay/discord-bridge';
+import { PORTAL_URL } from '@relay/discord-bridge/notices';
 import type { Dialog } from './dialog';
-import { PORTAL_URL, describeInspectionFailure } from './setting-notices';
+import { describeInspectionFailure } from './setting-notices';
 
 export interface FoundApplication {
   readonly botToken: string;

@@ -26,7 +26,7 @@ const portableRestrictions = [
   },
   {
     regex:
-      '^@relay/(ai|mcp-mail|task-systems|calendar|agent-launch|slack-core|agent-overview)(/|$)',
+      '^@relay/(ai|mcp-mail|task-systems|calendar|agent-launch|slack-core|agent-overview|discord-bridge)(/|$)',
     message: 'Portable packages must not import Node-only workspace packages.',
   },
 ];

@@ -5,7 +5,7 @@ import {
   HANDSHAKE_GRACE_MS,
   LAUNCH_TIMEOUT_MS,
   STOP_GRACE_MS,
-} from '../src/runtime/stop-grace';
+} from '@relay/discord-bridge';
 
 const secondsIn = async (template: string, pattern: RegExp): Promise<number> => {
   const content = await readFile(new URL(`../deploy/${template}`, import.meta.url), 'utf8');

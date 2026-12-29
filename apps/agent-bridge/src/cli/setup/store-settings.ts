@@ -5,7 +5,7 @@ import type {
   SettingsChange,
   SettingsSaver,
   SetupDraft,
-} from '../../setup';
+} from '@relay/discord-bridge';
 import { SecretInputCancelledError } from '../read-secret';
 import type { Dialog } from './dialog';
 import { interruptible, uninterrupted } from './interruption';

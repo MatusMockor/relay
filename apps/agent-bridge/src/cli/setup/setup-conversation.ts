@@ -1,7 +1,10 @@
-import { type Environment, loadEnvironment } from '../../config/env-file';
-import { isSameFile } from '../../secrets/file-access';
-import { PartialWriteError } from '../../secrets/private-file-set';
-import type { BridgeSetup } from '../../setup';
+import {
+  type BridgeSetup,
+  type Environment,
+  isSameFile,
+  loadEnvironment,
+  PartialWriteError,
+} from '@relay/discord-bridge';
 import { type CliContext, ExitCode } from '../cli-context';
 import { SecretInputCancelledError } from '../read-secret';
 import type { Dialog } from './dialog';

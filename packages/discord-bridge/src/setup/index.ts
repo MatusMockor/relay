@@ -17,3 +17,7 @@ export type {
   StoredSettings,
 } from './settings-repository';
 export type { SetupPaths } from './setup-paths';
+export { FileSettingsRepository } from './file-settings-repository';
+export { planSettings } from './plan-settings';
+export { resolveSetupPaths } from './setup-paths';
+export { readStoredFiles } from './stored-files';

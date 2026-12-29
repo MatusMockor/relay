@@ -1,4 +1,9 @@
-import type { BridgeSetup, InspectedApplication, SetupDraft, StoredSettings } from '../../setup';
+import type {
+  BridgeSetup,
+  InspectedApplication,
+  SetupDraft,
+  StoredSettings,
+} from '@relay/discord-bridge';
 import type { CliContext } from '../cli-context';
 import { chooseOwner } from './choose-owner';
 import type { Dialog } from './dialog';
