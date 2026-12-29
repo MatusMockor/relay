@@ -11,6 +11,7 @@ const session: T3Session = {
   accessToken: 'test-access-token',
   expiresAt: '2027-01-28T10:00:00.000Z',
   environmentId: 'env-1',
+  resource: 'http://127.0.0.1:3773/mcp',
   grantedMode: 'approval-required',
 };
 
@@ -57,6 +58,13 @@ describe('FileT3SessionStore', () => {
     await store.clear();
     await store.clear();
     expect(await store.load()).toBeNull();
+  });
+
+  it('loads a session saved before its address was stored, without an address', async () => {
+    const dataDir = await temporaryDirectory();
+    const { resource: _resource, ...older } = session;
+    await writeFile(join(dataDir, FILE), JSON.stringify(older), { mode: 0o600 });
+    expect(await new FileT3SessionStore(dataDir).load()).toEqual({ ...session, resource: '' });
   });
 
   it('refuses a file that other users can read', async () => {
