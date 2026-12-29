@@ -6,6 +6,7 @@ const session: T3Session = {
   accessToken: 'test-token',
   expiresAt: '2027-01-28T10:00:00.000Z',
   environmentId: 'env-1',
+  resource: 'http://127.0.0.1:3773/mcp',
   grantedMode: 'approval-required',
 };
 
