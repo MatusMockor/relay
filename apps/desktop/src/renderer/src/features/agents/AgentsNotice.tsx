@@ -12,7 +12,7 @@ export function AgentsNotice({ title, text, alert = false, children }: AgentsNot
   return (
     <div className="ag-notice" role={alert ? 'alert' : 'status'}>
       <span className="zero-ic" aria-hidden="true">
-        <Icon name={alert ? 'warning' : 'check'} size={18} />
+        <Icon name={alert ? 'warning' : 'robot'} size={18} />
       </span>
       <h2>{title}</h2>
       <p>{text}</p>

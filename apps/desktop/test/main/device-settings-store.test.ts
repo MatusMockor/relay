@@ -136,6 +136,8 @@ describe('DeviceSettingsStore', () => {
       ...legacy,
       theme: 'dark',
       offlineWindow: '6m',
+      features: { chat: false, discord: false, launcher: false, agentOverview: false },
+      discord: { shortcuts: [], notifications: false },
     });
   });
 
@@ -148,6 +150,20 @@ describe('DeviceSettingsStore', () => {
     const reloaded = await new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema)).get();
     expect(reloaded.theme).toBe('paper');
     expect(reloaded.mode).toBe('local');
+  });
+
+  it('replaces Discord shortcuts as a whole and merges notifications on their own', async () => {
+    const path = dir.file('device-settings.json');
+    const store = new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema));
+    const first = { id: 'a', serverId: '123456789012345678', channelId: null, label: 'Komunita' };
+    const second = { ...first, id: 'b', label: 'Podpora' };
+
+    await store.update({ discord: { shortcuts: [first] } });
+    await store.update({ discord: { notifications: true } });
+    await store.update({ mode: 'local', discord: { shortcuts: [second] } });
+
+    const reloaded = await new DeviceSettingsStore(new JsonFile(path, DeviceSettingsSchema)).get();
+    expect(reloaded.discord).toEqual({ shortcuts: [second], notifications: true });
   });
 
   it('falls back to defaults when the file is corrupt', async () => {

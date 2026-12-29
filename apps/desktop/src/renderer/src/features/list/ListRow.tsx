@@ -8,7 +8,7 @@ import {
 } from '@relay/shared';
 import { AccountSquare, cx, PriorityIcon } from '@relay/ui';
 import { memo } from 'react';
-import type { ListItem } from '../mail/list-items';
+import type { MailItem } from '../mail/list-items';
 import { accountLike } from '../mail/use-accounts-model';
 import { RowActions } from '../shell/RowActions';
 import { Highlight } from './Highlight';
@@ -28,7 +28,7 @@ export interface RowContext {
 
 const TASK_TONE: Readonly<Record<string, string>> = { waiting: 'warn', open: 'acc', done: 'ok' };
 
-const whoOf = (item: ListItem): string => {
+const whoOf = (item: MailItem): string => {
   if (item.kind === 'thread') {
     const actor = jiraActorOf(item.thread);
     if (actor !== null) {
@@ -42,7 +42,7 @@ const whoOf = (item: ListItem): string => {
   return to?.name ?? to?.email ?? 'Bez príjemcu';
 };
 
-function Snippet({ item, context }: { readonly item: ListItem; readonly context: RowContext }) {
+function Snippet({ item, context }: { readonly item: MailItem; readonly context: RowContext }) {
   if (item.kind !== 'thread') {
     const body = (item.kind === 'draft' ? item.draft.body : (item.draft?.body ?? '')).replace(
       /\s+/g,
@@ -83,11 +83,11 @@ export interface RowPosition {
 }
 
 export interface ListRowProps {
-  readonly item: ListItem;
+  readonly item: MailItem;
   readonly selected: boolean;
   readonly context: RowContext;
-  readonly onOpen: (item: ListItem) => void;
-  readonly onPrefetch?: (item: ListItem) => void;
+  readonly onOpen: (item: MailItem) => void;
+  readonly onPrefetch?: (item: MailItem) => void;
   readonly position?: RowPosition;
 }
 

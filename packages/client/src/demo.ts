@@ -1,3 +1,8 @@
+export {
+  createDemoChatClient,
+  type DemoChatClientOptions,
+} from './data/demo/chat/demo-chat-client';
+export { demoChatIds } from './data/demo/chat/demo-chat-ids';
 export type { DemoDeletions } from './data/demo/demo-delete-forever';
 export type { DemoOutbox } from './data/demo/demo-outbox';
 export { dropAccountData } from './data/demo/demo-drafts';

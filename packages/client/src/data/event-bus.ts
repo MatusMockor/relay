@@ -1,6 +1,10 @@
 export class EventBus<Event> {
   private readonly listeners = new Set<(event: Event) => void>();
 
+  get listenerCount(): number {
+    return this.listeners.size;
+  }
+
   subscribe(listener: (event: Event) => void): () => void {
     this.listeners.add(listener);
     return () => {

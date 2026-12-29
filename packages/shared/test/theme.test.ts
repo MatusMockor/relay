@@ -24,7 +24,13 @@ describe('theme device setting', () => {
   it('loads settings persisted before themes existed and gives them the default theme', () => {
     const parsed = DeviceSettingsSchema.parse(legacyDeviceSettings);
 
-    expect(parsed).toEqual({ ...legacyDeviceSettings, theme: 'dark', offlineWindow: '6m' });
+    expect(parsed).toEqual({
+      ...legacyDeviceSettings,
+      theme: 'dark',
+      offlineWindow: '6m',
+      features: { chat: false, discord: false, launcher: false, agentOverview: false },
+      discord: { shortcuts: [], notifications: false },
+    });
   });
 
   it('keeps a stored theme and rejects an unknown one', () => {
