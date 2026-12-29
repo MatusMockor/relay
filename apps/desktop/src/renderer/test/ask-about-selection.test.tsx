@@ -5,18 +5,18 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { openThreadBySubject } from './features-support';
-import { answeringClient, answers, installSelectionGeometry } from './support/answer-selection';
+import { answers, installSelectionGeometry } from './support/answer-selection';
 import { ask, click, openAiPane, press, questionInput } from './support/chat-composer';
 import { chatInputOf } from './support/manual-ai';
 import { resetStores } from './support/render-app';
 import {
   askBar,
+  clientAnswering,
   markText,
   pressPointer,
   rangeFromTo,
   releasePointer,
   setSelection,
-  withBody,
 } from './support/source-selection';
 import { renderSources } from './support/source-app';
 
@@ -45,8 +45,7 @@ describe('asking about text marked in a mail', () => {
 
   const start = async (text = TEXT) => {
     await renderSources({
-      demo: () =>
-        withBody(answeringClient(requests, 'Do konca roka.'), { textBody: text, htmlBody: null }),
+      demo: () => clientAnswering(requests, 'Do konca roka.', { textBody: text, htmlBody: null }),
     });
     await openThreadBySubject(SUBJECT);
     await waitFor(() => {
@@ -170,7 +169,7 @@ describe('asking about text marked in Slack', () => {
     requests.length = 0;
     installSelectionGeometry();
     await renderSources({
-      demo: () => answeringClient(requests, 'Jasné.'),
+      demo: () => clientAnswering(requests, 'Jasné.'),
       features: { chat: true },
     });
     act(() => {

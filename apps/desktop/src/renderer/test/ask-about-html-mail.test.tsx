@@ -5,11 +5,11 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
 import { openThreadBySubject } from './features-support';
-import { answeringClient, installSelectionGeometry } from './support/answer-selection';
+import { installSelectionGeometry } from './support/answer-selection';
 import { ask, openAiPane } from './support/chat-composer';
 import { chatInputOf } from './support/manual-ai';
 import { resetStores } from './support/render-app';
-import { askBar, markText, pressPointer, withBody } from './support/source-selection';
+import { askBar, clientAnswering, markText, pressPointer } from './support/source-selection';
 import { renderSources } from './support/source-app';
 
 const SUBJECT = 'Obed v piatok?';
@@ -55,8 +55,7 @@ describe('asking about text marked in an HTML mail', () => {
     requests.length = 0;
     installSelectionGeometry();
     await renderSources({
-      demo: () =>
-        withBody(answeringClient(requests, 'V piatok.'), { textBody: 'Text', htmlBody: HTML }),
+      demo: () => clientAnswering(requests, 'V piatok.', { textBody: 'Text', htmlBody: HTML }),
     });
     await openThreadBySubject(SUBJECT);
     showFramePage();
