@@ -36,11 +36,8 @@ const firstRun = async (context: DiscordLaunchContext): Promise<void> => {
   await runService(context);
 };
 
-const assertStopped = async (world: DiscordLaunchWorld, profileDir: string): Promise<void> => {
-  const left = await eventually(
-    () => serviceChildren(profileDir),
-    (children) => children.length === 0,
-  );
+const assertStopped = async (world: DiscordLaunchWorld): Promise<void> => {
+  const left = await eventually(serviceChildren, (children) => children.length === 0);
   assert.deepEqual(left, [], 'no service is left after Relay quits');
   assert.equal(world.discord.openSockets, 0);
 };
@@ -49,7 +46,12 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
   const guarded = await guardLaunch(profileDir, { routes: [], discordPage: DISCORD_PAGE });
   const options = {
     args: guarded.args,
-    env: { ...guarded.env, XDG_DATA_HOME: '', RELAY_DEV_DISCORD_API_URL: world.discord.apiUrl },
+    env: {
+      ...guarded.env,
+      XDG_DATA_HOME: '',
+      AGENT_BRIDGE_ENV_FILE: '',
+      RELAY_DEV_DISCORD_API_URL: world.discord.apiUrl,
+    },
     profileDir,
     openBook: continuedBooks(NAME),
   };
@@ -70,9 +72,9 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
       }
     };
   await withAppSession(NAME, options, session(firstRun));
-  await assertStopped(world, profileDir);
+  await assertStopped(world);
   await withAppSession(NAME, options, session(runAfterRestart));
-  await assertStopped(world, profileDir);
+  await assertStopped(world);
   const logs = await appLogs(profileDir);
   const consoleText = watches.flatMap(({ everything }) => everything).join('\n');
   const report = {
