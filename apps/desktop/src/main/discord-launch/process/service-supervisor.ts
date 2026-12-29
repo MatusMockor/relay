@@ -74,6 +74,12 @@ export class ServiceSupervisor {
     this.show(inPhase(this.current, 'off'));
   }
 
+  async fail(message: string, graceMs: number): Promise<void> {
+    await this.stop(graceMs);
+    const at = this.deps.clock.now().toISOString();
+    this.show({ ...inPhase(this.current, 'failed'), lastProblem: { at, message } });
+  }
+
   async close(graceMs: number): Promise<void> {
     this.isClosed = true;
     await this.stop(graceMs);

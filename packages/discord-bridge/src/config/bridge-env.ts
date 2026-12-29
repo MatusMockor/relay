@@ -4,6 +4,8 @@ import { ConfigurationError } from './configuration-error';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
+export const DEFAULT_T3_MCP_URL = 'http://127.0.0.1:3773/mcp';
+
 const RequiredSchema = z.string({ error: 'chýba hodnota' });
 
 export const SnowflakeSchema = RequiredSchema.regex(
@@ -34,7 +36,7 @@ const BridgeEnvSchema = z
     DISCORD_OWNER_ID: SnowflakeSchema,
     DISCORD_BOT_TOKEN: z.string().optional(),
     DISCORD_BOT_TOKEN_FILE: AbsolutePathSchema.optional(),
-    T3_MCP_URL: T3McpUrlSchema.default('http://127.0.0.1:3773/mcp'),
+    T3_MCP_URL: T3McpUrlSchema.default(DEFAULT_T3_MCP_URL),
     AGENT_BRIDGE_DATA_DIR: AbsolutePathSchema,
     AGENT_BRIDGE_STYLE_FILE: AbsolutePathSchema.optional(),
   })

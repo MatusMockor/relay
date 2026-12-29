@@ -20,4 +20,8 @@ export type { SetupPaths } from './setup-paths';
 export { FileSettingsRepository } from './file-settings-repository';
 export { planSettings } from './plan-settings';
 export { resolveSetupPaths } from './setup-paths';
+export { DiscordApplicationInspector } from './discord-application-inspector';
+export { SaveSettings } from './save-settings';
+export type { PreparedSettings, SettingsRepository } from './settings-repository';
+export { TerminalSetup } from './terminal-setup';
 export { readStoredFiles } from './stored-files';

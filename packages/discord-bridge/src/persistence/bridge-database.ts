@@ -14,7 +14,7 @@ export interface BridgeDatabase {
   close(): void;
 }
 
-const DATABASE_FILE = 'agent-bridge.sqlite';
+export const DATABASE_FILE = 'agent-bridge.sqlite';
 const SIDE_FILE_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
 const LOCK_WAIT_MS = 25;
 const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));

@@ -9,10 +9,13 @@ import {
 import type { LauncherModels } from '@relay/shared/domain';
 import { loaded } from './t3/loaded';
 import { SIGN_IN_REQUIRED } from './t3/t3-failure';
-import type { T3RuntimeSource } from './t3/t3-runtimes';
+
+export interface AgentDirectorySource {
+  current(): Promise<{ readonly directory: AgentDirectory } | null>;
+}
 
 export interface LauncherModelDeskDeps {
-  readonly runtimes: T3RuntimeSource;
+  readonly runtimes: AgentDirectorySource;
   readonly defaultModels: DefaultModelRepository;
 }
 

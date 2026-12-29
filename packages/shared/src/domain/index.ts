@@ -42,6 +42,7 @@ export * from './imap-identity';
 export * from './jira-event';
 export * from './jira-subject';
 export * from './label';
+export * from './discord-launch';
 export * from './launcher';
 export * from './launcher-catalog';
 export * from './launcher-projects';

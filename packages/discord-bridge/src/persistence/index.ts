@@ -1,4 +1,5 @@
 export { type BridgeDatabase, openBridgeDatabase } from './bridge-database';
+export { copyBridgeDatabase, type DatabaseCopy } from './copy-bridge-database';
 export { createIdentifyWindows } from './create-identify-windows';
 export { FileIdentifyWindowRepository } from './file-identify-window-repository';
 export { SqliteDefaultModelRepository } from './sqlite-default-model-repository';

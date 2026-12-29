@@ -2,7 +2,12 @@ export { createDoctorChecks, type DoctorChecksOptions } from './composition/crea
 export { type RunBridgeOptions, runBridge } from './composition/run-bridge';
 export { loadBotToken, parseBotToken, requireBotToken } from './config/bot-token';
 export { type BridgeConfig, loadBridgeConfig } from './config/bridge-config';
-export { BRIDGE_ENV_NAMES, parseBridgeEnv, SnowflakeSchema } from './config/bridge-env';
+export {
+  BRIDGE_ENV_NAMES,
+  DEFAULT_T3_MCP_URL,
+  parseBridgeEnv,
+  SnowflakeSchema,
+} from './config/bridge-env';
 export { ConfigurationError } from './config/configuration-error';
 export { type Environment, loadEnvironment } from './config/env-file';
 export { registerDiscordCommands } from './discord';
@@ -17,6 +22,8 @@ export {
 } from './instance/instance-lock';
 export {
   type BridgeDatabase,
+  copyBridgeDatabase,
+  type DatabaseCopy,
   createIdentifyWindows,
   FileIdentifyWindowRepository,
   openBridgeDatabase,

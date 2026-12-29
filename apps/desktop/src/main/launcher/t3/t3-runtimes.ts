@@ -1,7 +1,6 @@
 import {
   type AgentDirectory,
   type AgentLauncher,
-  CachedAgentDirectory,
   type Clock,
   ImageAttacher,
   type LaunchReconciler,
@@ -14,13 +13,9 @@ import {
   ProjectRegistrar,
   type ProjectRegistry,
   type SourceFileFetcher,
-  T3McpClient,
-  T3SessionService,
 } from '@relay/agent-launch';
-import { machineLabelOf } from './mcp-address';
+import { createT3Access } from './t3-access';
 import type { T3ConnectionStore } from './t3-connection-store';
-
-const ANSWER_WITHIN_MS = 12_000;
 
 export const T3_CLIENT_NAME = 'relay-desktop';
 
@@ -61,18 +56,11 @@ export class T3Runtimes implements T3RuntimeSource {
 
   private create(mcpUrl: string): T3Runtime {
     const { clock, connections, files, launch, records } = this.options;
-    const sessions = new T3SessionService({
+    const { client, directory, sessions } = createT3Access({
       mcpUrl,
-      store: connections.sessionsOf(mcpUrl),
+      connections,
       clock,
-    });
-    const client = new T3McpClient({ mcpUrl, tokens: sessions, clientName: T3_CLIENT_NAME });
-    const directory = new CachedAgentDirectory({
-      client,
-      sessions,
-      clock,
-      localLabel: machineLabelOf(mcpUrl),
-      answerWithinMs: ANSWER_WITHIN_MS,
+      clientName: T3_CLIENT_NAME,
     });
     return {
       mcpUrl,
