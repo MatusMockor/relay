@@ -27,7 +27,9 @@ const openFromSlack = async (context: SourcesContext): Promise<Locator> => {
 };
 
 const pickProject = async (dialog: Locator, title: string): Promise<void> => {
-  await dialog.getByRole('combobox', { name: 'Projekt', exact: true }).fill(title);
+  const field = dialog.getByRole('combobox', { name: 'Projekt', exact: true });
+  await field.click();
+  await field.fill(title);
   await dialog.getByRole('option', { name: title }).click();
 };
 

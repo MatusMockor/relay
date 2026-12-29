@@ -2,10 +2,10 @@ import { distinctModels, orderedActions, orderedProjects } from '@relay/agent-la
 import type { LauncherCatalog, LauncherCatalogInput, LauncherMachines } from '@relay/shared/domain';
 import { loaded } from './t3/loaded';
 import { SIGN_IN_REQUIRED, toLauncherFailure } from './t3/t3-failure';
-import type { T3Runtimes } from './t3/t3-runtimes';
+import type { T3RuntimeSource } from './t3/t3-runtimes';
 
 export class LauncherCatalogReader {
-  constructor(private readonly runtimes: T3Runtimes) {}
+  constructor(private readonly runtimes: T3RuntimeSource) {}
 
   async refreshMachines(): Promise<LauncherMachines> {
     const runtime = await this.runtimes.current();

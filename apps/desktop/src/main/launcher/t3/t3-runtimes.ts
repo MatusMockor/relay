@@ -31,6 +31,10 @@ export interface T3Runtime {
   readonly launcher: AgentLauncher & LaunchReconciler;
 }
 
+export interface T3RuntimeSource {
+  current(): Promise<T3Runtime | null>;
+}
+
 export interface T3RuntimesOptions {
   readonly connections: T3ConnectionStore;
   readonly records: LaunchRecordRepository;
@@ -39,7 +43,7 @@ export interface T3RuntimesOptions {
   readonly launch?: Pick<LaunchServiceOptions, 'delay' | 'lookupWaitsMs'>;
 }
 
-export class T3Runtimes {
+export class T3Runtimes implements T3RuntimeSource {
   private runtime: T3Runtime | null = null;
 
   constructor(private readonly options: T3RuntimesOptions) {}

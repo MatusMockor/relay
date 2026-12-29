@@ -34,11 +34,19 @@ export function PickerNotice({ picker }: { readonly picker: Picker }) {
         text={loadFailureText(picker.failure)}
         reason={picker.failure.reason}
         onRetry={picker.reload}
+        retryDisabled={picker.busy}
       />
     );
   }
   if (picker.error !== null) {
-    return <LauncherProblem text={errorText(picker.error)} reason={null} onRetry={picker.reload} />;
+    return (
+      <LauncherProblem
+        text={errorText(picker.error)}
+        reason={null}
+        onRetry={picker.reload}
+        retryDisabled={picker.busy}
+      />
+    );
   }
   const replaced = replacedText(picker.replaced);
   return replaced === null ? null : (

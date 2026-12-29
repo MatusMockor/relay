@@ -6,10 +6,10 @@ import type {
   LauncherProjectsInput,
 } from '@relay/shared/domain';
 import { SIGN_IN_REQUIRED, toLauncherFailure } from './t3/t3-failure';
-import type { T3Runtimes } from './t3/t3-runtimes';
+import type { T3RuntimeSource } from './t3/t3-runtimes';
 
 export class LauncherProjectDesk {
-  constructor(private readonly runtimes: T3Runtimes) {}
+  constructor(private readonly runtimes: T3RuntimeSource) {}
 
   async refresh({ environmentId }: LauncherProjectsInput): Promise<LauncherProjects> {
     const runtime = await this.runtimes.current();

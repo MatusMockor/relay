@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
-import { fakeProvider } from '@relay/agent-launch/testing';
+import { FakeT3Server, fakeProvider } from '@relay/agent-launch/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi } from '../../src/renderer/src/state/ui-store';
@@ -132,6 +132,31 @@ describe('the default model in the settings', () => {
       instanceId: 'agent-1',
       model: 'large',
     });
+  });
+
+  it('offers the models of the server Relay signed in to last', async () => {
+    const settings = await openSignedIn();
+    const other = await FakeT3Server.start();
+    other.state.local.providers = [fakeProvider({ providerInstanceId: 'other-1' })];
+    other.addPairingCode(PAIRING_CODE);
+    app.harness.clock.advance(26 * 24 * 60 * 60 * 1000);
+    act(() => {
+      setUi({ overlay: null });
+    });
+    await openAgents();
+    const again = screen.getByRole('dialog', { name: 'Nastavenia' });
+    expect(settings.isConnected).toBe(false);
+    await within(again).findByLabelText('Adresa T3 servera');
+
+    type('Adresa T3 servera', other.mcpUrl);
+    type('Párovací kód', PAIRING_CODE);
+    click(within(again).getByRole('button', { name: 'Prihlásiť' }));
+
+    await waitFor(() => {
+      const agents = within(again).getByRole<HTMLSelectElement>('combobox', { name: 'Agent' });
+      expect([...agents.options].map(({ value }) => value)).toContain('other-1');
+    });
+    await other.stop();
   });
 
   it('names a saved model that T3 Code no longer offers', async () => {

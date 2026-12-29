@@ -35,13 +35,17 @@ export function FilterSelect(props: FilterSelectProps) {
     list === null || shown.length === 0 ? undefined : completionOptionId(listId, list.active);
   useActiveOptionScroll(activeId);
   const empty = options.length === 0;
+  const open = () => {
+    input.current?.focus();
+    show('');
+  };
   const chosen = options.find((option) => option.value === value) ?? null;
   const description = chosen?.description ?? null;
   const hint = empty ? emptyText : (chosen?.label ?? placeholder);
   return (
     <div className="lch-fld">
       <label htmlFor={id}>{label}</label>
-      <div ref={field} className="au-in lch-pick">
+      <div ref={field} className="au-in lch-pick" onClick={disabled || empty ? undefined : open}>
         <input
           ref={input}
           id={id}
@@ -57,9 +61,6 @@ export function FilterSelect(props: FilterSelectProps) {
           value={list === null ? (chosen?.label ?? '') : list.query}
           onChange={(event) => {
             show(event.target.value);
-          }}
-          onClick={() => {
-            show('');
           }}
           onFocus={(event) => {
             event.target.select();

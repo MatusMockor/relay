@@ -9,10 +9,10 @@ import {
 import type { LauncherModels } from '@relay/shared/domain';
 import { loaded } from './t3/loaded';
 import { SIGN_IN_REQUIRED } from './t3/t3-failure';
-import type { T3Runtimes } from './t3/t3-runtimes';
+import type { T3RuntimeSource } from './t3/t3-runtimes';
 
 export interface LauncherModelDeskDeps {
-  readonly runtimes: T3Runtimes;
+  readonly runtimes: T3RuntimeSource;
   readonly defaultModels: DefaultModelRepository;
 }
 

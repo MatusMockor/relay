@@ -1,4 +1,5 @@
 import { matchModel, modelKeyOf, modelsOf, providersIn } from '@relay/agent-launch/choice';
+import type { LauncherConnection } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { useQuery } from '@tanstack/react-query';
 import { SettingRow } from '../../settings/SettingRow';
@@ -14,10 +15,15 @@ const UNSET = 'Nenastavený';
 const unlisted = (name: string | undefined): string =>
   name === undefined ? UNSET : `${name} (nie je v zozname)`;
 
-export function DefaultModelSettings({ client }: { readonly client: LauncherClient }) {
+export interface DefaultModelSettingsProps {
+  readonly client: LauncherClient;
+  readonly connection: LauncherConnection;
+}
+
+export function DefaultModelSettings({ client, connection }: DefaultModelSettingsProps) {
   const defaultModel = useDefaultModel(client);
   const models = useQuery({
-    queryKey: ['launcher', 'models'],
+    queryKey: ['launcher', 'models', connection.serverUrl, connection.expiresAt],
     queryFn: () => client.models(),
     staleTime: 0,
     retry: false,

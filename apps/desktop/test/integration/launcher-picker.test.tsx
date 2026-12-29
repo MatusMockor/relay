@@ -113,6 +113,32 @@ describe('the project and its folder', () => {
     expect(JSON.stringify(app.t3.callsTo(LAUNCH)[0])).toContain(WEB.path);
   });
 
+  it('forgets a folder that disappeared instead of taking another one of that name', async () => {
+    await app.show();
+    const dialog = await openFromMail();
+    choose(dialog, 'Projekt', 'Obchod');
+    choose(dialog, 'Priečinok', 'web');
+    for (const item of app.t3.state.local.projects.filter(({ id }) => id === 'shop')) {
+      item.trackedFolders = [API, { path: '/work/shop/old/web', name: 'web' }];
+    }
+
+    click(button(dialog, 'Obnoviť projekty'));
+
+    expect((await within(dialog).findByText(/Skontroluj: priečinok/)).textContent).toBeDefined();
+    expect(chosen(dialog, 'Priečinok')).toBe('Celý projekt');
+  });
+
+  it('opens the list also from the description and the arrow', async () => {
+    await app.show();
+    const dialog = await openFromMail();
+    choose(dialog, 'Projekt', 'Obchod');
+
+    click(within(dialog).getByText(/Priečinky: 2/));
+
+    expect(within(dialog).getByRole('dialog', { name: 'Možnosti: Projekt' })).toBeDefined();
+    expect(document.activeElement).toBe(fieldOf(dialog, 'Projekt'));
+  });
+
   it('filters by typing and picks with the keyboard', async () => {
     await app.show();
     const dialog = await openFromMail();
@@ -201,6 +227,28 @@ describe('a cancelled dialog', () => {
 });
 
 describe('a missing project', () => {
+  it('blocks another try of the failed lists while the projects reload', async () => {
+    app.t3.failNext('orchestrator_capabilities', {
+      type: 'tool-error',
+      code: 'orchestration_error',
+      message: 'Not available',
+    });
+    await app.show();
+    const dialog = await openUnready();
+    await within(dialog).findByRole('button', { name: 'Skúsiť znova' });
+    app.t3.failNext(PROJECTS, { type: 'delay', milliseconds: 100 });
+
+    click(button(dialog, 'Obnoviť projekty'));
+
+    await within(dialog).findByRole('button', { name: 'Obnovujem…' });
+    expect(button(dialog, 'Skúsiť znova').disabled).toBe(true);
+    await within(dialog).findByRole('button', { name: 'Obnoviť projekty' });
+    click(button(dialog, 'Skúsiť znova'));
+    await waitFor(() => {
+      expect(chosen(dialog, 'Model')).toBe('Malý');
+    });
+  });
+
   it('is added in T3 Code and appears after a reload that keeps the choice', async () => {
     await app.show();
     const dialog = await openFromMail();

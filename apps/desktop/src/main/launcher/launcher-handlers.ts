@@ -12,8 +12,8 @@ export interface LauncherHandlerDeps {
   readonly connections: LauncherConnections;
   readonly desk: LaunchDesk;
   readonly catalog: LauncherCatalogReader;
-  readonly projects: LauncherProjectDesk;
-  readonly models: LauncherModelDesk;
+  readonly projects: Pick<LauncherProjectDesk, 'refresh' | 'add'>;
+  readonly models: Pick<LauncherModelDesk, 'offered' | 'defaultModel' | 'setDefaultModel'>;
 }
 
 export const createLauncherHandlers = (deps: LauncherHandlerDeps): IpcInvokeHandlers => {

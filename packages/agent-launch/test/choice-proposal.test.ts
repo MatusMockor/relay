@@ -125,6 +125,26 @@ describe('the proposed choice', () => {
     expect(next.replaced).toEqual([]);
   });
 
+  it('finds the folder by its name only on another machine and only when it is the only one', () => {
+    const { choice } = proposeChoice(offered(), fromPreferred);
+    const other = { path: '/elsewhere/web', name: 'web' };
+    const folderOn = (environmentId: string, folders: LaunchProject['folders']) => {
+      const projects = [project(environmentId, 'shop', { folders })];
+      return proposeChoice(offered({ environmentId, projects }), {
+        preferred: PREFERRED,
+        previous: choice,
+        wishes,
+      });
+    };
+
+    expect(folderOn('b', [API, other]).choice.folder).toEqual(other);
+    const removed = [folderOn('a', [API, other]), folderOn('b', [other, { ...other, path: '/x' }])];
+    for (const { choice: next, replaced } of removed) {
+      expect(next.folder).toBeNull();
+      expect(replaced).toEqual(['folder']);
+    }
+  });
+
   it('keeps the whole project the owner chose instead of the remembered folder', () => {
     const { choice } = changeFolder(proposeChoice(offered(), fromPreferred), null);
 

@@ -14,10 +14,13 @@ const referenceOf = ({
 }: LauncherModelReference): LauncherModelReference => ({ instanceId, driverKind, model });
 
 const distinct = (wishes: Wishes): Wishes => {
-  const keys = wishes.map(modelKeyOf);
-  return wishes
-    .filter((wish, index) => keys.indexOf(modelKeyOf(wish)) === index)
-    .slice(0, MAX_WANTED_MODELS);
+  const known = new Map<string, LauncherModelReference>();
+  for (const wish of wishes) {
+    const key = modelKeyOf(wish);
+    const driverKind = known.get(key)?.driverKind ?? wish.driverKind;
+    known.set(key, { ...wish, driverKind });
+  }
+  return [...known.values()].slice(0, MAX_WANTED_MODELS);
 };
 
 export const withFirstWish = (wishes: Wishes, agent: LaunchAgentOption | null): Wishes =>

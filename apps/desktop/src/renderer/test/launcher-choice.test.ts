@@ -82,6 +82,14 @@ describe('wished models', () => {
     expect(names(withLastWish(wishes, agent('c')))).toEqual(['b', 'a', 'c']);
   });
 
+  it('keep the known provider of a model remembered without it', () => {
+    const remembered = [{ instanceId: 'agent', driverKind: null, model: 'a' }];
+
+    expect(withLastWish(remembered, agent('a'))).toEqual([
+      { instanceId: 'agent', driverKind: 'agent', model: 'a' },
+    ]);
+  });
+
   it('stay within the limit of one request', () => {
     const many = Array.from({ length: 30 }, (_, index) => agent(String(index)));
 

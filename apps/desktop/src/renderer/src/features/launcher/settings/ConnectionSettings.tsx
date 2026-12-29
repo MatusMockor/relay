@@ -72,7 +72,7 @@ export function ConnectionSettings({ client }: { readonly client: LauncherClient
         ) : null}
       </SettingRow>
       {current.state === 'active' || current.state === 'expiring' ? (
-        <DefaultModelSettings client={client} />
+        <DefaultModelSettings client={client} connection={current} />
       ) : null}
       {current.state === 'active' ? null : (
         <SignInForm serverUrl={current.serverUrl ?? ''} signIn={signIn} />

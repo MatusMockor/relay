@@ -49,14 +49,16 @@ const pickProject = (
 const pickFolder = (
   project: LaunchProject | null,
   preferred: LaunchChoice | null,
-  previous: LaunchFolder | null,
+  previous: PickedChoice | null,
 ): Found<LaunchFolder> => {
-  const wantedPath = previous?.path ?? preferred?.folderPath ?? null;
+  const known = previous?.folder ?? null;
+  const wantedPath = known?.path ?? preferred?.folderPath ?? null;
   if (project === null || wantedPath === null) {
     return NOTHING_WANTED;
   }
-  const item =
-    folderByPath(project, wantedPath) ?? (previous && folderByName(project, previous.name));
+  const isMoved = previous?.environmentId !== project.environmentId;
+  const sameName = known !== null && isMoved ? folderByName(project, known.name) : null;
+  const item = folderByPath(project, wantedPath) ?? sameName;
   return { item, replaced: item === null };
 };
 
@@ -82,11 +84,7 @@ export const proposeChoice = (
   const { actions, agents, environmentId } = offered;
   const pickedProject = previous?.project ?? null;
   const project = pickProject(offered, preferred, pickedProject);
-  const folder = pickFolder(
-    project.item,
-    pickedProject === null ? preferred : null,
-    previous?.folder ?? null,
-  );
+  const folder = pickFolder(project.item, pickedProject === null ? preferred : null, previous);
   const model = proposeModel(agents ?? [], agents === null ? [] : wishes);
   const action = pickAction(actions, previous?.action ?? preferred?.action ?? null);
   const isMachineReplaced =
