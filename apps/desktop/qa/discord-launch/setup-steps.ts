@@ -3,6 +3,7 @@ import { OWNER_ID, TEAM } from '@relay/discord-bridge/testing';
 import type { Locator } from 'playwright';
 import { closeSettings, confirmDialog, openSettings, setSwitch } from '../app/settings';
 import { takeThemed } from '../capture/themed-shots';
+import { attemptInOrder } from '../scenarios/scenario-steps';
 import {
   BOT_TOKEN,
   type DiscordLaunchContext,
@@ -89,10 +90,10 @@ export const signIn = async (context: DiscordLaunchContext): Promise<void> => {
   await panel.getByText('Agent môže len čítať a navrhovať.').waitFor();
 };
 
-export const setUp = async (context: DiscordLaunchContext): Promise<void> => {
-  const { check } = context;
-  await check.attempt('the section needs the launching feature', () => enableLauncher(context));
-  await check.attempt('a terminal setup is only offered', () => offerTakeover(context));
-  await check.attempt('a token shows the application', () => explainProblems(context));
-  await check.attempt('commands are registered after a warning', () => registerCommands(context));
-};
+export const setUp = (context: DiscordLaunchContext): Promise<boolean> =>
+  attemptInOrder(context.check, [
+    ['the section needs the launching feature', () => enableLauncher(context)],
+    ['a terminal setup is only offered', () => offerTakeover(context)],
+    ['a token shows the application', () => explainProblems(context)],
+    ['commands are registered after a warning', () => registerCommands(context)],
+  ]);

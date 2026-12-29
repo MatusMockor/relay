@@ -4,8 +4,9 @@ import type { Locator } from 'playwright';
 import { setSwitch } from '../app/settings';
 import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
+import { attemptInOrder } from '../scenarios/scenario-steps';
 import { BOT_TOKEN, type DiscordLaunchContext, PAIRING_CODE } from './discord-launch-world';
-import { exposesAny, serviceChildren } from './service-children';
+import { exposesAny, onlyServiceOf } from './service-children';
 import { openSection, signIn } from './setup-steps';
 
 const SWITCH = 'Spúšťanie z Discordu';
@@ -51,19 +52,16 @@ const answerCommand = async ({ world }: DiscordLaunchContext): Promise<void> => 
   assert.ok(answers.includes('Spustiť'), 'the command opens the picker');
 };
 
-const hideToken = async (): Promise<void> => {
-  const children = await serviceChildren();
-  assert.equal(children.length, 1);
-  assert.equal(await exposesAny(children[0] ?? 0, [BOT_TOKEN, PAIRING_CODE]), false);
+const hideToken = async (context: DiscordLaunchContext): Promise<void> => {
+  const service = await onlyServiceOf(context);
+  assert.equal(await exposesAny(service, [BOT_TOKEN, PAIRING_CODE]), false);
 };
 
 const recoverFromCrash = async (context: DiscordLaunchContext): Promise<void> => {
   const { world } = context;
   const panel = await openSection(context);
-  const [child] = await serviceChildren();
   const before = world.discord.identifies;
-  assert.ok(child !== undefined);
-  process.kill(child, 'SIGKILL');
+  process.kill(await onlyServiceOf(context), 'SIGKILL');
   await panel.getByText('Služba nečakane skončila.').waitFor();
   const after = await eventually(
     () => Promise.resolve(world.discord.identifies),
@@ -98,14 +96,14 @@ const showOtherStates = async (context: DiscordLaunchContext): Promise<void> => 
   await showsState(panel, 'Beží');
 };
 
-export const runService = async (context: DiscordLaunchContext): Promise<void> => {
-  const { check } = context;
-  await check.attempt('the service starts and asks for a sign-in', () => startService(context));
-  await check.attempt('a command in Discord opens the picker', () => answerCommand(context));
-  await check.attempt('the token is not visible on the child process', hideToken);
-  await check.attempt('a crash is followed by a new start', () => recoverFromCrash(context));
-  await check.attempt('other states are explained', () => showOtherStates(context));
-};
+export const runService = (context: DiscordLaunchContext): Promise<boolean> =>
+  attemptInOrder(context.check, [
+    ['the service starts and asks for a sign-in', () => startService(context)],
+    ['a command in Discord opens the picker', () => answerCommand(context)],
+    ['the token is not visible on the child process', () => hideToken(context)],
+    ['a crash is followed by a new start', () => recoverFromCrash(context)],
+    ['other states are explained', () => showOtherStates(context)],
+  ]);
 
 export const runAfterRestart = async (context: DiscordLaunchContext): Promise<void> => {
   const { check, page } = context;

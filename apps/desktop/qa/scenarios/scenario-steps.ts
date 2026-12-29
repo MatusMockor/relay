@@ -5,6 +5,20 @@ export interface StepRecorder {
   readonly failures: readonly string[];
 }
 
+export type ScenarioStep = readonly [label: string, work: () => Promise<void>];
+
+export const attemptInOrder = async (
+  check: StepRecorder,
+  steps: readonly ScenarioStep[],
+): Promise<boolean> => {
+  for (const [label, work] of steps) {
+    if (!(await check.attempt(label, work))) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const stepRecorder = (
   session: AppSession,
   recover: () => Promise<void> = () => Promise.resolve(),

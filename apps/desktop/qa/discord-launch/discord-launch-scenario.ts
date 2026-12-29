@@ -21,7 +21,7 @@ import {
   PAIRING_CODE,
   startDiscordLaunchWorld,
 } from './discord-launch-world';
-import { serviceChildren } from './service-children';
+import { isService, servicesOf } from './service-children';
 import { runAfterRestart, runService } from './service-steps';
 import { setUp } from './setup-steps';
 
@@ -32,12 +32,24 @@ const firstRun = async (context: DiscordLaunchContext): Promise<void> => {
   await continueWithoutAccount(context.page);
   await context.page.getByRole('button', { name: 'Preskočiť, pridám neskôr' }).click();
   await context.page.locator('#fold').waitFor();
-  await setUp(context);
-  await runService(context);
+  if (await setUp(context)) {
+    await runService(context);
+  }
 };
 
-const assertStopped = async (world: DiscordLaunchWorld): Promise<void> => {
-  const left = await eventually(serviceChildren, (children) => children.length === 0);
+const stillRunning = async (services: readonly number[]): Promise<number[]> => {
+  const running = await Promise.all(services.map(isService));
+  return services.filter((_service, index) => running[index]);
+};
+
+const assertStopped = async (
+  world: DiscordLaunchWorld,
+  services: readonly number[],
+): Promise<void> => {
+  const left = await eventually(
+    () => stillRunning(services),
+    (running) => running.length === 0,
+  );
   assert.deepEqual(left, [], 'no service is left after Relay quits');
   assert.equal(world.discord.openSockets, 0);
 };
@@ -58,6 +70,7 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
   const watches: ConsoleWatch[] = [];
   const failures: string[] = [];
   const blocked: string[] = [];
+  const services: number[] = [];
   const session =
     (run: (context: DiscordLaunchContext) => Promise<void>) => async (app: AppSession) => {
       const guard = new GuardClient(app.app.electron);
@@ -67,14 +80,17 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
       try {
         await run({ ...app, world, guard, check });
       } finally {
+        services.push(...(await servicesOf(app)));
         failures.push(...check.failures);
         blocked.push(...(await guard.blocked()));
       }
     };
   await withAppSession(NAME, options, session(firstRun));
-  await assertStopped(world);
-  await withAppSession(NAME, options, session(runAfterRestart));
-  await assertStopped(world);
+  await assertStopped(world, services);
+  if (failures.length === 0) {
+    await withAppSession(NAME, options, session(runAfterRestart));
+    await assertStopped(world, services);
+  }
   const logs = await appLogs(profileDir);
   const consoleText = watches.flatMap(({ everything }) => everything).join('\n');
   const report = {
