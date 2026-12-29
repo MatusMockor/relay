@@ -3,16 +3,22 @@ import { chatBlocksText } from './chat-block-text';
 import { type ChatReference, chatReferenceToken, chatTextParts } from './chat-mention';
 import type { ChatMessage } from './chat-message';
 
-const FORMATTING = /[*_~`]/g;
+const REFERENCE_OR_FORMATTING = /(\uE000[^\uE001\uE002]*[\uE001\uE002])|[*_~`]/g;
 const WHITESPACE = /\s+/g;
 const SPECIAL = /[.*+?^${}()|[\]\\]/g;
-const REFERENCE = /\uE000<([^>]*)>\uE001/g;
-const REFERENCE_OR_ITS_TEXT = '(?:\uE000<$1>\uE001|<$1>|$1)';
+const CODE = /`[^`\n]+`/g;
+const REFERENCE = /\uE000<([^>]*)>([\uE001\uE002])/g;
+const REFERENCE_END = '\uE001';
+const CODE_REFERENCE_END = '\uE002';
+
+const withoutFormatting = (text: string): string =>
+  text.replace(REFERENCE_OR_FORMATTING, (_match, reference: string | undefined) => reference ?? '');
 
 const normalized = (text: string): string =>
-  text.replace(FORMATTING, '').replace(WHITESPACE, ' ').trim();
+  withoutFormatting(text).replace(WHITESPACE, ' ').trim();
 
-const marked = (reference: ChatReference): string => `\uE000${chatReferenceToken(reference)}\uE001`;
+const marked = (reference: ChatReference): string =>
+  `\uE000${chatReferenceToken(reference)}${REFERENCE_END}`;
 
 const inlineText = (inline: ChatInline): string => {
   switch (inline.type) {
@@ -32,13 +38,22 @@ const inlineText = (inline: ChatInline): string => {
   }
 };
 
+const withCodeReferences = (text: string): string =>
+  text.replace(CODE, (code) => code.replaceAll(REFERENCE_END, CODE_REFERENCE_END));
+
+const referencePattern = (_match: string, body: string, end: string): string => {
+  const text = withoutFormatting(body);
+  const forms = [`\uE000<${body}>${REFERENCE_END}`, `<${text}>`];
+  return `(?:${[...forms, ...(end === CODE_REFERENCE_END ? [text] : [])].join('|')})`;
+};
+
 const deliveredPattern = (text: string): RegExp => {
   const expected = chatTextParts(text)
     .map((part) => (part.type === 'text' ? part.text : marked(part)))
     .join('');
-  const pattern = normalized(expected)
+  const pattern = normalized(withCodeReferences(expected))
     .replace(SPECIAL, '\\$&')
-    .replace(REFERENCE, REFERENCE_OR_ITS_TEXT);
+    .replace(REFERENCE, referencePattern);
   return new RegExp(`^${pattern}$`, 'u');
 };
 

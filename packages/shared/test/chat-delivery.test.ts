@@ -60,6 +60,21 @@ describe('delivered chat text', () => {
     expect(isDelivered('`<#C1ABC>`', paragraph(text('#C1ABC', { code: true })))).toBe(true);
   });
 
+  it.each([
+    ['<@U1ABC>', '@U1ABC'],
+    ['<#C1ABC>', '#C1ABC'],
+    ['`a` <!here> `b`', 'a !here b'],
+  ])('does not confirm %s by the plain text %s', (sent, delivered) => {
+    expect(isDelivered(sent, paragraph(text(delivered)))).toBe(false);
+  });
+
+  it('compares references by their exact id', () => {
+    expect(isDelivered('<@U_123>', paragraph(member('U123', 'Jana')))).toBe(false);
+    expect(isDelivered('<#C123>', paragraph(conversation('C12_3', 'general')))).toBe(false);
+    expect(isDelivered('_<@U_123>_', paragraph(member('U_123', 'Jana')))).toBe(true);
+    expect(isDelivered('<@U_123>', paragraph(text('<@U_123>')))).toBe(true);
+  });
+
   it('ignores formatting, spacing and the split into blocks', () => {
     const delivered = [
       paragraph(text('Pozri ('), text('toto', { bold: true }), text(')')),
