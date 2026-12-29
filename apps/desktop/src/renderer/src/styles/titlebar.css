@@ -13,9 +13,6 @@
 }
 .mac-inset:not(.fullscreen) .fold-bar {
   display: block;
-  position: sticky;
-  top: 0;
-  z-index: 1;
   flex: none;
   height: var(--bar-h);
   margin: 0 -10px;
