@@ -4,6 +4,7 @@ import { UserIdSchema } from '@relay/shared/domain';
 import { expect } from 'vitest';
 import type { MailToolBackend } from '../../src/backend/mail-tool-backend';
 import { scopeMailTools } from '../../src/backend/mail-tool-services';
+import type { ChatToolBackend } from '../../src/chat/chat-tool-backend';
 import { createMailMcpServer } from '../../src/server';
 import type { InMemoryMail } from './in-memory-mail';
 
@@ -22,8 +23,11 @@ export function backendFor(
   return scopeMailTools(mail, mail, UserIdSchema.parse(userId), () => timeZone);
 }
 
-export async function connectInMemory(backend: MailToolBackend): Promise<ConnectedClient> {
-  const server = createMailMcpServer(backend);
+export async function connectInMemory(
+  backend: MailToolBackend,
+  chat: ChatToolBackend | null = null,
+): Promise<ConnectedClient> {
+  const server = createMailMcpServer(backend, chat);
   const client = new Client({ name: 'relay-test-client', version: '0.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

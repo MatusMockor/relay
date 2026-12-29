@@ -38,6 +38,7 @@
     "@relay/mail-core": "workspace:*",
     "@relay/mcp-mail": "workspace:*",
     "@relay/shared": "workspace:*",
+    "@relay/slack-core": "workspace:*",
     "@relay/store-sqlite": "workspace:*",
     "@relay/task-systems": "workspace:*",
     "better-sqlite3": "13.2.0",

@@ -1,0 +1,103 @@
+import { CHAT_CHANNEL_ID, CHAT_CONNECTION_ID, CHAT_INPUT } from '@relay/engine/testing/chat';
+import { afterEach, describe, expect, it } from 'vitest';
+import { type ChatHarness, createConnectedChatHarness } from '../support/chat-runtime-harness';
+
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+
+const running: ChatHarness[] = [];
+
+const startConnected = async (): Promise<ChatHarness> => {
+  const harness = await createConnectedChatHarness();
+  running.push(harness);
+  return harness;
+};
+
+describe('chat runtime lifecycle', () => {
+  afterEach(async () => {
+    await Promise.all(running.splice(0).map(({ runtime }) => runtime.close()));
+  });
+
+  it('replaces the running session when the tokens change', async () => {
+    const harness = await startConnected();
+
+    await harness.runtime.services.connections.connect({ ...CHAT_INPUT, appToken: 'xapp-test-2' });
+    await harness.time.advance(0);
+
+    expect(harness.provider.openSessions()).toBe(1);
+    expect(harness.provider.sessions).toHaveLength(2);
+  });
+
+  it('stops the session before it deletes the data', async () => {
+    const harness = await startConnected();
+
+    await harness.runtime.services.connections.disconnect({ id: CHAT_CONNECTION_ID });
+    await harness.time.advance(10 * MINUTE);
+
+    expect(harness.provider.openSessions()).toBe(0);
+    expect(await harness.repositories.conversations.list()).toEqual([]);
+    expect(harness.secrets.stored.size).toBe(0);
+  });
+
+  it('does not wait for a stuck provider call when it stops', async () => {
+    const harness = await startConnected();
+    harness.provider.gates.set('history', () => new Promise(() => undefined));
+    harness.provider.emit({ type: 'resync' });
+    await harness.time.advance(0);
+    let disconnected = false;
+
+    const disconnecting = harness.runtime.services.connections
+      .disconnect({ id: CHAT_CONNECTION_ID })
+      .then(() => {
+        disconnected = true;
+      });
+    await harness.time.advance(SECOND);
+    const early = disconnected;
+    await harness.time.advance(2 * SECOND);
+    await disconnecting;
+
+    expect([early, disconnected]).toEqual([false, true]);
+    expect(harness.secrets.stored.size).toBe(0);
+  });
+
+  it('follows the settings without a restart', async () => {
+    const harness = await startConnected();
+    await harness.settings.update({ features: { chat: false } });
+    await harness.time.advance(0);
+    const off = harness.provider.openSessions();
+    const pending = harness.time.pendingCount;
+    await harness.settings.update({ features: { chat: true } });
+    await harness.time.advance(0);
+    const on = harness.provider.openSessions();
+    await harness.settings.update({ mode: 'synced' });
+    await harness.time.advance(0);
+
+    expect([off, pending, on, harness.provider.openSessions()]).toEqual([0, 0, 1, 0]);
+  });
+
+  it('does nothing while the feature is off', async () => {
+    const harness = await startConnected();
+    await harness.settings.update({ features: { chat: false } });
+    await harness.time.advance(0);
+    const calls = harness.provider.calls.length;
+    await harness.time.advance(120 * MINUTE);
+
+    expect(harness.provider.calls).toHaveLength(calls);
+  });
+
+  it('reports pending read marks before it closes', async () => {
+    const harness = await startConnected();
+    const ts = harness.provider.tsNow();
+    await harness.time.advance(SECOND);
+    await harness.runtime.services.messages.markRead({
+      conversationId: CHAT_CHANNEL_ID,
+      ts: harness.provider.tsNow(),
+    });
+
+    await harness.runtime.close();
+
+    expect(ts).not.toBe(harness.provider.tsNow());
+    expect(harness.provider.count('markRead')).toBe(1);
+    expect(harness.time.pendingCount).toBe(0);
+  });
+});

@@ -1,0 +1,76 @@
+import type { ChatSync, Logger } from '@relay/engine';
+import type { ChatConnectionId } from '@relay/shared/domain';
+import { PeriodicRunner } from '../background/periodic-runner';
+import type { Timers } from '../platform/timers';
+import type { ChatCadence } from './chat-cadence';
+
+export interface ChatDirectoryRefresherDeps {
+  readonly connectionId: ChatConnectionId;
+  readonly sync: ChatSync;
+  readonly onRefreshed: () => void;
+  readonly cadence: ChatCadence;
+  readonly timers: Timers;
+  readonly logger: Logger;
+}
+
+export class ChatDirectoryRefresher {
+  private readonly people: PeriodicRunner;
+  private readonly conversations: PeriodicRunner;
+  private stopped = false;
+
+  constructor(private readonly deps: ChatDirectoryRefresherDeps) {
+    const { connectionId, sync, cadence, onRefreshed } = deps;
+    this.people = this.runner('people', cadence.peopleMs, async () => {
+      await sync.syncMembers(connectionId);
+      await sync.syncEmoji(connectionId);
+    });
+    this.conversations = this.runner('conversations', cadence.directoryMs, async () => {
+      await sync.syncConversations(connectionId);
+      onRefreshed();
+    });
+  }
+
+  async start(): Promise<void> {
+    this.people.start(this.deps.cadence.peopleMs);
+    await this.people.trigger();
+    if (this.isStopped()) {
+      return;
+    }
+    this.conversations.start(this.deps.cadence.directoryMs);
+    await this.conversations.trigger();
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    this.people.stop();
+    this.conversations.stop();
+    await Promise.all([this.people.idle(), this.conversations.idle()]);
+  }
+
+  refreshConversations(): void {
+    if (!this.conversations.isActive) {
+      return;
+    }
+    void this.conversations.trigger();
+  }
+
+  private isStopped(): boolean {
+    return this.stopped;
+  }
+
+  private runner(name: string, intervalMs: number, task: () => Promise<void>): PeriodicRunner {
+    const runner: PeriodicRunner = new PeriodicRunner(
+      async () => {
+        await task();
+        runner.setInterval(intervalMs);
+      },
+      intervalMs,
+      this.deps.timers,
+      (error) => {
+        this.deps.logger.warn('Failed to refresh the chat directory', { directory: name, error });
+        runner.setInterval(this.deps.cadence.directoryRetryMs);
+      },
+    );
+    return runner;
+  }
+}

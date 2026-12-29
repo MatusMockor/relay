@@ -34,6 +34,7 @@ export * from './google-calendar/google-scopes';
 export * from './google-calendar/unconfigured-google-calendar';
 export type * from './google-calendar/google-connection-service';
 export * from './sync/calendar-parts-sink';
+export * from './chat';
 export * from './compose/compose-service';
 export * from './compose/scheduled-send-service';
 export * from './compose/send-service';

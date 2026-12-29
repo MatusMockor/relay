@@ -6,6 +6,9 @@ import type {
   SecretStore,
 } from '@relay/local-runtime';
 import {
+  type ChatHandlerDeps,
+  createChatHandlers,
+  createChatStreamHandlers,
   createIpcErrorReporter,
   createLocalInvokeHandlers,
   createLocalStreamHandlers,
@@ -75,6 +78,7 @@ export interface MainProcessContext {
   readonly ai?: AiHandlerDeps;
   readonly agentOverview?: AgentOverviewHandlerDeps;
   readonly local?: LocalIpcDeps;
+  readonly chat?: ChatHandlerDeps;
   readonly attachmentPicker?: AttachmentPicker;
   readonly attachmentLauncher?: AttachmentLauncher;
   readonly updates?: UpdateService;
@@ -106,6 +110,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.ai, createAiInvokeHandlers),
       optional(context.agentOverview, createAgentOverviewInvokeHandlers),
       optional(context.local, createLocalInvokeHandlers),
+      optional(context.chat, createChatHandlers),
       optional(context.attachmentPicker, createAttachmentPickerHandlers),
       optional(context.attachmentLauncher, createAttachmentLauncherHandlers),
       optional(context.updates, createUpdateInvokeHandlers),
@@ -121,6 +126,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.ai, createAiStreamHandlers),
       optional(context.agentOverview, createAgentOverviewStreamHandlers),
       optional(context.local, (local) => createLocalStreamHandlers(local.hub)),
+      optional(context.chat, createChatStreamHandlers),
       optional(context.updates, createUpdateStreamHandlers),
       optional(context.threadOpens, createNotificationStreamHandlers),
       optional(context.menuCommands, createMenuCommandStreamHandlers),
