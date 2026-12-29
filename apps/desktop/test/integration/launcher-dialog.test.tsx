@@ -219,14 +219,23 @@ describe('Skontrolovať v kóde from a mail', () => {
     expect(await screen.findByText('Vlákno beží v projekte Ukážkový projekt.')).toBeDefined();
   });
 
-  it('leads to the sign-in when T3 Code forgot the access', async () => {
+  it('locks the choices and leads to the sign-in when T3 Code forgot the access', async () => {
     app.t3.revokeTokens();
     await app.show();
     const menu = await openMailMenu('Obed v piatok?');
     click(within(menu).getByRole('menuitem', { name: ITEM }));
     const dialog = await screen.findByRole('dialog', { name: 'Skontrolovať v kóde' });
 
-    click(await within(dialog).findByRole('button', { name: 'Prihlásiť sa' }));
+    const signIn = await within(dialog).findByRole('button', { name: 'Prihlásiť sa' });
+    for (const label of ['Projekt', 'Kde', 'Agent', 'Čo spraviť']) {
+      expect(chosen(dialog, label)).toBe('Nedostupné');
+      expect(within(dialog).getByRole('combobox', { name: label })).toHaveProperty(
+        'disabled',
+        true,
+      );
+    }
+    expect(dialog.textContent).not.toContain('Načítavam');
+    click(signIn);
 
     const settings = await screen.findByRole('dialog', { name: 'Nastavenia' });
     expect(within(settings).getByRole('heading', { name: 'Agenti' })).toBeDefined();

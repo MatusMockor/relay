@@ -51,7 +51,7 @@ export const useMachines = (
     list: ready?.machines ?? [],
     certainty: ready?.certainty ?? null,
     preferred: ready?.preferred ?? null,
-    loading: options.isFetching,
+    loading: options.isPending || options.isFetching,
     refreshing: refresh.isPending,
     error: options.error ?? refresh.error,
     failure: failures.find((answer) => answer?.status === 'failed') ?? null,
