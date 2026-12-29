@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
-import type { ConnectChatInput, DeviceSettings, SettingsSection } from '@relay/shared';
+import {
+  type ConnectChatInput,
+  DEFAULT_DEVICE_SETTINGS,
+  type DeviceSettings,
+  type SettingsSection,
+} from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEVICE_SETTINGS_KEY } from '../src/platform/BrowserPlatform';
@@ -8,6 +13,7 @@ import { setUi } from '../src/state/ui-store';
 import { resetStores } from './support/render-app';
 import { renderSources } from './support/source-app';
 
+const NOTIFICATIONS = 'Upozornenia z Discordu';
 const SERVER = '123456789012345678';
 const CHANNEL = '223456789012345678';
 const USER_TOKEN = ['xoxp', 'test', '1'].join('-');
@@ -137,6 +143,32 @@ describe('settings of chat, discord and agents', () => {
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'Slack Acme Digital' })).toBeNull();
     });
+  });
+
+  it('switches discord notifications on and off without touching the shortcuts', async () => {
+    const shortcuts = [{ id: 'komunita', serverId: SERVER, channelId: CHANNEL, label: 'Komunita' }];
+    const { storage } = await renderSources({
+      features: { discord: true },
+      discord: { ...DEFAULT_DEVICE_SETTINGS.discord, shortcuts },
+    });
+    openSettings('discord');
+    const checked = () =>
+      screen.getByRole('switch', { name: NOTIFICATIONS }).getAttribute('aria-checked');
+    await screen.findByRole('switch', { name: NOTIFICATIONS });
+    expect(checked()).toBe('false');
+
+    toggle(NOTIFICATIONS);
+    await waitFor(() => {
+      expect(checked()).toBe('true');
+    });
+    expect(stored(storage).discord).toEqual({ shortcuts, notifications: true });
+    expect(await screen.findByText('Upozornenia z Discordu sú zapnuté')).toBeDefined();
+
+    toggle(NOTIFICATIONS);
+    await waitFor(() => {
+      expect(checked()).toBe('false');
+    });
+    expect(stored(storage).discord).toEqual({ shortcuts, notifications: false });
   });
 
   it('adds a discord shortcut from a pasted link and removes it', async () => {

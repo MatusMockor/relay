@@ -1,9 +1,9 @@
 import { describeError } from '@relay/client';
-import type { DiscordShortcut } from '@relay/shared';
-import { Button } from '@relay/ui';
+import type { DiscordSettingsPatch, DiscordShortcut } from '@relay/shared';
+import { Button, Switch } from '@relay/ui';
 import { useDeviceFeatures } from '../../../data/hooks/use-device-features';
 import { useSaveDeviceSettings } from '../../../data/hooks/use-device-settings';
-import { useDiscordShortcuts } from '../../../data/hooks/use-discord-shortcuts';
+import { useDiscordSettings, useDiscordShortcuts } from '../../../data/hooks/use-discord-shortcuts';
 import { showToast } from '../../../state/toast-store';
 import { DiscordShortcutForm } from '../discord/DiscordShortcutForm';
 import { SectionHeader } from '../SectionHeader';
@@ -16,10 +16,11 @@ const placeOf = ({ serverId, channelId }: DiscordShortcut): string =>
 
 function DiscordSettings() {
   const shortcuts = useDiscordShortcuts();
+  const { notifications } = useDiscordSettings();
   const save = useSaveDeviceSettings();
-  const store = async (next: readonly DiscordShortcut[], message: string): Promise<boolean> => {
+  const patch = async (discord: DiscordSettingsPatch, message: string): Promise<boolean> => {
     try {
-      await save({ discord: { shortcuts: [...next] } });
+      await save({ discord });
       showToast(message);
       return true;
     } catch (error) {
@@ -27,12 +28,29 @@ function DiscordSettings() {
       return false;
     }
   };
+  const store = (next: readonly DiscordShortcut[], message: string): Promise<boolean> =>
+    patch({ shortcuts: [...next] }, message);
   return (
     <>
       <SectionHeader title="Discord">
         Skratky na servery a kanály. Relay otvára oficiálny web Discordu, správy nečíta ani
         neukladá.
       </SectionHeader>
+      <SettingRow
+        title="Upozornenia z Discordu"
+        description="Discord otvorený v Relay smie posielať systémové oznámenia. Zmena platí hneď."
+      >
+        <Switch
+          label="Upozornenia z Discordu"
+          checked={notifications}
+          onChange={(next) => {
+            void patch(
+              { notifications: next },
+              next ? 'Upozornenia z Discordu sú zapnuté' : 'Upozornenia z Discordu sú vypnuté',
+            );
+          }}
+        />
+      </SettingRow>
       {shortcuts.length === 0 ? null : <SettingsGroup title="Skratky" />}
       {shortcuts.map((shortcut) => (
         <SettingRow key={shortcut.id} title={shortcut.label} description={placeOf(shortcut)}>
