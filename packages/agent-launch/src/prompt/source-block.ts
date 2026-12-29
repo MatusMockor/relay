@@ -7,6 +7,7 @@ const MAX_FIELD_LENGTH = 200;
 const MAX_URL_LENGTH = 300;
 const MAX_REPLIED_LENGTH = 500;
 const MAX_ATTACHMENTS_LENGTH = 500;
+const REMOVED = '[odstránené]';
 const CLIPPED = '\n[text je skrátený]';
 
 const headerOf = (message: SourceMessage, position: number): string =>
@@ -43,11 +44,14 @@ export const buildSourceBlock = (
   const shown = messages.slice(-MAX_MESSAGES);
   const hidden = messages.length - shown.length;
   const maxLength = Math.floor(MAX_SOURCE_LENGTH / Math.max(1, shown.length));
-  return [
-    `<zdrojove-spravy-${boundaryId}>`,
+  const content = [
     ...(container.name === null ? [] : [`Miesto: ${singleLine(container.name, MAX_FIELD_LENGTH)}`]),
     ...(hidden === 0 ? [] : [`Starších správ vynechaných pre dĺžku: ${hidden}`]),
     ...shown.map((message, index) => messageBlock(message, index + 1, maxLength)),
+  ].join('\n');
+  return [
+    `<zdrojove-spravy-${boundaryId}>`,
+    content.replaceAll(boundaryId, REMOVED),
     `</zdrojove-spravy-${boundaryId}>`,
   ].join('\n');
 };

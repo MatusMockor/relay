@@ -1,8 +1,15 @@
-import { BRIDGE_USAGE, parseCommand } from './cli/command';
+import { runCli } from './cli/run-cli';
+import { systemClock } from './runtime/system-clock';
 
-const command = parseCommand(process.argv.slice(2));
+process.umask(0o077);
 
-if (command === null) {
-  console.error(BRIDGE_USAGE);
-  process.exitCode = 1;
-}
+const exitCode = await runCli(process.argv.slice(2), {
+  env: process.env,
+  stdin: process.stdin,
+  stdout: process.stdout,
+  stderr: process.stderr,
+  signals: process,
+  clock: systemClock,
+});
+
+process.exit(exitCode);

@@ -1,0 +1,69 @@
+import type { AgentAction, LaunchAgent, LaunchProject } from '@relay/agent-launch';
+import type { PickerCatalog } from './catalog';
+import type { PickedChoice, PickerField } from './choice';
+import { optionValueOf } from './option-value';
+import { parsePageValue } from './paging';
+
+export interface PickerState {
+  catalog: PickerCatalog;
+  choice: PickedChoice;
+  pages: Partial<Record<PickerField, number>>;
+  replaced: PickerField[];
+  pendingEnvironmentId: string | null;
+}
+
+export type ListField = Exclude<PickerField, 'machine'>;
+
+const withChoice = (
+  picker: PickerState,
+  field: ListField,
+  change: Partial<PickedChoice>,
+): PickerState => {
+  const { [field]: _page, ...pages } = picker.pages;
+  return {
+    ...picker,
+    pages,
+    choice: { ...picker.choice, ...change },
+    replaced: picker.replaced.filter((name) => name !== field),
+  };
+};
+
+const pickers: Record<ListField, (picker: PickerState, value: string) => PickerState> = {
+  project: (picker, value) => {
+    const project = picker.catalog.projects?.find(
+      (item: LaunchProject) => optionValueOf.project(item) === value,
+    );
+    return project === undefined ? picker : withChoice(picker, 'project', { project });
+  },
+  agent: (picker, value) => {
+    const agent = picker.catalog.agents?.find(
+      (item: LaunchAgent) => optionValueOf.agent(item) === value,
+    );
+    return agent === undefined ? picker : withChoice(picker, 'agent', { agent });
+  },
+  action: (picker, value) => {
+    const action = picker.catalog.actions?.find(
+      (item: AgentAction) => optionValueOf.action(item) === value,
+    );
+    return action === undefined ? picker : withChoice(picker, 'action', { action });
+  },
+};
+
+export const turnPage = (
+  picker: PickerState,
+  field: PickerField,
+  value: string,
+): PickerState | null => {
+  const page = parsePageValue(value);
+  if (page === null) {
+    return null;
+  }
+  return { ...picker, pages: { ...picker.pages, [field]: page } };
+};
+
+export const selectOption = (picker: PickerState, field: ListField, value: string): PickerState =>
+  pickers[field](picker, value);
+
+export const machineByValue = (picker: PickerState, value: string): string | null =>
+  picker.catalog.machines.find((machine) => optionValueOf.machine(machine) === value)
+    ?.environmentId ?? null;

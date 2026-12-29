@@ -1,5 +1,6 @@
 import type {
   AttachmentReferenceRepository,
+  ChatRepositories,
   HistoryBackfillRepository,
   MessageAttachmentLookup,
   MessageBodyRepairRepository,
@@ -8,6 +9,7 @@ import type {
   Repositories,
   UnitOfWork,
 } from '@relay/engine';
+import { createSqliteChatRepositories } from './create-sqlite-chat-repositories';
 import {
   createSqliteAttachmentReferences,
   createSqliteHistoryBackfills,
@@ -29,6 +31,7 @@ export interface SqliteLocalStore {
   readonly messageUids: MessageUidLookup;
   readonly messageBodies: MessageBodyStore;
   readonly attachmentReferences: AttachmentReferenceRepository;
+  readonly chat: ChatRepositories;
   close(): void;
 }
 
@@ -41,6 +44,7 @@ export const createSqliteLocalStore = (database: SqliteDatabase): SqliteLocalSto
   messageUids: createSqliteMessageUids(database),
   messageBodies: createSqliteMessageBodies(database),
   attachmentReferences: createSqliteAttachmentReferences(database),
+  chat: createSqliteChatRepositories(database),
   close: () => {
     database.close();
   },

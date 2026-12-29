@@ -1,12 +1,11 @@
 import type { MissingAttachment, MissingReason } from '../attachments/image-attacher';
 import type { AgentAction, LaunchRequest } from '../contract';
 import { buildSourceBlock } from './source-block';
-import { clip, singleLine } from './text';
+import { clip, safeLink, singleLine } from './text';
 
 const MAX_NOTE_LENGTH = 10_000;
 const MAX_STYLE_LENGTH = 5_000;
 const MAX_NAME_LENGTH = 200;
-const MAX_URL_LENGTH = 2000;
 
 export interface LaunchPromptInput {
   request: LaunchRequest;
@@ -61,10 +60,8 @@ const noteLines = (note: string | null): string[] => {
   return text === '' ? [] : ['', 'Poznámka k zadaniu:', clip(text, MAX_NOTE_LENGTH, '...')];
 };
 
-const sourceUrl = ({ container, messages }: LaunchRequest): string | null => {
-  const url = container.url ?? messages.at(-1)?.url ?? null;
-  return url === null ? null : singleLine(url, MAX_URL_LENGTH);
-};
+const sourceUrl = ({ container, messages }: LaunchRequest): string | null =>
+  safeLink(container.url) ?? safeLink(messages.at(-1)?.url ?? null);
 
 export const buildLaunchPrompt = (input: LaunchPromptInput): string => {
   const { request, boundaryId } = input;

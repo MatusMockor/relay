@@ -1,26 +1,38 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
+import { ConfigurationError } from './configuration-error';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
-const SnowflakeSchema = z.string().regex(/^\d{17,20}$/, 'must be a Discord id');
+const RequiredSchema = z.string({ error: 'chýba hodnota' });
 
-const AbsolutePathSchema = z.string().refine(isAbsolute, 'must be an absolute path');
+const SnowflakeSchema = RequiredSchema.regex(
+  /^\d{17,20}$/,
+  'musí byť ID z Discordu (17 až 20 číslic)',
+);
+
+const AbsolutePathSchema = RequiredSchema.refine(isAbsolute, 'musí byť absolútna cesta');
 
 const isSecureOrLoopback = (value: string): boolean => {
   const url = new URL(value);
   return url.protocol === 'https:' || LOOPBACK_HOSTS.has(url.hostname);
 };
 
-const T3McpUrlSchema = z
-  .url({ protocol: /^https?$/, abort: true })
-  .refine(isSecureOrLoopback, 'must use https or a loopback host');
+const hasNoCredentials = (value: string): boolean => {
+  const url = new URL(value);
+  return url.username === '' && url.password === '';
+};
 
-export const BridgeEnvSchema = z
+const T3McpUrlSchema = z
+  .url({ protocol: /^https?$/, abort: true, error: 'musí byť platná http alebo https adresa' })
+  .refine(isSecureOrLoopback, 'musí používať https alebo lokálnu adresu (127.0.0.1)')
+  .refine(hasNoCredentials, 'nesmie obsahovať meno ani heslo');
+
+const BridgeEnvSchema = z
   .object({
     DISCORD_APPLICATION_ID: SnowflakeSchema,
     DISCORD_OWNER_ID: SnowflakeSchema,
-    DISCORD_BOT_TOKEN: z.string().min(1).optional(),
+    DISCORD_BOT_TOKEN: z.string().optional(),
     DISCORD_BOT_TOKEN_FILE: AbsolutePathSchema.optional(),
     T3_MCP_URL: T3McpUrlSchema.default('http://127.0.0.1:3773/mcp'),
     AGENT_BRIDGE_DATA_DIR: AbsolutePathSchema,
@@ -28,7 +40,11 @@ export const BridgeEnvSchema = z
   })
   .refine(
     (env) => (env.DISCORD_BOT_TOKEN === undefined) !== (env.DISCORD_BOT_TOKEN_FILE === undefined),
-    { path: ['DISCORD_BOT_TOKEN'], message: 'set either this or DISCORD_BOT_TOKEN_FILE' },
+    {
+      path: ['DISCORD_BOT_TOKEN'],
+      message: 'nastav buď túto premennú, alebo DISCORD_BOT_TOKEN_FILE (práve jednu)',
+      when: () => true,
+    },
   );
 export type BridgeEnv = z.infer<typeof BridgeEnvSchema>;
 
@@ -40,8 +56,6 @@ export const parseBridgeEnv = (raw: Readonly<Record<string, unknown>>): BridgeEn
   if (result.success) {
     return result.data;
   }
-  const details = result.error.issues
-    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-    .join('; ');
-  throw new Error(`Invalid agent-bridge environment: ${details}`);
+  const details = result.error.issues.map((issue) => `- ${issue.path.join('.')}: ${issue.message}`);
+  throw new ConfigurationError(['Neplatné nastavenie agent-bridge:', ...details].join('\n'));
 };

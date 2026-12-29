@@ -1,5 +1,6 @@
 import type { ThreadSearchField } from '@relay/shared/domain';
 
+const NUL = '\u0000';
 const QUOTE = /"/g;
 const WHITESPACE = /\s+/u;
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
@@ -22,6 +23,7 @@ export const toFtsMatchExpression = (
   const columnFilter = columnFilterOf(field);
   const terms = search
     .replace(QUOTE, ' ')
+    .replaceAll(NUL, ' ')
     .split(WHITESPACE)
     .filter((term) => WORD_CHARACTER.test(term))
     .map((term) => `${columnFilter}"${term}"*`);
