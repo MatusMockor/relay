@@ -114,6 +114,21 @@ describe('Discord message mapping', () => {
     expect(mapped.attachments).toHaveLength(1);
   });
 
+  it('reads the text of a message built from components', () => {
+    const container = {
+      type: 17,
+      components: [
+        { type: 9, components: [{ type: 10, content: 'Nasadenie zlyhalo' }], accessory: {} },
+        { type: 14 },
+        { type: 10, content: 'v kroku build' },
+      ],
+    };
+
+    expect(map(discordMessage('3', '', { components: [container] })).text).toBe(
+      'Nasadenie zlyhalo\nv kroku build',
+    );
+  });
+
   it('describes channels, threads and private conversations', () => {
     const channel = { id: '2', type: 0, name: 'general', parent_id: '8' };
     const thread = { id: '5', type: 11, name: 'vlákno', parent_id: '2' };

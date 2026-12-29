@@ -27,6 +27,9 @@ export class FakeDiscord {
   override: RequestOverride = () => null;
   closeOnIdentify: number | null = null;
   connections = 0;
+  upgradeAttempts = 0;
+  refuseUpgrades = false;
+  upgradeGate: Promise<unknown> = Promise.resolve();
 
   private readonly missed: unknown[] = [];
   private readonly server: Server;
@@ -36,7 +39,10 @@ export class FakeDiscord {
 
   constructor() {
     this.server = createServer((request, response) => void this.serve(request, response));
-    this.sockets = new WebSocketServer({ server: this.server });
+    this.sockets = new WebSocketServer({
+      server: this.server,
+      verifyClient: (_info, decide) => void this.decideUpgrade(decide),
+    });
     this.sockets.on('connection', (socket) => {
       this.accept(socket);
     });
@@ -84,6 +90,16 @@ export class FakeDiscord {
 
   edits(token: string): RecordedRequest[] {
     return this.requests.filter(({ method, path }) => method === 'PATCH' && path.includes(token));
+  }
+
+  get openSockets(): number {
+    return this.sockets.clients.size;
+  }
+
+  private async decideUpgrade(decide: (accepted: boolean, code?: number) => void): Promise<void> {
+    this.upgradeAttempts += 1;
+    await this.upgradeGate;
+    decide(!this.refuseUpgrades, 503);
   }
 
   private get port(): number {

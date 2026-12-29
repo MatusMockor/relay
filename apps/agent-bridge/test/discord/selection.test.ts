@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SELECTION_TTL_MS } from '../../src/discord/selection/message-selection';
 import { BridgeHarness } from './support/bridge-harness';
 import { checkCommand, click, discordMessage, selectCommand } from './support/interactions';
@@ -52,6 +52,20 @@ describe('message selection', () => {
     expect(cleared.body.type).toBe(7);
     expect(cleared.text).toBe('Výber je zrušený.');
     await expect(launchedIds('42')).resolves.toEqual(['42']);
+  });
+
+  it('forgets a message when Discord did not accept the command', async () => {
+    await harness.send(selectCommand(discordMessage('43', 'a')));
+    const failure = { status: 404, body: { code: 10062, message: 'Unknown interaction' } };
+    harness.discord.override = ({ path }) => (path.endsWith('/callback') ? failure : null);
+    await harness.send(selectCommand(discordMessage('44', 'b')));
+    await harness.send(click('selection:clear'));
+    await vi.waitFor(() => {
+      expect(harness.log.filter(({ event }) => event === 'interaction-failed')).toHaveLength(2);
+    });
+    harness.discord.override = () => null;
+
+    await expect(launchedIds('45')).resolves.toEqual(['43', '45']);
   });
 
   it('expires', async () => {

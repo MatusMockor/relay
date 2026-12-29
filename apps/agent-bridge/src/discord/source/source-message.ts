@@ -7,6 +7,7 @@ import type {
   DiscordMessageBody,
 } from '../interaction/interaction-schema';
 import { isDiscordAttachmentUrl } from './attachment-hosts';
+import { componentTexts } from './component-text';
 import { messageUrl } from './source-container';
 
 const DEFAULT_MIME_TYPE = 'application/octet-stream';
@@ -42,8 +43,12 @@ const embedText = ({ title, description, url, fields }: DiscordEmbed): string =>
     url,
   ]);
 
-const bodyText = ({ content, embeds }: DiscordMessageBody): string =>
-  joinPresent([content, ...embeds.filter(({ type }) => type === 'rich').map(embedText)]);
+const bodyText = ({ content, embeds, components }: DiscordMessageBody): string =>
+  joinPresent([
+    content,
+    ...componentTexts(components),
+    ...embeds.filter(({ type }) => type === 'rich').map(embedText),
+  ]);
 
 const snapshots = (message: DiscordMessage): DiscordMessageBody[] =>
   (message.message_snapshots ?? []).map(({ message: body }) => body);

@@ -13,7 +13,7 @@ export type DiscordLogEvent =
   | { event: 'gateway-resumed' }
   | { event: 'gateway-closed'; code: number }
   | { event: 'gateway-socket-error'; failure: FailureSummary }
-  | { event: 'gateway-retry'; delayMs: number; failure: FailureSummary }
+  | { event: 'gateway-retry'; delayMs: number; failure: FailureSummary | null }
   | { event: 'gateway-fatal'; reason: GatewayFatalReason }
   | {
       event: 'interaction-refused';

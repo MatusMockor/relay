@@ -5,10 +5,11 @@ import type { PickerService } from '../picker/picker-service';
 import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
 import type { MessageSelection } from '../selection/message-selection';
 import { CLEAR_SELECTION_ID, parseControlId, type DraftControl } from '../view/control-id';
-import { draftView, expiredView } from '../view/draft-view';
+import { changedPickerView, draftView, expiredView } from '../view/draft-view';
 import { clearedSelectionView } from '../view/selection-view';
 import type { ComponentClick } from './interaction-schema';
 import type { TimedResponse } from './timed-response';
+import { undoOnFailure } from './undo-on-failure';
 
 export interface ComponentRouterDependencies {
   api: InteractionApi;
@@ -22,6 +23,7 @@ export interface ComponentRouterDependencies {
 interface DraftClick {
   interaction: InteractionHandle;
   draft: LaunchDraft;
+  revision: number;
   value: string;
 }
 
@@ -47,8 +49,8 @@ export class ComponentRouter {
   async handle(interaction: InteractionHandle, click: ComponentClick): Promise<void> {
     const { api, drafts, selection } = this.dependencies;
     if (click.customId === CLEAR_SELECTION_ID) {
-      selection.clear(click.channelId);
-      await api.update(interaction, clearedSelectionView());
+      const undo = selection.clear(click.channelId);
+      await undoOnFailure(api.update(interaction, clearedSelectionView()), undo);
       return;
     }
     const target = parseControlId(click.customId);
@@ -61,7 +63,12 @@ export class ComponentRouter {
       await api.deferUpdate(interaction);
       return;
     }
-    await this.controls[target.control]({ interaction, draft, value: click.value ?? '' });
+    await this.controls[target.control]({
+      interaction,
+      draft,
+      revision: target.revision,
+      value: click.value ?? '',
+    });
   }
 
   private choose(
@@ -77,10 +84,13 @@ export class ComponentRouter {
     return responses.update(interaction, picker.chooseMachine(draft, value).then(viewOf));
   }
 
-  private start({ interaction, draft }: DraftClick, remember: boolean): Promise<void> {
+  private start({ interaction, draft, revision }: DraftClick, remember: boolean): Promise<void> {
     const { api, runner } = this.dependencies;
     if (draft.phase.name !== 'choosing') {
       return api.update(interaction, draftView(draft));
+    }
+    if (draft.picker !== null && draft.picker.revision !== revision) {
+      return api.update(interaction, changedPickerView(draft));
     }
     return runner.run(interaction, draft, remember);
   }
@@ -95,7 +105,7 @@ export class ComponentRouter {
 
   private reload({ interaction, draft }: DraftClick): Promise<void> {
     const { api, picker, responses } = this.dependencies;
-    if (draft.phase.name !== 'choosing') {
+    if (draft.phase.name !== 'choosing' || draft.picker !== null) {
       return api.update(interaction, draftView(draft));
     }
     return responses.update(interaction, picker.open(draft).then(viewOf));

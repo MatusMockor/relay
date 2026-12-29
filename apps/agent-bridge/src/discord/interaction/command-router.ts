@@ -10,6 +10,7 @@ import { draftView, expiredView } from '../view/draft-view';
 import { selectionView } from '../view/selection-view';
 import type { MessageCommand } from './interaction-schema';
 import type { TimedResponse } from './timed-response';
+import { undoOnFailure } from './undo-on-failure';
 
 export interface CommandRouterDependencies {
   api: InteractionApi;
@@ -41,18 +42,21 @@ export class CommandRouter {
   private async select(interaction: InteractionHandle, command: MessageCommand): Promise<void> {
     const { api, selection } = this.dependencies;
     const { guildId, channel, message } = command;
-    const result = selection.add(channel.id, toSourceMessage(guildId, channel.id, message));
-    await api.reply(interaction, selectionView(result));
+    const source = toSourceMessage(guildId, channel.id, message);
+    const { result, undo } = selection.add(channel.id, source);
+    await undoOnFailure(api.reply(interaction, selectionView(result)), undo);
   }
 
   private async check(interaction: InteractionHandle, command: MessageCommand): Promise<void> {
     const { drafts, picker, responses, selection } = this.dependencies;
     const { guildId, channel, message } = command;
     const target = toSourceMessage(guildId, channel.id, message);
+    const selectedMessages = selection.list(channel.id);
     const draft = drafts.create({
       container: toSourceContainer(guildId, channel),
       preferenceContainerId: preferenceContainerId(channel),
-      messages: mergeMessages(selection.list(channel.id), target),
+      messages: mergeMessages(selectedMessages, target),
+      selectedMessages,
     });
     const view = picker.open(draft).then((opened) => (opened ? draftView(opened) : expiredView()));
     await responses.reply(interaction, view);

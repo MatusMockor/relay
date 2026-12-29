@@ -14,7 +14,7 @@ import {
 import { FakeDiscord } from './fake-discord';
 import { APPLICATION_ID, OWNER_ID, type SentInteraction } from './interactions';
 import { MemoryAgentDirectory } from './memory-agent-directory';
-import { RecordingLauncher } from './recording-launcher';
+import { MemoryAgentLauncher } from './memory-agent-launcher';
 import { ResponseView } from './response-view';
 
 export const BOT_TOKEN = 'fake-bot-token';
@@ -22,7 +22,7 @@ export const BOT_TOKEN = 'fake-bot-token';
 export class BridgeHarness {
   readonly discord = new FakeDiscord();
   readonly directory = new MemoryAgentDirectory();
-  readonly launcher = new RecordingLauncher();
+  readonly launcher = new MemoryAgentLauncher();
   readonly preferences = new MemoryLaunchPreferenceRepository();
   readonly archive = new MemoryMessageArchiveRepository();
   readonly clock = new FixedClock('2026-12-29T12:00:00.000Z');

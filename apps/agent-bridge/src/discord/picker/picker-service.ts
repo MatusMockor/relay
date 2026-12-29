@@ -26,7 +26,9 @@ export class PickerService {
     const { drafts, log } = this.dependencies;
     try {
       const picker = await this.initialPicker(draft);
-      return drafts.update(draft.id, (current) => ({ ...current, picker }));
+      return drafts.update(draft.id, (current) =>
+        current.picker === null ? { ...current, picker } : current,
+      );
     } catch (error) {
       log.write({ event: 'directory-failed', failure: summarizeFailure(error) });
       return drafts.find(draft.id);
@@ -53,6 +55,7 @@ export class PickerService {
         return current;
       }
       return {
+        ...current,
         ...proposeChoice(catalog, null, current.choice),
         catalog,
         pages: {},
@@ -69,7 +72,8 @@ export class PickerService {
       if (current.picker === null || current.phase.name !== 'choosing') {
         return current;
       }
-      return { ...current, picker: apply(current.picker) };
+      const { revision } = current.picker;
+      return { ...current, picker: { ...apply(current.picker), revision: revision + 1 } };
     });
   }
 
@@ -87,6 +91,7 @@ export class PickerService {
     const { choice, replaced } = proposeChoice(catalog, preferred, null);
     const isMachineReplaced = preferred !== null && preferred.environmentId !== environmentId;
     return {
+      revision: 1,
       catalog,
       choice,
       pages: {},
