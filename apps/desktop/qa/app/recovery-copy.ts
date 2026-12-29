@@ -4,7 +4,7 @@ import type { Page } from 'playwright';
 import { invokeRelay } from './relay-bridge';
 
 export const recoveryCopies = async (page: Page): Promise<readonly unknown[]> =>
-  (await invokeRelay(page, 'mail.recovery.list')) as readonly unknown[];
+  (await invokeRelay(page, 'app.recovery.list')) as readonly unknown[];
 
 export const leaveRecoveryCopy = async (page: Page, text: string): Promise<void> => {
   const [account] = (await invokeRelay(page, 'local.accounts.list')) as {
@@ -12,7 +12,7 @@ export const leaveRecoveryCopy = async (page: Page, text: string): Promise<void>
     readonly email: string;
   }[];
   assert.ok(account !== undefined, 'an account is connected');
-  await invokeRelay(page, 'mail.recovery.put', {
+  await invokeRelay(page, 'app.recovery.put', {
     id: randomUUID(),
     content: {
       accountId: account.id,

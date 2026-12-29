@@ -4,7 +4,7 @@ import { RecoveryCopyIdSchema, RecoveryCopySchema } from '../domain/recovery-cop
 import { invokeChannel } from './define';
 
 export const recoveryInvokeChannels = {
-  'mail.recovery.list': invokeChannel(z.undefined(), z.array(RecoveryCopySchema)),
-  'mail.recovery.put': invokeChannel(RecoveryCopySchema, OkResponseSchema),
-  'mail.recovery.remove': invokeChannel(z.object({ id: RecoveryCopyIdSchema }), OkResponseSchema),
+  'app.recovery.list': invokeChannel(z.undefined(), z.array(RecoveryCopySchema)),
+  'app.recovery.put': invokeChannel(RecoveryCopySchema, OkResponseSchema),
+  'app.recovery.remove': invokeChannel(z.object({ id: RecoveryCopyIdSchema }), OkResponseSchema),
 };
