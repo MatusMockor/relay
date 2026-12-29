@@ -32,7 +32,7 @@ Setup sa opýta iba na to, čo sa nedá zistiť:
 4. Uloží nastavenie do `~/.config/agent-bridge`. Súbory môžeš čítať iba ty.
 5. Ponúkne ďalšie kroky: registráciu príkazov, odkaz na pridanie aplikácie, prihlásenie do T3 Code a kontrolu. Každý sa dá preskočiť.
 
-Setup môžeš spustiť znova. Existujúce nastavenie prepíše až po potvrdení a hodnoty, ktoré nemeníš, nechá tak. Bežiacu službu po zmene reštartuj. Keď ho zrušíš cez Ctrl+C pred uložením, nezmení sa nič.
+Setup môžeš spustiť znova. Existujúce nastavenie prepíše až po potvrdení a hodnoty, ktoré nemeníš, nechá tak. Bežiacu službu po zmene reštartuj. Keď setup zrušíš cez Ctrl+C pred uložením, nezmení sa nič.
 
 Databázu a prihlásenie do T3 Code ukladá služba do `~/.local/share/agent-bridge` (na Linuxe aj na macOS, prednosť má `XDG_DATA_HOME`). Iný priečinok nastavíš premennou `AGENT_BRIDGE_DATA_DIR` v súbore `env`.
 
