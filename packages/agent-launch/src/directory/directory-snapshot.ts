@@ -69,6 +69,10 @@ export class DirectorySnapshot {
     ]);
   }
 
+  reloadProjects(environmentId: string): Promise<T3Project[]> {
+    return this.projects.reload(environmentId);
+  }
+
   refreshLinks(): Promise<T3EnvironmentLinks> {
     return this.links.refresh(LINKS_KEY);
   }

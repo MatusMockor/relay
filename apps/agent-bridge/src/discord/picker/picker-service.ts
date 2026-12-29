@@ -161,6 +161,7 @@ export class PickerService {
       wishes,
       defaultModel,
       isDefaultUnsaved: false,
+      projectNotice: null,
     };
   }
 }

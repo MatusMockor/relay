@@ -1,4 +1,9 @@
-import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
+import type {
+  InteractionApi,
+  InteractionHandle,
+  MessageView,
+  ModalView,
+} from '../rest/interaction-api';
 import { timeUntilDefer } from './defer-window';
 
 export interface FirstAnswer {
@@ -32,6 +37,15 @@ export class InteractionResponse {
     }
     await this.deferral;
     await this.edit(view);
+  }
+
+  async ask(modal: ModalView): Promise<boolean> {
+    clearTimeout(this.timer);
+    if (this.deferral !== null) {
+      return false;
+    }
+    await this.api.openModal(this.interaction, modal);
+    return true;
   }
 
   edit(view: MessageView): Promise<void> {

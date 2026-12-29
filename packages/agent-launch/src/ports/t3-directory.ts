@@ -45,6 +45,12 @@ export interface T3ProjectPage {
   nextCursor: number | null;
 }
 
+export interface T3NewProject {
+  environmentId?: string;
+  workspaceRoot: string;
+  title: string;
+}
+
 export interface T3CapabilitiesQuery {
   environmentId?: string;
   search?: string;

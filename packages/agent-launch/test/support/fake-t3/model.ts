@@ -50,6 +50,7 @@ export interface FakeEnvironment {
   status: 'reachable' | 'unreachable' | 'expired';
   access: FakeAccess;
   projects: FakeProject[];
+  folders: Record<string, FakeProject['trackedFolders']>;
   providers: FakeProvider[];
   delayMs: number;
 }
@@ -131,6 +132,7 @@ export const fakeEnvironment = (overrides: Partial<FakeEnvironment> = {}): FakeE
   status: 'reachable',
   access: 'auto-accept-edits',
   projects: [fakeProject({ id: 'linked-project-1' })],
+  folders: {},
   providers: [fakeProvider()],
   delayMs: 0,
   ...overrides,

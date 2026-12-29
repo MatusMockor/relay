@@ -12,6 +12,7 @@ const cancelled: DraftChange = (draft) => ({
   load: null,
   loadFailure: null,
   picker: null,
+  adding: null,
   phase: { name: 'cancelled' },
 });
 

@@ -1,4 +1,4 @@
-import type { LaunchFailureReason } from '@relay/agent-launch';
+import type { AddProjectFailureReason, LaunchFailureReason } from '@relay/agent-launch';
 import type { OriginRefusal } from './interaction/component-origin';
 import type { AccessRefusal } from './interaction/access-guard';
 import type { GatewayFatalReason } from './gateway/gateway-failure';
@@ -30,6 +30,9 @@ export type DiscordLogEvent =
   | { event: 'interaction-malformed'; interactionId: string | null }
   | { event: 'interaction-failed'; interactionId: string; failure: FailureSummary }
   | { event: 'directory-failed'; failure: FailureSummary }
+  | { event: 'project-added'; status: 'added' | 'existing' }
+  | { event: 'project-add-failed'; reason: AddProjectFailureReason }
+  | { event: 'project-add-crashed'; failure: FailureSummary }
   | { event: 'launch-started'; draftId: string; threadId: string }
   | { event: 'launch-found'; draftId: string; threadId: string }
   | { event: 'launch-check-failed'; draftId: string; failure: FailureSummary }

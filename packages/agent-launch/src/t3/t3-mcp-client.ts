@@ -7,6 +7,7 @@ import type {
   T3EnvironmentLinks,
   T3LaunchInput,
   T3LaunchResult,
+  T3NewProject,
   T3PreparedUpload,
   T3ProjectPage,
   T3ProjectQuery,
@@ -20,6 +21,7 @@ import { McpTransport } from './mcp-transport';
 import { parseMcpUrl } from './mcp-url';
 import {
   CapabilitiesSchema,
+  CreatedProjectSchema,
   EnvironmentLinksSchema,
   LaunchResultSchema,
   PreparedUploadSchema,
@@ -66,6 +68,15 @@ export class T3McpClient implements T3Client {
 
   projects(query: T3ProjectQuery): Promise<T3ProjectPage> {
     return this.read('t3_project_list', { ...query }, ProjectPageSchema);
+  }
+
+  createProject(project: T3NewProject): Promise<{ id: string }> {
+    return this.call(
+      't3_project_create',
+      { ...project },
+      CreatedProjectSchema,
+      this.launchTimeoutMs,
+    );
   }
 
   capabilities(query: T3CapabilitiesQuery): Promise<T3Capabilities> {

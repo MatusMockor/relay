@@ -7,10 +7,12 @@ import {
   type MachineReport,
   type ModelReference,
 } from '@relay/agent-launch';
-import type { PickerCatalog } from './catalog';
+import { orderedProjects, type PickerCatalog } from './catalog';
 import { proposeChoice, type PickedChoice, type PickerField } from './choice';
 import { optionValueOf, WHOLE_PROJECT } from './option-value';
 import { parsePageValue } from './paging';
+
+export type ProjectNotice = 'added' | 'existing';
 
 export interface PickerState {
   catalog: PickerCatalog;
@@ -21,6 +23,7 @@ export interface PickerState {
   wishes: ModelReference[];
   defaultModel: ModelReference | null;
   isDefaultUnsaved: boolean;
+  projectNotice: ProjectNotice | null;
 }
 
 export type ListField = Exclude<PickerField, 'machine'>;
@@ -33,6 +36,7 @@ const withChoice = (
   const { [field]: _page, ...pages } = picker.pages;
   return {
     ...picker,
+    projectNotice: null,
     pages,
     choice: { ...picker.choice, ...change },
     replaced: picker.replaced.filter((name) => name !== field),
@@ -58,6 +62,16 @@ const withAgent = (picker: PickerState, agent: LaunchAgent): PickerState => {
   }
   const proposed = proposeModelOf(picker.catalog.agents ?? [], agent, picker.defaultModel);
   return withChoice(withModel(picker, proposed ?? agent), 'agent', {});
+};
+
+export const withAddedProject = (
+  picker: PickerState,
+  project: LaunchProject,
+  projectNotice: ProjectNotice,
+  projects: readonly LaunchProject[] | null = picker.catalog.projects,
+): PickerState => {
+  const catalog = { ...picker.catalog, projects: projects && orderedProjects(projects) };
+  return { ...withProject({ ...picker, catalog }, project), projectNotice };
 };
 
 const pickers: Record<ListField, (picker: PickerState, value: string) => PickerState> = {
@@ -126,6 +140,7 @@ export const canSetDefault = (picker: PickerState): boolean => {
 
 export const withCatalog = (picker: PickerState, catalog: PickerCatalog): PickerState => ({
   ...picker,
+  projectNotice: null,
   ...proposeChoice(catalog, {
     preferred: null,
     previous: picker.choice,

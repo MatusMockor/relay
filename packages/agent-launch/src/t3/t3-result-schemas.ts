@@ -59,6 +59,8 @@ export const ProjectPageSchema: z.ZodType<T3ProjectPage> = z.object({
   nextCursor: z.int().nullable(),
 });
 
+export const CreatedProjectSchema: z.ZodType<{ id: string }> = z.object({ id: z.string().min(1) });
+
 export const CapabilitiesSchema: z.ZodType<T3Capabilities> = z.object({
   runtimeMode: GrantedModeSchema,
   interactionMode: z.enum(['default', 'plan']),

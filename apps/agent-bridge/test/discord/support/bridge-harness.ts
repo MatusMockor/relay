@@ -13,6 +13,7 @@ import {
   type DiscordLogEvent,
   type GatewayFatalReason,
 } from '../../../src/discord';
+import { ClosedProjectRegistry } from './closed-project-registry';
 import { FakeDiscord } from './fake-discord';
 import { APPLICATION_ID, click, OWNER_ID, type SentInteraction } from './interactions';
 import { launchChoice } from './launch-choice';
@@ -48,6 +49,8 @@ export class BridgeHarness {
       applicationId: APPLICATION_ID,
       ownerId: OWNER_ID,
       directory: this.directory,
+      registry: new ClosedProjectRegistry(),
+      localFolders: null,
       launcher: this.launcher,
       preferences: this.preferences,
       defaultModels: this.defaultModels,

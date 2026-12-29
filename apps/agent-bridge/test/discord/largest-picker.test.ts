@@ -37,6 +37,7 @@ const largest: PickerState = {
     projects,
     agents: [...manyModels, ...agents],
     actions: ['check', 'propose', 'fix'],
+    canAddProjects: true,
   },
   choice: {
     environmentId: LOCAL,
@@ -51,6 +52,7 @@ const largest: PickerState = {
   wishes: [],
   defaultModel: { instanceId: 'main', driverKind: null, model: '40' },
   isDefaultUnsaved: true,
+  projectNotice: 'existing',
 };
 
 describe('the largest possible picker', () => {

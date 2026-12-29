@@ -13,6 +13,12 @@ const AttachmentSchema = z.strictObject({
 
 export const ProjectListInput = z.strictObject({ environmentId: EnvironmentTarget, ...Page });
 
+export const ProjectCreateInput = z.strictObject({
+  environmentId: EnvironmentTarget,
+  title: z.string().trim().min(1),
+  workspaceRoot: z.string().trim().min(1),
+});
+
 export const CapabilitiesInput = z.strictObject({
   environmentId: EnvironmentTarget,
   search: z.string().min(1).max(200).optional(),

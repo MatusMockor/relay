@@ -82,3 +82,13 @@ export const click = (
     data: { component_type: values.length === 0 ? 2 : 3, custom_id: customId, values },
     ...overrides,
   });
+
+export const submitModal = (customId: string, value: string, overrides: Fields = {}) =>
+  interaction(5, {
+    message: { id: '800', flags: PRIVATE_MESSAGE_FLAGS },
+    data: {
+      custom_id: customId,
+      components: [{ type: 18, id: 1, component: { type: 4, id: 2, custom_id: 'path', value } }],
+    },
+    ...overrides,
+  });

@@ -23,5 +23,6 @@ export const optionValueOf = {
   agent: ({ instanceId }: Pick<LaunchAgent, 'instanceId'>): string => digest('agent', instanceId),
   model: ({ instanceId, model }: Pick<LaunchAgent, 'instanceId' | 'model'>): string =>
     digest('model', instanceId, model),
+  child: (name: string): string => digest('child', name),
   action: (action: AgentAction): string => action,
 };

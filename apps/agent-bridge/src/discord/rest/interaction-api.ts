@@ -1,7 +1,9 @@
 import {
+  ComponentType,
   InteractionResponseType,
   MessageFlags,
   Routes,
+  TextInputStyle,
   type APIInteractionResponse,
   type APIMessageTopLevelComponent,
   type RESTPatchAPIInteractionOriginalResponseJSONBody,
@@ -9,6 +11,14 @@ import {
 import { DiscordAPIError, type REST } from '@discordjs/rest';
 
 export type MessageView = APIMessageTopLevelComponent[];
+
+export interface ModalView {
+  customId: string;
+  title: string;
+  label: string;
+  value: string;
+  maxLength: number;
+}
 
 export interface InteractionHandle {
   id: string;
@@ -55,6 +65,31 @@ export class InteractionApi {
 
   deferUpdate(interaction: InteractionHandle): Promise<void> {
     return this.callback(interaction, { type: InteractionResponseType.DeferredMessageUpdate });
+  }
+
+  openModal(interaction: InteractionHandle, modal: ModalView): Promise<void> {
+    const { customId, label, maxLength, title, value } = modal;
+    return this.callback(interaction, {
+      type: InteractionResponseType.Modal,
+      data: {
+        custom_id: customId,
+        title,
+        components: [
+          {
+            type: ComponentType.Label,
+            label,
+            component: {
+              type: ComponentType.TextInput,
+              custom_id: 'path',
+              style: TextInputStyle.Short,
+              required: true,
+              max_length: maxLength,
+              ...(value !== '' && { value }),
+            },
+          },
+        ],
+      },
+    });
   }
 
   async editOriginal({ token }: InteractionHandle, view: MessageView): Promise<void> {

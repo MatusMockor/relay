@@ -11,6 +11,7 @@ import {
   earlierNotice,
   folderNotice,
   machineNotice,
+  projectNotice,
   unsettledNotice,
 } from './picker-notices';
 import { extraButtons } from './extra-buttons';
@@ -50,6 +51,7 @@ export const pickerView = (
     ...unsettledNotice(draft),
     textBlock(`### Skontrolovať v kóde\n${sourcePreview(container, messages)}`),
     ...FIELD_ORDER.flatMap((field) => fieldView(draft, picker, field)),
+    ...projectNotice(picker),
     ...machineNotice(draft, picker),
     ...choiceNotice(picker),
     ...folderNotice(picker),

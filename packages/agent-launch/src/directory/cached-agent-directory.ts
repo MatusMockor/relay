@@ -1,5 +1,5 @@
 import { actionsWithin } from '../access/action-plan';
-import { lowestMode, parseGrantedMode } from '../access/granted-mode';
+import { allowsMode, lowestMode, parseGrantedMode } from '../access/granted-mode';
 import type {
   AgentAction,
   AgentDirectory,
@@ -7,6 +7,8 @@ import type {
   LaunchMachine,
   LaunchProject,
   ModelReference,
+  ProjectAccess,
+  ProjectLists,
   T3Session,
 } from '../contract';
 import {
@@ -17,6 +19,7 @@ import {
   type T3ClientFailure,
   type T3Client,
   type T3EnvironmentLinks,
+  type T3GrantedMode,
 } from '../ports';
 import { inTime } from './deadline';
 import { linkedMachine, localMachine, toLaunchAgents } from './directory-mapper';
@@ -60,7 +63,9 @@ interface View {
   snapshot: DirectorySnapshot;
 }
 
-export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
+export class CachedAgentDirectory
+  implements AgentDirectory, MachineReporter, ProjectLists, ProjectAccess
+{
   private readonly localLabel: string;
   private readonly freshForMs: number;
   private readonly answerWithinMs: number;
@@ -138,22 +143,34 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     return toLaunchAgents(search.providers(wanted));
   }
 
+  async refreshProjects(environmentId: string): Promise<LaunchProject[]> {
+    const { snapshot } = await this.view();
+    return toLaunchProjects(environmentId, await snapshot.reloadProjects(environmentId));
+  }
+
+  async canAddProjects(environmentId: string): Promise<boolean> {
+    return allowsMode(await this.grantedMode(environmentId), 'full-access');
+  }
+
   async allowedActions(environmentId: string): Promise<AgentAction[]> {
+    return actionsWithin(await this.grantedMode(environmentId));
+  }
+
+  private async grantedMode(environmentId: string): Promise<T3GrantedMode> {
     const view = await this.view();
     const { session, snapshot } = view;
     const isLocal = environmentId === session.environmentId;
     const links = isLocal ? null : await this.linksInTime(snapshot);
     const link = links?.links.find((candidate) => candidate.environmentId === environmentId);
     if (!isLocal && (link === undefined || link.status === 'expired')) {
-      return [];
+      return 'read-only';
     }
     const capabilities = await this.knownCapabilities(view, environmentId);
-    const granted = lowestMode(
+    return lowestMode(
       session.grantedMode,
       ...(link === undefined ? [] : [parseGrantedMode(link.access)]),
       ...(capabilities === null ? [] : [capabilities.runtimeMode]),
     );
-    return actionsWithin(granted);
   }
 
   private async knownCapabilities(

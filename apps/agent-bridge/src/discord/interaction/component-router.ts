@@ -1,22 +1,30 @@
 import type { KeyedTurns } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
-import type { LaunchDraft } from '../draft/launch-draft';
 import { acceptLaunch, isRepeated, type StartOptions } from '../launch/accepted-launch';
 import type { LaunchRunner } from '../launch/launch-runner';
 import type { DiscordLog } from '../log';
 import type { PickerService } from '../picker/picker-service';
 import type { ListField } from '../picker/picker-state';
-import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
+import type { InteractionApi, InteractionHandle } from '../rest/interaction-api';
 import { textBlock } from '../view/components';
 import {
   parseClearSelectionId,
   parseControlId,
+  type AddProjectControl,
   type ControlTarget,
   type DraftControl,
 } from '../view/control-id';
-import { changedDraftView, draftView, expiredView } from '../view/draft-view';
+import { changedDraftView, expiredView } from '../view/draft-view';
+import type { AddProjectControls } from './add-project-controls';
 import { refuseOrigin, type OriginRefusal } from './component-origin';
 import { isCancellable, type DraftCancellation } from './draft-cancellation';
+import {
+  isMachineLoading,
+  type ControlHandler,
+  type DraftClick,
+  type SlowWork,
+} from './draft-click';
+import type { DraftPresenter } from './draft-presenter';
 import type { InteractionResponse } from './interaction-response';
 import type { ComponentClick } from './interaction-schema';
 import type { SelectionCommands } from './selection-commands';
@@ -31,26 +39,18 @@ export interface ComponentRouterDependencies {
   picker: PickerService;
   runner: LaunchRunner;
   cancellation: DraftCancellation;
+  presenter: DraftPresenter;
+  adding: AddProjectControls;
   log: DiscordLog;
 }
-
-interface DraftClick {
-  response: InteractionResponse;
-  draft: LaunchDraft;
-  value: string;
-}
-
-type SlowWork = (() => Promise<void>) | null;
-type ControlHandler = (click: DraftClick) => Promise<SlowWork>;
 
 const ORIGIN_REFUSAL_TEXT =
   'Tento výber sa dá ovládať iba v súkromnej správe a v kanáli, kde vznikol.';
 
-const isMachineLoading = ({ picker }: LaunchDraft): boolean =>
-  (picker?.pendingEnvironmentId ?? null) !== null;
-
 export class ComponentRouter {
-  private readonly controls: Readonly<Record<DraftControl, ControlHandler>> = {
+  private readonly controls: Readonly<
+    Record<Exclude<DraftControl, AddProjectControl>, ControlHandler>
+  > = {
     project: (click) => this.choose(click, 'project'),
     folder: (click) => this.choose(click, 'folder'),
     agent: (click) => this.choose(click, 'agent'),
@@ -113,54 +113,61 @@ export class ComponentRouter {
       return null;
     }
     if (draft !== null && draft.revision === revision) {
-      return this.controls[control]({ response, draft, value });
+      return this.handlerOf(control)({ response, draft, value });
     }
     await response.show(draft === null ? expiredView() : changedDraftView(draft));
     return null;
   }
 
+  private handlerOf(control: DraftControl): ControlHandler {
+    return { ...this.controls, ...this.dependencies.adding.handlers }[control];
+  }
+
   private choose({ response, draft, value }: DraftClick, field: ListField): Promise<SlowWork> {
     this.dependencies.picker.choose(draft, field, value);
-    return this.showCurrent(response, draft.id);
+    return this.dependencies.presenter.showCurrent(response, draft.id);
   }
 
   private async chooseMachine({ response, draft, value }: DraftClick): Promise<SlowWork> {
     const load = this.dependencies.picker.chooseMachine(draft, value);
     if (load === null) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
-    return this.showAfter(response, draft.id, load);
+    return this.dependencies.presenter.showAfter(response, draft.id, load);
   }
 
   private async setDefault({ response, draft }: DraftClick): Promise<SlowWork> {
     const isReady = draft.phase.name === 'choosing' && !isMachineLoading(draft);
     const save = isReady ? this.dependencies.picker.setDefault(draft) : null;
     if (save === null) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
-    return this.showAfter(response, draft.id, save);
+    return this.dependencies.presenter.showAfter(response, draft.id, save);
   }
 
   private async cancel({ response, draft }: DraftClick): Promise<SlowWork> {
     if (!isCancellable(draft)) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
     await this.dependencies.cancellation.cancel(response, draft);
     return null;
   }
 
   private async start({ response, draft }: DraftClick, options: StartOptions): Promise<SlowWork> {
-    const isOffered = draft.phase.name === 'choosing' && isRepeated(draft) === options.repeat;
+    const isOffered =
+      draft.phase.name === 'choosing' &&
+      draft.adding === null &&
+      isRepeated(draft) === options.repeat;
     const launch = isOffered ? acceptLaunch(draft, options) : null;
     if (launch === null) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
     return this.dependencies.runner.begin(response, draft, launch);
   }
 
   private async retry({ response, draft }: DraftClick): Promise<SlowWork> {
     if (draft.phase.name !== 'failed') {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
     return this.dependencies.runner.begin(response, draft, draft.phase.launch);
   }
@@ -168,46 +175,25 @@ export class ComponentRouter {
   private async verify({ response, draft }: DraftClick): Promise<SlowWork> {
     const { picker } = this.dependencies;
     if (draft.phase.name !== 'choosing' || !draft.isUnsettled || isMachineLoading(draft)) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
-    return this.showAfter(response, draft.id, () => picker.verify(draft));
+    return this.dependencies.presenter.showAfter(response, draft.id, () => picker.verify(draft));
   }
 
   private async reload({ response, draft }: DraftClick): Promise<SlowWork> {
     const { picker } = this.dependencies;
     if (draft.phase.name !== 'choosing' || draft.loadFailure === null) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
-    return this.showAfter(response, draft.id, () => picker.open(draft));
+    return this.dependencies.presenter.showAfter(response, draft.id, () => picker.open(draft));
   }
 
   private async refresh({ response, draft }: DraftClick): Promise<SlowWork> {
     const { picker } = this.dependencies;
     const isVerified = (draft.picker?.catalog.certainty ?? 'verified') === 'verified';
     if (draft.phase.name !== 'choosing' || isVerified || isMachineLoading(draft)) {
-      return this.showCurrent(response, draft.id);
+      return this.dependencies.presenter.showCurrent(response, draft.id);
     }
-    return this.showAfter(response, draft.id, () => picker.refresh(draft));
-  }
-
-  private showAfter(
-    response: InteractionResponse,
-    draftId: string,
-    work: () => Promise<void>,
-  ): SlowWork {
-    return async () => {
-      await work();
-      await this.dependencies.turns.take(draftId, () => this.showCurrent(response, draftId));
-    };
-  }
-
-  private async showCurrent(response: InteractionResponse, draftId: string): Promise<null> {
-    await response.show(this.currentView(draftId));
-    return null;
-  }
-
-  private currentView(draftId: string): MessageView {
-    const draft = this.dependencies.drafts.find(draftId);
-    return draft === null ? expiredView() : draftView(draft);
+    return this.dependencies.presenter.showAfter(response, draft.id, () => picker.refresh(draft));
   }
 }

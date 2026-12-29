@@ -6,5 +6,7 @@ export * from './choice';
 export * from './concurrency';
 export * from './directory';
 export * from './launch';
+export * from './projects';
 export * from './prompt';
+export { isLoopbackUrl } from './t3/mcp-url';
 export { T3McpClient, type T3McpClientOptions } from './t3/t3-mcp-client';

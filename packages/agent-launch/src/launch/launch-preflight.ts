@@ -4,12 +4,13 @@ import {
   providerOffers,
   providerSupports,
 } from '../access/action-plan';
-import { allowsMode, lowestMode, parseGrantedMode } from '../access/granted-mode';
+import { EnvironmentAccess } from '../access/environment-access';
+import { allowsMode, lowestMode } from '../access/granted-mode';
 import { folderByPath, needsFolder } from '../choice';
 import type { LaunchChoice, LaunchFolder, LaunchProject } from '../contract';
 import { toLaunchProject } from '../directory/project-mapper';
 import { loadProjects } from '../directory/project-pages';
-import type { SessionSource, T3Client, T3EnvironmentLink, T3GrantedMode } from '../ports';
+import type { SessionSource, T3Client, T3GrantedMode } from '../ports';
 import { LaunchRefusal } from './launch-failure';
 
 export interface LaunchTarget {
@@ -35,40 +36,18 @@ const checkedFolder = (project: LaunchProject, choice: LaunchChoice): LaunchFold
 };
 
 export class LaunchPreflight {
+  private readonly access: EnvironmentAccess;
+
   constructor(
     private readonly client: T3Client,
-    private readonly sessions: SessionSource,
-  ) {}
-
-  async check(choice: LaunchChoice): Promise<LaunchTarget> {
-    const session = await this.sessions.current();
-    if (choice.environmentId === session.environmentId) {
-      return this.checkEnvironment(choice, undefined, session.grantedMode);
-    }
-    const link = await this.reachableLink(choice.environmentId);
-    const granted = lowestMode(session.grantedMode, parseGrantedMode(link.access));
-    return this.checkEnvironment(choice, choice.environmentId, granted);
+    sessions: SessionSource,
+  ) {
+    this.access = new EnvironmentAccess(client, sessions);
   }
 
-  private async reachableLink(environmentId: string): Promise<T3EnvironmentLink> {
-    const { links } = await this.client.environmentLinks();
-    const link = links.find((candidate) => candidate.environmentId === environmentId);
-    if (link === undefined) {
-      throw new LaunchRefusal('unavailable', 'Vybraný počítač už nie je prepojený s T3 Code.');
-    }
-    if (link.status === 'expired') {
-      throw new LaunchRefusal(
-        'machine-expired',
-        `Prepojenie s počítačom ${link.label} vypršalo. Treba ho v T3 Code prepojiť znova.`,
-      );
-    }
-    if (link.status === 'unreachable') {
-      throw new LaunchRefusal(
-        'machine-offline',
-        `Počítač ${link.label} je offline. Vlákno sa nespustilo.`,
-      );
-    }
-    return link;
+  async check(choice: LaunchChoice): Promise<LaunchTarget> {
+    const { granted, remoteEnvironmentId } = await this.access.reach(choice.environmentId);
+    return this.checkEnvironment(choice, remoteEnvironmentId, granted);
   }
 
   private async checkEnvironment(

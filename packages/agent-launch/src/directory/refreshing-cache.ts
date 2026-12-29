@@ -35,6 +35,11 @@ export class RefreshingCache<Value> {
     return Promise.resolve(entry.value);
   }
 
+  async reload(key: string): Promise<Value> {
+    await this.loading.get(key)?.catch(() => undefined);
+    return this.refresh(key);
+  }
+
   refresh(key: string): Promise<Value> {
     const running = this.loading.get(key);
     if (running !== undefined) {

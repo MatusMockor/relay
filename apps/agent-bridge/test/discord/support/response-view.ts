@@ -23,7 +23,13 @@ interface Component {
 export interface CallbackBody {
   type?: number;
   flags?: number;
-  data?: { flags?: number; components?: Component[]; allowed_mentions?: { parse: string[] } };
+  data?: {
+    custom_id?: string;
+    title?: string;
+    flags?: number;
+    components?: Component[];
+    allowed_mentions?: { parse: string[] };
+  };
   components?: Component[];
 }
 

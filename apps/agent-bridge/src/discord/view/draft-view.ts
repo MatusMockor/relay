@@ -1,6 +1,7 @@
 import type { DraftPhase, LaunchDraft } from '../draft/launch-draft';
 import type { MessageView } from '../rest/interaction-api';
 import { plainText } from '../text/markdown';
+import { addProjectView } from './add-project-view';
 import { cancelButton } from './cancel-button';
 import { cancelledView } from './cancelled-view';
 import { actionRow, button, linkButton, textBlock } from './components';
@@ -57,7 +58,7 @@ const failureText = ({ reason, detail }: Extract<DraftPhase, { name: 'failed' }>
 };
 
 export const draftView = (draft: LaunchDraft): MessageView => {
-  const { loadFailure, phase, picker } = draft;
+  const { adding, loadFailure, phase, picker } = draft;
   if (phase.name === 'launching') {
     return launchingView();
   }
@@ -76,12 +77,15 @@ export const draftView = (draft: LaunchDraft): MessageView => {
   if (picker === null) {
     return reloadView(draft, 'Nepodarilo sa načítať stroje a projekty z T3 Code.');
   }
-  return pickerView(draft, picker);
+  return adding === null ? pickerView(draft, picker) : addProjectView(draft, picker, adding);
 };
 
 export const changedDraftView = (draft: LaunchDraft): MessageView => {
   const isPickerShown =
-    draft.phase.name === 'choosing' && draft.picker !== null && draft.loadFailure === null;
+    draft.phase.name === 'choosing' &&
+    draft.picker !== null &&
+    draft.loadFailure === null &&
+    draft.adding === null;
   if (!isPickerShown) {
     return draftView(draft);
   }

@@ -8,6 +8,7 @@ import type {
   MachineReport,
   MachineReporter,
   ModelReference,
+  ProjectAccess,
 } from '@relay/agent-launch';
 
 export const LOCAL = 'env-local';
@@ -47,7 +48,7 @@ export const launchAgent = (
   };
 };
 
-export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
+export class MemoryAgentDirectory implements AgentDirectory, MachineReporter, ProjectAccess {
   machineList: LaunchMachine[] = [
     { environmentId: LOCAL, label: 'Linux', status: 'online', isLocal: true },
     { environmentId: LAPTOP, label: 'Mac', status: 'offline', isLocal: false },
@@ -76,6 +77,7 @@ export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
   unlistedAgents: LaunchAgent[] = [];
   agentLists = new Map<string, LaunchAgent[]>();
   actionList: AgentAction[] = ['fix', 'check', 'propose'];
+  isFullAccess = false;
   certainty: MachineCertainty = 'verified';
   refreshed: MachineReport | null = null;
   gate: Promise<unknown> = Promise.resolve();
@@ -109,6 +111,10 @@ export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
       wanted.some(({ model }) => model === agent.model),
     );
     return this.answer([...(this.agentLists.get(environmentId) ?? this.agentList), ...found]);
+  }
+
+  canAddProjects(): Promise<boolean> {
+    return this.answer(this.isFullAccess);
   }
 
   allowedActions(): Promise<AgentAction[]> {

@@ -1,4 +1,4 @@
-import { InteractionResponseType, MessageFlags } from '@discordjs/core';
+import { ComponentType, InteractionResponseType, MessageFlags } from '@discordjs/core';
 import { z } from 'zod';
 
 export interface OutgoingRequest {
@@ -16,6 +16,20 @@ const EphemeralFlagsSchema = z
   .int()
   .refine((flags) => (flags & MessageFlags.Ephemeral) !== 0);
 
+const PathModalSchema = z.strictObject({
+  custom_id: z.string().regex(/^pick:[A-Za-z0-9_-]{16}:\d{1,9}:add-path-entered$/),
+  title: z.string(),
+  components: z
+    .array(
+      z.strictObject({
+        type: z.literal(ComponentType.Label),
+        label: z.string(),
+        component: z.object({ type: z.literal(ComponentType.TextInput) }),
+      }),
+    )
+    .length(1),
+});
+
 const PrivateCallbackSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal(InteractionResponseType.ChannelMessageWithSource),
@@ -27,6 +41,7 @@ const PrivateCallbackSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal(InteractionResponseType.DeferredMessageUpdate) }),
   z.object({ type: z.literal(InteractionResponseType.UpdateMessage) }),
+  z.object({ type: z.literal(InteractionResponseType.Modal), data: PathModalSchema }),
 ]);
 
 const parseJson = (body: unknown): unknown => {
