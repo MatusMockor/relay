@@ -4,6 +4,7 @@ import {
   DeviceSettingsSchema,
   DEFAULT_DEVICE_SETTINGS,
   mergeDeviceFeatures,
+  mergeDiscordSettings,
 } from '@relay/shared';
 
 export const mergeDeviceSettings = (
@@ -15,6 +16,7 @@ export const mergeDeviceSettings = (
     ...patch,
     panelWidths: { ...current.panelWidths, ...patch.panelWidths },
     features: mergeDeviceFeatures(current.features, patch.features),
+    discord: mergeDiscordSettings(current.discord, patch.discord),
   };
   const parsed = DeviceSettingsSchema.safeParse(merged);
   return parsed.success ? parsed.data : current;
