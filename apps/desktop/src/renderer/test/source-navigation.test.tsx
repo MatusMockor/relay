@@ -3,12 +3,13 @@ import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import type { DiscordShortcut } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openConversation } from '../src/features/mail/navigation';
+import { openConversation, selectFolder } from '../src/features/mail/navigation';
 import {
   composerOf,
   patchComposer,
   resetComposers,
 } from '../src/features/messenger/state/composer-store';
+import { chatConversationFolder } from '../src/state/folders';
 import { useToastStore } from '../src/state/toast-store';
 import { useUiStore } from '../src/state/ui-store';
 import { resetStores } from './support/render-app';
@@ -79,12 +80,24 @@ describe('navigation of chat, discord and agents', () => {
     });
   });
 
-  it('marks the open conversation as read with E', async () => {
+  it.each([
+    [
+      'the unified list',
+      () => {
+        press('g', 'v');
+        openConversation(demoChatIds.general);
+      },
+    ],
+    [
+      'the sidebar',
+      () => {
+        selectFolder(chatConversationFolder(demoChatIds.general));
+      },
+    ],
+  ])('marks a conversation opened from %s as read with E', async (_, open) => {
     await renderSources({ features: { chat: true } });
     await sidebar().findByRole('button', { name: 'Acme Digital' });
-    act(() => {
-      openConversation(demoChatIds.general);
-    });
+    act(open);
     await screen.findByRole('feed', { name: 'Správy' });
     press('e');
 
