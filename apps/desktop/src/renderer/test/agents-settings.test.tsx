@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AgentsSection } from '../src/features/settings/sections/AgentsSection';
+import { AgentBridgeStub } from './support/agent-bridge';
+import { renderAgents } from './support/render-agents';
+import { resetStores } from './support/render-app';
+
+const T3_CONFIG = {
+  mcpUrl: 'https://t3.example.test/mcp',
+  webUrl: 'https://web.example.test',
+  machineName: null,
+};
+
+const form = (name: string) => screen.findByRole('form', { name });
+
+const fill = (scope: HTMLElement, label: string, value: string) => {
+  act(() => {
+    fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
+  });
+};
+
+const click = (scope: HTMLElement, role: 'button' | 'radio' | 'switch', name: string) => {
+  act(() => {
+    fireEvent.click(within(scope).getByRole(role, { name }));
+  });
+};
+
+describe('agents settings', () => {
+  let agents: AgentBridgeStub;
+
+  beforeEach(() => {
+    resetStores();
+    agents = new AgentBridgeStub();
+  });
+  afterEach(resetStores);
+
+  it('offers the sources only after the overview is turned on', async () => {
+    renderAgents(<AgentsSection />, { bridge: agents.bridge, enabled: false });
+    const toggle = screen.getByRole('switch', { name: 'Prehľad agentov' });
+    await waitFor(() => {
+      expect(toggle).toHaveProperty('disabled', false);
+    });
+    expect(screen.queryByRole('form')).toBeNull();
+
+    click(document.body, 'switch', 'Prehľad agentov');
+
+    expect(await form('Nastaviť T3 Code')).toBeDefined();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('explains wrong addresses and saves nothing', async () => {
+    renderAgents(<AgentsSection />, agents);
+    const t3 = await form('Nastaviť T3 Code');
+    fill(t3, 'Adresa MCP servera', 'http://t3.example.test/mcp');
+
+    click(t3, 'button', 'Uložiť');
+
+    expect(
+      within(t3).getByText('Adresa musí začínať na https:// alebo smerovať na tento počítač.'),
+    ).toBeDefined();
+    expect(within(t3).getByText('Zadaj celú adresu webu T3 Code.')).toBeDefined();
+    expect(agents.changes).toEqual([]);
+  });
+
+  it('saves T3 Code and signs in with a pairing code it does not keep', async () => {
+    renderAgents(<AgentsSection />, agents);
+    const t3 = await form('Nastaviť T3 Code');
+    fill(t3, 'Adresa MCP servera', ` ${T3_CONFIG.mcpUrl} `);
+    fill(t3, 'Adresa webu, kde sa otvárajú vlákna', T3_CONFIG.webUrl);
+    click(t3, 'button', 'Uložiť');
+
+    const signIn = await form('Prihlásiť T3 Code');
+    expect(agents.changes).toEqual([{ source: 't3', config: T3_CONFIG }]);
+    agents.failure = 'Kód neplatí.';
+    fill(signIn, 'Párovací kód', 'READ-1234');
+    click(signIn, 'button', 'Prihlásiť');
+
+    expect(await within(signIn).findByText('Kód neplatí.')).toBeDefined();
+    expect(within(signIn).getByLabelText('Párovací kód')).toHaveProperty('value', '');
+
+    agents.failure = null;
+    fill(signIn, 'Párovací kód', 'READ-5678');
+    click(signIn, 'button', 'Prihlásiť');
+
+    expect(await screen.findByRole('button', { name: 'Odhlásiť T3 Code' })).toBeDefined();
+    expect(agents.signIns).toEqual([{ source: 't3', pairingCode: 'READ-5678' }]);
+  });
+
+  it('signs in to Hermes and out again', async () => {
+    agents.setup = {
+      ...agents.setup,
+      config: {
+        ...agents.setup.config,
+        hermes: { baseUrl: 'https://hermes.example.test', signInProvider: 'github' },
+      },
+    };
+    renderAgents(<AgentsSection />, agents);
+    await screen.findByText('https://hermes.example.test');
+
+    click(document.body, 'button', 'Prihlásiť Hermes');
+    await screen.findByRole('button', { name: 'Odhlásiť Hermes' });
+    click(document.body, 'button', 'Odhlásiť Hermes');
+
+    expect(await screen.findByRole('button', { name: 'Prihlásiť Hermes' })).toBeDefined();
+    expect(agents.signIns).toEqual([{ source: 'hermes' }]);
+  });
+
+  it('saves Paperclip behind SSH with checked ports', async () => {
+    renderAgents(<AgentsSection />, agents);
+    const paperclip = await form('Nastaviť Paperclip');
+    click(paperclip, 'radio', 'Cez SSH');
+    fill(paperclip, 'SSH server', '-oProxyCommand=x');
+    fill(paperclip, 'Port Paperclipu na serveri', '70000');
+    click(paperclip, 'button', 'Uložiť');
+
+    expect(within(paperclip).getByText('Zadaj platný názov alebo IP adresu.')).toBeDefined();
+    expect(within(paperclip).getByText('Zadaj číslo portu od 1 do 65535.')).toBeDefined();
+    expect(agents.changes).toEqual([]);
+
+    fill(paperclip, 'SSH server', 'server.example.test');
+    fill(paperclip, 'SSH používateľ (nepovinné)', 'agent');
+    fill(paperclip, 'Port Paperclipu na serveri', '3100');
+    click(paperclip, 'button', 'Uložiť');
+
+    expect(await screen.findByText('Cez SSH agent@server.example.test, port 3100')).toBeDefined();
+    expect(agents.changes).toEqual([
+      {
+        source: 'paperclip',
+        config: {
+          connection: {
+            kind: 'ssh',
+            target: { host: 'server.example.test', user: 'agent', port: null },
+            servicePort: 3100,
+          },
+          webUrl: null,
+        },
+      },
+    ]);
+  });
+
+  it('removes a source only after a confirmation', async () => {
+    agents.setup = { ...agents.setup, config: { ...agents.setup.config, t3: T3_CONFIG } };
+    renderAgents(<AgentsSection />, agents);
+    await screen.findByText(T3_CONFIG.mcpUrl);
+
+    click(document.body, 'button', 'Odstrániť T3 Code');
+    expect(agents.changes).toEqual([]);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Odstrániť T3 Code?' });
+    act(() => {
+      fireEvent.click(within(dialog).getByRole('button', { name: /Odstrániť/ }));
+    });
+
+    expect(await form('Nastaviť T3 Code')).toBeDefined();
+    expect(agents.changes).toEqual([{ source: 't3', config: null }]);
+  });
+});
