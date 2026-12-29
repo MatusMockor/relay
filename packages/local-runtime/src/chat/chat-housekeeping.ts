@@ -2,10 +2,12 @@ import type { ChatSync, Logger } from '@relay/engine';
 import type { BackgroundWorker } from '../background/background-worker';
 import { PeriodicRunner } from '../background/periodic-runner';
 import type { Timers } from '../platform/timers';
+import { settleWithin } from './settle-within';
 
 export interface ChatHousekeepingDeps {
   readonly sync: ChatSync;
   readonly intervalMs: number;
+  readonly stopWaitMs: number;
   readonly timers: Timers;
   readonly logger: Logger;
 }
@@ -35,6 +37,7 @@ export class ChatHousekeeping implements BackgroundWorker {
   async stop(): Promise<void> {
     this.retention.stop();
     await this.retention.idle();
-    await this.deps.sync.release();
+    const { stopWaitMs, sync, timers } = this.deps;
+    await settleWithin(sync.release(), stopWaitMs, timers);
   }
 }

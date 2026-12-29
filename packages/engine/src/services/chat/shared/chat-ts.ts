@@ -20,6 +20,17 @@ export const followingChatTs = (ts: ChatTs): ChatTs => {
   return formatChatTs(Number(seconds) + 1, 0);
 };
 
+export const precedingChatTs = (ts: ChatTs): ChatTs => {
+  const [seconds = '0', micros = '0'] = ts.split('.');
+  if (Number(micros) > 0) {
+    return formatChatTs(Number(seconds), Number(micros) - 1);
+  }
+  if (Number(seconds) === 0) {
+    return ts;
+  }
+  return formatChatTs(Number(seconds) - 1, MICROS_PER_SECOND - 1);
+};
+
 export const laterChatTs = (left: ChatTs | null, right: ChatTs | null): ChatTs | null => {
   if (left === null) {
     return right;

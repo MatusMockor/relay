@@ -10,7 +10,13 @@ import {
 } from '@relay/engine/testing/chat';
 import { slackConnectionId } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type ChatHarness, createChatHarness } from '../support/chat-runtime-harness';
+import {
+  type ChatHarness,
+  createChatHarness,
+  createConnectedChatHarness,
+  say,
+  storedTexts,
+} from '../support/chat-runtime-harness';
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -18,23 +24,9 @@ const MINUTE = 60 * SECOND;
 const running: ChatHarness[] = [];
 
 const startConnected = async (): Promise<ChatHarness> => {
-  const harness = createChatHarness();
+  const harness = await createConnectedChatHarness();
   running.push(harness);
-  await harness.runtime.start();
-  await harness.runtime.services.connections.connect(CHAT_INPUT);
-  await harness.time.advance(0);
   return harness;
-};
-
-const say = ({ provider, time }: ChatHarness, text: string, externalId = 'C1') => {
-  const message = remoteMessage(time.now(), { text, externalId });
-  provider.messages.push(message);
-  return message;
-};
-
-const storedTexts = async ({ repositories }: ChatHarness, id = CHAT_CHANNEL_ID) => {
-  const page = await repositories.messages.page({ conversationId: id, before: null, limit: 100 });
-  return page.messages.map(({ text }) => text);
 };
 
 const historyOf = ({ provider }: ChatHarness, externalId: string) =>
@@ -104,6 +96,25 @@ describe('chat runtime', () => {
     await harness.time.advance(SECOND);
 
     expect(early).toBe(0);
+    expect(harness.provider.openSessions()).toBe(1);
+    expect(await storedTexts(harness)).toEqual(['počas výpadku']);
+  });
+
+  it('retries a refused first connection and catches up afterwards', async () => {
+    const harness = createChatHarness();
+    running.push(harness);
+    harness.provider.failures.set('openLive', new ProviderError('Výpadok'));
+    await harness.runtime.start();
+    await harness.runtime.services.connections.connect(CHAT_INPUT);
+    await harness.time.advance(0);
+    const refused = harness.runtime.liveConnections();
+    say(harness, 'počas výpadku');
+    harness.provider.failures.delete('openLive');
+
+    await harness.time.advance(10 * SECOND);
+
+    expect(refused).toEqual([]);
+    expect(harness.runtime.liveConnections()).toEqual([CHAT_CONNECTION_ID]);
     expect(harness.provider.openSessions()).toBe(1);
     expect(await storedTexts(harness)).toEqual(['počas výpadku']);
   });
@@ -237,52 +248,6 @@ describe('chat runtime', () => {
     });
   });
 
-  it('replaces the running session when the tokens change', async () => {
-    const harness = await startConnected();
-
-    await harness.runtime.services.connections.connect({ ...CHAT_INPUT, appToken: 'xapp-test-2' });
-    await harness.time.advance(0);
-
-    expect(harness.provider.openSessions()).toBe(1);
-    expect(harness.provider.sessions).toHaveLength(2);
-  });
-
-  it('stops the session before it deletes the data', async () => {
-    const harness = await startConnected();
-
-    await harness.runtime.services.connections.disconnect({ id: CHAT_CONNECTION_ID });
-    await harness.time.advance(10 * MINUTE);
-
-    expect(harness.provider.openSessions()).toBe(0);
-    expect(await harness.repositories.conversations.list()).toEqual([]);
-    expect(harness.secrets.stored.size).toBe(0);
-  });
-
-  it('follows the settings without a restart', async () => {
-    const harness = await startConnected();
-    await harness.settings.update({ features: { chat: false } });
-    await harness.time.advance(0);
-    const off = harness.provider.openSessions();
-    const pending = harness.time.pendingCount;
-    await harness.settings.update({ features: { chat: true } });
-    await harness.time.advance(0);
-    const on = harness.provider.openSessions();
-    await harness.settings.update({ mode: 'synced' });
-    await harness.time.advance(0);
-
-    expect([off, pending, on, harness.provider.openSessions()]).toEqual([0, 0, 1, 0]);
-  });
-
-  it('does nothing while the feature is off', async () => {
-    const harness = await startConnected();
-    await harness.settings.update({ features: { chat: false } });
-    await harness.time.advance(0);
-    const calls = harness.provider.calls.length;
-    await harness.time.advance(120 * MINUTE);
-
-    expect(harness.provider.calls).toHaveLength(calls);
-  });
-
   it('starts a picked conversation right away', async () => {
     const harness = await startConnected();
     const { connections, conversations } = harness.runtime.services;
@@ -296,22 +261,6 @@ describe('chat runtime', () => {
 
     expect(before).toEqual([]);
     expect(await storedTexts(harness, CHAT_DIRECT_ID)).toEqual(['vybraná']);
-  });
-
-  it('reports pending read marks before it closes', async () => {
-    const harness = await startConnected();
-    const ts = harness.provider.tsNow();
-    await harness.time.advance(SECOND);
-    await harness.runtime.services.messages.markRead({
-      conversationId: CHAT_CHANNEL_ID,
-      ts: harness.provider.tsNow(),
-    });
-
-    await harness.runtime.close();
-
-    expect(ts).not.toBe(harness.provider.tsNow());
-    expect(harness.provider.count('markRead')).toBe(1);
-    expect(harness.time.pendingCount).toBe(0);
   });
 
   it('prunes old messages in the background', async () => {

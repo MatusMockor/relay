@@ -27,6 +27,7 @@ export interface ChatCadence {
   readonly retentionMs: number;
   readonly liveWaitMs: number;
   readonly stableAfterMs: number;
+  readonly stopWaitMs: number;
 }
 
 export const DEFAULT_CHAT_CADENCE: ChatCadence = {
@@ -49,4 +50,5 @@ export const DEFAULT_CHAT_CADENCE: ChatCadence = {
   retentionMs: 6 * HOUR,
   liveWaitMs: 10 * SECOND,
   stableAfterMs: MINUTE,
+  stopWaitMs: 3 * SECOND,
 };
