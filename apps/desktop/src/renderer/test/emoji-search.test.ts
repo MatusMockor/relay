@@ -1,5 +1,7 @@
+import { foldText } from '@relay/client';
 import { describe, expect, it } from 'vitest';
 import type { CustomEmoji } from '../src/features/emoji/custom-emoji';
+import slovakKeywords from '../src/features/emoji/data/slovak-keywords.json';
 import { completionAction } from '../src/features/emoji/completion-action';
 import {
   applyEmojiCompletion,
@@ -60,8 +62,45 @@ describe('searchEmoji', () => {
 describe('searchEmoji with accents', () => {
   it('ignores accents in the query and in custom names', () => {
     const accented = [{ name: 'káva', url: 'https://emoji.example.com/kava.png' }];
-    expect(found('káva', accented)).toEqual(['káva']);
-    expect(found('kava', accented)).toEqual(['káva']);
+    expect(found('káva', accented)[0]).toBe('káva');
+    expect(found('kava', accented)[0]).toBe('káva');
+  });
+});
+
+describe('searchEmoji in Slovak', () => {
+  it.each([
+    ['srdce', 'heart'],
+    ['smiech', 'joy'],
+    ['káva', 'coffee'],
+    ['kava', 'coffee'],
+    ['Ďakujem', 'pray'],
+    ['dakuj', 'pray'],
+    ['palec hore', '+1'],
+    ['hotovo', 'white_check_mark'],
+    ['slovensko', 'flag-sk'],
+  ])('finds %s as %s', (query, expected) => {
+    expect(found(query)).toContain(expected);
+  });
+
+  it('puts the exact word first and keeps English names ahead of weaker matches', () => {
+    expect(found('srdce')[0]).toBe('heart');
+    expect(found('pes')[0]).toBe('dog');
+    expect(found('fire')[0]).toBe('fire');
+  });
+
+  it('names only emoji that exist and finds each word without accents too', () => {
+    const known = new Set(allOptions([]).map(({ name }) => name));
+    Object.entries(slovakKeywords).forEach(([name, words]) => {
+      expect(known).toContain(name);
+      words.forEach((word) => {
+        expect(found(word)).toContain(name);
+        expect(found(foldText(word))).toContain(name);
+      });
+    });
+  });
+
+  it('completes a Slovak word while typing', () => {
+    expect(completed('Dáme :kavi').options.map(({ name }) => name)).toEqual(['coffee']);
   });
 });
 
