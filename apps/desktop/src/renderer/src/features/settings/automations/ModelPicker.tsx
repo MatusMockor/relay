@@ -1,16 +1,12 @@
 import { AI_EFFORT_LABELS, type AiModelCatalogEntries } from '@relay/shared';
 import { type AnchorRect, cx, Icon, ProviderLogo } from '@relay/ui';
 import { useState } from 'react';
-import {
-  inheritsSettings,
-  isUnavailable,
-  type ModelChoice,
-} from '../../ai/model-choice/model-choice';
+import { inheritsSettings, isUnlisted, type ModelChoice } from '../../ai/model-choice/model-choice';
 import {
   modelLabel,
   RUNNER_LABELS,
   SETTINGS_CHOICE_LABEL,
-  UNAVAILABLE_LABEL,
+  UNLISTED_LABEL,
 } from '../../ai/model-choice/model-labels';
 import { ModelPickerMenu } from './ModelPickerMenu';
 
@@ -38,8 +34,7 @@ export function ModelPicker({
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
   const inherits = settingsOption && inheritsSettings(value);
   const effort = value.effort === null ? 'Predvolené' : AI_EFFORT_LABELS[value.effort];
-  const problem = warning ?? (isUnavailable(catalog, value) ? UNAVAILABLE_LABEL : null);
-  const detail = problem ?? effort;
+  const detail = warning ?? (isUnlisted(catalog, value) ? UNLISTED_LABEL : effort);
   const model = modelLabel(catalog, value);
   const summary = inherits
     ? SETTINGS_CHOICE_LABEL
@@ -60,7 +55,7 @@ export function ModelPicker({
       >
         {inherits ? <Icon name="gear" size={14} /> : <ProviderLogo runner={value.runner} />}
         {inherits ? SETTINGS_CHOICE_LABEL : model}
-        {inherits ? null : <span className={cx('ef', problem !== null && 'warn')}>· {detail}</span>}
+        {inherits ? null : <span className={cx('ef', warning !== null && 'warn')}>· {detail}</span>}
         <Icon name="down" size={12} />
       </button>
       {anchor === null ? null : (

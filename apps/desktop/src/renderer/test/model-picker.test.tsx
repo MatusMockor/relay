@@ -150,19 +150,21 @@ describe('ModelPicker', () => {
     expect(choices).toEqual([]);
   });
 
-  it('shows a model the tool no longer offers as unavailable and keeps it', () => {
+  it('marks a model missing from the list neutrally and keeps it selected', () => {
     render(<Harness initial={{ runner: 'codex', model: 'gpt-old', effort: 'high' }} />);
-    expect(trigger().textContent).toBe('gpt-old· nedostupný');
+    expect(trigger().textContent).toBe('gpt-old· nie je v zozname');
+    expect(trigger().querySelector('.warn')).toBeNull();
 
     const menu = open();
 
     expect(optionsOf(menu, 'Model')).toEqual([
       'Automaticky',
-      'gpt-oldnedostupný',
+      'gpt-oldnie je v zozname',
       'GPT-6.1 Sol',
       'GPT-6 Astra',
       'GPT-6 Luna',
     ]);
+    expect(within(menu).getByRole('radio', { name: /^gpt-old/, checked: true })).toBeDefined();
     pick(menu, 'Model', 'gpt-old');
     expect(choices).toEqual([{ runner: 'codex', model: 'gpt-old', effort: 'high' }]);
   });

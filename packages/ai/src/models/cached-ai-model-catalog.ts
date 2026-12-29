@@ -1,5 +1,5 @@
 import type { AiModelCatalog, AiModelCatalogRepository, Clock, Logger } from '@relay/engine';
-import { type AiRunnerKind, type AiRunnerModels, findAiModel } from '@relay/shared/domain';
+import { type AiRunnerKind, type AiRunnerModels, findModelOption } from '@relay/shared/domain';
 import type { CliDetector } from '../detection/cli-detector';
 import type { CliModelSource } from './cli-model-source';
 
@@ -39,44 +39,24 @@ export class CachedAiModelCatalog implements AiModelCatalog {
     return this.snapshot();
   }
 
-  async offers(runner: AiRunnerKind, modelId: string): Promise<boolean> {
+  async isUnlisted(runner: AiRunnerKind, modelId: string): Promise<boolean> {
     await this.restore();
-    if (this.lists(runner, modelId)) {
-      return true;
-    }
-    return !(await this.confirm(runner)) || this.lists(runner, modelId);
-  }
-
-  private lists(runner: AiRunnerKind, modelId: string): boolean {
-    return findAiModel([...this.entries.values()], runner, modelId) !== null;
-  }
-
-  private confirm(runner: AiRunnerKind): Promise<boolean> {
-    if (this.refreshedWithin(runner, RETRY_AFTER_MS)) {
-      return Promise.resolve(true);
-    }
-    if (!this.flights.has(runner) && this.triedRecently(runner)) {
-      return Promise.resolve(false);
-    }
-    const source = this.deps.sources.find((candidate) => candidate.runner === runner);
-    return source === undefined ? Promise.resolve(false) : this.refreshRunner(source);
+    const models = this.entries.get(runner)?.models ?? [];
+    return models.length > 0 && findModelOption(models, modelId) === null;
   }
 
   private isDue(runner: AiRunnerKind): boolean {
     if (this.flights.has(runner)) {
       return true;
     }
-    return !this.triedRecently(runner) && !this.refreshedWithin(runner, FRESH_FOR_MS);
-  }
-
-  private triedRecently(runner: AiRunnerKind): boolean {
     const attempt = this.attempts.get(runner);
-    return attempt !== undefined && this.isWithin(attempt, RETRY_AFTER_MS);
+    const triedRecently = attempt !== undefined && this.isWithin(attempt, RETRY_AFTER_MS);
+    return !triedRecently && !this.isFresh(runner);
   }
 
-  private refreshedWithin(runner: AiRunnerKind, windowMs: number): boolean {
+  private isFresh(runner: AiRunnerKind): boolean {
     const refreshedAt = this.entries.get(runner)?.refreshedAt ?? null;
-    return refreshedAt !== null && this.isWithin(Date.parse(refreshedAt), windowMs);
+    return refreshedAt !== null && this.isWithin(Date.parse(refreshedAt), FRESH_FOR_MS);
   }
 
   private isWithin(since: number, windowMs: number): boolean {

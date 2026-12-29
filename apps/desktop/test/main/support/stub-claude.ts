@@ -98,9 +98,12 @@ const lines = [
   { type: 'system', subtype: 'init', session_id: 's1', tools: [], mcp_servers: [] },
   { type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(answer), session_id: 's1' },
 ];
+const rejects = (args[args.indexOf('--model') + 1] ?? '').startsWith('claude-retired');
+const rejection = { type: 'result', subtype: 'success', is_error: true, result: 'API Error: 404 model not found' };
 void probeMcp().then((mcpStatus) => {
   fs.appendFileSync(self + '.calls.jsonl', JSON.stringify({ args, stdin, mcpConfig, mcpStatus }) + '\n');
-  for (const line of lines) process.stdout.write(JSON.stringify(line) + '\n');
+  for (const line of rejects ? [rejection] : lines) process.stdout.write(JSON.stringify(line) + '\n');
+  process.exitCode = rejects ? 1 : 0;
 });
 `;
 

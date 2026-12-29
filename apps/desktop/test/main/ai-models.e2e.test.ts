@@ -53,22 +53,47 @@ describe('live AI models on this computer', () => {
     expect(await claude.listings()).toBe(1);
   });
 
-  it('runs the background alias and reports a retired model in Slovak', async () => {
+  it('runs the models saved by 0.1.39 although the list no longer has them', async () => {
+    await listed();
+    const dated = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+    for (const model of dated) {
+      const saved = await harness.bridge.invoke('local.settings.update', {
+        ai: { defaultModel: { runner: 'claude', model, effort: null } },
+      });
+      expect(saved.ok && saved.data.ai.defaultModel.model).toBe(model);
+      const run = await runAi(harness.bridge, { input: REWRITE });
+      expect(run.events.at(-1)).toMatchObject({ type: 'completed' });
+    }
+
+    const used = (await claude.calls()).map(({ args }) => args[args.indexOf('--model') + 1]);
+    expect(used).toEqual(dated);
+    expect(await claude.listings()).toBe(1);
+  });
+
+  it('explains in Slovak when Claude rejects a model missing from the list', async () => {
+    await listed();
+
     const retired = await runAi(harness.bridge, {
       input: REWRITE,
       runner: 'claude',
       model: 'claude-retired-1',
     });
+
     expect(retired.events.at(-1)).toEqual({
       type: 'failed',
       code: 'process_failed',
-      message: 'Model „claude-retired-1“ už Claude Code neponúka. Vyber iný model.',
+      message:
+        'Model „claude-retired-1“ sa nepodarilo spustiť, Claude Code ho už neponúka. Vyber iný model.',
     });
-    expect(await claude.calls()).toEqual([]);
+    expect(await claude.calls()).toHaveLength(1);
+    expect(await claude.listings()).toBe(1);
+  });
 
+  it('runs the background alias', async () => {
     await runAi(harness.bridge, { input: REWRITE, runner: 'claude', model: 'haiku' });
 
     const [call] = await claude.calls();
     expect(call?.args[call.args.indexOf('--model') + 1]).toBe('haiku');
+    expect(await claude.listings()).toBe(0);
   });
 });

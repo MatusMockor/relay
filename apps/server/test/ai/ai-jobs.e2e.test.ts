@@ -65,12 +65,15 @@ describe('server-side AI jobs', () => {
     expect(await claude.listings()).toHaveLength(listings + 1);
   });
 
-  it('stores a model the server does not know and reports it when the job runs', async () => {
+  it('passes a model missing from the list to the CLI and explains why it failed', async () => {
     const session = await registerUser(app.api, `ai-${randomUUID().slice(0, 8)}@relay.test`);
     const token = session.accessToken;
     const defaultModel = { runner: 'claude', model: 'claude-retired-1', effort: null } as const;
     const saved = await app.api.ok(api.settings.update, { body: { ai: { defaultModel } } }, token);
     expect(saved.ai.defaultModel).toEqual(defaultModel);
+
+    await app.api.ok(api.ai.models, {}, token);
+    const listings = (await claude.listings()).length;
 
     const job = await app.api.ok(
       api.ai.createJob,
@@ -84,7 +87,11 @@ describe('server-side AI jobs', () => {
         async () => (await app.api.ok(api.ai.getJob, { params: { id: job.id } }, token)).error,
         { timeout: 15_000 },
       )
-      .toBe('process_failed: Model „claude-retired-1“ už Claude Code neponúka. Vyber iný model.');
+      .toBe(
+        'process_failed: Model „claude-retired-1“ sa nepodarilo spustiť, Claude Code ho už neponúka. Vyber iný model.',
+      );
+    expect((await claude.calls()).some((args) => args.includes('claude-retired-1'))).toBe(true);
+    expect(await claude.listings()).toHaveLength(listings);
     const settings = await app.api.ok(api.settings.get, {}, token);
     expect(settings.ai.defaultModel).toEqual(defaultModel);
   });

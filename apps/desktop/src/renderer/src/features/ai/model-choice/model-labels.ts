@@ -8,7 +8,7 @@ export const RUNNER_LABELS: Readonly<Record<AiRunnerKind, string>> = {
 
 export const AUTOMATIC_CHOICE_LABEL = 'Automaticky';
 export const SETTINGS_CHOICE_LABEL = 'Podľa nastavení';
-export const UNAVAILABLE_LABEL = 'nedostupný';
+export const UNLISTED_LABEL = 'nie je v zozname';
 export const NO_MODELS_LABEL = 'Zoznam modelov nie je k dispozícii.';
 
 export const modelLabel = (catalog: AiModelCatalogEntries, choice: ModelChoice): string => {

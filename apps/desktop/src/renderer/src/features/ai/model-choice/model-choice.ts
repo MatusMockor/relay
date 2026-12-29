@@ -23,7 +23,7 @@ export const chosenOption = (
 ): AiModelOption | null =>
   model === null ? defaultAiModel(catalog, runner) : findAiModel(catalog, runner, model);
 
-export const isUnavailable = (catalog: AiModelCatalogEntries, choice: ModelChoice): boolean =>
+export const isUnlisted = (catalog: AiModelCatalogEntries, choice: ModelChoice): boolean =>
   choice.model !== null &&
   modelsOf(catalog, choice.runner).length > 0 &&
   chosenOption(catalog, choice) === null;

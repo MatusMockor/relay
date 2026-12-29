@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCliModelCatalog } from '../src/models/create-cli-model-catalog';
-import { createCliRunnerRegistry } from '../src/registry/create-cli-runner-registry';
-import { aiRequest, collect, stubDetector } from './support/ai-request';
+import { stubDetector } from './support/ai-request';
 import {
   CLAUDE_MODELS,
   codexModel,
@@ -92,74 +91,18 @@ describe('CachedAiModelCatalog', () => {
     expect((await idsOf(catalog.refresh()))[0]).toEqual(['claude', ['nova']]);
   });
 
-  describe('a run with a chosen model', () => {
-    const run = (model: string | null) =>
-      collect(
-        createCliRunnerRegistry({
-          location: 'local',
-          detector: stubDetector(bin.dir),
-          modelAvailability: catalogOf(),
-        })
-          .get('claude')
-          ?.run(
-            aiRequest({ kind: 'rewrite', text: 'a', instruction: 'b', draftId: null }, { model }),
-          ) ?? (async function* () {})(),
-      );
+  it('knows what is missing only from the last list and never starts the tool for it', async () => {
+    await bin.install('claude', { listing: { models: CLAUDE_MODELS } });
+    const catalog = catalogOf();
+    expect(await catalog.isUnlisted('claude', 'claude-opus-5-5')).toBe(false);
+    expect(await bin.listings('claude')).toHaveLength(0);
 
-    it('reports a model the tool no longer offers and never starts the tool', async () => {
-      await bin.install('claude', { listing: { models: CLAUDE_MODELS } });
+    await catalog.list();
+    clock.advance(2 * HOUR_MS);
 
-      expect(await run('claude-retired-1')).toEqual([
-        {
-          type: 'failed',
-          code: 'process_failed',
-          message: 'Model „claude-retired-1“ už Claude Code neponúka. Vyber iný model.',
-        },
-      ]);
-      expect(await bin.calls('claude')).toEqual([]);
-    });
-
-    it('checks again before refusing a model missing from an older list', async () => {
-      await bin.install('claude', { listing: { models: CLAUDE_MODELS } });
-      await catalogOf().list();
-      clock.advance(5 * 60_000);
-      await bin.install('claude', { listing: { models: NEWER_CLAUDE } });
-
-      await run('nova');
-
-      expect((await bin.calls('claude'))[0]?.args).toContain('nova');
-    });
-
-    it('runs the dated model behind an alias and the automatic model', async () => {
-      await bin.install('claude', { listing: { models: CLAUDE_MODELS } });
-
-      await run('claude-haiku-9');
-      await run(null);
-
-      const [dated, automatic] = await bin.calls('claude');
-      expect(dated?.args).toContain('claude-haiku-9');
-      expect(automatic?.args).not.toContain('--model');
-    });
-
-    it('leaves the model to the tool when the list cannot be read', async () => {
-      await bin.install('claude', { listing: { fails: true } });
-
-      await run('claude-unknown');
-
-      expect((await bin.calls('claude'))[0]?.args).toContain('claude-unknown');
-    });
-
-    it('does not ask a failing tool for its list before every run', async () => {
-      await bin.install('claude', { listing: { fails: true } });
-      const catalog = catalogOf();
-
-      expect(await catalog.offers('claude', 'claude-unknown')).toBe(true);
-      expect(await catalog.offers('claude', 'claude-unknown')).toBe(true);
-      expect(await bin.listings('claude')).toHaveLength(1);
-
-      clock.advance(2 * 60_000);
-      expect(await catalog.offers('claude', 'claude-unknown')).toBe(true);
-      expect(await bin.listings('claude')).toHaveLength(2);
-    });
+    expect(await catalog.isUnlisted('claude', 'claude-opus-5-5')).toBe(true);
+    expect(await catalog.isUnlisted('claude', 'haiku')).toBe(false);
+    expect(await catalog.isUnlisted('claude', 'claude-haiku-9')).toBe(false);
+    expect(await bin.listings('claude')).toHaveLength(1);
   });
 });

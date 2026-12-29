@@ -41,7 +41,10 @@ const lines = [
   { type: 'assistant', session_id: session, message: { id: 'm1', role: 'assistant', content: [{ type: 'text', text: answer }] } },
   { type: 'result', subtype: 'success', is_error: false, result: answer, session_id: session, num_turns: 1 },
 ];
-for (const line of lines) process.stdout.write(JSON.stringify(line) + '\\n');
+const rejects = (args[args.indexOf('--model') + 1] ?? '').startsWith('claude-retired');
+const rejection = { type: 'result', subtype: 'success', is_error: true, result: 'API Error: 404 model not found' };
+for (const line of rejects ? [rejection] : lines) process.stdout.write(JSON.stringify(line) + '\\n');
+process.exitCode = rejects ? 1 : 0;
 `;
 
 const readLines = async (file: string): Promise<unknown[]> => {

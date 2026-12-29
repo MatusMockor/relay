@@ -16,6 +16,7 @@ import { DEFAULT_PROMPT_LANGUAGE, type PromptLanguage } from '../prompts/prompt-
 import { prepareTaskPrompt } from '../prompts/task-prompts';
 import type { CliDialect } from './cli-dialect';
 import type { CliRunnerOptions } from './cli-runner-options';
+import { explainFailure } from './explain-failure';
 import { offeredTools, offersChatTools } from './offered-tools';
 import { runAttempt, type AttemptOutcome } from './run-attempt';
 import {
@@ -23,7 +24,6 @@ import {
   type RunWorkspace,
   type RunWorkspaceFactory,
 } from './run-workspace';
-import { unavailableModel } from './unavailable-model';
 
 export class CliAiRunner implements AiRunner {
   readonly kind: AiRunnerKind;
@@ -69,11 +69,6 @@ export class CliAiRunner implements AiRunner {
       yield { type: 'failed', code: 'not_installed', message: `${this.kind} CLI is not installed` };
       return;
     }
-    const model = request.model ?? null;
-    if (model !== null && !(await this.offers(model))) {
-      yield unavailableModel(this.kind, model);
-      return;
-    }
     yield { type: 'started', runner: this.kind };
     const prompt = prepareTaskPrompt(request.input, {
       language: this.language,
@@ -89,10 +84,6 @@ export class CliAiRunner implements AiRunner {
     }
   }
 
-  private offers(model: string): Promise<boolean> {
-    return this.modelAvailability?.offers(this.kind, model) ?? Promise.resolve(true);
-  }
-
   private async *runWithRepair(
     request: AiRequest,
     executable: string,
@@ -102,7 +93,12 @@ export class CliAiRunner implements AiRunner {
     const deadline = Date.now() + request.timeoutMs;
     const first = yield* this.attempt(request, executable, prompt, workspace, deadline);
     if (!first.ok) {
-      yield { type: 'failed', ...first.failure };
+      const failure = await explainFailure(first.failure, {
+        runner: this.kind,
+        model: request.model ?? null,
+        availability: this.modelAvailability,
+      });
+      yield { type: 'failed', ...failure };
       return;
     }
     const parsed = prompt.parse(first.text);

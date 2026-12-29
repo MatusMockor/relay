@@ -1,7 +1,7 @@
 import type { AiModelCatalogEntries } from '@relay/shared';
 import { cx, Icon, ProviderLogo } from '@relay/ui';
-import { isUnavailable, type ModelChoice } from '../../ai/model-choice/model-choice';
-import { modelLabel, RUNNER_LABELS, UNAVAILABLE_LABEL } from '../../ai/model-choice/model-labels';
+import { isUnlisted, type ModelChoice } from '../../ai/model-choice/model-choice';
+import { modelLabel, RUNNER_LABELS, UNLISTED_LABEL } from '../../ai/model-choice/model-labels';
 import { ModelMenu } from './ModelMenu';
 import { usePopoverAnchor } from './use-popover-anchor';
 
@@ -15,7 +15,7 @@ export function ModelTrigger({ catalog, value, onChange }: ModelTriggerProps) {
   const popover = usePopoverAnchor();
   const provider = RUNNER_LABELS[value.runner];
   const name = modelLabel(catalog, value);
-  const label = isUnavailable(catalog, value) ? `${name} (${UNAVAILABLE_LABEL})` : name;
+  const label = isUnlisted(catalog, value) ? `${name} (${UNLISTED_LABEL})` : name;
   return (
     <>
       <button

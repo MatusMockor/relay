@@ -2,7 +2,7 @@ import { type AiModelCatalogEntries, modelsOf } from '@relay/shared';
 import type { ReactNode } from 'react';
 import {
   chosenOption,
-  isUnavailable,
+  isUnlisted,
   type ModelChoice,
   withSelection,
   withSettings,
@@ -11,7 +11,7 @@ import {
   AUTOMATIC_CHOICE_LABEL,
   NO_MODELS_LABEL,
   SETTINGS_CHOICE_LABEL,
-  UNAVAILABLE_LABEL,
+  UNLISTED_LABEL,
 } from '../../ai/model-choice/model-labels';
 
 interface ModelRowProps {
@@ -81,10 +81,10 @@ export function ModelOptions({
             {AUTOMATIC_CHOICE_LABEL}
           </ModelRow>
         )}
-        {isUnavailable(catalog, value) ? (
+        {isUnlisted(catalog, value) ? (
           <ModelRow
             checked
-            note={UNAVAILABLE_LABEL}
+            note={UNLISTED_LABEL}
             onPick={() => {
               onChange(value);
             }}
