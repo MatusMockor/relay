@@ -68,6 +68,23 @@ describe('chat over unreadable messages', () => {
     expect(await storedTexts()).toEqual(['začiatok', 'pokazená', 'posledná']);
   });
 
+  it('reads the oldest message of the first page once it becomes readable', async () => {
+    const oldest = say(50, 'najstaršia');
+    say(40, 'druhá');
+    engine.provider.unreadable.add(oldest);
+    await catchUp();
+    engine.provider.unreadable.clear();
+    await catchUp();
+
+    const page = await engine.services.messages.list({
+      conversationId: CHAT_CHANNEL_ID,
+      before: null,
+      limit: 50,
+    });
+
+    expect(page.messages.map(({ text }) => text)).toEqual(['najstaršia', 'druhá']);
+  });
+
   it('moves on after a few tries when a message stays unreadable', async () => {
     say(50, 'začiatok');
     await catchUp();
