@@ -13,16 +13,23 @@ export const isBusy = (error: unknown): boolean => {
   return isBusy(error.cause);
 };
 
-export const retryWhileBusy = async <Result>(work: () => Result): Promise<Result> => {
+export const retryWhileBusy = async <Result>(
+  work: () => Result,
+  signal?: AbortSignal,
+): Promise<Result> => {
+  const attempt = (): Result => {
+    signal?.throwIfAborted();
+    return work();
+  };
   for (const wait of WAITS_MS) {
     try {
-      return work();
+      return attempt();
     } catch (error) {
       if (!isBusy(error)) {
         throw error;
       }
     }
-    await delay(wait);
+    await delay(wait, undefined, { signal });
   }
-  return work();
+  return attempt();
 };
