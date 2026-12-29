@@ -1,8 +1,11 @@
-import type {
-  AgentLauncher,
-  LaunchFailureReason,
-  LaunchOutcome,
-  LaunchRequest,
+import {
+  createSourceFingerprint,
+  type AgentLauncher,
+  type LaunchFailureReason,
+  type LaunchOutcome,
+  type LaunchReconciler,
+  type LaunchRequest,
+  type LaunchSource,
 } from '@relay/agent-launch';
 
 export const threadUrl = (environmentId: string, threadId: string): string =>
@@ -10,12 +13,17 @@ export const threadUrl = (environmentId: string, threadId: string): string =>
 
 type StartedOutcome = Extract<LaunchOutcome, { status: 'started' }>;
 
-export class MemoryAgentLauncher implements AgentLauncher {
+const UNCERTAIN: LaunchOutcome = { status: 'failed', reason: 'uncertain', detail: '' };
+
+export class MemoryAgentLauncher implements AgentLauncher, LaunchReconciler {
   readonly requests: LaunchRequest[] = [];
   readonly threads = new Map<string, StartedOutcome>();
+  readonly unsettled = new Map<string, string>();
   outage: { reason: LaunchFailureReason; detail: string } | null = null;
   loseReply: Error | null = null;
   gate: Promise<unknown> = Promise.resolve();
+  reconcileGate: Promise<unknown> = Promise.resolve();
+  isThreadListed = true;
 
   async launch(request: LaunchRequest): Promise<LaunchOutcome> {
     this.requests.push(structuredClone(request));
@@ -27,8 +35,32 @@ export class MemoryAgentLauncher implements AgentLauncher {
     if (this.outage !== null) {
       return { status: 'failed', ...this.outage };
     }
+    const earlier = request.repeat === true ? null : await this.reconcile(request);
+    if (earlier !== null) {
+      return earlier;
+    }
     const started = this.createThread(request);
-    return this.loseReply === null ? started : Promise.reject(this.loseReply);
+    if (this.loseReply === null) {
+      this.unsettled.delete(createSourceFingerprint(request));
+      return started;
+    }
+    this.unsettled.set(createSourceFingerprint(request), request.requestKey);
+    return Promise.reject(this.loseReply);
+  }
+
+  async reconcile(source: LaunchSource): Promise<LaunchOutcome | null> {
+    await this.reconcileGate;
+    const fingerprint = createSourceFingerprint(source);
+    const requestKey = this.unsettled.get(fingerprint);
+    if (requestKey === undefined) {
+      return null;
+    }
+    const thread = this.threads.get(requestKey);
+    if (thread === undefined || !this.isThreadListed) {
+      return UNCERTAIN;
+    }
+    this.unsettled.delete(fingerprint);
+    return { ...thread, isEarlier: true };
   }
 
   private createThread({ requestKey, choice }: LaunchRequest): StartedOutcome {

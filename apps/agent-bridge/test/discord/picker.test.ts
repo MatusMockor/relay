@@ -1,4 +1,4 @@
-import type { LaunchChoice } from '@relay/agent-launch';
+import { T3ClientError, type LaunchChoice } from '@relay/agent-launch';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DRAFT_TTL_MS } from '../../src/discord/draft/draft-store';
 import { BridgeHarness, deferred } from './support/bridge-harness';
@@ -244,6 +244,29 @@ describe('private picker', () => {
 
     expect(view.selected('project')).toBe('Projekt beta');
     expect(JSON.stringify(harness.log)).not.toContain('tajný');
+  });
+
+  it.each(['open', 'machine'])(
+    'says how to sign in when T3 Code asks for it on %s',
+    async (step) => {
+      const opened = await open();
+      harness.directory.failure = new T3ClientError({ kind: 'sign-in-required' }, 'revoked');
+
+      const view =
+        step === 'open' ? await open() : await select(opened, 'machine', 'Mac (offline)');
+
+      expect(view.text).toContain('`bin/agent-bridge t3-sign-in`');
+      expect(view.text).not.toContain('Nepodarilo sa načítať stroje');
+      harness.directory.failure = null;
+      const signedIn = await harness.send(click(view.button('Skúsiť znova').custom_id ?? ''));
+      expect(signedIn.selected('project')).toBe('Projekt beta');
+    },
+  );
+
+  it('keeps the sign-in problem when only the lists of a machine ask for it', async () => {
+    harness.directory.listFailure = new T3ClientError({ kind: 'sign-in-required' }, 'expired');
+
+    expect((await open()).text).toContain('`bin/agent-bridge t3-sign-in`');
   });
 
   it('ignores a slow reload that finishes after a newer one', async () => {

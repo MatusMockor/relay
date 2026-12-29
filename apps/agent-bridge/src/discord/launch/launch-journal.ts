@@ -1,10 +1,9 @@
 import type {
   Clock,
-  LaunchChoice,
   LaunchPreferenceRepository,
   MessageArchiveRepository,
 } from '@relay/agent-launch';
-import type { LaunchDraft } from '../draft/launch-draft';
+import type { AcceptedLaunch } from '../draft/launch-draft';
 import { summarizeFailure, type DiscordLog, type DiscordLogEvent } from '../log';
 
 export interface LaunchJournalDependencies {
@@ -19,9 +18,12 @@ type PersistenceStep = Extract<DiscordLogEvent, { event: 'persistence-failed' }>
 export class LaunchJournal {
   constructor(private readonly dependencies: LaunchJournalDependencies) {}
 
-  async record(draft: LaunchDraft, choice: LaunchChoice): Promise<{ choiceSaved: boolean }> {
+  async record(
+    { request, remember }: AcceptedLaunch,
+    preferenceContainerId: string,
+  ): Promise<{ choiceSaved: boolean }> {
     const { preferences, archive, clock } = this.dependencies;
-    const { container, messages, preferenceContainerId, remember } = draft;
+    const { container, messages, choice } = request;
     await this.attempt('archive', () =>
       archive.save(container, messages, clock.now().toISOString()),
     );
