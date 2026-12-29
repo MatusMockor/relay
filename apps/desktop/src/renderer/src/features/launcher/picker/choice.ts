@@ -37,6 +37,14 @@ export const startingEnvironment = (
   return (known ?? online ?? machines[0])?.environmentId ?? null;
 };
 
+export const isMachineLost = (
+  machines: readonly LaunchMachineOption[],
+  wanted: string | null,
+): boolean =>
+  wanted !== null &&
+  machines.length > 0 &&
+  !machines.some(({ environmentId }) => environmentId === wanted);
+
 const pick = <Item>(items: readonly Item[] | null, wanted: Matcher<Item>): Found<Item> => {
   const first = items?.[0] ?? null;
   if (items === null || wanted === null) {

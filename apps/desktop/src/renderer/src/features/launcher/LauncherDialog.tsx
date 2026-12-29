@@ -15,13 +15,14 @@ export interface LauncherDialogProps {
 
 export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps) {
   const model = useLauncherDialog(client, opening);
+  const { phase } = model;
   const onKey = (event: KeyboardEvent): boolean => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
       return false;
     }
     event.preventDefault();
-    if (!event.repeat && model.started === null) {
-      model.start(false);
+    if (!event.repeat) {
+      model.startByShortcut();
     }
     return true;
   };
@@ -34,15 +35,15 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
           <Icon name="x" />
         </IconButton>
       </header>
-      {model.started === null ? (
-        <LauncherForm model={model} withScope={offersScope(opening.target)} />
-      ) : (
+      {phase.name === 'started' ? (
         <LaunchStarted
-          text={model.started.text}
-          url={model.started.url}
-          choiceSaved={model.started.choiceSaved}
+          text={phase.text}
+          url={phase.url}
+          choiceSaved={phase.choiceSaved}
           onClose={onClose}
         />
+      ) : (
+        <LauncherForm model={model} withScope={offersScope(opening.target)} />
       )}
     </Sheet>
   );

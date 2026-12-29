@@ -124,8 +124,9 @@ describe('Skontrolovať v kóde from a mail', () => {
     });
     click(button(dialog, 'Overiť znova'));
 
-    await within(dialog).findByText('Toto zadanie už beží v T3 Code.');
+    await within(dialog).findByText('Z tejto správy už vzniklo vlákno.');
     expect(button(dialog, 'Otvoriť vlákno')).toBeDefined();
+    expect(button(dialog, 'Spustiť ďalšie')).toBeDefined();
     expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
@@ -145,6 +146,48 @@ describe('Skontrolovať v kóde from a mail', () => {
 
     await within(second).findByText(/Vlákno beží v projekte/);
     expect(app.t3.threads).toHaveLength(2);
+  });
+
+  it('links the earlier thread and starts another only on request', async () => {
+    await app.show();
+    const first = await launchFromMail();
+    await start(first);
+    await within(first).findByText(/Vlákno beží/);
+    click(button(first, 'Zavrieť'));
+
+    const second = await launchFromMail();
+    await within(second).findByText('Z tejto správy už vzniklo vlákno.');
+    act(() => {
+      fireEvent.keyDown(second, { key: 'Enter', metaKey: true });
+    });
+    click(button(second, 'Otvoriť vlákno'));
+    expect(app.opened[0]).toContain(encodeURIComponent(app.t3.threads[0]?.threadId ?? '-'));
+    expect(within(second).queryByRole('button', { name: 'Spustiť' })).toBeNull();
+    expect(app.t3.threads).toHaveLength(1);
+
+    await start(second, 'Spustiť ďalšie');
+    await within(second).findByText(/Vlákno beží/);
+    expect(app.t3.threads).toHaveLength(2);
+  });
+
+  it('warns about an incomplete machine list and keeps the choice when it is refreshed', async () => {
+    app.t3.linkMachine({ environmentId: 'env-mac', label: 'Mac' });
+    app.t3.failNext('t3_environment_links', {
+      type: 'tool-error',
+      code: 'orchestration_error',
+      message: 'Links are not available',
+    });
+    await app.show();
+    const dialog = await launchFromMail();
+    choose(dialog, 'Čo spraviť', 'Navrhnúť opravu');
+    expect(within(dialog).getByText(/Zoznam strojov nemusí byť úplný/)).toBeDefined();
+
+    click(button(dialog, 'Obnoviť zoznam'));
+
+    await within(dialog).findByRole('option', { name: 'Mac' });
+    expect(within(dialog).queryByRole('button', { name: 'Obnoviť zoznam' })).toBeNull();
+    expect(chosen(dialog, 'Kde')).toBe('Tento počítač');
+    expect(chosen(dialog, 'Čo spraviť')).toBe('Navrhnúť opravu');
   });
 
   it('keeps the form after a refused launch so that the choice can change', async () => {
