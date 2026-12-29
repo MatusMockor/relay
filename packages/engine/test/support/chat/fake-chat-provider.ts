@@ -61,7 +61,7 @@ export class FakeChatProvider implements ChatProvider {
   readonly kind = 'slack';
   readonly calls: ChatProviderCall[] = [];
   readonly failures = new Map<ProviderMethod, Error>();
-  readonly gates = new Map<ProviderMethod, Promise<void>>();
+  readonly gates = new Map<ProviderMethod, () => Promise<void>>();
   readonly sessions: { readonly listener: ChatLiveListener; closed: boolean }[] = [];
   readonly files = new Map<ChatExternalId, ChatFileContent>();
   account: ChatAccount = CHAT_ACCOUNT;
@@ -255,7 +255,7 @@ export class FakeChatProvider implements ChatProvider {
     respond: () => Result,
   ): Promise<Result> {
     this.calls.push({ method, request });
-    await this.gates.get(method);
+    await this.gates.get(method)?.();
     const failure = this.failures.get(method);
     if (failure !== undefined) {
       throw failure;
