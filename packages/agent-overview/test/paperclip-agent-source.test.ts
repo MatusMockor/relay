@@ -54,6 +54,11 @@ afterEach(async () => {
 });
 
 describe('PaperclipAgentSource', () => {
+  it('reads an address with a trailing slash', async () => {
+    const snapshot = await readSource(sourceWith({ kind: 'direct', baseUrl: `${stub.url}/` }));
+    expect(snapshot.status).toBe('ok');
+  });
+
   it('shows running, waiting, failed and finished work', async () => {
     stub.live = [
       run(1, 'running'),
