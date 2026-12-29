@@ -50,6 +50,7 @@ import {
   createNotificationStreamHandlers,
 } from '../handlers/notification-handlers';
 import { createGoogleCalendarOAuthHandlers } from '../handlers/google-calendar-oauth-handlers';
+import { createRecoveryCopyHandlers } from '../handlers/recovery-copy-handlers';
 import { createSecureHandlers } from '../handlers/secure-handlers';
 import { createSessionHandlers } from '../handlers/session-handlers';
 import { createPreviewKeyStreamHandlers } from '../handlers/preview-key-handlers';
@@ -72,6 +73,7 @@ import type { AttachmentPicker } from '../files/attachment-picker';
 import type { ContextMenuPresenter } from '../native/context-menu-presenter';
 import type { MenuCommandRequests } from '../native/menu-command-requests';
 import type { RendererView } from '../native/renderer-view';
+import type { WindowRecoveryCopies } from '../recovery/window-recovery-copies';
 import type { ThreadOpenRequests } from '../native/thread-open-requests';
 import type { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
 import type { UpdateService } from '../updates/update-service';
@@ -101,6 +103,7 @@ export interface MainProcessContext {
   readonly trackpadScroll?: EventHub<TrackpadScrollEvent>;
   readonly previewKeys?: EventHub<PreviewKeyEvent>;
   readonly closeGuard?: WindowCloseGuard;
+  readonly recoveryCopies?: WindowRecoveryCopies;
   readonly contextMenu?: ContextMenuPresenter;
   readonly launcher?: LauncherHandlerDeps;
   readonly discordLaunch?: DiscordLaunchHandlerDeps;
@@ -131,6 +134,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.rendererView, createTrayInvokeHandlers),
       optional(context.rendererNotifications, createNotificationInvokeHandlers),
       optional(context.closeGuard, createWindowCloseInvokeHandlers),
+      optional(context.recoveryCopies, createRecoveryCopyHandlers),
       optional(context.contextMenu, createContextMenuHandlers),
       optional(context.launcher, createLauncherHandlers),
       optional(context.discordLaunch, createDiscordLaunchHandlers),

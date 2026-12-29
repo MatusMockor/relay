@@ -1,12 +1,12 @@
 import { describeError, type MailClient } from '@relay/client';
-import type { DraftContent } from '@relay/shared';
 import type { SessionGuard } from '../../session/session-guard';
+import { holdUntilDone } from '../../state/hold-until-done';
 import { showToast } from '../../state/toast-store';
+import type { UnsavedText } from '../../state/unsaved-work';
 import { keepAsDraft } from './deliver';
 
 export interface CancelledSend {
-  readonly content: DraftContent;
-  readonly draftId: string | null;
+  readonly text: UnsavedText;
   readonly sameSession: SessionGuard;
   readonly editorBusy: () => boolean;
   readonly reopen: () => void;
@@ -24,7 +24,9 @@ export const returnCancelledSend = (
     message.reopen();
     return;
   }
-  void keepAsDraft(client, message.content, message.draftId).then(
+  const saving = keepAsDraft(client, message.text.content, message.text.draftId);
+  const release = holdUntilDone(message.text, saving);
+  void saving.then(
     () => {
       if (!message.sameSession()) {
         return;
@@ -40,6 +42,7 @@ export const returnCancelledSend = (
         ms: null,
         undoMs: Number.POSITIVE_INFINITY,
         undo: () => {
+          release();
           returnCancelledSend(client, refresh, message);
         },
       });

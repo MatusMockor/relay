@@ -7,8 +7,6 @@ import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
-import { nothingToSave } from '../../state/unsaved-work';
-import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { useAccountsModel } from '../mail/use-accounts-model';
@@ -28,6 +26,8 @@ import { RecipientRows } from './recipients/RecipientRows';
 import { useAttachmentPicker } from './use-attachment-picker';
 import { useComposeAi } from './use-compose-ai';
 import { useComposeDraft } from './use-compose-draft';
+import { useComposeSaving } from './use-compose-saving';
+import { handOverSend } from './hand-over-send';
 import { composeShortcut } from './compose-shortcuts';
 import { usePublishRecipient } from './use-publish-recipient';
 import { SubjectField } from './SubjectField';
@@ -93,29 +93,13 @@ function ComposeForm({
     forwarded.current = true;
     attachments.forward(init.forward.messageId, init.forward.attachmentCount);
   });
-  const worthSaving = (): DraftContent | null => {
-    const worth = body.trim() !== '' || subject.trim() !== '' || draft.current() !== null;
-    return worth && !saving ? content() : null;
-  };
-  const autosave = useRef<() => void>(() => undefined);
-  autosave.current = () => {
-    const ready = worthSaving();
-    if (ready !== null) {
-      draft.schedule(ready);
-    }
-  };
-  useUnsavedWork(() => {
-    const ready = worthSaving();
-    return ready === null ? nothingToSave() : draft.save(ready);
+  const { written } = useComposeSaving({
+    draft,
+    content,
+    blank: body.trim() === '' && subject.trim() === '',
+    saving,
+    changes: [recipients, subject, body],
   });
-  const touched = useRef(false);
-  useEffect(() => {
-    if (!touched.current) {
-      touched.current = true;
-      return;
-    }
-    autosave.current();
-  }, [recipients, subject, body]);
   const close = () => {
     setUi((state) =>
       state.overlay?.kind === 'compose' && state.overlay.init === init ? { overlay: null } : {},
@@ -181,9 +165,13 @@ function ComposeForm({
     },
     deliver: (ready, date) => {
       close();
-      draft.whenSettled((draftId) => {
-        actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
-      });
+      handOverSend(
+        draft,
+        () => written(ready),
+        (draftId) => {
+          actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
+        },
+      );
     },
   });
   const onKey = composeShortcut({

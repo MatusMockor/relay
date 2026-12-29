@@ -11,7 +11,7 @@ import type { Draft, Message } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
-import { openThreadBySubject, press } from './features-support';
+import { gate, openThreadBySubject, press } from './features-support';
 import { deliverQueuedSends, openComposer } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
@@ -178,6 +178,59 @@ describe('opening a draft while something else is being written', () => {
     expect((await replyField()).value).toBe(lunchDraft(state).body);
     expect(recipient()).toBe(STORED.name);
     expect(bodies(state).filter((body) => body === 'Nedopísaná odpoveď')).toHaveLength(1);
+  });
+
+  it('saves also the text typed into the reply while it was being saved', async () => {
+    returnLunch();
+    const state = seeded();
+    const saving = gate();
+    let started = 0;
+    await start(state, () => {
+      started += 1;
+      return saving.wait();
+    });
+    await writeOtherReply('Nedopísaná odpoveď');
+    await openReturned();
+    await waitFor(() => {
+      expect(started).toBe(1);
+    });
+    change(await replyField(), 'Nedopísaná odpoveď a ešte veta');
+    saving.open();
+
+    await screen.findByRole('heading', { level: 1, name: 'Obed v piatok?' });
+    expect((await replyField()).value).toBe(lunchDraft(state).body);
+    expect(bodies(state).filter((body) => body.startsWith('Nedopísaná odpoveď'))).toEqual([
+      'Nedopísaná odpoveď a ešte veta',
+    ]);
+  });
+
+  it('saves also the text typed into the new message while it was being saved', async () => {
+    returnLunch();
+    const state = seeded({ cc: [{ name: null, email: 'kopia@firma.sk' }] });
+    const saving = gate();
+    let started = 0;
+    await start(state, () => {
+      started += 1;
+      return saving.wait();
+    });
+    const area = within(openComposer()).getByRole('textbox', { name: 'Text správy' });
+    change(area, 'Nedopísaný mail');
+    await openReturned();
+    await waitFor(() => {
+      expect(started).toBe(1);
+    });
+    change(area, 'Nedopísaný mail a ešte veta');
+    saving.open();
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Text správy' })).toHaveProperty(
+        'value',
+        lunchDraft(state).body,
+      );
+    });
+    expect(bodies(state).filter((body) => body.startsWith('Nedopísaný mail'))).toEqual([
+      'Nedopísaný mail a ešte veta',
+    ]);
   });
 
   it('keeps the unfinished reply open when it cannot be saved', async () => {

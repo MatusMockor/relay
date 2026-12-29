@@ -11,6 +11,7 @@ export interface LocalPaths {
   readonly aiModels: string;
   readonly googleClient: string;
   readonly attachments: string;
+  readonly recoveryCopies: string;
   readonly logFile: string;
 }
 
@@ -25,5 +26,6 @@ export const resolveLocalPaths = (userData: string, migrations: string): LocalPa
   aiModels: join(userData, 'ai-models.json'),
   googleClient: join(userData, 'google-oauth.json'),
   attachments: join(userData, 'attachments'),
+  recoveryCopies: join(userData, 'unsaved-mail.json'),
   logFile: join(userData, 'logs', 'main.log'),
 });

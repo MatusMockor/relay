@@ -1,4 +1,5 @@
 import { NamespacedSecretStore } from '@relay/local-runtime';
+import { DEFAULT_CALLER } from '@relay/local-runtime/ipc';
 import { type ChatCredentials, slackConnectionId } from '@relay/shared/domain';
 import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -62,7 +63,7 @@ describe('SecretStoreChatSecrets', () => {
     const read = createSecureHandlers(rendererSecrets)['secure.get'];
 
     for (const key of [first, `chat/${first}`, `../chat/${first}`]) {
-      await expect(read?.({ key })).resolves.toEqual({ value: null });
+      await expect(read?.({ key }, DEFAULT_CALLER)).resolves.toEqual({ value: null });
     }
   });
 

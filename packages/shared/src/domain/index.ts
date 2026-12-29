@@ -52,6 +52,7 @@ export * from './mailbox';
 export * from './message';
 export * from './message-id-header';
 export * from './message-placements';
+export * from './recovery-copy';
 export * from './message-body';
 export * from './notification-delivery';
 export * from './notification-exception';

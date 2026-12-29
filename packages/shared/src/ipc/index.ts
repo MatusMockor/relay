@@ -19,6 +19,7 @@ export * from './menu-channels';
 export * from './notification-channels';
 export * from './oauth-channels';
 export * from './protocol';
+export * from './recovery-channels';
 export * from './session-channels';
 export * from './task-system-channels';
 export * from './tray-channels';

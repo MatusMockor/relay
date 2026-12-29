@@ -1,32 +1,43 @@
 import { sendQueue } from '@relay/client';
 import { useEffect, useRef } from 'react';
 import type { Platform } from '../platform/Platform';
-import { holdEditor, type SaveWork, saveUnsavedWork } from './unsaved-work';
+import { holdEditor, saveUnsavedWork, type UnsavedWork } from './unsaved-work';
 
-export const useUnsavedWork = (save: SaveWork): void => {
-  const current = useRef(save);
-  current.current = save;
-  useEffect(() => holdEditor(() => current.current()), []);
+const CLOSING = 'inert';
+
+export const useUnsavedWork = (work: Omit<UnsavedWork, 'id'>): void => {
+  const current = useRef(work);
+  current.current = work;
+  useEffect(
+    () =>
+      holdEditor({
+        id: crypto.randomUUID(),
+        text: () => current.current.text(),
+        save: (text) => current.current.save(text),
+      }),
+    [],
+  );
 };
 
-const saveOnUnload = (): void => {
-  void saveUnsavedWork();
-};
-
-const saveBeforeClose = async (): Promise<void> => {
-  sendQueue.pause();
-  await Promise.all([saveUnsavedWork(), sendQueue.whenStartedSettle()]);
-};
-
-export const useSaveOnWindowClose = (
-  platform: Pick<Platform, 'subscribeToWindowClosing'>,
-): void => {
+export const useSaveOnWindowClose = ({
+  subscribeToWindowClosing,
+  recoveryCopies,
+}: Pick<Platform, 'subscribeToWindowClosing' | 'recoveryCopies'>): void => {
   useEffect(() => {
+    const saveOnUnload = (): void => {
+      void saveUnsavedWork(recoveryCopies);
+    };
+    const saveBeforeClose = async (): Promise<void> => {
+      document.body.toggleAttribute(CLOSING, true);
+      sendQueue.pause();
+      await Promise.all([saveUnsavedWork(recoveryCopies), sendQueue.whenStartedSettle()]);
+    };
     window.addEventListener('beforeunload', saveOnUnload);
-    const unsubscribe = platform.subscribeToWindowClosing(saveBeforeClose);
+    const unsubscribe = subscribeToWindowClosing(saveBeforeClose);
     return () => {
       unsubscribe();
       window.removeEventListener('beforeunload', saveOnUnload);
+      document.body.removeAttribute(CLOSING);
     };
-  }, [platform]);
+  }, [subscribeToWindowClosing, recoveryCopies]);
 };

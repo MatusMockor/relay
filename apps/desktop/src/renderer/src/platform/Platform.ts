@@ -22,6 +22,7 @@ import type {
 import type { FetchLike } from '../data/remote/HttpApi';
 import type { SessionHooks, SessionTokens } from '../data/remote/SessionTokens';
 import type { AttachmentOpener } from './attachment-opener';
+import type { RecoveryCopies } from './recovery-copies';
 
 export interface ServerSessionHooks extends SessionHooks {
   readonly fetch?: FetchLike;
@@ -58,6 +59,7 @@ export interface Platform {
   subscribeToTrackpadScroll(listener: (phase: TrackpadScrollPhase) => void): () => void;
   subscribeToPreviewKeys(listener: (key: PreviewKey) => void): () => void;
   subscribeToWindowClosing(save: () => Promise<void>): () => void;
+  readonly recoveryCopies: RecoveryCopies;
   showContextMenu(request: ContextMenuRequest): Promise<string | null>;
 }
 

@@ -22,6 +22,7 @@ import { notificationInvokeChannels, notificationStreamChannels } from './notifi
 import { calendarInvokeChannels } from './calendar-channels';
 import { googleCalendarInvokeChannels } from './google-calendar-channels';
 import { oauthInvokeChannels } from './oauth-channels';
+import { recoveryInvokeChannels } from './recovery-channels';
 import { sessionInvokeChannels } from './session-channels';
 import { taskSystemInvokeChannels } from './task-system-channels';
 import { trayInvokeChannels } from './tray-channels';
@@ -50,6 +51,7 @@ export const ipcInvokeChannels = {
   ...discordLaunchInvokeChannels,
   ...agentSetupInvokeChannels,
   ...windowInvokeChannels,
+  ...recoveryInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,

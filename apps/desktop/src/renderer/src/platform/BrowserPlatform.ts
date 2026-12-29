@@ -11,6 +11,7 @@ import { canonicalServerUrl, MemoryTokenStore, type TokenStore } from '../data/r
 import { mergeDeviceSettings, parseStoredDeviceSettings } from './device-settings';
 import type { Platform } from './Platform';
 import { showBrowserNotification } from './browser-notification';
+import { NO_RECOVERY_COPIES } from './recovery-copies';
 import { saveBlobAs } from './save-file';
 
 export const DEVICE_SETTINGS_KEY = 'relay.device-settings';
@@ -126,6 +127,7 @@ export const createBrowserPlatform = (
     subscribeToTrackpadScroll: () => () => undefined,
     subscribeToPreviewKeys: () => () => undefined,
     subscribeToWindowClosing: () => () => undefined,
+    recoveryCopies: NO_RECOVERY_COPIES,
     showContextMenu,
   };
 };

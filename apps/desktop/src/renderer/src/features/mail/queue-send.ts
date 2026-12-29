@@ -1,13 +1,14 @@
 import { sendQueue } from '@relay/client';
 import type { DraftId } from '@relay/shared';
 import type { SessionGuard } from '../../session/session-guard';
+import { holdUntilDone } from '../../state/hold-until-done';
 import { closeUndo, dismissToast, settleToast, showToast } from '../../state/toast-store';
-import { holdUnsavedWork } from '../../state/unsaved-work';
+import { holdUnsavedWork, type UnsavedText } from '../../state/unsaved-work';
 import {
   forgetReturned,
   nameReturnedDraft,
   rememberReturned,
-  type ReturnedSend,
+  returnedSendOf,
 } from './returned-sends';
 
 export interface QueuedSend {
@@ -15,34 +16,44 @@ export interface QueuedSend {
   readonly sameSession: SessionGuard;
   readonly sending: string;
   readonly sent: string;
+  readonly text: UnsavedText;
+  readonly inFlight: UnsavedText;
   readonly send: () => Promise<unknown>;
   readonly keep: () => Promise<DraftId>;
-  readonly returned: ReturnedSend;
   readonly afterSent: () => Promise<void> | void;
-  readonly onFailure: (error: unknown) => Promise<void>;
+  readonly onFailure: (error: unknown) => Promise<boolean>;
   readonly onUndo: () => void;
 }
 
+type Outcome = 'sent' | 'kept' | 'lost';
+
+const isSafe = (outcome: Outcome): Promise<void> =>
+  outcome === 'lost' ? Promise.reject(new Error('Správa nie je uložená')) : Promise.resolve();
+
 export const queueSend = (message: QueuedSend): void => {
-  const deliverOrReport = (): Promise<boolean> =>
+  const returned = returnedSendOf(message.text.content, message.text.draftId);
+  const deliverOrReport = (): Promise<Outcome> =>
     message.send().then(
-      () => true,
-      async (error: unknown) => {
-        await message.onFailure(error);
-        return false;
-      },
+      () => 'sent',
+      async (error: unknown) => ((await message.onFailure(error)) ? 'kept' : 'lost'),
     );
   const forget = () => {
-    forgetReturned(new Set([message.returned.id]));
+    forgetReturned(new Set([returned.id]));
   };
-  const release = holdUnsavedWork(async () => {
-    rememberReturned(message.returned);
-    nameReturnedDraft(message.returned.id, await message.keep());
+  const release = holdUnsavedWork({
+    id: returned.id,
+    text: () => message.text,
+    save: async () => {
+      rememberReturned(returned);
+      nameReturnedDraft(returned.id, await message.keep());
+    },
   });
   const pending = sendQueue.enqueue(message.undoMs, async () => {
-    release();
     closeUndo(toastId);
-    if (!(await deliverOrReport())) {
+    const delivery = deliverOrReport();
+    holdUntilDone(message.inFlight, delivery.then(isSafe), returned.id);
+    release();
+    if ((await delivery) !== 'sent') {
       dismissToast(toastId);
       return;
     }
