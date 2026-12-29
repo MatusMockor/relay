@@ -9,10 +9,11 @@ import type { useLauncherConnection } from './use-launcher-connection';
 
 export interface SignInFormProps {
   readonly serverUrl: string;
+  readonly offersEdits: boolean;
   readonly signIn: ReturnType<typeof useLauncherConnection>['signIn'];
 }
 
-export function SignInForm({ serverUrl, signIn }: SignInFormProps) {
+export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) {
   const [values, setValues] = useState({ serverUrl, pairingCode: '', allowEdits: false });
   const [errors, setErrors] = useState<SignInErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -69,19 +70,21 @@ export function SignInForm({ serverUrl, signIn }: SignInFormProps) {
           setValues((current) => ({ ...current, pairingCode: event.target.value }));
         }}
       />
-      <SettingRow
-        title="Povoliť úpravy vo vlastnej vetve"
-        description="Bez toho môže agent len čítať a navrhovať."
-      >
-        <Switch
-          label="Povoliť úpravy vo vlastnej vetve"
-          checked={values.allowEdits}
-          disabled={signIn.isPending}
-          onChange={(allowEdits) => {
-            setValues((current) => ({ ...current, allowEdits }));
-          }}
-        />
-      </SettingRow>
+      {offersEdits ? (
+        <SettingRow
+          title="Povoliť úpravy vo vlastnej vetve"
+          description="Bez toho môže agent len čítať a navrhovať."
+        >
+          <Switch
+            label="Povoliť úpravy vo vlastnej vetve"
+            checked={values.allowEdits}
+            disabled={signIn.isPending}
+            onChange={(allowEdits) => {
+              setValues((current) => ({ ...current, allowEdits }));
+            }}
+          />
+        </SettingRow>
+      ) : null}
       {failure === null ? null : (
         <p className="ts-err" role="alert">
           {failure}

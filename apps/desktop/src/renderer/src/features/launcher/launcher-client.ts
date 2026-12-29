@@ -38,6 +38,11 @@ export interface LauncherClient {
   launch(input: LauncherLaunchInput): Promise<LauncherLaunchResult>;
 }
 
+export type LauncherAccountClient = Pick<
+  LauncherClient,
+  'connection' | 'signIn' | 'signOut' | 'models' | 'defaultModel' | 'setDefaultModel'
+>;
+
 export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   connection: () => unwrap(bridge.invoke('local.launcher.connection')),
   signIn: (input) => unwrap(bridge.invoke('local.launcher.signIn', input)),

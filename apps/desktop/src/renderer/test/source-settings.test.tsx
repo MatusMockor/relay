@@ -73,6 +73,19 @@ describe('settings of chat, discord and agents', () => {
     });
   });
 
+  it('offers launching from Discord only with launching of agents', async () => {
+    await renderSources({ features: { discord: true } });
+    openSettings('about');
+    expect(tabs()).not.toContain('Spúšťanie z Discordu');
+
+    toggle('Spúšťanie agentov');
+    await waitFor(() => {
+      expect(tabs()).toContain('Spúšťanie z Discordu');
+    });
+    openSettings('discordLaunch');
+    expect(screen.getByText(/funguje len v aplikácii Relay pre počítač/)).toBeDefined();
+  });
+
   it('connects a workspace with hidden tokens and forgets them afterwards', async () => {
     const received: ConnectChatInput[] = [];
     const demo = createDemoChatClient({ connected: false });

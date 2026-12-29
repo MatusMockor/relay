@@ -13,13 +13,17 @@ export const NOW = new Date('2026-12-29T12:00:00.000Z');
 
 export const renderAgents = (
   children: ReactNode,
-  options: { readonly bridge: RelayBridge | null; readonly enabled?: boolean },
+  options: {
+    readonly bridge: RelayBridge | null;
+    readonly enabled?: boolean;
+    readonly launcher?: boolean;
+  },
 ): string[] => {
   const opened: string[] = [];
   const features = {
     chat: false,
     discord: false,
-    launcher: false,
+    launcher: options.launcher ?? false,
     agentOverview: options.enabled ?? true,
   };
   const platform = {

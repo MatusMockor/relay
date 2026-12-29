@@ -1,8 +1,6 @@
 import type { LaunchAgentOption, LauncherModelReference } from '@relay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LauncherClient } from '../launcher-client';
-
-const DEFAULT_MODEL_QUERY = ['launcher', 'default-model'] as const;
+import type { LauncherAccountClient } from '../launcher-client';
 
 export interface DefaultModel {
   readonly value: LauncherModelReference | null;
@@ -12,10 +10,14 @@ export interface DefaultModel {
   readonly save: (agent: LaunchAgentOption) => void;
 }
 
-export const useDefaultModel = (client: LauncherClient): DefaultModel => {
+export const useDefaultModel = (
+  client: Pick<LauncherAccountClient, 'defaultModel' | 'setDefaultModel'>,
+  scope = 'launcher',
+): DefaultModel => {
+  const queryKey = [scope, 'default-model'];
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: DEFAULT_MODEL_QUERY,
+    queryKey,
     queryFn: () => client.defaultModel(),
     staleTime: 0,
     networkMode: 'always',
@@ -24,9 +26,9 @@ export const useDefaultModel = (client: LauncherClient): DefaultModel => {
     networkMode: 'always',
     mutationFn: ({ instanceId, driverKind, model }: LaunchAgentOption) =>
       client.setDefaultModel({ instanceId, driverKind, model }),
-    onMutate: () => queryClient.cancelQueries({ queryKey: DEFAULT_MODEL_QUERY }),
+    onMutate: () => queryClient.cancelQueries({ queryKey }),
     onSuccess: (model) => {
-      queryClient.setQueryData(DEFAULT_MODEL_QUERY, model);
+      queryClient.setQueryData(queryKey, model);
     },
   });
   return {

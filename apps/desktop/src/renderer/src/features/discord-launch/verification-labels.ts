@@ -1,0 +1,41 @@
+import type {
+  DiscordLaunchChange,
+  DiscordLaunchFound,
+  DiscordLaunchOwner,
+  DiscordLaunchVerification,
+} from '@relay/shared';
+
+type VerifyFailure = Extract<DiscordLaunchVerification, { readonly status: 'failed' }>['reason'];
+
+export interface PendingReplacement {
+  readonly ownerId: string | null;
+  readonly changes: readonly DiscordLaunchChange[];
+}
+
+export const VERIFY_FAILURES: Readonly<Record<VerifyFailure, string>> = {
+  'invalid-token':
+    'Discord token odmietol. V Developer Portáli vytvor nový v časti Bot > Reset Token.',
+  unreachable: 'Discord neodpovedá. Skontroluj pripojenie na internet a skús to znova.',
+  'unexpected-response':
+    'Discord odpovedal nečakane, údaje aplikácie sa nedajú overiť. Skús to neskôr.',
+};
+
+export const ownerText = (owner: DiscordLaunchOwner): string => {
+  if (owner.kind === 'user') {
+    return owner.name;
+  }
+  return owner.kind === 'team' ? `Tím ${owner.name}` : 'Discord ho neuviedol';
+};
+
+export const needsOwner = ({ knownOwnerId, owner, source }: DiscordLaunchFound): boolean =>
+  source !== 'saved' || (owner.kind === 'user' && owner.id !== knownOwnerId);
+
+const describeChange = (change: DiscordLaunchChange): string => {
+  if (change.kind === 'token') {
+    return 'Token bota: nový';
+  }
+  return `${change.name}: ${change.before ?? 'nenastavené'} → ${change.after}`;
+};
+
+export const replacementText = ({ changes }: PendingReplacement): string =>
+  `Doterajšie nastavenie sa nahradí. ${changes.map(describeChange).join(', ')}.`;

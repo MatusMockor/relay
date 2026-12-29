@@ -3,7 +3,7 @@ import type { LauncherConnection } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { showFailure } from '../../../state/toast-store';
 import { SettingRow } from '../../settings/SettingRow';
-import type { LauncherClient } from '../launcher-client';
+import type { LauncherAccountClient } from '../launcher-client';
 import { DefaultModelSettings } from './DefaultModelSettings';
 import { SignInForm } from './SignInForm';
 import { useLauncherConnection } from './use-launcher-connection';
@@ -30,8 +30,20 @@ const expiryText = ({ state, expiresAt }: LauncherConnection): string => {
 const accessText = ({ allowsEdits }: LauncherConnection): string =>
   allowsEdits ? 'Agent môže robiť úpravy vo vlastnej vetve.' : 'Agent môže len čítať a navrhovať.';
 
-export function ConnectionSettings({ client }: { readonly client: LauncherClient }) {
-  const { connection, signIn, signOut } = useLauncherConnection(client);
+export interface ConnectionSettingsProps {
+  readonly client: LauncherAccountClient;
+  readonly scope?: string;
+  readonly defaultServerUrl?: string;
+  readonly offersEdits?: boolean;
+}
+
+export function ConnectionSettings({
+  client,
+  scope = 'launcher',
+  defaultServerUrl = '',
+  offersEdits = true,
+}: ConnectionSettingsProps) {
+  const { connection, signIn, signOut } = useLauncherConnection(client, scope);
   if (connection.data === undefined) {
     return connection.error === null ? (
       <p role="status">Načítavam prihlásenie…</p>
@@ -72,10 +84,15 @@ export function ConnectionSettings({ client }: { readonly client: LauncherClient
         ) : null}
       </SettingRow>
       {current.state === 'active' || current.state === 'expiring' ? (
-        <DefaultModelSettings client={client} connection={current} />
+        <DefaultModelSettings client={client} connection={current} scope={scope} />
       ) : null}
       {current.state === 'active' ? null : (
-        <SignInForm serverUrl={current.serverUrl ?? ''} signIn={signIn} />
+        <SignInForm
+          key={current.serverUrl}
+          serverUrl={current.serverUrl ?? defaultServerUrl}
+          offersEdits={offersEdits}
+          signIn={signIn}
+        />
       )}
     </>
   );
