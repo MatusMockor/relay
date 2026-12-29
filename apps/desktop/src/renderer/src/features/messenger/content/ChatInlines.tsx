@@ -1,8 +1,8 @@
 import type { ChatInline } from '@relay/shared';
 import { cx } from '@relay/ui';
-import { EmojiGlyph } from './EmojiGlyph';
-import { ChatLink } from './ChatLink';
+import { EmojiGlyph } from '../../emoji/EmojiGlyph';
 import { useMessenger } from '../state/messenger-context';
+import { ChatLink } from './ChatLink';
 
 type TextInline = Extract<ChatInline, { type: 'text' }>;
 
@@ -24,13 +24,7 @@ function InlineText({ inline }: { readonly inline: TextInline }) {
   return <span className={className}>{inline.text}</span>;
 }
 
-function MemberMention({
-  memberId,
-  label,
-}: {
-  readonly memberId: string;
-  readonly label: string;
-}) {
+function MemberMention({ memberId, label }: { readonly memberId: string; readonly label: string }) {
   const { connection, memberName } = useMessenger();
   const name = memberName(memberId) ?? label;
   return (
@@ -60,6 +54,17 @@ function ConversationMention({
   );
 }
 
+function InlineEmoji({
+  name,
+  skinTone,
+}: {
+  readonly name: string;
+  readonly skinTone: number | null;
+}) {
+  const { customEmoji } = useMessenger();
+  return <EmojiGlyph name={name} customEmoji={customEmoji} skinTone={skinTone} />;
+}
+
 function Inline({ inline }: { readonly inline: ChatInline }) {
   switch (inline.type) {
     case 'text':
@@ -75,7 +80,7 @@ function Inline({ inline }: { readonly inline: ChatInline }) {
     case 'broadcast':
       return <span className="cm-at me">{BROADCAST_LABEL[inline.range]}</span>;
     case 'emoji':
-      return <EmojiGlyph name={inline.name} skinTone={inline.skinTone} />;
+      return <InlineEmoji name={inline.name} skinTone={inline.skinTone} />;
   }
 }
 

@@ -1,9 +1,8 @@
 import type { ChatBlock } from '@relay/shared';
+import { BlockImage } from './BlockImage';
 import { ChatInlines } from './ChatInlines';
-import { safeImageUrl } from './image-url';
 
 type ListBlock = Extract<ChatBlock, { type: 'list' }>;
-type ImageBlock = Extract<ChatBlock, { type: 'image' }>;
 
 const INDENT_PX = 22;
 
@@ -17,23 +16,6 @@ function BlockList({ block }: { readonly block: ListBlock }) {
         </li>
       ))}
     </Tag>
-  );
-}
-
-function BlockImage({ block }: { readonly block: ImageBlock }) {
-  const url = safeImageUrl(block.url);
-  if (url === null) {
-    return <p className="cm-note">{block.alt === '' ? 'Obrázok sa nedá zobraziť' : block.alt}</p>;
-  }
-  return (
-    <img
-      className="cm-img"
-      src={url}
-      alt={block.alt}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      draggable={false}
-    />
   );
 }
 

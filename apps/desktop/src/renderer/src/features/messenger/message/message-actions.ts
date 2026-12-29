@@ -12,7 +12,7 @@ export interface MessageActions {
   readonly openThread: (message: ChatMessage) => void;
   readonly pickReaction: (message: ChatMessage, anchor: AnchorRect) => void;
   readonly react: (message: ChatMessage, name: string, active: boolean) => void;
-  readonly copy: (message: ChatMessage) => void;
+  readonly copy: (text: string) => void;
   readonly openInProvider: (message: ChatMessage) => void;
   readonly saveEdit: (message: ChatMessage, text: string) => Promise<void>;
   readonly remove: (message: ChatMessage) => void;

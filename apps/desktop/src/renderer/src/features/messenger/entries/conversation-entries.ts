@@ -1,7 +1,6 @@
 import { dayDiff } from '@relay/client';
-import type { ChatMessage } from '@relay/shared';
+import { type ChatMessage, type ChatTs, compareChatTs } from '@relay/shared';
 import { dayLabel } from './day-label';
-import { isAfterTs } from './message-ts';
 
 export interface MessageEntry {
   readonly kind: 'message';
@@ -18,7 +17,7 @@ export type ConversationEntry =
 
 export interface EntriesInput {
   readonly messages: readonly ChatMessage[];
-  readonly unreadAfter: string | null;
+  readonly unreadAfter: ChatTs | null;
   readonly complete: boolean;
   readonly now: Date;
 }
@@ -41,18 +40,16 @@ const continues = (previous: ChatMessage, message: ChatMessage): boolean => {
   return Date.parse(message.sentAt) - Date.parse(previous.sentAt) < GROUP_WINDOW_MS;
 };
 
-const firstUnreadIndex = (
-  messages: readonly ChatMessage[],
-  unreadAfter: string | null,
-): number => {
+const firstUnreadIndex = (messages: readonly ChatMessage[], unreadAfter: ChatTs | null): number => {
   if (unreadAfter === null) {
     return -1;
   }
-  return messages.findIndex((message) => !message.isOwn && isAfterTs(message.ts, unreadAfter));
+  return messages.findIndex(
+    (message) => !message.isOwn && compareChatTs(message.ts, unreadAfter) > 0,
+  );
 };
 
-const dayKeyOf = (message: ChatMessage): string =>
-  `day:${new Date(message.sentAt).toDateString()}`;
+const dayKeyOf = (message: ChatMessage): string => `day:${new Date(message.sentAt).toDateString()}`;
 
 export const conversationEntries = ({
   messages,
