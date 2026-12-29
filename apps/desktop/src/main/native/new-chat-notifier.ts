@@ -41,9 +41,12 @@ const DEFAULT_DIGEST_INTERVAL_MS = 15 * 60_000;
 
 const chatTsAt = (date: Date): ChatTs => (date.getTime() / 1_000).toFixed(6);
 
+const replyThreadOf = ({ threadTs, ts }: ChatMessageRecord): ChatTs | null =>
+  threadTs === ts ? null : threadTs;
+
 const streamOf = (message: ChatMessageRecord): string => {
-  const isReply = message.threadTs !== null && message.threadTs !== message.ts;
-  return isReply ? `${message.conversationId}:${message.threadTs}` : message.conversationId;
+  const threadTs = replyThreadOf(message);
+  return threadTs === null ? message.conversationId : `${message.conversationId}:${threadTs}`;
 };
 
 export class NewChatNotifier {
@@ -123,6 +126,10 @@ export class NewChatNotifier {
         title: chatNotificationTitle(target.conversation, message),
         body: chatNotificationBody(message),
         threadId: null,
+        conversation: {
+          conversationId: message.conversationId,
+          threadTs: replyThreadOf(message),
+        },
       });
     });
   }

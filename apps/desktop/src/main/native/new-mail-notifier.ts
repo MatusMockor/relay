@@ -7,6 +7,7 @@ import {
   type ThreadId,
   type ThreadSummary,
 } from '@relay/shared/domain';
+import type { ConversationOpenTarget } from '@relay/shared/ipc';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import { LatestSummaries } from './latest-summaries';
 import { digestBody, senderOf } from './new-mail-copy';
@@ -15,6 +16,7 @@ export interface MailNotification {
   readonly title: string;
   readonly body: string;
   readonly threadId: ThreadId | null;
+  readonly conversation?: ConversationOpenTarget;
 }
 
 export interface NotificationPresenter {

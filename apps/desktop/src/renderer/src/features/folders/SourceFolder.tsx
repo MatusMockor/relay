@@ -11,6 +11,7 @@ interface SourceFolderProps {
   readonly count?: number;
   readonly unread?: boolean;
   readonly warning?: string | null;
+  readonly onOpen?: () => void;
 }
 
 export function SourceFolder({
@@ -21,6 +22,9 @@ export function SourceFolder({
   count = 0,
   unread = false,
   warning = null,
+  onOpen = () => {
+    selectFolder(folder);
+  },
 }: SourceFolderProps) {
   const on = useUiStore((state) => folderKey(state.folder) === folderKey(folder));
   return (
@@ -29,9 +33,7 @@ export function SourceFolder({
       className={`f src-f${on ? ' on' : ''}${unread ? ' unread' : ''}`}
       title={warning ?? title ?? label}
       aria-current={on ? 'page' : undefined}
-      onClick={() => {
-        selectFolder(folder);
-      }}
+      onClick={onOpen}
     >
       <Icon name={icon} />
       <span className="fl">{label}</span>
