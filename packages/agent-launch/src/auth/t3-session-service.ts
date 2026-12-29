@@ -1,9 +1,9 @@
 import type { T3Session, T3SessionStore } from '../contract';
-import type { AccessTokenSource, Clock } from '../ports';
+import type { AccessTokenSource, Clock, SessionSource } from '../ports';
 import { signInRequired } from '../t3/failures';
 import { describeSession, type T3SessionStatus } from './session-status';
 
-export class T3SessionService implements AccessTokenSource {
+export class T3SessionService implements AccessTokenSource, SessionSource {
   constructor(
     private readonly store: T3SessionStore,
     private readonly clock: Clock,

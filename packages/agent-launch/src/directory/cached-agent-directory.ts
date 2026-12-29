@@ -1,6 +1,5 @@
 import { actionsWithin } from '../access/action-plan';
 import { lowestMode, parseGrantedMode } from '../access/granted-mode';
-import type { T3SessionService } from '../auth/t3-session-service';
 import type {
   AgentAction,
   AgentDirectory,
@@ -11,6 +10,7 @@ import type {
 } from '../contract';
 import {
   type Clock,
+  type SessionSource,
   T3ClientError,
   type T3Client,
   type T3EnvironmentLink,
@@ -23,7 +23,7 @@ import type { RefreshingCache } from './refreshing-cache';
 
 export interface CachedAgentDirectoryOptions {
   client: T3Client;
-  sessions: T3SessionService;
+  sessions: SessionSource;
   clock: Clock;
   localLabel?: string;
   freshForMs?: number;
