@@ -50,6 +50,7 @@ const createState = (): SlackStubState => ({
   searchMatches: [],
   pageSize: 1000,
   sentCount: 0,
+  sentAtSeconds: 1_798_550_000,
 });
 
 const paramsOf = (raw: string): Record<string, string> =>

@@ -12,6 +12,18 @@ export interface IconProps {
   readonly strokeWidth?: number;
 }
 
+interface IconMarkup {
+  readonly __html: string;
+}
+
+const markupOf = <Name extends string>(
+  icons: Readonly<Record<Name, string>>,
+): ReadonlyMap<string, IconMarkup> =>
+  new Map(Object.entries<string>(icons).map(([name, __html]) => [name, { __html }]));
+
+const STROKE_MARKUP = markupOf(STROKE_ICONS);
+const FOLDER_MARKUP = markupOf(FOLDER_ICONS);
+
 export function Icon({ name, size = 15, strokeWidth = 1.6 }: IconProps) {
   return (
     <svg
@@ -24,7 +36,7 @@ export function Icon({ name, size = 15, strokeWidth = 1.6 }: IconProps) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: STROKE_ICONS[name] }}
+      dangerouslySetInnerHTML={STROKE_MARKUP.get(name)}
     />
   );
 }
@@ -35,7 +47,7 @@ export function FolderIcon({ name }: { readonly name: FolderIconName }) {
       className="ico"
       viewBox="0 0 24 24"
       aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: FOLDER_ICONS[name] }}
+      dangerouslySetInnerHTML={FOLDER_MARKUP.get(name)}
     />
   );
 }

@@ -46,4 +46,5 @@ export interface SlackStubState {
   searchMatches: SlackStubRecord[];
   pageSize: number;
   sentCount: number;
+  sentAtSeconds: number;
 }
