@@ -7,6 +7,7 @@ import {
   createAgentSources,
   HermesAuthClient,
   type HermesCredentials,
+  HermesSession,
   NodeHttpTransport,
   type T3Credentials,
 } from '../src';
@@ -100,7 +101,7 @@ describe('AgentSourceCollector', () => {
       config: EMPTY_AGENT_OVERVIEW_CONFIG,
       transport: new NodeHttpTransport(),
       t3Credentials: new MemoryCredentials<T3Credentials>(),
-      hermesCredentials: new MemoryCredentials<HermesCredentials>(),
+      hermesSession: new HermesSession(new MemoryCredentials<HermesCredentials>()),
     });
 
   it('reports sources without configuration', async () => {

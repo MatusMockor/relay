@@ -2,7 +2,9 @@ import type { AgentOverviewConfig } from '@relay/shared/domain';
 import type { AgentSource } from './core/agent-source';
 import { UnconfiguredAgentSource } from './core/unconfigured-agent-source';
 import { HermesAgentSource } from './hermes/hermes-agent-source';
-import type { HermesCredentialStore } from './hermes/hermes-credentials';
+import { HermesAuthClient } from './hermes/hermes-auth-client';
+import type { HermesSession } from './hermes/hermes-session';
+import { HermesTicketSource } from './hermes/hermes-ticket-source';
 import type { HttpTransport } from './http/http-transport';
 import { PaperclipAgentSource } from './paperclip/paperclip-agent-source';
 import { T3AgentSource } from './t3/t3-agent-source';
@@ -12,7 +14,7 @@ export interface AgentSourcesInput {
   readonly config: AgentOverviewConfig;
   readonly transport: HttpTransport;
   readonly t3Credentials: T3CredentialStore;
-  readonly hermesCredentials: HermesCredentialStore;
+  readonly hermesSession: HermesSession;
   readonly sshFile?: string;
   readonly now?: () => Date;
 }
@@ -34,8 +36,11 @@ export const createAgentSources = (input: AgentSourcesInput): AgentSource[] => {
       ? new UnconfiguredAgentSource('hermes')
       : new HermesAgentSource({
           config: config.hermes,
-          credentials: input.hermesCredentials,
-          transport,
+          tickets: new HermesTicketSource(
+            new HermesAuthClient(transport, config.hermes),
+            input.hermesSession,
+            config.hermes.baseUrl,
+          ),
           ...clock,
         }),
     config.paperclip === null

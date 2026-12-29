@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readBody, sendJson } from '@relay/config/test-infra';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { ReplyHolds } from './reply-holds';
 
 export interface HermesStubProfile {
   readonly displayName?: string;
@@ -19,6 +20,7 @@ interface RpcCall {
 }
 
 export class HermesStub {
+  readonly holds = new ReplyHolds();
   readonly calls: RpcCall[] = [];
   readonly paths: string[] = [];
   readonly origins: (string | undefined)[] = [];
@@ -30,9 +32,10 @@ export class HermesStub {
   private rotations = 1;
   private readonly tickets = new Set<string>();
   private readonly http: Server = createServer((request, response) => {
-    void readBody(request).then((raw) => {
+    void readBody(request).then(async (raw) => {
       this.paths.push(`${request.method ?? ''} ${request.url ?? ''}`);
       const { status, body } = this.answer(request, raw);
+      await this.holds.pass(request.url ?? '');
       sendJson(response, status, body);
     });
   });
