@@ -75,7 +75,7 @@ const post = (state: SlackStubState, params: SlackStubParams): SlackStubRecord =
   }
   const messages = messagesOf(state, params.channel);
   state.sentCount += 1;
-  const ts = `1798550000.${String(state.sentCount).padStart(6, '0')}`;
+  const ts = `${String(state.sentAtSeconds)}.${String(state.sentCount).padStart(6, '0')}`;
   const text = params.text ?? '';
   const message: SlackStubMessage = {
     type: 'message',
@@ -174,6 +174,10 @@ export const SLACK_STUB_METHODS: Readonly<Record<string, Handler>> = {
     ),
   'conversations.mark': (state, params) => {
     state.readMarks.set(params.channel ?? '', params.ts ?? '');
+    const conversation = state.conversations.find(({ id }) => id === params.channel);
+    if (conversation !== undefined) {
+      conversation.last_read = params.ts;
+    }
     return success();
   },
   'conversations.replies': replies,
