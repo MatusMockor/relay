@@ -1,12 +1,10 @@
 import { posix, win32, type PlatformPath } from 'node:path';
+import { isWindowsPath } from './windows-path';
 
 export const MAX_PATH_LENGTH = 1024;
 
-const WINDOWS_ROOT = /^(?:[a-z]:[\\/]|\\\\)/i;
 const TRAILING_SEPARATORS = /(?<=[^/])\/+$/;
 const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
-
-export const isWindowsPath = (path: string): boolean => WINDOWS_ROOT.test(path);
 
 const flavourOf = (path: string): PlatformPath => (isWindowsPath(path) ? win32 : posix);
 
