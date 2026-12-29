@@ -79,6 +79,19 @@ describe('JsonLaunchRecords', () => {
     expect(await reopened.find(`key-${String(LIMIT + 1)}`)).not.toBeNull();
   });
 
+  it('keeps a started launch until its follow-up is done', async () => {
+    const records = openRecords();
+    const pending = { ...recordAt(0, STARTED), isFollowUpPending: true };
+    await records.save(pending);
+    await fill(records, 1);
+    expect(await openRecords().find('key-0')).toEqual(pending);
+
+    await records.save({ ...pending, isFollowUpPending: false });
+    await fill(records, LIMIT + 1);
+
+    expect(await openRecords().find('key-0')).toBeNull();
+  });
+
   it('lets go of an uncertain launch once a later one of the same source started', async () => {
     const records = openRecords();
     await records.save(recordAt(0, UNCERTAIN, 'same'));
