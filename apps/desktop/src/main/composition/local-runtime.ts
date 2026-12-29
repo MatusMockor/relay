@@ -11,7 +11,6 @@ import { createCliRunnerRegistry } from '@relay/ai';
 import { engineMailToolBackend } from '@relay/mcp-mail';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import type { UserSettings } from '@relay/shared/domain';
-import { createAgentOverview } from '../agent-overview/create-agent-overview';
 import { chatAwareMailTools } from '../ai/chat-aware-mail-tools';
 import { DeferredMailToolBackend } from '../ai/deferred-mail-tool-backend';
 import { deviceTimeZone } from '../ai/device-time-zone';
@@ -25,6 +24,7 @@ import {
 import { createGoogleClientConfigSource } from '../oauth/create-google-client-config-source';
 import { GoogleLoopbackFlow } from '../oauth/google-loopback-flow';
 import { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
+import { createAgentOverview } from './agent-overview';
 import type { MainProcessContext } from './compose-ipc';
 import { createDesktopChat, type DesktopChat } from './desktop-chat';
 import { createDesktopCoreInput } from './desktop-core-input';

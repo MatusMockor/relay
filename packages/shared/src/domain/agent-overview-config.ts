@@ -107,8 +107,11 @@ export type AgentSignInInput = z.infer<typeof AgentSignInInputSchema>;
 export const SignInAgentSourceSchema = AgentSourceKindSchema.extract(['t3', 'hermes']);
 export type SignInAgentSource = z.infer<typeof SignInAgentSourceSchema>;
 
+export const AgentSignInStatusSchema = z.enum(['signedOut', 'signedIn', 'expired']);
+export type AgentSignInStatus = z.infer<typeof AgentSignInStatusSchema>;
+
 export const AgentSignInStateSchema = z.object({
-  signedIn: z.boolean(),
+  status: AgentSignInStatusSchema,
   expiresAt: IsoDateTimeSchema.nullable(),
 });
 export type AgentSignInState = z.infer<typeof AgentSignInStateSchema>;

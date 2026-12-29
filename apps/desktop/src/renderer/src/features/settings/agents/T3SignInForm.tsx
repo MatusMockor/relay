@@ -4,7 +4,12 @@ import { ConnectInput } from '../task-systems/ConnectInput';
 import { AgentForm } from './AgentForm';
 import { useSetupAction } from './use-agent-setup';
 
-export function T3SignInForm({ client }: { readonly client: AgentOverviewClient }) {
+export interface T3SignInFormProps {
+  readonly client: AgentOverviewClient;
+  readonly expired: boolean;
+}
+
+export function T3SignInForm({ client, expired }: T3SignInFormProps) {
   const action = useSetupAction();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
@@ -26,6 +31,7 @@ export function T3SignInForm({ client }: { readonly client: AgentOverviewClient 
       action={action}
       onSubmit={submit}
     >
+      {expired ? <p className="ts-err">Prihlásenie už neplatí. Prihlás sa znova.</p> : null}
       <ConnectInput
         label="Párovací kód"
         type="password"

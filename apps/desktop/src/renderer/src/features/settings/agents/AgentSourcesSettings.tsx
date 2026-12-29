@@ -37,10 +37,10 @@ export function AgentSourcesSettings({ client }: { readonly client: AgentOvervie
         address={({ mcpUrl }) => mcpUrl}
         Form={T3ConfigForm}
       >
-        {signIn.t3.signedIn ? (
+        {signIn.t3.status === 'signedIn' ? (
           <SignedInRow client={client} source="t3" state={signIn.t3} />
         ) : (
-          <T3SignInForm client={client} />
+          <T3SignInForm client={client} expired={signIn.t3.status === 'expired'} />
         )}
       </AgentSourceSettings>
       <AgentSourceSettings
@@ -50,10 +50,10 @@ export function AgentSourcesSettings({ client }: { readonly client: AgentOvervie
         address={({ baseUrl }) => baseUrl}
         Form={HermesConfigForm}
       >
-        {signIn.hermes.signedIn ? (
+        {signIn.hermes.status === 'signedIn' ? (
           <SignedInRow client={client} source="hermes" state={signIn.hermes} />
         ) : (
-          <HermesSignInRow client={client} />
+          <HermesSignInRow client={client} expired={signIn.hermes.status === 'expired'} />
         )}
       </AgentSourceSettings>
       <AgentSourceSettings
