@@ -6,7 +6,11 @@ import { invokeRelay } from './relay-bridge';
 export const recoveryCopies = async (page: Page): Promise<readonly unknown[]> =>
   (await invokeRelay(page, 'app.recovery.list')) as readonly unknown[];
 
-export const leaveRecoveryCopy = async (page: Page, text: string): Promise<void> => {
+export const leaveRecoveryCopy = async (
+  page: Page,
+  text: string,
+  stage: 'writing' | 'sending' = 'writing',
+): Promise<void> => {
   const [account] = (await invokeRelay(page, 'local.accounts.list')) as {
     readonly id: string;
     readonly email: string;
@@ -25,9 +29,7 @@ export const leaveRecoveryCopy = async (page: Page, text: string): Promise<void>
       inReplyToMessageId: null,
       attachments: [],
     },
-    draftId: null,
-    draftUpdatedAt: null,
-    stage: 'writing',
+    stage,
     messageIdHeader: null,
     savedAt: new Date().toISOString(),
   });
