@@ -33,7 +33,7 @@ export const AgentLinkBaseUrlSchema = z
 export const AgentServiceUrlSchema = AgentLinkBaseUrlSchema.refine(
   isEncryptedOrLoopback,
   'Adresa musí začínať na https:// alebo smerovať na tento počítač.',
-).overwrite((value) => value.replace(/\/+$/, ''));
+).transform((value) => value.replace(/\/+$/, ''));
 
 export const AgentServiceOriginSchema = AgentServiceUrlSchema.refine(
   hasNoPath,
