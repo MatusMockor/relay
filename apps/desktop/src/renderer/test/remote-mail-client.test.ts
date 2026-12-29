@@ -93,6 +93,18 @@ describe('RemoteMailClient', () => {
     expect(request?.url).toBe('/threads?view=inbox&accountId=acc-1');
   });
 
+  it('asks for every split in the query without another request for the server version', async () => {
+    server.handle('threads.list', () => ({ body: { items: [THREAD], nextCursor: null } }));
+
+    const page = await connect().listThreads({ view: 'inbox', allSplits: true });
+
+    expect(page.items.map((thread) => thread.id)).toEqual([THREAD.id]);
+    expect(server.requests.find((item) => item.key === 'threads.list')?.url).toBe(
+      '/threads?view=inbox&allSplits=true',
+    );
+    expect(server.requests.some((item) => item.key === 'health.get')).toBe(false);
+  });
+
   it('lists the mailboxes of an account and the threads of one folder', async () => {
     const mailbox = {
       id: 'mbx-alfa',

@@ -8,7 +8,7 @@ interface ThreadListResult {
   readonly isPlaceholderData: boolean;
 }
 
-const unreadOf = (list: ThreadListResult): number => {
+export const unreadOf = (list: ThreadListResult): number => {
   if (list.isPlaceholderData) {
     return 0;
   }
