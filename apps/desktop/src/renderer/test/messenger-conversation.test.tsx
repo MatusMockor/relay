@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { MailClientError } from '@relay/client';
+import { type ChatClient, MailClientError } from '@relay/client';
 import { demoChatIds } from '@relay/client/demo';
+import type { ChatMessage } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setUi } from '../src/state/ui-store';
 import { chatMessage, paragraph } from './support/chat-messages';
 import { CHAT_MESSAGE_HEIGHT, setListViewport } from './support/list-geometry';
 import {
@@ -23,6 +25,20 @@ const numbered = (count: number) =>
   Array.from({ length: count }, (_item, index) =>
     chatMessage(minutesAgo((count - index) * 6), { text: `Správa číslo ${String(index + 1)}.` }),
   );
+
+const readClient = (messages: readonly ChatMessage[]): ChatClient => {
+  const demo = messengerClient();
+  return {
+    ...demo,
+    ...pagedMessages(messages),
+    listConversations: async () =>
+      (await demo.listConversations()).map((conversation) => ({
+        ...conversation,
+        lastReadTs: null,
+        unreadCount: 0,
+      })),
+  };
+};
 
 const listOf = (feed: HTMLElement): HTMLElement => {
   const list = feed.closest<HTMLElement>('.cm-list');
@@ -53,12 +69,24 @@ describe('conversation view', () => {
     const lines = within(feed)
       .getAllByRole('separator')
       .map((line) => line.getAttribute('aria-label'));
-    expect(lines).toEqual(['Pondelok 28. 12.', 'Dnes', 'Nové správy'].map(expect.stringContaining));
+    expect(lines).toEqual(['Včera', 'Dnes', 'Nové správy']);
     const texts = within(feed)
       .getAllByRole('article')
       .map((row) => row.textContent);
     expect(texts[0]).toContain('Dobré ráno');
     expect(texts.at(-1)).toContain('ACME-142');
+    expect(screen.getByText('Oznamy pre celý tím')).toBeDefined();
+  });
+
+  it('names the open conversation unless the top bar already does', async () => {
+    renderMessenger();
+    await messageFeed();
+    expect(screen.getByRole('heading', { name: '#vseobecne' })).toBeDefined();
+
+    act(() => {
+      setUi({ folder: { kind: 'chatConversation', conversationId: demoChatIds.general } });
+    });
+    expect(screen.queryByRole('heading', { name: '#vseobecne' })).toBeNull();
     expect(screen.getByText('Oznamy pre celý tím')).toBeDefined();
   });
 
@@ -104,7 +132,7 @@ describe('conversation view', () => {
 
   it('opens at the newest message and keeps the read position when older messages load', async () => {
     setListViewport(600);
-    renderMessenger({ client: messengerClient(pagedMessages(numbered(120))) });
+    renderMessenger({ client: readClient(numbered(120)) });
     const feed = await messageFeed();
     await within(feed).findByText('Správa číslo 120.');
     expect(within(feed).queryByText('Správa číslo 80.')).toBeNull();
@@ -126,9 +154,20 @@ describe('conversation view', () => {
     expect(within(feed).getAllByRole('article').length).toBeLessThan(60);
   });
 
-  it('offers a way back to the newest message after scrolling up', async () => {
+  it('opens at the first new message when there are unread ones', async () => {
     setListViewport(600);
     renderMessenger({ client: messengerClient(pagedMessages(numbered(45))) });
+    const feed = await messageFeed();
+
+    const line = await within(feed).findByRole('separator', { name: 'Nové správy' });
+    const top = Number.parseFloat(line.closest<HTMLElement>('.cm-slot')?.style.top ?? 'NaN');
+    expect(top - listOf(feed).scrollTop).toBeCloseTo(18, 0);
+    expect(screen.getByRole('button', { name: 'Na najnovšie' })).toBeDefined();
+  });
+
+  it('offers a way back to the newest message after scrolling up', async () => {
+    setListViewport(600);
+    renderMessenger({ client: readClient(numbered(45)) });
     const feed = await messageFeed();
     await within(feed).findByText('Správa číslo 45.');
     expect(screen.queryByRole('button', { name: 'Na najnovšie' })).toBeNull();

@@ -44,12 +44,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cm-topic {
+.cm-head {
   flex: none;
-  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
   padding: 7px 26px;
-  overflow: hidden;
   border-bottom: 1px solid var(--line-soft);
+}
+.cm-head h2 {
+  flex: none;
+  max-width: 60%;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-topic {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--fs-sm);
   text-overflow: ellipsis;
@@ -597,7 +614,7 @@ button.cm-re:hover {
 @container main (max-width: 540px) {
   .cm,
   .cm-line,
-  .cm-topic,
+  .cm-head,
   .cm-status,
   .cm-ro {
     padding-right: 16px;
