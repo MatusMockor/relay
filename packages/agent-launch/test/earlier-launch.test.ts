@@ -77,15 +77,17 @@ describe('LaunchService with an earlier launch of the same source', () => {
 
   it('releases the source when the first start crashes', async () => {
     const service = bench.service();
-    bench.records.refusal = new Error('disk full');
-    const crashed = service.launch(launchRequest());
-    const waiting = crashed.catch(() => {
-      bench.records.refusal = null;
-      return service.launch(second);
-    });
+    bench.records.refuseNextSave(new Error('disk full'));
 
-    await expect(crashed).rejects.toThrow('disk full');
-    expect(await waiting).toMatchObject({ status: 'started' });
+    const outcomes = await Promise.allSettled([
+      service.launch(launchRequest()),
+      service.launch(second),
+    ]);
+
+    expect(outcomes).toMatchObject([
+      { status: 'rejected', reason: { message: 'disk full' } },
+      { status: 'fulfilled', value: { status: 'started' } },
+    ]);
     expect(await service.launch(launchRequest())).toMatchObject({ isEarlier: true });
     expect(t3.threads).toHaveLength(1);
   });

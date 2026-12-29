@@ -74,17 +74,25 @@ export class MemoryAgentLauncher implements AgentLauncher, LaunchReconciler {
   }
 
   complete(requestKey: string): Promise<void> {
-    for (const attempt of [...this.attempts.values()].flat()) {
-      attempt.isFinished ||= attempt.request.requestKey === requestKey;
+    const attempt = this.attemptOf(requestKey);
+    if (attempt !== undefined) {
+      attempt.isFinished = true;
     }
     return Promise.resolve();
   }
 
+  private attemptOf(requestKey: string): Attempt | undefined {
+    return [...this.attempts.values()]
+      .flat()
+      .find(({ request }) => request.requestKey === requestKey);
+  }
+
   private async launchOnce(request: LaunchRequest): Promise<LaunchOutcome> {
     await this.gate;
-    const known = this.threads.get(request.requestKey);
+    const known = this.attemptOf(request.requestKey);
     if (known !== undefined) {
-      return known;
+      known.isSettled = true;
+      return withFollowUps(known.thread, [known]);
     }
     if (this.outage !== null) {
       return { status: 'failed', ...this.outage };
