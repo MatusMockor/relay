@@ -7,7 +7,7 @@ export const normalizeEmojiQuery = (query: string): string =>
   separatorsToUnderscore(foldText(query).trim().replace(/^:|:$/g, ''));
 
 const rankOfName = (name: string, query: string): number => {
-  const candidate = separatorsToUnderscore(name.toLowerCase());
+  const candidate = separatorsToUnderscore(foldText(name));
   if (candidate === query) {
     return 0;
   }

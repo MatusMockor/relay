@@ -29,6 +29,7 @@ describe('searchEmoji', () => {
   it('ranks the exact name first, then names that start with the query', () => {
     const names = found('heart');
     expect(names[0]).toBe('heart');
+    expect(names).toEqual(expect.arrayContaining(['heart_eyes', 'broken_heart']));
     expect(names.indexOf('heart_eyes')).toBeLessThan(names.indexOf('broken_heart'));
   });
 
@@ -53,6 +54,14 @@ describe('searchEmoji', () => {
     expect(found('pokazene', CUSTOM)).toEqual([]);
     expect(found('thumbsup', CUSTOM)).toEqual(['thumbsup']);
     expect(found('+1', CUSTOM)).toEqual(['+1']);
+  });
+});
+
+describe('searchEmoji with accents', () => {
+  it('ignores accents in the query and in custom names', () => {
+    const accented = [{ name: 'káva', url: 'https://emoji.example.com/kava.png' }];
+    expect(found('káva', accented)).toEqual(['káva']);
+    expect(found('kava', accented)).toEqual(['káva']);
   });
 });
 
