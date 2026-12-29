@@ -1,7 +1,9 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { FakeT3Server } from '@relay/agent-launch/testing';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { SqliteIdentifyWindowRepository, openBridgeDatabase } from '../src/persistence';
+import { APPLICATION_ID } from './discord/support/interactions';
 import { BOT_TOKEN, CliHarness, PAIRING_CODE } from './support/cli-harness';
 
 const sessionFile = (harness: CliHarness): string => join(harness.dataDir, 't3-session.json');
@@ -95,6 +97,44 @@ describe('agent-bridge doctor', () => {
     expect(stdout.text).toMatch(/\[OK\] Stroje: .+ - dostupný/);
     expect(harness.discord.requests.map(({ method }) => method)).toEqual(['GET']);
     expect(harness.t3.threads).toEqual([]);
+  });
+
+  it('says until when the service waits for the daily limit of Discord', async () => {
+    const harness = await CliHarness.start();
+    await harness.signIn();
+    harness.discord.startLimit = {
+      ...harness.discord.startLimit,
+      remaining: 3,
+      reset_after: 3_600_000,
+    };
+    const { exitCode, stdout } = harness.run(['doctor']);
+    expect(await exitCode).toBe(0);
+    expect(stdout.text).toMatch(
+      /\[POZOR\] Discord: token platí, .+čaká do \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/,
+    );
+  });
+
+  it('says the same when the service itself counted too many new sessions', async () => {
+    const harness = await CliHarness.start();
+    await harness.signIn();
+    const database = await openBridgeDatabase(harness.dataDir);
+    await new SqliteIdentifyWindowRepository(database.db).save(APPLICATION_ID, {
+      startedAtMs: Date.now(),
+      used: 900,
+    });
+    database.close();
+
+    const doctor = harness.run(['doctor']);
+    expect(await doctor.exitCode).toBe(0);
+    expect(doctor.stdout.text).toContain('[POZOR] Discord: token platí');
+
+    const service = harness.run(['start']);
+    await vi.waitFor(() => {
+      expect(service.stdout.text).toContain('"level":"warn","event":"gateway-identify-wait"');
+    });
+    service.signals.emit('SIGTERM', 'SIGTERM');
+    expect(await service.exitCode).toBe(0);
+    expect(harness.discord.upgradeAttempts).toBe(0);
   });
 
   it('warns about an unreachable machine', async () => {

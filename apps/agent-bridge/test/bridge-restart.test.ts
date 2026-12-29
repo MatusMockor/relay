@@ -6,8 +6,8 @@ import {
   T3SessionService,
 } from '@relay/agent-launch';
 import { FakeT3Server, MemoryT3SessionStore } from '@relay/agent-launch/testing';
-import { describe, expect, it, onTestFinished } from 'vitest';
-import type { DiscordBridge } from '../src/discord';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { DiscordBridge, DiscordBridgeOptions } from '../src/discord';
 import { SqliteLaunchRecordRepository, openBridgeDatabase } from '../src/persistence';
 import { BridgeHarness } from './discord/support/bridge-harness';
 import { checkCommand, click, discordMessage } from './discord/support/interactions';
@@ -49,7 +49,7 @@ class RestartingBridge {
     return bridge;
   }
 
-  async start(): Promise<{ stop: () => Promise<void> }> {
+  async start(options: Partial<DiscordBridgeOptions> = {}): Promise<{ stop: () => Promise<void> }> {
     const database = await openBridgeDatabase(this.dataDir);
     const { clock } = this.harness;
     const sessions = new T3SessionService({
@@ -66,7 +66,7 @@ class RestartingBridge {
       clock,
       lookupWaitsMs: [0],
     });
-    const bridge: DiscordBridge = this.harness.bridge({ launcher });
+    const bridge: DiscordBridge = this.harness.bridge({ launcher, ...options });
     await bridge.start();
     return {
       stop: async () => {
@@ -104,6 +104,29 @@ describe('a bridge that stopped before it saved the result of a launch', () => {
     expect(reopened.button('Otvoriť vlákno').url).toContain(
       encodeURIComponent(bridge.t3.threads[0]?.threadId ?? 'missing'),
     );
+    expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(1);
+  });
+
+  it('knows about a launch that did not finish within the time to stop', async () => {
+    const bridge = await RestartingBridge.create();
+    const first = await bridge.start({ stopGraceMs: 200 });
+    bridge.t3.failNext(LAUNCH, { type: 'delay', milliseconds: 1_000 });
+    const pressed = click((await bridge.open()).customId('start'));
+    await bridge.harness.send(pressed);
+    await vi.waitFor(() => {
+      expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(1);
+    });
+    await first.stop();
+    expect(bridge.harness.log).toContainEqual({ event: 'work-abandoned', count: 1 });
+    await vi.waitFor(() => {
+      expect(bridge.t3.threads).toHaveLength(1);
+    }, 3_000);
+
+    const second = await bridge.start();
+    const reopened = await bridge.open();
+    await second.stop();
+
+    expect(reopened.text).toContain('Toto zadanie už beží');
     expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 

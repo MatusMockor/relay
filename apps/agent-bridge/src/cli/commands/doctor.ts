@@ -50,7 +50,7 @@ export const runDoctor: CommandHandler = async ({ env, clock, stdout, discordApi
   });
   const checks = [
     databaseCheck(config),
-    discordCheck(config, discordApiUrl),
+    discordCheck({ config, clock, apiUrl: discordApiUrl }),
     t3SessionCheck(sessions),
     machinesCheck(directory),
   ];

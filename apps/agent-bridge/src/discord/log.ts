@@ -15,6 +15,8 @@ export type DiscordLogEvent =
   | { event: 'gateway-closed'; code: number }
   | { event: 'gateway-socket-error'; failure: FailureSummary }
   | { event: 'gateway-retry'; delayMs: number; failure: FailureSummary | null }
+  | { event: 'gateway-identify-wait'; until: string }
+  | { event: 'gateway-limit-unknown'; failure: FailureSummary }
   | { event: 'gateway-fatal'; reason: GatewayFatalReason }
   | {
       event: 'interaction-refused';
@@ -36,7 +38,7 @@ export type DiscordLogEvent =
   | { event: 'launch-result-undelivered'; draftId: string; failure: FailureSummary }
   | {
       event: 'persistence-failed';
-      step: 'load-preference' | 'last-used' | 'remember' | 'archive';
+      step: 'load-preference' | 'last-used' | 'remember' | 'archive' | 'identify-count';
       failure: FailureSummary;
     };
 
