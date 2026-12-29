@@ -4,10 +4,11 @@ import { SLACK_INVALID_MESSAGE, slackUnreachable } from '../api/slack-api-errors
 import type { SlackTokens, SlackWebClient } from '../api/slack-web-client';
 import { parseUrl, type SlackNetworkPolicy } from '../network-policy';
 import { DeliveryQueue } from './delivery-queue';
+import { concernsViewer } from './event-audience';
 import { DEFAULT_RECONNECT_POLICY, ReconnectDelay, type ReconnectPolicy } from './reconnect-delay';
 import { SeenEvents } from './seen-events';
 import { SocketConnection } from './socket-connection';
-import { readPayload, type SlackRawEvent } from './socket-frames';
+import { readPayload, type SlackRawEvent, type SocketViewer } from './socket-frames';
 
 export interface SocketModeListener {
   onConnected(): void;
@@ -30,9 +31,8 @@ export interface SocketModeDeps {
   readonly options?: SocketModeOptions;
 }
 
-export interface SocketModeIdentity {
+export interface SocketModeIdentity extends SocketViewer {
   readonly tokens: SlackTokens;
-  readonly memberId: string;
 }
 
 const DEFAULT_HELLO_TIMEOUT_MS = 10_000;
@@ -213,15 +213,18 @@ export class SocketModeSession {
       return;
     }
     if (payload.kind === 'overflow') {
+      if (payload.workspaceId !== null && payload.workspaceId !== this.identity.workspaceId) {
+        return;
+      }
       this.deliveries.push(() => {
         this.listener.onGap();
       });
       return;
     }
-    const { event, id, viewerIds } = payload;
-    if (viewerIds.length > 0 && !viewerIds.includes(this.identity.memberId)) {
+    if (!concernsViewer(payload, this.identity)) {
       return;
     }
+    const { event, id } = payload;
     if (this.seen.addIfNew(id)) {
       this.deliveries.push(() => this.listener.onEvent(event));
     }

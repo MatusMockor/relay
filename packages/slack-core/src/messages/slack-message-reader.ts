@@ -1,6 +1,7 @@
 import {
   type ChatAccess,
   type ChatHistoryRequest,
+  type ChatMessageLocation,
   type ChatMessageTarget,
   type ChatRemoteSearchRequest,
   type ChatRepliesRequest,
@@ -9,7 +10,7 @@ import {
   type RemoteChatSearchHit,
 } from '@relay/engine';
 import { compareChatTs } from '@relay/shared/domain';
-import { cursorOf } from '../api/collect-pages';
+import { collectPages, cursorOf } from '../api/collect-pages';
 import type { SlackPriority } from '../api/method-lane';
 import { SLACK_INVALID_MESSAGE } from '../api/slack-api-errors';
 import type { SlackMessage } from '../api/slack-schemas';
@@ -26,6 +27,7 @@ export interface SlackMessageReaderDeps {
 }
 
 const MAX_SEARCH_RESULTS = 100;
+const THREAD_LOOKUP_SIZE = 100;
 
 const priorityOf = (request: { readonly oldest: string | null }): SlackPriority =>
   request.oldest === null ? 'user' : 'background';
@@ -55,19 +57,9 @@ export class SlackMessageReader {
     return await this.page(access, externalId, page.messages, cursorOf(page.response_metadata));
   }
 
-  async raw(
-    access: ChatAccess,
-    { externalId, ts }: ChatMessageTarget,
-  ): Promise<SlackMessage | null> {
-    const page = await this.deps.api.call(access.credentials, 'conversations.replies', {
-      channel: externalId,
-      ts,
-      oldest: ts,
-      latest: ts,
-      inclusive: true,
-      limit: 1,
-    });
-    const messages = page.messages.map(readMessage);
+  async raw(access: ChatAccess, location: ChatMessageLocation): Promise<SlackMessage | null> {
+    const { ts } = location;
+    const messages = (await this.around(access, location)).map(readMessage);
     if (messages.includes(null)) {
       throw new ProviderError(SLACK_INVALID_MESSAGE);
     }
@@ -101,14 +93,38 @@ export class SlackMessageReader {
     return url;
   }
 
+  private async around(
+    access: ChatAccess,
+    { externalId, ts, threadTs }: ChatMessageLocation,
+  ): Promise<readonly unknown[]> {
+    const exact = { channel: externalId, oldest: ts, latest: ts, inclusive: true };
+    if (threadTs === null || threadTs === ts) {
+      const page = await this.deps.api.call(access.credentials, 'conversations.history', {
+        ...exact,
+        limit: 1,
+      });
+      return page.messages;
+    }
+    return await collectPages(async (cursor) => {
+      const page = await this.deps.api.call(access.credentials, 'conversations.replies', {
+        ...exact,
+        ts: threadTs,
+        limit: THREAD_LOOKUP_SIZE,
+        cursor,
+      });
+      return { items: page.messages, nextCursor: cursorOf(page.response_metadata) };
+    });
+  }
+
   private async page(
     access: ChatAccess,
     externalId: string,
     raw: readonly unknown[],
     nextCursor: string | null,
   ): Promise<RemoteChatMessagePage> {
-    const ordered = readMessages(raw).sort((left, right) => compareChatTs(left.ts, right.ts));
+    const readable = readMessages(raw);
+    const ordered = readable.sort((left, right) => compareChatTs(left.ts, right.ts));
     const messages = await this.deps.translator.translate(access, externalId, ordered);
-    return { messages, nextCursor };
+    return { messages, nextCursor, incomplete: readable.length < raw.length };
   }
 }

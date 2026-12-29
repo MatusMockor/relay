@@ -31,7 +31,11 @@ export class SlackLiveConnector {
 
   open(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession> {
     const translator = new SlackLiveTranslator(this.translation, access);
-    const identity = { tokens: access.credentials, memberId: access.selfMemberId };
+    const identity = {
+      tokens: access.credentials,
+      memberId: access.selfMemberId,
+      workspaceId: access.externalWorkspaceId,
+    };
     return new Promise((resolve, reject) => {
       let connected = false;
       const emit = (event: ChatLiveEvent) => {

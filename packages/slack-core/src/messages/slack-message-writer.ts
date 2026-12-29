@@ -1,6 +1,7 @@
 import {
   type ChatAccess,
   type ChatEditRequest,
+  type ChatMessageLocation,
   type ChatMessageTarget,
   type ChatReactRequest,
   type ChatSendRequest,
@@ -87,7 +88,7 @@ export class SlackMessageWriter {
     });
   }
 
-  async remove(access: ChatAccess, target: ChatMessageTarget): Promise<void> {
+  async remove(access: ChatAccess, target: ChatMessageLocation): Promise<void> {
     const original = await this.own(access, target);
     if (original === null) {
       return;
@@ -120,19 +121,15 @@ export class SlackMessageWriter {
     });
   }
 
-  private async own(access: ChatAccess, target: ChatMessageTarget): Promise<SlackMessage | null> {
-    try {
-      const message = await this.deps.reader.raw(access, target);
-      if (message !== null && message.user !== access.selfMemberId) {
-        throw new ForbiddenError(NOT_OWN_MESSAGE);
-      }
-      return message;
-    } catch (error) {
-      if (['message_not_found', 'thread_not_found'].includes(slackErrorCodeOf(error) ?? '')) {
-        return null;
-      }
-      throw error;
+  private async own(
+    access: ChatAccess,
+    location: ChatMessageLocation,
+  ): Promise<SlackMessage | null> {
+    const message = await this.deps.reader.raw(access, location);
+    if (message !== null && message.user !== access.selfMemberId) {
+      throw new ForbiddenError(NOT_OWN_MESSAGE);
     }
+    return message;
   }
 
   private async translated(

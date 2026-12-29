@@ -1,6 +1,14 @@
 import { type SlackStub, startSlackStub } from '@relay/config/test-infra';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { accessOf, channel, directMessage, providerFor, slackTs, slackUser } from './support/slack';
+import {
+  accessOf,
+  channel,
+  directMessage,
+  providerFor,
+  slackMessage,
+  slackTs,
+  slackUser,
+} from './support/slack';
 
 describe('SlackChatProvider directory', () => {
   let stub: SlackStub;
@@ -81,6 +89,29 @@ describe('SlackChatProvider directory', () => {
     });
     expect(await provider.conversation(accessOf(stub), 'C3')).toBeNull();
     expect(await provider.conversation(accessOf(stub), 'C404')).toBeNull();
+  });
+
+  it('forgets the people of a removed connection, late answers included', async () => {
+    const provider = providerFor(stub);
+    const access = accessOf(stub);
+    const newest = { externalId: 'C1', oldest: null, latest: null, cursor: null, limit: 10 };
+    stub.messages.set('C1', [slackMessage(1)]);
+    const lookups = () => stub.requestsTo('users.info').length;
+    await provider.history(access, newest);
+    await provider.history(access, newest);
+    expect(lookups()).toBe(1);
+
+    const late = provider.history(access, newest);
+    provider.release(access);
+    expect((await late).messages[0]?.authorName).toBe('Alica');
+    expect(lookups()).toBe(2);
+    await provider.history(access, newest);
+    expect(lookups()).toBe(3);
+
+    const again = { ...access, connectedAt: '2026-12-29T09:00:00.000Z' };
+    await provider.history(again, newest);
+    await provider.history(again, newest);
+    expect(lookups()).toBe(4);
   });
 
   it('lists members and custom emoji with aliases unchanged', async () => {

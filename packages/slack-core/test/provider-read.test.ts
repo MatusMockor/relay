@@ -162,8 +162,9 @@ describe('SlackChatProvider reading', () => {
       slackMessage(4, { subtype: 'budúci_typ' }),
     ]);
 
-    const { messages } = await historyOf();
+    const { messages, incomplete } = await historyOf();
 
+    expect(incomplete).toBe(true);
     expect(messages.map(({ authorName }) => authorName)).toEqual([
       'Robot',
       'Olívia',
@@ -172,6 +173,49 @@ describe('SlackChatProvider reading', () => {
     ]);
     expect(messages[2]?.text).toBe('@U404 v #verejny');
   });
+
+  it.each([
+    { edited: {} },
+    { edited: { ts: 5 } },
+    { reply_count: 'veľa', latest_reply: 7, subscribed: 'áno', last_read: {} },
+    { blocks: 'text', attachments: {}, files: 'x', reactions: 1 },
+    { bot_profile: 'robot', icons: [], username: 3, bot_id: {} },
+    { subtype: 1, hidden: 'nie', type: null, parent_user_id: 4 },
+  ])('keeps a message with broken optional details %#', async (extra) => {
+    stub.messages.set('C1', [slackMessage(1, extra)]);
+
+    const page = await historyOf();
+
+    expect(page.incomplete).toBe(false);
+    expect(page.messages).toMatchObject([
+      { ts: slackTs(1), text: 'Správa 1', authorName: 'Alica', editedAt: null, replyCount: 0 },
+    ]);
+  });
+
+  it('keeps a file with broken optional details', async () => {
+    const file = { id: 'F1', name: 'a.png', size: 'veľký', permalink: 1, is_external: 'nie' };
+    stub.messages.set('C1', [slackMessage(1, { files: [file] })]);
+
+    const [message] = (await historyOf()).messages;
+
+    expect(message?.files).toMatchObject([{ id: 'F1', name: 'a.png', sizeBytes: 0 }]);
+  });
+
+  it.each([{ ts: 'nonsense' }, { thread_ts: 'nonsense' }])(
+    'reports a page whose message has no readable place %#',
+    async (extra) => {
+      const unreadable = { ...slackMessage(2), ...extra };
+      stub.failNext('conversations.history', {
+        status: 200,
+        body: { ok: true, messages: [slackMessage(3), unreadable, slackMessage(1)] },
+      });
+
+      const page = await historyOf();
+
+      expect(page.incomplete).toBe(true);
+      expect(page.messages.map(({ ts }) => ts)).toEqual([slackTs(1), slackTs(3)]);
+    },
+  );
 
   it('asks for an unknown person only once', async () => {
     stub.messages.set('C1', [slackMessage(1), slackMessage(2, { user: 'U404' })]);
@@ -193,7 +237,7 @@ describe('SlackChatProvider reading', () => {
       slackMessage(3),
     ]);
 
-    const { messages } = await providerFor(stub).replies(accessOf(stub), {
+    const { messages, incomplete } = await providerFor(stub).replies(accessOf(stub), {
       externalId: 'C1',
       threadTs: slackTs(1),
       oldest: null,
@@ -201,6 +245,7 @@ describe('SlackChatProvider reading', () => {
       limit: 100,
     });
 
+    expect(incomplete).toBe(false);
     expect(messages.map(({ ts, threadTs }) => [ts, threadTs])).toEqual([
       [slackTs(1), null],
       [slackTs(2), slackTs(1)],

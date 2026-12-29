@@ -4,12 +4,12 @@ import { SlackUserSchema } from '../api/slack-schemas';
 
 export const MessageEventSchema = z.object({
   channel: ChatExternalIdSchema,
-  subtype: z.string().nullish(),
-  hidden: z.boolean().nullish(),
+  subtype: z.string().nullish().catch(null),
+  hidden: z.boolean().nullish().catch(null),
   message: z.unknown(),
-  deleted_ts: ChatTsSchema.nullish(),
+  deleted_ts: ChatTsSchema.nullish().catch(null),
   previous_message: z
-    .object({ ts: ChatTsSchema, thread_ts: z.string().nullish() })
+    .object({ ts: ChatTsSchema, thread_ts: z.string().nullish().catch(null) })
     .nullish()
     .catch(null),
 });
