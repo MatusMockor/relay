@@ -21,6 +21,7 @@ const record: LaunchRecord = {
     url: null,
   },
   choice,
+  remember: false,
   outcome: { status: 'failed', reason: 'uncertain', detail: 'reply lost' },
   createdAt: '2026-12-29T10:00:00.000Z',
 };

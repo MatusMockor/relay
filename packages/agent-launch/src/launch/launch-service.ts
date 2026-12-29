@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
+import { KeyedTurns } from '../concurrency';
 import type {
   AgentLauncher,
+  EarlierLaunches,
   LaunchOutcome,
   LaunchReconciler,
   LaunchRecord,
@@ -49,6 +51,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
   private readonly preflight: LaunchPreflight;
   private readonly settlement: LaunchSettlement;
   private readonly running = new Map<string, Promise<LaunchOutcome>>();
+  private readonly sources = new KeyedTurns();
 
   constructor(private readonly options: LaunchServiceOptions) {
     this.preflight = new LaunchPreflight(options.client, options.sessions);
@@ -68,14 +71,16 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
     if (running !== undefined) {
       return running;
     }
-    const launching = this.launchOnce(request).finally(() => {
-      this.running.delete(request.requestKey);
-    });
+    const launching = this.sources
+      .take(createSourceFingerprint(request), () => this.launchOnce(request))
+      .finally(() => {
+        this.running.delete(request.requestKey);
+      });
     this.running.set(request.requestKey, launching);
     return launching;
   }
 
-  reconcile(source: LaunchSource): Promise<LaunchOutcome | null> {
+  reconcile(source: LaunchSource): Promise<EarlierLaunches> {
     return this.settlement.reconcile(source);
   }
 
@@ -87,8 +92,11 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
     if (known?.outcome.reason === 'uncertain') {
       return this.settlement.settle(known);
     }
-    const earlier = request.repeat === true ? null : await this.reconcile(request);
-    return earlier ?? this.startNew(request);
+    if (request.repeat === true) {
+      return this.startNew(request);
+    }
+    const { started, unsettled } = await this.reconcile(request);
+    return started ?? unsettled ?? this.startNew(request);
   }
 
   private async startNew(request: LaunchRequest): Promise<LaunchOutcome> {
@@ -97,6 +105,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
       sourceFingerprint: createSourceFingerprint(request),
       container: request.container,
       choice: request.choice,
+      remember: request.remember ?? false,
       outcome: UNCERTAIN,
       createdAt: this.options.clock.now().toISOString(),
     };

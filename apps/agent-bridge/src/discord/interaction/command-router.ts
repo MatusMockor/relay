@@ -1,5 +1,7 @@
+import type { KeyedTurns } from '@relay/agent-launch';
 import { CHECK_COMMAND, SELECT_COMMAND } from '../commands';
 import type { DraftStore } from '../draft/draft-store';
+import type { LaunchDraft } from '../draft/launch-draft';
 import type { PickerService } from '../picker/picker-service';
 import type { InteractionApi, InteractionHandle } from '../rest/interaction-api';
 import { mergeMessages, type MessageSelection } from '../selection/message-selection';
@@ -7,16 +9,17 @@ import { preferenceContainerId, toSourceContainer } from '../source/source-conta
 import { toSourceMessage } from '../source/source-message';
 import { textBlock } from '../view/components';
 import { draftView, expiredView } from '../view/draft-view';
-import { selectionView } from '../view/selection-view';
 import type { MessageCommand } from './interaction-schema';
+import type { SelectionCommands } from './selection-commands';
 import type { TimedResponse } from './timed-response';
-import { undoOnFailure } from './undo-on-failure';
 
 export interface CommandRouterDependencies {
   api: InteractionApi;
   responses: TimedResponse;
   drafts: DraftStore;
   selection: MessageSelection;
+  selecting: SelectionCommands;
+  channels: KeyedTurns;
   picker: PickerService;
 }
 
@@ -25,7 +28,10 @@ type CommandHandler = (interaction: InteractionHandle, command: MessageCommand) 
 export class CommandRouter {
   private readonly handlers: ReadonlyMap<string, CommandHandler> = new Map([
     [CHECK_COMMAND, (interaction, command) => this.check(interaction, command)],
-    [SELECT_COMMAND, (interaction, command) => this.select(interaction, command)],
+    [
+      SELECT_COMMAND,
+      (interaction, command) => this.dependencies.selecting.add(interaction, command),
+    ],
   ]);
 
   constructor(private readonly dependencies: CommandRouterDependencies) {}
@@ -39,29 +45,26 @@ export class CommandRouter {
     await handler(interaction, command);
   }
 
-  private async select(interaction: InteractionHandle, command: MessageCommand): Promise<void> {
-    const { api, selection } = this.dependencies;
-    const { guildId, channel, message } = command;
-    const source = toSourceMessage(guildId, channel.id, message);
-    const { result, undo } = selection.add(channel.id, source);
-    await undoOnFailure(api.reply(interaction, selectionView(result)), undo);
+  private async check(interaction: InteractionHandle, command: MessageCommand): Promise<void> {
+    const { channels, drafts, picker, responses } = this.dependencies;
+    const view = channels
+      .take(command.channel.id, () => this.createDraft(command))
+      .then(async (draft) => {
+        await picker.open(draft);
+        const opened = drafts.find(draft.id);
+        return opened === null ? expiredView() : draftView(opened);
+      });
+    await responses.reply(interaction, view);
   }
 
-  private async check(interaction: InteractionHandle, command: MessageCommand): Promise<void> {
-    const { drafts, picker, responses, selection } = this.dependencies;
-    const { guildId, channel, message } = command;
-    const target = toSourceMessage(guildId, channel.id, message);
+  private createDraft({ guildId, channel, message }: MessageCommand): LaunchDraft {
+    const { drafts, selection } = this.dependencies;
     const selectedMessages = selection.list(channel.id);
-    const draft = drafts.create({
+    return drafts.create({
       container: toSourceContainer(guildId, channel),
       preferenceContainerId: preferenceContainerId(channel),
-      messages: mergeMessages(selectedMessages, target),
+      messages: mergeMessages(selectedMessages, toSourceMessage(guildId, channel.id, message)),
       selectedMessages,
     });
-    const view = picker.open(draft).then(() => {
-      const opened = drafts.find(draft.id);
-      return opened === null ? expiredView() : draftView(opened);
-    });
-    await responses.reply(interaction, view);
   }
 }

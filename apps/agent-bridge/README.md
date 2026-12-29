@@ -107,6 +107,8 @@ Log je v `AGENT_BRIDGE_DATA_DIR/agent-bridge.log`. Službu vypneš cez `launchct
 2. Pri poslednej správe zvoľ **Skontrolovať v kóde**.
 3. Skontroluj projekt, stroj, agenta a akciu a klikni na **Spustiť**.
 
+Ak z rovnakých správ už vlákno vzniklo, okno ukáže odkaz naň a ďalšie spustíš cez **Spustiť ďalšie**. Keď T3 Code nepotvrdí zoznam strojov, načítaš ho znova cez **Obnoviť zoznam**.
+
 Výber drží služba iba v pamäti, po reštarte je prázdny.
 
 ## Čo služba ukladá

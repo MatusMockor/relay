@@ -1,13 +1,15 @@
 import type { APIMessageTopLevelComponent } from '@discordjs/core';
 import type { LaunchDraft } from '../draft/launch-draft';
-import { toLaunchChoice, type PickerField } from '../picker/choice';
+import type { PickerField } from '../picker/choice';
 import { optionValueOf } from '../picker/option-value';
 import type { PickerState } from '../picker/picker-state';
-import { actionRow, button, textBlock } from './components';
+import { textBlock } from './components';
 import { controlId } from './control-id';
-import { ACTION_LABELS, FAILURE_TEXTS, FIELD_NAMES, MACHINE_SUFFIXES } from './labels';
+import { ACTION_LABELS, MACHINE_SUFFIXES } from './labels';
+import { choiceNotice, earlierNotice, machineNotice, unsettledNotice } from './picker-notices';
 import { selectField, type FieldOption, type SelectFieldInput } from './select-field';
 import { sourcePreview } from './source-preview';
+import { startButtons } from './start-buttons';
 
 type FieldContent = Omit<SelectFieldInput, 'customId' | 'page'>;
 
@@ -87,62 +89,15 @@ const fieldContents: Record<PickerField, (picker: PickerState) => FieldContent> 
   }),
 };
 
-const noticeText = ({ pendingEnvironmentId, replaced }: PickerState): string | null => {
-  if (pendingEnvironmentId !== null) {
-    return 'Načítavam projekty pre vybraný stroj...';
-  }
-  if (replaced.length === 0) {
-    return null;
-  }
-  const names = replaced.map((field) => FIELD_NAMES[field]).join(', ');
-  return `Pôvodná voľba tu nie je dostupná. Skontroluj: ${names}.`;
-};
-
-const startButtons = (
-  { id: draftId, revision, isUnsettled }: LaunchDraft,
-  picker: PickerState,
-): APIMessageTopLevelComponent => {
-  const isLoading = picker.pendingEnvironmentId !== null;
-  const disabled = isLoading || toLaunchChoice(picker.choice) === null;
-  if (isUnsettled) {
-    return actionRow([
-      button({
-        label: 'Overiť znova',
-        customId: controlId({ draftId, revision, control: 'verify' }),
-        primary: true,
-        disabled: isLoading,
-      }),
-      button({
-        label: 'Spustiť aj tak',
-        customId: controlId({ draftId, revision, control: 'start-anyway' }),
-        disabled,
-      }),
-    ]);
-  }
-  return actionRow([
-    button({
-      label: 'Spustiť',
-      customId: controlId({ draftId, revision, control: 'start' }),
-      primary: true,
-      disabled,
-    }),
-    button({
-      label: 'Spustiť a zapamätať pre tento kanál',
-      customId: controlId({ draftId, revision, control: 'start-remember' }),
-      disabled,
-    }),
-  ]);
-};
-
 export const pickerView = (
   draft: LaunchDraft,
   picker: PickerState,
 ): APIMessageTopLevelComponent[] => {
-  const { id: draftId, revision, container, messages, isUnsettled } = draft;
-  const notice = noticeText(picker);
+  const { id: draftId, revision, container, messages } = draft;
   return [
+    ...earlierNotice(draft),
+    ...unsettledNotice(draft),
     textBlock(`### Skontrolovať v kóde\n${sourcePreview(container, messages)}`),
-    ...(isUnsettled ? [textBlock(FAILURE_TEXTS.uncertain)] : []),
     ...FIELD_ORDER.flatMap((field) =>
       selectField({
         ...fieldContents[field](picker),
@@ -150,7 +105,8 @@ export const pickerView = (
         page: picker.pages[field],
       }),
     ),
-    ...(notice === null ? [] : [textBlock(notice)]),
+    ...machineNotice(draft, picker),
+    ...choiceNotice(picker),
     startButtons(draft, picker),
   ];
 };

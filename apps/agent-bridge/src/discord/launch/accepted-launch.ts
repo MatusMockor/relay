@@ -7,6 +7,9 @@ export interface StartOptions {
   repeat: boolean;
 }
 
+export const isRepeated = ({ earlier, isUnsettled }: LaunchDraft): boolean =>
+  isUnsettled || earlier !== null;
+
 export const acceptLaunch = (
   draft: LaunchDraft,
   { remember, repeat }: StartOptions,
@@ -26,8 +29,15 @@ export const acceptLaunch = (
     draftId: `${draft.id}:${draft.attempt}`,
   });
   return {
-    request: { requestKey, container, messages, choice, note: null, ...(repeat && { repeat }) },
+    request: {
+      requestKey,
+      container,
+      messages,
+      choice,
+      note: null,
+      ...(repeat && { repeat }),
+      ...(remember && { remember }),
+    },
     projectTitle: picker.choice.project?.title ?? choice.projectId,
-    remember,
   };
 };
