@@ -1,38 +1,9 @@
 import { describeError, MailClientError } from '@relay/client';
-import type {
-  LaunchAction,
-  LauncherFailure,
-  LaunchMachineCertainty,
-  LaunchMachineOption,
-} from '@relay/shared';
-import type { PickerField } from './picker/choice';
+import type { LauncherFailure, LaunchProjectOption } from '@relay/shared';
 
 export const LAUNCHER_TITLE = 'Skontrolovať v kóde';
 
-export const ACTION_LABELS: Readonly<Record<LaunchAction, string>> = {
-  check: 'Iba skontrolovať',
-  propose: 'Navrhnúť opravu',
-  fix: 'Opraviť vo vlastnej vetve',
-};
-
-export const MACHINE_SUFFIXES: Readonly<Record<LaunchMachineOption['status'], string>> = {
-  online: '',
-  offline: ' (offline)',
-  expired: ' (prepojenie vypršalo)',
-};
-
-export const MACHINE_WARNINGS: Readonly<Record<LaunchMachineCertainty, string | null>> = {
-  verified: null,
-  stale: 'Zoznam strojov je starší, T3 Code ho teraz nepotvrdil.',
-  incomplete: 'Zoznam strojov nemusí byť úplný, T3 Code ho nevrátil včas.',
-};
-
-const FIELD_NAMES: Readonly<Record<PickerField, string>> = {
-  project: 'projekt',
-  machine: 'stroj',
-  agent: 'agent',
-  action: 'čo spraviť',
-};
+export const CANCEL_LABEL = 'Zrušiť';
 
 const LOAD_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   'sign-in-required': 'Relay nie je prihlásený do T3 Code alebo prihlásenie vypršalo.',
@@ -62,9 +33,9 @@ const LAUNCH_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
     'Vlákno nevzniklo, prepojenie s vybraným strojom vypršalo. Obnov ho v T3 Code alebo vyber iný.',
   'project-missing': 'Vlákno nevzniklo, projekt sa na vybranom stroji nenašiel. Vyber iný projekt.',
   'folder-missing':
-    'Vlákno nevzniklo, vybraný priečinok sa v projekte nenašiel. Vyber projekt znova.',
+    'Vlákno nevzniklo, vybraný priečinok sa v projekte nenašiel. Obnov projekty a vyber iný.',
   'folder-required':
-    'Vlákno nevzniklo. Projekt má viac repozitárov a oprava potrebuje jeden z nich. Vyber projekt konkrétneho repozitára.',
+    'Vlákno nevzniklo. Projekt má viac repozitárov a oprava potrebuje jeden z nich. Vyber konkrétny priečinok.',
   'agent-unavailable':
     'Vlákno nevzniklo, vybraný agent alebo model nie je dostupný. Vyber iného agenta.',
   'access-denied': 'Vlákno nevzniklo, prihlásenie do T3 Code nemá oprávnenie na túto akciu.',
@@ -86,12 +57,5 @@ export const errorText = (error: unknown): string =>
     ? 'Tento výber už neplatí. Zavri okno a otvor ho znova.'
     : describeError(error);
 
-export const replacedText = (replaced: readonly PickerField[]): string | null =>
-  replaced.length === 0
-    ? null
-    : `Pôvodná voľba tu nie je dostupná. Skontroluj: ${replaced
-        .map((field) => FIELD_NAMES[field])
-        .join(', ')}.`;
-
-export const startedText = (projectTitle: string): string =>
-  `Vlákno beží v projekte ${projectTitle}.`;
+export const startedText = (project: Pick<LaunchProjectOption, 'isScratch' | 'title'>): string =>
+  project.isScratch ? 'Vlákno beží bez projektu.' : `Vlákno beží v projekte ${project.title}.`;

@@ -4,6 +4,7 @@ import { Button } from '@relay/ui';
 import { showFailure } from '../../../state/toast-store';
 import { SettingRow } from '../../settings/SettingRow';
 import type { LauncherClient } from '../launcher-client';
+import { DefaultModelSettings } from './DefaultModelSettings';
 import { SignInForm } from './SignInForm';
 import { useLauncherConnection } from './use-launcher-connection';
 
@@ -70,6 +71,9 @@ export function ConnectionSettings({ client }: { readonly client: LauncherClient
           </Button>
         ) : null}
       </SettingRow>
+      {current.state === 'active' || current.state === 'expiring' ? (
+        <DefaultModelSettings client={client} connection={current} />
+      ) : null}
       {current.state === 'active' ? null : (
         <SignInForm serverUrl={current.serverUrl ?? ''} signIn={signIn} />
       )}

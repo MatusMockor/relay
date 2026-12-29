@@ -83,7 +83,7 @@ describe('live AI models on this computer', () => {
       type: 'failed',
       code: 'process_failed',
       message:
-        'Model „claude-retired-1“ sa nepodarilo spustiť, Claude Code ho už neponúka. Vyber iný model.',
+        'Model „claude-retired-1“ nie je v zozname Claude Code a nepodarilo sa ho spustiť. API Error: 404 model not found',
     });
     expect(await claude.calls()).toHaveLength(1);
     expect(await claude.listings()).toBe(1);

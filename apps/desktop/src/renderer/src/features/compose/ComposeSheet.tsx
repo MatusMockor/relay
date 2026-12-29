@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
+import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { useAccountsModel } from '../mail/use-accounts-model';
@@ -91,14 +92,21 @@ function ComposeForm({
     forwarded.current = true;
     attachments.forward(init.forward.messageId, init.forward.attachmentCount);
   });
+  const worthSaving = (): DraftContent | null => {
+    const worth = body.trim() !== '' || subject.trim() !== '' || draft.current() !== null;
+    return worth && !saving ? content() : null;
+  };
   const autosave = useRef<() => void>(() => undefined);
   autosave.current = () => {
-    const ready = content();
-    const worth = body.trim() !== '' || subject.trim() !== '' || draft.current() !== null;
-    if (ready !== null && worth && !saving) {
+    const ready = worthSaving();
+    if (ready !== null) {
       draft.schedule(ready);
     }
   };
+  useUnsavedWork(() => {
+    const ready = worthSaving();
+    return ready === null ? Promise.resolve() : draft.save(ready);
+  });
   const touched = useRef(false);
   useEffect(() => {
     if (!touched.current) {

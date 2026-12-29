@@ -24,6 +24,8 @@ import { checkDiscord } from './discord-steps';
 import { enableFeatures } from './feature-steps';
 import { checkLauncher } from './launcher-steps';
 import { appLogs, leaksIn, loggedProblems } from './leak-checks';
+import { surviveOutage } from './outage-steps';
+import { changeOwnMessage } from './own-message-steps';
 import { afterRestart } from './restart-steps';
 import { connectWorkspaces } from './slack-connect-steps';
 import { DRAFT_TEXTS, leaveDraft, mentionMember } from './slack-draft-steps';
@@ -48,8 +50,10 @@ const PARTS: Readonly<Record<string, Part>> = {
   read: readConversations,
   thread: checkThread,
   write: writeMessages,
+  own: changeOwnMessage,
   mention: mentionMember,
   live: receiveLive,
+  outage: surviveOutage,
   unified: checkUnifiedList,
   agents: checkAgentOverview,
   launcher: checkLauncher,

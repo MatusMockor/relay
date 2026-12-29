@@ -1,4 +1,5 @@
 import {
+  buildReplyDraft,
   describeError,
   entriesOf,
   messageProblem,
@@ -14,11 +15,13 @@ import { SendHint } from '../compose/SendHint';
 import { AI_BUSY } from '../compose/compose-validation';
 import { showToast } from '../../state/toast-store';
 import { type ReplyState, setUi } from '../../state/ui-store';
+import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rewriteText } from '../ai/run-ai';
 import { AiBar, BusyOverlay } from '../compose/AiBar';
 import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
+import { keepAsDraft } from '../mail/deliver';
 import { useBackGuard } from '../mail/use-back-guard';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
@@ -76,6 +79,15 @@ export function ReplyComposer({
     });
   };
   useBackGuard(save);
+  useUnsavedWork(() =>
+    account === undefined || reply.text.trim() === ''
+      ? Promise.resolve()
+      : keepAsDraft(
+          client,
+          buildReplyDraft(detail, reply.text, account, model.accounts),
+          reply.draftId,
+        ),
+  );
   const send = () => {
     if (account === undefined || sending.current) {
       return;

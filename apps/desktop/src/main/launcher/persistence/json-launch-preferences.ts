@@ -1,6 +1,16 @@
-import type { LaunchChoice, LaunchPreferenceRepository, SourceKind } from '@relay/agent-launch';
+import type {
+  DefaultModelRepository,
+  LaunchChoice,
+  LaunchPreferenceRepository,
+  ModelReference,
+  SourceKind,
+} from '@relay/agent-launch';
 import type { JsonDocument } from '@relay/local-runtime';
-import { IsoDateTimeSchema, LauncherChoiceSchema } from '@relay/shared/domain';
+import {
+  IsoDateTimeSchema,
+  LauncherChoiceSchema,
+  LauncherModelReferenceSchema,
+} from '@relay/shared/domain';
 import { z } from 'zod';
 import { belongsTo, type ContainerGroup } from './connection-history';
 import { QueuedDocument } from './queued-document';
@@ -14,6 +24,7 @@ export const LaunchPreferencesSchema = z.object({
   version: z.literal(1),
   lastUsed: LauncherChoiceSchema.nullable(),
   lastUsedAt: ChosenAtSchema,
+  defaultModel: LauncherModelReferenceSchema.nullable().default(null),
   remembered: z.array(
     z.object({
       kind: SourceKindSchema,
@@ -28,7 +39,7 @@ export type LaunchPreferences = z.infer<typeof LaunchPreferencesSchema>;
 const isNewer = (known: string | null | undefined, chosenAt: string): boolean =>
   Date.parse(known ?? '') > Date.parse(chosenAt);
 
-export class JsonLaunchPreferences implements LaunchPreferenceRepository {
+export class JsonLaunchPreferences implements LaunchPreferenceRepository, DefaultModelRepository {
   private readonly preferences: QueuedDocument<LaunchPreferences>;
 
   constructor(document: JsonDocument<LaunchPreferences>) {
@@ -36,8 +47,21 @@ export class JsonLaunchPreferences implements LaunchPreferenceRepository {
       version: 1,
       lastUsed: null,
       lastUsedAt: null,
+      defaultModel: null,
       remembered: [],
     });
+  }
+
+  async find(): Promise<ModelReference | null> {
+    const { defaultModel } = await this.preferences.read();
+    return defaultModel;
+  }
+
+  save({ instanceId, driverKind, model }: ModelReference): Promise<void> {
+    return this.preferences.update((current) => ({
+      ...current,
+      defaultModel: { instanceId, driverKind, model },
+    }));
   }
 
   async forContainer(kind: SourceKind, containerId: string): Promise<LaunchChoice | null> {

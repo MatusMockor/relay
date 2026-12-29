@@ -89,14 +89,14 @@ describe('a run with a model missing from the list', () => {
     },
   );
 
-  it.each(SAVED_BY_0_1_39)('explains in Slovak when %s rejects %s', async (runner, id) => {
+  it.each(SAVED_BY_0_1_39)('explains and quotes the CLI when %s rejects %s', async (runner, id) => {
     await install(runner, REJECTED);
     const run = await startRunners();
 
     expect((await run(storedSettings(runner, id).defaultModel)).at(-1)).toEqual({
       type: 'failed',
       code: 'process_failed',
-      message: `Model „${id}“ sa nepodarilo spustiť, ${TOOL_NAMES[runner]} ho už neponúka. Vyber iný model.`,
+      message: `Model „${id}“ nie je v zozname ${TOOL_NAMES[runner]} a nepodarilo sa ho spustiť. API Error: 404 model not found`,
     });
     expect(await bin.calls(runner)).toHaveLength(1);
     expect(await bin.listings(runner)).toHaveLength(1);
@@ -106,6 +106,30 @@ describe('a run with a model missing from the list', () => {
     runner: 'claude',
     model,
     effort: null,
+  });
+
+  it.each(['Usage limit reached, resets at 5pm', 'API Error: Connection error.'])(
+    'does not hide that the real cause was "%s"',
+    async (stderr) => {
+      await install('claude', { lines: [], exitCode: 1, stderr });
+      const run = await startRunners();
+
+      const last = (await run(claudeModel('claude-opus-5-5'))).at(-1);
+
+      expect(last).toMatchObject({ type: 'failed', code: 'process_failed' });
+      expect(last?.type === 'failed' ? last.message : '').toContain(stderr);
+    },
+  );
+
+  it('shortens a long error of the CLI together with the explanation', async () => {
+    await install('claude', { lines: [], exitCode: 1, stderr: 'x'.repeat(5_000) });
+    const run = await startRunners();
+
+    const last = (await run(claudeModel('claude-opus-5-5'))).at(-1);
+    const message = last?.type === 'failed' ? last.message : '';
+
+    expect(message).toHaveLength(2_000);
+    expect(message.startsWith('Model „claude-opus-5-5“ nie je v zozname')).toBe(true);
   });
 
   it.each(['haiku', 'claude-haiku-9', null])(

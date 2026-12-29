@@ -1,6 +1,7 @@
 import { sendQueue } from '@relay/client';
 import type { SessionGuard } from '../../session/session-guard';
 import { closeUndo, dismissToast, settleToast, showToast } from '../../state/toast-store';
+import { holdUnsavedWork, type SaveWork } from '../../state/unsaved-work';
 
 export interface QueuedSend {
   readonly undoMs: number;
@@ -8,6 +9,7 @@ export interface QueuedSend {
   readonly sending: string;
   readonly sent: string;
   readonly send: () => Promise<unknown>;
+  readonly keep: SaveWork;
   readonly afterSent: () => Promise<void> | void;
   readonly onFailure: (error: unknown) => Promise<void>;
   readonly onUndo: () => void;
@@ -22,7 +24,9 @@ export const queueSend = (message: QueuedSend): void => {
         return false;
       },
     );
+  const release = holdUnsavedWork(message.keep);
   const pending = sendQueue.enqueue(message.undoMs, async () => {
+    release();
     closeUndo(toastId);
     if (!(await deliverOrReport())) {
       dismissToast(toastId);
@@ -38,6 +42,7 @@ export const queueSend = (message: QueuedSend): void => {
     undoMs: message.undoMs,
     undo: () => {
       if (pending.cancel()) {
+        release();
         message.onUndo();
       }
     },

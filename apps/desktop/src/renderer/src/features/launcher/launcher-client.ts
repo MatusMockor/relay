@@ -1,13 +1,19 @@
 import { unwrap } from '@relay/client/local';
 import type {
+  LauncherAddedProject,
   LauncherCatalog,
+  LauncherCatalogInput,
   LauncherConnection,
   LauncherDraft,
   LauncherEarlier,
   LauncherLaunchInput,
   LauncherLaunchResult,
   LauncherMachines,
+  LauncherModelReference,
+  LauncherModels,
+  LauncherNewProject,
   LauncherOptions,
+  LauncherProjects,
   LauncherSignInInput,
   LauncherSignInResult,
   LauncherSignOutResult,
@@ -22,7 +28,12 @@ export interface LauncherClient {
   open(source: LauncherSource): Promise<LauncherDraft>;
   options(draftId: string): Promise<LauncherOptions>;
   refreshMachines(): Promise<LauncherMachines>;
-  catalog(environmentId: string): Promise<LauncherCatalog>;
+  catalog(input: LauncherCatalogInput): Promise<LauncherCatalog>;
+  refreshProjects(environmentId: string): Promise<LauncherProjects>;
+  addProject(project: LauncherNewProject): Promise<LauncherAddedProject>;
+  models(): Promise<LauncherModels>;
+  defaultModel(): Promise<LauncherModelReference | null>;
+  setDefaultModel(model: LauncherModelReference): Promise<LauncherModelReference>;
   reconcile(draftId: string): Promise<LauncherEarlier>;
   launch(input: LauncherLaunchInput): Promise<LauncherLaunchResult>;
 }
@@ -34,7 +45,13 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   open: (source) => unwrap(bridge.invoke('local.launcher.open', source)),
   options: (draftId) => unwrap(bridge.invoke('local.launcher.options', { draftId })),
   refreshMachines: () => unwrap(bridge.invoke('local.launcher.refreshMachines')),
-  catalog: (environmentId) => unwrap(bridge.invoke('local.launcher.catalog', { environmentId })),
+  catalog: (input) => unwrap(bridge.invoke('local.launcher.catalog', input)),
+  refreshProjects: (environmentId) =>
+    unwrap(bridge.invoke('local.launcher.refreshProjects', { environmentId })),
+  addProject: (project) => unwrap(bridge.invoke('local.launcher.addProject', project)),
+  models: () => unwrap(bridge.invoke('local.launcher.models')),
+  defaultModel: () => unwrap(bridge.invoke('local.launcher.defaultModel')),
+  setDefaultModel: (model) => unwrap(bridge.invoke('local.launcher.setDefaultModel', model)),
   reconcile: (draftId) => unwrap(bridge.invoke('local.launcher.reconcile', { draftId })),
   launch: (input) => unwrap(bridge.invoke('local.launcher.launch', input)),
 });

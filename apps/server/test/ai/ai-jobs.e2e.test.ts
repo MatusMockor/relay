@@ -88,7 +88,7 @@ describe('server-side AI jobs', () => {
         { timeout: 15_000 },
       )
       .toBe(
-        'process_failed: Model „claude-retired-1“ sa nepodarilo spustiť, Claude Code ho už neponúka. Vyber iný model.',
+        'process_failed: Model „claude-retired-1“ nie je v zozname Claude Code a nepodarilo sa ho spustiť. API Error: 404 model not found',
       );
     expect((await claude.calls()).some((args) => args.includes('claude-retired-1'))).toBe(true);
     expect(await claude.listings()).toHaveLength(listings);

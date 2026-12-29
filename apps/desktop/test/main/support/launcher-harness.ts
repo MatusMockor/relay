@@ -9,6 +9,7 @@ import {
   type LauncherChoice,
   type LauncherDraft,
   type LauncherMailMessage,
+  type LauncherModelReference,
   LauncherMailMessageSchema,
   type LauncherSource,
   LauncherSourceSchema,
@@ -176,8 +177,19 @@ export class LauncherHarness {
     );
   }
 
+  async grantFullAccess(): Promise<void> {
+    for (const session of this.t3.state.sessions.values()) {
+      session.access = 'full-access';
+    }
+    await this.rewriteSession((session) => ({ ...session, grantedMode: 'full-access' }));
+  }
+
   open(source: LauncherSource = slackSource()): Promise<LauncherDraft> {
     return this.call('local.launcher.open', source);
+  }
+
+  catalog(environmentId = 'env-local', wanted: LauncherModelReference[] = []) {
+    return this.call('local.launcher.catalog', { environmentId, wanted });
   }
 
   launch(

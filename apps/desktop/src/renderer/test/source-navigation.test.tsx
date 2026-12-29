@@ -115,6 +115,38 @@ describe('navigation of chat, discord and agents', () => {
     });
   });
 
+  it('writes into an open conversation with R and leaves Tab to the focus order', async () => {
+    await renderSources({ features: { chat: true } });
+    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    const folder = chatConversationFolder(demoChatIds.general);
+    act(() => {
+      selectFolder(folder);
+    });
+    const field = await screen.findByRole('textbox', { name: 'Napíš správu…' });
+    const leftToBrowser = fireEvent.keyDown(document.body, { key: 'Tab' });
+
+    expect(leftToBrowser).toBe(true);
+    expect(useUiStore.getState().folder).toEqual(folder);
+
+    press('r');
+    expect(document.activeElement).toBe(field);
+    expect(composerOf({ conversationId: demoChatIds.general, threadTs: null }).text).toBe('');
+  });
+
+  it('finds the agent overview in the palette by its sidebar name', async () => {
+    await renderSources({ features: { agentOverview: true } });
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    });
+    const query = await screen.findByRole('textbox', { name: 'Hľadať príkaz' });
+    fireEvent.change(query, { target: { value: 'Prehľad agentov' } });
+    press('Enter');
+
+    await waitFor(() => {
+      expect(useUiStore.getState().folder).toEqual({ kind: 'agents' });
+    });
+  });
+
   it('forgets drafts of a disconnected workspace only', async () => {
     const chat = createDemoChatClient();
     const acme = { conversationId: demoChatIds.general, threadTs: null };

@@ -1,6 +1,6 @@
 import type { Locator, Page } from 'playwright';
 
-export type SettingsTab = 'messenger' | 'discord' | 'agents' | 'look' | 'about';
+export type SettingsTab = 'messenger' | 'discord' | 'agents' | 'look' | 'about' | 'automations';
 
 const sheet = (page: Page): Locator => page.getByRole('dialog', { name: 'Nastavenia' });
 

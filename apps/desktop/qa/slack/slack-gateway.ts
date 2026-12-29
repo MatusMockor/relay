@@ -1,11 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { type AddressInfo, connect } from 'node:net';
+import { type AddressInfo, connect, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { readBody, sendJson, type SlackStub } from '@relay/config/test-infra';
 
 export interface SlackGateway {
   readonly port: number;
-  close(): Promise<void>;
+  goOnline(): Promise<void>;
+  goOffline(): Promise<void>;
 }
 
 const FORWARDED = ['content-type', 'x-oauth-scopes', 'retry-after'] as const;
@@ -19,11 +20,12 @@ const ownerOf = (stubs: readonly SlackStub[], authorization: string): number =>
 const withSlackSocketHost = (body: Buffer, stub: SlackStub, index: number): Buffer =>
   Buffer.from(
     body
-      .toString('utf8')
+      .toString('latin1')
       .replace(
         `ws://127.0.0.1:${String(stub.socket.port)}`,
         `wss://wss-${String(index)}.slack.com`,
       ),
+    'latin1',
   );
 
 const forward = async (
@@ -91,15 +93,26 @@ export const startSlackGateway = async (stubs: readonly SlackStub[]): Promise<Sl
   server.on('upgrade', (request, client, head) => {
     joinSocket(stubs, request, client, head);
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const sockets = new Set<Socket>();
+  server.on('connection', (socket: Socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+  const listen = (port: number): Promise<void> =>
+    new Promise((resolve) => {
+      server.listen(port, '127.0.0.1', resolve);
+    });
+  await listen(0);
+  const { port } = server.address() as AddressInfo;
   return {
-    port: (server.address() as AddressInfo).port,
-    close: () =>
+    port,
+    goOnline: () => listen(port),
+    goOffline: () =>
       new Promise((resolve) => {
-        server.closeAllConnections();
         server.close(() => {
           resolve();
         });
+        sockets.forEach((socket) => socket.destroy());
       }),
   };
 };

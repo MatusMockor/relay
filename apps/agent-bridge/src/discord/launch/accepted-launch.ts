@@ -1,7 +1,6 @@
-import { createRequestKey } from '@relay/agent-launch';
+import { createRequestKey, projectTitle, toLaunchChoice } from '@relay/agent-launch';
 import type { AcceptedLaunch, LaunchDraft } from '../draft/launch-draft';
-import { isMachineMissing, launchChoiceOf } from '../picker/picker-state';
-import { projectTitle } from '../picker/project-label';
+import { isMachineMissing } from '../picker/picker-state';
 
 export interface StartOptions {
   remember: boolean;
@@ -19,7 +18,7 @@ export const acceptLaunch = (
   if (picker === null || picker.pendingEnvironmentId !== null || isMachineMissing(picker)) {
     return null;
   }
-  const choice = launchChoiceOf(picker);
+  const choice = toLaunchChoice(picker.choice);
   if (choice === null) {
     return null;
   }
