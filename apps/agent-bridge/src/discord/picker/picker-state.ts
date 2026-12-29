@@ -1,4 +1,4 @@
-import type { AgentAction, LaunchAgent, LaunchProject } from '@relay/agent-launch';
+import type { AgentAction, LaunchAgent, LaunchProject, MachineReport } from '@relay/agent-launch';
 import type { PickerCatalog } from './catalog';
 import { proposeChoice, type PickedChoice, type PickerField } from './choice';
 import { optionValueOf } from './option-value';
@@ -70,6 +70,11 @@ export const withCatalog = (picker: PickerState, catalog: PickerCatalog): Picker
   pages: {},
   pendingEnvironmentId: null,
 });
+
+export const withMachines = (
+  picker: PickerState,
+  { certainty, machines }: MachineReport,
+): PickerState => ({ ...picker, catalog: { ...picker.catalog, certainty, machines } });
 
 export const machineByValue = (picker: PickerState, value: string): string | null =>
   picker.catalog.machines.find((machine) => optionValueOf.machine(machine) === value)

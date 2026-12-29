@@ -12,7 +12,7 @@ import {
   type GatewayFatalReason,
 } from '../../../src/discord';
 import { FakeDiscord } from './fake-discord';
-import { APPLICATION_ID, OWNER_ID, type SentInteraction } from './interactions';
+import { APPLICATION_ID, click, OWNER_ID, type SentInteraction } from './interactions';
 import { MemoryAgentDirectory } from './memory-agent-directory';
 import { MemoryAgentLauncher } from './memory-agent-launcher';
 import { ResponseView } from './response-view';
@@ -63,6 +63,20 @@ export class BridgeHarness {
   async send(interaction: SentInteraction): Promise<ResponseView> {
     this.discord.sendInteraction(interaction.payload);
     return this.response(interaction);
+  }
+
+  choose(view: ResponseView, field: string, label: string): Promise<ResponseView> {
+    return this.send(click(view.customId(field), [view.value(field, label)]));
+  }
+
+  press(view: ResponseView, label: string): Promise<ResponseView> {
+    return this.send(click(view.button(label).custom_id ?? ''));
+  }
+
+  async launch(view: ResponseView, label: string): Promise<ResponseView> {
+    const pressed = click(view.button(label).custom_id ?? '');
+    await this.send(pressed);
+    return this.edited(pressed);
   }
 
   async response({ id }: SentInteraction): Promise<ResponseView> {

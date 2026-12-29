@@ -51,9 +51,10 @@ describe('the message a click comes from', () => {
 
   it('does not clear the selection or touch an expired picker on a public message', async () => {
     const origin = { message: { id: '1', flags: PUBLIC_FLAGS } };
-    await harness.send(selectCommand(discordMessage('82', 'a')));
+    const selected = await harness.send(selectCommand(discordMessage('82', 'a')));
+    const clearId = selected.button('Zrušiť výber').custom_id ?? '';
 
-    const cleared = await harness.send(click('selection:clear', [], origin));
+    const cleared = await harness.send(click(clearId, [], origin));
     const expired = await harness.send(click('pick:aaaaaaaaaaaaaaaa:1:start', [], origin));
 
     expect([cleared.body.type, expired.body.type]).toEqual([4, 4]);
