@@ -1,3 +1,4 @@
+export { createSqliteChatRepositories } from './create-sqlite-chat-repositories';
 export {
   createSqliteAttachmentReferences,
   createSqliteHistoryBackfills,
