@@ -6,6 +6,7 @@
 }
 .dw-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
@@ -18,13 +19,8 @@
   position: relative;
   flex: 1;
   min-height: 0;
-}
-body:has(.toasts > *) .dw-frame {
-  margin-bottom: 84px;
-}
-body:has(.toasts > * + *) .dw-frame {
-  margin-bottom: 132px;
+  margin-bottom: var(--dw-toasts, 0px);
 }
 body:has(.update-prompt) .dw-frame {
-  margin-bottom: 140px;
+  margin-bottom: max(180px, var(--dw-toasts, 0px));
 }

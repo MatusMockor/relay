@@ -2,7 +2,6 @@ import type { UrlOpener } from '@relay/local-runtime';
 import type { DiscordWebBounds } from '@relay/shared/ipc';
 import type { DiscordNavigation } from '../../../src/main/discord-web/discord-web-navigation';
 import type {
-  DiscordWebAccess,
   DiscordWebContents,
   DiscordWebHost,
   DiscordWebProfile,
@@ -159,18 +158,5 @@ export class FakeDiscordProfile implements DiscordWebProfile<FakeDiscordView> {
   clear(): Promise<void> {
     this.openViewsAtClear.push(this.views.filter((view) => !view.webContents.isDestroyed()).length);
     return this.nextClear();
-  }
-}
-
-export class SwitchableAccess implements DiscordWebAccess {
-  on = true;
-  notifications = false;
-
-  enabled(): boolean {
-    return this.on;
-  }
-
-  notificationsEnabled(): boolean {
-    return this.on && this.notifications;
   }
 }

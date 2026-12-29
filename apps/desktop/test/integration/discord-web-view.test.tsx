@@ -6,11 +6,12 @@ import { pushLayer } from '@relay/ui';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { createDiscordWeb, type DiscordWeb } from '../../src/main/discord-web/create-discord-web';
+import { createDiscordWeb, type DiscordWeb } from '../../src/main/composition/discord-web';
 import { JsonFile } from '../../src/main/storage/json-file';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { AppContextProvider } from '../../src/renderer/src/data/hooks/services-context';
 import { DiscordView } from '../../src/renderer/src/features/discord-web/DiscordView';
+import { toastClearance } from '../../src/renderer/src/features/discord-web/use-toast-clearance';
 import { createBrowserPlatform } from '../../src/renderer/src/platform/BrowserPlatform';
 import { createElectronPlatform } from '../../src/renderer/src/platform/ElectronPlatform';
 import type { Platform } from '../../src/renderer/src/platform/Platform';
@@ -242,6 +243,36 @@ describe('Discord view', () => {
     expect(useToastStore.getState().toast?.message).toBe(
       'Discord je odhlásený a jeho dáta sú zmazané',
     );
+  });
+
+  it('stays where the owner went while the data was being cleared', async () => {
+    const { platform, profile } = await startDesktop();
+    let finishClear: () => void = () => undefined;
+    profile.nextClear = () =>
+      new Promise((resolve) => {
+        finishClear = resolve;
+      });
+    const { unmount } = open(platform);
+    fireEvent.click(screen.getByRole('button', { name: 'Odhlásiť a zabudnúť' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Odhlásiť a zabudnúť/ }));
+    await waitFor(() => {
+      expect(profile.openViewsAtClear).toEqual([0]);
+    });
+    unmount();
+    setUi({ folder: { kind: 'view', view: 'drafts' } });
+    finishClear();
+    await waitFor(() => {
+      expect(useToastStore.getState().toast?.message).toBe(
+        'Discord je odhlásený a jeho dáta sú zmazané',
+      );
+    });
+    expect(useUiStore.getState().folder).toEqual({ kind: 'view', view: 'drafts' });
+  });
+
+  it('keeps the view above a toast of any height', () => {
+    expect(toastClearance({ bottom: 800 }, { top: 678, height: 94 })).toBe(130);
+    expect(toastClearance({ bottom: 800 }, { top: 772, height: 0 })).toBe(0);
   });
 
   it('opens the same address in the browser and goes back to Relay', async () => {

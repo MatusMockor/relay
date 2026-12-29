@@ -2,7 +2,7 @@ import { DeviceSettingsStore } from '@relay/local-runtime';
 import { DeviceSettingsSchema } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
-import { createDiscordWeb, type DiscordWeb } from '../../src/main/discord-web/create-discord-web';
+import { createDiscordWeb, type DiscordWeb } from '../../src/main/composition/discord-web';
 import type { DiscordWebAccess } from '../../src/main/discord-web/discord-web-ports';
 import { JsonFile } from '../../src/main/storage/json-file';
 import { createRelayBridge } from '../../src/preload/create-bridge';

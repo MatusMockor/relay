@@ -86,6 +86,10 @@ export class DiscordWebController<View extends DiscordWebView> {
     await page.close();
   }
 
+  async stop(): Promise<void> {
+    await Promise.all([this.release(), this.clearing]);
+  }
+
   private returnFocus(wasFocused: boolean): void {
     if (!wasFocused) {
       return;

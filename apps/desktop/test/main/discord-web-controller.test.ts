@@ -1,11 +1,13 @@
+import { DeviceSettingsStore } from '@relay/local-runtime';
+import type { DeviceSettings } from '@relay/shared/domain';
 import type { DiscordWebTarget } from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { DiscordWebController } from '../../src/main/discord-web/discord-web-controller';
+import { DiscordWebSwitches } from '../../src/main/discord-web/discord-web-switches';
 import {
   FakeDiscordHost,
   FakeDiscordProfile,
   RecordingBrowser,
-  SwitchableAccess,
 } from './support/discord-web-doubles';
 
 const GENERAL: DiscordWebTarget = {
@@ -19,8 +21,18 @@ const BOUNDS = { x: 200, y: 50, width: 800, height: 600 };
 
 const loadError = (code: string) => Object.assign(new Error(code), { code });
 
-const setup = () => {
-  const access = new SwitchableAccess();
+const setup = async (enabled = true) => {
+  let stored: DeviceSettings | null = null;
+  const settings = new DeviceSettingsStore({
+    read: () => Promise.resolve(stored),
+    write: (value) => {
+      stored = value;
+      return Promise.resolve();
+    },
+  });
+  await settings.update({ features: { discord: enabled } });
+  const access = new DiscordWebSwitches(settings);
+  await access.start(() => undefined);
   const profile = new FakeDiscordProfile();
   const hosts: { current: FakeDiscordHost | null } = { current: new FakeDiscordHost() };
   const discord = new DiscordWebController({
@@ -31,13 +43,12 @@ const setup = () => {
   });
   const show = (target = GENERAL, reload = false) =>
     discord.show({ target, bounds: BOUNDS, reload });
-  return { access, profile, hosts, discord, show };
+  return { profile, hosts, discord, show };
 };
 
 describe('DiscordWebController', () => {
   it('creates nothing while the feature is off', async () => {
-    const { access, profile, discord, show } = setup();
-    access.on = false;
+    const { profile, discord, show } = await setup(false);
     expect(await show()).toBe('inactive');
     discord.setBounds(BOUNDS);
     discord.hide();
@@ -45,7 +56,7 @@ describe('DiscordWebController', () => {
   });
 
   it('keeps one view and loads only when the address changes or a reload is asked for', async () => {
-    const { profile, hosts, discord, show } = setup();
+    const { profile, hosts, discord, show } = await setup();
     expect(await show()).toBe('ready');
     discord.hide();
     expect(profile.views[0]?.visible).toBe(false);
@@ -60,7 +71,7 @@ describe('DiscordWebController', () => {
   });
 
   it('places the view by the zoom of the window at that moment', async () => {
-    const { profile, hosts, discord, show } = setup();
+    const { profile, hosts, discord, show } = await setup();
     await show();
     expect(profile.views[0]?.bounds).toEqual(BOUNDS);
     expect(hosts.current).not.toBeNull();
@@ -73,7 +84,7 @@ describe('DiscordWebController', () => {
   });
 
   it('gives the keyboard back only when Discord had it', async () => {
-    const { profile, hosts, discord, show } = setup();
+    const { profile, hosts, discord, show } = await setup();
     await show();
     discord.hide();
     expect(hosts.current?.focusCalls).toBe(0);
@@ -86,7 +97,7 @@ describe('DiscordWebController', () => {
   });
 
   it('closes the page with the window and starts again in a new window', async () => {
-    const { profile, hosts, discord, show } = setup();
+    const { profile, hosts, discord, show } = await setup();
     await show();
     hosts.current?.close();
     expect(profile.views[0]?.webContents.isDestroyed()).toBe(true);
@@ -104,7 +115,7 @@ describe('DiscordWebController', () => {
   it.each(['page:did-navigate', 'page:render-process-gone'])(
     'hides the view when the Relay page is gone on %s',
     async (event) => {
-      const { profile, hosts, show } = setup();
+      const { profile, hosts, show } = await setup();
       await show();
       hosts.current?.emit(event);
       expect(profile.views[0]?.visible).toBe(false);
@@ -113,7 +124,7 @@ describe('DiscordWebController', () => {
   );
 
   it('hides a failed page and loads it again on the next show', async () => {
-    const { profile, show } = setup();
+    const { profile, show } = await setup();
     await show(SERVER_ONLY);
     const [view] = profile.views;
     expect(view).toBeDefined();
@@ -130,7 +141,7 @@ describe('DiscordWebController', () => {
   });
 
   it('does not treat a load replaced by the page as a failure', async () => {
-    const { profile, show } = setup();
+    const { profile, show } = await setup();
     await show(SERVER_ONLY);
     profile.views.forEach((view) => {
       view.webContents.nextLoad = () => Promise.reject(loadError('ERR_ABORTED'));
@@ -140,7 +151,7 @@ describe('DiscordWebController', () => {
   });
 
   it('hides a crashed page and loads it again on the next show', async () => {
-    const { profile, show } = setup();
+    const { profile, show } = await setup();
     await show();
     profile.views[0]?.webContents.emit('render-process-gone');
     expect(profile.views[0]?.visible).toBe(false);
@@ -149,7 +160,7 @@ describe('DiscordWebController', () => {
   });
 
   it('starts with a new view after the page closed itself', async () => {
-    const { profile, hosts, show } = setup();
+    const { profile, hosts, show } = await setup();
     await show();
     profile.views[0]?.webContents.close();
     expect(hosts.current?.children).toEqual([]);
@@ -158,7 +169,7 @@ describe('DiscordWebController', () => {
   });
 
   it('closes the page before it clears the profile and shows nothing until it is done', async () => {
-    const { profile, discord, show } = setup();
+    const { profile, discord, show } = await setup();
     await show();
     let finishClear: () => void = () => undefined;
     profile.nextClear = () =>
@@ -177,7 +188,7 @@ describe('DiscordWebController', () => {
   });
 
   it('does not show a view that was hidden while the profile was being cleared', async () => {
-    const { profile, discord, show } = setup();
+    const { profile, discord, show } = await setup();
     let finishClear: () => void = () => undefined;
     profile.nextClear = () =>
       new Promise((resolve) => {
@@ -193,8 +204,27 @@ describe('DiscordWebController', () => {
     expect(profile.views).toEqual([]);
   });
 
+  it('does not finish stopping before a running clear is done', async () => {
+    const { profile, discord } = await setup();
+    let finishClear: () => void = () => undefined;
+    profile.nextClear = () =>
+      new Promise((resolve) => {
+        finishClear = resolve;
+      });
+    const forgotten = discord.forget();
+    let stopped = false;
+    const stopping = discord.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise(setImmediate);
+    expect(stopped).toBe(false);
+    finishClear();
+    await Promise.all([forgotten, stopping]);
+    expect(stopped).toBe(true);
+  });
+
   it('reports a failed clear and stays usable', async () => {
-    const { profile, discord, show } = setup();
+    const { profile, discord, show } = await setup();
     profile.nextClear = () => Promise.reject(new Error('disk'));
     await expect(discord.forget()).rejects.toThrow('disk');
     expect(await show()).toBe('ready');

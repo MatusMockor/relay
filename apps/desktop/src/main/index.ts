@@ -7,6 +7,7 @@ import { createRemoteAiSupervisor } from './ai/remote/create-remote-ai-superviso
 import { createMainLogger } from './bootstrap/create-logger';
 import { electronAttachmentLauncher } from './bootstrap/electron-attachment-launcher';
 import { electronLocalPaths, electronPlatform } from './bootstrap/electron-platform';
+import { electronDiscordWeb } from './bootstrap/electron-discord-web';
 import { electronAppUpdates } from './bootstrap/electron-updates';
 import { MainWindowController } from './bootstrap/main-window-controller';
 import { trackRendererSession } from './native/track-renderer-session';
@@ -15,7 +16,6 @@ import { startNativeShell } from './bootstrap/native-shell';
 import { createQuitGuard } from './bootstrap/quit-guard';
 import { reportFatalError } from './bootstrap/report-fatal-error';
 import { composeIpc } from './composition/compose-ipc';
-import { electronDiscordWeb } from './discord-web/electron-discord-web';
 import { createLocalRuntime } from './composition/local-runtime';
 import { bakedGoogleClient } from './oauth/baked-google-client';
 import { AttachmentPicker } from './files/attachment-picker';

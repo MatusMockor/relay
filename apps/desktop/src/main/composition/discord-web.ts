@@ -1,13 +1,16 @@
 import type { UrlOpener } from '@relay/local-runtime';
-import { DiscordWebController } from './discord-web-controller';
-import type { DiscordWebHandlerDeps } from './discord-web-handlers';
+import { DiscordWebController } from '../discord-web/discord-web-controller';
+import type { DiscordWebHandlerDeps } from '../discord-web/discord-web-handlers';
 import type {
   DiscordWebAccess,
   DiscordWebHost,
   DiscordWebProfile,
   DiscordWebView,
-} from './discord-web-ports';
-import { type DiscordSettingsSource, DiscordWebSwitches } from './discord-web-switches';
+} from '../discord-web/discord-web-ports';
+import {
+  type DiscordSettingsSource,
+  DiscordWebSwitches,
+} from '../discord-web/discord-web-switches';
 
 export interface DiscordWebInput<View extends DiscordWebView> {
   readonly deviceSettings: DiscordSettingsSource;
@@ -40,7 +43,7 @@ export const createDiscordWeb = <View extends DiscordWebView>(
       }),
     stop: () => {
       switches.stop();
-      return presenter.release();
+      return presenter.stop();
     },
   };
 };

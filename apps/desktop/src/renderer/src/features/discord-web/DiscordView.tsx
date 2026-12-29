@@ -31,6 +31,7 @@ export function DiscordView({ shortcut }: { readonly shortcut: DiscordShortcut }
   }
   return (
     <EmbeddedDiscord
+      key={shortcut.id}
       client={client}
       target={shortcut}
       label={shortcut.label}

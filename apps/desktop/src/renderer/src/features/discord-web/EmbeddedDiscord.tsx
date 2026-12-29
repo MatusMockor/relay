@@ -1,11 +1,12 @@
 import type { DiscordWebTarget } from '@relay/shared';
 import { Button, ConfirmDialog, Icon, IconButton } from '@relay/ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { showToast } from '../../state/toast-store';
 import type { DiscordWebClient } from './discord-web-client';
 import { DiscordSubstitute } from './DiscordSubstitute';
 import { DiscordToolbar } from './DiscordToolbar';
 import { useDiscordFrame } from './use-discord-frame';
+import { useToastClearance } from './use-toast-clearance';
 import { useFrameCovered } from './use-frame-covered';
 
 export interface EmbeddedDiscordProps {
@@ -25,7 +26,16 @@ export function EmbeddedDiscord({
   onBack,
   onOpenInBrowser,
 }: EmbeddedDiscordProps) {
+  const view = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useToastClearance(view);
   const [forgetStep, setForgetStep] = useState<ForgetStep>('idle');
   const covered = useFrameCovered() || forgetStep !== 'idle';
   const { status, reload } = useDiscordFrame({ client, frame, target, covered });
@@ -34,6 +44,9 @@ export function EmbeddedDiscord({
     client.forget().then(
       () => {
         showToast('Discord je odhlásený a jeho dáta sú zmazané');
+        if (!mounted.current) {
+          return;
+        }
         onBack();
       },
       () => {
@@ -43,7 +56,7 @@ export function EmbeddedDiscord({
     );
   };
   return (
-    <section className="dw" aria-label={`Discord - ${label}`}>
+    <section ref={view} className="dw" aria-label={`Discord - ${label}`}>
       <DiscordToolbar onBack={onBack} onOpenInBrowser={onOpenInBrowser}>
         <IconButton label="Načítať znova" side="above" onClick={reload}>
           <Icon name="refresh" />
