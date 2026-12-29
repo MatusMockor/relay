@@ -175,17 +175,4 @@ describe('the daily limit of new sessions', () => {
 
     expect(used()).toBe(2);
   });
-
-  it('connects and reports it when the count cannot be read or saved', async () => {
-    await harness.start({
-      identifyWindows: {
-        find: () => Promise.reject(new Error('locked')),
-        save: () => Promise.reject(new Error('locked')),
-      },
-    });
-
-    expect(harness.discord.identifies).toBe(1);
-    const failures = harness.log.filter(({ event }) => event === 'persistence-failed');
-    expect(failures).toMatchObject([{ step: 'identify-count' }, { step: 'identify-count' }]);
-  });
 });

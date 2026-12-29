@@ -34,7 +34,9 @@ export type LaunchFailureReason =
   | 'uncertain'
   | 'unavailable';
 
-export interface RecoveredLaunch {
+export interface LaunchFollowUp {
+  requestKey: string;
+  launchedAt: string;
   choice: LaunchChoice;
   remember: boolean;
 }
@@ -45,7 +47,7 @@ export interface StartedLaunch {
   threadId: string;
   url: string;
   isEarlier?: boolean;
-  recovered?: RecoveredLaunch;
+  followUps?: LaunchFollowUp[];
 }
 
 export interface FailedLaunch {
@@ -67,4 +69,5 @@ export interface AgentLauncher {
 
 export interface LaunchReconciler {
   reconcile(source: LaunchSource): Promise<EarlierLaunches>;
+  complete(requestKey: string): Promise<void>;
 }

@@ -23,8 +23,12 @@ const record: LaunchRecord = {
   choice,
   remember: false,
   outcome: { status: 'failed', reason: 'uncertain', detail: 'reply lost' },
+  isFollowUpPending: false,
   createdAt: '2026-12-29T10:00:00.000Z',
 };
+
+const EARLIER = '2026-12-29T10:00:00.000Z';
+const LATER = '2026-12-29T10:01:00.000Z';
 
 describe('MemoryLaunchRecordRepository', () => {
   it('returns null for an unknown key and the latest record for a saved one', async () => {
@@ -70,7 +74,7 @@ describe('MemoryLaunchRecordRepository', () => {
 describe('MemoryLaunchPreferenceRepository', () => {
   it('remembers a choice per source kind and container', async () => {
     const preferences = new MemoryLaunchPreferenceRepository();
-    await preferences.remember('discord', 'channel-1', choice);
+    await preferences.remember('discord', 'channel-1', choice, EARLIER);
 
     expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
     expect(await preferences.forContainer('slack', 'channel-1')).toBeNull();
@@ -79,13 +83,30 @@ describe('MemoryLaunchPreferenceRepository', () => {
 
   it('keeps the last used choice independent from remembered ones', async () => {
     const preferences = new MemoryLaunchPreferenceRepository();
-    await preferences.remember('discord', 'channel-1', choice);
+    await preferences.remember('discord', 'channel-1', choice, EARLIER);
     expect(await preferences.lastUsed()).toBeNull();
 
     const fix: LaunchChoice = { ...choice, action: 'fix' };
-    await preferences.saveLastUsed(fix);
+    await preferences.saveLastUsed(fix, EARLIER);
 
     expect(await preferences.lastUsed()).toEqual(fix);
     expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
+  });
+
+  it('does not replace a newer choice with an older one', async () => {
+    const preferences = new MemoryLaunchPreferenceRepository();
+    const fix: LaunchChoice = { ...choice, action: 'fix' };
+    await preferences.remember('discord', 'channel-1', choice, LATER);
+    await preferences.saveLastUsed(choice, LATER);
+
+    await preferences.remember('discord', 'channel-1', fix, EARLIER);
+    await preferences.saveLastUsed(fix, EARLIER);
+    expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
+    expect(await preferences.lastUsed()).toEqual(choice);
+
+    await preferences.remember('discord', 'channel-1', fix, LATER);
+    await preferences.saveLastUsed(fix, LATER);
+    expect(await preferences.forContainer('discord', 'channel-1')).toEqual(fix);
+    expect(await preferences.lastUsed()).toEqual(fix);
   });
 });

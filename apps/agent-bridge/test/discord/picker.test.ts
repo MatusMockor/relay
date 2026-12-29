@@ -8,6 +8,8 @@ import type { ResponseView } from './support/response-view';
 
 const FIELDS = ['project', 'machine', 'agent', 'action'];
 
+const CHOSEN_AT = '2026-12-29T11:00:00.000Z';
+
 describe('private picker', () => {
   let harness: BridgeHarness;
 
@@ -48,7 +50,10 @@ describe('private picker', () => {
   });
 
   it('prefers the choice of the channel, then the last used one', async () => {
-    await harness.preferences.saveLastUsed(launchChoice({ projectId: 'beta', action: 'fix' }));
+    await harness.preferences.saveLastUsed(
+      launchChoice({ projectId: 'beta', action: 'fix' }),
+      CHOSEN_AT,
+    );
     expect(selected(await open())).toEqual([
       'Projekt beta',
       'Linux',
@@ -56,7 +61,7 @@ describe('private picker', () => {
       'Opraviť vo vlastnej vetve',
     ]);
 
-    await harness.preferences.remember('discord', CHANNEL_ID, launchChoice());
+    await harness.preferences.remember('discord', CHANNEL_ID, launchChoice(), CHOSEN_AT);
     expect(selected(await open())).toEqual([
       'Projekt alpha',
       'Linux',
@@ -66,7 +71,7 @@ describe('private picker', () => {
   });
 
   it('uses the choice of the parent channel inside a thread', async () => {
-    await harness.preferences.remember('discord', CHANNEL_ID, launchChoice());
+    await harness.preferences.remember('discord', CHANNEL_ID, launchChoice(), CHOSEN_AT);
     const thread = { id: '400000000000000055', type: 11, name: 'v', parent_id: CHANNEL_ID };
 
     const view = await harness.send(checkCommand(discordMessage('62', 'x'), { channel: thread }));
@@ -80,6 +85,7 @@ describe('private picker', () => {
       'discord',
       CHANNEL_ID,
       launchChoice({ projectId: 'zmazany', action: 'fix' }),
+      CHOSEN_AT,
     );
 
     const view = await open();

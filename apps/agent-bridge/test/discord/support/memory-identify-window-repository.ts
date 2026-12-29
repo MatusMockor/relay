@@ -2,13 +2,21 @@ import type { IdentifyWindow, IdentifyWindowRepository } from '../../../src/disc
 
 export class MemoryIdentifyWindowRepository implements IdentifyWindowRepository {
   readonly windows = new Map<string, IdentifyWindow>();
+  refusal: Error | null = null;
+  saveGate: Promise<unknown> = Promise.resolve();
 
   find(applicationId: string): Promise<IdentifyWindow | null> {
+    if (this.refusal !== null) {
+      return Promise.reject(this.refusal);
+    }
     return Promise.resolve(this.windows.get(applicationId) ?? null);
   }
 
-  save(applicationId: string, window: IdentifyWindow): Promise<void> {
+  async save(applicationId: string, window: IdentifyWindow): Promise<void> {
+    await this.saveGate;
+    if (this.refusal !== null) {
+      return Promise.reject(this.refusal);
+    }
     this.windows.set(applicationId, window);
-    return Promise.resolve();
   }
 }

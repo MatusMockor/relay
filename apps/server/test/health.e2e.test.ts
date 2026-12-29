@@ -14,9 +14,14 @@ describe('GET /health', () => {
     await app.close();
   });
 
-  it('reports the server name, version and api version without auth', async () => {
+  it('reports the server name, versions and capabilities without auth', async () => {
     const health = await app.api.ok(api.health.get, {});
-    expect(health).toEqual({ name: 'relay', version: packageJson.version, apiVersion: 1 });
+    expect(health).toEqual({
+      name: 'relay',
+      version: packageJson.version,
+      apiVersion: 1,
+      capabilities: ['chatQuotes'],
+    });
   });
 
   it('returns the shared error shape for unknown routes', async () => {

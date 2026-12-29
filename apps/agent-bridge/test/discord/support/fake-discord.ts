@@ -24,6 +24,7 @@ const SESSION_ID = 'fake-session';
 export class FakeDiscord {
   readonly requests: RecordedRequest[] = [];
   readonly frames: GatewayFrame[] = [];
+  readonly identifiedAt: number[] = [];
   override: RequestOverride = () => null;
   closeOnIdentify: number | null = null;
   startLimit = { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 };
@@ -83,6 +84,10 @@ export class FakeDiscord {
       return;
     }
     socket?.close(code);
+  }
+
+  stopReading(): void {
+    this.live?.pause();
   }
 
   invalidateSession(): void {
@@ -181,6 +186,9 @@ export class FakeDiscord {
     if (op === 1) {
       socket.send(JSON.stringify({ op: 11 }));
       return;
+    }
+    if (op === 2) {
+      this.identifiedAt.push(performance.now());
     }
     if (op === 2 && this.closeOnIdentify !== null) {
       socket.close(this.closeOnIdentify);

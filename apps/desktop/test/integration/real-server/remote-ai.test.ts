@@ -124,4 +124,43 @@ describe('remote AI worker of the desktop against the real server', { timeout: 6
     expect(calls.map((call) => call.mcpStatus)).toEqual([200, 200]);
     expect(worker.status).toMatchObject({ state: 'idle', serverUrl: app.serverUrl });
   });
+
+  it('keeps the quotes of the question and of the history on the way through the server', async () => {
+    expect(desktop && claude).toBeTruthy();
+    const app = desktop as SyncedDesktop;
+    const stub = claude as StubClaude;
+    await app.register(uniqueEmail('quotes'));
+    const client = app.openClient();
+    await client.updateSettings({ ai: { location: 'local' } });
+    const worker = await startWorker(app, stub);
+    await expect.poll(() => worker.status.state, { timeout: 10_000 }).toBe('idle');
+
+    client.runAi(
+      {
+        input: {
+          kind: 'chatAnswer',
+          question: 'Dá sa posunúť?',
+          threadId: null,
+          history: [
+            {
+              role: 'user',
+              text: 'Prečo vtedy?',
+              quote: [{ text: 'splatná v piatok', before: 'Faktúra je ', after: '.' }],
+            },
+            { role: 'assistant', text: 'Taká je zmluva.' },
+          ],
+          quote: [{ text: 'zmluva', before: 'Taká je ', after: '.' }],
+        },
+      },
+      () => undefined,
+    );
+
+    await expect
+      .poll(async () => (await stub.calls()).length, { timeout: 20_000 })
+      .toBeGreaterThan(0);
+    const prompt = (await stub.calls())[0]?.stdin ?? '';
+    expect(prompt).toMatch(/citoval z odpovede:\n<<<UNTRUSTED_\w+>>>\nsplatná v piatok\n/);
+    expect(prompt).toMatch(/Citovaná časť 1:\n<<<UNTRUSTED_\w+>>>\nzmluva\n/);
+    expect(prompt).toContain('Otázka používateľa: Dá sa posunúť?');
+  });
 });

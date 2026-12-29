@@ -62,6 +62,27 @@ describe('a list of machines T3 Code did not verify', () => {
     expect(view.has('refresh')).toBe(false);
   });
 
+  it('asks for another machine when the chosen one is gone', async () => {
+    harness.directory.certainty = 'stale';
+    const opened = await open();
+    const [, laptop] = harness.directory.machineList;
+    harness.directory.refreshed = { certainty: 'verified', machines: laptop ? [laptop] : [] };
+
+    const view = await harness.press(opened, REFRESH);
+
+    expect(view.selected('machine')).toBeUndefined();
+    expect(view.text).toContain('Vybraný stroj už nie je v zozname. Vyber iný stroj.');
+    expect(view.button('Spustiť').disabled).toBe(true);
+    expect(view.button('Spustiť a zapamätať pre tento kanál').disabled).toBe(true);
+    const refused = await harness.send(click(view.customId('start')));
+    expect(refused.text).toContain('Vyber iný stroj.');
+    expect(harness.launcher.requests).toEqual([]);
+
+    const chosen = await harness.choose(refused, 'machine', 'Mac (offline)');
+    expect(chosen.text).not.toContain('Vyber iný stroj.');
+    expect(chosen.button('Spustiť').disabled).toBe(false);
+  });
+
   it('keeps the picker when the refresh fails and asks for a sign-in when needed', async () => {
     const opened = await openIncomplete();
     harness.directory.failure = new Error('down');

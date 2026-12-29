@@ -1,13 +1,15 @@
 import type {
   Clock,
+  LaunchFollowUp,
   LaunchPreferenceRepository,
+  LaunchReconciler,
   MessageArchiveRepository,
-  RecoveredLaunch,
 } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
 import { summarizeFailure, type DiscordLog, type DiscordLogEvent } from '../log';
 
 export interface LaunchJournalDependencies {
+  launches: Pick<LaunchReconciler, 'complete'>;
   preferences: LaunchPreferenceRepository;
   archive: MessageArchiveRepository;
   clock: Clock;
@@ -22,21 +24,36 @@ export class LaunchJournal {
   constructor(private readonly dependencies: LaunchJournalDependencies) {}
 
   async record(
-    { container, messages, preferenceContainerId }: LaunchedSource,
-    { choice, remember }: RecoveredLaunch,
+    source: LaunchedSource,
+    followUps: readonly LaunchFollowUp[],
   ): Promise<{ choiceSaved: boolean }> {
-    const { preferences, archive, clock } = this.dependencies;
-    await this.attempt('archive', () =>
+    const results: boolean[] = [];
+    for (const followUp of followUps) {
+      results.push(await this.finish(source, followUp));
+    }
+    return { choiceSaved: results.every(Boolean) };
+  }
+
+  private async finish(
+    { container, messages, preferenceContainerId }: LaunchedSource,
+    { requestKey, launchedAt, choice, remember }: LaunchFollowUp,
+  ): Promise<boolean> {
+    const { archive, clock, launches, preferences } = this.dependencies;
+    const isArchived = await this.attempt('archive', () =>
       archive.save(container, messages, clock.now().toISOString()),
     );
-    await this.attempt('last-used', () => preferences.saveLastUsed(choice));
-    if (!remember) {
-      return { choiceSaved: true };
-    }
-    const choiceSaved = await this.attempt('remember', () =>
-      preferences.remember('discord', preferenceContainerId, choice),
+    const isLastUsedSaved = await this.attempt('last-used', () =>
+      preferences.saveLastUsed(choice, launchedAt),
     );
-    return { choiceSaved };
+    const isChoiceSaved =
+      !remember ||
+      (await this.attempt('remember', () =>
+        preferences.remember('discord', preferenceContainerId, choice, launchedAt),
+      ));
+    if (isArchived && isLastUsedSaved && isChoiceSaved) {
+      await this.attempt('follow-up', () => launches.complete(requestKey));
+    }
+    return isChoiceSaved;
   }
 
   private async attempt(step: PersistenceStep, save: () => Promise<void>): Promise<boolean> {

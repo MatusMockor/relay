@@ -79,7 +79,7 @@ render() { sed -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@NODE_DIR@|$NODE_DIR|g" -e "s|@
 
 Služba do repozitára nič nezapisuje, stačí jej právo na čítanie. Zapisuje iba do `AGENT_BRIDGE_DATA_DIR`.
 
-Pri vypnutí počká služba na rozbehnuté spustenie vlákna najviac 80 sekúnd, preto má v súbore služby limit 90 sekúnd. Ak to nestihne, spustenie ostane v databáze ako nepotvrdené a pri ďalšom otvorení správy sa overí.
+Pri vypnutí počká služba na rozbehnuté spustenie vlákna najviac 85 sekúnd, preto má v súbore služby limit 90 sekúnd. Ak to nestihne, spustenie ostane v databáze ako nepotvrdené a pri ďalšom otvorení správy sa overí.
 
 Po zmene verzie Node, presune repozitára alebo zmene šablóny v `deploy` vytvor súbor služby znova.
 
@@ -109,13 +109,15 @@ Log je v `AGENT_BRIDGE_DATA_DIR/agent-bridge.log`. Službu vypneš cez `launchct
 
 Discord povolí botovi obmedzený počet nových spojení za deň (zvyčajne 1000) a po prekročení zruší jeho token. Služba si ich preto počíta aj cez reštarty a poslednú desatinu nechá ako rezervu. Keď sa k nej dostane, s novým spojením počká. V logu je vtedy udalosť `gateway-identify-wait` s časom `until` a rovnaký čas ukáže aj `doctor`. Obnovenie prerušeného spojenia sa do limitu nepočíta.
 
+Ak sa tento počet nedá prečítať alebo uložiť, služba nové spojenie neotvorí a databázu skúša znova, najneskôr každú minútu. V logu je vtedy udalosť `persistence-failed` s krokom `identify-count` a `doctor` ukáže `[POZOR]` pri Discorde.
+
 ## Používanie
 
 1. Voliteľne pri viacerých správach zvoľ **Pridať do výberu**.
 2. Pri poslednej správe zvoľ **Skontrolovať v kóde**.
 3. Skontroluj projekt, stroj, agenta a akciu a klikni na **Spustiť**.
 
-Ak z rovnakých správ už vlákno vzniklo, okno ukáže odkaz naň a ďalšie spustíš cez **Spustiť ďalšie**. Keď T3 Code nepotvrdí zoznam strojov, načítaš ho znova cez **Obnoviť zoznam**.
+Ak z rovnakých správ už vlákno vzniklo, okno ukáže odkaz naň a ďalšie spustíš cez **Spustiť ďalšie**. Ak sa po spustení nepodarilo uložiť voľbu alebo kópiu správ, služba to dokončí, keď príkaz na rovnakých správach spustíš znova. Keď T3 Code nepotvrdí zoznam strojov, načítaš ho znova cez **Obnoviť zoznam**.
 
 Výber drží služba iba v pamäti, po reštarte je prázdny.
 

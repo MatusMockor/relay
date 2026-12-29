@@ -1,5 +1,6 @@
-import { type ChatBlock, type ChatInline, chatMention } from '@relay/shared';
+import { type ChatBlock, type ChatInline } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
+import { outgoingText } from '../src/features/messenger/mentions/mention-text';
 import { editableText } from '../src/features/messenger/message/editable-text';
 import { paragraph } from './support/chat-messages';
 
@@ -18,26 +19,41 @@ const textOf = (...content: ChatInline[]) =>
 
 describe('editable text of a message', () => {
   it('keeps plain text with its line breaks and joins paragraphs by a new line', () => {
-    expect(editableText({ blocks: [paragraph('prvý\n\ndruhý'), paragraph('tretí')] })).toBe(
+    expect(editableText({ blocks: [paragraph('prvý\n\ndruhý'), paragraph('tretí')] })?.text).toBe(
       'prvý\n\ndruhý\ntretí',
     );
   });
 
-  it('writes mentions, emoji and plain links in the form they are sent in', () => {
-    expect(
-      textOf(
-        { type: 'member', memberId: 'U2', label: 'Jana' },
-        text(' pozri '),
-        { type: 'link', url: 'https://example.com/a?b=1&c=2', text: '' },
-        text(' '),
-        { type: 'link', url: 'https://example.com', text: 'https://example.com' },
-        text(' '),
-        { type: 'emoji', name: 'tada', skinTone: null },
-        { type: 'emoji', name: 'wave', skinTone: 3 },
-      ),
-    ).toBe(
-      `${chatMention('U2')} pozri https://example.com/a?b=1&c=2 https://example.com :tada::wave::skin-tone-3:`,
+  it('shows names of mentions and sends their original ids', () => {
+    const value = textOf(
+      { type: 'member', memberId: 'U2', label: 'Jana' },
+      text(' pozri '),
+      { type: 'link', url: 'https://example.com/a?b=1&c=2', text: '' },
+      text(' '),
+      { type: 'link', url: 'https://example.com', text: 'https://example.com' },
+      text(' '),
+      { type: 'emoji', name: 'tada', skinTone: null },
+      { type: 'emoji', name: 'wave', skinTone: 3 },
+      text(' '),
+      { type: 'conversation', externalId: 'C2', label: 'program' },
+      text(' '),
+      { type: 'broadcast', range: 'here' },
+      text(' <@U3>'),
     );
+    const rest =
+      'pozri https://example.com/a?b=1&c=2 https://example.com :tada::wave::skin-tone-3:';
+
+    expect(value?.text).toBe(`@Jana ${rest} #program @here <@U3>`);
+    expect(value === null ? null : outgoingText(value)).toBe(`<@U2> ${rest} <#C2> <!here> <\\@U3>`);
+  });
+
+  it('prefers the current name of a member over the stored label', () => {
+    const block: ChatBlock = {
+      type: 'paragraph',
+      content: [{ type: 'member', memberId: 'U2', label: 'U2' }],
+    };
+
+    expect(editableText({ blocks: [block] }, () => 'Jana Malá')?.text).toBe('@Jana Malá');
   });
 
   it.each<[string, ChatInline]>([
@@ -47,9 +63,6 @@ describe('editable text of a message', () => {
     ['code', text('x', { code: true })],
     ['titled link', { type: 'link', url: 'https://example.com', text: 'návod' }],
     ['group mention', { type: 'group', label: 'tím' }],
-    ['broadcast mention', { type: 'broadcast', range: 'here' }],
-    ['conversation mention', { type: 'conversation', externalId: 'C2', label: 'program' }],
-    ['typed text that would become a mention', text('napíš <@U2>')],
   ])('refuses a message with %s', (_name, inline) => {
     expect(textOf(text('úvod '), inline)).toBeNull();
   });

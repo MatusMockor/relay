@@ -1,4 +1,4 @@
-import type { ChatTurn } from './chat-store';
+import type { ChatTurn } from './chat-turn';
 import { finishedStepLabel } from './step-labels';
 
 export function ChatSteps({ turn }: { readonly turn: ChatTurn }) {

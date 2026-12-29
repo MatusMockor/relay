@@ -26,7 +26,7 @@ import { DEFAULT_REPLY_STYLES } from '../prompt/reply-styles';
 import { visibleMessages } from '../prompt/source-block';
 import { mayHaveRun, toFailedLaunch } from './launch-failure';
 import { LaunchPreflight, type LaunchTarget } from './launch-preflight';
-import { LaunchSettlement, startedOutcome, UNCERTAIN } from './launch-settlement';
+import { LaunchSettlement, outcomeOf, startedOutcome, UNCERTAIN } from './launch-settlement';
 import { LostLaunchFinder } from './lost-launch-finder';
 import { createSourceFingerprint } from './source-fingerprint';
 
@@ -84,10 +84,14 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
     return this.settlement.reconcile(source);
   }
 
+  complete(requestKey: string): Promise<void> {
+    return this.settlement.complete(requestKey);
+  }
+
   private async launchOnce(request: LaunchRequest): Promise<LaunchOutcome> {
     const known = await this.options.records.find(request.requestKey);
     if (known?.outcome.status === 'started') {
-      return known.outcome;
+      return outcomeOf(known);
     }
     if (known?.outcome.reason === 'uncertain') {
       return this.settlement.settle(known);
@@ -96,7 +100,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
       return this.startNew(request);
     }
     const { started, unsettled } = await this.reconcile(request);
-    return started ?? unsettled ?? this.startNew(request);
+    return unsettled ?? started ?? this.startNew(request);
   }
 
   private async startNew(request: LaunchRequest): Promise<LaunchOutcome> {
@@ -107,6 +111,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
       choice: request.choice,
       remember: request.remember ?? false,
       outcome: UNCERTAIN,
+      isFollowUpPending: false,
       createdAt: this.options.clock.now().toISOString(),
     };
     try {

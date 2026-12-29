@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeT3Server, launchRequest, sourceMessage } from './support';
 import { LAUNCH, LaunchBench } from './support/launch-bench';
 
@@ -76,8 +76,8 @@ describe('LaunchService with an earlier launch of the same source', () => {
   });
 
   it('releases the source when the first start crashes', async () => {
-    vi.spyOn(bench.records, 'save').mockRejectedValueOnce(new Error('disk full'));
     const service = bench.service();
+    bench.records.refuseNextSave(new Error('disk full'));
 
     const outcomes = await Promise.allSettled([
       service.launch(launchRequest()),
@@ -85,7 +85,7 @@ describe('LaunchService with an earlier launch of the same source', () => {
     ]);
 
     expect(outcomes).toMatchObject([
-      { status: 'rejected' },
+      { status: 'rejected', reason: { message: 'disk full' } },
       { status: 'fulfilled', value: { status: 'started' } },
     ]);
     expect(await service.launch(launchRequest())).toMatchObject({ isEarlier: true });
@@ -100,14 +100,18 @@ describe('LaunchService with an earlier launch of the same source', () => {
 
     const threadId = t3.threads[0]?.threadId;
     expect(started).toMatchObject({ threadId, isEarlier: true });
-    expect(started?.recovered).toEqual({ choice: request.choice, remember: true });
+    expect(started?.followUps).toEqual([
+      {
+        requestKey: 'key-1',
+        launchedAt: '2026-12-29T10:00:00.000Z',
+        choice: request.choice,
+        remember: true,
+      },
+    ]);
     expect(unsettled).toBeNull();
     const settled = await bench.records.find('key-1');
     expect(settled?.outcome).toMatchObject({ status: 'started', threadId });
-    expect(settled?.outcome).not.toHaveProperty('recovered');
-    const again = await bench.service().reconcile(request);
-    expect(again.started).toMatchObject({ threadId });
-    expect(again.started).not.toHaveProperty('recovered');
+    expect(settled?.outcome).not.toHaveProperty('followUps');
   });
 
   it('answers a new key with the lost thread it finds', async () => {
@@ -116,7 +120,7 @@ describe('LaunchService with an earlier launch of the same source', () => {
     expect(await bench.service().launch(second)).toMatchObject({
       threadId: t3.threads[0]?.threadId,
       isEarlier: true,
-      recovered: { remember: false },
+      followUps: [{ requestKey: 'key-1', remember: false }],
     });
     expect(t3.callsTo(LAUNCH)).toHaveLength(1);
   });
@@ -146,6 +150,33 @@ describe('LaunchService with an earlier launch of the same source', () => {
     expect(await bench.service().reconcile(second)).toMatchObject({
       started: { threadId: t3.threads[0]?.threadId },
       unsettled: { reason: 'uncertain' },
+    });
+  });
+
+  it('keeps the warning about a later start when only the first one is found', async () => {
+    await loseLaunch(2);
+    await loseLaunch(4, { ...second, repeat: true });
+    const service = bench.service();
+    expect(await service.reconcile(second)).toMatchObject({
+      started: null,
+      unsettled: { reason: 'uncertain' },
+    });
+
+    const found = { threadId: t3.threads[0]?.threadId, followUps: [{ requestKey: 'key-1' }] };
+    expect(await service.reconcile(second)).toMatchObject({
+      started: found,
+      unsettled: { reason: 'uncertain' },
+    });
+    const third = launchRequest({ requestKey: 'key-3' });
+    expect(await service.launch(third)).toMatchObject({ reason: 'uncertain' });
+    expect(t3.callsTo(LAUNCH)).toHaveLength(2);
+
+    expect(await service.reconcile(second)).toMatchObject({
+      started: {
+        threadId: t3.threads[1]?.threadId,
+        followUps: [{ requestKey: 'key-1' }, { requestKey: 'key-2' }],
+      },
+      unsettled: null,
     });
   });
 

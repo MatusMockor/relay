@@ -1,13 +1,13 @@
 import type { EarlierLaunches, LaunchReconciler, StartedLaunch } from '@relay/agent-launch';
 import type { DraftChange, LaunchDraft } from '../draft/launch-draft';
 import { summarizeFailure, type DiscordLog } from '../log';
-import type { MessageSelection } from '../selection/message-selection';
+import type { UsedMessages } from '../selection/used-messages';
 import type { LaunchJournal } from './launch-journal';
 
 export interface EarlierLaunchDependencies {
   launcher: LaunchReconciler;
   journal: LaunchJournal;
-  selection: MessageSelection;
+  used: UsedMessages;
   log: DiscordLog;
 }
 
@@ -26,6 +26,7 @@ export class EarlierLaunch {
     const adopted = started === null ? unchanged : await this.adopt(draft, started);
     return (current) => ({
       ...adopted(current),
+      ...(unsettled !== null && { remember: current.remember }),
       isUnsettled: unsettled !== null,
       loadFailure:
         unsettled?.reason === 'sign-in-required' ? 'sign-in-required' : current.loadFailure,
@@ -34,15 +35,17 @@ export class EarlierLaunch {
 
   async adopt(
     draft: LaunchDraft,
-    { recovered, threadId, url }: StartedLaunch,
+    { followUps = [], threadId, url }: StartedLaunch,
   ): Promise<DraftChange> {
-    const { journal, log, selection } = this.dependencies;
+    const { journal, log, used } = this.dependencies;
     log.write({ event: 'launch-found', draftId: draft.id, threadId });
-    if (recovered === undefined) {
+    if (followUps.length === 0) {
       return (current) => ({ ...current, earlier: { url, choiceSaved: true } });
     }
-    selection.remove(draft.container.containerId, draft.selectedMessages);
-    const { choiceSaved } = await journal.record(draft, recovered);
+    const [{ choiceSaved }] = await Promise.all([
+      journal.record(draft, followUps),
+      used.drop(draft),
+    ]);
     return (current) => ({ ...current, remember: false, earlier: { url, choiceSaved } });
   }
 

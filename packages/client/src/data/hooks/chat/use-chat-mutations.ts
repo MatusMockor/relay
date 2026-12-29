@@ -23,26 +23,29 @@ import {
 } from './chat-cache';
 import { useChatClient } from './chat-client-context';
 import { chatKeys } from './chat-keys';
+import { deliverChatMessage } from './deliver-chat-message';
+import { knownChatHistory } from './known-history';
 
 interface ChatMutation<Input, Output> {
-  readonly run: (client: ChatClient, input: Input) => Promise<Output>;
+  readonly run: (client: ChatClient, input: Input, queryClient: QueryClient) => Promise<Output>;
   readonly stale: (input: Input) => readonly QueryKey[];
-  readonly before?: (queryClient: QueryClient, input: Input) => void;
+  readonly before?: (queryClient: QueryClient, input: Input) => () => void;
   readonly after?: (queryClient: QueryClient, output: Output) => void;
 }
 
 const useChatMutation = <Input, Output>(spec: ChatMutation<Input, Output>) => {
   const client = useChatClient();
   const queryClient = useQueryClient();
-  return useMutation<Output, Error, Input>({
+  return useMutation<Output, Error, Input, (() => void) | undefined>({
     retry: false,
     networkMode: 'always',
     mutationFn: (input) =>
       client === null
         ? Promise.reject(new UserFacingError('Slack je v Relay vypnutý'))
-        : spec.run(client, input),
-    onMutate: (input) => {
-      spec.before?.(queryClient, input);
+        : spec.run(client, input, queryClient),
+    onMutate: (input) => spec.before?.(queryClient, input),
+    onError: (_error, _input, undo) => {
+      undo?.();
     },
     onSuccess: (output) => {
       spec.after?.(queryClient, output);
@@ -60,7 +63,8 @@ const messagesOf = (messageId: ChatMessageId): QueryKey =>
 
 export const useSendChatMessage = () =>
   useChatMutation({
-    run: (client, input: SendChatMessageInput) => client.sendMessage(input),
+    run: (client, input: SendChatMessageInput, queryClient) =>
+      deliverChatMessage(client, input, knownChatHistory(queryClient, input)),
     stale: ({ conversationId }) => [
       chatKeys.conversationMessages(conversationId),
       chatKeys.conversations(),

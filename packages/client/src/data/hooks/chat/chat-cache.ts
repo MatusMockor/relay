@@ -4,6 +4,8 @@ import {
   type ChatConversation,
   type ChatEvent,
   compareChatTs,
+  type ChatConversationId,
+  type ChatTs,
   type MarkChatReadInput,
 } from '@relay/shared';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
@@ -36,7 +38,10 @@ export const saveCachedChatConnection = (
   queryClient: QueryClient,
   connection: ChatConnection,
 ): void => {
-  queryClient.setQueryData<ChatConnection[]>(chatKeys.connections(), (current = []) => {
+  queryClient.setQueryData<ChatConnection[]>(chatKeys.connections(), (current) => {
+    if (current === undefined) {
+      return undefined;
+    }
     const known = current.some((item) => item.id === connection.id);
     return known
       ? current.map((item) => (item.id === connection.id ? connection : item))
@@ -53,20 +58,40 @@ export const saveCachedChatConversation = (
   );
 };
 
-const readUpTo = (conversation: ChatConversation, ts: string): ChatConversation => {
+const readUpTo = (conversation: ChatConversation, ts: ChatTs): ChatConversation => {
+  if (conversation.lastReadTs !== null && compareChatTs(ts, conversation.lastReadTs) <= 0) {
+    return conversation;
+  }
   const complete = conversation.latest === null || compareChatTs(conversation.latest.ts, ts) <= 0;
   return complete
     ? { ...conversation, lastReadTs: ts, unreadCount: 0, mentionCount: 0 }
     : { ...conversation, lastReadTs: ts };
 };
 
+const cachedChatConversation = (
+  queryClient: QueryClient,
+  id: ChatConversationId,
+): ChatConversation | undefined =>
+  queryClient
+    .getQueryData<ChatConversation[]>(chatKeys.conversations())
+    ?.find((item) => item.id === id);
+
 export const markCachedChatRead = (
   queryClient: QueryClient,
   { conversationId, ts }: MarkChatReadInput,
-): void => {
-  queryClient.setQueryData<ChatConversation[]>(chatKeys.conversations(), (current) =>
-    current?.map((item) => (item.id === conversationId ? readUpTo(item, ts) : item)),
-  );
+): (() => void) => {
+  const previous = cachedChatConversation(queryClient, conversationId);
+  if (previous === undefined) {
+    return () => undefined;
+  }
+  saveCachedChatConversation(queryClient, readUpTo(previous, ts));
+  const applied = cachedChatConversation(queryClient, conversationId);
+  return () => {
+    if (cachedChatConversation(queryClient, conversationId) !== applied) {
+      return;
+    }
+    saveCachedChatConversation(queryClient, previous);
+  };
 };
 
 export const dropCachedChatConnection = (

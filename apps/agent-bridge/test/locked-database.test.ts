@@ -50,13 +50,14 @@ describe('a database locked by another process', () => {
       choice,
       remember: false,
       outcome: { status: 'failed', reason: 'uncertain', detail: '' },
+      isFollowUpPending: true,
       createdAt: ARCHIVED_AT,
     } as const;
 
     const writes = Promise.all([
       records.save(record),
-      preferences.saveLastUsed(choice),
-      preferences.remember('discord', 'channel-1', choice),
+      preferences.saveLastUsed(choice, ARCHIVED_AT),
+      preferences.remember('discord', 'channel-1', choice, ARCHIVED_AT),
       archive.save(container, [sourceMessage()], ARCHIVED_AT),
       delay(LOCK_HELD_MS).then(release),
     ]);
@@ -79,7 +80,7 @@ describe('a database locked by another process', () => {
     const { database } = await lockedDatabase();
     const startedAt = performance.now();
     await expect(
-      new SqliteLaunchPreferenceRepository(database.db).saveLastUsed(choice),
+      new SqliteLaunchPreferenceRepository(database.db).saveLastUsed(choice, ARCHIVED_AT),
     ).rejects.toMatchObject({ code: 'SQLITE_BUSY' });
     expect(performance.now() - startedAt).toBeLessThan(5_000);
   });

@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BridgeHarness, deferred } from './support/bridge-harness';
 import type { FakeReply } from './support/fake-discord';
 import {
   checkCommand,
+  click,
   discordMessage,
   selectCommand,
   type SentInteraction,
@@ -84,6 +85,24 @@ describe('the order of changes in one channel', () => {
     const picker = await harness.send(checkCommand(discordMessage('45', 'c')));
 
     expect(picker.text).toContain('Počet správ: 2');
+  });
+
+  it('does not bring back messages a launch used while the clearing was refused', async () => {
+    const selected = await harness.send(selectCommand(discordMessage('43', 'a')));
+    const picker = await harness.send(checkCommand(discordMessage('44', 'b')));
+    const clear = click(selected.button('Zrušiť výber').custom_id ?? '');
+    const release = await holdAnswer(clear);
+    const start = click(picker.customId('start'));
+    await harness.send(start);
+    await vi.waitFor(() => {
+      expect(harness.log.map(({ event }) => event)).toContain('launch-started');
+    });
+    release(UNKNOWN);
+    await harness.edited(start);
+
+    const next = await harness.send(selectCommand(discordMessage('45', 'c')));
+
+    expect(next.text).toBe('Počet vybraných správ: 1');
   });
 
   it('does not hold back another channel', async () => {

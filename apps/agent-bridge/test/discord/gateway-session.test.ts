@@ -140,6 +140,19 @@ describe('gateway session', () => {
     expect(harness.log).not.toContainEqual({ event: 'gateway-ready' });
   });
 
+  it('does not wait for a socket that never answers the close', async () => {
+    await harness.discord.listen();
+    const bridge = harness.bridge({ closeGraceMs: 100 });
+    await bridge.start();
+    harness.discord.stopReading();
+    const startedAt = performance.now();
+
+    await bridge.stop();
+
+    expect(performance.now() - startedAt).toBeLessThan(2_000);
+    expect(harness.discord.openSockets).toBe(1);
+  });
+
   it('does not reconnect when it is stopped between connections', async () => {
     await harness.discord.listen();
     const bridge = harness.bridge();

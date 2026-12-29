@@ -32,6 +32,7 @@ describe('the machine in the picker', () => {
       'discord',
       CHANNEL_ID,
       launchChoice({ environmentId: 'preč' }),
+      '2026-12-29T11:00:00.000Z',
     );
 
     const view = await open();

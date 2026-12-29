@@ -14,6 +14,7 @@ import { AppShell } from './features/shell/AppShell';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';
 import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
+import { ConnectedComposers } from './features/messenger/state/ConnectedComposers';
 import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
@@ -83,7 +84,10 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
         content
       ) : (
         <ServicesProvider services={services}>
-          <ChatGate>{content}</ChatGate>
+          <ChatGate>
+            <ConnectedComposers />
+            {content}
+          </ChatGate>
         </ServicesProvider>
       )}
     </QueryClientProvider>

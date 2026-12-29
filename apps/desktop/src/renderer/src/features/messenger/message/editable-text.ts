@@ -1,47 +1,68 @@
-import {
-  type ChatBlock,
-  type ChatInline,
-  type ChatMessage,
-  chatMention,
-  splitChatOutgoingText,
-} from '@relay/shared';
+import type { ChatBlock, ChatInline, ChatMessage, ChatReference } from '@relay/shared';
 import { skinToneOf, withSkinTone } from '../../emoji/skin-tone';
+import { joinMentionTexts, type MentionText, plainMentionText } from '../mentions/mention-text';
 
 type TextInline = Extract<ChatInline, { type: 'text' }>;
 type LinkInline = Extract<ChatInline, { type: 'link' }>;
+type MemberName = (memberId: string) => string | null;
 
-const isLiteral = (text: string): boolean =>
-  splitChatOutgoingText(text).every((part) => part.type === 'text');
+const NO_NAMES: MemberName = () => null;
 
-const plainText = (inline: TextInline): string | null => {
+const plainText = (inline: TextInline): MentionText | null => {
   const styled = inline.bold || inline.italic || inline.strike || inline.code;
-  return styled || !isLiteral(inline.text) ? null : inline.text;
+  return styled ? null : plainMentionText(inline.text);
 };
 
-const plainLink = ({ text, url }: LinkInline): string | null =>
-  text === '' || text === url ? url : null;
+const plainLink = ({ text, url }: LinkInline): MentionText | null =>
+  text === '' || text === url ? plainMentionText(url) : null;
 
-const inlineText = (inline: ChatInline): string | null => {
-  if (inline.type === 'text') {
-    return plainText(inline);
+const mentionOf = (text: string, reference: ChatReference): MentionText => ({
+  text,
+  mentions: [{ start: 0, end: text.length, reference }],
+});
+
+const inlineText = (inline: ChatInline, memberName: MemberName): MentionText | null => {
+  switch (inline.type) {
+    case 'text':
+      return plainText(inline);
+    case 'link':
+      return plainLink(inline);
+    case 'member': {
+      const { memberId, label } = inline;
+      const name = (memberName(memberId) ?? label).replace(/^@/, '');
+      return mentionOf(`@${name}`, { type: 'member', memberId });
+    }
+    case 'conversation': {
+      const { externalId, label } = inline;
+      return mentionOf(`#${label.replace(/^#/, '')}`, { type: 'conversation', externalId });
+    }
+    case 'broadcast':
+      return mentionOf(`@${inline.range}`, { type: 'broadcast', range: inline.range });
+    case 'emoji':
+      return plainMentionText(`:${withSkinTone(inline.name, skinToneOf(inline.skinTone))}:`);
+    case 'group':
+      return null;
   }
-  if (inline.type === 'link') {
-    return plainLink(inline);
-  }
-  if (inline.type === 'member') {
-    return chatMention(inline.memberId);
-  }
-  if (inline.type === 'emoji') {
-    return `:${withSkinTone(inline.name, skinToneOf(inline.skinTone))}:`;
-  }
-  return null;
 };
 
-const joined = (parts: readonly (string | null)[], separator: string): string | null =>
-  parts.every((part) => part !== null) ? parts.join(separator) : null;
+const joined = (parts: readonly (MentionText | null)[], separator: string): MentionText | null =>
+  parts.every((part) => part !== null) ? joinMentionTexts(parts, separator) : null;
 
-const blockText = (block: ChatBlock): string | null =>
-  block.type === 'paragraph' ? joined(block.content.map(inlineText), '') : null;
+const blockText = (block: ChatBlock, memberName: MemberName): MentionText | null =>
+  block.type === 'paragraph'
+    ? joined(
+        block.content.map((inline) => inlineText(inline, memberName)),
+        '',
+      )
+    : null;
 
-export const editableText = ({ blocks }: Pick<ChatMessage, 'blocks'>): string | null =>
-  blocks.length === 0 ? null : joined(blocks.map(blockText), '\n');
+export const editableText = (
+  { blocks }: Pick<ChatMessage, 'blocks'>,
+  memberName: MemberName = NO_NAMES,
+): MentionText | null =>
+  blocks.length === 0
+    ? null
+    : joined(
+        blocks.map((block) => blockText(block, memberName)),
+        '\n',
+      );

@@ -31,16 +31,11 @@ export interface StartInput {
   readonly repeat: boolean;
 }
 
-export interface DraftLaunch {
-  readonly request: LaunchRequest;
-  readonly outcome: LaunchOutcome;
-}
-
 export class LaunchDraft {
   readonly messages: LaunchRequest['messages'];
   readonly omitted: number;
   private attempt = 1;
-  private launched: Promise<DraftLaunch> | null = null;
+  private launched: Promise<LaunchOutcome> | null = null;
 
   constructor(
     readonly id: string,
@@ -63,7 +58,11 @@ export class LaunchDraft {
     }
   }
 
-  launch(launcher: AgentLauncher, input: StartInput, onCrash: CrashListener): Promise<DraftLaunch> {
+  launch(
+    launcher: AgentLauncher,
+    input: StartInput,
+    onCrash: CrashListener,
+  ): Promise<LaunchOutcome> {
     this.launched ??= this.run(launcher, this.requestFor(input), onCrash);
     return this.launched;
   }
@@ -72,7 +71,7 @@ export class LaunchDraft {
     launcher: AgentLauncher,
     request: LaunchRequest,
     onCrash: CrashListener,
-  ): Promise<DraftLaunch> {
+  ): Promise<LaunchOutcome> {
     const outcome = await launcher.launch(request).catch((error: unknown) => {
       onCrash(error);
       return UNCONFIRMED;
@@ -83,7 +82,7 @@ export class LaunchDraft {
     if (!isOwnStart(outcome)) {
       this.launched = null;
     }
-    return { request, outcome };
+    return outcome;
   }
 
   private requestFor({ choice, remember, repeat }: StartInput): LaunchRequest {
