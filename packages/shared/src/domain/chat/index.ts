@@ -4,6 +4,7 @@ export * from './chat-conversation';
 export * from './chat-member';
 export * from './chat-reaction';
 export * from './chat-block';
+export * from './chat-block-text';
 export * from './chat-message';
 export * from './chat-mention';
 export * from './chat-unread';
