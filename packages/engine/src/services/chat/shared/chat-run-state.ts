@@ -9,7 +9,14 @@ export class ChatRunState {
   private mode: ChatRunMode = 'running';
   private generation: ChatRunMark = 0;
 
+  speak(): void {
+    this.mode = 'running';
+  }
+
   resume(): void {
+    if (this.mode === 'silent') {
+      return;
+    }
     this.mode = 'running';
   }
 

@@ -78,3 +78,18 @@ export const storedTexts = async ({ repositories }: ChatHarness, id = CHAT_CHANN
   const page = await repositories.messages.page({ conversationId: id, before: null, limit: 100 });
   return page.messages.map(({ text }) => text);
 };
+
+export const hold = ({ provider }: ChatHarness, method: 'customEmoji' | 'history') => {
+  const waiting: { release: () => void } = { release: () => undefined };
+  const gate = new Promise<void>((resolve) => {
+    waiting.release = resolve;
+  });
+  provider.gates.set(method, () => gate);
+  return waiting;
+};
+
+export const switchChat = async ({ settings }: ChatHarness, ...states: readonly boolean[]) => {
+  for (const chat of states) {
+    await settings.update({ features: { chat } });
+  }
+};

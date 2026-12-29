@@ -34,6 +34,7 @@ export interface ChatSync {
   pruneExpired(): Promise<number>;
   resume(): void;
   release(): Promise<void>;
+  speak(): void;
   silence(): void;
 }
 
@@ -114,6 +115,10 @@ export class ChatSyncService implements ChatSync {
 
   resume(): void {
     this.parts.run.resume();
+  }
+
+  speak(): void {
+    this.parts.run.speak();
     this.providers().forEach((provider) => {
       provider.resume();
     });
