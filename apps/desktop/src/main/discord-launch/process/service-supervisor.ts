@@ -1,6 +1,5 @@
 import type { ServiceCommand, ServiceReport } from '@relay/discord-bridge';
-import type { Clock, Logger } from '@relay/engine';
-import { EventHub, type TimerHandle, type Timers } from '@relay/local-runtime';
+import { EventHub, type TimerHandle } from '@relay/local-runtime';
 import {
   DEFAULT_RESTART_POLICY,
   type EndReason,
@@ -11,18 +10,11 @@ import {
 } from './restart-policy';
 import { loggedFields } from './service-log';
 import { UNEXPECTED_END } from './service-problem';
-import type { RunningService, ServiceExitStatus, ServiceSpawner } from './service-process';
+import type { RunningService, ServiceExitStatus } from './service-process';
+import type { ServiceSupervisorDeps } from './service-supervisor-deps';
 import { afterReport, inPhase, OFF, type ServiceStatus } from './service-status';
 
 export type StartCommand = Extract<ServiceCommand, { type: 'start' }>;
-
-export interface ServiceSupervisorDeps {
-  readonly spawner: ServiceSpawner;
-  readonly timers: Timers;
-  readonly clock: Clock;
-  readonly logger: Logger;
-  readonly policy?: RestartPolicy;
-}
 
 export class ServiceSupervisor {
   readonly changes = new EventHub<ServiceStatus>();
