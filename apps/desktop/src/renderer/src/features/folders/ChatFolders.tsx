@@ -1,4 +1,9 @@
-import { type ChatConversationEntry, isChatChannel, isChatUnread } from '@relay/client';
+import {
+  type ChatConversationEntry,
+  chatUnreadBadge,
+  isChatChannel,
+  isChatUnread,
+} from '@relay/client';
 import { useChatConnections, useChatEnabled, useShownChatEntries } from '@relay/client/react';
 import type { ChatConnection } from '@relay/shared';
 import { Icon } from '@relay/ui';
@@ -19,7 +24,7 @@ function ConversationFolder({ conversation }: ChatConversationEntry) {
       icon={isChatChannel(conversation) ? 'hash' : 'bubble'}
       label={conversation.name}
       title={conversation.topic ?? conversation.name}
-      count={conversation.mentionCount}
+      count={chatUnreadBadge(conversation)}
       unread={isChatUnread(conversation)}
     />
   );
