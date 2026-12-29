@@ -2,11 +2,11 @@ import { useRef } from 'react';
 import { type ChatTurn, isRunning } from '../chat-turn';
 import { ChatTurnView } from '../ChatTurnView';
 import { useStickToEnd } from '../use-stick-to-end';
-import type { Citation } from './citation';
+import type { AnswerCitation } from './citation';
 
 export interface SideTurnsProps {
   readonly turns: readonly ChatTurn[];
-  readonly onReveal: (citation: Citation) => void;
+  readonly onReveal: (citation: AnswerCitation) => void;
   readonly onRetry: (turn: ChatTurn) => void;
 }
 

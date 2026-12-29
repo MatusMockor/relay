@@ -57,6 +57,7 @@ export interface Platform {
   subscribeToFullScreen(listener: (fullScreen: boolean) => void): () => void;
   subscribeToTrackpadScroll(listener: (phase: TrackpadScrollPhase) => void): () => void;
   subscribeToPreviewKeys(listener: (key: PreviewKey) => void): () => void;
+  subscribeToWindowClosing(save: () => Promise<void>): () => void;
   showContextMenu(request: ContextMenuRequest): Promise<string | null>;
 }
 

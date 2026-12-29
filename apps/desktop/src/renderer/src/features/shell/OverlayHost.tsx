@@ -1,6 +1,5 @@
 import { useThreadList } from '@relay/client/react';
-import { type AnchorRect, Toast } from '@relay/ui';
-import { undoLast, useToastStore } from '../../state/toast-store';
+import type { AnchorRect } from '@relay/ui';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { ComposeHost } from '../compose/ComposeSheet';
 import { AccountMenu } from '../folders/AccountMenu';
@@ -15,6 +14,7 @@ import { RuleFromMailHost } from '../rule-from-mail/RuleFromMailHost';
 import { SearchPalette } from '../search/SearchPalette';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { ShortcutsSheet } from '../shortcuts/ShortcutsSheet';
+import { Toasts } from './Toasts';
 
 function AccountsPopover({ anchor }: { readonly anchor: AnchorRect }) {
   const scope = useUiStore((state) => state.scope);
@@ -47,7 +47,6 @@ function AccountsPopover({ anchor }: { readonly anchor: AnchorRect }) {
 
 export function OverlayHost() {
   const overlay = useUiStore((state) => state.overlay);
-  const { toast, failure } = useToastStore();
   return (
     <>
       {overlay?.kind === 'palette' ? <CommandPalette /> : null}
@@ -63,16 +62,7 @@ export function OverlayHost() {
       {overlay?.kind === 'ruleFromMail' ? <RuleFromMailHost /> : null}
       {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
       <LauncherHost />
-      <div className="toasts">
-        {failure === null ? null : <Toast key={failure.id} message={failure.message} />}
-        {toast === null ? null : (
-          <Toast
-            key={toast.id}
-            message={toast.message}
-            onUndo={toast.undo ? undoLast : undefined}
-          />
-        )}
-      </div>
+      <Toasts />
     </>
   );
 }

@@ -1,8 +1,8 @@
-import type { Citation } from './citation';
+import type { AnswerCitation } from './citation';
 
 export interface CitationLinkProps {
-  readonly citation: Citation;
-  readonly onReveal: (citation: Citation) => void;
+  readonly citation: AnswerCitation;
+  readonly onReveal: (citation: AnswerCitation) => void;
 }
 
 export function CitationLink({ citation, onReveal }: CitationLinkProps) {

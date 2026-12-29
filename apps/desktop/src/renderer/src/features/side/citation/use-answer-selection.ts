@@ -1,10 +1,10 @@
 import { type RefObject, useCallback, useEffect, useState } from 'react';
 import { citationOfRange } from './answer-range';
-import type { Citation } from './citation';
+import type { AnswerCitation } from './citation';
 import { type ToolbarPosition, toolbarPosition } from './toolbar-position';
 
 export interface AnswerSelection {
-  readonly citation: Citation;
+  readonly citation: AnswerCitation;
   readonly position: ToolbarPosition | null;
 }
 

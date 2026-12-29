@@ -11,6 +11,7 @@ import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
 import { closeLauncher } from './features/launcher/launcher-store';
 import { AppShell } from './features/shell/AppShell';
+import { forgetLoadedReturned } from './features/mail/returned-store';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';
 import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
@@ -98,13 +99,14 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
 export function App({ createQueryClient = defaultQueryClient, theme, ...context }: AppProps) {
   const [controller] = useState(() => theme ?? createDocumentThemeController());
   useScopePersistence();
-  useSaveOnWindowClose();
+  useSaveOnWindowClose(context.platform);
   useEffect(
     () =>
       context.session.addTeardown(async () => {
         resetChat();
         resetContextMenu();
         resetToasts();
+        forgetLoadedReturned();
         closeSessionViews();
         await sendQueue.flushAll();
       }),

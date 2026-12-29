@@ -1,17 +1,32 @@
+import { sendQueue } from '@relay/client';
 import { useEffect, useRef } from 'react';
-import { holdUnsavedWork, type SaveWork, saveUnsavedWork } from './unsaved-work';
+import type { Platform } from '../platform/Platform';
+import { holdEditor, type SaveWork, saveUnsavedWork } from './unsaved-work';
 
 export const useUnsavedWork = (save: SaveWork): void => {
   const current = useRef(save);
   current.current = save;
-  useEffect(() => holdUnsavedWork(() => current.current()), []);
+  useEffect(() => holdEditor(() => current.current()), []);
 };
 
-export const useSaveOnWindowClose = (): void => {
+const saveOnUnload = (): void => {
+  void saveUnsavedWork();
+};
+
+const saveBeforeClose = async (): Promise<void> => {
+  sendQueue.pause();
+  await Promise.all([saveUnsavedWork(), sendQueue.whenStartedSettle()]);
+};
+
+export const useSaveOnWindowClose = (
+  platform: Pick<Platform, 'subscribeToWindowClosing'>,
+): void => {
   useEffect(() => {
-    window.addEventListener('beforeunload', saveUnsavedWork);
+    window.addEventListener('beforeunload', saveOnUnload);
+    const unsubscribe = platform.subscribeToWindowClosing(saveBeforeClose);
     return () => {
-      window.removeEventListener('beforeunload', saveUnsavedWork);
+      unsubscribe();
+      window.removeEventListener('beforeunload', saveOnUnload);
     };
-  }, []);
+  }, [platform]);
 };

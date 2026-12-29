@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
-import type { MailClient } from '@relay/client';
+import { MailClientError } from '@relay/client';
+import {
+  buildDemoState,
+  createDemoMailClient,
+  type DemoMailClientOptions,
+  demoIds,
+  type DemoState,
+} from '@relay/client/demo';
+import type { SendBody } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
+import { gate, openThreadBySubject, press, settle } from './features-support';
 import {
   deliverQueuedSends,
   openComposer,
@@ -11,12 +19,28 @@ import {
 } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
-const FAILURE = 'Odoslanie zlyhalo: SMTP neodpovedá. Správa ostala v Konceptoch.';
+const REFUSAL = 'Sending failed: SMTP send failed: connect ECONNREFUSED 127.0.0.1:3025';
+const FAILURE = `Mail sa neodoslal, server na odosielanie je nedostupný. Správa ostala v Konceptoch.${REFUSAL}`;
 
-const start = async (client: MailClient, undoSendMs?: number) => {
+const refused = () =>
+  Promise.reject(new MailClientError({ code: 'provider_error', message: REFUSAL }));
+
+type Outbox = NonNullable<DemoMailClientOptions['outbox']>;
+
+const start = async (outbox: Outbox, undoSendMs?: number): Promise<DemoState> => {
+  const state = buildDemoState(new Date());
+  const client = createDemoMailClient({ state, aiStepMs: 0, outbox });
   renderApp({ demo: () => client, undoSendMs });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
+  return state;
 };
+
+const recipientOf = (body: SendBody): string =>
+  body.source === 'inline' ? (body.draft.to[0]?.email ?? '') : '';
+
+const draftBodies = ({ drafts }: DemoState) => drafts.map(({ body }) => body);
+
+const LUNCH = demoIds.thread('c-lunch');
 
 const toasts = () => screen.queryAllByRole('status').map((item) => item.textContent);
 
@@ -54,16 +78,11 @@ describe('send feedback', () => {
   afterEach(resetStores);
 
   it('reports a new message as sent only after the server took it', async () => {
-    const base = demoClient();
     const held = gate();
     const started = gate();
-    await start({
-      ...base,
-      send: async (body) => {
-        started.open();
-        await held.wait();
-        return base.send(body);
-      },
+    await start(async () => {
+      started.open();
+      await held.wait();
     });
     writeTo('eva@firma.sk');
     expect(toasts()).toEqual(['Odosiela sa eva@firma.sk·Späť Z']);
@@ -80,16 +99,11 @@ describe('send feedback', () => {
   });
 
   it('does not offer undo with Z once sending started', async () => {
-    const base = demoClient();
     const held = gate();
     const started = gate();
-    await start({
-      ...base,
-      send: async (body) => {
-        started.open();
-        await held.wait();
-        return base.send(body);
-      },
+    await start(async () => {
+      started.open();
+      await held.wait();
     });
     writeTo('eva@firma.sk');
     await act(() => started.wait());
@@ -103,16 +117,11 @@ describe('send feedback', () => {
   it.each(['button', 'key'])(
     'returns the message with the undo %s and sends nothing',
     async (by) => {
-      const base = demoClient();
       let sends = 0;
-      const client: MailClient = {
-        ...base,
-        send: (body) => {
-          sends += 1;
-          return base.send(body);
-        },
-      };
-      await start(client, UNDO_WINDOW_MS);
+      await start(() => {
+        sends += 1;
+        return Promise.resolve();
+      }, UNDO_WINDOW_MS);
       writeTo('eva@firma.sk');
       const button = undoButton() ?? document.body;
       if (by === 'button') {
@@ -133,34 +142,25 @@ describe('send feedback', () => {
   );
 
   it('keeps a failure on screen while the user goes on working', async () => {
-    const base = demoClient();
-    await start({ ...base, send: () => Promise.reject(new Error('SMTP neodpovedá')) });
+    const state = await start(refused);
     writeTo('eva@firma.sk');
     await waitFor(() => {
       expect(toasts()).toEqual([FAILURE]);
     });
-    expect((await base.listDrafts()).map((draft) => draft.body)).toContain(
-      'Správa pre eva@firma.sk',
-    );
+    expect(screen.getByText(REFUSAL).tagName).toBe('SMALL');
+    expect(draftBodies(state)).toContain('Správa pre eva@firma.sk');
     press('e', {}, document.body);
     expect(toasts()).toEqual([FAILURE, 'Hotovo·Späť Z']);
   });
 
   it('keeps the failure of one send and the undo of another apart', async () => {
-    const base = demoClient();
     const first = gate();
     const second = gate();
-    await start(
-      {
-        ...base,
-        send: async (body) => {
-          const toFirst = body.source === 'inline' && body.draft.to[0]?.email === 'prva@firma.sk';
-          await (toFirst ? first : second).wait();
-          return toFirst ? Promise.reject(new Error('SMTP neodpovedá')) : base.send(body);
-        },
-      },
-      UNDO_WINDOW_MS,
-    );
+    await start(async (body) => {
+      const toFirst = recipientOf(body) === 'prva@firma.sk';
+      await (toFirst ? first : second).wait();
+      await (toFirst ? refused() : undefined);
+    }, UNDO_WINDOW_MS);
     writeTo('prva@firma.sk');
     startQueuedSends();
     writeTo('druha@firma.sk');
@@ -178,28 +178,19 @@ describe('send feedback', () => {
   });
 
   it('does not let an older success hide the undo of a newer send', async () => {
-    const base = demoClient();
     const firstStarted = gate();
     const first = gate();
     const second = gate();
     const delivered: string[] = [];
-    await start(
-      {
-        ...base,
-        send: async (body) => {
-          const to = body.source === 'inline' ? (body.draft.to[0]?.email ?? '') : '';
-          const isFirst = to === 'prva@firma.sk';
-          if (isFirst) {
-            firstStarted.open();
-          }
-          await (isFirst ? first : second).wait();
-          const response = await base.send(body);
-          delivered.push(to);
-          return response;
-        },
-      },
-      UNDO_WINDOW_MS,
-    );
+    await start(async (body) => {
+      const to = recipientOf(body);
+      const isFirst = to === 'prva@firma.sk';
+      if (isFirst) {
+        firstStarted.open();
+      }
+      await (isFirst ? first : second).wait();
+      delivered.push(to);
+    }, UNDO_WINDOW_MS);
     writeTo('prva@firma.sk');
     startQueuedSends();
     await act(() => firstStarted.wait());
@@ -220,14 +211,9 @@ describe('send feedback', () => {
   });
 
   it('reports a reply as sent even when archiving the thread fails', async () => {
-    const base = demoClient();
-    let archives = 0;
-    await start({
-      ...base,
-      applyThreadAction: () => {
-        archives += 1;
-        return Promise.reject(new Error('archivácia zlyhala'));
-      },
+    const state = await start(() => {
+      state.threads.delete(LUNCH);
+      return Promise.resolve();
     });
     await sendReplyTo('Obed v piatok?');
     expect(toasts()[0]).toContain('Odosiela sa z meno@efabrica.sk');
@@ -235,26 +221,26 @@ describe('send feedback', () => {
       expect(toasts()).toEqual(['Odoslané z meno@efabrica.sk']);
     });
     await settle();
-    expect(archives).toBeGreaterThan(0);
+    expect(state.threads.has(LUNCH)).toBe(false);
     expect(toasts()).toEqual(['Odoslané z meno@efabrica.sk']);
   });
 
-  it('reports a failed reply, keeps its draft and does not archive the thread', async () => {
-    const base = demoClient();
-    const actions: string[] = [];
-    await start({
-      ...base,
-      send: () => Promise.reject(new Error('SMTP neodpovedá')),
-      applyThreadAction: (id, action) => {
-        actions.push(action.type);
-        return base.applyThreadAction(id, action);
-      },
+  it('archives the thread of a sent reply', async () => {
+    const state = await start(() => Promise.resolve());
+    await sendReplyTo('Obed v piatok?');
+    await waitFor(() => {
+      expect(state.threads.get(LUNCH)?.summary.state).toBe('done');
     });
+  });
+
+  it('reports a failed reply, keeps its draft and does not archive the thread', async () => {
+    const state = await start(refused);
     await sendReplyTo('Obed v piatok?');
     await waitFor(() => {
       expect(toasts()).toEqual([FAILURE]);
     });
-    expect(actions).not.toContain('archive');
-    expect((await base.listDrafts()).map((draft) => draft.body)).toContain('Idem.');
+    await settle();
+    expect(state.threads.get(LUNCH)?.summary.state).toBe('inbox');
+    expect(draftBodies(state)).toContain('Idem.');
   });
 });

@@ -10,6 +10,7 @@ import { useKeyboard } from '../keyboard/use-keyboard';
 import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
+import { AskAboutSelection } from '../quote-selection/AskAboutSelection';
 import { RightPanel } from '../side/RightPanel';
 import { useSourceFolderValidation } from '../sources/use-source-folder-validation';
 import { useTaskSystemFolderValidation } from '../task-systems/use-task-system-folder-validation';
@@ -95,6 +96,7 @@ function Shell() {
           <RightPanel width={layout.rightPanel} />
         </>
       ) : null}
+      <AskAboutSelection />
       <OverlayHost />
       <ContextMenuHost />
     </div>

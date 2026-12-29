@@ -99,7 +99,7 @@ describe('reply composer', () => {
       },
     };
     renderApp({ demo: () => client });
-    await openThreadBySubject('Obed v piatok?');
+    await openThreadBySubject('Podklady k DPH za október');
     press('r', {}, document.body);
     const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
     press('Enter', { ctrlKey: true }, area);

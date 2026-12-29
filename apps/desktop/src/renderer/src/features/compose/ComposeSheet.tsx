@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
+import { nothingToSave } from '../../state/unsaved-work';
 import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
@@ -105,7 +106,7 @@ function ComposeForm({
   };
   useUnsavedWork(() => {
     const ready = worthSaving();
-    return ready === null ? Promise.resolve() : draft.save(ready);
+    return ready === null ? nothingToSave() : draft.save(ready);
   });
   const touched = useRef(false);
   useEffect(() => {
@@ -292,5 +293,6 @@ export function ComposeHost() {
   if (overlay?.kind !== 'compose') {
     return null;
   }
-  return <ComposeForm init={overlay.init} scope={overlay.scope} />;
+  const { init, scope } = overlay;
+  return <ComposeForm key={init.draftId ?? 'new'} init={init} scope={scope} />;
 }

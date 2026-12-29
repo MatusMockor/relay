@@ -25,6 +25,7 @@ export * from './rules/priority-labels';
 export * from './rules/recipients';
 export * from './rules/reply-draft';
 export * from './rules/search-session';
+export * from './rules/send-failure';
 export * from './rules/send-queue';
 export * from './rules/server-search-notes';
 export * from './rules/task-completion';

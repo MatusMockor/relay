@@ -18,7 +18,7 @@ const sidebarSources = async ({ page }: SourcesContext): Promise<string[]> => {
   return SIDEBAR.filter((label) => labels.includes(label));
 };
 
-export const followSystemTheme = async ({ page }: SourcesContext): Promise<void> => {
+export const followSystemTheme = async ({ page }: Pick<SourcesContext, 'page'>): Promise<void> => {
   const panel = await openSettings(page, 'look');
   await panel.getByRole('radio', { name: 'Podľa systému' }).click();
   await closeSettings(page);

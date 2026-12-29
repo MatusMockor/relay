@@ -20,7 +20,7 @@ describe('GET /health', () => {
       name: 'relay',
       version: packageJson.version,
       apiVersion: 1,
-      capabilities: ['chatQuotes'],
+      capabilities: ['chatQuotes', 'chatQuoteSources'],
     });
   });
 

@@ -12,7 +12,7 @@ import {
 } from './ai-conversation';
 import { stopRun } from './chat-runs';
 import { type ChatTurn, FRESH_PROGRESS } from './chat-turn';
-import type { Citation } from './citation/citation';
+import type { AnswerCitation, Citation } from './citation/citation';
 
 interface ChatState {
   readonly conversations: Readonly<Record<string, AiConversation>>;
@@ -24,7 +24,7 @@ export const useChat = create<ChatState>(() => ({ conversations: {}, choice: nul
 export const useConversation = (key: string): AiConversation =>
   useChat((state) => state.conversations[key] ?? EMPTY_CONVERSATION);
 
-const conversationOf = (key: string): AiConversation =>
+export const conversationOf = (key: string): AiConversation =>
   useChat.getState().conversations[key] ?? EMPTY_CONVERSATION;
 
 const change = (
@@ -90,7 +90,7 @@ export const queueQuestion = (key: string, question: string): void => {
   change(key, () => ({ queued: question }));
 };
 
-export const openAside = (key: string, citation: Citation): void => {
+export const openAside = (key: string, citation: AnswerCitation): void => {
   stopAll(conversationOf(key).aside?.turns ?? []);
   change(key, () => ({ aside: { citation, draft: '', turns: [] } }));
 };
