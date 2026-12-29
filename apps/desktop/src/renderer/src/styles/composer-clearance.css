@@ -1,0 +1,13 @@
+.toasts,
+.update-prompt {
+  --above-composers: max(
+    anchor(--conversation-composer top, 0px),
+    anchor(--thread-composer top, 0px)
+  );
+}
+.toasts {
+  bottom: max(28px, var(--above-composers) + 12px);
+}
+.update-prompt {
+  bottom: max(20px, var(--above-composers) + 12px);
+}
