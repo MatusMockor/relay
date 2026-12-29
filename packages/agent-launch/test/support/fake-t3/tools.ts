@@ -17,14 +17,6 @@ import {
 const LINK_PROBE_MS = 3000;
 const UPLOAD_TTL_MS = 10 * 60 * 1000;
 
-const parseInput = <Schema extends z.ZodType>(schema: Schema, input: unknown): z.infer<Schema> => {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) {
-    throw new FakeInvalidArguments(parsed.error.message);
-  }
-  return parsed.data;
-};
-
 const pageOf = <Row>(rows: Row[], cursor = 0, limit = 20) => {
   const end = cursor + limit;
   return { rows: rows.slice(cursor, end), nextCursor: end < rows.length ? end : null };
@@ -52,45 +44,66 @@ export class FakeT3Tools {
     private readonly origin: () => string,
   ) {}
 
-  async call(tool: string, input: unknown, session: FakeSession): Promise<unknown> {
+  call(tool: string, input: unknown, session: FakeSession): Promise<unknown> {
     if (tool === 't3_environment_links') {
-      parseInput(EnvironmentLinksInput, input);
-      return this.environmentLinks();
+      return this.withInput(EnvironmentLinksInput, input, () => this.environmentLinks());
     }
     if (tool === 't3_project_list') {
-      return this.projectList(parseInput(ProjectListInput, input));
+      return this.withInput(ProjectListInput, input, (query) => this.projectList(query));
     }
     if (tool === 'orchestrator_capabilities') {
-      return this.capabilities(parseInput(CapabilitiesInput, input), session);
+      return this.withInput(CapabilitiesInput, input, (query) => this.capabilities(query, session));
     }
     if (tool === 't3_thread_launch') {
-      const launch = parseInput(ThreadLaunchInput, input);
-      const environment = await this.reach(launch.environmentId);
-      return launchThread(this.state, session, environment, launch);
+      return this.withInput(ThreadLaunchInput, input, (launch) => this.launch(launch, session));
     }
     if (tool === 't3_thread_list') {
-      return this.threadList(parseInput(ThreadListInput, input), session);
+      return this.withInput(ThreadListInput, input, (query) => this.threadList(query, session));
     }
     if (tool === 't3_attachment_prepare_upload') {
-      return this.prepareUpload(parseInput(PrepareUploadInput, input), session);
+      return this.withInput(PrepareUploadInput, input, (query) =>
+        Promise.resolve(this.prepareUpload(query, session)),
+      );
     }
-    throw new FakeInvalidArguments(`Tool ${tool} not found`);
+    return Promise.resolve(new FakeInvalidArguments(`Tool ${tool} not found`));
   }
 
-  private async reach(environmentId: string | undefined): Promise<FakeEnvironment> {
+  private withInput<Schema extends z.ZodType>(
+    schema: Schema,
+    input: unknown,
+    run: (parsed: z.infer<Schema>) => Promise<unknown>,
+  ): Promise<unknown> {
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) {
+      return Promise.resolve(new FakeInvalidArguments(parsed.error.message));
+    }
+    return run(parsed.data);
+  }
+
+  private async launch(input: z.infer<typeof ThreadLaunchInput>, session: FakeSession) {
+    const environment = await this.reach(input.environmentId);
+    if (environment instanceof FakeToolFailure) {
+      return environment;
+    }
+    return launchThread(this.state, session, environment, input);
+  }
+
+  private async reach(
+    environmentId: string | undefined,
+  ): Promise<FakeEnvironment | FakeToolFailure> {
     const environment = this.state.environment(environmentId);
     if (environment === undefined) {
-      throw new FakeToolFailure(
+      return new FakeToolFailure(
         'invalid_request',
         `This environment is not linked to ${environmentId ?? ''}.`,
       );
     }
     await delay(environment.delayMs);
     if (environment.status === 'expired') {
-      throw new FakeToolFailure('capability_denied', 'The link has expired.');
+      return new FakeToolFailure('capability_denied', 'The link has expired.');
     }
     if (environment.status === 'unreachable') {
-      throw new FakeToolFailure(
+      return new FakeToolFailure(
         'orchestration_error',
         `${environment.label} did not answer. It may be offline or asleep, and the call did not run there.`,
       );
@@ -117,12 +130,18 @@ export class FakeT3Tools {
 
   private async projectList(input: z.infer<typeof ProjectListInput>) {
     const environment = await this.reach(input.environmentId);
+    if (environment instanceof FakeToolFailure) {
+      return environment;
+    }
     const page = pageOf(environment.projects, input.cursor, input.limit);
     return { projects: page.rows, nextCursor: page.nextCursor };
   }
 
   private async capabilities(input: z.infer<typeof CapabilitiesInput>, session: FakeSession) {
     const environment = await this.reach(input.environmentId);
+    if (environment instanceof FakeToolFailure) {
+      return environment;
+    }
     const ceiling = lowerOf(session.access, environment.access);
     return {
       parentThreadId: null,
@@ -137,9 +156,12 @@ export class FakeT3Tools {
 
   private async threadList(input: z.infer<typeof ThreadListInput>, session: FakeSession) {
     if (input.projectId === undefined && input.allProjects !== true) {
-      throw new FakeToolFailure('target_required', 'Pass projectId or allProjects.');
+      return new FakeToolFailure('target_required', 'Pass projectId or allProjects.');
     }
     const environment = await this.reach(input.environmentId);
+    if (environment instanceof FakeToolFailure) {
+      return environment;
+    }
     const matching = this.state.threads.filter(
       (thread) =>
         thread.environmentId === environment.environmentId &&
@@ -164,7 +186,7 @@ export class FakeT3Tools {
 
   private prepareUpload(input: z.infer<typeof PrepareUploadInput>, session: FakeSession) {
     if (session.access === 'read-only') {
-      throw new FakeToolFailure('capability_denied', 'This session cannot upload attachments.');
+      return new FakeToolFailure('capability_denied', 'This session cannot upload attachments.');
     }
     const attachmentId = `upload-${randomUUID()}`;
     const { name, mimeType, sizeBytes } = input.upload;

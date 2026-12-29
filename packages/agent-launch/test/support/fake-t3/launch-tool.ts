@@ -27,49 +27,56 @@ const launchResult = (thread: FakeThread) => ({
   status: 'preparing',
 });
 
-const requireMode = (input: LaunchInput, ceiling: FakeAccess): void => {
+const refuseMode = (input: LaunchInput, ceiling: FakeAccess): FakeToolFailure | null => {
   if (ceiling === 'read-only') {
-    throw new FakeToolFailure('capability_denied', 'This session cannot start threads.');
+    return new FakeToolFailure('capability_denied', 'This session cannot start threads.');
   }
   if (input.runtimeMode !== undefined && isAbove(input.runtimeMode, ceiling)) {
-    throw new FakeToolFailure(
+    return new FakeToolFailure(
       'runtime_mode_escalation_denied',
       `${input.runtimeMode} exceeds ${ceiling}.`,
     );
   }
+  return null;
 };
 
-const requireAttachments = (
+const refuseAttachments = (
   state: FakeT3State,
   input: LaunchInput,
   environment: FakeEnvironment,
-): void => {
+): FakeToolFailure | null => {
   const attachments = input.attachments ?? [];
   if (attachments.length > 0 && environment !== state.local) {
-    throw new FakeToolFailure(
+    return new FakeToolFailure(
       'invalid_request',
       'A launch in a linked environment cannot carry attachments yet.',
     );
   }
   const missing = attachments.some(({ id }) => (state.uploads.get(id)?.bytes ?? null) === null);
   if (missing) {
-    throw new FakeToolFailure(
+    return new FakeToolFailure(
       'invalid_request',
       'A new thread accepts only pending attachment uploads.',
     );
   }
+  return null;
 };
 
-const requireModel = (environment: FakeEnvironment, instanceId: string, model: string): void => {
+const refuseModel = (
+  environment: FakeEnvironment,
+  instanceId: string,
+  model: string,
+): FakeToolFailure | null => {
   const provider = environment.providers.find(
     (candidate) => candidate.providerInstanceId === instanceId,
   );
   if (provider?.canRunChildTask !== true) {
-    throw new FakeToolFailure('provider_unavailable', `Provider ${instanceId} is unavailable.`);
+    return new FakeToolFailure('provider_unavailable', `Provider ${instanceId} is unavailable.`);
   }
   if (!provider.models.some(({ id }) => id === model)) {
-    throw new FakeToolFailure('model_unavailable', `Model ${model} is unavailable.`);
+    return new FakeToolFailure('model_unavailable', `Model ${model} is unavailable.`);
   }
+  return null;
 };
 
 export const launchThread = (
@@ -78,34 +85,41 @@ export const launchThread = (
   environment: FakeEnvironment,
   input: LaunchInput,
 ) => {
-  requireMode(input, lowerOf(session.access, environment.access));
+  const modeRefusal = refuseMode(input, lowerOf(session.access, environment.access));
+  if (modeRefusal !== null) {
+    return modeRefusal;
+  }
   if (input.projectId === undefined) {
-    throw new FakeToolFailure('target_required', 'Pass projectId or scratch.');
+    return new FakeToolFailure('target_required', 'Pass projectId or scratch.');
   }
   const threadId = launchThreadId(session.token, input.clientRequestId);
   const replayed = state.threads.find((thread) => thread.threadId === threadId);
   if (replayed !== undefined && replayed.projectId !== input.projectId) {
-    throw new FakeToolFailure('invalid_request', 'A launch retry must use the original project.');
+    return new FakeToolFailure('invalid_request', 'A launch retry must use the original project.');
   }
   if (replayed !== undefined) {
     return launchResult(replayed);
   }
   if (!environment.projects.some(({ id }) => id === input.projectId)) {
-    throw new FakeToolFailure('invalid_request', 'The project was not found.');
+    return new FakeToolFailure('invalid_request', 'The project was not found.');
   }
   if (input.modelSelection === undefined) {
-    throw new FakeToolFailure('invalid_request', 'The project has no default model.');
+    return new FakeToolFailure('invalid_request', 'The project has no default model.');
   }
-  requireModel(environment, input.modelSelection.instanceId, input.modelSelection.model);
-  requireAttachments(state, input, environment);
+  const { instanceId, model } = input.modelSelection;
+  const refusal =
+    refuseModel(environment, instanceId, model) ?? refuseAttachments(state, input, environment);
+  if (refusal !== null) {
+    return refusal;
+  }
   const thread: FakeThread = {
     threadId,
     environmentId: environment.environmentId,
     projectId: input.projectId,
     title: input.title,
     message: input.message ?? null,
-    instanceId: input.modelSelection.instanceId,
-    model: input.modelSelection.model,
+    instanceId,
+    model,
     runtimeMode: input.runtimeMode ?? null,
     interactionMode: input.interactionMode ?? null,
     workspaceStrategy: input.workspaceStrategy ?? null,

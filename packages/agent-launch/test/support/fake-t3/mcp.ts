@@ -111,7 +111,7 @@ export class FakeT3Mcp {
       return;
     }
     const known = new Set<FakeThread>(this.state.threads);
-    const result = await this.run(call, session);
+    const result = await this.tools.call(call.name, call.arguments, session);
     const launched = this.state.threads.filter((thread) => !known.has(thread));
     if (fault !== null && this.failAfter(fault, launched, response)) {
       return;
@@ -128,14 +128,6 @@ export class FakeT3Mcp {
       content: [{ type: 'text', text: JSON.stringify(result) }],
       structuredContent: result,
     });
-  }
-
-  private async run(call: z.infer<typeof CallSchema>, session: FakeSession): Promise<unknown> {
-    try {
-      return await this.tools.call(call.name, call.arguments, session);
-    } catch (error) {
-      return error;
-    }
   }
 
   private async failBefore(fault: FakeFault, rpc: Rpc, response: ServerResponse): Promise<boolean> {
