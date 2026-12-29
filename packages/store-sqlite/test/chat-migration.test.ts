@@ -81,7 +81,7 @@ describe('chat migrations', () => {
     await seedDirectory(chat);
     await storeMessages(chat, [buildMessage(1, { text: 'Vianočný večierok' })]);
 
-    expect(appliedMigrations(database)).toBe(46);
+    expect(appliedMigrations(database)).toBe(bundledMigrations.journal.entries.length);
     expect(
       await createSqliteRepositories(database).accounts.findById(LOCAL_USER_ID, account.id),
     ).toMatchObject({ id: account.id });

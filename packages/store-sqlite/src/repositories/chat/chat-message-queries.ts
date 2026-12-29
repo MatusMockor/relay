@@ -1,8 +1,9 @@
 import type { ChatMessagePageQuery, ChatMessageSearchQuery } from '@relay/engine';
 import type { ChatConversationId, ChatTs } from '@relay/shared/domain';
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, lt, sql, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, lt, sum } from 'drizzle-orm';
 import type { RelayDb } from '../../database/sqlite-database';
 import { chatConversations, chatMessages } from '../../schema';
+import { chatMessagesFts, matchesChatText } from './chat-messages-fts';
 
 const inChannelOf = (conversationId: ChatConversationId) =>
   and(eq(chatMessages.conversationId, conversationId), eq(chatMessages.inChannel, true));
@@ -58,7 +59,13 @@ export const searchQuery = (
     .innerJoin(chatConversations, eq(chatConversations.id, chatMessages.conversationId))
     .where(
       and(
-        sql`${chatMessages.seq} in (select rowid from chat_messages_fts where chat_messages_fts match ${match})`,
+        inArray(
+          chatMessages.seq,
+          db
+            .select({ rowid: chatMessagesFts.rowid })
+            .from(chatMessagesFts)
+            .where(matchesChatText(match)),
+        ),
         inArray(chatConversations.connectionId, [...connectionIds]),
       ),
     )
