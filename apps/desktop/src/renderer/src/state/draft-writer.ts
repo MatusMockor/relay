@@ -2,7 +2,7 @@ import type { MailClient } from '@relay/client';
 import { queryKeys } from '@relay/client/react';
 import type { Draft, DraftContent, DraftId } from '@relay/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { trimmedTextOf } from './full-text';
+import { persistedTextOf } from './full-text';
 import { showFailure } from './toast-store';
 
 export interface DraftWriter {
@@ -16,15 +16,15 @@ export interface DraftWriter {
 
 interface KnownDraft {
   readonly id: DraftId;
-  readonly saved: readonly string[];
-  readonly tried?: string;
+  readonly texts: readonly string[];
+  readonly isSaved: boolean;
 }
 
 const CHANGED_ELSEWHERE =
   'Koncept sa medzitým zmenil na inom zariadení. Ostali oba, tvoj text je v samostatnom koncepte.';
 
-const isOwn = ({ saved, tried }: KnownDraft, stored: Draft): boolean =>
-  [...saved, tried].includes(trimmedTextOf(stored));
+const isOwn = ({ texts }: KnownDraft, content: DraftContent): boolean =>
+  texts.includes(persistedTextOf(content));
 
 export const withoutAttachments = ({
   attachments: _attachments,
@@ -37,7 +37,7 @@ export const createDraftWriter = (
   opened: Draft | null,
 ): DraftWriter => {
   let known: KnownDraft | null =
-    opened === null ? null : { id: opened.id, saved: [trimmedTextOf(opened)] };
+    opened === null ? null : { id: opened.id, texts: [persistedTextOf(opened)], isSaved: true };
   let turn: Promise<unknown> = Promise.resolve();
   let running = 0;
   const changeCached = (change: (drafts: Draft[]) => Draft[]): void => {
@@ -46,7 +46,7 @@ export const createDraftWriter = (
     );
   };
   const remember = (draft: Draft, ...texts: readonly string[]): DraftId => {
-    known = { id: draft.id, saved: [trimmedTextOf(draft), ...texts] };
+    known = { id: draft.id, texts: [persistedTextOf(draft), ...texts], isSaved: true };
     changeCached((drafts) => [draft, ...drafts.filter((item) => item.id !== draft.id)]);
     return draft.id;
   };
@@ -61,16 +61,16 @@ export const createDraftWriter = (
     return next;
   };
   const create = async (content: DraftContent): Promise<DraftId> =>
-    remember(await client.createDraft({ ...content, attachments: [] }), trimmedTextOf(content));
+    remember(await client.createDraft({ ...content, attachments: [] }), persistedTextOf(content));
   const onServer = async ({ id }: KnownDraft): Promise<Draft | undefined> =>
     (await client.listDrafts()).find((draft) => draft.id === id);
   const update = async (draft: KnownDraft, content: DraftContent): Promise<DraftId> => {
-    const text = trimmedTextOf(content);
+    const text = persistedTextOf(content);
     const stored = await onServer(draft);
     if (stored === undefined) {
       return create(content);
     }
-    if (trimmedTextOf(stored) === text) {
+    if (persistedTextOf(stored) === text) {
       return remember(stored, text);
     }
     if (!isOwn(draft, stored)) {
@@ -78,12 +78,12 @@ export const createDraftWriter = (
       showFailure(CHANGED_ELSEWHERE);
       return separate;
     }
-    known = { id: draft.id, saved: [trimmedTextOf(stored)], tried: text };
+    known = { id: draft.id, texts: [persistedTextOf(stored), text], isSaved: false };
     return remember(await client.updateDraft(draft.id, withoutAttachments(content)), text);
   };
   return {
     current: () => known?.id ?? null,
-    isSaved: (content) => running === 0 && known?.saved.includes(trimmedTextOf(content)) === true,
+    isSaved: (content) => running === 0 && known?.isSaved === true && isOwn(known, content),
     inTurn,
     save: (content) => inTurn(() => (known === null ? create(content) : update(known, content))),
     ensure: (content) => inTurn(async (current) => current ?? create(content())),

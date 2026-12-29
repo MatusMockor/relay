@@ -1,5 +1,5 @@
 import { buildReplyDraft } from '@relay/client';
-import type { DraftContent, MailAccount, ThreadDetail } from '@relay/shared';
+import type { Draft, DraftContent, MailAccount, ThreadDetail } from '@relay/shared';
 import type { StoredReply } from '../../state/ui-store';
 
 export interface ReplyParts {
@@ -8,6 +8,7 @@ export interface ReplyParts {
   readonly account: MailAccount;
   readonly accounts: readonly MailAccount[];
   readonly stored?: StoredReply;
+  readonly opened?: Draft;
 }
 
 export const storedReplyOf = ({ to, subject, inReplyToMessageId }: DraftContent): StoredReply => ({
@@ -22,7 +23,9 @@ export const replyContent = ({
   account,
   accounts,
   stored,
+  opened,
 }: ReplyParts): DraftContent => ({
   ...buildReplyDraft(detail, text, account, accounts),
   ...stored,
+  ...(text === opened?.body ? { body: text } : {}),
 });
