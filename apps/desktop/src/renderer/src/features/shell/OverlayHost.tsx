@@ -14,6 +14,7 @@ import { RuleFromMailHost } from '../rule-from-mail/RuleFromMailHost';
 import { SearchPalette } from '../search/SearchPalette';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { ShortcutsSheet } from '../shortcuts/ShortcutsSheet';
+import { ConfirmRestore } from '../mail/recovery/ConfirmRestore';
 import { Toasts } from './Toasts';
 
 function AccountsPopover({ anchor }: { readonly anchor: AnchorRect }) {
@@ -63,6 +64,7 @@ export function OverlayHost() {
       {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
       <LauncherHost />
       <Toasts />
+      <ConfirmRestore />
     </>
   );
 }

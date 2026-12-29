@@ -1,11 +1,41 @@
 import type { MailClient } from '@relay/client';
-import type { Draft, DraftContent, DraftId, SendResponse } from '@relay/shared';
-import type { UnsavedText } from '../../state/unsaved-work';
-import { withoutAttachments } from '../compose/compose-start';
+import { queryKeys } from '@relay/client/react';
+import {
+  type DraftContent,
+  type DraftId,
+  type MailAccount,
+  MessageIdHeaderSchema,
+  messageIdHeaderFor,
+  type SendResponse,
+} from '@relay/shared';
+import type { QueryClient } from '@tanstack/react-query';
+import { withoutAttachments } from '../../state/draft-writer';
+
+export interface Delivery {
+  readonly content: DraftContent;
+  readonly draftId: DraftId | null;
+  readonly messageIdHeader: string | null;
+}
+
+export const chosenMessageId = (
+  queryClient: QueryClient,
+  { accountId }: DraftContent,
+): string | null => {
+  const sender = queryClient
+    .getQueryData<MailAccount[]>(queryKeys.accounts())
+    ?.find(({ id }) => id === accountId);
+  if (sender === undefined) {
+    return null;
+  }
+  const header = MessageIdHeaderSchema.safeParse(
+    messageIdHeaderFor(sender.email, (bytes) => crypto.getRandomValues(bytes)),
+  );
+  return header.success ? header.data : null;
+};
 
 export const deliver = async (
   client: MailClient,
-  { content, draftId, messageIdHeader }: UnsavedText,
+  { content, draftId, messageIdHeader }: Delivery,
   scheduledAt?: Date,
 ): Promise<SendResponse> => {
   const at = scheduledAt?.toISOString();
@@ -20,12 +50,3 @@ export const deliver = async (
   await client.updateDraft(draftId, withoutAttachments(content));
   return client.send({ source: 'draft', draftId, scheduledAt: at });
 };
-
-export const keepAsDraft = (
-  client: MailClient,
-  content: DraftContent,
-  draftId: string | null,
-): Promise<Draft> =>
-  draftId === null
-    ? client.createDraft(content)
-    : client.updateDraft(draftId as DraftId, withoutAttachments(content));

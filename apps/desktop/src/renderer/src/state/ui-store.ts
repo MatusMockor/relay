@@ -12,6 +12,7 @@ import type {
 } from '@relay/shared';
 import { create } from 'zustand';
 import type { AnchorRect } from '@relay/ui';
+import type { DraftWriter } from './draft-writer';
 import { type Folder, INBOX } from './folders';
 import type { SearchFilters } from './search-filters';
 
@@ -20,6 +21,7 @@ export type { SettingsSection };
 
 export interface ComposeInit {
   readonly draftId?: string;
+  readonly writer?: DraftWriter;
   readonly toEmail?: string;
   readonly toName?: string | null;
   readonly to?: readonly Address[];
@@ -73,6 +75,7 @@ export interface ReplyState {
   readonly text: string;
   readonly accountId: AccountId;
   readonly draftId: string | null;
+  readonly writer?: DraftWriter;
   readonly stored?: StoredReply;
   readonly aiOpen: boolean;
   readonly busy: boolean;

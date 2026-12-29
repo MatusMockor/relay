@@ -1,22 +1,20 @@
-import { describeError, type MailClient } from '@relay/client';
+import { describeError } from '@relay/client';
+import type { DraftContent } from '@relay/shared';
 import type { SessionGuard } from '../../session/session-guard';
+import type { DraftWriter } from '../../state/draft-writer';
 import { holdUntilDone } from '../../state/hold-until-done';
 import { showToast } from '../../state/toast-store';
-import type { UnsavedText } from '../../state/unsaved-work';
-import { keepAsDraft } from './deliver';
+import { writtenText } from '../../state/unsaved-text';
 
 export interface CancelledSend {
-  readonly text: UnsavedText;
+  readonly content: DraftContent;
+  readonly writer: DraftWriter;
   readonly sameSession: SessionGuard;
   readonly editorBusy: () => boolean;
   readonly reopen: () => void;
 }
 
-export const returnCancelledSend = (
-  client: MailClient,
-  refresh: () => void,
-  message: CancelledSend,
-): void => {
+export const returnCancelledSend = (refresh: () => void, message: CancelledSend): void => {
   if (!message.sameSession()) {
     return;
   }
@@ -24,8 +22,9 @@ export const returnCancelledSend = (
     message.reopen();
     return;
   }
-  const saving = keepAsDraft(client, message.text.content, message.text.draftId);
-  const release = holdUntilDone(message.text, saving);
+  const { content, writer } = message;
+  const saving = writer.save(content);
+  const release = holdUntilDone(writtenText(content), saving, writer);
   void saving.then(
     () => {
       if (!message.sameSession()) {
@@ -43,7 +42,7 @@ export const returnCancelledSend = (
         undoMs: Number.POSITIVE_INFINITY,
         undo: () => {
           release();
-          returnCancelledSend(client, refresh, message);
+          returnCancelledSend(refresh, message);
         },
       });
     },

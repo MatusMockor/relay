@@ -5,9 +5,10 @@ import type { RecoveryCopies } from '../../../platform/recovery-copies';
 interface RecoveredState {
   readonly copies: readonly RecoveryCopy[] | null;
   readonly hidden: ReadonlySet<string>;
+  readonly asked: RecoveryCopy | null;
 }
 
-const NOT_LOADED: RecoveredState = { copies: null, hidden: new Set() };
+const NOT_LOADED: RecoveredState = { copies: null, hidden: new Set(), asked: null };
 
 export const useRecoveredStore = create<RecoveredState>(() => NOT_LOADED);
 
@@ -24,10 +25,18 @@ export const hideRecovered = (id: string): void => {
   useRecoveredStore.setState(({ hidden }) => ({ hidden: new Set([...hidden, id]) }));
 };
 
-export const settleRecovered = async (stored: RecoveryCopies, id: string): Promise<void> => {
+export const askToRestore = (asked: RecoveryCopy | null): void => {
+  useRecoveredStore.setState({ asked });
+};
+
+export const forgetRecovered = (id: string): void => {
   useRecoveredStore.setState(({ copies }) => ({
     copies: copies?.filter((copy) => copy.id !== id) ?? null,
   }));
+};
+
+export const settleRecovered = async (stored: RecoveryCopies, id: string): Promise<void> => {
+  forgetRecovered(id);
   await stored.remove(id).catch(() => undefined);
 };
 

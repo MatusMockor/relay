@@ -32,8 +32,6 @@ const copyOf = (body: string): RecoveryCopy => ({
     inReplyToMessageId: null,
     attachments: [],
   },
-  draftId: null,
-  draftUpdatedAt: null,
   stage: 'writing',
   messageIdHeader: null,
   savedAt: '2026-12-29T10:00:00.000Z',
@@ -42,21 +40,19 @@ const copyOf = (body: string): RecoveryCopy => ({
 describe('recovery copies of unsaved mail', () => {
   let dir: TempDir;
   let path: string;
-  let open: Set<string>;
+  let windows: WindowRecoveryCopies;
 
   beforeEach(async () => {
     dir = await createTempDir();
     path = dir.file('unsaved-mail.json');
-    open = new Set(['1', '2']);
   });
   afterEach(() => dir.remove());
 
   const relay = () => {
+    windows = new WindowRecoveryCopies(new JsonRecoveryCopyRepository(path));
     const routers = composeIpc({
       app: appMetadata,
-      recoveryCopies: new WindowRecoveryCopies(new JsonRecoveryCopyRepository(path), (ownerId) =>
-        open.has(ownerId),
-      ),
+      recoveryCopies: windows,
     });
     return (ownerId: string) =>
       createElectronRecoveryCopies(
@@ -80,6 +76,12 @@ describe('recovery copies of unsaved mail', () => {
 
     await writeFile(path, '{ pokazené');
     expect(await relay()('1').list()).toEqual([]);
+  });
+
+  it('written by the previous version are still offered', async () => {
+    const copy = copyOf('Zo staršej verzie');
+    await writeFile(path, JSON.stringify([{ ...copy, draftId: 'draft-1', draftUpdatedAt: null }]));
+    expect(await relay()('1').list()).toEqual([copy]);
   });
 
   it('refuse a copy that is not valid', async () => {
@@ -114,9 +116,43 @@ describe('recovery copies of unsaved mail', () => {
     expect(await windowOf('2').list()).toEqual([]);
     expect(await windowOf('1').list()).toEqual([copy]);
 
-    open.delete('1');
+    windows.releaseOwner('1');
     expect(await windowOf('2').list()).toEqual([copy]);
     await windowOf('2').remove(copy.id);
     expect(JSON.parse(await readFile(path, 'utf8'))).toEqual([]);
+  });
+
+  it('can be claimed by one window only, and only once', async () => {
+    const windowOf = relay();
+    const copy = copyOf('Text z minula');
+    await windowOf('1').put(copy);
+    windows.releaseOwner('1');
+
+    const claims = await Promise.all([
+      windowOf('1').claim(copy.id),
+      windowOf('1').claim(copy.id),
+      windowOf('2').claim(copy.id),
+    ]);
+    expect(claims).toEqual(['claimed', 'busy', 'busy']);
+    await expect(windowOf('2').remove(copy.id)).rejects.toThrow();
+    await windowOf('2').release(copy.id);
+    expect(await windowOf('2').claim(copy.id)).toBe('busy');
+
+    await windowOf('1').release(copy.id);
+    expect(await windowOf('2').claim(copy.id)).toBe('claimed');
+    windows.releaseOwner('2');
+    expect(await windowOf('1').claim(copy.id)).toBe('claimed');
+    await windowOf('1').remove(copy.id);
+    expect(await windowOf('2').claim(copy.id)).toBe('gone');
+  });
+
+  it('keep unfinished input a draft would refuse, within limits', async () => {
+    const long = copyOf('Text');
+    const kept = { ...long, content: { ...long.content, subject: 'x'.repeat(5_000) } };
+    await relay()('1').put(kept);
+    expect(await relay()('1').list()).toEqual([kept]);
+
+    const huge = { ...long, content: { ...long.content, subject: 'x'.repeat(5_000_000) } };
+    await expect(relay()('1').put(huge)).rejects.toThrow();
   });
 });

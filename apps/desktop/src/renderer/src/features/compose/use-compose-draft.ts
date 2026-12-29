@@ -1,31 +1,11 @@
-import { queryKeys, useClient } from '@relay/client/react';
-import type { Draft, DraftContent, DraftId } from '@relay/shared';
-import { useQueryClient } from '@tanstack/react-query';
+import type { DraftContent, DraftId } from '@relay/shared';
 import { useEffect, useRef } from 'react';
-import { rememberDraft } from '../../state/unsaved-text';
-import { withoutAttachments } from './compose-start';
+import type { DraftWriter } from '../../state/draft-writer';
 
 export const AUTOSAVE_DELAY_MS = 1_200;
 
-export const useComposeDraft = (initialId: DraftId | null) => {
-  const client = useClient();
-  const queryClient = useQueryClient();
-  const id = useRef<DraftId | null>(initialId);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+export const useComposeDraft = (writer: DraftWriter) => {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef(0);
-  const remember = (draft: Draft): DraftId => {
-    id.current = draft.id;
-    return rememberDraft(queryClient, draft);
-  };
-  const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
-    inFlight.current += 1;
-    const next = queue.current.then(work, work).finally(() => {
-      inFlight.current -= 1;
-    });
-    queue.current = next.catch(() => undefined);
-    return next;
-  };
   const cancelScheduled = () => {
     if (timer.current !== null) {
       clearTimeout(timer.current);
@@ -34,24 +14,15 @@ export const useComposeDraft = (initialId: DraftId | null) => {
   };
   const save = (content: DraftContent): Promise<DraftId> => {
     cancelScheduled();
-    return enqueue(async () => {
-      const current = id.current;
-      if (current === null) {
-        return remember(await client.createDraft({ ...content, attachments: [] }));
-      }
-      return remember(await client.updateDraft(current, withoutAttachments(content)));
-    });
+    return writer.save(content);
   };
   const ensure = (content: () => DraftContent | null): Promise<DraftId> =>
-    enqueue(async () => {
-      if (id.current !== null) {
-        return id.current;
-      }
+    writer.ensure(() => {
       const ready = content();
       if (ready === null) {
         throw new Error('Najprv pridaj e-mailový účet');
       }
-      return remember(await client.createDraft({ ...ready, attachments: [] }));
+      return ready;
     });
   const schedule = (content: DraftContent) => {
     cancelScheduled();
@@ -62,36 +33,10 @@ export const useComposeDraft = (initialId: DraftId | null) => {
   };
   const discard = (): Promise<void> => {
     cancelScheduled();
-    return enqueue(async () => {
-      const current = id.current;
-      if (current === null) {
-        return;
-      }
-      await client.deleteDraft(current);
-      id.current = null;
-      queryClient.setQueryData<Draft[]>(queryKeys.drafts(), (list) =>
-        list?.filter((item) => item.id !== current),
-      );
-    });
-  };
-  const whenSettled = (run: (draftId: DraftId | null) => void): void => {
-    cancelScheduled();
-    if (inFlight.current === 0) {
-      run(id.current);
-      return;
-    }
-    void enqueue(() => Promise.resolve(id.current)).then(run);
+    return writer.remove();
   };
   useEffect(() => cancelScheduled, []);
-  return {
-    current: () => id.current,
-    save,
-    ensure,
-    schedule,
-    discard,
-    cancelScheduled,
-    whenSettled,
-  };
+  return { writer, current: writer.current, save, ensure, schedule, discard, cancelScheduled };
 };
 
 export type ComposeDraft = ReturnType<typeof useComposeDraft>;

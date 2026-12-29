@@ -3,7 +3,7 @@ import './support/node-abort-globals';
 import type { DemoState } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gate, press } from '../../src/renderer/test/features-support';
+import { gate, press, settle } from '../../src/renderer/test/features-support';
 import { startQueuedSends } from '../../src/renderer/test/support/composer';
 import { setUi } from '../../src/renderer/src/state/ui-store';
 import { change, writeMessage } from './support/closing-desktop';
@@ -40,9 +40,40 @@ describe('text of a mail that was leaving its editor when the window closed', ()
     expect(await copies()).toEqual(['Práve odchádza']);
   };
 
+  it('makes one draft when the autosave under a sent mail fails and the window closes', async () => {
+    const autosaving = gate();
+    let started = 0;
+    const first = await start({
+      draftWrites: async () => {
+        started += 1;
+        if (started === 1) {
+          await autosaving.wait();
+          await refuse();
+        }
+      },
+    });
+    const body = writeMessage('Odosielaný mail');
+    await waitFor(
+      () => {
+        expect(started).toBe(1);
+      },
+      { timeout: AUTOSAVE_WAIT_MS },
+    );
+    press('Enter', { ctrlKey: true }, body);
+    first.window.close();
+    await waitFor(() => {
+      expect(document.body.hasAttribute('inert')).toBe(true);
+    });
+    await settle();
+    autosaving.open();
+    await first.close();
+    expect(state.drafts.filter(({ subject }) => subject === 'Zmluva')).toHaveLength(1);
+    expect(await copies()).toEqual([]);
+  });
+
   it('says that the result is not known when a send did not finish', async () => {
     await leaveWhileSending(() => gate().wait());
-    await start();
+    await start({ sentLookups: refuse });
     await waitFor(() => {
       expect(notices()).toEqual([UNCERTAIN]);
     });

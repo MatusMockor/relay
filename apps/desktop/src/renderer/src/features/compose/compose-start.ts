@@ -56,8 +56,3 @@ export const composeContent = (fields: ComposeFields): DraftContent => ({
   inReplyToMessageId: fields.init.inReplyToMessageId ?? null,
   attachments: [...fields.attachments],
 });
-
-export const withoutAttachments = ({
-  attachments: _attachments,
-  ...patch
-}: DraftContent): Omit<DraftContent, 'attachments'> => patch;

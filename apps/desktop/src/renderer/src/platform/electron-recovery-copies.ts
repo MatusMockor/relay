@@ -10,4 +10,8 @@ export const createElectronRecoveryCopies = (bridge: RelayBridge): RecoveryCopie
   remove: async (id) => {
     await unwrapIpc(bridge.invoke('app.recovery.remove', { id }));
   },
+  claim: (id) => unwrapIpc(bridge.invoke('app.recovery.claim', { id })),
+  release: async (id) => {
+    await unwrapIpc(bridge.invoke('app.recovery.release', { id }));
+  },
 });
