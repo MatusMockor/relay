@@ -26,11 +26,20 @@ describe('cancelling', () => {
   const select = (id: string): Promise<ResponseView> =>
     harness.send(selectCommand(discordMessage(id, 'a')));
 
-  const refuseCancel = async (view: ResponseView): Promise<void> => {
-    harness.discord.override = () => ({ status: 404, body: { code: 10062, message: 'Unknown' } });
-    await harness.press(view, CANCEL);
+  const refuseCancel = async (
+    view: ResponseView,
+    beforeRefusal: () => Promise<void> = () => Promise.resolve(),
+  ): Promise<void> => {
+    const cancel = click(view.button(CANCEL).custom_id ?? '');
+    harness.discord.override = async ({ path }) => {
+      if (!path.startsWith(`/interactions/${cancel.id}/`)) {
+        return null;
+      }
+      await beforeRefusal();
+      return { status: 404, body: { code: 10062, message: 'Unknown' } };
+    };
+    await harness.send(cancel);
     await expect.poll(() => harness.log.map(({ event }) => event)).toContain('interaction-failed');
-    harness.discord.override = () => null;
   };
 
   it('replaces the picker in one answer and forgets the messages collected for it', async () => {
@@ -186,14 +195,10 @@ describe('cancelling', () => {
 
   it('leaves a usable picker when a machine loaded during the refused answer', async () => {
     const { change, gate, loading } = await startLoadingMac(await open());
-    harness.discord.override = async () => {
+    await refuseCancel(loading, async () => {
       gate.resolve();
       await delay(300);
-      return { status: 404, body: { code: 10062, message: 'Unknown' } };
-    };
-    await harness.press(loading, CANCEL);
-    await expect.poll(() => harness.log.map(({ event }) => event)).toContain('interaction-failed');
-    harness.discord.override = () => null;
+    });
 
     const view = await harness.edited(change);
 
