@@ -1,28 +1,17 @@
-import { type AiRunRequest, api, type ChatQuote, type ChatTurn } from '@relay/shared';
+import {
+  type AiRunRequest,
+  api,
+  CHAT_QUOTES_CAPABILITY,
+  type ChatQuote,
+  type ChatTurn,
+} from '@relay/shared';
 import type { HttpApi } from './HttpApi';
 
-const LAST_VERSION_WITHOUT_QUOTES = [0, 1, 39] as const;
 const QUESTION_MAX = 10_000;
 const QUOTE_REQUEST =
   'Zopakuj doslovne časti svojich predchádzajúcich odpovedí, na ktoré sa chcem opýtať.';
 const QUOTE_QUESTION =
   'Pýtam sa presne na časti, ktoré si v poslednej odpovedi zopakoval doslovne. Moja otázka: ';
-
-const versionOf = (text: string): number[] | null => {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(text);
-  return match === null ? null : match.slice(1).map(Number);
-};
-
-export const supportsChatQuotes = (version: string): boolean => {
-  const parts = versionOf(version);
-  if (parts === null) {
-    return false;
-  }
-  const difference = LAST_VERSION_WITHOUT_QUOTES.map(
-    (known, index) => (parts[index] ?? 0) - known,
-  ).find((value) => value !== 0);
-  return difference !== undefined && difference > 0;
-};
 
 const quoteTurns = (quotes: readonly ChatQuote[]): ChatTurn[] => [
   { role: 'user', text: QUOTE_REQUEST },
@@ -52,7 +41,7 @@ export const requestForServer = async (
     return request;
   }
   const health = await http.call(api.health.get, {}).catch(() => null);
-  if (health !== null && supportsChatQuotes(health.version)) {
+  if (health?.capabilities?.includes(CHAT_QUOTES_CAPABILITY) === true) {
     return request;
   }
   const { quote, question, history, ...plain } = input;

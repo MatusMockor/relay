@@ -1,6 +1,5 @@
 import type { AiEvent, AiRunRequest } from '@relay/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { supportsChatQuotes } from '../src/data/remote/chat-quote-compatibility';
 import { useRemoteClient } from './support/remote-client';
 
 const REQUEST: AiRunRequest = {
@@ -16,6 +15,9 @@ const REQUEST: AiRunRequest = {
   },
 };
 
+const CURRENT = { capabilities: ['somethingNewer', 'chatQuotes'] };
+const OLDER = {};
+
 const jobOf = (body: unknown) => ({
   id: 'job-1',
   userId: 'user-1',
@@ -30,12 +32,14 @@ const jobOf = (body: unknown) => ({
   updatedAt: '2026-12-29T08:00:00.000Z',
 });
 
-describe('quotes and the server version', () => {
+describe('quotes and the server capabilities', () => {
   const remote = useRemoteClient();
 
-  const sentInput = async (version: string, request = REQUEST) => {
+  const sentInput = async (health: object, request = REQUEST) => {
     const server = remote.server();
-    server.handle('health.get', () => ({ body: { name: 'relay', version, apiVersion: 1 } }));
+    server.handle('health.get', () => ({
+      body: { name: 'relay', version: '0.1.0', apiVersion: 1, ...health },
+    }));
     server.handle('ai.createJob', ({ body }) => ({ body: jobOf(body) }));
     const events: AiEvent[] = [];
     remote.connect().runAi(request, (event) => events.push(event));
@@ -48,11 +52,11 @@ describe('quotes and the server version', () => {
   };
 
   it('sends the quote field to a server that knows it', async () => {
-    expect(await sentInput('0.1.40')).toEqual(REQUEST.input);
+    expect(await sentInput(CURRENT)).toEqual(REQUEST.input);
   });
 
   it('moves the quote into the wrapped history for an older server', async () => {
-    const input = await sentInput('0.1.39');
+    const input = await sentInput(OLDER);
 
     expect(input).not.toHaveProperty('quote');
     expect(input).toMatchObject({
@@ -64,6 +68,10 @@ describe('quotes and the server version', () => {
         { role: 'assistant', text: 'splatná v piatok' },
       ],
     });
+  });
+
+  it('moves the quote into the history when the server lists other capabilities only', async () => {
+    expect(await sentInput({ capabilities: ['somethingNewer'] })).not.toHaveProperty('quote');
   });
 
   const quotedHistory: AiRunRequest = {
@@ -83,11 +91,11 @@ describe('quotes and the server version', () => {
   };
 
   it('sends the quotes of earlier questions to a server that knows them', async () => {
-    expect(await sentInput('0.1.40', quotedHistory)).toEqual(quotedHistory.input);
+    expect(await sentInput(CURRENT, quotedHistory)).toEqual(quotedHistory.input);
   });
 
   it('moves the quotes of earlier questions into the wrapped history for an older server', async () => {
-    const input = await sentInput('0.1.39', quotedHistory);
+    const input = await sentInput(OLDER, quotedHistory);
 
     expect(input).toMatchObject({
       question: 'A ďalej?',
@@ -104,26 +112,11 @@ describe('quotes and the server version', () => {
     expect(JSON.stringify(input)).not.toContain('"quote"');
   });
 
-  it('does not ask for the version when nothing is quoted', async () => {
-    await sentInput('0.1.39', {
+  it('does not ask for the capabilities when nothing is quoted', async () => {
+    await sentInput(OLDER, {
       input: { kind: 'chatAnswer', question: 'Čo je nové?', threadId: null, history: [] },
     });
 
     expect(remote.server().requests.some((item) => item.key === 'health.get')).toBe(false);
-  });
-
-  it('compares versions by number', () => {
-    expect(['0.1.40', '0.2.0', '1.0.0', 'v0.1.100'].map(supportsChatQuotes)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
-    expect(['0.1.39', '0.1.9', '0.0.99', 'test'].map(supportsChatQuotes)).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
   });
 });

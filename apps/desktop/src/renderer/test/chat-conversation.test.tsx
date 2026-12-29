@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { demoChatIds } from '@relay/client/demo';
-import { DEFAULT_DEVICE_SETTINGS } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi, useUiStore } from '../src/state/ui-store';
@@ -14,18 +13,14 @@ import {
   manualAiClient,
   type ManualRun,
 } from './support/manual-ai';
-import { renderApp, resetStores, storageWith } from './support/render-app';
+import { resetStores } from './support/render-app';
+import { renderSources } from './support/source-app';
 
 describe('AI conversation in the side panel', () => {
   const runs: ManualRun[] = [];
 
   const start = async (chat = false) => {
-    const features = { ...DEFAULT_DEVICE_SETTINGS.features, chat };
-    renderApp({
-      demo: () => manualAiClient(runs),
-      storage: storageWith({ mode: 'local', features }),
-    });
-    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    await renderSources({ demo: () => manualAiClient(runs), features: { chat } });
     return openAiPane();
   };
 
