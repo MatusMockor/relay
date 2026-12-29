@@ -1,6 +1,7 @@
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { ConversationEntry } from '../entries/conversation-entries';
+import { useStayAtEnd } from './use-stay-at-end';
 
 export const END_THRESHOLD = 60;
 const OVERSCAN = 8;
@@ -63,6 +64,7 @@ export const useMessageVirtualizer = (
     }
     virtualizer.scrollToEnd();
   }, [virtualizer]);
+  useStayAtEnd(scrollRef, END_THRESHOLD);
   const last = lastMessageOf(entries);
   const seen = useRef(last?.id ?? null);
   useLayoutEffect(() => {

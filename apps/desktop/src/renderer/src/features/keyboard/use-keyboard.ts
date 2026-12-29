@@ -37,6 +37,7 @@ import {
   tabFolders,
 } from './key-handlers';
 import { isControlTarget } from './focus-target';
+import { focusComposer } from '../messenger/composer/focus-composer';
 
 const TABS: readonly RightTab[] = ['contact', 'ai', 'calendar'];
 const G_WINDOW_MS = 1_500;
@@ -108,7 +109,8 @@ export const useKeyboard = (): void => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.key === 'Tab' && isControlTarget(event.target)) {
+    const inConversation = ui.openConversationId !== null || ui.folder.kind === 'chatConversation';
+    if (event.key === 'Tab' && (inConversation || isControlTarget(event.target))) {
       return;
     }
     if (gAt.current > 0 && Date.now() - gAt.current < G_WINDOW_MS) {
@@ -198,6 +200,10 @@ export const useKeyboard = (): void => {
         }
       },
       r: () => {
+        if (inConversation) {
+          focusComposer();
+          return;
+        }
         if (thread !== null) {
           actions.compose.startReply(thread.id, thread.accountId);
         }

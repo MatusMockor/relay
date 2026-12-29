@@ -10,6 +10,8 @@ export interface SlackWorld {
   readonly port: number;
   readonly secrets: readonly string[];
   texts(): string[];
+  goOnline(): Promise<void>;
+  goOffline(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -17,7 +19,7 @@ const textsOf = (stub: SlackStub): string[] =>
   [...stub.messages.values()].flat().map(({ text }) => String(text));
 
 const closeAll = async (stubs: readonly SlackStub[], gateway: SlackGateway): Promise<void> => {
-  await gateway.close();
+  await gateway.goOffline();
   await Promise.all(stubs.map((stub) => stub.close()));
 };
 
@@ -34,6 +36,8 @@ export const startSlackWorld = async (): Promise<SlackWorld> => {
     port: gateway.port,
     secrets: stubs.flatMap(({ self }) => [self.userToken, self.appToken]),
     texts: () => stubs.flatMap(textsOf),
+    goOnline: () => gateway.goOnline(),
+    goOffline: () => gateway.goOffline(),
     close: () => closeAll(stubs, gateway),
   };
 };

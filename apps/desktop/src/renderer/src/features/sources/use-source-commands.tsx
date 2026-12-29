@@ -38,7 +38,7 @@ export const useSourceCommands = (): Command[] => {
           label: AGENTS_LABEL,
           keys: [],
           icon: <Icon name="robot" />,
-          alias: 'agent prehlad ai',
+          alias: 'agent prehlad agentov ai',
           run: goTo(AGENTS),
         },
       ]

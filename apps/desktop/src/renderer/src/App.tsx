@@ -21,6 +21,7 @@ import { useSessionStore } from './session/session-store';
 import { NOTHING_OPEN } from './state/open-item';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
+import { useSaveOnWindowClose } from './state/use-unsaved-work';
 import { createDocumentThemeController } from './theme/document-theme';
 import { ThemeProvider } from './theme/theme-context';
 import type { ThemeController } from './theme/theme-controller';
@@ -97,6 +98,7 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
 export function App({ createQueryClient = defaultQueryClient, theme, ...context }: AppProps) {
   const [controller] = useState(() => theme ?? createDocumentThemeController());
   useScopePersistence();
+  useSaveOnWindowClose();
   useEffect(
     () =>
       context.session.addTeardown(async () => {
