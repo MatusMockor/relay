@@ -1,6 +1,7 @@
 import {
-  type AgentDirectory,
   type LaunchMachine,
+  type MachineReport,
+  type MachineReporter,
   type MachineStatus,
   T3ClientError,
 } from '@relay/agent-launch';
@@ -12,10 +13,19 @@ const STATUS_NAMES: Readonly<Record<MachineStatus, string>> = {
   expired: 'prepojenie vypršalo',
 };
 
-const describe = (machines: readonly LaunchMachine[]): CheckResult => {
-  const detail = machines
-    .map(({ label, status }) => `${label} - ${STATUS_NAMES[status]}`)
-    .join(', ');
+const listed = (machines: readonly LaunchMachine[]): string =>
+  machines.map(({ label, status }) => `${label} - ${STATUS_NAMES[status]}`).join(', ');
+
+const describe = ({ certainty, machines }: MachineReport): CheckResult => {
+  if (certainty === 'incomplete') {
+    return failed(
+      'T3 Code nevrátil zoznam strojov včas alebo ho odmietol, ich stav nie je overený. Skús to znova.',
+    );
+  }
+  const detail = listed(machines);
+  if (certainty === 'stale') {
+    return warned(`posledný známy stav, teraz neoverený: ${detail}`);
+  }
   if (machines.every(({ status }) => status === 'online')) {
     return passed(detail);
   }
@@ -32,7 +42,7 @@ const describeFailure = (error: unknown): CheckResult => {
   return failed('T3 Code neodpovedá. Skontroluj, či beží, a adresu T3_MCP_URL.');
 };
 
-export const machinesCheck = (directory: AgentDirectory): DoctorCheck => ({
+export const machinesCheck = (directory: MachineReporter): DoctorCheck => ({
   name: 'Stroje',
-  run: () => directory.machines().then(describe, describeFailure),
+  run: () => directory.machineReport().then(describe, describeFailure),
 });

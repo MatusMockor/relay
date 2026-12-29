@@ -1,0 +1,205 @@
+import { ProviderError, ValidationError } from '@relay/engine';
+import type { SlackNetworkPolicy } from '../network-policy';
+import { delay } from './delay';
+import type { SlackPriority } from './method-lane';
+import { MethodLanes } from './method-lanes';
+import {
+  isRateLimitCode,
+  isServerFailure,
+  rateLimited,
+  SLACK_INVALID_MESSAGE,
+  SLACK_UNREACHABLE_MESSAGE,
+  slackApiError,
+  SlackNotSentError,
+  SlackUnavailableError,
+  slackUnreachable,
+  uncertainDelivery,
+} from './slack-api-errors';
+import {
+  isSlackMethod,
+  SLACK_METHODS,
+  type SlackMethod,
+  type SlackMethodSpec,
+  type SlackResult,
+} from './slack-methods';
+import { SlackEnvelopeSchema } from './slack-schemas';
+import { neverSent } from './transport-errors';
+
+export type SlackParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
+
+export interface SlackTokens {
+  readonly userToken: string;
+  readonly appToken: string;
+}
+
+export interface SlackCallOptions {
+  readonly priority?: SlackPriority;
+  readonly signal?: AbortSignal | undefined;
+}
+
+export interface SlackReply<Data> {
+  readonly data: Data;
+  readonly scopes: readonly string[];
+}
+
+export interface SlackWebClientOptions {
+  readonly timeoutMs?: number;
+  readonly retryDelaysMs?: readonly number[];
+  readonly backgroundIntervalMs?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 20_000;
+const DEFAULT_RETRY_DELAYS_MS = [500, 2000];
+const DEFAULT_RETRY_AFTER_SECONDS = 30;
+const MAX_RETRY_AFTER_SECONDS = 3600;
+const RATE_LIMIT_RETRIES = 3;
+
+const formOf = (params: SlackParams): URLSearchParams => {
+  const form = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined) {
+      form.set(key, String(value));
+    }
+  }
+  return form;
+};
+
+const retryAfterMs = (response: Response): number => {
+  const raw = response.headers.get('retry-after') ?? '';
+  const seconds = /^\d{1,6}$/.test(raw) ? Number(raw) : DEFAULT_RETRY_AFTER_SECONDS;
+  return Math.min(seconds, MAX_RETRY_AFTER_SECONDS) * 1000;
+};
+
+const scopesOf = (response: Response): readonly string[] =>
+  (response.headers.get('x-oauth-scopes') ?? '')
+    .split(',')
+    .map((scope) => scope.trim())
+    .filter((scope) => scope !== '');
+
+export class SlackWebClient {
+  private readonly lanes = new MethodLanes();
+
+  constructor(
+    private readonly network: SlackNetworkPolicy,
+    private readonly options: SlackWebClientOptions = {},
+  ) {}
+
+  async call<Method extends SlackMethod>(
+    tokens: SlackTokens,
+    method: Method,
+    params: SlackParams = {},
+    options: SlackCallOptions = {},
+  ): Promise<SlackResult<Method>> {
+    const reply = await this.callWithScopes(tokens, method, params, options);
+    return reply.data;
+  }
+
+  async callWithScopes<Method extends SlackMethod>(
+    tokens: SlackTokens,
+    method: Method,
+    params: SlackParams = {},
+    options: SlackCallOptions = {},
+  ): Promise<SlackReply<SlackResult<Method>>> {
+    if (!isSlackMethod(method)) {
+      throw new ValidationError('Táto metóda Slacku nie je povolená.');
+    }
+    const spec: SlackMethodSpec = SLACK_METHODS[method];
+    const token = spec.token === 'app' ? tokens.appToken : tokens.userToken;
+    const reply = await this.lanes.submit(token, method, {
+      priority: options.priority ?? 'user',
+      rateLimitRetries: spec.recovery === 'uncertain' ? 0 : RATE_LIMIT_RETRIES,
+      backgroundIntervalMs: this.options.backgroundIntervalMs ?? spec.backgroundIntervalMs,
+      signal: options.signal,
+      run: () => this.attempt(method, spec, token, params, options.signal),
+    });
+    return reply as SlackReply<SlackResult<Method>>;
+  }
+
+  private async attempt(
+    method: SlackMethod,
+    spec: SlackMethodSpec,
+    token: string,
+    params: SlackParams,
+    signal: AbortSignal | undefined,
+  ): Promise<SlackReply<unknown>> {
+    const delays =
+      spec.recovery === 'retry' ? (this.options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS) : [];
+    for (const waitMs of delays) {
+      try {
+        return await this.request(method, spec, token, params, signal);
+      } catch (error) {
+        if (!(error instanceof SlackUnavailableError) || signal?.aborted === true) {
+          throw error;
+        }
+        await delay(waitMs, signal);
+      }
+    }
+    return await this.request(method, spec, token, params, signal);
+  }
+
+  private async request(
+    method: SlackMethod,
+    spec: SlackMethodSpec,
+    token: string,
+    params: SlackParams,
+    signal: AbortSignal | undefined,
+  ): Promise<SlackReply<unknown>> {
+    const lost = () => (spec.recovery === 'uncertain' ? uncertainDelivery() : slackUnreachable());
+    const response = await this.post(method, token, params, signal).catch((error: unknown) => {
+      throw neverSent(error) && spec.recovery === 'uncertain'
+        ? new SlackNotSentError(SLACK_UNREACHABLE_MESSAGE)
+        : lost();
+    });
+    if (response.status === 429) {
+      await response.body?.cancel();
+      throw rateLimited(retryAfterMs(response));
+    }
+    if (response.status >= 500) {
+      await response.body?.cancel();
+      throw lost();
+    }
+    const payload: unknown = await response.json().catch(() => {
+      throw lost();
+    });
+    const envelope = SlackEnvelopeSchema.safeParse(payload);
+    if (!envelope.success) {
+      throw spec.recovery === 'uncertain' ? lost() : new ProviderError(SLACK_INVALID_MESSAGE);
+    }
+    if (!envelope.data.ok) {
+      throw this.rejection(envelope.data.error ?? 'unknown_error', response, lost);
+    }
+    const data = spec.schema.safeParse(payload);
+    if (!data.success) {
+      throw spec.recovery === 'uncertain'
+        ? lost()
+        : new ProviderError(SLACK_INVALID_MESSAGE, { cause: data.error });
+    }
+    return { data: data.data, scopes: scopesOf(response) };
+  }
+
+  private rejection(code: string, response: Response, lost: () => Error): Error {
+    if (isRateLimitCode(code)) {
+      return rateLimited(retryAfterMs(response));
+    }
+    if (isServerFailure(code)) {
+      return lost();
+    }
+    return slackApiError(code);
+  }
+
+  private post(
+    method: SlackMethod,
+    token: string,
+    params: SlackParams,
+    signal: AbortSignal | undefined,
+  ): Promise<Response> {
+    const timeout = AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    return fetch(`${this.network.apiUrl}/${method}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+      body: formOf(params),
+      redirect: 'error',
+      signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
+    });
+  }
+}

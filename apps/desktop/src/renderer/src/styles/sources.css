@@ -20,7 +20,7 @@
   color: var(--muted);
 }
 .a-row .who small.chat-n.mention {
-  color: var(--acc);
+  color: var(--accent);
 }
 .chat-ws {
   max-width: 14ch;
@@ -29,4 +29,46 @@
   white-space: nowrap;
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+.src-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+}
+.src-strip span {
+  flex: 1;
+}
+.src-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.chat-pick {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 14px;
+}
+.chat-pick ul {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.chat-pick li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+.chat-pick li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

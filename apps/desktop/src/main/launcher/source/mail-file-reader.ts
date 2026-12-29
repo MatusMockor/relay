@@ -1,3 +1,4 @@
+import type { SourceFile } from '@relay/agent-launch';
 import { type AttachmentContentService, attachmentReadLimit } from '@relay/engine';
 import { AttachmentIdSchema, type UserId } from '@relay/shared/domain';
 import type { LauncherFileReader } from './launcher-file-reader';
@@ -8,12 +9,12 @@ export class MailFileReader implements LauncherFileReader {
     private readonly userId: UserId,
   ) {}
 
-  async read(reference: string, maxBytes: number): Promise<Uint8Array> {
-    const { content } = await this.attachments.content(
+  async read(reference: string, maxBytes: number): Promise<SourceFile> {
+    const { content, contentType } = await this.attachments.content(
       this.userId,
       AttachmentIdSchema.parse(reference),
       attachmentReadLimit(maxBytes),
     );
-    return content;
+    return { bytes: content, contentType };
   }
 }

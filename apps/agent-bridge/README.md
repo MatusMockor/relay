@@ -8,6 +8,8 @@ Všetky príkazy nižšie spúšťaj z priečinka `apps/agent-bridge`.
 
 ## 1. Discord aplikácia
 
+Vytvor novú aplikáciu iba pre túto službu. `register-commands` nahradí **všetky** príkazy aplikácie, takže v aplikácii, ktorú už používaš na niečo iné, by jej príkazy zmizli.
+
 1. Na <https://discord.com/developers/applications> klikni na **New Application** a zadaj názov.
 2. **General Information**: skopíruj **Application ID**. **Interactions Endpoint URL** nechaj prázdne.
 3. **Installation**: zapni **User Install**, vypni **Guild Install**, **Install Link** nastav na **None** a ulož.
@@ -40,6 +42,8 @@ Do `discord-token` vlož token bota. V súbore `env` doplň hodnoty (cesty píš
 
 Namiesto `DISCORD_BOT_TOKEN_FILE` sa dá použiť `DISCORD_BOT_TOKEN`, súbor je však bezpečnejší. Iné umiestnenie súboru `env` nastavíš premennou `AGENT_BRIDGE_ENV_FILE`.
 
+Priečinok `AGENT_BRIDGE_DATA_DIR` musí patriť tebe a nesmie byť prístupný iným. Ak ešte neexistuje, služba si ho vytvorí. Existujúcemu nastav práva cez `chmod 700`. Databáza, prihlásenie ani súbor s tokenom nesmú byť symbolické odkazy.
+
 ## 3. Prihlásenie a kontrola
 
 ```sh
@@ -49,12 +53,15 @@ bin/agent-bridge t3-sign-in
 bin/agent-bridge doctor
 ```
 
-- `register-commands` stačí spustiť raz a potom po zmene názvov príkazov. Reštartuj Discord. Príkazy nájdeš pri správe v ponuke **Aplikácie**.
+- `register-commands` nahradí všetky príkazy tejto Discord aplikácie. Stačí ho spustiť raz a potom po zmene názvov príkazov. Reštartuj Discord. Príkazy nájdeš pri správe v ponuke **Aplikácie**.
 - `t3-sign-in` si vypýta párovací kód z príkazu `t3 auth pairing create`. Kód platí 5 minút a pri písaní sa nezobrazí.
+- Ak príkaz `t3` nemáš (na macOS bežné, keď používaš iba aplikáciu), vytvor kód v T3 Code v **Settings** > **Sharing & access**. Vyber úroveň **Supervised**, pre `--allow-edits` úroveň, ktorá povoľuje úpravy súborov. Kód potom vlož do `t3-sign-in`.
 - Predvolené prihlásenie dovolí iba kontrolu a návrh opravy. Ak chceš aj akciu **Opraviť vo vlastnej vetve**, použi `bin/agent-bridge t3-sign-in --allow-edits`.
 - `doctor` nič neposiela. Ukáže, čo treba opraviť.
 
-Prihlásenie do T3 Code platí 30 dní. Potom vytvor nový kód a zopakuj `t3-sign-in`. Službu netreba reštartovať.
+Prihlásenie do T3 Code platí 30 dní. Potom vytvor nový kód a zopakuj `t3-sign-in`. Službu netreba reštartovať. Bežiaca služba na koniec platnosti upozorňuje v logu od piateho dňa vopred, raz za deň (udalosť `t3-session`, úroveň `warn`).
+
+Prihlásenie patrí k jednej adrese T3 Code. Po zmene `T3_MCP_URL` sa prihlás znova, token sa na inú adresu nepošle.
 
 ## 4. Spustenie
 
@@ -67,6 +74,8 @@ ENV_FILE=$HOME/.config/agent-bridge/env
 DATA_DIR=/cesta/z/AGENT_BRIDGE_DATA_DIR
 render() { sed -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@NODE_DIR@|$NODE_DIR|g" -e "s|@ENV_FILE@|$ENV_FILE|g" -e "s|@DATA_DIR@|$DATA_DIR|g" "$1"; }
 ```
+
+Služba do repozitára nič nezapisuje, stačí jej právo na čítanie. Zapisuje iba do `AGENT_BRIDGE_DATA_DIR`.
 
 Po zmene verzie Node alebo presune repozitára vytvor súbor služby znova.
 
@@ -114,6 +123,6 @@ Logy obsahujú iba udalosti a ID, nikdy text správ ani tokeny.
 | Problém                               | Riešenie                                                                                |
 | ------------------------------------- | --------------------------------------------------------------------------------------- |
 | Príkazy v Discorde nevidno            | spusti `register-commands` a reštartuj Discord                                          |
-| Chyba prihlásenia do T3 Code          | zopakuj `t3-sign-in`                                                                    |
+| Chyba prihlásenia do T3 Code          | zopakuj `t3-sign-in`, aj po zmene `T3_MCP_URL`                                          |
 | Chýba akcia Opraviť vo vlastnej vetve | prihlás sa cez `t3-sign-in --allow-edits`                                               |
 | Služba skončila s kódom 78            | chybné nastavenie alebo neplatný token, spusti `doctor`. Sama sa nereštartuje na Linuxe |

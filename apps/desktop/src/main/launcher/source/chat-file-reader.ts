@@ -1,3 +1,4 @@
+import type { SourceFile } from '@relay/agent-launch';
 import { type ChatFileService, ValidationError } from '@relay/engine';
 import {
   type ChatFile,
@@ -21,11 +22,11 @@ const parseReference = (reference: string): ReadChatFileInput => {
 export class ChatFileReader implements LauncherFileReader {
   constructor(private readonly files: ChatFileService) {}
 
-  async read(reference: string, maxBytes: number): Promise<Uint8Array> {
-    const { bytes } = await this.files.read(parseReference(reference));
+  async read(reference: string, maxBytes: number): Promise<SourceFile> {
+    const { bytes, mimeType } = await this.files.read(parseReference(reference));
     if (bytes.byteLength > maxBytes) {
       throw new ValidationError('The file is larger than allowed');
     }
-    return bytes;
+    return { bytes, contentType: mimeType };
   }
 }

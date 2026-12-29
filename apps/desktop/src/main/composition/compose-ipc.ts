@@ -18,10 +18,19 @@ import {
 } from '@relay/local-runtime/ipc';
 import type { NotificationRequest, PreviewKeyEvent, TrackpadScrollEvent } from '@relay/shared/ipc';
 import {
+  type AgentOverviewHandlerDeps,
+  createAgentOverviewInvokeHandlers,
+  createAgentOverviewStreamHandlers,
+} from '../agent-overview/agent-overview-handlers';
+import {
   type AiHandlerDeps,
   createAiInvokeHandlers,
   createAiStreamHandlers,
 } from '../handlers/ai-handlers';
+import {
+  createDiscordWebHandlers,
+  type DiscordWebHandlerDeps,
+} from '../discord-web/discord-web-handlers';
 import { createAppInfoHandler, type AppMetadata } from '../handlers/app-info';
 import { createContextMenuHandlers } from '../handlers/context-menu-handlers';
 import { createDeviceSettingsHandlers } from '../handlers/device-settings-handlers';
@@ -65,6 +74,7 @@ export interface MainProcessContext {
   readonly oauth?: GoogleOAuthCoordinator;
   readonly calendarOAuth?: GoogleCalendarOAuthCoordinator;
   readonly ai?: AiHandlerDeps;
+  readonly agentOverview?: AgentOverviewHandlerDeps;
   readonly local?: LocalIpcDeps;
   readonly attachmentPicker?: AttachmentPicker;
   readonly attachmentLauncher?: AttachmentLauncher;
@@ -78,6 +88,7 @@ export interface MainProcessContext {
   readonly previewKeys?: EventHub<PreviewKeyEvent>;
   readonly contextMenu?: ContextMenuPresenter;
   readonly launcher?: LauncherHandlerDeps;
+  readonly discordWeb?: DiscordWebHandlerDeps;
 }
 
 const optional = <Deps, Handlers>(
@@ -95,6 +106,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.oauth, createOAuthHandlers),
       optional(context.calendarOAuth, createGoogleCalendarOAuthHandlers),
       optional(context.ai, createAiInvokeHandlers),
+      optional(context.agentOverview, createAgentOverviewInvokeHandlers),
       optional(context.local, createLocalInvokeHandlers),
       optional(context.attachmentPicker, createAttachmentPickerHandlers),
       optional(context.attachmentLauncher, createAttachmentLauncherHandlers),
@@ -103,12 +115,14 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.rendererNotifications, createNotificationInvokeHandlers),
       optional(context.contextMenu, createContextMenuHandlers),
       optional(context.launcher, createLauncherHandlers),
+      optional(context.discordWeb, createDiscordWebHandlers),
     ),
     createIpcErrorReporter(context.logger),
   ),
   streams: new IpcStreamRouter(
     mergeStreamHandlers(
       optional(context.ai, createAiStreamHandlers),
+      optional(context.agentOverview, createAgentOverviewStreamHandlers),
       optional(context.local, (local) => createLocalStreamHandlers(local.hub)),
       optional(context.updates, createUpdateStreamHandlers),
       optional(context.threadOpens, createNotificationStreamHandlers),

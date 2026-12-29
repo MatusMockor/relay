@@ -50,6 +50,7 @@ packages/
   mcp-mail/       MCP server exposing mail tools backed by engine ports (stdio + streamable HTTP)
   task-systems/   TaskSystemAdapter implementations for external task systems (Jira Cloud today)
   agent-launch/   contract and T3 Code client port for starting agent threads from Discord, Slack or mail messages; Node only, `@relay/agent-launch/testing` has the in-memory adapters
+  slack-core/     ChatProvider implementation for Slack (Web API client, Socket Mode session, message parsing, file download)
   local-runtime/  platform-neutral local mode pieces shared by desktop and mobile (background workers, device settings, secret store contracts, event hub, Google OAuth coordinator with both OAuth handler sets, `createOAuthHandlers` for desktop (synced grant, Calendar, loopback flow) and `createMobileOAuthHandlers` for the phone (local Gmail sign-in only), `createLocalCore` that wires engine services, background work, sync trigger and history from platform ports, the IPC routers `IpcInvokeRouter` / `IpcStreamRouter` and the `local.*` handlers); no Node or Electron imports
   mobile-core/    the mobile core host and its app side: channel protocol (`ToCore` / `FromCore`), `startCoreHost` (worker side) and `connectCore` (React Native side) with `TransportRelayBridge` and platform calls
   react-native-node/ Node built-in shims for Hermes (Buffer, process, crypto, url, util, timers, text codecs), worker globals, the Metro alias map and the socket host that carries `net` / `tls` over the core channel
@@ -65,6 +66,7 @@ shared  ◄── engine ◄── store-sqlite
    │           ▲  ◄── ai        (implements engine AiRunner port)
    │           ▲  ◄── mcp-mail
    │           ▲  ◄── task-systems (implements engine TaskSystemAdapter)
+   │           ▲  ◄── slack-core   (implements engine ChatProvider)
    │           ▲  ◄── local-runtime (boundary `portable`: no `node:`, Electron, better-sqlite3 or Node-only packages)
    │           ▲  ◄── mobile-core (boundary `portable`, also no `react-native` or Expo; uses local-runtime, store-sqlite, react-native-node/sockets)
    ├── react-native-node (boundary `package`: references built-in names only as Metro alias keys, never imports them in `src`)

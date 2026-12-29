@@ -50,7 +50,11 @@ export class T3Runtimes {
 
   private create(mcpUrl: string): T3Runtime {
     const { clock, connections, files, launch, records } = this.options;
-    const sessions = new T3SessionService(connections.sessionsOf(mcpUrl), clock);
+    const sessions = new T3SessionService({
+      mcpUrl,
+      store: connections.sessionsOf(mcpUrl),
+      clock,
+    });
     const client = new T3McpClient({ mcpUrl, tokens: sessions, clientName: T3_CLIENT_NAME });
     return {
       mcpUrl,

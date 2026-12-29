@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSplits, useUserSettings } from '@relay/client/react';
+import { useUserSettings } from '@relay/client/react';
 import { folderKey, viewOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';
@@ -8,8 +8,9 @@ import { priorityOfItem } from '../tasks/thread-priorities';
 import { usePendingPriorities } from '../tasks/use-pending-priorities';
 import { useOpenItem } from '../mail/use-open-item';
 import { usePrefetchSelectedThread, usePrefetchThread } from '../mail/use-prefetch-thread';
-import { EmptyFolder, InboxZero, InitialSyncState, NoHits } from './EmptyState';
+import { ListEmpty } from './ListEmpty';
 import { buildListLayout } from './list-entries';
+import { SourceStrips } from './SourceStrip';
 import { useRowContext } from './use-row-context';
 import { ROW_HEIGHT } from './use-list-virtualizer';
 import { VirtualThreadList } from './VirtualThreadList';
@@ -33,13 +34,12 @@ function SyncStrip({ text, ratio }: { readonly text: string; readonly ratio: num
 }
 
 export function ThreadList() {
-  const { items, loading, selectedKey, paging } = useMailActions();
+  const { items, loading, selectedKey, paging, failures } = useMailActions();
   const folder = useUiStore((state) => state.folder);
   const scope = useUiStore((state) => state.scope);
   const query = useUiStore((state) => state.query);
   const chosen = useUiStore((state) => state.selected[folderKey(state.folder)]);
   const settings = useUserSettings();
-  const splits = useSplits();
   const openItem = useOpenItem();
   const prefetchItem = usePrefetchThread();
   usePrefetchSelectedThread(items, selectedKey);
@@ -57,29 +57,21 @@ export function ThreadList() {
     return <div className="a-list" aria-busy="true" />;
   }
   if (items.length === 0) {
-    const empty =
-      query.trim() !== '' ? (
-        <NoHits query={query} />
-      ) : sync.isInitialSync && sync.banner !== null ? (
-        <InitialSyncState
-          accountName={sync.accountName}
-          text={sync.banner.text}
-          ratio={sync.banner.ratio}
-        />
-      ) : folder.kind === 'inbox' ? (
-        <InboxZero
-          splitName={splits.data?.find((split) => split.id === folder.splitId)?.name ?? null}
-        />
-      ) : (
-        <EmptyFolder view={view} />
-      );
-    return <div className="a-list">{empty}</div>;
+    return (
+      <>
+        <SourceStrips failures={failures} />
+        <div className="a-list">
+          <ListEmpty sync={sync} />
+        </div>
+      </>
+    );
   }
   const density = settings.data?.density === 'compact' ? 'compact' : 'normal';
   const listKey = `${folderKey(folder)}|${scope}|${query.trim()}|${density}`;
   return (
     <>
-      {sync.isInitialSync && sync.banner !== null ? (
+      <SourceStrips failures={failures} />
+      {folder.kind !== 'chatWorkspace' && sync.isInitialSync && sync.banner !== null ? (
         <SyncStrip text={sync.banner.text} ratio={sync.banner.ratio} />
       ) : null}
       <VirtualThreadList

@@ -1,9 +1,11 @@
-import { closeSync, fchmodSync, mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { ensurePrivateDirectory } from '../secrets/private-directory';
+import { checkPrivateFile, ensurePrivateFile } from '../secrets/private-file';
+import { retryWhileBusy } from './retry-while-busy';
 
 export type BridgeDb = BetterSQLite3Database;
 
@@ -13,26 +15,13 @@ export interface BridgeDatabase {
 }
 
 const DATABASE_FILE = 'agent-bridge.sqlite';
-const PRIVATE_FILE_MODE = 0o600;
-const BUSY_TIMEOUT_MS = 5_000;
+const SIDE_FILE_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
+const LOCK_WAIT_MS = 25;
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
-const ensurePrivateFile = (path: string): void => {
-  const file = openSync(path, 'a', PRIVATE_FILE_MODE);
+const connect = (path: string): BridgeDatabase => {
+  const sqlite = new Database(path, { timeout: LOCK_WAIT_MS });
   try {
-    fchmodSync(file, PRIVATE_FILE_MODE);
-  } finally {
-    closeSync(file);
-  }
-};
-
-export const openBridgeDatabase = (dataDir: string): BridgeDatabase => {
-  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  const path = join(dataDir, DATABASE_FILE);
-  ensurePrivateFile(path);
-  const sqlite = new Database(path);
-  try {
-    sqlite.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
     sqlite.pragma('journal_mode = WAL');
     const db = drizzle({ client: sqlite });
     migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
@@ -46,4 +35,14 @@ export const openBridgeDatabase = (dataDir: string): BridgeDatabase => {
     sqlite.close();
     throw error;
   }
+};
+
+export const openBridgeDatabase = async (dataDir: string): Promise<BridgeDatabase> => {
+  await ensurePrivateDirectory(dataDir);
+  const path = join(dataDir, DATABASE_FILE);
+  await ensurePrivateFile(path);
+  for (const suffix of SIDE_FILE_SUFFIXES) {
+    await checkPrivateFile(`${path}${suffix}`);
+  }
+  return retryWhileBusy(() => connect(path));
 };

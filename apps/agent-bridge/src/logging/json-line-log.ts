@@ -21,15 +21,23 @@ const LEVELS: Readonly<Partial<Record<BridgeLogEvent['event'], LogLevel>>> = {
   't3-session-unreadable': 'error',
 };
 
+const levelOf = (event: BridgeLogEvent): LogLevel => {
+  if (event.event === 't3-session' && event.state !== 'active') {
+    return 'warn';
+  }
+  return LEVELS[event.event] ?? 'info';
+};
+
 export class JsonLineLog implements BridgeLog {
   constructor(
     private readonly output: Writable,
     private readonly clock: Clock,
   ) {}
 
-  write({ event, ...fields }: BridgeLogEvent): void {
+  write(entry: BridgeLogEvent): void {
+    const { event, ...fields } = entry;
     const time = this.clock.now().toISOString();
-    const line = { time, level: LEVELS[event] ?? 'info', event, ...fields };
+    const line = { time, level: levelOf(entry), event, ...fields };
     this.output.write(`${JSON.stringify(line)}\n`);
   }
 }

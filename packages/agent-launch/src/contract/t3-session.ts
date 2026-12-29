@@ -2,6 +2,7 @@ export interface T3Session {
   accessToken: string;
   expiresAt: string;
   environmentId: string;
+  resource: string;
   grantedMode: 'read-only' | 'approval-required' | 'auto-accept-edits' | 'auto' | 'full-access';
 }
 

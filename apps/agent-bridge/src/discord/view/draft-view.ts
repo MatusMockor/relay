@@ -18,7 +18,11 @@ export const expiredView = (): MessageView => [
 const retryView = (draftId: string, control: DraftControl, text: string): MessageView => [
   textBlock(text),
   actionRow([
-    button({ label: 'Skúsiť znova', customId: controlId(draftId, control), primary: true }),
+    button({
+      label: 'Skúsiť znova',
+      customId: controlId({ draftId, revision: 0, control }),
+      primary: true,
+    }),
   ]),
 ];
 
@@ -55,3 +59,8 @@ export const draftView = (draft: LaunchDraft): MessageView => {
   }
   return pickerView(draft, picker);
 };
+
+export const changedPickerView = (draft: LaunchDraft): MessageView => [
+  textBlock('Výber sa medzitým zmenil. Skontroluj ho a spusti znova.'),
+  ...draftView(draft),
+];

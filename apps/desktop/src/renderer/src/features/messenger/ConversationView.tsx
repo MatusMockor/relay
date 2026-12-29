@@ -7,6 +7,7 @@ import {
 import type { ChatConnection, ChatConversationId, ChatMessage, ChatTs } from '@relay/shared';
 import { useCallback, useState } from 'react';
 import { ConversationComposer } from './ConversationComposer';
+import { ConversationHeader } from './ConversationHeader';
 import { ConversationMessages } from './ConversationMessages';
 import type { MessageMenuExtension } from './message/message-actions';
 import { MessageActionsProvider } from './message/MessageActionsProvider';
@@ -46,7 +47,6 @@ function OpenConversation({
   const openThread = useCallback((message: ChatMessage) => {
     setThreadTs(threadTsOf(message));
   }, []);
-  const { topic } = entry.conversation;
   const status = statusText(entry.connection);
   return (
     <MessengerContext value={value}>
@@ -58,11 +58,7 @@ function OpenConversation({
                 {status}
               </p>
             )}
-            {topic === null || topic === '' ? null : (
-              <p className="cm-topic" title={topic}>
-                {topic}
-              </p>
-            )}
+            <ConversationHeader conversation={entry.conversation} />
             <ConversationMessages extensions={extensions} />
             <ConversationComposer threadTs={null} />
           </section>

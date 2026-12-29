@@ -5,22 +5,23 @@ import { z } from 'zod';
 
 const CONNECTION_KEY = 't3-connection';
 
+const T3SessionSchema = z.object({
+  accessToken: z.string().min(1),
+  expiresAt: IsoDateTimeSchema,
+  environmentId: z.string().min(1),
+  resource: z.string().min(1),
+  grantedMode: z.enum([
+    'read-only',
+    'approval-required',
+    'auto-accept-edits',
+    'auto',
+    'full-access',
+  ]),
+});
+
 const T3ConnectionSchema = z.object({
   mcpUrl: LauncherServerUrlSchema,
-  session: z
-    .object({
-      accessToken: z.string().min(1),
-      expiresAt: IsoDateTimeSchema,
-      environmentId: z.string().min(1),
-      grantedMode: z.enum([
-        'read-only',
-        'approval-required',
-        'auto-accept-edits',
-        'auto',
-        'full-access',
-      ]),
-    })
-    .nullable(),
+  session: T3SessionSchema.nullable().catch(null),
 });
 export type T3Connection = z.infer<typeof T3ConnectionSchema>;
 

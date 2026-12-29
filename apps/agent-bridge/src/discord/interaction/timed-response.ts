@@ -12,7 +12,7 @@ export class TimedResponse {
   ) {}
 
   async reply(interaction: InteractionHandle, work: Promise<MessageView>): Promise<void> {
-    const view = await this.withinWindow(work);
+    const view = await this.withinWindow(interaction, work);
     if (view !== TOO_SLOW) {
       await this.api.reply(interaction, view);
       return;
@@ -22,7 +22,7 @@ export class TimedResponse {
   }
 
   async update(interaction: InteractionHandle, work: Promise<MessageView>): Promise<void> {
-    const view = await this.withinWindow(work);
+    const view = await this.withinWindow(interaction, work);
     if (view !== TOO_SLOW) {
       await this.api.update(interaction, view);
       return;
@@ -31,13 +31,14 @@ export class TimedResponse {
     await this.api.editOriginal(interaction, await work);
   }
 
-  private async withinWindow(work: Promise<MessageView>): Promise<MessageView | typeof TOO_SLOW> {
+  private async withinWindow(
+    { receivedAt }: InteractionHandle,
+    work: Promise<MessageView>,
+  ): Promise<MessageView | typeof TOO_SLOW> {
+    const remaining = Math.max(0, receivedAt + this.deferAfterMs - performance.now());
     const settled = new AbortController();
     try {
-      return await Promise.race([
-        work,
-        delay(this.deferAfterMs, TOO_SLOW, { signal: settled.signal }),
-      ]);
+      return await Promise.race([work, delay(remaining, TOO_SLOW, { signal: settled.signal })]);
     } finally {
       settled.abort();
     }

@@ -13,6 +13,7 @@ import {
   type SessionSource,
   type T3Capabilities,
   T3ClientError,
+  type T3ClientFailure,
   type T3Client,
   type T3EnvironmentLink,
   type T3EnvironmentLinks,
@@ -20,6 +21,7 @@ import {
 import { inTime } from './deadline';
 import { linkedMachine, localMachine, toLaunchAgents, toLaunchProjects } from './directory-mapper';
 import { DirectorySnapshot } from './directory-snapshot';
+import type { MachineCertainty, MachineReport, MachineReporter } from './machine-report';
 import type { RefreshingCache } from './refreshing-cache';
 
 export interface CachedAgentDirectoryOptions {
@@ -35,12 +37,27 @@ const DEFAULT_LOCAL_LABEL = 'Tento počítač';
 const DEFAULT_FRESH_FOR_MS = 60_000;
 const DEFAULT_ANSWER_WITHIN_MS = 1200;
 
+const SAYS_NOTHING_WORKS: ReadonlySet<T3ClientFailure['kind']> = new Set([
+  'sign-in-required',
+  'unreachable',
+]);
+
+const certaintyOf = (
+  links: T3EnvironmentLinks | null,
+  snapshot: DirectorySnapshot,
+): MachineCertainty => {
+  if (links === null) {
+    return 'incomplete';
+  }
+  return snapshot.hasFreshLinks() ? 'verified' : 'stale';
+};
+
 interface View {
   session: T3Session;
   snapshot: DirectorySnapshot;
 }
 
-export class CachedAgentDirectory implements AgentDirectory {
+export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
   private readonly localLabel: string;
   private readonly freshForMs: number;
   private readonly answerWithinMs: number;
@@ -73,22 +90,24 @@ export class CachedAgentDirectory implements AgentDirectory {
 
   async refreshAll(): Promise<void> {
     const { session, snapshot } = await this.view();
-    const links = await snapshot.refreshLinks();
-    const reachable = links.links.filter(({ status }) => status === 'reachable');
-    const environments = [session.environmentId, ...reachable.map((link) => link.environmentId)];
-    await Promise.allSettled(
-      environments.flatMap((environmentId) => [
-        snapshot.projects.refresh(environmentId),
-        snapshot.capabilities.refresh(environmentId),
-      ]),
-    );
+    const linked = this.refreshLinked(snapshot);
+    await Promise.allSettled([snapshot.refreshEnvironment(session.environmentId), linked]);
+    await linked;
   }
 
   async machines(): Promise<LaunchMachine[]> {
+    const { machines } = await this.machineReport();
+    return machines;
+  }
+
+  async machineReport(): Promise<MachineReport> {
     const { session, snapshot } = await this.view();
+    const links = await this.linksIfKnown(snapshot);
     const local = localMachine(session.environmentId, this.localLabel);
-    const links = await this.linksInTime(snapshot);
-    return [local, ...(links?.links ?? []).map(linkedMachine)];
+    return {
+      certainty: certaintyOf(links, snapshot),
+      machines: [local, ...(links?.links ?? []).map(linkedMachine)],
+    };
   }
 
   async projects(environmentId: string): Promise<LaunchProject[]> {
@@ -147,6 +166,23 @@ export class CachedAgentDirectory implements AgentDirectory {
       );
     }
     return { session, snapshot: this.snapshot };
+  }
+
+  private async refreshLinked(snapshot: DirectorySnapshot): Promise<void> {
+    const { links } = await snapshot.refreshLinks();
+    const reachable = links.filter(({ status }) => status === 'reachable');
+    await Promise.all(reachable.map((link) => snapshot.refreshEnvironment(link.environmentId)));
+  }
+
+  private async linksIfKnown(snapshot: DirectorySnapshot): Promise<T3EnvironmentLinks | null> {
+    try {
+      return await this.linksInTime(snapshot);
+    } catch (error) {
+      if (error instanceof T3ClientError && !SAYS_NOTHING_WORKS.has(error.failure.kind)) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async linksInTime(snapshot: DirectorySnapshot): Promise<T3EnvironmentLinks | null> {

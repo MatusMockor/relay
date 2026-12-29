@@ -158,6 +158,40 @@ describe('launcher connection', () => {
     expect(t3.state.sessions.has(first)).toBe(false);
   });
 
+  it.each([
+    ['has no address', ({ resource: _resource, ...session }: Record<string, unknown>) => session],
+    [
+      'belongs to another address',
+      (session: Record<string, unknown>) => ({
+        ...session,
+        resource: 'https://t3.example.com/mcp',
+      }),
+    ],
+  ])(
+    'asks for a new sign-in and keeps the token home when the session %s',
+    async (_case, change) => {
+      await harness.signIn();
+      await harness.rewriteSession(change);
+      harness.restart();
+      const callsBefore = t3.state.calls.length;
+      const draft = await harness.open();
+
+      expect(await harness.call('local.launcher.connection')).toEqual({
+        serverUrl: t3.mcpUrl,
+        state: 'missing',
+        expiresAt: null,
+        allowsEdits: false,
+      });
+      expect(
+        await harness.call('local.launcher.options', { draftId: draft.draftId }),
+      ).toMatchObject({ status: 'failed', reason: 'sign-in-required' });
+      expect((await harness.launch(draft)).outcome).toMatchObject({ reason: 'sign-in-required' });
+      await harness.call('local.launcher.signOut');
+      expect(t3.state.calls).toHaveLength(callsBefore);
+      expect(t3.state.sessions.size).toBe(1);
+    },
+  );
+
   it('never sends the token of one server to another', async () => {
     const other = await FakeT3Server.start({ environmentId: 'env-other' });
     await harness.signIn();

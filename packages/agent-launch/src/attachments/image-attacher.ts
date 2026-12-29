@@ -3,27 +3,22 @@ import type {
   AttachedImages,
   AttachOptions,
   ImageAttachments,
+  MissingAttachment,
   MissingReason,
   SourceFileFetcher,
   T3Attachment,
   T3Client,
 } from '../ports';
+import { contradicts, imageFormatOf, isImageType } from './image-format';
 
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_NAME_LENGTH = 255;
-const IMAGE_TYPES = new Set(['image/gif', 'image/jpeg', 'image/png', 'image/webp']);
 
-interface Candidate {
-  source: SourceAttachment;
-  mimeType: string;
-}
+type Transfer = { attachment: T3Attachment } | { reason: MissingReason };
 
-const mimeTypeOf = (attachment: SourceAttachment): string =>
-  (attachment.mimeType.split(';')[0] ?? '').trim().toLowerCase();
-
-const refusalOf = ({ source, mimeType }: Candidate): MissingReason | null => {
-  if (!IMAGE_TYPES.has(mimeType)) {
+const refusalOf = (source: SourceAttachment): MissingReason | null => {
+  if (!isImageType(source.mimeType)) {
     return 'not-an-image';
   }
   if (source.sizeBytes > MAX_IMAGE_BYTES) {
@@ -45,44 +40,48 @@ export class ImageAttacher implements ImageAttachments {
     messages: readonly SourceMessage[],
     options: AttachOptions,
   ): Promise<AttachedImages> {
-    const candidates = messages
-      .flatMap((message) => message.attachments)
-      .map((source): Candidate => ({ source, mimeType: mimeTypeOf(source) }));
-    const images = candidates.filter((candidate) => refusalOf(candidate) === null);
+    const sources = messages.flatMap((message) => message.attachments);
+    const images = sources.filter((source) => refusalOf(source) === null);
     const chosen = options.canUpload ? images.slice(0, MAX_IMAGES) : [];
     const skippedReason: MissingReason = options.canUpload ? 'too-many' : 'linked-machine';
-    const transfers = await Promise.all(chosen.map((image) => this.transfer(kind, image)));
+    const transfers = await Promise.all(
+      chosen.map(async (source) => ({ source, result: await this.transfer(kind, source) })),
+    );
     return {
-      attachments: transfers.filter((attachment) => attachment !== null),
+      attachments: transfers.flatMap(({ result }) =>
+        'attachment' in result ? [result.attachment] : [],
+      ),
       missing: [
-        ...chosen
-          .filter((_image, index) => transfers[index] === null)
-          .map(({ source }) => ({ name: source.name, reason: 'transfer-failed' as const })),
-        ...images
-          .slice(chosen.length)
-          .map(({ source }) => ({ name: source.name, reason: skippedReason })),
-        ...candidates.flatMap((candidate) => {
-          const reason = refusalOf(candidate);
-          return reason === null ? [] : [{ name: candidate.source.name, reason }];
+        ...transfers.flatMap(({ source, result }): MissingAttachment[] =>
+          'reason' in result ? [{ name: source.name, reason: result.reason }] : [],
+        ),
+        ...images.slice(chosen.length).map(({ name }) => ({ name, reason: skippedReason })),
+        ...sources.flatMap((source): MissingAttachment[] => {
+          const reason = refusalOf(source);
+          return reason === null ? [] : [{ name: source.name, reason }];
         }),
       ],
     };
   }
 
-  private async transfer(kind: SourceKind, image: Candidate): Promise<T3Attachment | null> {
+  private async transfer(kind: SourceKind, source: SourceAttachment): Promise<Transfer> {
     try {
-      const bytes = await this.files.fetch(kind, image.source, MAX_IMAGE_BYTES);
+      const { bytes, contentType } = await this.files.fetch(kind, source, MAX_IMAGE_BYTES);
+      const mimeType = imageFormatOf(bytes);
+      if (mimeType === null || contradicts(contentType, mimeType)) {
+        return { reason: 'not-an-image' };
+      }
       const input = {
         type: 'image',
-        name: uploadName(image.source.name),
-        mimeType: image.mimeType,
+        name: uploadName(source.name),
+        mimeType,
         sizeBytes: bytes.length,
       } as const;
       const upload = await this.client.prepareUpload(input);
       await this.client.putUpload(upload, bytes);
-      return { ...input, id: upload.attachmentId };
+      return { attachment: { ...input, id: upload.attachmentId } };
     } catch {
-      return null;
+      return { reason: 'transfer-failed' };
     }
   }
 }

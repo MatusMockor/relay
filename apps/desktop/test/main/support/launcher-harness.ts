@@ -1,3 +1,4 @@
+import type { SourceFile } from '@relay/agent-launch';
 import { type FakeT3Server, FixedClock } from '@relay/agent-launch/testing';
 import { NotFoundError } from '@relay/engine';
 import { DeviceSettingsStore, NamespacedSecretStore } from '@relay/local-runtime';
@@ -108,11 +109,11 @@ export const mailSource = (
 class MemoryFileReader implements LauncherFileReader {
   constructor(private readonly files: ReadonlyMap<string, Uint8Array>) {}
 
-  read(reference: string): Promise<Uint8Array> {
+  read(reference: string): Promise<SourceFile> {
     const bytes = this.files.get(reference);
     return bytes === undefined
       ? Promise.reject(new NotFoundError('File', reference))
-      : Promise.resolve(bytes);
+      : Promise.resolve({ bytes, contentType: 'image/png' });
   }
 }
 
@@ -121,6 +122,7 @@ export class LauncherHarness {
   readonly slackFiles = new Map<string, Uint8Array>();
   private readonly cipher = new AesTestCipher();
   private bridge;
+  private secrets: NamespacedSecretStore | null = null;
 
   constructor(
     private readonly dir: TempDir,
@@ -163,6 +165,16 @@ export class LauncherHarness {
     });
   }
 
+  async rewriteSession(change: (session: Record<string, unknown>) => unknown): Promise<void> {
+    const raw = (await this.secrets?.get('t3-connection')) ?? null;
+    expect(raw).not.toBeNull();
+    const stored = JSON.parse(raw ?? '{}') as { session: Record<string, unknown> };
+    await this.secrets?.set(
+      't3-connection',
+      JSON.stringify({ ...stored, session: change(stored.session) }),
+    );
+  }
+
   open(source: LauncherSource = slackSource()): Promise<LauncherDraft> {
     return this.call('local.launcher.open', source);
   }
@@ -177,6 +189,8 @@ export class LauncherHarness {
       new JsonFile(this.dir.file('device-settings.json'), DeviceSettingsSchema),
     );
     const { logger } = createTestLogger();
+    const launcherSecrets = new NamespacedSecretStore(secrets, 'launcher');
+    this.secrets = launcherSecrets;
     const routers = composeIpc({
       app: {
         name: 'Relay',
@@ -190,7 +204,7 @@ export class LauncherHarness {
       secrets: new NamespacedSecretStore(secrets, 'renderer'),
       launcher: createLauncher({
         directory: this.dir.path,
-        secrets: new NamespacedSecretStore(secrets, 'launcher'),
+        secrets: launcherSecrets,
         deviceSettings,
         files: { slack: new MemoryFileReader(this.slackFiles) },
         clock: this.clock,

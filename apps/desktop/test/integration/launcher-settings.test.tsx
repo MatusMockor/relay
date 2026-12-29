@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi } from '../../src/renderer/src/state/ui-store';
 import { resetStores } from '../../src/renderer/test/support/render-app';
@@ -71,14 +71,12 @@ describe('T3 Code sign-in in the settings', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Párovací kód').value).toBe('');
   });
 
-  it('shows no sign-in until the feature is turned on', async () => {
+  it('is hidden while the feature is off', async () => {
     await app.show({ launcher: false });
     const settings = await openAgents();
 
+    expect(within(settings).getByRole('heading', { name: 'Agenti' })).toBeDefined();
+    expect(within(settings).queryByRole('heading', { name: 'Spúšťanie agentov' })).toBeNull();
     expect(within(settings).queryByLabelText('Adresa T3 servera')).toBeNull();
-    click(within(settings).getByRole('switch', { name: 'Skontrolovať v kóde' }));
-    await waitFor(() => {
-      expect(screen.getByLabelText('Adresa T3 servera')).toBeDefined();
-    });
   });
 });

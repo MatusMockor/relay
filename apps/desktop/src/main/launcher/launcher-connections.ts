@@ -62,13 +62,15 @@ export class LauncherConnections {
   }
 
   private async revoke(connection: T3Connection | null): Promise<boolean> {
-    if (connection === null || connection.session === null) {
+    const session = connection?.session ?? null;
+    if (session === null) {
       return true;
     }
+    if (session.resource !== connection?.mcpUrl) {
+      return false;
+    }
     try {
-      await new OAuthClient(new URL(connection.mcpUrl).origin).revoke(
-        connection.session.accessToken,
-      );
+      await new OAuthClient(new URL(session.resource).origin).revoke(session.accessToken);
       return true;
     } catch (error) {
       this.logger.warn('The T3 Code access was not revoked', { error });
@@ -77,12 +79,17 @@ export class LauncherConnections {
   }
 
   private describe(connection: T3Connection | null): LauncherConnection {
+    const serverUrl = connection?.mcpUrl ?? null;
     const session = connection?.session ?? null;
+    const status = describeSession(session, serverUrl ?? '', this.clock.now());
+    if (session === null || status.state === 'missing' || status.state === 'address-changed') {
+      return { serverUrl, state: 'missing', expiresAt: null, allowsEdits: false };
+    }
     return {
-      serverUrl: connection?.mcpUrl ?? null,
-      state: describeSession(session, this.clock.now()).state,
-      expiresAt: session?.expiresAt ?? null,
-      allowsEdits: session !== null && MODES_WITH_EDITS.includes(session.grantedMode),
+      serverUrl,
+      state: status.state,
+      expiresAt: status.expiresAt,
+      allowsEdits: MODES_WITH_EDITS.includes(session.grantedMode),
     };
   }
 }

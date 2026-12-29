@@ -1,4 +1,4 @@
-import { FakeT3Server, fakeProject } from '@relay/agent-launch/testing';
+import { FakeT3Server, fakeProject, PNG_IMAGE } from '@relay/agent-launch/testing';
 import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -253,19 +253,21 @@ describe('launcher attachments', () => {
     id: 'F0IMAGE',
     name: 'chyba.png',
     mimeType: 'image/png',
-    sizeBytes: 3,
+    sizeBytes: PNG_IMAGE.length,
     isImage: true,
     externalUrl: null,
   };
   const message = slackMessage(1, { files: [image] });
 
   it('hands images over and names them in the preview', async () => {
-    harness.slackFiles.set(`${message.id}/F0IMAGE`, new Uint8Array([1, 2, 3]));
+    harness.slackFiles.set(`${message.id}/F0IMAGE`, PNG_IMAGE);
     const draft = await harness.open(slackSource([message]));
     await harness.launch(draft);
 
     expect(draft.messages[0]?.attachments).toEqual(['chyba.png']);
-    expect(t3.threads[0]?.attachments).toMatchObject([{ name: 'chyba.png', sizeBytes: 3 }]);
+    expect(t3.threads[0]?.attachments).toMatchObject([
+      { name: 'chyba.png', sizeBytes: PNG_IMAGE.length },
+    ]);
   });
 
   it('starts anyway and tells the agent when an image cannot be read', async () => {
