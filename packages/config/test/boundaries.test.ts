@@ -45,6 +45,9 @@ describe('import boundaries', () => {
     expect(
       await lint(config, "import { x } from '@relay/mobile-native';\n", 'src/x.ts'),
     ).toHaveLength(1);
+    expect(
+      await lint(config, "import { x } from '@relay/agent-bridge';\n", 'src/x.ts'),
+    ).toHaveLength(1);
     const relative = "import { x } from '../../../apps/desktop/src/main';\n";
     expect(await lint(config, relative, 'src/x.ts')).toHaveLength(1);
     expect(await lint(config, "import { x } from '@relay/engine';\n", 'src/x.ts')).toEqual([]);
@@ -60,6 +63,9 @@ describe('import boundaries', () => {
       "import { x } from '@relay/mcp-mail/server';\n",
       "import { x } from '@relay/task-systems';\n",
       "import { x } from '@relay/calendar';\n",
+      "import { x } from '@relay/slack-core';\n",
+      "import { x } from '@relay/agent-overview';\n",
+      "import { x } from '@relay/agent-bridge';\n",
       "import { x } from '@relay/desktop';\n",
     ];
     for (const code of forbidden) {
