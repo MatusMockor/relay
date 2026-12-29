@@ -25,7 +25,8 @@ const portableRestrictions = [
     message: 'Portable packages must not import React Native or Expo.',
   },
   {
-    regex: '^@relay/(ai|mcp-mail|task-systems|calendar|agent-launch)(/|$)',
+    regex:
+      '^@relay/(ai|mcp-mail|task-systems|calendar|agent-launch|slack-core|agent-overview)(/|$)',
     message: 'Portable packages must not import Node-only workspace packages.',
   },
 ];

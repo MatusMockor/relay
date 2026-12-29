@@ -64,6 +64,9 @@ describe('import boundaries', () => {
       "import { x } from '@relay/task-systems';\n",
       "import { x } from '@relay/calendar';\n",
       "import { x } from '@relay/agent-launch';\n",
+      "import { x } from '@relay/slack-core';\n",
+      "import { x } from '@relay/agent-overview';\n",
+      "import { x } from '@relay/agent-bridge';\n",
       "import { x } from '@relay/desktop';\n",
     ];
     for (const code of forbidden) {

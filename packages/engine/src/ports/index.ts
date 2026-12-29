@@ -15,6 +15,7 @@ export type * from './automation-activity-repository';
 export type * from './calendar-adapters';
 export type * from './calendar-event-repository';
 export type * from './calendar-subscription-repository';
+export type * from './chat';
 export type * from './clock';
 export type * from './credential-vault';
 export type * from './draft-repository';

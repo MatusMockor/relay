@@ -136,6 +136,7 @@ describe('DeviceSettingsStore', () => {
       ...legacy,
       theme: 'dark',
       offlineWindow: '6m',
+      features: { chat: false, discord: false, launcher: false, agentOverview: false },
     });
   });
 

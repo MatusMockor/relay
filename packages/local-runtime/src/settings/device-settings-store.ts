@@ -4,6 +4,7 @@ import {
   type DeviceSettings,
   type DeviceSettingsPatch,
   DeviceSettingsSchema,
+  mergeDeviceFeatures,
 } from '@relay/shared/domain';
 import { EventHub } from '../events/event-hub';
 import type { JsonDocument } from './json-document';
@@ -18,6 +19,7 @@ const applyPatch = (current: DeviceSettings, patch: DeviceSettingsPatch): Device
     patch.selectedAccountId === undefined ? current.selectedAccountId : patch.selectedAccountId,
   theme: patch.theme ?? current.theme,
   offlineWindow: patch.offlineWindow ?? current.offlineWindow,
+  features: mergeDeviceFeatures(current.features, patch.features),
 });
 
 export class DeviceSettingsStore {
