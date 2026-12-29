@@ -32,6 +32,7 @@ import type {
   RemoteChatSearchPage,
 } from '../../../src';
 import { CHAT_ACCOUNT, remoteMessage, tsOf } from './chat-fixtures';
+import { inRange, isReply, isTarget, pageOf } from './remote-message-pages';
 import { sentContent } from './sent-content';
 
 type ProviderMethod = Exclude<keyof ChatProvider, 'kind'>;
@@ -40,33 +41,6 @@ export interface ChatProviderCall {
   readonly method: ProviderMethod;
   readonly request: unknown;
 }
-
-const isReply = ({ ts, threadTs }: RemoteChatMessage): boolean =>
-  threadTs !== null && threadTs !== ts;
-
-const isTarget = (message: RemoteChatMessage, { externalId, ts }: ChatMessageTarget): boolean =>
-  message.externalId === externalId && message.ts === ts;
-
-const inRange = (ts: ChatTs, oldest: ChatTs | null, latest: ChatTs | null): boolean =>
-  (oldest === null || compareChatTs(ts, oldest) > 0) &&
-  (latest === null || compareChatTs(ts, latest) < 0);
-
-const pageOf = (
-  messages: readonly RemoteChatMessage[],
-  cursor: string | null,
-  limit: number,
-  unreadable: ReadonlySet<ChatTs>,
-): RemoteChatMessagePage => {
-  const start = Number(cursor ?? '0');
-  const end = start + limit;
-  const listed = messages.slice(start, end);
-  const readable = listed.filter(({ ts }) => !unreadable.has(ts));
-  return {
-    messages: readable,
-    incomplete: readable.length < listed.length,
-    nextCursor: end < messages.length ? String(end) : null,
-  };
-};
 
 export class FakeChatProvider implements ChatProvider {
   readonly kind = 'slack';
