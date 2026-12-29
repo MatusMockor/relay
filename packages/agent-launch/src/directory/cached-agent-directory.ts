@@ -31,11 +31,13 @@ export interface CachedAgentDirectoryOptions {
   localLabel?: string;
   freshForMs?: number;
   answerWithinMs?: number;
+  refreshWithinMs?: number;
 }
 
 const DEFAULT_LOCAL_LABEL = 'Tento počítač';
 const DEFAULT_FRESH_FOR_MS = 60_000;
 const DEFAULT_ANSWER_WITHIN_MS = 1200;
+const DEFAULT_REFRESH_WITHIN_MS = 10_000;
 
 const SAYS_NOTHING_WORKS: ReadonlySet<T3ClientFailure['kind']> = new Set([
   'sign-in-required',
@@ -61,6 +63,7 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
   private readonly localLabel: string;
   private readonly freshForMs: number;
   private readonly answerWithinMs: number;
+  private readonly refreshWithinMs: number;
   private snapshot: DirectorySnapshot | null = null;
   private timer: NodeJS.Timeout | null = null;
 
@@ -68,6 +71,7 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     this.localLabel = options.localLabel ?? DEFAULT_LOCAL_LABEL;
     this.freshForMs = options.freshForMs ?? DEFAULT_FRESH_FOR_MS;
     this.answerWithinMs = options.answerWithinMs ?? DEFAULT_ANSWER_WITHIN_MS;
+    this.refreshWithinMs = options.refreshWithinMs ?? DEFAULT_REFRESH_WITHIN_MS;
   }
 
   start(): void {
@@ -101,13 +105,13 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
   }
 
   async machineReport(): Promise<MachineReport> {
-    const { session, snapshot } = await this.view();
-    const links = await this.linksIfKnown(snapshot);
-    const local = localMachine(session.environmentId, this.localLabel);
-    return {
-      certainty: certaintyOf(links, snapshot),
-      machines: [local, ...(links?.links ?? []).map(linkedMachine)],
-    };
+    const view = await this.view();
+    return this.report(view, await this.linksIfKnown(view.snapshot));
+  }
+
+  async refreshMachines(): Promise<MachineReport> {
+    const view = await this.view();
+    return this.report(view, await this.refreshedLinks(view.snapshot));
   }
 
   async projects(environmentId: string): Promise<LaunchProject[]> {
@@ -172,6 +176,26 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     const { links } = await snapshot.refreshLinks();
     const reachable = links.filter(({ status }) => status === 'reachable');
     await Promise.all(reachable.map((link) => snapshot.refreshEnvironment(link.environmentId)));
+  }
+
+  private report({ session, snapshot }: View, links: T3EnvironmentLinks | null): MachineReport {
+    const local = localMachine(session.environmentId, this.localLabel);
+    return {
+      certainty: certaintyOf(links, snapshot),
+      machines: [local, ...(links?.links ?? []).map(linkedMachine)],
+    };
+  }
+
+  private async refreshedLinks(snapshot: DirectorySnapshot): Promise<T3EnvironmentLinks | null> {
+    try {
+      const answer = await inTime(snapshot.refreshLinks(), this.refreshWithinMs);
+      return answer?.value ?? snapshot.knownLinks();
+    } catch (error) {
+      if (error instanceof T3ClientError && error.failure.kind !== 'sign-in-required') {
+        return snapshot.knownLinks();
+      }
+      throw error;
+    }
   }
 
   private async linksIfKnown(snapshot: DirectorySnapshot): Promise<T3EnvironmentLinks | null> {
