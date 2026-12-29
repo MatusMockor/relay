@@ -9,12 +9,25 @@ import {
 import { FakeDiscord } from './support/fake-discord';
 import { APPLICATION_ID, CHANNEL_ID } from './support/interactions';
 
-const PATH_FIELD = { type: 18, label: 'x', component: { type: 4, custom_id: 'path', style: 1 } };
+const PATH_INPUT = {
+  type: 4,
+  custom_id: 'path',
+  style: 1,
+  required: true,
+  max_length: 1024,
+  value: '/work',
+};
+const PATH_FIELD = { type: 18, label: 'x', component: PATH_INPUT };
 const PATH_MODAL = {
   custom_id: `pick:${'a'.repeat(16)}:1:add-path-entered`,
   title: 'x',
   components: [PATH_FIELD],
 };
+const { value: _value, ...EMPTY_INPUT } = PATH_INPUT;
+const modalWith = (component: object) => ({
+  type: 9,
+  data: { ...PATH_MODAL, components: [{ ...PATH_FIELD, component }] },
+});
 const PRIVATE = { flags: 64, components: [] };
 
 describe('Discord REST allowlist', () => {
@@ -73,6 +86,23 @@ describe('Discord REST allowlist', () => {
   });
 
   it.each([
+    { custom_id: 'other' },
+    { type: 3 },
+    { style: 2 },
+    { required: false },
+    { max_length: 4000 },
+    { value: 1 },
+    { placeholder: 'x' },
+  ])('blocks a window whose field has %j', async (change) => {
+    const body = modalWith({ ...PATH_INPUT, ...change });
+
+    await expect(rest().post('/interactions/1/token/callback', { body })).rejects.toBeInstanceOf(
+      BlockedDiscordRequestError,
+    );
+  });
+
+  it.each([
+    ['post', '/interactions/1/token/callback', modalWith(EMPTY_INPUT)],
     ['post', '/interactions/1/token/callback', { type: 4, data: { flags: 32832 } }],
     ['post', '/interactions/1/token/callback', { type: 5, data: { flags: 64 } }],
     ['post', '/interactions/1/token/callback', { type: 6 }],

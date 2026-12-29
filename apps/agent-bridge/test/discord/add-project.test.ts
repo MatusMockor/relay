@@ -281,6 +281,29 @@ describe('adding a project by its path', () => {
     expect(t3.callsTo(CREATE)).toHaveLength(0);
   });
 
+  it.each([{ custom_id: 'other' }, { type: 3 }, { custom_id: undefined }, { type: undefined }])(
+    'does not accept a submitted field with %j',
+    async (input) => {
+      const bench = await ProjectBench.start();
+      const { harness } = bench;
+      const modal = await harness.press(await browseTo(bench), ENTER_PATH);
+      const id = modal.body.data?.custom_id ?? '';
+
+      const refused = await harness.send(submitModal(id, bench.path('dev', 'shop'), {}, input));
+
+      expect(refused.text).toContain('Tejto požiadavke z Discordu nerozumiem.');
+    },
+  );
+
+  it('does not let a submitted window press another control', async () => {
+    const bench = await ProjectBench.start();
+    const picker = await bench.open();
+
+    const refused = await bench.harness.send(submitModal(picker.customId('cancel'), 'x'));
+
+    expect(refused.text).toContain('Tejto požiadavke z Discordu nerozumiem.');
+  });
+
   it('says when the machine went offline and can try again', async () => {
     const bench = await ProjectBench.start();
     const {

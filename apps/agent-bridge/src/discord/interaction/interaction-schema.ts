@@ -1,5 +1,6 @@
-import { InteractionType, MessageFlags } from '@discordjs/core';
+import { ComponentType, InteractionType, MessageFlags } from '@discordjs/core';
 import { z } from 'zod';
+import { PATH_INPUT_ID, PATH_MODAL_ID } from '../view/control-id';
 
 const SnowflakeSchema = z.string().regex(/^\d{1,20}$/);
 const UserReferenceSchema = z.object({ id: SnowflakeSchema });
@@ -88,7 +89,11 @@ export const MessageCommandSchema = z
   });
 export type MessageCommand = z.infer<typeof MessageCommandSchema>;
 
-const PathInputSchema = z.object({ value: z.string() });
+const PathInputSchema = z.object({
+  type: z.literal(ComponentType.TextInput),
+  custom_id: z.literal(PATH_INPUT_ID),
+  value: z.string(),
+});
 
 const isPrivateMessage = (message: { flags?: number | null | undefined } | null | undefined) =>
   ((message?.flags ?? 0) & MessageFlags.Ephemeral) !== 0;
@@ -98,7 +103,7 @@ export const ModalSubmitSchema = z
     channel: z.object({ id: SnowflakeSchema }),
     message: z.object({ flags: z.number().int().nullish() }).nullish(),
     data: z.object({
-      custom_id: z.string(),
+      custom_id: z.string().regex(PATH_MODAL_ID),
       components: z.tuple([z.object({ component: PathInputSchema })]),
     }),
   })
