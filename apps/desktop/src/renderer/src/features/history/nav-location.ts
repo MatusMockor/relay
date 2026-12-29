@@ -1,5 +1,5 @@
 import type { AccountScope } from '@relay/client';
-import type { ThreadId } from '@relay/shared';
+import type { ChatConversationId, ThreadId } from '@relay/shared';
 import { type Folder, folderKey } from '../../state/folders';
 import type { AutomationView, OverlayState, SettingsSection, UiState } from '../../state/ui-store';
 
@@ -13,6 +13,7 @@ export interface NavLocation {
   readonly scope: AccountScope;
   readonly folder: Folder;
   readonly openThreadId: ThreadId | null;
+  readonly openConversationId: ChatConversationId | null;
   readonly searchOpen: boolean;
   readonly settings: SettingsLocation | null;
 }
@@ -38,6 +39,7 @@ export const locationOf = (state: UiState): NavLocation => ({
   scope: state.scope,
   folder: state.folder,
   openThreadId: state.openThreadId,
+  openConversationId: state.openConversationId,
   searchOpen: state.searchOpen,
   settings: settingsOf(state.overlay),
 });
@@ -50,6 +52,7 @@ const locationKey = (location: NavLocation): string =>
     location.scope,
     folderKey(location.folder),
     location.openThreadId,
+    location.openConversationId,
     location.searchOpen,
     location.settings === null
       ? null

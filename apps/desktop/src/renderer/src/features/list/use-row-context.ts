@@ -44,7 +44,7 @@ export const useRowContext = (): RowContextOf => {
     unified: model.unified,
     oneLiners,
     time: timeLabelOf(item, view, now),
-    account: model.byId.get(itemAccountId(item)),
+    account: item.kind === 'conversation' ? undefined : model.byId.get(itemAccountId(item)),
     task: item.kind === 'thread' ? taskOf(item.thread) : undefined,
     priority:
       view === 'tasks' && item.kind === 'thread' ? threadPriority(item.thread, pending) : undefined,

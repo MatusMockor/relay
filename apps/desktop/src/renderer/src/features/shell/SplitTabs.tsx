@@ -1,9 +1,10 @@
 import { MAIN_TAB_LABEL, splitsInScope } from '@relay/client';
-import { useSplits, useThreadList } from '@relay/client/react';
+import { useChatEnabled, useSplits, useThreadList } from '@relay/client/react';
 import type { SplitEntry, SplitId } from '@relay/shared';
 import { type Folder, VIEW_META } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { selectFolder } from '../mail/navigation';
+import { splitGKey } from './split-keys';
 
 interface TabProps {
   readonly label: string;
@@ -39,27 +40,15 @@ function SplitTab({ label, folder, active, hint, splitId, view = 'inbox' }: TabP
   );
 }
 
-const RESERVED_G = new Set(['I', 'U', 'H', 'E', 'T', 'S', 'D', 'N', 'P', 'K']);
-
-const lettersOf = (value: string): string[] =>
-  Array.from(
-    value
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toUpperCase(),
-  );
-
-export const splitGKey = (split: SplitEntry): string | null =>
-  lettersOf(split.name).find((char) => /[A-Z]/.test(char) && !RESERVED_G.has(char)) ?? null;
-
-const splitHint = (split: SplitEntry): string => {
-  const key = splitGKey(split);
+const splitHint = (split: SplitEntry, unified: boolean): string => {
+  const key = splitGKey(split, unified);
   return key === null ? `Prejsť na ${split.name}` : `Prejsť na ${split.name} (G ${key})`;
 };
 
 export function SplitTabs() {
   const folder = useUiStore((state) => state.folder);
   const scope = useUiStore((state) => state.scope);
+  const unified = useChatEnabled();
   const splits = splitsInScope(useSplits().data ?? [], scope);
   const isMain = folder.kind === 'inbox' && folder.splitId === null;
   const isTasks = folder.kind === 'view' && folder.view === 'tasks';
@@ -85,7 +74,7 @@ export function SplitTabs() {
           splitId={split.id}
           folder={{ kind: 'inbox', splitId: split.id }}
           active={folder.kind === 'inbox' && folder.splitId === split.id}
-          hint={splitHint(split)}
+          hint={splitHint(split, unified)}
         />
       ))}
     </nav>

@@ -116,6 +116,10 @@ export const useThreadCommands = (items: readonly ListItem[]) => {
     if (item === null) {
       return;
     }
+    if (item.kind === 'conversation') {
+      showToast('Konverzácia zo Slacku sa do koša presunúť nedá');
+      return;
+    }
     if (item.kind === 'draft') {
       void trashDraft(item).catch((error: unknown) => {
         showToast(describeError(error));

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ListPaging } from '@relay/client/react';
 import { folderKey } from '../../state/folders';
+import { openKeyOf } from '../../state/open-item';
 import { useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
@@ -58,7 +59,7 @@ export const useSelection = (): SelectionModel => {
   const { items, loading, paging, placeholder } = useFolderItems();
   const list = useListIdentity();
   const stored = useUiStore((state) => state.selected[folderKey(state.folder)]);
-  const openThreadId = useUiStore((state) => state.openThreadId);
+  const openKey = useUiStore(openKeyOf);
   const present = stored !== undefined && items.some((item) => item.key === stored);
   const replacement = useRemovalReplacement(
     { list, items, hasMore: paging.hasMore, settled: !loading && !placeholder },
@@ -66,7 +67,7 @@ export const useSelection = (): SelectionModel => {
     present,
   );
   const selectedKey = present ? stored : (replacement ?? items[0]?.key ?? null);
-  const focusKey = openThreadId ?? selectedKey;
+  const focusKey = openKey ?? selectedKey;
   return {
     items,
     loading,

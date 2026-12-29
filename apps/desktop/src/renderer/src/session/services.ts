@@ -1,6 +1,6 @@
-import type { MailClient } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
-import { createLocalMailClient } from '@relay/client/local';
+import type { ChatClient, MailClient } from '@relay/client';
+import { createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
+import { createLocalChatClient, createLocalMailClient } from '@relay/client/local';
 import { HttpApi, type FetchLike } from '../data/remote/HttpApi';
 import type { RealtimeStatus, SocketLike } from '../data/remote/RealtimeConnection';
 import { createRemoteMailClient } from '../data/remote/RemoteMailClient';
@@ -12,6 +12,7 @@ export type SessionMode = 'demo' | 'local' | 'synced';
 export interface AppServices {
   readonly mode: SessionMode;
   readonly client: MailClient;
+  readonly chat?: ChatClient;
   readonly server: ServerApi | null;
   readonly serverUrl: string | null;
 }
@@ -21,6 +22,7 @@ export interface ServiceHooks {
   readonly fetch?: FetchLike;
   readonly createSocket?: (url: string) => SocketLike;
   readonly demo?: () => MailClient;
+  readonly demoChat?: () => ChatClient;
 }
 
 export const createServerApi = (
@@ -56,6 +58,7 @@ export const createOfflineServices = (platform: Platform, hooks: ServiceHooks): 
     return {
       mode: 'local',
       client: createLocalMailClient(platform.bridge),
+      chat: createLocalChatClient(platform.bridge),
       server: null,
       serverUrl: null,
     };
@@ -63,6 +66,7 @@ export const createOfflineServices = (platform: Platform, hooks: ServiceHooks): 
   return {
     mode: 'demo',
     client: (hooks.demo ?? createDemoMailClient)(),
+    chat: (hooks.demoChat ?? createDemoChatClient)(),
     server: null,
     serverUrl: null,
   };

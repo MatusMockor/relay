@@ -1,5 +1,6 @@
 import type { ThreadId } from '@relay/shared';
 import { folderKey, sameFolder } from '../../state/folders';
+import { NOTHING_OPEN } from '../../state/open-item';
 import { setUi, type UiState, useUiStore } from '../../state/ui-store';
 import { appHistory } from '../history/app-history';
 import type { ThreadPlacement } from './thread-placement';
@@ -23,7 +24,7 @@ export const openThreadAt = (
     setUi({
       ...extra,
       ...placement,
-      openThreadId: null,
+      ...NOTHING_OPEN,
       reply: null,
       searchOpen: false,
       query: '',
@@ -33,6 +34,7 @@ export const openThreadAt = (
   appHistory.visit(() => {
     setUi((state) => ({
       openThreadId: threadId,
+      openConversationId: null,
       selected: { ...state.selected, [folderKey(placement.folder)]: threadId },
     }));
   }, tag);

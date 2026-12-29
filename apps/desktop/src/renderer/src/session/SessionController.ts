@@ -170,6 +170,7 @@ export class SessionController {
   dispose(): void {
     void this.runTeardowns();
     this.state.services?.client.dispose();
+    this.state.services?.chat?.dispose();
   }
 
   private async runTeardowns(): Promise<void> {
