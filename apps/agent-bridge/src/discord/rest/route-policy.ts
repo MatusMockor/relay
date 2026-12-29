@@ -59,5 +59,8 @@ export const interactionRoutes = (applicationId: string): RoutePolicy => {
   };
 };
 
+export const currentApplicationRoute: RoutePolicy = ({ method, path }) =>
+  method === 'GET' && path === '/applications/@me';
+
 export const gatewayDiscoveryRoute: RoutePolicy = ({ method, path }) =>
   method === 'GET' && path === '/gateway/bot';

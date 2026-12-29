@@ -8,21 +8,47 @@ Všetky príkazy nižšie spúšťaj z priečinka `apps/agent-bridge`.
 
 ## 1. Discord aplikácia
 
-Vytvor novú aplikáciu iba pre túto službu. `register-commands` nahradí **všetky** príkazy aplikácie, takže v aplikácii, ktorú už používaš na niečo iné, by jej príkazy zmizli.
+Vytvor novú aplikáciu iba pre túto službu. Registrácia príkazov nahradí **všetky** príkazy aplikácie, takže v aplikácii, ktorú už používaš na niečo iné, by jej príkazy zmizli.
 
 1. Na <https://discord.com/developers/applications> klikni na **New Application** a zadaj názov.
-2. **General Information**: skopíruj **Application ID**. **Interactions Endpoint URL** nechaj prázdne.
+2. **General Information**: **Interactions Endpoint URL** nechaj prázdne.
 3. **Installation**: zapni **User Install**, vypni **Guild Install**, **Install Link** nastav na **None** a ulož.
 4. **Bot**: vypni **Public Bot**. Všetky **Privileged Gateway Intents** nechaj vypnuté.
-5. Spusti tri príkazy zo začiatku časti 2, aby existoval súbor `discord-token`. Discord ukáže token iba raz.
-6. **Bot** > **Reset Token**: token skopíruj a vlož rovno do súboru `discord-token`. Na macOS stačí `pbpaste > ~/.config/agent-bridge/discord-token`. Nikam inam ho neposielaj.
-7. V Discorde zapni **Developer Mode** (User Settings > Advanced), klikni pravým na svoj profil a zvoľ **Copy User ID**.
-8. Otvor tento odkaz s doplneným Application ID a pridaj si aplikáciu:
-   `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&integration_type=1&scope=applications.commands`
+5. **Bot** > **Reset Token**: token vlož rovno do setupu v kroku 2. Nikam inam ho neposielaj. Discord ho ukáže iba raz.
 
-Ak krok 8 pri vypnutom **Public Bot** zlyhá, zapni ho, aplikáciu si pridaj a znova ho vypni.
+Application ID ani svoje ID používateľa hľadať nemusíš, setup si ich zistí sám.
 
 ## 2. Nastavenie
+
+```sh
+bin/agent-bridge setup
+```
+
+Setup sa opýta iba na to, čo sa nedá zistiť:
+
+1. Vypýta si token bota. Pri písaní sa nezobrazí.
+2. Z Discordu načíta aplikáciu a jej vlastníka a nechá ťa ho potvrdiť. Na ID používateľa sa pýta iba vtedy, keď aplikácia patrí tímu alebo Discord vlastníka neuvedie.
+3. Skontroluje nastavenie aplikácie z kroku 1 a pri každej chybe napíše presné miesto v Developer Portáli. Sám nič nemení.
+4. Uloží nastavenie do `~/.config/agent-bridge`. Súbory môžeš čítať iba ty.
+5. Ponúkne ďalšie kroky: registráciu príkazov, odkaz na pridanie aplikácie, prihlásenie do T3 Code a kontrolu. Každý sa dá preskočiť.
+
+Setup môžeš spustiť znova. Existujúce nastavenie prepíše až po potvrdení a hodnoty, ktoré nemeníš, nechá tak. Bežiacu službu po zmene reštartuj. Keď setup zrušíš cez Ctrl+C pred uložením, nezmení sa nič.
+
+Databázu a prihlásenie do T3 Code ukladá služba do `~/.local/share/agent-bridge` (na Linuxe aj na macOS, prednosť má `XDG_DATA_HOME`). Iný priečinok nastavíš premennou `AGENT_BRIDGE_DATA_DIR` v súbore `env`.
+
+**Bez terminálu.** Token si setup prečíta zo súboru, ktorý patrí tebe a má práva `600`. Token nikdy nepíš priamo do príkazu:
+
+```sh
+bin/agent-bridge setup --token-file /cela/cesta/k/tokenu --yes
+```
+
+`--yes` potvrdí nájdeného vlastníka aj zmenu existujúceho nastavenia a ďalšie kroky preskočí. Bez neho setup číta odpovede po riadkoch zo vstupu.
+
+Ak máš v prostredí nastavené `DISCORD_*` alebo `AGENT_BRIDGE_DATA_DIR`, setup sa zastaví: prepísali by to, čo uloží.
+
+### Ručné nastavenie
+
+Namiesto setupu môžeš súbory pripraviť sám:
 
 ```sh
 mkdir -p -m 700 ~/.config/agent-bridge
@@ -32,14 +58,14 @@ install -m 600 /dev/null ~/.config/agent-bridge/discord-token
 
 Príkazy `install` spusti iba pri prvej inštalácii, existujúce súbory prepíšu. Súbor `discord-token` obsahuje iba token bota a musí mať práva `600`. V súbore `env` doplň hodnoty (cesty píš celé, `~` tu nefunguje):
 
-| Premenná                  | Význam                                                          |
-| ------------------------- | --------------------------------------------------------------- |
-| `DISCORD_APPLICATION_ID`  | Application ID z kroku 1                                        |
-| `DISCORD_OWNER_ID`        | tvoje ID používateľa, nikto iný službu nepoužije                |
-| `DISCORD_BOT_TOKEN_FILE`  | cesta k súboru `discord-token`                                  |
-| `AGENT_BRIDGE_DATA_DIR`   | priečinok pre databázu a prihlásenie do T3 Code                 |
-| `T3_MCP_URL`              | adresa T3 Code, predvolene lokálny stroj                        |
-| `AGENT_BRIDGE_STYLE_FILE` | nepovinné: textový súbor s pokynom, ako má znieť návrh odpovede |
+| Premenná                  | Význam                                                                                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DISCORD_APPLICATION_ID`  | **Application ID** z **General Information**                                                                                                                           |
+| `DISCORD_OWNER_ID`        | tvoje ID používateľa, nikto iný službu nepoužije. V Discorde zapni **Developer Mode** (User Settings > Advanced), klikni pravým na svoj profil a zvoľ **Copy User ID** |
+| `DISCORD_BOT_TOKEN_FILE`  | cesta k súboru `discord-token`                                                                                                                                         |
+| `AGENT_BRIDGE_DATA_DIR`   | priečinok pre databázu a prihlásenie do T3 Code                                                                                                                        |
+| `T3_MCP_URL`              | adresa T3 Code, predvolene lokálny stroj                                                                                                                               |
+| `AGENT_BRIDGE_STYLE_FILE` | nepovinné: textový súbor s pokynom, ako má znieť návrh odpovede                                                                                                        |
 
 Namiesto `DISCORD_BOT_TOKEN_FILE` sa dá použiť `DISCORD_BOT_TOKEN`, súbor je však bezpečnejší. Nastav práve jednu z nich. Iné umiestnenie súboru `env` nastavíš premennou `AGENT_BRIDGE_ENV_FILE` (celá cesta).
 
@@ -48,6 +74,8 @@ Súbor `env` musí byť obyčajný súbor (nie symbolický odkaz), patriť tebe 
 Priečinok `AGENT_BRIDGE_DATA_DIR` musí patriť tebe a nesmie byť prístupný iným. Ak ešte neexistuje, služba si ho vytvorí. Existujúcemu nastav práva cez `chmod 700`. Priečinok, databáza, prihlásenie ani súbor s tokenom nesmú byť symbolické odkazy. Nadradený priečinok odkazom byť môže.
 
 ## 3. Prihlásenie a kontrola
+
+Toto spraví setup za teba. Samostatné príkazy použi, keď si niektorý krok preskočil alebo ho treba zopakovať.
 
 Najprv vytvor párovací kód pre T3 Code:
 
@@ -62,6 +90,9 @@ bin/agent-bridge t3-sign-in
 bin/agent-bridge doctor
 ```
 
+- Aplikáciu si pridáš cez odkaz, ktorý vypíše setup. Pri ručnom nastavení doň doplň Application ID:
+  `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&integration_type=1&scope=applications.commands`
+  Ak to pri vypnutom **Public Bot** zlyhá, zapni ho, aplikáciu si pridaj a znova ho vypni.
 - `register-commands` nahradí všetky príkazy tejto Discord aplikácie. Stačí ho spustiť raz a potom po zmene názvov príkazov. Reštartuj Discord. Príkazy nájdeš po kliknutí pravým na správu v ponuke **Apps**.
 - `t3-sign-in` si vypýta párovací kód. Kód platí krátko a iba raz, pri písaní sa nezobrazí. Rozsah prístupu určuje `t3-sign-in`, nie kód.
 - Predvolené prihlásenie dovolí iba kontrolu a návrh opravy. Ak chceš aj akciu **Opraviť vo vlastnej vetve**, použi `bin/agent-bridge t3-sign-in --allow-edits`.

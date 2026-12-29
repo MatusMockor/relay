@@ -6,7 +6,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
 const RequiredSchema = z.string({ error: 'chýba hodnota' });
 
-const SnowflakeSchema = RequiredSchema.regex(
+export const SnowflakeSchema = RequiredSchema.regex(
   /^\d{17,20}$/,
   'musí byť ID z Discordu (17 až 20 číslic)',
 );
