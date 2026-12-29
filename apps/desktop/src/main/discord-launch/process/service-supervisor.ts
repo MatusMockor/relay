@@ -12,7 +12,8 @@ import { loggedFields } from './service-log';
 import { UNEXPECTED_END } from './service-problem';
 import type { RunningService, ServiceExitStatus } from './service-process';
 import type { ServiceSupervisorDeps } from './service-supervisor-deps';
-import { afterReport, inPhase, OFF, type ServiceStatus } from './service-status';
+import { afterReport, failed, inPhase, OFF, type ServiceStatus } from './service-status';
+import { Turns } from './turns';
 
 export type StartCommand = Extract<ServiceCommand, { type: 'start' }>;
 
@@ -26,6 +27,7 @@ export class ServiceSupervisor {
   private endReason: EndReason = 'crashed';
   private startedAt = 0;
   private failures = 0;
+  private readonly turns = new Turns();
   private isClosed = false;
 
   constructor(private readonly deps: ServiceSupervisorDeps) {
@@ -41,7 +43,14 @@ export class ServiceSupervisor {
   }
 
   async start(command: StartCommand, stopGraceMs: number): Promise<void> {
-    await this.stop(stopGraceMs);
+    const turn = this.turns.next();
+    if (this.service !== null) {
+      await this.halt(stopGraceMs);
+    }
+    if (this.isClosed || !this.turns.isLatest(turn)) {
+      return;
+    }
+    this.cancelRestart();
     this.command = command;
     this.failures = 0;
     this.current = OFF;
@@ -57,20 +66,13 @@ export class ServiceSupervisor {
   }
 
   async stop(graceMs: number): Promise<void> {
-    this.command = null;
-    this.restart?.cancel();
-    this.restart = null;
-    if (this.service !== null) {
-      this.show(inPhase(this.current, 'stopping'));
-      await this.service.stop(graceMs);
-    }
-    this.show(inPhase(this.current, 'off'));
+    this.turns.next();
+    await this.halt(graceMs);
   }
 
   async fail(message: string, graceMs: number): Promise<void> {
     await this.stop(graceMs);
-    const at = this.deps.clock.now().toISOString();
-    this.show({ ...inPhase(this.current, 'failed'), lastProblem: { at, message } });
+    this.show(failed(this.current, { now: this.deps.clock.now(), message }));
   }
 
   async close(graceMs: number): Promise<void> {
@@ -78,10 +80,22 @@ export class ServiceSupervisor {
     await this.stop(graceMs);
   }
 
-  private launch(command: StartCommand): void {
-    if (this.isClosed) {
-      return;
+  private async halt(graceMs: number): Promise<void> {
+    this.command = null;
+    this.cancelRestart();
+    if (this.service !== null) {
+      this.show(inPhase(this.current, 'stopping'));
+      await this.service.stop(graceMs);
     }
+    this.show(inPhase(this.current, 'off'));
+  }
+
+  private cancelRestart(): void {
+    this.restart?.cancel();
+    this.restart = null;
+  }
+
+  private launch(command: StartCommand): void {
     this.endReason = 'crashed';
     this.startedAt = this.now();
     this.show(inPhase(this.current, 'connecting'));
@@ -114,25 +128,14 @@ export class ServiceSupervisor {
     const wasStable = this.now() - this.startedAt >= policy.stableAfterMs;
     this.failures = wasStable ? 1 : this.failures + 1;
     const delayMs = restartDelay(policy, settledReason(endReason, status.code), this.failures);
-    this.showFailure(delayMs);
+    const message = endReason === 'crashed' ? UNEXPECTED_END : null;
+    this.show(failed(this.current, { now: this.deps.clock.now(), delayMs, message }));
     if (delayMs === null) {
       return;
     }
     this.restart = this.deps.timers.after(delayMs, () => {
-      this.restart = null;
       this.launch(this.command ?? command);
     });
-  }
-
-  private showFailure(delayMs: number | null): void {
-    const retryAt = delayMs === null ? null : new Date(this.now() + delayMs).toISOString();
-    const failed = inPhase(this.current, 'failed', { retryAt });
-    if (this.endReason !== 'crashed') {
-      this.show(failed);
-      return;
-    }
-    const at = this.deps.clock.now().toISOString();
-    this.show({ ...failed, lastProblem: { at, message: UNEXPECTED_END } });
   }
 
   private show(status: ServiceStatus): void {

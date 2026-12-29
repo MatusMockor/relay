@@ -32,7 +32,28 @@ export const inPhase = (
   { lastProblem }: ServiceStatus,
   phase: ServicePhase,
   times: Partial<Pick<ServiceStatus, 'waitsUntil' | 'retryAt'>> = {},
-): ServiceStatus => ({ phase, waitsUntil: null, retryAt: null, ...times, lastProblem });
+): ServiceStatus => ({
+  phase,
+  waitsUntil: null,
+  retryAt: null,
+  ...times,
+  lastProblem,
+});
+
+export interface ServiceFailure {
+  readonly now: Date;
+  readonly message: string | null;
+  readonly delayMs?: number | null;
+}
+
+export const failed = (
+  status: ServiceStatus,
+  { delayMs = null, message, now }: ServiceFailure,
+): ServiceStatus => {
+  const retryAt = delayMs === null ? null : new Date(now.getTime() + delayMs).toISOString();
+  const next = inPhase(status, 'failed', { retryAt });
+  return message === null ? next : { ...next, lastProblem: { at: now.toISOString(), message } };
+};
 
 const moved = (status: ServiceStatus, report: ServiceReport): ServiceStatus => {
   if (report.event === 'gateway-ready' || report.event === 'gateway-resumed') {

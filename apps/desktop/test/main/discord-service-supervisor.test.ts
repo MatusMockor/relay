@@ -133,6 +133,23 @@ describe('the supervised Discord service', () => {
     expect(service.pid).toBeNull();
   });
 
+  it('starts nothing when a stop comes while a start waits for the old process', async () => {
+    const service = supervisor();
+    await service.start(command(), GRACE_MS);
+    await reach(service, 'running');
+    const pid = pidOf(service);
+    process.kill(pid, 'SIGSTOP');
+
+    const restart = service.start(command(), GRACE_MS);
+    const stop = service.stop(GRACE_MS);
+    process.kill(pid, 'SIGCONT');
+    await Promise.all([restart, stop]);
+
+    expect(service.pid).toBeNull();
+    expect(service.status.phase).toBe('off');
+    expect(discord.identifies).toBe(1);
+  });
+
   it('refuses a second instance, then takes over once the first one ends', async () => {
     const first = supervisor();
     await first.start(command(), GRACE_MS);

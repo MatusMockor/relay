@@ -8,6 +8,7 @@ import {
 import type { Logger } from '@relay/engine';
 import type { DeviceSettingsStore } from '@relay/local-runtime';
 import type { ServiceSupervisor, StartCommand } from '../process/service-supervisor';
+import { Turns } from '../process/turns';
 import type { ServicePlanner } from './service-plan';
 
 const FINISH_WORK_MS = HANDSHAKE_GRACE_MS + CLOSE_GRACE_MS + STOP_GRACE_MS;
@@ -25,6 +26,7 @@ export class ServiceControl {
   private running: StartCommand['settings'] | null = null;
   private transition: Promise<void> = Promise.resolve();
   private stopListening: (() => void) | null = null;
+  private readonly turns = new Turns();
   private isClosed = false;
 
   constructor(private readonly deps: ServiceControlDeps) {}
@@ -37,13 +39,13 @@ export class ServiceControl {
   }
 
   apply(): Promise<void> {
-    return this.enqueue(() => this.follow());
+    return this.enqueue((turn) => this.follow(turn));
   }
 
   restart(): Promise<void> {
-    return this.enqueue(() => {
+    return this.enqueue((turn) => {
       this.running = null;
-      return this.follow();
+      return this.follow(turn);
     });
   }
 
@@ -54,9 +56,9 @@ export class ServiceControl {
     await this.transition;
   }
 
-  private async follow(): Promise<void> {
-    const { planner, supervisor } = this.deps;
-    const command = (await planner.isWanted()) ? await planner.startCommand() : null;
+  private async follow(turn: number): Promise<void> {
+    const { supervisor } = this.deps;
+    const command = await this.wanted();
     if (command === null) {
       this.running = null;
       await supervisor.stop(FINISH_WORK_MS);
@@ -66,16 +68,32 @@ export class ServiceControl {
       supervisor.replaceSession(command.t3Session);
       return;
     }
-    this.running = command.settings;
-    await supervisor.start(command, FINISH_WORK_MS);
+    this.running = null;
+    await supervisor.stop(FINISH_WORK_MS);
+    await this.launch(turn);
   }
 
-  private enqueue(work: () => Promise<void>): Promise<void> {
+  private async launch(turn: number): Promise<void> {
+    const command = await this.wanted();
+    if (command === null || !this.turns.isLatest(turn) || this.isClosed) {
+      return;
+    }
+    this.running = command.settings;
+    await this.deps.supervisor.start(command, FINISH_WORK_MS);
+  }
+
+  private async wanted(): Promise<StartCommand | null> {
+    const { planner } = this.deps;
+    return (await planner.isWanted()) ? planner.startCommand() : null;
+  }
+
+  private enqueue(work: (turn: number) => Promise<void>): Promise<void> {
+    const turn = this.turns.next();
     this.transition = this.transition.then(async () => {
       if (this.isClosed) {
         return;
       }
-      await work().catch((error: unknown) => this.fail(error));
+      await work(turn).catch((error: unknown) => this.fail(error));
     });
     return this.transition;
   }
