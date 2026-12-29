@@ -8,6 +8,7 @@ import { clickOutsideLink, discordView, frameBounds } from '../discord/discord-v
 import { eventually } from '../greenmail/eventually';
 import type { SourcesContext } from './sources-context';
 
+const PAINT_MS = 400;
 const SHORTCUT = 'Tím Relay';
 const LINK = 'https://discord.com/channels/123456789012345678/234567890123456789';
 
@@ -76,22 +77,27 @@ const coverView = async (context: SourcesContext): Promise<void> => {
     await page.keyboard.press('Control+K');
     await page.getByRole('dialog', { name: 'Príkazy' }).waitFor();
     await expectVisible(context, false);
+    await page.waitForTimeout(PAINT_MS);
     await shots.takeScreen('discord under command palette', app.electron);
     await page.keyboard.press('Escape');
     await expectVisible(context, true);
     await page.getByRole('button', { name: /Prepnúť účet/ }).click();
     await expectVisible(context, false);
+    await page.waitForTimeout(PAINT_MS);
     await shots.takeScreen('discord under account menu', app.electron);
     await page.keyboard.press('Escape');
     await expectVisible(context, true);
     await page.getByRole('button', { name: 'Odhlásiť a zabudnúť' }).click();
     await expectVisible(context, false);
+    await page.waitForTimeout(PAINT_MS);
     await shots.takeScreen('discord forget dialog', app.electron);
-    await page
-      .getByRole('alertdialog', { name: 'Odhlásiť a zabudnúť Discord?' })
-      .getByRole('button', { name: 'Zrušiť' })
-      .click();
+    const dialog = page.getByRole('alertdialog', { name: 'Odhlásiť a zabudnúť Discord?' });
+    const hiddenText = await dialog
+      .locator('p')
+      .evaluate(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight);
+    await dialog.getByRole('button', { name: 'Zrušiť' }).click();
     await expectVisible(context, true);
+    assert.equal(hiddenText, 0, 'the dialog shows its whole text');
   });
 };
 

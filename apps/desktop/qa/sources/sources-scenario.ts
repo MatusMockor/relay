@@ -26,6 +26,7 @@ import { checkLauncher } from './launcher-steps';
 import { appLogs, leaksIn, loggedProblems } from './leak-checks';
 import { afterRestart } from './restart-steps';
 import { connectWorkspaces } from './slack-connect-steps';
+import { DRAFT_TEXTS, leaveDraft, mentionMember } from './slack-draft-steps';
 import { checkThread, readConversations, receiveLive, writeMessages } from './slack-steps';
 import type { SourcesContext } from './sources-context';
 import { checkUnifiedList } from './unified-steps';
@@ -47,6 +48,7 @@ const PARTS: Readonly<Record<string, Part>> = {
   read: readConversations,
   thread: checkThread,
   write: writeMessages,
+  mention: mentionMember,
   live: receiveLive,
   unified: checkUnifiedList,
   agents: checkAgentOverview,
@@ -72,6 +74,7 @@ const firstRun = async (context: SourcesContext): Promise<void> => {
   for (const [name, check] of Object.entries(PARTS)) {
     await runPart(context, name, check);
   }
+  await runPart(context, 'restart', leaveDraft);
 };
 
 const secondRun = async (context: SourcesContext): Promise<void> => {
@@ -110,7 +113,7 @@ const runSessions = async (world: World): Promise<void> => {
   };
   const forbidden = {
     secrets: [...world.slack.secrets, ...world.agents.secrets],
-    texts: world.slack.texts(),
+    texts: [...world.slack.texts(), ...DRAFT_TEXTS],
   };
   const report = {
     failures,

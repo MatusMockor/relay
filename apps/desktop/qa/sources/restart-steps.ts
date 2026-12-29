@@ -17,6 +17,7 @@ import {
 import { deliverLive } from '../slack/slack-world';
 import { switchFeatures } from './feature-steps';
 import { assertLive, connectedCard } from './slack-connect-steps';
+import { finishDraft } from './slack-draft-steps';
 import type { SourcesContext } from './sources-context';
 import { UNIFIED } from './unified-steps';
 
@@ -47,7 +48,11 @@ const disconnect = async (context: SourcesContext): Promise<void> => {
     const panel = await openSettings(page, 'messenger');
     const card = connectedCard(panel, ACME);
     await card.getByRole('button', { name: 'Odpojiť' }).click();
-    await page.getByRole('alertdialog', { name: `Odpojiť ${ACME}?` }).waitFor();
+    const dialog = page.getByRole('alertdialog', { name: `Odpojiť ${ACME}?` });
+    const titleMargin = await dialog
+      .getByRole('heading')
+      .evaluate((heading) => getComputedStyle(heading).marginTop);
+    assert.equal(titleMargin, '0px', 'the settings do not push the dialog title down');
     await takeThemed(context, 'slack disconnect dialog');
     await confirmDialog(page, `Odpojiť ${ACME}?`, 'Odpojiť');
     await card.waitFor({ state: 'detached' });
@@ -83,6 +88,7 @@ const turnOff = async (context: SourcesContext): Promise<void> => {
 
 export const afterRestart = async (context: SourcesContext): Promise<void> => {
   await keepData(context);
+  await finishDraft(context);
   await disconnect(context);
   await turnOff(context);
 };

@@ -89,23 +89,26 @@ const launchFromSlack = async (context: SourcesContext): Promise<void> => {
 
 const launchFromMail = async (context: SourcesContext): Promise<void> => {
   const { agents, check, page } = context;
-  await check.attempt('an unreachable T3 Code shows a problem instead of the pickers', async () => {
-    await agents.launcher.stop();
-    await openSidebarFolder(page, 'Doručená pošta');
-    await openThread(page, MAIL);
-    await runPaletteCommand(page, `${TITLE}…`);
-    const dialog = dialogOf(context);
-    await dialog.getByRole('alert').waitFor({ timeout: 40_000 });
-    await takeThemed(context, 'launcher offline');
-    await agents.launcher.listen();
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'detached' });
-  });
-  await check.attempt('a mail starts a T3 Code thread', async () => {
+  await openSidebarFolder(page, 'Doručená pošta');
+  await openThread(page, MAIL);
+  await check.attempt('an unreachable T3 Code reports that nothing started', async () => {
     await runPaletteCommand(page, `${TITLE}…`);
     const dialog = dialogOf(context);
     await dialog.getByLabel('Projekt').selectOption({ label: 'Ukážkový projekt' });
     await context.screenshot('launcher mail');
+    await agents.launcher.stop();
+    await dialog.getByRole('button', { name: 'Spustiť', exact: true }).click();
+    await dialog.getByRole('alert').waitFor({ timeout: 40_000 });
+    assert.equal(agents.launcher.threads.length, 1);
+    await takeThemed(context, 'launcher offline');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  });
+  await agents.launcher.listen();
+  await check.attempt('a mail starts a T3 Code thread', async () => {
+    await runPaletteCommand(page, `${TITLE}…`);
+    const dialog = dialogOf(context);
+    await dialog.getByLabel('Projekt').selectOption({ label: 'Ukážkový projekt' });
     await dialog.getByRole('button', { name: 'Spustiť', exact: true }).click();
     await dialog.getByText('Vlákno beží v projekte').waitFor();
     assert.equal(agents.launcher.threads.length, 2);

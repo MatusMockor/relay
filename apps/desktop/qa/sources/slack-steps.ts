@@ -118,5 +118,11 @@ export const receiveLive = async (context: SourcesContext): Promise<void> => {
     deliverLive(slack.acme, { channel: CHANNEL_ID, user: PETRA, text: LIVE });
     await waitForMessage(conversationPane(page), LIVE);
     await context.screenshot('slack live message');
+    const newest = slack.acme.messages.get(CHANNEL_ID)?.at(-1)?.ts;
+    const mark = await eventually(
+      () => Promise.resolve(slack.acme.readMarks.get(CHANNEL_ID)),
+      (ts) => ts === newest,
+    );
+    assert.equal(mark, newest, 'the live message is read in the open conversation');
   });
 };

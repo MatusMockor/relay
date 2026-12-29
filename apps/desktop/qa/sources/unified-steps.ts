@@ -49,11 +49,15 @@ export const checkUnifiedList = async (context: SourcesContext): Promise<void> =
   await check.attempt('a conversation opens from the list and gets read', async () => {
     await chatRow(page, DIRECT_PARTNER).click();
     await waitForMessage(conversationPane(page), LATER);
+    await page
+      .locator('button.src-f', { hasText: DIRECT_PARTNER })
+      .locator('.n')
+      .waitFor({ state: 'detached' });
     await takeThemed(context, 'unified conversation open');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await chatRow(page, DIRECT_PARTNER).waitFor();
-    await page.locator('.a-row.chat-row:not(.unread)', { hasText: DIRECT_PARTNER }).waitFor();
+    await chatRow(page, DIRECT_PARTNER).and(page.locator(':not(.unread)')).waitFor();
   });
   await check.attempt('a mail opens from the same list', async () => {
     await openThread(page, newest);
