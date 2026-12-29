@@ -88,7 +88,10 @@ export class T3McpClient implements T3Client {
   }
 
   async putUpload(upload: T3PreparedUpload, bytes: Uint8Array): Promise<void> {
-    const target = new URL(upload.uploadUrl ?? upload.relativeUrl, this.url);
+    const target = new URL(upload.relativeUrl, this.url);
+    if (target.origin !== this.url.origin) {
+      throw new T3ClientError({ kind: 'protocol' }, 'The upload address is not on this T3 Code.');
+    }
     const response = await this.postBytes(target, bytes);
     if (!response.ok) {
       throw new T3ClientError(

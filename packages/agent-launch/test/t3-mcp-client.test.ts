@@ -147,6 +147,25 @@ describe('T3McpClient', () => {
     expect(t3.state.uploads.get(upload.attachmentId)?.bytes).toEqual(Buffer.from(bytes));
   });
 
+  it('sends upload bytes only to the T3 server itself', async () => {
+    const elsewhere = await FakeT3Server.start();
+    const client = clientFor();
+    const upload = await client.prepareUpload({
+      type: 'image',
+      name: 'a.png',
+      mimeType: 'image/png',
+      sizeBytes: 4,
+    });
+    const foreign = `${elsewhere.origin.replace('http:', '')}${upload.relativeUrl}`;
+
+    expect(
+      await failureOf(client.putUpload({ ...upload, relativeUrl: foreign }, Buffer.alloc(4))),
+    ).toEqual({ kind: 'protocol' });
+    await client.putUpload({ ...upload, uploadUrl: `${elsewhere.origin}/x` }, Buffer.alloc(4));
+    expect(t3.state.uploads.get(upload.attachmentId)?.bytes).toHaveLength(4);
+    await elsewhere.stop();
+  });
+
   it('pages through projects with the cursor', async () => {
     t3.state.local.projects = ['a', 'b', 'c'].map((id) => fakeProject({ id }));
     const client = clientFor();

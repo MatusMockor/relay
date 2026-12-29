@@ -1,10 +1,10 @@
-export class FakeToolFailure extends Error {
+export class FakeToolFailure {
   constructor(
     readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
+    readonly message: string,
+  ) {}
 }
 
-export class FakeInvalidArguments extends Error {}
+export class FakeInvalidArguments {
+  constructor(readonly message: string) {}
+}
