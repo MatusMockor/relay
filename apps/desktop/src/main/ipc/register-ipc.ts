@@ -25,6 +25,7 @@ export const registerIpc = (
   ipcMain: IpcMain,
   routers: IpcRouters,
   isTrustedSender: TrustedSenderPredicate,
+  onOwnerGone: (ownerId: string) => void,
 ): (() => void) => {
   const trusted = (event: IpcMainInvokeEvent): boolean =>
     isTrustedSender(event.senderFrame?.url ?? '');
@@ -37,6 +38,7 @@ export const registerIpc = (
     watchedSenders.add(sender.id);
     const release = () => {
       routers.streams.cancelOwner(ownerId);
+      onOwnerGone(ownerId);
     };
     sender.on('did-navigate', release);
     sender.on('render-process-gone', release);
@@ -51,7 +53,7 @@ export const registerIpc = (
     if (!trusted(event)) {
       return untrusted;
     }
-    return routers.invoke.dispatch(envelope, { ownerId: ownerIdOf(event.sender) });
+    return routers.invoke.dispatch(envelope, { ownerId: watchSender(event.sender) });
   });
   ipcMain.handle(IPC_STREAM_START, (event: IpcMainInvokeEvent, envelope: unknown) => {
     if (!trusted(event)) {

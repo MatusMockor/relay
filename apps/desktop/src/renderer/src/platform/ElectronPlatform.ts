@@ -102,10 +102,12 @@ export const createElectronPlatform = (bridge: RelayBridge): Platform => {
           if (!parsed.success) {
             return;
           }
-          const confirm = () => {
-            void bridge.invoke('app.window.saved', parsed.data);
+          const answer = (canClose: boolean) => {
+            void bridge.invoke(canClose ? 'app.window.saved' : 'app.window.stay', parsed.data);
           };
-          void save().then(confirm, confirm);
+          void save().then(answer, () => {
+            answer(true);
+          });
         },
         onError: () => undefined,
       }),

@@ -1,29 +1,22 @@
 import { useClient, useDrafts } from '@relay/client/react';
-import type { RecoveryCopy } from '@relay/shared';
 import { useQueries } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { useAccountsModel } from '../use-accounts-model';
-import { useOpenDraft } from '../use-open-draft';
 import type { ReturnedToast } from '../use-returned-sends';
-import { isKept, withoutRepeats } from './kept-text';
+import { keptDraftOf, withoutRepeats } from './kept-text';
+import { recoveredNoticeOf } from './recovered-notice';
 import {
+  askToRestore,
   hideRecovered,
   loadRecovered,
   settleRecovered,
   useRecoveredStore,
 } from './recovered-store';
-import { wasSent } from './restore-copy';
+import { sendStateOf } from './send-state';
+import { useOpenRecovered } from './use-open-recovered';
 
 const SHOWN_AT_ONCE = 3;
-
-const messageOf = ({ content, stage }: RecoveryCopy): string => {
-  const subject = content.subject === '' ? '(bez predmetu)' : content.subject;
-  if (stage === 'sending') {
-    return `Nie je isté, či sa mail „${subject}“ odoslal. Pozri Odoslané, text ostal odložený v tomto počítači.`;
-  }
-  return `Mail „${subject}“ sa nepodarilo uložiť. Text ostal odložený v tomto počítači.`;
-};
 
 export const useRecoveredTexts = (): readonly ReturnedToast[] => {
   const client = useClient();
@@ -31,7 +24,7 @@ export const useRecoveredTexts = (): readonly ReturnedToast[] => {
   const { accounts } = useAccountsModel();
   const drafts = useDrafts().data;
   const { copies, hidden } = useRecoveredStore();
-  const { openRecovered } = useOpenDraft();
+  const openRecovered = useOpenRecovered();
   useEffect(() => {
     void loadRecovered(recoveryCopies);
   }, [recoveryCopies]);
@@ -39,15 +32,17 @@ export const useRecoveredTexts = (): readonly ReturnedToast[] => {
     const known = new Set(accounts.map(({ id }) => id));
     return (copies ?? []).filter(({ content }) => known.has(content.accountId));
   }, [accounts, copies]);
-  const sent = useQueries({
+  const states = useQueries({
     queries: own.map((copy) => ({
-      queryKey: ['mail', 'recovered-sent', copy.id],
-      queryFn: () => wasSent(client, copy),
+      queryKey: ['mail', 'recovered-send-state', copy.id],
+      queryFn: () => sendStateOf(client, copy),
       staleTime: Number.POSITIVE_INFINITY,
     })),
   }).map(({ data }) => data);
   const settled =
-    drafts === undefined ? [] : own.filter((copy, at) => sent[at] === true || isKept(copy, drafts));
+    drafts === undefined
+      ? []
+      : own.filter((copy, at) => states[at] === 'sent' || keptDraftOf(copy, drafts) !== undefined);
   const settledIds = settled.map(({ id }) => id).join();
   useEffect(() => {
     settledIds
@@ -60,16 +55,23 @@ export const useRecoveredTexts = (): readonly ReturnedToast[] => {
   if (drafts === undefined) {
     return [];
   }
-  const offered = own.filter((copy, at) => sent[at] === false && !settled.includes(copy));
+  const stateOf = new Map(own.map(({ id }, at) => [id, states[at]]));
+  const offered = own.filter(
+    (copy) => stateOf.get(copy.id) !== undefined && !settled.includes(copy),
+  );
   return withoutRepeats(offered)
     .filter(({ id }) => !hidden.has(id))
     .slice(0, SHOWN_AT_ONCE)
     .map((copy) => ({
       key: copy.id,
-      message: messageOf(copy),
+      message: recoveredNoticeOf(copy, stateOf.get(copy.id) ?? 'unknown'),
       action: {
         label: 'Otvoriť',
         run: () => {
+          if (copy.stage === 'sending') {
+            askToRestore(copy);
+            return;
+          }
           openRecovered(copy);
         },
       },

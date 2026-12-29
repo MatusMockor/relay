@@ -25,6 +25,7 @@ import { INITIAL_SESSION, useSessionStore } from '../../src/session/session-stor
 import { SessionController } from '../../src/session/SessionController';
 import { resetPriorityWrites } from '../../src/features/tasks/priority-write';
 import { resetToasts } from '../../src/state/toast-store';
+import { forgetUnsavedWork } from '../../src/state/unsaved-work';
 import { DEFAULT_LIST_VIEWPORT, setListViewport } from './list-geometry';
 import type { ThemeController } from '../../src/theme/theme-controller';
 import { INITIAL_UI, useUiStore } from '../../src/state/ui-store';
@@ -47,6 +48,7 @@ export const storageWith = (settings: Partial<DeviceSettings>) =>
 
 export const resetMemoryStores = (): void => {
   cleanup();
+  forgetUnsavedWork();
   resetLayers();
   resetHistoryPresses();
   resetTrackpadSwipe();

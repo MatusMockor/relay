@@ -1,9 +1,10 @@
 import { sendQueue } from '@relay/client';
-import type { DraftId } from '@relay/shared';
+import type { DraftContent } from '@relay/shared';
 import type { SessionGuard } from '../../session/session-guard';
-import { holdUntilDone } from '../../state/hold-until-done';
+import type { DraftWriter } from '../../state/draft-writer';
 import { closeUndo, dismissToast, settleToast, showToast } from '../../state/toast-store';
-import { holdUnsavedWork, type UnsavedText } from '../../state/unsaved-work';
+import { writtenText } from '../../state/unsaved-text';
+import { holdUnsavedWork } from '../../state/unsaved-work';
 import {
   forgetReturned,
   nameReturnedDraft,
@@ -11,15 +12,16 @@ import {
   returnedSendOf,
 } from './returned-sends';
 
+export type AnnounceMessageId = (messageIdHeader: string | null) => void;
+
 export interface QueuedSend {
   readonly undoMs: number;
   readonly sameSession: SessionGuard;
   readonly sending: string;
   readonly sent: string;
-  readonly text: UnsavedText;
-  readonly inFlight: UnsavedText;
-  readonly send: () => Promise<unknown>;
-  readonly keep: () => Promise<DraftId>;
+  readonly content: DraftContent;
+  readonly writer: DraftWriter;
+  readonly send: (announce: AnnounceMessageId) => Promise<unknown>;
   readonly afterSent: () => Promise<void> | void;
   readonly onFailure: (error: unknown) => Promise<boolean>;
   readonly onUndo: () => void;
@@ -27,33 +29,46 @@ export interface QueuedSend {
 
 type Outcome = 'sent' | 'kept' | 'lost';
 
-const isSafe = (outcome: Outcome): Promise<void> =>
-  outcome === 'lost' ? Promise.reject(new Error('Správa nie je uložená')) : Promise.resolve();
-
 export const queueSend = (message: QueuedSend): void => {
-  const returned = returnedSendOf(message.text.content, message.text.draftId);
-  const deliverOrReport = (): Promise<Outcome> =>
-    message.send().then(
+  const { content, writer } = message;
+  const returned = returnedSendOf(content, writer.current());
+  let text = writtenText(content);
+  let delivery: Promise<Outcome> | null = null;
+  const deliverOrReport = (): Promise<Outcome> => {
+    text = { ...text, stage: 'sending' };
+    const announce: AnnounceMessageId = (messageIdHeader) => {
+      text = { ...text, messageIdHeader };
+    };
+    return message.send(announce).then(
       () => 'sent',
       async (error: unknown) => ((await message.onFailure(error)) ? 'kept' : 'lost'),
     );
+  };
   const forget = () => {
     forgetReturned(new Set([returned.id]));
   };
+  const keep = async () => {
+    rememberReturned({ ...returned, draftId: writer.current() });
+    nameReturnedDraft(returned.id, await writer.save(content));
+  };
   const release = holdUnsavedWork({
     id: returned.id,
-    text: () => message.text,
+    text: () => text,
+    draftId: writer.current,
     save: async () => {
-      rememberReturned(returned);
-      nameReturnedDraft(returned.id, await message.keep());
+      if (delivery === null || (await delivery) === 'lost') {
+        await keep();
+      }
     },
   });
   const pending = sendQueue.enqueue(message.undoMs, async () => {
     closeUndo(toastId);
-    const delivery = deliverOrReport();
-    holdUntilDone(message.inFlight, delivery.then(isSafe), returned.id);
-    release();
-    if ((await delivery) !== 'sent') {
+    delivery = deliverOrReport();
+    const outcome = await delivery;
+    if (outcome !== 'lost') {
+      release();
+    }
+    if (outcome !== 'sent') {
       dismissToast(toastId);
       return;
     }

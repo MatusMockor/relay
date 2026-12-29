@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { sendWritten, writeMail, writeReply } from '../app/compose';
 import { waitForInbox } from '../app/inbox';
-import { openReturned, returnedNotices } from '../app/returned-notice';
+import {
+  askReturned,
+  confirmReturned,
+  openReturned,
+  returnedNotices,
+} from '../app/returned-notice';
 import type { QaApp } from '../app/qa-app';
 import { recoveryCopies, leaveRecoveryCopy } from '../app/recovery-copy';
 import { invokeRelay } from '../app/relay-bridge';
@@ -19,6 +24,7 @@ const NAME = 'unsent-mail';
 const REPLIED = 'Nová verzia cenníka';
 const SETTLE_MS = 6_000;
 const LEFT_BEHIND = 'Text odložený v počítači';
+const UNKNOWN_SEND = 'Mail s neistým odoslaním';
 const SMALL_WINDOW = { width: 960, height: 600 };
 
 type Close = (app: QaApp) => Promise<void>;
@@ -132,6 +138,31 @@ const recoveryCopyProblems = async (session: RunSession): Promise<string[]> => {
   });
 };
 
+const unknownSendProblems = async (session: RunSession): Promise<string[]> => {
+  await session(async ({ page }) => {
+    await waitForInbox(page, 1);
+    await leaveRecoveryCopy(page, UNKNOWN_SEND, 'sending');
+  });
+  return session(async (reopened) => {
+    const { page } = reopened;
+    await waitForInbox(page, 1);
+    const [shown = ''] = await returnedNotices(page, 1);
+    await askReturned(page);
+    const early = (await draftBodies(reopened)).filter((text) => text === UNKNOWN_SEND);
+    await takeThemed(reopened, 'unknown send');
+    await page.setViewportSize(SMALL_WINDOW);
+    await takeThemed(reopened, 'unknown send 960x600');
+    const body = await confirmReturned(page);
+    const left = await recoveryCopies(page);
+    return [
+      ...(shown.startsWith('Nie je isté') ? [] : [`unknown send: notice "${shown}"`]),
+      ...(early.length === 0 ? [] : ['unknown send: a draft without the confirmation']),
+      ...(body === UNKNOWN_SEND ? [] : [`unknown send opened "${body}"`]),
+      ...(left.length === 0 ? [] : ['the copy of the unknown send stayed on the disk']),
+    ];
+  });
+};
+
 const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   const step = scenarioLog(NAME);
   const options = { profileDir, openBook: continuedBooks(NAME) };
@@ -163,6 +194,7 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
     lost.push(...(kept === 1 ? [] : [`${text}: ${String(kept)} drafts`]));
   }
   lost.push(...(await recoveryCopyProblems(session)));
+  lost.push(...(await unknownSendProblems(session)));
   await session(async ({ page, screenshot }) => {
     await waitForInbox(page, 1);
     await page.waitForTimeout(SETTLE_MS);

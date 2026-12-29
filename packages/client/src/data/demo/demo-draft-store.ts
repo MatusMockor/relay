@@ -8,25 +8,32 @@ import type { DemoState } from './demo-state';
 import { demoIds } from './seed/ids';
 
 export type DemoDraftWrites = () => Promise<void>;
+export type DemoDraftReads = () => Promise<void>;
 
 export interface DemoDraftStoreDeps {
   readonly state: DemoState;
   readonly now: () => Date;
   readonly draftsChanged: (...threadIds: readonly (ThreadId | null)[]) => void;
   readonly writes?: DemoDraftWrites;
+  readonly reads?: DemoDraftReads;
 }
 
 type DraftMethods = Pick<MailClient, 'listDrafts' | 'createDraft' | 'updateDraft' | 'deleteDraft'>;
 
-const acceptingWrites: DemoDraftWrites = () => Promise.resolve();
+const accepting = () => Promise.resolve();
 
 export const createDemoDraftStore = ({
   state,
   now,
   draftsChanged,
-  writes = acceptingWrites,
+  writes = accepting,
+  reads = accepting,
 }: DemoDraftStoreDeps): DraftMethods => ({
-  listDrafts: () => Promise.resolve([...state.drafts]),
+  listDrafts: async () => {
+    const drafts = [...state.drafts];
+    await reads();
+    return drafts;
+  },
   createDraft: async (content) => {
     await writes();
     const stamp = now().toISOString();

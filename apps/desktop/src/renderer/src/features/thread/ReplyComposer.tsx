@@ -15,15 +15,15 @@ import { SendHint } from '../compose/SendHint';
 import { AI_BUSY } from '../compose/compose-validation';
 import { showToast } from '../../state/toast-store';
 import { type ReplyState, setUi, useUiStore } from '../../state/ui-store';
-import { rememberDraft, writtenText } from '../../state/unsaved-text';
+import { writtenText } from '../../state/unsaved-text';
 import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rewriteText } from '../ai/run-ai';
 import { AiBar, BusyOverlay } from '../compose/AiBar';
 import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
-import { keepAsDraft } from '../mail/deliver';
 import { replyContent } from '../mail/reply-content';
+import { replyWriter } from '../mail/reply-writer';
 import { useBackGuard } from '../mail/use-back-guard';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
@@ -91,15 +91,16 @@ export function ReplyComposer({
         return null;
       }
       const content = replyContent({ detail, account, accounts: model.accounts, ...current });
-      return writtenText(queryClient, content, current.draftId);
+      return writtenText(content);
     },
-    save: async ({ content, draftId }) => {
-      const id = rememberDraft(queryClient, await keepAsDraft(client, content, draftId));
-      setUi((state) =>
-        state.reply?.threadId === threadId && state.reply.draftId === null
-          ? { reply: { ...state.reply, draftId: id } }
-          : {},
-      );
+    save: ({ content }) => {
+      const current = useUiStore.getState().reply;
+      const own = current?.threadId === threadId ? current : reply;
+      return replyWriter(client, queryClient, own).save(content);
+    },
+    draftId: () => {
+      const current = useUiStore.getState().reply;
+      return current?.writer?.current() ?? current?.draftId ?? null;
     },
   });
   const send = () => {
@@ -121,7 +122,7 @@ export function ReplyComposer({
       text: reply.text,
       account,
       accounts: model.accounts,
-      draftId: reply.draftId,
+      writer: replyWriter(client, queryClient, reply),
       stored: reply.stored,
     });
   };

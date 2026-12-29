@@ -13,4 +13,9 @@ export const createRecoveryCopyHandlers = (copies: WindowRecoveryCopies): IpcInv
     await copies.remove(id, ownerId);
     return OK;
   },
+  'app.recovery.claim': ({ id }, { ownerId }) => copies.claim(id, ownerId),
+  'app.recovery.release': ({ id }, { ownerId }) => {
+    copies.release(id, ownerId);
+    return OK;
+  },
 });

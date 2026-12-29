@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { EventHub, ModeAwareBackground, systemClock, systemTimers } from '@relay/local-runtime';
-import type { NotificationRequest, PreviewKeyEvent, TrackpadScrollEvent } from '@relay/shared/ipc';
+import {
+  type NotificationRequest,
+  type PreviewKeyEvent,
+  type TrackpadScrollEvent,
+  WINDOW_SAVE_DEADLINE_MS,
+} from '@relay/shared/ipc';
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import appIcon from '../../resources/icon.png?asset';
 import { createRemoteAiSupervisor } from './ai/remote/create-remote-ai-supervisor';
@@ -18,6 +23,7 @@ import { createQuitGuard } from './bootstrap/quit-guard';
 import { reportFatalError } from './bootstrap/report-fatal-error';
 import { composeIpc } from './composition/compose-ipc';
 import { createLocalRuntime } from './composition/local-runtime';
+import { createWindowRecoveryCopies } from './composition/recovery-copies';
 import { bakedGoogleClient } from './oauth/baked-google-client';
 import { AttachmentPicker } from './files/attachment-picker';
 import { ElectronFileDialog } from './files/electron-file-dialog';
@@ -35,9 +41,6 @@ import { acquireSingleInstance } from './native/single-instance';
 import { restoreWindowState, trackWindowState } from './native/track-window-state';
 import { ThreadOpenRequests } from './native/thread-open-requests';
 import { WindowStateStore } from './native/window-state-store';
-import { JsonRecoveryCopyRepository } from './recovery/json-recovery-copy-repository';
-import { isOpenWebContents } from './recovery/open-web-contents';
-import { WindowRecoveryCopies } from './recovery/window-recovery-copies';
 import { createAppDocumentPredicate } from './window/app-document';
 import { createMainWindow } from './window/create-main-window';
 import { FullScreenState } from './window/full-screen-state';
@@ -54,7 +57,6 @@ const rendererUrl = app.isPackaged ? null : (process.env.ELECTRON_RENDERER_URL ?
 const isAppUrl = createAppDocumentPredicate(rendererUrl, rendererFileUrl.href);
 
 const SHUTDOWN_DEADLINE_MS = 10_000;
-const SAVE_BEFORE_CLOSE_DEADLINE_MS = 5_000;
 
 interface RunningApp {
   stop(): Promise<void>;
@@ -93,7 +95,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   const previewKeys = new EventHub<PreviewKeyEvent>();
   const closeGuard = new WindowCloseGuard({
     timers: systemTimers,
-    deadlineMs: SAVE_BEFORE_CLOSE_DEADLINE_MS,
+    deadlineMs: WINDOW_SAVE_DEADLINE_MS,
     quit: () => {
       app.quit();
     },
@@ -110,6 +112,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   });
   await discordWeb.start();
 
+  const recoveryCopies = createWindowRecoveryCopies(paths);
   const unregisterIpc = registerIpc(
     ipcMain,
     composeIpc({
@@ -132,10 +135,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       trackpadScroll,
       previewKeys,
       closeGuard,
-      recoveryCopies: new WindowRecoveryCopies(
-        new JsonRecoveryCopyRepository(paths.recoveryCopies),
-        isOpenWebContents,
-      ),
+      recoveryCopies,
       contextMenu: new WindowContextMenuPresenter(
         contextMenuWindow(electronWindows),
         electronContextMenuFactory,
@@ -143,6 +143,9 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       discordWeb,
     }),
     createTrustedSenderPredicate(rendererUrl, rendererFileUrl.href),
+    (ownerId) => {
+      recoveryCopies.releaseOwner(ownerId);
+    },
   );
 
   const themeSync = new NativeThemeSync(

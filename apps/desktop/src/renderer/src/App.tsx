@@ -23,7 +23,7 @@ import { NOTHING_OPEN } from './state/open-item';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
 import { forgetLoadedRecovered } from './features/mail/recovery/recovered-store';
-import { useSaveOnWindowClose } from './state/use-unsaved-work';
+import { useSaveOnWindowClose } from './state/use-save-on-window-close';
 import { createDocumentThemeController } from './theme/document-theme';
 import { ThemeProvider } from './theme/theme-context';
 import type { ThemeController } from './theme/theme-controller';
