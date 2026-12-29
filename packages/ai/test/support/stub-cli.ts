@@ -13,7 +13,15 @@ export interface StubResponse {
   readonly termDelayMs?: number;
 }
 
+export interface StubListing {
+  readonly models?: readonly unknown[];
+  readonly pages?: readonly (readonly unknown[])[];
+  readonly silent?: boolean;
+  readonly fails?: boolean;
+}
+
 export interface StubSpec {
+  readonly listing?: StubListing;
   readonly version?: string;
   readonly auth?: { readonly output: string; readonly exitCode: number };
   readonly responses?: readonly StubResponse[];
@@ -34,15 +42,26 @@ const StubCallSchema = z.object({
 });
 export type StubCall = z.infer<typeof StubCallSchema>;
 
+const StubListingCallSchema = z.object({ args: z.array(z.string()), cwd: z.string() });
+export type StubListingCall = z.infer<typeof StubListingCallSchema>;
+
 export interface StubBin {
   readonly dir: string;
   install(name: 'claude' | 'codex', spec: StubSpec): Promise<string>;
   calls(name: 'claude' | 'codex'): Promise<StubCall[]>;
+  listings(name: 'claude' | 'codex'): Promise<StubListingCall[]>;
+  messages(name: 'claude' | 'codex'): Promise<unknown[]>;
   childPid(name: 'claude' | 'codex'): Promise<number>;
   dispose(): Promise<void>;
 }
 
 const STUB_SOURCE = new URL('../fixtures/stub-cli.cjs', import.meta.url);
+
+const readJsonLines = async (path: string): Promise<unknown[]> =>
+  (await readFile(path, 'utf8').catch(() => ''))
+    .split('\n')
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as unknown);
 
 export async function createStubBin(): Promise<StubBin> {
   const dir = await mkdtemp(join(tmpdir(), 'relay-ai-stub-'));
@@ -56,13 +75,13 @@ export async function createStubBin(): Promise<StubBin> {
       await writeFile(`${path}.config.json`, JSON.stringify(spec));
       return path;
     },
-    calls: async (name) => {
-      const raw = await readFile(join(dir, `${name}.calls.jsonl`), 'utf8').catch(() => '');
-      return raw
-        .split('\n')
-        .filter((line) => line.length > 0)
-        .map((line) => StubCallSchema.parse(JSON.parse(line)));
-    },
+    calls: async (name) =>
+      z.array(StubCallSchema).parse(await readJsonLines(join(dir, `${name}.calls.jsonl`))),
+    listings: async (name) =>
+      z
+        .array(StubListingCallSchema)
+        .parse(await readJsonLines(join(dir, `${name}.listings.jsonl`))),
+    messages: (name) => readJsonLines(join(dir, `${name}.messages.jsonl`)),
     childPid: async (name) => Number(await readFile(join(dir, `${name}.child.pid`), 'utf8')),
     dispose: () => rm(dir, { recursive: true, force: true }),
   };

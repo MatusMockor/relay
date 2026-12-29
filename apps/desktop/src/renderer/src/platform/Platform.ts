@@ -1,5 +1,6 @@
 import type {
   AiRunnerInfo,
+  AiRunnerModels,
   AppInfo,
   ContextMenuRequest,
   DeviceRegistration,
@@ -36,6 +37,8 @@ export interface Platform {
   updateDeviceSettings(patch: DeviceSettingsPatch): Promise<DeviceSettings>;
   serverSession(serverUrl: string, hooks: ServerSessionHooks): SessionTokens;
   detectLocalRunners(): Promise<AiRunnerInfo[]>;
+  listLocalModels(): Promise<AiRunnerModels[]>;
+  refreshLocalModels(): Promise<AiRunnerModels[]>;
   openExternal(url: string): void;
   saveFile(blob: Blob, filename: string): void;
   readonly attachmentOpener: AttachmentOpener | null;

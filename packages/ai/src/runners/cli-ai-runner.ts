@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AiRequest, AiRunner } from '@relay/engine';
+import type { AiModelAvailability, AiRequest, AiRunner } from '@relay/engine';
 import type {
   AiEvent,
   AiOutput,
@@ -23,12 +23,14 @@ import {
   type RunWorkspace,
   type RunWorkspaceFactory,
 } from './run-workspace';
+import { unavailableModel } from './unavailable-model';
 
 export class CliAiRunner implements AiRunner {
   readonly kind: AiRunnerKind;
   private readonly location: AiRunnerLocation;
   private readonly language: PromptLanguage;
   private readonly detector: CliDetector;
+  private readonly modelAvailability: AiModelAvailability | null;
   private readonly launcher: CliLauncher;
   private readonly workspaces: RunWorkspaceFactory;
   private readonly nonce: () => string;
@@ -42,6 +44,7 @@ export class CliAiRunner implements AiRunner {
     this.location = options.location;
     this.language = options.language ?? DEFAULT_PROMPT_LANGUAGE;
     this.detector = options.detector ?? new CliDetector();
+    this.modelAvailability = options.modelAvailability ?? null;
     this.launcher = options.launcher ?? new ExecaCliLauncher();
     this.workspaces = options.workspaces ?? new TempRunWorkspaceFactory();
     this.nonce = options.nonce ?? (() => randomUUID().replace(/-/g, ''));
@@ -66,6 +69,11 @@ export class CliAiRunner implements AiRunner {
       yield { type: 'failed', code: 'not_installed', message: `${this.kind} CLI is not installed` };
       return;
     }
+    const model = request.model ?? null;
+    if (model !== null && !(await this.offers(model))) {
+      yield unavailableModel(this.kind, model);
+      return;
+    }
     yield { type: 'started', runner: this.kind };
     const prompt = prepareTaskPrompt(request.input, {
       language: this.language,
@@ -79,6 +87,10 @@ export class CliAiRunner implements AiRunner {
     } finally {
       await workspace.dispose();
     }
+  }
+
+  private offers(model: string): Promise<boolean> {
+    return this.modelAvailability?.offers(this.kind, model) ?? Promise.resolve(true);
   }
 
   private async *runWithRepair(

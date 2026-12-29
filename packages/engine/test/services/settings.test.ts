@@ -24,7 +24,7 @@ describe('SettingsService', () => {
       ai: {
         location: 'server',
         defaultModel: { runner: 'claude', model: null, effort: null },
-        backgroundModel: { runner: 'claude', model: 'claude-haiku-5-5', effort: 'low' },
+        backgroundModel: { runner: 'claude', model: 'haiku', effort: 'low' },
         features: { oneLiners: true, summaries: false, replySuggestions: true, jiraTriage: true },
       },
       jira: { taskEvents: ['mention', 'assigned'] },

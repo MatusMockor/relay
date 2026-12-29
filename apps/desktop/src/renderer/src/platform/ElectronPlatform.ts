@@ -34,6 +34,8 @@ export const createElectronPlatform = (bridge: RelayBridge): Platform => {
     updateDeviceSettings: (patch) => unwrap(bridge.invoke('settings.device.set', patch)),
     serverSession: (serverUrl, hooks) => new MainProcessSession(bridge, serverUrl, hooks),
     detectLocalRunners: () => unwrap(bridge.invoke('ai.detectRunners')).catch(() => []),
+    listLocalModels: () => unwrap(bridge.invoke('ai.listModels')),
+    refreshLocalModels: () => unwrap(bridge.invoke('ai.refreshModels')),
     openExternal: (url) => {
       window.open(url, '_blank', 'noopener');
     },

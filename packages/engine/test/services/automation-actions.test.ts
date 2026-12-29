@@ -105,7 +105,7 @@ describe('automation actions', () => {
     ).toEqual(['claude-opus-5-5']);
   });
 
-  it('falls back to the runner default for a stored model that left the catalog', async () => {
+  it('keeps a stored model that the tool may no longer offer', async () => {
     const setup = await syncedSetup();
     await addAutomations(setup.engine, [automationInput({ actions: [{ type: 'summary' }] })]);
     const stored = await setup.engine.repositories.automations.listByUser(USER_ID);
@@ -123,7 +123,7 @@ describe('automation actions', () => {
 
     const jobs = jobsOf(setup.engine, 'summary');
     expect(jobs.map((job) => [job.runner, job.model ?? null, job.effort ?? null])).toEqual([
-      ['claude', null, null],
+      ['claude', 'claude-retired-1', 'max'],
     ]);
   });
 

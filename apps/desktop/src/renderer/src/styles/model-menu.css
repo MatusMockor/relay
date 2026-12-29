@@ -52,6 +52,8 @@
   gap: 2px;
   border-left: 1px solid var(--line);
   background: var(--menu-well);
+  max-height: min(420px, 50vh);
+  overflow-y: auto;
 }
 .mrow {
   display: flex;

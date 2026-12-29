@@ -1,21 +1,26 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { demoAiModels } from '@relay/client/demo';
+import type { AiModelCatalogEntries } from '@relay/shared';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ModelChoice } from '../src/features/ai/model-choice/model-choice';
 import { ModelPicker } from '../src/features/settings/automations/ModelPicker';
 
+const CATALOG = demoAiModels('2026-12-29T08:00:00.000Z');
 const choices: ModelChoice[] = [];
 
 interface HarnessProps {
   readonly initial: ModelChoice;
   readonly settingsOption?: boolean;
+  readonly catalog?: AiModelCatalogEntries;
 }
 
-function Harness({ initial, settingsOption = false }: HarnessProps) {
+function Harness({ initial, settingsOption = false, catalog = CATALOG }: HarnessProps) {
   const [value, setValue] = useState(initial);
   return (
     <ModelPicker
+      catalog={catalog}
       value={value}
       settingsOption={settingsOption}
       onChange={(next) => {
@@ -59,25 +64,31 @@ describe('ModelPicker', () => {
   it('shows only the models of the chosen provider and the efforts of the chosen model', () => {
     render(<Harness initial={{ runner: 'claude', model: null, effort: null }} />);
     expect(trigger().getAttribute('aria-label')).toBe(
-      'Model AI: Claude Code, Claude Opus 5.5, Predvolené',
+      'Model AI: Claude Code, Automaticky, Predvolené',
     );
 
     const menu = open();
     expect(optionsOf(menu, 'Model')).toEqual([
-      'Claude Opus 5.5✓',
-      'Claude Sonnet 5.5',
-      'Claude Haiku 5.5',
+      'Automaticky✓',
+      'Opus 5.5',
+      'Sonnet 5.5',
+      'Haiku 5.5',
     ]);
     expect(optionsOf(menu, 'Reasoning')).toContain('Max');
     pick(menu, 'Poskytovateľ', 'Codex');
 
-    expect(optionsOf(menu, 'Model')).toEqual(['GPT-6.1 Sol✓', 'GPT-6 Astra', 'GPT-6 Luna']);
+    expect(optionsOf(menu, 'Model')).toEqual([
+      'Automaticky✓',
+      'GPT-6.1 Sol',
+      'GPT-6 Astra',
+      'GPT-6 Luna',
+    ]);
     expect(optionsOf(menu, 'Reasoning')).toEqual(['Nízky', 'Stredný', 'Vysoký', 'Veľmi vysoký']);
     pick(menu, 'Model', 'GPT-6 Astra');
     pick(menu, 'Reasoning', 'Vysoký');
 
     expect(choices).toEqual([
-      { runner: 'codex', model: 'gpt-6.1-sol', effort: null },
+      { runner: 'codex', model: null, effort: null },
       { runner: 'codex', model: 'gpt-6-astra', effort: null },
       { runner: 'codex', model: 'gpt-6-astra', effort: 'high' },
     ]);
@@ -89,7 +100,7 @@ describe('ModelPicker', () => {
 
     pick(open(), 'Poskytovateľ', 'Codex');
 
-    expect(choices).toEqual([{ runner: 'codex', model: 'gpt-6.1-sol', effort: null }]);
+    expect(choices).toEqual([{ runner: 'codex', model: null, effort: null }]);
   });
 
   it('closes on Escape', () => {
@@ -111,16 +122,16 @@ describe('ModelPicker', () => {
     const menu = open();
     expect(optionsOf(menu, 'Model')).toEqual([
       'Podľa nastavení✓',
-      'Claude Opus 5.5',
-      'Claude Sonnet 5.5',
-      'Claude Haiku 5.5',
+      'Opus 5.5',
+      'Sonnet 5.5',
+      'Haiku 5.5',
     ]);
     expect(within(menu).queryByRole('radiogroup', { name: 'Reasoning' })).toBeNull();
     pick(menu, 'Poskytovateľ', 'Claude Code');
     pick(menu, 'Model', 'Podľa nastavení');
 
     expect(choices).toEqual([
-      { runner: 'claude', model: 'claude-opus-5-5', effort: null },
+      { runner: 'claude', model: 'opus', effort: null },
       { runner: 'claude', model: null, effort: null },
     ]);
   });
@@ -128,10 +139,41 @@ describe('ModelPicker', () => {
   it('keeps the explicit CLI default without the settings option', () => {
     render(<Harness initial={{ runner: 'claude', model: null, effort: null }} />);
 
-    expect(optionsOf(open(), 'Model')).toEqual([
-      'Claude Opus 5.5✓',
-      'Claude Sonnet 5.5',
-      'Claude Haiku 5.5',
+    expect(optionsOf(open(), 'Model')[0]).toBe('Automaticky✓');
+  });
+
+  it('recognises a stored dated model behind an alias', () => {
+    render(<Harness initial={{ runner: 'claude', model: 'claude-haiku-5-5', effort: 'low' }} />);
+
+    expect(trigger().textContent).toBe('Haiku 5.5· Nízky');
+    expect(optionsOf(open(), 'Model')).toContain('Haiku 5.5✓');
+    expect(choices).toEqual([]);
+  });
+
+  it('shows a model the tool no longer offers as unavailable and keeps it', () => {
+    render(<Harness initial={{ runner: 'codex', model: 'gpt-old', effort: 'high' }} />);
+    expect(trigger().textContent).toBe('gpt-old· nedostupný');
+
+    const menu = open();
+
+    expect(optionsOf(menu, 'Model')).toEqual([
+      'Automaticky',
+      'gpt-oldnedostupný',
+      'GPT-6.1 Sol',
+      'GPT-6 Astra',
+      'GPT-6 Luna',
     ]);
+    pick(menu, 'Model', 'gpt-old');
+    expect(choices).toEqual([{ runner: 'codex', model: 'gpt-old', effort: 'high' }]);
+  });
+
+  it('keeps the saved choice usable while the list is not known', () => {
+    render(<Harness initial={{ runner: 'claude', model: 'haiku', effort: 'low' }} catalog={[]} />);
+    expect(trigger().textContent).toBe('haiku· Nízky');
+
+    const menu = open();
+
+    expect(optionsOf(menu, 'Model')).toEqual(['Automaticky']);
+    expect(within(menu).getByText('Zoznam modelov nie je k dispozícii.')).toBeDefined();
   });
 });

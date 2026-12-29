@@ -63,10 +63,10 @@ describe('AI model settings', () => {
     });
   });
 
-  it('defaults the background model to Claude Haiku with low effort', () => {
+  it('defaults the background model to the undated Haiku alias with low effort', () => {
     expect(DEFAULT_USER_SETTINGS.ai.backgroundModel).toEqual({
       runner: 'claude',
-      model: 'claude-haiku-5-5',
+      model: 'haiku',
       effort: 'low',
     });
   });
@@ -82,12 +82,12 @@ describe('AI model settings', () => {
     });
   });
 
-  it('rejects a patch with a model of another runner or an unsupported effort', () => {
+  it('accepts a model the code does not know and rejects an unknown effort or a partial choice', () => {
     const parse = (defaultModel: unknown) =>
       UserSettingsPatchSchema.safeParse({ ai: { defaultModel } }).success;
 
-    expect(parse({ runner: 'claude', model: 'gpt-6-luna', effort: null })).toBe(false);
-    expect(parse({ runner: 'codex', model: 'gpt-6-luna', effort: 'max' })).toBe(false);
+    expect(parse({ runner: 'codex', model: 'gpt-99-nova', effort: 'max' })).toBe(true);
+    expect(parse({ runner: 'codex', model: 'gpt-99-nova', effort: 'ultra' })).toBe(false);
     expect(parse({ runner: 'claude', model: null })).toBe(false);
   });
 });

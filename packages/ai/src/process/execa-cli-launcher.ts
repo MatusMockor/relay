@@ -1,6 +1,6 @@
-import { dirname, delimiter } from 'node:path';
 import { execa, type Result, type ResultPromise } from 'execa';
 import type { CliExit, CliExitReason, CliInvocation, CliLauncher, CliProcess } from './cli-process';
+import { pathWithExecutable } from './executable-path';
 import { ownsProcessGroup, reapProcessGroup } from './process-group';
 
 const FORCE_KILL_AFTER_MS = 2_000;
@@ -28,8 +28,10 @@ export class ExecaCliLauncher implements CliLauncher {
 }
 
 function withExecutableOnPath(invocation: CliInvocation): Record<string, string> {
-  const currentPath = invocation.env.PATH ?? process.env.PATH ?? '';
-  return { ...invocation.env, PATH: [dirname(invocation.executable), currentPath].join(delimiter) };
+  return {
+    ...invocation.env,
+    PATH: pathWithExecutable(invocation.executable, invocation.env.PATH),
+  };
 }
 
 async function* readLines(subprocess: ResultPromise): AsyncGenerator<string> {

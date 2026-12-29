@@ -15,6 +15,20 @@ if (args[0] === 'auth') {
   process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }) + '\n');
   process.exit(0);
 }
+if (args[args.indexOf('--input-format') + 1] === 'stream-json') {
+  fs.appendFileSync(self + '.listings', '.');
+  process.stdin.once('data', (line) => {
+    const { request_id } = JSON.parse(String(line));
+    const models = [
+      { value: 'default', resolvedModel: 'claude-opus-9', displayName: 'Default' },
+      { value: 'opus', resolvedModel: 'claude-opus-9', displayName: 'Opus 9' },
+      { value: 'haiku', resolvedModel: 'claude-haiku-9', displayName: 'Haiku 9' },
+    ];
+    const response = { subtype: 'success', request_id, response: { models } };
+    process.stdout.write(JSON.stringify({ type: 'control_response', response }) + '\n');
+  });
+  return;
+}
 const stdin = fs.readFileSync(0, 'utf8');
 const configIndex = args.indexOf('--mcp-config');
 const mcpConfig = configIndex >= 0 ? fs.readFileSync(args[configIndex + 1], 'utf8') : null;
@@ -101,6 +115,8 @@ export type StubClaudeCall = z.infer<typeof StubCallSchema>;
 export interface StubClaude {
   readonly dir: string;
   calls(): Promise<StubClaudeCall[]>;
+  listings(): Promise<number>;
+  uninstall(): Promise<void>;
   dispose(): Promise<void>;
 }
 
@@ -118,6 +134,8 @@ export const installStubClaude = async (): Promise<StubClaude> => {
         .filter((line) => line.length > 0)
         .map((line) => StubCallSchema.parse(JSON.parse(line)));
     },
+    listings: async () => (await readFile(`${path}.listings`, 'utf8').catch(() => '')).length,
+    uninstall: () => rm(path),
     dispose: () => rm(dir, { recursive: true, force: true }),
   };
 };

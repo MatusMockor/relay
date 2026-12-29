@@ -1,16 +1,21 @@
-import { AI_EFFORT_LABELS } from '@relay/shared';
+import { AI_EFFORT_LABELS, type AiModelCatalogEntries } from '@relay/shared';
 import { type AnchorRect, cx, Icon, ProviderLogo } from '@relay/ui';
 import { useState } from 'react';
-import { inheritsSettings, type ModelChoice } from '../../ai/model-choice/model-choice';
+import {
+  inheritsSettings,
+  isUnavailable,
+  type ModelChoice,
+} from '../../ai/model-choice/model-choice';
 import {
   modelLabel,
   RUNNER_LABELS,
   SETTINGS_CHOICE_LABEL,
-  shortModelLabel,
+  UNAVAILABLE_LABEL,
 } from '../../ai/model-choice/model-labels';
 import { ModelPickerMenu } from './ModelPickerMenu';
 
 export interface ModelPickerProps {
+  readonly catalog: AiModelCatalogEntries;
   readonly value: ModelChoice;
   readonly onChange: (next: ModelChoice) => void;
   readonly onOpen?: () => void;
@@ -21,6 +26,7 @@ export interface ModelPickerProps {
 }
 
 export function ModelPicker({
+  catalog,
   value,
   onChange,
   onOpen,
@@ -32,10 +38,12 @@ export function ModelPicker({
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
   const inherits = settingsOption && inheritsSettings(value);
   const effort = value.effort === null ? 'Predvolené' : AI_EFFORT_LABELS[value.effort];
-  const detail = warning ?? effort;
+  const problem = warning ?? (isUnavailable(catalog, value) ? UNAVAILABLE_LABEL : null);
+  const detail = problem ?? effort;
+  const model = modelLabel(catalog, value);
   const summary = inherits
     ? SETTINGS_CHOICE_LABEL
-    : [RUNNER_LABELS[value.runner], modelLabel(value), detail].join(', ');
+    : [RUNNER_LABELS[value.runner], model, detail].join(', ');
   return (
     <>
       <button
@@ -51,13 +59,14 @@ export function ModelPicker({
         }}
       >
         {inherits ? <Icon name="gear" size={14} /> : <ProviderLogo runner={value.runner} />}
-        {inherits ? SETTINGS_CHOICE_LABEL : shortModelLabel(value)}
-        {inherits ? null : <span className={cx('ef', warning !== null && 'warn')}>· {detail}</span>}
+        {inherits ? SETTINGS_CHOICE_LABEL : model}
+        {inherits ? null : <span className={cx('ef', problem !== null && 'warn')}>· {detail}</span>}
         <Icon name="down" size={12} />
       </button>
       {anchor === null ? null : (
         <ModelPickerMenu
           anchor={anchor}
+          catalog={catalog}
           value={value}
           onChange={onChange}
           settingsOption={settingsOption}

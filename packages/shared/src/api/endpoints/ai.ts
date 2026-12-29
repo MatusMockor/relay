@@ -5,7 +5,8 @@ import {
   AiRunnerInfoSchema,
   AiRunnerKindSchema,
 } from '../../domain/ai';
-import { AiEffortSchema, AiModelIdSchema, aiModelChoiceIssue } from '../../domain/ai-model-catalog';
+import { AiEffortSchema, AiModelIdSchema } from '../../domain/ai-model-catalog';
+import { AiModelCatalogSchema } from '../../domain/ai-runner-models';
 import { AiJobIdSchema } from '../../domain/ids';
 import { idParamsOf } from '../common';
 import { defineEndpoint } from '../endpoint';
@@ -22,16 +23,14 @@ export const CreateAiJobBodySchema = z
   })
   .superRefine((body, context) => {
     const choosesModel = (body.model ?? null) !== null || (body.effort ?? null) !== null;
-    if (!choosesModel) {
+    if (!choosesModel || body.runner !== undefined) {
       return;
     }
-    const issue =
-      body.runner === undefined
-        ? 'A model or effort needs a runner'
-        : aiModelChoiceIssue({ runner: body.runner, model: body.model, effort: body.effort });
-    if (issue !== null) {
-      context.addIssue({ code: 'custom', message: issue, path: ['model'] });
-    }
+    context.addIssue({
+      code: 'custom',
+      message: 'A model or effort needs a runner',
+      path: ['model'],
+    });
   });
 export type CreateAiJobBody = z.infer<typeof CreateAiJobBodySchema>;
 
@@ -55,6 +54,18 @@ export const aiEndpoints = {
     path: '/ai/runners',
     auth: 'user',
     response: z.array(AiRunnerInfoSchema),
+  }),
+  models: defineEndpoint({
+    method: 'GET',
+    path: '/ai/models',
+    auth: 'user',
+    response: AiModelCatalogSchema,
+  }),
+  refreshModels: defineEndpoint({
+    method: 'POST',
+    path: '/ai/models/refresh',
+    auth: 'user',
+    response: AiModelCatalogSchema,
   }),
   ...aiWorkerEndpoints,
 };

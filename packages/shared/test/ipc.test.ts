@@ -29,7 +29,7 @@ describe('ipc channel map', () => {
     expect(ipcInvokeChannels['app.getInfo'].input.safeParse(undefined).success).toBe(true);
   });
 
-  it('validates the model and effort of a local AI run against the catalog', () => {
+  it('takes any well-formed model of a local AI run together with its runner', () => {
     const { input } = ipcStreamChannels['ai.run'];
     const question = { kind: 'chatAnswer', question: 'Čo dnes?', threadId: null, history: [] };
     const picked = input.safeParse({
@@ -43,9 +43,9 @@ describe('ipc channel map', () => {
       input.safeParse({ input: question, runner: 'claude', model: null, effort: null }).success,
     ).toBe(true);
     expect(
-      input.safeParse({ input: question, runner: 'claude', model: 'gpt-6-astra' }).success,
-    ).toBe(false);
-    expect(input.safeParse({ input: question, runner: 'codex', effort: 'max' }).success).toBe(
+      input.safeParse({ input: question, runner: 'claude', model: 'claude-next' }).success,
+    ).toBe(true);
+    expect(input.safeParse({ input: question, runner: 'claude', model: '--flag' }).success).toBe(
       false,
     );
     expect(input.safeParse({ input: question, effort: 'low' }).success).toBe(false);

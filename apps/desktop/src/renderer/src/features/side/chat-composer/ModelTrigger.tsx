@@ -1,18 +1,21 @@
+import type { AiModelCatalogEntries } from '@relay/shared';
 import { cx, Icon, ProviderLogo } from '@relay/ui';
-import type { ModelChoice } from '../../ai/model-choice/model-choice';
-import { RUNNER_LABELS, shortModelLabel } from '../../ai/model-choice/model-labels';
+import { isUnavailable, type ModelChoice } from '../../ai/model-choice/model-choice';
+import { modelLabel, RUNNER_LABELS, UNAVAILABLE_LABEL } from '../../ai/model-choice/model-labels';
 import { ModelMenu } from './ModelMenu';
 import { usePopoverAnchor } from './use-popover-anchor';
 
 export interface ModelTriggerProps {
+  readonly catalog: AiModelCatalogEntries;
   readonly value: ModelChoice;
   readonly onChange: (next: ModelChoice) => void;
 }
 
-export function ModelTrigger({ value, onChange }: ModelTriggerProps) {
+export function ModelTrigger({ catalog, value, onChange }: ModelTriggerProps) {
   const popover = usePopoverAnchor();
   const provider = RUNNER_LABELS[value.runner];
-  const label = shortModelLabel(value);
+  const name = modelLabel(catalog, value);
+  const label = isUnavailable(catalog, value) ? `${name} (${UNAVAILABLE_LABEL})` : name;
   return (
     <>
       <button
@@ -34,6 +37,7 @@ export function ModelTrigger({ value, onChange }: ModelTriggerProps) {
       {popover.anchor === null ? null : (
         <ModelMenu
           anchor={popover.anchor}
+          catalog={catalog}
           value={value}
           onChange={onChange}
           onClose={popover.close}

@@ -3,6 +3,7 @@ import type { AiFeatures, AiRunnerLocation } from '@relay/shared';
 import { Segmented, Status, Switch } from '@relay/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useAppContext, useServices } from '../../../data/hooks/services-context';
+import { useAiModels } from '../../ai/model-choice/use-ai-models';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { useUpdateSettings } from '../use-update-settings';
@@ -22,6 +23,7 @@ export function AiSection() {
   const { platform } = useAppContext();
   const settings = useUserSettings();
   const update = useUpdateSettings();
+  const catalog = useAiModels();
   const remote = useAiRunners();
   const local = useQuery({
     queryKey: queryKeys.localRunners(),
@@ -66,6 +68,7 @@ export function AiSection() {
         )}
       </SettingRow>
       <ModelRows
+        catalog={catalog}
         ai={ai}
         runners={synced && location === 'local' ? local.data : remote.data}
         onChange={(key, choice) => {

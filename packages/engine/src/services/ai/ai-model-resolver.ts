@@ -3,18 +3,13 @@ import {
   type AiModelSelection,
   type AiSettings,
   type AiTaskKind,
-  aiModelChoiceIssue,
   runnerModelSelection,
 } from '@relay/shared/domain';
 
 const BACKGROUND_KINDS: ReadonlySet<AiTaskKind> = new Set(['oneLiner', 'automationTask']);
 
-const settingsSelectionFor = (settings: AiSettings, kind: AiTaskKind): AiModelSelection => {
-  const selection = BACKGROUND_KINDS.has(kind) ? settings.backgroundModel : settings.defaultModel;
-  return aiModelChoiceIssue(selection) === null
-    ? selection
-    : runnerModelSelection(selection.runner);
-};
+const settingsSelectionFor = (settings: AiSettings, kind: AiTaskKind): AiModelSelection =>
+  BACKGROUND_KINDS.has(kind) ? settings.backgroundModel : settings.defaultModel;
 
 const choosesModel = (body: CreateAiJobBody): boolean =>
   (body.model ?? null) !== null || (body.effort ?? null) !== null;

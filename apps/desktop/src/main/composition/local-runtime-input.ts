@@ -1,3 +1,4 @@
+import type { CliDetector } from '@relay/ai';
 import type {
   AiRunnerRegistry,
   ChatProviderRegistry,
@@ -30,6 +31,7 @@ export interface LocalRuntimeInput {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly bakedGoogleClient?: GoogleClientValues;
   readonly aiRunners?: AiRunnerRegistry;
+  readonly aiDetector?: CliDetector;
   readonly taskSystems?: TaskSystemAdapterRegistry;
   readonly chatProviders?: ChatProviderRegistry;
   readonly chatCadence?: Partial<ChatCadence>;

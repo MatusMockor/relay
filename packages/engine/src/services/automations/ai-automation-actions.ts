@@ -1,5 +1,5 @@
 import type { CreateAiJobBody } from '@relay/shared/api';
-import { type AiJobInput, type Automation, aiModelChoiceIssue } from '@relay/shared/domain';
+import type { AiJobInput, Automation } from '@relay/shared/domain';
 import type { AiJobFactory } from '../ai/ai-job-factory';
 import { AutomationActionRefusal } from './automation-action-refusal';
 import { type ActionEffect, NO_EFFECT } from './action-effect';
@@ -11,8 +11,7 @@ const jobBody = (automation: Automation, input: AiJobInput): CreateAiJobBody => 
   if (model === null && effort === null) {
     return { input };
   }
-  const known = aiModelChoiceIssue({ runner, model, effort }) === null;
-  return { input, runner, model: known ? model : null, effort: known ? effort : null };
+  return { input, runner, model, effort };
 };
 
 const enqueue = async (

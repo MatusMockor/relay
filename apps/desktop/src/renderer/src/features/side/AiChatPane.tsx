@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import type { ModelChoice } from '../ai/model-choice/model-choice';
 import { RUNNER_LABELS } from '../ai/model-choice/model-labels';
+import { useAiModels } from '../ai/model-choice/use-ai-models';
 import { ChatComposer } from './chat-composer/ChatComposer';
 import {
   clearCitations,
@@ -27,13 +28,14 @@ import { useTurnRunner } from './use-turn-runner';
 export function AiChatPane() {
   const queryClient = useQueryClient();
   const settings = useUserSettings();
+  const catalog = useAiModels();
   const context = useChatContext();
   const { key, threadId } = context;
   const { draft, citations, aside, queued } = useConversation(key);
   const override = useChat((state) => state.choice);
   const log = useRef<HTMLDivElement>(null);
   const choice = override ?? settings.data?.ai.defaultModel ?? DEFAULT_MODEL_SELECTION;
-  const runner = useTurnRunner({ override, runnerLabel: RUNNER_LABELS[choice.runner] });
+  const runner = useTurnRunner({ catalog, override, runnerLabel: RUNNER_LABELS[choice.runner] });
   const runs = useChatRuns(context, runner.run);
   const changeChoice = (next: ModelChoice) => {
     setChatChoice(next);
@@ -91,6 +93,7 @@ export function AiChatPane() {
       <ChatComposer
         question={draft}
         running={runs.running}
+        catalog={catalog}
         choice={choice}
         onQuestion={(text) => {
           setChatDraft(key, text);

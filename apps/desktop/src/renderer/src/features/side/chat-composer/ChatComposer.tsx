@@ -1,3 +1,4 @@
+import type { AiModelCatalogEntries } from '@relay/shared';
 import { Icon, Kbd } from '@relay/ui';
 import { type MouseEvent, useRef } from 'react';
 import type { ModelChoice } from '../../ai/model-choice/model-choice';
@@ -7,6 +8,7 @@ import { ReasoningTrigger } from './ReasoningTrigger';
 export interface ChatComposerProps {
   readonly question: string;
   readonly running: boolean;
+  readonly catalog: AiModelCatalogEntries;
   readonly choice: ModelChoice;
   readonly onQuestion: (text: string) => void;
   readonly onSubmit: () => void;
@@ -16,6 +18,7 @@ export interface ChatComposerProps {
 export function ChatComposer({
   question,
   running,
+  catalog,
   choice,
   onQuestion,
   onSubmit,
@@ -61,8 +64,8 @@ export function ChatComposer({
         }}
       />
       <div className="cbar">
-        <ModelTrigger value={choice} onChange={onChoice} />
-        <ReasoningTrigger value={choice} onChange={onChoice} />
+        <ModelTrigger catalog={catalog} value={choice} onChange={onChoice} />
+        <ReasoningTrigger catalog={catalog} value={choice} onChange={onChoice} />
         <span className="cend">
           <Kbd keys={['A']} />
           <button

@@ -5,12 +5,20 @@ import type { HttpApi } from './HttpApi';
 
 const POLL_MS = 1_500;
 
+const FAILED_PROCESS = /^process_failed: /;
+
 const eventsOf = (job: AiJob): AiEvent[] => {
   if (job.status === 'done' && job.output !== null) {
     return [{ type: 'completed', output: job.output }];
   }
   if (job.status === 'error') {
-    return [{ type: 'failed', code: 'process_failed', message: job.error ?? 'AI úloha zlyhala' }];
+    return [
+      {
+        type: 'failed',
+        code: 'process_failed',
+        message: job.error?.replace(FAILED_PROCESS, '') ?? 'AI úloha zlyhala',
+      },
+    ];
   }
   return [];
 };

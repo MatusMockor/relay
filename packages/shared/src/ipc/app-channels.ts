@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AiEventSchema, AiRunnerInfoSchema } from '../domain/ai';
+import { AiModelCatalogSchema } from '../domain/ai-runner-models';
 import { DevicePlatformSchema } from '../domain/device';
 import { DeviceSettingsPatchSchema, DeviceSettingsSchema } from '../domain/settings';
 import { OkResponseSchema } from '../api/common';
@@ -39,6 +40,8 @@ export const appInvokeChannels = {
   ),
   'secure.delete': invokeChannel(z.object({ key: SecureKeySchema }), OkResponseSchema),
   'ai.detectRunners': invokeChannel(z.undefined(), z.array(AiRunnerInfoSchema)),
+  'ai.listModels': invokeChannel(z.undefined(), AiModelCatalogSchema),
+  'ai.refreshModels': invokeChannel(z.undefined(), AiModelCatalogSchema),
 };
 
 export const appStreamChannels = {

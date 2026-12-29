@@ -5,6 +5,7 @@ import { join } from 'node:path';
 export interface StubClaude {
   readonly dir: string;
   calls(): Promise<string[][]>;
+  listings(): Promise<string[][]>;
   mcpConfigs(): Promise<string[]>;
   dispose(): Promise<void>;
 }
@@ -16,6 +17,19 @@ const args = process.argv.slice(2);
 const dir = path.dirname(process.argv[1]);
 if (args[0] === '--version') { process.stdout.write('2.1.0 (Claude Code)\\n'); process.exit(0); }
 if (args[0] === 'auth') { process.stdout.write('{"loggedIn":true,"authMethod":"stub"}\\n'); process.exit(0); }
+if (args[args.indexOf('--input-format') + 1] === 'stream-json') {
+  fs.appendFileSync(path.join(dir, 'listings.jsonl'), JSON.stringify(args) + '\\n');
+  process.stdin.once('data', (line) => {
+    const { request_id } = JSON.parse(String(line));
+    const models = [
+      { value: 'default', resolvedModel: 'claude-opus-9', displayName: 'Default' },
+      { value: 'opus', resolvedModel: 'claude-opus-9', displayName: 'Opus 9', supportedEffortLevels: ['low', 'galactic'] },
+      { value: 'haiku', resolvedModel: 'claude-haiku-9', displayName: 'Haiku 9', supportedEffortLevels: ['low'] },
+    ];
+    process.stdout.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id, response: { models } } }) + '\\n');
+  });
+  return;
+}
 try { fs.readFileSync(0, 'utf8'); } catch {}
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify(args) + '\\n');
 const mcp = args.indexOf('--mcp-config');
@@ -46,6 +60,7 @@ export const installStubClaude = async (answer: string): Promise<StubClaude> => 
   return {
     dir,
     calls: async () => (await readLines(join(dir, 'calls.jsonl'))) as string[][],
+    listings: async () => (await readLines(join(dir, 'listings.jsonl'))) as string[][],
     mcpConfigs: async () => (await readLines(join(dir, 'mcp.jsonl'))) as string[],
     dispose: () => rm(dir, { recursive: true, force: true }),
   };

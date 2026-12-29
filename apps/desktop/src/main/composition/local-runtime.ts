@@ -8,7 +8,6 @@ import {
   SingleFlightOAuth,
   type SyncTrigger,
 } from '@relay/local-runtime';
-import { createCliRunnerRegistry } from '@relay/ai';
 import { engineMailToolBackend } from '@relay/mcp-mail';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import type { UserSettings } from '@relay/shared/domain';
@@ -30,6 +29,7 @@ import { ForgettingChatConnections } from '../launcher/forgetting-chat-connectio
 import { ChatFileReader } from '../launcher/source/chat-file-reader';
 import { MailFileReader } from '../launcher/source/mail-file-reader';
 import { createAgentOverview } from './agent-overview';
+import { createAiRuntime } from './ai-runtime';
 import type { MainProcessContext } from './compose-ipc';
 import { createDesktopChat, type DesktopChat } from './desktop-chat';
 import { createDesktopCoreInput } from './desktop-core-input';
@@ -72,7 +72,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     baked: input.bakedGoogleClient ?? NO_BAKED_GOOGLE_CLIENT,
     filePath: input.paths.googleClient,
   });
-  const aiRunners = input.aiRunners ?? createCliRunnerRegistry({ location: 'local' });
+  const { runners: aiRunners, models: aiModels } = createAiRuntime(input);
   const local = openLocalDatabase(input.paths);
   const chat = createDesktopChat({
     runtime: input,
@@ -153,6 +153,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       agentOverview: agentOverview.handlers,
       ai: {
         registry: aiRunners,
+        models: aiModels,
         gate: core.aiGate,
         runs: new EngineLocalAiRuns(services, LOCAL_USER_ID),
       },

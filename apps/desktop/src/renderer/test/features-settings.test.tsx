@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
-import {
-  DEFAULT_USER_SETTINGS,
-  type DeviceSettings,
-  type SplitReplaceItem,
-  type UserSettings,
-} from '@relay/shared';
+import { DEFAULT_USER_SETTINGS, type DeviceSettings, type SplitReplaceItem } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBrowserPlatform } from '../src/platform/BrowserPlatform';
@@ -15,8 +10,6 @@ import { demoClient, gate, settle } from './features-support';
 import { type ContractServer, startContractServer } from './support/contract-server';
 import { tokens } from './support/fixtures';
 import { renderApp, resetStores, storageWith } from './support/render-app';
-
-const CODEX_ASTRA = { runner: 'codex', model: 'gpt-6-astra', effort: null } as const;
 
 const openSection = (section: SettingsSection) => {
   act(() => {
@@ -70,56 +63,6 @@ describe('settings in synced mode', () => {
     await waitFor(() => {
       expect(screen.getByRole('status').textContent).toContain('Odhlásenie zlyhalo');
     });
-  });
-
-  const serveSettings = (ai: Partial<UserSettings['ai']>) => {
-    server.handle('settings.get', () => ({
-      body: { ...DEFAULT_USER_SETTINGS, ai: { ...DEFAULT_USER_SETTINGS.ai, ...ai } },
-    }));
-  };
-
-  const aiLocationsOnceLoaded = async (sheet: HTMLElement) => {
-    await within(sheet).findByRole('button', { name: /^Predvolený model: Codex, GPT-6 Astra/ });
-    return within(within(sheet).getByRole('radiogroup', { name: 'Kde beží AI' }))
-      .getAllByRole('radio')
-      .map((radio) => radio.textContent);
-  };
-
-  it('offers only server AI in a browser session', async () => {
-    serveSettings({ location: 'server', defaultModel: CODEX_ASTRA });
-    renderApp({ platform: await syncedPlatform() });
-    await waitForSync();
-    expect(await aiLocationsOnceLoaded(openSection('ai'))).toEqual(['Server']);
-  });
-
-  it('still shows a local AI location saved on another device in a browser session', async () => {
-    serveSettings({ location: 'local', defaultModel: CODEX_ASTRA });
-    renderApp({ platform: await syncedPlatform() });
-    await waitForSync();
-    expect(await aiLocationsOnceLoaded(openSection('ai'))).toEqual(['Server', 'Lokálne']);
-  });
-
-  it('tells the user to sign in to a server runner on the Relay server', async () => {
-    server.handle('ai.runners', () => ({
-      body: [
-        {
-          runner: 'claude',
-          location: 'server',
-          installed: true,
-          authenticated: false,
-          version: null,
-          executablePath: '/usr/bin/claude',
-        },
-      ],
-    }));
-    renderApp({ platform: await syncedPlatform() });
-    await waitForSync();
-    const sheet = openSection('ai');
-
-    expect(
-      await within(sheet).findByText(/Prihlás sa v termináli na serveri Relay príkazom/),
-    ).toBeDefined();
-    expect(within(sheet).getByRole('heading', { level: 3, name: 'Na serveri' })).toBeDefined();
   });
 
   it('sends settings changes one at a time', async () => {

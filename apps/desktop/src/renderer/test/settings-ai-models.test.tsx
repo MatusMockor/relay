@@ -36,19 +36,19 @@ describe('AI model settings', () => {
     const patches: UserSettingsPatch[] = [];
     const sheet = await openAiSettings(recording(demoClient(), patches));
     const trigger = await within(sheet).findByRole('button', { name: /^Predvolený model:/ });
-    expect(trigger.textContent).toContain('Opus 5.5');
+    expect(trigger.textContent).toContain('Automaticky');
 
     act(() => {
       fireEvent.click(trigger);
     });
     const menu = screen.getByRole('dialog', { name: 'Model AI' });
     act(() => {
-      fireEvent.click(within(menu).getByRole('radio', { name: /Claude Sonnet 5.5/ }));
+      fireEvent.click(within(menu).getByRole('radio', { name: /Sonnet 5.5/ }));
     });
 
     await waitFor(() => {
       expect(patches).toEqual([
-        { ai: { defaultModel: { runner: 'claude', model: 'claude-sonnet-5-5', effort: null } } },
+        { ai: { defaultModel: { runner: 'claude', model: 'sonnet', effort: null } } },
       ]);
     });
     await waitFor(() => {
@@ -78,6 +78,35 @@ describe('AI model settings', () => {
     expect(fallback.textContent).toContain('· Predvolené');
   });
 
+  it('refreshes the list on request and shows a new model without a new release', async () => {
+    const base = demoClient();
+    const models = await base.listAiModels();
+    const client: MailClient = {
+      ...base,
+      listAiModels: () => Promise.resolve(models),
+      refreshAiModels: () =>
+        Promise.resolve(
+          models.map((entry) => ({
+            ...entry,
+            refreshedAt: '2027-01-02T08:00:00.000Z',
+            models: entry.models.map((model) => ({ ...model, label: `${model.label} Nova` })),
+          })),
+        ),
+    };
+    const sheet = await openAiSettings(client);
+    const background = () => within(sheet).findByRole('button', { name: /^Model na pozadí:/ });
+    expect((await background()).textContent).toBe('Haiku 5.5· Nízky');
+
+    act(() => {
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Obnoviť' }));
+    });
+
+    await waitFor(async () => {
+      expect((await background()).textContent).toBe('Haiku 5.5 Nova· Nízky');
+    });
+    expect(screen.getByRole('status').textContent).toContain('Zoznam modelov je obnovený.');
+  });
+
   it('keeps the model picked first when the effort is picked before the first save returns', async () => {
     const base = demoClient();
     const firstSave = gate();
@@ -99,7 +128,7 @@ describe('AI model settings', () => {
     });
     const menu = screen.getByRole('dialog', { name: 'Model AI' });
     act(() => {
-      fireEvent.click(within(menu).getByRole('radio', { name: /Claude Sonnet 5.5/ }));
+      fireEvent.click(within(menu).getByRole('radio', { name: /Sonnet 5.5/ }));
     });
     await settle();
     expect(patches).toHaveLength(1);
@@ -108,7 +137,7 @@ describe('AI model settings', () => {
     });
     firstSave.open();
 
-    const sonnetHigh = { runner: 'claude', model: 'claude-sonnet-5-5', effort: 'high' };
+    const sonnetHigh = { runner: 'claude', model: 'sonnet', effort: 'high' };
     await waitFor(() => {
       expect(patches).toEqual([
         { ai: { defaultModel: { ...sonnetHigh, effort: null } } },

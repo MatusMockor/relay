@@ -21,6 +21,7 @@ import { outdatedSplitPreview, replaceSplitsChecked } from './split-compatibilit
 import { createRemoteAutomationHistory } from './remote-automation-history';
 import type { HttpApi } from './HttpApi';
 import { RealtimeConnection, type RealtimeStatus, type SocketLike } from './RealtimeConnection';
+import { createRemoteAiModels } from './remote-ai-models';
 import { RemoteAiRuns } from './RemoteAiRuns';
 import { createRemoteCalendarClient } from './remote-calendar-client';
 import { createRemoteGoogleCalendarClient } from './remote-google-calendar-client';
@@ -156,6 +157,7 @@ const remoteMethods = (http: HttpApi): RemoteMailMethods => ({
   getSettings: () => http.call(api.settings.get, {}),
   updateSettings: (body) => http.call(api.settings.update, { body }),
   listAiRunners: () => http.call(api.ai.runners, {}),
+  ...createRemoteAiModels(http),
   getAiJob: (id) => http.call(api.ai.getJob, { params: { id } }),
 });
 
