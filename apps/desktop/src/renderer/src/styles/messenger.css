@@ -658,18 +658,3 @@ button.cm-re:hover {
   color: var(--warn);
   font-size: var(--fs-xs);
 }
-.cm.marked {
-  animation: cm-mark 2.4s ease-out;
-}
-@keyframes cm-mark {
-  0%,
-  55% {
-    background: var(--accent-tint-14);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cm.marked {
-    background: var(--accent-tint-14);
-    animation: none;
-  }
-}

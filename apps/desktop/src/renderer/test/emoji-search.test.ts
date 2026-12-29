@@ -1,7 +1,6 @@
 import { foldText } from '@relay/client';
 import { describe, expect, it } from 'vitest';
 import type { CustomEmoji } from '../src/features/emoji/custom-emoji';
-import slovakKeywords from '../src/features/emoji/data/slovak-keywords.json';
 import { completionAction } from '../src/features/emoji/completion-action';
 import {
   applyEmojiCompletion,
@@ -11,6 +10,7 @@ import {
 } from '../src/features/emoji/emoji-completion';
 import { allOptions } from '../src/features/emoji/emoji-options';
 import { searchEmoji } from '../src/features/emoji/emoji-search';
+import { slovakKeywords } from '../src/features/emoji/slovak-keywords';
 
 const CUSTOM: readonly CustomEmoji[] = [
   { name: 'rocket_team', url: 'https://emoji.example.com/rocket-team.png' },
@@ -90,7 +90,8 @@ describe('searchEmoji in Slovak', () => {
 
   it('names only emoji that exist and finds each word without accents too', () => {
     const known = new Set(allOptions([]).map(({ name }) => name));
-    Object.entries(slovakKeywords).forEach(([name, words]) => {
+    expect(slovakKeywords.size).toBeGreaterThan(300);
+    slovakKeywords.forEach((words, name) => {
       expect(known).toContain(name);
       words.forEach((word) => {
         expect(found(word)).toContain(name);
