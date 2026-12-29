@@ -16,6 +16,7 @@ export interface ChatSessionPoolDeps {
 export class ChatSessionPool implements BackgroundWorker, ChatSessionControl {
   readonly name = 'chat-sessions';
   private readonly workers = new Map<ChatConnectionId, ChatConnectionWorker>();
+  private readonly held = new Set<ChatConnectionId>();
   private active = false;
   private transition: Promise<void> = Promise.resolve();
 
@@ -32,6 +33,7 @@ export class ChatSessionPool implements BackgroundWorker, ChatSessionControl {
 
   async stop(connectionId?: ChatConnectionId): Promise<void> {
     if (connectionId !== undefined) {
+      this.held.add(connectionId);
       return this.enqueue(() => this.release(connectionId));
     }
     this.active = false;
@@ -45,6 +47,7 @@ export class ChatSessionPool implements BackgroundWorker, ChatSessionControl {
   }
 
   restart(connectionId: ChatConnectionId): void {
+    this.held.delete(connectionId);
     this.inBackground(async () => {
       await this.release(connectionId);
       await this.align();
@@ -64,7 +67,8 @@ export class ChatSessionPool implements BackgroundWorker, ChatSessionControl {
     if (!this.active) {
       return;
     }
-    const wanted = new Set(await this.deps.runnable());
+    const runnable = await this.deps.runnable();
+    const wanted = new Set(runnable.filter((id) => !this.held.has(id)));
     const removed = [...this.workers.keys()].filter((id) => !wanted.has(id));
     await Promise.all(removed.map((id) => this.release(id)));
     [...wanted]

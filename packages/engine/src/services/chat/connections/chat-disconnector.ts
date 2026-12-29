@@ -26,10 +26,19 @@ export class ChatDisconnector {
       await this.parts.sessions.stop(id);
       this.parts.reads.drop(id);
       this.parts.files.dropConnection(id);
-      await this.deps.secrets.delete(id);
-      await this.deps.repositories.connections.deleteWithData(id);
+      await this.erase(id);
       await this.deps.events.publish({ type: 'connection.changed', connectionId: id });
       await this.deps.events.publish({ type: 'reset' });
     });
+  }
+
+  private async erase(id: ChatConnectionId): Promise<void> {
+    try {
+      await this.deps.secrets.delete(id);
+      await this.deps.repositories.connections.deleteWithData(id);
+    } catch (error) {
+      this.parts.sessions.restart(id);
+      throw error;
+    }
   }
 }

@@ -8,7 +8,7 @@ import type { ChatDeps, ChatLiveListener, ChatLiveSession } from '../../../ports
 import type { ChatFileCache } from '../files/chat-file-cache';
 import type { ChatReadMarker } from '../messages/chat-read-marker';
 import type { ChatGateway } from '../shared/chat-gateway';
-import type { ChatConversationSync, ChatSyncDepth } from './chat-conversation-sync';
+import type { ChatConversationSync } from './chat-conversation-sync';
 import type { ChatDirectorySync } from './chat-directory-sync';
 import type { ChatContentEvent, ChatLiveApplier } from './chat-live-applier';
 import type { ChatRetention } from './chat-retention';
@@ -16,15 +16,11 @@ import type { ChatRetention } from './chat-retention';
 export interface ChatSync {
   runnableConnections(): Promise<ChatConnectionId[]>;
   trackedConversations(connectionId: ChatConnectionId): Promise<ChatConversation[]>;
-  syncMembers(connectionId: ChatConnectionId): Promise<void>;
-  syncConversations(connectionId: ChatConnectionId): Promise<void>;
-  syncEmoji(connectionId: ChatConnectionId): Promise<void>;
-  syncConversation(
-    id: ChatConversationId,
-    depth: ChatSyncDepth,
-    signal?: AbortSignal,
-  ): Promise<number>;
-  syncReadState(id: ChatConversationId): Promise<void>;
+  syncMembers(connectionId: ChatConnectionId, signal?: AbortSignal): Promise<void>;
+  syncConversations(connectionId: ChatConnectionId, signal?: AbortSignal): Promise<void>;
+  syncEmoji(connectionId: ChatConnectionId, signal?: AbortSignal): Promise<void>;
+  syncConversation(id: ChatConversationId, signal?: AbortSignal): Promise<number>;
+  syncReadState(id: ChatConversationId, signal?: AbortSignal): Promise<void>;
   openLive(connectionId: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession>;
   applyLive(connectionId: ChatConnectionId, event: ChatContentEvent): Promise<void>;
   pruneExpired(): Promise<number>;
@@ -63,37 +59,33 @@ export class ChatSyncService implements ChatSync {
     );
   }
 
-  syncMembers(connectionId: ChatConnectionId): Promise<void> {
-    return this.parts.directory.syncMembers(connectionId);
+  syncMembers(connectionId: ChatConnectionId, signal?: AbortSignal): Promise<void> {
+    return this.parts.directory.syncMembers(connectionId, signal);
   }
 
-  async syncConversations(connectionId: ChatConnectionId): Promise<void> {
-    await this.parts.directory.syncConversations(connectionId);
+  async syncConversations(connectionId: ChatConnectionId, signal?: AbortSignal): Promise<void> {
+    await this.parts.directory.syncConversations(connectionId, signal);
     this.parts.live.forgetStrangers(connectionId);
   }
 
-  syncEmoji(connectionId: ChatConnectionId): Promise<void> {
-    return this.parts.directory.syncEmoji(connectionId);
+  syncEmoji(connectionId: ChatConnectionId, signal?: AbortSignal): Promise<void> {
+    return this.parts.directory.syncEmoji(connectionId, signal);
   }
 
-  async syncConversation(
-    id: ChatConversationId,
-    depth: ChatSyncDepth,
-    signal?: AbortSignal,
-  ): Promise<number> {
+  async syncConversation(id: ChatConversationId, signal?: AbortSignal): Promise<number> {
     const conversation = await this.deps.repositories.conversations.findById(id);
     if (conversation === null) {
       return 0;
     }
-    return this.parts.conversations.sync(conversation, depth, signal);
+    return this.parts.conversations.sync(conversation, signal);
   }
 
-  async syncReadState(id: ChatConversationId): Promise<void> {
+  async syncReadState(id: ChatConversationId, signal?: AbortSignal): Promise<void> {
     const conversation = await this.deps.repositories.conversations.findById(id);
     if (conversation === null) {
       return;
     }
-    await this.parts.conversations.syncReadState(conversation);
+    await this.parts.conversations.syncReadState(conversation, signal);
   }
 
   openLive(connectionId: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession> {

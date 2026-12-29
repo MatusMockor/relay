@@ -40,6 +40,9 @@ export interface ChatProviderCall {
 const isReply = ({ ts, threadTs }: RemoteChatMessage): boolean =>
   threadTs !== null && threadTs !== ts;
 
+const isTarget = (message: RemoteChatMessage, { externalId, ts }: ChatMessageTarget): boolean =>
+  message.externalId === externalId && message.ts === ts;
+
 const inRange = (ts: ChatTs, oldest: ChatTs | null, latest: ChatTs | null): boolean =>
   (oldest === null || compareChatTs(ts, oldest) > 0) &&
   (latest === null || compareChatTs(ts, latest) < 0);
@@ -153,6 +156,7 @@ export class FakeChatProvider implements ChatProvider {
       const { externalId, threadTs, text, alsoInChannel } = request;
       const message = remoteMessage(this.clock.now(), {
         externalId,
+        ts: this.freeTs(externalId),
         threadTs,
         text,
         alsoInChannel,
@@ -161,17 +165,14 @@ export class FakeChatProvider implements ChatProvider {
       if (this.lostReply?.delivered !== false) {
         this.messages.push(message);
       }
-      if (this.lostReply !== null) {
-        throw this.lostReply.error;
-      }
-      return message;
+      return this.lostReply === null ? message : Promise.reject(this.lostReply.error);
     });
   }
 
   edit(_access: ChatAccess, request: ChatEditRequest): Promise<RemoteChatMessage> {
     return this.answer('edit', request, () => {
       const editedAt = this.clock.now().toISOString();
-      const current = this.messages.find(({ ts }) => ts === request.ts);
+      const current = this.messages.find((message) => isTarget(message, request));
       const edited = {
         ...(current ?? remoteMessage(this.clock.now(), { ts: request.ts })),
         text: request.text,
@@ -185,7 +186,7 @@ export class FakeChatProvider implements ChatProvider {
 
   remove(_access: ChatAccess, target: ChatMessageTarget): Promise<void> {
     return this.answer('remove', target, () => {
-      this.messages = this.messages.filter(({ ts }) => ts !== target.ts);
+      this.messages = this.messages.filter((message) => !isTarget(message, target));
     });
   }
 
@@ -250,17 +251,26 @@ export class FakeChatProvider implements ChatProvider {
     return tsOf(this.clock.now());
   }
 
+  private freeTs(externalId: ChatExternalId): ChatTs {
+    const taken = new Set(
+      this.messages.filter((entry) => entry.externalId === externalId).map(({ ts }) => ts),
+    );
+    const [seconds = '', micros = ''] = this.tsNow().split('.');
+    let offset = 0;
+    while (taken.has(`${seconds}.${String(Number(micros) + offset).padStart(6, '0')}`)) {
+      offset += 1;
+    }
+    return `${seconds}.${String(Number(micros) + offset).padStart(6, '0')}`;
+  }
+
   private async answer<Result>(
     method: ProviderMethod,
     request: unknown,
-    respond: () => Result,
+    respond: () => Result | Promise<Result>,
   ): Promise<Result> {
     this.calls.push({ method, request });
     await this.gates.get(method)?.();
     const failure = this.failures.get(method);
-    if (failure !== undefined) {
-      throw failure;
-    }
-    return respond();
+    return failure === undefined ? respond() : Promise.reject(failure);
   }
 }

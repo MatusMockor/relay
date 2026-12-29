@@ -49,13 +49,14 @@ export class ChatMessageEditor {
   }
 
   async remove({ messageId }: ChatMessageRefInput): Promise<void> {
-    const { connection, externalId, ts } = await this.parts.lookup.ownMessage(messageId);
+    const context = await this.parts.lookup.ownMessage(messageId);
+    const { connection, externalId, ts } = context;
     try {
       await this.parts.gateway.call(connection.id, (provider, access) =>
         provider.remove(access, { externalId, ts }),
       );
     } catch (error) {
-      if (!(error instanceof NotFoundError)) {
+      if (!(error instanceof NotFoundError) || (await this.parts.lookup.isListed(context))) {
         throw error;
       }
     }

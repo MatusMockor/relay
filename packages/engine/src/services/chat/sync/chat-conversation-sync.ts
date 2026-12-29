@@ -17,16 +17,14 @@ import type { ChatActivity } from '../shared/chat-activity';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest, SyncStateStep } from '../shared/chat-ingest';
 import { isRetained, retentionCutoff, retentionCutoffTs } from '../shared/chat-retention-window';
+import { settledBefore } from '../shared/chat-settled';
 import { byChatTs } from '../shared/chat-threading';
 import { chatTsOf, laterChatTs, newestTsOf, oldestTsOf, precedingChatTs } from '../shared/chat-ts';
 import { isChatAuthFailure } from '../shared/chat-failures';
 import { RateLimitedError } from '../../../errors';
 
-export type ChatSyncDepth = 'catchUp' | 'refresh';
-
 const BEGINNING_TS: ChatTs = '0000000000.000000';
 const REFRESH_SIZE = 50;
-const SETTLED_AFTER_MS = 60_000;
 
 interface Pass {
   readonly connection: ChatConnectionRecord;
@@ -47,41 +45,48 @@ export class ChatConversationSync {
     await this.begin({ connection, conversation, oldest: null });
   }
 
-  async sync(
-    conversation: ChatConversation,
-    depth: ChatSyncDepth,
-    signal?: AbortSignal,
-  ): Promise<number> {
+  async sync(conversation: ChatConversation, signal?: AbortSignal): Promise<number> {
     const connection = await this.gateway.connection(conversation.connectionId);
     const state = await this.deps.repositories.syncStates.find(conversation.id);
     if (state === null) {
-      return this.begin({ connection, conversation, oldest: BEGINNING_TS });
+      return this.begin({ connection, conversation, oldest: BEGINNING_TS }, signal);
     }
-    const known = depth === 'refresh' ? await this.settledMessages(conversation.id) : [];
+    const known = await this.settledMessages(conversation.id);
     const oldest = this.resumePoint(state, known);
     return this.resume({ connection, conversation, oldest }, known, signal);
   }
 
-  async syncReadState(conversation: ChatConversation): Promise<void> {
+  async syncReadState(conversation: ChatConversation, signal?: AbortSignal): Promise<void> {
     const { externalId } = parseChatConversationId(conversation.id);
-    const remote = await this.gateway.call(conversation.connectionId, (provider, access) =>
-      provider.conversation(access, externalId),
+    const connection = await this.gateway.connection(conversation.connectionId);
+    const remote = await this.gateway.fetch(
+      connection.id,
+      (provider, access) => provider.conversation(access, externalId),
+      signal,
     );
-    if (remote?.lastReadTs == null) {
+    const lastReadTs = remote?.lastReadTs ?? null;
+    if (lastReadTs !== null) {
+      await this.activity.refresh(conversation.id, lastReadTs);
       return;
     }
-    await this.activity.refresh(conversation.id, remote.lastReadTs);
+    const current = await this.deps.repositories.conversations.findById(conversation.id);
+    if (current === null || current.lastReadTs !== null) {
+      return;
+    }
+    await this.activity.refresh(conversation.id, chatTsOf(new Date(connection.createdAt)));
   }
 
-  private async begin(pass: Pass): Promise<number> {
-    await this.startReading(pass.connection, pass.conversation);
-    const page = await this.fetch(pass, null);
+  private async begin(pass: Pass, signal?: AbortSignal): Promise<number> {
+    await this.startReading(pass.conversation, signal);
+    const requestedAt = this.ingest.position();
+    const page = await this.fetch(pass, null, signal);
     const records = await this.ingest.apply({
       connection: pass.connection,
       conversationId: pass.conversation.id,
       messages: page.messages,
       source: 'page',
       announce: true,
+      requestedAt,
       syncState: this.begun(pass.conversation.id, page),
     });
     await this.keepOrder(pass.conversation.id, records);
@@ -94,10 +99,11 @@ export class ChatConversationSync {
     signal: AbortSignal | undefined,
   ): Promise<number> {
     const seen = new Set<ChatTs>();
+    const requestedAt = this.ingest.position();
     let calls = 0;
     let cursor: string | null = null;
     while (signal?.aborted !== true) {
-      const page: RemoteChatMessagePage = await this.fetch(pass, cursor);
+      const page: RemoteChatMessagePage = await this.fetch(pass, cursor, signal);
       calls += 1;
       page.messages.forEach(({ ts }) => seen.add(ts));
       const batch = {
@@ -106,6 +112,7 @@ export class ChatConversationSync {
         messages: page.messages,
         source: 'page',
         announce: true,
+        requestedAt,
       } as const;
       if (page.nextCursor === null) {
         const removedIds = known.filter(({ ts }) => !seen.has(ts)).map(({ id }) => id);
@@ -121,10 +128,9 @@ export class ChatConversationSync {
   private async settledMessages(
     conversationId: ChatConversationId,
   ): Promise<readonly ChatMessageRecord[]> {
-    const settledAt = new Date(this.deps.clock.now().getTime() - SETTLED_AFTER_MS);
     const page = await this.deps.repositories.messages.page({
       conversationId,
-      before: chatTsOf(settledAt),
+      before: settledBefore(this.deps.clock),
       limit: REFRESH_SIZE,
     });
     return page.messages;
@@ -151,28 +157,36 @@ export class ChatConversationSync {
     await this.activity.noteExpiredLatest(id, newest);
   }
 
-  private fetch(pass: Pass, cursor: string | null): Promise<RemoteChatMessagePage> {
+  private fetch(
+    pass: Pass,
+    cursor: string | null,
+    signal: AbortSignal | undefined,
+  ): Promise<RemoteChatMessagePage> {
     const { externalId } = parseChatConversationId(pass.conversation.id);
-    return this.gateway.call(pass.connection.id, (provider, access) =>
-      provider.history(access, {
-        externalId,
-        oldest: pass.oldest,
-        latest: null,
-        cursor,
-        limit: MAX_CHAT_PAGE_SIZE,
-      }),
+    return this.gateway.fetch(
+      pass.connection.id,
+      (provider, access) =>
+        provider.history(access, {
+          externalId,
+          oldest: pass.oldest,
+          latest: null,
+          cursor,
+          limit: MAX_CHAT_PAGE_SIZE,
+        }),
+      signal,
     );
   }
 
   private begun(conversationId: ChatConversationId, page: RemoteChatMessagePage): SyncStateStep {
     const syncedAt = this.deps.clock.now().toISOString();
-    return (current) => ({
-      conversationId,
-      newestTs: laterChatTs(current?.newestTs ?? null, newestTsOf(page.messages)),
-      oldestTs: current?.oldestTs ?? oldestTsOf(page.messages),
-      historyComplete: current?.historyComplete ?? page.nextCursor === null,
-      syncedAt,
-    });
+    return (current) =>
+      current ?? {
+        conversationId,
+        newestTs: newestTsOf(page.messages),
+        oldestTs: oldestTsOf(page.messages),
+        historyComplete: page.nextCursor === null,
+        syncedAt,
+      };
   }
 
   private resumed(seen: ReadonlySet<ChatTs>): SyncStateStep {
@@ -192,18 +206,13 @@ export class ChatConversationSync {
   }
 
   private async startReading(
-    connection: ChatConnectionRecord,
     conversation: ChatConversation,
+    signal: AbortSignal | undefined,
   ): Promise<void> {
-    await this.syncReadState(conversation).catch((error: unknown) => {
+    await this.syncReadState(conversation, signal).catch((error: unknown) => {
       if (isChatAuthFailure(error) || error instanceof RateLimitedError) {
         throw error;
       }
     });
-    const current = await this.deps.repositories.conversations.findById(conversation.id);
-    if (current === null || current.lastReadTs !== null) {
-      return;
-    }
-    await this.activity.refresh(conversation.id, chatTsOf(new Date(connection.createdAt)));
   }
 }

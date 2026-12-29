@@ -98,7 +98,7 @@ export class ChatLiveApplier {
     if (stored !== null || this.strangers.get(connection.id)?.has(externalId) === true) {
       return stored;
     }
-    const remote = await this.gateway.call(connection.id, (provider, access) =>
+    const remote = await this.gateway.fetch(connection.id, (provider, access) =>
       provider.conversation(access, externalId),
     );
     if (remote === null || remote.kind === 'channel') {

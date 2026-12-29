@@ -5,6 +5,7 @@ import {
   type ChatTs,
   compareChatTs,
   parseChatConversationId,
+  parseChatMessageId,
 } from '@relay/shared/domain';
 import { ValidationError } from '../../../src';
 import type {
@@ -25,7 +26,11 @@ const inChannel = (message: ChatMessageRecord): boolean =>
   rootTsOf(message) === message.ts || message.alsoInChannel;
 
 const isOwnBatch = ({ conversationId, messages, syncState }: ChatMessageBatch): boolean =>
-  messages.every((message) => message.id === chatMessageId(conversationId, message.ts)) &&
+  messages.every(
+    (message) =>
+      message.conversationId === conversationId &&
+      message.id === chatMessageId(conversationId, message.ts),
+  ) &&
   (syncState === null || syncState.conversationId === conversationId);
 
 const byTs = (left: ChatMessageRecord, right: ChatMessageRecord): number =>
@@ -42,7 +47,9 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
     }
     this.batches.push(batch);
     batch.messages.forEach((message) => this.tables.messages.set(message.id, message));
-    batch.removedIds.forEach((id) => this.tables.messages.delete(id));
+    batch.removedIds
+      .filter((id) => parseChatMessageId(id).conversationId === batch.conversationId)
+      .forEach((id) => this.tables.messages.delete(id));
     if (batch.syncState !== null) {
       this.tables.syncStates.set(batch.conversationId, batch.syncState);
     }

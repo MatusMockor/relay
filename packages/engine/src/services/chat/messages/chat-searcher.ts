@@ -8,6 +8,7 @@ import {
   type ChatSearchHit,
   compareChatTs,
   isChatConversationShown,
+  MAX_CHAT_PAGE_SIZE,
   type SearchChatInput,
 } from '@relay/shared/domain';
 import type { ChatConnectionRecord, ChatMessageRecord } from '../../../model/chat';
@@ -81,14 +82,14 @@ export class ChatSearcher {
   }
 
   private async searchLocally(
-    { query, limit }: SearchChatInput,
+    { query }: SearchChatInput,
     connections: readonly ChatConnectionRecord[],
     shown: ConversationsById,
   ): Promise<ChatSearchHit[]> {
     const messages = await this.deps.repositories.messages.search({
       text: query,
       connectionIds: connections.map(({ id }) => id),
-      limit,
+      limit: MAX_CHAT_PAGE_SIZE,
     });
     return messages.flatMap((message) => {
       const conversation = shown.get(message.conversationId);
@@ -97,13 +98,13 @@ export class ChatSearcher {
   }
 
   private async searchRemotely(
-    { query, limit }: SearchChatInput,
+    { query }: SearchChatInput,
     connectionId: ChatConnectionId,
     shown: ConversationsById,
   ): Promise<RemoteOutcome> {
     try {
       const found = await this.gateway.call(connectionId, (provider, access) =>
-        provider.search(access, { query, limit }),
+        provider.search(access, { query, limit: MAX_CHAT_PAGE_SIZE }),
       );
       const hits = found.flatMap(({ externalId, authorId: _authorId, ...hit }) => {
         const conversationId = chatConversationId(connectionId, externalId);
