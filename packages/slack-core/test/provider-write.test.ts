@@ -5,8 +5,23 @@ import {
   NotFoundError,
   ProviderError,
 } from '@relay/engine';
+import { chatLiteralText, deliveredChatText } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { accessOf, channel, providerFor, slackMessage, slackTs, slackUser } from './support/slack';
+
+const REFERENCES = '<@U1ALICE> <#C1GENERAL> <!here> <!channel> <!everyone>';
+const SPACE = { type: 'text', text: ' ' };
+const REFERENCE_INLINES = [
+  { type: 'member', memberId: 'U1ALICE' },
+  SPACE,
+  { type: 'conversation', externalId: 'C1GENERAL' },
+  SPACE,
+  { type: 'broadcast', range: 'here' },
+  SPACE,
+  { type: 'broadcast', range: 'channel' },
+  SPACE,
+  { type: 'broadcast', range: 'everyone' },
+];
 
 describe('SlackChatProvider writing', () => {
   let stub: SlackStub;
@@ -16,7 +31,7 @@ describe('SlackChatProvider writing', () => {
   beforeEach(async () => {
     stub = await startSlackStub();
     stub.users.push(slackUser('U1ALICE', 'Alica'));
-    stub.conversations.push(channel('C1', 'general'));
+    stub.conversations.push(channel('C1', 'general'), channel('C1GENERAL', 'general'));
     stub.messages.set('C1', [slackMessage(1, { user: 'U0OWNER' }), slackMessage(2)]);
   });
 
@@ -24,10 +39,12 @@ describe('SlackChatProvider writing', () => {
     await stub.close();
   });
 
-  it('sends text that can mention a person but never a whole channel', async () => {
+  it('sends typed text without mentioning anybody', async () => {
+    const typed = '<!channel> <!here> <!subteam^S1> <@U1ALICE> <#C1GENERAL> @channel a < b & c';
+
     const message = await providerFor(stub).send(accessOf(stub), {
       ...draft,
-      text: '<!channel> <!here> <!subteam^S1> a < b & c',
+      text: chatLiteralText(typed),
     });
 
     expect(stub.notifiedTexts).toEqual([]);
@@ -36,18 +53,42 @@ describe('SlackChatProvider writing', () => {
       threadTs: null,
       authorId: 'U0OWNER',
       authorName: 'Olívia',
-      text: '<!channel> <!here> <!subteam^S1> a < b & c',
+      text: typed,
       mentionsSelf: false,
     });
+    expect(message.blocks).toEqual([
+      { type: 'paragraph', content: [expect.objectContaining({ type: 'text', text: typed })] },
+    ]);
     expect(Object.keys(stub.requestsTo('chat.postMessage')[0]?.params ?? {}).sort()).toEqual([
       'channel',
       'text',
     ]);
-
-    const mention = await providerFor(stub).send(accessOf(stub), { ...draft, text: '<@U1ALICE>' });
-    expect(stub.notifiedTexts).toEqual(['<@U1ALICE>']);
-    expect(mention.text).toBe('@Alica');
   });
+
+  it('sends chosen people, channels and broadcasts as Slack references', async () => {
+    const message = await providerFor(stub).send(accessOf(stub), { ...draft, text: REFERENCES });
+
+    expect(stub.requestsTo('chat.postMessage')[0]?.params.text).toBe(REFERENCES);
+    expect(stub.notifiedTexts).toEqual([REFERENCES]);
+    expect(message.text).toBe('@Alica #general @here @channel @everyone');
+    expect(message.blocks).toMatchObject([{ type: 'paragraph', content: REFERENCE_INLINES }]);
+  });
+
+  it.each([REFERENCES, chatLiteralText(REFERENCES), `*${REFERENCES}* a < b & c <@nikto>`])(
+    'recognises %s in the history when the reply was lost',
+    async (text) => {
+      const provider = providerFor(stub);
+      stub.failNext('chat.postMessage', 'lostReply');
+
+      await expect(provider.send(accessOf(stub), { ...draft, text })).rejects.toThrow(
+        DeliveryUncertainError,
+      );
+
+      const range = { externalId: 'C1', cursor: null, limit: 50, oldest: null, latest: null };
+      const { messages } = await provider.history(accessOf(stub), range);
+      expect(messages.map(deliveredChatText(text))).toEqual([false, false, true]);
+    },
+  );
 
   it('replies in a thread and can show the reply in the channel', async () => {
     const provider = providerFor(stub);
@@ -84,10 +125,21 @@ describe('SlackChatProvider writing', () => {
     expect(stub.messages.get('C1')).toHaveLength(3);
   });
 
-  it('edits only the own message and keeps the text escaped', async () => {
+  it('edits a message to hold Slack references', async () => {
+    const edited = await providerFor(stub).edit(accessOf(stub), { ...target, text: REFERENCES });
+
+    expect(stub.requestsTo('chat.update')[0]?.params.text).toBe(REFERENCES);
+    expect(stub.notifiedTexts).toEqual([REFERENCES]);
+    expect(edited.blocks).toMatchObject([{ type: 'paragraph', content: REFERENCE_INLINES }]);
+  });
+
+  it('edits only the own message and keeps typed text escaped', async () => {
     const provider = providerFor(stub);
 
-    const edited = await provider.edit(accessOf(stub), { ...target, text: '<!channel>' });
+    const edited = await provider.edit(accessOf(stub), {
+      ...target,
+      text: chatLiteralText('<!channel>'),
+    });
 
     expect(edited).toMatchObject({ ts: slackTs(1), text: '<!channel>' });
     expect(edited.editedAt).not.toBeNull();
