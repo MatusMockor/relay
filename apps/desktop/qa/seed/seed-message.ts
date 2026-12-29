@@ -10,6 +10,7 @@ export interface SeedMessage {
   readonly to: SeedAddress;
   readonly subject: string;
   readonly text: string;
+  readonly html?: string;
   readonly date: Date;
   readonly inReplyTo?: string;
   readonly references?: readonly string[];

@@ -8,6 +8,7 @@ export const rawMessage = (message: SeedMessage): Promise<Buffer> =>
     to: message.to,
     subject: message.subject,
     text: message.text,
+    html: message.html,
     date: message.date,
     inReplyTo: message.inReplyTo,
     references: message.references === undefined ? undefined : [...message.references],
