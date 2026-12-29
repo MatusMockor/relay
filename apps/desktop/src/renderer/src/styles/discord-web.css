@@ -1,0 +1,44 @@
+.dw {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dw-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.dw-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+.dw-notify {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-base);
+  white-space: nowrap;
+}
+.dw-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+body:has(.toasts > *) .dw-frame {
+  margin-bottom: 84px;
+}
+body:has(.toasts > * + *) .dw-frame {
+  margin-bottom: 132px;
+}
+body:has(.update-prompt) .dw-frame {
+  margin-bottom: 140px;
+}
