@@ -2,10 +2,12 @@ import type { ApiErrorBody } from '@relay/shared/api';
 import type {
   IpcInvokeArgs,
   IpcInvokeChannel,
+  IpcInvokeDefinition,
   IpcInvokeOutput,
   IpcResult,
   IpcStreamArgs,
   IpcStreamChannel,
+  IpcStreamDefinition,
   IpcStreamEvent,
   IpcStreamHandlers,
   IpcStreamMessage,
@@ -38,6 +40,10 @@ const POST_FAILED: ApiErrorBody = {
   code: 'internal',
   message: 'Požiadavku sa nepodarilo odoslať jadru aplikácie.',
 };
+
+const INVOKE_CHANNELS: Readonly<Record<IpcInvokeChannel, IpcInvokeDefinition>> = ipcInvokeChannels;
+
+const STREAM_CHANNELS: Readonly<Record<IpcStreamChannel, IpcStreamDefinition>> = ipcStreamChannels;
 
 type AnyHandlers = IpcStreamHandlers<unknown>;
 
@@ -98,7 +104,7 @@ export class TransportRelayBridge implements RelayBridge {
     const call: CallSpec = {
       kind: 'invoke',
       label: channel,
-      parse: parseWith(ipcInvokeChannels[channel].output),
+      parse: parseWith(INVOKE_CHANNELS[channel].output),
     };
     return this.call(call, (id) => ({
       type: 'invoke',
@@ -125,7 +131,7 @@ export class TransportRelayBridge implements RelayBridge {
   ): IpcUnsubscribe {
     const stream = {
       channel,
-      parse: parseWith(ipcStreamChannels[channel].event),
+      parse: parseWith(STREAM_CHANNELS[channel].event),
       handlers: handlers as AnyHandlers,
     };
     return this.open(stream, args[0]);
