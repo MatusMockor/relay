@@ -188,7 +188,10 @@ describe('agent-bridge doctor', () => {
     const { exitCode, stdout } = harness.run(['doctor']);
     expect(await exitCode).toBe(1);
     expect(stdout.text).toContain('[CHYBA] Databáza: Cesta');
-    expect(stdout.text).toContain('[OK] Discord');
+    expect(stdout.text).toContain(
+      '[POZOR] Discord: token platí, ale počet nových spojení uložený v službe sa nepodarilo overiť.',
+    );
+    expect(stdout.text).not.toContain('[OK] Discord');
   });
 
   it('tells how to fix an open or damaged session file', async () => {
