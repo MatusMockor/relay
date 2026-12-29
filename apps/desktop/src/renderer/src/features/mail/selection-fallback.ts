@@ -1,4 +1,5 @@
-import { sortsAfter } from '@relay/client';
+import { sortsAfter, type ThreadPosition } from '@relay/client';
+import { positionOf } from './item-position';
 import type { ListItem } from './list-items';
 
 export interface ListState {
@@ -11,22 +12,24 @@ const firstSurvivor = (
   present: ReadonlySet<string>,
 ): string | null => candidates.find((item) => present.has(item.key))?.key ?? null;
 
-const threadCount = (items: readonly ListItem[]): number =>
-  items.filter((item) => item.kind === 'thread').length;
+const positionsOf = (items: readonly ListItem[]): ThreadPosition[] =>
+  items.flatMap((item) => positionOf(item) ?? []);
 
 const beyondLoadedRange = (
   removed: ListItem,
   previous: readonly ListItem[],
   current: ListState,
 ): boolean => {
-  if (!current.hasMore || removed.kind !== 'thread') {
+  const position = positionOf(removed);
+  if (!current.hasMore || position === null) {
     return false;
   }
-  if (threadCount(current.items) < threadCount(previous)) {
+  const loaded = positionsOf(current.items);
+  if (loaded.length < positionsOf(previous).length) {
     return false;
   }
-  const last = current.items.findLast((item) => item.kind === 'thread');
-  return last?.kind !== 'thread' || sortsAfter(removed.thread, last.thread);
+  const last = loaded.at(-1);
+  return last === undefined || sortsAfter(position, last);
 };
 
 export const replacementKeyOf = (

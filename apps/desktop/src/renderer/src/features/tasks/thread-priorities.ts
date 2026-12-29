@@ -33,7 +33,10 @@ const taskRowOf = (item: ListItem, priorityOf: PriorityOf): TaskRow => ({
   key: item.key,
 });
 
-export const orderTaskItems = (items: readonly ListItem[], priorityOf: PriorityOf): ListItem[] =>
+export const orderTaskItems = <Item extends ListItem>(
+  items: readonly Item[],
+  priorityOf: PriorityOf,
+): Item[] =>
   items
     .map((item) => ({ item, row: taskRowOf(item, priorityOf) }))
     .sort((left, right) => compareTaskRows(left.row, right.row))

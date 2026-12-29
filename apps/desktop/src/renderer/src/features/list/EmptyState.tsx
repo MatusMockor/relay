@@ -69,6 +69,20 @@ export function EmptyFolder({ view }: { readonly view: FolderView }) {
   );
 }
 
+export function EmptySource({ title, text }: { readonly title: string; readonly text: string }) {
+  return (
+    <div className="zero small">
+      <div className="zero-in">
+        <span className="zero-ic" aria-hidden="true">
+          <Icon name="bubble" size={18} />
+        </span>
+        <h2>{title}</h2>
+        <p>{text}</p>
+      </div>
+    </div>
+  );
+}
+
 export function NoHits({ query }: { readonly query: string }) {
   return (
     <div className="zero small">

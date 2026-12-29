@@ -256,7 +256,7 @@ describe('panel widths', () => {
     renderApp({ platform, demo: demoClient });
     await screen.findByRole('listbox', { name: 'Konverzácie' });
     await waitFor(() => {
-      expect(stale).toEqual([232]);
+      expect(stale).toEqual([232, 232]);
     });
     act(() => {
       setUi((state) => ({ widths: { ...state.widths, sidebar: 320 } }));

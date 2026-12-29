@@ -6,12 +6,13 @@ import { useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
 import { replacementKeyOf } from './selection-fallback';
-import { useFolderItems } from './use-folder-items';
+import { type SourceFailure, useFolderItems } from './use-folder-items';
 
 export interface SelectionModel {
   readonly items: readonly ListItem[];
   readonly loading: boolean;
   readonly paging: ListPaging;
+  readonly failures: readonly SourceFailure[];
   readonly selectedKey: string | null;
   readonly current: ListItem | null;
 }
@@ -56,7 +57,7 @@ const useListIdentity = (): string =>
   useUiStore((state) => `${folderKey(state.folder)}|${state.scope}|${state.query.trim()}`);
 
 export const useSelection = (): SelectionModel => {
-  const { items, loading, paging, placeholder } = useFolderItems();
+  const { items, loading, paging, placeholder, failures } = useFolderItems();
   const list = useListIdentity();
   const stored = useUiStore((state) => state.selected[folderKey(state.folder)]);
   const openKey = useUiStore(openKeyOf);
@@ -72,6 +73,7 @@ export const useSelection = (): SelectionModel => {
     items,
     loading,
     paging,
+    failures,
     selectedKey,
     current: items.find((item) => item.key === focusKey) ?? null,
   };
