@@ -1,32 +1,71 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, rename, rm } from 'node:fs/promises';
+import { type Stats, constants } from 'node:fs';
+import { type FileHandle, lstat, open, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ConfigurationError } from '../config/configuration-error';
+import { isMine, isMissing, isOpenToOthers, readStats } from './file-access';
+import { ensurePrivateDirectory } from './private-directory';
 
 const PRIVATE_FILE_MODE = 0o600;
-const PRIVATE_DIRECTORY_MODE = 0o700;
-const ACCESS_FOR_OTHERS = 0o077;
+const WITHOUT_SURPRISES = constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
-const isMissing = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT';
+const refuseUnexpected = (path: string, stats: Stats): void => {
+  if (stats.isSymbolicLink()) {
+    throw new ConfigurationError(`Súbor ${path} je symbolický odkaz. Nahraď ho obyčajným súborom.`);
+  }
+  if (!stats.isFile()) {
+    throw new ConfigurationError(`Cesta ${path} nie je obyčajný súbor.`);
+  }
+  if (!isMine(stats)) {
+    throw new ConfigurationError(`Súbor ${path} nepatrí používateľovi, pod ktorým služba beží.`);
+  }
+  if (isOpenToOthers(stats)) {
+    throw new ConfigurationError(
+      `Súbor ${path} môžu čítať aj iní používatelia. Spusti: chmod 600 "${path}"`,
+    );
+  }
+};
 
-export const readPrivateFile = async (path: string): Promise<string | null> => {
-  const file = await open(path, 'r').catch((error: unknown) => {
-    if (isMissing(error)) {
-      return null;
-    }
-    throw new ConfigurationError(`Súbor ${path} sa nedá prečítať.`);
-  });
+export const checkPrivateFile = async (path: string): Promise<void> => {
+  const stats = await readStats(path, lstat);
+  if (stats !== null) {
+    refuseUnexpected(path, stats);
+  }
+};
+
+const openPrivateFile = async (path: string, flags: number): Promise<FileHandle | null> => {
+  await checkPrivateFile(path);
+  const file = await open(path, flags | WITHOUT_SURPRISES, PRIVATE_FILE_MODE).catch(
+    (error: unknown) => {
+      if (isMissing(error)) {
+        return null;
+      }
+      throw new ConfigurationError(`Súbor ${path} sa nedá otvoriť.`);
+    },
+  );
   if (file === null) {
     return null;
   }
   try {
-    const { mode } = await file.stat();
-    if ((mode & ACCESS_FOR_OTHERS) !== 0) {
-      throw new ConfigurationError(
-        `Súbor ${path} môžu čítať aj iní používatelia. Spusti: chmod 600 "${path}"`,
-      );
-    }
+    refuseUnexpected(path, await file.stat());
+    return file;
+  } catch (error) {
+    await file.close();
+    throw error;
+  }
+};
+
+export const ensurePrivateFile = async (path: string): Promise<void> => {
+  const file = await openPrivateFile(path, constants.O_RDWR | constants.O_CREAT);
+  await file?.close();
+};
+
+export const readPrivateFile = async (path: string): Promise<string | null> => {
+  const file = await openPrivateFile(path, constants.O_RDONLY);
+  if (file === null) {
+    return null;
+  }
+  try {
     return await file.readFile('utf8');
   } finally {
     await file.close();
@@ -34,7 +73,8 @@ export const readPrivateFile = async (path: string): Promise<string | null> => {
 };
 
 export const writePrivateFile = async (path: string, content: string): Promise<void> => {
-  await mkdir(dirname(path), { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
+  await ensurePrivateDirectory(dirname(path));
+  await checkPrivateFile(path);
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   try {
     const file = await open(temporaryPath, 'wx', PRIVATE_FILE_MODE);
