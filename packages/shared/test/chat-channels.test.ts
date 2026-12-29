@@ -122,9 +122,13 @@ describe('agent overview channels', () => {
     checkedAt: '2026-01-02T08:00:00.000Z',
   };
 
-  it('offers only reading', () => {
+  it('offers reading runs and setting up their sources only', () => {
     expect(namesUnder('local.agents.').sort()).toEqual([
+      'local.agents.configure',
       'local.agents.refresh',
+      'local.agents.setup',
+      'local.agents.signIn',
+      'local.agents.signOut',
       'local.agents.snapshot',
     ]);
   });

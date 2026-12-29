@@ -1,0 +1,20 @@
+import type { ChatConnection, ChatConversation, ChatCustomEmoji } from '@relay/shared';
+import { createContext, useContext } from 'react';
+
+export interface MessengerValue {
+  readonly connection: ChatConnection;
+  readonly conversation: ChatConversation;
+  readonly customEmoji: readonly ChatCustomEmoji[];
+  readonly memberName: (memberId: string) => string | null;
+  readonly openConversationOf: (externalId: string) => (() => void) | null;
+}
+
+export const MessengerContext = createContext<MessengerValue | null>(null);
+
+export const useMessenger = (): MessengerValue => {
+  const value = useContext(MessengerContext);
+  if (value === null) {
+    throw new Error('MessengerContext chýba');
+  }
+  return value;
+};

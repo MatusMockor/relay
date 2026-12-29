@@ -10,4 +10,5 @@ if [ ! -r "$env_file" ]; then
 fi
 
 cd "$app_dir"
-exec node --env-file="$env_file" node_modules/vite-node/vite-node.mjs --script src/main.ts "$@"
+export TSX_DISABLE_CACHE=1
+exec node --env-file="$env_file" --import tsx src/main.ts "$@"

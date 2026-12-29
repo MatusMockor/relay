@@ -25,7 +25,7 @@ let store: MemoryT3SessionStore;
 let records: MemoryLaunchRecordRepository;
 
 const restartedService = (): LaunchService => {
-  const sessions = new T3SessionService(store, clock);
+  const sessions = new T3SessionService({ mcpUrl: t3.mcpUrl, store, clock });
   const client = new T3McpClient({ mcpUrl: t3.mcpUrl, tokens: sessions, launchTimeoutMs: 1000 });
   return new LaunchService({
     client,
@@ -42,6 +42,7 @@ const signIn = (): Promise<void> =>
     accessToken: t3.issueToken('auto-accept-edits'),
     expiresAt: '2027-01-28T10:00:00.000Z',
     environmentId: 'env-local',
+    resource: t3.mcpUrl,
     grantedMode: 'auto-accept-edits',
   });
 

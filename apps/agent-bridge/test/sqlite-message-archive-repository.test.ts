@@ -7,7 +7,7 @@ import { temporaryDirectory } from './support/temporary-directory';
 const ARCHIVED_AT = '2026-12-29T12:00:00.000Z';
 
 const openArchive = async (): Promise<SqliteMessageArchiveRepository> => {
-  const database = openBridgeDatabase(await temporaryDirectory());
+  const database = await openBridgeDatabase(await temporaryDirectory());
   onTestFinished(() => {
     database.close();
   });

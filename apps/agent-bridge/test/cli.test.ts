@@ -1,6 +1,7 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { FakeT3Server } from '@relay/agent-launch/testing';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { BOT_TOKEN, CliHarness, PAIRING_CODE } from './support/cli-harness';
 
 const sessionFile = (harness: CliHarness): string => join(harness.dataDir, 't3-session.json');
@@ -105,6 +106,31 @@ describe('agent-bridge doctor', () => {
     expect(stdout.text).toMatch(/\[POZOR\] Stroje: .+Druhý stroj - nedostupný/);
   });
 
+  it('does not call machines healthy when their lookup fails', async () => {
+    const harness = await CliHarness.start();
+    await harness.signIn();
+    harness.t3.failNext('t3_environment_links', {
+      type: 'tool-error',
+      code: 'orchestration_error',
+      message: 'x',
+    });
+    const { exitCode, stdout } = harness.run(['doctor']);
+    expect(await exitCode).toBe(1);
+    expect(stdout.text).toContain('[CHYBA] Stroje: T3 Code nevrátil zoznam strojov');
+    expect(stdout.text).not.toContain('dostupný');
+  });
+
+  it('asks for a new sign-in when the address of T3 Code changed', async () => {
+    const harness = await CliHarness.start();
+    await harness.signIn();
+    const other = await FakeT3Server.start();
+    onTestFinished(() => other.stop());
+    const { exitCode, stdout } = harness.run(['doctor'], { env: { T3_MCP_URL: other.mcpUrl } });
+    expect(await exitCode).toBe(1);
+    expect(stdout.text).toContain('[CHYBA] Prihlásenie do T3 Code: nie je vydané pre adresu');
+    expect(stdout.text).toContain('[CHYBA] Stroje: T3 Code vyžaduje nové prihlásenie');
+  });
+
   it('lists every failure', async () => {
     const harness = await CliHarness.start();
     harness.discord.override = () => ({ status: 401, body: { message: '401', code: 0 } });
@@ -121,7 +147,7 @@ describe('agent-bridge doctor', () => {
     await mkdir(join(harness.dataDir, 'agent-bridge.sqlite'));
     const { exitCode, stdout } = harness.run(['doctor']);
     expect(await exitCode).toBe(1);
-    expect(stdout.text).toContain('[CHYBA] Databáza: kontrola zlyhala (EISDIR)');
+    expect(stdout.text).toContain('[CHYBA] Databáza: Cesta');
     expect(stdout.text).toContain('[OK] Discord');
   });
 

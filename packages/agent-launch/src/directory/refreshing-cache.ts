@@ -19,12 +19,17 @@ export class RefreshingCache<Value> {
     return this.entries.get(key)?.value ?? null;
   }
 
+  isFresh(key: string): boolean {
+    const entry = this.entries.get(key);
+    return entry !== undefined && this.clock.now().getTime() - entry.loadedAt < this.freshForMs;
+  }
+
   read(key: string): Promise<Value> {
     const entry = this.entries.get(key);
     if (entry === undefined) {
       return this.refresh(key);
     }
-    if (this.clock.now().getTime() - entry.loadedAt >= this.freshForMs) {
+    if (!this.isFresh(key)) {
       this.refresh(key).catch(() => undefined);
     }
     return Promise.resolve(entry.value);

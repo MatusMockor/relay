@@ -4,8 +4,9 @@ import { type DoctorCheck, passed } from './doctor-check';
 
 export const databaseCheck = ({ dataDir }: BridgeConfig): DoctorCheck => ({
   name: 'Databáza',
-  run: () => {
-    openBridgeDatabase(dataDir).close();
-    return Promise.resolve(passed('dá sa otvoriť'));
+  run: async () => {
+    const database = await openBridgeDatabase(dataDir);
+    database.close();
+    return passed('dá sa otvoriť');
   },
 });

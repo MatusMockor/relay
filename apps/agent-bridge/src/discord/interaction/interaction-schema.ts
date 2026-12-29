@@ -4,15 +4,17 @@ import { z } from 'zod';
 const SnowflakeSchema = z.string().regex(/^\d{1,20}$/);
 const UserReferenceSchema = z.object({ id: SnowflakeSchema });
 
-export const InteractionEnvelopeSchema = z.object({
-  id: SnowflakeSchema,
-  token: z.string().min(1),
-  type: z.enum(InteractionType),
-  application_id: SnowflakeSchema,
-  user: UserReferenceSchema.nullish(),
-  member: z.object({ user: UserReferenceSchema.nullish() }).nullish(),
-  authorizing_integration_owners: z.record(z.string(), z.string()).nullish(),
-});
+export const InteractionEnvelopeSchema = z
+  .object({
+    id: SnowflakeSchema,
+    token: z.string().min(1),
+    type: z.enum(InteractionType),
+    application_id: SnowflakeSchema,
+    user: UserReferenceSchema.nullish(),
+    member: z.object({ user: UserReferenceSchema.nullish() }).nullish(),
+    authorizing_integration_owners: z.record(z.string(), z.string()).nullish(),
+  })
+  .transform((envelope) => ({ ...envelope, receivedAt: performance.now() }));
 export type InteractionEnvelope = z.infer<typeof InteractionEnvelopeSchema>;
 
 export const ChannelSchema = z.object({

@@ -29,6 +29,7 @@ class RestartingBridge {
       accessToken: t3.issueToken('auto-accept-edits'),
       expiresAt: '2027-01-28T10:00:00.000Z',
       environmentId: LOCAL,
+      resource: t3.mcpUrl,
       grantedMode: 'auto-accept-edits',
     });
     this.harness.directory.projectLists.set(LOCAL, [project(LOCAL, 'project-1')]);
@@ -49,9 +50,13 @@ class RestartingBridge {
   }
 
   async start(): Promise<{ stop: () => Promise<void> }> {
-    const database = openBridgeDatabase(this.dataDir);
+    const database = await openBridgeDatabase(this.dataDir);
     const { clock } = this.harness;
-    const sessions = new T3SessionService(this.sessionStore, clock);
+    const sessions = new T3SessionService({
+      mcpUrl: this.t3.mcpUrl,
+      store: this.sessionStore,
+      clock,
+    });
     const client = new T3McpClient({ mcpUrl: this.t3.mcpUrl, tokens: sessions });
     const launcher = new LaunchService({
       client,

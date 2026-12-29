@@ -9,6 +9,7 @@ import {
   openBridgeDatabase,
 } from '../persistence';
 import { BridgeApp } from '../runtime/bridge-app';
+import { SessionWatch } from '../runtime/session-watch';
 import { createT3Services } from './create-t3-services';
 
 export interface BridgeAppOptions {
@@ -19,10 +20,10 @@ export interface BridgeAppOptions {
   readonly discordApiUrl?: string;
 }
 
-export const createBridgeApp = (options: BridgeAppOptions): BridgeApp => {
+export const createBridgeApp = async (options: BridgeAppOptions): Promise<BridgeApp> => {
   const { config, clock, log, onFatal, discordApiUrl } = options;
   const { client, sessions, directory } = createT3Services({ config, clock });
-  const database = openBridgeDatabase(config.dataDir);
+  const database = await openBridgeDatabase(config.dataDir);
   const files = new HttpsFileFetcher({ allowedHosts: { discord: DISCORD_ATTACHMENT_HOSTS } });
   const launcher = new LaunchService({
     client,
@@ -45,5 +46,6 @@ export const createBridgeApp = (options: BridgeAppOptions): BridgeApp => {
     onFatal,
     ...(discordApiUrl !== undefined && { apiUrl: discordApiUrl }),
   });
-  return new BridgeApp({ sessions, directory, discord, database, log });
+  const sessionWatch = new SessionWatch({ sessions, clock, log });
+  return new BridgeApp({ sessionWatch, directory, discord, database, log });
 };

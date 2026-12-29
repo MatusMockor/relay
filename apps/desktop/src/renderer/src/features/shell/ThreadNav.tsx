@@ -3,10 +3,13 @@ import { useLabels, useSplits } from '@relay/client/react';
 import { Icon, TooltipButton } from '@relay/ui';
 import { useFolderMailbox } from '../folders/use-folder-mailbox';
 import { VIEW_META } from '../../state/folders';
+import { openKeyOf } from '../../state/open-item';
 import { useUiStore } from '../../state/ui-store';
 import { useTaskSystemConnections } from '../../data/hooks/use-task-systems';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { backToList } from '../mail/navigation';
+import { ConversationActions } from '../sources/ConversationActions';
+import { useSourceTitle } from '../sources/use-source-title';
 import { RowActions } from './RowActions';
 import { useStepThread } from './use-step-thread';
 
@@ -16,6 +19,7 @@ const useFolderLabel = (): string => {
   const labels = useLabels();
   const mailbox = useFolderMailbox(folder);
   const connections = useTaskSystemConnections();
+  const source = useSourceTitle(folder);
   if (folder.kind === 'view') {
     return VIEW_META[folder.view].label;
   }
@@ -29,6 +33,9 @@ const useFolderLabel = (): string => {
     const connection = connections.data?.find((item) => item.id === folder.connectionId);
     return connection?.label ?? 'Task systém';
   }
+  if (folder.kind !== 'inbox') {
+    return source?.label ?? MAIN_TAB_LABEL;
+  }
   return folder.splitId === null
     ? MAIN_TAB_LABEL
     : (splits.data?.find((split) => split.id === folder.splitId)?.name ?? MAIN_TAB_LABEL);
@@ -36,10 +43,10 @@ const useFolderLabel = (): string => {
 
 export function ThreadNav() {
   const { items, current } = useMailActions();
-  const openThreadId = useUiStore((state) => state.openThreadId);
+  const openKey = useUiStore(openKeyOf);
   const step = useStepThread();
   const label = useFolderLabel();
-  const index = items.findIndex((item) => item.key === openThreadId);
+  const index = items.findIndex((item) => item.key === openKey);
   const atFirst = index === 0;
   const atLast = index === items.length - 1;
   return (
@@ -55,7 +62,11 @@ export function ThreadNav() {
       </TooltipButton>
       {current === null ? null : (
         <span className="t-acts">
-          <RowActions item={current} inRow={false} />
+          {current.kind === 'conversation' ? (
+            <ConversationActions item={current} />
+          ) : (
+            <RowActions item={current} inRow={false} />
+          )}
         </span>
       )}
       {index < 0 ? null : (

@@ -1,0 +1,23 @@
+const fromBase64 = (...lines: string[]): Buffer => Buffer.from(lines.join(''), 'base64');
+
+export const IMAGE_FIXTURES = {
+  'image/png': fromBase64(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAACklEQVQI',
+    '12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==',
+  ),
+  'image/jpeg': fromBase64(
+    '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+A',
+    'jIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/2wBDASstLTw1PHZBQXb4pYyl+Pj4+Pj4',
+    '+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj/wAARCAABAAED',
+    'ASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QA',
+    'FQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCU',
+    'AdYf/9k=',
+  ),
+  'image/gif': fromBase64('R0lGODlhAQABAPAAAP8AAAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='),
+  'image/webp': fromBase64(
+    'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoBAAEAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8g',
+    'P+QH/ID/+PIAAAA=',
+  ),
+} as const;
+
+export const PNG_IMAGE = IMAGE_FIXTURES['image/png'];

@@ -1,6 +1,7 @@
 export * from './google-calendar-stub';
 export * from './jira-cloud-stub';
 export * from './linear-stub';
+export * from './slack-stub';
 export * from './github-stub';
 export * from './google-mailbox';
 export * from './google-sign-in-stub';

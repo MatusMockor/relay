@@ -5,6 +5,7 @@ import { reportUpdateFailure } from '../../updates/report-update-failure';
 import { describeUpdateStatus } from '../../updates/update-status-view';
 import { useAppInfo } from '../../updates/use-app-info';
 import { useUpdateStatus } from '../../updates/use-update-status';
+import { FeatureSwitches } from '../FeatureSwitches';
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
@@ -46,6 +47,7 @@ export function AboutSection() {
           </Button>
         )}
       </SettingRow>
+      <FeatureSwitches />
       <SettingsGroup title="Odkazy" />
       <SettingRow title="GitHub" description="Zdrojový kód a hlásenie chýb.">
         <Button

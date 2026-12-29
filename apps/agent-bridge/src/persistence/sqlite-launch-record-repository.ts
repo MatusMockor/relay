@@ -1,6 +1,7 @@
 import type { LaunchRecord, LaunchRecordRepository } from '@relay/agent-launch';
 import { eq } from 'drizzle-orm';
 import type { BridgeDb } from './bridge-database';
+import { retryWhileBusy } from './retry-while-busy';
 import { launchRecords } from './schema';
 
 export class SqliteLaunchRecordRepository implements LaunchRecordRepository {
@@ -23,12 +24,15 @@ export class SqliteLaunchRecordRepository implements LaunchRecordRepository {
 
   async save(record: LaunchRecord): Promise<void> {
     const { requestKey, sourceFingerprint, container, choice, outcome, createdAt } = record;
-    await this.db
-      .insert(launchRecords)
-      .values({ requestKey, sourceFingerprint, container, choice, outcome, createdAt })
-      .onConflictDoUpdate({
-        target: launchRecords.requestKey,
-        set: { sourceFingerprint, container, choice, outcome, createdAt },
-      });
+    await retryWhileBusy(() =>
+      this.db
+        .insert(launchRecords)
+        .values({ requestKey, sourceFingerprint, container, choice, outcome, createdAt })
+        .onConflictDoUpdate({
+          target: launchRecords.requestKey,
+          set: { sourceFingerprint, container, choice, outcome, createdAt },
+        })
+        .run(),
+    );
   }
 }

@@ -1,7 +1,8 @@
 import type { AccountScope } from '@relay/client';
 import type { SplitEntry, ThreadDetail } from '@relay/shared';
-import { type Folder, folderKey } from '../../state/folders';
+import { type Folder, folderKey, UNIFIED } from '../../state/folders';
 import { ALL_ACCOUNTS_DIGIT } from '../folders/account-shortcut';
+import { UNIFIED_G } from '../shell/split-keys';
 
 const isElement = (target: EventTarget | null): target is HTMLElement =>
   target !== null && 'tagName' in target;
@@ -18,7 +19,7 @@ export const isTyping = (target: EventTarget | null): boolean => {
   );
 };
 
-export const G_VIEWS: Readonly<Record<string, Folder>> = {
+const G_VIEWS: Readonly<Record<string, Folder>> = {
   i: { kind: 'inbox', splitId: null },
   u: { kind: 'view', view: 'tasks' },
   h: { kind: 'view', view: 'reminders' },
@@ -31,6 +32,9 @@ export const G_VIEWS: Readonly<Record<string, Folder>> = {
   p: { kind: 'view', view: 'spam' },
   k: { kind: 'view', view: 'trash' },
 };
+
+export const gFolder = (key: string, chat: boolean): Folder | undefined =>
+  chat && key === UNIFIED_G.toLowerCase() ? UNIFIED : G_VIEWS[key];
 
 export const tabFolders = (splits: readonly SplitEntry[]): Folder[] => [
   { kind: 'inbox', splitId: null },

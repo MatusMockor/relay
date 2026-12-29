@@ -37,6 +37,7 @@ export class T3SignIn {
         accessToken: issued.access_token,
         expiresAt: new Date(signedInAt + issued.expires_in * 1000).toISOString(),
         environmentId: await this.environmentId(issued.access_token),
+        resource: this.mcpUrl.href,
         grantedMode: input.access,
       };
       await this.options.store.save(session);

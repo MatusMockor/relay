@@ -20,6 +20,7 @@ import {
   launchRequest,
   MemoryLaunchRecordRepository,
   MemoryT3SessionStore,
+  PNG_IMAGE,
   sourceAttachment,
   sourceMessage,
 } from './support';
@@ -37,11 +38,12 @@ const signedIn = (access: FakeAccess): T3Session => ({
   accessToken: t3.issueToken(access),
   expiresAt: '2027-01-28T10:00:00.000Z',
   environmentId: 'env-local',
+  resource: t3.mcpUrl,
   grantedMode: access,
 });
 
 const buildService = (files = new HttpsFileFetcher({ allowedHosts: {} })): LaunchService => {
-  const sessions = new T3SessionService(store, clock);
+  const sessions = new T3SessionService({ mcpUrl: t3.mcpUrl, store, clock });
   const client = new T3McpClient({ mcpUrl: t3.mcpUrl, tokens: sessions, launchTimeoutMs: 1000 });
   return new LaunchService({
     client,
@@ -226,7 +228,7 @@ describe('LaunchService', () => {
 
   it('hands the images of the source to a thread on this machine', async () => {
     const files = await FakeFileHost.start();
-    const attachment = sourceAttachment({ url: files.serve('/a.png', Buffer.from('png!')) });
+    const attachment = sourceAttachment({ url: files.serve('/a.png', PNG_IMAGE) });
     const allowed = { allowedHosts: { slack: [files.host] }, agent: files.agent };
     const message = sourceMessage({ attachments: [attachment] });
 
@@ -237,8 +239,8 @@ describe('LaunchService', () => {
 
     const [sent] = t3.threads[0]?.attachments ?? [];
     expect(outcome.status).toBe('started');
-    expect(sent).toMatchObject({ type: 'image', name: 'snimka.png', sizeBytes: 4 });
-    expect(t3.state.uploads.get(sent?.id ?? '')?.bytes?.toString()).toBe('png!');
+    expect(sent).toMatchObject({ type: 'image', name: 'snimka.png', sizeBytes: PNG_IMAGE.length });
+    expect(t3.state.uploads.get(sent?.id ?? '')?.bytes).toEqual(PNG_IMAGE);
     expect(t3.threads[0]?.message).not.toContain('nemáš k dispozícii');
   });
 

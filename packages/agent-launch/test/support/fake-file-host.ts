@@ -78,8 +78,11 @@ export class FakeFileHost {
     return `https://${this.host}${path}`;
   }
 
-  serve(path: string, bytes: Uint8Array): string {
+  serve(path: string, bytes: Uint8Array, contentType?: string): string {
     return this.handle(path, (_request, response) => {
+      if (contentType !== undefined) {
+        response.setHeader('content-type', contentType);
+      }
       response.end(bytes);
     });
   }

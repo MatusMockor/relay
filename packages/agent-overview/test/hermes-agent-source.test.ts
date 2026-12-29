@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  AgentSourceCollector,
+  HermesAuthClient,
+  type HermesCredentials,
+  NodeHttpTransport,
+} from '../src';
+import { HermesAgentSource } from '../src/hermes/hermes-agent-source';
+import { HermesStub } from './support/hermes-stub';
+import { MemoryCredentials } from './support/memory-credentials';
+import { NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
+
+const seconds = (iso: string) => Date.parse(iso) / 1000;
+
+let stub: HermesStub;
+
+const config = () => ({ baseUrl: stub.url, signInProvider: 'sample' });
+
+const credentials = (patch: Partial<HermesCredentials> = {}) =>
+  new MemoryCredentials<HermesCredentials>({
+    baseUrl: stub.url,
+    provider: 'sample',
+    accessToken: 'access-1',
+    refreshToken: 'refresh-1',
+    ...patch,
+  });
+
+const sourceWith = (store = credentials()) =>
+  new HermesAgentSource({
+    config: config(),
+    credentials: store,
+    transport: new NodeHttpTransport(),
+    now: () => NOW,
+  });
+
+const session = (id: string, patch = {}) => ({
+  id,
+  title: id,
+  preview: '',
+  message_count: 4,
+  started_at: seconds(OLD),
+  ...patch,
+});
+
+beforeEach(async () => {
+  stub = await new HermesStub().start();
+  stub.profiles.set('work', {
+    displayName: 'Práca',
+    active: [
+      session('pracuje', { status: 'working' }),
+      session('čaká', { status: 'waiting' }),
+      session('dokončil', { status: 'idle' }),
+      session('dávno ticho', { status: 'idle' }),
+      session('prázdny', { status: 'idle', message_count: 0, started_at: seconds(RECENT) }),
+      session('novinka', { status: 'dreaming' }),
+    ],
+    live: [
+      session('pracuje', { last_active_at: seconds(RECENT) }),
+      session('dokončil', { last_active_at: seconds(RECENT) }),
+    ],
+    stored: [
+      session('uložený', { last_active_at: seconds(RECENT) }),
+      session('starý', { last_active_at: seconds(OLD) }),
+    ],
+  });
+});
+
+afterEach(async () => {
+  await stub.stop();
+});
+
+describe('HermesAgentSource', () => {
+  it('maps sessions to overview states', async () => {
+    const snapshot = await readSource(sourceWith());
+    expect(snapshot).toMatchObject({ status: 'ok', detail: null });
+    expect(statesByTitle(snapshot.runs)).toEqual({
+      pracuje: 'working',
+      čaká: 'needsMe',
+      dokončil: 'done',
+      novinka: 'working',
+      uložený: 'done',
+    });
+    expect(snapshot.runs.find((run) => run.title === 'pracuje')).toMatchObject({
+      project: 'Práca',
+      updatedAt: RECENT,
+      url: `${stub.url}/#/pracuje?profile=work`,
+    });
+    expect(snapshot.runs.find((run) => run.title === 'novinka')?.detail).toBe(
+      'Neznámy stav: dreaming',
+    );
+  });
+
+  it('calls only read methods and sends no Origin header', async () => {
+    await readSource(sourceWith());
+    expect(new Set(stub.calls.map((call) => call.method))).toEqual(
+      new Set(['profiles.list', 'session.active_list', 'session.list']),
+    );
+    expect(stub.origins).toEqual([undefined]);
+    expect(stub.paths).toEqual(['POST /api/auth/ws-ticket']);
+  });
+
+  it('keeps the other profiles when one fails', async () => {
+    stub.profiles.set('home', { displayName: 'Doma', fails: true });
+    const snapshot = await readSource(sourceWith());
+    expect(snapshot.status).toBe('ok');
+    expect(snapshot.runs).toHaveLength(5);
+    expect(snapshot.detail).toBe('Nenačítané profily: Doma.');
+  });
+
+  it('is offline when no profile can be read', async () => {
+    stub.profiles.set('work', { fails: true });
+    expect((await readSource(sourceWith())).status).toBe('offline');
+  });
+
+  it('renews an expired sign-in and stores the rotated tokens', async () => {
+    const store = credentials({ accessToken: 'expired' });
+    expect((await readSource(sourceWith(store))).status).toBe('ok');
+    expect(store.current).toMatchObject({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+  });
+
+  it('asks for a sign-in once the refresh token is refused and stops trying', async () => {
+    const source = sourceWith(credentials({ accessToken: 'expired', refreshToken: 'revoked' }));
+    expect((await readSource(source)).status).toBe('signInRequired');
+    const attempts = stub.paths.length;
+    expect((await readSource(source)).status).toBe('signInRequired');
+    expect(stub.paths).toHaveLength(attempts);
+  });
+
+  it('asks for a sign-in without stored tokens or for another address', async () => {
+    const missing = await readSource(sourceWith(new MemoryCredentials<HermesCredentials>()));
+    const other = await readSource(sourceWith(credentials({ baseUrl: 'https://other.test' })));
+    expect([missing.status, other.status]).toEqual(['signInRequired', 'signInRequired']);
+    expect(stub.paths).toEqual([]);
+  });
+
+  it('gives up on a gateway that accepts the socket but never answers', async () => {
+    stub.isSilent = true;
+    const snapshot = await new AgentSourceCollector({ timeoutMs: 300 }).collect(sourceWith());
+    expect(snapshot).toMatchObject({ status: 'offline', runs: [] });
+  });
+
+  it('is offline when the gateway is down', async () => {
+    const source = sourceWith();
+    await stub.stop();
+    expect((await readSource(source)).status).toBe('offline');
+  });
+});
+
+describe('HermesAuthClient', () => {
+  const auth = () => new HermesAuthClient(new NodeHttpTransport(), config());
+
+  it('builds the sign-in address from the configured provider', () => {
+    const url = new URL(
+      auth().authorizationUrl({
+        redirectUri: 'http://127.0.0.1:5000/cb',
+        codeChallenge: 'challenge',
+        state: 'state-1',
+      }),
+    );
+    expect(url.pathname).toBe('/auth/native/authorize');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      provider: 'sample',
+      code_challenge: 'challenge',
+      code_challenge_method: 'S256',
+      redirect_uri: 'http://127.0.0.1:5000/cb',
+      state: 'state-1',
+    });
+  });
+
+  it('exchanges the code for tokens and refuses a bad one', async () => {
+    const { signal } = new AbortController();
+    await expect(auth().exchange({ code: 'code-1', codeVerifier: 'v' }, signal)).resolves.toEqual({
+      baseUrl: stub.url,
+      provider: 'sample',
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+    });
+    await expect(auth().exchange({ code: 'bad', codeVerifier: 'v' }, signal)).rejects.toMatchObject(
+      { status: 'signInRequired' },
+    );
+  });
+});

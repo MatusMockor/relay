@@ -1,4 +1,5 @@
 import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
+import { timeUntilDefer } from './defer-window';
 
 export class ComponentResponse {
   private readonly timer: NodeJS.Timeout;
@@ -9,9 +10,12 @@ export class ComponentResponse {
     readonly interaction: InteractionHandle,
     deferAfterMs: number,
   ) {
-    this.timer = setTimeout(() => {
-      this.defer().catch(() => undefined);
-    }, deferAfterMs);
+    this.timer = setTimeout(
+      () => {
+        this.defer().catch(() => undefined);
+      },
+      timeUntilDefer(interaction, deferAfterMs),
+    );
   }
 
   async show(view: MessageView): Promise<void> {

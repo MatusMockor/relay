@@ -1,17 +1,16 @@
+import { openKeyOf } from '../../state/open-item';
 import { useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
-import { backToList, openThread } from './navigation';
+import { backToList, openListItem } from './navigation';
 import { neighborOf, selectKey } from './selection';
 
 export const retire = (items: readonly ListItem[], key: string): void => {
   const next = neighborOf(items, key);
-  const open = useUiStore.getState().openThreadId;
+  const open = openKeyOf(useUiStore.getState());
   if (open === key) {
-    if (next?.kind === 'thread') {
-      openThread(next.thread.id);
-      return;
+    if (!openListItem(next)) {
+      backToList();
     }
-    backToList();
     return;
   }
   if (next !== null) {
