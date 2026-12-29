@@ -8,5 +8,20 @@ export const toChatConnection = ({
   ...connection
 }: ChatConnectionRecord): ChatConnection => connection;
 
-export const reachableView = (connection: ChatConnection, lost: boolean): ChatConnection =>
-  lost && connection.status === 'ok' ? { ...connection, status: 'connecting' } : connection;
+export interface ChatReach {
+  readonly lost: boolean;
+  readonly liveLost: boolean;
+}
+
+export const reachableView = (
+  connection: ChatConnection,
+  { lost, liveLost }: ChatReach,
+): ChatConnection => {
+  if (connection.status !== 'ok') {
+    return connection;
+  }
+  if (lost) {
+    return { ...connection, status: 'connecting' };
+  }
+  return liveLost ? { ...connection, liveInterrupted: true } : connection;
+};

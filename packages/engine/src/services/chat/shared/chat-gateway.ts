@@ -27,6 +27,7 @@ import {
   toChatError,
 } from './chat-failures';
 import type { ChatReachability } from './chat-reachability';
+import type { ChatRunMark, ChatRunState } from './chat-run-state';
 
 export type ChatGatewayDeps = Pick<
   ChatDeps,
@@ -42,6 +43,7 @@ export class ChatGateway {
   constructor(
     private readonly deps: ChatGatewayDeps,
     private readonly reachability: ChatReachability,
+    private readonly run: ChatRunState,
   ) {}
 
   async connection(id: ChatConnectionId): Promise<ChatConnectionRecord> {
@@ -53,6 +55,7 @@ export class ChatGateway {
   }
 
   provider(kind: ChatConnectionRecord['provider']): ChatProvider {
+    this.run.assertAudible();
     const provider = this.deps.providers.get(kind);
     if (provider === null) {
       throw new ValidationError(CHAT_UNSUPPORTED_MESSAGE);
@@ -74,26 +77,47 @@ export class ChatGateway {
   }
 
   async call<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
+    const mark = this.run.mark();
     const { provider, access } = await this.open(id);
+    this.run.assertAudible();
     try {
       const result = await work(provider, access);
-      this.reachability.reached(id);
+      this.whileCurrent(mark, () => {
+        this.reachability.reached(id);
+      });
       return result;
     } catch (error) {
-      this.noteReach(id, error);
+      this.noteReach(id, error, mark);
       await this.noteFailure(access, error);
       throw toChatError(error);
     }
   }
 
-  openLive(id: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession> {
-    return this.call(id, (provider, access) =>
+  async openLive(id: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession> {
+    const mark = this.run.mark();
+    const restored = () => {
+      this.whileCurrent(mark, () => {
+        this.reachability.reached(id);
+        this.reachability.liveReached(id);
+      });
+    };
+    const interrupted = (error: unknown) => {
+      this.noteReach(id, error, mark);
+      if (isChatAuthFailure(error)) {
+        return;
+      }
+      this.whileCurrent(mark, () => {
+        this.reachability.liveLost(id);
+      });
+    };
+    const session = await this.call(id, (provider, access) =>
       provider.openLive(access, {
         onEvent: (event) => {
-          this.reachability.reached(id);
+          restored();
           listener.onEvent(event);
         },
         onClosed: (error) => {
+          interrupted(error);
           void this.noteFailure(access, error)
             .catch(() => undefined)
             .then(() => {
@@ -101,13 +125,20 @@ export class ChatGateway {
             });
         },
         onInterrupted: (error) => {
-          this.noteReach(id, error);
+          interrupted(error);
+          listener.onInterrupted?.(error);
         },
         onRestored: () => {
-          this.reachability.reached(id);
+          restored();
+          listener.onRestored?.();
         },
       }),
-    );
+    ).catch((error: unknown) => {
+      interrupted(error);
+      throw error;
+    });
+    restored();
+    return session;
   }
 
   private async open(
@@ -132,7 +163,17 @@ export class ChatGateway {
     };
   }
 
-  private noteReach(id: ChatConnectionId, error: unknown): void {
+  private whileCurrent(mark: ChatRunMark, note: () => void): void {
+    if (!this.run.isCurrent(mark)) {
+      return;
+    }
+    note();
+  }
+
+  private noteReach(id: ChatConnectionId, error: unknown, mark: ChatRunMark): void {
+    if (!this.run.isCurrent(mark)) {
+      return;
+    }
     if (error instanceof ChatUnreachableError) {
       this.reachability.lost(id);
       return;

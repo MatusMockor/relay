@@ -54,6 +54,10 @@ export class ChatConnections implements ChatConnectionService {
   }
 
   private view(record: ChatConnectionRecord): ChatConnection {
-    return reachableView(toChatConnection(record), this.parts.reachability.isLost(record.id));
+    const { reachability } = this.parts;
+    return reachableView(toChatConnection(record), {
+      lost: reachability.isLost(record.id),
+      liveLost: reachability.isLiveLost(record.id),
+    });
   }
 }

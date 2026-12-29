@@ -84,6 +84,7 @@ export class FakeChatProvider implements ChatProvider {
   emoji: RemoteChatEmoji[] = [];
   messages: RemoteChatMessage[] = [];
   hits: RemoteChatSearchHit[] = [];
+  halted = false;
   lostReply: { readonly delivered: boolean; readonly error: Error } | null = null;
 
   constructor(private readonly clock: Clock) {}
@@ -257,6 +258,14 @@ export class FakeChatProvider implements ChatProvider {
 
   release(connection: ChatConnectionEpoch): void {
     this.calls.push({ method: 'release', request: connection });
+  }
+
+  halt(): void {
+    this.halted = true;
+  }
+
+  resume(): void {
+    this.halted = false;
   }
 
   tsNow(): ChatTs {

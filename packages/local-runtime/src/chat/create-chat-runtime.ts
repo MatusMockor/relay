@@ -77,7 +77,7 @@ export const createChatRuntime = (input: ChatRuntimeInput): ChatRuntime => {
     logger,
   });
   const lifecycle = new PowerAwareLifecycle([pool, housekeeping], input.power, logger);
-  const background = new FeatureAwareChatBackground(settings, lifecycle, logger);
+  const background = new FeatureAwareChatBackground(settings, lifecycle, engine.sync, logger);
   let unsubscribe: (() => void) | null = null;
   return {
     services: engine.services,

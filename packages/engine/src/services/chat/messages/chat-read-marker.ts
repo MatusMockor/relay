@@ -49,13 +49,17 @@ export class ChatReadMarker {
     this.schedule(conversationId, ts, 0, CHAT_READ_DELAY_MS);
   }
 
-  async flush(): Promise<void> {
-    const waiting = [...this.pending];
-    waiting.forEach(([, { timer }]) => {
+  clear(): void {
+    this.pending.forEach(({ timer }) => {
       timer.cancel();
     });
     this.pending.clear();
     this.reporting.clear();
+  }
+
+  async flush(): Promise<void> {
+    const waiting = [...this.pending];
+    this.clear();
     await Promise.all(waiting.map(([id, { ts }]) => this.report(id, ts, MAX_ATTEMPTS)));
   }
 

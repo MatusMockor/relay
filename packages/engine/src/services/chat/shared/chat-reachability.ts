@@ -1,85 +1,103 @@
 import type { ChatConnectionId } from '@relay/shared/domain';
 import type { ChatDeps } from '../../../ports/chat';
+import { ChatLossWatch } from './chat-loss-watch';
 import type { ChatTimerHandle, ChatTimers } from './chat-timers';
 
 export const CHAT_LOST_AFTER_MS = 1_000;
+export const CHAT_LIVE_LOST_AFTER_MS = 20_000;
 export const CHAT_RETRY_MS = 10_000;
 
 export type ChatReachabilityProbe = (id: ChatConnectionId) => Promise<unknown>;
 
 export class ChatReachability {
-  private readonly waiting = new Map<ChatConnectionId, ChatTimerHandle>();
-  private readonly unreachable = new Set<ChatConnectionId>();
+  private readonly answers: ChatLossWatch;
+  private readonly live: ChatLossWatch;
+  private readonly retries = new Map<ChatConnectionId, ChatTimerHandle>();
   private probe: ChatReachabilityProbe = () => Promise.resolve();
 
   constructor(
     private readonly deps: Pick<ChatDeps, 'events' | 'logger'>,
     private readonly timers: ChatTimers,
-  ) {}
+  ) {
+    const announce = (id: ChatConnectionId) => {
+      this.announce(id);
+    };
+    this.answers = new ChatLossWatch(timers, {
+      lostAfterMs: CHAT_LOST_AFTER_MS,
+      onLost: (id) => {
+        this.announce(id);
+        this.retryLater(id);
+      },
+      onFound: announce,
+    });
+    this.live = new ChatLossWatch(timers, {
+      lostAfterMs: CHAT_LIVE_LOST_AFTER_MS,
+      onLost: announce,
+      onFound: announce,
+    });
+  }
 
   probeWith(probe: ChatReachabilityProbe): void {
     this.probe = probe;
   }
 
   isLost(id: ChatConnectionId): boolean {
-    return this.unreachable.has(id);
+    return this.answers.has(id);
+  }
+
+  isLiveLost(id: ChatConnectionId): boolean {
+    return this.live.has(id);
   }
 
   lost(id: ChatConnectionId): void {
-    if (this.unreachable.has(id) || this.waiting.has(id)) {
-      return;
-    }
-    this.wait(id, CHAT_LOST_AFTER_MS, () => {
-      this.unreachable.add(id);
-      this.announce(id);
-      this.retryLater(id);
-    });
+    this.answers.report(id);
   }
 
   reached(id: ChatConnectionId): void {
-    this.settle(id);
-    if (!this.unreachable.delete(id)) {
-      return;
-    }
-    this.announce(id);
+    this.cancelRetry(id);
+    this.answers.settle(id);
+  }
+
+  liveLost(id: ChatConnectionId): void {
+    this.live.report(id);
+  }
+
+  liveReached(id: ChatConnectionId): void {
+    this.live.settle(id);
   }
 
   forget(id: ChatConnectionId): void {
-    this.settle(id);
-    this.unreachable.delete(id);
+    this.cancelRetry(id);
+    this.answers.forget(id);
+    this.live.forget(id);
   }
 
   clear(): void {
-    [...this.waiting.keys()].forEach((id) => {
-      this.settle(id);
+    [...this.retries.keys()].forEach((id) => {
+      this.cancelRetry(id);
     });
-    this.unreachable.clear();
+    this.answers.clear();
+    this.live.clear();
   }
 
   private retryLater(id: ChatConnectionId): void {
-    if (!this.unreachable.has(id) || this.waiting.has(id)) {
+    if (!this.answers.has(id) || this.retries.has(id)) {
       return;
     }
-    this.wait(id, CHAT_RETRY_MS, () => {
+    const timer = this.timers.after(CHAT_RETRY_MS, () => {
+      this.retries.delete(id);
       void this.probe(id)
         .catch(() => undefined)
         .then(() => {
           this.retryLater(id);
         });
     });
+    this.retries.set(id, timer);
   }
 
-  private wait(id: ChatConnectionId, delayMs: number, then: () => void): void {
-    const timer = this.timers.after(delayMs, () => {
-      this.waiting.delete(id);
-      then();
-    });
-    this.waiting.set(id, timer);
-  }
-
-  private settle(id: ChatConnectionId): void {
-    this.waiting.get(id)?.cancel();
-    this.waiting.delete(id);
+  private cancelRetry(id: ChatConnectionId): void {
+    this.retries.get(id)?.cancel();
+    this.retries.delete(id);
   }
 
   private announce(connectionId: ChatConnectionId): void {

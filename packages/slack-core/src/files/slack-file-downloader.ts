@@ -8,6 +8,7 @@ export interface FileDownload {
   readonly file: SlackFile;
   readonly token: string;
   readonly maxBytes: number;
+  readonly signal?: AbortSignal;
 }
 
 export const EXTERNAL_FILE_MESSAGE = 'Súbor je uložený mimo Slacku. Otvor ho v prehliadači.';
@@ -26,7 +27,12 @@ export class SlackFileDownloader {
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
   ) {}
 
-  async download({ file, token, maxBytes }: FileDownload): Promise<Uint8Array<ArrayBuffer>> {
+  async download({
+    file,
+    token,
+    maxBytes,
+    signal,
+  }: FileDownload): Promise<Uint8Array<ArrayBuffer>> {
     if (isExternalFile(file)) {
       throw new ValidationError(EXTERNAL_FILE_MESSAGE);
     }
@@ -34,13 +40,14 @@ export class SlackFileDownloader {
     if (url === null || !this.network.isFileUrl(url)) {
       throw new ProviderError(FILE_UNAVAILABLE_MESSAGE);
     }
-    const response = await this.follow(url, token);
+    const response = await this.follow(url, token, signal);
     await this.assertContent(response, file);
     return await this.read(response, maxBytes);
   }
 
-  private async follow(start: URL, token: string): Promise<Response> {
-    const signal = AbortSignal.timeout(this.timeoutMs);
+  private async follow(start: URL, token: string, stop?: AbortSignal): Promise<Response> {
+    const timeout = AbortSignal.timeout(this.timeoutMs);
+    const signal = stop === undefined ? timeout : AbortSignal.any([timeout, stop]);
     let url = start;
     let authorized = true;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {

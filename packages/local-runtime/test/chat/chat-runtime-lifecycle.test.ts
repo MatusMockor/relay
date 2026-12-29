@@ -1,3 +1,4 @@
+import { ProviderError } from '@relay/engine';
 import { CHAT_CHANNEL_ID, CHAT_CONNECTION_ID, CHAT_INPUT } from '@relay/engine/testing/chat';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -136,6 +137,47 @@ describe('chat runtime lifecycle', () => {
     await harness.time.advance(120 * MINUTE);
 
     expect(harness.provider.calls).toHaveLength(calls);
+  });
+
+  it('sends no pending read mark after the feature is turned off', async () => {
+    const harness = await startConnected();
+    await harness.runtime.services.messages.markRead({
+      conversationId: CHAT_CHANNEL_ID,
+      ts: harness.provider.tsNow(),
+    });
+
+    await harness.settings.update({ features: { chat: false } });
+    await harness.time.advance(MINUTE);
+    expect(harness.provider.count('markRead')).toBe(0);
+    expect(harness.provider.halted).toBe(true);
+
+    await harness.settings.update({ features: { chat: true } });
+    await harness.time.advance(0);
+    expect(harness.provider.halted).toBe(false);
+    expect(harness.provider.openSessions()).toBe(1);
+  });
+
+  it('polls as without live messages while the live session is interrupted', async () => {
+    const harness = await startConnected();
+    const minute = async () => {
+      for (let step = 0; step < 6; step += 1) {
+        await harness.time.advance(10 * SECOND);
+      }
+    };
+    await harness.runtime.services.messages.list({
+      conversationId: CHAT_CHANNEL_ID,
+      before: null,
+      limit: 10,
+    });
+    await minute();
+    const listener = harness.provider.sessions[0]?.listener;
+    const quiet = harness.provider.count('history');
+    await minute();
+    expect(harness.provider.count('history')).toBe(quiet);
+
+    listener?.onInterrupted?.(new ProviderError('Spojenie zablokované'));
+    await minute();
+    expect(harness.provider.count('history')).toBeGreaterThan(quiet);
   });
 
   it('reports pending read marks before it closes', async () => {

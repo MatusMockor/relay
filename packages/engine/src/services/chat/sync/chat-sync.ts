@@ -2,13 +2,20 @@ import {
   type ChatConnectionId,
   type ChatConversation,
   type ChatConversationId,
+  ChatProviderKindSchema,
   isChatConversationShown,
 } from '@relay/shared/domain';
-import type { ChatDeps, ChatLiveListener, ChatLiveSession } from '../../../ports/chat';
+import type {
+  ChatDeps,
+  ChatLiveListener,
+  ChatLiveSession,
+  ChatProvider,
+} from '../../../ports/chat';
 import type { ChatFileCache } from '../files/chat-file-cache';
 import type { ChatReadMarker } from '../messages/chat-read-marker';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatReachability } from '../shared/chat-reachability';
+import type { ChatRunState } from '../shared/chat-run-state';
 import type { ChatConversationSync } from './chat-conversation-sync';
 import type { ChatDirectorySync } from './chat-directory-sync';
 import type { ChatContentEvent, ChatLiveApplier } from './chat-live-applier';
@@ -25,7 +32,9 @@ export interface ChatSync {
   openLive(connectionId: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession>;
   applyLive(connectionId: ChatConnectionId, event: ChatContentEvent): Promise<void>;
   pruneExpired(): Promise<number>;
+  resume(): void;
   release(): Promise<void>;
+  silence(): void;
 }
 
 export interface ChatSyncParts {
@@ -37,11 +46,12 @@ export interface ChatSyncParts {
   readonly reads: ChatReadMarker;
   readonly files: ChatFileCache;
   readonly reachability: ChatReachability;
+  readonly run: ChatRunState;
 }
 
 export class ChatSyncService implements ChatSync {
   constructor(
-    private readonly deps: Pick<ChatDeps, 'repositories'>,
+    private readonly deps: Pick<ChatDeps, 'repositories' | 'providers'>,
     private readonly parts: ChatSyncParts,
   ) {}
 
@@ -102,9 +112,33 @@ export class ChatSyncService implements ChatSync {
     return this.parts.retention.prune();
   }
 
+  resume(): void {
+    this.parts.run.resume();
+    this.providers().forEach((provider) => {
+      provider.resume();
+    });
+  }
+
   async release(): Promise<void> {
+    this.parts.run.pause();
     this.parts.files.clear();
     this.parts.reachability.clear();
     await this.parts.reads.flush();
+  }
+
+  silence(): void {
+    this.parts.run.silence();
+    this.parts.files.clear();
+    this.parts.reachability.clear();
+    this.parts.reads.clear();
+    this.providers().forEach((provider) => {
+      provider.halt();
+    });
+  }
+
+  private providers(): ChatProvider[] {
+    return ChatProviderKindSchema.options
+      .map((kind) => this.deps.providers.get(kind))
+      .filter((provider) => provider !== null);
   }
 }

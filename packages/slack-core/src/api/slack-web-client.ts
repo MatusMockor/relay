@@ -82,11 +82,27 @@ const scopesOf = (response: Response): readonly string[] =>
 
 export class SlackWebClient {
   private readonly lanes = new MethodLanes();
+  private lifetime = new AbortController();
 
   constructor(
     private readonly network: SlackNetworkPolicy,
     private readonly options: SlackWebClientOptions = {},
   ) {}
+
+  get signal(): AbortSignal {
+    return this.lifetime.signal;
+  }
+
+  halt(): void {
+    this.lifetime.abort();
+  }
+
+  resume(): void {
+    if (!this.lifetime.signal.aborted) {
+      return;
+    }
+    this.lifetime = new AbortController();
+  }
 
   async call<Method extends SlackMethod>(
     tokens: SlackTokens,
@@ -109,15 +125,21 @@ export class SlackWebClient {
     }
     const spec: SlackMethodSpec = SLACK_METHODS[method];
     const token = spec.token === 'app' ? tokens.appToken : tokens.userToken;
+    const signal = this.signalOf(options);
     const reply = await this.lanes.submit(token, method, {
       priority: options.priority ?? 'user',
       rateLimitRetries: this.rateLimitRetries(spec, options),
       backgroundIntervalMs: this.options.backgroundIntervalMs ?? spec.backgroundIntervalMs,
       limits: this.limitsOf(spec, params),
-      signal: options.signal,
-      run: () => this.attempt(method, spec, token, params, options.signal),
+      signal,
+      run: () => this.attempt(method, spec, token, params, signal),
     });
     return reply as SlackReply<SlackResult<Method>>;
+  }
+
+  private signalOf({ signal }: SlackCallOptions): AbortSignal {
+    const { signal: lifetime } = this.lifetime;
+    return signal === undefined ? lifetime : AbortSignal.any([lifetime, signal]);
   }
 
   private rateLimitRetries(
@@ -143,7 +165,7 @@ export class SlackWebClient {
     spec: SlackMethodSpec,
     token: string,
     params: SlackParams,
-    signal: AbortSignal | undefined,
+    signal: AbortSignal,
   ): Promise<SlackReply<unknown>> {
     const delays =
       spec.recovery === 'retry' ? (this.options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS) : [];
@@ -151,10 +173,11 @@ export class SlackWebClient {
       try {
         return await this.request(method, spec, token, params, signal);
       } catch (error) {
-        if (!(error instanceof SlackUnavailableError) || signal?.aborted === true) {
+        if (!(error instanceof SlackUnavailableError) || signal.aborted) {
           throw error;
         }
         await delay(waitMs, signal);
+        signal.throwIfAborted();
       }
     }
     return await this.request(method, spec, token, params, signal);
@@ -165,7 +188,7 @@ export class SlackWebClient {
     spec: SlackMethodSpec,
     token: string,
     params: SlackParams,
-    signal: AbortSignal | undefined,
+    signal: AbortSignal,
   ): Promise<SlackReply<unknown>> {
     const lost = () => (spec.recovery === 'uncertain' ? uncertainDelivery() : slackUnreachable());
     const response = await this.post(method, token, params, signal).catch((error: unknown) => {
@@ -214,7 +237,7 @@ export class SlackWebClient {
     method: SlackMethod,
     token: string,
     params: SlackParams,
-    signal: AbortSignal | undefined,
+    signal: AbortSignal,
   ): Promise<Response> {
     const timeout = AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     return fetch(`${this.network.apiUrl}/${method}`, {
@@ -222,7 +245,7 @@ export class SlackWebClient {
       headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
       body: formOf(params),
       redirect: 'error',
-      signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
+      signal: AbortSignal.any([timeout, signal]),
     });
   }
 }

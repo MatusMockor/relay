@@ -102,4 +102,6 @@ export interface ChatProvider {
   readFile(access: ChatAccess, request: ChatFileRequest): Promise<ChatFileContent>;
   openLive(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession>;
   release(connection: ChatConnectionEpoch): void;
+  halt(): void;
+  resume(): void;
 }

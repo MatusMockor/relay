@@ -22,6 +22,7 @@ import { ChatIngest } from './shared/chat-ingest';
 import { ChatLookup } from './shared/chat-lookup';
 import { ChatMemberDirectory } from './shared/chat-member-directory';
 import { ChatReachability } from './shared/chat-reachability';
+import { ChatRunState } from './shared/chat-run-state';
 import { type ChatSessionControl, NO_CHAT_SESSIONS } from './shared/chat-session-control';
 import type { ChatTimers } from './shared/chat-timers';
 import { ChatConversationSync } from './sync/chat-conversation-sync';
@@ -44,7 +45,8 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
   const { repositories, timers } = deps;
   const sessions = deps.sessions ?? NO_CHAT_SESSIONS;
   const reachability = new ChatReachability(deps, timers);
-  const gateway = new ChatGateway(deps, reachability);
+  const run = new ChatRunState();
+  const gateway = new ChatGateway(deps, reachability, run);
   reachability.probeWith((id) =>
     gateway.call(id, (provider, access) => provider.member(access, access.selfMemberId)),
   );
@@ -105,6 +107,7 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
       reads,
       files,
       reachability,
+      run,
     }),
   };
 };

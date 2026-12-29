@@ -148,6 +148,7 @@ export class SlackChatProvider implements ChatProvider {
       file,
       token: credentials.userToken,
       maxBytes: request.maxBytes,
+      signal: this.api.signal,
     });
     return { mimeType: file.mimetype ?? 'application/octet-stream', bytes };
   }
@@ -158,5 +159,13 @@ export class SlackChatProvider implements ChatProvider {
 
   release(connection: ChatConnectionEpoch): void {
     this.directories.release(connection);
+  }
+
+  halt(): void {
+    this.api.halt();
+  }
+
+  resume(): void {
+    this.api.resume();
   }
 }

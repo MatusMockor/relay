@@ -6,6 +6,7 @@ import {
   ReauthorizationRequiredError,
 } from '../../src';
 import {
+  CHAT_LIVE_LOST_AFTER_MS,
   CHAT_LOST_AFTER_MS,
   CHAT_RETRY_MS,
 } from '../../src/services/chat/shared/chat-reachability';
@@ -27,6 +28,9 @@ describe('chat reachability', () => {
   });
 
   const status = async () => (await engine.services.connections.list())[0]?.status;
+
+  const liveInterrupted = async () =>
+    (await engine.services.connections.list())[0]?.liveInterrupted === true;
 
   const sync = () => engine.sync.syncConversation(CHAT_CHANNEL_ID).catch(() => null);
 
@@ -94,6 +98,55 @@ describe('chat reachability', () => {
 
     listener?.onRestored?.();
     expect(await status()).toBe('ok');
+  });
+
+  it('tells a lasting loss of live messages from an unreachable provider', async () => {
+    await engine.sync.openLive(CHAT_CONNECTION_ID, {
+      onEvent: () => undefined,
+      onClosed: () => undefined,
+    });
+    const listener = engine.provider.sessions[0]?.listener;
+
+    listener?.onInterrupted?.(new ProviderError('Spojenie zablokované'));
+    await engine.timers.advance(CHAT_LIVE_LOST_AFTER_MS - 1);
+    expect(await liveInterrupted()).toBe(false);
+    await sync();
+    await engine.timers.advance(1);
+
+    expect(await status()).toBe('ok');
+    expect(await liveInterrupted()).toBe(true);
+    expect(engine.events.published).toContainEqual(CHANGED);
+
+    listener?.onRestored?.();
+    expect(await liveInterrupted()).toBe(false);
+  });
+
+  it('says nothing about a routine reconnect of the live session', async () => {
+    await engine.sync.openLive(CHAT_CONNECTION_ID, {
+      onEvent: () => undefined,
+      onClosed: () => undefined,
+    });
+    const listener = engine.provider.sessions[0]?.listener;
+    listener?.onInterrupted?.(new ProviderError('Spojenie zablokované'));
+    await engine.timers.advance(CHAT_LIVE_LOST_AFTER_MS / 2);
+    listener?.onRestored?.();
+    await engine.timers.advance(CHAT_LIVE_LOST_AFTER_MS);
+
+    expect(await liveInterrupted()).toBe(false);
+    expect(engine.events.published).not.toContainEqual(CHANGED);
+    expect(engine.timers.size).toBe(0);
+  });
+
+  it('notices live messages that never started to arrive', async () => {
+    engine.provider.failures.set('openLive', new ProviderError('Spojenie zablokované'));
+    const listener = { onEvent: () => undefined, onClosed: () => undefined };
+    await engine.sync.openLive(CHAT_CONNECTION_ID, listener).catch(() => null);
+    await engine.timers.advance(CHAT_LIVE_LOST_AFTER_MS);
+    expect(await liveInterrupted()).toBe(true);
+
+    engine.provider.failures.clear();
+    await engine.sync.openLive(CHAT_CONNECTION_ID, listener);
+    expect(await liveInterrupted()).toBe(false);
   });
 
   it('takes a refusal for an answer', async () => {

@@ -7,28 +7,55 @@ export interface SwitchableBackground {
   shutdown(): Promise<void>;
 }
 
+export interface ChatVoice {
+  resume(): void;
+  silence(): void;
+}
+
 export class FeatureAwareChatBackground {
   private unsubscribe: (() => void) | null = null;
   private transition: Promise<void> = Promise.resolve();
   private enabled = false;
+  private changed = false;
 
   constructor(
     private readonly settings: ChatFeatureSettings,
     private readonly background: SwitchableBackground,
+    private readonly voice: ChatVoice,
     private readonly logger: Logger,
   ) {}
 
   async start(): Promise<void> {
     this.unsubscribe ??= this.settings.onChange((settings) => {
-      void this.enqueue(() => this.switchTo(isChatEnabled(settings)));
+      void this.follow(isChatEnabled(settings));
     });
-    await this.enqueue(async () => this.switchTo(isChatEnabled(await this.settings.get())));
+    await this.enqueue(async () => {
+      const enabled = isChatEnabled(await this.settings.get());
+      if (!this.changed) {
+        this.speak(enabled);
+      }
+      await this.switchTo(enabled);
+    });
   }
 
   async stop(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = null;
     await this.enqueue(() => this.switchTo(false));
+  }
+
+  private follow(enabled: boolean): Promise<void> {
+    this.changed = true;
+    this.speak(enabled);
+    return this.enqueue(() => this.switchTo(enabled));
+  }
+
+  private speak(enabled: boolean): void {
+    if (enabled) {
+      this.voice.resume();
+      return;
+    }
+    this.voice.silence();
   }
 
   private enqueue(step: () => Promise<void>): Promise<void> {

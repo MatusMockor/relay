@@ -33,7 +33,7 @@ export class ChatConnectionWorker {
     private readonly deps: ChatConnectionWorkerDeps,
   ) {
     const shared = { ...deps, connectionId };
-    this.poller = new ChatPoller({ ...shared, isLive: () => this.link.isUp });
+    this.poller = new ChatPoller({ ...shared, isLive: () => this.link.isDelivering });
     this.directory = new ChatDirectoryRefresher({
       ...shared,
       onRefreshed: () => {
