@@ -14,12 +14,13 @@ Vytvor novú aplikáciu iba pre túto službu. `register-commands` nahradí **v�
 2. **General Information**: skopíruj **Application ID**. **Interactions Endpoint URL** nechaj prázdne.
 3. **Installation**: zapni **User Install**, vypni **Guild Install**, **Install Link** nastav na **None** a ulož.
 4. **Bot**: vypni **Public Bot**. Všetky **Privileged Gateway Intents** nechaj vypnuté.
-5. **Bot** > **Reset Token**: token vlož rovno do súboru z kroku 2 nižšie. Nikam inam ho neposielaj.
-6. V Discorde zapni **Režim vývojára** (Nastavenia > Rozšírené), klikni pravým na svoj profil a skopíruj **ID používateľa**.
-7. Otvor tento odkaz s doplneným Application ID a pridaj si aplikáciu:
+5. Spusti tri príkazy zo začiatku časti 2, aby existoval súbor `discord-token`. Discord ukáže token iba raz.
+6. **Bot** > **Reset Token**: token skopíruj a vlož rovno do súboru `discord-token`. Na macOS stačí `pbpaste > ~/.config/agent-bridge/discord-token`. Nikam inam ho neposielaj.
+7. V Discorde zapni **Developer Mode** (User Settings > Advanced), klikni pravým na svoj profil a zvoľ **Copy User ID**.
+8. Otvor tento odkaz s doplneným Application ID a pridaj si aplikáciu:
    `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&integration_type=1&scope=applications.commands`
 
-Ak krok 7 pri vypnutom **Public Bot** zlyhá, zapni ho, aplikáciu si pridaj a znova ho vypni.
+Ak krok 8 pri vypnutom **Public Bot** zlyhá, zapni ho, aplikáciu si pridaj a znova ho vypni.
 
 ## 2. Nastavenie
 
@@ -29,7 +30,7 @@ install -m 600 deploy/env.example ~/.config/agent-bridge/env
 install -m 600 /dev/null ~/.config/agent-bridge/discord-token
 ```
 
-Do `discord-token` vlož token bota. V súbore `env` doplň hodnoty (cesty píš celé, `~` tu nefunguje):
+Príkazy `install` spusti iba pri prvej inštalácii, existujúce súbory prepíšu. Súbor `discord-token` obsahuje iba token bota a musí mať práva `600`. V súbore `env` doplň hodnoty (cesty píš celé, `~` tu nefunguje):
 
 | Premenná                  | Význam                                                          |
 | ------------------------- | --------------------------------------------------------------- |
@@ -40,7 +41,7 @@ Do `discord-token` vlož token bota. V súbore `env` doplň hodnoty (cesty píš
 | `T3_MCP_URL`              | adresa T3 Code, predvolene lokálny stroj                        |
 | `AGENT_BRIDGE_STYLE_FILE` | nepovinné: textový súbor s pokynom, ako má znieť návrh odpovede |
 
-Namiesto `DISCORD_BOT_TOKEN_FILE` sa dá použiť `DISCORD_BOT_TOKEN`, súbor je však bezpečnejší. Iné umiestnenie súboru `env` nastavíš premennou `AGENT_BRIDGE_ENV_FILE` (celá cesta).
+Namiesto `DISCORD_BOT_TOKEN_FILE` sa dá použiť `DISCORD_BOT_TOKEN`, súbor je však bezpečnejší. Nastav práve jednu z nich. Iné umiestnenie súboru `env` nastavíš premennou `AGENT_BRIDGE_ENV_FILE` (celá cesta).
 
 Súbor `env` musí byť obyčajný súbor (nie symbolický odkaz), patriť tebe a mať práva `600`. Inak sa služba nespustí a napíše dôvod. Načítajú sa z neho iba premenné z tabuľky a `DISCORD_BOT_TOKEN`, ostatné (napríklad `NODE_OPTIONS`) sa ignorujú. Hodnota nastavená priamo v prostredí má prednosť.
 
@@ -48,18 +49,23 @@ Priečinok `AGENT_BRIDGE_DATA_DIR` musí patriť tebe a nesmie byť prístupný 
 
 ## 3. Prihlásenie a kontrola
 
+Najprv vytvor párovací kód pre T3 Code:
+
+- **V aplikácii (bežné na macOS, príkaz `t3` netreba):** **Settings** > **Sharing & access** > **Create link**. Oprávnenia nechaj na **Standard**, potvrď a skopíruj iba kód, nie celý odkaz.
+- **V termináli, ak máš príkaz `t3`:** `t3 auth pairing create --scope orchestration:read --scope orchestration:operate --ttl 5m --label agent-bridge`
+
+Potom spusti:
+
 ```sh
 bin/agent-bridge register-commands
-t3 auth pairing create --scope orchestration:read --scope orchestration:operate --ttl 5m --label agent-bridge
 bin/agent-bridge t3-sign-in
 bin/agent-bridge doctor
 ```
 
-- `register-commands` nahradí všetky príkazy tejto Discord aplikácie. Stačí ho spustiť raz a potom po zmene názvov príkazov. Reštartuj Discord. Príkazy nájdeš pri správe v ponuke **Aplikácie**.
-- `t3-sign-in` si vypýta párovací kód z príkazu `t3 auth pairing create`. Kód platí 5 minút a pri písaní sa nezobrazí.
-- Ak príkaz `t3` nemáš (na macOS bežné, keď používaš iba aplikáciu), vytvor kód v T3 Code v **Settings** > **Sharing & access**. Vyber úroveň **Supervised**, pre `--allow-edits` úroveň, ktorá povoľuje úpravy súborov. Kód potom vlož do `t3-sign-in`.
+- `register-commands` nahradí všetky príkazy tejto Discord aplikácie. Stačí ho spustiť raz a potom po zmene názvov príkazov. Reštartuj Discord. Príkazy nájdeš po kliknutí pravým na správu v ponuke **Apps**.
+- `t3-sign-in` si vypýta párovací kód. Kód platí krátko a iba raz, pri písaní sa nezobrazí. Rozsah prístupu určuje `t3-sign-in`, nie kód.
 - Predvolené prihlásenie dovolí iba kontrolu a návrh opravy. Ak chceš aj akciu **Opraviť vo vlastnej vetve**, použi `bin/agent-bridge t3-sign-in --allow-edits`.
-- `doctor` nič neposiela. Ukáže, čo treba opraviť.
+- `doctor` overí nastavenie, databázu, token bota, prihlásenie do T3 Code a stroje a ukáže, čo treba opraviť. V Discorde ani v T3 Code nič nezmení. Ak databáza ešte neexistuje, vytvorí ju. Či sú zaregistrované príkazy, nekontroluje.
 
 Prihlásenie do T3 Code platí 30 dní. Potom vytvor nový kód a zopakuj `t3-sign-in`. Službu netreba reštartovať. Bežiaca služba na koniec platnosti upozorňuje v logu od piateho dňa vopred, raz za deň (udalosť `t3-session`, úroveň `warn`).
 
@@ -77,11 +83,13 @@ DATA_DIR=/cesta/z/AGENT_BRIDGE_DATA_DIR
 render() { sed -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@NODE_DIR@|$NODE_DIR|g" -e "s|@ENV_FILE@|$ENV_FILE|g" -e "s|@DATA_DIR@|$DATA_DIR|g" "$1"; }
 ```
 
+`DATA_DIR` musí byť rovnaká cesta ako `AGENT_BRIDGE_DATA_DIR` v súbore `env` a priečinok už musí existovať (vytvorí ho `t3-sign-in` alebo `doctor`). Ak Node spravuje asdf alebo mise, použi `NODE_DIR=$(dirname "$(node -p process.execPath)")`.
+
 Služba do repozitára nič nezapisuje, stačí jej právo na čítanie. Zapisuje iba do `AGENT_BRIDGE_DATA_DIR`.
 
 Pri vypnutí počká služba na rozbehnuté spustenie vlákna najviac 85 sekúnd, preto má v súbore služby limit 90 sekúnd. Ak to nestihne, spustenie ostane v databáze ako nepotvrdené a pri ďalšom otvorení správy sa overí.
 
-Po zmene verzie Node, presune repozitára alebo zmene šablóny v `deploy` vytvor súbor služby znova.
+Súbor `env` a token sa čítajú iba pri štarte, po ich zmene službu reštartuj. Po zmene verzie Node, presune repozitára alebo zmene šablóny v `deploy` službu vypni, vytvor jej súbor znova a zapni ju.
 
 **Linux (systemd)**
 
@@ -98,18 +106,49 @@ journalctl --user -u agent-bridge -f
 
 **macOS (launchd)**
 
+Najprv ukonči `start` v termináli, naraz má bežať iba jedna služba.
+
 ```sh
+mkdir -p ~/Library/LaunchAgents
 render deploy/agent-bridge.plist.template > ~/Library/LaunchAgents/relay.agent-bridge.plist
+plutil -lint ~/Library/LaunchAgents/relay.agent-bridge.plist
 launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/relay.agent-bridge.plist
+tail -f "$DATA_DIR/agent-bridge.log"
 ```
 
-Log je v `AGENT_BRIDGE_DATA_DIR/agent-bridge.log`. Službu vypneš cez `launchctl bootout "gui/$(id -u)/relay.agent-bridge"`.
+V logu sa má objaviť `gateway-ready`. Služba beží, kým si prihlásený, a spustí sa po každom prihlásení do macOS.
+
+- Reštart: `launchctl kickstart -k "gui/$(id -u)/relay.agent-bridge"`
+- Vypnutie do ďalšieho prihlásenia: `launchctl bootout "gui/$(id -u)/relay.agent-bridge"`
+
+## Odinštalovanie
+
+1. Vypni službu a zmaž jej súbor.
+
+   macOS:
+
+   ```sh
+   launchctl bootout "gui/$(id -u)/relay.agent-bridge"
+   rm ~/Library/LaunchAgents/relay.agent-bridge.plist
+   ```
+
+   Linux:
+
+   ```sh
+   systemctl --user disable --now agent-bridge
+   rm ~/.config/systemd/user/agent-bridge.service
+   systemctl --user daemon-reload
+   ```
+
+2. V T3 Code v **Settings** > **Sharing & access** zruš prístup klientovi **Relay agent bridge**.
+3. Na <https://discord.com/developers/applications> zmaž aplikáciu z časti 1. Tým prestane platiť aj token bota.
+4. Zmaž priečinok `~/.config/agent-bridge` a priečinok `AGENT_BRIDGE_DATA_DIR`. Prídeš o zapamätané voľby, históriu spustení a kópie správ.
 
 ## Denný limit spojení
 
 Discord povolí botovi obmedzený počet nových spojení za deň (zvyčajne 1000) a po prekročení zruší jeho token. Služba si ich preto počíta aj cez reštarty a poslednú desatinu nechá ako rezervu. Keď sa k nej dostane, s novým spojením počká. V logu je vtedy udalosť `gateway-identify-wait` s časom `until` a rovnaký čas ukáže aj `doctor`. Obnovenie prerušeného spojenia sa do limitu nepočíta.
 
-Ak sa tento počet nedá prečítať alebo uložiť, služba nové spojenie neotvorí a databázu skúša znova, najneskôr každú minútu. V logu je vtedy udalosť `persistence-failed` s krokom `identify-count` a `doctor` ukáže `[POZOR]` pri Discorde.
+Ak sa tento počet nedá prečítať alebo uložiť, služba sa do Discordu neprihlási a databázu skúša znova, najneskôr každú minútu. V logu je vtedy udalosť `persistence-failed` s krokom `identify-count`. `doctor` počet iba číta: keď sa to nepodarí, ukáže `[POZOR]` pri Discorde. Či sa dá počet uložiť, neoveruje, to zistíš iba z logu.
 
 ## Používanie
 
@@ -132,10 +171,10 @@ Logy obsahujú iba udalosti a ID, nikdy text správ ani tokeny.
 
 ## Keď niečo nefunguje
 
-| Problém                               | Riešenie                                                                                         |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Príkazy v Discorde nevidno            | spusti `register-commands` a reštartuj Discord                                                   |
-| Chyba prihlásenia do T3 Code          | zopakuj `t3-sign-in`, aj po zmene `T3_MCP_URL`                                                   |
-| Chýba akcia Opraviť vo vlastnej vetve | prihlás sa cez `t3-sign-in --allow-edits`                                                        |
-| `doctor` hlási denný limit spojení    | služba sa pripojí sama v uvedenom čase, zisti však v logu, prečo sa spojenie tak často prerušuje |
-| Služba skončila s kódom 78            | chybné nastavenie alebo neplatný token, spusti `doctor`. Sama sa nereštartuje na Linuxe          |
+| Problém                               | Riešenie                                                                                                                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Príkazy v Discorde nevidno            | spusti `register-commands` a reštartuj Discord                                                                                                                         |
+| Chyba prihlásenia do T3 Code          | zopakuj `t3-sign-in`, aj po zmene `T3_MCP_URL`                                                                                                                         |
+| Chýba akcia Opraviť vo vlastnej vetve | prihlás sa cez `t3-sign-in --allow-edits`                                                                                                                              |
+| `doctor` hlási denný limit spojení    | služba sa pripojí sama v uvedenom čase, zisti však v logu, prečo sa spojenie tak často prerušuje                                                                       |
+| Služba skončila s kódom 78            | chybné nastavenie alebo neplatný token, spusti `doctor`. Na Linuxe ostane vypnutá, na macOS sa skúša spustiť znova každú minútu, kým chybu neopravíš alebo ju nevypneš |
