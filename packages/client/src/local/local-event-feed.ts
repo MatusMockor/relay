@@ -1,10 +1,15 @@
-import type { RealtimeEvent, RelayBridge } from '@relay/shared';
+import type { IpcStreamHandlers } from '@relay/shared';
 
 export const EVENT_RETRY_DELAYS_MS: readonly number[] = [250, 1_000, 5_000, 15_000];
 
 type Listener = () => void;
 
-export class LocalEventFeed {
+export interface EventStream<Event> {
+  open(handlers: IpcStreamHandlers<Event>): () => void;
+  canReopen(): boolean;
+}
+
+export class LocalEventFeed<Event> {
   private stopStream: () => void = () => undefined;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private failures = 0;
@@ -12,8 +17,8 @@ export class LocalEventFeed {
   private readonly reconnectListeners = new Set<Listener>();
 
   constructor(
-    private readonly bridge: RelayBridge,
-    private readonly onEvent: (event: RealtimeEvent) => void,
+    private readonly stream: EventStream<Event>,
+    private readonly onEvent: (event: Event) => void,
     private readonly retryDelaysMs: readonly number[] = EVENT_RETRY_DELAYS_MS,
   ) {}
 
@@ -47,7 +52,7 @@ export class LocalEventFeed {
       subscription.closed = true;
       this.scheduleRetry();
     };
-    this.stopStream = this.bridge.subscribe('local.events', {
+    this.stopStream = this.stream.open({
       onEvent: (event) => {
         this.failures = 0;
         this.onEvent(event);
@@ -59,7 +64,7 @@ export class LocalEventFeed {
   }
 
   private canResubscribe(): boolean {
-    return !this.disposed && this.bridge.isRunning?.() !== false;
+    return !this.disposed && this.stream.canReopen();
   }
 
   private scheduleRetry(): void {

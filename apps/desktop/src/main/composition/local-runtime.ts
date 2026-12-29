@@ -11,6 +11,7 @@ import { createCliRunnerRegistry } from '@relay/ai';
 import { engineMailToolBackend } from '@relay/mcp-mail';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import type { UserSettings } from '@relay/shared/domain';
+import { createAgentOverview } from '../agent-overview/create-agent-overview';
 import { DeferredMailToolBackend } from '../ai/deferred-mail-tool-backend';
 import { deviceTimeZone } from '../ai/device-time-zone';
 import { EngineLocalAiRuns } from '../ai/engine-local-ai-runs';
@@ -97,6 +98,15 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     new EngineGoogleCalendarConnector(services, LOCAL_USER_ID),
     flights,
   );
+  const agentOverview = createAgentOverview({
+    configFile: input.paths.agentOverview,
+    secrets: platform.agentOverviewSecrets,
+    deviceSettings: platform.deviceSettings,
+    opener: input.opener,
+    timers: input.timers,
+    clock: input.clock,
+    logger: input.logger,
+  });
   return {
     infrastructure,
     engine,
@@ -114,6 +124,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       sessions: serverSessions,
       oauth: core.oauth,
       calendarOAuth,
+      agentOverview: agentOverview.handlers,
       ai: {
         registry: aiRunners,
         gate: core.aiGate,
@@ -130,8 +141,10 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     start: async () => {
       await core.start();
       await mailTools?.listen();
+      await agentOverview.start();
     },
     close: async () => {
+      await agentOverview.close();
       await core.close();
       await mailTools?.close();
       engine.close();

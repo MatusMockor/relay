@@ -7,11 +7,18 @@ import {
   useThreadList,
   useThreadListPaging,
 } from '@relay/client/react';
-import { usesThreadList } from '../../state/folders';
+import { isMailFolder, usesThreadList } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { orderTaskItems, priorityOfItem } from '../tasks/thread-priorities';
 import { usePendingPriorities } from '../tasks/use-pending-priorities';
-import { draftItems, type ListItem, scheduledItems, threadItem } from './list-items';
+import {
+  draftItems,
+  itemAccountId,
+  type ListItem,
+  type MailItem,
+  scheduledItems,
+  threadItem,
+} from './list-items';
 import { useListParams } from './use-list-params';
 
 export interface FolderItems {
@@ -27,7 +34,7 @@ export const useFolderItems = (): FolderItems => {
   const isDrafts = folder.kind === 'view' && folder.view === 'drafts';
   const isScheduled = folder.kind === 'view' && folder.view === 'scheduled';
   const isTasks = folder.kind === 'view' && folder.view === 'tasks';
-  const isTaskSystem = folder.kind === 'taskSystem';
+  const hasMail = isMailFolder(folder) || usesThreadList(folder);
   const pending = usePendingPriorities();
   const params = useListParams();
   const threads = useThreadList(params, usesThreadList(folder));
@@ -39,14 +46,8 @@ export const useFolderItems = (): FolderItems => {
   const drafts = useDrafts();
   const scheduled = useScheduled();
   const listed = useMemo(() => {
-    const inScope = (item: ListItem) =>
-      scope === 'all' ||
-      (item.kind === 'thread'
-        ? item.thread.accountId
-        : item.kind === 'draft'
-          ? item.draft.accountId
-          : item.scheduled.accountId) === scope;
-    if (isTaskSystem) {
+    const inScope = (item: MailItem) => scope === 'all' || itemAccountId(item) === scope;
+    if (!hasMail) {
       return { items: [], loading: false };
     }
     if (isDrafts) {
@@ -67,7 +68,7 @@ export const useFolderItems = (): FolderItems => {
       loading: threads.isPending,
     };
   }, [
-    isTaskSystem,
+    hasMail,
     isTasks,
     pending,
     isDrafts,

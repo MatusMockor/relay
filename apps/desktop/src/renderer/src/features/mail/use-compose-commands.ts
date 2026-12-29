@@ -15,7 +15,7 @@ import { guardSession } from '../../session/session-guard';
 import { showFailure, showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
-import { backToList, openThread } from './navigation';
+import { backToList, openListItem, openThread } from './navigation';
 import { withoutAttachments } from '../compose/compose-start';
 import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
@@ -102,6 +102,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
           ? {
               reply: { ...reply, busy: false, aiOpen: false },
               openThreadId: state.openThreadId ?? reply.threadId,
+              openConversationId: null,
             }
           : {},
       );
@@ -115,10 +116,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     const threadId = detail.thread.id;
     const next = neighborOf(items, threadId);
     setUi({ reply: null });
-    if (next?.kind === 'thread') {
-      openThread(next.thread.id);
-    }
-    if (next?.kind !== 'thread') {
+    if (!openListItem(next)) {
       backToList();
     }
     const via = accounts.length > 1 ? ` z ${account.email}` : '';

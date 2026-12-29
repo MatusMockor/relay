@@ -1,4 +1,8 @@
 import { createContext, type ReactNode, type RefObject, useContext, useMemo, useRef } from 'react';
+import {
+  type ConversationCommands,
+  useConversationCommands,
+} from '../sources/use-conversation-commands';
 import { type ComposeCommands, useComposeCommands } from './use-compose-commands';
 import { type SelectionModel, useSelection } from './use-selection';
 import { type ThreadComposeCommands, useThreadCompose } from './use-thread-compose';
@@ -7,6 +11,7 @@ import { type ThreadCommands, useThreadCommands } from './use-thread-commands';
 export interface MailCommands {
   readonly thread: ThreadCommands;
   readonly compose: ComposeCommands & ThreadComposeCommands;
+  readonly conversation: ConversationCommands;
 }
 
 export interface MailActions extends SelectionModel, MailCommands {}
@@ -56,6 +61,11 @@ const stableCommands = (ref: RefObject<MailCommands>): MailCommands => ({
       ref.current.compose.forward(...args);
     },
   },
+  conversation: {
+    markRead: (...args) => {
+      ref.current.conversation.markRead(...args);
+    },
+  },
 });
 
 export function MailActionsProvider({ children }: { readonly children: ReactNode }) {
@@ -63,11 +73,14 @@ export function MailActionsProvider({ children }: { readonly children: ReactNode
   const thread = useThreadCommands(selection.items);
   const composeCommands = useComposeCommands(selection.items);
   const threadCompose = useThreadCompose();
-  const latest = useRef<MailCommands>({
+  const conversation = useConversationCommands();
+  const current: MailCommands = {
     thread,
     compose: { ...composeCommands, ...threadCompose },
-  });
-  latest.current = { thread, compose: { ...composeCommands, ...threadCompose } };
+    conversation,
+  };
+  const latest = useRef<MailCommands>(current);
+  latest.current = current;
   const commands = useMemo(() => stableCommands(latest), []);
   const actions = useMemo<MailActions>(
     () => ({ ...selection, ...commands }),

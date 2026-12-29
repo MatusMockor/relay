@@ -29,6 +29,7 @@ describe('theme device setting', () => {
       theme: 'dark',
       offlineWindow: '6m',
       features: { chat: false, discord: false, launcher: false, agentOverview: false },
+      discord: { shortcuts: [], notifications: false },
     });
   });
 

@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { demoChatIds } from '@relay/client/demo';
+import type { DiscordShortcut } from '@relay/shared';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { openConversation } from '../src/features/mail/navigation';
+import { useUiStore } from '../src/state/ui-store';
+import { resetStores } from './support/render-app';
+import { press, renderSources } from './support/source-app';
+
+const SHORTCUT: DiscordShortcut = {
+  id: 'komunita',
+  serverId: '123456789012345678',
+  channelId: null,
+  label: 'Komunita',
+};
+
+const sidebar = () => within(screen.getByRole('navigation', { name: 'Priečinky' }));
+
+const folderNames = (): string[] =>
+  sidebar()
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+
+describe('navigation of chat, discord and agents', () => {
+  afterEach(resetStores);
+
+  it('shows nothing new while every feature is off', async () => {
+    await renderSources({ discord: { shortcuts: [SHORTCUT], notifications: false } });
+
+    const names = folderNames().join('|');
+    expect(names).not.toMatch(/Všetky správy|Slack|Acme Digital|Komunita|Agent/);
+    press('g', 'v');
+    expect(useUiStore.getState().folder).toEqual({ kind: 'inbox', splitId: null });
+  });
+
+  it('lists workspaces, conversations, shortcuts and agents', async () => {
+    await renderSources({
+      features: { chat: true, discord: true, agentOverview: true },
+      discord: { shortcuts: [SHORTCUT], notifications: false },
+    });
+
+    expect(await sidebar().findByRole('button', { name: 'Acme Digital' })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: 'Štúdio Severka' })).toBeDefined();
+    expect(await sidebar().findByRole('button', { name: /^vseobecne/ })).toBeDefined();
+    fireEvent.click(sidebar().getByRole('button', { name: 'Komunita' }));
+    expect(
+      await screen.findByRole('region', { name: `Discord - ${SHORTCUT.label}` }),
+    ).toBeDefined();
+    fireEvent.click(sidebar().getByRole('button', { name: 'Prehľad agentov' }));
+    expect(await screen.findByRole('region', { name: 'Agenti' })).toBeDefined();
+  });
+
+  it('opens a conversation, returns with Escape and keeps it in the history', async () => {
+    await renderSources({ features: { chat: true } });
+    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    press('g', 'v');
+    expect(useUiStore.getState().folder).toEqual({ kind: 'unified' });
+
+    act(() => {
+      openConversation(demoChatIds.general);
+    });
+    expect(await screen.findByRole('heading', { name: '#vseobecne' })).toBeDefined();
+    press('Escape');
+    expect(useUiStore.getState().openConversationId).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Späť/ }));
+    await waitFor(() => {
+      expect(useUiStore.getState().openConversationId).toBe(demoChatIds.general);
+    });
+  });
+
+  it('leaves a folder whose shortcut does not exist', async () => {
+    await renderSources({ features: { discord: true } });
+    act(() => {
+      useUiStore.setState({ folder: { kind: 'discord', shortcutId: 'zmazana' } });
+    });
+
+    await waitFor(() => {
+      expect(useUiStore.getState().folder.kind).toBe('inbox');
+    });
+  });
+});

@@ -1,0 +1,48 @@
+import { useChatConnections, useChatConversations } from '@relay/client/react';
+import { useEffect } from 'react';
+import { useDeviceSettings } from '../../data/hooks/use-device-settings';
+import { useServices } from '../../data/hooks/services-context';
+import { INBOX } from '../../state/folders';
+import { useUiStore } from '../../state/ui-store';
+import { appHistory } from '../history/app-history';
+import { backToList, selectFolder } from '../mail/navigation';
+import { isSourceFolderGone, type KnownSources } from './known-sources';
+
+const useKnownSources = (): KnownSources | null => {
+  const { chat } = useServices();
+  const { data } = useDeviceSettings();
+  const connections = useChatConnections().data;
+  const conversations = useChatConversations().data;
+  if (data === undefined) {
+    return null;
+  }
+  return {
+    chat: data.features.chat && chat !== undefined,
+    connections,
+    conversations,
+    shortcuts: data.features.discord ? data.discord.shortcuts : [],
+    agents: data.features.agentOverview,
+  };
+};
+
+export const useSourceFolderValidation = (): void => {
+  const folder = useUiStore((state) => state.folder);
+  const conversationId = useUiStore((state) => state.openConversationId);
+  const known = useKnownSources();
+  const folderGone = known !== null && isSourceFolderGone(folder, known);
+  const conversationGone =
+    known !== null &&
+    conversationId !== null &&
+    isSourceFolderGone({ kind: 'chatConversation', conversationId }, known);
+  useEffect(() => {
+    if (folderGone) {
+      appHistory.quietly(() => {
+        selectFolder(INBOX);
+      });
+      return;
+    }
+    if (conversationGone) {
+      appHistory.quietly(backToList);
+    }
+  }, [folderGone, conversationGone]);
+};

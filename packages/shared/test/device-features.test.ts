@@ -25,6 +25,7 @@ describe('device features', () => {
     expect(DeviceSettingsSchema.parse(storedBeforeFeatures)).toEqual({
       ...storedBeforeFeatures,
       features: OFF,
+      discord: { shortcuts: [], notifications: false },
     });
   });
 

@@ -72,9 +72,8 @@ describe('agent-bridge start', () => {
 
     await bridge.send(selectCommand(SECOND));
     const picker = await bridge.send(checkCommand(FIRST));
-    const actionId = picker.customId('action');
-    const start = click(picker.customId('start-remember'));
-    await bridge.send(click(actionId, ['fix']));
+    const updated = await bridge.send(click(picker.customId('action'), ['fix']));
+    const start = click(updated.customId('start-remember'));
     await bridge.send(start);
     const result = await bridge.result(start);
 
@@ -114,8 +113,8 @@ describe('agent-bridge start', () => {
     const harness = await signedIn();
     const first = await RunningBridge.start(harness);
     const picker = await first.send(checkCommand(FIRST));
-    await first.send(click(picker.customId('action'), ['propose']));
-    const start = click(picker.customId('start-remember'));
+    const updated = await first.send(click(picker.customId('action'), ['propose']));
+    const start = click(updated.customId('start-remember'));
     await first.send(start);
     await first.result(start);
     await first.stop();

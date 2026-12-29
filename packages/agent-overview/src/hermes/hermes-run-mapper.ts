@@ -1,0 +1,83 @@
+import type { AgentRun } from '@relay/shared/domain';
+import { isRecent } from '../core/finished-window';
+import { titleOf } from '../core/text';
+import { toIso } from '../core/timestamp';
+import { hermesUrl } from './hermes-auth-client';
+import type { HermesActiveSession, HermesListedSession } from './hermes-schemas';
+
+const WORKING = new Set(['working', 'starting', 'streaming', 'resuming']);
+
+export interface HermesProfileContext {
+  readonly profile: string;
+  readonly profileName: string;
+  readonly baseUrl: string;
+  readonly now: Date;
+}
+
+type Outcome = Pick<AgentRun, 'state' | 'detail'>;
+
+const outcomeOf = (status: string): Outcome => {
+  if (status === 'waiting') {
+    return { state: 'needsMe', detail: 'Čaká na odpoveď alebo schválenie' };
+  }
+  if (status === 'idle') {
+    return { state: 'done', detail: null };
+  }
+  return { state: 'working', detail: WORKING.has(status) ? null : `Neznámy stav: ${status}` };
+};
+
+const isWorthShowing = (
+  outcome: Outcome,
+  updatedAt: string,
+  messageCount: number | null | undefined,
+  now: Date,
+): boolean => outcome.state !== 'done' || (messageCount !== 0 && isRecent(updatedAt, now));
+
+const toRun = (
+  session: HermesActiveSession | HermesListedSession,
+  outcome: Outcome,
+  updatedAt: string,
+  context: HermesProfileContext,
+): AgentRun => {
+  const url = hermesUrl(context.baseUrl, '/');
+  url.hash = `/${encodeURIComponent(session.id)}?${new URLSearchParams({ profile: context.profile }).toString()}`;
+  return {
+    source: 'hermes',
+    id: `${context.profile}/${session.id}`,
+    title: titleOf(session.title, session.preview),
+    ...outcome,
+    project: context.profileName,
+    machine: null,
+    url: url.toString(),
+    updatedAt,
+  };
+};
+
+export const toHermesRuns = (
+  active: readonly HermesActiveSession[],
+  listed: readonly HermesListedSession[],
+  context: HermesProfileContext,
+): AgentRun[] => {
+  const byId = new Map(listed.map((session) => [session.id, session]));
+  const activeIds = new Set(active.map((session) => session.id));
+  const candidates = [
+    ...active.map((session) => ({
+      session,
+      outcome: outcomeOf(session.status),
+      activity: byId.get(session.id)?.last_active_at ?? session.started_at,
+    })),
+    ...[...byId.values()]
+      .filter((session) => !activeIds.has(session.id))
+      .map((session) => ({
+        session,
+        outcome: outcomeOf(session.running === true ? 'working' : 'idle'),
+        activity: session.last_active_at ?? session.started_at,
+      })),
+  ];
+  return candidates
+    .map((candidate) => ({ ...candidate, updatedAt: toIso(candidate.activity * 1000) }))
+    .filter(({ session, outcome, updatedAt }) =>
+      isWorthShowing(outcome, updatedAt, session.message_count, context.now),
+    )
+    .map(({ session, outcome, updatedAt }) => toRun(session, outcome, updatedAt, context));
+};

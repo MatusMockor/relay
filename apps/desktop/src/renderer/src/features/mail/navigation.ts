@@ -1,6 +1,7 @@
 import type { AccountScope } from '@relay/client';
-import type { ThreadId } from '@relay/shared';
+import type { ChatConversationId, ThreadId } from '@relay/shared';
 import { type Folder, folderKey, INBOX, isAccountFolder } from '../../state/folders';
+import { conversationKey, NOTHING_OPEN, openKeyOf } from '../../state/open-item';
 import { type RightTab, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
@@ -8,7 +9,7 @@ import { selectKey } from './selection';
 export const selectFolder = (folder: Folder): void => {
   setUi({
     folder,
-    openThreadId: null,
+    ...NOTHING_OPEN,
     reply: null,
     searchOpen: false,
     query: '',
@@ -19,7 +20,7 @@ export const selectFolder = (folder: Folder): void => {
 export const selectScope = (scope: AccountScope): void => {
   setUi((state) => ({
     scope,
-    openThreadId: null,
+    ...NOTHING_OPEN,
     reply: null,
     folder: isAccountFolder(state.folder) ? INBOX : state.folder,
   }));
@@ -28,13 +29,35 @@ export const selectScope = (scope: AccountScope): void => {
 export const openThread = (threadId: ThreadId): void => {
   setUi((state) => ({
     openThreadId: threadId,
+    openConversationId: null,
     reply: state.reply?.threadId === threadId ? state.reply : null,
     selected: { ...state.selected, [folderKey(state.folder)]: threadId },
   }));
 };
 
+export const openConversation = (conversationId: ChatConversationId): void => {
+  setUi((state) => ({
+    openThreadId: null,
+    openConversationId: conversationId,
+    reply: null,
+    selected: { ...state.selected, [folderKey(state.folder)]: conversationKey(conversationId) },
+  }));
+};
+
+export const openListItem = (item: ListItem | null | undefined): boolean => {
+  if (item?.kind === 'thread') {
+    openThread(item.thread.id);
+    return true;
+  }
+  if (item?.kind === 'conversation') {
+    openConversation(item.conversation.id);
+    return true;
+  }
+  return false;
+};
+
 export const backToList = (): void => {
-  setUi({ openThreadId: null, reply: null });
+  setUi({ ...NOTHING_OPEN, reply: null });
 };
 
 export const moveSelection = (items: readonly ListItem[], delta: number): ListItem | null => {
@@ -42,7 +65,7 @@ export const moveSelection = (items: readonly ListItem[], delta: number): ListIt
     return null;
   }
   const state = useUiStore.getState();
-  const anchor = state.openThreadId ?? state.selected[folderKey(state.folder)] ?? items[0]?.key;
+  const anchor = openKeyOf(state) ?? state.selected[folderKey(state.folder)] ?? items[0]?.key;
   const index = Math.max(
     0,
     items.findIndex((item) => item.key === anchor),
@@ -67,7 +90,7 @@ export const openRight = (tab: RightTab): void => {
 };
 
 export const openSearch = (): void => {
-  setUi({ searchOpen: true, openThreadId: null, reply: null });
+  setUi({ searchOpen: true, ...NOTHING_OPEN, reply: null });
 };
 
 export const closeSearch = (): void => {
@@ -75,7 +98,7 @@ export const closeSearch = (): void => {
 };
 
 export const goBack = (): void => {
-  if (useUiStore.getState().openThreadId !== null) {
+  if (openKeyOf(useUiStore.getState()) !== null) {
     backToList();
     return;
   }

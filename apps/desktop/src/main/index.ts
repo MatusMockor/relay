@@ -7,6 +7,7 @@ import { createRemoteAiSupervisor } from './ai/remote/create-remote-ai-superviso
 import { createMainLogger } from './bootstrap/create-logger';
 import { electronAttachmentLauncher } from './bootstrap/electron-attachment-launcher';
 import { electronLocalPaths, electronPlatform } from './bootstrap/electron-platform';
+import { electronDiscordWeb } from './bootstrap/electron-discord-web';
 import { electronAppUpdates } from './bootstrap/electron-updates';
 import { MainWindowController } from './bootstrap/main-window-controller';
 import { trackRendererSession } from './native/track-renderer-session';
@@ -83,6 +84,11 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   const fullScreen = new FullScreenState();
   const trackpadScroll = new EventHub<TrackpadScrollEvent>();
   const previewKeys = new EventHub<PreviewKeyEvent>();
+  const discordWeb = electronDiscordWeb({
+    deviceSettings: runtime.infrastructure.deviceSettings,
+    opener: platform.opener,
+  });
+  await discordWeb.start();
 
   const unregisterIpc = registerIpc(
     ipcMain,
@@ -109,6 +115,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
         contextMenuWindow(electronWindows),
         electronContextMenuFactory,
       ),
+      discordWeb,
     }),
     createTrustedSenderPredicate(rendererUrl, rendererFileUrl.href),
   );
@@ -204,7 +211,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       themeSync.stop();
       unregisterIpc();
       shell.dispose();
-      await Promise.all([background.stop(), remoteAi.stop()])
+      await Promise.all([background.stop(), remoteAi.stop(), discordWeb.stop()])
         .then(() => runtime.close())
         .catch((error: unknown) => {
           logger.error('Shutdown failed', { error });
