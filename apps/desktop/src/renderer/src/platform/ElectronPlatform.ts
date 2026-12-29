@@ -1,7 +1,5 @@
-import { MailClientError } from '@relay/client';
 import {
   DEFAULT_DEVICE_SETTINGS,
-  type IpcResult,
   MenuCommandSchema,
   PreviewKeyEventSchema,
   type RelayBridge,
@@ -14,47 +12,41 @@ import { createElectronAttachmentOpener } from './electron-attachment-opener';
 import type { Platform } from './Platform';
 import { fitNotification } from './fit-notification';
 import { saveBlobAs } from './save-file';
+import { createElectronRecoveryCopies } from './electron-recovery-copies';
+import { unwrapIpc } from './unwrap-ipc';
 import { NotificationOpenFeed } from './notification-open-feed';
-
-const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
-  const settled = await result;
-  if (!settled.ok) {
-    throw new MailClientError(settled.error);
-  }
-  return settled.data;
-};
 
 export const createElectronPlatform = (bridge: RelayBridge): Platform => {
   const notificationOpens = new NotificationOpenFeed(bridge);
   return {
     kind: 'electron',
     bridge,
-    appInfo: () => unwrap(bridge.invoke('app.getInfo')),
+    appInfo: () => unwrapIpc(bridge.invoke('app.getInfo')),
     deviceSettings: () =>
-      unwrap(bridge.invoke('settings.device.get')).catch(() => DEFAULT_DEVICE_SETTINGS),
-    updateDeviceSettings: (patch) => unwrap(bridge.invoke('settings.device.set', patch)),
+      unwrapIpc(bridge.invoke('settings.device.get')).catch(() => DEFAULT_DEVICE_SETTINGS),
+    updateDeviceSettings: (patch) => unwrapIpc(bridge.invoke('settings.device.set', patch)),
     serverSession: (serverUrl, hooks) => new MainProcessSession(bridge, serverUrl, hooks),
-    detectLocalRunners: () => unwrap(bridge.invoke('ai.detectRunners')).catch(() => []),
-    listLocalModels: () => unwrap(bridge.invoke('ai.listModels')),
-    refreshLocalModels: () => unwrap(bridge.invoke('ai.refreshModels')),
+    detectLocalRunners: () => unwrapIpc(bridge.invoke('ai.detectRunners')).catch(() => []),
+    listLocalModels: () => unwrapIpc(bridge.invoke('ai.listModels')),
+    refreshLocalModels: () => unwrapIpc(bridge.invoke('ai.refreshModels')),
     openExternal: (url) => {
       window.open(url, '_blank', 'noopener');
     },
     saveFile: saveBlobAs,
     attachmentOpener: createElectronAttachmentOpener(bridge, IS_MAC),
-    authorizeGoogle: (input) => unwrap(bridge.invoke('oauth.google.authorize', input)),
+    authorizeGoogle: (input) => unwrapIpc(bridge.invoke('oauth.google.authorize', input)),
     authorizeGoogleCalendar: (input) =>
-      unwrap(bridge.invoke('oauth.google.authorizeCalendar', input)),
+      unwrapIpc(bridge.invoke('oauth.google.authorizeCalendar', input)),
     cancelGoogleAuthorization: async () => {
-      await unwrap(bridge.invoke('oauth.google.cancel'));
+      await unwrapIpc(bridge.invoke('oauth.google.cancel'));
     },
     subscribeToUpdates: (listener) =>
       bridge.subscribe('app.update.events', { onEvent: listener, onError: () => undefined }),
     checkForUpdates: async () => {
-      await unwrap(bridge.invoke('app.update.check'));
+      await unwrapIpc(bridge.invoke('app.update.check'));
     },
     installUpdate: async () => {
-      await unwrap(bridge.invoke('app.update.install'));
+      await unwrapIpc(bridge.invoke('app.update.install'));
     },
     subscribeToNotificationOpens: (listener) => notificationOpens.subscribe(listener),
     subscribeToMenuCommands: (listener) =>
@@ -72,7 +64,7 @@ export const createElectronPlatform = (bridge: RelayBridge): Platform => {
       void bridge.invoke('app.tray.report', report);
     },
     showNotification: async (notification) => {
-      await unwrap(bridge.invoke('app.notification.show', fitNotification(notification)));
+      await unwrapIpc(bridge.invoke('app.notification.show', fitNotification(notification)));
     },
     subscribeToFullScreen: (listener) =>
       bridge.subscribe('app.window.fullScreen', {
@@ -117,8 +109,9 @@ export const createElectronPlatform = (bridge: RelayBridge): Platform => {
         },
         onError: () => undefined,
       }),
+    recoveryCopies: createElectronRecoveryCopies(bridge),
     showContextMenu: (request) =>
-      unwrap(bridge.invoke('app.contextMenu.show', request)).then(
+      unwrapIpc(bridge.invoke('app.contextMenu.show', request)).then(
         (result) => result.id,
         () => null,
       ),

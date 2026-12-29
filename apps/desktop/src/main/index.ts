@@ -35,6 +35,9 @@ import { acquireSingleInstance } from './native/single-instance';
 import { restoreWindowState, trackWindowState } from './native/track-window-state';
 import { ThreadOpenRequests } from './native/thread-open-requests';
 import { WindowStateStore } from './native/window-state-store';
+import { JsonRecoveryCopyRepository } from './recovery/json-recovery-copy-repository';
+import { isOpenWebContents } from './recovery/open-web-contents';
+import { WindowRecoveryCopies } from './recovery/window-recovery-copies';
 import { createAppDocumentPredicate } from './window/app-document';
 import { createMainWindow } from './window/create-main-window';
 import { FullScreenState } from './window/full-screen-state';
@@ -129,6 +132,10 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       trackpadScroll,
       previewKeys,
       closeGuard,
+      recoveryCopies: new WindowRecoveryCopies(
+        new JsonRecoveryCopyRepository(paths.recoveryCopies),
+        isOpenWebContents,
+      ),
       contextMenu: new WindowContextMenuPresenter(
         contextMenuWindow(electronWindows),
         electronContextMenuFactory,
