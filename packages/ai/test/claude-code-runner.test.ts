@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { ThreadIdSchema } from '@relay/shared/domain';
+import { type AiJobInput, ThreadIdSchema } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CHAT_READ_TOOLS, MAIL_READ_TOOLS, MAIL_WRITE_TOOLS } from '../src/prompts/mail-tools';
 import { ClaudeCodeRunner } from '../src/runners/claude/claude-code-runner';
 import {
   claudeInterrupted,
@@ -115,6 +116,32 @@ describe('ClaudeCodeRunner', () => {
       call?.stdin.indexOf('<<<UNTRUSTED_nonce42>>>') ?? 0,
     );
     expect(existsSync(call?.cwd ?? '')).toBe(false);
+  });
+
+  it('offers Slack in the answer prompt and the allowed tools only with chat turned on', async () => {
+    const answer = '{"text":"Hotovo.","threadIds":[]}';
+    const line = { lines: claudePlainAnswer(answer) };
+    await bin.install('claude', { responses: [line, line] });
+    const input: AiJobInput = {
+      kind: 'chatAnswer',
+      question: 'Čo píše Peter?',
+      threadId: null,
+      history: [],
+    };
+
+    await collect(runner.run(aiRequest(input)));
+    await collect(runner.run(aiRequest(input, { mailTools: { ...STDIO_TOOLS, chatTools: true } })));
+
+    const [off, on] = await bin.calls('claude');
+    const allowed = (call: typeof off) =>
+      call?.args[call.args.indexOf('--allowedTools') + 1]?.split(',') ?? [];
+    const chatTools = CHAT_READ_TOOLS.map((tool) => `mcp__mail__${tool}`);
+    expect(allowed(off)).toEqual(
+      [...MAIL_READ_TOOLS, ...MAIL_WRITE_TOOLS].map((tool) => `mcp__mail__${tool}`),
+    );
+    expect(allowed(on)).toEqual([...allowed(off), ...chatTools]);
+    expect(off?.stdin).not.toMatch(/slack|_chat_|search_chat/i);
+    expect(on?.stdin).toContain('search_chat');
   });
 
   it('passes the HTTP endpoint with headers in the MCP config file', async () => {

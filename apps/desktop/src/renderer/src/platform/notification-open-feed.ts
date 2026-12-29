@@ -1,15 +1,15 @@
-import { NotificationOpenedSchema, type RelayBridge, type ThreadId } from '@relay/shared';
+import { type NotificationOpened, NotificationOpenedSchema, type RelayBridge } from '@relay/shared';
 
-export type ThreadOpenListener = (threadId: ThreadId) => void;
+export type NotificationOpenListener = (target: NotificationOpened) => void;
 
-export class ThreadOpenFeed {
-  private readonly listeners = new Set<ThreadOpenListener>();
-  private pending: ThreadId | null = null;
+export class NotificationOpenFeed {
+  private readonly listeners = new Set<NotificationOpenListener>();
+  private pending: NotificationOpened | null = null;
   private connected = false;
 
   constructor(private readonly bridge: RelayBridge) {}
 
-  subscribe(listener: ThreadOpenListener): () => void {
+  subscribe(listener: NotificationOpenListener): () => void {
     this.connect();
     this.listeners.add(listener);
     this.flushTo(listener);
@@ -32,24 +32,24 @@ export class ThreadOpenFeed {
         if (!parsed.success) {
           return;
         }
-        this.deliver(parsed.data.threadId);
+        this.deliver(parsed.data);
       },
       onEnd: disconnect,
       onError: disconnect,
     });
   }
 
-  private deliver(threadId: ThreadId): void {
+  private deliver(target: NotificationOpened): void {
     if (this.listeners.size === 0) {
-      this.pending = threadId;
+      this.pending = target;
       return;
     }
     [...this.listeners].forEach((listener) => {
-      listener(threadId);
+      listener(target);
     });
   }
 
-  private flushTo(listener: ThreadOpenListener): void {
+  private flushTo(listener: NotificationOpenListener): void {
     const pending = this.pending;
     if (pending === null) {
       return;

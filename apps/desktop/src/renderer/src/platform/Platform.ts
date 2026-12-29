@@ -10,10 +10,10 @@ import type {
   GoogleCalendarAuthorizeInput,
   GoogleCalendarAuthorizeOutput,
   MenuCommand,
+  NotificationOpened,
   NotificationRequest,
   PreviewKey,
   RelayBridge,
-  ThreadId,
   TrackpadScrollPhase,
   TrayReport,
   UpdateStatus,
@@ -47,7 +47,7 @@ export interface Platform {
   subscribeToUpdates(listener: (status: UpdateStatus) => void): () => void;
   checkForUpdates(): Promise<void>;
   installUpdate(): Promise<void>;
-  subscribeToThreadOpens(listener: (threadId: ThreadId) => void): () => void;
+  subscribeToNotificationOpens(listener: (target: NotificationOpened) => void): () => void;
   subscribeToMenuCommands(listener: (command: MenuCommand) => void): () => void;
   reportTray(report: TrayReport): void;
   showNotification(notification: NotificationRequest): Promise<void>;

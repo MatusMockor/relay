@@ -4,8 +4,8 @@ import {
   useChatConversationEntry,
   useChatConversations,
 } from '@relay/client/react';
-import type { ChatConnection, ChatConversationId, ChatMessage, ChatTs } from '@relay/shared';
-import { useCallback, useState } from 'react';
+import type { ChatConnection, ChatConversationId, ChatMessage } from '@relay/shared';
+import { useCallback } from 'react';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationHeader } from './ConversationHeader';
 import { ConversationMessages } from './ConversationMessages';
@@ -16,6 +16,7 @@ import { MessengerContext } from './state/messenger-context';
 import { useMessengerValue } from './state/use-messenger-value';
 import { threadTsOf } from './thread/thread-target';
 import { ThreadPane } from './thread/ThreadPane';
+import { useOpenThread } from './thread/use-open-thread';
 
 export interface ConversationViewProps {
   readonly conversationId: ChatConversationId;
@@ -43,10 +44,13 @@ function OpenConversation({
   readonly extensions: readonly MessageMenuExtension[];
 }) {
   const value = useMessengerValue(entry);
-  const [threadTs, setThreadTs] = useState<ChatTs | null>(null);
-  const openThread = useCallback((message: ChatMessage) => {
-    setThreadTs(threadTsOf(message));
-  }, []);
+  const [threadTs, setThreadTs] = useOpenThread(entry.conversation.id);
+  const openThread = useCallback(
+    (message: ChatMessage) => {
+      setThreadTs(threadTsOf(message));
+    },
+    [setThreadTs],
+  );
   const status = statusText(entry.connection);
   return (
     <MessengerContext value={value}>
