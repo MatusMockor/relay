@@ -10,6 +10,7 @@ import {
 import {
   CHAT_ACCOUNT,
   CHAT_CHANNEL_ID,
+  CHAT_CONNECTION_ID,
   type ChatTestEngine,
   createChatTestEngine,
   messageIdOf,
@@ -91,8 +92,8 @@ describe('chat writing', () => {
     expect(engine.provider.count('history')).toBe(0);
   });
 
-  it('confirms a sent message even when it cannot be stored', async () => {
-    engine.repositories.messages.applyBatch = () => Promise.reject(new Error('disk je plný'));
+  it('confirms a sent message even when its processing fails', async () => {
+    engine.events.failure = new Error('okno je zavreté');
 
     expect(await engine.services.messages.send(MESSAGE)).toMatchObject({ status: 'sent' });
   });
@@ -100,7 +101,7 @@ describe('chat writing', () => {
   it('counts a reply on its root', async () => {
     const root = remoteMessage(minutesBefore(5));
     engine.provider.messages = [root];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     await engine.services.messages.send({ ...MESSAGE, threadTs: root.ts });
 
@@ -120,7 +121,7 @@ describe('chat writing', () => {
       reactions: [{ name: 'tada', count: 1, memberIds: ['U2'] }],
     });
     engine.provider.messages = [own];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     const edited = await engine.services.messages.edit({
       messageId: messageIdOf(CHAT_CHANNEL_ID, own.ts),
@@ -137,7 +138,7 @@ describe('chat writing', () => {
   it('refuses to edit or remove messages of others before calling the provider', async () => {
     const foreign = remoteMessage(minutesBefore(5));
     engine.provider.messages = [foreign];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
     const messageId = messageIdOf(CHAT_CHANNEL_ID, foreign.ts);
 
     await expect(
@@ -166,19 +167,70 @@ describe('chat writing', () => {
   it('removes an own message even when the provider no longer has it', async () => {
     const own = remoteMessage(minutesBefore(5), { authorId: 'U1' });
     engine.provider.messages = [own];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+    engine.provider.messages = [];
     engine.provider.failures.set('remove', new NotFoundError('Slack', 'message_not_found'));
 
     await engine.services.messages.remove({ messageId: messageIdOf(CHAT_CHANNEL_ID, own.ts) });
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'refresh');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     expect(engine.repositories.tables.messages.size).toBe(0);
+  });
+
+  it('keeps a message that the provider refused to remove but still lists', async () => {
+    const own = remoteMessage(minutesBefore(5), { authorId: 'U1' });
+    engine.provider.messages = [own];
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+    engine.provider.failures.set('remove', new NotFoundError('Slack', 'channel_not_found'));
+    const messageId = messageIdOf(CHAT_CHANNEL_ID, own.ts);
+
+    await expect(engine.services.messages.remove({ messageId })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+
+    expect(await engine.repositories.messages.findById(messageId)).not.toBeNull();
+  });
+
+  it('confirms a message even when the workspace is disconnected meanwhile', async () => {
+    engine.provider.gates.set('send', () =>
+      engine.services.connections.disconnect({ id: CHAT_CONNECTION_ID }),
+    );
+
+    expect(await engine.services.messages.send(MESSAGE)).toMatchObject({ status: 'sent' });
+  });
+
+  it('stops waiting for a check that does not answer', async () => {
+    engine.provider.lostReply = { delivered: true, error: uncertain };
+    engine.provider.gates.set('history', () => new Promise(() => undefined));
+
+    const sending = engine.services.messages.send(MESSAGE);
+    await engine.timers.advance(0);
+    await engine.timers.advance(15_000);
+
+    expect(await sending).toEqual({ status: 'uncertain' });
+  });
+
+  it('does not count a reply twice when the history already includes it', async () => {
+    const reply = remoteMessage(minutesBefore(2), { threadTs: tsOf(minutesBefore(5)) });
+    const root = remoteMessage(minutesBefore(5), { replyCount: 1, latestReplyAt: reply.sentAt });
+    engine.provider.messages = [root, reply];
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+
+    await engine.sync.applyLive(CHAT_CONNECTION_ID, {
+      type: 'message',
+      change: 'created',
+      message: reply,
+    });
+
+    expect(
+      await engine.repositories.messages.findById(messageIdOf(CHAT_CHANNEL_ID, root.ts)),
+    ).toMatchObject({ replyCount: 1 });
   });
 
   it('adds and removes an own reaction only once', async () => {
     const message = remoteMessage(minutesBefore(5));
     engine.provider.messages = [message];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
     const input = { messageId: messageIdOf(CHAT_CHANNEL_ID, message.ts), name: 'eyes' };
 
     await engine.services.messages.react({ ...input, active: true });
@@ -193,7 +245,7 @@ describe('chat writing', () => {
     engine.provider.account = { ...CHAT_ACCOUNT, canWrite: false };
     await engine.connect();
     engine.provider.messages = [remoteMessage(minutesBefore(5), { authorId: 'U1' })];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
     const ts = engine.provider.messages[0]?.ts ?? '';
     const messageId = messageIdOf(CHAT_CHANNEL_ID, ts);
     const { messages } = engine.services;
@@ -222,7 +274,7 @@ describe('chat writing', () => {
         remoteMessage(minutesBefore(-2)),
       ];
       engine.clock.advance(3 * 60_000);
-      await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+      await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
       await markRead(-1);
       await markRead(-2);
@@ -247,6 +299,40 @@ describe('chat writing', () => {
       expect(engine.provider.requests('markRead')).toEqual([
         { externalId: 'C1', ts: tsOf(minutesBefore(1)) },
       ]);
+    });
+
+    it('does not move back a mark that another client moved forward', async () => {
+      await markRead(5);
+      const later = tsOf(minutesBefore(1));
+      engine.provider.directory = engine.provider.directory.map((entry) => ({
+        ...entry,
+        lastReadTs: later,
+      }));
+      await engine.sync.syncReadState(CHAT_CHANNEL_ID);
+
+      await engine.timers.advance(CHAT_READ_DELAY_MS);
+
+      expect(engine.provider.count('markRead')).toBe(0);
+    });
+
+    it('does not retry a report that was running when the engine stopped', async () => {
+      let refuse: () => void = () => undefined;
+      engine.provider.gates.set(
+        'markRead',
+        () =>
+          new Promise((resolve) => {
+            refuse = resolve;
+          }),
+      );
+      engine.provider.failures.set('markRead', new ProviderError('Výpadok'));
+      await markRead(1);
+      await engine.timers.advance(CHAT_READ_DELAY_MS);
+      await engine.sync.release();
+      refuse();
+      await engine.timers.advance(0);
+
+      expect(engine.provider.count('markRead')).toBe(1);
+      expect(engine.timers.size).toBe(0);
     });
 
     it('tries again later when the provider fails', async () => {

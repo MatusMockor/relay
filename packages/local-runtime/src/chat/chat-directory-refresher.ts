@@ -16,16 +16,17 @@ export interface ChatDirectoryRefresherDeps {
 export class ChatDirectoryRefresher {
   private readonly people: PeriodicRunner;
   private readonly conversations: PeriodicRunner;
-  private stopped = false;
+  private readonly lifetime = new AbortController();
 
   constructor(private readonly deps: ChatDirectoryRefresherDeps) {
     const { connectionId, sync, cadence, onRefreshed } = deps;
+    const { signal } = this.lifetime;
     this.people = this.runner('people', cadence.peopleMs, async () => {
-      await sync.syncMembers(connectionId);
-      await sync.syncEmoji(connectionId);
+      await sync.syncMembers(connectionId, signal);
+      await sync.syncEmoji(connectionId, signal);
     });
     this.conversations = this.runner('conversations', cadence.directoryMs, async () => {
-      await sync.syncConversations(connectionId);
+      await sync.syncConversations(connectionId, signal);
       onRefreshed();
     });
   }
@@ -41,7 +42,7 @@ export class ChatDirectoryRefresher {
   }
 
   async stop(): Promise<void> {
-    this.stopped = true;
+    this.lifetime.abort();
     this.people.stop();
     this.conversations.stop();
     await Promise.all([this.people.idle(), this.conversations.idle()]);
@@ -55,7 +56,7 @@ export class ChatDirectoryRefresher {
   }
 
   private isStopped(): boolean {
-    return this.stopped;
+    return this.lifetime.signal.aborted;
   }
 
   private runner(name: string, intervalMs: number, task: () => Promise<void>): PeriodicRunner {
@@ -67,6 +68,9 @@ export class ChatDirectoryRefresher {
       intervalMs,
       this.deps.timers,
       (error) => {
+        if (this.isStopped()) {
+          return;
+        }
         this.deps.logger.warn('Failed to refresh the chat directory', { directory: name, error });
         runner.setInterval(this.deps.cadence.directoryRetryMs);
       },

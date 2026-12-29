@@ -20,20 +20,21 @@ export class FeatureAwareChatBackground {
 
   async start(): Promise<void> {
     this.unsubscribe ??= this.settings.onChange((settings) => {
-      void this.apply(isChatEnabled(settings));
+      void this.enqueue(() => this.switchTo(isChatEnabled(settings)));
     });
-    await this.apply(isChatEnabled(await this.settings.get()));
+    await this.enqueue(async () => this.switchTo(isChatEnabled(await this.settings.get())));
   }
 
   async stop(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = null;
-    await this.apply(false);
+    await this.enqueue(() => this.switchTo(false));
   }
 
-  private apply(enabled: boolean): Promise<void> {
-    this.transition = this.transition.then(() => this.switchTo(enabled));
-    return this.transition;
+  private enqueue(step: () => Promise<void>): Promise<void> {
+    const next = this.transition.then(step);
+    this.transition = next.catch(() => undefined);
+    return next;
   }
 
   private async switchTo(enabled: boolean): Promise<void> {

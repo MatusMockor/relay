@@ -11,6 +11,7 @@ import type {
   ChatLiveSession,
   ChatProvider,
 } from '../../../ports/chat';
+import { untilAborted } from './chat-abort';
 import {
   CHAT_MISSING_SECRET_MESSAGE,
   CHAT_UNSUPPORTED_MESSAGE,
@@ -47,13 +48,17 @@ export class ChatGateway {
     return provider;
   }
 
-  async call<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
-    const result = await this.attempt(id, work);
+  async fetch<Result>(
+    id: ChatConnectionId,
+    work: ProviderWork<Result>,
+    signal?: AbortSignal,
+  ): Promise<Result> {
+    const result = await untilAborted(this.call(id, work), signal);
     await this.connection(id);
     return result;
   }
 
-  private async attempt<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
+  async call<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
     const { provider, access } = await this.open(id);
     try {
       return await work(provider, access);
@@ -64,7 +69,7 @@ export class ChatGateway {
   }
 
   openLive(id: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession> {
-    return this.attempt(id, (provider, access) =>
+    return this.call(id, (provider, access) =>
       provider.openLive(access, {
         onEvent: (event) => {
           listener.onEvent(event);

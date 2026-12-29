@@ -8,7 +8,11 @@ import {
   parseChatMessageId,
 } from '@relay/shared/domain';
 import { ForbiddenError, NotFoundError } from '../../../errors';
-import type { ChatConnectionRecord, ChatMessageRecord } from '../../../model/chat';
+import type {
+  ChatConnectionRecord,
+  ChatMessageRecord,
+  RemoteChatMessage,
+} from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import { CHAT_NOT_OWN_MESSAGE, CHAT_READ_ONLY_MESSAGE } from './chat-failures';
 import type { ChatGateway } from './chat-gateway';
@@ -80,11 +84,31 @@ export class ChatLookup {
     return context;
   }
 
+  async isListed(
+    { connection, externalId }: ChatConversationContext,
+    ts: ChatTs,
+  ): Promise<boolean> {
+    return (await this.fetch(connection, externalId, ts)) !== null;
+  }
+
   private async remoteMessage(
     { connection, externalId }: ChatConversationContext,
     ts: ChatTs,
   ): Promise<ChatMessageRecord | null> {
-    const page = await this.gateway.call(connection.id, (provider, access) =>
+    const remote = await this.fetch(connection, externalId, ts);
+    if (remote === null) {
+      return null;
+    }
+    const members = await this.members.resolve(connection, memberIdsToResolve(remote));
+    return toChatMessageRecord(connection, remote, members);
+  }
+
+  private async fetch(
+    { id }: ChatConnectionRecord,
+    externalId: ChatExternalId,
+    ts: ChatTs,
+  ): Promise<RemoteChatMessage | null> {
+    const page = await this.gateway.call(id, (provider, access) =>
       provider.history(access, {
         externalId,
         oldest: null,
@@ -93,11 +117,6 @@ export class ChatLookup {
         limit: 1,
       }),
     );
-    const remote = page.messages.find((message) => message.ts === ts);
-    if (remote === undefined) {
-      return null;
-    }
-    const members = await this.members.resolve(connection, memberIdsToResolve(remote));
-    return toChatMessageRecord(connection, remote, members);
+    return page.messages.find((message) => message.ts === ts) ?? null;
   }
 }

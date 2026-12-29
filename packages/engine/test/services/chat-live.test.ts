@@ -77,7 +77,7 @@ describe('chat live events', () => {
   it('does not bring back a removed message from a stale page', async () => {
     const message = remoteMessage(minutesBefore(5));
     engine.provider.messages = [message];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     await engine.sync.applyLive(CHAT_CONNECTION_ID, {
       type: 'messageRemoved',
@@ -85,7 +85,7 @@ describe('chat live events', () => {
       ts: message.ts,
       threadTs: null,
     });
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'refresh');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     expect(await stored(message.ts)).toBeNull();
     const [channel] = await engine.services.conversations.list();

@@ -6,6 +6,7 @@ import {
 } from '../../../errors';
 
 export const CHAT_UNREACHABLE_MESSAGE = 'Slack je nedostupný. Skús to neskôr.';
+export const CHAT_STOPPED_MESSAGE = 'Načítanie správ sa zastavilo.';
 export const CHAT_MISSING_SECRET_MESSAGE = 'Chýbajú prihlasovacie údaje. Pripoj workspace znova.';
 export const CHAT_READ_ONLY_MESSAGE = 'Toto pripojenie je len na čítanie.';
 export const CHAT_NOT_OWN_MESSAGE = 'Upraviť alebo zmazať sa dá len vlastná správa.';

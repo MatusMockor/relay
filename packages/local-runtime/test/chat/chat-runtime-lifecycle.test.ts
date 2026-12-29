@@ -1,6 +1,12 @@
 import { CHAT_CHANNEL_ID, CHAT_CONNECTION_ID, CHAT_INPUT } from '@relay/engine/testing/chat';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type ChatHarness, createConnectedChatHarness } from '../support/chat-runtime-harness';
+import {
+  type ChatHarness,
+  createChatHarness,
+  createConnectedChatHarness,
+  say,
+  storedTexts,
+} from '../support/chat-runtime-harness';
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -42,22 +48,69 @@ describe('chat runtime lifecycle', () => {
   it('does not wait for a stuck provider call when it stops', async () => {
     const harness = await startConnected();
     harness.provider.gates.set('history', () => new Promise(() => undefined));
+    harness.provider.gates.set('markRead', () => new Promise(() => undefined));
+    harness.provider.emit({ type: 'resync' });
+    await harness.runtime.services.messages.markRead({
+      conversationId: CHAT_CHANNEL_ID,
+      ts: harness.provider.tsNow(),
+    });
+    await harness.time.advance(0);
+
+    const closing = harness.runtime.close();
+    await harness.time.advance(3 * SECOND);
+    await closing;
+
+    expect(harness.provider.openSessions()).toBe(0);
+    expect(harness.time.pendingCount).toBe(0);
+  });
+
+  it('stores nothing that arrives after it stopped', async () => {
+    const harness = await startConnected();
+    let answer: () => void = () => undefined;
+    harness.provider.gates.set(
+      'history',
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    say(harness, 'neskorá');
     harness.provider.emit({ type: 'resync' });
     await harness.time.advance(0);
-    let disconnected = false;
 
-    const disconnecting = harness.runtime.services.connections
-      .disconnect({ id: CHAT_CONNECTION_ID })
-      .then(() => {
-        disconnected = true;
-      });
-    await harness.time.advance(SECOND);
-    const early = disconnected;
-    await harness.time.advance(2 * SECOND);
-    await disconnecting;
+    await harness.settings.update({ features: { chat: false } });
+    await harness.time.advance(0);
+    answer();
+    await harness.time.advance(0);
 
-    expect([early, disconnected]).toEqual([false, true]);
-    expect(harness.secrets.stored.size).toBe(0);
+    expect(await storedTexts(harness)).toEqual([]);
+    expect(harness.time.pendingCount).toBe(0);
+  });
+
+  it('stays closed when it is closed during the start', async () => {
+    const harness = createChatHarness();
+    await harness.runtime.services.connections.connect(CHAT_INPUT);
+
+    const starting = harness.runtime.start();
+    await harness.runtime.close();
+    await starting;
+    await harness.time.advance(MINUTE);
+
+    expect(harness.provider.openSessions()).toBe(0);
+    expect(harness.time.pendingCount).toBe(0);
+  });
+
+  it('does not reopen a workspace while it is being disconnected', async () => {
+    const harness = await startConnected();
+    harness.secrets.beforeDelete = async () => {
+      await harness.runtime.services.connections.update({ id: CHAT_CONNECTION_ID, showAll: false });
+      await harness.time.advance(0);
+    };
+
+    await harness.runtime.services.connections.disconnect({ id: CHAT_CONNECTION_ID });
+
+    expect(harness.provider.sessions).toHaveLength(1);
+    expect(harness.provider.openSessions()).toBe(0);
   });
 
   it('follows the settings without a restart', async () => {

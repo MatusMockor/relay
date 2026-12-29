@@ -80,7 +80,7 @@ describe('chat reading', () => {
     const sentAt = minutesBefore(40 * DAY);
     engine.provider.messages = [remoteMessage(sentAt, { text: 'tajné' })];
 
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     expect((await channel(engine))?.latest).toEqual({
       authorName: 'Boris',
@@ -120,6 +120,40 @@ describe('chat reading', () => {
     expect(second.map(({ text }) => text)).toEqual(['koreň', 'odpoveď']);
     expect(await engine.repositories.messages.thread(CHAT_CHANNEL_ID, root.ts)).toHaveLength(2);
     expect(texts(await list(engine))).toEqual(['koreň']);
+  });
+
+  it('does not skip history below an old thread that was opened', async () => {
+    const root = remoteMessage(minutesBefore(1_000), { text: 'staré vlákno' });
+    engine.provider.messages = [
+      root,
+      ...Array.from({ length: 150 }, (_, index) => remoteMessage(minutesBefore(200 - index))),
+    ];
+    const first = await list(engine, null, 100);
+    await engine.services.messages.thread({ conversationId: CHAT_CHANNEL_ID, threadTs: root.ts });
+
+    const older = await list(engine, first.nextBefore, 1);
+
+    expect(older.messages.map(({ ts }) => ts)).toEqual([engine.provider.messages[50]?.ts]);
+  });
+
+  it('includes a reply that arrived while the thread was loading', async () => {
+    const root = remoteMessage(minutesBefore(9), { text: 'koreň' });
+    engine.provider.messages = [root];
+    await list(engine);
+    engine.provider.gates.set('replies', () =>
+      engine.sync.applyLive(CHAT_CONNECTION_ID, {
+        type: 'message',
+        change: 'created',
+        message: remoteMessage(minutesBefore(0), { text: 'živá', threadTs: root.ts }),
+      }),
+    );
+
+    const thread = await engine.services.messages.thread({
+      conversationId: CHAT_CHANNEL_ID,
+      threadTs: root.ts,
+    });
+
+    expect(thread.map(({ text }) => text)).toEqual(['koreň', 'živá']);
   });
 
   it('merges local and provider search and hides unlisted conversations', async () => {

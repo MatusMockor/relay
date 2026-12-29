@@ -6,13 +6,16 @@ import {
 } from '@relay/shared/domain';
 import type { RemoteChatMessage } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
+import { answerWithin } from '../shared/chat-deadline';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatConversationContext } from '../shared/chat-lookup';
 import type { ChatMemberDirectory, ChatMembersById } from '../shared/chat-member-directory';
 import { isThreadReply } from '../shared/chat-threading';
+import type { ChatTimers } from '../shared/chat-timers';
 import { chatTsOf } from '../shared/chat-ts';
 
-const CLOCK_SKEW_MS = 2 * 60 * 1_000;
+const CLOCK_SKEW_MS = 10_000;
+const CHECK_LIMIT_MS = 15_000;
 const CHECK_SIZE = 50;
 const FORMATTING = /[*_~`]/g;
 const WHITESPACE = /\s+/g;
@@ -39,6 +42,7 @@ export class ChatDeliveryCheck {
     private readonly deps: Pick<ChatDeps, 'repositories' | 'clock' | 'logger'>,
     private readonly gateway: ChatGateway,
     private readonly members: ChatMemberDirectory,
+    private readonly timers: ChatTimers,
   ) {}
 
   async baseline(input: SendChatMessageInput): Promise<ChatDeliveryBaseline> {
@@ -54,7 +58,15 @@ export class ChatDeliveryCheck {
     };
   }
 
-  async find(
+  find(
+    context: ChatConversationContext,
+    input: SendChatMessageInput,
+    baseline: ChatDeliveryBaseline,
+  ): Promise<RemoteChatMessage | null> {
+    return answerWithin(this.search(context, input, baseline), CHECK_LIMIT_MS, this.timers);
+  }
+
+  private async search(
     context: ChatConversationContext,
     input: SendChatMessageInput,
     baseline: ChatDeliveryBaseline,

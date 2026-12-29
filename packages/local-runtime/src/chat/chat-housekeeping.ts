@@ -36,8 +36,8 @@ export class ChatHousekeeping implements BackgroundWorker {
 
   async stop(): Promise<void> {
     this.retention.stop();
-    await this.retention.idle();
     const { stopWaitMs, sync, timers } = this.deps;
-    await settleWithin(sync.release(), stopWaitMs, timers);
+    const stopping = Promise.all([this.retention.idle(), sync.release()]);
+    await settleWithin(stopping, stopWaitMs, timers);
   }
 }

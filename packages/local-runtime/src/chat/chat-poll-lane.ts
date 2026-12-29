@@ -95,6 +95,9 @@ export class ChatPollLane {
       this.deps.budget.spend(await this.deps.work(entry, signal));
       return true;
     } catch (error) {
+      if (signal.aborted) {
+        return false;
+      }
       this.deps.budget.spend(1);
       this.noteFailure(id, failures + 1, error);
       return false;
