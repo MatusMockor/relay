@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
-import { chatMessage, conversationPane, threadPane, isVisibleInList } from '../app/messenger';
+import {
+  chatMessage,
+  conversationPane,
+  isVisibleInList,
+  threadPane,
+  waitForMessage,
+} from '../app/messenger';
 import { openSearch, searchOption, searchPlace } from '../app/search';
 import { openSidebarFolder } from '../app/sidebar';
-import { takeInEverySize } from '../capture/small-window-shots';
-import { ACME, ACME_ARCHIVE, ACME_CHANNEL, MEETINGS, TEXTS } from '../slack/slack-seed';
+import { resizeWindow } from '../app/window-size';
+import { SMALLEST, takeInEverySize } from '../capture/small-window-shots';
+import { readQaEnv } from '../config/qa-env';
+import { MAREK } from '../slack/slack-people';
+import { ACME, ACME_ARCHIVE, ACME_CHANNEL, CHANNEL_ID, MEETINGS, TEXTS } from '../slack/slack-seed';
+import { deliverLive } from '../slack/slack-world';
 import type { SourcesContext } from './sources-context';
 import { UNIFIED } from './unified-steps';
 
@@ -12,6 +22,32 @@ const FROM_SLACK = 'Ďalšie správy v Slacku';
 const EVERYWHERE = 'Pošta aj Slack';
 const SETTLED_MS = 500;
 const MARKED = '.cm.marked';
+const BEHIND = 'Táto správa čaká za otvoreným vláknom.';
+const REPORTED_MS = 7_500;
+
+const visitUnreadChannel = async (context: SourcesContext): Promise<void> => {
+  const { app, check, page, slack } = context;
+  const { QA_WINDOW_WIDTH: width, QA_WINDOW_HEIGHT: height } = readQaEnv();
+  const readUntil = (): string | undefined => slack.acme.readMarks.get(CHANNEL_ID);
+  await check.attempt('a found reply leaves the channel it covers unread', async () => {
+    await openSidebarFolder(page, ACME_ARCHIVE);
+    await resizeWindow(app.electron, page, SMALLEST);
+    const before = readUntil();
+    deliverLive(slack.acme, { channel: CHANNEL_ID, user: MAREK, text: BEHIND });
+    await openSearch(page, BEHIND);
+    await searchOption(page, STORED, BEHIND).waitFor();
+    await openSearch(page, 'kontrola prázdneho');
+    await page.locator('.spal-msg', { hasText: TEXTS.lastReply }).click();
+    await threadPane(page).locator(MARKED, { hasText: TEXTS.lastReply }).waitFor();
+    await page.waitForTimeout(REPORTED_MS);
+    assert.equal(readUntil(), before);
+    await page.getByRole('button', { name: 'Zavrieť vlákno' }).click();
+    await waitForMessage(conversationPane(page), BEHIND);
+    await page.waitForTimeout(REPORTED_MS);
+    assert.notEqual(readUntil(), before);
+  });
+  await resizeWindow(app.electron, page, { width, height });
+};
 
 export const searchMessages = async (context: SourcesContext): Promise<void> => {
   const { check, page } = context;
@@ -64,4 +100,5 @@ export const searchMessages = async (context: SourcesContext): Promise<void> => 
       await page.getByRole('heading', { name: new RegExp(ACME_CHANNEL) }).waitFor();
     },
   );
+  await visitUnreadChannel(context);
 };

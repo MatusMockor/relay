@@ -3,7 +3,7 @@ import { readQaEnv } from '../config/qa-env';
 import type { AppSession } from '../scenarios/app-session';
 import { takeThemed } from './themed-shots';
 
-const SMALLEST = { width: 960, height: 600 } as const;
+export const SMALLEST = { width: 960, height: 600 } as const;
 
 export const takeInEverySize = async (
   session: Pick<AppSession, 'app' | 'page' | 'shots'>,
