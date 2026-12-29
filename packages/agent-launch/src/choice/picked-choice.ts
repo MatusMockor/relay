@@ -14,6 +14,7 @@ export interface PickedChoice {
   environmentId: string;
   project: LaunchProject | null;
   folder: LaunchFolder | null;
+  isFolderUnconfirmed: boolean;
   agent: LaunchAgent | null;
   action: AgentAction | null;
 }
@@ -37,7 +38,8 @@ export const isFolderMissing = ({ project, folder, action }: PickedChoice): bool
 
 export const toLaunchChoice = (choice: PickedChoice): LaunchChoice | null => {
   const { environmentId, project, folder, agent, action } = choice;
-  if (project === null || agent === null || action === null || isFolderMissing(choice)) {
+  const needsPick = choice.isFolderUnconfirmed || isFolderMissing(choice);
+  if (project === null || agent === null || action === null || needsPick) {
     return null;
   }
   return {

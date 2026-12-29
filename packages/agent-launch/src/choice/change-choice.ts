@@ -21,13 +21,17 @@ export const changeProject = (proposal: ChoiceProposal, project: LaunchProject):
   if (project.projectId === proposal.choice.project?.projectId) {
     return changed(proposal, ['project'], { project });
   }
-  return changed(proposal, ['project', 'folder'], { project, folder: null });
+  return changed(proposal, ['project', 'folder'], {
+    project,
+    folder: null,
+    isFolderUnconfirmed: false,
+  });
 };
 
 export const changeFolder = (
   proposal: ChoiceProposal,
   folder: LaunchFolder | null,
-): ChoiceProposal => changed(proposal, ['folder'], { folder });
+): ChoiceProposal => changed(proposal, ['folder'], { folder, isFolderUnconfirmed: false });
 
 export const changeModel = (proposal: ChoiceProposal, agent: LaunchAgent): ChoiceProposal =>
   changed(proposal, ['model'], { agent });

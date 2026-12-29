@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { parseEnv } from 'node:util';
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import { expect, onTestFinished } from 'vitest';
 import type { ExitCode } from '../../../src/cli/cli-context';
@@ -23,6 +24,12 @@ const SECRETS = [TOKEN, OTHER_TOKEN, PAIRING_CODE];
 export interface FinishedSetup {
   readonly exitCode: ExitCode;
   readonly text: string;
+}
+
+export interface SavedToken {
+  readonly name: string;
+  readonly path: string;
+  readonly content: string;
 }
 
 export interface RunningSetup {
@@ -108,6 +115,12 @@ export class SetupHarness {
       async (name) => [name, await readFile(join(this.configDir, name), 'utf8')] as const,
     );
     return Object.fromEntries(await Promise.all(entries));
+  }
+
+  async savedToken(): Promise<SavedToken> {
+    const { DISCORD_BOT_TOKEN_FILE: path = '' } = parseEnv(await readFile(this.envFile, 'utf8'));
+    expect(path).toContain(this.configDir);
+    return { name: basename(path), path, content: await readFile(path, 'utf8') };
   }
 
   async modes(...paths: readonly string[]): Promise<number[]> {

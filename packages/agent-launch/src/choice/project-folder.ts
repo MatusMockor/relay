@@ -1,4 +1,7 @@
 import type { AgentAction, LaunchFolder, LaunchProject } from '../contract';
+import { onlyOne, pathSegments } from './project-match';
+
+type FolderPlace = Pick<LaunchProject, 'workspaceRoot'>;
 
 export const needsFolder = (
   project: Pick<LaunchProject, 'folders' | 'repositoryKey'>,
@@ -15,10 +18,20 @@ export const folderByPath = (
   path: string | null,
 ): LaunchFolder | null => folders.find((folder) => folder.path === path) ?? null;
 
-export const folderByName = (
-  { folders }: Pick<LaunchProject, 'folders'>,
-  name: string,
+const placeInside = ({ workspaceRoot }: FolderPlace, { path }: LaunchFolder): string | null => {
+  const root = pathSegments(workspaceRoot);
+  const segments = pathSegments(path);
+  const isInside = root.length > 0 && root.every((segment, index) => segment === segments[index]);
+  return isInside ? segments.slice(root.length).join('/') : null;
+};
+
+export const sameFolderIn = (
+  project: Pick<LaunchProject, 'folders' | 'workspaceRoot'>,
+  from: FolderPlace,
+  wanted: LaunchFolder,
 ): LaunchFolder | null => {
-  const named = folders.filter((folder) => folder.name === name);
-  return named.length === 1 ? (named[0] ?? null) : null;
+  const place = placeInside(from, wanted);
+  return place === null
+    ? null
+    : onlyOne(project.folders.filter((folder) => placeInside(project, folder) === place));
 };

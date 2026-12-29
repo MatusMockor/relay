@@ -125,7 +125,8 @@ describe('the project and its folder', () => {
     click(button(dialog, 'Obnoviť projekty'));
 
     expect((await within(dialog).findByText(/Skontroluj: priečinok/)).textContent).toBeDefined();
-    expect(chosen(dialog, 'Priečinok')).toBe('Celý projekt');
+    expect(chosen(dialog, 'Priečinok')).toBe('Vyber priečinok');
+    expect(button(dialog, 'Spustiť').disabled).toBe(true);
   });
 
   it('opens the list also from the description and the arrow', async () => {

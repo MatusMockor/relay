@@ -5,20 +5,21 @@ import { APPLICATION_ID, OWNER_ID } from '../discord/support/interactions';
 import { Prompt, SKIP_STEPS } from './support/prompts';
 import { PAIRING_CODE, SetupHarness, TOKEN } from './support/setup-harness';
 
-const savedValues = (harness: SetupHarness): Record<string, string> => ({
+const savedValues = (harness: SetupHarness, tokenFile: string): Record<string, string> => ({
   DISCORD_APPLICATION_ID: APPLICATION_ID,
   DISCORD_OWNER_ID: OWNER_ID,
-  DISCORD_BOT_TOKEN_FILE: harness.tokenFile,
+  DISCORD_BOT_TOKEN_FILE: tokenFile,
   AGENT_BRIDGE_DATA_DIR: harness.dataDir,
 });
 
 const expectSaved = async (harness: SetupHarness): Promise<void> => {
   const { env, ...others } = await harness.configuration();
-  expect({ ...parseEnv(env ?? '') }).toEqual(savedValues(harness));
-  expect(others).toEqual({ 'discord-token': `${TOKEN}\n` });
-  expect(
-    await harness.modes(harness.configDir, harness.envFile, harness.tokenFile, harness.dataDir),
-  ).toEqual([0o700, 0o600, 0o600, 0o700]);
+  const { name, path } = await harness.savedToken();
+  expect({ ...parseEnv(env ?? '') }).toEqual(savedValues(harness, path));
+  expect(others).toEqual({ [name]: `${TOKEN}\n` });
+  expect(await harness.modes(harness.configDir, harness.envFile, path, harness.dataDir)).toEqual([
+    0o700, 0o600, 0o600, 0o700,
+  ]);
 };
 
 describe('agent-bridge setup in a terminal', () => {

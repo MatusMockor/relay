@@ -16,11 +16,12 @@ export const carriedChoice = (
   if (current === null || previous === null) {
     return current ?? previous;
   }
-  const { project, folder } = current.project === null ? previous : current;
+  const { project, folder, isFolderUnconfirmed } = current.project === null ? previous : current;
   return {
     environmentId: current.environmentId,
     project,
     folder,
+    isFolderUnconfirmed,
     agent: current.agent ?? previous.agent,
     action: current.action ?? previous.action,
   };

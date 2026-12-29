@@ -51,7 +51,7 @@ describe('message selection', () => {
     const cleared = await harness.send(click(added.button('Zrušiť').custom_id ?? ''));
 
     expect(cleared.body.type).toBe(7);
-    expect(cleared.text).toBe('Zrušené. Nič sa nespustilo.');
+    expect(cleared.text).toBe('Výber bol zrušený.');
     await expect(launchedIds('42')).resolves.toEqual(['42']);
   });
 
@@ -74,7 +74,7 @@ describe('message selection', () => {
     expect(refused.text).toContain('Počet vybraných správ: 2');
     const cleared = await harness.press(refused, 'Zrušiť');
 
-    expect(cleared.text).toBe('Zrušené. Nič sa nespustilo.');
+    expect(cleared.text).toBe('Výber bol zrušený.');
     expect((await harness.press(refused, 'Zrušiť')).text).toBe('Výber je už prázdny.');
     await expect(launchedIds('43')).resolves.toEqual(['43']);
   });

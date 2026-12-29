@@ -58,6 +58,8 @@ const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'add-confirm',
 ]);
 const CONTROL_ID = /^pick:([A-Za-z0-9_-]{16}):(\d{1,9}):([a-z-]+)$/;
+export const PATH_MODAL_ID = /^pick:[A-Za-z0-9_-]{16}:\d{1,9}:add-path-entered$/;
+export const PATH_INPUT_ID = 'path';
 const CLEAR_SELECTION_ID = /^selection:clear:([A-Za-z0-9_-]{16}):(\d{1,9})$/;
 
 const isDraftControl = (value: string): value is DraftControl => CONTROLS.has(value);

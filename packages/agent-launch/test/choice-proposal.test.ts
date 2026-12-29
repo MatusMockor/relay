@@ -4,6 +4,7 @@ import {
   changeAgent,
   changeFolder,
   changeProject,
+  type ChoiceProposal,
   isFolderMissing,
   type LaunchAgent,
   type LaunchChoice,
@@ -52,7 +53,7 @@ const agent = (instanceId: string, model: string): LaunchAgent => ({
 
 const API = { path: '/work/shop/api', name: 'api' };
 const WEB = { path: '/work/shop/web', name: 'web' };
-const shop = project('a', 'shop', { folders: [API, WEB] });
+const shop = project('a', 'shop', { workspaceRoot: '/work/shop', folders: [API, WEB] });
 const web = project('a', 'web', { repositoryKey: 'git/web' });
 
 const offered = (overrides: Partial<OfferedChoices> = {}): OfferedChoices => ({
@@ -125,24 +126,65 @@ describe('the proposed choice', () => {
     expect(next.replaced).toEqual([]);
   });
 
-  it('finds the folder by its name only on another machine and only when it is the only one', () => {
-    const { choice } = proposeChoice(offered(), fromPreferred);
-    const other = { path: '/elsewhere/web', name: 'web' };
-    const folderOn = (environmentId: string, folders: LaunchProject['folders']) => {
-      const projects = [project(environmentId, 'shop', { folders })];
-      return proposeChoice(offered({ environmentId, projects }), {
-        preferred: PREFERRED,
-        previous: choice,
-        wishes,
-      });
-    };
+  const onMachine = (
+    environmentId: string,
+    folders: LaunchProject['folders'],
+    previous: ChoiceProposal = proposeChoice(offered(), fromPreferred),
+  ): ChoiceProposal => {
+    const workspaceRoot = environmentId === 'a' ? '/work/shop' : '/elsewhere/shop';
+    const projects = [project(environmentId, 'shop', { workspaceRoot, folders })];
+    return proposeChoice(offered({ environmentId, projects }), {
+      preferred: PREFERRED,
+      previous: previous.choice,
+      wishes,
+    });
+  };
 
-    expect(folderOn('b', [API, other]).choice.folder).toEqual(other);
-    const removed = [folderOn('a', [API, other]), folderOn('b', [other, { ...other, path: '/x' }])];
-    for (const { choice: next, replaced } of removed) {
-      expect(next.folder).toBeNull();
-      expect(replaced).toEqual(['folder']);
-    }
+  it('finds the folder at the same place of the project on another machine', () => {
+    const same = { path: '/elsewhere/shop/web', name: 'web' };
+
+    const { choice, replaced } = onMachine('b', [same]);
+
+    expect(choice).toMatchObject({ folder: same, isFolderUnconfirmed: false });
+    expect(replaced).toEqual([]);
+  });
+
+  it.each([
+    ['a', '/work/shop/old/web'],
+    ['b', '/elsewhere/shop/old/web'],
+  ])('never takes a folder of the same name from another place on %s', (machineId, path) => {
+    const moved = onMachine(machineId, [{ path, name: 'web' }]);
+
+    expect(moved.choice).toMatchObject({ folder: null, isFolderUnconfirmed: true });
+    expect(moved.replaced).toEqual(['folder']);
+    expect(toLaunchChoice(moved.choice)).toBeNull();
+  });
+
+  it('waits for a lost folder over other changes until the owner picks one', () => {
+    const lost = onMachine('b', []);
+
+    const back = onMachine('a', [API, WEB], onMachine('b', [], changeAction(lost, 'check')));
+
+    expect(back.replaced).toEqual(['folder']);
+    expect(toLaunchChoice(back.choice)).toBeNull();
+    expect(toLaunchChoice(changeFolder(back, null).choice)).toMatchObject({ folderPath: null });
+    expect(toLaunchChoice(changeProject(back, web).choice)).toMatchObject({ projectId: 'web' });
+  });
+
+  it('does not guess between two projects of the same name on another machine', () => {
+    const { choice } = proposeChoice(offered(), fromPreferred);
+    const copies = ['/x/shop', '/y/shop'].map((workspaceRoot) =>
+      project('b', workspaceRoot, { title: 'shop', workspaceRoot }),
+    );
+
+    const next = proposeChoice(offered({ environmentId: 'b', projects: copies }), {
+      preferred: PREFERRED,
+      previous: choice,
+      wishes,
+    });
+
+    expect(next.choice.project).toBeNull();
+    expect(next.replaced).toEqual(['project']);
   });
 
   it('keeps the whole project the owner chose instead of the remembered folder', () => {

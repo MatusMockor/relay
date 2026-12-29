@@ -109,7 +109,7 @@ export const usePicker = (
     const kept =
       picked === null || previous === null
         ? previous
-        : { ...previous, project: picked, folder: null };
+        : { ...previous, project: picked, folder: null, isFolderUnconfirmed: false };
     setBase({ environmentId, previous: kept, wishes, round });
     catalogs.storeProjects(loaded);
   });

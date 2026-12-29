@@ -34,8 +34,18 @@ const emptyText = (
   return items === null ? LOAD_FAILED : text;
 };
 
-const folderContent = ({ choice: { folder, project } }: PickerState): FieldContent | null => {
-  if (project === null || project.folders.length === 0) {
+const selectedFolder = ({
+  choice: { folder, isFolderUnconfirmed },
+}: PickerState): string | null => {
+  if (folder !== null) {
+    return optionValueOf.folder(folder);
+  }
+  return isFolderUnconfirmed ? null : WHOLE_PROJECT;
+};
+
+const folderContent = (picker: PickerState): FieldContent | null => {
+  const { isFolderUnconfirmed, project } = picker.choice;
+  if (project === null || (project.folders.length === 0 && !isFolderUnconfirmed)) {
     return null;
   }
   return {
@@ -50,7 +60,7 @@ const folderContent = ({ choice: { folder, project } }: PickerState): FieldConte
         description: folderDescription(project, item),
       })),
     ],
-    selected: folder === null ? WHOLE_PROJECT : optionValueOf.folder(folder),
+    selected: selectedFolder(picker),
   };
 };
 

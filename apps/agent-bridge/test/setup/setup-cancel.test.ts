@@ -136,7 +136,8 @@ describe('Ctrl+C after agent-bridge setup saved', () => {
     expect(text).not.toContain(UNCHANGED);
     expect(text).toContain('Nastavenie je uložené.');
     expect(text).toContain('[PRESKOČENÉ] Kontrola, dokončíš cez: bin/agent-bridge doctor');
-    expect(Object.keys(await harness.configuration()).sort()).toEqual(['discord-token', 'env']);
+    const { name } = await harness.savedToken();
+    expect(Object.keys(await harness.configuration()).sort()).toEqual([name, 'env'].sort());
     expect(harness.discord.requests).toHaveLength(1);
   });
 });

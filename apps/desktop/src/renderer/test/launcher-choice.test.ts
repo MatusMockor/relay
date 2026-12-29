@@ -40,6 +40,7 @@ const picked: PickedChoice = {
   environmentId: 'a',
   project: project('shop'),
   folder: API,
+  isFolderUnconfirmed: false,
   agent: agent('large'),
   action: 'propose',
 };
@@ -53,12 +54,26 @@ describe('launcher choice', () => {
   });
 
   it('survives a machine that offers nothing', () => {
-    const nothing = { project: null, folder: null, agent: null, action: null };
+    const nothing = {
+      project: null,
+      folder: null,
+      isFolderUnconfirmed: false,
+      agent: null,
+      action: null,
+    };
 
     const carried = carriedChoice({ environmentId: 'b', ...nothing }, picked);
 
     expect(carried).toEqual({ ...picked, environmentId: 'b' });
     expect(carriedChoice(null, picked)).toBe(picked);
+  });
+
+  it('keeps waiting for a folder on a machine that offers nothing', () => {
+    const waiting = { ...picked, folder: null, isFolderUnconfirmed: true };
+    const nothing = { ...picked, environmentId: 'b', project: null, folder: null };
+
+    expect(carriedChoice(nothing, waiting)?.isFolderUnconfirmed).toBe(true);
+    expect(carriedChoice({ ...picked, folder: null }, waiting)?.isFolderUnconfirmed).toBe(false);
   });
 
   it('does not carry the folder of an earlier project to a new one', () => {

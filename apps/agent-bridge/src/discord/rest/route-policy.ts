@@ -1,5 +1,12 @@
-import { ComponentType, InteractionResponseType, MessageFlags } from '@discordjs/core';
+import {
+  ComponentType,
+  InteractionResponseType,
+  MessageFlags,
+  TextInputStyle,
+} from '@discordjs/core';
+import { MAX_PATH_LENGTH } from '@relay/agent-launch';
 import { z } from 'zod';
+import { PATH_INPUT_ID, PATH_MODAL_ID } from '../view/control-id';
 
 export interface OutgoingRequest {
   method: string;
@@ -16,15 +23,24 @@ const EphemeralFlagsSchema = z
   .int()
   .refine((flags) => (flags & MessageFlags.Ephemeral) !== 0);
 
+const PathInputSchema = z.strictObject({
+  type: z.literal(ComponentType.TextInput),
+  custom_id: z.literal(PATH_INPUT_ID),
+  style: z.literal(TextInputStyle.Short),
+  required: z.literal(true),
+  max_length: z.literal(MAX_PATH_LENGTH),
+  value: z.string().max(MAX_PATH_LENGTH).optional(),
+});
+
 const PathModalSchema = z.strictObject({
-  custom_id: z.string().regex(/^pick:[A-Za-z0-9_-]{16}:\d{1,9}:add-path-entered$/),
+  custom_id: z.string().regex(PATH_MODAL_ID),
   title: z.string(),
   components: z
     .array(
       z.strictObject({
         type: z.literal(ComponentType.Label),
         label: z.string(),
-        component: z.object({ type: z.literal(ComponentType.TextInput) }),
+        component: PathInputSchema,
       }),
     )
     .length(1),

@@ -3,26 +3,27 @@ import { posix, win32, type PlatformPath } from 'node:path';
 export const MAX_PATH_LENGTH = 1024;
 
 const WINDOWS_ROOT = /^(?:[a-z]:[\\/]|\\\\)/i;
+const TRAILING_SEPARATORS = /(?<=[^/])\/+$/;
 const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
-const flavourOf = (path: string): PlatformPath => (WINDOWS_ROOT.test(path) ? win32 : posix);
+export const isWindowsPath = (path: string): boolean => WINDOWS_ROOT.test(path);
+
+const flavourOf = (path: string): PlatformPath => (isWindowsPath(path) ? win32 : posix);
 
 export const normalizeWorkspaceRoot = (value: string): string | null => {
-  const path = value.trim();
-  const flavour = flavourOf(path);
-  if (path.length > MAX_PATH_LENGTH || HIDDEN_CHARACTERS.test(path) || !flavour.isAbsolute(path)) {
+  const flavour = flavourOf(value);
+  const isReadable = value === value.trim() && !HIDDEN_CHARACTERS.test(value);
+  if (value.length > MAX_PATH_LENGTH || !isReadable || !flavour.isAbsolute(value)) {
     return null;
   }
-  const { base, dir } = flavour.parse(flavour.normalize(path));
+  const { base, dir } = flavour.parse(flavour.normalize(value));
   return base === '' ? null : flavour.join(dir, base);
 };
 
 export const folderNameOf = (path: string): string => flavourOf(path).basename(path);
 
-const comparable = (path: string): string => {
-  const normalized = (normalizeWorkspaceRoot(path) ?? path).normalize();
-  return WINDOWS_ROOT.test(normalized) ? normalized.toLowerCase() : normalized;
-};
+const comparable = (path: string): string =>
+  isWindowsPath(path) ? win32.join(path, '.').toLowerCase() : path.replace(TRAILING_SEPARATORS, '');
 
 export const isSameWorkspace = (left: string | null, right: string): boolean =>
   left !== null && comparable(left) === comparable(right);

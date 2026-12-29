@@ -22,7 +22,7 @@ import {
   type T3GrantedMode,
 } from '../ports';
 import { inTime } from './deadline';
-import { linkedMachine, localMachine, toLaunchAgents } from './directory-mapper';
+import { isUsable, linkedMachine, localMachine, toLaunchAgents } from './directory-mapper';
 import { DirectorySnapshot } from './directory-snapshot';
 import type { MachineCertainty, MachineReport, MachineReporter } from './machine-report';
 import { toLaunchProjects } from './project-mapper';
@@ -136,11 +136,12 @@ export class CachedAgentDirectory
     if (capabilities === null) {
       return [];
     }
-    const search = view.snapshot.modelSearch(environmentId, capabilities);
+    const providers = capabilities.providers.filter(isUsable);
+    const search = view.snapshot.modelSearch(environmentId, providers);
     if (this.isReachable(view, environmentId)) {
       await inTime(search.run(wanted), Math.max(0, answerBy - performance.now()));
     }
-    return toLaunchAgents(search.providers(wanted));
+    return toLaunchAgents(search.providers(providers, wanted));
   }
 
   async refreshProjects(environmentId: string): Promise<LaunchProject[]> {

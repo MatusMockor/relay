@@ -38,7 +38,7 @@ export {
   MACHINE_WARNINGS,
   replacedText,
 } from './picker-labels';
-export { folderByName, folderByPath, needsFolder } from './project-folder';
+export { folderByPath, needsFolder, sameFolderIn } from './project-folder';
 export {
   folderDescription,
   projectDescription,

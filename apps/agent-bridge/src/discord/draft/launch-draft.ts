@@ -6,7 +6,7 @@ import type {
 } from '@relay/agent-launch';
 import type { LoadFailure } from '../picker/load-failure';
 import type { PickerState } from '../picker/picker-state';
-import type { ProjectAdding } from '../projects/project-adding';
+import type { FolderLoad, ProjectAdding } from '../projects/project-adding';
 
 export interface AcceptedLaunch {
   request: LaunchRequest;
@@ -41,6 +41,7 @@ export interface LaunchDraft {
   loadFailure: LoadFailure | null;
   picker: PickerState | null;
   adding: ProjectAdding | null;
+  folderLoad: FolderLoad | null;
   phase: DraftPhase;
 }
 

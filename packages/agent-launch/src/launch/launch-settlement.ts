@@ -107,7 +107,7 @@ export class LaunchSettlement implements LaunchReconciler {
       if (failed === null) {
         throw error;
       }
-      return { ...record, outcome: failed };
+      return { ...record, outcome: { ...failed, mayHaveStarted: true } };
     }
   }
 

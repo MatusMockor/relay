@@ -30,6 +30,7 @@ export function PickerFields({ picker, defaultModel, disabled: isLocked }: Picke
   const agents = catalog?.agents ?? [];
   const actions = catalog?.actions ?? [];
   const project = choice?.project ?? null;
+  const unconfirmed = choice?.isFolderUnconfirmed ?? false;
   const agent = choice?.agent ?? null;
   const models = agent === null ? [] : modelsOf(agents, agent);
   return (
@@ -49,11 +50,11 @@ export function PickerFields({ picker, defaultModel, disabled: isLocked }: Picke
         }}
       />
       <ProjectTools picker={picker} disabled={disabled} />
-      {project === null || project.folders.length === 0 ? null : (
+      {project === null || (project.folders.length === 0 && !unconfirmed) ? null : (
         <FilterSelect
           label="Priečinok"
           options={folderOptions(project)}
-          value={choice?.folder?.path ?? WHOLE_PROJECT}
+          value={choice?.folder?.path ?? (unconfirmed ? null : WHOLE_PROJECT)}
           placeholder="Vyber priečinok"
           emptyText=""
           disabled={disabled}

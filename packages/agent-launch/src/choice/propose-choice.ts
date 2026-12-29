@@ -8,7 +8,7 @@ import type {
 } from '../contract';
 import { proposeModel } from './model-choice';
 import type { ChoiceProposal, PickedChoice, PickerField } from './picked-choice';
-import { folderByName, folderByPath } from './project-folder';
+import { folderByPath, sameFolderIn } from './project-folder';
 import { sameProjectIn } from './project-match';
 
 export interface OfferedChoices {
@@ -41,8 +41,9 @@ const pickProject = (
     return NOTHING_WANTED;
   }
   const isSameMachine = (previous ?? preferred)?.environmentId === environmentId;
-  const byId = isSameMachine ? projects.find(({ projectId }) => projectId === wantedId) : undefined;
-  const item = byId ?? (previous && !isSameMachine ? sameProjectIn(projects, previous) : null);
+  const byId = projects.find(({ projectId }) => projectId === wantedId) ?? null;
+  const elsewhere = previous === null ? null : sameProjectIn(projects, previous);
+  const item = isSameMachine ? byId : elsewhere;
   return { item, replaced: item === null };
 };
 
@@ -51,14 +52,20 @@ const pickFolder = (
   preferred: LaunchChoice | null,
   previous: PickedChoice | null,
 ): Found<LaunchFolder> => {
+  const from = previous?.project ?? null;
   const known = previous?.folder ?? null;
   const wantedPath = known?.path ?? preferred?.folderPath ?? null;
-  if (project === null || wantedPath === null) {
+  if (project === null) {
     return NOTHING_WANTED;
   }
-  const isMoved = previous?.environmentId !== project.environmentId;
-  const sameName = known !== null && isMoved ? folderByName(project, known.name) : null;
-  const item = folderByPath(project, wantedPath) ?? sameName;
+  if (wantedPath === null) {
+    return { item: null, replaced: previous?.isFolderUnconfirmed ?? false };
+  }
+  const isMoved = from !== null && from.environmentId !== project.environmentId;
+  const item =
+    isMoved && known !== null
+      ? sameFolderIn(project, from, known)
+      : folderByPath(project, wantedPath);
   return { item, replaced: item === null };
 };
 
@@ -94,6 +101,7 @@ export const proposeChoice = (
       environmentId,
       project: project.item,
       folder: folder.item,
+      isFolderUnconfirmed: folder.replaced,
       agent: model.agent,
       action: action.item,
     },
