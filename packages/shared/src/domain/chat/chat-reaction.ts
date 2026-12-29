@@ -13,9 +13,11 @@ export const ChatReactionSchema = z.object({
 });
 export type ChatReaction = z.infer<typeof ChatReactionSchema>;
 
+export const ChatEmojiAliasSchema = z.string().regex(/^alias:[^\s:]{1,100}$/);
+
 export const ChatCustomEmojiSchema = z.object({
   connectionId: ChatConnectionIdSchema,
   name: ChatEmojiNameSchema,
-  url: ChatHttpUrlSchema,
+  url: z.union([ChatHttpUrlSchema, ChatEmojiAliasSchema]),
 });
 export type ChatCustomEmoji = z.infer<typeof ChatCustomEmojiSchema>;
