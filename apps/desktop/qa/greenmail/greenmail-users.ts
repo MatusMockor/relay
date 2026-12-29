@@ -23,9 +23,7 @@ export const mailUserOf = (email: string, password: string): MailUser => ({
   smtpPort: greenmail.smtpPort,
 });
 
-export const createMailUser = async (label: string): Promise<MailUser> => {
-  const email = `qa-${slugOf(label)}-${randomBytes(4).toString('hex')}@relay.test`;
-  const password = `qa-${randomBytes(8).toString('hex')}`;
+export const addMailUser = async (email: string, password: string): Promise<MailUser> => {
   const response = await fetch(`${greenmail.apiUrl}/api/user`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -35,6 +33,12 @@ export const createMailUser = async (label: string): Promise<MailUser> => {
   CreatedUserSchema.parse(await response.json());
   return mailUserOf(email, password);
 };
+
+export const createMailUser = (label: string): Promise<MailUser> =>
+  addMailUser(
+    `qa-${slugOf(label)}-${randomBytes(4).toString('hex')}@relay.test`,
+    `qa-${randomBytes(8).toString('hex')}`,
+  );
 
 export const deleteMailUser = async (email: string): Promise<void> => {
   const response = await fetch(`${greenmail.apiUrl}/api/user/${encodeURIComponent(email)}`, {
