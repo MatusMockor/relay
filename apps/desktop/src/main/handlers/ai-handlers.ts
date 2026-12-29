@@ -1,4 +1,4 @@
-import type { AiRunnerRegistry } from '@relay/engine';
+import type { AiModelCatalog, AiRunnerRegistry } from '@relay/engine';
 import type { AiLocationGate } from '@relay/local-runtime';
 import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
 import type { AiEvent } from '@relay/shared/domain';
@@ -6,12 +6,15 @@ import type { LocalAiRuns } from '../ai/local-ai-runs';
 
 export interface AiHandlerDeps {
   readonly registry: AiRunnerRegistry;
+  readonly models: AiModelCatalog;
   readonly gate: AiLocationGate;
   readonly runs: LocalAiRuns | null;
 }
 
 export const createAiInvokeHandlers = (deps: AiHandlerDeps): IpcInvokeHandlers => ({
   'ai.detectRunners': () => deps.registry.detectAll(),
+  'ai.listModels': () => deps.models.list(),
+  'ai.refreshModels': () => deps.models.refresh(),
 });
 
 async function* gatedRun(

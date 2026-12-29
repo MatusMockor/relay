@@ -22,3 +22,4 @@ export { automationId } from './data/demo/seed/automations';
 export { buildDemoState } from './data/demo/seed/build-state';
 export { demoIds } from './data/demo/seed/ids';
 export type { DemoAccountKey } from './data/demo/seed/types';
+export { demoAiModels } from './data/demo/seed/ai-models';

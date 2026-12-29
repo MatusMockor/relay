@@ -16,6 +16,7 @@ import type {
   ChecklistResponse,
   CreateFolderBody,
   AiRunnerInfo,
+  AiRunnerModels,
   AiRunRequest,
   CreateAccountBody,
   CreateLabelBody,
@@ -192,6 +193,8 @@ export interface Organizer {
 
 export interface AiAssistant {
   listAiRunners(): Promise<AiRunnerInfo[]>;
+  listAiModels(): Promise<AiRunnerModels[]>;
+  refreshAiModels(): Promise<AiRunnerModels[]>;
   getAiJob(jobId: AiJobId): Promise<AiJob>;
   runAi(request: AiRunRequest, listener: AiEventListener): Unsubscribe;
 }

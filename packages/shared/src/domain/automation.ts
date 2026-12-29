@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { AutomationActionsSchema } from './automation-action';
-import { refineAiModelChoice } from './ai-model-catalog';
 import { AiModelSelectionSchema } from './ai-model-selection';
 import { AccountIdSchema, AutomationIdSchema, UserIdSchema } from './ids';
 import {
@@ -31,8 +30,6 @@ export const AutomationAiSchema = AiModelSelectionSchema.extend({
   instructions: z.string().trim().min(1).max(2_000).nullable(),
 });
 export type AutomationAi = z.infer<typeof AutomationAiSchema>;
-
-export const AutomationAiInputSchema = AutomationAiSchema.superRefine(refineAiModelChoice);
 
 export const AutomationSchema = z.object({
   id: AutomationIdSchema,

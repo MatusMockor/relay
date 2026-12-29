@@ -1,6 +1,8 @@
 export type * from './account-repository';
 export type * from './ai-job-repository';
 export type * from './ai-result-repository';
+export type * from './ai-model-catalog';
+export type * from './ai-model-catalog-repository';
 export type * from './ai-runner';
 export type * from './ai-runner-registry';
 export type * from './attachment-blob-catalog';

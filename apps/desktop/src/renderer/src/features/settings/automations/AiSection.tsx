@@ -1,4 +1,5 @@
 import type { AutomationInput } from '@relay/shared';
+import { useAiModels } from '../../ai/model-choice/use-ai-models';
 import { ACTION_LABELS } from './automation-labels';
 import type { RuleChange } from './editable-rule';
 import { InstructionsBox } from './InstructionsBox';
@@ -12,6 +13,7 @@ export interface AiSectionProps {
 }
 
 export function AiSection({ input, disabled, onChange }: AiSectionProps) {
+  const catalog = useAiModels();
   const first = firstAiAction(input.actions);
   if (first === null) {
     return null;
@@ -30,6 +32,7 @@ export function AiSection({ input, disabled, onChange }: AiSectionProps) {
       <div className="au-model">
         <span>Model</span>
         <ModelPicker
+          catalog={catalog}
           value={input.ai}
           settingsOption
           disabled={disabled}

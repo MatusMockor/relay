@@ -22,6 +22,12 @@ export const openAiPane = () => {
   return screen.getByRole('tabpanel', { name: 'AI' });
 };
 
+export const openReadyAiPane = async () => {
+  const pane = openAiPane();
+  await within(pane).findByRole('button', { name: /^Reasoning: / });
+  return pane;
+};
+
 export const modelTrigger = (pane: HTMLElement) =>
   within(pane).getByRole('button', { name: /^Model: / });
 

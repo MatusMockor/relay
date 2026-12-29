@@ -73,3 +73,13 @@
   border-color: var(--accent-tint-45);
   color: var(--fg);
 }
+.mdlp-list {
+  max-height: min(320px, 40vh);
+  overflow-y: auto;
+}
+.mdl-none {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}

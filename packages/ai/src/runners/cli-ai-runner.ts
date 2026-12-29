@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AiRequest, AiRunner } from '@relay/engine';
+import type { AiModelAvailability, AiRequest, AiRunner } from '@relay/engine';
 import type {
   AiEvent,
   AiOutput,
@@ -16,6 +16,7 @@ import { DEFAULT_PROMPT_LANGUAGE, type PromptLanguage } from '../prompts/prompt-
 import { prepareTaskPrompt } from '../prompts/task-prompts';
 import type { CliDialect } from './cli-dialect';
 import type { CliRunnerOptions } from './cli-runner-options';
+import { explainFailure } from './explain-failure';
 import { offeredTools, offersChatTools } from './offered-tools';
 import { runAttempt, type AttemptOutcome } from './run-attempt';
 import {
@@ -29,6 +30,7 @@ export class CliAiRunner implements AiRunner {
   private readonly location: AiRunnerLocation;
   private readonly language: PromptLanguage;
   private readonly detector: CliDetector;
+  private readonly modelAvailability: AiModelAvailability | null;
   private readonly launcher: CliLauncher;
   private readonly workspaces: RunWorkspaceFactory;
   private readonly nonce: () => string;
@@ -42,6 +44,7 @@ export class CliAiRunner implements AiRunner {
     this.location = options.location;
     this.language = options.language ?? DEFAULT_PROMPT_LANGUAGE;
     this.detector = options.detector ?? new CliDetector();
+    this.modelAvailability = options.modelAvailability ?? null;
     this.launcher = options.launcher ?? new ExecaCliLauncher();
     this.workspaces = options.workspaces ?? new TempRunWorkspaceFactory();
     this.nonce = options.nonce ?? (() => randomUUID().replace(/-/g, ''));
@@ -90,7 +93,12 @@ export class CliAiRunner implements AiRunner {
     const deadline = Date.now() + request.timeoutMs;
     const first = yield* this.attempt(request, executable, prompt, workspace, deadline);
     if (!first.ok) {
-      yield { type: 'failed', ...first.failure };
+      const failure = await explainFailure(first.failure, {
+        runner: this.kind,
+        model: request.model ?? null,
+        availability: this.modelAvailability,
+      });
+      yield { type: 'failed', ...failure };
       return;
     }
     const parsed = prompt.parse(first.text);

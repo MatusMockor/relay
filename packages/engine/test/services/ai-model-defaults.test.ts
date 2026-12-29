@@ -109,7 +109,7 @@ describe('AI job model defaults', () => {
     expect(oneLiner).toEqual({ runner: 'claude', model: null, effort: null });
   });
 
-  it('drops a saved model that the catalog no longer knows', async () => {
+  it('keeps a saved model that the tool may no longer offer', async () => {
     const { engine, threadId } = await configuredEngine();
     await engine.repositories.settings.save(USER_ID, {
       ...DEFAULT_USER_SETTINGS,
@@ -121,8 +121,8 @@ describe('AI job model defaults', () => {
 
     expect(await jobSelection(engine, { input: { kind: 'summary', threadId } })).toEqual({
       runner: 'codex',
-      model: null,
-      effort: null,
+      model: 'gpt-retired',
+      effort: 'high',
     });
   });
 });

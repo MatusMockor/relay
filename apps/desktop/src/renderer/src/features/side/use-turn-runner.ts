@@ -1,13 +1,14 @@
 import { queryKeys, useClient } from '@relay/client/react';
-import type { AiJobInput, AiRunRequest } from '@relay/shared';
+import type { AiJobInput, AiModelCatalogEntries, AiRunRequest } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { effectiveEffort, effectiveModel, type ModelChoice } from '../ai/model-choice/model-choice';
+import { effectiveEffort, type ModelChoice } from '../ai/model-choice/model-choice';
 import { closeRun, openRun } from './chat-runs';
 import { restartTurn, updateTurn } from './chat-store';
 import type { ChatTurn } from './chat-turn';
 import { reduceTurn } from './chat-turn-reducer';
 
 export interface TurnRunnerOptions {
+  readonly catalog: AiModelCatalogEntries;
   readonly override: ModelChoice | null;
   readonly runnerLabel: string;
 }
@@ -19,23 +20,31 @@ export interface TurnRunner {
   readonly retry: RunTurn;
 }
 
-const requestOf = (input: AiJobInput, override: ModelChoice | null): AiRunRequest =>
+const requestOf = (
+  input: AiJobInput,
+  catalog: AiModelCatalogEntries,
+  override: ModelChoice | null,
+): AiRunRequest =>
   override === null
     ? { input }
     : {
         input,
         runner: override.runner,
-        model: effectiveModel(override),
-        effort: effectiveEffort(override),
+        model: override.model,
+        effort: effectiveEffort(catalog, override),
       };
 
-export const useTurnRunner = ({ override, runnerLabel }: TurnRunnerOptions): TurnRunner => {
+export const useTurnRunner = ({
+  catalog,
+  override,
+  runnerLabel,
+}: TurnRunnerOptions): TurnRunner => {
   const client = useClient();
   const queryClient = useQueryClient();
   const run: RunTurn = ({ id, input }) => {
     const started = performance.now();
     const attempt = openRun(id);
-    attempt.stop = client.runAi(requestOf(input, override), (event) => {
+    attempt.stop = client.runAi(requestOf(input, catalog, override), (event) => {
       if (!attempt.live) {
         return;
       }

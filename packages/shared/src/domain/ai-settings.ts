@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { type AiRunnerKind, AiRunnerKindSchema, AiRunnerLocationSchema } from './ai';
 import {
   type AiModelSelection,
-  AiModelSelectionInputSchema,
   AiModelSelectionSchema,
   runnerModelSelection,
 } from './ai-model-selection';
@@ -19,7 +18,7 @@ export const DEFAULT_MODEL_SELECTION: AiModelSelection = runnerModelSelection('c
 
 export const DEFAULT_BACKGROUND_MODEL_SELECTION: AiModelSelection = {
   runner: 'claude',
-  model: 'claude-haiku-5-5',
+  model: 'haiku',
   effort: 'low',
 };
 
@@ -63,8 +62,8 @@ export const AiSettingsPatchSchema = z
   .object({
     location: AiRunnerLocationSchema.optional(),
     defaultRunner: AiRunnerKindSchema.optional(),
-    defaultModel: AiModelSelectionInputSchema.optional(),
-    backgroundModel: AiModelSelectionInputSchema.optional(),
+    defaultModel: AiModelSelectionSchema.optional(),
+    backgroundModel: AiModelSelectionSchema.optional(),
     features: AiFeaturesSchema.partial().optional(),
   })
   .transform(({ defaultRunner, ...rest }) => {

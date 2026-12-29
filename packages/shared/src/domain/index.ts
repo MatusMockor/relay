@@ -6,6 +6,7 @@ export * from './agent-overview-config';
 export * from './ai';
 export * from './ai-model-catalog';
 export * from './ai-model-selection';
+export * from './ai-runner-models';
 export * from './ai-settings';
 export * from './app-links';
 export * from './calendar-event';

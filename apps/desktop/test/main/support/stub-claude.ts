@@ -15,6 +15,20 @@ if (args[0] === 'auth') {
   process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }) + '\n');
   process.exit(0);
 }
+if (args[args.indexOf('--input-format') + 1] === 'stream-json') {
+  fs.appendFileSync(self + '.listings', '.');
+  process.stdin.once('data', (line) => {
+    const { request_id } = JSON.parse(String(line));
+    const models = [
+      { value: 'default', resolvedModel: 'claude-opus-9', displayName: 'Default' },
+      { value: 'opus', resolvedModel: 'claude-opus-9', displayName: 'Opus 9' },
+      { value: 'haiku', resolvedModel: 'claude-haiku-9', displayName: 'Haiku 9' },
+    ];
+    const response = { subtype: 'success', request_id, response: { models } };
+    process.stdout.write(JSON.stringify({ type: 'control_response', response }) + '\n');
+  });
+  return;
+}
 const stdin = fs.readFileSync(0, 'utf8');
 const configIndex = args.indexOf('--mcp-config');
 const mcpConfig = configIndex >= 0 ? fs.readFileSync(args[configIndex + 1], 'utf8') : null;
@@ -84,9 +98,12 @@ const lines = [
   { type: 'system', subtype: 'init', session_id: 's1', tools: [], mcp_servers: [] },
   { type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(answer), session_id: 's1' },
 ];
+const rejects = (args[args.indexOf('--model') + 1] ?? '').startsWith('claude-retired');
+const rejection = { type: 'result', subtype: 'success', is_error: true, result: 'API Error: 404 model not found' };
 void probeMcp().then((mcpStatus) => {
   fs.appendFileSync(self + '.calls.jsonl', JSON.stringify({ args, stdin, mcpConfig, mcpStatus }) + '\n');
-  for (const line of lines) process.stdout.write(JSON.stringify(line) + '\n');
+  for (const line of rejects ? [rejection] : lines) process.stdout.write(JSON.stringify(line) + '\n');
+  process.exitCode = rejects ? 1 : 0;
 });
 `;
 
@@ -101,6 +118,8 @@ export type StubClaudeCall = z.infer<typeof StubCallSchema>;
 export interface StubClaude {
   readonly dir: string;
   calls(): Promise<StubClaudeCall[]>;
+  listings(): Promise<number>;
+  uninstall(): Promise<void>;
   dispose(): Promise<void>;
 }
 
@@ -118,6 +137,8 @@ export const installStubClaude = async (): Promise<StubClaude> => {
         .filter((line) => line.length > 0)
         .map((line) => StubCallSchema.parse(JSON.parse(line)));
     },
+    listings: async () => (await readFile(`${path}.listings`, 'utf8').catch(() => '')).length,
+    uninstall: () => rm(path),
     dispose: () => rm(dir, { recursive: true, force: true }),
   };
 };

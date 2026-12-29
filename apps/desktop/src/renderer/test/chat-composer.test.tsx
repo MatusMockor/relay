@@ -7,8 +7,8 @@ import {
   click,
   listedModels,
   modelTrigger,
-  openAiPane,
   openModelMenu,
+  openReadyAiPane,
   press,
   reasoningTrigger,
   recordingClient,
@@ -29,10 +29,10 @@ describe('AI chat composer', () => {
   });
 
   it('shows the settings model and leaves it to the engine until the user picks another', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
 
     expect(within(pane).queryByRole('group', { name: 'Spustiť cez' })).toBeNull();
-    expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Opus 5.5');
+    expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Automaticky');
     expect(reasoningTrigger(pane).textContent).toBe('Stredný');
     const request = await ask(pane, 'Čo dnes vybaviť?', requests);
     expect(request).toMatchObject({ input: { kind: 'chatAnswer', question: 'Čo dnes vybaviť?' } });
@@ -40,7 +40,7 @@ describe('AI chat composer', () => {
   });
 
   it('runs the default reasoning of a picked model without touching the reasoning menu', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     click(within(openModelMenu(pane)).getByRole('button', { name: 'Codex' }));
     press('1');
 
@@ -54,7 +54,7 @@ describe('AI chat composer', () => {
   });
 
   it('lists the models of the clicked provider and runs the picked model', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     const menu = openModelMenu(pane);
     expect(listedModels(menu)).toEqual(['Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5']);
     expect(
@@ -66,7 +66,7 @@ describe('AI chat composer', () => {
     click(within(menu).getByRole('button', { name: 'Codex' }));
 
     expect(listedModels(menu)).toEqual(['GPT-6.1 Sol', 'GPT-6 Astra', 'GPT-6 Luna']);
-    expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Opus 5.5');
+    expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Automaticky');
     click(within(menu).getByRole('option', { name: /^GPT-6 Astra/ }));
 
     expect(screen.queryByRole('dialog', { name: 'Výber modelu' })).toBeNull();
@@ -79,7 +79,7 @@ describe('AI chat composer', () => {
   });
 
   it('changes the reasoning effort and sends it with the next question', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     click(reasoningTrigger(pane));
     const menu = screen.getByRole('menu', { name: 'Reasoning' });
     const items = within(menu).getAllByRole('menuitemradio');
@@ -98,13 +98,13 @@ describe('AI chat composer', () => {
     expect(reasoningTrigger(pane).textContent).toBe('Vysoký');
     expect(await ask(pane, 'Čo dnes vybaviť?', requests)).toMatchObject({
       runner: 'claude',
-      model: 'claude-opus-5-5',
+      model: null,
       effort: 'high',
     });
   });
 
-  it('selects models with number keys and with arrows plus Enter', () => {
-    const pane = openAiPane();
+  it('selects models with number keys and with arrows plus Enter', async () => {
+    const pane = await openReadyAiPane();
     openModelMenu(pane);
     press('3');
 
@@ -118,8 +118,8 @@ describe('AI chat composer', () => {
     expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Opus 5.5');
   });
 
-  it('keeps focus, highlight and activation on the same menu item', () => {
-    const pane = openAiPane();
+  it('keeps focus, highlight and activation on the same menu item', async () => {
+    const pane = await openReadyAiPane();
     const menu = openModelMenu(pane);
     const opus = within(menu).getByRole('option', { name: /^Opus 5\.5/ });
     expect(document.activeElement).toBe(opus);
@@ -140,8 +140,8 @@ describe('AI chat composer', () => {
     expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Haiku 5.5');
   });
 
-  it('keeps the question input out of an open menu and never submits from it', () => {
-    const pane = openAiPane();
+  it('keeps the question input out of an open menu and never submits from it', async () => {
+    const pane = await openReadyAiPane();
     fireEvent.change(within(pane).getByRole('textbox', { name: 'Otázka pre AI' }), {
       target: { value: 'Zhrň neprečítané' },
     });
@@ -160,8 +160,8 @@ describe('AI chat composer', () => {
     expect(requests).toHaveLength(0);
   });
 
-  it('marks the listed provider with aria-pressed', () => {
-    const menu = openModelMenu(openAiPane());
+  it('marks the listed provider with aria-pressed', async () => {
+    const menu = openModelMenu(await openReadyAiPane());
     const providers = within(menu).getByRole('group', { name: 'Poskytovateľ' });
     const pressed = () =>
       within(providers)
@@ -181,7 +181,7 @@ describe('AI chat composer', () => {
   });
 
   it('drops an effort the newly picked model does not support', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     click(reasoningTrigger(pane));
     click(
       within(screen.getByRole('menu', { name: 'Reasoning' })).getByRole('menuitemradio', {
@@ -201,8 +201,8 @@ describe('AI chat composer', () => {
     });
   });
 
-  it('keeps the picked model and reasoning when the AI tab is hidden and shown again', () => {
-    let pane = openAiPane();
+  it('keeps the picked model and reasoning when the AI tab is hidden and shown again', async () => {
+    let pane = await openReadyAiPane();
     click(within(openModelMenu(pane)).getByRole('button', { name: 'Codex' }));
     press('2');
     click(reasoningTrigger(pane));
@@ -214,14 +214,14 @@ describe('AI chat composer', () => {
 
     click(screen.getByRole('tab', { name: /^Kalendár/ }));
     expect(screen.queryByRole('tabpanel', { name: 'AI' })).toBeNull();
-    pane = openAiPane();
+    pane = await openReadyAiPane();
 
     expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Codex, GPT-6 Astra');
     expect(reasoningTrigger(pane).textContent).toBe('Vysoký');
   });
 
   it('submits with the send button only when there is a question', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     const send = within(pane).getByRole('button', { name: 'Odoslať otázku' });
     fireEvent.change(within(pane).getByRole('textbox', { name: 'Otázka pre AI' }), {
       target: { value: '  ' },

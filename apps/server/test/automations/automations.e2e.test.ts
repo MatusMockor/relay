@@ -77,21 +77,21 @@ describe('automations', () => {
       (message) => message.type === 'event' && message.event.type === 'automations.updated',
     );
 
-    const unknownModel = await app.api.fail(
+    const malformedModel = await app.api.fail(
       api.automations.replace,
       {
         body: {
           automations: [
             {
               ...required(saved[1]),
-              ai: { runner: 'codex', model: 'claude-opus-5-5', effort: null, instructions: null },
+              ai: { runner: 'codex', model: '--flag', effort: null, instructions: null },
             },
           ],
         },
       },
       session.accessToken,
     );
-    expect(unknownModel).toMatchObject({ status: 400, error: { code: 'validation_failed' } });
+    expect(malformedModel).toMatchObject({ status: 400, error: { code: 'validation_failed' } });
     socket.close();
   });
 

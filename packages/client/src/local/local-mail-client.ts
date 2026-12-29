@@ -127,6 +127,8 @@ export const createLocalMailClient = (
     getSettings: () => unwrap(bridge.invoke('local.settings.get')),
     updateSettings: (patch) => unwrap(bridge.invoke('local.settings.update', patch)),
     listAiRunners: () => unwrap(bridge.invoke('ai.detectRunners')),
+    listAiModels: () => unwrap(bridge.invoke('ai.listModels')),
+    refreshAiModels: () => unwrap(bridge.invoke('ai.refreshModels')),
     getAiJob: (jobId) => unwrap(bridge.invoke('local.ai.getJob', { jobId })),
     runAi: (request, listener) =>
       bridge.subscribe(

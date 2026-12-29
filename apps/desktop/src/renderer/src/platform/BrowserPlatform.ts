@@ -102,6 +102,8 @@ export const createBrowserPlatform = (
     serverSession: (serverUrl, hooks) =>
       new RendererTokenSession({ ...hooks, baseUrl: serverUrl, tokens: tokenStore(serverUrl) }),
     detectLocalRunners: () => Promise.resolve([]),
+    listLocalModels: () => Promise.resolve([]),
+    refreshLocalModels: () => Promise.resolve([]),
     openExternal: (url) => {
       window.open(url, '_blank', 'noopener');
     },

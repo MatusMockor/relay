@@ -40,6 +40,7 @@ import { createDemoUnsubscribe } from './demo-unsubscribe';
 import { createDemoDeleteForever, type DemoDeletions } from './demo-delete-forever';
 import { run } from './demo-run';
 import type { DemoState, DemoTaskWriteOptions } from './demo-state';
+import { demoAiModels } from './seed/ai-models';
 import { buildDemoState } from './seed/build-state';
 import { demoIds } from './seed/ids';
 
@@ -262,6 +263,8 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
           executablePath: '/usr/local/bin/codex',
         },
       ]),
+    listAiModels: () => Promise.resolve(demoAiModels(now().toISOString())),
+    refreshAiModels: () => Promise.resolve(demoAiModels(now().toISOString())),
     getAiJob: () => Promise.reject(notFound('AI úloha')),
     runAi: (request, listener) => {
       const stop = runDemoAi(

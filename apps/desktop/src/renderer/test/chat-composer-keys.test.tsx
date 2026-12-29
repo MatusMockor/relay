@@ -6,8 +6,8 @@ import {
   ask,
   click,
   modelTrigger,
-  openAiPane,
   openModelMenu,
+  openReadyAiPane,
   press,
   questionInput,
   reasoningTrigger,
@@ -29,7 +29,7 @@ describe('AI chat composer keys and focus', () => {
   });
 
   it('does not submit while an IME is composing the question', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     const input = questionInput(pane);
     fireEvent.change(input, { target: { value: 'Zhrň' } });
     act(() => {
@@ -43,19 +43,19 @@ describe('AI chat composer keys and focus', () => {
     });
   });
 
-  it('ignores number keys held with Ctrl, Meta or Alt in the model menu', () => {
-    const pane = openAiPane();
+  it('ignores number keys held with Ctrl, Meta or Alt in the model menu', async () => {
+    const pane = await openReadyAiPane();
     openModelMenu(pane);
     press('2', { ctrlKey: true });
     press('2', { metaKey: true });
     press('2', { altKey: true });
 
     expect(screen.getByRole('dialog', { name: 'Výber modelu' })).toBeTruthy();
-    expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Opus 5.5');
+    expect(modelTrigger(pane).getAttribute('aria-label')).toBe('Model: Claude Code, Automaticky');
   });
 
   it('leaves keys typed outside an open menu to their own control', async () => {
-    const pane = openAiPane();
+    const pane = await openReadyAiPane();
     click(reasoningTrigger(pane));
     const input = questionInput(pane);
     fireEvent.change(input, { target: { value: 'Zhrň neprečítané' } });
@@ -73,8 +73,8 @@ describe('AI chat composer keys and focus', () => {
     expect(Object.keys(requests[0] ?? {})).toEqual(['input']);
   });
 
-  it('dismisses an open menu without taking focus back when focus moves out of it', () => {
-    const pane = openAiPane();
+  it('dismisses an open menu without taking focus back when focus moves out of it', async () => {
+    const pane = await openReadyAiPane();
     const menu = openModelMenu(pane);
     const reasoning = reasoningTrigger(pane);
     act(() => {

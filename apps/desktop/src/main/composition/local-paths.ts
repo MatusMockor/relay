@@ -8,6 +8,7 @@ export interface LocalPaths {
   readonly deviceSettings: string;
   readonly windowState: string;
   readonly agentOverview: string;
+  readonly aiModels: string;
   readonly googleClient: string;
   readonly attachments: string;
   readonly logFile: string;
@@ -21,6 +22,7 @@ export const resolveLocalPaths = (userData: string, migrations: string): LocalPa
   deviceSettings: join(userData, 'device-settings.json'),
   windowState: join(userData, 'window-state.json'),
   agentOverview: join(userData, 'agent-overview.json'),
+  aiModels: join(userData, 'ai-models.json'),
   googleClient: join(userData, 'google-oauth.json'),
   attachments: join(userData, 'attachments'),
   logFile: join(userData, 'logs', 'main.log'),

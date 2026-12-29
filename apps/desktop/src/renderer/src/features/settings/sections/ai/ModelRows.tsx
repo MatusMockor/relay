@@ -1,10 +1,13 @@
 import {
+  type AiModelCatalogEntries,
   type AiModelSelection,
   type AiRunnerInfo,
   type AiRunnerKind,
   type AiSettings,
   DEFAULT_USER_SETTINGS,
 } from '@relay/shared';
+import { Button } from '@relay/ui';
+import { useRefreshAiModels } from '../../../ai/model-choice/use-ai-models';
 import { ModelPicker } from '../../automations/ModelPicker';
 import { SettingRow } from '../../SettingRow';
 
@@ -19,7 +22,7 @@ const MODEL_ROWS: readonly (readonly [ModelSettingKey, string, string])[] = [
   [
     'backgroundModel',
     'Model na pozadí',
-    'Jednoriadkové zhrnutia a Jira triáž bežia pri každom novom maile',
+    'Jednoriadkové zhrnutia a Jira triáž bežia pri každom novom maile, stačí menší model',
   ],
 ];
 
@@ -29,12 +32,14 @@ const isMissing = (runners: readonly AiRunnerInfo[] | undefined, runner: AiRunne
   runners !== undefined && runners.find((info) => info.runner === runner)?.installed !== true;
 
 export interface ModelRowsProps {
+  readonly catalog: AiModelCatalogEntries;
   readonly ai: AiSettings | undefined;
   readonly runners: readonly AiRunnerInfo[] | undefined;
   readonly onChange: (key: ModelSettingKey, choice: AiModelSelection) => void;
 }
 
-export function ModelRows({ ai, runners, onChange }: ModelRowsProps) {
+export function ModelRows({ catalog, ai, runners, onChange }: ModelRowsProps) {
+  const refresh = useRefreshAiModels();
   return (
     <>
       {MODEL_ROWS.map(([key, title, description]) => {
@@ -42,6 +47,7 @@ export function ModelRows({ ai, runners, onChange }: ModelRowsProps) {
         return (
           <SettingRow key={key} title={title} description={description}>
             <ModelPicker
+              catalog={catalog}
               label={title}
               value={value}
               warning={isMissing(runners, value.runner) ? NOT_INSTALLED : null}
@@ -52,6 +58,19 @@ export function ModelRows({ ai, runners, onChange }: ModelRowsProps) {
           </SettingRow>
         );
       })}
+      <SettingRow
+        title="Zoznam modelov"
+        description="Ponúkajú ho nainštalované nástroje. Nové modely sa objavia samé."
+      >
+        <Button
+          disabled={refresh.isPending}
+          onClick={() => {
+            refresh.mutate();
+          }}
+        >
+          {refresh.isPending ? 'Obnovujem…' : 'Obnoviť'}
+        </Button>
+      </SettingRow>
     </>
   );
 }

@@ -45,5 +45,7 @@ export const queryKeys = {
   offlineStats: () => ['mail', 'sync', 'offline'] as const,
   runners: () => ['mail', 'runners'] as const,
   localRunners: () => ['mail', 'runners', 'local'] as const,
+  aiModels: () => ['mail', 'ai-models'] as const,
+  localAiModels: () => ['mail', 'ai-models', 'local'] as const,
   devices: () => ['mail', 'devices'] as const,
 };

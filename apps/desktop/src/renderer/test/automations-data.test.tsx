@@ -106,7 +106,7 @@ describe('automation data hooks on the demo client', () => {
     expect(supportedAutomations(await client.restoreDefaultAutomation())).toEqual(restored);
   });
 
-  it('rejects a model that does not belong to the runner', async () => {
+  it('rejects a malformed model id', async () => {
     const client = createDemoMailClient({ now: () => NOW, aiStepMs: 0 });
     const preset = required(
       supportedAutomations(await client.listAutomations()).find((item) => item.preset !== null),
@@ -116,7 +116,7 @@ describe('automation data hooks on the demo client', () => {
       client.replaceAutomations([
         {
           ...toAutomationInput(preset),
-          ai: { runner: 'claude', model: 'gpt-6-luna', effort: null, instructions: null },
+          ai: { runner: 'claude', model: '--flag', effort: null, instructions: null },
         },
       ]),
     ).rejects.toThrow('Automatizácia nie je platná');
