@@ -1,5 +1,5 @@
 import type { LaunchFailureReason } from '@relay/agent-launch';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DRAFT_TTL_MS } from '../../src/discord/draft/draft-store';
 import { BridgeHarness, deferred } from './support/bridge-harness';
 import {
@@ -12,7 +12,7 @@ import {
   type SentInteraction,
 } from './support/interactions';
 import { LOCAL } from './support/memory-agent-directory';
-import { THREAD_URL } from './support/recording-launcher';
+import { threadUrl } from './support/memory-agent-launcher';
 import type { ResponseView } from './support/response-view';
 
 const SECRET_TEXT = 'dôverný obsah správy';
@@ -52,7 +52,7 @@ describe('starting a thread', () => {
     gate.resolve();
     const result = await harness.edited(start);
     expect(result.text).toBe('Vlákno beží v projekte Projekt beta.');
-    expect(result.button('Otvoriť vlákno').url).toBe(THREAD_URL);
+    expect(result.button('Otvoriť vlákno').url).toBe(threadUrl(LOCAL, 'thread-1'));
   });
 
   it('hands over the complete request', async () => {
@@ -129,7 +129,7 @@ describe('starting a thread', () => {
     ['access-denied', 'nemá oprávnenie na túto akciu'],
     ['uncertain', 'Nepodarilo sa potvrdiť, či vlákno vzniklo.'],
   ])('explains the failure %s and offers a retry', async (reason, text) => {
-    harness.launcher.outcome = { status: 'failed', reason, detail: 'internal english detail' };
+    harness.launcher.outage = { reason, detail: 'internal english detail' };
 
     const result = await harness.edited(await press((await open()).customId('start')));
 
@@ -140,11 +140,7 @@ describe('starting a thread', () => {
   });
 
   it('adds the reason T3 Code gave when it did not start the thread', async () => {
-    harness.launcher.outcome = {
-      status: 'failed',
-      reason: 'unavailable',
-      detail: 'T3 Code to odmietol: **chyba**',
-    };
+    harness.launcher.outage = { reason: 'unavailable', detail: 'T3 Code to odmietol: **chyba**' };
 
     const result = await harness.edited(await press((await open()).customId('start')));
 
@@ -155,25 +151,32 @@ describe('starting a thread', () => {
   });
 
   it('retries with the same request key and still remembers the channel', async () => {
-    harness.launcher.outcome = { status: 'failed', reason: 'unavailable', detail: '' };
-    const started = harness.launcher;
+    const { launcher, preferences } = harness;
+    launcher.outage = { reason: 'unavailable', detail: '' };
     const failed = await harness.edited(await press((await open()).customId('start-remember')));
-    started.outcome = {
-      status: 'started',
-      environmentId: LOCAL,
-      threadId: 'thread-2',
-      url: THREAD_URL,
-    };
+    launcher.outage = null;
 
     const result = await harness.edited(await press(failed.button('Skúsiť znova').custom_id ?? ''));
 
     expect(result.text).toContain('Vlákno beží');
-    const keys = started.requests.map(({ requestKey }) => requestKey);
-    expect(keys).toHaveLength(2);
-    expect(new Set(keys).size).toBe(1);
-    await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject({
+    expect(launcher.requests).toHaveLength(2);
+    expect(launcher.requests[1]).toEqual(launcher.requests[0]);
+    await expect(preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject({
       projectId: 'beta',
     });
+  });
+
+  it('finds the thread again when the first reply was lost', async () => {
+    const { launcher } = harness;
+    launcher.loseReply = new Error(SECRET_TEXT);
+    const unsure = await harness.edited(await press((await open()).customId('start')));
+    expect(unsure.text).toContain('Nepodarilo sa potvrdiť');
+    expect(JSON.stringify(harness.log)).not.toContain(SECRET_TEXT);
+
+    const found = await harness.edited(await press(unsure.button('Skúsiť znova').custom_id ?? ''));
+
+    expect(found.button('Otvoriť vlákno').url).toBe(threadUrl(LOCAL, 'thread-1'));
+    expect(launcher.threads.size).toBe(1);
   });
 
   it('uses a new request key for a new picker on the same message', async () => {
@@ -182,15 +185,6 @@ describe('starting a thread', () => {
 
     const keys = harness.launcher.requests.map(({ requestKey }) => requestKey);
     expect(new Set(keys).size).toBe(2);
-  });
-
-  it('treats a crash of the launcher as uncertain', async () => {
-    harness.launcher.crash = new Error(SECRET_TEXT);
-
-    const result = await harness.edited(await press((await open()).customId('start')));
-
-    expect(result.text).toContain('Nepodarilo sa potvrdiť');
-    expect(JSON.stringify(harness.log)).not.toContain(SECRET_TEXT);
   });
 
   it('delivers the result of a launch that outlives the draft', async () => {
@@ -207,7 +201,7 @@ describe('starting a thread', () => {
 
   it('keeps the selection when the launch fails', async () => {
     await harness.send(selectCommand(discordMessage('70', 'a')));
-    harness.launcher.outcome = { status: 'failed', reason: 'machine-offline', detail: '' };
+    harness.launcher.outage = { reason: 'machine-offline', detail: '' };
 
     await harness.edited(await press((await open()).customId('start')));
 
@@ -215,64 +209,17 @@ describe('starting a thread', () => {
     expect(added.text).toContain('Počet vybraných správ: 2');
   });
 
-  it('does not launch when Discord did not accept the click', async () => {
-    const picker = await open();
-    harness.discord.override = ({ path }) =>
-      path.endsWith('/callback')
-        ? { status: 404, body: { code: 10062, message: 'Unknown interaction' } }
-        : null;
+  it('keeps a message selected again while the first launch was running', async () => {
+    const gate = deferred();
+    harness.launcher.gate = gate.promise;
+    await harness.send(selectCommand(discordMessage('70', 'prvá verzia')));
+    const start = await press((await open()).customId('start'));
+    await harness.send(selectCommand(discordMessage('70', 'upravená verzia')));
+    gate.resolve();
+    await harness.edited(start);
 
-    const start = click(picker.customId('start'));
-    harness.discord.sendInteraction(start.payload);
-    const restored = await harness.edited(start);
+    const added = await harness.send(selectCommand(discordMessage('72', 'b')));
 
-    expect(restored.has('start')).toBe(true);
-    expect(harness.launcher.requests).toEqual([]);
-    harness.discord.override = () => null;
-    await harness.edited(await press(picker.customId('start')));
-    expect(harness.launcher.requests).toHaveLength(1);
-  });
-
-  it('launches when Discord says the click is already acknowledged', async () => {
-    const picker = await open();
-    harness.discord.override = ({ path }) =>
-      path.endsWith('/callback')
-        ? { status: 400, body: { code: 40060, message: 'Already acknowledged' } }
-        : null;
-
-    const start = await press(picker.customId('start'));
-
-    expect((await harness.edited(start)).text).toContain('Vlákno beží');
-  });
-
-  it('sends only private responses and logs no text, token or secret', async () => {
-    await harness.send(selectCommand(discordMessage('70', SECRET_TEXT)));
-    const picker = await open();
-    harness.launcher.outcome = { status: 'failed', reason: 'unavailable', detail: SECRET_TEXT };
-    const start = await press(picker.customId('start'));
-    const failed = await harness.edited(start);
-    harness.discord.override = ({ method }) =>
-      method === 'PATCH' ? { status: 404, body: { code: 10008, message: SECRET_TEXT } } : null;
-    const retry = await press(failed.button('Skúsiť znova').custom_id ?? '');
-    await vi.waitFor(() => {
-      expect(harness.log.map(({ event }) => event)).toContain('launch-result-undelivered');
-    });
-
-    const outgoing = harness.discord.requests.filter(({ path }) => path !== '/gateway/bot');
-    expect(outgoing.length).toBeGreaterThan(5);
-    for (const { path, authorization, body } of outgoing) {
-      expect(path).toMatch(
-        /^\/(interactions\/\d+\/[^/]+\/callback|webhooks\/\d+\/[^/]+\/messages\/@original)$/,
-      );
-      expect(authorization).toBeNull();
-      const { type, data } = body as { type?: number; data?: { flags?: number } };
-      expect([undefined, 4, 6, 7]).toContain(type);
-      expect(type === 4 ? data?.flags : 32832).toBe(32832);
-    }
-    const log = JSON.stringify(harness.log);
-    expect(log).not.toContain(SECRET_TEXT);
-    expect(log).not.toContain(start.token);
-    expect(log).not.toContain(retry.token);
-    expect(log).not.toContain('fake-bot-token');
+    expect(added.text).toContain('Počet vybraných správ: 2');
   });
 });

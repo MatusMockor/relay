@@ -246,6 +246,24 @@ describe('private picker', () => {
     expect(JSON.stringify(harness.log)).not.toContain('tajný');
   });
 
+  it('ignores a slow reload that finishes after a newer one', async () => {
+    harness.directory.failure = new Error('down');
+    const failed = await open();
+    const reloadId = failed.button('Skúsiť znova').custom_id ?? '';
+    harness.directory.failure = null;
+    const gate = deferred();
+    harness.directory.gate = gate.promise;
+    const slow = click(reloadId);
+    await harness.send(slow);
+    harness.directory.gate = Promise.resolve();
+    const view = await select(await harness.send(click(reloadId)), 'project', 'Projekt alpha');
+
+    gate.resolve();
+
+    expect((await harness.edited(slow)).selected('project')).toBe('Projekt alpha');
+    expect(view.selected('project')).toBe('Projekt alpha');
+  });
+
   it('expires after 14 minutes', async () => {
     const opened = await open();
     harness.clock.advance(DRAFT_TTL_MS - 1);
