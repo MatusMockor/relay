@@ -1,11 +1,6 @@
 import type { SendChatMessageInput } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  DeliveryUncertainError,
-  ForbiddenError,
-  NotFoundError,
-  ProviderError,
-} from '../../src';
+import { DeliveryUncertainError, ForbiddenError, NotFoundError, ProviderError } from '../../src';
 import {
   CHAT_ACCOUNT,
   CHAT_CHANNEL_ID,
