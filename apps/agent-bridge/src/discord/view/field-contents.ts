@@ -1,10 +1,19 @@
-import type { LaunchAgent } from '@relay/agent-launch';
-import type { PickerField } from '../picker/choice';
+import {
+  ACTION_LABELS,
+  DEFAULT_MODEL_SUFFIX,
+  folderDescription,
+  MACHINE_SUFFIXES,
+  modelsOf,
+  projectDescription,
+  projectTitle,
+  providersIn,
+  WHOLE_PROJECT_LABEL,
+  type LaunchAgent,
+  type PickerField,
+} from '@relay/agent-launch';
 import { optionValueOf, WHOLE_PROJECT } from '../picker/option-value';
 import { defaultAgent, type PickerState } from '../picker/picker-state';
-import { folderDescription, projectDescription, projectTitle } from '../picker/project-label';
 import { clip, singleLine } from '../text/markdown';
-import { ACTION_LABELS, MACHINE_SUFFIXES } from './labels';
 import { OPTION_TEXT_LIMIT, type FieldOption, type SelectFieldInput } from './select-field';
 
 export type FieldContent = Omit<SelectFieldInput, 'customId' | 'page'>;
@@ -34,7 +43,7 @@ const folderContent = ({ choice: { folder, project } }: PickerState): FieldConte
     placeholder: 'Vyber priečinok',
     emptyText: '',
     options: [
-      { value: WHOLE_PROJECT, label: 'Celý projekt', description: null },
+      { value: WHOLE_PROJECT, label: WHOLE_PROJECT_LABEL, description: null },
       ...project.folders.map((item) => ({
         value: optionValueOf.folder(item),
         label: item.name,
@@ -45,20 +54,12 @@ const folderContent = ({ choice: { folder, project } }: PickerState): FieldConte
   };
 };
 
-const providersIn = (agents: readonly LaunchAgent[]): LaunchAgent[] =>
-  agents.filter(
-    ({ instanceId }, index) =>
-      agents.findIndex((agent) => agent.instanceId === instanceId) === index,
-  );
-
-const DEFAULT_SUFFIX = ' (predvolený)';
-
 const modelLabel = ({ modelName }: LaunchAgent, isDefault: boolean): string => {
   if (!isDefault) {
     return modelName;
   }
-  const name = clip(singleLine(modelName), OPTION_TEXT_LIMIT - DEFAULT_SUFFIX.length);
-  return `${name}${DEFAULT_SUFFIX}`;
+  const name = clip(singleLine(modelName), OPTION_TEXT_LIMIT - DEFAULT_MODEL_SUFFIX.length);
+  return `${name}${DEFAULT_MODEL_SUFFIX}`;
 };
 
 const modelContent = (picker: PickerState): FieldContent | null => {
@@ -70,7 +71,7 @@ const modelContent = (picker: PickerState): FieldContent | null => {
     return null;
   }
   const preset = defaultAgent(picker);
-  const models = (catalog.agents ?? []).filter(({ instanceId }) => instanceId === agent.instanceId);
+  const models = modelsOf(catalog.agents ?? [], agent);
   return {
     title: 'Model',
     placeholder: 'Vyber model',
