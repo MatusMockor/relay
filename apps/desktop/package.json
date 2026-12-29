@@ -30,6 +30,7 @@
     "qa:seed": "tsx qa/seed/seed-cli.ts"
   },
   "dependencies": {
+    "@relay/agent-launch": "workspace:*",
     "@relay/agent-overview": "workspace:*",
     "@relay/ai": "workspace:*",
     "@relay/calendar": "workspace:*",

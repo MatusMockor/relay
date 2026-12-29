@@ -1,118 +1,117 @@
-import type { AgentLauncher, LaunchChoice, LaunchOutcome } from '@relay/agent-launch';
+import type { AgentLauncher, LaunchOutcome, LaunchRequest } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
-import type { DraftPhase, LaunchDraft } from '../draft/launch-draft';
+import type { DraftTurns } from '../draft/draft-turns';
+import type { AcceptedLaunch, DraftChange, LaunchDraft } from '../draft/launch-draft';
+import type { ComponentResponse } from '../interaction/component-response';
 import { summarizeFailure, type DiscordLog } from '../log';
-import { toLaunchChoice } from '../picker/choice';
-import type { InteractionApi, InteractionHandle } from '../rest/interaction-api';
 import type { MessageSelection } from '../selection/message-selection';
 import { draftView, launchingView } from '../view/draft-view';
 import type { LaunchJournal } from './launch-journal';
-import { launchRequestKey } from './request-key';
 
 export interface LaunchRunnerDependencies {
-  api: InteractionApi;
   drafts: DraftStore;
+  turns: DraftTurns;
   selection: MessageSelection;
   launcher: AgentLauncher;
   journal: LaunchJournal;
   log: DiscordLog;
 }
 
-const readyChoice = ({ picker }: LaunchDraft): LaunchChoice | null => {
-  if (picker === null || picker.pendingEnvironmentId !== null) {
-    return null;
-  }
-  return toLaunchChoice(picker.choice);
-};
-
 export class LaunchRunner {
   constructor(private readonly dependencies: LaunchRunnerDependencies) {}
 
-  async run(interaction: InteractionHandle, draft: LaunchDraft, remember: boolean): Promise<void> {
-    const { api, drafts } = this.dependencies;
-    const choice = readyChoice(draft);
-    if (choice === null) {
-      await api.update(interaction, draftView(draft));
-      return;
-    }
-    drafts.update(draft.id, (current) => ({
-      ...current,
-      remember,
-      phase: { name: 'launching' },
-    }));
-    if (!(await this.acknowledge(interaction, draft))) {
-      return;
-    }
-    const outcome = await this.launch(draft, choice);
-    const phase = await this.settle({ ...draft, remember }, choice, outcome);
-    const settled = drafts.update(draft.id, (current) => ({ ...current, phase }));
-    await this.show(interaction, settled ?? { ...draft, phase });
-  }
-
-  private async acknowledge(interaction: InteractionHandle, draft: LaunchDraft): Promise<boolean> {
-    const { api, drafts, log } = this.dependencies;
+  async begin(
+    response: ComponentResponse,
+    draft: LaunchDraft,
+    launch: AcceptedLaunch,
+  ): Promise<(() => Promise<void>) | null> {
+    const { drafts, log } = this.dependencies;
+    drafts.update(draft.id, (current) => ({ ...current, phase: { name: 'launching', launch } }));
     try {
-      await api.update(interaction, launchingView());
-      return true;
+      await response.show(launchingView());
     } catch (error) {
       log.write({
         event: 'interaction-failed',
-        interactionId: interaction.id,
+        interactionId: response.interaction.id,
         failure: summarizeFailure(error),
       });
-      drafts.update(draft.id, (current) => ({ ...current, phase: draft.phase }));
-      await this.show(interaction, draft);
-      return false;
+      drafts.restore(draft);
+      await this.deliver(response, draft);
+      return null;
     }
+    return () => this.finish(response, draft, launch);
   }
 
-  private async launch(draft: LaunchDraft, choice: LaunchChoice): Promise<LaunchOutcome> {
+  private async finish(
+    response: ComponentResponse,
+    draft: LaunchDraft,
+    launch: AcceptedLaunch,
+  ): Promise<void> {
+    const { drafts, turns } = this.dependencies;
+    const outcome = await this.launch(draft.id, launch.request);
+    const change = await this.settle(draft, launch, outcome);
+    await turns.take(draft.id, () =>
+      this.deliver(response, drafts.update(draft.id, change) ?? change(draft)),
+    );
+  }
+
+  private async launch(draftId: string, request: LaunchRequest): Promise<LaunchOutcome> {
     const { launcher, log } = this.dependencies;
     try {
-      return await launcher.launch({
-        requestKey: launchRequestKey(draft.id, choice.action, draft.messages),
-        container: draft.container,
-        messages: draft.messages,
-        choice,
-        note: null,
-      });
+      return await launcher.launch(request);
     } catch (error) {
-      log.write({
-        event: 'launch-crashed',
-        draftId: draft.id,
-        failure: summarizeFailure(error),
-      });
+      log.write({ event: 'launch-crashed', draftId, failure: summarizeFailure(error) });
       return { status: 'failed', reason: 'uncertain', detail: '' };
     }
   }
 
   private async settle(
     draft: LaunchDraft,
-    choice: LaunchChoice,
+    launch: AcceptedLaunch,
     outcome: LaunchOutcome,
-  ): Promise<DraftPhase> {
+  ): Promise<DraftChange> {
     const { journal, log, selection } = this.dependencies;
     if (outcome.status === 'failed') {
-      log.write({ event: 'launch-failed', draftId: draft.id, reason: outcome.reason });
-      return { name: 'failed', reason: outcome.reason, detail: outcome.detail };
+      return this.settleFailure(draft.id, launch, outcome);
     }
-    log.write({ event: 'launch-started', draftId: draft.id, threadId: outcome.threadId });
+    const { isEarlier, threadId, url } = outcome;
     selection.remove(draft.container.containerId, draft.selectedMessages);
-    const { choiceSaved } = await journal.record(draft, choice);
-    return {
-      name: 'started',
-      projectTitle: draft.picker?.choice.project?.title ?? choice.projectId,
-      url: outcome.url,
-      choiceSaved,
-    };
+    if (isEarlier === true) {
+      log.write({ event: 'launch-found', draftId: draft.id, threadId });
+      return (current) => ({ ...current, phase: { name: 'already-running', url } });
+    }
+    log.write({ event: 'launch-started', draftId: draft.id, threadId });
+    const { choiceSaved } = await journal.record(launch, draft.preferenceContainerId);
+    const { projectTitle } = launch;
+    return (current) => ({
+      ...current,
+      phase: { name: 'started', projectTitle, url, choiceSaved },
+    });
   }
 
-  private async show(interaction: InteractionHandle, draft: LaunchDraft): Promise<void> {
-    const { api, log } = this.dependencies;
+  private settleFailure(
+    draftId: string,
+    launch: AcceptedLaunch,
+    { reason, detail }: Extract<LaunchOutcome, { status: 'failed' }>,
+  ): DraftChange {
+    this.dependencies.log.write({ event: 'launch-failed', draftId, reason });
+    if (reason !== 'uncertain') {
+      return (current) => ({ ...current, phase: { name: 'failed', launch, reason, detail } });
+    }
+    return (current) => ({
+      ...current,
+      attempt: current.attempt + 1,
+      remember: launch.remember,
+      isUnsettled: true,
+      phase: { name: 'choosing' },
+    });
+  }
+
+  private async deliver(response: ComponentResponse, draft: LaunchDraft): Promise<void> {
     try {
-      await api.editOriginal(interaction, draftView(draft));
+      await response.edit(draftView(draft));
     } catch (error) {
-      log.write({
+      this.dependencies.log.write({
         event: 'launch-result-undelivered',
         draftId: draft.id,
         failure: summarizeFailure(error),

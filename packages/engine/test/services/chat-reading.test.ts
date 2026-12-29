@@ -1,6 +1,6 @@
 import type { ChatMessagePage } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ProviderError } from '../../src';
+import { NotFoundError, ProviderError } from '../../src';
 import {
   CHAT_CHANNEL_ID,
   CHAT_CONNECTION_ID,
@@ -80,7 +80,7 @@ describe('chat reading', () => {
     const sentAt = minutesBefore(40 * DAY);
     engine.provider.messages = [remoteMessage(sentAt, { text: 'tajné' })];
 
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     expect((await channel(engine))?.latest).toEqual({
       authorName: 'Boris',
@@ -120,6 +120,81 @@ describe('chat reading', () => {
     expect(second.map(({ text }) => text)).toEqual(['koreň', 'odpoveď']);
     expect(await engine.repositories.messages.thread(CHAT_CHANNEL_ID, root.ts)).toHaveLength(2);
     expect(texts(await list(engine))).toEqual(['koreň']);
+  });
+
+  it('does not skip history below an old thread that was opened', async () => {
+    const root = remoteMessage(minutesBefore(1_000), { text: 'staré vlákno' });
+    engine.provider.messages = [
+      root,
+      ...Array.from({ length: 150 }, (_, index) => remoteMessage(minutesBefore(200 - index))),
+    ];
+    const first = await list(engine, null, 100);
+    await engine.services.messages.thread({ conversationId: CHAT_CHANNEL_ID, threadTs: root.ts });
+
+    const older = await list(engine, first.nextBefore, 1);
+
+    expect(older.messages.map(({ ts }) => ts)).toEqual([engine.provider.messages[50]?.ts]);
+  });
+
+  it('includes a reply that arrived while the thread was loading', async () => {
+    const root = remoteMessage(minutesBefore(9), { text: 'koreň' });
+    engine.provider.messages = [root];
+    await list(engine);
+    engine.provider.gates.set('replies', () =>
+      engine.sync.applyLive(CHAT_CONNECTION_ID, {
+        type: 'message',
+        change: 'created',
+        message: remoteMessage(minutesBefore(0), { text: 'živá', threadTs: root.ts }),
+      }),
+    );
+
+    const thread = await engine.services.messages.thread({
+      conversationId: CHAT_CHANNEL_ID,
+      threadTs: root.ts,
+    });
+
+    expect(thread.map(({ text }) => text)).toEqual(['koreň', 'živá']);
+  });
+
+  it('brings back a reply that a thread refresh missed', async () => {
+    const root = remoteMessage(minutesBefore(9));
+    const reply = remoteMessage(minutesBefore(5), { threadTs: root.ts });
+    const input = { conversationId: CHAT_CHANNEL_ID, threadTs: root.ts };
+    engine.provider.messages = [root, reply];
+    await engine.services.messages.thread(input);
+    engine.provider.messages = [root];
+    engine.clock.advance(2 * 60_000);
+    const missed = await engine.services.messages.thread(input);
+    engine.provider.messages = [root, reply];
+    engine.clock.advance(2 * 60_000);
+
+    const found = await engine.services.messages.thread(input);
+
+    expect([missed.length, found.length]).toEqual([1, 2]);
+  });
+
+  it('does not cache a file that arrives after the disconnect', async () => {
+    const file = {
+      id: 'F1',
+      name: 'a.png',
+      mimeType: 'image/png',
+      sizeBytes: 3,
+      isImage: true,
+      externalUrl: null,
+    };
+    const message = remoteMessage(minutesBefore(5), { files: [file] });
+    engine.provider.messages = [message];
+    await list(engine);
+    engine.provider.gates.set('readFile', () =>
+      engine.services.connections.disconnect({ id: CHAT_CONNECTION_ID }),
+    );
+
+    await expect(
+      engine.services.files.read({
+        messageId: messageIdOf(CHAT_CHANNEL_ID, message.ts),
+        fileId: file.id,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('merges local and provider search and hides unlisted conversations', async () => {

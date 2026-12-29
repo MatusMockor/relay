@@ -3,6 +3,7 @@ import type { SourceContainer } from './source';
 
 export interface LaunchRecord {
   requestKey: string;
+  sourceFingerprint: string;
   container: SourceContainer;
   choice: LaunchChoice;
   outcome: LaunchOutcome;
@@ -11,5 +12,6 @@ export interface LaunchRecord {
 
 export interface LaunchRecordRepository {
   find(requestKey: string): Promise<LaunchRecord | null>;
+  findBySource(sourceFingerprint: string): Promise<LaunchRecord[]>;
   save(record: LaunchRecord): Promise<void>;
 }

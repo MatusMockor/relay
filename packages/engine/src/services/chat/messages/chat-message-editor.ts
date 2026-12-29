@@ -4,6 +4,7 @@ import type {
   EditChatMessageInput,
   ReactToChatMessageInput,
 } from '@relay/shared/domain';
+import { NotFoundError } from '../../../errors';
 import type { ChatMessageRecord } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import type { ChatGateway } from '../shared/chat-gateway';
@@ -49,10 +50,18 @@ export class ChatMessageEditor {
   }
 
   async remove({ messageId }: ChatMessageRefInput): Promise<void> {
-    const { connection, externalId, ts, message } = await this.parts.lookup.ownMessage(messageId);
-    await this.parts.gateway.call(connection.id, (provider, access) =>
-      provider.remove(access, { externalId, ts, threadTs: message.threadTs }),
-    );
+    const context = await this.parts.lookup.ownMessage(messageId);
+    const { connection, externalId, ts } = context;
+    const { threadTs } = context.message;
+    try {
+      await this.parts.gateway.call(connection.id, (provider, access) =>
+        provider.remove(access, { externalId, ts, threadTs }),
+      );
+    } catch (error) {
+      if (!(error instanceof NotFoundError) || (await this.parts.lookup.isListed(context))) {
+        throw error;
+      }
+    }
     await this.parts.ingest.remove(messageId);
   }
 

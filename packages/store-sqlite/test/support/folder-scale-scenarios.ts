@@ -25,6 +25,7 @@ export const folderScaleScenarios = (scale: () => FolderScale): readonly Scenari
     name: 'inbox of one account',
     query: () => ({ view: 'inbox', accountId: scale().mailboxes.inbox.accountId }),
   },
+  { name: 'inbox with every split', query: () => ({ view: 'inbox', allSplits: true }) },
   { name: 'done', query: () => ({ view: 'done' }) },
   { name: 'sent', query: () => ({ view: 'sent' }) },
   { name: 'everywhere', query: () => ({ everywhere: true }) },

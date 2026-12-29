@@ -3,6 +3,7 @@ import { useDeviceFeatures } from '../../data/hooks/use-device-features';
 import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
 import { discordFolder } from '../../state/folders';
 import { setUi } from '../../state/ui-store';
+import { openDiscordShortcut } from '../discord-web/discord-pick';
 import { SidebarSection } from './SidebarSection';
 import { SourceFolder } from './SourceFolder';
 
@@ -21,6 +22,9 @@ export function DiscordFolders() {
           icon="people"
           label={shortcut.label}
           title={`Discord, ${shortcut.label}`}
+          onOpen={() => {
+            openDiscordShortcut(shortcut.id);
+          }}
         />
       ))}
       {shortcuts.length === 0 ? (

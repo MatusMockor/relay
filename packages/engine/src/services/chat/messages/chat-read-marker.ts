@@ -32,9 +32,10 @@ export interface ChatReadMarkerParts {
 
 export class ChatReadMarker {
   private readonly pending = new Map<ChatConversationId, PendingRead>();
+  private readonly reporting = new Map<ChatConversationId, symbol>();
 
   constructor(
-    private readonly deps: Pick<ChatDeps, 'logger'>,
+    private readonly deps: Pick<ChatDeps, 'repositories' | 'logger'>,
     private readonly parts: ChatReadMarkerParts,
   ) {}
 
@@ -54,6 +55,7 @@ export class ChatReadMarker {
       timer.cancel();
     });
     this.pending.clear();
+    this.reporting.clear();
     await Promise.all(waiting.map(([id, { ts }]) => this.report(id, ts, MAX_ATTEMPTS)));
   }
 
@@ -64,6 +66,9 @@ export class ChatReadMarker {
         timer.cancel();
         this.pending.delete(id);
       });
+    [...this.reporting.keys()]
+      .filter((id) => parseChatConversationId(id).connectionId === connectionId)
+      .forEach((id) => this.reporting.delete(id));
   }
 
   private schedule(id: ChatConversationId, ts: ChatTs, attempts: number, delayMs: number): void {
@@ -82,7 +87,12 @@ export class ChatReadMarker {
 
   private async report(id: ChatConversationId, ts: ChatTs, attempts: number): Promise<void> {
     const { connectionId, externalId } = parseChatConversationId(id);
+    const report = Symbol(id);
+    this.reporting.set(id, report);
     try {
+      if (await this.isOutdated(id, ts)) {
+        return;
+      }
       await this.parts.gateway.call(connectionId, (provider, access) =>
         provider.markRead(access, { externalId, ts }),
       );
@@ -92,11 +102,27 @@ export class ChatReadMarker {
         attempts,
         error,
       });
-      if (attempts >= MAX_ATTEMPTS || isChatAuthFailure(error)) {
+      const isDropped = this.reporting.get(id) !== report;
+      if (isDropped || attempts >= MAX_ATTEMPTS || isChatAuthFailure(error)) {
         return;
       }
       const delayMs = error instanceof ChatRateLimitedError ? error.retryAfterMs : 0;
       this.schedule(id, ts, attempts, Math.max(CHAT_READ_DELAY_MS, delayMs));
+    } finally {
+      this.finish(id, report);
     }
+  }
+
+  private finish(id: ChatConversationId, report: symbol): void {
+    if (this.reporting.get(id) !== report) {
+      return;
+    }
+    this.reporting.delete(id);
+  }
+
+  private async isOutdated(id: ChatConversationId, ts: ChatTs): Promise<boolean> {
+    const conversation = await this.deps.repositories.conversations.findById(id);
+    const lastReadTs = conversation?.lastReadTs ?? null;
+    return conversation === null || (lastReadTs !== null && compareChatTs(lastReadTs, ts) > 0);
   }
 }

@@ -1,0 +1,131 @@
+import {
+  HttpsFileFetcher,
+  ImageAttacher,
+  LaunchService,
+  T3McpClient,
+  T3SessionService,
+} from '@relay/agent-launch';
+import { FakeT3Server, MemoryT3SessionStore } from '@relay/agent-launch/testing';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import type { DiscordBridge } from '../src/discord';
+import { SqliteLaunchRecordRepository, openBridgeDatabase } from '../src/persistence';
+import { BridgeHarness } from './discord/support/bridge-harness';
+import { checkCommand, click, discordMessage } from './discord/support/interactions';
+import { LOCAL, project } from './discord/support/memory-agent-directory';
+import type { ResponseView } from './discord/support/response-view';
+import { temporaryDirectory } from './support/temporary-directory';
+
+const LAUNCH = 't3_thread_launch';
+
+class RestartingBridge {
+  readonly harness = new BridgeHarness();
+  private readonly sessionStore: MemoryT3SessionStore;
+
+  private constructor(
+    readonly t3: FakeT3Server,
+    private readonly dataDir: string,
+  ) {
+    this.sessionStore = new MemoryT3SessionStore({
+      accessToken: t3.issueToken('auto-accept-edits'),
+      expiresAt: '2027-01-28T10:00:00.000Z',
+      environmentId: LOCAL,
+      resource: t3.mcpUrl,
+      grantedMode: 'auto-accept-edits',
+    });
+    this.harness.directory.projectLists.set(LOCAL, [project(LOCAL, 'project-1')]);
+    this.harness.directory.agentList = [
+      { instanceId: 'agent-1', model: 'model-1', label: 'Agent' },
+    ];
+  }
+
+  static async create(): Promise<RestartingBridge> {
+    const t3 = await FakeT3Server.start();
+    const bridge = new RestartingBridge(t3, await temporaryDirectory());
+    await bridge.harness.discord.listen();
+    onTestFinished(async () => {
+      await bridge.harness.stop();
+      await t3.stop();
+    });
+    return bridge;
+  }
+
+  async start(): Promise<{ stop: () => Promise<void> }> {
+    const database = await openBridgeDatabase(this.dataDir);
+    const { clock } = this.harness;
+    const sessions = new T3SessionService({
+      mcpUrl: this.t3.mcpUrl,
+      store: this.sessionStore,
+      clock,
+    });
+    const client = new T3McpClient({ mcpUrl: this.t3.mcpUrl, tokens: sessions });
+    const launcher = new LaunchService({
+      client,
+      sessions,
+      records: new SqliteLaunchRecordRepository(database.db),
+      images: new ImageAttacher(client, new HttpsFileFetcher({ allowedHosts: {} })),
+      clock,
+      lookupWaitsMs: [0],
+    });
+    const bridge: DiscordBridge = this.harness.bridge({ launcher });
+    await bridge.start();
+    return {
+      stop: async () => {
+        await bridge.stop();
+        database.close();
+        clock.advance(1000);
+      },
+    };
+  }
+
+  open(): Promise<ResponseView> {
+    return this.harness.send(checkCommand(discordMessage('71', 'prosím pozri')));
+  }
+
+  async launch(customId: string): Promise<ResponseView> {
+    const pressed = click(customId);
+    await this.harness.send(pressed);
+    return this.harness.edited(pressed);
+  }
+}
+
+describe('a bridge that stopped before it saved the result of a launch', () => {
+  it('shows the thread T3 Code already started', async () => {
+    const bridge = await RestartingBridge.create();
+    const first = await bridge.start();
+    bridge.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 1 });
+    await bridge.launch((await bridge.open()).customId('start'));
+    await first.stop();
+
+    const second = await bridge.start();
+    const reopened = await bridge.open();
+    await second.stop();
+
+    expect(reopened.text).toContain('Toto zadanie už beží');
+    expect(reopened.button('Otvoriť vlákno').url).toContain(
+      encodeURIComponent(bridge.t3.threads[0]?.threadId ?? 'missing'),
+    );
+    expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(1);
+  });
+
+  it('starts another thread only after the explicit confirmation', async () => {
+    const bridge = await RestartingBridge.create();
+    const first = await bridge.start();
+    bridge.t3.failNext(LAUNCH, { type: 'drop-before-run' });
+    await bridge.launch((await bridge.open()).customId('start'));
+    await first.stop();
+
+    const second = await bridge.start();
+    const warned = await bridge.open();
+    expect(warned.text).toContain('Toto zadanie možno už beží');
+    expect(warned.has('start')).toBe(false);
+    expect(bridge.t3.threads).toHaveLength(0);
+    const started = await bridge.launch(warned.button('Spustiť aj tak').custom_id ?? '');
+    bridge.harness.clock.advance(1000);
+    const next = await bridge.open();
+    await second.stop();
+
+    expect(started.text).toContain('Vlákno beží');
+    expect(bridge.t3.threads).toHaveLength(1);
+    expect(next.has('start')).toBe(true);
+  });
+});

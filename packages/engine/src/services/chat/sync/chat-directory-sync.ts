@@ -22,6 +22,20 @@ const isSameEntry = (stored: ChatConversation, entry: ChatConversationEntry): bo
   stored.muted === entry.muted &&
   stored.archived === entry.archived;
 
+const toEntry = (conversation: ChatConversation): ChatConversationEntry => {
+  const { id, connectionId, kind, name, topic, memberId, muted, archived } = conversation;
+  return { id, connectionId, kind, name, topic, memberId, muted, archived };
+};
+
+const appearedSince = (
+  before: readonly ChatConversation[],
+  stored: readonly ChatConversation[],
+  listed: readonly ChatConversationEntry[],
+): ChatConversationEntry[] => {
+  const known = new Set([...before, ...listed].map(({ id }) => id));
+  return stored.filter(({ id }) => !known.has(id)).map(toEntry);
+};
+
 const emojiKey = (emoji: readonly ChatCustomEmoji[]): string =>
   emoji
     .map(({ name, url }) => `${name} ${url}`)
@@ -36,24 +50,33 @@ export class ChatDirectorySync {
     private readonly activity: ChatActivity,
   ) {}
 
-  async syncMembers(id: ChatConnectionId): Promise<void> {
+  async syncMembers(id: ChatConnectionId, signal?: AbortSignal): Promise<void> {
     const connection = await this.gateway.connection(id);
-    const remote = await this.gateway.call(id, (provider, access) => provider.members(access));
+    const remote = await this.gateway.fetch(
+      id,
+      (provider, access) => provider.members(access),
+      signal,
+    );
     await this.deps.repositories.members.upsertAll(
       remote.map((member) => toChatMember(connection, member)),
     );
     await this.deps.events.publish({ type: 'connection.changed', connectionId: id });
   }
 
-  async syncConversations(id: ChatConnectionId): Promise<void> {
+  async syncConversations(id: ChatConnectionId, signal?: AbortSignal): Promise<void> {
+    const { conversations } = this.deps.repositories;
+    const before = await conversations.listByConnection(id);
     const connection = await this.gateway.connection(id);
-    const remote = await this.gateway.call(id, (provider, access) =>
-      provider.conversations(access),
+    const remote = await this.gateway.fetch(
+      id,
+      (provider, access) => provider.conversations(access),
+      signal,
     );
-    const entries = await this.entriesOf(connection, remote);
-    const before = await this.deps.repositories.conversations.listByConnection(id);
-    await this.deps.repositories.conversations.replaceDirectory(id, entries);
-    await this.announce(before, entries);
+    const listed = await this.entriesOf(connection, remote);
+    const stored = await conversations.listByConnection(id);
+    const entries = [...listed, ...appearedSince(before, stored, listed)];
+    await conversations.replaceDirectory(id, entries);
+    await this.announce(stored, entries);
     for (const { externalId, lastReadTs } of remote) {
       if (lastReadTs !== null) {
         await this.activity.refresh(chatConversationId(id, externalId), lastReadTs);
@@ -61,8 +84,12 @@ export class ChatDirectorySync {
     }
   }
 
-  async syncEmoji(id: ChatConnectionId): Promise<void> {
-    const remote = await this.gateway.call(id, (provider, access) => provider.customEmoji(access));
+  async syncEmoji(id: ChatConnectionId, signal?: AbortSignal): Promise<void> {
+    const remote = await this.gateway.fetch(
+      id,
+      (provider, access) => provider.customEmoji(access),
+      signal,
+    );
     const emoji = remote.map(({ name, url }) => ({ connectionId: id, name, url }));
     const stored = await this.deps.repositories.emoji.listByConnection(id);
     if (emojiKey(stored) === emojiKey(emoji)) {

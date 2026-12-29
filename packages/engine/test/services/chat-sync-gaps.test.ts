@@ -11,7 +11,7 @@ import {
 describe('chat sync over unreadable messages', () => {
   let engine: ChatTestEngine;
 
-  const catchUp = () => engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+  const catchUp = () => engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
   const cursor = async () =>
     (await engine.repositories.syncStates.find(CHAT_CHANNEL_ID))?.newestTs ?? null;
@@ -81,6 +81,10 @@ describe('chat sync over unreadable messages', () => {
     expect(await cursor()).toBe(newest);
     const latest = say(20, 'ďalšia');
     await catchUp();
+    expect(await storedTexts()).toEqual(['začiatok', 'posledná', 'ďalšia']);
+    await catchUp();
+    await catchUp();
+    await catchUp();
     expect(await cursor()).toBe(latest);
   });
 
@@ -90,7 +94,7 @@ describe('chat sync over unreadable messages', () => {
     await catchUp();
     engine.provider.unreadable.add(second);
 
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'refresh');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
 
     expect(await storedTexts()).toEqual(['prvá', 'druhá']);
     expect(first < second).toBe(true);

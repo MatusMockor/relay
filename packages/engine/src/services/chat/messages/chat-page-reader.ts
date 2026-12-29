@@ -4,12 +4,7 @@ import {
   compareChatTs,
   type ListChatMessagesInput,
 } from '@relay/shared/domain';
-import type {
-  ChatMessageRecord,
-  ChatMessageRecordPage,
-  ChatSyncState,
-  RemoteChatMessagePage,
-} from '../../../model/chat';
+import type { ChatMessageRecord, ChatSyncState, RemoteChatMessagePage } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import type { ChatConversationSync } from '../sync/chat-conversation-sync';
 import { ChatGapPatience } from '../shared/chat-gap-patience';
@@ -64,10 +59,11 @@ export class ChatPageReader {
     if (coverage.complete) {
       return toPage(local.messages, local.nextBefore);
     }
-    if (local.messages.length >= input.limit) {
-      return toPage(local.messages, oldestTsOf(local.messages));
+    const covered = local.messages.filter(({ ts }) => compareChatTs(ts, coverage.bottom) >= 0);
+    if (covered.length >= input.limit) {
+      return toPage(covered, oldestTsOf(covered));
     }
-    return this.extend(context, input, local, coverage);
+    return this.extend(context, input, covered, coverage);
   }
 
   private async syncedState(context: ChatConversationContext): Promise<ChatSyncState | null> {
@@ -94,13 +90,14 @@ export class ChatPageReader {
   private async extend(
     context: ChatConversationContext,
     input: ListChatMessagesInput,
-    local: ChatMessageRecordPage,
+    local: readonly ChatMessageRecord[],
     { bottom }: Coverage,
   ): Promise<ChatMessagePage> {
     const latest = earlier(input.before, bottom);
-    const limit = Math.max(MIN_REMOTE_PAGE, input.limit - local.messages.length);
+    const limit = Math.max(MIN_REMOTE_PAGE, input.limit - local.length);
+    const requestedAt = this.parts.ingest.position();
     const remote = await this.fetchOlder(context, latest, limit).catch((error: unknown) => {
-      if (local.messages.length === 0) {
+      if (local.length === 0) {
         throw error;
       }
       this.deps.logger.warn('Failed to load older chat messages', {
@@ -110,7 +107,7 @@ export class ChatPageReader {
       return null;
     });
     if (remote === null) {
-      return toPage(local.messages, oldestTsOf(local.messages));
+      return toPage(local, oldestTsOf(local));
     }
     const reached =
       latest === bottom && !this.patience.holds(input.conversationId, remote.incomplete);
@@ -120,11 +117,12 @@ export class ChatPageReader {
       messages: remote.messages,
       source: 'page',
       announce: false,
+      requestedAt,
       ...(reached ? { syncState: this.extended(remote) } : {}),
     });
-    const known = new Set(local.messages.map(({ id }) => id));
+    const known = new Set(local.map(({ id }) => id));
     const older = records.filter((record) => isInChannel(record) && !known.has(record.id));
-    const merged = [...older, ...local.messages].sort(byChatTs);
+    const merged = [...older, ...local].sort(byChatTs);
     const messages = merged.slice(-input.limit);
     const isStart = remote.nextCursor === null && messages.length === merged.length;
     return toPage(messages, isStart ? null : oldestTsOf(messages));

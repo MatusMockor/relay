@@ -6,6 +6,7 @@ import type {
   LaunchProject,
 } from '@relay/agent-launch';
 import { summarizeFailure, type DiscordLog } from '../log';
+import { loadFailureOf } from './load-failure';
 import { optionValueOf } from './option-value';
 
 export interface PickerCatalog {
@@ -59,6 +60,9 @@ export class CatalogLoader {
     try {
       return await read();
     } catch (error) {
+      if (loadFailureOf(error) === 'sign-in-required') {
+        throw error;
+      }
       this.log.write({ event: 'directory-failed', failure: summarizeFailure(error) });
       return null;
     }

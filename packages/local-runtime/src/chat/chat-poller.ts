@@ -29,20 +29,15 @@ export class ChatPoller {
     this.history = new ChatPollLane({
       name: 'history',
       budget: new ChatCallBudget(clock, cadence.historyCallsPerMinute, cadence.maxBurst),
-      work: ({ conversation, temperature }, signal) =>
-        sync.syncConversation(
-          conversation.id,
-          temperature === 'hot' ? 'refresh' : 'catchUp',
-          signal,
-        ),
+      work: ({ conversation }, signal) => sync.syncConversation(conversation.id, signal),
       clock,
       logger,
     });
     this.readState = new ChatPollLane({
       name: 'read-state',
       budget: new ChatCallBudget(clock, cadence.readStateCallsPerMinute, cadence.maxBurst),
-      work: async ({ conversation }) => {
-        await sync.syncReadState(conversation.id);
+      work: async ({ conversation }, signal) => {
+        await sync.syncReadState(conversation.id, signal);
         return 1;
       },
       clock,

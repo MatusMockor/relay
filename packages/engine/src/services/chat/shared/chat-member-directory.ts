@@ -41,7 +41,7 @@ export class ChatMemberDirectory {
   }
 
   async refresh(connection: ChatConnectionRecord, id: ChatExternalId): Promise<ChatMember | null> {
-    const remote = await this.gateway.call(connection.id, (provider, access) =>
+    const remote = await this.gateway.fetch(connection.id, (provider, access) =>
       provider.member(access, id),
     );
     if (remote === null) {

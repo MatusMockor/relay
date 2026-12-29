@@ -1,6 +1,6 @@
 import type { ChatMessageRecord } from '../../../model/chat';
 
-export type ChatMessageSource = 'page' | 'live';
+export type ChatMessageSource = 'page' | 'stalePage' | 'live';
 
 const editedTime = (message: ChatMessageRecord): number =>
   message.editedAt === null ? 0 : Date.parse(message.editedAt);
@@ -26,6 +26,11 @@ const keepOmittedDetails = (
   latestReplyAt: incoming.latestReplyAt ?? stored.latestReplyAt,
 });
 
+const keepStoredDetails = (
+  { reactions, replyCount, latestReplyAt }: ChatMessageRecord,
+  incoming: ChatMessageRecord,
+): ChatMessageRecord => ({ ...incoming, reactions, replyCount, latestReplyAt });
+
 export const mergeChatMessage = (
   stored: ChatMessageRecord | null,
   incoming: ChatMessageRecord,
@@ -35,6 +40,9 @@ export const mergeChatMessage = (
     return incoming;
   }
   const merged = keepNewerText(stored, incoming);
+  if (source === 'stalePage') {
+    return keepStoredDetails(stored, merged);
+  }
   return source === 'live' ? keepOmittedDetails(stored, merged) : merged;
 };
 

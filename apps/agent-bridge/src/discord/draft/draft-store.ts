@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Clock } from '@relay/agent-launch';
-import type { LaunchDraft } from './launch-draft';
+import type { DraftChange, LaunchDraft } from './launch-draft';
 
 export const DRAFT_TTL_MS = 14 * 60 * 1_000;
 
@@ -21,8 +21,13 @@ export class DraftStore {
     const draft: LaunchDraft = {
       ...source,
       id: randomBytes(DRAFT_ID_BYTES).toString('base64url'),
+      revision: 1,
+      attempt: 1,
       expiresAt: this.clock.now().getTime() + DRAFT_TTL_MS,
       remember: false,
+      isUnsettled: false,
+      load: null,
+      loadFailure: null,
       picker: null,
       phase: { name: 'choosing' },
     };
@@ -35,14 +40,37 @@ export class DraftStore {
     return this.drafts.get(id) ?? null;
   }
 
-  update(id: string, change: (draft: LaunchDraft) => LaunchDraft): LaunchDraft | null {
+  update(id: string, change: DraftChange): LaunchDraft | null {
     const draft = this.drafts.get(id);
     if (draft === undefined) {
       return null;
     }
-    const changed = change(draft);
+    const changed = { ...change(draft), revision: draft.revision + 1 };
     this.drafts.set(id, changed);
     return changed;
+  }
+
+  restore(draft: LaunchDraft): void {
+    if (this.drafts.has(draft.id)) {
+      this.drafts.set(draft.id, draft);
+    }
+  }
+
+  beginLoad(id: string): symbol {
+    const load = Symbol('load');
+    const draft = this.drafts.get(id);
+    if (draft !== undefined) {
+      this.drafts.set(id, { ...draft, load });
+    }
+    return load;
+  }
+
+  finishLoad(id: string, load: symbol, change: DraftChange): void {
+    const draft = this.drafts.get(id);
+    if (draft?.load !== load || draft.phase.name !== 'choosing') {
+      return;
+    }
+    this.update(id, (current) => ({ ...change(current), load: null }));
   }
 
   private dropExpired(): void {

@@ -36,7 +36,7 @@ export class ChatFileReader implements ChatFileService {
     if (cached !== null) {
       return cached;
     }
-    const content = await this.parts.gateway.call(connection.id, (provider, access) =>
+    const content = await this.parts.gateway.fetch(connection.id, (provider, access) =>
       provider.readFile(access, { externalId, ts, fileId, maxBytes: MAX_CHAT_FILE_BYTES }),
     );
     if (content.bytes.byteLength > MAX_CHAT_FILE_BYTES) {

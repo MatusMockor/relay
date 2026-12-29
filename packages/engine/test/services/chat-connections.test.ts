@@ -90,7 +90,7 @@ describe('chat connections', () => {
     engine.provider.emoji = [{ name: 'relay', url: 'https://acme.slack.test/relay.png' }];
     await engine.connect();
     await engine.sync.syncEmoji(CHAT_CONNECTION_ID);
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp');
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
     await engine.services.messages.markRead({
       conversationId: CHAT_CHANNEL_ID,
       ts: engine.provider.tsNow(),
@@ -133,7 +133,7 @@ describe('chat connections', () => {
     await engine.connect();
     engine.provider.failures.set('history', new ReauthorizationRequiredError('Token je zrušený'));
 
-    await expect(engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp')).rejects.toBeInstanceOf(
+    await expect(engine.sync.syncConversation(CHAT_CHANNEL_ID)).rejects.toBeInstanceOf(
       ReauthorizationRequiredError,
     );
     expect(await engine.services.connections.list()).toMatchObject([
@@ -149,7 +149,7 @@ describe('chat connections', () => {
       engine.secrets.set(CHAT_CONNECTION_ID, { ...CHAT_INPUT, userToken: 'xoxp-test-2' }),
     );
 
-    await expect(engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp')).rejects.toBeInstanceOf(
+    await expect(engine.sync.syncConversation(CHAT_CHANNEL_ID)).rejects.toBeInstanceOf(
       ReauthorizationRequiredError,
     );
     expect(await engine.services.connections.list()).toMatchObject([{ status: 'ok' }]);
@@ -159,7 +159,7 @@ describe('chat connections', () => {
     await engine.connect();
     engine.provider.failures.set('history', new RateLimitedError('Pomaly'));
 
-    await expect(engine.sync.syncConversation(CHAT_CHANNEL_ID, 'catchUp')).rejects.toBeInstanceOf(
+    await expect(engine.sync.syncConversation(CHAT_CHANNEL_ID)).rejects.toBeInstanceOf(
       RateLimitedError,
     );
     expect(await engine.services.connections.list()).toMatchObject([{ status: 'ok' }]);

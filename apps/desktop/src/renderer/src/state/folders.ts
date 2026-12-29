@@ -109,6 +109,9 @@ export const listParamsOf = (target: Folder, scope: AccountScope, q: string): Th
     accountId: scope === 'all' ? undefined : scope,
     q: q.trim() === '' ? undefined : q.trim(),
   };
+  if (target.kind === 'unified') {
+    return { ...base, allSplits: true };
+  }
   if (folder.kind === 'inbox') {
     return { ...base, splitId: folder.splitId ?? undefined };
   }

@@ -52,6 +52,7 @@ export const ThreadListQuerySchema = CursorPaginationQuerySchema.extend({
   everywhere: QueryBooleanSchema.optional(),
   hasAttachment: QueryBooleanSchema.optional(),
   unread: QueryBooleanSchema.optional(),
+  allSplits: QueryBooleanSchema.optional(),
 }).superRefine(requireFolderTarget);
 export type ThreadListQuery = z.infer<typeof ThreadListQuerySchema>;
 
