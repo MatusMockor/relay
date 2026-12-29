@@ -17,10 +17,22 @@ const readSource = async (env: BotTokenEnv): Promise<string> => {
   return content;
 };
 
-export const loadBotToken = async (env: BotTokenEnv): Promise<string> => {
-  const token = (await readSource(env)).trim();
-  if (token === '' || /\s/.test(token)) {
-    throw new ConfigurationError('Token Discord bota je prázdny alebo obsahuje medzery.');
+const PRINTABLE = /^[\x21-\x7e]+$/;
+
+export const parseBotToken = (content: string): string | null => {
+  const token = content.trim();
+  return PRINTABLE.test(token) ? token : null;
+};
+
+export const requireBotToken = (content: string): string => {
+  const token = parseBotToken(content);
+  if (token === null) {
+    throw new ConfigurationError(
+      'Token Discord bota je prázdny alebo obsahuje medzery či iné nepovolené znaky.',
+    );
   }
   return token;
 };
+
+export const loadBotToken = async (env: BotTokenEnv): Promise<string> =>
+  requireBotToken(await readSource(env));

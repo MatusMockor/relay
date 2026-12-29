@@ -1,0 +1,62 @@
+import type { PrivateFileContent } from '../secrets/private-file-set';
+import { type EnvEdits, editEnvText } from './edit-env-text';
+import type { SettingsChange, SetupDraft } from './settings-repository';
+import type { SetupPaths } from './setup-paths';
+import type { StoredFiles, StoredValues } from './stored-files';
+
+export interface SettingsPlan {
+  readonly dataDir: string;
+  readonly values: StoredValues;
+  readonly changes: readonly SettingsChange[];
+  readonly contents: readonly PrivateFileContent[];
+}
+
+export const nonEmpty = (value: string | undefined): string | null =>
+  value === undefined || value === '' ? null : value;
+
+const envEdits = (files: StoredFiles, wanted: Readonly<Record<string, string | null>>): EnvEdits =>
+  new Map(Object.entries(wanted).filter(([name, value]) => nonEmpty(files.values[name]) !== value));
+
+const valueChanges = (edits: EnvEdits, values: StoredValues): SettingsChange[] =>
+  [...edits].flatMap(([name, after]): SettingsChange[] =>
+    after === null ? [] : [{ kind: 'value', name, before: nonEmpty(values[name]), after }],
+  );
+
+const withEdits = (values: StoredValues, edits: EnvEdits): StoredValues => ({
+  ...values,
+  ...Object.fromEntries([...edits].map(([name, value]) => [name, value ?? undefined])),
+});
+
+export const planSettings = (
+  files: StoredFiles,
+  draft: SetupDraft,
+  paths: SetupPaths,
+): SettingsPlan => {
+  const keepsInlineToken = files.inlineToken === draft.botToken;
+  const dataDir = nonEmpty(files.values['AGENT_BRIDGE_DATA_DIR']) ?? paths.dataDir;
+  const edits = envEdits(files, {
+    DISCORD_APPLICATION_ID: draft.applicationId,
+    DISCORD_OWNER_ID: draft.ownerId,
+    ...(!keepsInlineToken && {
+      DISCORD_BOT_TOKEN: null,
+      DISCORD_BOT_TOKEN_FILE: files.tokenFile,
+    }),
+    AGENT_BRIDGE_DATA_DIR: dataDir,
+  });
+  const writesToken = !keepsInlineToken && files.fileToken !== draft.botToken;
+  const changesToken = writesToken || edits.has('DISCORD_BOT_TOKEN');
+  return {
+    dataDir,
+    values: withEdits(files.values, edits),
+    changes: [
+      ...valueChanges(edits, files.values),
+      ...(changesToken ? [{ kind: 'token' as const }] : []),
+    ],
+    contents: [
+      ...(writesToken ? [{ path: files.tokenFile, content: `${draft.botToken}\n` }] : []),
+      ...(edits.size > 0
+        ? [{ path: paths.envFile, content: editEnvText(files.envText, edits) }]
+        : []),
+    ],
+  };
+};
