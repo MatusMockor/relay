@@ -18,6 +18,7 @@ export interface LaunchOptions {
   readonly profileDir?: string;
   readonly appDir?: string;
   readonly hostOverrides?: HostOverrides;
+  readonly args?: readonly string[];
 }
 
 const prepareWindow = async (
@@ -44,7 +45,12 @@ export const launchApp = async (options: LaunchOptions = {}): Promise<QaApp> => 
   const appDir = options.appDir ?? qaPaths.desktopDir;
   const electron = await _electron.launch({
     executablePath: electronBinary(appDir),
-    args: [...HEADLESS_ARGS, `--user-data-dir=${join(profileDir, 'user-data')}`, appDir],
+    args: [
+      ...(options.args ?? []),
+      ...HEADLESS_ARGS,
+      `--user-data-dir=${join(profileDir, 'user-data')}`,
+      appDir,
+    ],
     cwd: appDir,
     env: appEnvironment(home, { ...keyring, ...options.env }),
   });

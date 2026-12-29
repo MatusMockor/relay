@@ -18,6 +18,11 @@ const QaEnvSchema = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9-]*$/)
     .optional(),
+  QA_SCREENSHOT_ROOT: z.string().min(1).optional(),
+  QA_PARTS: z
+    .string()
+    .optional()
+    .transform((value) => value?.split(',') ?? []),
   QA_COUNT: z.coerce.number().int().min(1).max(100_000).optional(),
   QA_WINDOW_WIDTH: z.coerce.number().int().min(960).max(3840).default(1440),
   QA_WINDOW_HEIGHT: z.coerce.number().int().min(600).max(2160).default(900),
