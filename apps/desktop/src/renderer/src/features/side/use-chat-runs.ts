@@ -2,6 +2,7 @@ import { queryKeys, useClient } from '@relay/client/react';
 import type { AiJobInput, AiRunRequest, ThreadId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { effectiveEffort, effectiveModel, type ModelChoice } from '../ai/model-choice/model-choice';
+import { type Citation, quoteOf } from './citation/citation';
 import { startTurn, trackTurn, updateTurn, useChat } from './chat-store';
 import { reduceTurn } from './chat-turn-reducer';
 import { systemTimeZone } from '../calendar/calendar-time';
@@ -14,7 +15,7 @@ export interface ChatRunOptions {
 
 export const CREATE_TASK_QUESTION = 'Vytvor úlohu z tohto vlákna';
 
-const requestOf = (input: AiJobInput, override: ModelChoice | null): AiRunRequest =>
+export const requestOf = (input: AiJobInput, override: ModelChoice | null): AiRunRequest =>
   override === null
     ? { input }
     : {
@@ -29,8 +30,8 @@ export const useChatRuns = ({ override, runnerLabel, threadId }: ChatRunOptions)
   const queryClient = useQueryClient();
   const { turns } = useChat();
   const running = turns.some((turn) => turn.status === 'running');
-  const start = (question: string, input: AiJobInput) => {
-    const id = startTurn(question);
+  const start = (question: string, input: AiJobInput, citations: readonly Citation[] = []) => {
+    const id = startTurn(question, citations);
     const started = performance.now();
     const stop = client.runAi(requestOf(input, override), (event) => {
       updateTurn(id, reduceTurn(event, runnerLabel, started));
@@ -40,7 +41,7 @@ export const useChatRuns = ({ override, runnerLabel, threadId }: ChatRunOptions)
     });
     trackTurn(id, stop);
   };
-  const ask = (text: string): boolean => {
+  const ask = (text: string, citations: readonly Citation[] = []): boolean => {
     const question = text.trim();
     if (question === '' || running) {
       return false;
@@ -53,13 +54,18 @@ export const useChatRuns = ({ override, runnerLabel, threadId }: ChatRunOptions)
           ]
         : [],
     );
-    start(question, {
-      kind: 'chatAnswer',
+    start(
       question,
-      threadId,
-      history,
-      timeZone: systemTimeZone(),
-    });
+      {
+        kind: 'chatAnswer',
+        question,
+        threadId,
+        history,
+        ...(citations.length === 0 ? {} : { quote: citations.map(quoteOf) }),
+        timeZone: systemTimeZone(),
+      },
+      citations,
+    );
     return true;
   };
   const createTask = (hint: string): boolean => {

@@ -1,5 +1,6 @@
 import { type AiEventListener, describeError, type Unsubscribe } from '@relay/client';
 import { type AiEvent, type AiJob, type AiJobId, type AiRunRequest, api } from '@relay/shared';
+import { hasQuotes, requestForServer } from './chat-quote-compatibility';
 import type { HttpApi } from './HttpApi';
 
 const POLL_MS = 1_500;
@@ -31,10 +32,9 @@ export class RemoteAiRuns {
     let jobId: AiJobId | null = null;
     const generation = this.generation;
     const live = () => !cancelled && generation === this.generation;
-    void this.http
-      .call(api.ai.createJob, { body: request })
+    void this.create(request, live)
       .then((job) => {
-        if (!live()) {
+        if (job === null || !live()) {
           return;
         }
         jobId = job.id;
@@ -81,6 +81,14 @@ export class RemoteAiRuns {
     [...this.runs.keys()].forEach((id) => {
       this.finish(id);
     });
+  }
+
+  private async create(request: AiRunRequest, live: () => boolean): Promise<AiJob | null> {
+    if (!hasQuotes(request)) {
+      return this.http.call(api.ai.createJob, { body: request });
+    }
+    const body = await requestForServer(this.http, request);
+    return live() ? this.http.call(api.ai.createJob, { body }) : null;
   }
 
   private async poll(jobId: AiJobId): Promise<void> {
