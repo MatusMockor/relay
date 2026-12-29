@@ -158,21 +158,6 @@ describe('chat writing', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('keeps an own message when an unreadable page cannot confirm its removal', async () => {
-    const own = remoteMessage(minutesBefore(5), { authorId: 'U1' });
-    engine.provider.messages = [own];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
-    engine.provider.unreadable.add(own.ts);
-    engine.provider.failures.set('remove', new NotFoundError('Slack', 'message_not_found'));
-    const messageId = messageIdOf(CHAT_CHANNEL_ID, own.ts);
-
-    await expect(engine.services.messages.remove({ messageId })).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-
-    expect(await engine.repositories.messages.findById(messageId)).toMatchObject({ text: 'Ahoj' });
-  });
-
   it('tells the provider which thread a reply belongs to', async () => {
     const root = remoteMessage(minutesBefore(5));
     const reply = remoteMessage(minutesBefore(4), { threadTs: root.ts, authorId: 'U1' });

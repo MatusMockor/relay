@@ -1,14 +1,16 @@
 import type { ChatTs } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { NotFoundError } from '../../src';
 import {
   CHAT_CHANNEL_ID,
   type ChatTestEngine,
   createChatTestEngine,
+  messageIdOf,
   minutesBefore,
   remoteMessage,
 } from '../support/chat';
 
-describe('chat sync over unreadable messages', () => {
+describe('chat over unreadable messages', () => {
   let engine: ChatTestEngine;
 
   const catchUp = () => engine.sync.syncConversation(CHAT_CHANNEL_ID);
@@ -130,5 +132,20 @@ describe('chat sync over unreadable messages', () => {
 
     expect(partial.messages).toHaveLength(129);
     expect(full.messages).toHaveLength(130);
+  });
+
+  it('keeps an own message when an unreadable page cannot confirm its removal', async () => {
+    const own = remoteMessage(minutesBefore(5), { authorId: 'U1' });
+    engine.provider.messages = [own];
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+    engine.provider.unreadable.add(own.ts);
+    engine.provider.failures.set('remove', new NotFoundError('Slack', 'message_not_found'));
+    const messageId = messageIdOf(CHAT_CHANNEL_ID, own.ts);
+
+    await expect(engine.services.messages.remove({ messageId })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+
+    expect(await engine.repositories.messages.findById(messageId)).toMatchObject({ text: 'Ahoj' });
   });
 });
