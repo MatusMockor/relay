@@ -23,11 +23,12 @@ const signedIn = (access: FakeAccess): T3Session => ({
   accessToken: t3.issueToken(access),
   expiresAt: '2027-01-28T10:00:00.000Z',
   environmentId: 'env-local',
+  resource: t3.mcpUrl,
   grantedMode: access,
 });
 
 const buildDirectory = (answerWithinMs = ANSWER_WITHIN_MS): CachedAgentDirectory => {
-  const sessions = new T3SessionService(store, clock);
+  const sessions = new T3SessionService({ mcpUrl: t3.mcpUrl, store, clock });
   const client = new T3McpClient({ mcpUrl: t3.mcpUrl, tokens: sessions });
   return new CachedAgentDirectory({ client, sessions, clock, localLabel: 'Linux', answerWithinMs });
 };
@@ -101,6 +102,47 @@ describe('CachedAgentDirectory', () => {
     await store.save(signedIn(access));
 
     expect(await directory.allowedActions('env-local')).toEqual(actions);
+  });
+
+  it('says when the list of machines is verified, stale or incomplete', async () => {
+    const mac = t3.linkMachine({ environmentId: 'env-mac', delayMs: 1000 });
+    const local = { environmentId: 'env-local', status: 'online' };
+    expect(await directory.machineReport()).toMatchObject({
+      certainty: 'incomplete',
+      machines: [local],
+    });
+
+    mac.delayMs = 0;
+    await directory.refreshAll();
+    const known = [local, { environmentId: 'env-mac', status: 'online' }];
+    expect(await directory.machineReport()).toMatchObject({
+      certainty: 'verified',
+      machines: known,
+    });
+
+    await t3.stop();
+    clock.advance(60_000);
+    expect(await directory.machineReport()).toMatchObject({ certainty: 'stale', machines: known });
+  });
+
+  it('loads this machine when the lookup of linked ones fails', async () => {
+    const failure = { type: 'tool-error', code: 'orchestration_error', message: 'x' } as const;
+    t3.failNext('t3_environment_links', failure);
+    await expect(directory.refreshAll()).rejects.toMatchObject({ failure: { kind: 'tool' } });
+    expect(t3.callsTo('t3_project_list')).toHaveLength(1);
+    expect(t3.callsTo('orchestrator_capabilities')).toHaveLength(1);
+
+    t3.failNext('t3_environment_links', failure);
+    expect(await directory.machines()).toMatchObject([{ environmentId: 'env-local' }]);
+    expect(await directory.projects('env-local')).toHaveLength(1);
+    expect(t3.callsTo('t3_project_list')).toHaveLength(1);
+  });
+
+  it('reports a stopped T3 Code instead of a healthy machine', async () => {
+    await t3.stop();
+    await expect(directory.machineReport()).rejects.toMatchObject({
+      failure: { kind: 'unreachable' },
+    });
   });
 
   it('caps the actions of a linked machine by the access of its link', async () => {

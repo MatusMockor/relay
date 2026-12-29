@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { type Agent, get } from 'node:https';
 import type { SourceAttachment, SourceKind } from '../contract';
-import type { SourceFileFetcher } from '../ports';
+import type { SourceFile, SourceFileFetcher } from '../ports';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -18,10 +18,11 @@ export class HttpsFileFetcher implements SourceFileFetcher {
     kind: SourceKind,
     attachment: SourceAttachment,
     maxBytes: number,
-  ): Promise<Uint8Array> {
+  ): Promise<SourceFile> {
     const response = await this.request(this.allowedUrl(kind, attachment.url));
     try {
-      return await this.readBody(response, maxBytes);
+      const bytes = await this.readBody(response, maxBytes);
+      return { bytes, contentType: response.headers['content-type'] ?? null };
     } finally {
       response.destroy();
     }

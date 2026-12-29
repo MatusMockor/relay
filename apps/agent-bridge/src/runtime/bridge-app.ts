@@ -1,12 +1,12 @@
-import { type CachedAgentDirectory, type T3SessionService } from '@relay/agent-launch';
+import type { CachedAgentDirectory } from '@relay/agent-launch';
 import { type DiscordBridge, GatewayFatalError } from '../discord';
-import { summarizeFailure } from '../discord/log';
 import type { BridgeLog } from '../logging';
 import type { BridgeDatabase } from '../persistence';
+import type { SessionWatch } from './session-watch';
 import type { StopCause } from './stop-request';
 
 export interface BridgeAppParts {
-  readonly sessions: Pick<T3SessionService, 'status'>;
+  readonly sessionWatch: Pick<SessionWatch, 'start' | 'stop'>;
   readonly directory: Pick<CachedAgentDirectory, 'start' | 'stop'>;
   readonly discord: DiscordBridge;
   readonly database: Pick<BridgeDatabase, 'close'>;
@@ -20,7 +20,7 @@ export class BridgeApp {
     const { log } = this.parts;
     log.write({ event: 'bridge-starting' });
     try {
-      await this.reportSession();
+      await this.parts.sessionWatch.start();
       this.parts.directory.start();
       const cause = await Promise.race([stopRequested, this.connect(stopRequested)]);
       log.write({ event: 'bridge-stopping', reason: cause.reason });
@@ -43,17 +43,8 @@ export class BridgeApp {
     return stopRequested;
   }
 
-  private async reportSession(): Promise<void> {
-    const { sessions, log } = this.parts;
-    try {
-      const { state } = await sessions.status();
-      log.write({ event: 't3-session', state });
-    } catch (error) {
-      log.write({ event: 't3-session-unreadable', failure: summarizeFailure(error) });
-    }
-  }
-
   private async shutDown(): Promise<void> {
+    this.parts.sessionWatch.stop();
     this.parts.directory.stop();
     try {
       await this.parts.discord.stop();

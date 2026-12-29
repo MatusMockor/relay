@@ -1,6 +1,7 @@
 import type { MessageArchiveRepository, SourceContainer, SourceMessage } from '@relay/agent-launch';
 import { and, desc, like } from 'drizzle-orm';
 import type { BridgeDb } from './bridge-database';
+import { retryWhileBusy } from './retry-while-busy';
 import { archivedMessages } from './schema';
 import { toSearchTerms, toSearchText } from './search-text';
 
@@ -35,13 +36,12 @@ export class SqliteMessageArchiveRepository implements MessageArchiveRepository 
   constructor(private readonly db: BridgeDb) {}
 
   save(container: SourceContainer, messages: SourceMessage[], archivedAt: string): Promise<void> {
-    return new Promise((resolve) => {
+    return retryWhileBusy(() => {
       this.db.transaction((transaction) => {
         for (const message of messages) {
           upsert(transaction, container, message, archivedAt);
         }
       });
-      resolve();
     });
   }
 

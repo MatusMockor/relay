@@ -95,7 +95,7 @@ describe('agent-bridge start', () => {
     );
 
     expect(await bridge.stop()).toBe(0);
-    const database = openBridgeDatabase(harness.dataDir);
+    const database = await openBridgeDatabase(harness.dataDir);
     onTestFinished(() => {
       database.close();
     });

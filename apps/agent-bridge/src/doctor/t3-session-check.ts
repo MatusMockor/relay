@@ -7,6 +7,9 @@ const describe = (status: T3SessionStatus): CheckResult => {
   if (status.state === 'missing') {
     return failed(`chýba. ${SIGN_IN}`);
   }
+  if (status.state === 'address-changed') {
+    return failed(`nie je vydané pre adresu v T3_MCP_URL. ${SIGN_IN}`);
+  }
   const until = status.expiresAt.slice(0, 10);
   if (status.state === 'expired') {
     return failed(`vypršalo ${until}. ${SIGN_IN}`);
