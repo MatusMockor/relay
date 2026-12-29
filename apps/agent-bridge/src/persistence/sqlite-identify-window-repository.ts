@@ -15,16 +15,22 @@ export class SqliteIdentifyWindowRepository implements IdentifyWindowRepository 
     return row ?? null;
   }
 
-  async save(applicationId: string, { startedAtMs, used }: IdentifyWindow): Promise<void> {
-    await retryWhileBusy(() =>
-      this.db
-        .insert(identifyWindows)
-        .values({ applicationId, startedAtMs, used })
-        .onConflictDoUpdate({
-          target: identifyWindows.applicationId,
-          set: { startedAtMs, used },
-        })
-        .run(),
+  async save(
+    applicationId: string,
+    { startedAtMs, used }: IdentifyWindow,
+    signal: AbortSignal,
+  ): Promise<void> {
+    await retryWhileBusy(
+      () =>
+        this.db
+          .insert(identifyWindows)
+          .values({ applicationId, startedAtMs, used })
+          .onConflictDoUpdate({
+            target: identifyWindows.applicationId,
+            set: { startedAtMs, used },
+          })
+          .run(),
+      signal,
     );
   }
 }

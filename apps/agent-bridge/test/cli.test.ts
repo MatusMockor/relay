@@ -118,10 +118,11 @@ describe('agent-bridge doctor', () => {
     const harness = await CliHarness.start();
     await harness.signIn();
     const database = await openBridgeDatabase(harness.dataDir);
-    await new SqliteIdentifyWindowRepository(database.db).save(APPLICATION_ID, {
-      startedAtMs: Date.now(),
-      used: 900,
-    });
+    await new SqliteIdentifyWindowRepository(database.db).save(
+      APPLICATION_ID,
+      { startedAtMs: Date.now(), used: 900 },
+      new AbortController().signal,
+    );
     database.close();
 
     const doctor = harness.run(['doctor']);

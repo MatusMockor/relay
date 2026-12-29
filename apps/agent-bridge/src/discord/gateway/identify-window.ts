@@ -11,7 +11,7 @@ export interface IdentifyWindow {
 
 export interface IdentifyWindowRepository {
   find(applicationId: string): Promise<IdentifyWindow | null>;
-  save(applicationId: string, window: IdentifyWindow): Promise<void>;
+  save(applicationId: string, window: IdentifyWindow, signal: AbortSignal): Promise<void>;
 }
 
 export interface IdentifyReport {
