@@ -40,6 +40,7 @@ const recordAt = (
     model: 'gpt-5',
     action: 'check',
   },
+  remember: true,
   outcome,
   createdAt: new Date(START + index * 1000).toISOString(),
 });
@@ -86,13 +87,16 @@ describe('JsonLaunchRecords', () => {
     expect(await openRecords().findBySource('same')).toEqual([]);
   });
 
-  it('reads records written before the source was stored', async () => {
-    const { sourceFingerprint, ...older } = recordAt(0, STARTED, 'older');
+  it('reads records written before the source and the remembering were stored', async () => {
+    const { sourceFingerprint, remember, ...older } = recordAt(0, STARTED, 'older');
     await writeFile(path, JSON.stringify({ version: 1, records: [older] }));
     const records = openRecords();
     await records.save(recordAt(1, STARTED));
 
-    expect(await records.find('key-0')).toMatchObject({ outcome: STARTED });
+    expect(await records.find('key-0')).toMatchObject({
+      outcome: STARTED,
+      remember: !remember,
+    });
     expect(await records.findBySource(sourceFingerprint)).toEqual([]);
     expect(await records.findBySource('source-1')).toHaveLength(1);
   });

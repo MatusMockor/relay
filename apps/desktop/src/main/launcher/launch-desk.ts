@@ -1,4 +1,9 @@
-import type { LaunchChoice, LaunchPreferenceRepository } from '@relay/agent-launch';
+import type {
+  LaunchPreferenceRepository,
+  LaunchChoice,
+  RecoveredLaunch,
+  StartedLaunch,
+} from '@relay/agent-launch';
 import type { Logger } from '@relay/engine';
 import type {
   LauncherDraft,
@@ -54,11 +59,11 @@ export class LaunchDesk {
       return { status: 'failed', ...SIGN_IN_REQUIRED };
     }
     try {
-      const [machines, preferred] = await Promise.all([
-        runtime.directory.machines(),
+      const [report, preferred] = await Promise.all([
+        runtime.directory.machineReport(),
         this.preferredChoice(preference),
       ]);
-      return { status: 'ready', machines, preferred };
+      return { status: 'ready', ...report, preferred };
     } catch (error) {
       return { status: 'failed', ...toLauncherFailure(error) };
     }
@@ -68,9 +73,14 @@ export class LaunchDesk {
     const draft = this.deps.drafts.require(draftId);
     const runtime = await this.deps.runtimes.current();
     if (runtime === null) {
-      return { outcome: null };
+      return { started: null, unsettled: null };
     }
-    return { outcome: await draft.reconcile(runtime.launcher, this.reportCrash) };
+    const { started, unsettled } = await draft.reconcile(runtime.launcher, this.reportCrash);
+    if (started === null) {
+      return { started, unsettled };
+    }
+    const choiceSaved = await this.adopted(draft, started);
+    return { started: { url: started.url, choiceSaved }, unsettled };
   }
 
   async launch({
@@ -86,7 +96,7 @@ export class LaunchDesk {
     }
     const { request, outcome } = await draft.launch(
       runtime.launcher,
-      { choice, repeat },
+      { choice, remember, repeat },
       this.reportCrash,
     );
     if (outcome.status === 'failed') {
@@ -94,10 +104,10 @@ export class LaunchDesk {
       return { outcome, choiceSaved: false };
     }
     if (outcome.isEarlier === true) {
-      return { outcome, choiceSaved: false };
+      return { outcome, choiceSaved: await this.adopted(draft, outcome) };
     }
-    const container = remember ? draft.source.preference : null;
-    return { outcome, choiceSaved: await this.saved(request.choice, container) };
+    const launched = { choice: request.choice, remember: request.remember ?? false };
+    return { outcome, choiceSaved: await this.saved(draft, launched) };
   }
 
   private readonly reportCrash = (error: unknown): void => {
@@ -113,11 +123,16 @@ export class LaunchDesk {
     return remembered ?? (await preferences.lastUsed());
   }
 
+  private adopted(draft: LaunchDraft, { recovered }: StartedLaunch): Promise<boolean> {
+    return recovered === undefined ? Promise.resolve(true) : this.saved(draft, recovered);
+  }
+
   private async saved(
-    choice: LaunchChoice,
-    container: PreferenceContainer | null,
+    { source }: LaunchDraft,
+    { choice, remember }: RecoveredLaunch,
   ): Promise<boolean> {
     const { preferences, logger } = this.deps;
+    const container = remember ? source.preference : null;
     try {
       await preferences.saveLastUsed(choice);
       if (container !== null) {

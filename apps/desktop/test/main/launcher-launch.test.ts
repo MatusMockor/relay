@@ -46,6 +46,7 @@ describe('launcher options', () => {
 
     expect(options).toMatchObject({
       status: 'ready',
+      certainty: 'verified',
       preferred: null,
       machines: [
         { environmentId: 'env-local', label: 'Tento počítač', status: 'online' },
@@ -60,13 +61,39 @@ describe('launcher options', () => {
     });
   });
 
+  it('says that the machine list is incomplete and completes it on request', async () => {
+    t3.linkMachine({ environmentId: 'env-mac', label: 'Mac' });
+    t3.failNext('t3_environment_links', {
+      type: 'tool-error',
+      code: 'orchestration_error',
+      message: 'Links are not available',
+    });
+    const { draftId } = await harness.open();
+
+    const options = await harness.call('local.launcher.options', { draftId });
+    const refreshed = await harness.call('local.launcher.refreshMachines');
+
+    expect(options).toMatchObject({
+      status: 'ready',
+      certainty: 'incomplete',
+      machines: [{ environmentId: 'env-local' }],
+    });
+    expect(refreshed).toMatchObject({
+      status: 'ready',
+      certainty: 'verified',
+      machines: [{ environmentId: 'env-local' }, { environmentId: 'env-mac' }],
+    });
+  });
+
   it('asks for a sign-in when there is none or T3 Code revoked it', async () => {
     const { draftId } = await harness.open();
     t3.revokeTokens();
     const revoked = await harness.call('local.launcher.options', { draftId });
     await harness.call('local.launcher.signOut');
     const missing = await harness.call('local.launcher.catalog', { environmentId: 'env-local' });
+    const machines = await harness.call('local.launcher.refreshMachines');
 
+    expect(machines).toMatchObject({ status: 'failed', reason: 'sign-in-required' });
     expect(revoked).toMatchObject({ status: 'failed', reason: 'sign-in-required' });
     expect(missing).toMatchObject({ projects: null, failure: { reason: 'sign-in-required' } });
   });

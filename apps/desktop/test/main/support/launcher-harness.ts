@@ -219,7 +219,7 @@ export class LauncherHarness {
         clock: this.clock,
         logger,
         launch: { delay: () => Promise.resolve(), lookupWaitsMs: [0, 0] },
-      }),
+      }).handlers,
     });
     return createRelayBridge(new InMemoryIpc(routers), () => 'stream-1');
   }

@@ -1,4 +1,4 @@
-import type { LauncherCatalog, LauncherFailure } from '@relay/shared/domain';
+import type { LauncherCatalog, LauncherFailure, LauncherMachines } from '@relay/shared/domain';
 import { SIGN_IN_REQUIRED, toLauncherFailure } from './t3/t3-failure';
 import type { T3Runtimes } from './t3/t3-runtimes';
 
@@ -17,6 +17,18 @@ const loaded = async <Value>(reading: Promise<Value>): Promise<Loaded<Value>> =>
 
 export class LauncherCatalogReader {
   constructor(private readonly runtimes: T3Runtimes) {}
+
+  async refreshMachines(): Promise<LauncherMachines> {
+    const runtime = await this.runtimes.current();
+    if (runtime === null) {
+      return { status: 'failed', ...SIGN_IN_REQUIRED };
+    }
+    try {
+      return { status: 'ready', ...(await runtime.directory.refreshMachines()) };
+    } catch (error) {
+      return { status: 'failed', ...toLauncherFailure(error) };
+    }
+  }
 
   async read(environmentId: string): Promise<LauncherCatalog> {
     const runtime = await this.runtimes.current();

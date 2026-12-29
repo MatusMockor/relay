@@ -6,9 +6,11 @@ import {
   LauncherOutcomeSchema,
 } from '@relay/shared/domain';
 import { z } from 'zod';
+import { belongsTo, type ContainerGroup } from './connection-history';
 import { withinLimit } from './launch-record-limit';
 import { QueuedDocument } from './queued-document';
 import { SourceKindSchema } from './source-kind-schema';
+import { createdAt, unsettledAmong } from './unsettled-records';
 
 const MAX_RECORDS = 200;
 
@@ -26,6 +28,7 @@ export const LaunchRecordsSchema = z.object({
         url: z.string().nullable(),
       }),
       choice: LauncherChoiceSchema,
+      remember: z.boolean().default(false),
       outcome: LauncherOutcomeSchema,
       createdAt: IsoDateTimeSchema,
     }),
@@ -48,6 +51,20 @@ export class JsonLaunchRecords implements LaunchRecordRepository {
   async findBySource(sourceFingerprint: string): Promise<LaunchRecord[]> {
     const { records } = await this.records.read();
     return records.filter((record) => record.sourceFingerprint === sourceFingerprint);
+  }
+
+  forget(group: ContainerGroup, keepUnsettledSince: Date): Promise<void> {
+    return this.records.update((current) => {
+      const unsettled = unsettledAmong(current.records);
+      return {
+        ...current,
+        records: current.records.filter(
+          (record) =>
+            !belongsTo(group, record.container) ||
+            (unsettled.has(record) && createdAt(record) > keepUnsettledSince.getTime()),
+        ),
+      };
+    });
   }
 
   save(record: LaunchRecord): Promise<void> {
