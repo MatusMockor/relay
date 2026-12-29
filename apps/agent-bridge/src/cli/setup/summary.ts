@@ -21,11 +21,18 @@ const MARKS: Readonly<Record<StepOutcome, string>> = {
   done: '[OK]',
   skipped: '[PRESKOČENÉ]',
   failed: '[CHYBA]',
+  unconfirmed: '[NEPOTVRDENÉ]',
 };
 
 const describeStep = ({ step, outcome }: StepReport): string => {
   const line = `  ${MARKS[outcome]} ${step.title}`;
-  return outcome === 'done' ? line : `${line}, dokončíš cez: ${step.later}`;
+  if (outcome === 'done') {
+    return line;
+  }
+  if (outcome === 'unconfirmed') {
+    return `${line}, prerušené počas behu, zopakuj cez: ${step.later}`;
+  }
+  return `${line}, dokončíš cez: ${step.later}`;
 };
 
 export const describeSummary = ({

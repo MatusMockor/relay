@@ -44,6 +44,8 @@ bin/agent-bridge setup --token-file /cela/cesta/k/tokenu --yes
 
 `--yes` potvrdí nájdeného vlastníka aj zmenu existujúceho nastavenia a ďalšie kroky preskočí. Bez neho setup číta odpovede po riadkoch zo vstupu.
 
+Ak máš v prostredí nastavené `DISCORD_*` alebo `AGENT_BRIDGE_DATA_DIR`, setup sa zastaví: prepísali by to, čo uloží.
+
 ### Ručné nastavenie
 
 Namiesto setupu môžeš súbory pripraviť sám:

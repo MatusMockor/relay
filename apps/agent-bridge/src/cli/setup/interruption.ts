@@ -1,6 +1,8 @@
 import type { EventEmitter } from 'node:events';
 import { SecretInputCancelledError } from '../read-secret';
 
+export class InterruptedBySignalError extends SecretInputCancelledError {}
+
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
 const listen = (signals: EventEmitter, onSignal: () => void): (() => void) => {
@@ -21,7 +23,7 @@ export const interruptible = async <T>(
   let stopListening = (): void => undefined;
   const interrupted = new Promise<never>((_resolve, reject) => {
     stopListening = listen(signals, () => {
-      reject(new SecretInputCancelledError());
+      reject(new InterruptedBySignalError());
     });
   });
   try {

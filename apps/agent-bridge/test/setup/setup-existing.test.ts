@@ -139,17 +139,80 @@ describe('agent-bridge setup over an existing configuration', () => {
     expect(await harness.configuration()).toEqual({ 'discord-token': `${OTHER_TOKEN}\n` });
   });
 
-  it('warns about values of the process that win over the file', async () => {
+  it.each(['', STRANGER_ID])('refuses a process value "%s" that would win', async (ownerId) => {
     const harness = await SetupHarness.start();
     const path = await harness.privateFile('token', TOKEN);
-    const { text } = await harness.pipe(['--token-file', path, '--yes'], '', {
-      DISCORD_OWNER_ID: STRANGER_ID,
+    const { exitCode, text } = await harness.pipe(['--token-file', path, '--yes'], '', {
+      DISCORD_OWNER_ID: ownerId,
     });
-    expect(text).toContain('majú prednosť pred súborom: DISCORD_OWNER_ID');
+    expect(exitCode).toBe(78);
+    expect(text).toContain('prednosť pred tým, čo setup uloží: DISCORD_OWNER_ID');
+    expect(harness.discord.requests).toEqual([]);
+    expect(await harness.configuration()).toEqual({});
+  });
+
+  it('never shows a token that was stored in place of a path or an ID', async () => {
+    const harness = await SetupHarness.start();
+    await harness.configure([
+      `DISCORD_BOT_TOKEN_FILE=${OTHER_TOKEN}`,
+      `DISCORD_APPLICATION_ID=${OTHER_TOKEN}`,
+    ]);
+    const path = await harness.privateFile('token', TOKEN);
+    const { exitCode, text } = await harness.pipe(['--token-file', path, '--yes']);
+    expect(exitCode).toBe(0);
+    expect(text).toContain('DISCORD_BOT_TOKEN_FILE: neplatná hodnota -> ');
+  });
+
+  it('takes the owner of the new application when the application changes', async () => {
+    const harness = await SetupHarness.start();
+    const lines = existing(harness, STRANGER_ID).map((line) =>
+      line.replace(APPLICATION_ID, OLD_APPLICATION_ID),
+    );
+    await harness.configure(quotingData(lines), OTHER_TOKEN);
+    const path = await harness.privateFile('token', TOKEN);
+    const { text } = await harness.pipe(['--token-file', path, '--yes']);
+    expect(text).not.toContain(Prompt.keepOwner);
+    expect(text).toContain(`DISCORD_OWNER_ID: ${STRANGER_ID} -> ${OWNER_ID}`);
+  });
+
+  it('asks again when the settings changed while the question was open', async () => {
+    const harness = await SetupHarness.start();
+    await harness.configure([`DISCORD_OWNER_ID=${STRANGER_ID}`], TOKEN);
+    const { terminal, finish } = harness.open();
+    await terminal.answer([Prompt.storedToken, ''], [Prompt.isOwner, '']);
+    await terminal.waitFor(Prompt.replace);
+    await harness.configure([`DISCORD_OWNER_ID=${OLD_APPLICATION_ID}`]);
+    const changed = await harness.configuration();
+    terminal.input.write('a\r');
+    await terminal.answer([Prompt.replace, 'n']);
+    const { exitCode, text } = await finish();
+    expect(exitCode).toBe(130);
+    expect(text).toContain(`DISCORD_OWNER_ID: ${OLD_APPLICATION_ID} -> ${OWNER_ID}`);
+    expect(await harness.configuration()).toEqual(changed);
+  });
+
+  it('does not offer to delete the token file it uses', async () => {
+    const harness = await SetupHarness.start();
+    await harness.configure(quotingData(existing(harness)), TOKEN);
+    const sameFile = `${harness.configDir}/./discord-token`;
+    const { exitCode, text } = await harness.pipe(['--token-file', sameFile, '--yes']);
+    expect(exitCode).toBe(0);
+    expect(text).not.toContain('môžeš zmazať');
   });
 });
 
 describe('a failed save of agent-bridge setup', () => {
+  it('is refused when the token would share a file with the settings', async () => {
+    const harness = await SetupHarness.start();
+    const path = await harness.privateFile('token', TOKEN);
+    const { exitCode, text } = await harness.pipe(['--token-file', path, '--yes'], '', {
+      AGENT_BRIDGE_ENV_FILE: harness.tokenFile,
+    });
+    expect(exitCode).toBe(78);
+    expect(text).toContain('nemôžu byť v tom istom súbore');
+    expect(await harness.configuration()).toEqual({});
+  });
+
   it('leaves everything when another stored value is invalid', async () => {
     const harness = await SetupHarness.start();
     await harness.configure(['T3_MCP_URL=http://example.com/mcp']);

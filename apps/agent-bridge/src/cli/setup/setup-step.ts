@@ -1,4 +1,4 @@
-export type StepOutcome = 'done' | 'skipped' | 'failed';
+export type StepOutcome = 'done' | 'skipped' | 'failed' | 'unconfirmed';
 
 export interface SetupStep {
   readonly title: string;

@@ -1,6 +1,8 @@
+import { isAbsolute } from 'node:path';
+import { SnowflakeSchema } from '../config/bridge-env';
 import type { PrivateFileContent } from '../secrets/private-file-set';
 import { type EnvEdits, editEnvText } from './edit-env-text';
-import type { SettingsChange, SetupDraft } from './settings-repository';
+import type { PreviousValue, SettingsChange, SetupDraft } from './settings-repository';
 import type { SetupPaths } from './setup-paths';
 import type { StoredFiles, StoredValues } from './stored-files';
 
@@ -17,9 +19,19 @@ export const nonEmpty = (value: string | undefined): string | null =>
 const envEdits = (files: StoredFiles, wanted: Readonly<Record<string, string | null>>): EnvEdits =>
   new Map(Object.entries(wanted).filter(([name, value]) => nonEmpty(files.values[name]) !== value));
 
+const previousValue = (value: string | null): PreviousValue => {
+  if (value === null) {
+    return { state: 'missing' };
+  }
+  const isValid = isAbsolute(value) || SnowflakeSchema.safeParse(value).success;
+  return isValid ? { state: 'valid', value } : { state: 'invalid' };
+};
+
 const valueChanges = (edits: EnvEdits, values: StoredValues): SettingsChange[] =>
   [...edits].flatMap(([name, after]): SettingsChange[] =>
-    after === null ? [] : [{ kind: 'value', name, before: nonEmpty(values[name]), after }],
+    after === null
+      ? []
+      : [{ kind: 'value', name, before: previousValue(nonEmpty(values[name])), after }],
   );
 
 const withEdits = (values: StoredValues, edits: EnvEdits): StoredValues => ({

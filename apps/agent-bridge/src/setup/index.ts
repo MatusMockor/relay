@@ -10,5 +10,10 @@ export type {
 export { createBridgeSetup, type BridgeSetup } from './create-bridge-setup';
 export { installLink } from './install-link';
 export type { SaveOutcome, SettingsSaver } from './save-settings';
-export type { SettingsChange, SetupDraft, StoredSettings } from './settings-repository';
+export type {
+  PreviousValue,
+  SettingsChange,
+  SetupDraft,
+  StoredSettings,
+} from './settings-repository';
 export type { SetupPaths } from './setup-paths';

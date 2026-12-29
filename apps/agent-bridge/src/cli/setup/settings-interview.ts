@@ -4,7 +4,7 @@ import { chooseOwner } from './choose-owner';
 import type { Dialog } from './dialog';
 import { FindApplication } from './find-application';
 import { tellConcerns } from './setting-notices';
-import { overridingNames } from './setup-environment';
+import { overridingNames, refuseOverrides } from './setup-environment';
 
 export interface SettingsInterviewOptions {
   readonly env: CliContext['env'];
@@ -22,7 +22,8 @@ export class SettingsInterview {
   constructor(private readonly options: SettingsInterviewOptions) {}
 
   async run(): Promise<GatheredSettings | null> {
-    const { dialog, setup, tokenFile } = this.options;
+    const { dialog, env, setup, tokenFile } = this.options;
+    refuseOverrides(env);
     const stored = await setup.settings.load();
     this.introduce(stored);
     const found = await new FindApplication(dialog, setup.inspector).find({
@@ -35,7 +36,9 @@ export class SettingsInterview {
     const { application, botToken } = found;
     dialog.tell(`Aplikácia: ${application.name}, ID ${application.id}`);
     tellConcerns(dialog, application.id, application.concerns);
-    const ownerId = await chooseOwner(dialog, application.owner, stored?.ownerId ?? null);
+    const isSameApplication = stored?.applicationId === application.id;
+    const storedOwnerId = isSameApplication ? stored.ownerId : null;
+    const ownerId = await chooseOwner(dialog, application.owner, storedOwnerId);
     if (ownerId === null) {
       return null;
     }

@@ -1,6 +1,6 @@
 import { type CliContext, ExitCode } from '../cli-context';
 import { reportFailure } from '../report-failure';
-import { interruptible } from './interruption';
+import { InterruptedBySignalError, interruptible } from './interruption';
 import type { SetupStep, StepOutcome, StepReport } from './setup-step';
 
 export interface StepsResult {
@@ -8,14 +8,29 @@ export interface StepsResult {
   readonly wasInterrupted: boolean;
 }
 
-const attempt = async (
-  step: SetupStep,
-  context: CliContext,
-): Promise<StepOutcome | 'cancelled'> => {
+interface StepAttempt {
+  readonly outcome: StepOutcome;
+  readonly endsSetup: boolean;
+}
+
+const describeStop = (error: unknown, context: CliContext): StepAttempt => {
+  if (error instanceof InterruptedBySignalError) {
+    return { outcome: 'unconfirmed', endsSetup: true };
+  }
+  if (reportFailure(context, error) === ExitCode.cancelled) {
+    return { outcome: 'skipped', endsSetup: true };
+  }
+  return { outcome: 'failed', endsSetup: false };
+};
+
+const attempt = async (step: SetupStep, context: CliContext): Promise<StepAttempt> => {
   try {
-    return await interruptible(context.signals, () => step.run());
+    return {
+      outcome: await interruptible(context.signals, () => step.run()),
+      endsSetup: false,
+    };
   } catch (error) {
-    return reportFailure(context, error) === ExitCode.cancelled ? 'cancelled' : 'failed';
+    return describeStop(error, context);
   }
 };
 
@@ -28,11 +43,11 @@ export const runSteps = async (
 ): Promise<StepsResult> => {
   const reports: StepReport[] = [];
   for (const [index, step] of steps.entries()) {
-    const outcome = await attempt(step, context);
-    if (outcome === 'cancelled') {
-      return { reports: [...reports, ...skipSteps(steps.slice(index))], wasInterrupted: true };
-    }
+    const { outcome, endsSetup } = await attempt(step, context);
     reports.push({ step, outcome });
+    if (endsSetup) {
+      return { reports: [...reports, ...skipSteps(steps.slice(index + 1))], wasInterrupted: true };
+    }
   }
   return { reports, wasInterrupted: false };
 };

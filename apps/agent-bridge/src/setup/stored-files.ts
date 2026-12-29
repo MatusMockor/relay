@@ -2,6 +2,8 @@ import { dirname, isAbsolute } from 'node:path';
 import { parseEnv } from 'node:util';
 import { parseBotToken } from '../config/bot-token';
 import { BRIDGE_ENV_NAMES } from '../config/bridge-env';
+import { ConfigurationError } from '../config/configuration-error';
+import { isSameFile } from '../secrets/file-access';
 import { checkPrivateDirectory } from '../secrets/private-directory';
 import { readPrivateFile } from '../secrets/private-file';
 import type { SetupPaths } from './setup-paths';
@@ -28,6 +30,11 @@ export const readStoredFiles = async (paths: SetupPaths): Promise<StoredFiles> =
   const values = supportedValues(envText ?? '');
   const configured = values['DISCORD_BOT_TOKEN_FILE'] ?? '';
   const tokenFile = isAbsolute(configured) ? configured : paths.tokenFile;
+  if (await isSameFile(tokenFile, paths.envFile)) {
+    throw new ConfigurationError(
+      `Token a nastavenie nemôžu byť v tom istom súbore: ${paths.envFile}`,
+    );
+  }
   const tokenText = (await readPrivateFile(tokenFile)) ?? '';
   const inlineText = configured === '' ? (values['DISCORD_BOT_TOKEN'] ?? '') : '';
   return {

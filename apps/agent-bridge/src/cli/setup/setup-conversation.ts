@@ -1,4 +1,6 @@
-import type { Environment } from '../../config/env-file';
+import { type Environment, loadEnvironment } from '../../config/env-file';
+import { isSameFile } from '../../secrets/file-access';
+import { PartialWriteError } from '../../secrets/private-file-set';
 import type { BridgeSetup } from '../../setup';
 import { type CliContext, ExitCode } from '../cli-context';
 import { SecretInputCancelledError } from '../read-secret';
@@ -6,7 +8,6 @@ import type { Dialog } from './dialog';
 import { interruptible } from './interruption';
 import { type StepsResult, runSteps, skipSteps } from './run-steps';
 import { type GatheredSettings, SettingsInterview } from './settings-interview';
-import { savedEnvironment } from './setup-environment';
 import { setupSteps } from './setup-steps';
 import { StoreSettings } from './store-settings';
 import { describeSummary, launcherFor } from './summary';
@@ -48,7 +49,9 @@ export class SetupConversation {
       if (error instanceof SecretInputCancelledError) {
         dialog.tell('');
       }
-      this.withoutChange(ExitCode.failed);
+      if (!(error instanceof PartialWriteError)) {
+        this.withoutChange(ExitCode.failed);
+      }
       throw error;
     }
   }
@@ -60,8 +63,11 @@ export class SetupConversation {
 
   private async finish({ gathered, wasInterrupted }: StoredOutcome): Promise<ExitCode> {
     const { context, dialog, setup } = this.options;
-    const env = await savedEnvironment(context.env, setup.paths);
-    this.mentionSpareToken(env);
+    const env = await loadEnvironment({
+      ...context.env,
+      AGENT_BRIDGE_ENV_FILE: setup.paths.envFile,
+    });
+    await this.mentionSpareToken(env);
     const { application, draft } = gathered;
     const launcher = launcherFor(setup.paths);
     const stepContext = { ...context, env };
@@ -83,9 +89,10 @@ export class SetupConversation {
     return result.wasInterrupted ? ExitCode.cancelled : ExitCode.ok;
   }
 
-  private mentionSpareToken(env: Environment): void {
+  private async mentionSpareToken(env: Environment): Promise<void> {
     const { dialog, tokenFile } = this.options;
-    if (tokenFile === null || env['DISCORD_BOT_TOKEN_FILE'] === tokenFile) {
+    const usedFile = env['DISCORD_BOT_TOKEN_FILE'] ?? '';
+    if (tokenFile === null || (await isSameFile(usedFile, tokenFile))) {
       return;
     }
     dialog.tell(`Token má služba vo vlastnom nastavení, súbor ${tokenFile} môžeš zmazať.`);

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { SettingsChange, SettingsRepository, SetupDraft } from './settings-repository';
 
 export type SaveOutcome =
@@ -5,24 +6,21 @@ export type SaveOutcome =
   | { readonly status: 'confirmation-required'; readonly changes: readonly SettingsChange[] };
 
 export interface SettingsSaver {
-  save(draft: SetupDraft, options: { replaceExisting: boolean }): Promise<SaveOutcome>;
+  save(draft: SetupDraft, confirmed?: readonly SettingsChange[]): Promise<SaveOutcome>;
 }
 
 export class SaveSettings implements SettingsSaver {
   constructor(private readonly repository: SettingsRepository) {}
 
-  async save(
-    draft: SetupDraft,
-    { replaceExisting }: { replaceExisting: boolean },
-  ): Promise<SaveOutcome> {
-    const prepared = await this.repository.prepare(draft);
-    if (prepared.changes.length === 0) {
+  async save(draft: SetupDraft, confirmed?: readonly SettingsChange[]): Promise<SaveOutcome> {
+    const { changes, replacesExisting, commit } = await this.repository.prepare(draft);
+    if (changes.length === 0) {
       return { status: 'unchanged' };
     }
-    if (prepared.replacesExisting && !replaceExisting) {
-      return { status: 'confirmation-required', changes: prepared.changes };
+    if (replacesExisting && !isDeepStrictEqual(changes, confirmed)) {
+      return { status: 'confirmation-required', changes };
     }
-    await prepared.commit();
+    await commit();
     return { status: 'saved' };
   }
 }

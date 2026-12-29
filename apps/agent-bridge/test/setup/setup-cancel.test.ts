@@ -93,6 +93,31 @@ describe('Ctrl+C before agent-bridge setup saves', () => {
 });
 
 describe('Ctrl+C after agent-bridge setup saved', () => {
+  it('during the registration does not call it skipped', async () => {
+    const harness = await SetupHarness.start();
+    const { terminal, signals, finish } = harness.open();
+    await terminal.answer(...CONFIRMED);
+    await terminal.waitFor(Prompt.register);
+    let release = (): void => undefined;
+    harness.discord.override = () =>
+      new Promise((resolve) => {
+        release = () => {
+          resolve(null);
+        };
+      });
+    terminal.input.write('a\r');
+    await vi.waitFor(() => {
+      expect(harness.discord.requests).toHaveLength(2);
+    });
+    signals.emit('SIGINT', 'SIGINT');
+    const { exitCode, text } = await finish();
+    release();
+
+    expect(exitCode).toBe(130);
+    expect(text).toContain('[NEPOTVRDENÉ] Registrácia príkazov, prerušené počas behu');
+    expect(text).toContain('[PRESKOČENÉ] Pridanie aplikácie do Discordu');
+  });
+
   it.each<[string, Answers]>([
     [Prompt.register, CONFIRMED],
     [Prompt.installed, REGISTERED],
