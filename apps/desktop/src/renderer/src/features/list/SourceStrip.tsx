@@ -3,7 +3,7 @@ import type { ChatConnectionId } from '@relay/shared';
 import { Button } from '@relay/ui';
 import type { SourceFailure } from '../mail/use-folder-items';
 import type { SourceId } from '../sources/merge-sources';
-import { CHAT_OUTAGE_TEXT, useChatOutage } from '../sources/use-chat-outage';
+import { useChatOutage } from '../sources/use-chat-outage';
 
 const FAILED: Readonly<Record<SourceId, string>> = {
   mail: 'Poštu sa nepodarilo načítať.',
@@ -13,11 +13,11 @@ const FAILED: Readonly<Record<SourceId, string>> = {
 export function ChatOutageStrip({ connectionId }: { readonly connectionId: ChatConnectionId }) {
   const connection = useChatConnections().data?.find(({ id }) => id === connectionId);
   const outage = useChatOutage(connection);
-  return outage ? (
+  return outage === null ? null : (
     <div className="src-strip" role="status">
-      <span>{CHAT_OUTAGE_TEXT}</span>
+      <span>{outage}</span>
     </div>
-  ) : null;
+  );
 }
 
 export function SourceStrips({ failures }: { readonly failures: readonly SourceFailure[] }) {

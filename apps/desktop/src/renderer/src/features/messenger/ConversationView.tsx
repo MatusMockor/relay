@@ -6,7 +6,7 @@ import {
 } from '@relay/client/react';
 import type { ChatConnection, ChatConversationId, ChatMessage } from '@relay/shared';
 import { useCallback } from 'react';
-import { CHAT_OUTAGE_TEXT, useChatOutage } from '../sources/use-chat-outage';
+import { useChatOutage } from '../sources/use-chat-outage';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationHeader } from './ConversationHeader';
 import { ConversationMessages } from './ConversationMessages';
@@ -52,7 +52,7 @@ function OpenConversation({
     [setThread],
   );
   const outage = useChatOutage(entry.connection);
-  const status = outage ? CHAT_OUTAGE_TEXT : failureText(entry.connection);
+  const status = outage ?? failureText(entry.connection);
   return (
     <MessengerContext value={value}>
       <MessageActionsProvider onOpenThread={openThread}>

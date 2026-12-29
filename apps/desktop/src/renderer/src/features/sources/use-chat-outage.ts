@@ -4,6 +4,7 @@ import { useOnline } from '../search/use-online';
 
 export const OFFLINE_HOLD_MS = 1_000;
 export const CHAT_OUTAGE_TEXT = 'Slack je odpojený, skúšam sa pripojiť.';
+export const CHAT_LATE_TEXT = 'Nové správy zo Slacku meškajú, skúšam obnoviť spojenie.';
 
 const useLastingOffline = (): boolean => {
   const online = useOnline();
@@ -23,10 +24,13 @@ const useLastingOffline = (): boolean => {
   return lasting && !online;
 };
 
-export const useChatOutage = (connection: ChatConnection | undefined): boolean => {
+export const useChatOutage = (connection: ChatConnection | undefined): string | null => {
   const offline = useLastingOffline();
   if (connection === undefined || connection.status === 'error') {
-    return false;
+    return null;
   }
-  return offline || connection.status === 'connecting';
+  if (offline || connection.status === 'connecting') {
+    return CHAT_OUTAGE_TEXT;
+  }
+  return connection.liveInterrupted === true ? CHAT_LATE_TEXT : null;
 };

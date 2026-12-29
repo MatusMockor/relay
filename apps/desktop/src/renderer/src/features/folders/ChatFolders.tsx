@@ -5,7 +5,7 @@ import { Icon } from '@relay/ui';
 import { chatConversationFolder, chatWorkspaceFolder } from '../../state/folders';
 import { setUi } from '../../state/ui-store';
 import { conversationIcon } from '../sources/conversation-icon';
-import { CHAT_OUTAGE_TEXT, useChatOutage } from '../sources/use-chat-outage';
+import { useChatOutage } from '../sources/use-chat-outage';
 import { sidebarConversations } from './chat-folder-entries';
 import { SidebarSection } from './SidebarSection';
 import { SourceFolder } from './SourceFolder';
@@ -48,7 +48,7 @@ function WorkspaceSection({ connection, entries }: WorkspaceSectionProps) {
         icon="layers"
         label="Všetky konverzácie"
         title={`Slack, ${connection.workspaceName}`}
-        warning={outage ? CHAT_OUTAGE_TEXT : failureOf(connection)}
+        warning={outage ?? failureOf(connection)}
       />
       {sidebarConversations(entries).map((entry) => (
         <ConversationFolder key={entry.conversation.id} {...entry} />
