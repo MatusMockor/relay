@@ -3,6 +3,7 @@ import {
   agentOverviewInvokeChannels,
   agentOverviewStreamChannels,
 } from './agent-overview-channels';
+import { agentSetupInvokeChannels, agentSetupStreamChannels } from './agent-setup-channels';
 import { appInvokeChannels, appStreamChannels } from './app-channels';
 import { attachmentInvokeChannels } from './attachment-channels';
 import { attachmentOpenInvokeChannels } from './attachment-open-channels';
@@ -38,6 +39,7 @@ export const ipcInvokeChannels = {
   ...contextMenuInvokeChannels,
   ...chatInvokeChannels,
   ...agentOverviewInvokeChannels,
+  ...agentSetupInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,
@@ -48,6 +50,7 @@ export const ipcStreamChannels = {
   ...windowStreamChannels,
   ...chatStreamChannels,
   ...agentOverviewStreamChannels,
+  ...agentSetupStreamChannels,
 };
 
 export type IpcInvokeChannels = typeof ipcInvokeChannels;

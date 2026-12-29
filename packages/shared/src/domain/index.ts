@@ -2,6 +2,7 @@ export * from './account';
 export * from './oldest-account';
 export * from './address';
 export * from './agent-overview';
+export * from './agent-overview-config';
 export * from './ai';
 export * from './ai-model-catalog';
 export * from './ai-model-selection';

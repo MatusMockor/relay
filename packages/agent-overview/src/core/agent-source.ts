@@ -1,0 +1,11 @@
+import type { AgentRun, AgentSourceKind } from '@relay/shared/domain';
+
+export interface AgentSourceReading {
+  readonly runs: AgentRun[];
+  readonly detail: string | null;
+}
+
+export interface AgentSource {
+  readonly kind: AgentSourceKind;
+  read(signal: AbortSignal): Promise<AgentSourceReading>;
+}
