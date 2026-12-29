@@ -54,6 +54,10 @@ import {
   createUpdateInvokeHandlers,
   createUpdateStreamHandlers,
 } from '../handlers/update-handlers';
+import {
+  createWindowCloseInvokeHandlers,
+  createWindowCloseStreamHandlers,
+} from '../handlers/window-close-handlers';
 import { createWindowStreamHandlers } from '../handlers/window-handlers';
 import type { IpcRouters } from '../ipc/register-ipc';
 import { createLauncherHandlers, type LauncherHandlerDeps } from '../launcher/launcher-handlers';
@@ -67,6 +71,7 @@ import type { ThreadOpenRequests } from '../native/thread-open-requests';
 import type { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
 import type { UpdateService } from '../updates/update-service';
 import type { FullScreenState } from '../window/full-screen-state';
+import type { WindowCloseGuard } from '../window/window-close-guard';
 
 export interface MainProcessContext {
   readonly app: AppMetadata;
@@ -90,6 +95,7 @@ export interface MainProcessContext {
   readonly fullScreen?: FullScreenState;
   readonly trackpadScroll?: EventHub<TrackpadScrollEvent>;
   readonly previewKeys?: EventHub<PreviewKeyEvent>;
+  readonly closeGuard?: WindowCloseGuard;
   readonly contextMenu?: ContextMenuPresenter;
   readonly launcher?: LauncherHandlerDeps;
   readonly discordWeb?: DiscordWebHandlerDeps;
@@ -118,6 +124,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.updates, createUpdateInvokeHandlers),
       optional(context.rendererView, createTrayInvokeHandlers),
       optional(context.rendererNotifications, createNotificationInvokeHandlers),
+      optional(context.closeGuard, createWindowCloseInvokeHandlers),
       optional(context.contextMenu, createContextMenuHandlers),
       optional(context.launcher, createLauncherHandlers),
       optional(context.discordWeb, createDiscordWebHandlers),
@@ -136,6 +143,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.fullScreen, createWindowStreamHandlers),
       optional(context.trackpadScroll, createTrackpadStreamHandlers),
       optional(context.previewKeys, createPreviewKeyStreamHandlers),
+      optional(context.closeGuard, createWindowCloseStreamHandlers),
     ),
     createIpcErrorReporter(context.logger),
   ),

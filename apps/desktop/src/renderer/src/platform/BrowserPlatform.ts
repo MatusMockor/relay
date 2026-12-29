@@ -125,6 +125,7 @@ export const createBrowserPlatform = (
     subscribeToFullScreen: () => () => undefined,
     subscribeToTrackpadScroll: () => () => undefined,
     subscribeToPreviewKeys: () => () => undefined,
+    subscribeToWindowClosing: () => () => undefined,
     showContextMenu,
   };
 };

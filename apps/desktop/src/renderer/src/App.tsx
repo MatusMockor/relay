@@ -11,6 +11,7 @@ import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
 import { closeLauncher } from './features/launcher/launcher-store';
 import { AppShell } from './features/shell/AppShell';
+import { forgetLoadedReturned } from './features/mail/returned-store';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';
 import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
@@ -19,7 +20,6 @@ import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
 import { NOTHING_OPEN } from './state/open-item';
-import { resetNotices } from './state/notice-store';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
 import { useSaveOnWindowClose } from './state/use-unsaved-work';
@@ -99,14 +99,14 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
 export function App({ createQueryClient = defaultQueryClient, theme, ...context }: AppProps) {
   const [controller] = useState(() => theme ?? createDocumentThemeController());
   useScopePersistence();
-  useSaveOnWindowClose();
+  useSaveOnWindowClose(context.platform);
   useEffect(
     () =>
       context.session.addTeardown(async () => {
         resetChat();
         resetContextMenu();
         resetToasts();
-        resetNotices();
+        forgetLoadedReturned();
         closeSessionViews();
         await sendQueue.flushAll();
       }),

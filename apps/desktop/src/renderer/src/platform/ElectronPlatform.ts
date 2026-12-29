@@ -6,6 +6,7 @@ import {
   PreviewKeyEventSchema,
   type RelayBridge,
   TrackpadScrollEventSchema,
+  WindowClosingSchema,
 } from '@relay/shared';
 import { IS_MAC } from '../lib/platform-keys';
 import { MainProcessSession } from '../data/remote/MainProcessSession';
@@ -99,6 +100,20 @@ export const createElectronPlatform = (bridge: RelayBridge): Platform => {
             return;
           }
           listener(parsed.data.key);
+        },
+        onError: () => undefined,
+      }),
+    subscribeToWindowClosing: (save) =>
+      bridge.subscribe('app.window.closing', {
+        onEvent: (event) => {
+          const parsed = WindowClosingSchema.safeParse(event);
+          if (!parsed.success) {
+            return;
+          }
+          const confirm = () => {
+            void bridge.invoke('app.window.saved', parsed.data);
+          };
+          void save().then(confirm, confirm);
         },
         onError: () => undefined,
       }),

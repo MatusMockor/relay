@@ -85,6 +85,10 @@ export class DeferredQueue {
     await Promise.all([...this.inFlight]);
   }
 
+  async whenStartedSettle(): Promise<void> {
+    await Promise.all([...this.inFlight]);
+  }
+
   private arm(id: number, entry: QueuedCommit): void {
     entry.startedAt = this.elapsed();
     entry.timer = setTimeout(() => {
