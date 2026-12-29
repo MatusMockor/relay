@@ -46,7 +46,9 @@ export class SlackMessageReader {
       { channel: externalId, oldest, latest, cursor, limit },
       { priority: priorityOf(request) },
     );
-    return await this.page(access, externalId, page.messages, cursorOf(page.response_metadata));
+    const nextCursor = cursorOf(page.response_metadata);
+    const read = await this.page(access, externalId, page.messages, nextCursor);
+    return { ...read, hasMore: page.has_more === true };
   }
 
   async replies(access: ChatAccess, request: ChatRepliesRequest): Promise<RemoteChatMessagePage> {

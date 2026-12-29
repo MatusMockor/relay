@@ -123,6 +123,7 @@ export interface RemoteChatMessage {
 export interface RemoteChatMessagePage {
   readonly messages: RemoteChatMessage[];
   readonly nextCursor: string | null;
+  readonly hasMore?: boolean;
   readonly incomplete: boolean;
 }
 

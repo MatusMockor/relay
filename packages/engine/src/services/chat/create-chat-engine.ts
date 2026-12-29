@@ -8,6 +8,7 @@ import { ChatFileCache } from './files/chat-file-cache';
 import { ChatFileReader } from './files/chat-file-reader';
 import { ChatContextReader } from './messages/chat-context-reader';
 import { ChatDeliveryCheck } from './messages/chat-delivery-check';
+import { ChatFollowingHistory } from './messages/chat-following-history';
 import { ChatMessageEditor } from './messages/chat-message-editor';
 import { ChatMessages } from './messages/chat-messages';
 import { ChatNewerReader } from './messages/chat-newer-reader';
@@ -67,7 +68,10 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
     sync: conversationSync,
     sessions,
   });
-  const newer = new ChatNewerReader(deps, { gateway, ingest });
+  const newer = new ChatNewerReader(deps, {
+    following: new ChatFollowingHistory(deps, gateway),
+    ingest,
+  });
   return {
     services: {
       connections: new ChatConnections(deps, {

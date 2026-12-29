@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ProviderError } from '../../src';
+import { MAX_FOLLOWING_REQUESTS } from '../../src/services/chat/messages/chat-following-history';
 import {
   CHAT_CHANNEL_ID,
   type ChatTestEngine,
   createChatTestEngine,
   minutesBefore,
   remoteMessage,
+  tsOf,
 } from '../support/chat';
 
 const HOUR = 60;
@@ -34,6 +36,11 @@ describe('messages around a found one', () => {
     });
     return { ...page, texts: page.messages.map(({ text }) => text) };
   };
+
+  const newerRequests = () =>
+    engine.provider
+      .requests('history')
+      .filter((request) => (request as { oldest: string | null }).oldest !== null);
 
   it('reads both sides from the store when it covers them', async () => {
     say(9, (index) => 100 - index);
@@ -71,13 +78,76 @@ describe('messages around a found one', () => {
     const page = await around(1, 3);
 
     expect(page.texts).toEqual(['m0', 'm1', 'm2', 'm3', 'm4']);
-    const newer = engine.provider
-      .requests('history')
-      .filter((request) => (request as { oldest: string | null }).oldest !== null);
+    const newer = newerRequests();
     expect(newer.length).toBeGreaterThan(1);
     newer.forEach((request) => {
       expect(request).toMatchObject({ awaited: true });
     });
+  });
+
+  it('finds the next messages in a conversation too busy for one page', async () => {
+    say(5_000, (index) => 200 * DAY - index / 60);
+
+    const page = await around(1_000, 20);
+
+    expect(page.texts.slice(19)).toEqual(
+      Array.from({ length: 21 }, (_, index) => `m${String(1_000 + index)}`),
+    );
+    expect(page.hasNewer).toBe(true);
+    expect(newerRequests().length).toBeLessThanOrEqual(MAX_FOLLOWING_REQUESTS);
+  });
+
+  it('finds a burst that follows a quiet half of a day', async () => {
+    say(301, (index) => 200 * DAY - (index === 0 ? 0 : 11 * HOUR + index / 60));
+
+    const page = await around(0, 20);
+
+    expect(page.texts).toEqual(Array.from({ length: 21 }, (_, index) => `m${String(index)}`));
+    expect(newerRequests().length).toBeLessThanOrEqual(MAX_FOLLOWING_REQUESTS);
+  });
+
+  it('stops asking after a few requests', async () => {
+    say(2, (index) => 200 * DAY - index);
+    const history = engine.provider.history.bind(engine.provider);
+    engine.provider.history = async (access, request) => {
+      const page = await history(access, request);
+      return request.oldest === null ? page : { ...page, hasMore: true };
+    };
+
+    const page = await around(0, 20);
+
+    expect(page.texts).toEqual(['m0']);
+    expect(page.hasNewer).toBe(true);
+    expect(newerRequests().length).toBeLessThanOrEqual(MAX_FOLLOWING_REQUESTS);
+  });
+
+  it('fetches a found message that the store does not have yet', async () => {
+    say(3, (index) => 100 - index);
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+    engine.provider.messages.push(remoteMessage(minutesBefore(1), { text: 'práve prišla' }));
+    const calls = engine.provider.count('history');
+    const states = await engine.repositories.syncStates.find(CHAT_CHANNEL_ID);
+
+    const page = await around(3, 10);
+
+    expect(page.texts).toEqual(['m0', 'm1', 'm2', 'práve prišla']);
+    expect(page.hasNewer).toBe(true);
+    expect(engine.provider.requests('history').slice(calls)).toMatchObject([{ limit: 1 }]);
+    expect(await engine.repositories.syncStates.find(CHAT_CHANNEL_ID)).toEqual(states);
+    expect(engine.repositories.tables.messages.size).toBe(3);
+  });
+
+  it('does not take a failed check for a deleted message', async () => {
+    say(3, (index) => 100 - index);
+    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+    const unknown = { conversationId: CHAT_CHANNEL_ID, ts: tsOf(minutesBefore(1)), limit: 10 };
+
+    const gone = await engine.services.messages.around(unknown);
+    expect(gone.messages).toHaveLength(3);
+    expect(gone.hasNewer).toBe(false);
+
+    engine.provider.failures.set('history', new ProviderError('Výpadok'));
+    await expect(engine.services.messages.around(unknown)).rejects.toBeInstanceOf(ProviderError);
   });
 
   it('still shows the message when the newer ones cannot be loaded', async () => {
