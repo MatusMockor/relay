@@ -1,4 +1,4 @@
-import { mkdir, stat } from 'node:fs/promises';
+import { chmod, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LaunchChoice, LaunchRecord } from '@relay/agent-launch';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -43,6 +43,18 @@ describe('openBridgeDatabase', () => {
     const dataDir = join(await temporaryDirectory(), 'nested', 'data');
     open(dataDir);
     expect((await stat(dataDir)).mode & 0o777).toBe(0o700);
+  });
+
+  it('keeps every database file private, also in a shared directory', async () => {
+    const dataDir = await temporaryDirectory();
+    await chmod(dataDir, 0o755);
+    await writeFile(join(dataDir, 'agent-bridge.sqlite'), '', { mode: 0o644 });
+    await new SqliteLaunchRecordRepository(open(dataDir).db).save(started);
+
+    const files = await readdir(dataDir);
+    const modes = await Promise.all(files.map((file) => stat(join(dataDir, file))));
+    expect(files).toContain('agent-bridge.sqlite-wal');
+    expect(new Set(modes.map(({ mode }) => mode & 0o777))).toEqual(new Set([0o600]));
   });
 
   it('opens an existing directory again without losing data', async () => {
