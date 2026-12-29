@@ -1,7 +1,13 @@
 import type { MailClient } from '@relay/client';
-import type { RecoveryCopy, ThreadId } from '@relay/shared';
+import type { RecoveryCopy, SentLookup, ThreadId } from '@relay/shared';
 
 export type SendState = 'sent' | 'not_sent' | 'unknown';
+
+const STATES: Readonly<Record<SentLookup['status'], SendState>> = {
+  sent: 'sent',
+  not_found: 'not_sent',
+  unknown: 'unknown',
+};
 
 const isInThread = async (
   client: MailClient,
@@ -32,7 +38,7 @@ export const sendStateOf = async (
     return 'sent';
   }
   return client.lookupSentMail({ accountId, messageIdHeader }).then(
-    ({ status }) => (status === 'sent' ? 'sent' : 'not_sent'),
+    ({ status }) => STATES[status],
     () => 'unknown',
   );
 };

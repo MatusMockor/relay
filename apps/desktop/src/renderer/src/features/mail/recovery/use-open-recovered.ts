@@ -6,12 +6,14 @@ import { useAppContext } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
 import { createDraftOpening } from '../draft-opening';
 import { settleReturned } from '../returned-store';
-import { isSubjectTooLong } from './draft-of-copy';
+import { droppedRecipients, isSubjectTooLong } from './draft-of-copy';
 import { forgetRecovered, settleRecovered } from './recovered-store';
 import { restoreCopy } from './restore-copy';
 
 const restoredNoteOf = ({ content }: RecoveryCopy, draft: Draft): string => {
+  const dropped = droppedRecipients(content);
   const notes = [
+    ...(dropped.length > 0 ? [`Tieto adresy zadaj znova. ${dropped.join(' ')}`] : []),
     ...(isSubjectTooLong(content)
       ? ['Predmet bol pridlhý, celý je na začiatku textu, skráť ho pred odoslaním.']
       : []),
@@ -56,14 +58,15 @@ export const useOpenRecovered = (): ((copy: RecoveryCopy) => void) => {
           showToast('Mail medzitým odišiel');
           return;
         }
+        const note = restoredNoteOf(copy, draft);
+        const lasting = droppedRecipients(copy.content).length > 0 ? { ms: null } : {};
         if (!isWanted()) {
-          showToast('Odložený text je v Konceptoch');
+          showToast(`Odložený text je v Konceptoch. ${note}`.trim(), lasting);
           return;
         }
         await opening.show(isWanted, draft);
-        const note = restoredNoteOf(copy, draft);
         if (note !== '') {
-          showToast(note);
+          showToast(note, lasting);
         }
       });
     };
