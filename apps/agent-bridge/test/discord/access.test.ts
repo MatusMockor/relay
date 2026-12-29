@@ -47,12 +47,13 @@ describe('owner lock', () => {
   });
 
   it('refuses a stranger who clicks a picker or clears the selection', async () => {
-    await harness.send(selectCommand(discordMessage('22', 'a')));
+    const added = await harness.send(selectCommand(discordMessage('22', 'a')));
     const picker = await harness.send(checkCommand(discordMessage('23', 'b')));
     const stranger = { member: { user: { id: STRANGER_ID } } };
 
     const start = await harness.send(click(picker.customId('start'), [], stranger));
-    const clear = await harness.send(click('selection:clear', [], stranger));
+    const clearId = added.button('Zrušiť výber').custom_id ?? '';
+    const clear = await harness.send(click(clearId, [], stranger));
 
     expect([start.text, clear.text]).toEqual([REFUSAL, REFUSAL]);
     expect(harness.launcher.requests).toEqual([]);

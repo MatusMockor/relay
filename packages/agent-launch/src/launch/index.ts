@@ -1,4 +1,4 @@
-export { describeT3Failure, type FailedLaunch } from './launch-failure';
+export { describeT3Failure } from './launch-failure';
 export { LaunchService, type LaunchServiceOptions } from './launch-service';
 export { createRequestKey, type RequestKeyParts } from './request-key';
 export { createSourceFingerprint } from './source-fingerprint';

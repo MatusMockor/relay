@@ -6,6 +6,7 @@ import type {
   LauncherEarlier,
   LauncherLaunchInput,
   LauncherLaunchResult,
+  LauncherMachines,
   LauncherOptions,
   LauncherSignInInput,
   LauncherSignInResult,
@@ -20,6 +21,7 @@ export interface LauncherClient {
   signOut(): Promise<LauncherSignOutResult>;
   open(source: LauncherSource): Promise<LauncherDraft>;
   options(draftId: string): Promise<LauncherOptions>;
+  refreshMachines(): Promise<LauncherMachines>;
   catalog(environmentId: string): Promise<LauncherCatalog>;
   reconcile(draftId: string): Promise<LauncherEarlier>;
   launch(input: LauncherLaunchInput): Promise<LauncherLaunchResult>;
@@ -31,6 +33,7 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   signOut: () => unwrap(bridge.invoke('local.launcher.signOut')),
   open: (source) => unwrap(bridge.invoke('local.launcher.open', source)),
   options: (draftId) => unwrap(bridge.invoke('local.launcher.options', { draftId })),
+  refreshMachines: () => unwrap(bridge.invoke('local.launcher.refreshMachines')),
   catalog: (environmentId) => unwrap(bridge.invoke('local.launcher.catalog', { environmentId })),
   reconcile: (draftId) => unwrap(bridge.invoke('local.launcher.reconcile', { draftId })),
   launch: (input) => unwrap(bridge.invoke('local.launcher.launch', input)),

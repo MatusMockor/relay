@@ -25,7 +25,8 @@ export interface PickerFieldsProps {
   readonly disabled: boolean;
 }
 
-export function PickerFields({ picker, disabled }: PickerFieldsProps) {
+export function PickerFields({ picker, disabled: isLocked }: PickerFieldsProps) {
+  const disabled = isLocked || picker.refreshing;
   const { catalog, machines, proposal } = picker;
   const projects = catalog?.projects ?? [];
   const agents = catalog?.agents ?? [];

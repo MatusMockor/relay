@@ -1,4 +1,4 @@
-import type { LauncherEarlier, LauncherOutcome } from '@relay/shared';
+import type { LauncherEarlier } from '@relay/shared';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LauncherClient } from '../launcher-client';
 import { ONCE } from '../source/use-launcher-draft';
@@ -8,10 +8,12 @@ export interface EarlierLaunch {
   readonly checked: boolean;
   readonly error: unknown;
   readonly unsettled: boolean;
-  readonly runningUrl: string | null;
+  readonly started: LauncherEarlier['started'];
   readonly verify: () => void;
-  readonly markUnsettled: (draftId: string, outcome: LauncherOutcome) => void;
+  readonly learn: (draftId: string, earlier: Partial<LauncherEarlier>) => void;
 }
+
+const NOTHING: LauncherEarlier = { started: null, unsettled: null };
 
 const earlierKey = (draftId: string | null) => ['launcher', 'earlier', draftId] as const;
 
@@ -22,18 +24,21 @@ export const useEarlierLaunch = (client: LauncherClient, draftId: string | null)
     queryKey: earlierKey(draftId),
     queryFn: draftId === null ? skipToken : () => client.reconcile(draftId),
   });
-  const outcome = query.data?.outcome ?? null;
+  const { started, unsettled } = query.data ?? NOTHING;
   return {
     checking: query.isFetching,
     checked: query.isSuccess,
     error: query.error,
-    unsettled: outcome?.status === 'failed',
-    runningUrl: outcome?.status === 'started' ? outcome.url : null,
+    unsettled: unsettled !== null,
+    started,
     verify: () => {
       void query.refetch();
     },
-    markUnsettled: (id, unsettled) => {
-      queryClient.setQueryData<LauncherEarlier>(earlierKey(id), { outcome: unsettled });
+    learn: (id, earlier) => {
+      queryClient.setQueryData<LauncherEarlier>(earlierKey(id), (known = NOTHING) => ({
+        ...known,
+        ...earlier,
+      }));
     },
   };
 };

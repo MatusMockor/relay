@@ -8,6 +8,7 @@ import {
   type LaunchRecordRepository,
   LaunchService,
   type LaunchServiceOptions,
+  type MachineReporter,
   type SourceFileFetcher,
   T3McpClient,
   T3SessionService,
@@ -21,7 +22,7 @@ export const T3_CLIENT_NAME = 'relay-desktop';
 
 export interface T3Runtime {
   readonly mcpUrl: string;
-  readonly directory: AgentDirectory;
+  readonly directory: AgentDirectory & MachineReporter;
   readonly launcher: AgentLauncher & LaunchReconciler;
 }
 

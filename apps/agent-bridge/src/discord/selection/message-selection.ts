@@ -1,16 +1,38 @@
+import { randomBytes } from 'node:crypto';
 import type { Clock, SourceMessage } from '@relay/agent-launch';
 
 export const SELECTION_TTL_MS = 60 * 60 * 1_000;
 export const SELECTION_LIMIT = 20;
 
-export interface AddResult {
-  status: 'added' | 'full';
+const SELECTION_ID_BYTES = 12;
+
+export interface SelectionVersion {
+  id: string;
+  revision: number;
+}
+
+export interface SelectionState extends SelectionVersion {
   count: number;
 }
 
+export interface AddResult {
+  status: 'added' | 'full';
+  selection: SelectionState;
+}
+
+export type ClearResult =
+  | { status: 'cleared' }
+  | { status: 'empty' }
+  | { status: 'changed'; selection: SelectionState };
+
 export type Undo = () => void;
 
-interface ChannelSelection {
+export interface Undoable<Result> {
+  result: Result;
+  undo: Undo;
+}
+
+interface ChannelSelection extends SelectionVersion {
   messages: readonly SourceMessage[];
   expiresAt: number;
 }
@@ -25,70 +47,92 @@ export const mergeMessages = (
   target: SourceMessage,
 ): SourceMessage[] => [...selected.filter(({ id }) => id !== target.id), target].sort(bySnowflake);
 
+const emptySelection = (): ChannelSelection => ({
+  id: randomBytes(SELECTION_ID_BYTES).toString('base64url'),
+  revision: 0,
+  messages: [],
+  expiresAt: 0,
+});
+
+const stateOf = ({ id, revision, messages }: ChannelSelection): SelectionState => ({
+  id,
+  revision,
+  count: messages.length,
+});
+
 export class MessageSelection {
   private readonly channels = new Map<string, ChannelSelection>();
 
   constructor(private readonly clock: Clock) {}
 
-  add(channelId: string, message: SourceMessage): { result: AddResult; undo: Undo } {
-    const current = this.list(channelId);
-    const next = mergeMessages(current, message);
-    if (next.length > SELECTION_LIMIT) {
-      return { result: { status: 'full', count: current.length }, undo: nothingToUndo };
+  add(channelId: string, message: SourceMessage): Undoable<AddResult> {
+    const previous = this.current(channelId);
+    const messages = mergeMessages(previous.messages, message);
+    if (messages.length > SELECTION_LIMIT) {
+      return { result: { status: 'full', selection: stateOf(previous) }, undo: nothingToUndo };
     }
-    const replaced = current.filter(({ id }) => id === message.id);
-    this.store(channelId, next, this.clock.now().getTime() + SELECTION_TTL_MS);
+    const added: ChannelSelection = {
+      id: previous.id,
+      revision: previous.revision + 1,
+      messages,
+      expiresAt: this.clock.now().getTime() + SELECTION_TTL_MS,
+    };
+    this.store(channelId, added);
     return {
-      result: { status: 'added', count: next.length },
+      result: { status: 'added', selection: stateOf(added) },
       undo: () => {
-        if (!this.list(channelId).includes(message)) {
+        if (this.channels.get(channelId) === added) {
+          this.store(channelId, previous);
           return;
         }
         this.remove(channelId, [message]);
-        this.restore(channelId, replaced);
       },
     };
   }
 
   list(channelId: string): SourceMessage[] {
-    this.dropExpired();
-    return [...(this.channels.get(channelId)?.messages ?? [])];
+    return [...this.current(channelId).messages];
   }
 
   remove(channelId: string, messages: readonly SourceMessage[]): void {
-    const selection = this.channels.get(channelId);
-    if (selection === undefined) {
+    const selection = this.current(channelId);
+    const remaining = selection.messages.filter((message) => !messages.includes(message));
+    if (remaining.length === selection.messages.length) {
       return;
     }
-    const remaining = selection.messages.filter((message) => !messages.includes(message));
-    this.store(channelId, remaining, selection.expiresAt);
+    const revision = selection.revision + 1;
+    this.store(channelId, { ...selection, revision, messages: remaining });
   }
 
-  clear(channelId: string): Undo {
-    const cleared = this.list(channelId);
+  clear(channelId: string, { id, revision }: SelectionVersion): Undoable<ClearResult> {
+    const selection = this.current(channelId);
+    if (selection.messages.length === 0) {
+      return { result: { status: 'empty' }, undo: nothingToUndo };
+    }
+    if (selection.id !== id || selection.revision !== revision) {
+      const result: ClearResult = { status: 'changed', selection: stateOf(selection) };
+      return { result, undo: nothingToUndo };
+    }
     this.channels.delete(channelId);
-    return () => {
-      this.restore(channelId, cleared);
+    return {
+      result: { status: 'cleared' },
+      undo: () => {
+        this.store(channelId, selection);
+      },
     };
   }
 
-  private restore(channelId: string, messages: readonly SourceMessage[]): void {
-    const current = this.list(channelId);
-    const known = new Set(current.map(({ id }) => id));
-    const missing = messages.filter(({ id }) => !known.has(id));
-    this.store(
-      channelId,
-      [...current, ...missing].sort(bySnowflake),
-      this.clock.now().getTime() + SELECTION_TTL_MS,
-    );
+  private current(channelId: string): ChannelSelection {
+    this.dropExpired();
+    return this.channels.get(channelId) ?? emptySelection();
   }
 
-  private store(channelId: string, messages: SourceMessage[], expiresAt: number): void {
-    if (messages.length === 0) {
+  private store(channelId: string, selection: ChannelSelection): void {
+    if (selection.messages.length === 0) {
       this.channels.delete(channelId);
       return;
     }
-    this.channels.set(channelId, { messages, expiresAt });
+    this.channels.set(channelId, selection);
   }
 
   private dropExpired(): void {

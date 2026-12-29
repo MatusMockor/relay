@@ -14,6 +14,7 @@ export const launchRecords = sqliteTable(
     sourceFingerprint: text('source_fingerprint').notNull().default(''),
     container: text('container', { mode: 'json' }).$type<SourceContainer>().notNull(),
     choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
+    remember: integer('remember', { mode: 'boolean' }).notNull().default(false),
     outcome: text('outcome', { mode: 'json' }).$type<LaunchOutcome>().notNull(),
     createdAt: text('created_at').notNull(),
   },

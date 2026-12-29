@@ -3,7 +3,8 @@ import type { MessageView } from '../rest/interaction-api';
 import { plainText } from '../text/markdown';
 import { actionRow, button, linkButton, textBlock } from './components';
 import { controlId, type DraftControl } from './control-id';
-import { FAILURE_TEXTS } from './labels';
+import { CHOICE_NOT_SAVED, FAILURE_TEXTS } from './labels';
+import { earlierNotice } from './picker-notices';
 import { pickerView } from './picker-view';
 
 const PROJECT_TITLE_LIMIT = 200;
@@ -30,19 +31,17 @@ const retryView = (
   ]),
 ];
 
+const reloadView = (draft: LaunchDraft, text: string): MessageView => [
+  ...earlierNotice(draft),
+  ...retryView(draft, 'reload', text),
+];
+
 const startedView = (projectTitle: string, url: string, choiceSaved: boolean): MessageView => [
   textBlock(
     [
       `Vlákno beží v projekte ${plainText(projectTitle, PROJECT_TITLE_LIMIT)}.`,
-      ...(choiceSaved ? [] : ['Voľbu sa nepodarilo zapamätať.']),
+      ...(choiceSaved ? [] : [CHOICE_NOT_SAVED]),
     ].join('\n'),
-  ),
-  actionRow([linkButton('Otvoriť vlákno', url)]),
-];
-
-const alreadyRunningView = (url: string): MessageView => [
-  textBlock(
-    'Toto zadanie už beží v T3 Code. Ak chceš ďalšie vlákno, spusti príkaz na správe znova.',
   ),
   actionRow([linkButton('Otvoriť vlákno', url)]),
 ];
@@ -62,17 +61,14 @@ export const draftView = (draft: LaunchDraft): MessageView => {
   if (phase.name === 'started') {
     return startedView(phase.projectTitle, phase.url, phase.choiceSaved);
   }
-  if (phase.name === 'already-running') {
-    return alreadyRunningView(phase.url);
-  }
   if (phase.name === 'failed') {
     return retryView(draft, 'retry', failureText(phase));
   }
   if (loadFailure === 'sign-in-required') {
-    return retryView(draft, 'reload', FAILURE_TEXTS[loadFailure]);
+    return reloadView(draft, FAILURE_TEXTS[loadFailure]);
   }
   if (picker === null) {
-    return retryView(draft, 'reload', 'Nepodarilo sa načítať stroje a projekty z T3 Code.');
+    return reloadView(draft, 'Nepodarilo sa načítať stroje a projekty z T3 Code.');
   }
   return pickerView(draft, picker);
 };

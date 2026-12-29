@@ -26,6 +26,7 @@ import { createGoogleClientConfigSource } from '../oauth/create-google-client-co
 import { GoogleLoopbackFlow } from '../oauth/google-loopback-flow';
 import { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
 import { createLauncher } from '../launcher/create-launcher';
+import { ForgettingChatConnections } from '../launcher/forgetting-chat-connections';
 import { ChatFileReader } from '../launcher/source/chat-file-reader';
 import { MailFileReader } from '../launcher/source/mail-file-reader';
 import { createAgentOverview } from './agent-overview';
@@ -120,6 +121,17 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     clock: input.clock,
     logger: input.logger,
   });
+  const launcher = createLauncher({
+    directory: input.paths.userData,
+    secrets: new NamespacedSecretStore(platform.secrets, 'launcher'),
+    deviceSettings: platform.deviceSettings,
+    files: {
+      mail: new MailFileReader(services.attachments, LOCAL_USER_ID),
+      slack: new ChatFileReader(chat.runtime.services.files),
+    },
+    clock: input.clock,
+    logger: input.logger,
+  });
   return {
     infrastructure,
     engine,
@@ -151,18 +163,18 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
         history: core.history,
         hub: core.hub,
       },
-      launcher: createLauncher({
-        directory: input.paths.userData,
-        secrets: new NamespacedSecretStore(platform.secrets, 'launcher'),
-        deviceSettings: platform.deviceSettings,
-        files: {
-          mail: new MailFileReader(services.attachments, LOCAL_USER_ID),
-          slack: new ChatFileReader(chat.runtime.services.files),
+      launcher: launcher.handlers,
+      chat: {
+        gate: chat.runtime.gate,
+        hub: chat.runtime.hub,
+        services: {
+          ...chat.runtime.services,
+          connections: new ForgettingChatConnections(
+            chat.runtime.services.connections,
+            launcher.slackHistory,
+          ),
         },
-        clock: input.clock,
-        logger: input.logger,
-      }),
-      chat: chat.runtime,
+      },
     },
     start: async () => {
       await core.start();

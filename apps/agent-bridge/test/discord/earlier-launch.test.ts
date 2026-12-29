@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BridgeHarness, deferred } from './support/bridge-harness';
-import { checkCommand, click, discordMessage, selectCommand } from './support/interactions';
+import {
+  CHANNEL_ID,
+  checkCommand,
+  click,
+  discordMessage,
+  selectCommand,
+} from './support/interactions';
 import { LOCAL } from './support/memory-agent-directory';
 import { threadUrl } from './support/memory-agent-launcher';
 import type { ResponseView } from './support/response-view';
 
 const WARNING = 'Toto zadanie možno už beží';
+const NOTICE = 'Z tejto správy už vzniklo vlákno';
 
 describe('a source with an unsettled launch', () => {
   let harness: BridgeHarness;
@@ -26,12 +33,9 @@ describe('a source with an unsettled launch', () => {
     return harness.edited(pressed);
   };
 
-  const press = (view: ResponseView, label: string): Promise<ResponseView> =>
-    harness.send(click(view.button(label).custom_id ?? ''));
-
-  const loseFirstLaunch = async (): Promise<ResponseView> => {
+  const loseFirstLaunch = async (control = 'start'): Promise<ResponseView> => {
     harness.launcher.loseReply = new Error('reply lost');
-    const unsure = await launch((await open()).customId('start'));
+    const unsure = await launch((await open()).customId(control));
     harness.launcher.loseReply = null;
     return unsure;
   };
@@ -41,7 +45,7 @@ describe('a source with an unsettled launch', () => {
 
     const reopened = await open();
 
-    expect(reopened.text).toContain('Toto zadanie už beží');
+    expect(reopened.text.startsWith(NOTICE)).toBe(true);
     expect(reopened.button('Otvoriť vlákno').url).toBe(threadUrl(LOCAL, 'thread-1'));
     expect(reopened.has('start')).toBe(false);
     expect(harness.launcher.requests).toHaveLength(1);
@@ -55,7 +59,7 @@ describe('a source with an unsettled launch', () => {
     expect(warned.text).toContain(WARNING);
     expect(warned.has('start')).toBe(false);
     expect(warned.has('start-remember')).toBe(false);
-    const checked = await press(warned, 'Overiť znova');
+    const checked = await harness.press(warned, 'Overiť znova');
     expect(checked.text).toContain(WARNING);
     expect(harness.launcher.requests).toHaveLength(1);
 
@@ -79,14 +83,54 @@ describe('a source with an unsettled launch', () => {
     expect(harness.launcher.requests[1]?.choice.action).toBe('fix');
   });
 
-  it('finds the thread with a later check', async () => {
+  it('finds the thread with a later check and finishes what the owner asked for', async () => {
     harness.launcher.isThreadListed = false;
-    const unsure = await loseFirstLaunch();
+    const unsure = await loseFirstLaunch('start-remember');
+    await expect(harness.preferences.lastUsed()).resolves.toBeNull();
     harness.launcher.isThreadListed = true;
+    const changed = await harness.choose(unsure, 'action', 'Navrhnúť opravu');
 
-    const found = await press(unsure, 'Overiť znova');
+    const found = await harness.press(changed, 'Overiť znova');
 
     expect(found.button('Otvoriť vlákno').url).toBe(threadUrl(LOCAL, 'thread-1'));
+    expect(found.text).not.toContain(WARNING);
+    const first = harness.launcher.requests[0]?.choice;
+    await expect(harness.preferences.lastUsed()).resolves.toEqual(first);
+    await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toEqual(first);
+    await expect(harness.archive.search('prosím', 5)).resolves.toHaveLength(1);
+  });
+
+  it('finishes the same writes after the message is opened again', async () => {
+    await loseFirstLaunch();
+
+    await open();
+
+    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({ projectId: 'beta' });
+    await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toBeNull();
+    await expect(harness.archive.search('prosím', 5)).resolves.toHaveLength(1);
+  });
+
+  it('finishes the writes when another picker finds the thread by its start', async () => {
+    const second = await open();
+    harness.launcher.isThreadListed = false;
+    await loseFirstLaunch('start-remember');
+    harness.launcher.isThreadListed = true;
+
+    const found = await launch(second.customId('start'));
+
+    expect(found.text.startsWith(NOTICE)).toBe(true);
+    expect(harness.launcher.threads.size).toBe(1);
+    await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject({
+      projectId: 'beta',
+    });
+    await expect(harness.archive.search('prosím', 5)).resolves.toHaveLength(1);
+  });
+
+  it('says when the choice of a found thread could not be remembered', async () => {
+    await loseFirstLaunch('start-remember');
+    harness.preferences.remember = () => Promise.reject(new Error('disk full'));
+
+    expect((await open()).text).toContain('Voľbu sa nepodarilo zapamätať.');
   });
 
   it('does not let a second open picker start the same source by accident', async () => {
@@ -128,7 +172,7 @@ describe('a source with an unsettled launch', () => {
     const loading = await harness.send(click(unsure.customId('action'), ['fix']));
     expect(loading.button('Overiť znova').disabled).toBe(true);
 
-    await press(loading, 'Overiť znova');
+    await harness.press(loading, 'Overiť znova');
     lists.resolve();
 
     const loaded = await harness.edited(change);

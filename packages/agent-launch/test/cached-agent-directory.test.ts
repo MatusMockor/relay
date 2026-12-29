@@ -125,6 +125,35 @@ describe('CachedAgentDirectory', () => {
     expect(await directory.machineReport()).toMatchObject({ certainty: 'stale', machines: known });
   });
 
+  it('refreshes the list of machines on request and waits for the answer', async () => {
+    const mac = t3.linkMachine({ environmentId: 'env-mac', delayMs: ANSWER_WITHIN_MS * 2 });
+    expect(await directory.machineReport()).toMatchObject({ certainty: 'incomplete' });
+
+    expect(await directory.refreshMachines()).toMatchObject({
+      certainty: 'verified',
+      machines: [{ environmentId: 'env-local' }, { environmentId: 'env-mac', status: 'online' }],
+    });
+
+    mac.delayMs = 0;
+    mac.status = 'unreachable';
+    expect((await directory.refreshMachines()).machines[1]?.status).toBe('offline');
+    await t3.stop();
+    clock.advance(60_000);
+    expect(await directory.refreshMachines()).toMatchObject({
+      certainty: 'stale',
+      machines: [{ environmentId: 'env-local' }, { environmentId: 'env-mac' }],
+    });
+  });
+
+  it('asks for a sign-in when a refresh of the machines finds a revoked session', async () => {
+    await directory.machineReport();
+    t3.revokeTokens();
+
+    await expect(directory.refreshMachines()).rejects.toMatchObject({
+      failure: { kind: 'sign-in-required' },
+    });
+  });
+
   it('loads this machine when the lookup of linked ones fails', async () => {
     const failure = { type: 'tool-error', code: 'orchestration_error', message: 'x' } as const;
     t3.failNext('t3_environment_links', failure);

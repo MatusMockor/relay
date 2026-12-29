@@ -38,6 +38,7 @@ describe('T3 Code sign-in in the settings', () => {
     await app.show();
     const settings = await openAgents();
     await within(settings).findByLabelText('Adresa T3 servera');
+    expect(within(settings).getByText(/vlastné prihlásenie, oddelené od prehľadu/)).toBeDefined();
     expect(screen.getByLabelText('Párovací kód').getAttribute('type')).toBe('password');
 
     type('Adresa T3 servera', app.t3.mcpUrl);

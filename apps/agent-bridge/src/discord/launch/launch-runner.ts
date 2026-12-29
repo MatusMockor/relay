@@ -1,19 +1,20 @@
-import type { AgentLauncher, LaunchOutcome, LaunchRequest } from '@relay/agent-launch';
+import type { AgentLauncher, KeyedTurns, LaunchOutcome, LaunchRequest } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
-import type { DraftTurns } from '../draft/draft-turns';
 import type { AcceptedLaunch, DraftChange, LaunchDraft } from '../draft/launch-draft';
-import type { ComponentResponse } from '../interaction/component-response';
+import type { InteractionResponse } from '../interaction/interaction-response';
 import { summarizeFailure, type DiscordLog } from '../log';
 import type { MessageSelection } from '../selection/message-selection';
 import { draftView, launchingView } from '../view/draft-view';
+import type { EarlierLaunch } from './earlier-launch';
 import type { LaunchJournal } from './launch-journal';
 
 export interface LaunchRunnerDependencies {
   drafts: DraftStore;
-  turns: DraftTurns;
+  turns: KeyedTurns;
   selection: MessageSelection;
   launcher: AgentLauncher;
   journal: LaunchJournal;
+  earlier: EarlierLaunch;
   log: DiscordLog;
 }
 
@@ -21,7 +22,7 @@ export class LaunchRunner {
   constructor(private readonly dependencies: LaunchRunnerDependencies) {}
 
   async begin(
-    response: ComponentResponse,
+    response: InteractionResponse,
     draft: LaunchDraft,
     launch: AcceptedLaunch,
   ): Promise<(() => Promise<void>) | null> {
@@ -43,7 +44,7 @@ export class LaunchRunner {
   }
 
   private async finish(
-    response: ComponentResponse,
+    response: InteractionResponse,
     draft: LaunchDraft,
     launch: AcceptedLaunch,
   ): Promise<void> {
@@ -70,19 +71,22 @@ export class LaunchRunner {
     launch: AcceptedLaunch,
     outcome: LaunchOutcome,
   ): Promise<DraftChange> {
-    const { journal, log, selection } = this.dependencies;
+    const { earlier, journal, log, selection } = this.dependencies;
     if (outcome.status === 'failed') {
       return this.settleFailure(draft.id, launch, outcome);
     }
-    const { isEarlier, threadId, url } = outcome;
+    const { threadId, url } = outcome;
     selection.remove(draft.container.containerId, draft.selectedMessages);
-    if (isEarlier === true) {
-      log.write({ event: 'launch-found', draftId: draft.id, threadId });
-      return (current) => ({ ...current, phase: { name: 'already-running', url } });
+    if (outcome.isEarlier === true) {
+      const adopted = await earlier.adopt(draft, outcome);
+      return (current) => ({ ...adopted(current), phase: { name: 'choosing' } });
     }
     log.write({ event: 'launch-started', draftId: draft.id, threadId });
-    const { choiceSaved } = await journal.record(launch, draft.preferenceContainerId);
-    const { projectTitle } = launch;
+    const { projectTitle, request } = launch;
+    const { choiceSaved } = await journal.record(draft, {
+      choice: request.choice,
+      remember: request.remember ?? false,
+    });
     return (current) => ({
       ...current,
       phase: { name: 'started', projectTitle, url, choiceSaved },
@@ -101,13 +105,13 @@ export class LaunchRunner {
     return (current) => ({
       ...current,
       attempt: current.attempt + 1,
-      remember: launch.remember,
+      remember: launch.request.remember ?? false,
       isUnsettled: true,
       phase: { name: 'choosing' },
     });
   }
 
-  private async deliver(response: ComponentResponse, draft: LaunchDraft): Promise<void> {
+  private async deliver(response: InteractionResponse, draft: LaunchDraft): Promise<void> {
     try {
       await response.edit(draftView(draft));
     } catch (error) {

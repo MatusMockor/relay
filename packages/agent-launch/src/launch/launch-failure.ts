@@ -1,7 +1,5 @@
-import type { LaunchFailureReason, LaunchOutcome } from '../contract';
+import type { FailedLaunch, LaunchFailureReason } from '../contract';
 import { T3ClientError, type T3ToolFailureCode } from '../ports';
-
-export type FailedLaunch = Extract<LaunchOutcome, { status: 'failed' }>;
 
 export class LaunchRefusal extends Error {
   override readonly name = 'LaunchRefusal';

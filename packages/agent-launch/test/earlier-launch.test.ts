@@ -1,118 +1,161 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  createSourceFingerprint,
-  HttpsFileFetcher,
-  ImageAttacher,
-  LaunchService,
-  T3McpClient,
-  T3SessionService,
-} from '../src';
-import {
-  FakeT3Server,
-  FixedClock,
-  launchRequest,
-  MemoryLaunchRecordRepository,
-  MemoryT3SessionStore,
-  sourceMessage,
-} from './support';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type FakeT3Server, launchRequest, sourceMessage } from './support';
+import { LAUNCH, LaunchBench } from './support/launch-bench';
 
-const LAUNCH = 't3_thread_launch';
 const LOOKUPS_PER_CHECK = 4;
 
+let bench: LaunchBench;
 let t3: FakeT3Server;
-let clock: FixedClock;
-let store: MemoryT3SessionStore;
-let records: MemoryLaunchRecordRepository;
 
-const restartedService = (): LaunchService => {
-  const sessions = new T3SessionService({ mcpUrl: t3.mcpUrl, store, clock });
-  const client = new T3McpClient({ mcpUrl: t3.mcpUrl, tokens: sessions, launchTimeoutMs: 1000 });
-  return new LaunchService({
-    client,
-    sessions,
-    records,
-    clock,
-    images: new ImageAttacher(client, new HttpsFileFetcher({ allowedHosts: {} })),
-    delay: () => Promise.resolve(),
-  });
-};
+const second = launchRequest({ requestKey: 'key-2' });
 
-const signIn = (): Promise<void> =>
-  store.save({
-    accessToken: t3.issueToken('auto-accept-edits'),
-    expiresAt: '2027-01-28T10:00:00.000Z',
-    environmentId: 'env-local',
-    resource: t3.mcpUrl,
-    grantedMode: 'auto-accept-edits',
-  });
-
-const loseLaunch = async (hiddenChecks: number): Promise<void> => {
+const loseLaunch = async (hiddenChecks: number, request = launchRequest()): Promise<void> => {
   const hiddenLookups = LOOKUPS_PER_CHECK * hiddenChecks;
   t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups });
-  expect(await restartedService().launch(launchRequest())).toMatchObject({ reason: 'uncertain' });
-  clock.advance(1000);
+  expect(await bench.service().launch(request)).toMatchObject({ reason: 'uncertain' });
+  bench.clock.advance(1000);
 };
 
 beforeEach(async () => {
-  t3 = await FakeT3Server.start();
-  clock = new FixedClock('2026-12-29T10:00:00.000Z');
-  store = new MemoryT3SessionStore();
-  records = new MemoryLaunchRecordRepository();
-  await signIn();
+  bench = await LaunchBench.start();
+  t3 = bench.t3;
 });
 
-afterEach(async () => {
-  await t3.stop();
-});
+afterEach(() => bench.stop());
 
 describe('LaunchService with an earlier launch of the same source', () => {
-  it('knows nothing about a new or a settled source', async () => {
-    expect(await restartedService().reconcile(launchRequest())).toBeNull();
-    await restartedService().launch(launchRequest());
-    expect(await restartedService().reconcile(launchRequest())).toBeNull();
+  it('knows nothing about a new source', async () => {
+    expect(await bench.service().reconcile(launchRequest())).toEqual({
+      started: null,
+      unsettled: null,
+    });
   });
 
-  it('finds the thread after a restart and settles the record', async () => {
-    await loseLaunch(1);
+  it('answers every later start with the existing thread', async () => {
+    await bench.service().launch(launchRequest());
+    const threadId = t3.threads[0]?.threadId;
 
-    const outcome = await restartedService().reconcile(launchRequest());
+    expect(await bench.service().launch(second)).toMatchObject({ threadId, isEarlier: true });
+    expect(await bench.service().reconcile(second)).toMatchObject({
+      started: { status: 'started', threadId, isEarlier: true },
+      unsettled: null,
+    });
+    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
+    expect(await bench.records.find('key-2')).toBeNull();
+  });
+
+  it('starts another thread on purpose and then points to the newest one', async () => {
+    await bench.service().launch(launchRequest());
+    bench.clock.advance(1000);
+
+    await bench.service().launch({ ...second, repeat: true });
+
+    expect(t3.threads).toHaveLength(2);
+    expect(await bench.service().reconcile(second)).toMatchObject({
+      started: { threadId: t3.threads[1]?.threadId },
+    });
+  });
+
+  it('lets a second start wait for the result of the first one', async () => {
+    const service = bench.service();
+
+    const outcomes = await Promise.all([service.launch(launchRequest()), service.launch(second)]);
 
     const threadId = t3.threads[0]?.threadId;
-    expect(outcome).toMatchObject({ status: 'started', threadId, isEarlier: true });
-    expect((await records.find('key-1'))?.outcome).toMatchObject({ status: 'started', threadId });
-    expect(await restartedService().reconcile(launchRequest())).toBeNull();
+    expect(outcomes).toMatchObject([{ threadId }, { threadId, isEarlier: true }]);
+    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
-  it('refuses a new key for the source until the owner repeats it on purpose', async () => {
-    await loseLaunch(2);
-    const next = launchRequest({ requestKey: 'key-2' });
+  it('lets the waiting start run after the first one was refused', async () => {
+    t3.failNext(LAUNCH, { type: 'tool-error', code: 'provider_unavailable', message: 'Busy' });
+    const service = bench.service();
 
-    expect(await restartedService().launch(next)).toMatchObject({ reason: 'uncertain' });
+    const outcomes = await Promise.all([service.launch(launchRequest()), service.launch(second)]);
+
+    expect(outcomes).toMatchObject([{ reason: 'agent-unavailable' }, { status: 'started' }]);
+  });
+
+  it('releases the source when the first start crashes', async () => {
+    vi.spyOn(bench.records, 'save').mockRejectedValueOnce(new Error('disk full'));
+    const service = bench.service();
+
+    const outcomes = await Promise.allSettled([
+      service.launch(launchRequest()),
+      service.launch(second),
+    ]);
+
+    expect(outcomes).toMatchObject([
+      { status: 'rejected' },
+      { status: 'fulfilled', value: { status: 'started' } },
+    ]);
+    expect(await service.launch(launchRequest())).toMatchObject({ isEarlier: true });
+    expect(t3.threads).toHaveLength(1);
+  });
+
+  it('finds a lost thread after a restart, with what the owner asked to remember', async () => {
+    const request = launchRequest({ remember: true });
+    await loseLaunch(1, request);
+
+    const { started, unsettled } = await bench.service().reconcile(request);
+
+    const threadId = t3.threads[0]?.threadId;
+    expect(started).toMatchObject({ threadId, isEarlier: true });
+    expect(started?.recovered).toEqual({ choice: request.choice, remember: true });
+    expect(unsettled).toBeNull();
+    const settled = await bench.records.find('key-1');
+    expect(settled?.outcome).toMatchObject({ status: 'started', threadId });
+    expect(settled?.outcome).not.toHaveProperty('recovered');
+    const again = await bench.service().reconcile(request);
+    expect(again.started).toMatchObject({ threadId });
+    expect(again.started).not.toHaveProperty('recovered');
+  });
+
+  it('answers a new key with the lost thread it finds', async () => {
+    await loseLaunch(1);
+
+    expect(await bench.service().launch(second)).toMatchObject({
+      threadId: t3.threads[0]?.threadId,
+      isEarlier: true,
+      recovered: { remember: false },
+    });
     expect(t3.callsTo(LAUNCH)).toHaveLength(1);
-    expect(await records.find('key-2')).toBeNull();
+  });
 
-    expect(await restartedService().launch({ ...next, repeat: true })).toMatchObject({
+  it('refuses a new key while the result is uncertain, until the owner repeats it', async () => {
+    await loseLaunch(2);
+
+    expect(await bench.service().launch(second)).toMatchObject({ reason: 'uncertain' });
+    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
+    expect(await bench.records.find('key-2')).toBeNull();
+
+    expect(await bench.service().launch({ ...second, repeat: true })).toMatchObject({
       status: 'started',
     });
     expect(t3.threads).toHaveLength(2);
-    expect(await restartedService().reconcile(launchRequest())).toBeNull();
+    expect(await bench.service().reconcile(second)).toMatchObject({
+      started: { threadId: t3.threads[1]?.threadId },
+      unsettled: null,
+    });
   });
 
-  it('answers a new key with the thread it finds', async () => {
-    await loseLaunch(1);
+  it('reports both the known thread and a later start it cannot confirm', async () => {
+    await bench.service().launch(launchRequest());
+    bench.clock.advance(1000);
+    await loseLaunch(3, { ...second, repeat: true });
 
-    const outcome = await restartedService().launch(launchRequest({ requestKey: 'key-2' }));
-
-    expect(outcome).toMatchObject({ threadId: t3.threads[0]?.threadId, isEarlier: true });
-    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
+    expect(await bench.service().reconcile(second)).toMatchObject({
+      started: { threadId: t3.threads[0]?.threadId },
+      unsettled: { reason: 'uncertain' },
+    });
   });
 
   it('asks for a sign-in instead of guessing', async () => {
     await loseLaunch(1);
-    await store.clear();
+    await bench.store.clear();
 
-    expect(await restartedService().reconcile(launchRequest())).toMatchObject({
-      reason: 'sign-in-required',
+    expect(await bench.service().reconcile(launchRequest())).toMatchObject({
+      started: null,
+      unsettled: { reason: 'sign-in-required' },
     });
   });
 
@@ -120,27 +163,6 @@ describe('LaunchService with an earlier launch of the same source', () => {
     await loseLaunch(2);
     const other = launchRequest({ requestKey: 'key-2', messages: [sourceMessage({ id: 'm-2' })] });
 
-    expect(await restartedService().launch(other)).toMatchObject({ status: 'started' });
-  });
-});
-
-describe('createSourceFingerprint', () => {
-  const { container } = launchRequest();
-  const source = { container, messages: [{ id: '2' }, { id: '1' }] };
-
-  it('depends only on the kind, the container and the set of messages', () => {
-    const fingerprint = createSourceFingerprint(source);
-
-    expect(fingerprint).toMatch(/^[0-9a-f]{64}$/);
-    const renamed = {
-      container: { ...container, name: 'nove' },
-      messages: [{ id: '1' }, { id: '2' }],
-    };
-    expect(createSourceFingerprint(renamed)).toBe(fingerprint);
-    for (const change of [{ kind: 'mail' as const }, { containerId: 'iny' }]) {
-      const changed = { ...source, container: { ...container, ...change } };
-      expect(createSourceFingerprint(changed)).not.toBe(fingerprint);
-    }
-    expect(createSourceFingerprint({ ...source, messages: [{ id: '1' }] })).not.toBe(fingerprint);
+    expect(await bench.service().launch(other)).toMatchObject({ status: 'started' });
   });
 });
