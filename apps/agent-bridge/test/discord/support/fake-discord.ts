@@ -26,6 +26,7 @@ export class FakeDiscord {
   readonly frames: GatewayFrame[] = [];
   override: RequestOverride = () => null;
   closeOnIdentify: number | null = null;
+  startLimit = { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 };
   connections = 0;
   upgradeAttempts = 0;
   refuseUpgrades = false;
@@ -84,6 +85,20 @@ export class FakeDiscord {
     socket?.close(code);
   }
 
+  invalidateSession(): void {
+    const socket = this.live;
+    this.live = null;
+    socket?.send(JSON.stringify({ op: 9, d: false, s: null, t: null }));
+  }
+
+  get identifies(): number {
+    return this.frames.filter(({ op }) => op === 2).length;
+  }
+
+  get resumes(): number {
+    return this.frames.filter(({ op }) => op === 6).length;
+  }
+
   callbacks(interactionId: string): RecordedRequest[] {
     return this.requests.filter(({ path }) => path.startsWith(`/interactions/${interactionId}/`));
   }
@@ -135,7 +150,7 @@ export class FakeDiscord {
         body: {
           url: `ws://127.0.0.1:${this.port}`,
           shards: 1,
-          session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 },
+          session_start_limit: this.startLimit,
         },
       };
     }

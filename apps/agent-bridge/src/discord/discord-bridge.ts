@@ -11,6 +11,7 @@ import { DraftTurns } from './draft/draft-turns';
 import type { BackoffPolicy } from './gateway/backoff';
 import type { GatewayFatalReason } from './gateway/gateway-failure';
 import { GatewaySession } from './gateway/gateway-session';
+import type { IdentifyWindowRepository } from './gateway/identify-window';
 import { CommandRouter } from './interaction/command-router';
 import { ComponentRouter } from './interaction/component-router';
 import { InteractionHandler } from './interaction/interaction-handler';
@@ -26,8 +27,7 @@ import { InteractionApi } from './rest/interaction-api';
 import { interactionRoutes } from './rest/route-policy';
 import { MessageSelection } from './selection/message-selection';
 import { PendingWork } from '../runtime/pending-work';
-
-const STOP_GRACE_MS = 30_000;
+import { STOP_GRACE_MS } from '../runtime/stop-grace';
 
 export interface DiscordBridgeOptions {
   token: string;
@@ -37,12 +37,14 @@ export interface DiscordBridgeOptions {
   launcher: AgentLauncher & LaunchReconciler;
   preferences: LaunchPreferenceRepository;
   archive: MessageArchiveRepository;
+  identifyWindows: IdentifyWindowRepository;
   clock: Clock;
   log: DiscordLog;
   onFatal: (reason: GatewayFatalReason) => void;
   apiUrl?: string;
-  backoff?: BackoffPolicy;
+  backoff?: Partial<BackoffPolicy>;
   deferAfterMs?: number;
+  stopGraceMs?: number;
 }
 
 export interface DiscordBridge {
@@ -97,6 +99,9 @@ export const createDiscordBridge = (options: DiscordBridgeOptions): DiscordBridg
   const pending = new PendingWork();
   const gateway = new GatewaySession({
     token: options.token,
+    applicationId: options.applicationId,
+    identifyWindows: options.identifyWindows,
+    clock: options.clock,
     apiUrl,
     log: options.log,
     onInteraction: (payload) => {
@@ -109,7 +114,7 @@ export const createDiscordBridge = (options: DiscordBridgeOptions): DiscordBridg
     start: () => gateway.start(),
     stop: async () => {
       await gateway.stop();
-      const count = await pending.settle(STOP_GRACE_MS);
+      const count = await pending.settle(options.stopGraceMs ?? STOP_GRACE_MS);
       if (count > 0) {
         options.log.write({ event: 'work-abandoned', count });
       }

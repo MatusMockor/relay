@@ -15,9 +15,11 @@ import { FakeDiscord } from './fake-discord';
 import { APPLICATION_ID, OWNER_ID, type SentInteraction } from './interactions';
 import { MemoryAgentDirectory } from './memory-agent-directory';
 import { MemoryAgentLauncher } from './memory-agent-launcher';
+import { MemoryIdentifyWindowRepository } from './memory-identify-window-repository';
 import { ResponseView } from './response-view';
 
 export const BOT_TOKEN = 'fake-bot-token';
+export const TEST_BACKOFF = { initialMs: 5, maximumMs: 20, identifySpacingMs: 0 };
 
 export class BridgeHarness {
   readonly discord = new FakeDiscord();
@@ -25,6 +27,7 @@ export class BridgeHarness {
   readonly launcher = new MemoryAgentLauncher();
   readonly preferences = new MemoryLaunchPreferenceRepository();
   readonly archive = new MemoryMessageArchiveRepository();
+  readonly identifyWindows = new MemoryIdentifyWindowRepository();
   readonly clock = new FixedClock('2026-12-29T12:00:00.000Z');
   readonly log: DiscordLogEvent[] = [];
   readonly fatal: GatewayFatalReason[] = [];
@@ -44,11 +47,12 @@ export class BridgeHarness {
       launcher: this.launcher,
       preferences: this.preferences,
       archive: this.archive,
+      identifyWindows: this.identifyWindows,
       clock: this.clock,
       log: { write: (event) => this.log.push(event) },
       onFatal: (reason) => this.fatal.push(reason),
       apiUrl: this.discord.apiUrl,
-      backoff: { initialMs: 5, maximumMs: 20 },
+      backoff: TEST_BACKOFF,
       deferAfterMs: 150,
       ...overrides,
     });
