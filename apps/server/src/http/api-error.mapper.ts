@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { isEngineError } from '@relay/engine';
+import { DeliveryUncertainError, isEngineError } from '@relay/engine';
 import { API_ERROR_HTTP_STATUS, type ApiErrorBody, type ApiErrorCode } from '@relay/shared/api';
 import { ApiException } from './api-exception';
 
@@ -24,11 +24,14 @@ const codeForStatus = (status: number): ApiErrorCode => {
   return 'internal';
 };
 
-const fromCode = (code: ApiErrorCode, message: string, issues?: ApiErrorBody['issues']) => ({
-  status: API_ERROR_HTTP_STATUS[code],
-  body: issues === undefined ? { code, message } : { code, message, issues },
-  unexpected: code === 'internal',
+const fromBody = (body: ApiErrorBody): MappedApiError => ({
+  status: API_ERROR_HTTP_STATUS[body.code],
+  body,
+  unexpected: body.code === 'internal',
 });
+
+const deliveryOf = (error: unknown): Pick<ApiErrorBody, 'delivery'> =>
+  error instanceof DeliveryUncertainError ? { delivery: error.delivery } : {};
 
 const readStatusCode = (error: unknown): number | null => {
   if (typeof error !== 'object' || error === null || !('statusCode' in error)) {
@@ -45,10 +48,10 @@ const withStatus = (status: number, message: string): MappedApiError => {
 
 export const mapApiError = (error: unknown): MappedApiError => {
   if (error instanceof ApiException) {
-    return fromCode(error.body.code, error.body.message, error.body.issues);
+    return fromBody(error.body);
   }
   if (isEngineError(error)) {
-    return fromCode(error.code, error.message);
+    return fromBody({ code: error.code, message: error.message, ...deliveryOf(error) });
   }
   if (error instanceof HttpException) {
     return withStatus(error.getStatus(), error.message);
@@ -57,5 +60,5 @@ export const mapApiError = (error: unknown): MappedApiError => {
   if (status !== null && error instanceof Error) {
     return withStatus(status, error.message);
   }
-  return fromCode('internal', 'Internal server error');
+  return fromBody({ code: 'internal', message: 'Internal server error' });
 };

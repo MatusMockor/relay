@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@relay/shared';
 import { type ConnectionProblemKind, connectionProblemKind } from '../accounts/connection-problem';
 import { MailClientError, UserFacingError } from '../data/errors';
 
@@ -18,9 +19,21 @@ const REASONS: Readonly<Record<ConnectionProblemKind, string>> = {
 };
 
 const REJECTION = /(?:^|\s)[45]\d\d[ -]/;
+const NEVER_CONNECTED = /ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|EAI_AGAIN/;
 
-const isUncertain = ({ delivery, code }: MailClientError): boolean =>
-  delivery === 'uncertain' || code === 'internal';
+const UNKNOWN_OUTCOMES: ReadonlySet<ApiErrorCode> = new Set(['internal', 'conflict', 'not_found']);
+
+const isRejected = (kind: ConnectionProblemKind, message: string): boolean =>
+  kind === 'login' || kind === 'certificate' || REJECTION.test(message);
+
+const isUnprovenFailure = ({ code, message, status }: MailClientError): boolean =>
+  status !== null &&
+  code === 'provider_error' &&
+  !NEVER_CONNECTED.test(message) &&
+  !isRejected(connectionProblemKind(message), message);
+
+const isUncertain = (error: MailClientError): boolean =>
+  error.delivery === 'uncertain' || UNKNOWN_OUTCOMES.has(error.code) || isUnprovenFailure(error);
 
 const reasonOf = (error: MailClientError): string => {
   if (error.code !== 'provider_error') {
