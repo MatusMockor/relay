@@ -1,6 +1,6 @@
+import { useChatFile } from '@relay/client/react';
 import type { ChatFile, ChatMessage } from '@relay/shared';
 import { useEffect, useState } from 'react';
-import { useChatFile } from '../state/use-chat-file';
 import { isPreviewType, mimeOf } from './chat-file-kind';
 
 export type ImagePreview =
@@ -9,7 +9,10 @@ export type ImagePreview =
   | { readonly kind: 'ready'; readonly url: string };
 
 export const useImagePreview = (message: ChatMessage, file: ChatFile): ImagePreview => {
-  const { content, failed } = useChatFile(message.id, file.id);
+  const { data: content = null, isError: failed } = useChatFile({
+    messageId: message.id,
+    fileId: file.id,
+  });
   const [url, setUrl] = useState<string | null>(null);
   const usable = content !== null && isPreviewType(content.mimeType);
   useEffect(() => {

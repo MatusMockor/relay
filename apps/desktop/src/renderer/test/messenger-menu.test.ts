@@ -33,6 +33,12 @@ describe('message menu', () => {
     expect(labels({ isOwn: true }).slice(-2)).toEqual(['Upraviť', 'Vymazať…']);
   });
 
+  it('sends the owner to Slack when an edit would lose formatting', () => {
+    const blocks: ChatMessage['blocks'] = [{ type: 'code', text: 'x' }];
+
+    expect(labels({ isOwn: true, blocks }).slice(-2)).toEqual(['Upraviť v Slacku', 'Vymazať…']);
+  });
+
   it('keeps only reading actions without write access', () => {
     expect(labels({ isOwn: true }, { canWrite: false })).toEqual([
       'Kopírovať',

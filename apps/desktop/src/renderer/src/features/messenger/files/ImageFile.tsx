@@ -2,7 +2,7 @@ import type { ChatFile, ChatMessage } from '@relay/shared';
 import { useState } from 'react';
 import { FileChip } from './FileChip';
 import { ImageViewer } from './ImageViewer';
-import { useImagePreview } from './use-file-content';
+import { useImagePreview } from './use-image-preview';
 
 export function ImageFile({
   message,

@@ -72,7 +72,7 @@ describe('message composer state', () => {
 
   it('treats an error with uncertain delivery as an uncertain send', async () => {
     const error = new MailClientError({
-      code: 'provider_unavailable',
+      code: 'provider_error',
       message: 'Spojenie spadlo',
       delivery: 'uncertain',
     });
@@ -108,7 +108,7 @@ describe('message composer state', () => {
   });
 
   it('inserts a standard emoji as a character and a custom one by name', () => {
-    expect(insertEmoji('Super!', '+1', 5, 5)).toEqual({ text: 'Super👍!', caret: 7 });
-    expect(insertEmoji('', 'nasa_ryba', 0, 0).text).toBe(':nasa_ryba:');
+    expect(insertEmoji('Super!', '+1', 5, 5, [])).toEqual({ text: 'Super👍!', caret: 7 });
+    expect(insertEmoji('', 'nasa_ryba', 0, 0, []).text).toBe(':nasa_ryba:');
   });
 });

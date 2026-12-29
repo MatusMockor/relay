@@ -1,7 +1,15 @@
 import type { ChatMessage, ContextMenuItem } from '@relay/shared';
+import { editableText } from './editable-text';
 import type { MessageMenuExtension } from './message-actions';
 
-export type MessageMenuId = 'reply' | 'react' | 'copy' | 'open' | 'edit' | 'remove';
+export type MessageMenuId =
+  | 'reply'
+  | 'react'
+  | 'copy'
+  | 'open'
+  | 'edit'
+  | 'editInProvider'
+  | 'remove';
 
 export interface MessageMenuInput {
   readonly message: ChatMessage;
@@ -33,8 +41,13 @@ export const threadLabel = (message: ChatMessage, canWrite: boolean): string | n
   return message.replyCount > 0 || message.threadTs !== null ? 'Zobraziť vlákno' : null;
 };
 
-export const canEditMessage = (message: ChatMessage, canWrite: boolean): boolean =>
+const isManageable = (message: ChatMessage, canWrite: boolean): boolean =>
   canWrite && message.isOwn && !message.isSystem;
+
+const editEntry = (message: ChatMessage): ContextMenuItem =>
+  editableText(message) === null
+    ? entry('editInProvider', 'Upraviť v Slacku')
+    : entry('edit', 'Upraviť');
 
 const group = (items: readonly (ContextMenuItem | null)[]): readonly ContextMenuItem[] =>
   items.filter((item) => item !== null);
@@ -53,7 +66,6 @@ export const messageMenuItems = ({
   extensions,
 }: MessageMenuInput): readonly ContextMenuItem[] => {
   const thread = inThread ? null : threadLabel(message, canWrite);
-  const editable = canEditMessage(message, canWrite);
   return withSeparators([
     group([
       thread === null ? null : entry('reply', thread),
@@ -66,6 +78,6 @@ export const messageMenuItems = ({
     message.isSystem
       ? []
       : extensions.map((extension) => entry(extensionMenuId(extension), extension.label)),
-    editable ? [entry('edit', 'Upraviť'), entry('remove', 'Vymazať…')] : [],
+    isManageable(message, canWrite) ? [editEntry(message), entry('remove', 'Vymazať…')] : [],
   ]);
 };

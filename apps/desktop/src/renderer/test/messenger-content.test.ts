@@ -1,10 +1,7 @@
-import type { ChatBlock, ChatInline } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
 import { providerImageUrl, safeImageUrl } from '../src/features/messenger/content/image-url';
 import { fileBadge, hasPreview } from '../src/features/messenger/files/chat-file-kind';
 import { reactionPeople } from '../src/features/messenger/message/reaction-label';
-import { hasRichContent } from '../src/features/messenger/message/rich-content';
-import { paragraph } from './support/chat-messages';
 
 const FILE = {
   id: 'F1',
@@ -14,8 +11,6 @@ const FILE = {
   isImage: true,
   externalUrl: null,
 };
-
-const inParagraph = (inline: ChatInline): ChatBlock => ({ type: 'paragraph', content: [inline] });
 
 describe('messenger content rules', () => {
   it('accepts only https images', () => {
@@ -36,14 +31,6 @@ describe('messenger content rules', () => {
     expect(hasPreview({ ...FILE, externalUrl: 'https://example.com/a.png' })).toBe(false);
     expect(hasPreview({ ...FILE, sizeBytes: 24 * 1024 * 1024 })).toBe(false);
     expect(fileBadge({ ...FILE, name: 'bez pripony' })).toBe('SÚBOR');
-  });
-
-  it('knows when an edit would lose formatting', () => {
-    expect(hasRichContent([paragraph('text')])).toBe(false);
-    expect(hasRichContent([{ type: 'code', text: 'x' }])).toBe(true);
-    expect(hasRichContent([inParagraph({ type: 'member', memberId: 'U1', label: 'Ja' })])).toBe(
-      true,
-    );
   });
 
   it('names the people behind a reaction and counts the unknown ones', () => {

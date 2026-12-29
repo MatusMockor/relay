@@ -2,18 +2,18 @@ import { describeError } from '@relay/client';
 import type { ChatMessage } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
-import { hasRichContent } from './rich-content';
 import { useMessageActions } from './message-actions';
 
 export interface MessageEditorProps {
   readonly message: ChatMessage;
+  readonly initialText: string;
   readonly onClose: () => void;
 }
 
-export function MessageEditor({ message, onClose }: MessageEditorProps) {
+export function MessageEditor({ message, initialText, onClose }: MessageEditorProps) {
   const { saveEdit } = useMessageActions();
   const area = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(message.text);
+  const [text, setText] = useState(initialText);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const blank = text.trim() === '';
@@ -29,7 +29,7 @@ export function MessageEditor({ message, onClose }: MessageEditorProps) {
     if (saving || blank) {
       return;
     }
-    if (text === message.text) {
+    if (text === initialText) {
       onClose();
       return;
     }
@@ -67,9 +67,6 @@ export function MessageEditor({ message, onClose }: MessageEditorProps) {
           }
         }}
       />
-      {hasRichContent(message.blocks) ? (
-        <p className="cm-note">Po úprave sa stratí formátovanie a zmienky.</p>
-      ) : null}
       {problem === null ? null : (
         <p className="cm-bad" role="alert">{`Úprava sa neuložila: ${problem}`}</p>
       )}

@@ -1,5 +1,6 @@
 import { type AnchorRect, cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
+import type { CompletedText } from '../../emoji/emoji-completion';
 import { EmojiPicker } from '../../emoji/EmojiPicker';
 import { rectOf } from '../../folders/rect';
 import { SmileIcon } from '../icons';
@@ -10,6 +11,7 @@ import {
   useComposer,
 } from '../state/composer-store';
 import { useMessenger } from '../state/messenger-context';
+import { ComposerField } from './ComposerField';
 import { ComposerNotice } from './ComposerNotice';
 import {
   canSubmit,
@@ -57,13 +59,15 @@ export function MessageComposer({
   const submit = () => {
     void submitComposer(send, target);
   };
+  const replaceText = (next: CompletedText) => {
+    caret.current = next.caret;
+    patchComposer(target, { text: next.text, send: { kind: 'idle' } });
+  };
   const pickEmoji = (name: string) => {
     const element = area.current;
     const start = element?.selectionStart ?? state.text.length;
     const end = element?.selectionEnd ?? state.text.length;
-    const next = insertEmoji(state.text, name, start, end);
-    caret.current = next.caret;
-    patchComposer(target, { text: next.text });
+    replaceText(insertEmoji(state.text, name, start, end, customEmoji));
   };
   return (
     <div className={cx('cm-cmp', state.send.kind === 'uncertain' && 'unsure')}>
@@ -76,30 +80,16 @@ export function MessageComposer({
           clearComposer(target);
         }}
       />
-      <textarea
-        ref={area}
-        rows={1}
-        aria-label={label}
-        placeholder={label}
-        value={state.text}
+      <ComposerField
+        area={area}
+        label={label}
+        text={state.text}
         readOnly={locked}
-        onChange={(event) => {
-          patchComposer(target, { text: event.target.value, send: { kind: 'idle' } });
+        onText={(text) => {
+          patchComposer(target, { text, send: { kind: 'idle' } });
         }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) {
-            return;
-          }
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.currentTarget.blur();
-            return;
-          }
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            submit();
-          }
-        }}
+        onComplete={replaceText}
+        onSubmit={submit}
       />
       <div className="cm-cmp-f">
         <IconButton

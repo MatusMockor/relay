@@ -607,3 +607,14 @@ button.cm-re:hover {
     margin: 4px 12px 12px;
   }
 }
+.cm-field {
+  position: relative;
+  min-width: 0;
+}
+.cm-field .ecl {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: -6px;
+  z-index: 4;
+  width: 260px;
+}

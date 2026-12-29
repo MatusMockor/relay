@@ -38,6 +38,9 @@ export const useMessageMenu = ({
         actions.openInProvider(message);
       },
       edit: onEdit,
+      editInProvider: () => {
+        actions.openInProvider(message);
+      },
       remove: () => {
         actions.remove(message);
       },

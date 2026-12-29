@@ -4,6 +4,7 @@ import { cx } from '@relay/ui';
 import { type KeyboardEvent, memo, type MouseEvent } from 'react';
 import { ChatBlocks } from '../content/ChatBlocks';
 import { MessageFiles } from '../files/MessageFiles';
+import { editableText } from './editable-text';
 import { MemberAvatar } from './MemberAvatar';
 import type { MessageMenuExtension } from './message-actions';
 import { MessageEditor } from './MessageEditor';
@@ -41,13 +42,15 @@ function ChatMessageRow({
   grouped,
   inThread,
   active,
-  editing,
+  editing: requested,
   now,
   extensions,
   onEdit,
   onActivate,
   onMessageKey,
 }: ChatMessageViewProps) {
+  const draft = requested ? editableText(message) : null;
+  const editing = draft !== null;
   const openMenu = useMessageMenu({
     message,
     inThread,
@@ -94,6 +97,7 @@ function ChatMessageRow({
         {editing ? (
           <MessageEditor
             message={message}
+            initialText={draft}
             onClose={() => {
               onEdit(null);
             }}
