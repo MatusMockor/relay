@@ -17,6 +17,7 @@ export interface StubListing {
   readonly models?: readonly unknown[];
   readonly pages?: readonly (readonly unknown[])[];
   readonly silent?: boolean;
+  readonly refuses?: boolean;
   readonly fails?: boolean;
 }
 

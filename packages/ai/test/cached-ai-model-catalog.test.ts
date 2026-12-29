@@ -148,5 +148,18 @@ describe('CachedAiModelCatalog', () => {
 
       expect((await bin.calls('claude'))[0]?.args).toContain('claude-unknown');
     });
+
+    it('does not ask a failing tool for its list before every run', async () => {
+      await bin.install('claude', { listing: { fails: true } });
+      const catalog = catalogOf();
+
+      expect(await catalog.offers('claude', 'claude-unknown')).toBe(true);
+      expect(await catalog.offers('claude', 'claude-unknown')).toBe(true);
+      expect(await bin.listings('claude')).toHaveLength(1);
+
+      clock.advance(2 * 60_000);
+      expect(await catalog.offers('claude', 'claude-unknown')).toBe(true);
+      expect(await bin.listings('claude')).toHaveLength(2);
+    });
   });
 });

@@ -59,7 +59,14 @@ export class ClaudeModelSource implements CliModelSource {
 
 function readModels(message: unknown): unknown[] | null {
   const answer = AnswerSchema.safeParse(message);
-  return answer.success ? (answer.data.response.response?.models ?? []) : null;
+  if (!answer.success) {
+    return null;
+  }
+  const result = answer.data.response.response;
+  if (result === undefined) {
+    throw new Error('Claude Code refused to list its models');
+  }
+  return result.models;
 }
 
 function toOptions(entries: readonly unknown[]): AiModelOption[] {

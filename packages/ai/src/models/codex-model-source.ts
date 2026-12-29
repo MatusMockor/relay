@@ -56,7 +56,7 @@ async function listPages(session: JsonLineSession): Promise<unknown[]> {
       return entries;
     }
   }
-  return entries;
+  throw new Error('Codex listed more pages of models than expected');
 }
 
 function readResult(message: unknown, id: number): object | null {

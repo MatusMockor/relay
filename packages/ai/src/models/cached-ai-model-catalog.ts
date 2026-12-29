@@ -55,6 +55,9 @@ export class CachedAiModelCatalog implements AiModelCatalog {
     if (this.refreshedWithin(runner, RETRY_AFTER_MS)) {
       return Promise.resolve(true);
     }
+    if (!this.flights.has(runner) && this.triedRecently(runner)) {
+      return Promise.resolve(false);
+    }
     const source = this.deps.sources.find((candidate) => candidate.runner === runner);
     return source === undefined ? Promise.resolve(false) : this.refreshRunner(source);
   }
@@ -63,9 +66,12 @@ export class CachedAiModelCatalog implements AiModelCatalog {
     if (this.flights.has(runner)) {
       return true;
     }
+    return !this.triedRecently(runner) && !this.refreshedWithin(runner, FRESH_FOR_MS);
+  }
+
+  private triedRecently(runner: AiRunnerKind): boolean {
     const attempt = this.attempts.get(runner);
-    const triedRecently = attempt !== undefined && this.isWithin(attempt, RETRY_AFTER_MS);
-    return !triedRecently && !this.refreshedWithin(runner, FRESH_FOR_MS);
+    return attempt !== undefined && this.isWithin(attempt, RETRY_AFTER_MS);
   }
 
   private refreshedWithin(runner: AiRunnerKind, windowMs: number): boolean {

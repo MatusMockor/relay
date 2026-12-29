@@ -89,7 +89,15 @@ describe('AI model settings', () => {
           models.map((entry) => ({
             ...entry,
             refreshedAt: '2027-01-02T08:00:00.000Z',
-            models: entry.models.map((model) => ({ ...model, label: `${model.label} Nova` })),
+            models: [
+              ...entry.models.map((model) => ({ ...model, label: `${model.label} Nova` })),
+              ...entry.models.slice(0, 1).map((model) => ({
+                ...model,
+                id: `${entry.runner}-nova`,
+                label: `Nova ${entry.runner}`,
+                resolvedId: null,
+              })),
+            ],
           })),
         ),
     };
@@ -105,6 +113,39 @@ describe('AI model settings', () => {
       expect((await background()).textContent).toBe('Haiku 5.5 Nova· Nízky');
     });
     expect(screen.getByRole('status').textContent).toContain('Zoznam modelov je obnovený.');
+
+    fireEvent.click(await background());
+    fireEvent.click(await screen.findByRole('radio', { name: 'Nova claude' }));
+
+    await waitFor(async () => {
+      expect((await base.getSettings()).ai.backgroundModel.model).toBe('claude-nova');
+    });
+  });
+
+  it('keeps the refreshed list when an older answer arrives later', async () => {
+    const base = demoClient();
+    const models = await base.listAiModels();
+    const older = gate();
+    const client: MailClient = {
+      ...base,
+      listAiModels: async () => {
+        await older.wait();
+        return models.map((entry) => ({ ...entry, models: [] }));
+      },
+      refreshAiModels: () => Promise.resolve(models),
+    };
+    const sheet = await openAiSettings(client);
+    const background = () => within(sheet).findByRole('button', { name: /^Model na pozadí:/ });
+    expect((await background()).textContent).toBe('haiku· Nízky');
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Obnoviť' }));
+    await waitFor(async () => {
+      expect((await background()).textContent).toBe('Haiku 5.5· Nízky');
+    });
+    older.open();
+    await settle();
+
+    expect((await background()).textContent).toBe('Haiku 5.5· Nízky');
   });
 
   it('keeps the model picked first when the effort is picked before the first save returns', async () => {

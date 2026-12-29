@@ -109,4 +109,13 @@ describe('CLI model sources', () => {
       'ended before it answered',
     );
   });
+
+  it('fails when Claude refuses or Codex never reaches the last page', async () => {
+    const claude = await bin.install('claude', { listing: { refuses: true } });
+    const pages = Array.from({ length: 11 }, (_, index) => [codexModel(`gpt-9-${String(index)}`)]);
+    const codex = await bin.install('codex', { listing: { pages } });
+
+    await expect(new ClaudeModelSource().list(claude)).rejects.toThrow('refused to list');
+    await expect(new CodexModelSource().list(codex)).rejects.toThrow('more pages');
+  });
 });

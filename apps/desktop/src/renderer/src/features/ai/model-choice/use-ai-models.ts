@@ -38,8 +38,11 @@ export const useRefreshAiModels = () => {
   const { queryKey, refresh } = useModelPlace();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: refresh,
-    onSuccess: (models) => {
+    mutationFn: async () => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      return { queryKey, models: await refresh() };
+    },
+    onSuccess: ({ queryKey, models }) => {
       const previous = queryClient.getQueryData<AiRunnerModels[]>(queryKey) ?? NO_MODELS;
       queryClient.setQueryData(queryKey, models);
       showToast(refreshNote(previous, models));

@@ -54,6 +54,10 @@ function isModelListing() {
 function modelAnswer(message, listing) {
   if (message.type === 'control_request') {
     const { request_id } = message;
+    if (listing.refuses) {
+      const refusal = { subtype: 'error', request_id, error: 'refused' };
+      return { type: 'control_response', response: refusal };
+    }
     const response = { subtype: 'success', request_id, response: { models: listing.models } };
     return { type: 'control_response', response };
   }
