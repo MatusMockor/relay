@@ -27,7 +27,8 @@ export class FakeT3State {
   readonly sessions = new Map<string, FakeSession>();
   readonly pairingCodes = new Set<string>();
   sessionTtlSeconds = THIRTY_DAYS_SECONDS;
-  replyAs: 'json' | 'sse' = 'json';
+  replyAs: 'json' | 'sse' | 'open-sse' = 'json';
+  protocolVersion = '2025-06-18';
   private readonly faults = new Map<string, FakeFault[]>();
 
   constructor(environmentId: string) {

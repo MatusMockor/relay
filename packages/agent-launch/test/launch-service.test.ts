@@ -135,6 +135,23 @@ describe('LaunchService', () => {
     expect(t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
+  it.each([202, 502])('looks for the thread after HTTP %i without a result', async (status) => {
+    t3.failNext(LAUNCH, { type: 'http-status', status, run: true });
+
+    expect(await service.launch(launchRequest())).toMatchObject({ status: 'started' });
+    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
+  });
+
+  it('refuses a model that is gone and lets T3 judge one outside a short list', async () => {
+    const goneModel = requestWith({ model: 'gone' });
+    expect(await service.launch(goneModel)).toMatchObject({ reason: 'agent-unavailable' });
+    expect(t3.callsTo(LAUNCH)).toHaveLength(0);
+
+    t3.state.local.providers = [fakeProvider({ omittedModels: 3 })];
+    await service.launch(goneModel);
+    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
+  });
+
   it('never launches again while the result is uncertain', async () => {
     t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 8 });
 
@@ -234,6 +251,17 @@ describe('LaunchService', () => {
     expect(t3.callsTo(LAUNCH)[0]).toMatchObject({ environmentId: 'env-mac' });
     expect(t3.callsTo(LAUNCH)[0]).not.toHaveProperty('attachments');
     expect(t3.threads[0]?.message).toContain('na tento počítač sa obrázky nedajú priložiť');
+  });
+
+  it('ignores the images of messages too old to be quoted', async () => {
+    t3.linkMachine({ environmentId: 'env-mac' });
+    const recent = Array.from({ length: 40 }, (_, index) => sourceMessage({ id: String(index) }));
+    const messages = [sourceMessage({ attachments: [sourceAttachment()] }), ...recent];
+
+    await service.launch({ ...requestWith(onMac), messages });
+
+    expect(t3.threads[0]?.message).toContain('Starších správ vynechaných pre dĺžku: 1');
+    expect(t3.threads[0]?.message).not.toContain('nemáš k dispozícii');
   });
 
   it.each([

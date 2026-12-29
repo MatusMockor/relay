@@ -37,5 +37,8 @@ const ACTIONS = ['check', 'propose', 'fix'] as const satisfies readonly AgentAct
 export const actionsWithin = (granted: T3GrantedMode): AgentAction[] =>
   ACTIONS.filter((action) => allowsMode(granted, ACTION_PLANS[action].runtimeMode));
 
+export const providerOffers = (provider: T3Provider, model: string): boolean =>
+  (provider.omittedModels ?? 0) > 0 || provider.models.some(({ id }) => id === model);
+
 export const providerSupports = (provider: T3Provider, mode: T3RuntimeMode): boolean =>
   provider.canRunChildTask && (provider.runtimeModes?.includes(mode) ?? true);

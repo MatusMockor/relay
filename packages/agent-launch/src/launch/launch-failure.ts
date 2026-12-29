@@ -33,21 +33,24 @@ export const failedLaunch = (reason: LaunchFailureReason, detail: string): Faile
   detail,
 });
 
-const describeToolFailure = (code: T3ToolFailureCode | null, message: string): FailedLaunch => {
+const describeToolFailure = (code: T3ToolFailureCode | null): FailedLaunch => {
   const reason = (code === null ? undefined : REASON_BY_CODE[code]) ?? 'unavailable';
-  return failedLaunch(reason, DETAIL_BY_REASON[reason] ?? `T3 Code to odmietol: ${message}`);
+  return failedLaunch(
+    reason,
+    DETAIL_BY_REASON[reason] ?? `T3 Code požiadavku odmietol (${code ?? 'neznámy dôvod'}).`,
+  );
 };
 
 export const describeT3Failure = (error: T3ClientError): FailedLaunch => {
   const { failure } = error;
   if (failure.kind === 'tool') {
-    return describeToolFailure(failure.code, error.message);
+    return describeToolFailure(failure.code);
   }
   if (failure.kind === 'sign-in-required') {
     return failedLaunch('sign-in-required', 'Treba sa znova prihlásiť do T3 Code.');
   }
   if (failure.kind === 'protocol') {
-    return failedLaunch('unavailable', `T3 Code nerozumel požiadavke: ${error.message}`);
+    return failedLaunch('unavailable', 'T3 Code požiadavku neprijal. Možno beží v inej verzii.');
   }
   return failedLaunch('unavailable', 'T3 Code neodpovedá.');
 };

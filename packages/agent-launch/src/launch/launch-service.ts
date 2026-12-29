@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { ImageAttacher } from '../attachments/image-attacher';
 import type {
   AgentLauncher,
   LaunchOutcome,
@@ -9,10 +8,18 @@ import type {
   LaunchRequest,
   SourceKind,
 } from '../contract';
-import type { Clock, Delay, SessionSource, T3Client, T3LaunchInput } from '../ports';
+import type {
+  Clock,
+  Delay,
+  ImageAttachments,
+  SessionSource,
+  T3Client,
+  T3LaunchInput,
+} from '../ports';
 import { buildLaunchPrompt } from '../prompt/launch-prompt';
 import { buildLaunchTitle } from '../prompt/launch-title';
 import { DEFAULT_REPLY_STYLES } from '../prompt/reply-styles';
+import { visibleMessages } from '../prompt/source-block';
 import { failedLaunch, mayHaveRun, toFailedLaunch } from './launch-failure';
 import { LaunchPreflight, type LaunchTarget } from './launch-preflight';
 import { LostLaunchFinder } from './lost-launch-finder';
@@ -22,7 +29,7 @@ export interface LaunchServiceOptions {
   client: T3Client;
   sessions: SessionSource;
   records: LaunchRecordRepository;
-  images: ImageAttacher;
+  images: ImageAttachments;
   clock: Clock;
   replyStyles?: Partial<Record<SourceKind, string>>;
   delay?: Delay;
@@ -101,7 +108,7 @@ export class LaunchService implements AgentLauncher {
   private async prepare(request: LaunchRequest): Promise<T3LaunchInput> {
     const { choice, container, messages } = request;
     const target = await this.preflight.check(choice);
-    const images = await this.options.images.attach(container.kind, messages, {
+    const images = await this.options.images.attach(container.kind, visibleMessages(messages), {
       canUpload: target.remoteEnvironmentId === undefined,
     });
     const styles = { ...DEFAULT_REPLY_STYLES, ...this.options.replyStyles };
@@ -133,14 +140,22 @@ export class LaunchService implements AgentLauncher {
   }
 
   private async send(record: LaunchRecord, input: T3LaunchInput): Promise<LaunchOutcome> {
+    const threadId = await this.launchThread(input);
+    if (threadId === null) {
+      return this.settle(record);
+    }
+    return this.finish(record, this.started(record, threadId));
+  }
+
+  private async launchThread(input: T3LaunchInput): Promise<string | null> {
     try {
       const launched = await this.options.client.launch(input);
-      return await this.finish(record, this.started(record, launched.threadId));
+      return launched.threadId;
     } catch (error) {
-      if (!mayHaveRun(error)) {
-        throw error;
+      if (mayHaveRun(error)) {
+        return null;
       }
-      return this.settle(record);
+      throw error;
     }
   }
 
