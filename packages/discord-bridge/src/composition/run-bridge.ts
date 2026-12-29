@@ -4,6 +4,7 @@ import type { Clock, T3SessionStore } from '@relay/agent-launch';
 import type { BridgeConfig } from '../config/bridge-config';
 import { acquireInstanceLock, type InstanceLock } from '../instance/instance-lock';
 import { JsonLineLog } from '../logging';
+import { carryConnectionCount } from '../persistence';
 import { type StopCause, StopRequest } from '../runtime/stop-request';
 import { createBridgeApp } from './create-bridge-app';
 
@@ -23,7 +24,12 @@ export const runBridge = async (options: RunBridgeOptions): Promise<StopCause> =
   const stopRequest = new StopRequest(signals);
   let lock: InstanceLock | null = null;
   try {
-    lock = await acquireInstanceLock([config.sharedDir, config.dataDir]);
+    lock = await acquireInstanceLock([
+      ...(config.lockedDirs ?? []),
+      config.sharedDir,
+      config.dataDir,
+    ]);
+    await carryConnectionCount(config);
     const app = await createBridgeApp({
       config,
       clock,

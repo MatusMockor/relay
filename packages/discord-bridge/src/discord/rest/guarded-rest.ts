@@ -49,3 +49,16 @@ export const createGuardedRest = (options: GuardedRestOptions): REST =>
     api: options.apiUrl,
     makeRequest: guardRequests(options),
   }).setToken(options.token);
+
+export const withGuardedRest = async <Value>(
+  options: GuardedRestOptions,
+  use: (rest: REST) => Promise<Value>,
+): Promise<Value> => {
+  const rest = createGuardedRest(options);
+  try {
+    return await use(rest);
+  } finally {
+    rest.clearHashSweeper();
+    rest.clearHandlerSweeper();
+  }
+};

@@ -1,5 +1,6 @@
 import {
   type ApplicationInspector,
+  type BridgeConfig,
   type InspectedApplication,
   SaveSettings,
   type SettingsChange,
@@ -18,7 +19,7 @@ import type { TerminalTakeover } from './terminal-takeover';
 interface Candidate {
   readonly botToken: string;
   readonly knownOwnerId: string | null;
-  readonly replyStyle?: string | null;
+  readonly terminal?: BridgeConfig;
 }
 
 interface Pending extends Candidate {
@@ -35,7 +36,7 @@ export type SaveOutcome =
 export interface ApplicationDeskDeps {
   readonly inspector: ApplicationInspector;
   readonly settings: DiscordSettingsStore;
-  readonly takeover: Pick<TerminalTakeover, 'read' | 'importHistory'>;
+  readonly takeover: Pick<TerminalTakeover, 'read' | 'complete'>;
   readonly newId: () => string;
 }
 
@@ -87,15 +88,9 @@ export class ApplicationDesk {
     if (pending?.id !== input.verificationId) {
       throw new ConflictError('Overenie už neplatí. Over token znova.');
     }
-    const { application, botToken, replyStyle } = pending;
+    const { application, botToken } = pending;
     const ownerId = ownerOf(application, input.ownerId);
-    if (pending.source === 'terminal') {
-      await this.deps.takeover.importHistory();
-    }
-    const repository = new SecretSettingsRepository(this.deps.settings, {
-      applicationName: application.name,
-      ...(replyStyle === undefined ? {} : { replyStyle }),
-    });
+    const repository = this.repositoryFor(pending);
     const outcome = await new SaveSettings(repository).save(
       { applicationId: application.id, ownerId, botToken },
       input.confirmed ? pending.changes : undefined,
@@ -104,8 +99,25 @@ export class ApplicationDesk {
       this.pending = { ...pending, changes: outcome.changes };
       return { status: outcome.status, changes: outcome.changes.map(toChange) };
     }
+    if (outcome.status === 'unchanged') {
+      await repository.rename();
+    }
     this.pending = null;
     return { status: 'saved' };
+  }
+
+  private repositoryFor({ application, terminal }: Pending): SecretSettingsRepository {
+    const { settings, takeover } = this.deps;
+    const { name: applicationName } = application;
+    if (terminal === undefined) {
+      return new SecretSettingsRepository(settings, { applicationName });
+    }
+    const { dataDir, replyStyles } = terminal;
+    return new SecretSettingsRepository(
+      settings,
+      { applicationName, replyStyle: replyStyles.discord ?? null, terminalDataDir: dataDir },
+      (save) => takeover.complete(terminal, save),
+    );
   }
 
   private async candidate(input: DiscordLaunchVerifyInput): Promise<Candidate> {
@@ -114,8 +126,8 @@ export class ApplicationDesk {
       return { botToken: input.token, knownOwnerId: stored?.ownerId ?? null };
     }
     if (input.source === 'terminal') {
-      const { botToken, ownerId, replyStyles } = await this.deps.takeover.read();
-      return { botToken, knownOwnerId: ownerId, replyStyle: replyStyles.discord ?? null };
+      const terminal = await this.deps.takeover.read();
+      return { botToken: terminal.botToken, knownOwnerId: terminal.ownerId, terminal };
     }
     const saved = await this.deps.settings.load();
     if (saved === null) {

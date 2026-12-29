@@ -22,10 +22,11 @@ export {
 } from './instance/instance-lock';
 export {
   type BridgeDatabase,
-  copyBridgeDatabase,
-  type DatabaseCopy,
   createIdentifyWindows,
+  type DatabaseImport,
   FileIdentifyWindowRepository,
+  type ImportedDatabase,
+  importBridgeDatabase,
   openBridgeDatabase,
   SqliteDefaultModelRepository,
   SqliteIdentifyWindowRepository,

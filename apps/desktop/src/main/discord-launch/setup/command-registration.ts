@@ -17,7 +17,7 @@ export class CommandRegistration {
   constructor(private readonly deps: CommandRegistrationDeps) {}
 
   async register(): Promise<DiscordLaunchRegistration> {
-    const { discordApiUrl, preferences, settings } = this.deps;
+    const { discordApiUrl, settings } = this.deps;
     const saved = await settings.load();
     if (saved === null) {
       throw new ConflictError('Najprv over token bota a ulož aplikáciu.');
@@ -29,11 +29,20 @@ export class CommandRegistration {
         applicationId,
         ...(discordApiUrl === null ? {} : { apiUrl: discordApiUrl }),
       });
-      await preferences.update({ registeredApplicationId: applicationId });
+      await this.remember(applicationId);
       return { status: 'registered', commands: commands.map(({ name }) => name) };
     } catch (error) {
       return this.failed(error);
     }
+  }
+
+  private async remember(registeredApplicationId: string): Promise<void> {
+    const { logger, preferences } = this.deps;
+    await preferences.update({ registeredApplicationId }).catch((error: unknown) => {
+      logger.warn('The registration of Discord commands was not remembered', {
+        failure: summarizeFailure(error),
+      });
+    });
   }
 
   private failed(error: unknown): DiscordLaunchRegistration {

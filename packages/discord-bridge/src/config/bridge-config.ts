@@ -9,6 +9,7 @@ export interface BridgeConfig {
   readonly t3McpUrl: string;
   readonly dataDir: string;
   readonly sharedDir: string;
+  readonly lockedDirs?: readonly string[];
   readonly migrationsFolder?: string;
   readonly replyStyles: ReplyStyles;
 }

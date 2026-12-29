@@ -1,7 +1,7 @@
 import { Routes } from '@discordjs/core';
 import { z } from 'zod';
 import { commandRegistration } from '../commands';
-import { DISCORD_API_URL, createGuardedRest } from './guarded-rest';
+import { DISCORD_API_URL, withGuardedRest } from './guarded-rest';
 import { interactionRoutes } from './route-policy';
 
 export interface DiscordCredentials {
@@ -18,9 +18,9 @@ export const registerDiscordCommands = async ({
   applicationId,
   apiUrl = DISCORD_API_URL,
 }: DiscordCredentials): Promise<RegisteredCommand[]> => {
-  const rest = createGuardedRest({ token, apiUrl, policy: interactionRoutes(applicationId) });
-  const registered = await rest.put(Routes.applicationCommands(applicationId), {
-    body: commandRegistration(),
-  });
+  const registered = await withGuardedRest(
+    { token, apiUrl, policy: interactionRoutes(applicationId) },
+    (rest) => rest.put(Routes.applicationCommands(applicationId), { body: commandRegistration() }),
+  );
   return RegisteredCommandsSchema.parse(registered);
 };

@@ -7,6 +7,7 @@ import {
   endReasonOf,
   type RestartPolicy,
   restartDelay,
+  settledReason,
 } from './restart-policy';
 import { loggedFields } from './service-log';
 import { UNEXPECTED_END } from './service-problem';
@@ -120,7 +121,7 @@ export class ServiceSupervisor {
     this.deps.logger.warn('Discord service ended', { ...status, endReason });
     const wasStable = this.now() - this.startedAt >= policy.stableAfterMs;
     this.failures = wasStable ? 1 : this.failures + 1;
-    const delayMs = restartDelay(policy, endReason, this.failures);
+    const delayMs = restartDelay(policy, settledReason(endReason, status.code), this.failures);
     this.showFailure(delayMs);
     if (delayMs === null) {
       return;

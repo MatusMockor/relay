@@ -3,7 +3,7 @@ import { type DeviceSettingsStore, streamHub } from '@relay/local-runtime';
 import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
 import type { LauncherModelDesk } from '../launcher/launcher-models';
 import { withReadableFailure } from './bridge-failure';
-import type { DiscordLaunch } from './discord-launch';
+import type { DiscordLaunch, DiscordLaunchChanged } from './discord-launch';
 import type { ServiceDoctor } from './service-doctor';
 import type { ApplicationDesk } from './setup/application-desk';
 
@@ -17,15 +17,21 @@ export interface DiscordLaunchHandlerDeps {
   readonly models: Pick<LauncherModelDesk, 'offered' | 'defaultModel' | 'setDefaultModel'>;
 }
 
+const requireLauncher = async (
+  deviceSettings: DiscordLaunchHandlerDeps['deviceSettings'],
+): Promise<void> => {
+  const { features } = await deviceSettings.get();
+  if (!features.launcher) {
+    throw new ForbiddenError('Spúšťanie agentov je vypnuté.');
+  }
+};
+
 export const createDiscordLaunchHandlers = (deps: DiscordLaunchHandlerDeps): IpcInvokeHandlers => {
   const { applications, deviceSettings, doctor, launch, models } = deps;
   const whenEnabled =
     <Input, Output>(handle: (input: Input) => Promise<Output>) =>
     async (input: Input): Promise<Output> => {
-      const { features } = await deviceSettings.get();
-      if (!features.launcher) {
-        throw new ForbiddenError('Spúšťanie agentov je vypnuté.');
-      }
+      await requireLauncher(deviceSettings);
       return withReadableFailure(() => handle(input));
     };
   return {
@@ -44,9 +50,16 @@ export const createDiscordLaunchHandlers = (deps: DiscordLaunchHandlerDeps): Ipc
   };
 };
 
-export const createDiscordLaunchStreamHandlers = ({
-  launch,
-}: DiscordLaunchHandlerDeps): IpcStreamHandlers => ({
-  'local.discordLaunch.changes': (_input, signal) =>
-    streamHub(launch.changes, signal, MAX_BUFFERED_EVENTS),
+async function* followChanges(
+  { deviceSettings, launch }: DiscordLaunchHandlerDeps,
+  signal: AbortSignal,
+): AsyncGenerator<DiscordLaunchChanged> {
+  await requireLauncher(deviceSettings);
+  yield* streamHub(launch.changes, signal, MAX_BUFFERED_EVENTS, () => [{ type: 'changed' }]);
+}
+
+export const createDiscordLaunchStreamHandlers = (
+  deps: DiscordLaunchHandlerDeps,
+): IpcStreamHandlers => ({
+  'local.discordLaunch.changes': (_input, signal) => followChanges(deps, signal),
 });

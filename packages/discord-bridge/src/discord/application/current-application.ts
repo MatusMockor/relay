@@ -1,7 +1,7 @@
 import { Routes } from '@discordjs/core';
 import { z } from 'zod';
 import { isInvalidToken } from '../gateway/gateway-failure';
-import { DISCORD_API_URL, createGuardedRest } from '../rest/guarded-rest';
+import { DISCORD_API_URL, withGuardedRest } from '../rest/guarded-rest';
 import { currentApplicationRoute } from '../rest/route-policy';
 
 const ANSWER_WITHIN_MS = 20_000;
@@ -46,9 +46,7 @@ const parseApplication = (response: unknown): CurrentApplicationResult => {
 export const readCurrentApplication = (
   token: string,
   apiUrl: string = DISCORD_API_URL,
-): Promise<CurrentApplicationResult> => {
-  const rest = createGuardedRest({ token, apiUrl, policy: currentApplicationRoute });
-  return rest
-    .get(Routes.currentApplication(), { signal: AbortSignal.timeout(ANSWER_WITHIN_MS) })
-    .then(parseApplication, describeFailure);
-};
+): Promise<CurrentApplicationResult> =>
+  withGuardedRest({ token, apiUrl, policy: currentApplicationRoute }, (rest) =>
+    rest.get(Routes.currentApplication(), { signal: AbortSignal.timeout(ANSWER_WITHIN_MS) }),
+  ).then(parseApplication, describeFailure);

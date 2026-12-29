@@ -13,6 +13,7 @@ export const ServiceSettingsSchema = z.object({
   t3McpUrl: z.url(),
   dataDir: DirectorySchema,
   sharedDir: DirectorySchema,
+  lockedDirs: z.array(DirectorySchema),
   migrationsFolder: DirectorySchema,
   replyStyle: z.string().min(1).nullable(),
   discordApiUrl: z.url().nullable(),

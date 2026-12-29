@@ -4,8 +4,10 @@ import { T3SignIn } from '@relay/agent-launch';
 import { FakeT3Server, MemoryT3SessionStore } from '@relay/agent-launch/testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { acquireInstanceLock } from '../../src/instance/instance-lock';
+import { openBridgeDatabase, SqliteIdentifyWindowRepository } from '../../src/persistence';
 import { systemClock } from '../../src/runtime/system-clock';
 import { decodeServiceReport, encodeServiceCommand } from '../../src/service';
+import { APPLICATION_ID } from '../support';
 import { checkCommand, discordMessage } from '../discord/support/interactions';
 import { exitOf, SERVICE_TOKEN, ServiceBench } from './support/service-process';
 
@@ -103,6 +105,36 @@ describe('the service as a child process', () => {
     const counts = await readFile(join(bench.sharedDir, 'discord-connections.json'), 'utf8');
     expect(JSON.parse(counts)).toMatchObject({ '100000000000000001': { used: 2 } });
     (await acquireInstanceLock([bench.sharedDir])).release();
+  });
+
+  it('goes on from the count of a terminal service that has no shared file yet', async () => {
+    const bench = await ServiceBench.start();
+    const terminal = await openBridgeDatabase(bench.sharedDir);
+    await new SqliteIdentifyWindowRepository(terminal.db).save(
+      APPLICATION_ID,
+      { startedAtMs: Date.now() - 60_000, used: 7 },
+      new AbortController().signal,
+    );
+    terminal.close();
+    const child = bench.run();
+    await bench.ready();
+    child.stdin?.end();
+    await exitOf(child);
+
+    const counts = await readFile(join(bench.sharedDir, 'discord-connections.json'), 'utf8');
+    expect(JSON.parse(counts)).toMatchObject({ [APPLICATION_ID]: { used: 8 } });
+  });
+
+  it('is refused while another service holds one of the other folders', async () => {
+    const bench = await ServiceBench.start();
+    const taken = join(bench.root, 'taken');
+    const lock = await acquireInstanceLock([taken]);
+    onTestFinished(() => {
+      lock.release();
+    });
+
+    expect(await exitOf(bench.run(bench.settings({ lockedDirs: [taken] })))).toEqual([78, null]);
+    expect(bench.discord.identifies).toBe(0);
   });
 
   it('reports a refused token and does not ask to be restarted', async () => {

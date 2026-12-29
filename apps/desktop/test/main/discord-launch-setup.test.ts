@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import {
   APPLICATION_ID,
@@ -8,7 +8,7 @@ import {
   STRANGER_ID,
   TEAM,
 } from '@relay/discord-bridge/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiscordLaunchHarness, PAIRING_CODE } from './support/discord-launch-harness';
 import { DISCORD_TOKEN, startFakeDiscord } from './support/discord-service';
 import { createTempDir, type TempDir } from './support/temp-dir';
@@ -46,6 +46,28 @@ describe('the setup of the Discord service in Relay', () => {
       refused.map(() => 'forbidden'),
     );
     expect(discord.requests).toEqual([]);
+  });
+
+  it('reports changes only while launching is on', async () => {
+    const events: unknown[] = [];
+    const codes: string[] = [];
+    const follow = () =>
+      harness.rendererBridge.subscribe('local.discordLaunch.changes', {
+        onEvent: (event) => events.push(event),
+        onError: ({ code }) => codes.push(code),
+      });
+    follow();
+    await vi.waitFor(() => {
+      expect(codes).toEqual(['forbidden']);
+    });
+    expect(events).toEqual([]);
+
+    await harness.allow();
+    const stop = follow();
+    await vi.waitFor(() => {
+      expect(events).toContainEqual({ type: 'changed' });
+    });
+    stop();
   });
 
   it('starts empty, off and without a sign-in', async () => {
@@ -140,6 +162,33 @@ describe('the setup of the Discord service in Relay', () => {
         confirmed: true,
       }),
     ).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  });
+
+  it('takes the new name of an application with the same token', async () => {
+    await harness.setUp();
+    harness.application = applicationResponse({ name: 'Premenovaný most' });
+    const verificationId = await harness.verify();
+
+    expect(
+      await harness.call('local.discordLaunch.save', {
+        verificationId,
+        ownerId: null,
+        confirmed: false,
+      }),
+    ).toMatchObject({
+      status: 'saved',
+      state: { application: { id: APPLICATION_ID, name: 'Premenovaný most' } },
+    });
+  });
+
+  it('says that the commands are registered even when it cannot remember it', async () => {
+    await harness.setUp();
+    await mkdir(dir.file('discord-launch.json'));
+
+    expect(await harness.call('local.discordLaunch.registerCommands')).toMatchObject({
+      status: 'registered',
+    });
+    await rm(dir.file('discord-launch.json'), { recursive: true });
   });
 
   it('explains a refused token and an unreachable Discord', async () => {

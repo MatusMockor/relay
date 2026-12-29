@@ -10,6 +10,7 @@ const DiscordSettingsSchema = z.object({
   ownerId: DiscordUserIdSchema,
   botToken: DiscordBotTokenSchema,
   replyStyle: z.string().min(1).nullable(),
+  terminalDataDir: z.string().min(1).nullable().default(null),
 });
 export type DiscordSettings = z.infer<typeof DiscordSettingsSchema>;
 

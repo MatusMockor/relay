@@ -33,16 +33,18 @@ export class ServicePlanner {
     if (settings === null) {
       return null;
     }
-    const { applicationName: _applicationName, ...identity } = settings;
+    const { applicationName: _applicationName, terminalDataDir, ...identity } = settings;
     const connection = await this.deps.connections.load();
     const { dataDir, defaultServerUrl, discordApiUrl, migrationsFolder, terminal } = this.deps;
+    const currentTerminalDir = await terminal.dataDir();
     return {
       type: 'start',
       settings: {
         ...identity,
         t3McpUrl: connection?.mcpUrl ?? defaultServerUrl,
         dataDir,
-        sharedDir: await terminal.dataDir(),
+        sharedDir: terminalDataDir ?? currentTerminalDir,
+        lockedDirs: [currentTerminalDir],
         migrationsFolder,
         discordApiUrl,
       },

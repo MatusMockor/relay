@@ -1,9 +1,11 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   acquireInstanceLock,
   type BridgeConfig,
-  copyBridgeDatabase,
+  importBridgeDatabase,
   type TerminalSetup,
 } from '@relay/discord-bridge';
+import { ConflictError } from '@relay/engine';
 import { LauncherServerUrlSchema } from '@relay/shared/domain';
 import type { T3ConnectionStore } from '../../launcher/t3/t3-connection-store';
 import type { DiscordSettingsStore } from './discord-settings-store';
@@ -28,24 +30,45 @@ export class TerminalTakeover {
 
   async read(): Promise<BridgeConfig> {
     const config = await this.deps.terminal.load();
-    await this.whileStopped(config, () => Promise.resolve());
+    await this.whileStopped([config.dataDir], () => Promise.resolve());
     return config;
   }
 
-  async importHistory(): Promise<void> {
-    const { connections, dataDir, migrationsFolder, terminal } = this.deps;
-    const config = await terminal.load();
-    await this.whileStopped(config, () =>
-      copyBridgeDatabase({ from: config.dataDir, to: dataDir, migrationsFolder }),
-    );
-    const serverUrl = LauncherServerUrlSchema.safeParse(config.t3McpUrl);
+  async complete(verified: BridgeConfig, saveSettings: () => Promise<void>): Promise<void> {
+    const { dataDir, migrationsFolder } = this.deps;
+    await this.whileStopped([verified.dataDir, dataDir], async () => {
+      await this.refuseChanged(verified);
+      const from = verified.dataDir;
+      const imported = await importBridgeDatabase({ from, to: dataDir, migrationsFolder });
+      try {
+        await saveSettings();
+      } catch (error) {
+        await imported.undo();
+        throw error;
+      }
+    });
+    await this.rememberAddress(verified.t3McpUrl);
+  }
+
+  private async refuseChanged(verified: BridgeConfig): Promise<void> {
+    if (!isDeepStrictEqual(await this.deps.terminal.load(), verified)) {
+      throw new ConflictError('Nastavenie z terminálu sa od overenia zmenilo. Over ho znova.');
+    }
+  }
+
+  private async rememberAddress(address: string): Promise<void> {
+    const { connections } = this.deps;
+    const serverUrl = LauncherServerUrlSchema.safeParse(address);
     if (serverUrl.success && (await connections.load()) === null) {
       await connections.sessionsOf(serverUrl.data).clear();
     }
   }
 
-  private async whileStopped(config: BridgeConfig, work: () => Promise<void>): Promise<void> {
-    const lock = await acquireInstanceLock([config.dataDir]);
+  private async whileStopped(
+    directories: readonly string[],
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const lock = await acquireInstanceLock(directories);
     try {
       await work();
     } finally {

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { encodeServiceCommand } from '@relay/discord-bridge';
 import { APPLICATION_ID, OWNER_ID } from '@relay/discord-bridge/testing';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import {
   DISCORD_MIGRATIONS,
   DISCORD_TOKEN,
@@ -21,9 +21,17 @@ process.stdout.write(String(child.pid));
 setInterval(() => undefined, 1000);
 `;
 
+const endIfAlive = (pid: number): void => {
+  if (isAlive(pid)) {
+    process.kill(pid, 'SIGKILL');
+  }
+};
+
 it('leaves no orphan when Relay is killed', async () => {
   const dir = await createTempDir();
+  onTestFinished(() => dir.remove());
   const discord = await startFakeDiscord();
+  onTestFinished(() => discord.close());
   const { command, args } = nodeServiceCommand();
   const line = encodeServiceCommand({
     type: 'start',
@@ -34,6 +42,7 @@ it('leaves no orphan when Relay is killed', async () => {
       t3McpUrl: 'http://127.0.0.1:1/mcp',
       dataDir: dir.file('own'),
       sharedDir: dir.file('shared'),
+      lockedDirs: [],
       migrationsFolder: DISCORD_MIGRATIONS,
       replyStyle: null,
       discordApiUrl: discord.apiUrl,
@@ -44,15 +53,20 @@ it('leaves no orphan when Relay is killed', async () => {
     env: { ...process.env, PLAN: JSON.stringify([command, args, line]) },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  const [pid] = (await once(parent.stdout, 'data')) as [Buffer];
+  onTestFinished(() => {
+    parent.kill('SIGKILL');
+  });
+  const [output] = (await once(parent.stdout, 'data')) as [Buffer];
+  const pid = Number(output.toString());
+  onTestFinished(() => {
+    endIfAlive(pid);
+  });
   await vi.waitFor(() => {
     expect(discord.identifies).toBe(1);
   }, 15_000);
   parent.kill('SIGKILL');
 
   await vi.waitFor(() => {
-    expect(isAlive(Number(pid.toString()))).toBe(false);
+    expect(isAlive(pid)).toBe(false);
   }, 15_000);
-  await discord.close();
-  await dir.remove();
 });

@@ -124,7 +124,12 @@ export class DiscordLaunchHarness {
         migrationsFolder: DISCORD_MIGRATIONS,
         apiUrl: this.discord.apiUrl,
       },
-      env: { ...process.env, HOME: this.dir.file('home'), XDG_DATA_HOME: '' },
+      env: {
+        ...process.env,
+        HOME: this.dir.file('home'),
+        XDG_DATA_HOME: '',
+        AGENT_BRIDGE_ENV_FILE: '',
+      },
       timers: systemTimers,
       clock,
       logger,

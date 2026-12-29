@@ -1,4 +1,4 @@
-import type { ServiceReport } from '@relay/discord-bridge';
+import { ServiceExit, type ServiceReport } from '@relay/discord-bridge';
 
 export interface RestartPolicy {
   readonly initialMs: number;
@@ -25,6 +25,9 @@ export const endReasonOf = (report: ServiceReport): EndReason | null => {
   }
   return report.reason === 'configuration' ? 'fatal' : report.reason;
 };
+
+export const settledReason = (reason: EndReason, exitCode: number | null): EndReason =>
+  reason === 'crashed' && exitCode === ServiceExit.refused ? 'fatal' : reason;
 
 export const restartDelay = (
   policy: RestartPolicy,

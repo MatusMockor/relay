@@ -28,12 +28,15 @@ let discord: FakeDiscord;
 let logs: MemoryLogSink;
 let opened: ServiceSupervisor[];
 
-const supervisor = (env: Record<string, string> = {}): ServiceSupervisor => {
+const supervisor = (
+  env: Record<string, string> = {},
+  commandLine = nodeServiceCommand(),
+): ServiceSupervisor => {
   const { logger, sink } = createTestLogger();
   logs = sink;
   const created = new ServiceSupervisor({
     spawner: new NodeServiceSpawner({
-      commandLine: nodeServiceCommand(),
+      commandLine,
       env: { ...process.env, ...env },
       timers: systemTimers,
     }),
@@ -55,6 +58,7 @@ const command = (dataDir = 'own'): StartCommand => ({
     t3McpUrl: 'http://127.0.0.1:1/mcp',
     dataDir: dir.file(dataDir),
     sharedDir: dir.file('shared'),
+    lockedDirs: [],
     migrationsFolder: DISCORD_MIGRATIONS,
     replyStyle: null,
     discordApiUrl: discord.apiUrl,
@@ -156,6 +160,18 @@ describe('the supervised Discord service', () => {
       lastProblem: { message: 'Discord token odmietol. Vlož nový token bota.' },
     });
     expect(service.pid).toBeNull();
+  });
+
+  it('does not restart a service that refused to run without saying why', async () => {
+    const refusing = { ...nodeServiceCommand(), args: ['-e', 'process.exit(78)'] };
+    const service = supervisor({}, refusing);
+    await service.start(command(), GRACE_MS);
+    await reach(service, 'failed');
+
+    expect(service.status).toMatchObject({
+      retryAt: null,
+      lastProblem: { message: 'Služba nečakane skončila.' },
+    });
   });
 
   it('shows until when it waits for the daily limit', async () => {

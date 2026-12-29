@@ -42,6 +42,7 @@ export class ServiceBench {
       t3McpUrl: 'http://127.0.0.1:1/mcp',
       dataDir: join(this.root, 'data'),
       sharedDir: this.sharedDir,
+      lockedDirs: [],
       migrationsFolder: join(PACKAGE_DIR, 'drizzle'),
       replyStyle: null,
       discordApiUrl: this.discord.apiUrl,
