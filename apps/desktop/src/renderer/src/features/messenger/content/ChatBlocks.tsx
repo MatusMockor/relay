@@ -1,4 +1,5 @@
 import type { ChatBlock } from '@relay/shared';
+import { useQuotable } from '../../quote-selection/quote-source-context';
 import { BlockImage } from './BlockImage';
 import { ChatInlines } from './ChatInlines';
 
@@ -55,11 +56,12 @@ export function ChatBlocks({
   readonly blocks: readonly ChatBlock[];
   readonly text: string;
 }) {
+  const quotable = useQuotable();
   if (blocks.length === 0 && text === '') {
     return null;
   }
   return (
-    <div className="cm-body">
+    <div className="cm-body" ref={quotable}>
       {blocks.length === 0 ? (
         <p>{text}</p>
       ) : (

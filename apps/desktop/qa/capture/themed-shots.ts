@@ -6,10 +6,13 @@ const SCHEMES = ['light', 'dark'] as const;
 const NAMES = { light: 'svetly', dark: 'tmavy' } as const;
 const PAINT_MS = 350;
 
+type Prepare = () => Promise<void>;
+
 export const takeThemed = async (
   { app, page, shots }: Pick<AppSession, 'app' | 'page' | 'shots'>,
   name: string,
   kind: ShotKind = 'page',
+  prepare: Prepare = () => Promise.resolve(),
 ): Promise<void> => {
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });
@@ -18,6 +21,7 @@ export const takeThemed = async (
       colorScheme,
     );
     await page.waitForTimeout(PAINT_MS);
+    await prepare();
     const label = `${name}-${NAMES[colorScheme]}`;
     if (kind === 'page') {
       await shots.take(label);

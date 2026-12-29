@@ -1,10 +1,10 @@
 import { Icon } from '@relay/ui';
-import { type Citation, citationKey } from './citation';
-import { CitationLink } from './CitationLink';
+import { type AnswerCitation, type Citation, citationKey } from './citation';
+import { CitationView } from './CitationView';
 
 export interface CitationChipsProps {
   readonly citations: readonly Citation[];
-  readonly onReveal: (citation: Citation) => void;
+  readonly onReveal: (citation: AnswerCitation) => void;
   readonly onRemove: (citation: Citation) => void;
 }
 
@@ -16,7 +16,7 @@ export function CitationChips({ citations, onReveal, onRemove }: CitationChipsPr
     <ul className="cite-chips" aria-label="Citácie k otázke">
       {citations.map((citation) => (
         <li className="cite-chip" key={citationKey(citation)}>
-          <CitationLink citation={citation} onReveal={onReveal} />
+          <CitationView citation={citation} onReveal={onReveal} />
           <button
             type="button"
             className="cite-x"

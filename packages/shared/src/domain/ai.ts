@@ -9,6 +9,7 @@ import {
   UserIdSchema,
 } from './ids';
 import { AiEffortSchema, AiModelIdSchema } from './ai-model-catalog';
+import { ChatQuotesSchema } from './chat-quote';
 import { IsoDateTimeSchema, JiraKeySchema } from './primitives';
 import { RuleSuggestionSchema, RuleSuggestRequestSchema } from './rule-suggestion';
 import { ChecklistItemSchema, ReplySuggestionSchema } from './thread';
@@ -33,19 +34,6 @@ export const AiTaskKindSchema = z.enum([
   'ruleSuggest',
 ]);
 export type AiTaskKind = z.infer<typeof AiTaskKindSchema>;
-
-export const CHAT_QUOTE_LIMIT = 5;
-export const CHAT_QUOTE_TEXT_MAX = 16_000;
-export const CHAT_QUOTE_CONTEXT = 32;
-
-export const ChatQuoteSchema = z.object({
-  text: z.string().min(1).max(CHAT_QUOTE_TEXT_MAX),
-  before: z.string().max(CHAT_QUOTE_CONTEXT),
-  after: z.string().max(CHAT_QUOTE_CONTEXT),
-});
-export type ChatQuote = z.infer<typeof ChatQuoteSchema>;
-
-const ChatQuotesSchema = z.array(ChatQuoteSchema).min(1).max(CHAT_QUOTE_LIMIT).optional();
 
 export const ChatTurnSchema = z.object({
   role: z.enum(['user', 'assistant']),

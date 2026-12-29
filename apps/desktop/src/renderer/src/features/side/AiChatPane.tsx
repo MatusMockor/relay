@@ -17,7 +17,7 @@ import {
 import { ChatExamples } from './ChatExamples';
 import { ChatHeader } from './ChatHeader';
 import { ChatLog } from './ChatLog';
-import type { Citation } from './citation/citation';
+import type { AnswerCitation } from './citation/citation';
 import { CitationChips } from './citation/CitationChips';
 import { revealCitation } from './citation/reveal-citation';
 import { SideQuestion } from './citation/SideQuestion';
@@ -59,7 +59,7 @@ export function AiChatPane() {
       setChatDraft(key, '');
     }
   };
-  const reveal = useCallback((citation: Citation) => {
+  const reveal = useCallback((citation: AnswerCitation) => {
     if (log.current !== null) {
       revealCitation(log.current, citation);
     }

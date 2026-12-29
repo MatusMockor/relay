@@ -1,9 +1,9 @@
 import { CHAT_QUOTE_LIMIT } from '@relay/shared';
 import type { ChatTurn } from './chat-turn';
-import { type Citation, citationKey } from './citation/citation';
+import { type AnswerCitation, type Citation, citationKey } from './citation/citation';
 
 export interface SideThread {
-  readonly citation: Citation;
+  readonly citation: AnswerCitation;
   readonly draft: string;
   readonly turns: readonly ChatTurn[];
 }

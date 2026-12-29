@@ -1,6 +1,5 @@
-import { hasOpenLayer } from '@relay/ui';
 import { useEffect, useRef } from 'react';
-import { isTyping } from '../../keyboard/key-handlers';
+import { runCitationKey } from './citation-keys';
 
 export interface CitationKeyActions {
   readonly onCite: () => void;
@@ -8,31 +7,19 @@ export interface CitationKeyActions {
   readonly onDismiss: () => void;
 }
 
-const actionFor = (key: string, actions: CitationKeyActions): (() => void) | undefined =>
+const keysOf = ({ onCite, onAside, onDismiss }: CitationKeyActions) =>
   new Map([
-    ['q', actions.onCite],
-    ['b', actions.onAside],
-    ['escape', actions.onDismiss],
-  ]).get(key.toLowerCase());
+    ['q', onCite],
+    ['b', onAside],
+    ['escape', onDismiss],
+  ]);
 
 export const useCitationKeys = (actions: CitationKeyActions): void => {
   const latest = useRef(actions);
   latest.current = actions;
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
-        return;
-      }
-      if (event.defaultPrevented || hasOpenLayer() || isTyping(event.target)) {
-        return;
-      }
-      const run = actionFor(event.key, latest.current);
-      if (run === undefined) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      run();
+      runCitationKey(event, keysOf(latest.current));
     };
     document.addEventListener('keydown', listener, { capture: true });
     return () => {

@@ -9,6 +9,7 @@ export const SCENARIOS = [
   'gmail-upgrade',
   'profile-upgrade',
   'unsent-mail',
+  'ask-selection',
   'sources',
 ] as const;
 

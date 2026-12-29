@@ -22,7 +22,7 @@ import { sessionInvokeChannels } from './session-channels';
 import { taskSystemInvokeChannels } from './task-system-channels';
 import { trayInvokeChannels } from './tray-channels';
 import { updateInvokeChannels, updateStreamChannels } from './update-channels';
-import { windowStreamChannels } from './window-channels';
+import { windowInvokeChannels, windowStreamChannels } from './window-channels';
 
 export const ipcInvokeChannels = {
   ...appInvokeChannels,
@@ -44,6 +44,7 @@ export const ipcInvokeChannels = {
   ...agentOverviewInvokeChannels,
   ...launcherInvokeChannels,
   ...agentSetupInvokeChannels,
+  ...windowInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,

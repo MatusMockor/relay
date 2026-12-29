@@ -2,7 +2,7 @@ import { useThreadDetail } from '@relay/client/react';
 import type { ChatConversationId, ThreadId } from '@relay/shared';
 import { type Folder, INBOX } from '../../state/folders';
 import { conversationKey } from '../../state/open-item';
-import { useUiStore } from '../../state/ui-store';
+import { type UiState, useUiStore } from '../../state/ui-store';
 import { useSourceTitle } from '../sources/use-source-title';
 
 export interface ChatContext {
@@ -13,11 +13,25 @@ export interface ChatContext {
 
 const MAILBOX: ChatContext = { key: 'mailbox', threadId: null, label: 'Celá schránka' };
 
+const threadKey = (threadId: ThreadId): string => `thread:${threadId}`;
+
 const shownConversation = (
   opened: ChatConversationId | null,
   folder: Folder,
 ): ChatConversationId | null =>
   opened ?? (folder.kind === 'chatConversation' ? folder.conversationId : null);
+
+export const openChatKey = ({
+  openThreadId,
+  openConversationId,
+  folder,
+}: Pick<UiState, 'openThreadId' | 'openConversationId' | 'folder'>): string => {
+  if (openThreadId !== null) {
+    return threadKey(openThreadId);
+  }
+  const conversationId = shownConversation(openConversationId, folder);
+  return conversationId === null ? MAILBOX.key : conversationKey(conversationId);
+};
 
 export const useChatContext = (): ChatContext => {
   const threadId = useUiStore((state) => state.openThreadId);
@@ -29,7 +43,7 @@ export const useChatContext = (): ChatContext => {
     conversationId === null ? INBOX : { kind: 'chatConversation', conversationId },
   );
   if (threadId !== null) {
-    return { key: `thread:${threadId}`, threadId, label: subject ?? 'Vlákno' };
+    return { key: threadKey(threadId), threadId, label: subject ?? 'Vlákno' };
   }
   if (conversationId === null) {
     return MAILBOX;

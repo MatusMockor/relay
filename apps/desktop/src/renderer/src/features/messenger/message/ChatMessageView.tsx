@@ -1,7 +1,9 @@
-import { hm, messageTimeLabel } from '@relay/client';
+import { chatConversationTitle, hm, messageTimeLabel } from '@relay/client';
 import type { ChatMessage } from '@relay/shared';
 import { cx } from '@relay/ui';
-import { type KeyboardEvent, memo, type MouseEvent } from 'react';
+import { type KeyboardEvent, memo, type MouseEvent, useMemo } from 'react';
+import { chatQuoteSource } from '../../quote-selection/quote-source';
+import { QuoteSourceContext } from '../../quote-selection/quote-source-context';
 import { ChatBlocks } from '../content/ChatBlocks';
 import { MessageFiles } from '../files/MessageFiles';
 import { useMessenger } from '../state/messenger-context';
@@ -50,7 +52,9 @@ function ChatMessageRow({
   onActivate,
   onMessageKey,
 }: ChatMessageViewProps) {
-  const { memberName } = useMessenger();
+  const { conversation, memberName } = useMessenger();
+  const title = chatConversationTitle(conversation);
+  const source = useMemo(() => chatQuoteSource(message, title), [message, title]);
   const draft = requested ? editableText(message, memberName) : null;
   const editing = draft !== null;
   const openMenu = useMessageMenu({
@@ -105,7 +109,9 @@ function ChatMessageRow({
             }}
           />
         ) : (
-          <ChatBlocks blocks={message.blocks} text={message.text} />
+          <QuoteSourceContext value={source}>
+            <ChatBlocks blocks={message.blocks} text={message.text} />
+          </QuoteSourceContext>
         )}
         {message.editedAt === null || editing ? null : <span className="cm-note">upravené</span>}
         <MessageFiles message={message} />

@@ -4,6 +4,8 @@ export {
 } from './data/demo/chat/demo-chat-client';
 export { demoChatIds } from './data/demo/chat/demo-chat-ids';
 export type { DemoDeletions } from './data/demo/demo-delete-forever';
+export type { DemoAiRunner } from './data/demo/demo-ai-runner';
+export type { DemoDraftWrites } from './data/demo/demo-draft-store';
 export type { DemoOutbox } from './data/demo/demo-outbox';
 export { dropAccountData } from './data/demo/demo-drafts';
 export { DemoHistory, type DemoHistorySeed } from './data/demo/demo-history';

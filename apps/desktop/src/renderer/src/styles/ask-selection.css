@@ -1,0 +1,37 @@
+.ask-bar {
+  position: fixed;
+  z-index: 40;
+}
+.ask-bar p {
+  flex: 1;
+  margin: 0;
+  align-self: center;
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+  text-align: center;
+  white-space: nowrap;
+}
+.cite-source {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 8px;
+  border-left: 2px solid var(--accent);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.cite-source span,
+.cite-source small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cite-source span {
+  color: var(--fg2);
+}
+.cite-source small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}

@@ -37,6 +37,7 @@ import { WindowStateStore } from './native/window-state-store';
 import { createAppDocumentPredicate } from './window/app-document';
 import { createMainWindow } from './window/create-main-window';
 import { FullScreenState } from './window/full-screen-state';
+import { WindowCloseGuard } from './window/window-close-guard';
 import { trackHistoryCommands } from './window/track-history-commands';
 import { trackSwipeCommands } from './window/track-swipe-commands';
 import { trackPreviewKeys } from './window/track-preview-keys';
@@ -49,6 +50,7 @@ const rendererUrl = app.isPackaged ? null : (process.env.ELECTRON_RENDERER_URL ?
 const isAppUrl = createAppDocumentPredicate(rendererUrl, rendererFileUrl.href);
 
 const SHUTDOWN_DEADLINE_MS = 10_000;
+const SAVE_BEFORE_CLOSE_DEADLINE_MS = 5_000;
 
 interface RunningApp {
   stop(): Promise<void>;
@@ -84,6 +86,19 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   const fullScreen = new FullScreenState();
   const trackpadScroll = new EventHub<TrackpadScrollEvent>();
   const previewKeys = new EventHub<PreviewKeyEvent>();
+  const closeGuard = new WindowCloseGuard({
+    timers: systemTimers,
+    deadlineMs: SAVE_BEFORE_CLOSE_DEADLINE_MS,
+    quit: () => {
+      app.quit();
+    },
+    onTimeout: () => {
+      logger.warn('Unsaved work was not confirmed in time, closing the window anyway');
+    },
+  });
+  app.on('before-quit', () => {
+    closeGuard.quitRequested();
+  });
   const discordWeb = electronDiscordWeb({
     deviceSettings: runtime.infrastructure.deviceSettings,
     opener: platform.opener,
@@ -111,6 +126,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       fullScreen,
       trackpadScroll,
       previewKeys,
+      closeGuard,
       contextMenu: new WindowContextMenuPresenter(
         contextMenuWindow(electronWindows),
         electronContextMenuFactory,
@@ -143,6 +159,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
     });
     trackWindowState(window, windowState, logger);
     fullScreen.track(window);
+    closeGuard.watch(window);
     trackHistoryCommands(window, (command) => {
       menuCommands.request(command);
     });

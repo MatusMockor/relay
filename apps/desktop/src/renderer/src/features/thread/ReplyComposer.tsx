@@ -1,5 +1,4 @@
 import {
-  buildReplyDraft,
   describeError,
   entriesOf,
   messageProblem,
@@ -15,6 +14,7 @@ import { SendHint } from '../compose/SendHint';
 import { AI_BUSY } from '../compose/compose-validation';
 import { showToast } from '../../state/toast-store';
 import { type ReplyState, setUi } from '../../state/ui-store';
+import { nothingToSave } from '../../state/unsaved-work';
 import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rewriteText } from '../ai/run-ai';
 import { AiBar, BusyOverlay } from '../compose/AiBar';
@@ -22,6 +22,7 @@ import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { keepAsDraft } from '../mail/deliver';
+import { replyContent } from '../mail/reply-content';
 import { useBackGuard } from '../mail/use-back-guard';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
@@ -57,7 +58,8 @@ export function ReplyComposer({
   const [fromAnchor, setFromAnchor] = useState<AnchorRect | null>(null);
   const account: MailAccount | undefined =
     model.byId.get(reply.accountId) ?? model.primary ?? undefined;
-  const recipients = replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
+  const recipients =
+    reply.stored?.to ?? replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
   const recipient = recipients[0];
   const sending = useRef(false);
   const recipientName = recipient?.name ?? recipient?.email ?? '';
@@ -81,10 +83,10 @@ export function ReplyComposer({
   useBackGuard(save);
   useUnsavedWork(() =>
     account === undefined || reply.text.trim() === ''
-      ? Promise.resolve()
+      ? nothingToSave()
       : keepAsDraft(
           client,
-          buildReplyDraft(detail, reply.text, account, model.accounts),
+          replyContent({ detail, account, accounts: model.accounts, ...reply }),
           reply.draftId,
         ),
   );
@@ -108,6 +110,7 @@ export function ReplyComposer({
       account,
       accounts: model.accounts,
       draftId: reply.draftId,
+      stored: reply.stored,
     });
   };
   const rewrite = (instruction: string) => {
@@ -155,7 +158,7 @@ export function ReplyComposer({
             <span>z {account.email}</span>
           </button>
         ) : null}
-        <span className="s">{replySubject(detail.thread.subject)}</span>
+        <span className="s">{reply.stored?.subject ?? replySubject(detail.thread.subject)}</span>
       </div>
       <div className="cmp-b">
         <textarea

@@ -4,6 +4,7 @@ import type {
   Address,
   ChatConversationId,
   DraftAttachment,
+  DraftContent,
   MessageId,
   SettingsSection,
   TaskSystemProvider,
@@ -65,11 +66,14 @@ export type OverlayState =
   | { readonly kind: 'ruleFromMail'; readonly threadId: ThreadId }
   | { readonly kind: 'accounts'; readonly anchor: AnchorRect };
 
+export type StoredReply = Pick<DraftContent, 'to' | 'subject' | 'inReplyToMessageId'>;
+
 export interface ReplyState {
   readonly threadId: ThreadId;
   readonly text: string;
   readonly accountId: AccountId;
   readonly draftId: string | null;
+  readonly stored?: StoredReply;
   readonly aiOpen: boolean;
   readonly busy: boolean;
 }

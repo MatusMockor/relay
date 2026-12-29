@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { sendWritten, writeMail, writeReply } from '../app/compose';
 import { waitForInbox } from '../app/inbox';
+import { openReturned, returnedNotices } from '../app/returned-notice';
 import type { QaApp } from '../app/qa-app';
 import { invokeRelay } from '../app/relay-bridge';
 import { continuedBooks } from '../capture/continued-books';
+import { takeThemed } from '../capture/themed-shots';
 import { subjectsIn } from '../greenmail/mailbox-contents';
 import type { MailUser } from '../greenmail/mail-user';
 import { smallInbox, SMALL_INBOX_THREADS } from '../seed/small-inbox';
+import { followSystemTheme } from '../sources/feature-steps';
 import { type AppSession, reportScenario, scenarioLog, withAppSession } from './app-session';
 import { type MailProfile, withMailProfile } from './mail-profile';
 import { onboardGreenMail } from './onboard';
@@ -21,6 +24,7 @@ interface UnsentCase {
   readonly text: string;
   readonly close: Close;
   readonly leave: (session: AppSession, user: MailUser, text: string) => Promise<void>;
+  readonly notice?: string;
 }
 
 const quit: Close = (app) => app.close();
@@ -54,16 +58,48 @@ const replyWaiting: UnsentCase['leave'] = async (session, user, text) => {
 const CASES: readonly UnsentCase[] = [
   { text: 'Rozpísaný mail, koniec appky', close: quit, leave: writing },
   { text: 'Rozpísaný mail, zavreté okno', close: closeWindow, leave: writing },
-  { text: 'Mail v odpočte, koniec appky', close: quit, leave: waiting },
-  { text: 'Mail v odpočte, zavreté okno', close: closeWindow, leave: waiting },
+  {
+    text: 'Mail v odpočte, koniec appky',
+    close: quit,
+    leave: waiting,
+    notice: 'Mail v odpočte, koniec appky',
+  },
+  {
+    text: 'Mail v odpočte, zavreté okno',
+    close: closeWindow,
+    leave: waiting,
+    notice: 'Mail v odpočte, zavreté okno',
+  },
   { text: 'Rozpísaná odpoveď, koniec appky', close: quit, leave: replying },
-  { text: 'Odpoveď v odpočte, zavreté okno', close: closeWindow, leave: replyWaiting },
+  {
+    text: 'Odpoveď v odpočte, zavreté okno',
+    close: closeWindow,
+    leave: replyWaiting,
+    notice: `Re: ${REPLIED}`,
+  },
 ];
 
 const draftBodies = async ({ page }: AppSession): Promise<string[]> =>
   ((await invokeRelay(page, 'local.drafts.list')) as { readonly body: string }[]).map(
     ({ body }) => body.split('\n')[0] ?? '',
   );
+
+const noticeProblems = async (
+  session: AppSession,
+  { text, notice }: UnsentCase,
+): Promise<string[]> => {
+  const expected = notice === undefined ? [] : [`Mail „${notice}“ sa neodoslal, je v Konceptoch.`];
+  const shown = await returnedNotices(session.page, expected.length);
+  if (shown.join() !== expected.join()) {
+    return [`${text}: notices ${JSON.stringify(shown)}`];
+  }
+  if (notice === undefined) {
+    return [];
+  }
+  await takeThemed(session, `notice ${text}`);
+  const body = await openReturned(session.page);
+  return body.startsWith(text) ? [] : [`${text}: the notice opened "${body}"`];
+};
 
 const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   const step = scenarioLog(NAME);
@@ -75,10 +111,12 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
       { ...first, user, seeded: smallInbox(user.email) },
       SMALL_INBOX_THREADS.length,
     );
+    await followSystemTheme(first);
   });
   const before = (await subjectsIn(user, 'INBOX')).length;
   const lost: string[] = [];
-  for (const { text, close, leave } of CASES) {
+  for (const unsent of CASES) {
+    const { text, close, leave } = unsent;
     await session(async (opened) => {
       await waitForInbox(opened.page, 1);
       await leave(opened, user, text);
@@ -88,6 +126,7 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
     const kept = await session(async (reopened) => {
       await waitForInbox(reopened.page, 1);
       const bodies = await draftBodies(reopened);
+      lost.push(...(await noticeProblems(reopened, unsent)));
       return bodies.filter((body) => body === text).length;
     });
     step(`${text}: ${String(kept)} draft`);
@@ -96,6 +135,7 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   await session(async ({ page, screenshot }) => {
     await waitForInbox(page, 1);
     await page.waitForTimeout(SETTLE_MS);
+    lost.push(...(await returnedNotices(page, 0)).map((text) => `shown again: ${text}`));
     await page.keyboard.press('g');
     await page.keyboard.press('d');
     await screenshot('kept drafts');

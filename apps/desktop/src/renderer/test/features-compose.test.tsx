@@ -64,7 +64,7 @@ describe('compose sheet', () => {
     press('g', {}, document.body);
     press('d', {}, document.body);
     await openDraftRow('Ponuka s prílohou');
-    const dialog = screen.getByRole('dialog', { name: 'Nová správa' });
+    const dialog = await screen.findByRole('dialog', { name: 'Nová správa' });
     expect(within(dialog).getByText('kopia@firma.sk')).toBeDefined();
     expect(within(dialog).getByText('ponuka.pdf')).toBeDefined();
     fireEvent.change(field(dialog, 'Text správy'), { target: { value: 'Ahoj, upravená ponuka.' } });

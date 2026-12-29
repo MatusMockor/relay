@@ -12,6 +12,7 @@ export * from './app-links';
 export * from './calendar-event';
 export * from './calendar-subscription';
 export * from './chat';
+export * from './chat-quote';
 export * from './copy-merge-work';
 export * from './google-calendar';
 export * from './google-sign-in';

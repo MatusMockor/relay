@@ -1,4 +1,4 @@
-import type { Citation, TextSpan } from './citation';
+import type { AnswerCitation, TextSpan } from './citation';
 
 const occurrencesOf = (displayed: string, part: string, from = 0): number[] => {
   const found: number[] = [];
@@ -16,7 +16,7 @@ const closest = (spans: readonly TextSpan[], distance: (span: TextSpan) => numbe
     null,
   );
 
-const hasContext = (displayed: string, citation: Citation, span: TextSpan): boolean =>
+const hasContext = (displayed: string, citation: AnswerCitation, span: TextSpan): boolean =>
   displayed.slice(0, span.start).endsWith(citation.before) &&
   displayed.slice(span.end).startsWith(citation.after);
 
@@ -28,13 +28,17 @@ const sharedLength = (length: number, same: (index: number) => boolean): number 
   return count;
 };
 
-const contextScore = (displayed: string, { before, after }: Citation, span: TextSpan): number =>
+const contextScore = (
+  displayed: string,
+  { before, after }: AnswerCitation,
+  span: TextSpan,
+): number =>
   sharedLength(
     before.length,
     (index) => displayed[span.start - 1 - index] === before[before.length - 1 - index],
   ) + sharedLength(after.length, (index) => displayed[span.end + index] === after[index]);
 
-const byText = (displayed: string, citation: Citation): TextSpan | null => {
+const byText = (displayed: string, citation: AnswerCitation): TextSpan | null => {
   const scored = occurrencesOf(displayed, citation.text).map((start) => {
     const span = { start, end: start + citation.text.length };
     return { span, score: contextScore(displayed, citation, span) };
@@ -52,7 +56,7 @@ const startsOf = (displayed: string, before: string): number[] =>
 const endsOf = (displayed: string, after: string, from: number): number[] =>
   after === '' ? [displayed.length] : occurrencesOf(displayed, after, from);
 
-const byContext = (displayed: string, citation: Citation): TextSpan | null => {
+const byContext = (displayed: string, citation: AnswerCitation): TextSpan | null => {
   if (citation.before === '' && citation.after === '') {
     return null;
   }
@@ -64,7 +68,7 @@ const byContext = (displayed: string, citation: Citation): TextSpan | null => {
   return closest(spans, (span) => Math.abs(span.end - span.start - citation.text.length));
 };
 
-export const locateCitation = (displayed: string, citation: Citation): TextSpan | null => {
+export const locateCitation = (displayed: string, citation: AnswerCitation): TextSpan | null => {
   if (
     displayed.slice(citation.start, citation.end) === citation.text &&
     hasContext(displayed, citation, citation)

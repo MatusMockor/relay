@@ -7,7 +7,11 @@ import { eventually } from '../greenmail/eventually';
 import { ACME, BETA } from '../slack/slack-seed';
 import type { SourcesContext } from './sources-context';
 
-const submitTokens = async (panel: Locator, userToken: string, appToken: string): Promise<void> => {
+export const submitTokens = async (
+  panel: Locator,
+  userToken: string,
+  appToken: string,
+): Promise<void> => {
   const form = panel.getByRole('form', { name: 'Pripojiť Slack' });
   await form.getByLabel('Používateľský token').fill(userToken);
   await form.getByLabel('Token aplikácie').fill(appToken);

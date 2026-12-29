@@ -2,7 +2,7 @@
 import { CHAT_QUOTE_CONTEXT } from '@relay/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { citationOfRange, rangeOfSpan } from '../src/features/side/citation/answer-range';
-import { type Citation, citationAt } from '../src/features/side/citation/citation';
+import { type AnswerCitation, citationAt } from '../src/features/side/citation/citation';
 import { locateCitation } from '../src/features/side/citation/locate-citation';
 import { stepOfKey, stepSelection } from '../src/features/side/citation/step-selection';
 import { toolbarPosition } from '../src/features/side/citation/toolbar-position';
@@ -28,11 +28,11 @@ const textRoot = (log: HTMLElement, index = 0): Element => {
   return root as Element;
 };
 
-const cite = (displayed: string, text: string, from = 0): Citation => {
+const cite = (displayed: string, text: string, from = 0): AnswerCitation => {
   const start = displayed.indexOf(text, from);
   const citation = citationAt(1, displayed, { start, end: start + text.length });
   expect(citation).not.toBeNull();
-  return citation as Citation;
+  return citation as AnswerCitation;
 };
 
 describe('answer citations', () => {
