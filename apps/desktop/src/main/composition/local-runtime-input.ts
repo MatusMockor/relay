@@ -1,11 +1,13 @@
 import type {
   AiRunnerRegistry,
+  ChatProviderRegistry,
   Clock,
   HistoryOptions,
   Logger,
   TaskSystemAdapterRegistry,
 } from '@relay/engine';
 import type {
+  ChatCadence,
   GoogleClientValues,
   HistoryCadence,
   PowerEvents,
@@ -29,6 +31,8 @@ export interface LocalRuntimeInput {
   readonly bakedGoogleClient?: GoogleClientValues;
   readonly aiRunners?: AiRunnerRegistry;
   readonly taskSystems?: TaskSystemAdapterRegistry;
+  readonly chatProviders?: ChatProviderRegistry;
+  readonly chatCadence?: Partial<ChatCadence>;
   readonly mcpEntry?: McpEntryCommand | null;
   readonly oauthTimeoutMs?: number;
   readonly allowPlaintextMail?: boolean;

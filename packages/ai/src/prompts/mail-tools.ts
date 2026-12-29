@@ -10,4 +10,13 @@ export const MAIL_READ_TOOLS = [
 ] as const;
 export const MAIL_WRITE_TOOLS = ['create_task', 'create_draft'] as const;
 
+export const CHAT_READ_TOOLS = [
+  'list_chat_conversations',
+  'get_chat_messages',
+  'get_chat_thread',
+  'search_chat',
+] as const;
+
 export type MailToolName = (typeof MAIL_READ_TOOLS)[number] | (typeof MAIL_WRITE_TOOLS)[number];
+export type ChatToolName = (typeof CHAT_READ_TOOLS)[number];
+export type AgentToolName = MailToolName | ChatToolName;

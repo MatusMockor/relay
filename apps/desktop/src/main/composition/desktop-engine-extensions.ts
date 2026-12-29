@@ -1,9 +1,4 @@
-import type {
-  AiMailToolsEndpoint,
-  AiRunnerRegistry,
-  Clock,
-  TaskSystemAdapterRegistry,
-} from '@relay/engine';
+import type { AiOptions, AiRunnerRegistry, Clock, TaskSystemAdapterRegistry } from '@relay/engine';
 import type { GoogleClientConfigSource, LocalEngineExtensions } from '@relay/local-runtime';
 import { createTaskSystemRegistry } from '@relay/task-systems';
 import { createCalendarAdapters } from './calendar-adapters';
@@ -19,7 +14,7 @@ export interface DesktopEngineExtensionsInput {
   readonly googleClient: GoogleClientConfigSource;
   readonly aiRunners: AiRunnerRegistry;
   readonly taskSystems?: TaskSystemAdapterRegistry;
-  readonly mailTools: AiMailToolsEndpoint | null;
+  readonly mailTools: AiOptions['mailTools'];
 }
 
 export const createDesktopEngineExtensions = (

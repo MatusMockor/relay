@@ -6,6 +6,9 @@ export { extractJson } from './output/extract-json';
 export { parseResponse } from './output/parse-response';
 export type { ParseResult } from './output/parse-result';
 export {
+  type AgentToolName,
+  CHAT_READ_TOOLS,
+  type ChatToolName,
   MAIL_MCP_SERVER_NAME,
   MAIL_READ_TOOLS,
   MAIL_WRITE_TOOLS,

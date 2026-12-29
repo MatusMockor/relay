@@ -16,6 +16,7 @@ import { DEFAULT_PROMPT_LANGUAGE, type PromptLanguage } from '../prompts/prompt-
 import { prepareTaskPrompt } from '../prompts/task-prompts';
 import type { CliDialect } from './cli-dialect';
 import type { CliRunnerOptions } from './cli-runner-options';
+import { offeredTools, offersChatTools } from './offered-tools';
 import { runAttempt, type AttemptOutcome } from './run-attempt';
 import {
   TempRunWorkspaceFactory,
@@ -70,6 +71,7 @@ export class CliAiRunner implements AiRunner {
       language: this.language,
       nonce: this.nonce(),
       thread: request.thread,
+      chatTools: offersChatTools(request.mailTools),
     });
     const workspace = await this.workspaces.create();
     try {
@@ -124,7 +126,7 @@ export class CliAiRunner implements AiRunner {
       input: {
         system: prompt.system,
         prompt: prompt.text,
-        tools: prompt.tools,
+        tools: offeredTools(prompt.tools, request.mailTools),
         mailTools: request.mailTools,
         workspace,
         model: request.model ?? null,

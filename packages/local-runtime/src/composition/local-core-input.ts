@@ -1,5 +1,5 @@
 import type {
-  AiMailToolsEndpoint,
+  AiOptions,
   AttachmentBlobCatalog,
   AttachmentExtractor,
   AttachmentReferenceRepository,
@@ -30,7 +30,7 @@ export type { ImapResponseLimits } from '@relay/mail-core';
 
 export interface LocalEngineExtensions
   extends Pick<EngineDeps, 'aiRunnerRegistry' | 'calendar' | 'googleCalendar' | 'taskSystems'> {
-  readonly mailTools: AiMailToolsEndpoint | null;
+  readonly mailTools: AiOptions['mailTools'];
   readonly googleSyncSeconds?: number;
 }
 
