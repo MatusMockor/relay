@@ -107,6 +107,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@relay/agent-launch':
+        specifier: workspace:*
+        version: link:../../packages/agent-launch
       '@relay/ai':
         specifier: workspace:*
         version: link:../../packages/ai

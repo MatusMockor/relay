@@ -4,6 +4,7 @@ import {
   type GoogleClientValues,
   type HistoryProgressSource,
   type LocalBackground,
+  NamespacedSecretStore,
   SingleFlightOAuth,
   type SyncTrigger,
 } from '@relay/local-runtime';
@@ -23,6 +24,8 @@ import {
 import { createGoogleClientConfigSource } from '../oauth/create-google-client-config-source';
 import { GoogleLoopbackFlow } from '../oauth/google-loopback-flow';
 import { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
+import { createLauncher } from '../launcher/create-launcher';
+import { MailFileReader } from '../launcher/source/mail-file-reader';
 import type { MainProcessContext } from './compose-ipc';
 import { createDesktopCoreInput } from './desktop-core-input';
 import { EngineGoogleCalendarConnector } from './google-calendar-connector';
@@ -126,6 +129,14 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
         history: core.history,
         hub: core.hub,
       },
+      launcher: createLauncher({
+        directory: input.paths.userData,
+        secrets: new NamespacedSecretStore(platform.secrets, 'launcher'),
+        deviceSettings: platform.deviceSettings,
+        files: { mail: new MailFileReader(services.attachments, LOCAL_USER_ID) },
+        clock: input.clock,
+        logger: input.logger,
+      }),
     },
     start: async () => {
       await core.start();

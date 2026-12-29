@@ -44,6 +44,7 @@ import {
 } from '../handlers/update-handlers';
 import { createWindowStreamHandlers } from '../handlers/window-handlers';
 import type { IpcRouters } from '../ipc/register-ipc';
+import { createLauncherHandlers, type LauncherHandlerDeps } from '../launcher/launcher-handlers';
 import type { ServerSessions } from '../ai/remote/server-sessions';
 import type { AttachmentLauncher } from '../files/attachment-launcher';
 import type { AttachmentPicker } from '../files/attachment-picker';
@@ -76,6 +77,7 @@ export interface MainProcessContext {
   readonly trackpadScroll?: EventHub<TrackpadScrollEvent>;
   readonly previewKeys?: EventHub<PreviewKeyEvent>;
   readonly contextMenu?: ContextMenuPresenter;
+  readonly launcher?: LauncherHandlerDeps;
 }
 
 const optional = <Deps, Handlers>(
@@ -100,6 +102,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.rendererView, createTrayInvokeHandlers),
       optional(context.rendererNotifications, createNotificationInvokeHandlers),
       optional(context.contextMenu, createContextMenuHandlers),
+      optional(context.launcher, createLauncherHandlers),
     ),
     createIpcErrorReporter(context.logger),
   ),

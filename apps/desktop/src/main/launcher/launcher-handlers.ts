@@ -1,0 +1,35 @@
+import { ForbiddenError } from '@relay/engine';
+import type { DeviceSettingsStore } from '@relay/local-runtime';
+import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
+import type { LaunchDesk } from './launch-desk';
+import type { LauncherCatalogReader } from './launcher-catalog';
+import type { LauncherConnections } from './launcher-connections';
+
+export interface LauncherHandlerDeps {
+  readonly deviceSettings: Pick<DeviceSettingsStore, 'get'>;
+  readonly connections: LauncherConnections;
+  readonly desk: LaunchDesk;
+  readonly catalog: LauncherCatalogReader;
+}
+
+export const createLauncherHandlers = (deps: LauncherHandlerDeps): IpcInvokeHandlers => {
+  const { catalog, connections, desk, deviceSettings } = deps;
+  const whenEnabled =
+    <Input, Output>(handle: (input: Input) => Promise<Output> | Output) =>
+    async (input: Input): Promise<Output> => {
+      const { features } = await deviceSettings.get();
+      if (!features.launcher) {
+        throw new ForbiddenError('Spúšťanie agentov je vypnuté.');
+      }
+      return handle(input);
+    };
+  return {
+    'local.launcher.connection': whenEnabled(() => connections.current()),
+    'local.launcher.signIn': whenEnabled((input) => connections.signIn(input)),
+    'local.launcher.signOut': whenEnabled(() => connections.signOut()),
+    'local.launcher.open': whenEnabled((source) => desk.open(source)),
+    'local.launcher.options': whenEnabled(({ draftId }) => desk.options(draftId)),
+    'local.launcher.catalog': whenEnabled(({ environmentId }) => catalog.read(environmentId)),
+    'local.launcher.launch': whenEnabled((input) => desk.launch(input)),
+  };
+};
