@@ -3,7 +3,7 @@ import { systemClock } from './runtime/system-clock';
 
 process.umask(0o077);
 
-process.exitCode = await runCli(process.argv.slice(2), {
+const exitCode = await runCli(process.argv.slice(2), {
   env: process.env,
   stdin: process.stdin,
   stdout: process.stdout,
@@ -11,3 +11,5 @@ process.exitCode = await runCli(process.argv.slice(2), {
   signals: process,
   clock: systemClock,
 });
+
+process.exit(exitCode);

@@ -4,8 +4,8 @@ import { type CheckResult, type DoctorCheck, failed, passed } from './doctor-che
 
 const RESULTS: Readonly<Record<DiscordLoginStatus, CheckResult>> = {
   ok: passed('token platí'),
-  'invalid-token': failed('Discord token odmietol. Vytvor nový v Developer Portáli.'),
-  unreachable: failed('Discord neodpovedá. Skontroluj pripojenie na internet.'),
+  'invalid-token': failed('token neplatí. Vytvor nový v Developer Portáli.'),
+  unreachable: failed('neodpovedá. Skontroluj pripojenie na internet.'),
 };
 
 export const discordCheck = ({ botToken }: BridgeConfig, apiUrl?: string): DoctorCheck => ({

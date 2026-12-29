@@ -110,7 +110,7 @@ describe('agent-bridge doctor', () => {
     harness.discord.override = () => ({ status: 401, body: { message: '401', code: 0 } });
     const { exitCode, stdout } = harness.run(['doctor']);
     expect(await exitCode).toBe(1);
-    expect(stdout.text).toContain('[CHYBA] Discord: token Discord odmietol');
+    expect(stdout.text).toContain('[CHYBA] Discord: token neplatí');
     expect(stdout.text).toContain('[CHYBA] Prihlásenie do T3 Code: chýba');
     expect(stdout.text).toContain('[CHYBA] Stroje');
   });

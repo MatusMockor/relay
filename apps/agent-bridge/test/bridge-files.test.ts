@@ -1,9 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DEFAULT_PROMPT_STYLE } from '@relay/agent-launch';
 import { describe, expect, it } from 'vitest';
 import { loadBotToken } from '../src/config/bot-token';
-import { loadPromptStyle } from '../src/config/prompt-style';
+import { loadReplyStyles } from '../src/config/reply-styles';
 import { temporaryDirectory } from './support/temporary-directory';
 
 const TOKEN = 'test-bot-token';
@@ -39,28 +38,27 @@ describe('loadBotToken', () => {
   });
 });
 
-describe('loadPromptStyle', () => {
+describe('loadReplyStyles', () => {
   it('uses the defaults without a file', async () => {
-    expect(await loadPromptStyle({})).toEqual(DEFAULT_PROMPT_STYLE);
+    expect(await loadReplyStyles({})).toEqual({});
   });
 
-  it('replaces only the Discord style', async () => {
+  it('reads the Discord style', async () => {
     const path = await fileWith('Píš jednou vetou.\n', 0o644);
-    expect(await loadPromptStyle({ AGENT_BRIDGE_STYLE_FILE: path })).toEqual({
-      ...DEFAULT_PROMPT_STYLE,
+    expect(await loadReplyStyles({ AGENT_BRIDGE_STYLE_FILE: path })).toEqual({
       discord: 'Píš jednou vetou.',
     });
   });
 
   it.each(['  \n', 'x'.repeat(5_000)])('refuses an empty or too long style', async (content) => {
     const path = await fileWith(content);
-    await expect(loadPromptStyle({ AGENT_BRIDGE_STYLE_FILE: path })).rejects.toThrow(
+    await expect(loadReplyStyles({ AGENT_BRIDGE_STYLE_FILE: path })).rejects.toThrow(
       'AGENT_BRIDGE_STYLE_FILE',
     );
   });
 
   it('names a missing file', async () => {
     const path = join(await temporaryDirectory(), 'missing');
-    await expect(loadPromptStyle({ AGENT_BRIDGE_STYLE_FILE: path })).rejects.toThrow(path);
+    await expect(loadReplyStyles({ AGENT_BRIDGE_STYLE_FILE: path })).rejects.toThrow(path);
   });
 });

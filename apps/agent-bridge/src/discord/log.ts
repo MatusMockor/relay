@@ -22,6 +22,7 @@ export type DiscordLogEvent =
       applicationId: string;
       reason: AccessRefusal;
     }
+  | { event: 'work-abandoned'; count: number }
   | { event: 'interaction-malformed'; interactionId: string | null }
   | { event: 'interaction-failed'; interactionId: string; failure: FailureSummary }
   | { event: 'directory-failed'; failure: FailureSummary }

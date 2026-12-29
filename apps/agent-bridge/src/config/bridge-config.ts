@@ -1,7 +1,6 @@
-import type { PromptStyle } from '@relay/agent-launch';
 import { loadBotToken } from './bot-token';
 import { parseBridgeEnv } from './bridge-env';
-import { loadPromptStyle } from './prompt-style';
+import { type ReplyStyles, loadReplyStyles } from './reply-styles';
 
 export interface BridgeConfig {
   readonly applicationId: string;
@@ -9,7 +8,7 @@ export interface BridgeConfig {
   readonly botToken: string;
   readonly t3McpUrl: string;
   readonly dataDir: string;
-  readonly style: PromptStyle;
+  readonly replyStyles: ReplyStyles;
 }
 
 export const loadBridgeConfig = async (
@@ -22,6 +21,6 @@ export const loadBridgeConfig = async (
     botToken: await loadBotToken(env),
     t3McpUrl: env.T3_MCP_URL,
     dataDir: env.AGENT_BRIDGE_DATA_DIR,
-    style: await loadPromptStyle(env),
+    replyStyles: await loadReplyStyles(env),
   };
 };

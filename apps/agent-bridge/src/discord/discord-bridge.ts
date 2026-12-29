@@ -22,6 +22,9 @@ import { DISCORD_API_URL, createGuardedRest } from './rest/guarded-rest';
 import { InteractionApi } from './rest/interaction-api';
 import { interactionRoutes } from './rest/route-policy';
 import { MessageSelection } from './selection/message-selection';
+import { PendingWork } from '../runtime/pending-work';
+
+const STOP_GRACE_MS = 30_000;
 
 export interface DiscordBridgeOptions {
   token: string;
@@ -77,12 +80,25 @@ const createInteractionHandler = (
 export const createDiscordBridge = (options: DiscordBridgeOptions): DiscordBridge => {
   const apiUrl = options.apiUrl ?? DISCORD_API_URL;
   const handler = createInteractionHandler(options, apiUrl);
-  return new GatewaySession({
+  const pending = new PendingWork();
+  const gateway = new GatewaySession({
     token: options.token,
     apiUrl,
     log: options.log,
-    onInteraction: (payload) => void handler.handle(payload),
+    onInteraction: (payload) => {
+      pending.track(handler.handle(payload));
+    },
     onFatal: options.onFatal,
     ...(options.backoff && { backoff: options.backoff }),
   });
+  return {
+    start: () => gateway.start(),
+    stop: async () => {
+      await gateway.stop();
+      const count = await pending.settle(STOP_GRACE_MS);
+      if (count > 0) {
+        options.log.write({ event: 'work-abandoned', count });
+      }
+    },
+  };
 };
