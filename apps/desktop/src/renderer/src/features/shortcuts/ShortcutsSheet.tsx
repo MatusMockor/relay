@@ -97,6 +97,9 @@ export const SHORTCUT_GROUPS: readonly (readonly [
       ['Pôvodná šírka', ['dvojklik']],
       ['Kontakt / AI / Kalendár', [`${ALT}1`, `${ALT}2`, `${ALT}3`]],
       ['Spýtať sa AI v paneli', ['A']],
+      ['Označiť slovo / riadok v odpovedi AI', ['←', '→', '↑', '↓']],
+      ['Rozšíriť alebo skrátiť označenie', ['⇧', '←', '→']],
+      ['Citovať / opýtať sa bokom', ['Q', 'B']],
     ],
   ],
   [

@@ -40,6 +40,17 @@ export const ChatTurnSchema = z.object({
 });
 export type ChatTurn = z.infer<typeof ChatTurnSchema>;
 
+export const CHAT_QUOTE_LIMIT = 5;
+export const CHAT_QUOTE_TEXT_MAX = 16_000;
+export const CHAT_QUOTE_CONTEXT = 32;
+
+export const ChatQuoteSchema = z.object({
+  text: z.string().min(1).max(CHAT_QUOTE_TEXT_MAX),
+  before: z.string().max(CHAT_QUOTE_CONTEXT),
+  after: z.string().max(CHAT_QUOTE_CONTEXT),
+});
+export type ChatQuote = z.infer<typeof ChatQuoteSchema>;
+
 const SourceMessageIdSchema = MessageIdSchema.nullable().optional();
 const JobTimeZoneSchema = TimeZoneSchema.nullable().optional();
 
@@ -67,6 +78,7 @@ export const AiJobInputSchema = z.discriminatedUnion('kind', [
     question: z.string().min(1).max(10_000),
     threadId: ThreadIdSchema.nullable(),
     history: z.array(ChatTurnSchema),
+    quote: z.array(ChatQuoteSchema).min(1).max(CHAT_QUOTE_LIMIT).optional(),
     timeZone: JobTimeZoneSchema,
   }),
   z.object({

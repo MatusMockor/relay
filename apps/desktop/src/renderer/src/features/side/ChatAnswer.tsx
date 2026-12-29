@@ -33,7 +33,7 @@ export function ChatAnswer({ text, references, failed }: ChatAnswerProps) {
   const { parts, related } = parseAnswer(text, references);
   return (
     <div className="ans">
-      <span>
+      <span className="ans-text">
         {parts.map((part, index) =>
           part.kind === 'text' ? (
             <span key={index}>{part.text}</span>

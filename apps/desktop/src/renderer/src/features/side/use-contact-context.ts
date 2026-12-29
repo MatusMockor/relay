@@ -13,6 +13,7 @@ export const contextQuestion = (recipient: Address): string =>
 const freshTurn = (question: string): ChatTurn => ({
   id: 0,
   question,
+  citations: [],
   steps: [],
   answer: '',
   references: [],
