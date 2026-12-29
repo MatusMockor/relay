@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { OkResponseSchema } from '../api/common';
 import { invokeChannel, streamChannel } from './define';
 
+export const WINDOW_SAVE_DEADLINE_MS = 5_000;
+
 export const FullScreenStatusSchema = z.object({ fullScreen: z.boolean() });
 export type FullScreenStatus = z.infer<typeof FullScreenStatusSchema>;
 
@@ -22,6 +24,7 @@ export type WindowClosing = z.infer<typeof WindowClosingSchema>;
 
 export const windowInvokeChannels = {
   'app.window.saved': invokeChannel(WindowClosingSchema, OkResponseSchema),
+  'app.window.stay': invokeChannel(WindowClosingSchema, OkResponseSchema),
 };
 
 export const windowStreamChannels = {

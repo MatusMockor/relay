@@ -22,15 +22,17 @@ export interface WindowCloseGuardOptions {
 }
 
 type Stage = 'open' | 'saving' | 'saved';
+type Answer = 'saved' | 'stay';
 
 interface PendingSave {
   readonly request: number;
-  readonly settle: () => void;
+  readonly settle: (answer: Answer) => void;
 }
 
 export class WindowCloseGuard {
   private readonly requests = new Map<string, EventHub<WindowClosing>>();
   private readonly pending = new Map<string, PendingSave>();
+  private readonly waiting = new Set<ClosableWindow>();
   private sequence = 0;
   private quitting = false;
 
@@ -51,10 +53,11 @@ export class WindowCloseGuard {
   }
 
   saved(request: number, ownerId: string): void {
-    const save = this.pending.get(ownerId);
-    if (save?.request === request) {
-      save.settle();
-    }
+    this.answer(request, ownerId, 'saved');
+  }
+
+  stay(request: number, ownerId: string): void {
+    this.answer(request, ownerId, 'stay');
   }
 
   watch(window: ClosableWindow): void {
@@ -69,25 +72,49 @@ export class WindowCloseGuard {
         return;
       }
       stage = 'saving';
-      void this.saveWork(ownerId).then((last) => {
+      void this.saveWork(ownerId).then((answer) => {
+        if (answer === 'stay') {
+          stage = 'open';
+          this.stopQuitting();
+          return;
+        }
         stage = 'saved';
-        this.finish(window, last);
+        this.finish(window);
       });
     });
     window.on('closed', () => {
-      this.pending.get(ownerId)?.settle();
+      this.pending.get(ownerId)?.settle('saved');
       this.requests.delete(ownerId);
+      this.waiting.delete(window);
     });
   }
 
-  private finish(window: ClosableWindow, last: boolean): void {
+  private answer(request: number, ownerId: string, answer: Answer): void {
+    const save = this.pending.get(ownerId);
+    if (save?.request === request) {
+      save.settle(answer);
+    }
+  }
+
+  private finish(window: ClosableWindow): void {
     if (!this.quitting) {
       this.close(window);
       return;
     }
-    if (last) {
+    this.waiting.add(window);
+    if (this.pending.size === 0) {
+      this.waiting.clear();
       this.options.quit();
     }
+  }
+
+  private stopQuitting(): void {
+    const saved = [...this.waiting];
+    this.quitting = false;
+    this.waiting.clear();
+    saved.forEach((window) => {
+      this.close(window);
+    });
   }
 
   private close(window: ClosableWindow): void {
@@ -96,18 +123,18 @@ export class WindowCloseGuard {
     }
   }
 
-  private saveWork(ownerId: string): Promise<boolean> {
+  private saveWork(ownerId: string): Promise<Answer> {
     this.sequence += 1;
     const request = this.sequence;
     return new Promise((resolve) => {
-      const settle = () => {
+      const settle = (answer: Answer) => {
         deadline.cancel();
         this.pending.delete(ownerId);
-        resolve(this.pending.size === 0);
+        resolve(answer);
       };
       const deadline = this.options.timers.after(this.options.deadlineMs, () => {
         this.options.onTimeout();
-        settle();
+        settle('saved');
       });
       this.pending.set(ownerId, { request, settle });
       this.requestsOf(ownerId).publish({ request });

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
-import { demoIds, type DemoState } from '@relay/client/demo';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { DemoState } from '@relay/client/demo';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gate, openThreadBySubject, press, settle } from '../../src/renderer/test/features-support';
 import { change, writeMessage } from './support/closing-desktop';
 import {
+  bodies,
+  composedText,
   createRecoveryDesktop,
   notices,
   openNotice,
@@ -14,13 +16,6 @@ import {
   SHORT_DEADLINE_MS,
   UNSAVED,
 } from './support/recovery-desktop';
-
-const composedText = async (): Promise<string> => {
-  const dialog = await screen.findByRole('dialog', { name: 'Nová správa' });
-  return within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Text správy' }).value;
-};
-
-const bodies = (state: DemoState) => state.drafts.map(({ body }) => body);
 
 describe('text left on this device when the window closed', () => {
   let desktop: RecoveryDesktop;
@@ -134,68 +129,6 @@ describe('text left on this device when the window closed', () => {
       'value',
       'Rozpísaná odpoveď',
     );
-  });
-
-  const leaveChangedReply = async () => {
-    const first = await start({ draftWrites: refuse });
-    await openThreadBySubject('Obed v piatok?');
-    press('r', {}, document.body);
-    change(await screen.findByRole('textbox', { name: 'Odpoveď' }), 'Zmenená odpoveď');
-    await first.close();
-  };
-
-  const changeLunch = (body: string) => {
-    state.drafts = state.drafts.map((draft) =>
-      draft.id === demoIds.draft('lunch')
-        ? { ...draft, body, updatedAt: new Date(Date.now() + 1_000).toISOString() }
-        : draft,
-    );
-  };
-
-  it('returns into its own draft when nobody changed the draft', async () => {
-    const before = state.drafts.length;
-    await leaveChangedReply();
-    await start();
-    await waitFor(() => {
-      expect(notices()).toHaveLength(1);
-    });
-    openNotice();
-    await waitFor(() => {
-      expect(bodies(state)).toContain('Zmenená odpoveď');
-    });
-    expect(state.drafts).toHaveLength(before);
-    await settled();
-  });
-
-  it('never replaces a draft that was changed elsewhere', async () => {
-    await leaveChangedReply();
-    changeLunch('Text z iného zariadenia');
-    await start();
-    await waitFor(() => {
-      expect(notices()).toHaveLength(1);
-    });
-    openNotice();
-    await waitFor(() => {
-      expect(bodies(state)).toContain('Zmenená odpoveď');
-    });
-    expect(bodies(state)).toContain('Text z iného zariadenia');
-    await settled();
-  });
-
-  it('is not offered when it was saved and continued elsewhere', async () => {
-    await leaveChangedReply();
-    changeLunch('Zmenená odpoveď, dopísaná v mobile');
-    await start();
-    await settled();
-    expect(notices()).toEqual([]);
-  });
-
-  it('is not offered when its draft was sent or deleted elsewhere', async () => {
-    await leaveChangedReply();
-    state.drafts = state.drafts.filter(({ id }) => id !== demoIds.draft('lunch'));
-    await start();
-    await settled();
-    expect(notices()).toEqual([]);
   });
 
   it('is kept and not offered while its account is not here', async () => {

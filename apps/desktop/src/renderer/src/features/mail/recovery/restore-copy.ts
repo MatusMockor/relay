@@ -1,35 +1,15 @@
 import { type MailClient, MailClientError } from '@relay/client';
 import type { Draft, DraftContent, RecoveryCopy } from '@relay/shared';
-import { withoutAttachments } from '../../compose/compose-start';
-import { draftOfCopy, isKept, isSameText, isUntouched } from './kept-text';
-
-export const wasSent = async (
-  client: MailClient,
-  { content, messageIdHeader }: RecoveryCopy,
-): Promise<boolean> => {
-  if (messageIdHeader === null) {
-    return false;
-  }
-  const { accountId } = content;
-  return client.lookupSentMail({ accountId, messageIdHeader }).then(
-    ({ status }) => status === 'sent',
-    () => false,
-  );
-};
-
-const withoutThread = (content: DraftContent): DraftContent => ({
-  ...content,
-  inReplyToThreadId: null,
-  inReplyToMessageId: null,
-});
+import { draftOfCopy } from './draft-of-copy';
+import { keptDraftOf } from './kept-text';
+import { sendStateOf } from './send-state';
 
 const createSeparate = async (client: MailClient, content: DraftContent): Promise<Draft> => {
-  const separate = { ...content, attachments: [] };
   try {
-    return await client.createDraft(separate);
+    return await client.createDraft(content);
   } catch (error) {
     if (error instanceof MailClientError && error.code === 'not_found') {
-      return client.createDraft(withoutThread(separate));
+      return client.createDraft({ ...content, inReplyToThreadId: null, inReplyToMessageId: null });
     }
     throw error;
   }
@@ -38,18 +18,13 @@ const createSeparate = async (client: MailClient, content: DraftContent): Promis
 export const restoreCopy = async (
   client: MailClient,
   copy: RecoveryCopy,
-  isBeingEdited: (draft: Draft) => boolean,
 ): Promise<Draft | undefined> => {
-  const drafts = await client.listDrafts();
-  if (isKept(copy, drafts)) {
-    return drafts.find((draft) => isSameText(draft, copy.content));
+  const kept = keptDraftOf(copy, await client.listDrafts());
+  if (kept !== undefined) {
+    return kept;
   }
-  if (await wasSent(client, copy)) {
+  if (copy.stage === 'sending' && (await sendStateOf(client, copy)) === 'sent') {
     return undefined;
   }
-  const draft = draftOfCopy(copy, drafts);
-  if (draft !== undefined && isUntouched(copy, draft) && !isBeingEdited(draft)) {
-    return client.updateDraft(draft.id, withoutAttachments(copy.content));
-  }
-  return createSeparate(client, copy.content);
+  return createSeparate(client, draftOfCopy(copy.content));
 };

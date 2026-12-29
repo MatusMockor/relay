@@ -1,10 +1,11 @@
 import { type AccountScope, describeError, type RecipientKind } from '@relay/client';
-import { queryKeys } from '@relay/client/react';
-import type { Draft, DraftContent, DraftId } from '@relay/shared';
+import { queryKeys, useClient } from '@relay/client/react';
+import type { Draft, DraftContent } from '@relay/shared';
 import { Sheet } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
+import { createDraftWriter } from '../../state/draft-writer';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import { rectOf } from '../folders/rect';
@@ -27,7 +28,6 @@ import { useAttachmentPicker } from './use-attachment-picker';
 import { useComposeAi } from './use-compose-ai';
 import { useComposeDraft } from './use-compose-draft';
 import { useComposeSaving } from './use-compose-saving';
-import { handOverSend } from './hand-over-send';
 import { composeShortcut } from './compose-shortcuts';
 import { usePublishRecipient } from './use-publish-recipient';
 import { SubjectField } from './SubjectField';
@@ -42,6 +42,7 @@ function ComposeForm({
   readonly scope: AccountScope;
 }) {
   const model = useAccountsModel();
+  const client = useClient();
   const queryClient = useQueryClient();
   const actions = useMailActions();
   const fallback =
@@ -65,7 +66,10 @@ function ComposeForm({
   const [saving, setSaving] = useState(false);
   const [popup, setPopup] = useState<Popup>(null);
   const expanded = useUiStore((state) => state.composeExpanded);
-  const draft = useComposeDraft((init.draftId ?? null) as DraftId | null);
+  const [writer] = useState(
+    () => init.writer ?? createDraftWriter(client, queryClient, init.draftId ?? null),
+  );
+  const draft = useComposeDraft(writer);
   const contentWith = (attachments: Draft['attachments']): DraftContent | null =>
     account === undefined
       ? null
@@ -93,7 +97,7 @@ function ComposeForm({
     forwarded.current = true;
     attachments.forward(init.forward.messageId, init.forward.attachmentCount);
   });
-  const { written } = useComposeSaving({
+  useComposeSaving({
     draft,
     content,
     blank: body.trim() === '' && subject.trim() === '',
@@ -164,14 +168,9 @@ function ComposeForm({
       setPopup(null);
     },
     deliver: (ready, date) => {
+      draft.cancelScheduled();
+      actions.compose.sendNew(ready, { ...init, writer }, date);
       close();
-      handOverSend(
-        draft,
-        () => written(ready),
-        (draftId) => {
-          actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
-        },
-      );
     },
   });
   const onKey = composeShortcut({

@@ -1,11 +1,23 @@
-import { holdUnsavedWork, type UnsavedText } from './unsaved-work';
+import type { DraftWriter } from './draft-writer';
+import { holdUnsavedWork } from './unsaved-work';
+import type { UnsavedText } from './unsaved-text';
 
 export const holdUntilDone = (
   text: UnsavedText,
   done: Promise<unknown>,
-  id: string = crypto.randomUUID(),
+  writer: DraftWriter,
 ): (() => void) => {
-  const release = holdUnsavedWork({ id, text: () => text, save: () => done });
+  let held = true;
+  const stop = holdUnsavedWork({
+    id: crypto.randomUUID(),
+    text: () => text,
+    draftId: writer.current,
+    save: ({ content }) => done.catch(() => (held ? writer.save(content) : null)),
+  });
+  const release = () => {
+    held = false;
+    stop();
+  };
   done.then(release, () => undefined);
   return release;
 };

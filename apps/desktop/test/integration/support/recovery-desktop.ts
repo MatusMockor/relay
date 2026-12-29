@@ -1,6 +1,6 @@
 import { buildDemoState, type DemoState } from '@relay/client/demo';
 import { sendQueue } from '@relay/client';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { JsonRecoveryCopyRepository } from '../../../src/main/recovery/json-recovery-copy-repository';
 import { resetStores } from '../../../src/renderer/test/support/render-app';
@@ -25,6 +25,13 @@ export const openNotice = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Otvoriť' }));
   });
 };
+
+export const composedText = async (): Promise<string> => {
+  const dialog = await screen.findByRole('dialog', { name: 'Nová správa' });
+  return within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Text správy' }).value;
+};
+
+export const bodies = (state: DemoState) => state.drafts.map(({ body }) => body);
 
 export interface RecoveryDesktop {
   readonly state: DemoState;
