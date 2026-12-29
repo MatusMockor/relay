@@ -126,6 +126,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       sending: `Odosiela sa${via}`,
       sent: `Odoslané${via}`,
       send: () => deliver(client, content, draftId),
+      keep: () => keepAsDraft(client, content, draftId),
       afterSent: async () => {
         await client.applyThreadAction(threadId, { type: 'archive' }).catch(() => undefined);
         refresh();
@@ -178,6 +179,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       sending: `Odosiela sa ${name}`.trim(),
       sent: `Odoslané ${name}`.trim(),
       send: () => deliver(client, content, draftId),
+      keep: () => keepAsDraft(client, content, draftId),
       afterSent: refresh,
       onFailure: fail(content, draftId),
       onUndo: () => {
