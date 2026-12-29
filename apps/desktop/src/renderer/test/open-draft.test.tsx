@@ -208,6 +208,44 @@ describe('opening a draft while something else is being written', () => {
     expect(bodies(state).filter((body) => body === 'Nedopísaný mail')).toHaveLength(1);
   });
 
+  it('saves an unfinished new message before it goes to the drafts', async () => {
+    const state = seeded();
+    const { accountId } = lunchDraft(state);
+    window.localStorage.setItem(
+      'relay.mail.returned',
+      JSON.stringify([{ id: 'send-1', accountId, draftId: null, subject: 'Zmluva' }]),
+    );
+    await start(state);
+    const dialog = openComposer();
+    change(within(dialog).getByRole('textbox', { name: 'Text správy' }), 'Nedopísaný mail');
+    const button = await screen.findByRole('button', { name: 'Otvoriť Koncepty' });
+    act(() => {
+      fireEvent.click(button);
+    });
+
+    await waitFor(() => {
+      expect(useUiStore.getState().folder).toEqual({ kind: 'view', view: 'drafts' });
+    });
+    expect(screen.queryByRole('dialog', { name: 'Nová správa' })).toBeNull();
+    expect(bodies(state).filter((body) => body === 'Nedopísaný mail')).toHaveLength(1);
+  });
+
+  it('leaves the unfinished reply alone when the draft is gone', async () => {
+    returnLunch();
+    const state = seeded();
+    await start(state);
+    await writeOtherReply('Nedopísaná odpoveď');
+    const button = await screen.findByRole('button', { name: 'Otvoriť' });
+    state.drafts = state.drafts.filter(({ id }) => id !== demoIds.draft('lunch'));
+    act(() => {
+      fireEvent.click(button);
+    });
+
+    await screen.findByText('Koncept už neexistuje, bol odoslaný alebo zmazaný');
+    expect((await replyField()).value).toBe('Nedopísaná odpoveď');
+    expect(bodies(state)).not.toContain('Nedopísaná odpoveď');
+  });
+
   it('does not touch the text when the same draft is already open', async () => {
     returnLunch();
     const state = seeded();

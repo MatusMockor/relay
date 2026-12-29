@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { guardSession } from '../../session/session-guard';
 import { showToast } from '../../state/toast-store';
-import { useUiStore } from '../../state/ui-store';
+import { setUi, useUiStore } from '../../state/ui-store';
 import { saveEditors } from '../../state/unsaved-work';
 import { selectFolder, selectScope } from './navigation';
 import { settleReturned } from './returned-store';
@@ -34,31 +34,38 @@ const outsideScope = (accountIds: readonly AccountId[]): boolean => {
   return scope !== 'all' && accountIds.some((id) => id !== scope);
 };
 
+const closeComposer = (): void => {
+  setUi(({ overlay }) => (overlay?.kind === 'compose' ? { overlay: null } : {}));
+};
+
 export const useOpenDraft = (): DraftOpener => {
   const client = useClient();
   const queryClient = useQueryClient();
   return useMemo(() => {
     const sameSession = guardSession(client);
-    const afterSaving = async (open: () => Promise<void>): Promise<void> => {
+    const startRequest = (): (() => boolean) => {
       latest += 1;
       const request = latest;
+      return () => sameSession() && request === latest;
+    };
+    const saveThen = async (isLatest: () => boolean, open: () => void): Promise<void> => {
       const saved = await saveEditors();
-      if (!sameSession() || request !== latest) {
+      if (!isLatest()) {
         return;
       }
       if (saved) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
         showToast('Rozpísaný text je v Konceptoch');
       }
-      await open();
+      open();
     };
     const report = (error: unknown) => {
       showToast(`Rozpísaný text sa nepodarilo uložiť: ${describeError(error)}`);
     };
-    const show = async (draft: Draft): Promise<void> => {
-      const request = latest;
+    const openCurrent = async (draft: Draft): Promise<void> => {
+      const isLatest = startRequest();
       const current = await currentOf(client, draft);
-      if (!sameSession() || request !== latest) {
+      if (!isLatest()) {
         return;
       }
       if (current === undefined) {
@@ -67,7 +74,9 @@ export const useOpenDraft = (): DraftOpener => {
         showToast('Koncept už neexistuje, bol odoslaný alebo zmazaný');
         return;
       }
-      showDraft(current);
+      await saveThen(isLatest, () => {
+        showDraft(current);
+      });
     };
     return {
       openDraft: (draft) => {
@@ -75,15 +84,15 @@ export const useOpenDraft = (): DraftOpener => {
           settleReturned((send) => send.draftId === draft.id);
           return;
         }
-        void afterSaving(() => show(draft)).catch(report);
+        void openCurrent(draft).catch(report);
       },
       openDrafts: (accountIds) => {
-        void afterSaving(() => {
+        void saveThen(startRequest(), () => {
+          closeComposer();
           if (outsideScope(accountIds)) {
             selectScope('all');
           }
           selectFolder({ kind: 'view', view: 'drafts' });
-          return Promise.resolve();
         }).catch(report);
       },
     };
