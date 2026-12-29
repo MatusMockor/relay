@@ -32,18 +32,6 @@ const selectRow = (key: string): void => {
   press(...Array.from({ length: Math.abs(steps) }, () => (steps > 0 ? 'j' : 'k')));
 };
 
-const withClient = (change: (client: ChatClient) => Partial<ChatClient>) => (): ChatClient => {
-  const base = createDemoChatClient();
-  const changes = change(base);
-  return new Proxy(base, {
-    get: (target, key) => {
-      const owner = key in changes ? changes : target;
-      const value: unknown = Reflect.get(owner, key);
-      return typeof value === 'function' ? (value.bind(owner) as unknown) : value;
-    },
-  });
-};
-
 describe('all messages', () => {
   afterEach(resetStores);
 
@@ -101,12 +89,12 @@ describe('all messages', () => {
 
   it('keeps mail usable while Slack is down and recovers on retry', async () => {
     let down = true;
-    await openUnified(
-      withClient((client) => ({
-        listConversations: () =>
-          down ? Promise.reject(new Error('Slack neodpovedá')) : client.listConversations(),
-      })),
-    );
+    const demo = createDemoChatClient();
+    await openUnified(() => ({
+      ...demo,
+      listConversations: () =>
+        down ? Promise.reject(new Error('Slack neodpovedá')) : demo.listConversations(),
+    }));
 
     expect(await screen.findByText('Slack sa nepodarilo načítať.')).toBeDefined();
     expect(rows().length).toBeGreaterThan(0);

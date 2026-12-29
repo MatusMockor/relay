@@ -1,11 +1,12 @@
+import { useChatEnabled } from '@relay/client/react';
 import { Kbd, Sheet } from '@relay/ui';
 import { ALT, MOD } from '../../lib/platform-keys';
 import { setUi } from '../../state/ui-store';
+import { UNIFIED_G } from '../shell/split-keys';
 
-export const SHORTCUT_GROUPS: readonly (readonly [
-  string,
-  readonly (readonly [string, readonly string[]])[],
-])[] = [
+type ShortcutGroup = readonly [string, readonly (readonly [string, readonly string[]])[]];
+
+export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   [
     'Zoznam',
     [
@@ -111,7 +112,16 @@ export const SHORTCUT_GROUPS: readonly (readonly [
   ],
 ];
 
+const SLACK_GROUP: ShortcutGroup = [
+  'Slack',
+  [
+    ['Všetky správy', ['G', UNIFIED_G]],
+    ['Označiť konverzáciu ako prečítanú', ['E']],
+  ],
+];
+
 export function ShortcutsSheet() {
+  const groups = useChatEnabled() ? [...SHORTCUT_GROUPS, SLACK_GROUP] : SHORTCUT_GROUPS;
   const close = () => {
     setUi({ overlay: null });
   };
@@ -133,7 +143,7 @@ export function ShortcutsSheet() {
         Klávesové skratky <span>Kedykoľvek otvoríš cez ?</span>
       </h2>
       <div className="kgrid">
-        {SHORTCUT_GROUPS.map(([title, rows]) => (
+        {groups.map(([title, rows]) => (
           <div className="kg" key={title}>
             <h4>{title}</h4>
             {rows.map(([label, keys]) => (
