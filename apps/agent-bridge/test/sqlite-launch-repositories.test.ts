@@ -21,6 +21,7 @@ const open = (dataDir: string): BridgeDatabase => {
 
 const failed: LaunchRecord = {
   requestKey: 'key-1',
+  sourceFingerprint: 'source-1',
   container,
   choice,
   outcome: { status: 'failed', reason: 'uncertain', detail: 'Odpoveď sa stratila' },
@@ -87,6 +88,23 @@ describe('SqliteLaunchRecordRepository', () => {
     await records.save(started);
     expect(await records.find('key-1')).toEqual(started);
     expect(await records.find('key-2')).toBeNull();
+  });
+
+  it('lists every record of a source, also after a restart', async () => {
+    const dataDir = await temporaryDirectory();
+    const first = openBridgeDatabase(dataDir);
+    const records = new SqliteLaunchRecordRepository(first.db);
+    await records.save(failed);
+    await records.save({ ...started, requestKey: 'key-2' });
+    await records.save({ ...started, requestKey: 'key-3', sourceFingerprint: 'source-2' });
+    first.close();
+
+    const reopened = new SqliteLaunchRecordRepository(open(dataDir).db);
+    const found = await reopened.findBySource('source-1');
+
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([failed, { ...started, requestKey: 'key-2' }]));
+    expect(await reopened.findBySource('source-3')).toEqual([]);
   });
 });
 

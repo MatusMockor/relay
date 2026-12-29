@@ -176,6 +176,7 @@ describe('LaunchService', () => {
   it('does not relaunch after a crash between sending and saving', async () => {
     await records.save({
       requestKey: 'key-1',
+      sourceFingerprint: 'source-1',
       container: launchRequest().container,
       choice: launchRequest().choice,
       outcome: { status: 'failed', reason: 'uncertain', detail: '' },

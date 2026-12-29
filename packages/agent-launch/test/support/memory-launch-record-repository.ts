@@ -7,6 +7,13 @@ export class MemoryLaunchRecordRepository implements LaunchRecordRepository {
     return Promise.resolve(structuredClone(this.records.get(requestKey) ?? null));
   }
 
+  findBySource(sourceFingerprint: string): Promise<LaunchRecord[]> {
+    const records = [...this.records.values()];
+    return Promise.resolve(
+      structuredClone(records.filter((record) => record.sourceFingerprint === sourceFingerprint)),
+    );
+  }
+
   save(record: LaunchRecord): Promise<void> {
     this.records.set(record.requestKey, structuredClone(record));
     return Promise.resolve();
