@@ -3,9 +3,11 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type {
   AgentLauncher,
   LaunchOutcome,
+  LaunchReconciler,
   LaunchRecord,
   LaunchRecordRepository,
   LaunchRequest,
+  LaunchSource,
   SourceKind,
 } from '../contract';
 import type {
@@ -20,10 +22,11 @@ import { buildLaunchPrompt } from '../prompt/launch-prompt';
 import { buildLaunchTitle } from '../prompt/launch-title';
 import { DEFAULT_REPLY_STYLES } from '../prompt/reply-styles';
 import { visibleMessages } from '../prompt/source-block';
-import { failedLaunch, mayHaveRun, toFailedLaunch } from './launch-failure';
+import { mayHaveRun, toFailedLaunch } from './launch-failure';
 import { LaunchPreflight, type LaunchTarget } from './launch-preflight';
+import { LaunchSettlement, startedOutcome, UNCERTAIN } from './launch-settlement';
 import { LostLaunchFinder } from './lost-launch-finder';
-import { threadUrl } from './thread-url';
+import { createSourceFingerprint } from './source-fingerprint';
 
 export interface LaunchServiceOptions {
   client: T3Client;
@@ -38,26 +41,25 @@ export interface LaunchServiceOptions {
 
 const DEFAULT_LOOKUP_WAITS_MS = [0, 1000, 2000, 4000];
 
-const UNCERTAIN = failedLaunch(
-  'uncertain',
-  'Neviem potvrdiť, či vlákno vzniklo. Pozri zoznam vlákien v T3 Code. Ak tam nie je, vyber správu znova.',
-);
-
 const defaultDelay: Delay = async (milliseconds) => {
   await wait(milliseconds);
 };
 
-export class LaunchService implements AgentLauncher {
+export class LaunchService implements AgentLauncher, LaunchReconciler {
   private readonly preflight: LaunchPreflight;
-  private readonly lostLaunches: LostLaunchFinder;
+  private readonly settlement: LaunchSettlement;
   private readonly running = new Map<string, Promise<LaunchOutcome>>();
 
   constructor(private readonly options: LaunchServiceOptions) {
     this.preflight = new LaunchPreflight(options.client, options.sessions);
-    this.lostLaunches = new LostLaunchFinder(
-      options.client,
-      options.delay ?? defaultDelay,
-      options.lookupWaitsMs ?? DEFAULT_LOOKUP_WAITS_MS,
+    this.settlement = new LaunchSettlement(
+      options.records,
+      options.sessions,
+      new LostLaunchFinder(
+        options.client,
+        options.delay ?? defaultDelay,
+        options.lookupWaitsMs ?? DEFAULT_LOOKUP_WAITS_MS,
+      ),
     );
   }
 
@@ -73,20 +75,26 @@ export class LaunchService implements AgentLauncher {
     return launching;
   }
 
+  reconcile(source: LaunchSource): Promise<LaunchOutcome | null> {
+    return this.settlement.reconcile(source);
+  }
+
   private async launchOnce(request: LaunchRequest): Promise<LaunchOutcome> {
     const known = await this.options.records.find(request.requestKey);
     if (known?.outcome.status === 'started') {
       return known.outcome;
     }
     if (known?.outcome.reason === 'uncertain') {
-      return this.settle(known);
+      return this.settlement.settle(known);
     }
-    return this.startNew(request);
+    const earlier = request.repeat === true ? null : await this.reconcile(request);
+    return earlier ?? this.startNew(request);
   }
 
   private async startNew(request: LaunchRequest): Promise<LaunchOutcome> {
     const record: LaunchRecord = {
       requestKey: request.requestKey,
+      sourceFingerprint: createSourceFingerprint(request),
       container: request.container,
       choice: request.choice,
       outcome: UNCERTAIN,
@@ -101,7 +109,7 @@ export class LaunchService implements AgentLauncher {
       if (failed === null) {
         throw error;
       }
-      return this.finish(record, failed);
+      return this.settlement.finish(record, failed);
     }
   }
 
@@ -142,9 +150,9 @@ export class LaunchService implements AgentLauncher {
   private async send(record: LaunchRecord, input: T3LaunchInput): Promise<LaunchOutcome> {
     const threadId = await this.launchThread(input);
     if (threadId === null) {
-      return this.settle(record);
+      return this.settlement.settle(record);
     }
-    return this.finish(record, this.started(record, threadId));
+    return this.settlement.finish(record, startedOutcome(record, threadId));
   }
 
   private async launchThread(input: T3LaunchInput): Promise<string | null> {
@@ -157,39 +165,5 @@ export class LaunchService implements AgentLauncher {
       }
       throw error;
     }
-  }
-
-  private async settle(record: LaunchRecord): Promise<LaunchOutcome> {
-    try {
-      const session = await this.options.sessions.current();
-      const { environmentId } = record.choice;
-      const remote = environmentId === session.environmentId ? undefined : environmentId;
-      const thread = await this.lostLaunches.find(remote, record.requestKey);
-      if (thread === null) {
-        return UNCERTAIN;
-      }
-      return await this.finish(record, this.started(record, thread.threadId));
-    } catch (error) {
-      const failed = toFailedLaunch(error);
-      if (failed === null) {
-        throw error;
-      }
-      return failed;
-    }
-  }
-
-  private started(record: LaunchRecord, threadId: string): LaunchOutcome {
-    const { environmentId } = record.choice;
-    return {
-      status: 'started',
-      environmentId,
-      threadId,
-      url: threadUrl(environmentId, threadId),
-    };
-  }
-
-  private async finish(record: LaunchRecord, outcome: LaunchOutcome): Promise<LaunchOutcome> {
-    await this.options.records.save({ ...record, outcome });
-    return outcome;
   }
 }
