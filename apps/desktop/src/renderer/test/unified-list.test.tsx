@@ -6,6 +6,7 @@ import {
   demoChatIds,
   demoIds,
 } from '@relay/client/demo';
+import type { ChatConversationId } from '@relay/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { conversationKey } from '../src/state/open-item';
@@ -14,6 +15,9 @@ import { resetStores } from './support/render-app';
 import { press, renderSources } from './support/source-app';
 
 const GENERAL = conversationKey(demoChatIds.general);
+
+const authorOf = (conversationId: ChatConversationId): string | null | undefined =>
+  row(conversationKey(conversationId))?.querySelector('.subj')?.textContent;
 
 const UNIFIED = /^Všetky správy/;
 
@@ -68,6 +72,19 @@ describe('all messages', () => {
       openThreadId: null,
       openConversationId: demoChatIds.general,
     });
+  });
+
+  it('leaves the author out only when a direct conversation already names them', async () => {
+    await openUnified();
+    await waitFor(() => {
+      expect(rowKeys()).toContain(GENERAL);
+    });
+
+    expect(row(conversationKey(demoChatIds.zuzana))?.textContent).toContain('Ďakujem!');
+    expect(authorOf(demoChatIds.zuzana)).toBeUndefined();
+    expect(authorOf(demoChatIds.katka)).toBe('Ty');
+    expect(authorOf(demoChatIds.general)).toBe('Lucia Hrubá');
+    expect(authorOf(demoChatIds.trio)).toBe('Lucia Hrubá');
   });
 
   it('lists mail of exclusive splits that the inbox leaves out', async () => {
