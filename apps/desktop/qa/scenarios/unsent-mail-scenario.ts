@@ -3,6 +3,7 @@ import { sendWritten, writeMail, writeReply } from '../app/compose';
 import { waitForInbox } from '../app/inbox';
 import { openReturned, returnedNotices } from '../app/returned-notice';
 import type { QaApp } from '../app/qa-app';
+import { recoveryCopies, leaveRecoveryCopy } from '../app/recovery-copy';
 import { invokeRelay } from '../app/relay-bridge';
 import { continuedBooks } from '../capture/continued-books';
 import { takeThemed } from '../capture/themed-shots';
@@ -17,6 +18,8 @@ import { onboardGreenMail } from './onboard';
 const NAME = 'unsent-mail';
 const REPLIED = 'Nová verzia cenníka';
 const SETTLE_MS = 6_000;
+const LEFT_BEHIND = 'Text odložený v počítači';
+const SMALL_WINDOW = { width: 960, height: 600 };
 
 type Close = (app: QaApp) => Promise<void>;
 
@@ -101,11 +104,38 @@ const noticeProblems = async (
   return body.startsWith(text) ? [] : [`${text}: the notice opened "${body}"`];
 };
 
+type RunSession = <Result>(run: (session: AppSession) => Promise<Result>) => Promise<Result>;
+
+const recoveryCopyProblems = async (session: RunSession): Promise<string[]> => {
+  await session(async ({ page }) => {
+    await waitForInbox(page, 1);
+    await leaveRecoveryCopy(page, LEFT_BEHIND);
+  });
+  return session(async (reopened) => {
+    const { page } = reopened;
+    await waitForInbox(page, 1);
+    const shown = await returnedNotices(page, 1);
+    await takeThemed(reopened, 'recovery copy');
+    await page.setViewportSize(SMALL_WINDOW);
+    await takeThemed(reopened, 'recovery copy 960x600');
+    const body = await openReturned(page);
+    const kept = (await draftBodies(reopened)).filter((text) => text === LEFT_BEHIND);
+    const left = await recoveryCopies(page);
+    return [
+      ...(shown.length === 1 && shown[0]?.includes(LEFT_BEHIND) === true
+        ? []
+        : [`recovery copy: notices ${JSON.stringify(shown)}`]),
+      ...(body === LEFT_BEHIND ? [] : [`recovery copy opened "${body}"`]),
+      ...(kept.length === 1 ? [] : [`recovery copy: ${String(kept.length)} drafts`]),
+      ...(left.length === 0 ? [] : ['the recovery copy stayed on the disk']),
+    ];
+  });
+};
+
 const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   const step = scenarioLog(NAME);
   const options = { profileDir, openBook: continuedBooks(NAME) };
-  const session = <Result>(run: (session: AppSession) => Promise<Result>) =>
-    withAppSession(NAME, options, run);
+  const session: RunSession = (run) => withAppSession(NAME, options, run);
   await session(async (first) => {
     await onboardGreenMail(
       { ...first, user, seeded: smallInbox(user.email) },
@@ -132,6 +162,7 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
     step(`${text}: ${String(kept)} draft`);
     lost.push(...(kept === 1 ? [] : [`${text}: ${String(kept)} drafts`]));
   }
+  lost.push(...(await recoveryCopyProblems(session)));
   await session(async ({ page, screenshot }) => {
     await waitForInbox(page, 1);
     await page.waitForTimeout(SETTLE_MS);

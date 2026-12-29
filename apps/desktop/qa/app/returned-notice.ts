@@ -2,7 +2,7 @@ import type { Page } from 'playwright';
 
 const SETTLE_MS = 1_500;
 
-const notices = (page: Page) => page.locator('.toast', { hasText: 'sa neodoslal' });
+const notices = (page: Page) => page.locator('.toast', { hasText: /sa neodoslal|ostal odložený/ });
 
 export const returnedNotices = async (page: Page, expected: number): Promise<string[]> => {
   if (expected > 0) {
