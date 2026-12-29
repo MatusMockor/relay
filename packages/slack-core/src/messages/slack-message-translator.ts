@@ -26,22 +26,17 @@ export class SlackMessageTranslator {
     externalId: ChatExternalId,
     messages: readonly SlackMessage[],
   ): Promise<RemoteChatMessage[]> {
-    const entries = messages.map((message) => ({
-      message,
-      references: messageReferences(message),
-    }));
     const directory = await this.directories.resolve(
       access,
-      entries.map(({ references }) => references),
+      messages.map(messageReferences),
       messages.map(({ user }) => user ?? ''),
     );
     return await Promise.all(
-      entries.map(async ({ message, references }) =>
+      messages.map(async (message) =>
         toRemoteMessage({
           externalId,
           message,
           files: await this.files(access, message),
-          references,
           directory,
         }),
       ),

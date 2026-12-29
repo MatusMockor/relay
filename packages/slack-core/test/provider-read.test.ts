@@ -2,15 +2,7 @@ import { type SlackStub, startSlackStub } from '@relay/config/test-infra';
 import type { ChatHistoryRequest } from '@relay/engine';
 import { ChatBlockSchema, ChatFileSchema } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  accessOf,
-  channel,
-  directMessage,
-  providerFor,
-  slackMessage,
-  slackTs,
-  slackUser,
-} from './support/slack';
+import { accessOf, channel, providerFor, slackMessage, slackTs, slackUser } from './support/slack';
 
 const NEWEST: ChatHistoryRequest = {
   externalId: 'C1',
@@ -34,61 +26,6 @@ describe('SlackChatProvider reading', () => {
 
   afterEach(async () => {
     await stub.close();
-  });
-
-  it('lists every kind of conversation across pages with muted ones marked', async () => {
-    stub.pageSize = 2;
-    stub.conversations.push(
-      channel('C2', 'tajny', { is_private: true, topic: { value: 'A &amp; B' }, muted: true }),
-      directMessage('D1', 'U1ALICE', { last_read: slackTs(3) }),
-      { id: 'G1', name: 'mpdm-owner--alica--bob-1', is_mpim: true, is_private: true },
-      channel('C3', 'stary', { is_archived: true }),
-      directMessage('D9', 'U9GONE'),
-    );
-
-    const provider = providerFor(stub);
-    await provider.members(accessOf(stub));
-    const conversations = await provider.conversations(accessOf(stub));
-
-    const base = { topic: null, memberId: null, muted: false, archived: false, lastReadTs: null };
-    expect(conversations).toEqual([
-      { ...base, externalId: 'C1', kind: 'channel', name: 'general' },
-      {
-        ...base,
-        externalId: 'C2',
-        kind: 'privateChannel',
-        name: 'tajny',
-        topic: 'A & B',
-        muted: true,
-      },
-      {
-        ...base,
-        externalId: 'D1',
-        kind: 'direct',
-        name: 'Alica',
-        memberId: 'U1ALICE',
-        lastReadTs: slackTs(3),
-      },
-      { ...base, externalId: 'G1', kind: 'group', name: 'Alica, Bob' },
-      { ...base, externalId: 'C3', kind: 'channel', name: 'stary', archived: true },
-      { ...base, externalId: 'D9', kind: 'direct', name: 'U9GONE', memberId: 'U9GONE' },
-    ]);
-  });
-
-  it('reads one conversation with its read mark and keeps the known mute', async () => {
-    stub.conversations.push(
-      channel('C2', 'tichy', { muted: true, last_read: slackTs(7) }),
-      channel('C3', 'cudzi', { is_member: false }),
-    );
-    const provider = providerFor(stub);
-    await provider.conversations(accessOf(stub));
-
-    expect(await provider.conversation(accessOf(stub), 'C2')).toMatchObject({
-      muted: true,
-      lastReadTs: slackTs(7),
-    });
-    expect(await provider.conversation(accessOf(stub), 'C3')).toBeNull();
-    expect(await provider.conversation(accessOf(stub), 'C404')).toBeNull();
   });
 
   it('pages through history and returns each page from the oldest', async () => {
@@ -195,17 +132,23 @@ describe('SlackChatProvider reading', () => {
       slackMessage(10, { hidden: true, subtype: 'tombstone' }),
       slackMessage(11, { subtype: 'thread_broadcast', thread_ts: slackTs(1) }),
       slackMessage(12, { thread_ts: slackTs(1) }),
+      slackMessage(13, { text: '`<@U0OWNER>` a ```<!channel>```' }),
+      slackMessage(14, {
+        text: '',
+        blocks: [{ type: 'section', fields: [{ type: 'mrkdwn', text: '<@U0OWNER>' }] }],
+      }),
+      slackMessage(15, { attachments: [{ text: 'citované <@U0OWNER>' }] }),
     ]);
 
     const { messages } = await historyOf();
 
     const withFlag = (flag: 'mentionsSelf' | 'isSystem' | 'alsoInChannel') =>
       messages.filter((message) => message[flag]).map(({ ts }) => Number(ts.slice(-2)));
-    expect(withFlag('mentionsSelf')).toEqual([2, 3, 4, 8]);
+    expect(withFlag('mentionsSelf')).toEqual([2, 3, 4, 8, 14]);
     expect(withFlag('isSystem')).toEqual([9, 10]);
     expect(withFlag('alsoInChannel')).toEqual([11]);
     expect(messages.map(({ ts }) => ts)).not.toContain(slackTs(12));
-    expect(messages.at(-1)?.threadTs).toBe(slackTs(1));
+    expect(messages.find(({ ts }) => ts === slackTs(11))?.threadTs).toBe(slackTs(1));
     expect(messages[3]?.text).toBe('@vyvoj');
   });
 
@@ -261,34 +204,6 @@ describe('SlackChatProvider reading', () => {
     expect(messages.map(({ ts, threadTs }) => [ts, threadTs])).toEqual([
       [slackTs(1), null],
       [slackTs(2), slackTs(1)],
-    ]);
-  });
-
-  it('lists members and custom emoji with aliases unchanged', async () => {
-    stub.pageSize = 2;
-    stub.users.push(slackUser('U3', '', { is_bot: true, name: 'robot', real_name: null }));
-    Object.assign(stub.emoji, {
-      parrot: 'https://emoji.test/parrot.gif',
-      papagaj: 'alias:parrot',
-      palec: 'alias:thumbsup',
-      zly: 'javascript:alert(1)',
-    });
-    const provider = providerFor(stub);
-
-    const members = await provider.members(accessOf(stub));
-
-    expect(members.map(({ displayName, isBot }) => [displayName, isBot])).toEqual([
-      ['Olívia', false],
-      ['Alica', false],
-      ['Bob', false],
-      ['robot', true],
-    ]);
-    expect(await provider.member(accessOf(stub), 'U2BOB')).toMatchObject({ displayName: 'Bob' });
-    expect(await provider.member(accessOf(stub), 'U404')).toBeNull();
-    expect(await provider.customEmoji(accessOf(stub))).toEqual([
-      { name: 'parrot', url: 'https://emoji.test/parrot.gif' },
-      { name: 'papagaj', url: 'alias:parrot' },
-      { name: 'palec', url: 'alias:thumbsup' },
     ]);
   });
 

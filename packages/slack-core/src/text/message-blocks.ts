@@ -5,7 +5,7 @@ import { blockKitBlocks } from './block-kit';
 import { mrkdwnBlocks } from './mrkdwn-blocks';
 import type { SlackLabels } from './slack-labels';
 
-type MessageContent = Pick<SlackMessage, 'text' | 'blocks' | 'attachments'>;
+export type MessageContent = Pick<SlackMessage, 'text' | 'blocks' | 'attachments'>;
 
 const bodyBlocks = (message: MessageContent, labels: SlackLabels): ChatBlock[] => {
   const text = message.text ?? '';

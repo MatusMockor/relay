@@ -45,4 +45,5 @@ export interface SlackStubState {
   readonly readMarks: Map<string, string>;
   searchMatches: SlackStubRecord[];
   pageSize: number;
+  sentCount: number;
 }

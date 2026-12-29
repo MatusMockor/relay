@@ -66,6 +66,7 @@ export class MethodLane {
           return;
         }
         queue.splice(index, 1);
+        this.schedule();
         job.reject(asError(signal?.reason));
       };
       signal?.addEventListener('abort', abandon, { once: true });

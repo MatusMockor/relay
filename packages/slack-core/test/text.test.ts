@@ -1,18 +1,23 @@
 import type { ChatInline } from '@relay/shared/domain';
 import { ChatBlockSchema } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
+import { SlackDirectory } from '../src/directory/slack-directory';
 import { messageBlocks } from '../src/text/message-blocks';
 import { mrkdwnBlocks } from '../src/text/mrkdwn-blocks';
 import { mrkdwnInlines } from '../src/text/mrkdwn-inlines';
 import { outgoingText } from '../src/text/outgoing-text';
 import { plainText } from '../src/text/plain-text';
-import type { SlackLabels } from '../src/text/slack-labels';
 
-const labels: SlackLabels = {
-  member: (id) => (id === 'U1ALICE' ? 'Alica' : null),
-  conversation: (id) => (id === 'C1' ? 'general' : null),
-  group: (id) => (id === 'S1' ? 'vyvoj' : null),
-};
+const labels = new SlackDirectory('U0OWNER');
+labels.rememberMember('U1ALICE', {
+  id: 'U1ALICE',
+  displayName: 'Alica',
+  avatarUrl: null,
+  isBot: false,
+  handle: 'alica',
+});
+labels.nameConversation('C1', 'general');
+labels.replaceGroups([{ id: 'S1', handle: 'vyvoj' }]);
 
 type Style = Partial<Record<'bold' | 'italic' | 'strike' | 'code', boolean>>;
 

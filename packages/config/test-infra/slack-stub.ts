@@ -49,6 +49,7 @@ const createState = (): SlackStubState => ({
   readMarks: new Map(),
   searchMatches: [],
   pageSize: 1000,
+  sentCount: 0,
 });
 
 const paramsOf = (raw: string): Record<string, string> =>
@@ -56,7 +57,7 @@ const paramsOf = (raw: string): Record<string, string> =>
 
 export const startSlackStub = async (): Promise<SlackStub> => {
   const state = createState();
-  const socket = await startSlackStubSocket();
+  const socket = await startSlackStubSocket(state.self.userId);
   const requests: SlackStubRequest[] = [];
   const fileRequests: SlackStubFileRequest[] = [];
   const failures = new Map<string, SlackStubFailure[]>();

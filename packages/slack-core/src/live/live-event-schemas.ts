@@ -38,4 +38,8 @@ export const MembershipEventSchema = z.object({
 
 export const UserEventSchema = z.object({ user: SlackUserSchema });
 
+export const TokensRevokedEventSchema = z.object({
+  tokens: z.object({ oauth: z.array(z.string()) }),
+});
+
 export type SlackMessageEvent = z.output<typeof MessageEventSchema>;

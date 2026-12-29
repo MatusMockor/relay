@@ -3,6 +3,7 @@ import { delay } from '../api/delay';
 import { SLACK_INVALID_MESSAGE, slackUnreachable } from '../api/slack-api-errors';
 import type { SlackTokens, SlackWebClient } from '../api/slack-web-client';
 import { parseUrl, type SlackNetworkPolicy } from '../network-policy';
+import { DeliveryQueue } from './delivery-queue';
 import { DEFAULT_RECONNECT_POLICY, ReconnectDelay, type ReconnectPolicy } from './reconnect-delay';
 import { SeenEvents } from './seen-events';
 import { SocketConnection } from './socket-connection';
@@ -29,6 +30,11 @@ export interface SocketModeDeps {
   readonly options?: SocketModeOptions;
 }
 
+export interface SocketModeIdentity {
+  readonly tokens: SlackTokens;
+  readonly memberId: string;
+}
+
 const DEFAULT_HELLO_TIMEOUT_MS = 10_000;
 const DEFAULT_PING_INTERVAL_MS = 10_000;
 
@@ -48,13 +54,16 @@ export class SocketModeSession {
   private readonly connections = new Set<SocketConnection>();
   private current: Current | null = null;
   private replacing = false;
-  private processing: Promise<void> = Promise.resolve();
+  private readonly deliveries: DeliveryQueue;
 
   constructor(
     private readonly deps: SocketModeDeps,
-    private readonly tokens: SlackTokens,
+    private readonly identity: SocketModeIdentity,
     private readonly listener: SocketModeListener,
   ) {
+    this.deliveries = new DeliveryQueue(() => {
+      this.listener.onGap();
+    });
     this.now = deps.options?.now ?? Date.now;
     this.reconnectDelay = new ReconnectDelay({
       ...DEFAULT_RECONNECT_POLICY,
@@ -72,6 +81,7 @@ export class SocketModeSession {
 
   close(): void {
     this.lifetime.abort();
+    this.deliveries.clear();
     this.current = null;
     for (const connection of this.connections) {
       connection.terminate();
@@ -93,7 +103,7 @@ export class SocketModeSession {
   private async connect(): Promise<boolean> {
     try {
       const { url } = await this.deps.api.call(
-        this.tokens,
+        this.identity.tokens,
         'apps.connections.open',
         {},
         { signal: this.lifetime.signal },
@@ -164,7 +174,9 @@ export class SocketModeSession {
     const previous = this.current;
     this.current = { connection, since: this.now() };
     previous?.connection.close();
-    this.listener.onConnected();
+    this.deliveries.push(() => {
+      this.listener.onConnected();
+    });
   }
 
   private leave(connection: SocketConnection, reason: string): void {
@@ -201,25 +213,17 @@ export class SocketModeSession {
       return;
     }
     if (payload.kind === 'overflow') {
-      this.listener.onGap();
+      this.deliveries.push(() => {
+        this.listener.onGap();
+      });
       return;
     }
-    if (!this.seen.addIfNew(payload.id)) {
+    const { event, id, viewerIds } = payload;
+    if (viewerIds.length > 0 && !viewerIds.includes(this.identity.memberId)) {
       return;
     }
-    this.processing = this.processing.then(async () => {
-      if (this.closed) {
-        return;
-      }
-      await this.deliver(payload.event);
-    });
-  }
-
-  private async deliver(event: SlackRawEvent): Promise<void> {
-    try {
-      await this.listener.onEvent(event);
-    } catch {
-      this.listener.onGap();
+    if (this.seen.addIfNew(id)) {
+      this.deliveries.push(() => this.listener.onEvent(event));
     }
   }
 }

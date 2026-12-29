@@ -41,10 +41,7 @@ export class SlackDirectoryLoader {
     const all = await this.conversationPages(access, false);
     const audible = new Set((await this.conversationPages(access, true)).map(({ id }) => id));
     await this.memberLoader.prime(access, directory);
-    await this.memberLoader.missing(access, directory, {
-      ids: all.map(({ user }) => user ?? ''),
-      priority: 'background',
-    });
+    await this.loadPartners(access, directory, all);
     const conversations = all.map((conversation) =>
       toRemoteConversation(conversation, !audible.has(conversation.id), directory),
     );
@@ -100,6 +97,23 @@ export class SlackDirectoryLoader {
         : undefined,
     ]);
     return directory;
+  }
+
+  private async loadPartners(
+    access: ChatAccess,
+    directory: SlackDirectory,
+    conversations: readonly SlackConversation[],
+  ): Promise<void> {
+    const ids = conversations.map(({ user }) => user ?? '');
+    const unknown = new Set(ids.filter((id) => id !== '' && !directory.knowsMember(id)));
+    if (unknown.size > MAX_MEMBER_LOOKUPS) {
+      await this.memberLoader.all(access, directory);
+    }
+    await this.memberLoader.missing(access, directory, {
+      ids,
+      priority: 'background',
+      limit: MAX_MEMBER_LOOKUPS,
+    });
   }
 
   private async nameConversations(
