@@ -46,9 +46,9 @@ const UnknownElementSchema = z.object({
   url: z.string().optional().catch(undefined),
 });
 
-export type RichTextElement = z.output<typeof ElementSchema>;
+type RichTextElement = z.output<typeof ElementSchema>;
 
-export const readElement = (raw: unknown): RichTextElement | null => {
+const readElement = (raw: unknown): RichTextElement | null => {
   const parsed = ElementSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 };

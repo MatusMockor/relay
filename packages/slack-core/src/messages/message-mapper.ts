@@ -9,7 +9,7 @@ import type { SlackDirectory } from '../directory/slack-directory';
 import { toChatFile } from '../files/file-mapper';
 import { httpUrlOrNull } from '../text/http-url';
 import { messageBlocks } from '../text/message-blocks';
-import type { MessageReferences } from '../text/message-references';
+import { notifyingReferences } from '../text/message-references';
 import { plainText } from '../text/plain-text';
 import { isBroadcastReply, isSystemMessage, parentTsOf } from './message-kind';
 import { isoOfTs, tsOrNull } from './slack-timestamp';
@@ -18,7 +18,6 @@ export interface MessageMapping {
   readonly externalId: ChatExternalId;
   readonly message: SlackMessage;
   readonly files: readonly SlackFile[];
-  readonly references: MessageReferences;
   readonly directory: SlackDirectory;
 }
 
@@ -55,7 +54,6 @@ export const toRemoteMessage = ({
   externalId,
   message,
   files,
-  references,
   directory,
 }: MessageMapping): RemoteChatMessage => {
   const blocks = messageBlocks(message, directory);
@@ -77,6 +75,8 @@ export const toRemoteMessage = ({
     latestReplyAt: latestReply === null ? null : isoOfTs(latestReply),
     isSystem: isSystemMessage(message),
     alsoInChannel: isBroadcastReply(message),
-    mentionsSelf: author.authorId !== directory.selfMemberId && directory.mentionsSelf(references),
+    mentionsSelf:
+      author.authorId !== directory.selfMemberId &&
+      directory.mentionsSelf(notifyingReferences(message)),
   };
 };

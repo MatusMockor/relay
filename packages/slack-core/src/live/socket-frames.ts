@@ -14,6 +14,10 @@ const EventCallbackSchema = z.object({
   type: z.literal('event_callback'),
   event_id: z.string().min(1),
   event: z.looseObject({ type: z.string() }),
+  authorizations: z
+    .array(z.object({ user_id: z.string().nullish() }))
+    .nullish()
+    .catch(null),
 });
 
 const RateLimitedSchema = z.object({ type: z.literal('app_rate_limited') });
@@ -27,7 +31,12 @@ export type SocketFrame =
   | { readonly kind: 'unknown' };
 
 export type SocketPayload =
-  | { readonly kind: 'event'; readonly id: string; readonly event: SlackRawEvent }
+  | {
+      readonly kind: 'event';
+      readonly id: string;
+      readonly event: SlackRawEvent;
+      readonly viewerIds: readonly string[];
+    }
   | { readonly kind: 'overflow' }
   | { readonly kind: 'ignored' };
 
@@ -67,5 +76,7 @@ export const readPayload = (payload: unknown): SocketPayload => {
   if (!callback.success) {
     return { kind: 'ignored' };
   }
-  return { kind: 'event', id: callback.data.event_id, event: callback.data.event };
+  const { event_id: id, event, authorizations } = callback.data;
+  const viewerIds = (authorizations ?? []).flatMap(({ user_id: viewer }) => viewer ?? []);
+  return { kind: 'event', id, event, viewerIds };
 };

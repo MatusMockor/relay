@@ -6,11 +6,22 @@ import {
   ReauthorizationRequiredError,
 } from '@relay/engine';
 import { SLACK_REAUTHORIZE_MESSAGE } from '../api/slack-api-errors';
+import { TokensRevokedEventSchema } from './live-event-schemas';
 import { SlackLiveTranslator, type SlackLiveTranslatorDeps } from './slack-live-translator';
 import type { SlackRawEvent } from './socket-frames';
 import { type SocketModeDeps, SocketModeSession } from './socket-mode-session';
 
-const REVOKED_EVENTS: ReadonlySet<string> = new Set(['app_uninstalled', 'tokens_revoked']);
+const revokes = (event: SlackRawEvent, memberId: string): boolean => {
+  if (event.type === 'app_uninstalled') {
+    return true;
+  }
+  const revoked = TokensRevokedEventSchema.safeParse(event);
+  return (
+    event.type === 'tokens_revoked' &&
+    revoked.success &&
+    revoked.data.tokens.oauth.includes(memberId)
+  );
+};
 
 export class SlackLiveConnector {
   constructor(
@@ -20,6 +31,7 @@ export class SlackLiveConnector {
 
   open(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession> {
     const translator = new SlackLiveTranslator(this.translation, access);
+    const identity = { tokens: access.credentials, memberId: access.selfMemberId };
     return new Promise((resolve, reject) => {
       let connected = false;
       const emit = (event: ChatLiveEvent) => {
@@ -33,7 +45,7 @@ export class SlackLiveConnector {
         }
       };
       const deliver = async (raw: SlackRawEvent) => {
-        if (REVOKED_EVENTS.has(raw.type)) {
+        if (revokes(raw, access.selfMemberId)) {
           session.close();
           listener.onClosed(new ReauthorizationRequiredError(SLACK_REAUTHORIZE_MESSAGE));
           return;
@@ -42,7 +54,7 @@ export class SlackLiveConnector {
           emit(event);
         }
       };
-      const session = new SocketModeSession(this.socket, access.credentials, {
+      const session = new SocketModeSession(this.socket, identity, {
         onEvent: deliver,
         onGap: () => {
           emit({ type: 'resync' });

@@ -245,6 +245,39 @@ describe('SlackChatProvider live session', () => {
     });
   });
 
+  it('ignores a revoked token and an event of somebody else', async () => {
+    const listener = await open();
+
+    stub.socket.sendEvent({ type: 'tokens_revoked', tokens: { oauth: ['U1ALICE'] } });
+    stub.socket.sendEvent({ type: 'emoji_changed' }, 'EvForeign', 'U1ALICE');
+    stub.socket.sendEvent({ type: 'user_change', user: slackUser('U1ALICE', 'Alica') });
+
+    await vi.waitFor(() => {
+      expect(listener.events).toEqual([{ type: 'membersChanged', memberId: 'U1ALICE' }]);
+    });
+    expect(listener.closed).toEqual([]);
+  });
+
+  it('delivers waiting messages before the resync that follows them', async () => {
+    const listener = await open({ web: { timeoutMs: 100, retryDelaysMs: [10] } });
+    stub.failNext('conversations.info', 'hang');
+
+    stub.socket.sendEvent(messageEvent(1));
+    stub.socket.sendRaw({
+      envelope_id: 'limited',
+      type: 'events_api',
+      payload: { type: 'app_rate_limited' },
+    });
+
+    await vi.waitFor(() => {
+      expect(listener.events.map(({ type }) => type)).toEqual([
+        'conversationsChanged',
+        'message',
+        'resync',
+      ]);
+    });
+  });
+
   it('asks for a resync when Slack drops events', async () => {
     const listener = await open();
 

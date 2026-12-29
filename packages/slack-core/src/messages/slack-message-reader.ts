@@ -16,7 +16,7 @@ import type { SlackMessage } from '../api/slack-schemas';
 import type { SlackWebClient } from '../api/slack-web-client';
 import type { SlackDirectoryLoader } from '../directory/slack-directory-loader';
 import { httpUrlOrNull } from '../text/http-url';
-import { readMessages, type SlackMessageTranslator } from './slack-message-translator';
+import { readMessage, readMessages, type SlackMessageTranslator } from './slack-message-translator';
 import { readSearchMatches, toSearchHit } from './search-mapper';
 
 export interface SlackMessageReaderDeps {
@@ -67,7 +67,11 @@ export class SlackMessageReader {
       inclusive: true,
       limit: 1,
     });
-    return readMessages(page.messages).find((message) => message.ts === ts) ?? null;
+    const messages = page.messages.map(readMessage);
+    if (messages.includes(null)) {
+      throw new ProviderError(SLACK_INVALID_MESSAGE);
+    }
+    return messages.find((message) => message?.ts === ts) ?? null;
   }
 
   async search(

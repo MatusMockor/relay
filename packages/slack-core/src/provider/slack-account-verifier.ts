@@ -3,6 +3,7 @@ import {
   ForbiddenError,
   NotFoundError,
   ProviderError,
+  ReauthorizationRequiredError,
   ValidationError,
 } from '@relay/engine';
 import {
@@ -23,7 +24,8 @@ const INVALID_CREDENTIALS_MESSAGE = 'Zadaj používateľský token (xoxp-) a tok
 export const canWriteWith = (scopes: readonly string[]): boolean => scopes.includes(WRITE_SCOPE);
 
 const isOptionalFailure = (error: unknown): boolean =>
-  error instanceof ForbiddenError || error instanceof NotFoundError;
+  error instanceof NotFoundError ||
+  (error instanceof ForbiddenError && !(error instanceof ReauthorizationRequiredError));
 
 export class SlackAccountVerifier {
   constructor(private readonly api: SlackWebClient) {}

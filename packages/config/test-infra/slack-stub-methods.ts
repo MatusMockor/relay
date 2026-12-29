@@ -74,7 +74,8 @@ const post = (state: SlackStubState, params: SlackStubParams): SlackStubRecord =
     return failure('is_archived');
   }
   const messages = messagesOf(state, params.channel);
-  const ts = `1798550000.${String(messages.length + 1).padStart(6, '0')}`;
+  state.sentCount += 1;
+  const ts = `1798550000.${String(state.sentCount).padStart(6, '0')}`;
   const text = params.text ?? '';
   const message: SlackStubMessage = {
     type: 'message',
@@ -113,9 +114,13 @@ const react = (state: SlackStubState, params: SlackStubParams, active: boolean):
     if (mine === active) {
       return failure(active ? 'already_reacted' : 'no_reaction');
     }
+    const voters = reactions.find(({ name }) => name === params.name)?.users ?? [];
+    const users = active
+      ? [...voters, state.self.userId]
+      : voters.filter((id) => id !== state.self.userId);
     const others = reactions.filter(({ name }) => name !== params.name);
-    const added = { name: params.name, count: 1, users: [state.self.userId] };
-    messages[index] = { ...message, reactions: active ? [...others, added] : others };
+    const changed = users.length === 0 ? [] : [{ name: params.name, count: users.length, users }];
+    messages[index] = { ...message, reactions: [...others, ...changed] };
     return success();
   });
 

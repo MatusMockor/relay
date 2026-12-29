@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import type { SlackMessage } from '../api/slack-schemas';
-import { readElement } from './rich-text-elements';
+import type { ChatBlock, ChatInline } from '@relay/shared/domain';
+import { type MessageContent, messageBlocks } from './message-blocks';
+import type { SlackLabels } from './slack-labels';
 
 export interface MessageReferences {
   readonly memberIds: ReadonlySet<string>;
@@ -9,81 +9,44 @@ export interface MessageReferences {
   readonly broadcast: boolean;
 }
 
-const REFERENCE =
-  /<(?:@([UW][A-Z0-9]+)|#([CGD][A-Z0-9]+)|!subteam\^(S[A-Z0-9]+)|!(here|channel|everyone))(?:\|[^<>]*)?>/g;
-
-const NestedSchema = z.object({ elements: z.array(z.unknown()) });
-const MrkdwnSchema = z.object({
-  text: z.object({ type: z.literal('mrkdwn'), text: z.string() }),
-});
-const MAX_DEPTH = 6;
-
-class ReferenceCollector implements MessageReferences {
+class ReferenceRecorder implements SlackLabels {
   readonly memberIds = new Set<string>();
   readonly conversationIds = new Set<string>();
   readonly groupIds = new Set<string>();
-  broadcast = false;
 
-  addText(text: string): void {
-    for (const [, member, conversation, group, broadcast] of text.matchAll(REFERENCE)) {
-      this.add(member, conversation, group, broadcast !== undefined);
-    }
+  member(id: string): null {
+    this.memberIds.add(id);
+    return null;
   }
 
-  addBlock(raw: unknown, depth = 0): void {
-    const mrkdwn = MrkdwnSchema.safeParse(raw);
-    if (mrkdwn.success) {
-      this.addText(mrkdwn.data.text.text);
-      return;
-    }
-    const nested = NestedSchema.safeParse(raw);
-    if (nested.success && depth < MAX_DEPTH) {
-      for (const element of nested.data.elements) {
-        this.addBlock(element, depth + 1);
-      }
-      return;
-    }
-    const element = readElement(raw);
-    if (element?.type === 'user') {
-      this.memberIds.add(element.user_id);
-    }
-    if (element?.type === 'channel') {
-      this.conversationIds.add(element.channel_id);
-    }
-    if (element?.type === 'usergroup') {
-      this.groupIds.add(element.usergroup_id);
-    }
-    if (element?.type === 'broadcast') {
-      this.broadcast = true;
-    }
+  conversation(id: string): null {
+    this.conversationIds.add(id);
+    return null;
   }
 
-  private add(
-    member: string | undefined,
-    conversation: string | undefined,
-    group: string | undefined,
-    broadcast: boolean,
-  ): void {
-    if (member !== undefined) {
-      this.memberIds.add(member);
-    }
-    if (conversation !== undefined) {
-      this.conversationIds.add(conversation);
-    }
-    if (group !== undefined) {
-      this.groupIds.add(group);
-    }
-    this.broadcast ||= broadcast;
+  group(id: string): null {
+    this.groupIds.add(id);
+    return null;
   }
 }
 
-export const messageReferences = (
-  message: Pick<SlackMessage, 'text' | 'blocks'>,
-): MessageReferences => {
-  const collector = new ReferenceCollector();
-  collector.addText(message.text ?? '');
-  for (const block of message.blocks ?? []) {
-    collector.addBlock(block);
+const inlinesOf = (block: ChatBlock): readonly ChatInline[] => {
+  if (block.type === 'paragraph' || block.type === 'quote') {
+    return block.content;
   }
-  return collector;
+  return block.type === 'list' ? block.items.flat() : [];
 };
+
+export const messageReferences = (message: MessageContent): MessageReferences => {
+  const recorder = new ReferenceRecorder();
+  const blocks = messageBlocks(message, recorder);
+  return {
+    memberIds: recorder.memberIds,
+    conversationIds: recorder.conversationIds,
+    groupIds: recorder.groupIds,
+    broadcast: blocks.flatMap(inlinesOf).some((inline) => inline.type === 'broadcast'),
+  };
+};
+
+export const notifyingReferences = (message: MessageContent): MessageReferences =>
+  messageReferences({ ...message, attachments: null });

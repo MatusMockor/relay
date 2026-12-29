@@ -3,6 +3,7 @@ import {
   DeliveryUncertainError,
   ForbiddenError,
   NotFoundError,
+  ProviderError,
   ReauthorizationRequiredError,
   ValidationError,
 } from '@relay/engine';
@@ -53,6 +54,14 @@ describe('SlackChatProvider verification', () => {
       workspaceIconUrl: null,
       selfName: 'owner',
     });
+  });
+
+  it('fails when the token is revoked during verification', async () => {
+    stub.failNext('users.info', { status: 200, body: { ok: false, error: 'token_revoked' } });
+
+    await expect(providerFor(stub).verify(accessOf(stub).credentials)).rejects.toThrow(
+      ReauthorizationRequiredError,
+    );
   });
 
   it.each([
@@ -180,6 +189,13 @@ describe('SlackChatProvider writing', () => {
     await provider.remove(accessOf(stub), target);
 
     expect(stub.messages.get('C1')?.map(({ ts }) => ts)).toEqual([slackTs(2)]);
+  });
+
+  it('does not report an unreadable message as removed', async () => {
+    stub.messages.set('C1', [slackMessage(1, { user: 'U0OWNER', reply_count: 'veľa' })]);
+
+    await expect(providerFor(stub).remove(accessOf(stub), target)).rejects.toThrow(ProviderError);
+    expect(stub.messages.get('C1')).toHaveLength(1);
   });
 
   it('treats a repeated reaction as done', async () => {
