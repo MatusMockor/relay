@@ -20,7 +20,7 @@
   color: var(--muted);
 }
 .a-row .who small.chat-n.mention {
-  color: var(--acc);
+  color: var(--accent);
 }
 .chat-ws {
   max-width: 14ch;
@@ -29,4 +29,16 @@
   white-space: nowrap;
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+.src-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+}
+.src-strip span {
+  flex: 1;
 }

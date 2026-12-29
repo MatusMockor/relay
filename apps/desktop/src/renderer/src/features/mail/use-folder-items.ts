@@ -1,86 +1,73 @@
-import { useMemo } from 'react';
-import {
-  type ListPaging,
-  NO_PAGING,
-  useDrafts,
-  useScheduled,
-  useThreadList,
-  useThreadListPaging,
-} from '@relay/client/react';
-import { isMailFolder, usesThreadList } from '../../state/folders';
+import { type ListPaging, NO_PAGING } from '@relay/client/react';
+import { useEffect, useMemo } from 'react';
 import { useUiStore } from '../../state/ui-store';
-import { orderTaskItems, priorityOfItem } from '../tasks/thread-priorities';
-import { usePendingPriorities } from '../tasks/use-pending-priorities';
-import {
-  draftItems,
-  itemAccountId,
-  type ListItem,
-  type MailItem,
-  scheduledItems,
-  threadItem,
-} from './list-items';
-import { useListParams } from './use-list-params';
+import { mergeSources, type SourceId } from '../sources/merge-sources';
+import { useChatItems } from '../sources/use-chat-items';
+import type { ListItem } from './list-items';
+import { useMailItems } from './use-mail-items';
+
+export interface SourceFailure {
+  readonly id: SourceId;
+  readonly retry: () => void;
+}
 
 export interface FolderItems {
   readonly items: readonly ListItem[];
   readonly loading: boolean;
   readonly paging: ListPaging;
   readonly placeholder: boolean;
+  readonly failures: readonly SourceFailure[];
 }
 
+const NO_FAILURES: readonly SourceFailure[] = [];
+
 export const useFolderItems = (): FolderItems => {
-  const folder = useUiStore((state) => state.folder);
-  const scope = useUiStore((state) => state.scope);
-  const isDrafts = folder.kind === 'view' && folder.view === 'drafts';
-  const isScheduled = folder.kind === 'view' && folder.view === 'scheduled';
-  const isTasks = folder.kind === 'view' && folder.view === 'tasks';
-  const hasMail = isMailFolder(folder) || usesThreadList(folder);
-  const pending = usePendingPriorities();
-  const params = useListParams();
-  const threads = useThreadList(params, usesThreadList(folder));
-  const threadPaging = useThreadListPaging(
-    params,
-    threads.isPlaceholderData ? undefined : threads.data,
+  const kind = useUiStore((state) => state.folder.kind);
+  const mail = useMailItems();
+  const chat = useChatItems();
+  const unified = kind === 'unified';
+  const { hasMore, failed: pageFailed, loadMore } = mail.paging;
+  const merged = useMemo(
+    () =>
+      mergeSources([
+        { id: 'mail', items: mail.items, status: mail.status, hasMore, pageFailed },
+        { id: 'chat', items: chat.items, status: chat.status, hasMore: false, pageFailed: false },
+      ]),
+    [mail.items, mail.status, hasMore, pageFailed, chat.items, chat.status],
   );
-  const paging = usesThreadList(folder) ? threadPaging : NO_PAGING;
-  const drafts = useDrafts();
-  const scheduled = useScheduled();
-  const listed = useMemo(() => {
-    const inScope = (item: MailItem) => scope === 'all' || itemAccountId(item) === scope;
-    if (!hasMail) {
-      return { items: [], loading: false };
+  const starved = unified && merged.starved === 'mail';
+  useEffect(() => {
+    if (starved) {
+      loadMore();
     }
-    if (isDrafts) {
-      return {
-        items: draftItems(drafts.data ?? [], scheduled.data ?? []).filter(inScope),
-        loading: drafts.isPending || scheduled.isPending,
-      };
-    }
-    if (isScheduled) {
-      return {
-        items: scheduledItems(scheduled.data ?? [], drafts.data ?? []).filter(inScope),
-        loading: scheduled.isPending,
-      };
-    }
-    const items = (threads.data?.items ?? []).map(threadItem);
-    return {
-      items: isTasks ? orderTaskItems(items, priorityOfItem(pending)) : items,
-      loading: threads.isPending,
+  }, [starved, loadMore]);
+  if (unified) {
+    const retries = {
+      mail: mail.status === 'failed' ? mail.retry : mail.paging.retry,
+      chat: chat.retry,
     };
-  }, [
-    hasMail,
-    isTasks,
-    pending,
-    isDrafts,
-    isScheduled,
-    drafts.data,
-    drafts.isPending,
-    scheduled.data,
-    scheduled.isPending,
-    threads.data,
-    threads.isPending,
-    scope,
-  ]);
-  const placeholder = usesThreadList(folder) && threads.isPlaceholderData;
-  return { ...listed, paging, placeholder };
+    return {
+      items: merged.items,
+      loading: merged.loading,
+      paging: merged.edge === 'mail' ? mail.paging : NO_PAGING,
+      placeholder: mail.placeholder,
+      failures: merged.failed.map((id) => ({ id, retry: retries[id] })),
+    };
+  }
+  if (kind === 'chatWorkspace' || kind === 'chatConversation') {
+    return {
+      items: chat.items,
+      loading: chat.status === 'loading',
+      paging: NO_PAGING,
+      placeholder: false,
+      failures: chat.status === 'failed' ? [{ id: 'chat', retry: chat.retry }] : NO_FAILURES,
+    };
+  }
+  return {
+    items: mail.items,
+    loading: mail.loading,
+    paging: mail.paging,
+    placeholder: mail.placeholder,
+    failures: NO_FAILURES,
+  };
 };
