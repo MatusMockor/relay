@@ -22,7 +22,7 @@ export const FIELD_NAMES: Readonly<Record<PickerField, string>> = {
 
 export const FAILURE_TEXTS: Readonly<Record<LaunchFailureReason, string>> = {
   'sign-in-required':
-    'Prihlásenie do T3 Code vypršalo. Na serveri spusti `agent-bridge t3-sign-in` a skús to znova.',
+    'Prihlásenie do T3 Code chýba alebo už neplatí. Na serveri spusti `bin/agent-bridge t3-sign-in` a skús to znova.',
   'machine-offline':
     'Vybraný stroj je offline, vlákno nevzniklo. Zapni ho a skús to znova, alebo spusti príkaz odznova a vyber iný stroj.',
   'machine-expired':
@@ -33,6 +33,6 @@ export const FAILURE_TEXTS: Readonly<Record<LaunchFailureReason, string>> = {
     'Vybraný agent alebo model nie je dostupný, vlákno nevzniklo. Skús to znova, alebo spusti príkaz odznova a vyber iného.',
   'access-denied': 'Prihlásenie do T3 Code nemá oprávnenie na túto akciu, vlákno nevzniklo.',
   uncertain:
-    'Nepodarilo sa potvrdiť, či vlákno vzniklo. Skúsiť znova to overí ešte raz. Ak vlákno v T3 Code nie je, spusti príkaz na správe znova.',
+    'Toto zadanie možno už beží. Nepodarilo sa potvrdiť, či vlákno vzniklo. Over to znova, alebo sa pozri do T3 Code. Spustiť aj tak vytvorí ďalšie vlákno.',
   unavailable: 'Vlákno sa nepodarilo spustiť. Skús to znova o chvíľu.',
 };

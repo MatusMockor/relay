@@ -2,6 +2,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
 export const parseMcpUrl = (value: string): URL => {
   const url = new URL(value);
+  url.hash = '';
   if (url.protocol === 'https:') {
     return url;
   }

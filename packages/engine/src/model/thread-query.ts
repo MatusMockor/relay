@@ -19,4 +19,5 @@ export interface ThreadFolderQuery extends PageRequest {
   readonly everywhere?: boolean;
   readonly hasAttachment?: boolean;
   readonly unread?: boolean;
+  readonly allSplits?: boolean;
 }

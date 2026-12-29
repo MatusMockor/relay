@@ -5,6 +5,7 @@ export const OWNER_ID = '200000000000000002';
 export const STRANGER_ID = '200000000000000009';
 export const GUILD_ID = '300000000000000003';
 export const CHANNEL_ID = '400000000000000004';
+export const PRIVATE_MESSAGE_FLAGS = 32832;
 
 let counter = 0;
 
@@ -77,6 +78,7 @@ export const click = (
   overrides: Fields = {},
 ): SentInteraction =>
   interaction(3, {
+    message: { id: '800', flags: PRIVATE_MESSAGE_FLAGS },
     data: { component_type: values.length === 0 ? 2 : 3, custom_id: customId, values },
     ...overrides,
   });

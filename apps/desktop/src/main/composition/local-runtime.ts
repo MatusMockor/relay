@@ -4,6 +4,7 @@ import {
   type GoogleClientValues,
   type HistoryProgressSource,
   type LocalBackground,
+  NamespacedSecretStore,
   SingleFlightOAuth,
   type SyncTrigger,
 } from '@relay/local-runtime';
@@ -12,6 +13,7 @@ import { engineMailToolBackend } from '@relay/mcp-mail';
 import { LOCAL_USER_ID } from '@relay/store-sqlite';
 import type { UserSettings } from '@relay/shared/domain';
 import { createAgentOverview } from '../agent-overview/create-agent-overview';
+import { chatAwareMailTools } from '../ai/chat-aware-mail-tools';
 import { DeferredMailToolBackend } from '../ai/deferred-mail-tool-backend';
 import { deviceTimeZone } from '../ai/device-time-zone';
 import { EngineLocalAiRuns } from '../ai/engine-local-ai-runs';
@@ -24,7 +26,11 @@ import {
 import { createGoogleClientConfigSource } from '../oauth/create-google-client-config-source';
 import { GoogleLoopbackFlow } from '../oauth/google-loopback-flow';
 import { GoogleCalendarOAuthCoordinator } from '../oauth/google-calendar-oauth-coordinator';
+import { createLauncher } from '../launcher/create-launcher';
+import { ChatFileReader } from '../launcher/source/chat-file-reader';
+import { MailFileReader } from '../launcher/source/mail-file-reader';
 import type { MainProcessContext } from './compose-ipc';
+import { createDesktopChat, type DesktopChat } from './desktop-chat';
 import { createDesktopCoreInput } from './desktop-core-input';
 import { EngineGoogleCalendarConnector } from './google-calendar-connector';
 import { createLocalEngine, type LocalEngine, openLocalDatabase } from './local-engine';
@@ -46,6 +52,7 @@ export interface LocalRuntime {
   readonly sync: SyncTrigger;
   readonly history: HistoryProgressSource;
   readonly mailToolsEndpoint: MailToolsEndpoint | null;
+  readonly chat: DesktopChat;
   start(): Promise<void>;
   close(): Promise<void>;
 }
@@ -65,6 +72,12 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     filePath: input.paths.googleClient,
   });
   const aiRunners = input.aiRunners ?? createCliRunnerRegistry({ location: 'local' });
+  const local = openLocalDatabase(input.paths);
+  const chat = createDesktopChat({
+    runtime: input,
+    platform,
+    repositories: local.store.chat,
+  });
   const mailToolsBackend = new DeferredMailToolBackend();
   const mailTools =
     input.mcpEntry === undefined || input.mcpEntry === null
@@ -73,8 +86,8 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
           chooseSocketPath(input.paths.userData),
           mailToolsBackend,
           input.mcpEntry,
+          chat.tools,
         );
-  const local = openLocalDatabase(input.paths);
   const flow = new GoogleLoopbackFlow(googleClient, input.opener, input.oauthTimeoutMs);
   const flights = new SingleFlightOAuth();
   const core = createLocalCore(
@@ -86,7 +99,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       googleAuthorizer: flow,
       oauthFlights: flights,
       aiRunners,
-      mailTools: mailTools?.endpoint ?? null,
+      mailTools: mailTools === null ? null : chatAwareMailTools(mailTools, chat.enabled),
     }),
   );
   const { services } = core;
@@ -117,6 +130,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     sync: core.sync,
     history: core.history,
     mailToolsEndpoint: mailTools?.endpoint ?? null,
+    chat,
     ipc: {
       logger: input.logger.child({ component: 'ipc' }),
       deviceSettings: platform.deviceSettings,
@@ -137,14 +151,28 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
         history: core.history,
         hub: core.hub,
       },
+      launcher: createLauncher({
+        directory: input.paths.userData,
+        secrets: new NamespacedSecretStore(platform.secrets, 'launcher'),
+        deviceSettings: platform.deviceSettings,
+        files: {
+          mail: new MailFileReader(services.attachments, LOCAL_USER_ID),
+          slack: new ChatFileReader(chat.runtime.services.files),
+        },
+        clock: input.clock,
+        logger: input.logger,
+      }),
+      chat: chat.runtime,
     },
     start: async () => {
       await core.start();
+      await chat.runtime.start();
       await mailTools?.listen();
       await agentOverview.start();
     },
     close: async () => {
       await agentOverview.close();
+      await chat.runtime.close();
       await core.close();
       await mailTools?.close();
       engine.close();

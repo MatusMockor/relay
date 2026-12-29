@@ -1,9 +1,12 @@
 import type { Readable, Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
+import { SocketChatToolBackend } from '../chat/socket-chat-tool-backend';
 import { SocketMailToolBackend } from '../socket/socket-mail-tool-backend';
+import { SocketToolConnection } from '../socket/socket-tool-connection';
 import { serveMailMcpOverStdio, type RunningMailMcpServer } from '../transports/stdio';
 
 export const MAIL_MCP_TOKEN_ENV = 'RELAY_MAIL_MCP_TOKEN';
+export const MAIL_MCP_CHAT_FLAG = '--chat';
 
 export interface RelayMailMcpRuntime {
   readonly argv: readonly string[];
@@ -19,7 +22,7 @@ export interface RunningRelayMailMcp extends RunningMailMcpServer {
 export async function runRelayMailMcp(runtime: RelayMailMcpRuntime): Promise<RunningRelayMailMcp> {
   const { values } = parseArgs({
     args: [...runtime.argv],
-    options: { socket: { type: 'string' } },
+    options: { socket: { type: 'string' }, chat: { type: 'boolean', default: false } },
     strict: true,
   });
   const token = runtime.env[MAIL_MCP_TOKEN_ENV];
@@ -29,8 +32,10 @@ export async function runRelayMailMcp(runtime: RelayMailMcpRuntime): Promise<Run
   if (token === undefined || token.length === 0) {
     throw new Error(`Missing ${MAIL_MCP_TOKEN_ENV} environment variable`);
   }
-  const backend = await SocketMailToolBackend.connect(values.socket, token);
-  const server = await serveMailMcpOverStdio(backend, runtime);
+  const connection = await SocketToolConnection.connect(values.socket, token);
+  const backend = new SocketMailToolBackend(connection);
+  const chat = values.chat ? new SocketChatToolBackend(connection) : null;
+  const server = await serveMailMcpOverStdio(backend, runtime, chat);
   return {
     backend,
     close: async () => {

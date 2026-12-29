@@ -19,6 +19,7 @@ import { setFolderEdit } from '../../src/features/folders/edit/folder-edit-store
 import { forgetOffsets } from '../../src/features/list/scroll-memory';
 import { resetHistoryPresses } from '../../src/features/history/history-press-gate';
 import { resetTrackpadSwipe } from '../../src/features/shell/trackpad-swipe';
+import { closeLauncher } from '../../src/features/launcher/launcher-store';
 import { useChat } from '../../src/features/side/chat-store';
 import { INITIAL_SESSION, useSessionStore } from '../../src/session/session-store';
 import { SessionController } from '../../src/session/SessionController';
@@ -56,6 +57,7 @@ export const resetMemoryStores = (): void => {
   resetPriorityWrites();
   setFolderEdit(null);
   resetContextMenu();
+  closeLauncher();
   forgetOffsets();
   setListViewport(DEFAULT_LIST_VIEWPORT);
 };

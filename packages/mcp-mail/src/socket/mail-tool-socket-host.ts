@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
 import type { MailToolBackend } from '../backend/mail-tool-backend';
+import type { ChatToolBackend } from '../chat/chat-tool-backend';
 import { JsonLineChannel } from './json-line-channel';
 import { dispatchSocketRequest } from './socket-dispatcher';
 import { removeStaleSocket, restrictToOwner, type RestrictAccess } from './socket-endpoint';
@@ -11,6 +12,7 @@ export interface MailToolSocketHostOptions {
   readonly path: string;
   readonly token: string;
   readonly backend: MailToolBackend;
+  readonly chat?: ChatToolBackend | null;
   readonly maxFrameBytes?: number;
   readonly restrictAccess?: RestrictAccess;
 }
@@ -110,7 +112,10 @@ export class MailToolSocketHost {
       return;
     }
     try {
-      const result = await dispatchSocketRequest(this.options.backend, request.data);
+      const result = await dispatchSocketRequest(
+        { mail: this.options.backend, chat: this.options.chat ?? null },
+        request.data,
+      );
       channel.send({ id: request.data.id, ok: true, result });
     } catch (error) {
       const text = error instanceof Error ? error.message : 'Mail tool request failed';

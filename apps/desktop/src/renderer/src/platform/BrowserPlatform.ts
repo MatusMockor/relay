@@ -116,7 +116,7 @@ export const createBrowserPlatform = (
     },
     checkForUpdates: () => Promise.resolve(),
     installUpdate: () => Promise.resolve(),
-    subscribeToThreadOpens: () => () => undefined,
+    subscribeToNotificationOpens: () => () => undefined,
     subscribeToMenuCommands: () => () => undefined,
     reportTray: () => undefined,
     showNotification: showBrowserNotification,

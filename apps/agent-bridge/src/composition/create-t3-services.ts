@@ -25,7 +25,11 @@ export const createT3Services = ({
   clock,
   answerWithinMs,
 }: T3ServicesOptions): T3Services => {
-  const sessions = new T3SessionService(new FileT3SessionStore(config.dataDir), clock);
+  const sessions = new T3SessionService({
+    mcpUrl: config.t3McpUrl,
+    store: new FileT3SessionStore(config.dataDir),
+    clock,
+  });
   const client = new T3McpClient({ mcpUrl: config.t3McpUrl, tokens: sessions });
   const directory = new CachedAgentDirectory({
     client,

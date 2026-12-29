@@ -1,5 +1,6 @@
-import type { DiscordWebStatus, DiscordWebTarget } from '@relay/shared';
+import type { DiscordShortcut, DiscordWebStatus } from '@relay/shared';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { takeDiscordPick, useDiscordPickTurn } from './discord-pick';
 import type { DiscordWebClient } from './discord-web-client';
 import { boundsOf } from './frame-bounds';
 
@@ -13,17 +14,18 @@ export interface DiscordFrame {
 export interface DiscordFrameInput {
   readonly client: DiscordWebClient;
   readonly frame: RefObject<HTMLElement | null>;
-  readonly target: DiscordWebTarget;
+  readonly shortcut: DiscordShortcut;
   readonly covered: boolean;
 }
 
 export const useDiscordFrame = ({
   client,
   frame,
-  target,
+  shortcut,
   covered,
 }: DiscordFrameInput): DiscordFrame => {
-  const { serverId, channelId } = target;
+  const { id, serverId, channelId } = shortcut;
+  const pickTurn = useDiscordPickTurn(id);
   const [status, setStatus] = useState<DiscordFrameStatus>('opening');
   const latest = useRef(0);
 
@@ -58,8 +60,8 @@ export const useDiscordFrame = ({
       client.hide();
       return;
     }
-    show(false);
-  }, [client, covered, show]);
+    show(takeDiscordPick(id));
+  }, [client, covered, id, pickTurn, show]);
 
   useEffect(
     () => () => {

@@ -1,13 +1,16 @@
-import type { LaunchChoice, LaunchPreferenceRepository } from '@relay/agent-launch';
+import type { LaunchChoice, LaunchMachine, LaunchPreferenceRepository } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
 import type { LaunchDraft } from '../draft/launch-draft';
+import type { EarlierLaunch } from '../launch/earlier-launch';
 import { summarizeFailure, type DiscordLog } from '../log';
 import type { CatalogLoader } from './catalog';
 import { proposeChoice, startingEnvironment } from './choice';
+import { loadFailureOf, type LoadFailure } from './load-failure';
 import {
   machineByValue,
   selectOption,
   turnPage,
+  withCatalog,
   type ListField,
   type PickerState,
 } from './picker-state';
@@ -16,65 +19,87 @@ export interface PickerServiceDependencies {
   drafts: DraftStore;
   catalogs: CatalogLoader;
   preferences: LaunchPreferenceRepository;
+  earlier: EarlierLaunch;
   log: DiscordLog;
 }
 
 export class PickerService {
   constructor(private readonly dependencies: PickerServiceDependencies) {}
 
-  async open(draft: LaunchDraft): Promise<LaunchDraft | null> {
-    const { drafts, log } = this.dependencies;
-    try {
-      const picker = await this.initialPicker(draft);
-      return drafts.update(draft.id, (current) =>
-        current.picker === null ? { ...current, picker } : current,
-      );
-    } catch (error) {
-      log.write({ event: 'directory-failed', failure: summarizeFailure(error) });
-      return drafts.find(draft.id);
-    }
+  async open(draft: LaunchDraft): Promise<void> {
+    const { drafts, earlier } = this.dependencies;
+    const load = drafts.beginLoad(draft.id);
+    const [settle, loaded] = await Promise.all([earlier.check(draft), this.loadPicker(draft)]);
+    drafts.finishLoad(draft.id, load, (current) => settle({ ...current, ...loaded }));
   }
 
-  choose(draft: LaunchDraft, field: ListField, value: string): LaunchDraft | null {
-    return this.change(
+  async verify(draft: LaunchDraft): Promise<void> {
+    const { drafts, earlier } = this.dependencies;
+    const load = drafts.beginLoad(draft.id);
+    drafts.finishLoad(draft.id, load, await earlier.check(draft));
+  }
+
+  choose(draft: LaunchDraft, field: ListField, value: string): void {
+    this.change(
       draft,
       (picker) => turnPage(picker, field, value) ?? selectOption(picker, field, value),
     );
   }
 
-  async chooseMachine(draft: LaunchDraft, value: string): Promise<LaunchDraft | null> {
+  chooseMachine(draft: LaunchDraft, value: string): (() => Promise<void>) | null {
     const { picker } = draft;
     const environmentId = picker && machineByValue(picker, value);
     if (picker === null || environmentId === null) {
-      return this.change(draft, (current) => turnPage(current, 'machine', value) ?? current);
+      this.change(draft, (current) => turnPage(current, 'machine', value) ?? current);
+      return null;
     }
+    const load = this.dependencies.drafts.beginLoad(draft.id);
     this.change(draft, (current) => ({ ...current, pendingEnvironmentId: environmentId }));
-    const catalog = await this.dependencies.catalogs.load(picker.catalog.machines, environmentId);
-    return this.change(draft, (current) => {
-      if (current.pendingEnvironmentId !== environmentId) {
-        return current;
-      }
-      return {
-        ...current,
-        ...proposeChoice(catalog, null, current.choice),
-        catalog,
-        pages: {},
-        pendingEnvironmentId: null,
-      };
-    });
+    return () => this.loadMachine(draft.id, load, picker.catalog.machines, environmentId);
   }
 
-  private change(
-    { id }: LaunchDraft,
-    apply: (picker: PickerState) => PickerState,
-  ): LaunchDraft | null {
-    return this.dependencies.drafts.update(id, (current) => {
+  private async loadMachine(
+    draftId: string,
+    load: symbol,
+    machines: LaunchMachine[],
+    environmentId: string,
+  ): Promise<void> {
+    const { catalogs, drafts } = this.dependencies;
+    try {
+      const catalog = await catalogs.load(machines, environmentId);
+      drafts.finishLoad(draftId, load, (current) => ({
+        ...current,
+        picker: current.picker && withCatalog(current.picker, catalog),
+      }));
+    } catch (error) {
+      const loadFailure = this.failureOf(error);
+      drafts.finishLoad(draftId, load, (current) => ({ ...current, loadFailure }));
+    }
+  }
+
+  private change({ id }: LaunchDraft, apply: (picker: PickerState) => PickerState): void {
+    this.dependencies.drafts.update(id, (current) => {
       if (current.picker === null || current.phase.name !== 'choosing') {
         return current;
       }
-      const { revision } = current.picker;
-      return { ...current, picker: { ...apply(current.picker), revision: revision + 1 } };
+      return { ...current, picker: apply(current.picker) };
     });
+  }
+
+  private async loadPicker(
+    draft: LaunchDraft,
+  ): Promise<Pick<LaunchDraft, 'picker' | 'loadFailure'>> {
+    try {
+      const picker = await this.initialPicker(draft);
+      return { picker, loadFailure: picker === null ? 'unavailable' : null };
+    } catch (error) {
+      return { picker: null, loadFailure: this.failureOf(error) };
+    }
+  }
+
+  private failureOf(error: unknown): LoadFailure {
+    this.dependencies.log.write({ event: 'directory-failed', failure: summarizeFailure(error) });
+    return loadFailureOf(error);
   }
 
   private async initialPicker(draft: LaunchDraft): Promise<PickerState | null> {
@@ -91,7 +116,6 @@ export class PickerService {
     const { choice, replaced } = proposeChoice(catalog, preferred, null);
     const isMachineReplaced = preferred !== null && preferred.environmentId !== environmentId;
     return {
-      revision: 1,
       catalog,
       choice,
       pages: {},

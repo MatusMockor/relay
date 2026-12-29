@@ -12,6 +12,7 @@ const choice: LaunchChoice = {
 
 const record: LaunchRecord = {
   requestKey: 'key-1',
+  sourceFingerprint: 'source-1',
   container: {
     kind: 'discord',
     workspaceId: null,
@@ -42,6 +43,17 @@ describe('MemoryLaunchRecordRepository', () => {
     await records.save(started);
 
     expect(await records.find('key-1')).toEqual(started);
+  });
+
+  it('lists every record of a source', async () => {
+    const records = new MemoryLaunchRecordRepository();
+    const second = { ...record, requestKey: 'key-2' };
+    await records.save(record);
+    await records.save(second);
+    await records.save({ ...record, requestKey: 'key-3', sourceFingerprint: 'source-2' });
+
+    expect(await records.findBySource('source-1')).toEqual([record, second]);
+    expect(await records.findBySource('source-3')).toEqual([]);
   });
 
   it('keeps stored records apart from the objects callers hold', async () => {

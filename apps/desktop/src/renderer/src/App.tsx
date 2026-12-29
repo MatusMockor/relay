@@ -9,6 +9,7 @@ import {
 import { ChatGate } from './data/hooks/ChatGate';
 import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
+import { closeLauncher } from './features/launcher/launcher-store';
 import { AppShell } from './features/shell/AppShell';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';
@@ -43,6 +44,7 @@ const closeSessionViews = (): void => {
   if (useSessionStore.getState().services === null) {
     return;
   }
+  closeLauncher();
   setUi({ overlay: null, ...NOTHING_OPEN });
 };
 

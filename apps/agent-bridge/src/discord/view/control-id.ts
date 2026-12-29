@@ -1,6 +1,13 @@
 import type { PickerField } from '../picker/choice';
 
-export type DraftControl = PickerField | 'start' | 'start-remember' | 'retry' | 'reload';
+export type DraftControl =
+  | PickerField
+  | 'start'
+  | 'start-remember'
+  | 'start-anyway'
+  | 'verify'
+  | 'retry'
+  | 'reload';
 
 export interface ControlTarget {
   draftId: string;
@@ -17,6 +24,8 @@ const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'action',
   'start',
   'start-remember',
+  'start-anyway',
+  'verify',
   'retry',
   'reload',
 ]);

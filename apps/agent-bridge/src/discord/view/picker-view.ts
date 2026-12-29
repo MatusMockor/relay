@@ -5,7 +5,7 @@ import { optionValueOf } from '../picker/option-value';
 import type { PickerState } from '../picker/picker-state';
 import { actionRow, button, textBlock } from './components';
 import { controlId } from './control-id';
-import { ACTION_LABELS, FIELD_NAMES, MACHINE_SUFFIXES } from './labels';
+import { ACTION_LABELS, FAILURE_TEXTS, FIELD_NAMES, MACHINE_SUFFIXES } from './labels';
 import { selectField, type FieldOption, type SelectFieldInput } from './select-field';
 import { sourcePreview } from './source-preview';
 
@@ -98,9 +98,27 @@ const noticeText = ({ pendingEnvironmentId, replaced }: PickerState): string | n
   return `Pôvodná voľba tu nie je dostupná. Skontroluj: ${names}.`;
 };
 
-const startButtons = (draftId: string, picker: PickerState): APIMessageTopLevelComponent => {
-  const { revision } = picker;
-  const disabled = picker.pendingEnvironmentId !== null || toLaunchChoice(picker.choice) === null;
+const startButtons = (
+  { id: draftId, revision, isUnsettled }: LaunchDraft,
+  picker: PickerState,
+): APIMessageTopLevelComponent => {
+  const isLoading = picker.pendingEnvironmentId !== null;
+  const disabled = isLoading || toLaunchChoice(picker.choice) === null;
+  if (isUnsettled) {
+    return actionRow([
+      button({
+        label: 'Overiť znova',
+        customId: controlId({ draftId, revision, control: 'verify' }),
+        primary: true,
+        disabled: isLoading,
+      }),
+      button({
+        label: 'Spustiť aj tak',
+        customId: controlId({ draftId, revision, control: 'start-anyway' }),
+        disabled,
+      }),
+    ]);
+  }
   return actionRow([
     button({
       label: 'Spustiť',
@@ -117,20 +135,22 @@ const startButtons = (draftId: string, picker: PickerState): APIMessageTopLevelC
 };
 
 export const pickerView = (
-  { id, container, messages }: LaunchDraft,
+  draft: LaunchDraft,
   picker: PickerState,
 ): APIMessageTopLevelComponent[] => {
+  const { id: draftId, revision, container, messages, isUnsettled } = draft;
   const notice = noticeText(picker);
   return [
     textBlock(`### Skontrolovať v kóde\n${sourcePreview(container, messages)}`),
+    ...(isUnsettled ? [textBlock(FAILURE_TEXTS.uncertain)] : []),
     ...FIELD_ORDER.flatMap((field) =>
       selectField({
         ...fieldContents[field](picker),
-        customId: controlId({ draftId: id, revision: picker.revision, control: field }),
+        customId: controlId({ draftId, revision, control: field }),
         page: picker.pages[field],
       }),
     ),
     ...(notice === null ? [] : [textBlock(notice)]),
-    startButtons(id, picker),
+    startButtons(draft, picker),
   ];
 };

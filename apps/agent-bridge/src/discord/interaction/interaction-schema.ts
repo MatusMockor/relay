@@ -1,18 +1,20 @@
-import { InteractionType } from '@discordjs/core';
+import { InteractionType, MessageFlags } from '@discordjs/core';
 import { z } from 'zod';
 
 const SnowflakeSchema = z.string().regex(/^\d{1,20}$/);
 const UserReferenceSchema = z.object({ id: SnowflakeSchema });
 
-export const InteractionEnvelopeSchema = z.object({
-  id: SnowflakeSchema,
-  token: z.string().min(1),
-  type: z.enum(InteractionType),
-  application_id: SnowflakeSchema,
-  user: UserReferenceSchema.nullish(),
-  member: z.object({ user: UserReferenceSchema.nullish() }).nullish(),
-  authorizing_integration_owners: z.record(z.string(), z.string()).nullish(),
-});
+export const InteractionEnvelopeSchema = z
+  .object({
+    id: SnowflakeSchema,
+    token: z.string().min(1),
+    type: z.enum(InteractionType),
+    application_id: SnowflakeSchema,
+    user: UserReferenceSchema.nullish(),
+    member: z.object({ user: UserReferenceSchema.nullish() }).nullish(),
+    authorizing_integration_owners: z.record(z.string(), z.string()).nullish(),
+  })
+  .transform((envelope) => ({ ...envelope, receivedAt: performance.now() }));
 export type InteractionEnvelope = z.infer<typeof InteractionEnvelopeSchema>;
 
 export const ChannelSchema = z.object({
@@ -89,10 +91,12 @@ export type MessageCommand = z.infer<typeof MessageCommandSchema>;
 export const ComponentClickSchema = z
   .object({
     channel: z.object({ id: SnowflakeSchema }),
+    message: z.object({ flags: z.number().int().nullish() }).nullish(),
     data: z.object({ custom_id: z.string(), values: z.array(z.string()).default([]) }),
   })
-  .transform(({ channel, data }) => ({
+  .transform(({ channel, data, message }) => ({
     channelId: channel.id,
+    isPrivate: ((message?.flags ?? 0) & MessageFlags.Ephemeral) !== 0,
     customId: data.custom_id,
     value: data.values[0] ?? null,
   }));

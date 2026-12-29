@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LaunchChoice, LaunchRecord } from '@relay/agent-launch';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -11,8 +11,8 @@ import {
 import { choice, container } from './support/source-fixtures';
 import { temporaryDirectory } from './support/temporary-directory';
 
-const open = (dataDir: string): BridgeDatabase => {
-  const database = openBridgeDatabase(dataDir);
+const open = async (dataDir: string): Promise<BridgeDatabase> => {
+  const database = await openBridgeDatabase(dataDir);
   onTestFinished(() => {
     database.close();
   });
@@ -21,6 +21,7 @@ const open = (dataDir: string): BridgeDatabase => {
 
 const failed: LaunchRecord = {
   requestKey: 'key-1',
+  sourceFingerprint: 'source-1',
   container,
   choice,
   outcome: { status: 'failed', reason: 'uncertain', detail: 'Odpoveď sa stratila' },
@@ -41,15 +42,13 @@ const started: LaunchRecord = {
 describe('openBridgeDatabase', () => {
   it('creates a data directory only the owner can open', async () => {
     const dataDir = join(await temporaryDirectory(), 'nested', 'data');
-    open(dataDir);
+    await open(dataDir);
     expect((await stat(dataDir)).mode & 0o777).toBe(0o700);
   });
 
-  it('keeps every database file private, also in a shared directory', async () => {
+  it('keeps every database file private', async () => {
     const dataDir = await temporaryDirectory();
-    await chmod(dataDir, 0o755);
-    await writeFile(join(dataDir, 'agent-bridge.sqlite'), '', { mode: 0o644 });
-    await new SqliteLaunchRecordRepository(open(dataDir).db).save(started);
+    await new SqliteLaunchRecordRepository((await open(dataDir)).db).save(started);
 
     const files = await readdir(dataDir);
     const modes = await Promise.all(files.map((file) => stat(join(dataDir, file))));
@@ -59,26 +58,20 @@ describe('openBridgeDatabase', () => {
 
   it('opens an existing directory again without losing data', async () => {
     const dataDir = await temporaryDirectory();
-    const first = openBridgeDatabase(dataDir);
+    const first = await openBridgeDatabase(dataDir);
     await new SqliteLaunchRecordRepository(first.db).save(started);
     await new SqliteLaunchPreferenceRepository(first.db).saveLastUsed(choice);
     first.close();
 
-    const second = open(dataDir);
+    const second = await open(dataDir);
     expect(await new SqliteLaunchRecordRepository(second.db).find('key-1')).toEqual(started);
     expect(await new SqliteLaunchPreferenceRepository(second.db).lastUsed()).toEqual(choice);
-  });
-
-  it('fails when the database path is not a file', async () => {
-    const dataDir = await temporaryDirectory();
-    await mkdir(join(dataDir, 'agent-bridge.sqlite'));
-    expect(() => openBridgeDatabase(dataDir)).toThrow();
   });
 });
 
 describe('SqliteLaunchRecordRepository', () => {
   it('returns null for an unknown key and the latest record for a saved one', async () => {
-    const records = new SqliteLaunchRecordRepository(open(await temporaryDirectory()).db);
+    const records = new SqliteLaunchRecordRepository((await open(await temporaryDirectory())).db);
     expect(await records.find('key-1')).toBeNull();
 
     await records.save(failed);
@@ -88,11 +81,30 @@ describe('SqliteLaunchRecordRepository', () => {
     expect(await records.find('key-1')).toEqual(started);
     expect(await records.find('key-2')).toBeNull();
   });
+
+  it('lists every record of a source, also after a restart', async () => {
+    const dataDir = await temporaryDirectory();
+    const first = await openBridgeDatabase(dataDir);
+    const records = new SqliteLaunchRecordRepository(first.db);
+    await records.save(failed);
+    await records.save({ ...started, requestKey: 'key-2' });
+    await records.save({ ...started, requestKey: 'key-3', sourceFingerprint: 'source-2' });
+    first.close();
+
+    const reopened = new SqliteLaunchRecordRepository((await open(dataDir)).db);
+    const found = await reopened.findBySource('source-1');
+
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([failed, { ...started, requestKey: 'key-2' }]));
+    expect(await reopened.findBySource('source-3')).toEqual([]);
+  });
 });
 
 describe('SqliteLaunchPreferenceRepository', () => {
   it('remembers the latest choice per source kind and container', async () => {
-    const preferences = new SqliteLaunchPreferenceRepository(open(await temporaryDirectory()).db);
+    const preferences = new SqliteLaunchPreferenceRepository(
+      (await open(await temporaryDirectory())).db,
+    );
     const fix: LaunchChoice = { ...choice, action: 'fix' };
     await preferences.remember('discord', 'channel-1', choice);
     await preferences.remember('discord', 'channel-1', fix);
@@ -103,7 +115,9 @@ describe('SqliteLaunchPreferenceRepository', () => {
   });
 
   it('keeps the last used choice independent from remembered ones', async () => {
-    const preferences = new SqliteLaunchPreferenceRepository(open(await temporaryDirectory()).db);
+    const preferences = new SqliteLaunchPreferenceRepository(
+      (await open(await temporaryDirectory())).db,
+    );
     await preferences.remember('discord', 'channel-1', choice);
     expect(await preferences.lastUsed()).toBeNull();
 

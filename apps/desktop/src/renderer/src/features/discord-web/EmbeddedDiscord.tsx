@@ -1,4 +1,4 @@
-import type { DiscordWebTarget } from '@relay/shared';
+import type { DiscordShortcut } from '@relay/shared';
 import { Button, ConfirmDialog, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
 import { showToast } from '../../state/toast-store';
@@ -11,8 +11,7 @@ import { useFrameCovered } from './use-frame-covered';
 
 export interface EmbeddedDiscordProps {
   readonly client: DiscordWebClient;
-  readonly target: DiscordWebTarget;
-  readonly label: string;
+  readonly shortcut: DiscordShortcut;
   readonly onBack: () => void;
   readonly onOpenInBrowser: () => void;
 }
@@ -21,8 +20,7 @@ type ForgetStep = 'idle' | 'confirming' | 'running';
 
 export function EmbeddedDiscord({
   client,
-  target,
-  label,
+  shortcut,
   onBack,
   onOpenInBrowser,
 }: EmbeddedDiscordProps) {
@@ -38,7 +36,7 @@ export function EmbeddedDiscord({
   useToastClearance(view);
   const [forgetStep, setForgetStep] = useState<ForgetStep>('idle');
   const covered = useFrameCovered() || forgetStep !== 'idle';
-  const { status, reload } = useDiscordFrame({ client, frame, target, covered });
+  const { status, reload } = useDiscordFrame({ client, frame, shortcut, covered });
   const forget = () => {
     setForgetStep('running');
     client.forget().then(
@@ -56,7 +54,7 @@ export function EmbeddedDiscord({
     );
   };
   return (
-    <section ref={view} className="dw" aria-label={`Discord - ${label}`}>
+    <section ref={view} className="dw" aria-label={`Discord - ${shortcut.label}`}>
       <DiscordToolbar onBack={onBack} onOpenInBrowser={onOpenInBrowser}>
         <IconButton label="Načítať znova" side="above" onClick={reload}>
           <Icon name="refresh" />

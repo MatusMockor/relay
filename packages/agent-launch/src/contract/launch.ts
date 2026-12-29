@@ -15,6 +15,12 @@ export interface LaunchRequest {
   messages: SourceMessage[];
   choice: LaunchChoice;
   note: string | null;
+  repeat?: boolean;
+}
+
+export interface LaunchSource {
+  container: SourceContainer;
+  messages: readonly Pick<SourceMessage, 'id'>[];
 }
 
 export type LaunchFailureReason =
@@ -28,9 +34,19 @@ export type LaunchFailureReason =
   | 'unavailable';
 
 export type LaunchOutcome =
-  | { status: 'started'; environmentId: string; threadId: string; url: string }
+  | {
+      status: 'started';
+      environmentId: string;
+      threadId: string;
+      url: string;
+      isEarlier?: boolean;
+    }
   | { status: 'failed'; reason: LaunchFailureReason; detail: string };
 
 export interface AgentLauncher {
   launch(request: LaunchRequest): Promise<LaunchOutcome>;
+}
+
+export interface LaunchReconciler {
+  reconcile(source: LaunchSource): Promise<LaunchOutcome | null>;
 }

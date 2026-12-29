@@ -3,13 +3,8 @@ import { useChatEnabled, useShownChatEntries } from '@relay/client/react';
 import { Icon } from '@relay/ui';
 import { useDeviceFeatures } from '../../data/hooks/use-device-features';
 import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
-import {
-  AGENTS,
-  chatConversationFolder,
-  discordFolder,
-  type Folder,
-  UNIFIED,
-} from '../../state/folders';
+import { AGENTS, chatConversationFolder, type Folder, UNIFIED } from '../../state/folders';
+import { openDiscordShortcut } from '../discord-web/discord-pick';
 import { selectFolder } from '../mail/navigation';
 import type { Command } from '../palette/use-commands';
 import { UNIFIED_G } from '../shell/split-keys';
@@ -66,7 +61,9 @@ export const useSourceCommands = (): Command[] => {
       keys: [],
       icon: <Icon name="people" />,
       alias: 'discord server kanal',
-      run: goTo(discordFolder(shortcut.id)),
+      run: () => {
+        openDiscordShortcut(shortcut.id);
+      },
     })),
     ...agents,
   ];

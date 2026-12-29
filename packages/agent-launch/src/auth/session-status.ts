@@ -5,13 +5,21 @@ const WARN_DAYS_AHEAD = 5;
 
 export type T3SessionStatus =
   | { state: 'missing' }
+  | { state: 'address-changed' }
   | { state: 'expired'; expiresAt: string }
   | { state: 'expiring'; expiresAt: string; daysLeft: number }
   | { state: 'active'; expiresAt: string; daysLeft: number };
 
-export const describeSession = (session: T3Session | null, now: Date): T3SessionStatus => {
+export const describeSession = (
+  session: T3Session | null,
+  resource: string,
+  now: Date,
+): T3SessionStatus => {
   if (session === null) {
     return { state: 'missing' };
+  }
+  if (session.resource !== resource) {
+    return { state: 'address-changed' };
   }
   const { expiresAt } = session;
   const remaining = Date.parse(expiresAt) - now.getTime();
