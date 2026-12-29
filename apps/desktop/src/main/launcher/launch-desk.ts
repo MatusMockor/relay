@@ -2,6 +2,7 @@ import type { LaunchChoice, LaunchPreferenceRepository } from '@relay/agent-laun
 import type { Logger } from '@relay/engine';
 import type {
   LauncherDraft,
+  LauncherEarlier,
   LauncherLaunchInput,
   LauncherLaunchResult,
   LauncherOptions,
@@ -63,27 +64,45 @@ export class LaunchDesk {
     }
   }
 
-  async launch({ draftId, choice, remember }: LauncherLaunchInput): Promise<LauncherLaunchResult> {
+  async reconcile(draftId: string): Promise<LauncherEarlier> {
     const draft = this.deps.drafts.require(draftId);
     const runtime = await this.deps.runtimes.current();
     if (runtime === null) {
-      return {
-        outcome: { status: 'failed', ...SIGN_IN_REQUIRED },
-        choiceSaved: false,
-        choiceLocked: draft.choiceLocked,
-      };
+      return { outcome: null };
     }
-    const { request, outcome } = await draft.launch(runtime.launcher, choice, (error) => {
-      this.deps.logger.error('Agent launch crashed', { error });
-    });
-    const { choiceLocked } = draft;
+    return { outcome: await draft.reconcile(runtime.launcher, this.reportCrash) };
+  }
+
+  async launch({
+    draftId,
+    choice,
+    remember,
+    repeat,
+  }: LauncherLaunchInput): Promise<LauncherLaunchResult> {
+    const draft = this.deps.drafts.require(draftId);
+    const runtime = await this.deps.runtimes.current();
+    if (runtime === null) {
+      return { outcome: { status: 'failed', ...SIGN_IN_REQUIRED }, choiceSaved: false };
+    }
+    const { request, outcome } = await draft.launch(
+      runtime.launcher,
+      { choice, repeat },
+      this.reportCrash,
+    );
     if (outcome.status === 'failed') {
       this.deps.logger.warn('Agent launch failed', { reason: outcome.reason });
-      return { outcome, choiceSaved: false, choiceLocked };
+      return { outcome, choiceSaved: false };
+    }
+    if (outcome.isEarlier === true) {
+      return { outcome, choiceSaved: false };
     }
     const container = remember ? draft.source.preference : null;
-    return { outcome, choiceSaved: await this.saved(request.choice, container), choiceLocked };
+    return { outcome, choiceSaved: await this.saved(request.choice, container) };
   }
+
+  private readonly reportCrash = (error: unknown): void => {
+    this.deps.logger.error('Agent launch crashed', { error });
+  };
 
   private async preferredChoice(
     container: PreferenceContainer | null,

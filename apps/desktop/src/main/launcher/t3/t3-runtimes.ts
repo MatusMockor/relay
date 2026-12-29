@@ -4,6 +4,7 @@ import {
   CachedAgentDirectory,
   type Clock,
   ImageAttacher,
+  type LaunchReconciler,
   type LaunchRecordRepository,
   LaunchService,
   type LaunchServiceOptions,
@@ -21,7 +22,7 @@ export const T3_CLIENT_NAME = 'relay-desktop';
 export interface T3Runtime {
   readonly mcpUrl: string;
   readonly directory: AgentDirectory;
-  readonly launcher: AgentLauncher;
+  readonly launcher: AgentLauncher & LaunchReconciler;
 }
 
 export interface T3RuntimesOptions {

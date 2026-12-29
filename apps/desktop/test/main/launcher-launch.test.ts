@@ -102,7 +102,6 @@ describe('launcher launch', () => {
     expect(result).toMatchObject({
       outcome: { status: 'started', threadId: thread?.threadId },
       choiceSaved: true,
-      choiceLocked: true,
     });
   });
 
@@ -152,40 +151,13 @@ describe('launcher launch', () => {
     expect(third.outcome).toEqual(first.outcome);
   });
 
-  it('recovers a lost reply without a second thread', async () => {
-    t3.failNext(LAUNCH, { type: 'drop-after-run' });
-
-    const result = await harness.launch(await harness.open());
-
-    expect(result.outcome.status).toBe('started');
-    expect(t3.threads).toHaveLength(1);
-  });
-
-  it('locks an unconfirmed launch to its choice so that a retry only verifies it', async () => {
-    t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 2 });
-    const draft = await harness.open();
-
-    const uncertain = await harness.launch(draft);
-    const retried = await harness.launch(draft, choiceOf({ action: 'propose' }));
-
-    expect(uncertain).toMatchObject({
-      outcome: { status: 'failed', reason: 'uncertain' },
-      choiceLocked: true,
-    });
-    expect(retried.outcome).toMatchObject({ status: 'started' });
-    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
-  });
-
   it('allows another choice after a clear refusal', async () => {
     const draft = await harness.open();
 
     const refused = await harness.launch(draft, choiceOf({ projectId: 'zmazany' }));
     const started = await harness.launch(draft);
 
-    expect(refused).toMatchObject({
-      outcome: { status: 'failed', reason: 'project-missing' },
-      choiceLocked: false,
-    });
+    expect(refused.outcome).toMatchObject({ status: 'failed', reason: 'project-missing' });
     expect(started.outcome.status).toBe('started');
   });
 
@@ -206,6 +178,7 @@ describe('launcher launch', () => {
       draftId: 'nikdy',
       choice: choiceOf(),
       remember: false,
+      repeat: false,
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
@@ -216,7 +189,7 @@ describe('launcher preferences', () => {
   it('offers the choice of the channel, then the last used one, also after a restart', async () => {
     t3.state.local.projects.push(fakeProject({ id: 'project-2' }));
     const remembered = choiceOf({ projectId: 'project-2' });
-    await harness.launch(await harness.open(), remembered, true);
+    await harness.launch(await harness.open(), remembered, { remember: true });
     await harness.launch(await harness.open(mailSource()), choiceOf({ action: 'propose' }));
     harness.restart();
 
@@ -225,7 +198,7 @@ describe('launcher preferences', () => {
   });
 
   it('remembers a mail sender regardless of letter case', async () => {
-    await harness.launch(await harness.open(mailSource()), choiceOf(), true);
+    await harness.launch(await harness.open(mailSource()), choiceOf(), { remember: true });
     await harness.launch(await harness.open(), choiceOf({ action: 'propose' }));
 
     expect(await preferredFor(mailSource([mailMessage()], 'eva@klient.test'))).toEqual(choiceOf());
@@ -235,7 +208,7 @@ describe('launcher preferences', () => {
   });
 
   it('stores no message text on disk', async () => {
-    await harness.launch(await harness.open(), choiceOf(), true);
+    await harness.launch(await harness.open(), choiceOf(), { remember: true });
 
     const stored = await Promise.all(
       ['launcher-records.json', 'launcher-preferences.json'].map((name) =>

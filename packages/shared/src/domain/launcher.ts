@@ -100,6 +100,7 @@ export const LauncherOutcomeSchema = z.discriminatedUnion('status', [
     environmentId: z.string(),
     threadId: z.string(),
     url: z.url({ protocol: /^https$/ }),
+    isEarlier: z.boolean().optional(),
   }),
   LauncherFailureSchema.extend({ status: z.literal('failed') }),
 ]);
@@ -180,15 +181,18 @@ export const LauncherLaunchInputSchema = z.object({
   draftId: LauncherDraftIdSchema,
   choice: LauncherChoiceSchema,
   remember: z.boolean(),
+  repeat: z.boolean(),
 });
 export type LauncherLaunchInput = z.infer<typeof LauncherLaunchInputSchema>;
 
 export const LauncherLaunchResultSchema = z.object({
   outcome: LauncherOutcomeSchema,
   choiceSaved: z.boolean(),
-  choiceLocked: z.boolean(),
 });
 export type LauncherLaunchResult = z.infer<typeof LauncherLaunchResultSchema>;
+
+export const LauncherEarlierSchema = z.object({ outcome: LauncherOutcomeSchema.nullable() });
+export type LauncherEarlier = z.infer<typeof LauncherEarlierSchema>;
 
 export const LauncherConnectionSchema = z.object({
   serverUrl: LauncherServerUrlSchema.nullable(),

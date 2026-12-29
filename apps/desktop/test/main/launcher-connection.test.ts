@@ -39,6 +39,7 @@ describe('launcher connection', () => {
       harness.request('local.launcher.open', slackSource()),
       harness.request('local.launcher.options', { draftId: 'draft-1' }),
       harness.request('local.launcher.catalog', { environmentId: 'env-local' }),
+      harness.request('local.launcher.reconcile', { draftId: 'draft-1' }),
     ]);
 
     expect(results.map((result) => (result.ok ? 'ok' : result.error.code))).toEqual(

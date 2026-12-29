@@ -3,6 +3,7 @@ import {
   createRequestKey,
   type LaunchChoice,
   type LaunchOutcome,
+  type LaunchReconciler,
   type LaunchRequest,
 } from '@relay/agent-launch';
 import type { LaunchSource } from './source/launch-source';
@@ -17,6 +18,13 @@ const UNCONFIRMED: LaunchOutcome = {
 const isUncertain = (outcome: LaunchOutcome): boolean =>
   outcome.status === 'failed' && outcome.reason === 'uncertain';
 
+type CrashListener = (error: unknown) => void;
+
+export interface StartInput {
+  readonly choice: LaunchChoice;
+  readonly repeat: boolean;
+}
+
 export interface DraftLaunch {
   readonly request: LaunchRequest;
   readonly outcome: LaunchOutcome;
@@ -25,8 +33,8 @@ export interface DraftLaunch {
 export class LaunchDraft {
   readonly messages: LaunchRequest['messages'];
   readonly omitted: number;
-  private locked: LaunchRequest | null = null;
-  private running: Promise<DraftLaunch> | null = null;
+  private attempt = 1;
+  private launched: Promise<DraftLaunch> | null = null;
 
   constructor(
     readonly id: string,
@@ -37,51 +45,58 @@ export class LaunchDraft {
     this.omitted = omitted;
   }
 
-  get choiceLocked(): boolean {
-    return this.locked !== null;
+  async reconcile(
+    launcher: LaunchReconciler,
+    onCrash: CrashListener,
+  ): Promise<LaunchOutcome | null> {
+    try {
+      return await launcher.reconcile({
+        container: this.source.container,
+        messages: this.messages,
+      });
+    } catch (error) {
+      onCrash(error);
+      return UNCONFIRMED;
+    }
   }
 
-  launch(
-    launcher: AgentLauncher,
-    choice: LaunchChoice,
-    onCrash: (error: unknown) => void,
-  ): Promise<DraftLaunch> {
-    this.running ??= this.run(launcher, this.locked ?? this.requestFor(choice), onCrash).finally(
-      () => {
-        this.running = null;
-      },
-    );
-    return this.running;
+  launch(launcher: AgentLauncher, input: StartInput, onCrash: CrashListener): Promise<DraftLaunch> {
+    this.launched ??= this.run(launcher, this.requestFor(input), onCrash);
+    return this.launched;
   }
 
   private async run(
     launcher: AgentLauncher,
     request: LaunchRequest,
-    onCrash: (error: unknown) => void,
+    onCrash: CrashListener,
   ): Promise<DraftLaunch> {
     const outcome = await launcher.launch(request).catch((error: unknown) => {
       onCrash(error);
       return UNCONFIRMED;
     });
-    if (outcome.status === 'started' || isUncertain(outcome)) {
-      this.locked = request;
+    if (isUncertain(outcome)) {
+      this.attempt += 1;
+    }
+    if (outcome.status === 'failed') {
+      this.launched = null;
     }
     return { request, outcome };
   }
 
-  private requestFor(choice: LaunchChoice): LaunchRequest {
+  private requestFor({ choice, repeat }: StartInput): LaunchRequest {
     const { container } = this.source;
     return {
       requestKey: createRequestKey({
         kind: container.kind,
         messageIds: this.messages.map(({ id }) => id),
         action: choice.action,
-        draftId: this.id,
+        draftId: `${this.id}:${String(this.attempt)}`,
       }),
       container,
       messages: this.messages,
       choice,
       note: omissionNote(this.omitted),
+      ...(repeat ? { repeat } : {}),
     };
   }
 }

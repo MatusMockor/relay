@@ -6,6 +6,7 @@ import {
   LauncherOutcomeSchema,
 } from '@relay/shared/domain';
 import { z } from 'zod';
+import { withinLimit } from './launch-record-limit';
 import { QueuedDocument } from './queued-document';
 import { SourceKindSchema } from './source-kind-schema';
 
@@ -16,6 +17,7 @@ export const LaunchRecordsSchema = z.object({
   records: z.array(
     z.object({
       requestKey: z.string(),
+      sourceFingerprint: z.string().default(''),
       container: z.object({
         kind: SourceKindSchema,
         workspaceId: z.string().nullable(),
@@ -43,13 +45,18 @@ export class JsonLaunchRecords implements LaunchRecordRepository {
     return records.find((record) => record.requestKey === requestKey) ?? null;
   }
 
+  async findBySource(sourceFingerprint: string): Promise<LaunchRecord[]> {
+    const { records } = await this.records.read();
+    return records.filter((record) => record.sourceFingerprint === sourceFingerprint);
+  }
+
   save(record: LaunchRecord): Promise<void> {
     return this.records.update((current) => ({
       ...current,
-      records: [
-        ...current.records.filter(({ requestKey }) => requestKey !== record.requestKey),
-        record,
-      ].slice(-MAX_RECORDS),
+      records: withinLimit(
+        [...current.records.filter(({ requestKey }) => requestKey !== record.requestKey), record],
+        MAX_RECORDS,
+      ),
     }));
   }
 }

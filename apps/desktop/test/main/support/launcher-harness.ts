@@ -179,8 +179,17 @@ export class LauncherHarness {
     return this.call('local.launcher.open', source);
   }
 
-  launch(draft: LauncherDraft, choice: LauncherChoice = choiceOf(), remember = false) {
-    return this.call('local.launcher.launch', { draftId: draft.draftId, choice, remember });
+  launch(
+    draft: LauncherDraft,
+    choice: LauncherChoice = choiceOf(),
+    { remember = false, repeat = false }: { remember?: boolean; repeat?: boolean } = {},
+  ) {
+    return this.call('local.launcher.launch', {
+      draftId: draft.draftId,
+      choice,
+      remember,
+      repeat,
+    });
   }
 
   private connect() {
