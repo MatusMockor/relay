@@ -6,7 +6,10 @@ export const DRAFT_TTL_MS = 14 * 60 * 1_000;
 
 const DRAFT_ID_BYTES = 12;
 
-export type DraftSource = Pick<LaunchDraft, 'container' | 'preferenceContainerId' | 'messages'>;
+export type DraftSource = Pick<
+  LaunchDraft,
+  'container' | 'preferenceContainerId' | 'messages' | 'selectedMessages'
+>;
 
 export class DraftStore {
   private readonly drafts = new Map<string, LaunchDraft>();

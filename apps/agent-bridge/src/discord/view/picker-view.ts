@@ -99,17 +99,18 @@ const noticeText = ({ pendingEnvironmentId, replaced }: PickerState): string | n
 };
 
 const startButtons = (draftId: string, picker: PickerState): APIMessageTopLevelComponent => {
+  const { revision } = picker;
   const disabled = picker.pendingEnvironmentId !== null || toLaunchChoice(picker.choice) === null;
   return actionRow([
     button({
       label: 'Spustiť',
-      customId: controlId(draftId, 'start'),
+      customId: controlId({ draftId, revision, control: 'start' }),
       primary: true,
       disabled,
     }),
     button({
       label: 'Spustiť a zapamätať pre tento kanál',
-      customId: controlId(draftId, 'start-remember'),
+      customId: controlId({ draftId, revision, control: 'start-remember' }),
       disabled,
     }),
   ]);
@@ -125,7 +126,7 @@ export const pickerView = (
     ...FIELD_ORDER.flatMap((field) =>
       selectField({
         ...fieldContents[field](picker),
-        customId: controlId(id, field),
+        customId: controlId({ draftId: id, revision: picker.revision, control: field }),
         page: picker.pages[field],
       }),
     ),

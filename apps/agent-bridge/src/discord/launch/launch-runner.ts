@@ -97,7 +97,7 @@ export class LaunchRunner {
       return { name: 'failed', reason: outcome.reason, detail: outcome.detail };
     }
     log.write({ event: 'launch-started', draftId: draft.id, threadId: outcome.threadId });
-    selection.remove(draft.container.containerId, draft.messages);
+    selection.remove(draft.container.containerId, draft.selectedMessages);
     const { choiceSaved } = await journal.record(draft, choice);
     return {
       name: 'started',

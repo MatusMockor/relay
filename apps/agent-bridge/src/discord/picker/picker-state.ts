@@ -5,6 +5,7 @@ import { optionValueOf } from './option-value';
 import { parsePageValue } from './paging';
 
 export interface PickerState {
+  revision: number;
   catalog: PickerCatalog;
   choice: PickedChoice;
   pages: Partial<Record<PickerField, number>>;

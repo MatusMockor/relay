@@ -12,6 +12,7 @@ export interface LaunchDraft {
   container: SourceContainer;
   preferenceContainerId: string;
   messages: SourceMessage[];
+  selectedMessages: SourceMessage[];
   expiresAt: number;
   remember: boolean;
   picker: PickerState | null;

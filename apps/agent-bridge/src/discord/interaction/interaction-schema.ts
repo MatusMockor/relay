@@ -47,6 +47,7 @@ const MessageBodySchema = z.object({
   content: z.string().default(''),
   attachments: z.array(AttachmentSchema).default([]),
   embeds: z.array(EmbedSchema).default([]),
+  components: z.array(z.unknown()).default([]),
 });
 export type DiscordMessageBody = z.infer<typeof MessageBodySchema>;
 
