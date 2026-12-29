@@ -102,6 +102,7 @@ describe('server-side AI jobs', () => {
     const settings = await app.api.ok(api.settings.get, {}, token);
     expect(settings.ai.location).toBe('server');
     const socket = await authenticateRealtime(app.baseUrl, token);
+    const earlier = (await claude.mcpConfigs()).length;
 
     const job = await app.api.ok(
       api.ai.createJob,
@@ -135,7 +136,7 @@ describe('server-side AI jobs', () => {
         message.event.data.job.status === 'done',
     );
 
-    const configs = await claude.mcpConfigs();
+    const configs = (await claude.mcpConfigs()).slice(earlier);
     expect(configs).toHaveLength(1);
     expect(configs[0]).toContain(`${app.baseUrl}/mcp`);
     expect(configs[0]).toContain('Bearer ');
