@@ -30,7 +30,7 @@ const visitUnreadChannel = async (context: SourcesContext): Promise<void> => {
   const { QA_WINDOW_WIDTH: width, QA_WINDOW_HEIGHT: height } = readQaEnv();
   const readUntil = (): string | undefined => slack.acme.readMarks.get(CHANNEL_ID);
   await check.attempt('a found reply leaves the channel it covers unread', async () => {
-    await openSidebarFolder(page, ACME_ARCHIVE);
+    await openSidebarFolder(page, UNIFIED);
     await resizeWindow(app.electron, page, SMALLEST);
     const before = readUntil();
     deliverLive(slack.acme, { channel: CHANNEL_ID, user: MAREK, text: BEHIND });
