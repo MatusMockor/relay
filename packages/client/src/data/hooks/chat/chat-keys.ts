@@ -17,6 +17,8 @@ export const chatKeys = {
     ['chat', 'messages', conversationId] as const,
   messageList: (conversationId: ChatConversationId) =>
     ['chat', 'messages', conversationId, 'list'] as const,
+  messagesAround: (conversationId: ChatConversationId, ts: ChatTs) =>
+    ['chat', 'messages', conversationId, 'around', ts] as const,
   thread: (conversationId: ChatConversationId, threadTs: ChatTs) =>
     ['chat', 'messages', conversationId, 'thread', threadTs] as const,
   searches: () => ['chat', 'search'] as const,

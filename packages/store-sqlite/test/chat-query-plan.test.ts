@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationListQuery } from '../src/repositories/chat/chat-conversation-queries';
 import {
   channelPageQuery,
+  followingQuery,
   searchQuery,
   threadQuery,
   unreadQuery,
@@ -61,6 +62,21 @@ describe('chat query plans', () => {
     expect(plan).not.toContain('TEMP B-TREE');
   });
 
+  it('reads the messages after another one by the index without sorting', () => {
+    const plan = planOf(
+      followingQuery(store.database.db, {
+        conversationId: GENERAL,
+        after: tsAt(2_000),
+        limit: 51,
+      }),
+    );
+
+    expect(plan).toContain(
+      'chat_messages_channel_idx (conversation_id=? AND in_channel=? AND ts>?)',
+    );
+    expect(plan).not.toContain('TEMP B-TREE');
+  });
+
   it('reads a thread by its index without sorting', () => {
     const plan = planOf(threadQuery(store.database.db, GENERAL, tsAt(100)));
 
@@ -79,6 +95,7 @@ describe('chat query plans', () => {
       searchQuery(store.database.db, '"sprava"*', {
         text: 'sprava',
         connectionIds: [CONNECTION],
+        conversationId: null,
         limit: 20,
       }),
     );

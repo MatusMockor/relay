@@ -65,6 +65,7 @@ export class SlackLiveConnector {
         },
         onConnected: () => {
           if (connected) {
+            listener.onRestored?.();
             emit({ type: 'resync' });
             return;
           }
@@ -77,10 +78,12 @@ export class SlackLiveConnector {
           });
         },
         onAttemptFailed: (error) => {
-          if (!connected) {
-            session.close();
-            reject(error);
+          if (connected) {
+            listener.onInterrupted?.(error);
+            return;
           }
+          session.close();
+          reject(error);
         },
         onFailed: (error) => {
           if (connected) {

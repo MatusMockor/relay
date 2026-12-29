@@ -1,6 +1,6 @@
 import { ForbiddenError, ProviderError, ValidationError } from '@relay/engine';
 import { type SlackNetworkPolicy, parseUrl } from '../network-policy';
-import { rateLimited, slackUnreachable } from '../api/slack-api-errors';
+import { rateLimited, slackTransferFailed } from '../api/slack-api-errors';
 import type { SlackFile } from '../api/slack-schemas';
 import { isExternalFile } from './file-mapper';
 
@@ -49,7 +49,7 @@ export class SlackFileDownloader {
         signal,
         headers: authorized ? { authorization: `Bearer ${token}` } : {},
       }).catch(() => {
-        throw slackUnreachable();
+        throw slackTransferFailed();
       });
       if (!isRedirect(response.status)) {
         return response;
@@ -94,7 +94,7 @@ export class SlackFileDownloader {
     let size = 0;
     for (;;) {
       const { done, value } = await reader.read().catch(() => {
-        throw slackUnreachable();
+        throw slackTransferFailed();
       });
       if (done) {
         break;

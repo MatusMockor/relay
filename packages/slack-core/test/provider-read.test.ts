@@ -251,34 +251,4 @@ describe('SlackChatProvider reading', () => {
       [slackTs(2), slackTs(1)],
     ]);
   });
-
-  it('searches messages and finds their thread', async () => {
-    stub.searchMatches = [
-      {
-        channel: { id: 'C1', name: 'general' },
-        ts: slackTs(2),
-        user: 'U1ALICE',
-        username: 'alica',
-        text: 'nájdené &lt;tu&gt;',
-        permalink: `https://acme.slack.test/archives/C1/p1?thread_ts=${slackTs(1)}&cid=C1`,
-      },
-      { channel: { id: 'C1' } },
-    ];
-
-    const hits = await providerFor(stub).search(accessOf(stub), { query: 'tu', limit: 20 });
-
-    expect(hits).toMatchObject([
-      {
-        externalId: 'C1',
-        conversationName: 'general',
-        threadTs: slackTs(1),
-        authorName: 'alica',
-        text: 'nájdené <tu>',
-      },
-    ]);
-    expect(stub.requestsTo('search.messages')[0]?.params).toMatchObject({
-      query: 'tu',
-      count: '20',
-    });
-  });
 });

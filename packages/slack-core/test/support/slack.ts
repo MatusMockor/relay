@@ -84,19 +84,31 @@ export const slackMessage = (index: number, extra: object = {}): SlackStubMessag
 export interface RecordedListener extends ChatLiveListener {
   readonly events: ChatLiveEvent[];
   readonly closed: (Error | null)[];
+  readonly interruptions: Error[];
+  readonly restored: { count: number };
 }
 
 export const recordingListener = (): RecordedListener => {
   const events: ChatLiveEvent[] = [];
   const closed: (Error | null)[] = [];
+  const interruptions: Error[] = [];
+  const restored = { count: 0 };
   return {
     events,
     closed,
+    interruptions,
+    restored,
     onEvent: (event) => {
       events.push(event);
     },
     onClosed: (error) => {
       closed.push(error);
+    },
+    onInterrupted: (error) => {
+      interruptions.push(error);
+    },
+    onRestored: () => {
+      restored.count += 1;
     },
   };
 };

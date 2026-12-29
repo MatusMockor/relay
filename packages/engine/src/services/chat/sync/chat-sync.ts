@@ -8,6 +8,7 @@ import type { ChatDeps, ChatLiveListener, ChatLiveSession } from '../../../ports
 import type { ChatFileCache } from '../files/chat-file-cache';
 import type { ChatReadMarker } from '../messages/chat-read-marker';
 import type { ChatGateway } from '../shared/chat-gateway';
+import type { ChatReachability } from '../shared/chat-reachability';
 import type { ChatConversationSync } from './chat-conversation-sync';
 import type { ChatDirectorySync } from './chat-directory-sync';
 import type { ChatContentEvent, ChatLiveApplier } from './chat-live-applier';
@@ -35,6 +36,7 @@ export interface ChatSyncParts {
   readonly retention: ChatRetention;
   readonly reads: ChatReadMarker;
   readonly files: ChatFileCache;
+  readonly reachability: ChatReachability;
 }
 
 export class ChatSyncService implements ChatSync {
@@ -102,6 +104,7 @@ export class ChatSyncService implements ChatSync {
 
   async release(): Promise<void> {
     this.parts.files.clear();
+    this.parts.reachability.clear();
     await this.parts.reads.flush();
   }
 }

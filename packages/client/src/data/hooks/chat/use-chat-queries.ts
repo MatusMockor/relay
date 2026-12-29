@@ -3,7 +3,6 @@ import type {
   ChatConversationId,
   ChatTs,
   ReadChatFileInput,
-  SearchChatInput,
 } from '@relay/shared';
 import { type QueryKey, skipToken, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -25,6 +24,7 @@ const useChatQuery = <T>(
 ) => {
   const client = useChatClient();
   return useQuery<T>({
+    networkMode: 'always',
     ...options,
     queryKey: client === null ? chatKeys.off() : queryKey,
     queryFn: client === null ? skipToken : () => read(client),
@@ -70,11 +70,6 @@ export const useChatThread = (conversationId: ChatConversationId, threadTs: Chat
   useChatQuery(chatKeys.thread(conversationId, threadTs), (client) =>
     client.getThread({ conversationId, threadTs }),
   );
-
-export const useChatSearch = (input: SearchChatInput) =>
-  useChatQuery(chatKeys.search(input), (client) => client.searchMessages(input), {
-    enabled: input.query.trim() !== '',
-  });
 
 export const useChatFile = (input: ReadChatFileInput, enabled = true) =>
   useChatQuery(chatKeys.file(input.messageId, input.fileId), (client) => client.readFile(input), {

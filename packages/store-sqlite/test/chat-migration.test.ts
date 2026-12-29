@@ -93,7 +93,12 @@ describe('chat migrations', () => {
     ).toMatchObject({ id: account.id });
     expect(mailHits(database)).toBe(1);
     expect(
-      await chat.messages.search({ text: 'vianocny', connectionIds: [CONNECTION], limit: 5 }),
+      await chat.messages.search({
+        text: 'vianocny',
+        connectionIds: [CONNECTION],
+        conversationId: null,
+        limit: 5,
+      }),
     ).toEqual([buildMessage(1, { text: 'Vianočný večierok' })]);
     expect(database.sqlite.pragma('foreign_key_check')).toEqual([]);
     database.close();
@@ -119,7 +124,7 @@ describe('chat migrations', () => {
       upgrade(database);
       const chat = createSqliteChatRepositories(database);
       const find = (text: string) =>
-        chat.messages.search({ text, connectionIds: [CONNECTION], limit: 5 });
+        chat.messages.search({ text, connectionIds: [CONNECTION], conversationId: null, limit: 5 });
 
       expect(await find('vianocny')).toEqual([kept]);
       expect(await find('bob')).toHaveLength(3);

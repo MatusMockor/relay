@@ -37,6 +37,7 @@ export interface SlackTokens {
 export interface SlackCallOptions {
   readonly priority?: SlackPriority;
   readonly signal?: AbortSignal | undefined;
+  readonly waitsForLimit?: boolean;
 }
 
 export interface SlackReply<Data> {
@@ -110,13 +111,20 @@ export class SlackWebClient {
     const token = spec.token === 'app' ? tokens.appToken : tokens.userToken;
     const reply = await this.lanes.submit(token, method, {
       priority: options.priority ?? 'user',
-      rateLimitRetries: spec.recovery === 'uncertain' ? 0 : RATE_LIMIT_RETRIES,
+      rateLimitRetries: this.rateLimitRetries(spec, options),
       backgroundIntervalMs: this.options.backgroundIntervalMs ?? spec.backgroundIntervalMs,
       limits: this.limitsOf(spec, params),
       signal: options.signal,
       run: () => this.attempt(method, spec, token, params, options.signal),
     });
     return reply as SlackReply<SlackResult<Method>>;
+  }
+
+  private rateLimitRetries(
+    { recovery }: SlackMethodSpec,
+    { waitsForLimit = true }: SlackCallOptions,
+  ): number {
+    return recovery === 'uncertain' || !waitsForLimit ? 0 : RATE_LIMIT_RETRIES;
   }
 
   private limitsOf(spec: SlackMethodSpec, { channel }: SlackParams): readonly PaceLimit[] {

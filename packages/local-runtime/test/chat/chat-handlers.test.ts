@@ -79,6 +79,18 @@ describe('chat handlers', () => {
       text: 'Odpoveď',
       alsoInChannel: false,
     });
+    const around = await dispatch('local.chat.messages.around', {
+      conversationId: CHAT_CHANNEL_ID,
+      ts: harness.provider.messages[0]?.ts,
+      limit: 5,
+    });
+    const found = await dispatch('local.chat.messages.search', {
+      query: 'odpoved',
+      connectionId: null,
+      conversationId: CHAT_CHANNEL_ID,
+      source: 'stored',
+      limit: 5,
+    });
     const members = await dispatch('local.chat.members.list', {
       connectionId: 'slack_T1_U1',
     });
@@ -89,6 +101,11 @@ describe('chat handlers', () => {
     expect(JSON.stringify(connected)).not.toContain('xoxp-');
     expect(page).toMatchObject({ ok: true, data: { messages: [{ authorName: 'Boris' }] } });
     expect(sent).toMatchObject({ ok: true, data: { status: 'sent', message: { isOwn: true } } });
+    expect(around).toMatchObject({
+      ok: true,
+      data: { messages: [{ text: 'Ahoj' }, { text: 'Odpoveď' }], hasNewer: false },
+    });
+    expect(found).toMatchObject({ ok: true, data: [{ text: 'Odpoveď' }] });
     expect(members).toMatchObject({ ok: true, data: [{ id: 'U1' }, { id: 'U2' }] });
     expect(received.filter(({ kind }) => kind !== 'event')).toEqual([]);
     expect(received).toContainEqual({

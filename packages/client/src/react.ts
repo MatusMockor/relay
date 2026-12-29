@@ -10,6 +10,7 @@ export * from './data/hooks/chat/use-chat-connect';
 export * from './data/hooks/chat/use-chat-messages';
 export * from './data/hooks/chat/use-chat-mutations';
 export * from './data/hooks/chat/use-chat-queries';
+export * from './data/hooks/chat/use-chat-search';
 export * from './data/hooks/chat/use-chat-sync';
 export * from './data/hooks/client-context';
 export * from './data/hooks/deliver-mail';

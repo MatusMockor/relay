@@ -4,6 +4,7 @@ import type { KeyedSerializer } from '../../shared/keyed-serializer';
 import type { ChatFileCache } from '../files/chat-file-cache';
 import type { ChatReadMarker } from '../messages/chat-read-marker';
 import type { ChatGateway } from '../shared/chat-gateway';
+import type { ChatReachability } from '../shared/chat-reachability';
 import type { ChatSessionControl } from '../shared/chat-session-control';
 
 export interface ChatDisconnectorParts {
@@ -12,6 +13,7 @@ export interface ChatDisconnectorParts {
   readonly serializer: KeyedSerializer;
   readonly reads: ChatReadMarker;
   readonly files: ChatFileCache;
+  readonly reachability: ChatReachability;
 }
 
 export class ChatDisconnector {
@@ -25,6 +27,7 @@ export class ChatDisconnector {
       const { provider, createdAt } = await this.parts.gateway.connection(id);
       await this.parts.sessions.stop(id);
       this.parts.reads.drop(id);
+      this.parts.reachability.forget(id);
       this.parts.files.dropConnection(id);
       await this.erase(id);
       this.deps.providers.get(provider)?.release({ connectionId: id, connectedAt: createdAt });

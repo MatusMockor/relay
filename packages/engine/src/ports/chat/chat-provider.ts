@@ -1,4 +1,5 @@
 import type {
+  ChatConversationKind,
   ChatCredentials,
   ChatExternalId,
   ChatFileContent,
@@ -33,6 +34,7 @@ export interface ChatHistoryRequest {
   readonly latest: ChatTs | null;
   readonly cursor: string | null;
   readonly limit: number;
+  readonly awaited?: boolean;
 }
 
 export interface ChatRepliesRequest {
@@ -59,8 +61,16 @@ export interface ChatReactRequest extends ChatMessageTarget {
   readonly active: boolean;
 }
 
+export interface ChatSearchPlace {
+  readonly externalId: ChatExternalId;
+  readonly kind: ChatConversationKind;
+  readonly name: string;
+  readonly memberId: ChatExternalId | null;
+}
+
 export interface ChatRemoteSearchRequest {
   readonly query: string;
+  readonly within: ChatSearchPlace | null;
   readonly limit: number;
 }
 

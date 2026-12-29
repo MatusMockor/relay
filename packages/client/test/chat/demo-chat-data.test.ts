@@ -6,7 +6,7 @@ import {
   shownChatEntries,
 } from '@relay/client';
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
-import { ChatConversationSchema, ChatMessageSchema } from '@relay/shared';
+import { type ChatConversationId, ChatConversationSchema, ChatMessageSchema } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
 
 const NOW = new Date('2026-12-15T10:00:00.000Z');
@@ -47,6 +47,37 @@ describe('demo chat data', () => {
 
     expect([...older.messages, ...newest.messages]).toEqual(all.messages);
     expect(older.nextBefore).toBeNull();
+  });
+
+  it('finds every word in any order within one conversation or everywhere', async () => {
+    const client = createDemoChatClient({ now: () => NOW });
+    const find = (query: string, conversationId?: ChatConversationId) =>
+      client.searchMessages({
+        query,
+        connectionId: null,
+        limit: 20,
+        ...(conversationId === undefined ? {} : { conversationId }),
+      });
+    const everywhere = await find('ZAKAZNIK kosik');
+    const swapped = await find('košík zákazník');
+
+    expect(everywhere.length).toBeGreaterThan(0);
+    expect(swapped).toEqual(everywhere);
+    expect(await find('kosik zakaznik', demoChatIds.random)).toEqual([]);
+  });
+
+  it('opens the history around a message', async () => {
+    const client = createDemoChatClient({ now: () => NOW });
+    const conversationId = demoChatIds.general;
+    const { messages } = await client.listMessages({ conversationId, before: null, limit: 50 });
+    const around = await client.listMessagesAround({
+      conversationId,
+      ts: messages[2]?.ts ?? '',
+      limit: 1,
+    });
+
+    expect(around.messages).toEqual(messages.slice(2, 4));
+    expect(around).toMatchObject({ nextBefore: messages[2]?.ts, hasNewer: true });
   });
 
   it('hides conversations that were not picked', async () => {

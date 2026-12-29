@@ -3,7 +3,14 @@ import {
   type ChatCredentials,
   ChatCredentialsSchema,
 } from '@relay/shared/domain';
-import { ForbiddenError, NotFoundError, ProviderError, ValidationError } from '../../../errors';
+import {
+  ChatUnreachableError,
+  ForbiddenError,
+  NotFoundError,
+  ProviderError,
+  RateLimitedError,
+  ValidationError,
+} from '../../../errors';
 import type { ChatAccess, ChatConnectionRecord } from '../../../model/chat';
 import type {
   ChatDeps,
@@ -19,6 +26,7 @@ import {
   isChatAuthFailure,
   toChatError,
 } from './chat-failures';
+import type { ChatReachability } from './chat-reachability';
 
 export type ChatGatewayDeps = Pick<
   ChatDeps,
@@ -31,7 +39,10 @@ const fingerprint = (credentials: ChatCredentials): string =>
   JSON.stringify(ChatCredentialsSchema.parse(credentials));
 
 export class ChatGateway {
-  constructor(private readonly deps: ChatGatewayDeps) {}
+  constructor(
+    private readonly deps: ChatGatewayDeps,
+    private readonly reachability: ChatReachability,
+  ) {}
 
   async connection(id: ChatConnectionId): Promise<ChatConnectionRecord> {
     const record = await this.deps.repositories.connections.findById(id);
@@ -65,8 +76,11 @@ export class ChatGateway {
   async call<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
     const { provider, access } = await this.open(id);
     try {
-      return await work(provider, access);
+      const result = await work(provider, access);
+      this.reachability.reached(id);
+      return result;
     } catch (error) {
+      this.noteReach(id, error);
       await this.noteFailure(access, error);
       throw toChatError(error);
     }
@@ -76,6 +90,7 @@ export class ChatGateway {
     return this.call(id, (provider, access) =>
       provider.openLive(access, {
         onEvent: (event) => {
+          this.reachability.reached(id);
           listener.onEvent(event);
         },
         onClosed: (error) => {
@@ -84,6 +99,12 @@ export class ChatGateway {
             .then(() => {
               listener.onClosed(error);
             });
+        },
+        onInterrupted: (error) => {
+          this.noteReach(id, error);
+        },
+        onRestored: () => {
+          this.reachability.reached(id);
         },
       }),
     );
@@ -109,6 +130,16 @@ export class ChatGateway {
         credentials,
       },
     };
+  }
+
+  private noteReach(id: ChatConnectionId, error: unknown): void {
+    if (error instanceof ChatUnreachableError) {
+      this.reachability.lost(id);
+      return;
+    }
+    if (error instanceof RateLimitedError || isChatAuthFailure(error)) {
+      this.reachability.reached(id);
+    }
   }
 
   private async noteFailure(access: ChatAccess, error: unknown): Promise<void> {

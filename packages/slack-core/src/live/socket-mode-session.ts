@@ -1,6 +1,6 @@
 import { ForbiddenError, ProviderError } from '@relay/engine';
 import { delay } from '../api/delay';
-import { SLACK_INVALID_MESSAGE, slackUnreachable } from '../api/slack-api-errors';
+import { SLACK_INVALID_MESSAGE, slackTransferFailed } from '../api/slack-api-errors';
 import type { SlackTokens, SlackWebClient } from '../api/slack-web-client';
 import { parseUrl, type SlackNetworkPolicy } from '../network-policy';
 import { DeliveryQueue } from './delivery-queue';
@@ -111,7 +111,7 @@ export class SocketModeSession {
       await this.open(this.checkedUrl(url));
       return this.closed || this.current !== null;
     } catch (error) {
-      this.attemptFailed(error instanceof Error ? error : slackUnreachable());
+      this.attemptFailed(error instanceof Error ? error : slackTransferFailed());
       return this.closed;
     }
   }
@@ -153,7 +153,7 @@ export class SocketModeSession {
           },
           onClosed: () => {
             this.connections.delete(connection);
-            reject(slackUnreachable());
+            reject(slackTransferFailed());
             this.lost(connection);
           },
         },

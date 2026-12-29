@@ -9,6 +9,8 @@ import type {
   ChatMessage,
   ChatMessagePage,
   ChatMessageRefInput,
+  ChatMessagesAround,
+  ChatMessagesAroundInput,
   ChatPermalink,
   ChatSearchHit,
   ChatThreadInput,
@@ -39,6 +41,7 @@ export interface ChatConversationService {
 
 export interface ChatMessageReader {
   list(input: ListChatMessagesInput): Promise<ChatMessagePage>;
+  around(input: ChatMessagesAroundInput): Promise<ChatMessagesAround>;
   thread(input: ChatThreadInput): Promise<ChatMessage[]>;
   search(input: SearchChatInput): Promise<ChatSearchHit[]>;
   permalink(input: ChatMessageRefInput): Promise<ChatPermalink>;

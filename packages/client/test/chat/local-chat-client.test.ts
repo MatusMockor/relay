@@ -77,6 +77,13 @@ describe('local chat client', () => {
     expect(
       await client.getThread({ conversationId: demoChatIds.general, threadTs: root?.ts ?? '' }),
     ).toHaveLength(4);
+    const around = await client.listMessagesAround({
+      conversationId: demoChatIds.general,
+      ts: root?.ts ?? '',
+      limit: 1,
+    });
+    expect(around.messages[0]?.id).toBe(root?.messageId);
+    expect(around.messages.length).toBeLessThanOrEqual(2);
     const cake = await client.searchMessages({ query: 'tortička', connectionId: null, limit: 1 });
     const messageId = cake[0]?.messageId ?? UNKNOWN_MESSAGE;
     expect((await client.getPermalink(messageId)).url).toMatch(

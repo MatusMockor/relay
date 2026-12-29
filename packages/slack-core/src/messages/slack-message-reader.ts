@@ -19,6 +19,7 @@ import type { SlackDirectoryLoader } from '../directory/slack-directory-loader';
 import { httpUrlOrNull } from '../text/http-url';
 import { readMessage, readMessages, type SlackMessageTranslator } from './slack-message-translator';
 import { readSearchMatches, toSearchHit } from './search-mapper';
+import { searchQueryOf } from './search-query';
 
 export interface SlackMessageReaderDeps {
   readonly api: SlackWebClient;
@@ -29,8 +30,10 @@ export interface SlackMessageReaderDeps {
 const MAX_SEARCH_RESULTS = 100;
 const THREAD_LOOKUP_SIZE = 100;
 
-const priorityOf = (request: { readonly oldest: string | null }): SlackPriority =>
-  request.oldest === null ? 'user' : 'background';
+const priorityOf = (request: {
+  readonly oldest: string | null;
+  readonly awaited?: boolean;
+}): SlackPriority => (request.oldest === null || request.awaited === true ? 'user' : 'background');
 
 export class SlackMessageReader {
   constructor(private readonly deps: SlackMessageReaderDeps) {}
@@ -68,14 +71,19 @@ export class SlackMessageReader {
 
   async search(
     access: ChatAccess,
-    { query, limit }: ChatRemoteSearchRequest,
+    { query, within, limit }: ChatRemoteSearchRequest,
   ): Promise<RemoteChatSearchHit[]> {
-    const { messages } = await this.deps.api.call(access.credentials, 'search.messages', {
-      query,
-      count: Math.min(limit, MAX_SEARCH_RESULTS),
-      sort: 'timestamp',
-      sort_dir: 'desc',
-    });
+    const { messages } = await this.deps.api.call(
+      access.credentials,
+      'search.messages',
+      {
+        query: searchQueryOf(query, within),
+        count: Math.min(limit, MAX_SEARCH_RESULTS),
+        sort: 'timestamp',
+        sort_dir: 'desc',
+      },
+      { waitsForLimit: false },
+    );
     const matches = readSearchMatches(messages.matches);
     const directory = this.deps.directories.of(access);
     return matches.map((match) => toSearchHit(match, directory)).slice(0, limit);

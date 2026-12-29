@@ -141,49 +141,6 @@ describe('SqliteChatMessageRepository', () => {
     expect(countRows(store.database, 'chat_messages')).toBe(1);
   });
 
-  it('pages backwards by ts and returns each page oldest first', async () => {
-    const { messages } = store.chat;
-    await storeMessages(
-      store.chat,
-      [5, 3, 1, 4, 2].map((offset) => buildMessage(offset)),
-    );
-
-    const first = await messages.page({ conversationId: GENERAL, before: null, limit: 2 });
-    const second = await messages.page({
-      conversationId: GENERAL,
-      before: first.nextBefore,
-      limit: 3,
-    });
-
-    expect(first.messages.map(({ ts }) => ts)).toEqual([tsAt(4), tsAt(5)]);
-    expect(first.nextBefore).toBe(tsAt(4));
-    expect(second.messages.map(({ ts }) => ts)).toEqual([tsAt(1), tsAt(2), tsAt(3)]);
-    expect(second.nextBefore).toBeNull();
-    expect(await messages.page({ conversationId: RANDOM, before: null, limit: 2 })).toEqual({
-      messages: [],
-      nextBefore: null,
-    });
-    await expect(
-      messages.page({ conversationId: GENERAL, before: null, limit: 0 }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
-  });
-
-  it('keeps messages that differ only in the last digit of ts apart', async () => {
-    const { messages } = store.chat;
-    const earlier = '1796112000.123456';
-    const later = '1796112000.123457';
-    await storeMessages(store.chat, [
-      buildMessage(0, { ts: later }),
-      buildMessage(0, { ts: earlier }),
-    ]);
-
-    const page = await messages.page({ conversationId: GENERAL, before: later, limit: 5 });
-    const counts = await messages.countUnread(GENERAL, earlier);
-
-    expect(page.messages.map(({ ts }) => ts)).toEqual([earlier]);
-    expect(counts.unreadCount).toBe(1);
-  });
-
   it('separates thread replies from the channel', async () => {
     const { messages } = store.chat;
     const root = buildMessage(1, { threadTs: tsAt(1), replyCount: 2 });

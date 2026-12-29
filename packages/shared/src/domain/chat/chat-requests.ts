@@ -49,6 +49,16 @@ export const ChatMessagePageSchema = z.object({
 });
 export type ChatMessagePage = z.infer<typeof ChatMessagePageSchema>;
 
+export const ChatMessagesAroundInputSchema = z.object({
+  conversationId: ChatConversationIdSchema,
+  ts: ChatTsSchema,
+  limit: PageLimitSchema,
+});
+export type ChatMessagesAroundInput = z.infer<typeof ChatMessagesAroundInputSchema>;
+
+export const ChatMessagesAroundSchema = ChatMessagePageSchema.extend({ hasNewer: z.boolean() });
+export type ChatMessagesAround = z.infer<typeof ChatMessagesAroundSchema>;
+
 export const ChatThreadInputSchema = z.object({
   conversationId: ChatConversationIdSchema,
   threadTs: ChatTsSchema,
@@ -89,9 +99,14 @@ export type MarkChatReadInput = z.infer<typeof MarkChatReadInputSchema>;
 export const ChatPermalinkSchema = z.object({ url: ChatHttpUrlSchema });
 export type ChatPermalink = z.infer<typeof ChatPermalinkSchema>;
 
+export const ChatSearchSourceSchema = z.enum(['stored', 'provider']);
+export type ChatSearchSource = z.infer<typeof ChatSearchSourceSchema>;
+
 export const SearchChatInputSchema = z.object({
   query: z.string().trim().min(1).max(500),
   connectionId: ChatConnectionIdSchema.nullable(),
+  conversationId: ChatConversationIdSchema.optional(),
+  source: ChatSearchSourceSchema.optional(),
   limit: PageLimitSchema,
 });
 export type SearchChatInput = z.infer<typeof SearchChatInputSchema>;

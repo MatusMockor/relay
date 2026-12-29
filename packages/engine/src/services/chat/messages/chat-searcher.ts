@@ -9,13 +9,20 @@ import {
   compareChatTs,
   isChatConversationShown,
   MAX_CHAT_PAGE_SIZE,
+  parseChatConversationId,
   type SearchChatInput,
 } from '@relay/shared/domain';
 import type { ChatConnectionRecord, ChatMessageRecord } from '../../../model/chat';
-import type { ChatDeps } from '../../../ports/chat';
+import type { ChatDeps, ChatSearchPlace } from '../../../ports/chat';
 import type { ChatGateway } from '../shared/chat-gateway';
 
 type ConversationsById = ReadonlyMap<ChatConversationId, ChatConversation>;
+
+interface SearchArea {
+  readonly connections: readonly ChatConnectionRecord[];
+  readonly shown: ConversationsById;
+  readonly within: ChatConversation | null;
+}
 
 interface RemoteOutcome {
   readonly hits: ChatSearchHit[];
@@ -35,6 +42,14 @@ const localHit = (message: ChatMessageRecord, conversation: ChatConversation): C
   permalink: null,
 });
 
+const placeOf = (conversation: ChatConversation | null): ChatSearchPlace | null => {
+  if (conversation === null) {
+    return null;
+  }
+  const { id, kind, name, memberId } = conversation;
+  return { externalId: parseChatConversationId(id).externalId, kind, name, memberId };
+};
+
 export class ChatSearcher {
   constructor(
     private readonly deps: Pick<ChatDeps, 'repositories' | 'logger'>,
@@ -42,11 +57,11 @@ export class ChatSearcher {
   ) {}
 
   async search(input: SearchChatInput): Promise<ChatSearchHit[]> {
-    const connections = await this.connectionsOf(input.connectionId);
-    const shown = await this.shownConversations(connections);
-    const local = await this.searchLocally(input, connections, shown);
+    const area = await this.areaOf(input);
+    const local = input.source === 'provider' ? [] : await this.searchLocally(input, area);
+    const remote = input.source === 'stored' ? [] : area.connections;
     const outcomes = await Promise.all(
-      connections.map((connection) => this.searchRemotely(input, connection.id, shown)),
+      remote.map((connection) => this.searchRemotely(input, connection.id, area)),
     );
     const hits = new Map<ChatMessageId, ChatSearchHit>();
     [...local, ...outcomes.flatMap((outcome) => outcome.hits)].forEach((hit) => {
@@ -59,6 +74,21 @@ export class ChatSearcher {
     return [...hits.values()]
       .sort((left, right) => compareChatTs(right.ts, left.ts))
       .slice(0, input.limit);
+  }
+
+  private async areaOf({ connectionId, conversationId }: SearchChatInput): Promise<SearchArea> {
+    if (conversationId === undefined) {
+      const connections = await this.connectionsOf(connectionId);
+      return { connections, shown: await this.shownConversations(connections), within: null };
+    }
+    const connections = await this.connectionsOf(
+      parseChatConversationId(conversationId).connectionId,
+    );
+    const shown = await this.shownConversations(connections);
+    const within = shown.get(conversationId) ?? null;
+    return within === null
+      ? { connections: [], shown: new Map(), within }
+      : { connections, shown: new Map([[conversationId, within]]), within };
   }
 
   private async connectionsOf(id: ChatConnectionId | null): Promise<ChatConnectionRecord[]> {
@@ -83,12 +113,12 @@ export class ChatSearcher {
 
   private async searchLocally(
     { query }: SearchChatInput,
-    connections: readonly ChatConnectionRecord[],
-    shown: ConversationsById,
+    { connections, shown, within }: SearchArea,
   ): Promise<ChatSearchHit[]> {
     const messages = await this.deps.repositories.messages.search({
       text: query,
       connectionIds: connections.map(({ id }) => id),
+      conversationId: within?.id ?? null,
       limit: MAX_CHAT_PAGE_SIZE,
     });
     return messages.flatMap((message) => {
@@ -100,11 +130,11 @@ export class ChatSearcher {
   private async searchRemotely(
     { query }: SearchChatInput,
     connectionId: ChatConnectionId,
-    shown: ConversationsById,
+    { shown, within }: SearchArea,
   ): Promise<RemoteOutcome> {
     try {
       const found = await this.gateway.call(connectionId, (provider, access) =>
-        provider.search(access, { query, limit: MAX_CHAT_PAGE_SIZE }),
+        provider.search(access, { query, within: placeOf(within), limit: MAX_CHAT_PAGE_SIZE }),
       );
       const hits = found.flatMap(({ externalId, authorId: _authorId, ...hit }) => {
         const conversationId = chatConversationId(connectionId, externalId);

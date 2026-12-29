@@ -11,6 +11,8 @@ import {
   ChatMemberSchema,
   ChatMessagePageSchema,
   ChatMessageRefInputSchema,
+  ChatMessagesAroundInputSchema,
+  ChatMessagesAroundSchema,
   ChatMessageSchema,
   ChatPermalinkSchema,
   ChatSearchHitSchema,
@@ -43,6 +45,10 @@ export const chatInvokeChannels = {
     ChatConversationSchema,
   ),
   'local.chat.messages.list': invokeChannel(ListChatMessagesInputSchema, ChatMessagePageSchema),
+  'local.chat.messages.around': invokeChannel(
+    ChatMessagesAroundInputSchema,
+    ChatMessagesAroundSchema,
+  ),
   'local.chat.messages.thread': invokeChannel(ChatThreadInputSchema, z.array(ChatMessageSchema)),
   'local.chat.messages.send': invokeChannel(
     SendChatMessageInputSchema,

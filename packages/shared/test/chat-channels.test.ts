@@ -21,6 +21,7 @@ describe('chat channels', () => {
       'local.chat.emoji.list',
       'local.chat.files.read',
       'local.chat.members.list',
+      'local.chat.messages.around',
       'local.chat.messages.edit',
       'local.chat.messages.list',
       'local.chat.messages.markRead',
@@ -42,6 +43,17 @@ describe('chat channels', () => {
     expect(input.safeParse({ ...page, limit: 101 }).success).toBe(false);
     expect(input.safeParse({ ...page, limit: 0 }).success).toBe(false);
     expect(input.safeParse({ conversationId, limit: 10 }).success).toBe(false);
+  });
+
+  it('accepts a search of one conversation and only the known sources', () => {
+    const { input } = ipcInvokeChannels['local.chat.messages.search'];
+    const search = { query: 'kôň', connectionId: null, limit: 20 };
+
+    expect(input.safeParse(search).success).toBe(true);
+    expect(input.safeParse({ ...search, conversationId, source: 'stored' }).success).toBe(true);
+    expect(input.safeParse({ ...search, source: 'provider' }).success).toBe(true);
+    expect(input.safeParse({ ...search, source: 'elsewhere' }).success).toBe(false);
+    expect(input.safeParse({ ...search, conversationId: 'C1' }).success).toBe(false);
   });
 
   it('refuses empty and oversized outgoing text and keeps the rest as typed', () => {
