@@ -1,4 +1,4 @@
-import type { AiMailToolsEndpoint, AiRunnerRegistry } from '@relay/engine';
+import type { AiOptions, AiRunnerRegistry } from '@relay/engine';
 import type {
   GoogleAuthorizer,
   GoogleClientConfigSource,
@@ -21,7 +21,7 @@ export interface DesktopCoreInputDeps {
   readonly googleAuthorizer: GoogleAuthorizer;
   readonly oauthFlights: SingleFlightOAuth;
   readonly aiRunners: AiRunnerRegistry;
-  readonly mailTools: AiMailToolsEndpoint | null;
+  readonly mailTools: AiOptions['mailTools'];
 }
 
 export const createDesktopCoreInput = (deps: DesktopCoreInputDeps): LocalCoreInput => {

@@ -13,6 +13,7 @@ import type { RealtimeEvent } from '@relay/shared/realtime';
 import type { SecretCipher } from '../platform/secret-cipher';
 import { EncryptedFileSecretStore } from '../secure/encrypted-file-secret-store';
 import { SecretStoreCalendarFeedSecrets } from '../secure/secret-store-calendar-feed-secrets';
+import { SecretStoreChatSecrets } from '../secure/secret-store-chat-secrets';
 import { SecretStoreGoogleCalendarCredentials } from '../secure/secret-store-google-calendar-credentials';
 import { SecretStoreTaskSystemSecrets } from '../secure/secret-store-task-system-secrets';
 import { JsonFile } from '../storage/json-file';
@@ -35,10 +36,12 @@ export interface PlatformInfrastructure {
   readonly calendarFeeds: SecretStoreCalendarFeedSecrets;
   readonly googleCalendarCredentials: SecretStoreGoogleCalendarCredentials;
   readonly taskSystemSecrets: SecretStoreTaskSystemSecrets;
+  readonly chatSecrets: SecretStoreChatSecrets;
   readonly deviceSettings: DeviceSettingsStore;
 }
 
-export interface MainInfrastructure extends Omit<PlatformInfrastructure, 'secrets'> {
+export interface MainInfrastructure
+  extends Omit<PlatformInfrastructure, 'secrets' | 'chatSecrets'> {
   readonly hub: EventHub<RealtimeEvent>;
   readonly vault: SecretStoreCredentialVault;
 }
@@ -63,6 +66,7 @@ export const createPlatformInfrastructure = (
     taskSystemSecrets: new SecretStoreTaskSystemSecrets(
       new NamespacedSecretStore(secrets, 'task-systems'),
     ),
+    chatSecrets: new SecretStoreChatSecrets(new NamespacedSecretStore(secrets, 'chat')),
     deviceSettings: new DeviceSettingsStore(
       new JsonFile(input.paths.deviceSettings, DeviceSettingsSchema),
     ),
