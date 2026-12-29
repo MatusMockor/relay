@@ -187,6 +187,18 @@ describe('SqliteChatConversationRepository', () => {
     expect(await conversations.listByConnection(CONNECTION)).toHaveLength(2);
   });
 
+  it('refuses an entry whose id names another connection', async () => {
+    const { conversations } = store.chat;
+    const forged = buildEntry(FOREIGN, CONNECTION, { name: 'podvrh' });
+
+    await expect(conversations.upsert(forged)).rejects.toMatchObject({ name: 'ValidationError' });
+    await expect(conversations.replaceDirectory(CONNECTION, [forged])).rejects.toMatchObject({
+      name: 'ValidationError',
+    });
+    expect(await conversations.listByConnection(CONNECTION)).toHaveLength(2);
+    expect((await conversations.findById(FOREIGN))?.name).toBe('general');
+  });
+
   it('deletes a conversation with its messages and sync state', async () => {
     const { chat, database } = store;
     await storeMessages(chat, [buildMessage(1)]);
@@ -232,6 +244,10 @@ describe('chat members, emoji and sync states', () => {
 
     expect(await emoji.listByConnection(CONNECTION)).toEqual([custom('nove'), custom('party')]);
     expect(await emoji.listByConnection(OTHER_CONNECTION)).toHaveLength(1);
+    await expect(
+      emoji.replaceAll(CONNECTION, [custom('cudzie', OTHER_CONNECTION)]),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    expect(await emoji.listByConnection(CONNECTION)).toHaveLength(2);
   });
 
   it('saves, lists and deletes sync states', async () => {

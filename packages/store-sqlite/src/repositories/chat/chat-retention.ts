@@ -2,9 +2,9 @@ import { and, asc, inArray, lt, ne } from 'drizzle-orm';
 import type { RelayDb } from '../../database/sqlite-database';
 import { chatConversations, chatMessages } from '../../schema';
 
-export const PRUNE_CHUNK_SIZE = 500;
+const PRUNE_CHUNK_SIZE = 500;
 
-export const pruneMessageChunk = (db: RelayDb, cutoff: number): number =>
+const deleteOldestMessages = (db: RelayDb, cutoff: number): number =>
   db
     .delete(chatMessages)
     .where(
@@ -20,9 +20,23 @@ export const pruneMessageChunk = (db: RelayDb, cutoff: number): number =>
     )
     .run().changes;
 
-export const clearExpiredPreviews = (db: RelayDb, cutoff: number): void => {
+const clearExpiredPreviews = (db: RelayDb, cutoff: number): void => {
   db.update(chatConversations)
     .set({ latestText: '' })
     .where(and(lt(chatConversations.latestSentAtTs, cutoff), ne(chatConversations.latestText, '')))
     .run();
+};
+
+export interface PruneStep {
+  readonly removed: number;
+  readonly finished: boolean;
+}
+
+export const pruneStep = (db: RelayDb, cutoff: number): PruneStep => {
+  const removed = deleteOldestMessages(db, cutoff);
+  if (removed === PRUNE_CHUNK_SIZE) {
+    return { removed, finished: false };
+  }
+  clearExpiredPreviews(db, cutoff);
+  return { removed, finished: true };
 };

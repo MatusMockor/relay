@@ -126,6 +126,21 @@ describe('SqliteChatMessageRepository', () => {
     expect(countRows(store.database, 'chat_messages')).toBe(0);
   });
 
+  it('refuses a message whose id names another conversation or ts', async () => {
+    const { messages } = store.chat;
+    const foreign = buildMessage(1, { conversationId: FOREIGN });
+    await storeMessages(store.chat, [foreign], FOREIGN);
+
+    await expect(
+      storeMessages(store.chat, [buildMessage(1, { id: foreign.id })]),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    await expect(
+      storeMessages(store.chat, [buildMessage(1, { id: messageIdAt(2) })]),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    expect(await messages.findById(foreign.id)).toEqual(foreign);
+    expect(countRows(store.database, 'chat_messages')).toBe(1);
+  });
+
   it('pages backwards by ts and returns each page oldest first', async () => {
     const { messages } = store.chat;
     await storeMessages(
@@ -249,5 +264,25 @@ describe('SqliteChatMessageRepository', () => {
     expect((await conversations.findById(GENERAL))?.latest).toEqual({ ...latestAt(999), text: '' });
     expect((await conversations.findById(RANDOM))?.latest).toEqual(latestAt(1_000));
     expect(await messages.prune(sentAtOf(tsAt(1_000)))).toBe(0);
+  });
+
+  it('leaves no expired preview behind when activity is recorded during pruning', async () => {
+    const { conversations, messages } = store.chat;
+    await storeMessages(
+      store.chat,
+      Array.from({ length: 501 }, (_, offset) => buildMessage(offset)),
+    );
+    const latest = { authorName: 'Bob', text: 'Tajné', ts: tsAt(1), sentAt: sentAtOf(tsAt(1)) };
+
+    await Promise.all([
+      messages.prune(sentAtOf(tsAt(600))),
+      conversations.recordActivity(GENERAL, { latest }),
+    ]);
+
+    expect(countRows(store.database, 'chat_messages')).toBe(0);
+    expect((await conversations.findById(GENERAL))?.latest).toEqual({
+      ...latest,
+      text: '',
+    });
   });
 });

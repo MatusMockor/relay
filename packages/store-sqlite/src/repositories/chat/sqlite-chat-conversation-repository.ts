@@ -1,8 +1,7 @@
-import {
-  type ChatConversationActivity,
-  type ChatConversationEntry,
-  type ChatConversationRepository,
-  ValidationError,
+import type {
+  ChatConversationActivity,
+  ChatConversationEntry,
+  ChatConversationRepository,
 } from '@relay/engine';
 import type { ChatConnectionId, ChatConversation, ChatConversationId } from '@relay/shared/domain';
 import { eq, inArray } from 'drizzle-orm';
@@ -16,6 +15,7 @@ import {
 import { type ChatConversationRow, chatConversations as conversations } from '../../schema';
 import { chunked } from '../chunked';
 import { conversationListQuery } from './chat-conversation-queries';
+import { assertEntryOwnership } from './chat-ownership';
 
 const findRow = (db: RelayDb, id: ChatConversationId): ChatConversation | null => {
   const row = db.select().from(conversations).where(eq(conversations.id, id)).get();
@@ -87,7 +87,10 @@ export class SqliteChatConversationRepository implements ChatConversationReposit
   }
 
   upsert(entry: ChatConversationEntry): Promise<ChatConversation> {
-    return this.executor.execute((db) => upsertEntry(db, entry));
+    return this.executor.execute((db) => {
+      assertEntryOwnership(entry.connectionId, [entry]);
+      return upsertEntry(db, entry);
+    });
   }
 
   replaceDirectory(
@@ -95,9 +98,7 @@ export class SqliteChatConversationRepository implements ChatConversationReposit
     entries: readonly ChatConversationEntry[],
   ): Promise<void> {
     return this.executor.execute((db) => {
-      if (entries.some((entry) => entry.connectionId !== connectionId)) {
-        throw new ValidationError('The conversation belongs to another chat connection');
-      }
+      assertEntryOwnership(connectionId, entries);
       entries.forEach((entry) => {
         upsertEntry(db, entry);
       });

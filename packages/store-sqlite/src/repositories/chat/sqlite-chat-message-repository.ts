@@ -17,7 +17,7 @@ import { chatMessages } from '../../schema';
 import { toFtsMatchExpression } from '../threads/fts-match-expression';
 import { writeChatMessageBatch } from './chat-message-batch-writer';
 import { channelPageQuery, searchQuery, threadQuery, unreadQuery } from './chat-message-queries';
-import { clearExpiredPreviews, PRUNE_CHUNK_SIZE, pruneMessageChunk } from './chat-retention';
+import { pruneStep } from './chat-retention';
 
 export class SqliteChatMessageRepository implements ChatMessageRepository {
   constructor(private readonly executor: SqliteExecutor) {}
@@ -89,14 +89,11 @@ export class SqliteChatMessageRepository implements ChatMessageRepository {
 
   async prune(sentBefore: string): Promise<number> {
     const cutoff = toTimestamp(sentBefore);
-    await this.executor.execute((db) => {
-      clearExpiredPreviews(db, cutoff);
-    });
-    let total = 0;
-    let removed = PRUNE_CHUNK_SIZE;
-    while (removed === PRUNE_CHUNK_SIZE) {
-      removed = await this.executor.execute((db) => pruneMessageChunk(db, cutoff));
-      total += removed;
+    let step = await this.executor.execute((db) => pruneStep(db, cutoff));
+    let total = step.removed;
+    while (!step.finished) {
+      step = await this.executor.execute((db) => pruneStep(db, cutoff));
+      total += step.removed;
     }
     return total;
   }

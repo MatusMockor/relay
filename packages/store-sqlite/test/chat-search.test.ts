@@ -55,6 +55,8 @@ describe('chat full-text search', () => {
     expect(await idsFor('"kon" OR *')).toEqual([]);
     expect(await idsFor('body:kon')).toEqual([]);
     expect(await idsFor('- " *')).toEqual([]);
+    expect(await idsFor('zltucky\u0000kon')).toEqual([messageIdAt(1)]);
+    expect(await idsFor('\u0000')).toEqual([]);
   });
 
   it('follows edits and deletions', async () => {
