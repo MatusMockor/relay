@@ -44,7 +44,9 @@ describe('navigation of chat, discord and agents', () => {
     expect(sidebar().getByRole('button', { name: 'Štúdio Severka' })).toBeDefined();
     expect(await sidebar().findByRole('button', { name: /^vseobecne/ })).toBeDefined();
     fireEvent.click(sidebar().getByRole('button', { name: 'Komunita' }));
-    expect(await screen.findByText('Discord sa zobrazí tu.')).toBeDefined();
+    expect(
+      await screen.findByRole('region', { name: `Discord - ${SHORTCUT.label}` }),
+    ).toBeDefined();
     fireEvent.click(sidebar().getByRole('button', { name: 'Prehľad agentov' }));
     expect(await screen.findByRole('region', { name: 'Agenti' })).toBeDefined();
   });

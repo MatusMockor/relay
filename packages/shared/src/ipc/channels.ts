@@ -10,6 +10,7 @@ import { attachmentOpenInvokeChannels } from './attachment-open-channels';
 import { automationHistoryInvokeChannels } from './automation-history-channels';
 import { chatInvokeChannels, chatStreamChannels } from './chat-channels';
 import { contextMenuInvokeChannels } from './context-menu-channels';
+import { discordWebInvokeChannels } from './discord-web-channels';
 import { localInvokeChannels, localStreamChannels } from './local-channels';
 import { menuStreamChannels } from './menu-channels';
 import { notificationInvokeChannels, notificationStreamChannels } from './notification-channels';
@@ -37,6 +38,7 @@ export const ipcInvokeChannels = {
   ...trayInvokeChannels,
   ...notificationInvokeChannels,
   ...contextMenuInvokeChannels,
+  ...discordWebInvokeChannels,
   ...chatInvokeChannels,
   ...agentOverviewInvokeChannels,
   ...agentSetupInvokeChannels,

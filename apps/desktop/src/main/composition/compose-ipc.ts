@@ -27,6 +27,10 @@ import {
   createAiInvokeHandlers,
   createAiStreamHandlers,
 } from '../handlers/ai-handlers';
+import {
+  createDiscordWebHandlers,
+  type DiscordWebHandlerDeps,
+} from '../discord-web/discord-web-handlers';
 import { createAppInfoHandler, type AppMetadata } from '../handlers/app-info';
 import { createContextMenuHandlers } from '../handlers/context-menu-handlers';
 import { createDeviceSettingsHandlers } from '../handlers/device-settings-handlers';
@@ -82,6 +86,7 @@ export interface MainProcessContext {
   readonly trackpadScroll?: EventHub<TrackpadScrollEvent>;
   readonly previewKeys?: EventHub<PreviewKeyEvent>;
   readonly contextMenu?: ContextMenuPresenter;
+  readonly discordWeb?: DiscordWebHandlerDeps;
 }
 
 const optional = <Deps, Handlers>(
@@ -107,6 +112,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.rendererView, createTrayInvokeHandlers),
       optional(context.rendererNotifications, createNotificationInvokeHandlers),
       optional(context.contextMenu, createContextMenuHandlers),
+      optional(context.discordWeb, createDiscordWebHandlers),
     ),
     createIpcErrorReporter(context.logger),
   ),
