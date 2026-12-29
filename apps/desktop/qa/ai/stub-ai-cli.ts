@@ -1,4 +1,5 @@
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { z } from 'zod';
@@ -6,8 +7,16 @@ import { pathWithoutAiClis } from '../app/app-environment';
 
 export const STUB_ANSWER = 'Toto je odpoveď skúšobnej AI na označený text.';
 
+const ZOD = createRequire(import.meta.url).resolve('zod');
+
 const CLAUDE = String.raw`
 const fs = process.getBuiltinModule('node:fs');
+const { z } = require(${JSON.stringify(ZOD)});
+const ControlRequestSchema = z.object({
+  type: z.literal('control_request'),
+  request_id: z.string().min(1),
+  request: z.object({ subtype: z.literal('initialize') }),
+});
 const self = process.argv[1];
 const args = process.argv.slice(2);
 const print = (value) => process.stdout.write(JSON.stringify(value) + '\n');
@@ -21,7 +30,7 @@ if (args[0] === 'auth') {
 }
 if (args[args.indexOf('--input-format') + 1] === 'stream-json') {
   process.stdin.once('data', (line) => {
-    const { request_id } = JSON.parse(String(line));
+    const { request_id } = ControlRequestSchema.parse(JSON.parse(String(line)));
     const models = [{ value: 'default', resolvedModel: 'claude-qa', displayName: 'QA model' }];
     print({ type: 'control_response', response: { subtype: 'success', request_id, response: { models } } });
   });

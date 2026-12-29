@@ -26,6 +26,7 @@ import {
 import { MARKED_THREADS, markedMails } from './marked-mails';
 import type { SelectionContext } from './selection-context';
 import { askAboutSlack, connectSlack } from './slack-marking-steps';
+import { fitTopBar } from './top-bar-steps';
 
 const NAME = 'ask-selection';
 const BLOCKED_MAIL_SCRIPT =
@@ -38,6 +39,7 @@ const PARTS = [
   markTextMail,
   connectSlack,
   askAboutSlack,
+  fitTopBar,
 ] as const;
 
 interface World {

@@ -5,6 +5,7 @@ import { resizeWindow } from '../app/window-size';
 import { STUB_ANSWER } from '../ai/stub-ai-cli';
 import { takeThemed } from '../capture/themed-shots';
 import {
+  HIDDEN_TEXTS,
   HTML_ORDER,
   HTML_PASSAGE,
   HTML_SECOND,
@@ -87,9 +88,13 @@ export const askAboutHtmlMail = async (context: SelectionContext): Promise<void>
   });
   await check.attempt('the question carries the quotes and their source', async () => {
     const prompt = await promptOf(context, 'Dokedy platí cena?');
-    [HTML_PASSAGE, HTML_ORDER, HTML_SUBJECT].forEach((text) => {
+    [HTML_PASSAGE, HTML_ORDER, HTML_SUBJECT, 'Dobrý deň', '2027 pri odbere'].forEach((text) => {
       assertUntrusted(prompt, text);
     });
+    assert.deepEqual(
+      HIDDEN_TEXTS.filter((text) => prompt.includes(text)),
+      [],
+    );
     await page.locator('.ans-text', { hasText: STUB_ANSWER }).first().waitFor();
     assert.equal(await quoteChips(page).count(), 0);
     await takeThemed(context, 'html mail answer');
