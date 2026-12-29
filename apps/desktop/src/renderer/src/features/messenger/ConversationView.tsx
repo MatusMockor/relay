@@ -17,6 +17,7 @@ import { MessengerContext } from './state/messenger-context';
 import { useMessengerValue } from './state/use-messenger-value';
 import { threadTsOf } from './thread/thread-target';
 import { ThreadPane } from './thread/ThreadPane';
+import { useChannelCovered } from './thread/use-channel-covered';
 import { useOpenThread } from './thread/use-open-thread';
 
 export interface ConversationViewProps {
@@ -42,9 +43,9 @@ function OpenConversation({
   readonly extensions: readonly MessageMenuExtension[];
 }) {
   const value = useMessengerValue(entry);
-  const { threadTs, threadTarget, target, setThread, leaveTarget } = useOpenThread(
-    entry.conversation.id,
-  );
+  const { threadTs, threadTarget, target, visiting, setThread, leaveTarget, enterChannel } =
+    useOpenThread(entry.conversation.id);
+  const { channel, covered } = useChannelCovered(threadTs);
   const openThread = useCallback(
     (message: ChatMessage) => {
       setThread(threadTsOf(message));
@@ -57,14 +58,26 @@ function OpenConversation({
     <MessengerContext value={value}>
       <MessageActionsProvider onOpenThread={openThread}>
         <div className="cm-view">
-          <section className="cm-conv" aria-label="Konverzácia">
+          <section
+            ref={channel}
+            className="cm-conv"
+            aria-label="Konverzácia"
+            onPointerDown={enterChannel}
+            onWheel={enterChannel}
+            onKeyDown={enterChannel}
+          >
             {status === null ? null : (
               <p className="cm-status" role="status">
                 {status}
               </p>
             )}
             <ConversationHeader conversation={entry.conversation} />
-            <ConversationMessages extensions={extensions} target={target} onNewest={leaveTarget} />
+            <ConversationMessages
+              extensions={extensions}
+              target={target}
+              inSight={!visiting && !covered}
+              onNewest={leaveTarget}
+            />
             <ConversationComposer threadTs={null} />
           </section>
           {threadTs === null ? null : (

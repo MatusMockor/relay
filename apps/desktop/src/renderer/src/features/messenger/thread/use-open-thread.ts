@@ -11,15 +11,16 @@ export interface OpenPlace {
   readonly threadTs: ChatTs | null;
   readonly threadTarget: MessageTarget | null;
   readonly target: MessageTarget | null;
+  readonly visiting: boolean;
 }
 
-const NOTHING: OpenPlace = { threadTs: null, threadTarget: null, target: null };
+const NOTHING: OpenPlace = { threadTs: null, threadTarget: null, target: null, visiting: false };
 
 const placeOf = ({ threadTs, messageTs }: ConversationRequest): OpenPlace => {
   const target = messageTs === null ? null : messageTarget(messageTs);
   return threadTs === null
-    ? { threadTs, threadTarget: null, target }
-    : { threadTs, threadTarget: target, target: null };
+    ? { threadTs, threadTarget: null, target, visiting: false }
+    : { threadTs, threadTarget: target, target: null, visiting: target !== null };
 };
 
 export const useOpenThread = (conversationId: ChatConversationId) => {
@@ -33,10 +34,18 @@ export const useOpenThread = (conversationId: ChatConversationId) => {
     requestConversation(null);
   }, [request]);
   const setThread = useCallback((threadTs: ChatTs | null) => {
-    setPlace((current) => ({ ...current, threadTs, threadTarget: null }));
+    setPlace((current) => ({
+      ...current,
+      threadTs,
+      threadTarget: null,
+      visiting: current.visiting && threadTs !== null,
+    }));
+  }, []);
+  const enterChannel = useCallback(() => {
+    setPlace((current) => (current.visiting ? { ...current, visiting: false } : current));
   }, []);
   const leaveTarget = useCallback(() => {
     setPlace((current) => ({ ...current, target: null }));
   }, []);
-  return { ...place, setThread, leaveTarget };
+  return { ...place, setThread, leaveTarget, enterChannel };
 };

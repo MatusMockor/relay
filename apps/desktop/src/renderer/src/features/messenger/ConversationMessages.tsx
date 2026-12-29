@@ -28,6 +28,7 @@ const unreadBoundary = (
 interface LoadedMessagesProps {
   readonly history: ChatHistory;
   readonly target: MessageTarget | null;
+  readonly inSight: boolean;
   readonly extensions: readonly MessageMenuExtension[];
   readonly onNewest: () => void;
 }
@@ -41,7 +42,7 @@ const olderOf = (history: ChatHistory): OlderMessages => ({
   },
 });
 
-function LoadedMessages({ history, target, extensions, onNewest }: LoadedMessagesProps) {
+function LoadedMessages({ history, target, inSight, extensions, onNewest }: LoadedMessagesProps) {
   const { messages, hasNewer, hasOlder } = history;
   const { conversation } = useMessenger();
   const now = useToday();
@@ -49,7 +50,7 @@ function LoadedMessages({ history, target, extensions, onNewest }: LoadedMessage
     hasNewer ? null : unreadBoundary(conversation.lastReadTs, messages),
   );
   const [atEnd, setAtEnd] = useState(false);
-  useReadMarker(messages, atEnd && !hasNewer);
+  useReadMarker(messages, inSight && atEnd && !hasNewer);
   const complete = !hasOlder;
   const entries = useMemo(
     () => conversationEntries({ messages, unreadAfter, complete, now }),
@@ -74,10 +75,16 @@ function LoadedMessages({ history, target, extensions, onNewest }: LoadedMessage
 export interface ConversationMessagesProps {
   readonly extensions: readonly MessageMenuExtension[];
   readonly target: MessageTarget | null;
+  readonly inSight: boolean;
   readonly onNewest: () => void;
 }
 
-export function ConversationMessages({ extensions, target, onNewest }: ConversationMessagesProps) {
+export function ConversationMessages({
+  extensions,
+  target,
+  inSight,
+  onNewest,
+}: ConversationMessagesProps) {
   const { conversation } = useMessenger();
   const { history, around } = useTargetedHistory(conversation.id, target, onNewest);
   if (history.messages.length > 0) {
@@ -86,6 +93,7 @@ export function ConversationMessages({ extensions, target, onNewest }: Conversat
         key={around ?? 'newest'}
         history={history}
         target={target}
+        inSight={inSight}
         extensions={extensions}
         onNewest={onNewest}
       />
