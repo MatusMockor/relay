@@ -1,4 +1,4 @@
-import { createBridgeSetup } from '../../setup';
+import { createBridgeSetup } from '@relay/discord-bridge';
 import type { CliContext, ExitCode } from '../cli-context';
 import type { SetupCommand } from '../command';
 import { AcceptingDialog } from '../setup/accepting-dialog';

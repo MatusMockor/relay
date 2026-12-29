@@ -12,3 +12,10 @@ export const resolveMigrationsFolder = (location: MigrationsLocation): string =>
   }
   return resolve(location.appPath, '../../packages/store-sqlite/drizzle');
 };
+
+export const resolveDiscordMigrationsFolder = (location: MigrationsLocation): string => {
+  if (location.isPackaged) {
+    return join(location.resourcesPath, 'discord-bridge-drizzle');
+  }
+  return resolve(location.appPath, '../../packages/discord-bridge/drizzle');
+};

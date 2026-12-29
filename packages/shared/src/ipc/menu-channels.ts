@@ -15,6 +15,7 @@ export const SettingsSectionSchema = z.enum([
   'messenger',
   'discord',
   'agents',
+  'discordLaunch',
   'sync',
   'notifications',
   'ai',

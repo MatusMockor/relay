@@ -1,6 +1,5 @@
 import { T3SignIn, T3SignInError, type T3SignInFailure } from '@relay/agent-launch';
-import { parseBridgeEnv } from '../../config/bridge-env';
-import { FileT3SessionStore } from '../../secrets/file-t3-session-store';
+import { FileT3SessionStore, parseBridgeEnv } from '@relay/discord-bridge';
 import { type CliContext, ExitCode, printLine } from '../cli-context';
 import { readSecret } from '../read-secret';
 

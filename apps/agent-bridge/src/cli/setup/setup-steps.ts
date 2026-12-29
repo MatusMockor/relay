@@ -1,4 +1,4 @@
-import { type InspectedApplication, installLink } from '../../setup';
+import { type InspectedApplication, installLink } from '@relay/discord-bridge';
 import { type CliContext, ExitCode } from '../cli-context';
 import { runDoctor } from '../commands/doctor';
 import { registerCommands } from '../commands/register-commands';

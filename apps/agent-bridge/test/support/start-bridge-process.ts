@@ -1,5 +1,5 @@
+import { systemClock } from '@relay/discord-bridge';
 import { runCli } from '../../src/cli/run-cli';
-import { systemClock } from '../../src/runtime/system-clock';
 
 const exitCode = await runCli(['start'], {
   env: process.env,

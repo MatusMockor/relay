@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
+import { MemoryOutput } from '@relay/discord-bridge/testing';
 import { expect, vi } from 'vitest';
-import { MemoryOutput } from '../../support/memory-output';
 
 export const CTRL_C = '\u0003';
 

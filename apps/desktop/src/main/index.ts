@@ -7,6 +7,7 @@ import { createRemoteAiSupervisor } from './ai/remote/create-remote-ai-superviso
 import { createMainLogger } from './bootstrap/create-logger';
 import { electronAttachmentLauncher } from './bootstrap/electron-attachment-launcher';
 import { electronLocalPaths, electronPlatform } from './bootstrap/electron-platform';
+import { electronDiscordService } from './bootstrap/discord-service-entry';
 import { electronDiscordWeb } from './bootstrap/electron-discord-web';
 import { electronAppUpdates } from './bootstrap/electron-updates';
 import { MainWindowController } from './bootstrap/main-window-controller';
@@ -75,6 +76,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
     env: process.env,
     bakedGoogleClient,
     mcpEntry: electronMcpEntry(),
+    discordService: electronDiscordService(),
     allowPlaintextMail: !app.isPackaged && process.env.RELAY_DEV_ALLOW_PLAINTEXT_MAIL === '1',
   });
   hardenSession(session.defaultSession);

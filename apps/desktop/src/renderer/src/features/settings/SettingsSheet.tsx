@@ -9,6 +9,7 @@ import { AiSection } from './sections/AiSection';
 import { AutomationsSection } from './sections/AutomationsSection';
 import { CalendarsSection } from './sections/CalendarsSection';
 import { DevicesSection } from './sections/DevicesSection';
+import { DiscordLaunchSection } from './sections/DiscordLaunchSection';
 import { DiscordSection } from './sections/DiscordSection';
 import { JiraSection } from './sections/JiraSection';
 import { KeysSection } from './sections/KeysSection';
@@ -38,6 +39,7 @@ const render = (section: SettingsSection, adding: boolean): ReactNode => {
     messenger: () => <MessengerSection />,
     discord: () => <DiscordSection />,
     agents: () => <AgentsSection />,
+    discordLaunch: () => <DiscordLaunchSection />,
     sync: () => <SyncSection />,
     notifications: () => <NotificationsSection />,
     ai: () => <AiSection />,

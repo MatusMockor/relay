@@ -1,17 +1,10 @@
-import type { ApplicationSetting, InspectionFailure, SettingConcern } from '../../setup';
+import {
+  type InspectionFailure,
+  PORTAL_URL,
+  SETTING_PLACES,
+  type SettingConcern,
+} from '@relay/discord-bridge/notices';
 import type { Dialog } from './dialog';
-
-export const PORTAL_URL = 'https://discord.com/developers/applications';
-
-const PLACES: Readonly<Record<ApplicationSetting, string>> = {
-  'interactions-endpoint':
-    'General Information > Interactions Endpoint URL: pole vyprázdni, inak príkazy do služby neprídu.',
-  'user-install': 'Installation > Installation Contexts: zapni User Install.',
-  'guild-install': 'Installation > Installation Contexts: vypni Guild Install.',
-  'public-bot':
-    'Bot > Public Bot: vypni ho. Ak to portál odmietne, najprv nastav Installation > Install Link na None.',
-  'privileged-intents': 'Bot > Privileged Gateway Intents: všetky vypni.',
-};
 
 const FAILURES: Readonly<Record<InspectionFailure, string>> = {
   'invalid-token': 'Discord token odmietol. V Developer Portáli vytvor nový: Bot > Reset Token.',
@@ -25,7 +18,7 @@ export const describeInspectionFailure = (failure: InspectionFailure): string =>
 const placesOf = (concerns: readonly SettingConcern[], state: SettingConcern['state']): string[] =>
   concerns
     .filter((concern) => concern.state === state)
-    .map(({ setting }) => `  - ${PLACES[setting]}`);
+    .map(({ setting }) => `  - ${SETTING_PLACES[setting]}`);
 
 export const tellConcerns = (
   dialog: Dialog,

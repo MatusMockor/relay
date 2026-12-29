@@ -4,15 +4,13 @@ import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { parseEnv } from 'node:util';
 import { FakeT3Server } from '@relay/agent-launch/testing';
+import { systemClock } from '@relay/discord-bridge';
+import { applicationResponse, FakeDiscord, MemoryOutput } from '@relay/discord-bridge/testing';
+import { temporaryDirectory } from '@relay/discord-bridge/testing/vitest';
 import { expect, onTestFinished } from 'vitest';
 import type { ExitCode } from '../../../src/cli/cli-context';
 import { runCli } from '../../../src/cli/run-cli';
 import type { SecretInput } from '../../../src/cli/read-secret';
-import { systemClock } from '../../../src/runtime/system-clock';
-import { FakeDiscord } from '../../discord/support/fake-discord';
-import { MemoryOutput } from '../../support/memory-output';
-import { temporaryDirectory } from '../../support/temporary-directory';
-import { applicationResponse } from './application-fixture';
 import { ScriptedTerminal } from './scripted-terminal';
 
 export const TOKEN = 'fake.first-token_value';

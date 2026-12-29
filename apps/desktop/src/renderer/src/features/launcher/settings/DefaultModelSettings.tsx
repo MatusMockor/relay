@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { SettingRow } from '../../settings/SettingRow';
 import { agentLabel, DEFAULT_NOT_SAVED, modelOption } from '../default-model/default-model-labels';
 import { useDefaultModel } from '../default-model/use-default-model';
-import type { LauncherClient } from '../launcher-client';
+import type { LauncherAccountClient } from '../launcher-client';
 import { errorText, loadFailureText } from '../launcher-labels';
 import { FilterSelect } from '../picker/FilterSelect';
 import { PickerSelect } from '../picker/PickerSelect';
@@ -16,14 +16,19 @@ const unlisted = (name: string | undefined): string =>
   name === undefined ? UNSET : `${name} (nie je v zozname)`;
 
 export interface DefaultModelSettingsProps {
-  readonly client: LauncherClient;
+  readonly client: LauncherAccountClient;
   readonly connection: LauncherConnection;
+  readonly scope?: string;
 }
 
-export function DefaultModelSettings({ client, connection }: DefaultModelSettingsProps) {
-  const defaultModel = useDefaultModel(client);
+export function DefaultModelSettings({
+  client,
+  connection,
+  scope = 'launcher',
+}: DefaultModelSettingsProps) {
+  const defaultModel = useDefaultModel(client, scope);
   const models = useQuery({
-    queryKey: ['launcher', 'models', connection.serverUrl, connection.expiresAt],
+    queryKey: [scope, 'models', connection.serverUrl, connection.expiresAt],
     queryFn: () => client.models(),
     staleTime: 0,
     retry: false,

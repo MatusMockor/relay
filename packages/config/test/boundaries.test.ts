@@ -66,6 +66,7 @@ describe('import boundaries', () => {
       "import { x } from '@relay/agent-launch';\n",
       "import { x } from '@relay/slack-core';\n",
       "import { x } from '@relay/agent-overview';\n",
+      "import { x } from '@relay/discord-bridge';\n",
       "import { x } from '@relay/agent-bridge';\n",
       "import { x } from '@relay/desktop';\n",
     ];

@@ -1,8 +1,8 @@
 import { once } from 'node:events';
 import { chmod, readFile, realpath, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { OWNER_ID } from '@relay/discord-bridge/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { OWNER_ID } from './discord/support/interactions';
 import { LAUNCHER, spawnWithReadOnlyCheckout } from './support/bridge-process';
 import { CliHarness, PAIRING_CODE } from './support/cli-harness';
 

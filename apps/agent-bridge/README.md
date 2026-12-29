@@ -6,6 +6,8 @@ Beží na stroji, kde beží T3 Code. Potrebuje Node 22 alebo novší a `pnpm in
 
 Všetky príkazy nižšie spúšťaj z priečinka `apps/agent-bridge`.
 
+Rovnakú službu vie spustiť aj Relay v časti **Nastavenia** > **Spúšťanie z Discordu**, bez terminálu a súboru `env`. Beží však iba vtedy, keď beží Relay. Tento návod potrebuješ, len ak má služba bežať aj bez neho.
+
 ## 1. Discord aplikácia
 
 Vytvor novú aplikáciu iba pre túto službu. Registrácia príkazov nahradí **všetky** príkazy aplikácie, takže v aplikácii, ktorú už používaš na niečo iné, by jej príkazy zmizli.
@@ -154,6 +156,12 @@ V logu sa má objaviť `gateway-ready`. Služba beží, kým si prihlásený, a 
 - Reštart: `launchctl kickstart -k "gui/$(id -u)/relay.agent-bridge"`
 - Vypnutie do ďalšieho prihlásenia: `launchctl bootout "gui/$(id -u)/relay.agent-bridge"`
 
+## Iba jedna služba naraz
+
+Nad rovnakými dátami beží vždy iba jedna služba, či už z terminálu alebo z Relay. Druhá skončí s hláškou „Služba už beží“. Zámok je v súbore `agent-bridge.lock` a uvoľní sa aj po páde, súbor preto netreba mazať.
+
+Relay ponúkne prevzatie tohto nastavenia. Skopíruje si ho aj s históriou a pôvodné súbory nemení. Pred prevzatím službu vypni a potom ju už nezapínaj, inak sa bude s Relay biť o zámok. Cestu k súboru `env`, ktorú si zmenil cez `AGENT_BRIDGE_ENV_FILE` iba v súbore služby, Relay nenájde.
+
 ## Odinštalovanie
 
 1. Vypni službu a zmaž jej súbor.
@@ -215,7 +223,9 @@ Výber drží služba iba v pamäti, po reštarte je prázdny.
 V `AGENT_BRIDGE_DATA_DIR`, čitateľné iba pre teba:
 
 - `agent-bridge.sqlite`: zapamätané voľby, predvolený model, spustené vlákna, kópie správ, z ktorých si vlákno spustil, a počet nových spojení s Discordom za posledný deň,
-- `t3-session.json`: prihlásenie do T3 Code.
+- `t3-session.json`: prihlásenie do T3 Code,
+- `discord-connections.json`: počet nových spojení, spoločný so službou v Relay,
+- `agent-bridge.lock`: zámok bežiacej služby.
 
 Logy obsahujú iba udalosti a ID, nikdy text správ, cesty k priečinkom ani tokeny.
 

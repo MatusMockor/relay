@@ -1,14 +1,12 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { FakeT3Server } from '@relay/agent-launch/testing';
+import { systemClock } from '@relay/discord-bridge';
+import { APPLICATION_ID, FakeDiscord, MemoryOutput, OWNER_ID } from '@relay/discord-bridge/testing';
+import { temporaryDirectory } from '@relay/discord-bridge/testing/vitest';
 import { onTestFinished } from 'vitest';
 import type { ExitCode } from '../../src/cli/cli-context';
 import { runCli } from '../../src/cli/run-cli';
-import { systemClock } from '../../src/runtime/system-clock';
-import { FakeDiscord } from '../discord/support/fake-discord';
-import { APPLICATION_ID, OWNER_ID } from '../discord/support/interactions';
-import { MemoryOutput } from './memory-output';
-import { temporaryDirectory } from './temporary-directory';
 
 export const BOT_TOKEN = 'fake-bot-token';
 export const PAIRING_CODE = 'FAKE-PAIRING-CODE';

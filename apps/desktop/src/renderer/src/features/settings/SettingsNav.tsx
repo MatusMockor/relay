@@ -35,6 +35,7 @@ const GROUPS: readonly (readonly [string, readonly Entry[]])[] = [
       ['messenger', 'Slack', 'hash'],
       ['discord', 'Discord', 'people'],
       ['agents', 'Agenti', 'robot'],
+      ['discordLaunch', 'Spúšťanie z Discordu', 'send'],
     ],
   ],
   [
@@ -76,6 +77,7 @@ export function SettingsNav({ section, onSelect }: SettingsNavProps) {
     messenger: features.chat && !synced,
     discord: features.discord,
     agents: features.agentOverview || features.launcher,
+    discordLaunch: features.launcher,
   };
   const visible = (entries: readonly Entry[]) => entries.filter(([key]) => shown[key] ?? true);
   const groups = GROUPS.filter(([, entries]) => visible(entries).length > 0);

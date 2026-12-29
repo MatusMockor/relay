@@ -1,20 +1,20 @@
 import { fakeProject, fakeProvider } from '@relay/agent-launch/testing';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
+  openBridgeDatabase,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
   SqliteMessageArchiveRepository,
-  openBridgeDatabase,
-} from '../src/persistence';
+} from '@relay/discord-bridge';
 import {
   CHANNEL_ID,
-  type SentInteraction,
   checkCommand,
   click,
   discordMessage,
   selectCommand,
-} from './discord/support/interactions';
-import { ResponseView } from './discord/support/response-view';
+  type SentInteraction,
+} from '@relay/discord-bridge/testing';
+import { ResponseView } from '@relay/discord-bridge/testing/vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { BOT_TOKEN, CliHarness, type CliRun } from './support/cli-harness';
 
 const FIRST = discordMessage('800000000000000001', 'Export padá na prázdnom dátume');

@@ -2,8 +2,8 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MemoryOutput } from '@relay/discord-bridge/testing';
 import { onTestFinished } from 'vitest';
-import { MemoryOutput } from './memory-output';
 
 const APP_DIR = fileURLToPath(new URL('../..', import.meta.url));
 

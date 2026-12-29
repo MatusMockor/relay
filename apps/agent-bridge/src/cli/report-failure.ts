@@ -1,5 +1,4 @@
-import { ConfigurationError } from '../config/configuration-error';
-import { summarizeFailure } from '../discord/log';
+import { ConfigurationError, summarizeFailure } from '@relay/discord-bridge';
 import { type CliContext, ExitCode, printLine } from './cli-context';
 import { SecretInputCancelledError } from './read-secret';
 

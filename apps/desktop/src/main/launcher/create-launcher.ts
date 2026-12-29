@@ -19,7 +19,7 @@ import { JsonLaunchRecords, LaunchRecordsSchema } from './persistence/json-launc
 import { SlackLaunchHistory } from './slack-launch-history';
 import { type LauncherFileReaders, RelayFileFetcher } from './source/launcher-file-reader';
 import { T3ConnectionStore } from './t3/t3-connection-store';
-import { T3Runtimes } from './t3/t3-runtimes';
+import { T3_CLIENT_NAME, T3Runtimes } from './t3/t3-runtimes';
 
 export interface LauncherInput {
   readonly directory: string;
@@ -56,7 +56,7 @@ export const createLauncher = (input: LauncherInput): Launcher => {
   return {
     handlers: {
       deviceSettings,
-      connections: new LauncherConnections(connections, clock, logger),
+      connections: new LauncherConnections(connections, clock, logger, T3_CLIENT_NAME),
       catalog: new LauncherCatalogReader(runtimes),
       projects: new LauncherProjectDesk(runtimes),
       models: new LauncherModelDesk({ runtimes, defaultModels: preferences }),

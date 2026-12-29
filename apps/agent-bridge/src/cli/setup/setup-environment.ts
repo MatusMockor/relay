@@ -1,6 +1,4 @@
-import { BRIDGE_ENV_NAMES } from '../../config/bridge-env';
-import { ConfigurationError } from '../../config/configuration-error';
-import type { Environment } from '../../config/env-file';
+import { BRIDGE_ENV_NAMES, ConfigurationError, type Environment } from '@relay/discord-bridge';
 
 const WRITTEN_BY_SETUP = [
   'DISCORD_APPLICATION_ID',

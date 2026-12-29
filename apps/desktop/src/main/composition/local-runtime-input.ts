@@ -18,6 +18,7 @@ import type {
 import type { FetchLike } from '../ai/remote/server-session';
 import type { McpEntryCommand } from '../ai/local-mail-tools-server';
 import type { SecretCipher } from '../platform/secret-cipher';
+import type { DiscordServiceInput } from './discord-launch';
 import type { LocalPaths } from './local-paths';
 
 export interface LocalRuntimeInput {
@@ -36,6 +37,7 @@ export interface LocalRuntimeInput {
   readonly chatProviders?: ChatProviderRegistry;
   readonly chatCadence?: Partial<ChatCadence>;
   readonly mcpEntry?: McpEntryCommand | null;
+  readonly discordService?: DiscordServiceInput;
   readonly oauthTimeoutMs?: number;
   readonly allowPlaintextMail?: boolean;
   readonly verifyGoogleAccounts?: boolean;

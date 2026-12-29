@@ -16,6 +16,10 @@ extraResources:
     to: drizzle
     filter:
       - '**/*'
+  - from: ../../packages/discord-bridge/drizzle
+    to: discord-bridge-drizzle
+    filter:
+      - '**/*'
 asarUnpack:
   - '**/*.node'
   - node_modules/better-sqlite3/**

@@ -1,4 +1,4 @@
-import type { InspectedApplication, SetupPaths } from '../../setup';
+import type { InspectedApplication, SetupPaths } from '@relay/discord-bridge';
 import type { StepOutcome, StepReport } from './setup-step';
 
 export interface SummaryInput {

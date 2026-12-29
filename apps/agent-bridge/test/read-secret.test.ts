@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
+import { MemoryOutput } from '@relay/discord-bridge/testing';
 import { describe, expect, it } from 'vitest';
 import { type SecretInput, SecretInputCancelledError, readSecret } from '../src/cli/read-secret';
-import { MemoryOutput } from './support/memory-output';
 
 const PROMPT = 'Kód: ';
 

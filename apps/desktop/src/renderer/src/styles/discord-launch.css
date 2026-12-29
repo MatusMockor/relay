@@ -1,0 +1,122 @@
+.dl-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.dl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.dl-dot-running {
+  background: var(--ok);
+}
+.dl-dot-connecting,
+.dl-dot-stopping {
+  background: var(--accent);
+}
+.dl-dot-waiting-limit,
+.dl-dot-sign-in-required {
+  background: var(--warn);
+}
+.dl-dot-error {
+  background: var(--bad);
+}
+.dl-note:has(+ .dl-list) {
+  padding-top: 12px;
+}
+.dl-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0;
+  list-style: none;
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.dl-list li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.dl-list b {
+  font-weight: var(--w-medium);
+}
+.dl-check-ok,
+.dl-ok {
+  color: var(--ok-text);
+}
+.dl-check-warning {
+  color: var(--warn);
+}
+.dl-check-failed {
+  color: var(--bad);
+}
+.dl-ok,
+.dl-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+p.dl-ok[role='status'] {
+  padding: 10px 0;
+}
+.dl-note {
+  color: var(--muted);
+}
+.dl-form {
+  padding: 8px 0;
+}
+.dl-card {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 8px 0 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.dl-card dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: var(--fs-base);
+}
+.dl-card dt {
+  color: var(--muted);
+}
+.dl-card dd {
+  margin: 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.dl-card dd small {
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.dl-card .dl-form {
+  width: 100%;
+  padding: 0;
+}
+.dl-concerns {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.dl-concerns p {
+  margin: 0;
+}
+.dl-concerns ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

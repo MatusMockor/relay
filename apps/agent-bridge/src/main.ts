@@ -1,5 +1,5 @@
+import { systemClock } from '@relay/discord-bridge';
 import { runCli } from './cli/run-cli';
-import { systemClock } from './runtime/system-clock';
 
 process.umask(0o077);
 

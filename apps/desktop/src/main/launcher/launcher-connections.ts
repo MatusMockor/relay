@@ -14,7 +14,6 @@ import type {
 } from '@relay/shared/domain';
 import { toMcpUrl } from './t3/mcp-address';
 import type { T3Connection, T3ConnectionStore } from './t3/t3-connection-store';
-import { T3_CLIENT_NAME } from './t3/t3-runtimes';
 
 const MODES_WITH_EDITS: readonly string[] = ['auto-accept-edits', 'auto', 'full-access'];
 
@@ -23,6 +22,7 @@ export class LauncherConnections {
     private readonly store: T3ConnectionStore,
     private readonly clock: Clock,
     private readonly logger: Logger,
+    private readonly clientName: string,
   ) {}
 
   async current(): Promise<LauncherConnection> {
@@ -41,7 +41,7 @@ export class LauncherConnections {
       await signIn.signIn({
         pairingCode: input.pairingCode,
         access: input.allowEdits ? 'auto-accept-edits' : 'approval-required',
-        clientName: T3_CLIENT_NAME,
+        clientName: this.clientName,
       });
     } catch (error) {
       if (!(error instanceof T3SignInError)) {

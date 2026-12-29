@@ -32,6 +32,7 @@ import { createAgentOverview } from './agent-overview';
 import { createAiRuntime } from './ai-runtime';
 import type { MainProcessContext } from './compose-ipc';
 import { createDesktopChat, type DesktopChat } from './desktop-chat';
+import { createDiscordLaunch } from './discord-launch';
 import { createDesktopCoreInput } from './desktop-core-input';
 import { EngineGoogleCalendarConnector } from './google-calendar-connector';
 import { createLocalEngine, type LocalEngine, openLocalDatabase } from './local-engine';
@@ -132,6 +133,19 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     clock: input.clock,
     logger: input.logger,
   });
+  const discordLaunch =
+    input.discordService === undefined
+      ? null
+      : createDiscordLaunch({
+          userData: input.paths.userData,
+          secrets: new NamespacedSecretStore(platform.secrets, 'discord-launch'),
+          deviceSettings: platform.deviceSettings,
+          service: input.discordService,
+          env: input.env,
+          timers: input.timers,
+          clock: input.clock,
+          logger: input.logger,
+        });
   return {
     infrastructure,
     engine,
@@ -165,6 +179,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
         hub: core.hub,
       },
       launcher: launcher.handlers,
+      ...(discordLaunch === null ? {} : { discordLaunch: discordLaunch.handlers }),
       chat: {
         gate: chat.runtime.gate,
         hub: chat.runtime.hub,
@@ -182,13 +197,16 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       await chat.runtime.start();
       await mailTools?.listen();
       await agentOverview.start();
+      discordLaunch?.start();
     },
     close: async () => {
+      const discordStopped = discordLaunch?.close();
       await agentOverview.close();
       await chat.runtime.close();
       await core.close();
       await mailTools?.close();
       engine.close();
+      await discordStopped;
     },
   };
 };

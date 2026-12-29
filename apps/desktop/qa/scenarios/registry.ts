@@ -11,6 +11,7 @@ export const SCENARIOS = [
   'unsent-mail',
   'ask-selection',
   'sources',
+  'discord-launch',
 ] as const;
 
 export const ScenarioNameSchema = z.enum(SCENARIOS);

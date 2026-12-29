@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
+import { APPLICATION_ID, OWNER_ID } from '@relay/discord-bridge/testing';
 import { describe, expect, it } from 'vitest';
-import { APPLICATION_ID, OWNER_ID } from '../discord/support/interactions';
 import { Prompt, SKIP_STEPS } from './support/prompts';
 import { PAIRING_CODE, SetupHarness, TOKEN } from './support/setup-harness';
 

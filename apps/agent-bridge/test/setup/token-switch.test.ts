@@ -1,12 +1,14 @@
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  FileSettingsRepository,
+  planSettings,
+  readStoredFiles,
+  resolveSetupPaths,
+  writePrivateFile,
+} from '@relay/discord-bridge';
+import { APPLICATION_ID, OWNER_ID } from '@relay/discord-bridge/testing';
 import { describe, expect, it } from 'vitest';
-import { writePrivateFile } from '../../src/secrets/private-file';
-import { FileSettingsRepository } from '../../src/setup/file-settings-repository';
-import { planSettings } from '../../src/setup/plan-settings';
-import { resolveSetupPaths } from '../../src/setup/setup-paths';
-import { readStoredFiles } from '../../src/setup/stored-files';
-import { APPLICATION_ID, OWNER_ID } from '../discord/support/interactions';
 import { OTHER_TOKEN, SetupHarness, TOKEN } from './support/setup-harness';
 
 const OLD_APPLICATION_ID = '100000000000000009';

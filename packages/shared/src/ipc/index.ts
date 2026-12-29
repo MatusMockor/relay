@@ -12,6 +12,7 @@ export * from './context-menu-channels';
 export * from './define';
 export * from './discord-web-channels';
 export * from './google-calendar-channels';
+export * from './discord-launch-channels';
 export * from './launcher-channels';
 export * from './local-channels';
 export * from './menu-channels';
