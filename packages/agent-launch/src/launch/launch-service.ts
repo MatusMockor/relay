@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { ImageAttacher } from '../attachments/image-attacher';
-import type { T3SessionService } from '../auth/t3-session-service';
 import type {
   AgentLauncher,
   LaunchOutcome,
@@ -10,7 +9,7 @@ import type {
   LaunchRequest,
   SourceKind,
 } from '../contract';
-import type { Clock, Delay, T3Client, T3LaunchInput } from '../ports';
+import type { Clock, Delay, SessionSource, T3Client, T3LaunchInput } from '../ports';
 import { buildLaunchPrompt } from '../prompt/launch-prompt';
 import { buildLaunchTitle } from '../prompt/launch-title';
 import { DEFAULT_REPLY_STYLES } from '../prompt/reply-styles';
@@ -21,7 +20,7 @@ import { threadUrl } from './thread-url';
 
 export interface LaunchServiceOptions {
   client: T3Client;
-  sessions: T3SessionService;
+  sessions: SessionSource;
   records: LaunchRecordRepository;
   images: ImageAttacher;
   clock: Clock;

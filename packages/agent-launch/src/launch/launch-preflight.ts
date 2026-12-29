@@ -1,9 +1,8 @@
 import { ACTION_PLANS, type ActionPlan, providerSupports } from '../access/action-plan';
 import { allowsMode, lowestMode, parseGrantedMode } from '../access/granted-mode';
-import type { T3SessionService } from '../auth/t3-session-service';
 import type { LaunchChoice } from '../contract';
 import { loadProjects } from '../directory/project-pages';
-import type { T3Client, T3EnvironmentLink, T3GrantedMode } from '../ports';
+import type { SessionSource, T3Client, T3EnvironmentLink, T3GrantedMode } from '../ports';
 import { LaunchRefusal } from './launch-failure';
 
 export interface LaunchTarget {
@@ -15,7 +14,7 @@ export interface LaunchTarget {
 export class LaunchPreflight {
   constructor(
     private readonly client: T3Client,
-    private readonly sessions: T3SessionService,
+    private readonly sessions: SessionSource,
   ) {}
 
   async check(choice: LaunchChoice): Promise<LaunchTarget> {
