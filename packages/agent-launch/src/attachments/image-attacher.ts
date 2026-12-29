@@ -1,31 +1,18 @@
 import type { SourceAttachment, SourceKind, SourceMessage } from '../contract';
-import type { SourceFileFetcher, T3Attachment, T3Client } from '../ports';
+import type {
+  AttachedImages,
+  AttachOptions,
+  ImageAttachments,
+  MissingReason,
+  SourceFileFetcher,
+  T3Attachment,
+  T3Client,
+} from '../ports';
 
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_NAME_LENGTH = 255;
 const IMAGE_TYPES = new Set(['image/gif', 'image/jpeg', 'image/png', 'image/webp']);
-
-export type MissingReason =
-  | 'linked-machine'
-  | 'not-an-image'
-  | 'too-large'
-  | 'too-many'
-  | 'transfer-failed';
-
-export interface MissingAttachment {
-  name: string;
-  reason: MissingReason;
-}
-
-export interface AttachedImages {
-  attachments: T3Attachment[];
-  missing: MissingAttachment[];
-}
-
-export interface AttachOptions {
-  canUpload: boolean;
-}
 
 interface Candidate {
   source: SourceAttachment;
@@ -47,7 +34,7 @@ const refusalOf = ({ source, mimeType }: Candidate): MissingReason | null => {
 
 const uploadName = (name: string): string => name.trim().slice(-MAX_NAME_LENGTH) || 'image';
 
-export class ImageAttacher {
+export class ImageAttacher implements ImageAttachments {
   constructor(
     private readonly client: T3Client,
     private readonly files: SourceFileFetcher,

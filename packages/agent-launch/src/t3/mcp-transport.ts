@@ -2,13 +2,8 @@ import { type AccessTokenSource, T3ClientError } from '../ports';
 import { neverConnected } from './connect-failure';
 import { replyLost, signInRequired, toolFailure } from './failures';
 import { McpSession, postMcp } from './mcp-session';
-import {
-  readRpcReply,
-  type RpcReply,
-  ToolResultSchema,
-  toolResultText,
-  toolResultValue,
-} from './mcp-wire';
+import { type RpcReply, ToolResultSchema, toolResultText, toolResultValue } from './mcp-wire';
+import { readRpcReply } from './rpc-reader';
 
 const REFUSED_BEFORE_RUNNING = new Set([-32700, -32600, -32601, -32602]);
 
@@ -18,11 +13,12 @@ interface ToolCall {
   timeoutMs: number;
 }
 
-interface RawReply {
+interface HttpReply {
   status: number;
-  contentType: string | null;
-  body: string;
+  message: RpcReply | null;
 }
+
+const isRefusal = (status: number): boolean => status >= 400 && status < 500 && status !== 408;
 
 export class McpTransport {
   private readonly session: McpSession;
@@ -42,10 +38,10 @@ export class McpTransport {
     const id = this.nextId();
     const reply = await this.send(call, token, sessionId, id);
     if (reply.status !== 404) {
-      return this.read(reply, id);
+      return this.read(reply);
     }
     const renewedId = await this.session.renew(token, sessionId);
-    return this.read(await this.send(call, token, renewedId, id), id);
+    return this.read(await this.send(call, token, renewedId, id));
   }
 
   private nextId(): number {
@@ -58,7 +54,7 @@ export class McpTransport {
     token: string,
     sessionId: string,
     id: number,
-  ): Promise<RawReply> {
+  ): Promise<HttpReply> {
     try {
       const response = await postMcp(this.url, {
         token,
@@ -71,11 +67,7 @@ export class McpTransport {
           params: { name: call.name, arguments: call.arguments },
         },
       });
-      return {
-        status: response.status,
-        contentType: response.headers.get('content-type'),
-        body: await response.text(),
-      };
+      return { status: response.status, message: await readRpcReply(response, id) };
     } catch (cause) {
       if (neverConnected(cause)) {
         throw new T3ClientError({ kind: 'unreachable' }, 'T3 Code is not reachable.', { cause });
@@ -84,24 +76,20 @@ export class McpTransport {
     }
   }
 
-  private read(reply: RawReply, id: number): unknown {
+  private read(reply: HttpReply): unknown {
     if (reply.status === 401) {
       throw signInRequired();
     }
-    if (reply.status >= 500) {
-      throw replyLost(`T3 Code answered HTTP ${reply.status}.`);
-    }
-    if (reply.status !== 200) {
+    if (isRefusal(reply.status)) {
       throw new T3ClientError(
         { kind: 'protocol' },
         `T3 Code refused the call with HTTP ${reply.status}.`,
       );
     }
-    const message = readRpcReply(reply.contentType, reply.body, id);
-    if (message === null) {
-      throw replyLost('The reply from T3 Code could not be read.');
+    if (reply.status !== 200 || reply.message === null) {
+      throw replyLost(`T3 Code answered HTTP ${reply.status} without a readable result.`);
     }
-    return this.toolValue(message);
+    return this.toolValue(reply.message);
   }
 
   private toolValue(message: RpcReply): unknown {

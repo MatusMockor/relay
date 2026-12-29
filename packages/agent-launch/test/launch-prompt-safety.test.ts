@@ -47,7 +47,7 @@ describe('launch prompt with hostile sources', () => {
       container: { ...launchRequest().container, url },
       messages: [sourceMessage({ url: null })],
     });
-    expect(prompt).not.toContain('odkaz na pôvodnú konverzáciu');
+    expect(prompt).not.toContain('\nOdkaz na konverzáciu:');
   });
 
   it('falls back to the link of the last message', () => {
@@ -55,6 +55,6 @@ describe('launch prompt with hostile sources', () => {
       container: { ...launchRequest().container, url: null },
       messages: [sourceMessage({ url: 'https://chat.example.test/last' })],
     });
-    expect(prompt).toContain('odkaz na pôvodnú konverzáciu: https://chat.example.test/last');
+    expect(prompt).toContain('\nOdkaz na konverzáciu: https://chat.example.test/last\n');
   });
 });

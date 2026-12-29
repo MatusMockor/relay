@@ -1,8 +1,19 @@
+import { z } from 'zod';
 import { T3ClientError } from '../ports';
 import { signInRequired } from './failures';
+import type { RpcReply } from './mcp-wire';
+import { readRpcReply } from './rpc-reader';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const HANDSHAKE_TIMEOUT_MS = 10_000;
+const INITIALIZE_ID = 0;
+
+const InitializedSchema = z.object({ protocolVersion: z.literal(PROTOCOL_VERSION) });
+
+interface HandshakeReply {
+  response: Response;
+  message: RpcReply | null;
+}
 
 interface OpenSession {
   token: string;
@@ -70,9 +81,9 @@ export class McpSession {
   }
 
   private async handshake(token: string): Promise<string> {
-    const response = await this.post(token, {
+    const { response, message } = await this.post(token, {
       jsonrpc: '2.0',
-      id: 0,
+      id: INITIALIZE_ID,
       method: 'initialize',
       params: {
         protocolVersion: PROTOCOL_VERSION,
@@ -81,15 +92,19 @@ export class McpSession {
       },
     });
     const sessionId = response.headers.get('mcp-session-id');
-    if (sessionId === null) {
-      throw new T3ClientError({ kind: 'protocol' }, 'T3 Code did not open an MCP session.');
+    if (sessionId === null || !InitializedSchema.safeParse(message?.result).success) {
+      throw new T3ClientError(
+        { kind: 'protocol' },
+        'T3 Code did not open a supported MCP session.',
+      );
     }
     await this.post(token, { jsonrpc: '2.0', method: 'notifications/initialized' }, sessionId);
     return sessionId;
   }
 
-  private async post(token: string, body: unknown, sessionId?: string): Promise<Response> {
-    const response = await this.send(token, body, sessionId);
+  private async post(token: string, body: unknown, sessionId?: string): Promise<HandshakeReply> {
+    const reply = await this.send(token, body, sessionId);
+    const { response } = reply;
     if (response.status === 401) {
       throw signInRequired();
     }
@@ -102,10 +117,10 @@ export class McpSession {
         `T3 Code refused the handshake with HTTP ${response.status}.`,
       );
     }
-    return response;
+    return reply;
   }
 
-  private async send(token: string, body: unknown, sessionId?: string): Promise<Response> {
+  private async send(token: string, body: unknown, sessionId?: string): Promise<HandshakeReply> {
     try {
       const response = await postMcp(this.url, {
         token,
@@ -113,8 +128,7 @@ export class McpSession {
         timeoutMs: HANDSHAKE_TIMEOUT_MS,
         ...(sessionId === undefined ? {} : { sessionId }),
       });
-      await response.arrayBuffer();
-      return response;
+      return { response, message: await readRpcReply(response, INITIALIZE_ID) };
     } catch (cause) {
       throw unreachable('T3 Code did not answer the handshake.', cause);
     }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { T3ClientError, type T3ToolFailureCode } from '../ports';
-import { parseFailureText } from './mcp-wire';
+import { parseJson } from './mcp-wire';
 
 const TOOL_FAILURE_CODES = [
   'capability_denied',
@@ -33,7 +33,7 @@ export const replyLost = (message: string, cause?: unknown): T3ClientError =>
   new T3ClientError({ kind: 'reply-lost' }, message, { cause });
 
 export const toolFailure = (text: string): T3ClientError => {
-  const parsed = ToolFailureSchema.safeParse(parseFailureText(text));
+  const parsed = ToolFailureSchema.safeParse(parseJson(text));
   if (!parsed.success) {
     return new T3ClientError({ kind: 'tool', code: null }, text || 'T3 Code refused the call.');
   }

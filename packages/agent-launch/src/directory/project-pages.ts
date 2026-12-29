@@ -1,10 +1,12 @@
-import type { T3Client, T3Project } from '../ports';
+import type { T3Client, T3Project, T3ProjectPage } from '../ports';
 
 const PAGE_SIZE = 100;
-const MAX_PAGES = 50;
 
 const isUsable = (project: T3Project): boolean =>
   (project.deletedAt ?? null) === null && (project.archivedAt ?? null) === null;
+
+const nextAfter = (current: number, next: number | null): number | null =>
+  next !== null && next > current ? next : null;
 
 export const loadProjects = async (
   client: T3Client,
@@ -13,12 +15,12 @@ export const loadProjects = async (
   const byId = new Map<string, T3Project>();
   const target = environmentId === undefined ? {} : { environmentId };
   let cursor: number | null = 0;
-  for (let page = 0; page < MAX_PAGES && cursor !== null; page += 1) {
-    const result = await client.projects({ ...target, cursor, limit: PAGE_SIZE });
+  while (cursor !== null) {
+    const result: T3ProjectPage = await client.projects({ ...target, cursor, limit: PAGE_SIZE });
     for (const project of result.projects) {
       byId.set(project.id, project);
     }
-    cursor = result.nextCursor;
+    cursor = nextAfter(cursor, result.nextCursor);
   }
   return [...byId.values()].filter(isUsable);
 };
