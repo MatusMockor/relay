@@ -239,6 +239,31 @@ describe('searching Slack messages', () => {
     expect(askedSlack(slack)).toHaveLength(1);
   });
 
+  it('follows an old message that is edited and then deleted while the search is open', async () => {
+    await openChatSearch(slack, WORKSPACE);
+    searchFor('košík');
+    await findRows(OLDER, ['pondelok', TEXTS.ancient]);
+    const channel = GENERAL_ID;
+    const said = slack.acme.messages.get(channel) ?? [];
+    const others = said.filter(({ text }) => text !== TEXTS.ancient);
+    const [ancient] = said.filter(({ text }) => text === TEXTS.ancient);
+    expect(ancient).toBeDefined();
+    const message = { ...ancient, text: 'Starý košík ostáva.', edited: { user: JANA, ts: '1.0' } };
+
+    slack.acme.messages.set(channel, [...others, message as (typeof said)[number]]);
+    slack.acme.socket.sendEvent({ type: 'message', subtype: 'message_changed', channel, message });
+    await findRows(OLDER, ['pondelok', 'Starý košík ostáva.']);
+
+    slack.acme.messages.set(channel, others);
+    slack.acme.socket.sendEvent({
+      type: 'message',
+      subtype: 'message_deleted',
+      channel,
+      deleted_ts: message.ts,
+    });
+    await findRows(OLDER, ['pondelok']);
+  });
+
   it('drops the messages of a conversation hidden meanwhile', async () => {
     await slack.client.updateConnection({ id: ACME_ID, showAll: false });
     await slack.client.setConversationVisible({ id: places.general, visible: true });

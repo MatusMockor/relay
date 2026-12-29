@@ -14,13 +14,18 @@ import type {
 import type { ChatDeps } from '../../../ports/chat';
 import { KeyedSerializer } from '../../shared/keyed-serializer';
 import type { ChatActivity } from './chat-activity';
-import { announceMessages } from './chat-announcements';
+import {
+  type AnnouncedMessage,
+  announceMessages,
+  rewriteKindOf,
+  type UnstoredChange,
+} from './chat-announcements';
 import type { ChatMemberDirectory } from './chat-member-directory';
 import { memberIdsToResolve, toChatMessageRecord } from './chat-message-mapper';
 import { type ChatMessageSource, isSameChatMessage, mergeChatMessage } from './chat-message-merge';
 import { ChatRecentChanges } from './chat-recent-changes';
+import { ChatReplyCounter } from './chat-reply-counter';
 import { isRetained, retentionCutoff } from './chat-retention-window';
-import { isThreadReply } from './chat-threading';
 
 export type SyncStateStep = (current: ChatSyncState | null) => ChatSyncState | null;
 
@@ -30,6 +35,7 @@ export interface ChatIngestRequest {
   readonly messages: readonly RemoteChatMessage[];
   readonly source: Exclude<ChatMessageSource, 'stalePage'>;
   readonly announce: boolean;
+  readonly isRewrite?: boolean;
   readonly requestedAt?: number;
   readonly removedIds?: readonly ChatMessageId[];
   readonly syncState?: SyncStateStep;
@@ -42,22 +48,19 @@ interface Changes {
   readonly removed: readonly ChatMessageRecord[];
   readonly syncState?: ChatSyncState | null;
   readonly edited: readonly ChatMessageRecord[];
+  readonly unstored?: readonly UnstoredChange[];
 }
 
-const isAfterLatest = (
-  { latestReplyAt }: ChatMessageRecord,
-  { sentAt }: ChatMessageRecord,
-): boolean => latestReplyAt === null || Date.parse(sentAt) > Date.parse(latestReplyAt);
-
-const withReply = (root: ChatMessageRecord, reply: ChatMessageRecord): ChatMessageRecord => {
-  const latestReplyAt = isAfterLatest(root, reply) ? reply.sentAt : root.latestReplyAt;
-  return { ...root, replyCount: root.replyCount + 1, latestReplyAt };
-};
+interface Announcing {
+  readonly announce: boolean;
+  readonly isRewrite?: boolean;
+}
 
 export class ChatIngest {
   private readonly serializer = new KeyedSerializer();
   private readonly removals: ChatRecentChanges;
   private readonly edits: ChatRecentChanges;
+  private readonly replies: ChatReplyCounter;
 
   constructor(
     private readonly deps: Pick<ChatDeps, 'repositories' | 'events' | 'clock'>,
@@ -66,6 +69,7 @@ export class ChatIngest {
   ) {
     this.removals = new ChatRecentChanges(deps.clock);
     this.edits = new ChatRecentChanges(deps.clock);
+    this.replies = new ChatReplyCounter(deps);
   }
 
   position(): number {
@@ -74,39 +78,53 @@ export class ChatIngest {
 
   async apply(request: ChatIngestRequest): Promise<ChatMessageRecord[]> {
     const records = await this.toRecords(request.connection, request.messages);
-    await this.exclusive(request.conversationId, request.announce, async () => {
+    await this.exclusive(request.conversationId, request, async () => {
       const removed = await this.stored(request.removedIds ?? []);
       const saved = await this.changedOf(records, request);
       const syncState = await this.nextState(request);
       const edited = [...(request.source === 'live' ? saved : []), ...removed];
-      return { saved, removed, syncState, edited };
+      const unstored = await this.unstoredOf(records, request);
+      return { saved, removed, syncState, edited, unstored };
     });
     return records;
   }
 
-  async modify(id: ChatMessageId, change: ChatMessageChange): Promise<ChatMessageRecord | null> {
+  async modify(
+    id: ChatMessageId,
+    change: ChatMessageChange,
+    known: ChatMessageRecord | null = null,
+  ): Promise<ChatMessageRecord | null> {
     let result: ChatMessageRecord | null = null;
     const { conversationId } = parseChatMessageId(id);
-    await this.exclusive(conversationId, true, async () => {
-      const current = await this.deps.repositories.messages.findById(id);
+    await this.exclusive(conversationId, { announce: true }, async () => {
+      const stored = await this.find(id);
+      const current = stored ?? known;
       if (current === null) {
         return { saved: [], removed: [], edited: [] };
       }
       const next = change(current);
       result = next;
-      const saved = isSameChatMessage(current, next) ? [] : [next];
-      return { saved, removed: [], edited: saved };
+      const changed = isSameChatMessage(current, next) ? [] : [next];
+      if (stored !== null) {
+        return { saved: changed, removed: [], edited: changed };
+      }
+      const kind = rewriteKindOf(next, current);
+      const unstored = changed.map((message) => ({ message, kind }));
+      return { saved: [], removed: [], edited: [], unstored };
     });
     return result;
   }
 
-  async remove(id: ChatMessageId): Promise<void> {
+  async remove(id: ChatMessageId, message: AnnouncedMessage): Promise<void> {
     const { conversationId } = parseChatMessageId(id);
+    const isRepeated = this.removals.has(id);
     this.removals.add([id]);
-    await this.exclusive(conversationId, true, async () => {
+    await this.exclusive(conversationId, { announce: true }, async () => {
       const removed = await this.stored([id]);
-      const saved = await this.rootsWithout(removed);
-      return { saved, removed, edited: saved };
+      const saved = await this.replies.rootsWithout(removed);
+      const isAnnounced = isRepeated || removed.length > 0;
+      const unstored = isAnnounced ? [] : [{ message, kind: 'removed' as const }];
+      return { saved, removed, edited: saved, unstored };
     });
   }
 
@@ -136,7 +154,7 @@ export class ChatIngest {
 
   private async exclusive(
     conversationId: ChatConversationId,
-    announce: boolean,
+    { announce, isRewrite = false }: Announcing,
     work: () => Promise<Changes>,
   ): Promise<void> {
     await this.serializer.run(conversationId, async () => {
@@ -144,18 +162,19 @@ export class ChatIngest {
         return;
       }
       const changes = await work();
-      const { saved, removed } = changes;
+      const { saved, removed, unstored = [] } = changes;
       const previous = announce ? await this.stored(saved.map(({ id }) => id)) : [];
       await this.write(conversationId, changes);
       this.noteEdits(changes.edited);
-      if (saved.length + removed.length === 0) {
-        return;
+      if (saved.length + removed.length > 0) {
+        await this.activity.refresh(conversationId);
       }
-      await this.activity.refresh(conversationId);
       if (!announce) {
         return;
       }
-      await announceMessages(this.deps.events, conversationId, { saved, removed, previous });
+      const unknownKind = isRewrite ? 'edited' : 'added';
+      const announced = { saved, removed, previous, unstored, unknownKind } as const;
+      await announceMessages(this.deps.events, conversationId, announced);
     });
   }
 
@@ -182,10 +201,13 @@ export class ChatIngest {
     const cutoff = retentionCutoff(this.deps.clock);
     const changed = new Map<ChatMessageId, ChatMessageRecord>();
     for (const record of records) {
-      if (!isRetained(record, cutoff) || this.removals.has(record.id)) {
+      if (this.removals.has(record.id)) {
         continue;
       }
       const stored = changed.get(record.id) ?? (await this.find(record.id));
+      if (stored === null && !isRetained(record, cutoff)) {
+        continue;
+      }
       const isStale = requestedAt !== undefined && this.edits.changedAfter(record.id, requestedAt);
       if (isStale && stored === null) {
         continue;
@@ -195,49 +217,26 @@ export class ChatIngest {
         continue;
       }
       changed.set(merged.id, merged);
-      await this.countReply(changed, stored === null && source === 'live' ? merged : null);
+      await this.replies.count(changed, stored === null && source === 'live' ? merged : null);
     }
     return [...changed.values()];
   }
 
-  private async countReply(
-    changed: Map<ChatMessageId, ChatMessageRecord>,
-    reply: ChatMessageRecord | null,
-  ): Promise<void> {
-    if (reply?.threadTs == null || !isThreadReply(reply)) {
-      return;
+  private async unstoredOf(
+    records: readonly ChatMessageRecord[],
+    { isRewrite = false }: ChatIngestRequest,
+  ): Promise<UnstoredChange[]> {
+    if (!isRewrite) {
+      return [];
     }
-    const rootId = chatMessageId(reply.conversationId, reply.threadTs);
-    const root = changed.get(rootId) ?? (await this.find(rootId));
-    if (root === null) {
-      return;
-    }
-    if (await this.isCounted(root, reply)) {
-      return;
-    }
-    changed.set(rootId, withReply(root, reply));
-  }
-
-  private async isCounted(root: ChatMessageRecord, reply: ChatMessageRecord): Promise<boolean> {
-    if (isAfterLatest(root, reply)) {
-      return false;
-    }
-    const thread = await this.deps.repositories.messages.thread(root.conversationId, root.ts);
-    return thread.filter(isThreadReply).length < root.replyCount;
-  }
-
-  private async rootsWithout(replies: readonly ChatMessageRecord[]): Promise<ChatMessageRecord[]> {
-    const roots: ChatMessageRecord[] = [];
-    for (const reply of replies.filter(isThreadReply)) {
-      const root =
-        reply.threadTs === null
-          ? null
-          : await this.find(chatMessageId(reply.conversationId, reply.threadTs));
-      roots.push(
-        ...(root === null ? [] : [{ ...root, replyCount: Math.max(0, root.replyCount - 1) }]),
-      );
-    }
-    return roots;
+    const cutoff = retentionCutoff(this.deps.clock);
+    const old = records.filter(({ id, sentAt }) => {
+      return !this.removals.has(id) && !isRetained({ sentAt }, cutoff);
+    });
+    const stored = new Set((await this.stored(old.map(({ id }) => id))).map(({ id }) => id));
+    return old
+      .filter(({ id }) => !stored.has(id))
+      .map((message) => ({ message, kind: 'edited' as const }));
   }
 
   private async stored(ids: readonly ChatMessageId[]): Promise<ChatMessageRecord[]> {
