@@ -106,20 +106,22 @@ export function FolderSidebar({ width }: { readonly width: number }) {
         Napísať
         <Kbd keys={[`${MOD}N`]} />
       </button>
-      <UnifiedFolder />
-      <SystemFolders />
-      <TaskSystemFolders />
-      <ChatFolders />
-      <DiscordFolders />
-      <AgentsFolder />
-      <AccountFolders labels={scopedLabels} />
-      <FolderEditHost />
-      <div className="fold-foot">
-        <div className="fold-foot-meta">
-          <ModeStatus />
-          <VersionButton />
+      <div className="fold-list">
+        <UnifiedFolder />
+        <SystemFolders />
+        <TaskSystemFolders />
+        <ChatFolders />
+        <DiscordFolders />
+        <AgentsFolder />
+        <AccountFolders labels={scopedLabels} />
+        <FolderEditHost />
+        <div className="fold-foot">
+          <div className="fold-foot-meta">
+            <ModeStatus />
+            <VersionButton />
+          </div>
+          <SidebarUpdateControl />
         </div>
-        <SidebarUpdateControl />
       </div>
     </nav>
   );
