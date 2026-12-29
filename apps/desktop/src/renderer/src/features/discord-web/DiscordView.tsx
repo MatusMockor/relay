@@ -33,8 +33,7 @@ export function DiscordView({ shortcut }: { readonly shortcut: DiscordShortcut }
     <EmbeddedDiscord
       key={shortcut.id}
       client={client}
-      target={shortcut}
-      label={shortcut.label}
+      shortcut={shortcut}
       onBack={backToRelay}
       onOpenInBrowser={openInBrowser}
     />
