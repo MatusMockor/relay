@@ -31,6 +31,7 @@ import type {
   RemoteChatSearchHit,
 } from '../../../src';
 import { CHAT_ACCOUNT, remoteMessage, tsOf } from './chat-fixtures';
+import { sentContent } from './sent-content';
 
 type ProviderMethod = Exclude<keyof ChatProvider, 'kind'>;
 
@@ -165,7 +166,7 @@ export class FakeChatProvider implements ChatProvider {
         externalId,
         ts: this.freeTs(externalId),
         threadTs,
-        text,
+        ...this.contentOf(text),
         alsoInChannel,
         authorId: this.account.selfMemberId,
       });
@@ -182,7 +183,7 @@ export class FakeChatProvider implements ChatProvider {
       const current = this.messages.find((message) => isTarget(message, request));
       const edited = {
         ...(current ?? remoteMessage(this.clock.now(), { ts: request.ts })),
-        text: request.text,
+        ...this.contentOf(request.text),
         reactions: [],
         editedAt,
       };
@@ -260,6 +261,11 @@ export class FakeChatProvider implements ChatProvider {
 
   tsNow(): ChatTs {
     return tsOf(this.clock.now());
+  }
+
+  private contentOf(text: string): Pick<RemoteChatMessage, 'text' | 'blocks'> {
+    const { people, directory } = this;
+    return sentContent(text, { people, conversations: directory });
   }
 
   private freeTs(externalId: ChatExternalId): ChatTs {

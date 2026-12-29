@@ -50,7 +50,7 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
   const serializer = new KeyedSerializer();
   const conversationSync = new ChatConversationSync(deps, gateway, ingest, activity);
   const directory = new ChatDirectorySync(deps, gateway, members, activity);
-  const delivery = new ChatDeliveryCheck(deps, gateway, members, timers);
+  const delivery = new ChatDeliveryCheck(deps, gateway, timers);
   return {
     services: {
       connections: new ChatConnections(deps, {
