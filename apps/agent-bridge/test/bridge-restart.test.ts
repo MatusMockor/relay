@@ -160,7 +160,7 @@ describe('a bridge that stopped before it saved the result of a launch', () => {
     const reopened = await bridge.open();
     await second.stop();
 
-    expect(reopened.text).toContain('Toto zadanie už beží');
+    expect(reopened.text).toContain('Z tejto správy už vzniklo vlákno');
     expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
