@@ -4,6 +4,7 @@ import type { Clock } from '@relay/agent-launch';
 import { runBridge } from '../composition/run-bridge';
 import { ConfigurationError } from '../config/configuration-error';
 import { summarizeFailure } from '../discord/log';
+import { RELAY_SIGN_IN } from '../discord/view/sign-in-advice';
 import { AlreadyRunningError } from '../instance/instance-lock';
 import { toBridgeConfig } from './service-config';
 import { ServiceInput } from './service-input';
@@ -48,6 +49,7 @@ export const runService = async (process: ServiceProcess): Promise<ServiceExit> 
       signals: stops,
       t3Sessions,
       discordApiUrl: settings.discordApiUrl ?? undefined,
+      signInAdvice: RELAY_SIGN_IN,
     });
     return cause.isFatal ? ServiceExit.refused : ServiceExit.ok;
   } catch (error) {

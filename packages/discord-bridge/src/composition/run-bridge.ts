@@ -14,10 +14,11 @@ export interface RunBridgeOptions {
   readonly signals: EventEmitter;
   readonly t3Sessions?: T3SessionStore;
   readonly discordApiUrl?: string | undefined;
+  readonly signInAdvice?: string;
 }
 
 export const runBridge = async (options: RunBridgeOptions): Promise<StopCause> => {
-  const { config, clock, output, signals, t3Sessions, discordApiUrl } = options;
+  const { config, clock, output, signals, t3Sessions, discordApiUrl, signInAdvice } = options;
   const log = new JsonLineLog(output, clock);
   const stopRequest = new StopRequest(signals);
   let lock: InstanceLock | null = null;
@@ -32,6 +33,7 @@ export const runBridge = async (options: RunBridgeOptions): Promise<StopCause> =
         stopRequest.stop({ reason, isFatal: true });
       },
       ...(discordApiUrl !== undefined && { discordApiUrl }),
+      ...(signInAdvice !== undefined && { signInAdvice }),
     });
     return await app.run(stopRequest.requested);
   } finally {

@@ -15,7 +15,10 @@ export type DraftSource = Pick<
 export class DraftStore {
   private readonly drafts = new Map<string, LaunchDraft>();
 
-  constructor(private readonly clock: Clock) {}
+  constructor(
+    private readonly clock: Clock,
+    private readonly signInAdvice: string,
+  ) {}
 
   create(source: DraftSource): LaunchDraft {
     this.dropExpired();
@@ -33,6 +36,7 @@ export class DraftStore {
       picker: null,
       adding: null,
       folderLoad: null,
+      signInAdvice: this.signInAdvice,
       phase: { name: 'choosing' },
     };
     this.drafts.set(draft.id, draft);

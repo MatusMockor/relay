@@ -9,6 +9,7 @@ import { controlId, type DraftControl } from './control-id';
 import { CHOICE_NOT_SAVED, FAILURE_TEXTS } from './labels';
 import { earlierNotice } from './picker-notices';
 import { pickerView } from './picker-view';
+import { signInText } from './sign-in-advice';
 
 const PROJECT_TITLE_LIMIT = 200;
 const DETAIL_LIMIT = 500;
@@ -50,7 +51,13 @@ const startedView = (projectTitle: string, url: string, choiceSaved: boolean): M
   actionRow([linkButton('Otvoriť vlákno', url)]),
 ];
 
-const failureText = ({ reason, detail }: Extract<DraftPhase, { name: 'failed' }>): string => {
+const failureText = (
+  { signInAdvice }: LaunchDraft,
+  { reason, detail }: Extract<DraftPhase, { name: 'failed' }>,
+): string => {
+  if (reason === 'sign-in-required') {
+    return signInText(signInAdvice);
+  }
   if (reason !== 'unavailable' || detail === '') {
     return FAILURE_TEXTS[reason];
   }
@@ -69,10 +76,10 @@ export const draftView = (draft: LaunchDraft): MessageView => {
     return startedView(phase.projectTitle, phase.url, phase.choiceSaved);
   }
   if (phase.name === 'failed') {
-    return retryView(draft, 'retry', failureText(phase));
+    return retryView(draft, 'retry', failureText(draft, phase));
   }
   if (loadFailure === 'sign-in-required') {
-    return reloadView(draft, FAILURE_TEXTS[loadFailure]);
+    return reloadView(draft, signInText(draft.signInAdvice));
   }
   if (picker === null) {
     return reloadView(draft, 'Nepodarilo sa načítať stroje a projekty z T3 Code.');

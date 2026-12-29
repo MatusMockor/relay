@@ -49,7 +49,7 @@ const pickerOn = (environmentId: string): PickerState => ({
 
 describe('a folder of one machine', () => {
   const start = (folders: FolderAccess) => {
-    const drafts = new DraftStore(new FixedClock('2026-12-29T12:00:00.000Z'));
+    const drafts = new DraftStore(new FixedClock('2026-12-29T12:00:00.000Z'), 'Prihlás sa');
     const events: DiscordLogEvent[] = [];
     const service = new AddProjectService({
       drafts,

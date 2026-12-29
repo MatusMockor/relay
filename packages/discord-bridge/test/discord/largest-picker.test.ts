@@ -60,7 +60,7 @@ describe('the largest possible picker', () => {
   it.each([true, false])(
     'fits the limits of Discord with an unsettled launch: %s',
     (isUnsettled) => {
-      const drafts = new DraftStore(new FixedClock('2026-12-29T12:00:00.000Z'));
+      const drafts = new DraftStore(new FixedClock('2026-12-29T12:00:00.000Z'), 'Prihlás sa');
       const messages = Array.from({ length: 21 }, (_, index) =>
         sourceMessage({ id: String(index), text: '*'.repeat(4000), author: LONG }),
       );

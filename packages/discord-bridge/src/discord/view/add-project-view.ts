@@ -9,6 +9,7 @@ import { cancelButton } from './cancel-button';
 import { actionRow, button, textBlock, type ButtonInput } from './components';
 import { controlId, type AddProjectControl } from './control-id';
 import { selectField } from './select-field';
+import { signInText } from './sign-in-advice';
 
 type AddButton = Omit<ButtonInput, 'customId'> & { control: AddProjectControl };
 type Browsing = Extract<ProjectAdding, { name: 'browsing' }>;
@@ -20,9 +21,7 @@ const NAME_LIMIT = 100;
 const BACK: AddButton = { label: 'Späť', control: 'add-back' };
 const ENTER_PATH: AddButton = { label: 'Zadať cestu…', control: 'add-path' };
 
-const FAILURES: Readonly<Record<AddRefusalReason, string>> = {
-  'sign-in-required':
-    'Prihlásenie do T3 Code chýba alebo už neplatí. Na serveri spusti `bin/agent-bridge t3-sign-in` a skús to znova.',
+const FAILURES: Readonly<Record<Exclude<AddRefusalReason, 'sign-in-required'>, string>> = {
   'access-denied':
     'Na pridanie projektu treba do T3 Code plný prístup (full-access) a toto prihlásenie ho na vybranom stroji nemá. Pridaj priečinok priamo v T3 Code a o chvíľu otvor výber znova.',
   'machine-offline': 'Vybraný stroj je offline, projekt sa nepridal. Zapni ho a skús to znova.',
@@ -40,6 +39,9 @@ const FAILURES: Readonly<Record<AddRefusalReason, string>> = {
     'T3 Code neodpovedal, takže projekt možno vznikol. V zozname zatiaľ nie je. Ďalší pokus najprv znova skontroluje zoznam.',
   unavailable: 'T3 Code teraz neodpovedá, projekt sa nepridal. Skús to znova o chvíľu.',
 };
+
+const refusalText = ({ signInAdvice }: LaunchDraft, reason: AddRefusalReason): string =>
+  reason === 'sign-in-required' ? signInText(signInAdvice) : FAILURES[reason];
 
 const RETRYABLE: ReadonlySet<AddRefusalReason> = new Set([
   'sign-in-required',
@@ -138,7 +140,7 @@ const refusedView = (
   const canRetry = path !== null && RETRYABLE.has(reason);
   const label = reason === 'uncertain' ? 'Overiť a skúsiť znova' : 'Skúsiť znova';
   return [
-    ...heading(picker, [...(path === null ? [] : [pathText(path)]), FAILURES[reason]]),
+    ...heading(picker, [...(path === null ? [] : [pathText(path)]), refusalText(draft, reason)]),
     ...buttonRow(draft, [
       ...(canRetry ? [{ label, control: 'add-confirm' as const, primary: true }] : []),
       ...(PATH_IS_WRONG.has(reason) ? [ENTER_PATH] : []),

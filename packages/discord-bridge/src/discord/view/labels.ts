@@ -2,9 +2,9 @@ import type { LaunchFailureReason } from '@relay/agent-launch';
 
 export const CHOICE_NOT_SAVED = 'Voľbu sa nepodarilo zapamätať.';
 
-export const FAILURE_TEXTS: Readonly<Record<LaunchFailureReason, string>> = {
-  'sign-in-required':
-    'Prihlásenie do T3 Code chýba alebo už neplatí. Na serveri spusti `bin/agent-bridge t3-sign-in` a skús to znova.',
+export const FAILURE_TEXTS: Readonly<
+  Record<Exclude<LaunchFailureReason, 'sign-in-required'>, string>
+> = {
   'machine-offline':
     'Vybraný stroj je offline, vlákno nevzniklo. Zapni ho a skús to znova, alebo spusti príkaz odznova a vyber iný stroj.',
   'machine-expired':

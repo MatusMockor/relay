@@ -42,6 +42,7 @@ export interface LaunchDraft {
   picker: PickerState | null;
   adding: ProjectAdding | null;
   folderLoad: FolderLoad | null;
+  signInAdvice: string;
   phase: DraftPhase;
 }
 

@@ -39,6 +39,7 @@ import { InteractionApi } from './rest/interaction-api';
 import { interactionRoutes } from './rest/route-policy';
 import { MessageSelection } from './selection/message-selection';
 import { UsedMessages } from './selection/used-messages';
+import { TERMINAL_SIGN_IN } from './view/sign-in-advice';
 import { PendingWork } from '../runtime/pending-work';
 import { STOP_GRACE_MS } from '../runtime/stop-grace';
 
@@ -58,6 +59,7 @@ export interface DiscordBridgeOptions {
   log: DiscordLog;
   onFatal: (reason: GatewayFatalReason) => void;
   apiUrl?: string;
+  signInAdvice?: string;
   backoff?: Partial<BackoffPolicy>;
   deferAfterMs?: number;
   stopGraceMs?: number;
@@ -78,7 +80,7 @@ const createInteractionHandler = (
   const rest = createGuardedRest({ token, apiUrl, policy: interactionRoutes(applicationId) });
   const api = new InteractionApi(rest, applicationId);
   const responses = new TimedResponse(api, options.deferAfterMs ?? DEFER_AFTER_MS);
-  const drafts = new DraftStore(clock);
+  const drafts = new DraftStore(clock, options.signInAdvice ?? TERMINAL_SIGN_IN);
   const turns = new KeyedTurns();
   const channels = new KeyedTurns();
   const selection = new MessageSelection(clock);

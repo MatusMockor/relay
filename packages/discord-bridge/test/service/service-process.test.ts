@@ -141,4 +141,20 @@ describe('the service as a child process', () => {
     expect(await exitOf(child)).toEqual([0, null]);
     expect(bench.output.text).not.toContain(t3Session.accessToken);
   });
+
+  it('sends the owner to the settings of Relay when the sign-in is missing', async () => {
+    const bench = await ServiceBench.start();
+    const child = bench.run();
+    await bench.ready();
+    const command = checkCommand(discordMessage('901', 'Export padá.'));
+    bench.discord.sendInteraction(command.payload);
+    await vi.waitFor(() => {
+      expect(JSON.stringify(bench.discord.requests)).toContain('Prihlásenie do T3 Code chýba');
+    });
+    child.stdin?.end();
+    await exitOf(child);
+
+    expect(JSON.stringify(bench.discord.requests)).toContain('Spúšťanie z Discordu');
+    expect(JSON.stringify(bench.discord.requests)).not.toContain('bin/agent-bridge');
+  });
 });

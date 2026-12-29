@@ -31,10 +31,11 @@ export interface BridgeAppOptions {
   readonly onFatal: (reason: GatewayFatalReason) => void;
   readonly t3Sessions?: T3SessionStore | undefined;
   readonly discordApiUrl?: string;
+  readonly signInAdvice?: string;
 }
 
 export const createBridgeApp = async (options: BridgeAppOptions): Promise<BridgeApp> => {
-  const { config, clock, log, onFatal, t3Sessions, discordApiUrl } = options;
+  const { config, clock, log, onFatal, t3Sessions, discordApiUrl, signInAdvice } = options;
   const { client, sessions, directory } = createT3Services({ config, clock, t3Sessions });
   const database = await openBridgeDatabase(config.dataDir, config.migrationsFolder);
   const files = new HttpsFileFetcher({ allowedHosts: { discord: DISCORD_ATTACHMENT_HOSTS } });
@@ -62,6 +63,7 @@ export const createBridgeApp = async (options: BridgeAppOptions): Promise<Bridge
     log,
     onFatal,
     ...(discordApiUrl !== undefined && { apiUrl: discordApiUrl }),
+    ...(signInAdvice !== undefined && { signInAdvice }),
   });
   const sessionWatch = new SessionWatch({ sessions, clock, log });
   return new BridgeApp({ sessionWatch, directory, discord, database, log });
