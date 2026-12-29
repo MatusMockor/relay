@@ -8,7 +8,12 @@ import {
   UnsupportedAutomationSchema,
   UnsupportedSplitSchema,
 } from '@relay/shared/domain';
-import { ipcInvokeChannels, ipcStreamChannels } from '@relay/shared/ipc';
+import {
+  type IpcInvokeDefinition,
+  ipcInvokeChannels,
+  type IpcStreamDefinition,
+  ipcStreamChannels,
+} from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MOBILE_RESULT_SCHEMAS } from '../src/protocol/mobile-request';
@@ -20,6 +25,10 @@ import {
   SUPPORTED_SPLIT,
 } from './support/audited-transforms';
 import { forbiddenNodes } from './support/forbidden-nodes';
+
+const INVOKE_CHANNELS: Readonly<Record<string, IpcInvokeDefinition>> = ipcInvokeChannels;
+
+const STREAM_CHANNELS: Readonly<Record<string, IpcStreamDefinition>> = ipcStreamChannels;
 
 const AUDITED: ReadonlySet<unknown> = new Set(AUDITED_TRANSFORMS.map(({ schema }) => schema));
 
@@ -36,11 +45,11 @@ const ENTRY_DELEGATES: [string, z.ZodType][] = [
 ];
 
 const outputSchemas = (): [string, z.ZodType][] => [
-  ...Object.entries(ipcInvokeChannels).map(([channel, definition]): [string, z.ZodType] => [
+  ...Object.entries(INVOKE_CHANNELS).map(([channel, definition]): [string, z.ZodType] => [
     `${channel} output`,
     definition.output,
   ]),
-  ...Object.entries(ipcStreamChannels).map(([channel, definition]): [string, z.ZodType] => [
+  ...Object.entries(STREAM_CHANNELS).map(([channel, definition]): [string, z.ZodType] => [
     `${channel} event`,
     definition.event,
   ]),
