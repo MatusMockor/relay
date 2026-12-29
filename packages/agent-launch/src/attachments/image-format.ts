@@ -24,6 +24,15 @@ const SIGNATURES: readonly Signature[] = [
   },
 ];
 
+const PNG_HEADER_LENGTH = 33;
+const PNG_HEADER = Buffer.from('0000000d49484452', 'hex');
+
+const hasPngSize = (content: Buffer): boolean =>
+  content.length >= PNG_HEADER_LENGTH &&
+  content.subarray(8, 16).equals(PNG_HEADER) &&
+  content.readUInt32BE(16) > 0 &&
+  content.readUInt32BE(20) > 0;
+
 const IMAGE_TYPES: ReadonlySet<string> = new Set(SIGNATURES.map(({ mimeType }) => mimeType));
 const UNSPECIFIC_TYPES = new Set(['', 'application/octet-stream', 'binary/octet-stream']);
 const ALIASES: ReadonlyMap<string, string> = new Map([['image/jpg', 'image/jpeg']]);
@@ -45,7 +54,10 @@ export const imageFormatOf = (file: Uint8Array): ImageMimeType | null => {
       content.subarray(offset, offset + bytes.length).equals(bytes),
     ),
   );
-  return found?.mimeType ?? null;
+  if (found === undefined || (found.mimeType === 'image/png' && !hasPngSize(content))) {
+    return null;
+  }
+  return found.mimeType;
 };
 
 export const contradicts = (contentType: string | null, format: ImageMimeType): boolean => {
