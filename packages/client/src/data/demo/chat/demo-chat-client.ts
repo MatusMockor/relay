@@ -4,6 +4,7 @@ import {
   compareChatTs,
   ConnectChatInputSchema,
   type ConnectChatInput,
+  isUnreadChatMessage,
   type MarkChatReadInput,
 } from '@relay/shared';
 import type { ChatClient } from '../../chat/ChatClient';
@@ -69,9 +70,13 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
     return connection;
   };
   const markRead = ({ conversationId, ts }: MarkChatReadInput): void => {
+    const { lastReadTs } = state.conversation(conversationId);
+    if (lastReadTs !== null && compareChatTs(ts, lastReadTs) <= 0) {
+      return;
+    }
     const unread = state
       .messagesOf(conversationId)
-      .filter((message) => !message.isOwn && compareChatTs(message.ts, ts) > 0);
+      .filter((message) => isUnreadChatMessage(message, ts));
     state.updateConversation(conversationId, {
       lastReadTs: ts,
       unreadCount: unread.length,
@@ -136,9 +141,8 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
     editMessage: ({ messageId, text }) =>
       settled(() => {
         const current = state.message(messageId);
-        const members = state.listMembers(state.conversation(current.conversationId).connectionId);
-        const nameOf = (id: string) =>
-          members.find((member) => member.id === id)?.displayName ?? id;
+        const { connectionId } = state.conversation(current.conversationId);
+        const nameOf = (id: string) => state.nameOf(connectionId, id);
         const message = state.replaceMessage(messageId, {
           text: demoPlainText(text, nameOf),
           blocks: demoBlocks(text, nameOf),

@@ -8,7 +8,7 @@ import type {
   ChatMessage,
   ChatMessageId,
 } from '@relay/shared';
-import { parseChatMessageId } from '@relay/shared';
+import { chatConversationId, parseChatMessageId } from '@relay/shared';
 import { MailClientError } from '../../errors';
 import { type DemoChatWorkspace, demoLatestOf } from './demo-chat-build';
 
@@ -54,6 +54,14 @@ export class DemoChatState {
 
   listEmoji(connectionId: ChatConnectionId): ChatCustomEmoji[] {
     return this.emoji.filter((emoji) => emoji.connectionId === connectionId);
+  }
+
+  nameOf(connectionId: ChatConnectionId, externalId: string): string {
+    const member = this.listMembers(connectionId).find((item) => item.id === externalId);
+    const conversation = this.conversations.find(
+      (item) => item.id === chatConversationId(connectionId, externalId),
+    );
+    return member?.displayName ?? conversation?.name ?? externalId;
   }
 
   connection(id: ChatConnectionId): ChatConnection {

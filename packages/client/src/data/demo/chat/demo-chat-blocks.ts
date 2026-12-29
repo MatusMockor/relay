@@ -1,9 +1,4 @@
-import {
-  type ChatBlock,
-  type ChatInline,
-  type ChatOutgoingPart,
-  splitChatOutgoingText,
-} from '@relay/shared';
+import { type ChatBlock, type ChatInline, type ChatTextPart, chatTextParts } from '@relay/shared';
 
 type TextStyle = Partial<Pick<Extract<ChatInline, { type: 'text' }>, 'bold' | 'italic' | 'code'>>;
 
@@ -35,18 +30,39 @@ const withEmoji = (text: string): ChatInline[] => {
   return rest === '' ? inlines : [...inlines, demoText(rest)];
 };
 
-const inlineOf = (part: ChatOutgoingPart, nameOf: (id: string) => string): ChatInline[] =>
-  part.type === 'member'
-    ? [{ type: 'member', memberId: part.memberId, label: nameOf(part.memberId) }]
-    : withEmoji(part.text);
+const inlinesOf = (part: ChatTextPart, nameOf: (id: string) => string): ChatInline[] => {
+  switch (part.type) {
+    case 'text':
+      return withEmoji(part.text);
+    case 'member':
+      return [{ ...part, label: nameOf(part.memberId) }];
+    case 'conversation':
+      return [{ ...part, label: nameOf(part.externalId) }];
+    case 'broadcast':
+      return [part];
+  }
+};
+
+const plainOf = (part: ChatTextPart, nameOf: (id: string) => string): string => {
+  switch (part.type) {
+    case 'text':
+      return part.text;
+    case 'member':
+      return `@${nameOf(part.memberId)}`;
+    case 'conversation':
+      return `#${nameOf(part.externalId)}`;
+    case 'broadcast':
+      return `@${part.range}`;
+  }
+};
 
 export const demoBlocks = (text: string, nameOf: (id: string) => string): ChatBlock[] =>
   text.split('\n').map((line) => ({
     type: 'paragraph',
-    content: splitChatOutgoingText(line).flatMap((part) => inlineOf(part, nameOf)),
+    content: chatTextParts(line).flatMap((part) => inlinesOf(part, nameOf)),
   }));
 
 export const demoPlainText = (text: string, nameOf: (id: string) => string): string =>
-  splitChatOutgoingText(text)
-    .map((part) => (part.type === 'member' ? `@${nameOf(part.memberId)}` : part.text))
+  chatTextParts(text)
+    .map((part) => plainOf(part, nameOf))
     .join('');
