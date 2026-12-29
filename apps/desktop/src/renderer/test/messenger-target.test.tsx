@@ -123,6 +123,25 @@ describe('opening a conversation at a message', () => {
     expect(within(await messageFeed()).queryByText(textOf(400))).toBeNull();
   });
 
+  it('keeps the found message in the middle when older messages load above it', async () => {
+    setListViewport(600);
+    const messages = history(400);
+    renderMessenger({ client: longClient(messages) });
+    await rowWith(textOf(400));
+    openAt(tsOf(messages, 120));
+    await rowWith(textOf(120));
+    await rowWith(textOf(118));
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    const slot = (await rowWith(textOf(120))).closest<HTMLElement>('.cm-slot');
+    const list = slot?.closest('.cm-list');
+    const top = Number.parseFloat(slot?.style.top ?? 'NaN') - (list?.scrollTop ?? Number.NaN);
+    expect(top).toBeGreaterThan(150);
+    expect(top).toBeLessThan(450);
+  });
+
   it('returns from the old place to the newest messages', async () => {
     setListViewport(600);
     const messages = history(400);

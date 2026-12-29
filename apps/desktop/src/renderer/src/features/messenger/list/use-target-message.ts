@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { showToast } from '../../../state/toast-store';
 import type { ConversationEntry } from '../entries/conversation-entries';
 import type { MessageTarget } from '../state/message-target';
+import { useSettledReveal } from './use-settled-reveal';
 
 export const MARK_MS = 2_400;
 export const MISSING_MESSAGE = 'Správu sa nepodarilo nájsť, mohla byť vymazaná.';
@@ -28,11 +29,11 @@ const nearestIndex = (entries: readonly ConversationEntry[], ts: ChatTs): number
 
 export const useTargetMessage = (options: TargetMessageOptions): string | null => {
   const { entries, target } = options;
-  const latest = useRef(options);
-  latest.current = options;
   const handled = useRef<number | null>(null);
   const [marked, setMarked] = useState<string | null>(null);
   const index = target === null ? -1 : indexOf(entries, target.ts);
+  const latest = useRef(options);
+  latest.current = { ...options, reveal: useSettledReveal(index, options.reveal) };
   const ready = target !== null && (index >= 0 || target.settled);
   const serial = target?.serial ?? null;
   useLayoutEffect(() => {
