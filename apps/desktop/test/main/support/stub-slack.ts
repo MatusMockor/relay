@@ -2,14 +2,18 @@ import type { SlackStub } from '@relay/config/test-infra';
 import type { ChatProviderRegistry } from '@relay/engine';
 import { createChatProviderRegistry } from '@relay/slack-core';
 
-export const slackStubProviders = (slack: SlackStub): ChatProviderRegistry =>
-  createChatProviderRegistry({
+export const slackProvidersAt = (
+  url: string,
+  slacks: readonly SlackStub[],
+): ChatProviderRegistry => {
+  const socketPorts = slacks.map(({ socket }) => String(socket.port));
+  return createChatProviderRegistry({
     slack: {
       network: {
-        apiUrl: slack.apiUrl,
-        isSocketUrl: (url) => url.protocol === 'ws:' && url.port === String(slack.socket.port),
-        isFileUrl: (url) => url.origin === slack.url,
-        isRedirectUrl: (url) => url.protocol === 'http:' && url.hostname === '127.0.0.1',
+        apiUrl: `${url}/api`,
+        isSocketUrl: ({ protocol, port }) => protocol === 'ws:' && socketPorts.includes(port),
+        isFileUrl: ({ origin }) => origin === url,
+        isRedirectUrl: ({ protocol, hostname }) => protocol === 'http:' && hostname === '127.0.0.1',
       },
       web: { retryDelaysMs: [10, 10], backgroundIntervalMs: 0 },
       socket: {
@@ -18,3 +22,7 @@ export const slackStubProviders = (slack: SlackStub): ChatProviderRegistry =>
       },
     },
   });
+};
+
+export const slackStubProviders = (slack: SlackStub): ChatProviderRegistry =>
+  slackProvidersAt(slack.url, [slack]);
