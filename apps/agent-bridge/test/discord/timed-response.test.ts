@@ -11,6 +11,7 @@ import { APPLICATION_ID } from './support/interactions';
 const DEFER_AFTER_MS = 1_200;
 const DISCORD_LIMIT_MS = 3_000;
 const DEFERRED_REPLY = 5;
+const DEFERRED_UPDATE = 6;
 const VIEW = [textBlock('Hotovo')];
 
 const arrivedAgo = (milliseconds: number): InteractionHandle => ({
@@ -46,6 +47,18 @@ describe('TimedResponse', () => {
     expect(callback?.body).toMatchObject({ type: DEFERRED_REPLY });
     expect(discord.edits('interaction-token')).toHaveLength(1);
     expect(performance.now() - startedAt).toBeLessThan(DEFER_AFTER_MS);
+  });
+
+  it('defers a click by its arrival, also when its turn comes later', async () => {
+    const click = { ...arrivedAgo(DEFER_AFTER_MS - 100), id: '2', token: 'click-token' };
+    const response = responses().begin(click);
+
+    await delay(400);
+    await response.show(VIEW);
+
+    const callbacks = discord.callbacks('2');
+    expect(callbacks.map(({ body }) => body)).toEqual([{ type: DEFERRED_UPDATE }]);
+    expect(discord.edits('click-token')).toHaveLength(1);
   });
 
   it('gives up on a silent Discord before its limit, also after a late defer', async () => {
