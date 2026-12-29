@@ -76,6 +76,9 @@ export const withMachines = (
   { certainty, machines }: MachineReport,
 ): PickerState => ({ ...picker, catalog: { ...picker.catalog, certainty, machines } });
 
+export const isMachineMissing = ({ catalog, choice }: PickerState): boolean =>
+  !catalog.machines.some(({ environmentId }) => environmentId === choice.environmentId);
+
 export const machineByValue = (picker: PickerState, value: string): string | null =>
   picker.catalog.machines.find((machine) => optionValueOf.machine(machine) === value)
     ?.environmentId ?? null;
