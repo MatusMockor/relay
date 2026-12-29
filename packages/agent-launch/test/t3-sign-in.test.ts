@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { T3SessionService, T3SignIn } from '../src/auth';
+import { T3McpClient } from '../src/t3/t3-mcp-client';
+import { FakeT3Server, FixedClock, MemoryT3SessionStore } from './support';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+let t3: FakeT3Server;
+let store: MemoryT3SessionStore;
+let clock: FixedClock;
+
+const signIn = (pairingCode: string) =>
+  new T3SignIn({ mcpUrl: t3.mcpUrl, store, clock }).signIn({
+    pairingCode,
+    access: 'auto-accept-edits',
+    clientName: 'relay-test',
+  });
+
+beforeEach(async () => {
+  t3 = await FakeT3Server.start({ environmentId: 'env-server' });
+  store = new MemoryT3SessionStore();
+  clock = new FixedClock('2026-12-29T10:00:00.000Z');
+});
+
+afterEach(async () => {
+  await t3.stop();
+});
+
+describe('T3SignIn', () => {
+  it('trades a pairing code for a stored session that works', async () => {
+    t3.addPairingCode('PAIR-1');
+    const session = await signIn(' PAIR-1\n');
+
+    expect(session).toMatchObject({
+      environmentId: 'env-server',
+      grantedMode: 'auto-accept-edits',
+      expiresAt: '2027-01-28T10:00:00.000Z',
+    });
+    expect(await store.load()).toEqual(session);
+    const client = new T3McpClient({
+      mcpUrl: t3.mcpUrl,
+      tokens: new T3SessionService(store, clock),
+    });
+    expect((await client.projects({})).projects).toHaveLength(1);
+  });
+
+  it('reports a wrong code without repeating it and keeps the old session', async () => {
+    t3.addPairingCode('PAIR-1');
+    const old = await signIn('PAIR-1');
+
+    const error: unknown = await signIn('SECRET-CODE').catch((reason: unknown) => reason);
+
+    expect(error).toMatchObject({ failure: 'pairing-rejected' });
+    expect(String(error)).not.toContain('SECRET-CODE');
+    expect(await store.load()).toEqual(old);
+  });
+
+  it('revokes the new token when the machine cannot be identified', async () => {
+    t3.addPairingCode('PAIR-1');
+    t3.failNext('t3_environment_links', { type: 'http-status', status: 502, run: false });
+
+    await expect(signIn('PAIR-1')).rejects.toMatchObject({ failure: 'protocol' });
+    expect(t3.state.sessions.size).toBe(0);
+    expect(await store.load()).toBeNull();
+  });
+
+  it('says when T3 Code is not running', async () => {
+    await t3.stop();
+    await expect(signIn('PAIR-1')).rejects.toMatchObject({ failure: 'unreachable' });
+  });
+});
+
+describe('T3SessionService', () => {
+  it('warns five days ahead, then asks for a new sign-in', async () => {
+    const service = new T3SessionService(store, clock);
+    expect(await service.status()).toEqual({ state: 'missing' });
+
+    t3.addPairingCode('PAIR-1');
+    const { expiresAt } = await signIn('PAIR-1');
+    expect(await service.status()).toEqual({ state: 'active', expiresAt, daysLeft: 30 });
+
+    clock.advance(25 * DAY_MS);
+    expect(await service.status()).toEqual({ state: 'expiring', expiresAt, daysLeft: 5 });
+
+    clock.advance(5 * DAY_MS);
+    expect(await service.status()).toEqual({ state: 'expired', expiresAt });
+    await expect(service.accessToken()).rejects.toMatchObject({
+      failure: { kind: 'sign-in-required' },
+    });
+  });
+});

@@ -1,3 +1,4 @@
+export * from './fake-t3';
 export * from './fixed-clock';
 export * from './memory-launch-preference-repository';
 export * from './memory-launch-record-repository';
