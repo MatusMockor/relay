@@ -5,7 +5,6 @@ import {
   chatReferenceToken,
   chatTextParts,
   isUnreadChatMessage,
-  splitChatOutgoingText,
 } from '../src/domain';
 
 describe('chat text references', () => {
@@ -34,19 +33,20 @@ describe('chat text references', () => {
     const literal = chatLiteralText(typed);
 
     expect(chatTextParts(literal)).toEqual([{ type: 'text', text: typed }]);
-    expect(splitChatOutgoingText(literal)).toEqual([{ type: 'text', text: typed }]);
   });
 
   it('leaves text without references untouched', () => {
     expect(chatLiteralText('a < b @Jana <b>')).toBe('a < b @Jana <b>');
   });
 
-  it('shows only members to readers that do not know other references', () => {
-    expect(splitChatOutgoingText('Ahoj <@U1> v <#C1> <!here>')).toEqual([
+  it('separates references from the text around them', () => {
+    expect(chatTextParts('Ahoj <@U1><#C1>, <b>')).toEqual([
       { type: 'text', text: 'Ahoj ' },
       { type: 'member', memberId: 'U1' },
-      { type: 'text', text: ' v <#C1> <!here>' },
+      { type: 'conversation', externalId: 'C1' },
+      { type: 'text', text: ', <b>' },
     ]);
+    expect(chatTextParts('')).toEqual([]);
   });
 });
 

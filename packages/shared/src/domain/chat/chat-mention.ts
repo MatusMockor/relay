@@ -9,14 +9,7 @@ export const ChatReferenceSchema = z.discriminatedUnion('type', [
 ]);
 export type ChatReference = z.infer<typeof ChatReferenceSchema>;
 
-interface ChatPlainPart {
-  readonly type: 'text';
-  readonly text: string;
-}
-
-export type ChatTextPart = ChatPlainPart | ChatReference;
-
-export type ChatOutgoingPart = ChatPlainPart | Extract<ChatReference, { type: 'member' }>;
+export type ChatTextPart = { readonly type: 'text'; readonly text: string } | ChatReference;
 
 const TOKEN = /<(\\*)(?:([@#])([A-Za-z0-9_-]{1,128})|!(here|channel|everyone))>/g;
 
@@ -50,10 +43,8 @@ const partOf = ([token, escapes = '', sign, id = '', range]: RegExpExecArray): C
   return { type: 'broadcast', range: ChatBroadcastRangeSchema.parse(range) };
 };
 
-const joinText = <Part extends ChatTextPart>(
-  parts: readonly (Part | ChatPlainPart)[],
-): (Part | ChatPlainPart)[] =>
-  parts.reduce<(Part | ChatPlainPart)[]>((joined, part) => {
+const joinText = (parts: readonly ChatTextPart[]): ChatTextPart[] =>
+  parts.reduce<ChatTextPart[]>((joined, part) => {
     const last = joined.at(-1);
     if (part.type !== 'text' || last?.type !== 'text') {
       return part.type === 'text' && part.text === '' ? joined : [...joined, part];
@@ -70,11 +61,3 @@ export const chatTextParts = (text: string): ChatTextPart[] => {
   }
   return joinText([...parts, { type: 'text', text: text.slice(position) }]);
 };
-
-const memberOrText = (part: ChatTextPart): ChatOutgoingPart =>
-  part.type === 'conversation' || part.type === 'broadcast'
-    ? { type: 'text', text: chatReferenceToken(part) }
-    : part;
-
-export const splitChatOutgoingText = (text: string): ChatOutgoingPart[] =>
-  joinText(chatTextParts(text).map(memberOrText));
