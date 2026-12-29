@@ -3,14 +3,14 @@ import { useConversation } from './chat-store';
 import { type ChatTurn, isRunning } from './chat-turn';
 import { ChatTurnView } from './ChatTurnView';
 import { AnswerCitations } from './citation/AnswerCitations';
-import type { Citation } from './citation/citation';
+import type { AnswerCitation } from './citation/citation';
 import { clearHighlight } from './citation/reveal-citation';
 import { useStickToEnd } from './use-stick-to-end';
 
 export interface ChatLogProps {
   readonly log: RefObject<HTMLDivElement | null>;
   readonly contextKey: string;
-  readonly onReveal: (citation: Citation) => void;
+  readonly onReveal: (citation: AnswerCitation) => void;
   readonly onRetry: (turn: ChatTurn) => void;
 }
 

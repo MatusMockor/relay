@@ -3,7 +3,7 @@ import type { SideThread } from '../ai-conversation';
 import { closeAside, setAsideDraft } from '../chat-store';
 import type { ChatContext } from '../use-chat-context';
 import type { TurnRunner } from '../use-turn-runner';
-import type { Citation } from './citation';
+import type { AnswerCitation } from './citation';
 import { CitationLink } from './CitationLink';
 import { SideTurns } from './SideTurns';
 import { useSideRun } from './use-side-run';
@@ -14,7 +14,7 @@ export interface SideQuestionProps {
   readonly context: ChatContext;
   readonly aside: SideThread;
   readonly runner: TurnRunner;
-  readonly onReveal: (citation: Citation) => void;
+  readonly onReveal: (citation: AnswerCitation) => void;
 }
 
 export function SideQuestion({ context, aside, runner, onReveal }: SideQuestionProps) {

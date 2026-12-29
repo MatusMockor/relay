@@ -1,13 +1,13 @@
 import { ChatAnswer } from './ChatAnswer';
 import { ChatSteps } from './ChatSteps';
 import { CitableAnswer } from './citation/CitableAnswer';
-import { type Citation, citationKey } from './citation/citation';
-import { CitationLink } from './citation/CitationLink';
+import { type AnswerCitation, citationKey } from './citation/citation';
+import { CitationView } from './citation/CitationView';
 import { TurnFoot, type TurnFootProps } from './TurnFoot';
 
 export interface ChatTurnViewProps extends TurnFootProps {
   readonly citable: boolean;
-  readonly onReveal: (citation: Citation) => void;
+  readonly onReveal: (citation: AnswerCitation) => void;
 }
 
 function TurnAnswer({ turn, citable }: Pick<ChatTurnViewProps, 'turn' | 'citable'>) {
@@ -29,7 +29,7 @@ function SentCitations({ turn, onReveal }: Pick<ChatTurnViewProps, 'turn' | 'onR
   return (
     <div className="cite-sent" role="group" aria-label="Citované v otázke">
       {turn.citations.map((citation) => (
-        <CitationLink key={citationKey(citation)} citation={citation} onReveal={onReveal} />
+        <CitationView key={citationKey(citation)} citation={citation} onReveal={onReveal} />
       ))}
     </div>
   );

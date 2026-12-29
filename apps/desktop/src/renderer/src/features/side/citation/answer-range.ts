@@ -1,4 +1,4 @@
-import { type Citation, citationAt, type TextSpan } from './citation';
+import { type AnswerCitation, citationAt, type TextSpan } from './citation';
 
 const ANSWER = '[data-answer-turn]';
 const ANSWER_TEXT = '.ans-text';
@@ -37,7 +37,7 @@ export const spanOfRange = (root: Element, range: Range): TextSpan | null => {
     : { start: lengthTo(root, range.startContainer, range.startOffset), end };
 };
 
-export const citationOfRange = (log: Element, range: Range): Citation | null => {
+export const citationOfRange = (log: Element, range: Range): AnswerCitation | null => {
   const answer = elementOf(range.startContainer)?.closest(ANSWER) ?? null;
   if (answer === null || !log.contains(answer)) {
     return null;

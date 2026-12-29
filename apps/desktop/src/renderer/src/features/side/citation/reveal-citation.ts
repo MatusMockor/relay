@@ -1,5 +1,5 @@
 import { answerElement, answerTextOf, rangeOfSpan } from './answer-range';
-import type { Citation } from './citation';
+import type { AnswerCitation } from './citation';
 import { locateCitation } from './locate-citation';
 
 export const CITATION_HIGHLIGHT = 'relay-citation';
@@ -31,7 +31,7 @@ export const scrollToRange = (log: Element, range: Range): void => {
   log.scrollTop += target.top - view.top - Math.max(0, (view.height - target.height) / 2);
 };
 
-export const revealCitation = (log: Element, citation: Citation): void => {
+export const revealCitation = (log: Element, citation: AnswerCitation): void => {
   const answer = answerElement(log, citation.turnId);
   const root = answer === null ? null : answerTextOf(answer);
   if (root === null) {

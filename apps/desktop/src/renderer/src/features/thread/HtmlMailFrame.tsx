@@ -9,13 +9,13 @@ import {
 import { Icon } from '@relay/ui';
 import { useMemo, useRef, useState } from 'react';
 import { MAIL_PALETTE_TOKENS } from './mail-palette-tokens';
-import { useFrameHistoryInputs } from './use-frame-history-inputs';
+import { useFrameInputs } from './use-frame-inputs';
 
 export function HtmlMailFrame({ html, title }: { readonly html: string; readonly title: string }) {
   const [allowRemote, setAllowRemote] = useState(false);
   const ref = useRef<HTMLIFrameElement>(null);
   const { height, onLoad } = useFrameHeight(ref);
-  const listenForHistory = useFrameHistoryInputs(ref);
+  const listenForInputs = useFrameInputs(ref);
   const remote = useMemo(() => hasRemoteImages(html), [html]);
   const palette = useMailPalette(MAIL_PALETTE_TOKENS);
   const look = useMemo(() => mailLook(html, palette), [html, palette]);
@@ -52,7 +52,7 @@ export function HtmlMailFrame({ html, title }: { readonly html: string; readonly
         style={{ height }}
         onLoad={() => {
           onLoad();
-          listenForHistory();
+          listenForInputs();
         }}
       />
     </div>

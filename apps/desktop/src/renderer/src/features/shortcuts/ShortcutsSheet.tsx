@@ -98,6 +98,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       ['Pôvodná šírka', ['dvojklik']],
       ['Kontakt / AI / Kalendár', [`${ALT}1`, `${ALT}2`, `${ALT}3`]],
       ['Spýtať sa AI v paneli', ['A']],
+      ['Opýtať sa AI na označený text správy', ['Q']],
       ['Označiť slovo / riadok v odpovedi AI', ['←', '→', '↑', '↓']],
       ['Rozšíriť alebo skrátiť označenie', ['⇧', '←', '→']],
       ['Citovať / opýtať sa bokom', ['Q', 'B']],
