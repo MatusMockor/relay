@@ -16,6 +16,7 @@ import { GatewaySession } from './gateway/gateway-session';
 import type { IdentifyWindowRepository } from './gateway/identify-window';
 import { CommandRouter } from './interaction/command-router';
 import { ComponentRouter } from './interaction/component-router';
+import { DraftCancellation } from './interaction/draft-cancellation';
 import { InteractionHandler } from './interaction/interaction-handler';
 import { SelectionCommands } from './interaction/selection-commands';
 import { DEFER_AFTER_MS, TimedResponse } from './interaction/timed-response';
@@ -105,6 +106,7 @@ const createInteractionHandler = (
       selecting,
       picker,
       runner,
+      cancellation: new DraftCancellation(drafts, used),
       log,
     }),
     log,

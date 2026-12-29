@@ -52,7 +52,7 @@ describe('owner lock', () => {
     const stranger = { member: { user: { id: STRANGER_ID } } };
 
     const start = await harness.send(click(picker.customId('start'), [], stranger));
-    const clearId = added.button('Zrušiť výber').custom_id ?? '';
+    const clearId = added.button('Zrušiť').custom_id ?? '';
     const clear = await harness.send(click(clearId, [], stranger));
 
     expect([start.text, clear.text]).toEqual([REFUSAL, REFUSAL]);

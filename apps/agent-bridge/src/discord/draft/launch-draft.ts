@@ -19,6 +19,7 @@ export interface EarlierThread {
 
 export type DraftPhase =
   | { name: 'choosing' }
+  | { name: 'cancelled' }
   | { name: 'launching'; launch: AcceptedLaunch }
   | { name: 'started'; projectTitle: string; url: string; choiceSaved: boolean }
   | { name: 'failed'; launch: AcceptedLaunch; reason: LaunchFailureReason; detail: string };

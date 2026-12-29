@@ -94,14 +94,17 @@ export class MessageSelection {
     return [...this.current(channelId).messages];
   }
 
-  remove(channelId: string, messages: readonly SourceMessage[]): void {
+  remove(channelId: string, messages: readonly SourceMessage[]): Undo {
     const selection = this.current(channelId);
     const remaining = selection.messages.filter((message) => !messages.includes(message));
     if (remaining.length === selection.messages.length) {
-      return;
+      return nothingToUndo;
     }
     const revision = selection.revision + 1;
     this.store(channelId, { ...selection, revision, messages: remaining });
+    return () => {
+      this.store(channelId, selection);
+    };
   }
 
   clear(channelId: string, { id, revision }: SelectionVersion): Undoable<ClearResult> {

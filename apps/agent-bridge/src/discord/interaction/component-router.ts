@@ -16,6 +16,7 @@ import {
 } from '../view/control-id';
 import { changedDraftView, draftView, expiredView } from '../view/draft-view';
 import { refuseOrigin, type OriginRefusal } from './component-origin';
+import { isCancellable, type DraftCancellation } from './draft-cancellation';
 import type { InteractionResponse } from './interaction-response';
 import type { ComponentClick } from './interaction-schema';
 import type { SelectionCommands } from './selection-commands';
@@ -29,6 +30,7 @@ export interface ComponentRouterDependencies {
   selecting: SelectionCommands;
   picker: PickerService;
   runner: LaunchRunner;
+  cancellation: DraftCancellation;
   log: DiscordLog;
 }
 
@@ -64,6 +66,7 @@ export class ComponentRouter {
     reload: (click) => this.reload(click),
     refresh: (click) => this.refresh(click),
     'set-default': (click) => this.setDefault(click),
+    cancel: (click) => this.cancel(click),
   };
 
   constructor(private readonly dependencies: ComponentRouterDependencies) {}
@@ -136,6 +139,14 @@ export class ComponentRouter {
       return this.showCurrent(response, draft.id);
     }
     return this.showAfter(response, draft.id, save);
+  }
+
+  private async cancel({ response, draft }: DraftClick): Promise<SlowWork> {
+    if (!isCancellable(draft)) {
+      return this.showCurrent(response, draft.id);
+    }
+    await this.dependencies.cancellation.cancel(response, draft);
+    return null;
   }
 
   private async start({ response, draft }: DraftClick, options: StartOptions): Promise<SlowWork> {

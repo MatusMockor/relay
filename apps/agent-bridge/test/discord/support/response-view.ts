@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { expectWithinDiscordLimits } from './discord-limits';
 import type { RecordedRequest } from './fake-discord';
 
 interface Option {
@@ -34,6 +35,7 @@ export class ResponseView {
     expect(request).toBeDefined();
     this.body = request?.body as CallbackBody;
     const top = this.body.data?.components ?? this.body.components ?? [];
+    expectWithinDiscordLimits(top);
     this.components = top.flatMap((component) => [component, ...(component.components ?? [])]);
   }
 

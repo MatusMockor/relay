@@ -1,6 +1,8 @@
 import type { DraftPhase, LaunchDraft } from '../draft/launch-draft';
 import type { MessageView } from '../rest/interaction-api';
 import { plainText } from '../text/markdown';
+import { cancelButton } from './cancel-button';
+import { cancelledView } from './cancelled-view';
 import { actionRow, button, linkButton, textBlock } from './components';
 import { controlId, type DraftControl } from './control-id';
 import { CHOICE_NOT_SAVED, FAILURE_TEXTS } from './labels';
@@ -28,6 +30,7 @@ const retryView = (
       customId: controlId({ draftId: id, revision, control }),
       primary: true,
     }),
+    cancelButton({ id, revision }),
   ]),
 ];
 
@@ -57,6 +60,9 @@ export const draftView = (draft: LaunchDraft): MessageView => {
   const { loadFailure, phase, picker } = draft;
   if (phase.name === 'launching') {
     return launchingView();
+  }
+  if (phase.name === 'cancelled') {
+    return cancelledView(draft);
   }
   if (phase.name === 'started') {
     return startedView(phase.projectTitle, phase.url, phase.choiceSaved);
