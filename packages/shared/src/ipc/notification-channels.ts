@@ -1,9 +1,19 @@
 import { z } from 'zod';
 import { OkResponseSchema } from '../api/common';
+import { ChatConversationIdSchema, ChatTsSchema } from '../domain/chat/chat-ids';
 import { ThreadIdSchema } from '../domain/ids';
 import { invokeChannel, streamChannel } from './define';
 
-export const NotificationOpenedSchema = z.object({ threadId: ThreadIdSchema });
+export const ConversationOpenTargetSchema = z.object({
+  conversationId: ChatConversationIdSchema,
+  threadTs: ChatTsSchema.nullable(),
+});
+export type ConversationOpenTarget = z.infer<typeof ConversationOpenTargetSchema>;
+
+export const NotificationOpenedSchema = z.union([
+  z.object({ threadId: ThreadIdSchema }),
+  ConversationOpenTargetSchema,
+]);
 export type NotificationOpened = z.infer<typeof NotificationOpenedSchema>;
 
 export const NOTIFICATION_TITLE_MAX = 200;

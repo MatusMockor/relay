@@ -30,7 +30,14 @@ describe('NewChatNotifier (SQLite)', () => {
     hub.publish({ type: 'messages.changed', conversationId: direct, threadTs: null });
     await time.advance(0);
 
-    expect(shown).toEqual([{ title: 'Peter', body: 'Správa 20', threadId: null }]);
+    expect(shown).toEqual([
+      {
+        title: 'Peter',
+        body: 'Správa 20',
+        threadId: null,
+        conversation: { conversationId: direct, threadTs: null },
+      },
+    ]);
   });
 
   it('notifies about a channel only when the owner is mentioned', async () => {
@@ -39,7 +46,14 @@ describe('NewChatNotifier (SQLite)', () => {
     await receive(channel, [10]);
     await receive(channel, [20], { mentionsSelf: true });
 
-    expect(shown).toEqual([{ title: 'Peter - #vyvoj', body: 'Správa 20', threadId: null }]);
+    expect(shown).toEqual([
+      {
+        title: 'Peter - #vyvoj',
+        body: 'Správa 20',
+        threadId: null,
+        conversation: { conversationId: channel, threadTs: null },
+      },
+    ]);
   });
 
   it('notifies about a mention in a thread reply exactly once', async () => {
@@ -54,7 +68,12 @@ describe('NewChatNotifier (SQLite)', () => {
     hub.publish({ type: 'messages.changed', conversationId: channel, threadTs: null });
     await time.advance(0);
 
-    expect(shown.map((notification) => notification.body)).toEqual(['Správa 20']);
+    expect(shown).toEqual([
+      expect.objectContaining({
+        body: 'Správa 20',
+        conversation: { conversationId: channel, threadTs: chatTs(10) },
+      }),
+    ]);
   });
 
   it('stays quiet for own, system and already read messages', async () => {

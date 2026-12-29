@@ -1,5 +1,5 @@
 import type { ThreadId } from '@relay/shared/domain';
-import type { NotificationOpened } from '@relay/shared/ipc';
+import type { ConversationOpenTarget, NotificationOpened } from '@relay/shared/ipc';
 import { LatestRequestFeed } from '../events/latest-request-feed';
 
 const MAX_BUFFERED_REQUESTS = 10;
@@ -9,6 +9,10 @@ export class ThreadOpenRequests {
 
   request(threadId: ThreadId): void {
     this.feed.request({ threadId });
+  }
+
+  requestConversation(target: ConversationOpenTarget): void {
+    this.feed.request(target);
   }
 
   stream(signal: AbortSignal): AsyncGenerator<NotificationOpened> {

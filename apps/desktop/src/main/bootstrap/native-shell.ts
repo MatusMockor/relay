@@ -89,9 +89,16 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     checkForUpdates,
     logger,
   });
-  const system = new SystemNotificationPresenter(electronNotifications, focus, (threadId) => {
-    threadOpens.request(threadId);
-  });
+  const system = new SystemNotificationPresenter(
+    electronNotifications,
+    focus,
+    (threadId) => {
+      threadOpens.request(threadId);
+    },
+    (target) => {
+      threadOpens.requestConversation(target);
+    },
+  );
   const presenter = new PausableNotificationPresenter(system, pause);
   const notifier = new NewMailNotifier({
     hub,

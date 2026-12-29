@@ -1,4 +1,9 @@
-import { type ThreadId, ThreadIdSchema } from '@relay/shared/domain';
+import {
+  chatConversationId,
+  slackConnectionId,
+  type ThreadId,
+  ThreadIdSchema,
+} from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import {
   type NotificationFactory,
@@ -100,5 +105,23 @@ describe('SystemNotificationPresenter', () => {
     presenter.show({ title: 'Relay', body: 'Máš 2 nové správy', threadId: null });
     center.created[0]?.click();
     expect(activity).toEqual(['focus']);
+  });
+
+  it('focuses the app and opens the conversation when a chat notification is clicked', () => {
+    const center = new OsNotificationCenter();
+    const activity: unknown[] = [];
+    const presenter = new SystemNotificationPresenter(
+      center,
+      () => activity.push('focus'),
+      (threadId) => activity.push(threadId),
+      (target) => activity.push(target),
+    );
+    const conversation = {
+      conversationId: chatConversationId(slackConnectionId('T1', 'U1'), 'C1'),
+      threadTs: '1798531200.000100',
+    };
+    presenter.show({ title: 'Peter', body: 'Ahoj', threadId: null, conversation });
+    center.created[0]?.click();
+    expect(activity).toEqual(['focus', conversation]);
   });
 });
