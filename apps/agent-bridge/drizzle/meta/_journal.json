@@ -15,6 +15,13 @@
       "when": 1798555398414,
       "tag": "0001_launch_record_source",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798558321757,
+      "tag": "0002_identify_windows",
+      "breakpoints": true
     }
   ]
 }

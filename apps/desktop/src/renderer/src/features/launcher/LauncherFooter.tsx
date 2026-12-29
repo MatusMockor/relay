@@ -2,12 +2,20 @@ import { Button } from '@relay/ui';
 
 export interface LauncherFooterProps {
   readonly rememberFor: string | null;
+  readonly another: boolean;
   readonly launching: boolean;
   readonly disabled: boolean;
   readonly onStart: (remember: boolean) => void;
 }
 
-export function LauncherFooter({ rememberFor, launching, disabled, onStart }: LauncherFooterProps) {
+export function LauncherFooter({
+  rememberFor,
+  another,
+  launching,
+  disabled,
+  onStart,
+}: LauncherFooterProps) {
+  const label = another ? 'Spustiť ďalšie' : 'Spustiť';
   return (
     <div className="lch-foot">
       {rememberFor === null ? null : (
@@ -18,7 +26,7 @@ export function LauncherFooter({ rememberFor, launching, disabled, onStart }: La
             onStart(true);
           }}
         >
-          Spustiť a zapamätať
+          {`${label} a zapamätať`}
         </Button>
       )}
       <Button
@@ -28,7 +36,7 @@ export function LauncherFooter({ rememberFor, launching, disabled, onStart }: La
           onStart(false);
         }}
       >
-        {launching ? 'Spúšťam…' : 'Spustiť'}
+        {launching ? 'Spúšťam…' : label}
       </Button>
     </div>
   );

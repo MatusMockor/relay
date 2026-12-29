@@ -26,6 +26,7 @@ export class DraftStore {
       expiresAt: this.clock.now().getTime() + DRAFT_TTL_MS,
       remember: false,
       isUnsettled: false,
+      earlier: null,
       load: null,
       loadFailure: null,
       picker: null,

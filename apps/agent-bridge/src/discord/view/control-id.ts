@@ -1,21 +1,22 @@
 import type { PickerField } from '../picker/choice';
+import type { SelectionVersion } from '../selection/message-selection';
 
 export type DraftControl =
   | PickerField
   | 'start'
   | 'start-remember'
   | 'start-anyway'
+  | 'start-anyway-remember'
   | 'verify'
   | 'retry'
-  | 'reload';
+  | 'reload'
+  | 'refresh';
 
 export interface ControlTarget {
   draftId: string;
   revision: number;
   control: DraftControl;
 }
-
-export const CLEAR_SELECTION_ID = 'selection:clear';
 
 const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'project',
@@ -25,11 +26,14 @@ const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'start',
   'start-remember',
   'start-anyway',
+  'start-anyway-remember',
   'verify',
   'retry',
   'reload',
+  'refresh',
 ]);
 const CONTROL_ID = /^pick:([A-Za-z0-9_-]{16}):(\d{1,9}):([a-z-]+)$/;
+const CLEAR_SELECTION_ID = /^selection:clear:([A-Za-z0-9_-]{16}):(\d{1,9})$/;
 
 const isDraftControl = (value: string): value is DraftControl => CONTROLS.has(value);
 
@@ -42,4 +46,12 @@ export const parseControlId = (customId: string): ControlTarget | null => {
     return null;
   }
   return { draftId, revision: Number(revision), control };
+};
+
+export const clearSelectionId = ({ id, revision }: SelectionVersion): string =>
+  `selection:clear:${id}:${revision}`;
+
+export const parseClearSelectionId = (customId: string): SelectionVersion | null => {
+  const [, id, revision] = CLEAR_SELECTION_ID.exec(customId) ?? [];
+  return id === undefined ? null : { id, revision: Number(revision) };
 };

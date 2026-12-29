@@ -1,32 +1,62 @@
 import {
   createSourceFingerprint,
+  KeyedTurns,
   type AgentLauncher,
+  type EarlierLaunches,
+  type FailedLaunch,
   type LaunchFailureReason,
   type LaunchOutcome,
   type LaunchReconciler,
   type LaunchRequest,
   type LaunchSource,
+  type StartedLaunch,
 } from '@relay/agent-launch';
 
 export const threadUrl = (environmentId: string, threadId: string): string =>
   `https://app.t3.codes/threads/${environmentId}/${threadId}`;
 
-type StartedOutcome = Extract<LaunchOutcome, { status: 'started' }>;
+interface Attempt {
+  request: LaunchRequest;
+  thread: StartedLaunch;
+  isSettled: boolean;
+}
 
-const UNCERTAIN: LaunchOutcome = { status: 'failed', reason: 'uncertain', detail: '' };
+const UNCERTAIN: FailedLaunch = { status: 'failed', reason: 'uncertain', detail: '' };
 
 export class MemoryAgentLauncher implements AgentLauncher, LaunchReconciler {
   readonly requests: LaunchRequest[] = [];
-  readonly threads = new Map<string, StartedOutcome>();
-  readonly unsettled = new Map<string, string>();
+  readonly threads = new Map<string, StartedLaunch>();
   outage: { reason: LaunchFailureReason; detail: string } | null = null;
   loseReply: Error | null = null;
   gate: Promise<unknown> = Promise.resolve();
   reconcileGate: Promise<unknown> = Promise.resolve();
   isThreadListed = true;
+  private readonly attempts = new Map<string, Attempt[]>();
+  private readonly sources = new KeyedTurns();
 
-  async launch(request: LaunchRequest): Promise<LaunchOutcome> {
+  launch(request: LaunchRequest): Promise<LaunchOutcome> {
     this.requests.push(structuredClone(request));
+    return this.sources.take(createSourceFingerprint(request), () => this.launchOnce(request));
+  }
+
+  async reconcile(source: LaunchSource): Promise<EarlierLaunches> {
+    await this.reconcileGate;
+    const attempts = this.attempts.get(createSourceFingerprint(source)) ?? [];
+    const last = attempts.at(-1);
+    if (last !== undefined && !last.isSettled && this.isThreadListed) {
+      last.isSettled = true;
+      const { choice, remember = false } = last.request;
+      const started = { ...last.thread, isEarlier: true, recovered: { choice, remember } };
+      return { started, unsettled: null };
+    }
+    const known = attempts.findLast(({ isSettled }) => isSettled);
+    return {
+      started: known === undefined ? null : { ...known.thread, isEarlier: true },
+      unsettled: last === undefined || last.isSettled ? null : UNCERTAIN,
+    };
+  }
+
+  private async launchOnce(request: LaunchRequest): Promise<LaunchOutcome> {
     await this.gate;
     const known = this.threads.get(request.requestKey);
     if (known !== undefined) {
@@ -35,40 +65,22 @@ export class MemoryAgentLauncher implements AgentLauncher, LaunchReconciler {
     if (this.outage !== null) {
       return { status: 'failed', ...this.outage };
     }
-    const earlier = request.repeat === true ? null : await this.reconcile(request);
-    if (earlier !== null) {
-      return earlier;
+    if (request.repeat === true) {
+      return this.start(request);
     }
-    const started = this.createThread(request);
-    if (this.loseReply === null) {
-      this.unsettled.delete(createSourceFingerprint(request));
-      return started;
-    }
-    this.unsettled.set(createSourceFingerprint(request), request.requestKey);
-    return Promise.reject(this.loseReply);
+    const { started, unsettled } = await this.reconcile(request);
+    return started ?? unsettled ?? this.start(request);
   }
 
-  async reconcile(source: LaunchSource): Promise<LaunchOutcome | null> {
-    await this.reconcileGate;
-    const fingerprint = createSourceFingerprint(source);
-    const requestKey = this.unsettled.get(fingerprint);
-    if (requestKey === undefined) {
-      return null;
-    }
-    const thread = this.threads.get(requestKey);
-    if (thread === undefined || !this.isThreadListed) {
-      return UNCERTAIN;
-    }
-    this.unsettled.delete(fingerprint);
-    return { ...thread, isEarlier: true };
-  }
-
-  private createThread({ requestKey, choice }: LaunchRequest): StartedOutcome {
-    const { environmentId } = choice;
+  private start(request: LaunchRequest): Promise<LaunchOutcome> {
+    const { environmentId } = request.choice;
     const threadId = `thread-${this.threads.size + 1}`;
     const url = threadUrl(environmentId, threadId);
-    const outcome: StartedOutcome = { status: 'started', environmentId, threadId, url };
-    this.threads.set(requestKey, outcome);
-    return outcome;
+    const thread: StartedLaunch = { status: 'started', environmentId, threadId, url };
+    this.threads.set(request.requestKey, thread);
+    const fingerprint = createSourceFingerprint(request);
+    const attempt = { request, thread, isSettled: this.loseReply === null };
+    this.attempts.set(fingerprint, [...(this.attempts.get(fingerprint) ?? []), attempt]);
+    return this.loseReply === null ? Promise.resolve(thread) : Promise.reject(this.loseReply);
   }
 }

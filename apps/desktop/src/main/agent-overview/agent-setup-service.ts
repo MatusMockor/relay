@@ -1,6 +1,11 @@
-import { AgentSourceError, type T3SignIn } from '@relay/agent-overview';
-import { ProviderError, ValidationError } from '@relay/engine';
-import type { SingleFlightOAuth } from '@relay/local-runtime';
+import {
+  AgentSourceError,
+  type HermesSession,
+  type T3Credentials,
+  type T3SignIn,
+} from '@relay/agent-overview';
+import { type Clock, ProviderError, ValidationError } from '@relay/engine';
+import { OAuthFlowError } from '@relay/local-runtime';
 import type {
   AgentConfigChange,
   AgentOverviewConfig,
@@ -9,94 +14,146 @@ import type {
   SignInAgentSource,
 } from '@relay/shared/domain';
 import type { AgentConfigStore } from './agent-config-store';
+import type { AgentOverviewGate } from './agent-overview-gate';
 import type { AgentOverviewService } from './agent-overview-service';
+import type { AgentSignInFlights } from './agent-sign-in-flights';
+import { signInStates } from './agent-sign-in-status';
 import type { HermesSignIn } from './hermes-sign-in';
 import type { AgentCredentialStores } from './secret-store-agent-credentials';
 
 export interface AgentSetupServiceDeps {
   readonly config: AgentConfigStore;
   readonly credentials: AgentCredentialStores;
-  readonly overview: Pick<AgentOverviewService, 'reload' | 'enabled'>;
+  readonly overview: Pick<AgentOverviewService, 'reload' | 'latest'>;
+  readonly gate: Pick<AgentOverviewGate, 'assertEnabled' | 'enabledPeriod'>;
   readonly t3SignIn: T3SignIn;
   readonly hermesSignIn: HermesSignIn;
-  readonly flights: SingleFlightOAuth;
+  readonly hermesSession: Pick<HermesSession, 'abandon'>;
+  readonly flights: AgentSignInFlights;
+  readonly clock: Clock;
 }
 
-const readable = (error: unknown): never => {
-  if (error instanceof AgentSourceError) {
-    throw new ProviderError(error.message, { cause: error });
+const readable = (error: unknown): unknown =>
+  error instanceof AgentSourceError ? new ProviderError(error.message, { cause: error }) : error;
+
+const cancelled = () => new OAuthFlowError('Prihlásenie bolo zrušené.');
+
+const configured = <Config>(config: Config | null): Config => {
+  if (config === null) {
+    throw new ValidationError('Najprv ulož nastavenie zdroja.');
   }
-  throw error;
+  return config;
 };
 
 export class AgentSetupService {
+  private changes: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly deps: AgentSetupServiceDeps) {}
 
   async read(): Promise<AgentOverviewSetup> {
-    const { config, credentials } = this.deps;
-    const [current, t3, hermes] = await Promise.all([
-      config.get(),
+    const { credentials, overview, clock } = this.deps;
+    const [config, t3, hermes] = await Promise.all([
+      this.deps.config.get(),
       credentials.t3.get(),
       credentials.hermes.get(),
     ]);
-    const hasT3 = t3 !== null && t3.mcpUrl === current.t3?.mcpUrl;
-    const hasHermes = hermes !== null && hermes.baseUrl === current.hermes?.baseUrl;
-    return {
-      config: current,
-      signIn: {
-        t3: { signedIn: hasT3, expiresAt: hasT3 ? t3.expiresAt : null },
-        hermes: { signedIn: hasHermes, expiresAt: null },
-      },
-    };
+    const facts = { config, t3, hermes, overview: overview.latest(), now: clock.now() };
+    return { config, signIn: signInStates(facts) };
   }
 
   async configure(change: AgentConfigChange): Promise<AgentOverviewSetup> {
-    this.assertEnabled();
-    await this.deps.config.apply(change);
-    if (change.config === null && change.source !== 'paperclip') {
-      await this.forget(change.source);
+    if (change.source !== 'paperclip') {
+      this.deps.flights.cancel(change.source);
     }
+    const orphan = await this.exclusive(() => this.apply(change));
+    await this.revoke(orphan);
     return this.reloaded();
   }
 
   async signIn(input: AgentSignInInput): Promise<AgentOverviewSetup> {
-    this.assertEnabled();
-    const config = await this.deps.config.get();
-    await this.deps.flights.run((signal) => this.authorize(input, config, signal)).catch(readable);
+    const period = this.deps.gate.enabledPeriod();
+    await this.deps.flights.run(input.source, (flight) =>
+      this.authorize(input, AbortSignal.any([flight, period])),
+    );
     return this.reloaded();
   }
 
   async signOut(source: SignInAgentSource): Promise<AgentOverviewSetup> {
-    this.assertEnabled();
-    await this.forget(source);
+    this.deps.flights.cancel(source);
+    const orphan = await this.exclusive(() => this.forget(source));
+    await this.revoke(orphan);
     return this.reloaded();
   }
 
-  private async authorize(
+  private async authorize(input: AgentSignInInput, signal: AbortSignal): Promise<void> {
+    await this.deps.gate.assertEnabled();
+    const config = await this.exclusive(() => this.deps.config.get());
+    try {
+      await this.obtain(input, config, signal);
+    } catch (error) {
+      throw signal.aborted ? cancelled() : readable(error);
+    }
+  }
+
+  private async obtain(
     input: AgentSignInInput,
     config: AgentOverviewConfig,
     signal: AbortSignal,
   ): Promise<void> {
     const { credentials, t3SignIn, hermesSignIn } = this.deps;
-    if (input.source === 't3') {
-      const { mcpUrl } = this.configured(config.t3);
-      const { pairingCode } = input;
-      await credentials.t3.set(await t3SignIn.signIn({ mcpUrl, pairingCode, signal }));
+    if (input.source === 'hermes') {
+      const issued = await hermesSignIn.signIn(configured(config.hermes), signal);
+      if (!(await this.keep(signal, () => credentials.hermes.set(issued)))) {
+        throw cancelled();
+      }
       return;
     }
-    await credentials.hermes.set(await hermesSignIn.signIn(this.configured(config.hermes), signal));
+    const { mcpUrl } = configured(config.t3);
+    const issued = await t3SignIn.signIn({ mcpUrl, pairingCode: input.pairingCode, signal });
+    if (!(await this.keep(signal, () => credentials.t3.set(issued)))) {
+      await this.revoke(issued);
+      throw cancelled();
+    }
   }
 
-  private async forget(source: SignInAgentSource): Promise<void> {
-    const { credentials, t3SignIn } = this.deps;
+  private keep(signal: AbortSignal, save: () => Promise<void>): Promise<boolean> {
+    return this.exclusive(async () => {
+      if (signal.aborted) {
+        return false;
+      }
+      await save();
+      return true;
+    });
+  }
+
+  private async apply(change: AgentConfigChange): Promise<T3Credentials | null> {
+    const { config, hermesSession } = this.deps;
+    const before = await config.get();
+    const after = await config.apply(change);
+    if (before.hermes?.baseUrl !== after.hermes?.baseUrl) {
+      hermesSession.abandon();
+    }
+    if (change.config !== null || change.source === 'paperclip') {
+      return null;
+    }
+    return this.forget(change.source);
+  }
+
+  private async forget(source: SignInAgentSource): Promise<T3Credentials | null> {
+    const { credentials, hermesSession } = this.deps;
     if (source === 'hermes') {
+      hermesSession.abandon();
       await credentials.hermes.delete();
-      return;
+      return null;
     }
     const current = await credentials.t3.get();
     await credentials.t3.delete();
-    if (current !== null) {
-      await t3SignIn.signOut(current);
+    return current;
+  }
+
+  private async revoke(credentials: T3Credentials | null): Promise<void> {
+    if (credentials !== null) {
+      await this.deps.t3SignIn.signOut(credentials);
     }
   }
 
@@ -105,16 +162,9 @@ export class AgentSetupService {
     return this.read();
   }
 
-  private configured<Config>(config: Config | null): Config {
-    if (config === null) {
-      throw new ValidationError('Najprv ulož nastavenie zdroja.');
-    }
-    return config;
-  }
-
-  private assertEnabled(): void {
-    if (!this.deps.overview.enabled()) {
-      throw new ValidationError('Prehľad agentov je vypnutý.');
-    }
+  private exclusive<Result>(work: () => Promise<Result>): Promise<Result> {
+    const next = this.changes.then(work);
+    this.changes = next.catch(() => undefined);
+    return next;
   }
 }

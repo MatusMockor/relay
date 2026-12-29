@@ -35,6 +35,9 @@ const normalizeType = (value: string): string => {
 
 export const isImageType = (value: string): boolean => IMAGE_TYPES.has(normalizeType(value));
 
+export const isUnspecificType = (value: string): boolean =>
+  UNSPECIFIC_TYPES.has(normalizeType(value));
+
 export const imageFormatOf = (file: Uint8Array): ImageMimeType | null => {
   const content = Buffer.from(file.buffer, file.byteOffset, file.byteLength);
   const found = SIGNATURES.find(({ parts }) =>
@@ -46,6 +49,6 @@ export const imageFormatOf = (file: Uint8Array): ImageMimeType | null => {
 };
 
 export const contradicts = (contentType: string | null, format: ImageMimeType): boolean => {
-  const type = normalizeType(contentType ?? '');
-  return !UNSPECIFIC_TYPES.has(type) && type !== format;
+  const type = contentType ?? '';
+  return !isUnspecificType(type) && normalizeType(type) !== format;
 };

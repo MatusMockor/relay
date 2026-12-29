@@ -95,7 +95,7 @@ describe('starting a thread', () => {
     await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toBeNull();
     await expect(harness.archive.search('dôverný', 5)).resolves.toHaveLength(1);
 
-    await harness.edited(await press((await open()).customId('start-remember')));
+    await harness.edited(await press((await open()).customId('start-anyway-remember')));
     await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject({
       projectId: 'beta',
     });
@@ -180,7 +180,7 @@ describe('starting a thread', () => {
 
   it('uses a new request key for a new picker on the same message', async () => {
     await harness.edited(await press((await open()).customId('start')));
-    await harness.edited(await press((await open()).customId('start')));
+    await harness.edited(await press((await open()).customId('start-anyway')));
 
     const keys = harness.launcher.requests.map(({ requestKey }) => requestKey);
     expect(new Set(keys).size).toBe(2);

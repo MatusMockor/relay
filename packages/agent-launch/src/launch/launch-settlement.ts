@@ -1,9 +1,11 @@
 import type {
+  EarlierLaunches,
   LaunchOutcome,
   LaunchReconciler,
   LaunchRecord,
   LaunchRecordRepository,
   LaunchSource,
+  StartedLaunch,
 } from '../contract';
 import type { SessionSource } from '../ports';
 import { failedLaunch, toFailedLaunch } from './launch-failure';
@@ -21,13 +23,21 @@ const isUncertain = ({ outcome }: LaunchRecord): boolean =>
 
 const createdAt = (record: LaunchRecord): number => Date.parse(record.createdAt);
 
+const newestStart = (records: readonly LaunchRecord[]): StartedLaunch | null =>
+  records
+    .toSorted((left, right) => createdAt(left) - createdAt(right))
+    .map(({ outcome }) => outcome)
+    .findLast((outcome) => outcome.status === 'started') ?? null;
+
 const unsettledRecords = (records: readonly LaunchRecord[]): LaunchRecord[] => {
   const started = records.filter(({ outcome }) => outcome.status === 'started');
   const lastStart = Math.max(...started.map(createdAt));
-  return records.filter((record) => isUncertain(record) && createdAt(record) > lastStart);
+  return records
+    .filter((record) => isUncertain(record) && createdAt(record) > lastStart)
+    .toSorted((left, right) => createdAt(right) - createdAt(left));
 };
 
-export const startedOutcome = ({ choice }: LaunchRecord, threadId: string): LaunchOutcome => ({
+export const startedOutcome = ({ choice }: LaunchRecord, threadId: string): StartedLaunch => ({
   status: 'started',
   environmentId: choice.environmentId,
   threadId,
@@ -41,16 +51,20 @@ export class LaunchSettlement implements LaunchReconciler {
     private readonly lostLaunches: LostLaunchFinder,
   ) {}
 
-  async reconcile(source: LaunchSource): Promise<LaunchOutcome | null> {
+  async reconcile(source: LaunchSource): Promise<EarlierLaunches> {
     const records = await this.records.findBySource(createSourceFingerprint(source));
     const outcomes = await Promise.all(
-      unsettledRecords(records).map((record) => this.settle(record)),
+      unsettledRecords(records).map((record) => this.settleAgain(record)),
     );
-    const started = outcomes.find(({ status }) => status === 'started');
-    if (started?.status === 'started') {
-      return { ...started, isEarlier: true };
+    const recovered = outcomes.find((outcome) => outcome.status === 'started');
+    if (recovered !== undefined) {
+      return { started: recovered, unsettled: null };
     }
-    return outcomes[0] ?? null;
+    const started = newestStart(records);
+    return {
+      started: started && { ...started, isEarlier: true },
+      unsettled: outcomes.find((outcome) => outcome.status === 'failed') ?? null,
+    };
   }
 
   async settle(record: LaunchRecord): Promise<LaunchOutcome> {
@@ -70,6 +84,15 @@ export class LaunchSettlement implements LaunchReconciler {
       }
       return failed;
     }
+  }
+
+  private async settleAgain(record: LaunchRecord): Promise<LaunchOutcome> {
+    const outcome = await this.settle(record);
+    if (outcome.status === 'failed') {
+      return outcome;
+    }
+    const { choice, remember } = record;
+    return { ...outcome, isEarlier: true, recovered: { choice, remember } };
   }
 
   async finish(record: LaunchRecord, outcome: LaunchOutcome): Promise<LaunchOutcome> {

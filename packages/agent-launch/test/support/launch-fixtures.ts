@@ -1,4 +1,4 @@
-import type { LaunchRequest, SourceAttachment, SourceMessage } from '../../src';
+import type { LaunchChoice, LaunchRequest, SourceAttachment, SourceMessage } from '../../src';
 
 export const sourceAttachment = (overrides: Partial<SourceAttachment> = {}): SourceAttachment => ({
   name: 'snimka.png',
@@ -39,3 +39,13 @@ export const launchRequest = (overrides: Partial<LaunchRequest> = {}): LaunchReq
   note: null,
   ...overrides,
 });
+
+export const requestWith = (choice: Partial<LaunchChoice>): LaunchRequest => {
+  const request = launchRequest();
+  return { ...request, choice: { ...request.choice, ...choice } };
+};
+
+export const onMac: Partial<LaunchChoice> = {
+  environmentId: 'env-mac',
+  projectId: 'linked-project-1',
+};

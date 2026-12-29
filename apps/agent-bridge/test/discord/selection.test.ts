@@ -54,12 +54,36 @@ describe('message selection', () => {
     await expect(launchedIds('42')).resolves.toEqual(['42']);
   });
 
+  it('is not cleared by a button of an earlier selection', async () => {
+    const earlier = await harness.send(selectCommand(discordMessage('41', 'a')));
+    await harness.press(earlier, 'Zrušiť výber');
+    await harness.send(selectCommand(discordMessage('42', 'b')));
+
+    const refused = await harness.press(earlier, 'Zrušiť výber');
+
+    expect(refused.text).toBe('Výber sa medzitým zmenil.\nPočet vybraných správ: 1');
+    await expect(launchedIds('43')).resolves.toEqual(['42', '43']);
+  });
+
+  it('is cleared only by the button of its latest state', async () => {
+    const first = await harness.send(selectCommand(discordMessage('41', 'a')));
+    await harness.send(selectCommand(discordMessage('42', 'b')));
+
+    const refused = await harness.press(first, 'Zrušiť výber');
+    expect(refused.text).toContain('Počet vybraných správ: 2');
+    const cleared = await harness.press(refused, 'Zrušiť výber');
+
+    expect(cleared.text).toBe('Výber je zrušený.');
+    expect((await harness.press(refused, 'Zrušiť výber')).text).toBe('Výber je už prázdny.');
+    await expect(launchedIds('43')).resolves.toEqual(['43']);
+  });
+
   it('forgets a message when Discord did not accept the command', async () => {
-    await harness.send(selectCommand(discordMessage('43', 'a')));
+    const added = await harness.send(selectCommand(discordMessage('43', 'a')));
     const failure = { status: 404, body: { code: 10062, message: 'Unknown interaction' } };
     harness.discord.override = ({ path }) => (path.endsWith('/callback') ? failure : null);
     await harness.send(selectCommand(discordMessage('44', 'b')));
-    await harness.send(click('selection:clear'));
+    await harness.press(added, 'Zrušiť výber');
     await vi.waitFor(() => {
       expect(harness.log.filter(({ event }) => event === 'interaction-failed')).toHaveLength(2);
     });

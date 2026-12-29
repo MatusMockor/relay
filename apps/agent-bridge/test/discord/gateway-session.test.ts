@@ -209,13 +209,22 @@ describe('gateway session', () => {
     await harness.discord.listen();
     const { apiUrl } = harness.discord;
 
-    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toBe('ok');
+    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toMatchObject({
+      status: 'ok',
+      information: { session_start_limit: { remaining: 999 } },
+    });
     harness.discord.override = () => ({ status: 401, body: { code: 0, message: 'Unauthorized' } });
-    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toBe('invalid-token');
+    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toEqual({
+      status: 'invalid-token',
+    });
     harness.discord.override = () => ({ status: 200, body: {} });
-    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toBe('unreachable');
+    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toEqual({
+      status: 'unreachable',
+    });
     harness.discord.override = () => ({ status: 500, body: {} });
-    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toBe('unreachable');
+    await expect(checkDiscordLogin(BOT_TOKEN, apiUrl)).resolves.toEqual({
+      status: 'unreachable',
+    });
     expect(harness.discord.connections).toBe(0);
   });
 });

@@ -1,13 +1,95 @@
 import { once } from 'node:events';
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { chmod, readFile, realpath, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { OWNER_ID } from './discord/support/interactions';
 import { LAUNCHER, spawnWithReadOnlyCheckout } from './support/bridge-process';
 import { CliHarness, PAIRING_CODE } from './support/cli-harness';
 
 const environmentOf = async (harness: CliHarness): Promise<Record<string, string>> => ({
   ...harness.env,
   AGENT_BRIDGE_DATA_DIR: await realpath(harness.dataDir),
+});
+
+const launch = async (
+  harness: CliHarness,
+  envFile: string,
+  env: Readonly<Record<string, string>> = {},
+): Promise<{ exit: unknown[]; text: string }> => {
+  const { child, output } = await spawnWithReadOnlyCheckout({
+    command: LAUNCHER,
+    args: ['register-commands'],
+    env: { ...env, AGENT_BRIDGE_ENV_FILE: envFile },
+    writableDir: harness.dataDir,
+  });
+  return { exit: await once(child, 'exit'), text: output.text };
+};
+
+const invalidSettings = 'DISCORD_OWNER_ID=me\nHTTP_PROXY=x\nNODE_OPTIONS=--not-an-option\n';
+
+describe('the settings file of the launcher', () => {
+  it('is read when only its owner has access', async () => {
+    const harness = await CliHarness.start();
+    const envFile = join(harness.dataDir, 'env');
+    await writeFile(envFile, invalidSettings, { mode: 0o600 });
+    const { exit, text } = await launch(harness, envFile);
+
+    expect(exit).toEqual([78, null]);
+    expect(text).toContain('- DISCORD_OWNER_ID: musí byť ID z Discordu');
+  });
+
+  it('does not override a value of the process', async () => {
+    const harness = await CliHarness.start();
+    const envFile = join(harness.dataDir, 'env');
+    await writeFile(envFile, invalidSettings, { mode: 0o600 });
+    const { text } = await launch(harness, envFile, { DISCORD_OWNER_ID: OWNER_ID });
+
+    expect(text).toContain('- DISCORD_APPLICATION_ID: chýba hodnota');
+    expect(text).not.toContain('- DISCORD_OWNER_ID');
+  });
+
+  it.each([0o640, 0o604, 0o620])('is refused with mode %o', async (mode) => {
+    const harness = await CliHarness.start();
+    const envFile = join(harness.dataDir, 'env');
+    await writeFile(envFile, invalidSettings);
+    await chmod(envFile, mode);
+    const { exit, text } = await launch(harness, envFile);
+
+    expect(exit).toEqual([78, null]);
+    expect(text).toContain(`chmod 600 "${envFile}"`);
+    expect(text).not.toContain('DISCORD_OWNER_ID');
+  });
+
+  it('is refused when it is a link, a directory or missing', async () => {
+    const harness = await CliHarness.start();
+    const target = join(harness.dataDir, 'target');
+    const link = join(harness.dataDir, 'link');
+    await writeFile(target, invalidSettings, { mode: 0o600 });
+    await symlink(target, link);
+
+    const [linked, directory, missing] = await Promise.all([
+      launch(harness, link),
+      launch(harness, harness.dataDir),
+      launch(harness, join(harness.dataDir, 'missing')),
+    ]);
+
+    expect([linked.exit, directory.exit, missing.exit]).toEqual([
+      [78, null],
+      [78, null],
+      [78, null],
+    ]);
+    expect(linked.text).toContain('je symbolický odkaz');
+    expect(directory.text).toContain('nie je obyčajný súbor');
+    expect(missing.text).toContain('Chýba súbor s nastavením');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('is refused when it belongs to someone else', async () => {
+    const harness = await CliHarness.start();
+    const { exit, text } = await launch(harness, '/etc/hosts');
+
+    expect(exit).toEqual([78, null]);
+    expect(text).toContain('nepatrí používateľovi');
+  });
 });
 
 describe('agent-bridge as a real process that may write only to its data directory', () => {

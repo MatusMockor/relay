@@ -1,11 +1,11 @@
 import type { HermesAgentConfig } from '@relay/shared/domain';
 import { AgentSourceError } from '../core/agent-source-error';
-import { withoutTrailingSlash } from '../core/url-segment';
 import { AllowlistTransport } from '../http/allowlist-transport';
 import type { HttpReply, HttpTransport } from '../http/http-transport';
 import { parseJson, parseReply } from '../http/parse-reply';
 import type { HermesCredentials } from './hermes-credentials';
 import { HermesTicketSchema, HermesTokenReplySchema } from './hermes-schemas';
+import { hermesUrl } from './hermes-url';
 
 const SERVICE = 'Hermes';
 const SIGN_IN_AGAIN = 'Prihlásenie do Hermes už neplatí. Prihlás sa znova v nastaveniach.';
@@ -20,9 +20,6 @@ export interface HermesGrant {
   readonly code: string;
   readonly codeVerifier: string;
 }
-
-export const hermesUrl = (baseUrl: string, path: string): URL =>
-  new URL(`${withoutTrailingSlash(baseUrl)}${path}`);
 
 const escapePath = (path: string): string => path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -60,12 +57,14 @@ export class HermesAuthClient {
     );
   }
 
-  refresh(credentials: HermesCredentials, signal: AbortSignal): Promise<HermesCredentials> {
-    return this.tokens(
+  async refresh(credentials: HermesCredentials, signal: AbortSignal): Promise<HermesCredentials> {
+    const { provider, refreshToken } = credentials;
+    const renewed = await this.tokens(
       '/auth/native/refresh',
-      { refresh_token: credentials.refreshToken, provider: credentials.provider },
+      { refresh_token: refreshToken, provider },
       signal,
     );
+    return { ...renewed, provider };
   }
 
   async ticket(accessToken: string, signal: AbortSignal): Promise<string | null> {

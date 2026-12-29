@@ -10,14 +10,17 @@ import type { PickerState } from '../picker/picker-state';
 export interface AcceptedLaunch {
   request: LaunchRequest;
   projectTitle: string;
-  remember: boolean;
+}
+
+export interface EarlierThread {
+  url: string;
+  choiceSaved: boolean;
 }
 
 export type DraftPhase =
   | { name: 'choosing' }
   | { name: 'launching'; launch: AcceptedLaunch }
   | { name: 'started'; projectTitle: string; url: string; choiceSaved: boolean }
-  | { name: 'already-running'; url: string }
   | { name: 'failed'; launch: AcceptedLaunch; reason: LaunchFailureReason; detail: string };
 
 export interface LaunchDraft {
@@ -31,6 +34,7 @@ export interface LaunchDraft {
   expiresAt: number;
   remember: boolean;
   isUnsettled: boolean;
+  earlier: EarlierThread | null;
   load: symbol | null;
   loadFailure: LoadFailure | null;
   picker: PickerState | null;

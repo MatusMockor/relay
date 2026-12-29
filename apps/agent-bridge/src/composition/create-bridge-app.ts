@@ -3,6 +3,7 @@ import type { BridgeConfig } from '../config/bridge-config';
 import { DISCORD_ATTACHMENT_HOSTS, type GatewayFatalReason, createDiscordBridge } from '../discord';
 import type { BridgeLog } from '../logging';
 import {
+  SqliteIdentifyWindowRepository,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
   SqliteMessageArchiveRepository,
@@ -41,6 +42,7 @@ export const createBridgeApp = async (options: BridgeAppOptions): Promise<Bridge
     launcher,
     preferences: new SqliteLaunchPreferenceRepository(database.db),
     archive: new SqliteMessageArchiveRepository(database.db),
+    identifyWindows: new SqliteIdentifyWindowRepository(database.db),
     clock,
     log,
     onFatal,
