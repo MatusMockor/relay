@@ -4,6 +4,9 @@ import type {
   LaunchAgent,
   LaunchMachine,
   LaunchProject,
+  MachineCertainty,
+  MachineReport,
+  MachineReporter,
 } from '@relay/agent-launch';
 
 export const LOCAL = 'env-local';
@@ -22,7 +25,7 @@ export const project = (
   ...overrides,
 });
 
-export class MemoryAgentDirectory implements AgentDirectory {
+export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
   machineList: LaunchMachine[] = [
     { environmentId: LOCAL, label: 'Linux', status: 'online', isLocal: true },
     { environmentId: LAPTOP, label: 'Mac', status: 'offline', isLocal: false },
@@ -48,12 +51,25 @@ export class MemoryAgentDirectory implements AgentDirectory {
     { instanceId: 'codex', model: 'gpt', label: 'Codex GPT' },
   ];
   actionList: AgentAction[] = ['fix', 'check', 'propose'];
+  certainty: MachineCertainty = 'verified';
+  refreshed: MachineReport | null = null;
   gate: Promise<unknown> = Promise.resolve();
   failure: Error | null = null;
   listFailure: Error | null = null;
 
   machines(): Promise<LaunchMachine[]> {
     return this.answer(this.machineList);
+  }
+
+  machineReport(): Promise<MachineReport> {
+    return this.answer(this.currentReport());
+  }
+
+  refreshMachines(): Promise<MachineReport> {
+    const { certainty, machines } = this.refreshed ?? this.currentReport();
+    this.certainty = certainty;
+    this.machineList = machines;
+    return this.machineReport();
   }
 
   projects(environmentId: string): Promise<LaunchProject[]> {
@@ -69,6 +85,10 @@ export class MemoryAgentDirectory implements AgentDirectory {
 
   allowedActions(): Promise<AgentAction[]> {
     return this.answer(this.actionList);
+  }
+
+  private currentReport(): MachineReport {
+    return { certainty: this.certainty, machines: this.machineList };
   }
 
   private async answer<Result>(result: Result): Promise<Result> {

@@ -16,6 +16,7 @@ export interface LaunchRequest {
   choice: LaunchChoice;
   note: string | null;
   repeat?: boolean;
+  remember?: boolean;
 }
 
 export interface LaunchSource {
@@ -33,20 +34,37 @@ export type LaunchFailureReason =
   | 'uncertain'
   | 'unavailable';
 
-export type LaunchOutcome =
-  | {
-      status: 'started';
-      environmentId: string;
-      threadId: string;
-      url: string;
-      isEarlier?: boolean;
-    }
-  | { status: 'failed'; reason: LaunchFailureReason; detail: string };
+export interface RecoveredLaunch {
+  choice: LaunchChoice;
+  remember: boolean;
+}
+
+export interface StartedLaunch {
+  status: 'started';
+  environmentId: string;
+  threadId: string;
+  url: string;
+  isEarlier?: boolean;
+  recovered?: RecoveredLaunch;
+}
+
+export interface FailedLaunch {
+  status: 'failed';
+  reason: LaunchFailureReason;
+  detail: string;
+}
+
+export type LaunchOutcome = StartedLaunch | FailedLaunch;
+
+export interface EarlierLaunches {
+  started: StartedLaunch | null;
+  unsettled: FailedLaunch | null;
+}
 
 export interface AgentLauncher {
   launch(request: LaunchRequest): Promise<LaunchOutcome>;
 }
 
 export interface LaunchReconciler {
-  reconcile(source: LaunchSource): Promise<LaunchOutcome | null>;
+  reconcile(source: LaunchSource): Promise<EarlierLaunches>;
 }

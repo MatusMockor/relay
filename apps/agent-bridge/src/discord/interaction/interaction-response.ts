@@ -1,13 +1,19 @@
 import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
 import { timeUntilDefer } from './defer-window';
 
-export class ComponentResponse {
+export interface FirstAnswer {
+  show(view: MessageView): Promise<void>;
+  defer(): Promise<void>;
+}
+
+export class InteractionResponse {
   private readonly timer: NodeJS.Timeout;
   private deferral: Promise<void> | null = null;
 
   constructor(
     private readonly api: InteractionApi,
     readonly interaction: InteractionHandle,
+    private readonly first: FirstAnswer,
     deferAfterMs: number,
   ) {
     this.timer = setTimeout(
@@ -21,7 +27,7 @@ export class ComponentResponse {
   async show(view: MessageView): Promise<void> {
     clearTimeout(this.timer);
     if (this.deferral === null) {
-      await this.api.update(this.interaction, view);
+      await this.first.show(view);
       return;
     }
     await this.deferral;
@@ -38,7 +44,7 @@ export class ComponentResponse {
   }
 
   private defer(): Promise<void> {
-    this.deferral ??= this.api.deferUpdate(this.interaction);
+    this.deferral ??= this.first.defer();
     return this.deferral;
   }
 }

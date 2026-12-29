@@ -2,6 +2,7 @@ import type { LauncherCatalog, LauncherChoice, LaunchMachineOption } from '@rela
 import { describe, expect, it } from 'vitest';
 import {
   carriedChoice,
+  isMachineLost,
   proposeChoice,
   startingEnvironment,
   toLauncherChoice,
@@ -52,6 +53,13 @@ describe('launcher choice', () => {
     expect(startingEnvironment(machines, null)).toBe('b');
     expect(startingEnvironment([machine('a', 'expired')], null)).toBe('a');
     expect(startingEnvironment([], PREFERRED)).toBeNull();
+  });
+
+  it('notices that the visible machine left the list, but not while the list is empty', () => {
+    expect(isMachineLost([machine('a')], 'b')).toBe(true);
+    expect(isMachineLost([machine('a')], 'a')).toBe(false);
+    expect(isMachineLost([machine('a')], null)).toBe(false);
+    expect(isMachineLost([], 'b')).toBe(false);
   });
 
   it('offers the preferred choice, or the first items without one', () => {

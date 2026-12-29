@@ -73,16 +73,23 @@
   color: var(--fg2);
   font-size: var(--fs-sm);
 }
-.lch-problem {
+.lch-problem,
+.lch-notice {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.lch-problem p {
+.lch-problem p,
+.lch-notice p {
   flex: 1;
   margin: 0;
-  color: var(--bad);
   font-size: var(--fs-sm);
+}
+.lch-problem p {
+  color: var(--bad);
+}
+.lch-notice p {
+  color: var(--fg2);
 }
 .lch-foot {
   display: flex;

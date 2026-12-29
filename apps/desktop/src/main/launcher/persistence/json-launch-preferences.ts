@@ -2,6 +2,7 @@ import type { LaunchChoice, LaunchPreferenceRepository, SourceKind } from '@rela
 import type { JsonDocument } from '@relay/local-runtime';
 import { LauncherChoiceSchema } from '@relay/shared/domain';
 import { z } from 'zod';
+import { belongsTo, type ContainerGroup } from './connection-history';
 import { QueuedDocument } from './queued-document';
 import { SourceKindSchema } from './source-kind-schema';
 
@@ -47,6 +48,13 @@ export class JsonLaunchPreferences implements LaunchPreferenceRepository {
         ),
         { kind, containerId, choice },
       ].slice(-MAX_REMEMBERED),
+    }));
+  }
+
+  forget(group: ContainerGroup): Promise<void> {
+    return this.preferences.update((current) => ({
+      ...current,
+      remembered: current.remembered.filter((entry) => !belongsTo(group, entry)),
     }));
   }
 

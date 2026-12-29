@@ -14,6 +14,7 @@ export const launchRecords = sqliteTable(
     sourceFingerprint: text('source_fingerprint').notNull().default(''),
     container: text('container', { mode: 'json' }).$type<SourceContainer>().notNull(),
     choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
+    remember: integer('remember', { mode: 'boolean' }).notNull().default(false),
     outcome: text('outcome', { mode: 'json' }).$type<LaunchOutcome>().notNull(),
     createdAt: text('created_at').notNull(),
   },
@@ -52,3 +53,9 @@ export const archivedMessages = sqliteTable(
     index('archived_messages_sent_at_idx').on(table.sentAtMs),
   ],
 );
+
+export const identifyWindows = sqliteTable('identify_windows', {
+  applicationId: text('application_id').primaryKey(),
+  startedAtMs: integer('started_at_ms').notNull(),
+  used: integer('used').notNull(),
+});

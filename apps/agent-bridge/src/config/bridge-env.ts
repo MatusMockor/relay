@@ -48,6 +48,8 @@ const BridgeEnvSchema = z
   );
 export type BridgeEnv = z.infer<typeof BridgeEnvSchema>;
 
+export const BRIDGE_ENV_NAMES: ReadonlySet<string> = new Set(Object.keys(BridgeEnvSchema.shape));
+
 const withoutEmptyValues = (raw: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== ''));
 

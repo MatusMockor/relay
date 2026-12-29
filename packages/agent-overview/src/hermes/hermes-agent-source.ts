@@ -1,9 +1,7 @@
 import type { AgentRun, HermesAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
 import { AgentSourceError } from '../core/agent-source-error';
-import type { HttpTransport } from '../http/http-transport';
-import { HermesAuthClient, hermesUrl } from './hermes-auth-client';
-import type { HermesCredentialStore } from './hermes-credentials';
+import { hermesUrl } from './hermes-url';
 import { toHermesRuns } from './hermes-run-mapper';
 import {
   HermesActiveListSchema,
@@ -11,15 +9,14 @@ import {
   HermesSessionListSchema,
 } from './hermes-schemas';
 import { HermesSocket } from './hermes-socket';
-import { HermesTicketSource } from './hermes-ticket-source';
+import type { HermesTickets } from './hermes-ticket-source';
 
 const LIVE_LIMIT = 200;
 const STORED_LIMIT = 50;
 
 export interface HermesAgentSourceOptions {
   readonly config: HermesAgentConfig;
-  readonly credentials: HermesCredentialStore;
-  readonly transport: HttpTransport;
+  readonly tickets: HermesTickets;
   readonly now?: () => Date;
 }
 
@@ -30,18 +27,11 @@ interface HermesProfile {
 
 export class HermesAgentSource implements AgentSource {
   readonly kind = 'hermes';
-  private readonly tickets: HermesTicketSource;
 
-  constructor(private readonly options: HermesAgentSourceOptions) {
-    this.tickets = new HermesTicketSource(
-      new HermesAuthClient(options.transport, options.config),
-      options.credentials,
-      options.config,
-    );
-  }
+  constructor(private readonly options: HermesAgentSourceOptions) {}
 
   async read(signal: AbortSignal): Promise<AgentSourceReading> {
-    const ticket = await this.tickets.take(signal);
+    const ticket = await this.options.tickets.take(signal);
     const socket = await HermesSocket.open(this.socketUrl(), ticket, signal);
     try {
       return await this.readProfiles(socket);

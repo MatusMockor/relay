@@ -3,6 +3,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { GatewayDispatchEvents } from '@discordjs/core';
 import type { REST } from '@discordjs/rest';
 import { WebSocketShardEvents, WebSocketShardStatus, type WebSocketManager } from '@discordjs/ws';
+import type { Clock } from '@relay/agent-launch';
+import { HANDSHAKE_GRACE_MS } from '../../runtime/stop-grace';
 import { summarizeFailure, type DiscordLog } from '../log';
 import { createGuardedRest } from '../rest/guarded-rest';
 import { gatewayDiscoveryRoute } from '../rest/route-policy';
@@ -15,29 +17,41 @@ import {
   type GatewayFatalReason,
 } from './gateway-failure';
 import { ValidatedWebSocketManager } from './gateway-information';
+import { IdentifyTurns } from './identify-turns';
+import type { IdentifyWindowRepository } from './identify-window';
 
 export interface GatewaySessionOptions {
   token: string;
+  applicationId: string;
+  identifyWindows: IdentifyWindowRepository;
+  clock: Clock;
   apiUrl: string;
   log: DiscordLog;
   onInteraction: (payload: unknown) => void;
   onFatal: (reason: GatewayFatalReason) => void;
-  backoff?: BackoffPolicy;
+  backoff?: Partial<BackoffPolicy>;
 }
-
-const HANDSHAKE_GRACE_MS = 5_000;
 
 export class GatewaySession {
   private readonly stopping = new AbortController();
   private readonly backoff: BackoffPolicy;
   private readonly rest: REST;
+  private readonly identifies: IdentifyTurns;
   private manager: WebSocketManager | null = null;
   private fatalReason: GatewayFatalReason | null = null;
   private connected = false;
 
   constructor(private readonly options: GatewaySessionOptions) {
-    const { token, apiUrl, backoff = DEFAULT_BACKOFF } = options;
-    this.backoff = backoff;
+    const { token, apiUrl, applicationId, identifyWindows, clock, log } = options;
+    this.backoff = { ...DEFAULT_BACKOFF, ...options.backoff };
+    this.identifies = new IdentifyTurns({
+      applicationId,
+      windows: identifyWindows,
+      clock,
+      log,
+      stopping: this.stopping.signal,
+      spacingMs: this.backoff.identifySpacingMs,
+    });
     this.rest = createGuardedRest({ token, apiUrl, policy: gatewayDiscoveryRoute });
   }
 
@@ -72,7 +86,7 @@ export class GatewaySession {
     const attempt = new AbortController();
     try {
       await Promise.race([
-        manager.connect(),
+        this.connect(manager),
         once(this.stopping.signal, 'abort', { signal: attempt.signal }),
       ]);
       return null;
@@ -84,6 +98,13 @@ export class GatewaySession {
       return error instanceof Error ? error : new Error('Gateway connection failed');
     } finally {
       attempt.abort();
+    }
+  }
+
+  private async connect(manager: WebSocketManager): Promise<void> {
+    await this.identifies.beforeFirstConnection(manager);
+    if (!this.stopping.signal.aborted) {
+      await manager.connect();
     }
   }
 
@@ -104,14 +125,20 @@ export class GatewaySession {
 
   private createManager(): WebSocketManager {
     const { token, log } = this.options;
-    const gate = new ConnectionGate(this.backoff, this.stopping.signal, (delayMs) => {
-      log.write({ event: 'gateway-retry', delayMs, failure: null });
+    const gate = new ConnectionGate({
+      backoff: this.backoff,
+      stopping: this.stopping.signal,
+      onDelay: (delayMs) => {
+        log.write({ event: 'gateway-retry', delayMs, failure: null });
+      },
+      beforeNewSession: () => this.identifies.beforeReconnect(manager),
     });
-    const manager = new ValidatedWebSocketManager({
+    const manager: WebSocketManager = new ValidatedWebSocketManager({
       token,
       rest: this.rest,
       intents: 0,
       shardCount: 1,
+      buildIdentifyThrottler: (source) => this.identifies.throttler(source),
       retrieveSessionInfo: () => gate.retrieveSession(),
       updateSessionInfo: (_shardId, session) => {
         gate.updateSession(session);

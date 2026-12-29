@@ -1,5 +1,10 @@
 import { describeError, MailClientError } from '@relay/client';
-import type { LaunchAction, LauncherFailure, LaunchMachineOption } from '@relay/shared';
+import type {
+  LaunchAction,
+  LauncherFailure,
+  LaunchMachineCertainty,
+  LaunchMachineOption,
+} from '@relay/shared';
 import type { PickerField } from './picker/choice';
 
 export const LAUNCHER_TITLE = 'Skontrolovať v kóde';
@@ -14,6 +19,12 @@ export const MACHINE_SUFFIXES: Readonly<Record<LaunchMachineOption['status'], st
   online: '',
   offline: ' (offline)',
   expired: ' (prepojenie vypršalo)',
+};
+
+export const MACHINE_WARNINGS: Readonly<Record<LaunchMachineCertainty, string | null>> = {
+  verified: null,
+  stale: 'Zoznam strojov je starší, T3 Code ho teraz nepotvrdil.',
+  incomplete: 'Zoznam strojov nemusí byť úplný, T3 Code ho nevrátil včas.',
 };
 
 const FIELD_NAMES: Readonly<Record<PickerField, string>> = {
@@ -37,7 +48,9 @@ const LOAD_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
 export const UNSETTLED_TEXT =
   'Toto zadanie možno už beží. Nepodarilo sa potvrdiť, či vlákno vzniklo. Over to znova alebo sa pozri do T3 Code. „Spustiť aj tak“ vytvorí ďalšie vlákno.';
 
-export const ALREADY_RUNNING_TEXT = 'Toto zadanie už beží v T3 Code.';
+export const ALREADY_STARTED_TEXT = 'Z tejto správy už vzniklo vlákno.';
+
+export const CHOICE_NOT_SAVED = 'Voľbu sa nepodarilo zapamätať.';
 
 const LAUNCH_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   'sign-in-required':

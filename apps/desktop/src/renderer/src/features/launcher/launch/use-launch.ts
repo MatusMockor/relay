@@ -1,18 +1,15 @@
-import type {
-  LauncherChoice,
-  LauncherFailure,
-  LauncherLaunchResult,
-  LauncherOutcome,
-} from '@relay/shared';
+import type { LauncherChoice, LauncherEarlier } from '@relay/shared';
 import { useEffect, useRef, useState } from 'react';
 import { showFailure, showToast } from '../../../state/toast-store';
 import type { LauncherClient } from '../launcher-client';
+import { errorText } from '../launcher-labels';
 import {
-  ALREADY_RUNNING_TEXT,
-  errorText,
-  launchFailureText,
-  startedText,
-} from '../launcher-labels';
+  CHOOSING,
+  failedLaunch,
+  type LaunchPhase,
+  type SettledLaunch,
+  settledLaunch,
+} from './launch-phase';
 
 export interface FrozenLaunch {
   readonly draftId: string;
@@ -22,55 +19,23 @@ export interface FrozenLaunch {
   readonly projectTitle: string;
 }
 
-export type LaunchPhase =
-  | { readonly name: 'choosing' }
-  | { readonly name: 'launching' }
-  | {
-      readonly name: 'failed';
-      readonly text: string;
-      readonly reason: LauncherFailure['reason'] | null;
-    }
-  | {
-      readonly name: 'started';
-      readonly text: string;
-      readonly url: string;
-      readonly choiceSaved: boolean;
-    };
-
-type SettledPhase = Extract<LaunchPhase, { readonly name: 'failed' | 'started' }>;
-
 export interface Launch {
   readonly phase: LaunchPhase;
   readonly start: (request: FrozenLaunch) => void;
   readonly reset: () => void;
 }
 
-const CHOOSING: LaunchPhase = { name: 'choosing' };
-
-const settledPhase = (
-  { projectTitle }: FrozenLaunch,
-  { outcome, choiceSaved }: LauncherLaunchResult,
-): SettledPhase => {
-  if (outcome.status === 'failed') {
-    return { name: 'failed', text: launchFailureText(outcome), reason: outcome.reason };
-  }
-  const { url } = outcome;
-  return outcome.isEarlier === true
-    ? { name: 'started', text: ALREADY_RUNNING_TEXT, url, choiceSaved: true }
-    : { name: 'started', text: startedText(projectTitle), url, choiceSaved };
-};
-
-const announce = (phase: SettledPhase): void => {
-  if (phase.name === 'started') {
-    showToast(phase.text);
+const announce = ({ news }: SettledLaunch): void => {
+  if (news.failed) {
+    showFailure(news.text);
     return;
   }
-  showFailure(phase.text);
+  showToast(news.text);
 };
 
 export const useLaunch = (
   client: LauncherClient,
-  onUnsettled: (draftId: string, outcome: LauncherOutcome) => void,
+  onEarlier: (draftId: string, earlier: Partial<LauncherEarlier>) => void,
 ): Launch => {
   const [phase, setPhase] = useState<LaunchPhase>(CHOOSING);
   const visible = useRef(true);
@@ -81,33 +46,31 @@ export const useLaunch = (
       visible.current = false;
     };
   }, []);
-  const settle = (next: SettledPhase) => {
+  const settle = (draftId: string, launch: SettledLaunch) => {
     running.current = false;
+    if (launch.earlier !== null) {
+      onEarlier(draftId, launch.earlier);
+    }
     if (!visible.current) {
-      announce(next);
+      announce(launch);
       return;
     }
-    setPhase(next.name === 'failed' && next.reason === 'uncertain' ? CHOOSING : next);
+    setPhase(launch.phase);
   };
   return {
     phase,
-    start: (request) => {
+    start: ({ projectTitle, ...input }) => {
       if (running.current) {
         return;
       }
       running.current = true;
       setPhase({ name: 'launching' });
-      const { draftId, choice, remember, repeat } = request;
-      void client.launch({ draftId, choice, remember, repeat }).then(
+      void client.launch(input).then(
         (result) => {
-          const next = settledPhase(request, result);
-          if (next.name === 'failed' && next.reason === 'uncertain') {
-            onUnsettled(draftId, result.outcome);
-          }
-          settle(next);
+          settle(input.draftId, settledLaunch(projectTitle, result));
         },
         (error: unknown) => {
-          settle({ name: 'failed', text: errorText(error), reason: null });
+          settle(input.draftId, failedLaunch(errorText(error), null));
         },
       );
     },

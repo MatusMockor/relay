@@ -1,41 +1,39 @@
+import type { KeyedTurns } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
-import type { DraftTurns } from '../draft/draft-turns';
 import type { LaunchDraft } from '../draft/launch-draft';
-import { acceptLaunch, type StartOptions } from '../launch/accepted-launch';
+import { acceptLaunch, isRepeated, type StartOptions } from '../launch/accepted-launch';
 import type { LaunchRunner } from '../launch/launch-runner';
 import type { DiscordLog } from '../log';
 import type { PickerService } from '../picker/picker-service';
 import type { ListField } from '../picker/picker-state';
 import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
-import type { MessageSelection } from '../selection/message-selection';
 import { textBlock } from '../view/components';
 import {
-  CLEAR_SELECTION_ID,
+  parseClearSelectionId,
   parseControlId,
   type ControlTarget,
   type DraftControl,
 } from '../view/control-id';
 import { changedDraftView, draftView, expiredView } from '../view/draft-view';
-import { clearedSelectionView } from '../view/selection-view';
 import { refuseOrigin, type OriginRefusal } from './component-origin';
-import type { ComponentResponse } from './component-response';
+import type { InteractionResponse } from './interaction-response';
 import type { ComponentClick } from './interaction-schema';
+import type { SelectionCommands } from './selection-commands';
 import type { TimedResponse } from './timed-response';
-import { undoOnFailure } from './undo-on-failure';
 
 export interface ComponentRouterDependencies {
   api: InteractionApi;
   responses: TimedResponse;
   drafts: DraftStore;
-  turns: DraftTurns;
-  selection: MessageSelection;
+  turns: KeyedTurns;
+  selecting: SelectionCommands;
   picker: PickerService;
   runner: LaunchRunner;
   log: DiscordLog;
 }
 
 interface DraftClick {
-  response: ComponentResponse;
+  response: InteractionResponse;
   draft: LaunchDraft;
   value: string;
 }
@@ -46,6 +44,9 @@ type ControlHandler = (click: DraftClick) => Promise<SlowWork>;
 const ORIGIN_REFUSAL_TEXT =
   'Tento výber sa dá ovládať iba v súkromnej správe a v kanáli, kde vznikol.';
 
+const isMachineLoading = ({ picker }: LaunchDraft): boolean =>
+  (picker?.pendingEnvironmentId ?? null) !== null;
+
 export class ComponentRouter {
   private readonly controls: Readonly<Record<DraftControl, ControlHandler>> = {
     project: (click) => this.choose(click, 'project'),
@@ -55,15 +56,17 @@ export class ComponentRouter {
     start: (click) => this.start(click, { remember: false, repeat: false }),
     'start-remember': (click) => this.start(click, { remember: true, repeat: false }),
     'start-anyway': (click) => this.start(click, { remember: click.draft.remember, repeat: true }),
+    'start-anyway-remember': (click) => this.start(click, { remember: true, repeat: true }),
     verify: (click) => this.verify(click),
     retry: (click) => this.retry(click),
     reload: (click) => this.reload(click),
+    refresh: (click) => this.refresh(click),
   };
 
   constructor(private readonly dependencies: ComponentRouterDependencies) {}
 
   async handle(interaction: InteractionHandle, click: ComponentClick): Promise<void> {
-    const { api, drafts, responses, turns } = this.dependencies;
+    const { api, drafts, responses, selecting, turns } = this.dependencies;
     const target = parseControlId(click.customId);
     const draft = target && drafts.find(target.draftId);
     const refusal = refuseOrigin(click, draft);
@@ -71,8 +74,9 @@ export class ComponentRouter {
       await this.refuse(interaction, refusal);
       return;
     }
-    if (click.customId === CLEAR_SELECTION_ID) {
-      await this.clearSelection(interaction, click.channelId);
+    const cleared = parseClearSelectionId(click.customId);
+    if (cleared !== null) {
+      await selecting.clear(interaction, click.channelId, cleared);
       return;
     }
     if (target === null || draft === null) {
@@ -92,14 +96,8 @@ export class ComponentRouter {
     await api.reply(interaction, [textBlock(ORIGIN_REFUSAL_TEXT)]);
   }
 
-  private async clearSelection(interaction: InteractionHandle, channelId: string): Promise<void> {
-    const { api, selection } = this.dependencies;
-    const undo = selection.clear(channelId);
-    await undoOnFailure(api.update(interaction, clearedSelectionView()), undo);
-  }
-
   private async accept(
-    response: ComponentResponse,
+    response: InteractionResponse,
     { draftId, revision, control }: ControlTarget,
     value: string,
   ): Promise<SlowWork> {
@@ -129,7 +127,7 @@ export class ComponentRouter {
   }
 
   private async start({ response, draft }: DraftClick, options: StartOptions): Promise<SlowWork> {
-    const isOffered = draft.phase.name === 'choosing' && draft.isUnsettled === options.repeat;
+    const isOffered = draft.phase.name === 'choosing' && isRepeated(draft) === options.repeat;
     const launch = isOffered ? acceptLaunch(draft, options) : null;
     if (launch === null) {
       return this.showCurrent(response, draft.id);
@@ -146,8 +144,7 @@ export class ComponentRouter {
 
   private async verify({ response, draft }: DraftClick): Promise<SlowWork> {
     const { picker } = this.dependencies;
-    const isLoading = (draft.picker?.pendingEnvironmentId ?? null) !== null;
-    if (draft.phase.name !== 'choosing' || !draft.isUnsettled || isLoading) {
+    if (draft.phase.name !== 'choosing' || !draft.isUnsettled || isMachineLoading(draft)) {
       return this.showCurrent(response, draft.id);
     }
     return this.showAfter(response, draft.id, () => picker.verify(draft));
@@ -161,8 +158,17 @@ export class ComponentRouter {
     return this.showAfter(response, draft.id, () => picker.open(draft));
   }
 
+  private async refresh({ response, draft }: DraftClick): Promise<SlowWork> {
+    const { picker } = this.dependencies;
+    const isVerified = (draft.picker?.catalog.certainty ?? 'verified') === 'verified';
+    if (draft.phase.name !== 'choosing' || isVerified || isMachineLoading(draft)) {
+      return this.showCurrent(response, draft.id);
+    }
+    return this.showAfter(response, draft.id, () => picker.refresh(draft));
+  }
+
   private showAfter(
-    response: ComponentResponse,
+    response: InteractionResponse,
     draftId: string,
     work: () => Promise<void>,
   ): SlowWork {
@@ -172,7 +178,7 @@ export class ComponentRouter {
     };
   }
 
-  private async showCurrent(response: ComponentResponse, draftId: string): Promise<null> {
+  private async showCurrent(response: InteractionResponse, draftId: string): Promise<null> {
     await response.show(this.currentView(draftId));
     return null;
   }

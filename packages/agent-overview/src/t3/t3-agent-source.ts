@@ -7,7 +7,7 @@ import type { T3Credentials, T3CredentialStore } from './t3-credentials';
 import { type T3Environment, T3EnvironmentReader } from './t3-environment-reader';
 import { T3McpClient } from './t3-mcp-client';
 import { T3EnvironmentLinksSchema } from './t3-schemas';
-import { createT3Transport } from './t3-transport';
+import { createT3ReadTransport } from './t3-transport';
 
 const EXPIRY_WARNING_MS = 3 * 24 * 60 * 60_000;
 
@@ -38,7 +38,7 @@ export class T3AgentSource implements AgentSource {
   private client: { readonly accessToken: string; readonly mcp: T3McpClient } | null = null;
 
   constructor(private readonly options: T3AgentSourceOptions) {
-    this.transport = createT3Transport(options.transport, options.config.mcpUrl);
+    this.transport = createT3ReadTransport(options.transport, options.config.mcpUrl);
   }
 
   async read(signal: AbortSignal): Promise<AgentSourceReading> {

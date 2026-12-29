@@ -8,6 +8,8 @@ const LEVELS: Readonly<Partial<Record<BridgeLogEvent['event'], LogLevel>>> = {
   'gateway-closed': 'warn',
   'gateway-socket-error': 'warn',
   'gateway-retry': 'warn',
+  'gateway-identify-wait': 'warn',
+  'gateway-limit-unknown': 'warn',
   'gateway-fatal': 'error',
   'work-abandoned': 'error',
   'interaction-refused': 'warn',

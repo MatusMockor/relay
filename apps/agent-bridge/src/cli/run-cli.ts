@@ -1,4 +1,5 @@
 import { ConfigurationError } from '../config/configuration-error';
+import { loadEnvironment } from '../config/env-file';
 import { summarizeFailure } from '../discord/log';
 import { type CliContext, type CommandHandler, ExitCode, printLine } from './cli-context';
 import { BRIDGE_USAGE, type BridgeCommand, type BridgeCommandName, parseCommand } from './command';
@@ -36,7 +37,8 @@ export const runCli = async (args: readonly string[], context: CliContext): Prom
     return ExitCode.failed;
   }
   try {
-    return await handlers(command)[command.name](context);
+    const env = await loadEnvironment(context.env);
+    return await handlers(command)[command.name]({ ...context, env });
   } catch (error) {
     return reportFailure(context, error);
   }

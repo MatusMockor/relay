@@ -2,8 +2,18 @@ import type { JsonDocument } from '@relay/local-runtime';
 import {
   type AgentConfigChange,
   type AgentOverviewConfig,
+  AgentOverviewConfigSchema,
   EMPTY_AGENT_OVERVIEW_CONFIG,
 } from '@relay/shared/domain';
+import { z } from 'zod';
+
+const { t3, hermes, paperclip } = AgentOverviewConfigSchema.shape;
+
+export const StoredAgentOverviewConfigSchema = z.object({
+  t3: t3.catch(null),
+  hermes: hermes.catch(null),
+  paperclip: paperclip.catch(null),
+});
 
 const applyChange = (
   config: AgentOverviewConfig,

@@ -5,7 +5,7 @@ import type { HttpReply, HttpTransport } from '../http/http-transport';
 import { parseJson, parseReply } from '../http/parse-reply';
 import type { T3Credentials } from './t3-credentials';
 import { T3DecisionSchema, T3RegisteredClientSchema, T3TokenSchema } from './t3-schemas';
-import { createT3Transport } from './t3-transport';
+import { createT3AuthTransport } from './t3-transport';
 
 const REDIRECT_URI = 'http://127.0.0.1/callback';
 const READ_SCOPE = 'orchestration:read';
@@ -31,7 +31,7 @@ export class T3SignIn {
   ) {}
 
   async signIn(input: T3SignInInput): Promise<T3Credentials> {
-    const transport = createT3Transport(this.transport, input.mcpUrl);
+    const transport = createT3AuthTransport(this.transport, input.mcpUrl);
     const send = <Schema extends z.ZodType>(
       path: string,
       body: string,
@@ -94,7 +94,7 @@ export class T3SignIn {
   async signOut(credentials: T3Credentials): Promise<void> {
     const { mcpUrl, accessToken } = credentials;
     const input = { mcpUrl, signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) };
-    await this.revoke(createT3Transport(this.transport, mcpUrl), input, accessToken);
+    await this.revoke(createT3AuthTransport(this.transport, mcpUrl), input, accessToken);
   }
 
   private async send<Schema extends z.ZodType>(

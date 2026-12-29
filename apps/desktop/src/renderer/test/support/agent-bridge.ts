@@ -6,8 +6,11 @@ import {
   type AgentOverviewSetup,
   type AgentRun,
   type AgentSignInInput,
+  type AgentSignInState,
+  type AgentSignInStatus,
   type AgentSourceSnapshot,
   EMPTY_AGENT_OVERVIEW_CONFIG,
+  type SignInAgentSource,
 } from '@relay/shared';
 import {
   type IpcInvokeChannel,
@@ -17,7 +20,7 @@ import {
   type RelayBridge,
 } from '@relay/shared/ipc';
 
-const SIGNED_OUT = { signedIn: false, expiresAt: null };
+const SIGNED_OUT: AgentSignInState = { status: 'signedOut', expiresAt: null };
 
 export const agentRun = (input: Partial<AgentRun> & Pick<AgentRun, 'source' | 'id'>): AgentRun => ({
   title: input.id,
@@ -51,18 +54,20 @@ export class AgentBridgeStub {
   readonly changes: AgentConfigChange[] = [];
   readonly signIns: AgentSignInInput[] = [];
   private readonly viewers = new Set<IpcStreamHandlers<AgentOverviewEvent>>();
+  private readonly followers = new Set<IpcStreamHandlers<AgentOverviewEvent>>();
 
   readonly bridge: RelayBridge = {
     invoke: (channel, ...args) =>
       Promise.resolve(this.answer(channel, args[0]) as IpcResult<never>),
     subscribe: (channel, handlers, ..._args) => {
-      if (channel !== 'local.agents.view') {
+      if (!channel.startsWith('local.agents.')) {
         return () => undefined;
       }
-      const viewer = handlers as unknown as IpcStreamHandlers<AgentOverviewEvent>;
-      this.viewers.add(viewer);
+      const listeners = channel === 'local.agents.view' ? this.viewers : this.followers;
+      const listener = handlers as unknown as IpcStreamHandlers<AgentOverviewEvent>;
+      listeners.add(listener);
       return () => {
-        this.viewers.delete(viewer);
+        listeners.delete(listener);
       };
     },
   };
@@ -73,8 +78,8 @@ export class AgentBridgeStub {
 
   publish(event: AgentOverviewEvent): void {
     const parsed = AgentOverviewEventSchema.parse(event);
-    this.viewers.forEach((viewer) => {
-      viewer.onEvent(parsed);
+    [...this.viewers, ...this.followers].forEach((listener) => {
+      listener.onEvent(parsed);
     });
   }
 
@@ -109,18 +114,18 @@ export class AgentBridgeStub {
     if (channel === 'local.agents.signIn') {
       const signIn = input as AgentSignInInput;
       this.signIns.push(signIn);
-      this.setSignedIn(signIn.source, true);
+      this.setStatus(signIn.source, 'signedIn');
     }
     if (channel === 'local.agents.signOut') {
-      this.setSignedIn((input as { readonly source: 't3' | 'hermes' }).source, false);
+      this.setStatus((input as { readonly source: SignInAgentSource }).source, 'signedOut');
     }
     return this.setup;
   }
 
-  private setSignedIn(source: 't3' | 'hermes', signedIn: boolean): void {
+  setStatus(source: SignInAgentSource, status: AgentSignInStatus): void {
     this.setup = {
       ...this.setup,
-      signIn: { ...this.setup.signIn, [source]: { signedIn, expiresAt: null } },
+      signIn: { ...this.setup.signIn, [source]: { status, expiresAt: null } },
     };
   }
 }

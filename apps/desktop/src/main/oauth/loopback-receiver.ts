@@ -6,6 +6,15 @@ import { FAILURE_PAGE, SUCCESS_PAGE } from './callback-page';
 const DEFAULT_CALLBACK_PATH = '/oauth/callback';
 const DEFAULT_SERVICE = 'Google';
 const LOOPBACK_HOST = '127.0.0.1';
+const KNOWN_REFUSALS = [
+  'access_denied',
+  'invalid_request',
+  'invalid_scope',
+  'server_error',
+  'temporarily_unavailable',
+  'unauthorized_client',
+  'unsupported_response_type',
+] as const;
 
 export interface LoopbackReceiverOptions {
   readonly expectedState: string;
@@ -23,13 +32,20 @@ export interface LoopbackReceiver {
 
 type Outcome = { readonly code: string } | { readonly error: OAuthFlowError };
 
+const describeRefusal = (service: string, code: string): string => {
+  const known = KNOWN_REFUSALS.find((refusal) => refusal === code);
+  return known === undefined
+    ? `${service} odmietol prihlásenie.`
+    : `${service} odmietol prihlásenie (${known})`;
+};
+
 const readOutcome = (url: URL, expectedState: string, service: string): Outcome | null => {
   if (url.searchParams.get('state') !== expectedState) {
     return null;
   }
   const error = url.searchParams.get('error');
   if (error !== null) {
-    return { error: new OAuthFlowError(`${service} odmietol prihlásenie (${error})`) };
+    return { error: new OAuthFlowError(describeRefusal(service, error)) };
   }
   const code = url.searchParams.get('code');
   if (code === null || code === '') {

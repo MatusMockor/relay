@@ -2,15 +2,15 @@ import type {
   AgentAction,
   AgentDirectory,
   LaunchAgent,
-  LaunchMachine,
   LaunchProject,
+  MachineReport,
+  MachineReporter,
 } from '@relay/agent-launch';
 import { summarizeFailure, type DiscordLog } from '../log';
 import { loadFailureOf } from './load-failure';
 import { optionValueOf } from './option-value';
 
-export interface PickerCatalog {
-  machines: LaunchMachine[];
+export interface PickerCatalog extends MachineReport {
   environmentId: string;
   projects: LaunchProject[] | null;
   agents: LaunchAgent[] | null;
@@ -31,23 +31,36 @@ const unique = <Item>(items: readonly Item[], valueOf: (item: Item) => string): 
   ...new Map(items.map((item) => [valueOf(item), item])).values(),
 ];
 
+const withoutDuplicates = ({ certainty, machines }: MachineReport): MachineReport => ({
+  certainty,
+  machines: unique(machines, optionValueOf.machine),
+});
+
 export class CatalogLoader {
   constructor(
-    private readonly directory: AgentDirectory,
+    private readonly directory: AgentDirectory & MachineReporter,
     private readonly log: DiscordLog,
   ) {}
 
-  async machines(): Promise<LaunchMachine[]> {
-    return unique(await this.directory.machines(), optionValueOf.machine);
+  async machines(): Promise<MachineReport> {
+    return withoutDuplicates(await this.directory.machineReport());
   }
 
-  async load(machines: LaunchMachine[], environmentId: string): Promise<PickerCatalog> {
+  async refreshMachines(): Promise<MachineReport> {
+    return withoutDuplicates(await this.directory.refreshMachines());
+  }
+
+  async load(
+    { certainty, machines }: MachineReport,
+    environmentId: string,
+  ): Promise<PickerCatalog> {
     const [projects, agents, actions] = await Promise.all([
       this.loaded(() => this.directory.projects(environmentId)),
       this.loaded(() => this.directory.agents(environmentId)),
       this.loaded(() => this.directory.allowedActions(environmentId)),
     ]);
     return {
+      certainty,
       machines,
       environmentId,
       projects: projects && unique(projects, optionValueOf.project).sort(newestFirst),

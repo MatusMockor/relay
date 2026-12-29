@@ -41,7 +41,6 @@ describe('buildLaunchPrompt', () => {
 
       <zdrojove-spravy-b0b0>
       Miesto: vyvoj
-      Odkaz na konverzáciu: https://chat.example.test/channel-1
 
       [1] Autor, 2026-12-29T09:00:00.000Z
       Odkaz: https://chat.example.test/channel-1/message-1
@@ -54,7 +53,7 @@ describe('buildLaunchPrompt', () => {
       Na konci napíš:
       1. Zistenia, každé s odkazom súbor:riadok.
       2. Návrh odpovede v bloku kódu.
-      3. Pod návrhom odkaz na pôvodnú konverzáciu z riadku „Odkaz na konverzáciu:“ v citovanom bloku, ak tam je.
+      3. Pod návrhom tento odkaz na pôvodnú konverzáciu, žiadny iný z citovaných správ: https://chat.example.test/channel-1
 
       Štýl návrhu odpovede:
       Po slovensky s diakritikou, v prvej osobe jednotného čísla, stručne a prirodzene, bez nadpisov. Používaj iba krátky spojovník (-)."

@@ -24,6 +24,7 @@ const failed: LaunchRecord = {
   sourceFingerprint: 'source-1',
   container,
   choice,
+  remember: true,
   outcome: { status: 'failed', reason: 'uncertain', detail: 'Odpoveď sa stratila' },
   createdAt: '2026-12-29T10:00:00.000Z',
 };

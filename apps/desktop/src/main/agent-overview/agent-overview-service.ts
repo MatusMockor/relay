@@ -42,10 +42,6 @@ export class AgentOverviewService {
     });
   }
 
-  enabled(): boolean {
-    return this.isEnabled;
-  }
-
   async snapshot(): Promise<AgentOverview> {
     await this.transition;
     return this.latest();
