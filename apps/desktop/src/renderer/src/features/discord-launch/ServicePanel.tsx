@@ -4,6 +4,7 @@ import { SettingRow } from '../settings/SettingRow';
 import type { DiscordLaunchClient } from './discord-launch-client';
 import { SERVICE_STATES, serviceDescription, timeText } from './service-labels';
 import { TaskFailure } from './TaskFailure';
+import { useSlowConnection } from './use-slow-connection';
 import { useTask } from './use-task';
 
 const SWITCH_LABEL = 'Spúšťanie z Discordu';
@@ -19,6 +20,7 @@ export interface ServicePanelProps {
 export function ServicePanel({ client, state }: ServicePanelProps) {
   const task = useTask();
   const { application, enabled, service } = state;
+  const isSlow = useSlowConnection(service);
   const run = (change: () => Promise<unknown>) => {
     void task.run(async () => {
       await change();
@@ -37,7 +39,7 @@ export function ServicePanel({ client, state }: ServicePanelProps) {
           }}
         />
       </SettingRow>
-      <SettingRow title="Stav" description={serviceDescription(service)}>
+      <SettingRow title="Stav" description={serviceDescription(service, isSlow)}>
         <span className="dl-state" role="status">
           <i className={`dl-dot dl-dot-${service.state}`} aria-hidden="true" />
           {SERVICE_STATES[service.state]}

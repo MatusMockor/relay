@@ -24,15 +24,21 @@ const describeLimit = (waitsUntil: string | null): string => {
   return waitsUntil === null ? limit : `${limit} Služba sa pripojí sama: ${timeText(waitsUntil)}.`;
 };
 
-export const serviceDescription = ({
-  retryAt,
-  state,
-  waitsUntil,
-}: DiscordLaunchService): string => {
+const describeConnecting = (isSlow: boolean): string => {
+  const connecting = 'Služba sa pripája k Discordu.';
+  return isSlow
+    ? `${connecting} Trvá to dlhšie než zvyčajne. Skontroluj internet, VPN a firewall.`
+    : connecting;
+};
+
+export const serviceDescription = (
+  { retryAt, state, waitsUntil }: DiscordLaunchService,
+  isSlow: boolean,
+): string => {
   const texts: Readonly<Record<DiscordLaunchServiceState, string>> = {
     off: 'Príkazy v Discorde neodpovedajú.',
     stopping: 'Dokončuje sa rozbehnuté spustenie vlákna.',
-    connecting: 'Služba sa pripája k Discordu.',
+    connecting: describeConnecting(isSlow),
     running: 'Príkazy v Discorde odpovedajú.',
     'waiting-limit': describeLimit(waitsUntil),
     'sign-in-required': 'Prihlás sa nižšie do T3 Code, inak sa vlákna nedajú spustiť.',

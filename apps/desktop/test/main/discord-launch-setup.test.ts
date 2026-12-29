@@ -78,7 +78,13 @@ describe('the setup of the Discord service in Relay', () => {
       connection: { serverUrl: null, state: 'missing', expiresAt: null, allowsEdits: false },
       defaultServerUrl: 'http://127.0.0.1:3773/mcp',
       enabled: false,
-      service: { state: 'off', waitsUntil: null, retryAt: null, lastProblem: null },
+      service: {
+        state: 'off',
+        waitsUntil: null,
+        retryAt: null,
+        connectingSince: null,
+        lastProblem: null,
+      },
       canTakeOver: false,
     });
     expect(

@@ -34,7 +34,7 @@ const STATES: Readonly<Record<ServicePhase, DiscordLaunchServiceState>> = {
 const NEEDS_SIGN_IN: readonly LauncherConnection['state'][] = ['missing', 'expired'];
 
 const describeService = (
-  { lastProblem, phase, retryAt, waitsUntil }: ServiceStatus,
+  { connectingSince, lastProblem, phase, retryAt, waitsUntil }: ServiceStatus,
   { state }: LauncherConnection,
 ): DiscordLaunchService => {
   const isUp = phase === 'connecting' || phase === 'running';
@@ -42,6 +42,7 @@ const describeService = (
     state: isUp && NEEDS_SIGN_IN.includes(state) ? 'sign-in-required' : STATES[phase],
     waitsUntil,
     retryAt,
+    connectingSince,
     lastProblem,
   };
 };

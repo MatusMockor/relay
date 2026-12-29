@@ -34,6 +34,7 @@ export const DiscordLaunchServiceSchema = z.object({
   state: DiscordLaunchServiceStateSchema,
   waitsUntil: IsoDateTimeSchema.nullable(),
   retryAt: IsoDateTimeSchema.nullable(),
+  connectingSince: IsoDateTimeSchema.nullable(),
   lastProblem: z.object({ at: IsoDateTimeSchema, message: z.string() }).nullable(),
 });
 export type DiscordLaunchService = z.infer<typeof DiscordLaunchServiceSchema>;

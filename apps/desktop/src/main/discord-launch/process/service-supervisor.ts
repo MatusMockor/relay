@@ -12,7 +12,14 @@ import { loggedFields } from './service-log';
 import { UNEXPECTED_END } from './service-problem';
 import type { RunningService, ServiceExitStatus } from './service-process';
 import type { ServiceSupervisorDeps } from './service-supervisor-deps';
-import { afterReport, failed, inPhase, OFF, type ServiceStatus } from './service-status';
+import {
+  afterReport,
+  connecting,
+  failed,
+  inPhase,
+  OFF,
+  type ServiceStatus,
+} from './service-status';
 import { Turns } from './turns';
 
 export type StartCommand = Extract<ServiceCommand, { type: 'start' }>;
@@ -50,7 +57,7 @@ export class ServiceSupervisor {
     if (this.isClosed || !this.turns.isLatest(turn)) {
       return;
     }
-    this.cancelRestart();
+    this.restart?.cancel();
     this.command = command;
     this.failures = 0;
     this.current = OFF;
@@ -82,7 +89,7 @@ export class ServiceSupervisor {
 
   private async halt(graceMs: number): Promise<void> {
     this.command = null;
-    this.cancelRestart();
+    this.restart?.cancel();
     if (this.service !== null) {
       this.show(inPhase(this.current, 'stopping'));
       await this.service.stop(graceMs);
@@ -90,15 +97,10 @@ export class ServiceSupervisor {
     this.show(inPhase(this.current, 'off'));
   }
 
-  private cancelRestart(): void {
-    this.restart?.cancel();
-    this.restart = null;
-  }
-
   private launch(command: StartCommand): void {
     this.endReason = 'crashed';
-    this.startedAt = this.now();
-    this.show(inPhase(this.current, 'connecting'));
+    this.startedAt = this.deps.clock.now().getTime();
+    this.show(connecting(this.current, this.deps.clock.now()));
     this.service = this.deps.spawner.spawn({
       report: (report) => {
         this.receive(report);
@@ -125,7 +127,7 @@ export class ServiceSupervisor {
       return;
     }
     this.deps.logger.warn('Discord service ended', { ...status, endReason });
-    const wasStable = this.now() - this.startedAt >= policy.stableAfterMs;
+    const wasStable = this.deps.clock.now().getTime() - this.startedAt >= policy.stableAfterMs;
     this.failures = wasStable ? 1 : this.failures + 1;
     const delayMs = restartDelay(policy, settledReason(endReason, status.code), this.failures);
     const message = endReason === 'crashed' ? UNEXPECTED_END : null;
@@ -141,9 +143,5 @@ export class ServiceSupervisor {
   private show(status: ServiceStatus): void {
     this.current = status;
     this.changes.publish(status);
-  }
-
-  private now(): number {
-    return this.deps.clock.now().getTime();
   }
 }

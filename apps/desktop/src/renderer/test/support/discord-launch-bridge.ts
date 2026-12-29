@@ -42,6 +42,7 @@ export const service = (input: Partial<DiscordLaunchService> = {}): DiscordLaunc
   state: 'off',
   waitsUntil: null,
   retryAt: null,
+  connectingSince: null,
   lastProblem: null,
   ...input,
 });

@@ -8,6 +8,7 @@ import {
   ServiceSupervisor,
   type StartCommand,
 } from '../../src/main/discord-launch/process/service-supervisor';
+import { afterReport, connecting, OFF } from '../../src/main/discord-launch/process/service-status';
 import {
   DISCORD_MIGRATIONS,
   DISCORD_TOKEN,
@@ -86,6 +87,21 @@ afterEach(async () => {
   await Promise.all(opened.map((each) => each.close(0)));
   await discord.close();
   await dir.remove();
+});
+
+describe('the state of a service that connects', () => {
+  const at = (time: string) => new Date(`2026-12-29T10:00:${time}.000Z`);
+  const closed = { event: 'gateway-closed', code: 1006 } as const;
+
+  it('remembers the beginning until it connects', () => {
+    const started = connecting(OFF, at('00'));
+    const retried = afterReport(started, closed, at('20'));
+    const ready = afterReport(retried, { event: 'gateway-ready' }, at('30'));
+
+    expect(retried.connectingSince).toBe(at('00').toISOString());
+    expect(ready.connectingSince).toBeNull();
+    expect(afterReport(ready, closed, at('40')).connectingSince).toBe(at('40').toISOString());
+  });
 });
 
 describe('the supervised Discord service', () => {
