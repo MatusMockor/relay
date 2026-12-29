@@ -16,6 +16,7 @@ import type { ServiceControl } from './service/service-control';
 import type { ApplicationDesk } from './setup/application-desk';
 import type { CommandRegistration } from './setup/command-registration';
 import type { DataFolders } from './setup/data-folders';
+import type { IdentityGate } from './setup/identity-gate';
 import type { LaunchPreferencesStore } from './setup/launch-preferences';
 
 export interface DiscordLaunchChanged {
@@ -31,6 +32,7 @@ export interface DiscordLaunchDeps {
   readonly control: ServiceControl;
   readonly supervisor: Pick<ServiceSupervisor, 'changes'>;
   readonly folders: Pick<DataFolders, 'recover'>;
+  readonly gate: Pick<IdentityGate, 'bindSession'>;
   readonly logger: Logger;
 }
 
@@ -75,7 +77,8 @@ export class DiscordLaunch {
   }
 
   async signIn(input: DiscordLaunchSignInInput): Promise<LauncherSignInResult> {
-    const result = await this.deps.connections.signIn({ ...input, allowEdits: false });
+    const { connections, gate } = this.deps;
+    const result = await connections.signIn({ ...input, allowEdits: false }, gate.bindSession());
     this.follow();
     return result;
   }

@@ -11,6 +11,7 @@ import { ConflictError } from '@relay/engine';
 import { LauncherServerUrlSchema } from '@relay/shared/domain';
 import type { DataFolders } from './data-folders';
 import type { DiscordSettings, DiscordSettingsStore } from './discord-settings-store';
+import { type Identity, isSameIdentity } from './settings-writer';
 
 export type TakenSettings = Pick<
   DiscordSettings,
@@ -44,13 +45,27 @@ export class TerminalTakeover {
 
   async complete(
     verified: BridgeConfig,
+    next: Identity,
     save: (taken: TakenSettings) => Promise<void>,
   ): Promise<void> {
     await this.refuseOwnData(verified);
     await this.whileStopped(verified, async () => {
       await this.refuseChanged(verified);
+      if (!isSameIdentity(verified, next)) {
+        await save(this.withoutHistory(verified));
+        return;
+      }
       await this.takeOver(verified, save);
     });
+  }
+
+  private withoutHistory({ dataDir }: BridgeConfig): TakenSettings {
+    return {
+      dataFolder: this.deps.folders.fresh(),
+      replyStyle: null,
+      t3ServerUrl: null,
+      terminalDataDir: dataDir,
+    };
   }
 
   private async takeOver(

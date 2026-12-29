@@ -1,8 +1,9 @@
-import type {
-  DiscordLaunchChange,
-  DiscordLaunchFound,
-  DiscordLaunchOwner,
-  DiscordLaunchVerification,
+import {
+  type DiscordLaunchChange,
+  type DiscordLaunchFound,
+  type DiscordLaunchOwner,
+  type DiscordLaunchVerification,
+  DiscordUserIdSchema,
 } from '@relay/shared';
 
 type VerifyFailure = Extract<DiscordLaunchVerification, { readonly status: 'failed' }>['reason'];
@@ -29,6 +30,23 @@ export const ownerText = (owner: DiscordLaunchOwner): string => {
 
 export const needsOwner = ({ knownOwnerId, owner, source }: DiscordLaunchFound): boolean =>
   source !== 'saved' || (owner.kind === 'user' && owner.id !== knownOwnerId);
+
+export const STARTS_EMPTY =
+  'História a predvolený model z terminálu sa neprenesú, lebo patria inej aplikácii alebo inému vlastníkovi. Relay začne s prázdnou históriou.';
+
+export const leavesHistory = (
+  { historyOwnerId, owner, source }: DiscordLaunchFound,
+  entered: string,
+): boolean => {
+  if (source !== 'terminal') {
+    return false;
+  }
+  if (historyOwnerId === null) {
+    return true;
+  }
+  const next = owner.kind === 'user' ? owner.id : DiscordUserIdSchema.safeParse(entered).data;
+  return next !== undefined && next !== historyOwnerId;
+};
 
 const describeChange = (change: DiscordLaunchChange): string => {
   if (change.kind === 'token') {

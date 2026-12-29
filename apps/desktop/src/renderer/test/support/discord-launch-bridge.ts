@@ -34,6 +34,7 @@ export const foundApplication = (
   application: { id: APPLICATION_ID, name: 'Môj most' },
   owner: { kind: 'user', id: OWNER_ID, name: 'Jana (jana)' },
   knownOwnerId: null,
+  historyOwnerId: null,
   concerns: [],
   ...input,
 });

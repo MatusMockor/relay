@@ -14,7 +14,7 @@ import type {
 } from '@relay/shared/domain';
 import type { DataFolders } from './data-folders';
 import type { DiscordSettingsStore } from './discord-settings-store';
-import type { IdentityRetirement } from './identity-retirement';
+import type { IdentityReplacement } from './identity-replacement';
 import { SecretSettingsRepository } from './secret-settings-repository';
 import { EnteredSettingsWriter } from './settings-writer';
 import { TerminalSettingsWriter } from './terminal-settings-writer';
@@ -42,7 +42,7 @@ export interface ApplicationDeskDeps {
   readonly settings: DiscordSettingsStore;
   readonly takeover: Pick<TerminalTakeover, 'read' | 'complete'>;
   readonly folders: Pick<DataFolders, 'fresh'>;
-  readonly retirement: Pick<IdentityRetirement, 'retire'>;
+  readonly replacement: Pick<IdentityReplacement, 'run'>;
   readonly newId: () => string;
 }
 
@@ -63,6 +63,9 @@ const ownerOf = ({ owner }: InspectedApplication, entered: string | null): strin
   }
   return entered;
 };
+
+const historyOwnerOf = ({ id }: InspectedApplication, { terminal }: Candidate): string | null =>
+  terminal?.applicationId === id ? terminal.ownerId : null;
 
 export class ApplicationDesk {
   private pending: Pending | null = null;
@@ -85,6 +88,7 @@ export class ApplicationDesk {
       application: { id: application.id, name: application.name },
       owner: application.owner,
       knownOwnerId: candidate.knownOwnerId,
+      historyOwnerId: historyOwnerOf(application, candidate),
       concerns: [...application.concerns],
     };
   }

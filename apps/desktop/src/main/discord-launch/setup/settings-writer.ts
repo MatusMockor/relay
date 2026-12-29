@@ -1,7 +1,7 @@
 import type { SetupDraft } from '@relay/discord-bridge';
 import type { DataFolders } from './data-folders';
 import type { DiscordSettings, DiscordSettingsStore } from './discord-settings-store';
-import type { IdentityRetirement } from './identity-retirement';
+import type { IdentityReplacement } from './identity-replacement';
 
 export interface NewSettings extends SetupDraft {
   readonly applicationName: string;
@@ -14,30 +14,31 @@ export interface SettingsWriter {
 export interface EnteredSettingsDeps {
   readonly settings: Pick<DiscordSettingsStore, 'save'>;
   readonly folders: Pick<DataFolders, 'fresh'>;
-  readonly retirement: Pick<IdentityRetirement, 'retire'>;
+  readonly replacement: Pick<IdentityReplacement, 'run'>;
 }
 
-export const isSameIdentity = (stored: DiscordSettings, next: SetupDraft): boolean =>
-  stored.applicationId === next.applicationId && stored.ownerId === next.ownerId;
+export type Identity = Pick<SetupDraft, 'applicationId' | 'ownerId'>;
+
+export const isSameIdentity = (one: Identity, other: Identity): boolean =>
+  one.applicationId === other.applicationId && one.ownerId === other.ownerId;
 
 export class EnteredSettingsWriter implements SettingsWriter {
   constructor(private readonly deps: EnteredSettingsDeps) {}
 
   async write(next: NewSettings, stored: DiscordSettings | null): Promise<void> {
-    const { folders, retirement, settings } = this.deps;
+    const { folders, replacement, settings } = this.deps;
     if (stored !== null && isSameIdentity(stored, next)) {
       await settings.save({ ...stored, ...next });
       return;
     }
-    if (stored !== null) {
-      await retirement.retire();
-    }
-    await settings.save({
-      ...next,
-      replyStyle: null,
-      t3ServerUrl: null,
-      terminalDataDir: stored?.terminalDataDir ?? null,
-      dataFolder: folders.fresh(),
-    });
+    const save = () =>
+      settings.save({
+        ...next,
+        replyStyle: null,
+        t3ServerUrl: null,
+        terminalDataDir: stored?.terminalDataDir ?? null,
+        dataFolder: folders.fresh(),
+      });
+    await (stored === null ? save() : replacement.run(save));
   }
 }
