@@ -20,7 +20,7 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
       return false;
     }
     event.preventDefault();
-    if (!event.repeat) {
+    if (!event.repeat && model.started === null) {
       model.start(false);
     }
     return true;
@@ -34,10 +34,15 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
           <Icon name="x" />
         </IconButton>
       </header>
-      {model.phase.name === 'started' ? (
-        <LaunchStarted phase={model.phase} onClose={onClose} />
-      ) : (
+      {model.started === null ? (
         <LauncherForm model={model} withScope={offersScope(opening.target)} />
+      ) : (
+        <LaunchStarted
+          text={model.started.text}
+          url={model.started.url}
+          choiceSaved={model.started.choiceSaved}
+          onClose={onClose}
+        />
       )}
     </Sheet>
   );

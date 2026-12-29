@@ -34,6 +34,11 @@ const LOAD_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   unavailable: 'Zoznam z T3 Code sa nepodarilo načítať. Skús to znova o chvíľu.',
 };
 
+export const UNSETTLED_TEXT =
+  'Toto zadanie možno už beží. Nepodarilo sa potvrdiť, či vlákno vzniklo. Over to znova alebo sa pozri do T3 Code. „Spustiť aj tak“ vytvorí ďalšie vlákno.';
+
+export const ALREADY_RUNNING_TEXT = 'Toto zadanie už beží v T3 Code.';
+
 const LAUNCH_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   'sign-in-required':
     'Vlákno nevzniklo. Relay nie je prihlásený do T3 Code alebo prihlásenie vypršalo.',
@@ -44,7 +49,7 @@ const LAUNCH_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   'agent-unavailable':
     'Vlákno nevzniklo, vybraný agent alebo model nie je dostupný. Vyber iného agenta.',
   'access-denied': 'Vlákno nevzniklo, prihlásenie do T3 Code nemá oprávnenie na túto akciu.',
-  uncertain: 'Nepodarilo sa potvrdiť, či vlákno vzniklo.',
+  uncertain: UNSETTLED_TEXT,
   unavailable: 'Vlákno sa nepodarilo spustiť. Skús to znova o chvíľu.',
 };
 

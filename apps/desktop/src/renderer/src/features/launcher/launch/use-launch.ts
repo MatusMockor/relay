@@ -1,29 +1,38 @@
-import type { LauncherChoice, LauncherFailure, LauncherLaunchResult } from '@relay/shared';
+import type {
+  LauncherChoice,
+  LauncherFailure,
+  LauncherLaunchResult,
+  LauncherOutcome,
+} from '@relay/shared';
 import { useEffect, useRef, useState } from 'react';
 import { showFailure, showToast } from '../../../state/toast-store';
 import type { LauncherClient } from '../launcher-client';
-import { errorText, launchFailureText, startedText } from '../launcher-labels';
+import {
+  ALREADY_RUNNING_TEXT,
+  errorText,
+  launchFailureText,
+  startedText,
+} from '../launcher-labels';
 
 export interface FrozenLaunch {
   readonly draftId: string;
   readonly choice: LauncherChoice;
   readonly remember: boolean;
+  readonly repeat: boolean;
   readonly projectTitle: string;
 }
 
 export type LaunchPhase =
   | { readonly name: 'choosing' }
-  | { readonly name: 'launching'; readonly request: FrozenLaunch }
+  | { readonly name: 'launching' }
   | {
       readonly name: 'failed';
-      readonly request: FrozenLaunch;
       readonly text: string;
       readonly reason: LauncherFailure['reason'] | null;
-      readonly locked: boolean;
     }
   | {
       readonly name: 'started';
-      readonly request: FrozenLaunch;
+      readonly text: string;
       readonly url: string;
       readonly choiceSaved: boolean;
     };
@@ -39,28 +48,30 @@ export interface Launch {
 const CHOOSING: LaunchPhase = { name: 'choosing' };
 
 const settledPhase = (
-  request: FrozenLaunch,
-  { outcome, choiceSaved, choiceLocked }: LauncherLaunchResult,
-): SettledPhase =>
-  outcome.status === 'started'
-    ? { name: 'started', request, url: outcome.url, choiceSaved }
-    : {
-        name: 'failed',
-        request,
-        text: launchFailureText(outcome),
-        reason: outcome.reason,
-        locked: choiceLocked,
-      };
+  { projectTitle }: FrozenLaunch,
+  { outcome, choiceSaved }: LauncherLaunchResult,
+): SettledPhase => {
+  if (outcome.status === 'failed') {
+    return { name: 'failed', text: launchFailureText(outcome), reason: outcome.reason };
+  }
+  const { url } = outcome;
+  return outcome.isEarlier === true
+    ? { name: 'started', text: ALREADY_RUNNING_TEXT, url, choiceSaved: true }
+    : { name: 'started', text: startedText(projectTitle), url, choiceSaved };
+};
 
 const announce = (phase: SettledPhase): void => {
   if (phase.name === 'started') {
-    showToast(startedText(phase.request.projectTitle));
+    showToast(phase.text);
     return;
   }
   showFailure(phase.text);
 };
 
-export const useLaunch = (client: LauncherClient): Launch => {
+export const useLaunch = (
+  client: LauncherClient,
+  onUnsettled: (draftId: string, outcome: LauncherOutcome) => void,
+): Launch => {
   const [phase, setPhase] = useState<LaunchPhase>(CHOOSING);
   const visible = useRef(true);
   const running = useRef(false);
@@ -76,7 +87,7 @@ export const useLaunch = (client: LauncherClient): Launch => {
       announce(next);
       return;
     }
-    setPhase(next);
+    setPhase(next.name === 'failed' && next.reason === 'uncertain' ? CHOOSING : next);
   };
   return {
     phase,
@@ -85,14 +96,18 @@ export const useLaunch = (client: LauncherClient): Launch => {
         return;
       }
       running.current = true;
-      setPhase({ name: 'launching', request });
-      const { draftId, choice, remember } = request;
-      void client.launch({ draftId, choice, remember }).then(
+      setPhase({ name: 'launching' });
+      const { draftId, choice, remember, repeat } = request;
+      void client.launch({ draftId, choice, remember, repeat }).then(
         (result) => {
-          settle(settledPhase(request, result));
+          const next = settledPhase(request, result);
+          if (next.name === 'failed' && next.reason === 'uncertain') {
+            onUnsettled(draftId, result.outcome);
+          }
+          settle(next);
         },
         (error: unknown) => {
-          settle({ name: 'failed', request, text: errorText(error), reason: null, locked: true });
+          settle({ name: 'failed', text: errorText(error), reason: null });
         },
       );
     },

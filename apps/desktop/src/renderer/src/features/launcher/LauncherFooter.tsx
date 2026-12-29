@@ -2,30 +2,12 @@ import { Button } from '@relay/ui';
 
 export interface LauncherFooterProps {
   readonly rememberFor: string | null;
-  readonly locked: boolean;
   readonly launching: boolean;
   readonly disabled: boolean;
   readonly onStart: (remember: boolean) => void;
-  readonly onVerify: () => void;
 }
 
-export function LauncherFooter({
-  rememberFor,
-  locked,
-  launching,
-  disabled,
-  onStart,
-  onVerify,
-}: LauncherFooterProps) {
-  if (locked) {
-    return (
-      <div className="lch-foot">
-        <Button variant="primary" disabled={launching} onClick={onVerify}>
-          {launching ? 'Overujem…' : 'Overiť znova'}
-        </Button>
-      </div>
-    );
-  }
+export function LauncherFooter({ rememberFor, launching, disabled, onStart }: LauncherFooterProps) {
   return (
     <div className="lch-foot">
       {rememberFor === null ? null : (

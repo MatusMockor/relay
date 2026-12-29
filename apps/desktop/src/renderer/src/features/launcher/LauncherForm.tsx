@@ -1,8 +1,9 @@
 import { Segmented, type SegmentedOption } from '@relay/ui';
-import { errorText, loadFailureText, replacedText } from './launcher-labels';
+import { errorText, loadFailureText, replacedText, UNSETTLED_TEXT } from './launcher-labels';
 import { LauncherFooter } from './LauncherFooter';
 import { LauncherPreview } from './LauncherPreview';
 import { LauncherProblem } from './LauncherProblem';
+import { UnsettledFooter } from './UnsettledFooter';
 import { PickerFields } from './picker/PickerFields';
 import type { Picker } from './picker/use-picker';
 import type { LaunchScope } from './source/launch-scope';
@@ -59,14 +60,27 @@ function PickerNotice({ picker }: { readonly picker: Picker }) {
   );
 }
 
+function EarlierNotice({ earlier }: Pick<LauncherDialogModel, 'earlier'>) {
+  if (earlier.checking) {
+    return null;
+  }
+  if (earlier.error !== null) {
+    return (
+      <LauncherProblem text={errorText(earlier.error)} reason={null} onRetry={earlier.verify} />
+    );
+  }
+  return earlier.unsettled ? (
+    <LauncherProblem text={UNSETTLED_TEXT} reason={null} onRetry={null} />
+  ) : null;
+}
+
 export interface LauncherFormProps {
   readonly model: LauncherDialogModel;
   readonly withScope: boolean;
 }
 
 export function LauncherForm({ model, withScope }: LauncherFormProps) {
-  const { draft, picker, phase, launching, locked } = model;
-  const busy = launching || locked;
+  const { draft, picker, phase, launching, earlier } = model;
   const unreadable = draft.isError && picker.machines.length === 0;
   return (
     <>
@@ -75,28 +89,37 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
           label="Čo poslať agentovi"
           options={SCOPES}
           value={model.scope}
-          disabled={busy}
+          disabled={launching}
           onChange={model.changeScope}
         />
       ) : null}
       <Source draft={draft} />
       {unreadable ? null : (
         <>
-          <PickerFields picker={picker} disabled={busy} />
+          <PickerFields picker={picker} disabled={launching} />
           <PickerNotice picker={picker} />
         </>
       )}
+      <EarlierNotice earlier={earlier} />
       {phase.name === 'failed' ? (
         <LauncherProblem text={phase.text} reason={phase.reason} onRetry={null} />
       ) : null}
-      <LauncherFooter
-        rememberFor={draft.data?.rememberFor ?? null}
-        locked={locked}
-        launching={launching}
-        disabled={!model.startable}
-        onStart={model.start}
-        onVerify={model.verify}
-      />
+      {earlier.unsettled ? (
+        <UnsettledFooter
+          launching={launching}
+          checking={earlier.checking}
+          disabled={!model.startable}
+          onVerify={model.verify}
+          onStartAnyway={model.startAnyway}
+        />
+      ) : (
+        <LauncherFooter
+          rememberFor={draft.data?.rememberFor ?? null}
+          launching={launching}
+          disabled={!model.startable}
+          onStart={model.start}
+        />
+      )}
     </>
   );
 }

@@ -27,6 +27,13 @@ let app: LauncherFixture;
 const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
   within(dialog).getByRole<HTMLButtonElement>('button', { name });
 
+const start = async (dialog: HTMLElement, name = 'Spustiť'): Promise<void> => {
+  await waitFor(() => {
+    expect(button(dialog, name).disabled).toBe(false);
+  });
+  click(button(dialog, name));
+};
+
 const openGeneral = (): void => {
   act(() => {
     setUi({ openConversationId: demoChatIds.general });
@@ -52,7 +59,7 @@ describe('Skontrolovať v kóde from a mail', () => {
 
     expect(preview.textContent).toContain('tomas.balaz@firma.sk');
     expect(app.t3.callsTo(LAUNCH)).toHaveLength(0);
-    click(button(dialog, 'Spustiť'));
+    await start(dialog);
 
     expect(
       await within(dialog).findByText(/Vlákno beží v projekte Ukážkový projekt/),
@@ -73,7 +80,7 @@ describe('Skontrolovať v kóde from a mail', () => {
       expect(chosen(first, 'Čo spraviť')).toBe('Iba skontrolovať');
     });
     choose(first, 'Čo spraviť', 'Navrhnúť opravu');
-    click(button(first, 'Spustiť a zapamätať'));
+    await start(first, 'Spustiť a zapamätať');
     await within(first).findByText(/Vlákno beží/);
     click(button(first, 'Zavrieť'));
 
@@ -86,6 +93,9 @@ describe('Skontrolovať v kóde from a mail', () => {
   it('starts once with the keyboard even when the shortcut is pressed twice', async () => {
     await app.show();
     const dialog = await launchFromMail();
+    await waitFor(() => {
+      expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    });
     act(() => {
       fireEvent.keyDown(dialog, { key: 'Enter', metaKey: true });
       fireEvent.keyDown(dialog, { key: 'Enter', metaKey: true });
@@ -99,23 +109,42 @@ describe('Skontrolovať v kóde from a mail', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('locks an unconfirmed launch and only verifies it', async () => {
+  it('verifies an unconfirmed launch instead of starting another thread', async () => {
     app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 2 });
     await app.show();
     const dialog = await launchFromMail();
-    click(button(dialog, 'Spustiť'));
+    await start(dialog);
 
     expect((await within(dialog).findByRole('alert')).textContent).toContain(
-      'Nepodarilo sa potvrdiť, či vlákno vzniklo',
+      'Toto zadanie možno už beží',
     );
     expect(within(dialog).queryByRole('button', { name: 'Spustiť' })).toBeNull();
-    expect(
-      within(dialog).getByRole<HTMLSelectElement>('combobox', { name: 'Projekt' }).disabled,
-    ).toBe(true);
+    act(() => {
+      fireEvent.keyDown(dialog, { key: 'Enter', metaKey: true });
+    });
     click(button(dialog, 'Overiť znova'));
 
-    await within(dialog).findByText(/Vlákno beží/);
+    await within(dialog).findByText('Toto zadanie už beží v T3 Code.');
+    expect(button(dialog, 'Otvoriť vlákno')).toBeDefined();
     expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
+  });
+
+  it('asks about the unconfirmed launch again when the mail is reopened', async () => {
+    app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 4 });
+    await app.show();
+    const first = await launchFromMail();
+    await start(first);
+    await within(first).findByRole('button', { name: 'Overiť znova' });
+    click(button(first, 'Zavrieť'));
+    app.harness.clock.advance(1000);
+
+    const second = await launchFromMail();
+    await within(second).findByRole('button', { name: 'Overiť znova' });
+    choose(second, 'Čo spraviť', 'Navrhnúť opravu');
+    await start(second, 'Spustiť aj tak');
+
+    await within(second).findByText(/Vlákno beží v projekte/);
+    expect(app.t3.threads).toHaveLength(2);
   });
 
   it('keeps the form after a refused launch so that the choice can change', async () => {
@@ -126,11 +155,11 @@ describe('Skontrolovať v kóde from a mail', () => {
     });
     await app.show();
     const dialog = await launchFromMail();
-    click(button(dialog, 'Spustiť'));
+    await start(dialog);
 
     expect((await within(dialog).findByRole('alert')).textContent).toContain('Vlákno');
     choose(dialog, 'Čo spraviť', 'Navrhnúť opravu');
-    click(button(dialog, 'Spustiť'));
+    await start(dialog);
 
     await within(dialog).findByText(/Vlákno beží/);
     expect(app.t3.threads).toHaveLength(1);
@@ -140,7 +169,7 @@ describe('Skontrolovať v kóde from a mail', () => {
     app.t3.failNext(LAUNCH, { type: 'delay', milliseconds: 100 });
     await app.show();
     const dialog = await launchFromMail();
-    click(button(dialog, 'Spustiť'));
+    await start(dialog);
     click(button(dialog, 'Zavrieť'));
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -192,7 +221,7 @@ describe('Skontrolovať v kóde from Slack', () => {
       expect(within(preview()).getAllByRole('article').length).toBeGreaterThan(1);
     });
     const shown = within(preview()).getAllByRole('article').length;
-    click(button(dialog, 'Spustiť'));
+    await start(dialog);
 
     await within(dialog).findByText(/Vlákno beží/);
     expect(shown).toBeGreaterThan(1);

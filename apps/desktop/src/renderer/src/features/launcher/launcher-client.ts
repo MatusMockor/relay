@@ -3,6 +3,7 @@ import type {
   LauncherCatalog,
   LauncherConnection,
   LauncherDraft,
+  LauncherEarlier,
   LauncherLaunchInput,
   LauncherLaunchResult,
   LauncherOptions,
@@ -20,6 +21,7 @@ export interface LauncherClient {
   open(source: LauncherSource): Promise<LauncherDraft>;
   options(draftId: string): Promise<LauncherOptions>;
   catalog(environmentId: string): Promise<LauncherCatalog>;
+  reconcile(draftId: string): Promise<LauncherEarlier>;
   launch(input: LauncherLaunchInput): Promise<LauncherLaunchResult>;
 }
 
@@ -30,5 +32,6 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   open: (source) => unwrap(bridge.invoke('local.launcher.open', source)),
   options: (draftId) => unwrap(bridge.invoke('local.launcher.options', { draftId })),
   catalog: (environmentId) => unwrap(bridge.invoke('local.launcher.catalog', { environmentId })),
+  reconcile: (draftId) => unwrap(bridge.invoke('local.launcher.reconcile', { draftId })),
   launch: (input) => unwrap(bridge.invoke('local.launcher.launch', input)),
 });
