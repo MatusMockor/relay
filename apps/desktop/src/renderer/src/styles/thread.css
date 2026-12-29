@@ -58,6 +58,7 @@
   margin-right: 6px;
 }
 .t-scroll {
+  position: relative;
   flex: 1;
   overflow: auto;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);

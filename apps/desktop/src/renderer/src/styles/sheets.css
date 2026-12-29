@@ -47,6 +47,7 @@
   color: var(--muted);
 }
 .sh-main {
+  position: relative;
   padding: 0 32px;
   overflow: auto;
   scrollbar-width: thin;
