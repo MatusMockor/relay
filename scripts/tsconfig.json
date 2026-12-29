@@ -4,5 +4,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["release-tools", "test", "*.config.ts", "*.config.js"]
+  "include": ["release-tools", "emoji", "test", "*.config.ts", "*.config.js"]
 }
