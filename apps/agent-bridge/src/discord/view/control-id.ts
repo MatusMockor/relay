@@ -23,6 +23,7 @@ const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'folder',
   'machine',
   'agent',
+  'model',
   'action',
   'start',
   'start-remember',

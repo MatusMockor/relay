@@ -1,6 +1,9 @@
 import {
   folderByName,
   folderByPath,
+  matchModel,
+  matchProvider,
+  modelOf,
   needsFolder,
   sameProjectIn,
   type AgentAction,
@@ -9,10 +12,11 @@ import {
   type LaunchFolder,
   type LaunchMachine,
   type LaunchProject,
+  type ModelReference,
 } from '@relay/agent-launch';
 import type { PickerCatalog } from './catalog';
 
-export type PickerField = 'project' | 'folder' | 'machine' | 'agent' | 'action';
+export type PickerField = 'project' | 'folder' | 'machine' | 'agent' | 'model' | 'action';
 
 export interface PickedChoice {
   environmentId: string;
@@ -33,6 +37,9 @@ interface Found<Item> {
 }
 
 const NOTHING_WANTED = { item: null, replaced: false };
+
+const replacedField = (field: PickerField, { replaced }: Found<unknown>): PickerField[] =>
+  replaced ? [field] : [];
 
 export const startingEnvironment = (
   machines: readonly LaunchMachine[],
@@ -84,13 +91,23 @@ const pickFolder = (
   return { item, replaced: item === null };
 };
 
-const wantedAgent = (
-  wanted: { instanceId: string; model: string } | null,
-): ((agent: LaunchAgent) => boolean) | null => {
-  if (wanted === null) {
-    return null;
+const pickAgent = (
+  agents: readonly LaunchAgent[] | null,
+  wanted: ModelReference | null,
+): { item: LaunchAgent | null; replaced: PickerField[] } => {
+  const first = agents?.[0] ?? null;
+  if (agents === null || wanted === null) {
+    return { item: first, replaced: [] };
   }
-  return ({ instanceId, model }) => instanceId === wanted.instanceId && model === wanted.model;
+  const match = matchModel(agents, wanted);
+  if (match !== null) {
+    return { item: match, replaced: [] };
+  }
+  const sameProvider = matchProvider(agents, wanted);
+  return {
+    item: sameProvider ?? first,
+    replaced: sameProvider === null ? ['agent', 'model'] : ['model'],
+  };
 };
 
 const wantedAction = (wanted: AgentAction | null): ((action: AgentAction) => boolean) | null => {
@@ -107,14 +124,8 @@ export const proposeChoice = (
 ): ChoiceProposal => {
   const project = pickProject(catalog, preferred, previous?.project ?? null);
   const folder = pickFolder(project.item, preferred, previous?.folder ?? null);
-  const agent = pick(catalog.agents, wantedAgent(previous?.agent ?? preferred));
+  const agent = pickAgent(catalog.agents, previous?.agent ?? (preferred && modelOf(preferred)));
   const action = pick(catalog.actions, wantedAction(previous?.action ?? preferred?.action ?? null));
-  const replaced: [PickerField, boolean][] = [
-    ['project', project.replaced],
-    ['folder', folder.replaced],
-    ['agent', agent.replaced],
-    ['action', action.replaced],
-  ];
   return {
     choice: {
       environmentId: catalog.environmentId,
@@ -123,7 +134,12 @@ export const proposeChoice = (
       agent: agent.item,
       action: action.item,
     },
-    replaced: replaced.filter(([, isReplaced]) => isReplaced).map(([field]) => field),
+    replaced: [
+      ...replacedField('project', project),
+      ...replacedField('folder', folder),
+      ...agent.replaced,
+      ...replacedField('action', action),
+    ],
   };
 };
 

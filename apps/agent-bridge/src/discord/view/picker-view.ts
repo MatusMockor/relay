@@ -16,7 +16,14 @@ import { selectField } from './select-field';
 import { sourcePreview } from './source-preview';
 import { startButtons } from './start-buttons';
 
-const FIELD_ORDER: readonly PickerField[] = ['project', 'folder', 'machine', 'agent', 'action'];
+const FIELD_ORDER: readonly PickerField[] = [
+  'project',
+  'folder',
+  'machine',
+  'agent',
+  'model',
+  'action',
+];
 
 const fieldView = (
   { id: draftId, revision }: LaunchDraft,

@@ -1,4 +1,4 @@
-import type { LaunchChoice, LaunchPreferenceRepository, MachineReport } from '@relay/agent-launch';
+import { modelOf, type LaunchChoice, type LaunchPreferenceRepository } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
 import type { LaunchDraft } from '../draft/launch-draft';
 import type { EarlierLaunch } from '../launch/earlier-launch';
@@ -74,18 +74,19 @@ export class PickerService {
     }
     const load = this.dependencies.drafts.beginLoad(draft.id);
     this.change(draft, (current) => ({ ...current, pendingEnvironmentId: environmentId }));
-    return () => this.loadMachine(draft.id, load, picker.catalog, environmentId);
+    return () => this.loadMachine(draft.id, load, picker, environmentId);
   }
 
   private async loadMachine(
     draftId: string,
     load: symbol,
-    report: MachineReport,
+    { catalog: report, choice }: PickerState,
     environmentId: string,
   ): Promise<void> {
     const { catalogs, drafts } = this.dependencies;
+    const wanted = choice.agent === null ? [] : [choice.agent];
     try {
-      const catalog = await catalogs.load(report, environmentId);
+      const catalog = await catalogs.load(report, environmentId, wanted);
       drafts.finishLoad(draftId, load, (current) => ({
         ...current,
         picker: current.picker && withCatalog(current.picker, catalog),
@@ -131,7 +132,8 @@ export class PickerService {
     if (environmentId === null) {
       return null;
     }
-    const catalog = await catalogs.load(report, environmentId);
+    const wanted = preferred === null ? [] : [modelOf(preferred)];
+    const catalog = await catalogs.load(report, environmentId, wanted);
     const { choice, replaced } = proposeChoice(catalog, preferred, null);
     const isMachineReplaced = preferred !== null && preferred.environmentId !== environmentId;
     return {

@@ -6,6 +6,7 @@ import type {
   LaunchAgent,
   LaunchMachine,
   LaunchProject,
+  ModelReference,
   T3Session,
 } from '../contract';
 import {
@@ -15,7 +16,6 @@ import {
   T3ClientError,
   type T3ClientFailure,
   type T3Client,
-  type T3EnvironmentLink,
   type T3EnvironmentLinks,
 } from '../ports';
 import { inTime } from './deadline';
@@ -121,10 +121,21 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     return toLaunchProjects(environmentId, projects ?? []);
   }
 
-  async agents(environmentId: string): Promise<LaunchAgent[]> {
+  async agents(
+    environmentId: string,
+    wanted: readonly ModelReference[] = [],
+  ): Promise<LaunchAgent[]> {
+    const answerBy = performance.now() + this.answerWithinMs;
     const view = await this.view();
     const capabilities = await this.readFrom(view, view.snapshot.capabilities, environmentId);
-    return toLaunchAgents(capabilities?.providers ?? []);
+    if (capabilities === null) {
+      return [];
+    }
+    const search = view.snapshot.modelSearch(environmentId, capabilities);
+    if (this.isReachable(view, environmentId)) {
+      await inTime(search.run(wanted), Math.max(0, answerBy - performance.now()));
+    }
+    return toLaunchAgents(search.providers(wanted));
   }
 
   async allowedActions(environmentId: string): Promise<AgentAction[]> {
@@ -220,8 +231,7 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     cache: RefreshingCache<Value>,
     environmentId: string,
   ): Promise<Value | null> {
-    const link = this.knownLink(view, environmentId);
-    if (link !== null && link.status !== 'reachable') {
+    if (!this.isReachable(view, environmentId)) {
       return cache.peek(environmentId);
     }
     const answer = await inTime(cache.read(environmentId), this.answerWithinMs);
@@ -231,8 +241,9 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     return answer.value;
   }
 
-  private knownLink(view: View, environmentId: string): T3EnvironmentLink | null {
-    const links = view.snapshot.knownLinks()?.links ?? [];
-    return links.find((link) => link.environmentId === environmentId) ?? null;
+  private isReachable({ snapshot }: View, environmentId: string): boolean {
+    const links = snapshot.knownLinks()?.links ?? [];
+    const link = links.find((known) => known.environmentId === environmentId);
+    return link === undefined || link.status === 'reachable';
   }
 }

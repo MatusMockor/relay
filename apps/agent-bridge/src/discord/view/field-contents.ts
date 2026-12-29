@@ -1,3 +1,4 @@
+import type { LaunchAgent } from '@relay/agent-launch';
 import type { PickerField } from '../picker/choice';
 import { optionValueOf, WHOLE_PROJECT } from '../picker/option-value';
 import type { PickerState } from '../picker/picker-state';
@@ -43,6 +44,30 @@ const folderContent = ({ choice: { folder, project } }: PickerState): FieldConte
   };
 };
 
+const providersIn = (agents: readonly LaunchAgent[]): LaunchAgent[] =>
+  agents.filter(
+    ({ instanceId }, index) =>
+      agents.findIndex((agent) => agent.instanceId === instanceId) === index,
+  );
+
+const modelContent = ({ catalog, choice: { agent } }: PickerState): FieldContent | null => {
+  if (agent === null) {
+    return null;
+  }
+  const models = (catalog.agents ?? []).filter(({ instanceId }) => instanceId === agent.instanceId);
+  return {
+    title: 'Model',
+    placeholder: 'Vyber model',
+    emptyText: '',
+    options: models.map((item) => ({
+      value: optionValueOf.model(item),
+      label: item.modelName,
+      description: null,
+    })),
+    selected: optionValueOf.model(agent),
+  };
+};
+
 export const fieldContents: Readonly<
   Record<PickerField, (picker: PickerState) => FieldContent | null>
 > = {
@@ -81,13 +106,14 @@ export const fieldContents: Readonly<
       picker.catalog.agents,
       'Na tomto stroji nie je dostupný žiadny agent.',
     ),
-    options: (picker.catalog.agents ?? []).map((agent) => ({
+    options: providersIn(picker.catalog.agents ?? []).map((agent) => ({
       value: optionValueOf.agent(agent),
-      label: agent.label,
-      description: null,
+      label: agent.provider,
+      description: agent.vendor,
     })),
     selected: picker.choice.agent && optionValueOf.agent(picker.choice.agent),
   }),
+  model: modelContent,
   action: (picker) => ({
     title: 'Čo spraviť',
     placeholder: 'Vyber akciu',

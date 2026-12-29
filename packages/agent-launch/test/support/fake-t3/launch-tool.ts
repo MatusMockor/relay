@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { FakeToolFailure } from './failure';
 import { type FakeAccess, type FakeEnvironment, isAbove, lowerOf } from './model';
 import type { FakeProject, FakeSession, FakeThread } from './model';
+import { offersModel } from './model-listing';
 import type { FakeT3State } from './state';
 import type { ThreadLaunchInput } from './tool-schemas';
 
@@ -73,7 +74,7 @@ const refuseModel = (
   if (provider?.canRunChildTask !== true) {
     return new FakeToolFailure('provider_unavailable', `Provider ${instanceId} is unavailable.`);
   }
-  if (!provider.models.some(({ id }) => id === model)) {
+  if (!offersModel(provider, model)) {
     return new FakeToolFailure('model_unavailable', `Model ${model} is unavailable.`);
   }
   return null;

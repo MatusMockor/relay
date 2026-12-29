@@ -18,6 +18,7 @@ export const FIELD_NAMES: Readonly<Record<PickerField, string>> = {
   folder: 'priečinok',
   machine: 'stroj',
   agent: 'agent',
+  model: 'model',
   action: 'čo spraviť',
 };
 

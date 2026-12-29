@@ -7,6 +7,7 @@ import type {
   MachineCertainty,
   MachineReport,
   MachineReporter,
+  ModelReference,
 } from '@relay/agent-launch';
 
 export const LOCAL = 'env-local';
@@ -27,6 +28,24 @@ export const project = (
   updatedAt: null,
   ...overrides,
 });
+
+export const launchAgent = (
+  instanceId: string,
+  model: string,
+  overrides: Partial<LaunchAgent> = {},
+): LaunchAgent => {
+  const provider = `${instanceId.charAt(0).toUpperCase()}${instanceId.slice(1)}`;
+  return {
+    instanceId,
+    driverKind: instanceId,
+    provider,
+    vendor: null,
+    model,
+    modelName: model,
+    label: `${provider} - ${model}`,
+    ...overrides,
+  };
+};
 
 export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
   machineList: LaunchMachine[] = [
@@ -50,9 +69,12 @@ export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
     ],
   ]);
   agentList: LaunchAgent[] = [
-    { instanceId: 'claude', model: 'opus', label: 'Claude Opus' },
-    { instanceId: 'codex', model: 'gpt', label: 'Codex GPT' },
+    launchAgent('claude', 'opus', { vendor: 'Anthropic', modelName: 'Opus' }),
+    launchAgent('claude', 'sonnet', { vendor: 'Anthropic', modelName: 'Sonnet' }),
+    launchAgent('codex', 'gpt', { vendor: 'OpenAI', modelName: 'GPT' }),
   ];
+  unlistedAgents: LaunchAgent[] = [];
+  agentLists = new Map<string, LaunchAgent[]>();
   actionList: AgentAction[] = ['fix', 'check', 'propose'];
   certainty: MachineCertainty = 'verified';
   refreshed: MachineReport | null = null;
@@ -82,8 +104,11 @@ export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
     return this.answer(this.projectLists.get(environmentId) ?? []);
   }
 
-  agents(): Promise<LaunchAgent[]> {
-    return this.answer(this.agentList);
+  agents(environmentId: string, wanted: readonly ModelReference[] = []): Promise<LaunchAgent[]> {
+    const found = this.unlistedAgents.filter((agent) =>
+      wanted.some(({ model }) => model === agent.model),
+    );
+    return this.answer([...(this.agentLists.get(environmentId) ?? this.agentList), ...found]);
   }
 
   allowedActions(): Promise<AgentAction[]> {

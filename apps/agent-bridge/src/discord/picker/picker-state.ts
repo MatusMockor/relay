@@ -35,6 +35,13 @@ const withProject = (picker: PickerState, project: LaunchProject): PickerState =
   return withChoice(withChoice(picker, 'folder', { folder: null }), 'project', { project });
 };
 
+const withAgent = (picker: PickerState, agent: LaunchAgent): PickerState => {
+  if (agent.instanceId === picker.choice.agent?.instanceId) {
+    return withChoice(picker, 'agent', {});
+  }
+  return withChoice(withChoice(picker, 'model', { agent }), 'agent', {});
+};
+
 const pickers: Record<ListField, (picker: PickerState, value: string) => PickerState> = {
   project: (picker, value) => {
     const project = picker.catalog.projects?.find(
@@ -55,7 +62,13 @@ const pickers: Record<ListField, (picker: PickerState, value: string) => PickerS
     const agent = picker.catalog.agents?.find(
       (item: LaunchAgent) => optionValueOf.agent(item) === value,
     );
-    return agent === undefined ? picker : withChoice(picker, 'agent', { agent });
+    return agent === undefined ? picker : withAgent(picker, agent);
+  },
+  model: (picker, value) => {
+    const agent = picker.catalog.agents?.find(
+      (item: LaunchAgent) => optionValueOf.model(item) === value,
+    );
+    return agent === undefined ? picker : withChoice(picker, 'model', { agent });
   },
   action: (picker, value) => {
     const action = picker.catalog.actions?.find(

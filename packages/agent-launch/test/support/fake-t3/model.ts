@@ -36,7 +36,8 @@ export interface FakeProvider {
   driverKind: string;
   displayName: string | null;
   models: { id: string; label?: string; favorite?: true }[];
-  omittedModels?: number;
+  unlistedModels?: FakeProvider['models'];
+  omittedModels?: number | undefined;
   runtimeModes?: Exclude<FakeAccess, 'read-only'>[];
   canRunChildTask: boolean;
   canRunCrossProviderChildTask: boolean;

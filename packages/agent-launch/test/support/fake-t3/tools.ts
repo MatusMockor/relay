@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { FakeInvalidArguments, FakeToolFailure } from './failure';
 import { launchThread } from './launch-tool';
 import { type FakeEnvironment, type FakeSession, type FakeThread, lowerOf } from './model';
+import { listModels } from './model-listing';
 import type { FakeT3State } from './state';
 import {
   CapabilitiesInput,
@@ -149,7 +150,7 @@ export class FakeT3Tools {
       inheritedModel: null,
       runtimeMode: ceiling === 'read-only' ? 'approval-required' : ceiling,
       interactionMode: 'default',
-      providers: environment.providers,
+      providers: environment.providers.map((provider) => listModels(provider, input.search)),
       features: { threadManagement: true, incrementalThreadRead: true },
     };
   }

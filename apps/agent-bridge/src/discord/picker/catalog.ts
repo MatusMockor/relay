@@ -5,6 +5,7 @@ import type {
   LaunchProject,
   MachineReport,
   MachineReporter,
+  ModelReference,
 } from '@relay/agent-launch';
 import { summarizeFailure, type DiscordLog } from '../log';
 import { loadFailureOf } from './load-failure';
@@ -56,10 +57,11 @@ export class CatalogLoader {
   async load(
     { certainty, machines }: MachineReport,
     environmentId: string,
+    wanted: readonly ModelReference[],
   ): Promise<PickerCatalog> {
     const [projects, agents, actions] = await Promise.all([
       this.loaded(() => this.directory.projects(environmentId)),
-      this.loaded(() => this.directory.agents(environmentId)),
+      this.loaded(() => this.directory.agents(environmentId, wanted)),
       this.loaded(() => this.directory.allowedActions(environmentId)),
     ]);
     return {
@@ -67,7 +69,7 @@ export class CatalogLoader {
       machines,
       environmentId,
       projects: projects && unique(projects, optionValueOf.project).sort(newestFirst),
-      agents: agents && unique(agents, optionValueOf.agent),
+      agents: agents && unique(agents, optionValueOf.model),
       actions: actions && ACTION_ORDER.filter((action) => actions.includes(action)),
     };
   }

@@ -20,7 +20,8 @@ export const optionValueOf = {
   project: ({ projectId }: Pick<LaunchProject, 'projectId'>): string =>
     digest('project', projectId),
   folder: ({ path }: Pick<LaunchFolder, 'path'>): string => digest('folder', path),
-  agent: ({ instanceId, model }: Pick<LaunchAgent, 'instanceId' | 'model'>): string =>
-    digest('agent', instanceId, model),
+  agent: ({ instanceId }: Pick<LaunchAgent, 'instanceId'>): string => digest('agent', instanceId),
+  model: ({ instanceId, model }: Pick<LaunchAgent, 'instanceId' | 'model'>): string =>
+    digest('model', instanceId, model),
   action: (action: AgentAction): string => action,
 };

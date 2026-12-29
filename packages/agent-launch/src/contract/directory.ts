@@ -25,15 +25,25 @@ export interface LaunchProject {
   updatedAt: string | null;
 }
 
+export interface ModelReference {
+  instanceId: string;
+  driverKind: string | null;
+  model: string;
+}
+
 export interface LaunchAgent {
   instanceId: string;
+  driverKind: string;
+  provider: string;
+  vendor: string | null;
   model: string;
+  modelName: string;
   label: string;
 }
 
 export interface AgentDirectory {
   machines(): Promise<LaunchMachine[]>;
   projects(environmentId: string): Promise<LaunchProject[]>;
-  agents(environmentId: string): Promise<LaunchAgent[]>;
+  agents(environmentId: string, wanted?: readonly ModelReference[]): Promise<LaunchAgent[]>;
   allowedActions(environmentId: string): Promise<AgentAction[]>;
 }

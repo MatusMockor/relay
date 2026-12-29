@@ -52,6 +52,7 @@ export class ComponentRouter {
     project: (click) => this.choose(click, 'project'),
     folder: (click) => this.choose(click, 'folder'),
     agent: (click) => this.choose(click, 'agent'),
+    model: (click) => this.choose(click, 'model'),
     action: (click) => this.choose(click, 'action'),
     machine: (click) => this.chooseMachine(click),
     start: (click) => this.start(click, { remember: false, repeat: false }),

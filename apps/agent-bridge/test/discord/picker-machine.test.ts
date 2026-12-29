@@ -50,7 +50,7 @@ describe('the machine in the picker', () => {
     expect(selected(view)).toEqual([
       'Projekt mac-alpha',
       'Mac (offline)',
-      'Claude Opus',
+      'Claude',
       'Iba skontrolovať',
     ]);
     expect(view.text).not.toContain('Skontroluj');
