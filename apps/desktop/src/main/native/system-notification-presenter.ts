@@ -1,4 +1,5 @@
 import type { ThreadId } from '@relay/shared/domain';
+import type { ConversationOpenTarget } from '@relay/shared/ipc';
 import type { MailNotification, NotificationPresenter } from './new-mail-notifier';
 
 export interface ShownNotification {
@@ -20,6 +21,7 @@ export class SystemNotificationPresenter implements NotificationPresenter {
     private readonly notifications: NotificationFactory,
     private readonly focusApp: () => void,
     private readonly openThread: (threadId: ThreadId) => void,
+    private readonly openConversation: (target: ConversationOpenTarget) => void = () => undefined,
   ) {}
 
   show(notification: MailNotification): void {
@@ -34,7 +36,7 @@ export class SystemNotificationPresenter implements NotificationPresenter {
     this.active.add(native);
     native.onClick(() => {
       this.active.delete(native);
-      this.activate(notification.threadId);
+      this.activate(notification);
     });
     native.onDismiss(() => {
       this.active.delete(native);
@@ -42,12 +44,15 @@ export class SystemNotificationPresenter implements NotificationPresenter {
     native.show();
   }
 
-  private activate(threadId: ThreadId | null): void {
+  private activate({ threadId, conversation }: MailNotification): void {
     this.focusApp();
-    if (threadId === null) {
+    if (threadId !== null) {
+      this.openThread(threadId);
       return;
     }
-    this.openThread(threadId);
+    if (conversation !== undefined) {
+      this.openConversation(conversation);
+    }
   }
 
   dispose(): void {

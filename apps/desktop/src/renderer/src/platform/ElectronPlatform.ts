@@ -13,7 +13,7 @@ import { createElectronAttachmentOpener } from './electron-attachment-opener';
 import type { Platform } from './Platform';
 import { fitNotification } from './fit-notification';
 import { saveBlobAs } from './save-file';
-import { ThreadOpenFeed } from './thread-open-feed';
+import { NotificationOpenFeed } from './notification-open-feed';
 
 const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
   const settled = await result;
@@ -24,7 +24,7 @@ const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
 };
 
 export const createElectronPlatform = (bridge: RelayBridge): Platform => {
-  const threadOpens = new ThreadOpenFeed(bridge);
+  const notificationOpens = new NotificationOpenFeed(bridge);
   return {
     kind: 'electron',
     bridge,
@@ -53,7 +53,7 @@ export const createElectronPlatform = (bridge: RelayBridge): Platform => {
     installUpdate: async () => {
       await unwrap(bridge.invoke('app.update.install'));
     },
-    subscribeToThreadOpens: (listener) => threadOpens.subscribe(listener),
+    subscribeToNotificationOpens: (listener) => notificationOpens.subscribe(listener),
     subscribeToMenuCommands: (listener) =>
       bridge.subscribe('app.menu.command', {
         onEvent: (event) => {
