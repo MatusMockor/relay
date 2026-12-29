@@ -35,27 +35,33 @@ const questionAbout = (question: string): string => {
 };
 
 export const hasQuotes = ({ input }: AiRunRequest): boolean =>
-  input.kind === 'chatAnswer' && input.quote !== undefined;
+  input.kind === 'chatAnswer' &&
+  (input.quote !== undefined || input.history.some((turn) => turn.quote !== undefined));
+
+const plainTurns = ({ role, text, quote }: ChatTurn): ChatTurn[] =>
+  quote === undefined
+    ? [{ role, text }]
+    : [...quoteTurns(quote), { role, text: questionAbout(text) }];
 
 export const requestForServer = async (
   http: HttpApi,
   request: AiRunRequest,
 ): Promise<AiRunRequest> => {
   const { input } = request;
-  if (input.kind !== 'chatAnswer' || input.quote === undefined) {
+  if (input.kind !== 'chatAnswer' || !hasQuotes(request)) {
     return request;
   }
   const health = await http.call(api.health.get, {}).catch(() => null);
   if (health !== null && supportsChatQuotes(health.version)) {
     return request;
   }
-  const { quote, ...plain } = input;
+  const { quote, question, history, ...plain } = input;
   return {
     ...request,
     input: {
       ...plain,
-      question: questionAbout(input.question),
-      history: [...input.history, ...quoteTurns(quote)],
+      question: quote === undefined ? question : questionAbout(question),
+      history: [...history.flatMap(plainTurns), ...(quote === undefined ? [] : quoteTurns(quote))],
     },
   };
 };

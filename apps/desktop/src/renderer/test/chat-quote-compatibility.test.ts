@@ -66,6 +66,44 @@ describe('quotes and the server version', () => {
     });
   });
 
+  const quotedHistory: AiRunRequest = {
+    input: {
+      kind: 'chatAnswer',
+      question: 'A ďalej?',
+      threadId: null,
+      history: [
+        {
+          role: 'user',
+          text: 'Prečo v piatok?',
+          quote: [{ text: 'splatná v piatok', before: 'Faktúra je ', after: '.' }],
+        },
+        { role: 'assistant', text: 'Lebo tak znie zmluva.' },
+      ],
+    },
+  };
+
+  it('sends the quotes of earlier questions to a server that knows them', async () => {
+    expect(await sentInput('0.1.40', quotedHistory)).toEqual(quotedHistory.input);
+  });
+
+  it('moves the quotes of earlier questions into the wrapped history for an older server', async () => {
+    const input = await sentInput('0.1.39', quotedHistory);
+
+    expect(input).toMatchObject({
+      question: 'A ďalej?',
+      history: [
+        { role: 'user' },
+        { role: 'assistant', text: 'splatná v piatok' },
+        {
+          role: 'user',
+          text: expect.stringMatching(/Moja otázka: Prečo v piatok\?$/) as string,
+        },
+        { role: 'assistant', text: 'Lebo tak znie zmluva.' },
+      ],
+    });
+    expect(JSON.stringify(input)).not.toContain('"quote"');
+  });
+
   it('does not ask for the version when nothing is quoted', async () => {
     await sentInput('0.1.39', {
       input: { kind: 'chatAnswer', question: 'Čo je nové?', threadId: null, history: [] },
