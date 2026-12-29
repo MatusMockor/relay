@@ -5,10 +5,11 @@ import { type Address, displaySubject, type Task, type ThreadSummary } from '@re
 import { Button, Icon, Spark } from '@relay/ui';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { openRight, openThread } from '../mail/navigation';
-import { useChat } from './chat-store';
+import { queueQuestion } from './chat-store';
 import { jiraTasksFor, matchesContact, openTasksFor, RECENT_LIMIT } from './contact-model';
 import { ContactHeader } from './ContactHeader';
 import { MiniSection } from './Mini';
+import { useChatContext } from './use-chat-context';
 import { useContactThreads } from './use-contact-threads';
 
 export interface PersonContactProps {
@@ -28,7 +29,7 @@ const taskOpener = (task: Task): (() => void) | undefined => {
 };
 
 function ContactActions({ person, name }: { readonly person: Address; readonly name: string }) {
-  const ask = useChat((state) => state.ask);
+  const { key } = useChatContext();
   return (
     <div className="pacts">
       <Button
@@ -44,7 +45,7 @@ function ContactActions({ person, name }: { readonly person: Address; readonly n
       <Button
         onClick={() => {
           openRight('ai');
-          ask(`Čo odo mňa chce ${name}?`);
+          queueQuestion(key, `Čo odo mňa chce ${name}?`);
         }}
       >
         <Spark />

@@ -1,5 +1,5 @@
 import type { AiEvent, AiOutput } from '@relay/shared';
-import type { ChatTurn } from './chat-store';
+import type { ChatTurn } from './chat-turn';
 
 const TOOL_LABEL: Readonly<Record<string, string>> = {
   search_mail: 'Hľadám v pošte…',

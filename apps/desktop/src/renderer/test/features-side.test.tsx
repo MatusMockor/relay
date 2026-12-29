@@ -2,21 +2,15 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MailClient } from '@relay/client';
-import { useChat } from '../src/features/side/chat-store';
 import { setUi } from '../src/state/ui-store';
 import { demoClient, press } from './features-support';
 import { renderApp, resetStores } from './support/render-app';
 
-const reset = () => {
-  resetStores();
-  useChat.setState({ draft: '' });
-};
-
 const pane = () => screen.getByRole('complementary', { name: 'Pravý panel' });
 
 describe('right panel', () => {
-  beforeEach(reset);
-  afterEach(reset);
+  beforeEach(resetStores);
+  afterEach(resetStores);
 
   it('labels the AI context with the open thread outside the loaded list', async () => {
     const client = demoClient();

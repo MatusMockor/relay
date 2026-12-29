@@ -1,4 +1,4 @@
-import type { TurnStatus } from './chat-store';
+import type { TurnStatus } from './chat-turn';
 
 const OUTCOME: ReadonlyMap<string, string> = new Map([
   ['Vytváram úlohu…', 'Vytváranie úlohy'],
