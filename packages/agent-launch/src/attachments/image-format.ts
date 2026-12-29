@@ -1,0 +1,51 @@
+export type ImageMimeType = 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp';
+
+interface Signature {
+  mimeType: ImageMimeType;
+  parts: readonly { offset: number; bytes: Buffer }[];
+}
+
+const startsWith = (mimeType: ImageMimeType, bytes: Buffer): Signature => ({
+  mimeType,
+  parts: [{ offset: 0, bytes }],
+});
+
+const SIGNATURES: readonly Signature[] = [
+  startsWith('image/png', Buffer.from('89504e470d0a1a0a', 'hex')),
+  startsWith('image/jpeg', Buffer.from('ffd8ff', 'hex')),
+  startsWith('image/gif', Buffer.from('GIF87a')),
+  startsWith('image/gif', Buffer.from('GIF89a')),
+  {
+    mimeType: 'image/webp',
+    parts: [
+      { offset: 0, bytes: Buffer.from('RIFF') },
+      { offset: 8, bytes: Buffer.from('WEBP') },
+    ],
+  },
+];
+
+const IMAGE_TYPES: ReadonlySet<string> = new Set(SIGNATURES.map(({ mimeType }) => mimeType));
+const UNSPECIFIC_TYPES = new Set(['', 'application/octet-stream', 'binary/octet-stream']);
+const ALIASES: ReadonlyMap<string, string> = new Map([['image/jpg', 'image/jpeg']]);
+
+const normalizeType = (value: string): string => {
+  const type = (value.split(';')[0] ?? '').trim().toLowerCase();
+  return ALIASES.get(type) ?? type;
+};
+
+export const isImageType = (value: string): boolean => IMAGE_TYPES.has(normalizeType(value));
+
+export const imageFormatOf = (file: Uint8Array): ImageMimeType | null => {
+  const content = Buffer.from(file.buffer, file.byteOffset, file.byteLength);
+  const found = SIGNATURES.find(({ parts }) =>
+    parts.every(({ offset, bytes }) =>
+      content.subarray(offset, offset + bytes.length).equals(bytes),
+    ),
+  );
+  return found?.mimeType ?? null;
+};
+
+export const contradicts = (contentType: string | null, format: ImageMimeType): boolean => {
+  const type = normalizeType(contentType ?? '');
+  return !UNSPECIFIC_TYPES.has(type) && type !== format;
+};
