@@ -2,6 +2,7 @@ import type { ListPaging } from '@relay/client/react';
 import { cx } from '@relay/ui';
 import { dayGroupName } from '../../lib/day-groups';
 import type { ListItem } from '../mail/list-items';
+import { ConversationRow } from './ConversationRow';
 import { GroupHeader } from './GroupHeader';
 import type { ListLayout } from './list-entries';
 import { ListFooter } from './ListFooter';
@@ -61,14 +62,24 @@ export function VirtualThreadList(props: VirtualThreadListProps) {
                   data-index={virtual.index}
                   style={{ top: virtual.start - top }}
                 >
-                  <ListRow
-                    item={entry.item}
-                    selected={entry.key === selectedKey}
-                    onOpen={onOpen}
-                    onPrefetch={onPrefetch}
-                    context={contextOf(entry.item, now)}
-                    position={{ index: entry.position, setSize }}
-                  />
+                  {entry.item.kind === 'conversation' ? (
+                    <ConversationRow
+                      item={entry.item}
+                      selected={entry.key === selectedKey}
+                      onOpen={onOpen}
+                      context={contextOf(entry.item, now)}
+                      position={{ index: entry.position, setSize }}
+                    />
+                  ) : (
+                    <ListRow
+                      item={entry.item}
+                      selected={entry.key === selectedKey}
+                      onOpen={onOpen}
+                      onPrefetch={onPrefetch}
+                      context={contextOf(entry.item, now)}
+                      position={{ index: entry.position, setSize }}
+                    />
+                  )}
                 </div>
               ))}
             </div>

@@ -22,8 +22,11 @@ export const createLocalMailClient = (
   options: LocalMailClientOptions = {},
 ): MailClient => {
   const bus = new EventBus<RealtimeEvent>();
-  const events = new LocalEventFeed(
-    bridge,
+  const events = new LocalEventFeed<RealtimeEvent>(
+    {
+      open: (handlers) => bridge.subscribe('local.events', handlers),
+      canReopen: () => bridge.isRunning?.() !== false,
+    },
     (event) => {
       bus.emit(event);
     },

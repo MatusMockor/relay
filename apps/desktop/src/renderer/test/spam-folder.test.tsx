@@ -5,7 +5,7 @@ import { createDemoMailClient } from '@relay/client/demo';
 import { SplitSchema } from '@relay/shared';
 import { threadItem } from '../src/features/mail/list-items';
 import { rowActionLabels } from '../src/features/shell/RowActions';
-import { splitGKey } from '../src/features/shell/SplitTabs';
+import { splitGKey } from '../src/features/shell/split-keys';
 import { setUi } from '../src/state/ui-store';
 import { renderApp, resetStores } from './support/render-app';
 import { serverThread } from './support/thread-fixtures';
@@ -185,6 +185,6 @@ describe('spam folder', () => {
       rules: [{ type: 'fromDomain', domain: 'tip.sk' }],
     });
 
-    expect(splitGKey(split)).toBeNull();
+    expect(splitGKey(split, false)).toBeNull();
   });
 });

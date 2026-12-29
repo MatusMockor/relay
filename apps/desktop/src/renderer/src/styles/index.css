@@ -24,6 +24,11 @@
 @import './calendar.css';
 @import './google-calendar.css';
 @import './task-systems.css';
+@import './sources.css';
+@import './messenger.css';
+@import './emoji.css';
+@import './discord-web.css';
+@import './agents.css';
 @import './side-narrow.css';
 @import './palette.css';
 @import './search-palette.css';

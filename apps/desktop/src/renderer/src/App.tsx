@@ -6,6 +6,7 @@ import {
   AppContextProvider,
   ServicesProvider,
 } from './data/hooks/services-context';
+import { ChatGate } from './data/hooks/ChatGate';
 import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
 import { AppShell } from './features/shell/AppShell';
@@ -15,6 +16,7 @@ import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
 import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
+import { NOTHING_OPEN } from './state/open-item';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
 import { createDocumentThemeController } from './theme/document-theme';
@@ -40,7 +42,7 @@ const closeSessionViews = (): void => {
   if (useSessionStore.getState().services === null) {
     return;
   }
-  setUi({ overlay: null, openThreadId: null });
+  setUi({ overlay: null, ...NOTHING_OPEN });
 };
 
 function Root({ createQueryClient }: { readonly createQueryClient: () => QueryClient }) {
@@ -78,7 +80,9 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
       {services === null ? (
         content
       ) : (
-        <ServicesProvider services={services}>{content}</ServicesProvider>
+        <ServicesProvider services={services}>
+          <ChatGate>{content}</ChatGate>
+        </ServicesProvider>
       )}
     </QueryClientProvider>
   );

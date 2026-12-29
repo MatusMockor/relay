@@ -1,5 +1,5 @@
-import type { MailClient } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
+import type { ChatClient, MailClient } from '@relay/client';
+import { createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
 import { DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from '@relay/shared';
 import { resetLayers } from '@relay/ui';
 import { QueryClient } from '@tanstack/react-query';
@@ -77,6 +77,7 @@ export const renderApp = (
   options: {
     readonly storage?: KeyValueStorage;
     readonly demo?: () => MailClient;
+    readonly demoChat?: () => ChatClient;
     readonly platform?: Platform;
     readonly queryClient?: QueryClient;
     readonly now?: () => Date;
@@ -89,6 +90,7 @@ export const renderApp = (
     createBrowserPlatform(options.storage ?? storageWith({ mode: 'local' }), openContextMenu);
   const session = new SessionController(platform, useSessionStore, {
     demo: options.demo ?? (() => createDemoMailClient({ aiStepMs: 0 })),
+    demoChat: options.demoChat ?? (() => createDemoChatClient()),
   });
   render(
     <App
