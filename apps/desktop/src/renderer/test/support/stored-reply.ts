@@ -54,7 +54,7 @@ export const seeded = (patch: Partial<Draft> = {}): DemoState => {
 
 export const start = async (
   state: DemoState,
-  options: Pick<DemoMailClientOptions, 'draftWrites' | 'draftReads'> = {},
+  options: Pick<DemoMailClientOptions, 'draftWrites' | 'draftReads' | 'outbox'> = {},
 ): Promise<MailClient> => {
   const client = createDemoMailClient({ state, aiStepMs: 0, ...options });
   renderApp({ demo: () => client, undoSendMs: UNDO_WINDOW_MS });

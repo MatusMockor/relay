@@ -1,5 +1,9 @@
 import type { MailClient } from '@relay/client';
-import { createDemoMailClient, type DemoState } from '@relay/client/demo';
+import {
+  createDemoMailClient,
+  type DemoMailClientOptions,
+  type DemoState,
+} from '@relay/client/demo';
 import { act, screen } from '@testing-library/react';
 import { settle } from '../features-support';
 import { deliverQueuedSends, UNDO_WINDOW_MS } from './composer';
@@ -12,9 +16,14 @@ export interface OpenWindow {
 
 interface WindowOptions {
   readonly fullDisk?: boolean;
+  readonly outbox?: DemoMailClientOptions['outbox'];
+  readonly draftWrites?: DemoMailClientOptions['draftWrites'];
 }
 
-const windowOver = (state: DemoState, { fullDisk = false }: WindowOptions): OpenWindow => {
+const windowOver = (
+  state: DemoState,
+  { fullDisk = false, outbox, draftWrites }: WindowOptions,
+): OpenWindow => {
   const life = { ended: false };
   const whileOpen = () =>
     life.ended ? Promise.reject(new Error('Okno je zavreté')) : Promise.resolve();
@@ -22,8 +31,17 @@ const windowOver = (state: DemoState, { fullDisk = false }: WindowOptions): Open
     client: createDemoMailClient({
       state,
       aiStepMs: 0,
-      outbox: whileOpen,
-      draftWrites: () => (fullDisk ? Promise.reject(new Error('disk je plný')) : whileOpen()),
+      outbox: async (body) => {
+        await whileOpen();
+        await outbox?.(body);
+      },
+      draftWrites: async () => {
+        await whileOpen();
+        await draftWrites?.();
+        if (fullDisk) {
+          await Promise.reject(new Error('disk je plný'));
+        }
+      },
     }),
     end: () => {
       life.ended = true;

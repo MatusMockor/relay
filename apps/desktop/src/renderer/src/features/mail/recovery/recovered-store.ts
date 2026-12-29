@@ -2,10 +2,15 @@ import type { AccountId, RecoveryCopy } from '@relay/shared';
 import { create } from 'zustand';
 import type { RecoveryCopies } from '../../../platform/recovery-copies';
 
+export interface AskedMail {
+  readonly subject: string;
+  readonly open: () => void;
+}
+
 interface RecoveredState {
   readonly copies: readonly RecoveryCopy[] | null;
   readonly hidden: ReadonlySet<string>;
-  readonly asked: RecoveryCopy | null;
+  readonly asked: AskedMail | null;
 }
 
 const NOT_LOADED: RecoveredState = { copies: null, hidden: new Set(), asked: null };
@@ -25,7 +30,7 @@ export const hideRecovered = (id: string): void => {
   useRecoveredStore.setState(({ hidden }) => ({ hidden: new Set([...hidden, id]) }));
 };
 
-export const askToRestore = (asked: RecoveryCopy | null): void => {
+export const askToRestore = (asked: AskedMail | null): void => {
   useRecoveredStore.setState({ asked });
 };
 

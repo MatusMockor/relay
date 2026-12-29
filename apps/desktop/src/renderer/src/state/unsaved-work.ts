@@ -59,8 +59,11 @@ export const isCurrent = ({ work, text }: DueWork): boolean => {
   return current === null || versionOf(current) === versionOf(text);
 };
 
-export const saveInTurn = ({ work, text }: DueWork): Promise<unknown> => {
-  const save = () => (unsaved.has(work) ? work.save(work.text() ?? text) : Promise.resolve(null));
+export const saveInTurn = ({ work }: DueWork): Promise<unknown> => {
+  const save = () => {
+    const text = unsaved.has(work) ? work.text() : null;
+    return text === null ? Promise.resolve(null) : work.save(text);
+  };
   const turn = (turns.get(work) ?? Promise.resolve()).then(save, save);
   turns.set(work, turn);
   return turn;

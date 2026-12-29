@@ -6,16 +6,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '../../data/hooks/services-context';
 import { guardSession } from '../../session/session-guard';
 import { createDraftWriter, type DraftWriter } from '../../state/draft-writer';
-import { holdUntilDone } from '../../state/hold-until-done';
 import { showFailure, showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, type StoredReply, useUiStore } from '../../state/ui-store';
-import { writtenText } from '../../state/unsaved-text';
 import type { ListItem } from './list-items';
 import { backToList, openListItem, openThread } from './navigation';
 import { neighborOf } from './selection';
 import { chosenMessageId, deliver } from './deliver';
 import { returnCancelledSend } from './cancelled-send';
-import { type AnnounceMessageId, queueSend } from './queue-send';
+import { queueSend } from './queue-send';
+import { createSendAttempt, type SendMail } from './send-attempt';
 import { replyContent, storedReplyOf } from './reply-content';
 import { refreshDrafts } from './refresh-drafts';
 import { useReplyDrafts } from './use-reply-drafts';
@@ -35,25 +34,26 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
   const client = useClient();
   const queryClient = useQueryClient();
   const sameSession = guardSession(client);
-  const replyDrafts = useReplyDrafts();
+  const { supersedeSave, ...replyDrafts } = useReplyDrafts();
   const undoMs = useAppContext().undoSendMs ?? DEFAULT_UNDO_SEND_MS;
   const refresh = () => {
     refreshDrafts(queryClient);
   };
-  const fail = (content: DraftContent, writer: DraftWriter) => async (error: unknown) => {
-    const kept = await writer.save(content).then(
-      () => true,
-      () => false,
-    );
-    if (!sameSession()) {
-      showFailure(UNSENT_BEFORE_LOGOUT);
+  const fail =
+    (content: DraftContent, writer: DraftWriter) => async (error: unknown, started: boolean) => {
+      const kept = await writer.save(content).then(
+        () => true,
+        () => false,
+      );
+      if (!sameSession()) {
+        showFailure(UNSENT_BEFORE_LOGOUT);
+        return kept;
+      }
+      refresh();
+      const { message, detail } = describeSendFailure(error, started);
+      showFailure(`${message}${kept ? ' Správa ostala v Konceptoch.' : ''}`, detail);
       return kept;
-    }
-    refresh();
-    const { message, detail } = describeSendFailure(error);
-    showFailure(`${message}${kept ? ' Správa ostala v Konceptoch.' : ''}`, detail);
-    return kept;
-  };
+    };
   const inSession = <T>(
     writer: DraftWriter,
     work: (draftId: DraftId | null) => Promise<T>,
@@ -62,17 +62,18 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       sameSession() ? work(draftId) : Promise.reject(new Error(UNSENT_BEFORE_LOGOUT)),
     );
   const sendThrough =
-    (writer: DraftWriter, content: DraftContent) => (announce: AnnounceMessageId) =>
+    (writer: DraftWriter, content: DraftContent): SendMail =>
+    (announceStart) =>
       inSession(writer, (draftId) => {
         const messageIdHeader = draftId === null ? chosenMessageId(queryClient, content) : null;
-        announce(messageIdHeader);
-        return deliver(client, { content, draftId, messageIdHeader });
+        return deliver(client, { content, draftId, messageIdHeader }, announceStart);
       });
   const sendReply = (input: ReplySendInput) => {
     const { detail, text, account, accounts, writer } = input;
     const content = replyContent(input);
     const threadId = detail.thread.id;
     const next = neighborOf(items, threadId);
+    supersedeSave(threadId);
     setUi({ reply: null });
     if (!openListItem(next)) {
       backToList();
@@ -122,31 +123,26 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       return;
     }
     const name = content.to[0]?.name ?? content.to[0]?.email ?? '';
-    const writer = init.writer ?? createDraftWriter(client, queryClient, init.draftId ?? null);
+    const writer = init.writer ?? createDraftWriter(client, queryClient, init.opened ?? null);
     if (scheduledAt !== null) {
-      const failed = fail(content, writer);
-      const settled = inSession(writer, (draftId) =>
-        deliver(client, { content, draftId, messageIdHeader: null }, scheduledAt),
-      )
-        .then((result) => {
-          if (!sameSession()) {
-            return;
-          }
-          refresh();
-          showToast(`Odošle sa ${describeWhen(scheduledAt, new Date()).phrase}`, {
-            undo: () => {
-              if (result.status === 'scheduled') {
-                void client.cancelScheduled(result.scheduledSend.id).then(refresh);
-              }
-            },
-          });
-        })
-        .catch(async (error: unknown) => {
-          if (!(await failed(error))) {
-            throw error;
-          }
+      const schedule: SendMail = async (announceStart) => {
+        const delivery = { content, messageIdHeader: null, scheduledAt };
+        const result = await inSession(writer, (draftId) =>
+          deliver(client, { ...delivery, draftId }, announceStart),
+        );
+        if (!sameSession()) {
+          return;
+        }
+        refresh();
+        showToast(`Odošle sa ${describeWhen(scheduledAt, new Date()).phrase}`, {
+          undo: () => {
+            if (result.status === 'scheduled') {
+              void client.cancelScheduled(result.scheduledSend.id).then(refresh);
+            }
+          },
         });
-      holdUntilDone({ ...writtenText(content), stage: 'sending' }, settled, writer);
+      };
+      void createSendAttempt(content, writer).deliver(schedule, fail(content, writer));
       return;
     }
     queueSend({

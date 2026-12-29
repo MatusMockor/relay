@@ -2,6 +2,7 @@
 import './support/node-abort-globals';
 import { queryKeys } from '@relay/client/react';
 import { demoIds, type DemoState } from '@relay/client/demo';
+import type { DraftContent } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gate, openThreadBySubject, press, settle } from '../../src/renderer/test/features-support';
@@ -22,6 +23,7 @@ import {
 
 const CHANGED = 'Zmenená odpoveď';
 const LUNCH = demoIds.draft('lunch');
+const LUNCH_TWIN = demoIds.draft('twin');
 
 describe('when a recovery copy may disappear', () => {
   let desktop: RecoveryDesktop;
@@ -225,5 +227,30 @@ describe('when a recovery copy may disappear', () => {
     await start({ sentLookups: refuse });
     await desktop.settled();
     expect(notices()).toEqual([]);
+  });
+
+  it('keeps the warning when the text of an unknown send is already in the drafts', async () => {
+    await leaveWhileSending();
+    const [copy] = await desktop.recoveryCopies.list();
+    const stamp = new Date().toISOString();
+    const content = copy?.content as DraftContent;
+    state.drafts.push({ ...content, id: LUNCH_TWIN, createdAt: stamp, updatedAt: stamp });
+    await start({ sentLookups: refuse });
+    await desktop.settled();
+    const text = await screen.findByText(
+      'Nie je isté, či sa mail „Zmluva“ odoslal. Pozri Odoslané, jeho text je v Konceptoch.',
+    );
+    expect(text).toBeDefined();
+    openNotice();
+    await answer(/^Otvoriť ako koncept/);
+    expect(await composedText()).toBe('Práve odchádza');
+  });
+
+  it('does not take an unknown answer of the lookup for a mail that was not sent', async () => {
+    await leaveWhileSending();
+    await start({ sentLookups: () => Promise.resolve({ status: 'unknown' }) });
+    await waitFor(() => {
+      expect(notices()).toEqual([UNCERTAIN]);
+    });
   });
 });

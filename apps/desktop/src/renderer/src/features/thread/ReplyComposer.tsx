@@ -91,7 +91,8 @@ export function ReplyComposer({
         return null;
       }
       const content = replyContent({ detail, account, accounts: model.accounts, ...current });
-      return writtenText(content);
+      const { isSaved } = replyWriter(client, queryClient, current);
+      return isSaved(content) ? null : writtenText(content);
     },
     save: ({ content }) => {
       const current = useUiStore.getState().reply;

@@ -16,6 +16,10 @@ export const useComposeDraft = (writer: DraftWriter) => {
     cancelScheduled();
     return writer.save(content);
   };
+  const keep = (content: DraftContent): Promise<unknown> => {
+    cancelScheduled();
+    return writer.isSaved(content) ? Promise.resolve() : writer.save(content);
+  };
   const ensure = (content: () => DraftContent | null): Promise<DraftId> =>
     writer.ensure(() => {
       const ready = content();
@@ -26,6 +30,9 @@ export const useComposeDraft = (writer: DraftWriter) => {
     });
   const schedule = (content: DraftContent) => {
     cancelScheduled();
+    if (writer.isSaved(content)) {
+      return;
+    }
     timer.current = setTimeout(() => {
       timer.current = null;
       void save(content).catch(() => undefined);
@@ -36,7 +43,16 @@ export const useComposeDraft = (writer: DraftWriter) => {
     return writer.remove();
   };
   useEffect(() => cancelScheduled, []);
-  return { writer, current: writer.current, save, ensure, schedule, discard, cancelScheduled };
+  return {
+    current: writer.current,
+    isSaved: writer.isSaved,
+    save,
+    keep,
+    ensure,
+    schedule,
+    discard,
+    cancelScheduled,
+  };
 };
 
 export type ComposeDraft = ReturnType<typeof useComposeDraft>;

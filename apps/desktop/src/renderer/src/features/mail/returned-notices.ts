@@ -1,4 +1,5 @@
 import type { Draft } from '@relay/shared';
+import { mailName } from '../../state/mail-name';
 import type { ReturnedSend } from './returned-sends';
 
 export const SHOWN_AT_ONCE = 3;
@@ -13,25 +14,28 @@ export interface ReturnedNotice {
 export const isGone = (send: ReturnedSend, drafts: readonly Draft[]): boolean =>
   send.draftId !== null && !drafts.some(({ id }) => id === send.draftId);
 
-const mailOf = (subject: string): string =>
-  `Mail „${subject === '' ? '(bez predmetu)' : subject}“ sa neodoslal`;
+const messageOf = ({ uncertain, subject }: ReturnedSend, draft: Draft | null): string => {
+  const name = mailName(draft?.subject ?? subject);
+  if (uncertain) {
+    const where = draft === null ? 'Odoslané aj Koncepty' : 'Odoslané, jeho text je v Konceptoch';
+    return `Nie je isté, či sa mail ${name} odoslal. Pozri ${where}.`;
+  }
+  if (draft === null) {
+    return `Mail ${name} sa neodoslal. Jeho koncept sa nedá s istotou určiť, pozri Koncepty.`;
+  }
+  return `Mail ${name} sa neodoslal, je v Konceptoch.`;
+};
+
+const restMessageOf = (sends: readonly ReturnedSend[]): string => {
+  const count = String(sends.length);
+  return sends.some(({ uncertain }) => uncertain)
+    ? `Ďalšie maily, ktoré sa možno neodoslali: ${count}. Pozri Odoslané aj Koncepty.`
+    : `Ďalšie neodoslané maily: ${count}. Pozri Koncepty.`;
+};
 
 const noticeOf = (send: ReturnedSend, drafts: readonly Draft[]): ReturnedNotice => {
   const draft = drafts.find(({ id }) => id === send.draftId) ?? null;
-  if (draft === null) {
-    return {
-      key: send.id,
-      message: `${mailOf(send.subject)}. Jeho koncept sa nedá s istotou určiť, pozri Koncepty.`,
-      draft,
-      sends: [send],
-    };
-  }
-  return {
-    key: send.id,
-    message: `${mailOf(draft.subject)}, je v Konceptoch.`,
-    draft,
-    sends: [send],
-  };
+  return { key: send.id, message: messageOf(send, draft), draft, sends: [send] };
 };
 
 export const returnedNoticesOf = (
@@ -47,7 +51,7 @@ export const returnedNoticesOf = (
   return [
     {
       key: 'rest',
-      message: `Ďalšie neodoslané maily: ${String(rest.length)}. Pozri Koncepty.`,
+      message: restMessageOf(rest),
       draft: null,
       sends: rest,
     },

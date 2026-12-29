@@ -3,6 +3,7 @@ import type {
   AccountId,
   Address,
   ChatConversationId,
+  Draft,
   DraftAttachment,
   DraftContent,
   MessageId,
@@ -21,6 +22,7 @@ export type { SettingsSection };
 
 export interface ComposeInit {
   readonly draftId?: string;
+  readonly opened?: Draft;
   readonly writer?: DraftWriter;
   readonly toEmail?: string;
   readonly toName?: string | null;
@@ -75,6 +77,7 @@ export interface ReplyState {
   readonly text: string;
   readonly accountId: AccountId;
   readonly draftId: string | null;
+  readonly opened?: Draft;
   readonly writer?: DraftWriter;
   readonly stored?: StoredReply;
   readonly aiOpen: boolean;
