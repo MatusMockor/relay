@@ -2,6 +2,7 @@ import type { AccountScope } from '@relay/client';
 import type {
   AccountId,
   Address,
+  ChatConversationId,
   DraftAttachment,
   MessageId,
   SettingsSection,
@@ -77,6 +78,7 @@ export interface UiState {
   readonly scope: AccountScope;
   readonly folder: Folder;
   readonly openThreadId: ThreadId | null;
+  readonly openConversationId: ChatConversationId | null;
   readonly selected: Readonly<Record<string, string>>;
   readonly searchOpen: boolean;
   readonly query: string;
@@ -97,6 +99,7 @@ export const INITIAL_UI: UiState = {
   scope: 'all',
   folder: INBOX,
   openThreadId: null,
+  openConversationId: null,
   selected: {},
   searchOpen: false,
   query: '',

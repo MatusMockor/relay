@@ -1,0 +1,122 @@
+import { type AgentSource, AgentSourceCollector, AgentSourceError } from '@relay/agent-overview';
+import { DeviceSettingsStore } from '@relay/local-runtime';
+import { type AgentOverviewEvent, DeviceSettingsSchema } from '@relay/shared/domain';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  AgentOverviewService,
+  BACKGROUND_REFRESH_MS,
+  VISIBLE_REFRESH_MS,
+} from '../../src/main/agent-overview/agent-overview-service';
+import { JsonFile } from '../../src/main/storage/json-file';
+import { ManualTime } from './support/manual-time';
+import { createTestLogger } from './support/memory-log-sink';
+import { createTempDir, type TempDir } from './support/temp-dir';
+
+class CountingSource implements AgentSource {
+  reads = 0;
+  error: Error | null = null;
+
+  constructor(readonly kind: AgentSource['kind']) {}
+
+  read() {
+    this.reads += 1;
+    if (this.error !== null) {
+      return Promise.reject(this.error);
+    }
+    return Promise.resolve({ runs: [], detail: null });
+  }
+}
+
+describe('AgentOverviewService', () => {
+  let dir: TempDir;
+  let time: ManualTime;
+  let settings: DeviceSettingsStore;
+  let service: AgentOverviewService;
+  let paperclip: CountingSource;
+  let hermes: CountingSource;
+  let events: AgentOverviewEvent[];
+
+  const turn = async (agentOverview: boolean) => {
+    await settings.update({ features: { agentOverview } });
+    await service.snapshot();
+    await time.advance(0);
+  };
+
+  beforeEach(async () => {
+    dir = await createTempDir();
+    time = new ManualTime();
+    settings = new DeviceSettingsStore(
+      new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
+    );
+    paperclip = new CountingSource('paperclip');
+    hermes = new CountingSource('hermes');
+    service = new AgentOverviewService({
+      deviceSettings: settings,
+      loadSources: () => Promise.resolve([paperclip, hermes]),
+      collector: new AgentSourceCollector({ now: () => time.now() }),
+      timers: time,
+      logger: createTestLogger().logger,
+    });
+    events = [];
+    service.changes.subscribe((event) => events.push(event));
+    await service.start();
+  });
+
+  afterEach(async () => {
+    await service.stop();
+    await dir.remove();
+  });
+
+  it('does nothing while the feature is off', async () => {
+    service.show();
+    await time.advance(BACKGROUND_REFRESH_MS * 2);
+    expect(await service.refresh()).toEqual([]);
+    expect(await service.snapshot()).toEqual([]);
+    expect([paperclip.reads, time.pendingCount, events.length]).toEqual([0, 0, 0]);
+  });
+
+  it('refreshes slowly in the background and quickly while the screen is open', async () => {
+    await turn(true);
+    expect(paperclip.reads).toBe(1);
+    await time.advance(BACKGROUND_REFRESH_MS - 1);
+    expect(paperclip.reads).toBe(1);
+    await time.advance(1);
+    expect(paperclip.reads).toBe(2);
+
+    const hide = service.show();
+    await time.advance(0);
+    expect(paperclip.reads).toBe(3);
+    await time.advance(VISIBLE_REFRESH_MS * 2);
+    expect(paperclip.reads).toBe(5);
+
+    hide();
+    hide();
+    await time.advance(BACKGROUND_REFRESH_MS - 1);
+    expect(paperclip.reads).toBe(5);
+  });
+
+  it('stops polling and clears the list once the feature is turned off', async () => {
+    await turn(true);
+    expect(await service.snapshot()).toHaveLength(2);
+    events.length = 0;
+    await turn(false);
+    expect(events).toEqual([{ type: 'reset' }]);
+    expect(await service.snapshot()).toEqual([]);
+    expect(time.pendingCount).toBe(0);
+  });
+
+  it('reports a failing source next to a healthy one', async () => {
+    hermes.error = new AgentSourceError('offline', 'Hermes nebeží.');
+    await turn(true);
+    expect(await service.refresh()).toMatchObject([
+      { source: 'paperclip', status: 'ok' },
+      { source: 'hermes', status: 'offline', detail: 'Hermes nebeží.' },
+    ]);
+  });
+
+  it('shares one read between simultaneous refreshes', async () => {
+    await turn(true);
+    await Promise.all([service.refresh(), service.refresh()]);
+    expect(paperclip.reads).toBe(2);
+  });
+});

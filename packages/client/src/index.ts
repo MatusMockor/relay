@@ -1,4 +1,5 @@
 export * from './data/CalendarClient';
+export * from './data/chat/ChatClient';
 export * from './data/errors';
 export * from './data/event-bus';
 export * from './data/GoogleCalendarClient';
@@ -11,6 +12,7 @@ export * from './lib/dates';
 export * from './lib/text';
 export * from './rules/accounts';
 export * from './rules/address-parsing';
+export * from './rules/chat-conversations';
 export * from './rules/inbox-tabs';
 export * from './rules/jira-display';
 export * from './rules/message-problem';

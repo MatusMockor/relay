@@ -1,4 +1,5 @@
 export * from './agent-overview-channels';
+export * from './agent-setup-channels';
 export * from './app-channels';
 export * from './attachment-channels';
 export * from './attachment-open-channels';

@@ -1,0 +1,125 @@
+.ag-view {
+  padding-top: 14px;
+}
+.ag-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0 14px 6px 12px;
+}
+.ag-head > .btn {
+  flex: none;
+}
+.ag-srcs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.ag-src {
+  display: grid;
+  flex: 1 1 200px;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.ag-src-l {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  width: 100%;
+}
+.ag-src-l b {
+  color: var(--fg);
+  font-size: var(--fs-base);
+  font-weight: var(--w-medium);
+}
+.ag-src p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ag-view .a-day {
+  margin: 0;
+}
+.ag-runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a.ag-row {
+  color: var(--fg3);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.ag-dot-needsMe {
+  background: var(--warn);
+}
+.ag-dot-failed {
+  background: var(--bad);
+}
+.ag-dot-working {
+  background: var(--accent);
+}
+.ag-dot-done {
+  background: var(--ok);
+}
+.ag-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.ag-place {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ag-notice {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 72px 24px;
+  text-align: center;
+}
+.ag-notice h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-lg);
+  font-weight: var(--w-medium);
+}
+.ag-notice p {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+.ag-form {
+  padding: 4px 0 16px;
+}
+.ag-acts {
+  display: flex;
+  gap: 8px;
+}
+@container main (max-width: 600px) {
+  .ag-place {
+    display: none;
+  }
+}
