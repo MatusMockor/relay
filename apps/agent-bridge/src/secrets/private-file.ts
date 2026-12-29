@@ -72,21 +72,41 @@ export const readPrivateFile = async (path: string): Promise<string | null> => {
   }
 };
 
-export const writePrivateFile = async (path: string, content: string): Promise<void> => {
+export interface StagedWrite {
+  commit(): Promise<void>;
+  discard(): Promise<void>;
+}
+
+const writeDurably = async (path: string, content: string): Promise<void> => {
+  const file = await open(path, 'wx', PRIVATE_FILE_MODE);
+  try {
+    await file.writeFile(content, 'utf8');
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+};
+
+export const stagePrivateFile = async (path: string, content: string): Promise<StagedWrite> => {
   await ensurePrivateDirectory(dirname(path));
   await checkPrivateFile(path);
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
+  const discard = (): Promise<void> => rm(temporaryPath, { force: true });
   try {
-    const file = await open(temporaryPath, 'wx', PRIVATE_FILE_MODE);
-    try {
-      await file.writeFile(content, 'utf8');
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    await rename(temporaryPath, path);
+    await writeDurably(temporaryPath, content);
   } catch (error) {
-    await rm(temporaryPath, { force: true });
+    await discard();
+    throw error;
+  }
+  return { commit: () => rename(temporaryPath, path), discard };
+};
+
+export const writePrivateFile = async (path: string, content: string): Promise<void> => {
+  const staged = await stagePrivateFile(path, content);
+  try {
+    await staged.commit();
+  } catch (error) {
+    await staged.discard();
     throw error;
   }
 };
