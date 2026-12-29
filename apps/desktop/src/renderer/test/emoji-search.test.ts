@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomEmoji } from '../src/features/emoji/custom-emoji';
+import { completionAction } from '../src/features/emoji/completion-action';
 import {
   applyEmojiCompletion,
   completeEmoji,
   type EmojiCompletion,
-  emojiCompletionAction,
   MAX_COMPLETIONS,
 } from '../src/features/emoji/emoji-completion';
 import { allOptions } from '../src/features/emoji/emoji-options';
@@ -110,22 +110,22 @@ describe('applyEmojiCompletion', () => {
   });
 });
 
-describe('emojiCompletionAction', () => {
+describe('completionAction', () => {
   it('moves around the list, picks and closes', () => {
     const completion = completed(':he');
     const last = completion.options.length - 1;
-    expect(emojiCompletionAction('ArrowDown', last, completion)).toEqual({
+    expect(completionAction('ArrowDown', last, completion)).toEqual({
       kind: 'move',
       active: 0,
     });
-    expect(emojiCompletionAction('ArrowUp', 0, completion)).toEqual({ kind: 'move', active: last });
+    expect(completionAction('ArrowUp', 0, completion)).toEqual({ kind: 'move', active: last });
     ['Enter', 'Tab'].forEach((key) => {
-      expect(emojiCompletionAction(key, 1, completion)).toEqual({
+      expect(completionAction(key, 1, completion)).toEqual({
         kind: 'pick',
         option: completion.options[1],
       });
     });
-    expect(emojiCompletionAction('Escape', 0, completion)).toEqual({ kind: 'close' });
-    expect(emojiCompletionAction('x', 0, completion)).toBeNull();
+    expect(completionAction('Escape', 0, completion)).toEqual({ kind: 'close' });
+    expect(completionAction('x', 0, completion)).toBeNull();
   });
 });

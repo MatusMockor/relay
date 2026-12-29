@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import { demoChatIds } from '@relay/client/demo';
+import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import type { DiscordShortcut } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openConversation } from '../src/features/mail/navigation';
+import { openConversation, selectFolder } from '../src/features/mail/navigation';
+import {
+  composerOf,
+  patchComposer,
+  resetComposers,
+} from '../src/features/messenger/state/composer-store';
+import { chatConversationFolder } from '../src/state/folders';
+import { useToastStore } from '../src/state/toast-store';
 import { useUiStore } from '../src/state/ui-store';
 import { resetStores } from './support/render-app';
 import { press, renderSources } from './support/source-app';
@@ -23,7 +30,10 @@ const folderNames = (): string[] =>
     .map((button) => button.textContent);
 
 describe('navigation of chat, discord and agents', () => {
-  afterEach(resetStores);
+  afterEach(() => {
+    resetComposers();
+    resetStores();
+  });
 
   it('shows nothing new while every feature is off', async () => {
     await renderSources({ discord: { shortcuts: [SHORTCUT], notifications: false } });
@@ -77,6 +87,51 @@ describe('navigation of chat, discord and agents', () => {
     await waitFor(() => {
       expect(useUiStore.getState().openConversationId).toBe(demoChatIds.general);
     });
+  });
+
+  it.each([
+    [
+      'the unified list',
+      () => {
+        press('g', 'v');
+        openConversation(demoChatIds.general);
+      },
+    ],
+    [
+      'the sidebar',
+      () => {
+        selectFolder(chatConversationFolder(demoChatIds.general));
+      },
+    ],
+  ])('marks a conversation opened from %s as read with E', async (_, open) => {
+    await renderSources({ features: { chat: true } });
+    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    act(open);
+    await screen.findByRole('feed', { name: 'Správy' });
+    press('e');
+
+    await waitFor(() => {
+      expect(useToastStore.getState().toast?.message).toBe('Prečítané: #vseobecne');
+    });
+  });
+
+  it('forgets drafts of a disconnected workspace only', async () => {
+    const chat = createDemoChatClient();
+    const acme = { conversationId: demoChatIds.general, threadTs: null };
+    const severka = { conversationId: demoChatIds.web, threadTs: null };
+    patchComposer(acme, { text: 'pre Acme' });
+    patchComposer(severka, { text: 'pre Severku' });
+    await renderSources({ features: { chat: true }, demoChat: () => chat });
+    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    expect(composerOf(acme).text).toBe('pre Acme');
+
+    await act(() => chat.disconnect(demoChatIds.acme));
+
+    await waitFor(() => {
+      expect(composerOf(acme).text).toBe('');
+    });
+    expect(composerOf(severka).text).toBe('pre Severku');
+    expect(window.localStorage.getItem('relay.chat.drafts')).not.toContain('pre Acme');
   });
 
   it('leaves a folder whose shortcut does not exist', async () => {

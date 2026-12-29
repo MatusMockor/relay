@@ -1,5 +1,10 @@
 import { MailClientError } from '@relay/client';
-import type { SendChatMessageInput, SendChatMessageResult } from '@relay/shared';
+import {
+  chatConversationId,
+  type SendChatMessageInput,
+  type SendChatMessageResult,
+  slackConnectionId,
+} from '@relay/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   resendUncertain,
@@ -9,6 +14,7 @@ import { insertEmoji } from '../src/features/messenger/composer/insert-emoji';
 import {
   type ComposerTarget,
   composerOf,
+  keepComposersOf,
   patchComposer,
   resetComposers,
 } from '../src/features/messenger/state/composer-store';
@@ -51,7 +57,12 @@ describe('message composer state', () => {
     await submitComposer(send, THREAD);
 
     expect(inputs).toEqual([{ ...THREAD, text: 'Hotovo', alsoInChannel: true }]);
-    expect(composerOf(THREAD)).toEqual({ text: '', alsoInChannel: false, send: { kind: 'idle' } });
+    expect(composerOf(THREAD)).toEqual({
+      text: '',
+      mentions: [],
+      alsoInChannel: false,
+      send: { kind: 'idle' },
+    });
   });
 
   it('never sends an uncertain message again on submit, only on an explicit resend', async () => {
@@ -82,6 +93,53 @@ describe('message composer state', () => {
     await submitComposer(send, MAIN);
 
     expect(composerOf(MAIN).send.kind).toBe('uncertain');
+  });
+
+  it('treats a lost reply as an uncertain send that Enter does not repeat', async () => {
+    const lost = new MailClientError({ code: 'internal', message: 'IPC transport failed' });
+    const { send, inputs } = recorder([() => Promise.reject(lost)]);
+    patchComposer(MAIN, { text: 'Raz' });
+
+    await submitComposer(send, MAIN);
+    await submitComposer(send, MAIN);
+
+    expect(composerOf(MAIN)).toMatchObject({ text: 'Raz', send: { kind: 'uncertain' } });
+    expect(inputs).toHaveLength(1);
+  });
+
+  it('forgets only the composers of a disconnected workspace', () => {
+    const other: ComposerTarget = {
+      conversationId: chatConversationId(slackConnectionId('T2', 'U1'), 'C1'),
+      threadTs: null,
+    };
+    patchComposer(MAIN, { text: 'a' });
+    patchComposer(THREAD, { text: 'b' });
+    patchComposer(other, { text: 'c' });
+
+    keepComposersOf([slackConnectionId('T2', 'U1')]);
+
+    expect([MAIN, THREAD, other].map((target) => composerOf(target).text)).toEqual(['', '', 'c']);
+  });
+
+  it.each<[string, () => Promise<SendChatMessageResult>]>([
+    ['confirmed', () => Promise.resolve(SENT)],
+    ['uncertain', () => Promise.resolve({ status: 'uncertain' })],
+    ['failed', () => Promise.reject(new MailClientError({ code: 'forbidden', message: 'x' }))],
+  ])('ignores a late %s send of a disconnected workspace', async (_name, answer) => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { send } = recorder([() => gate.then(answer)]);
+    patchComposer(MAIN, { text: 'Raz' });
+    const sending = submitComposer(send, MAIN);
+    keepComposersOf([]);
+    patchComposer(MAIN, { text: 'nový text' });
+
+    release();
+    await sending;
+
+    expect(composerOf(MAIN)).toMatchObject({ text: 'nový text', send: { kind: 'idle' } });
   });
 
   it('keeps the text and the reason after a rejected send', async () => {

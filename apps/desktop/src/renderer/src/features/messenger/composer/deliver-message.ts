@@ -1,46 +1,57 @@
-import { describeError, MailClientError } from '@relay/client';
+import { describeError, isChatDeliveryUncertain } from '@relay/client';
 import {
   MAX_CHAT_TEXT_LENGTH,
   type SendChatMessageInput,
   type SendChatMessageResult,
 } from '@relay/shared';
+import { type MentionText, outgoingText } from '../mentions/mention-text';
 import {
   clearComposer,
   composerOf,
   type ComposerState,
   type ComposerTarget,
   patchComposer,
+  type SendState,
 } from '../state/composer-store';
 
 export type SendChatMessage = (input: SendChatMessageInput) => Promise<SendChatMessageResult>;
 
-const isUncertain = (error: unknown): boolean =>
-  error instanceof MailClientError && error.delivery === 'uncertain';
+export const isTooLong = (value: MentionText): boolean =>
+  outgoingText(value).length > MAX_CHAT_TEXT_LENGTH;
 
-export const isTooLong = (text: string): boolean => text.length > MAX_CHAT_TEXT_LENGTH;
-
-const isSendable = ({ text }: ComposerState): boolean => text.trim() !== '' && !isTooLong(text);
+const isSendable = (state: ComposerState): boolean => state.text.trim() !== '' && !isTooLong(state);
 
 export const canSubmit = (state: ComposerState): boolean =>
   isSendable(state) && (state.send.kind === 'idle' || state.send.kind === 'failed');
 
-const deliver = async (send: SendChatMessage, target: ComposerTarget): Promise<void> => {
-  const { text, alsoInChannel } = composerOf(target);
-  patchComposer(target, { send: { kind: 'sending' } });
+const attempt = async (
+  send: SendChatMessage,
+  input: SendChatMessageInput,
+): Promise<SendState | null> => {
   try {
-    const result = await send({ ...target, text, alsoInChannel });
-    if (result.status === 'uncertain') {
-      patchComposer(target, { send: { kind: 'uncertain' } });
-      return;
-    }
-    clearComposer(target);
+    const result = await send(input);
+    return result.status === 'sent' ? null : { kind: 'uncertain' };
   } catch (error) {
-    patchComposer(target, {
-      send: isUncertain(error)
-        ? { kind: 'uncertain' }
-        : { kind: 'failed', message: describeError(error) },
-    });
+    return isChatDeliveryUncertain(error)
+      ? { kind: 'uncertain' }
+      : { kind: 'failed', message: describeError(error) };
   }
+};
+
+const deliver = async (send: SendChatMessage, target: ComposerTarget): Promise<void> => {
+  const state = composerOf(target);
+  const { alsoInChannel } = state;
+  const sending: SendState = { kind: 'sending' };
+  patchComposer(target, { send: sending });
+  const problem = await attempt(send, { ...target, text: outgoingText(state), alsoInChannel });
+  if (composerOf(target).send !== sending) {
+    return;
+  }
+  if (problem === null) {
+    clearComposer(target);
+    return;
+  }
+  patchComposer(target, { send: problem });
 };
 
 export const submitComposer = async (

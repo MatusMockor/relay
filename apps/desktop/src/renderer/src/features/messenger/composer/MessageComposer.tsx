@@ -1,9 +1,9 @@
 import { type AnchorRect, cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
-import type { CompletedText } from '../../emoji/emoji-completion';
 import { EmojiPicker } from '../../emoji/EmojiPicker';
 import { rectOf } from '../../folders/rect';
 import { SmileIcon } from '../icons';
+import { type MentionText, typedText } from '../mentions/mention-text';
 import {
   clearComposer,
   type ComposerTarget,
@@ -20,6 +20,7 @@ import {
   submitComposer,
 } from './deliver-message';
 import { insertEmoji } from './insert-emoji';
+import { useCaretPlacement } from './use-caret-placement';
 
 export interface MessageComposerProps {
   readonly target: ComposerTarget;
@@ -39,7 +40,7 @@ export function MessageComposer({
   const { customEmoji } = useMessenger();
   const state = useComposer(target);
   const area = useRef<HTMLTextAreaElement>(null);
-  const caret = useRef<number | null>(null);
+  const placeCaret = useCaretPlacement(area, state.text);
   const [picker, setPicker] = useState<AnchorRect | null>(null);
   const locked = state.send.kind === 'sending' || state.send.kind === 'uncertain';
   useEffect(() => {
@@ -47,27 +48,22 @@ export function MessageComposer({
       area.current?.focus();
     }
   }, [autoFocus]);
-  useEffect(() => {
-    const element = area.current;
-    if (element === null || caret.current === null) {
-      return;
-    }
-    element.focus();
-    element.setSelectionRange(caret.current, caret.current);
-    caret.current = null;
-  }, [state.text]);
   const submit = () => {
     void submitComposer(send, target);
   };
-  const replaceText = (next: CompletedText) => {
-    caret.current = next.caret;
-    patchComposer(target, { text: next.text, send: { kind: 'idle' } });
+  const change = ({ text, mentions }: MentionText) => {
+    patchComposer(target, { text, mentions, send: { kind: 'idle' } });
+  };
+  const complete = (value: MentionText, caret: number) => {
+    placeCaret(caret);
+    change(value);
   };
   const pickEmoji = (name: string) => {
     const element = area.current;
     const start = element?.selectionStart ?? state.text.length;
     const end = element?.selectionEnd ?? state.text.length;
-    replaceText(insertEmoji(state.text, name, start, end, customEmoji));
+    const { text, caret } = insertEmoji(state.text, name, start, end, customEmoji);
+    complete(typedText(state, text, caret), caret);
   };
   return (
     <div className={cx('cm-cmp', state.send.kind === 'uncertain' && 'unsure')}>
@@ -83,12 +79,11 @@ export function MessageComposer({
       <ComposerField
         area={area}
         label={label}
-        text={state.text}
+        placeholder={label}
+        value={state}
         readOnly={locked}
-        onText={(text) => {
-          patchComposer(target, { text, send: { kind: 'idle' } });
-        }}
-        onComplete={replaceText}
+        onValue={change}
+        onComplete={complete}
         onSubmit={submit}
       />
       <div className="cm-cmp-f">

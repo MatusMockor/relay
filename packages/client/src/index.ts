@@ -13,6 +13,7 @@ export * from './lib/text';
 export * from './rules/accounts';
 export * from './rules/address-parsing';
 export * from './rules/chat-conversations';
+export * from './rules/chat-delivery';
 export * from './rules/inbox-tabs';
 export * from './rules/jira-display';
 export * from './rules/message-problem';

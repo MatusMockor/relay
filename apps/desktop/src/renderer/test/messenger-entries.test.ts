@@ -53,6 +53,18 @@ describe('conversation entries', () => {
     expect(build({ messages })).toEqual(['[Dnes]', 'a', 'b', 'c']);
   });
 
+  it('never puts the new messages line before a system event', () => {
+    const messages = [
+      chatMessage(at(29, 9, 0), { text: 'a' }),
+      chatMessage(at(29, 9, 1), { text: 'b', isSystem: true }),
+      chatMessage(at(29, 9, 2), { text: 'c' }),
+    ];
+    const unreadAfter = tsAt(at(29, 9, 0));
+
+    expect(build({ messages, unreadAfter })).toEqual(['[Dnes]', 'a', 'b', '<unread>', 'c']);
+    expect(build({ messages: messages.slice(0, 2), unreadAfter })).toEqual(['[Dnes]', 'a', 'b']);
+  });
+
   it('puts the new messages line before the first unread message of someone else', () => {
     const messages = [
       chatMessage(at(29, 9, 0), { text: 'a' }),

@@ -57,8 +57,7 @@ export const appendDemoMessage = (
 ): ChatMessage => {
   const { connectionId } = state.conversation(input.conversationId);
   const connection = state.connection(connectionId);
-  const members = state.listMembers(connectionId);
-  const nameOf = (id: string) => members.find((member) => member.id === id)?.displayName ?? id;
+  const nameOf = (id: string) => state.nameOf(connectionId, id);
   const existing = state.messagesOf(input.conversationId);
   const ts = nextTs(existing, now);
   const message: ChatMessage = {

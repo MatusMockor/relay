@@ -5,7 +5,7 @@ import type { ConversationEntry } from '../entries/conversation-entries';
 export const END_THRESHOLD = 60;
 const OVERSCAN = 8;
 const PADDING_START = 18;
-const PADDING_END = 14;
+export const PADDING_END = 14;
 const LINE_ESTIMATE = 34;
 const MESSAGE_ESTIMATE = 62;
 const GROUPED_ESTIMATE = 28;

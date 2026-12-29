@@ -1,22 +1,27 @@
 import { describeError } from '@relay/client';
-import type { ChatMessage } from '@relay/shared';
+import { type ChatMessage, MAX_CHAT_TEXT_LENGTH } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
+import { ComposerField } from '../composer/ComposerField';
+import { useCaretPlacement } from '../composer/use-caret-placement';
+import { type MentionText, outgoingText } from '../mentions/mention-text';
 import { useMessageActions } from './message-actions';
 
 export interface MessageEditorProps {
   readonly message: ChatMessage;
-  readonly initialText: string;
+  readonly initial: MentionText;
   readonly onClose: () => void;
 }
 
-export function MessageEditor({ message, initialText, onClose }: MessageEditorProps) {
+export function MessageEditor({ message, initial, onClose }: MessageEditorProps) {
   const { saveEdit } = useMessageActions();
   const area = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(initialText);
+  const [original] = useState(() => outgoingText(initial));
+  const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const blank = text.trim() === '';
+  const placeCaret = useCaretPlacement(area, value.text);
+  const blank = value.text.trim() === '';
   useEffect(() => {
     const element = area.current;
     if (element === null) {
@@ -26,11 +31,16 @@ export function MessageEditor({ message, initialText, onClose }: MessageEditorPr
     element.setSelectionRange(element.value.length, element.value.length);
   }, []);
   const save = () => {
+    const text = outgoingText(value);
     if (saving || blank) {
       return;
     }
-    if (text === initialText) {
+    if (text === original) {
       onClose();
+      return;
+    }
+    if (text.length > MAX_CHAT_TEXT_LENGTH) {
+      setProblem(`správa je dlhšia ako ${String(MAX_CHAT_TEXT_LENGTH)} znakov`);
       return;
     }
     setSaving(true);
@@ -42,30 +52,18 @@ export function MessageEditor({ message, initialText, onClose }: MessageEditorPr
   };
   return (
     <div className="cm-edit">
-      <textarea
-        ref={area}
-        rows={1}
-        aria-label="Upraviť správu"
-        value={text}
+      <ComposerField
+        area={area}
+        label="Upraviť správu"
+        value={value}
         readOnly={saving}
-        onChange={(event) => {
-          setText(event.target.value);
+        onValue={setValue}
+        onComplete={(next, caret) => {
+          placeCaret(caret);
+          setValue(next);
         }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) {
-            return;
-          }
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onClose();
-            return;
-          }
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            save();
-          }
-        }}
+        onSubmit={save}
+        onCancel={onClose}
       />
       {problem === null ? null : (
         <p className="cm-bad" role="alert">{`Úprava sa neuložila: ${problem}`}</p>

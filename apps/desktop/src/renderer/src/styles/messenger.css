@@ -635,3 +635,24 @@ button.cm-re:hover {
   z-index: 4;
   width: 260px;
 }
+.cm-edit .ecl {
+  left: 0;
+}
+.cm-field .ecl .cm-av,
+.cm-field .ecl .av {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+.cm-mention {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-mention-warn {
+  margin-left: auto;
+  flex: none;
+  color: var(--warn);
+  font-size: var(--fs-xs);
+}

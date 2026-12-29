@@ -10,7 +10,7 @@ export interface ComposerNoticeProps {
 }
 
 export function ComposerNotice({ state, onResend, onDiscard }: ComposerNoticeProps) {
-  const { send, text } = state;
+  const { send } = state;
   if (send.kind === 'uncertain') {
     return (
       <div className="cm-unsure" role="alert">
@@ -28,7 +28,7 @@ export function ComposerNotice({ state, onResend, onDiscard }: ComposerNoticePro
   if (send.kind === 'failed') {
     return <p className="cm-bad" role="alert">{`Správa sa neodoslala: ${send.message}`}</p>;
   }
-  if (isTooLong(text)) {
+  if (isTooLong(state)) {
     return (
       <p className="cm-bad" role="alert">
         {`Správa je dlhšia ako ${String(MAX_CHAT_TEXT_LENGTH)} znakov.`}

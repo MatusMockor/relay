@@ -3,6 +3,7 @@ import { useChatCustomEmoji, useChatMembers, useShownChatEntries } from '@relay/
 import { chatConversationId, type ChatCustomEmoji } from '@relay/shared';
 import { useMemo } from 'react';
 import { openConversation } from '../../mail/navigation';
+import { conversationOptions, everyoneOptions, personOptions } from '../mentions/mention-options';
 import type { MessengerValue } from './messenger-context';
 
 const NO_EMOJI: readonly ChatCustomEmoji[] = [];
@@ -21,6 +22,11 @@ export const useMessengerValue = ({
       connection,
       conversation,
       customEmoji,
+      mentionSources: {
+        people: personOptions(members ?? []),
+        everyone: everyoneOptions(conversation.kind),
+        conversations: conversationOptions(shown, connection.id),
+      },
       memberName: (memberId) => names.get(memberId) ?? null,
       openConversationOf: (externalId) => {
         const id = chatConversationId(connection.id, externalId);
