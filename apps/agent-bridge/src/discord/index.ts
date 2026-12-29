@@ -3,8 +3,14 @@ export {
   type DiscordBridge,
   type DiscordBridgeOptions,
 } from './discord-bridge';
-export { checkDiscordLogin, type DiscordLoginStatus } from './gateway/check-login';
+export { checkDiscordLogin, type DiscordLogin } from './gateway/check-login';
 export { GatewayFatalError, type GatewayFatalReason } from './gateway/gateway-failure';
+export {
+  identifyBlockedUntil,
+  toIdentifyReport,
+  type IdentifyWindow,
+  type IdentifyWindowRepository,
+} from './gateway/identify-window';
 export type { DiscordLog, DiscordLogEvent, FailureSummary } from './log';
 export {
   registerDiscordCommands,

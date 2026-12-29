@@ -48,6 +48,7 @@ describe('a database locked by another process', () => {
       sourceFingerprint: 'source-1',
       container,
       choice,
+      remember: false,
       outcome: { status: 'failed', reason: 'uncertain', detail: '' },
       createdAt: ARCHIVED_AT,
     } as const;

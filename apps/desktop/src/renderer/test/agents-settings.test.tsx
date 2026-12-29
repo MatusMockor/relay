@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentsSection } from '../src/features/settings/sections/AgentsSection';
-import { AgentBridgeStub } from './support/agent-bridge';
+import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
 import { renderAgents } from './support/render-agents';
 import { resetStores } from './support/render-app';
 
@@ -104,6 +104,49 @@ describe('agents settings', () => {
 
     expect(await screen.findByRole('button', { name: 'Prihlásiť Hermes' })).toBeDefined();
     expect(agents.signIns).toEqual([{ source: 'hermes' }]);
+  });
+
+  it('offers a new sign-in as soon as a service refuses the old one', async () => {
+    agents.setup = {
+      ...agents.setup,
+      config: {
+        ...agents.setup.config,
+        t3: T3_CONFIG,
+        hermes: { baseUrl: 'https://hermes.example.test', signInProvider: 'github' },
+      },
+    };
+    agents.setStatus('t3', 'signedIn');
+    agents.setStatus('hermes', 'signedIn');
+    renderAgents(<AgentsSection />, agents);
+    await screen.findByRole('button', { name: 'Odhlásiť T3 Code' });
+
+    agents.setStatus('t3', 'expired');
+    agents.setStatus('hermes', 'expired');
+    act(() => {
+      agents.publish({
+        type: 'source.changed',
+        snapshot: agentSnapshot({ source: 't3', status: 'signInRequired' }),
+      });
+    });
+
+    const signIn = await form('Prihlásiť T3 Code');
+    expect(within(signIn).getByText('Prihlásenie už neplatí. Prihlás sa znova.')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Prihlásiť Hermes' })).toBeDefined();
+    expect(
+      screen.getByText('Prihlásenie už neplatí. Prihlás sa znova v prehliadači.'),
+    ).toBeDefined();
+  });
+
+  it('refuses a Paperclip address with a path', async () => {
+    renderAgents(<AgentsSection />, agents);
+    const paperclip = await form('Nastaviť Paperclip');
+    fill(paperclip, 'Adresa Paperclipu', 'https://paperclip.example.test/ACM');
+    click(paperclip, 'button', 'Uložiť');
+
+    expect(
+      within(paperclip).getByText('Zadaj len adresu servera, bez cesty za ňou.'),
+    ).toBeDefined();
+    expect(agents.changes).toEqual([]);
   });
 
   it('saves Paperclip behind SSH with checked ports', async () => {

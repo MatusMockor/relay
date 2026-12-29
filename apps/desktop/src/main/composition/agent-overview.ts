@@ -1,6 +1,7 @@
 import {
   AgentSourceCollector,
   createAgentSources,
+  HermesSession,
   NodeHttpTransport,
   T3SignIn,
 } from '@relay/agent-overview';
@@ -8,18 +9,21 @@ import type { Clock, Logger } from '@relay/engine';
 import {
   type DeviceSettingsStore,
   type SecretStore,
-  SingleFlightOAuth,
   type Timers,
   type UrlOpener,
 } from '@relay/local-runtime';
-import { AgentOverviewConfigSchema } from '@relay/shared/domain';
+import {
+  AgentConfigStore,
+  StoredAgentOverviewConfigSchema,
+} from '../agent-overview/agent-config-store';
+import { AgentOverviewGate } from '../agent-overview/agent-overview-gate';
+import type { AgentOverviewHandlerDeps } from '../agent-overview/agent-overview-handlers';
+import { AgentOverviewService } from '../agent-overview/agent-overview-service';
+import { AgentSetupService } from '../agent-overview/agent-setup-service';
+import { AgentSignInFlights } from '../agent-overview/agent-sign-in-flights';
+import { HermesSignIn } from '../agent-overview/hermes-sign-in';
+import { createAgentCredentialStores } from '../agent-overview/secret-store-agent-credentials';
 import { JsonFile } from '../storage/json-file';
-import { AgentConfigStore } from './agent-config-store';
-import type { AgentOverviewHandlerDeps } from './agent-overview-handlers';
-import { AgentOverviewService } from './agent-overview-service';
-import { AgentSetupService } from './agent-setup-service';
-import { HermesSignIn } from './hermes-sign-in';
-import { createAgentCredentialStores } from './secret-store-agent-credentials';
 
 export interface AgentOverviewInput {
   readonly configFile: string;
@@ -42,8 +46,12 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
   const logger = input.logger.child({ component: 'agent-overview' });
   const transport = new NodeHttpTransport();
   const credentials = createAgentCredentialStores(input.secrets);
-  const config = new AgentConfigStore(new JsonFile(input.configFile, AgentOverviewConfigSchema));
-  const flights = new SingleFlightOAuth();
+  const config = new AgentConfigStore(
+    new JsonFile(input.configFile, StoredAgentOverviewConfigSchema),
+  );
+  const gate = new AgentOverviewGate(input.deviceSettings);
+  const flights = new AgentSignInFlights();
+  const hermesSession = new HermesSession(credentials.hermes);
   const overview = new AgentOverviewService({
     deviceSettings: input.deviceSettings,
     loadSources: async () =>
@@ -51,7 +59,7 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
         config: await config.get(),
         transport,
         t3Credentials: credentials.t3,
-        hermesCredentials: credentials.hermes,
+        hermesSession,
         now,
       }),
     collector: new AgentSourceCollector({
@@ -67,16 +75,24 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     config,
     credentials,
     overview,
+    gate,
     t3SignIn: new T3SignIn(transport, now),
     hermesSignIn: new HermesSignIn(transport, input.opener),
+    hermesSession,
     flights,
+    clock: input.clock,
   });
   return {
-    handlers: { overview, setup },
-    start: () => overview.start(),
+    handlers: { gate, overview, setup },
+    start: () => {
+      gate.start();
+      return overview.start();
+    },
     close: async () => {
+      gate.stop();
       await flights.shutdown();
       await overview.stop();
+      await hermesSession.settled();
     },
   };
 };

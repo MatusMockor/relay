@@ -1,6 +1,8 @@
 import {
   type AgentLauncher,
   createRequestKey,
+  type EarlierLaunches,
+  type FailedLaunch,
   type LaunchChoice,
   type LaunchOutcome,
   type LaunchReconciler,
@@ -9,7 +11,7 @@ import {
 import type { LaunchSource } from './source/launch-source';
 import { limitMessages, omissionNote } from './source/limit-messages';
 
-const UNCONFIRMED: LaunchOutcome = {
+const UNCONFIRMED: FailedLaunch = {
   status: 'failed',
   reason: 'uncertain',
   detail: 'Nepodarilo sa potvrdiť, či vlákno vzniklo.',
@@ -18,10 +20,14 @@ const UNCONFIRMED: LaunchOutcome = {
 const isUncertain = (outcome: LaunchOutcome): boolean =>
   outcome.status === 'failed' && outcome.reason === 'uncertain';
 
+const isOwnStart = (outcome: LaunchOutcome): boolean =>
+  outcome.status === 'started' && outcome.isEarlier !== true;
+
 type CrashListener = (error: unknown) => void;
 
 export interface StartInput {
   readonly choice: LaunchChoice;
+  readonly remember: boolean;
   readonly repeat: boolean;
 }
 
@@ -45,10 +51,7 @@ export class LaunchDraft {
     this.omitted = omitted;
   }
 
-  async reconcile(
-    launcher: LaunchReconciler,
-    onCrash: CrashListener,
-  ): Promise<LaunchOutcome | null> {
+  async reconcile(launcher: LaunchReconciler, onCrash: CrashListener): Promise<EarlierLaunches> {
     try {
       return await launcher.reconcile({
         container: this.source.container,
@@ -56,7 +59,7 @@ export class LaunchDraft {
       });
     } catch (error) {
       onCrash(error);
-      return UNCONFIRMED;
+      return { started: null, unsettled: UNCONFIRMED };
     }
   }
 
@@ -77,13 +80,13 @@ export class LaunchDraft {
     if (isUncertain(outcome)) {
       this.attempt += 1;
     }
-    if (outcome.status === 'failed') {
+    if (!isOwnStart(outcome)) {
       this.launched = null;
     }
     return { request, outcome };
   }
 
-  private requestFor({ choice, repeat }: StartInput): LaunchRequest {
+  private requestFor({ choice, remember, repeat }: StartInput): LaunchRequest {
     const { container } = this.source;
     return {
       requestKey: createRequestKey({
@@ -96,6 +99,7 @@ export class LaunchDraft {
       messages: this.messages,
       choice,
       note: omissionNote(this.omitted),
+      remember,
       ...(repeat ? { repeat } : {}),
     };
   }

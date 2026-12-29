@@ -6,6 +6,7 @@ export interface LaunchRecord {
   sourceFingerprint: string;
   container: SourceContainer;
   choice: LaunchChoice;
+  remember: boolean;
   outcome: LaunchOutcome;
   createdAt: string;
 }

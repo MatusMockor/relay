@@ -94,12 +94,14 @@ export const LauncherFailureSchema = z.object({
 });
 export type LauncherFailure = z.infer<typeof LauncherFailureSchema>;
 
+const LauncherThreadUrlSchema = z.url({ protocol: /^https$/ });
+
 export const LauncherOutcomeSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('started'),
     environmentId: z.string(),
     threadId: z.string(),
-    url: z.url({ protocol: /^https$/ }),
+    url: LauncherThreadUrlSchema,
     isEarlier: z.boolean().optional(),
   }),
   LauncherFailureSchema.extend({ status: z.literal('failed') }),
@@ -158,12 +160,23 @@ export const LauncherDraftSchema = z.object({
 });
 export type LauncherDraft = z.infer<typeof LauncherDraftSchema>;
 
+export const LaunchMachineCertaintySchema = z.enum(['verified', 'stale', 'incomplete']);
+export type LaunchMachineCertainty = z.infer<typeof LaunchMachineCertaintySchema>;
+
+const LauncherMachineListSchema = z.object({
+  status: z.literal('ready'),
+  certainty: LaunchMachineCertaintySchema,
+  machines: z.array(LaunchMachineOptionSchema),
+});
+
+export const LauncherMachinesSchema = z.discriminatedUnion('status', [
+  LauncherMachineListSchema,
+  LauncherFailureSchema.extend({ status: z.literal('failed') }),
+]);
+export type LauncherMachines = z.infer<typeof LauncherMachinesSchema>;
+
 export const LauncherOptionsSchema = z.discriminatedUnion('status', [
-  z.object({
-    status: z.literal('ready'),
-    preferred: LauncherChoiceSchema.nullable(),
-    machines: z.array(LaunchMachineOptionSchema),
-  }),
+  LauncherMachineListSchema.extend({ preferred: LauncherChoiceSchema.nullable() }),
   LauncherFailureSchema.extend({ status: z.literal('failed') }),
 ]);
 export type LauncherOptions = z.infer<typeof LauncherOptionsSchema>;
@@ -191,7 +204,10 @@ export const LauncherLaunchResultSchema = z.object({
 });
 export type LauncherLaunchResult = z.infer<typeof LauncherLaunchResultSchema>;
 
-export const LauncherEarlierSchema = z.object({ outcome: LauncherOutcomeSchema.nullable() });
+export const LauncherEarlierSchema = z.object({
+  started: z.object({ url: LauncherThreadUrlSchema, choiceSaved: z.boolean() }).nullable(),
+  unsettled: LauncherFailureSchema.nullable(),
+});
 export type LauncherEarlier = z.infer<typeof LauncherEarlierSchema>;
 
 export const LauncherConnectionSchema = z.object({

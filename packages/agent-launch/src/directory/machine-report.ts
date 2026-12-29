@@ -9,4 +9,5 @@ export interface MachineReport {
 
 export interface MachineReporter {
   machineReport(): Promise<MachineReport>;
+  refreshMachines(): Promise<MachineReport>;
 }

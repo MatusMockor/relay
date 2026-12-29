@@ -14,6 +14,7 @@ import {
   LaunchPreferencesSchema,
 } from './persistence/json-launch-preferences';
 import { JsonLaunchRecords, LaunchRecordsSchema } from './persistence/json-launch-records';
+import { SlackLaunchHistory } from './slack-launch-history';
 import { type LauncherFileReaders, RelayFileFetcher } from './source/launcher-file-reader';
 import { T3ConnectionStore } from './t3/t3-connection-store';
 import { T3Runtimes } from './t3/t3-runtimes';
@@ -28,30 +29,40 @@ export interface LauncherInput {
   readonly launch?: Pick<LaunchServiceOptions, 'delay' | 'lookupWaitsMs'>;
 }
 
-export const createLauncher = (input: LauncherInput): LauncherHandlerDeps => {
+export interface Launcher {
+  readonly handlers: LauncherHandlerDeps;
+  readonly slackHistory: SlackLaunchHistory;
+}
+
+export const createLauncher = (input: LauncherInput): Launcher => {
   const { clock, deviceSettings, directory } = input;
   const logger = input.logger.child({ component: 'launcher' });
   const connections = new T3ConnectionStore(input.secrets);
+  const records = new JsonLaunchRecords(
+    new JsonFile(join(directory, 'launcher-records.json'), LaunchRecordsSchema),
+  );
+  const preferences = new JsonLaunchPreferences(
+    new JsonFile(join(directory, 'launcher-preferences.json'), LaunchPreferencesSchema),
+  );
   const runtimes = new T3Runtimes({
     connections,
     clock,
-    records: new JsonLaunchRecords(
-      new JsonFile(join(directory, 'launcher-records.json'), LaunchRecordsSchema),
-    ),
+    records,
     files: new RelayFileFetcher(input.files),
     ...(input.launch === undefined ? {} : { launch: input.launch }),
   });
   return {
-    deviceSettings,
-    connections: new LauncherConnections(connections, clock, logger),
-    catalog: new LauncherCatalogReader(runtimes),
-    desk: new LaunchDesk({
-      drafts: new LaunchDraftStore(randomUUID),
-      runtimes,
-      preferences: new JsonLaunchPreferences(
-        new JsonFile(join(directory, 'launcher-preferences.json'), LaunchPreferencesSchema),
-      ),
-      logger,
-    }),
+    handlers: {
+      deviceSettings,
+      connections: new LauncherConnections(connections, clock, logger),
+      catalog: new LauncherCatalogReader(runtimes),
+      desk: new LaunchDesk({
+        drafts: new LaunchDraftStore(randomUUID),
+        runtimes,
+        preferences,
+        logger,
+      }),
+    },
+    slackHistory: new SlackLaunchHistory({ records, preferences, clock, logger }),
   };
 };

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { type StubServer, startStubServer } from '@relay/config/test-infra';
+import { ReplyHolds } from './reply-holds';
 
 export interface StubThread {
   readonly threadId: string;
@@ -26,6 +27,7 @@ interface RpcMessage {
 }
 
 export class T3Stub {
+  readonly holds = new ReplyHolds();
   readonly calls: { tool: string; input: Record<string, unknown> }[] = [];
   readonly oauthCalls: string[] = [];
   readonly origins: (string | undefined)[] = [];
@@ -43,7 +45,9 @@ export class T3Stub {
 
   async start(): Promise<this> {
     this.server = await startStubServer((request, raw, response) => {
-      this.handle(request, raw, response);
+      void this.holds.pass(request.url ?? '').then(() => {
+        this.handle(request, raw, response);
+      });
     });
     return this;
   }

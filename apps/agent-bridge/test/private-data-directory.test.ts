@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, rename, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { T3Session } from '@relay/agent-launch';
@@ -53,6 +53,40 @@ describe('the data directory', () => {
   it.skipIf(isRoot)('is refused when it belongs to someone else', async () => {
     expect(await refusal(openBridgeDatabase(SYSTEM_DIRECTORY))).toContain('nepatrí');
     expect(await refusal(new FileT3SessionStore(SYSTEM_DIRECTORY).load())).toContain('nepatrí');
+  });
+
+  it.each(['', '/'])('is refused when it is a symbolic link written with "%s"', async (ending) => {
+    const parent = await temporaryDirectory();
+    await mkdir(join(parent, 'target'), { mode: 0o700 });
+    await symlink(join(parent, 'target'), join(parent, 'data'));
+    const dataDir = `${join(parent, 'data')}${ending}`;
+    const store = new FileT3SessionStore(dataDir);
+
+    expect(await refusal(openBridgeDatabase(dataDir))).toContain('symbolický odkaz');
+    expect(await refusal(store.load())).toContain('symbolický odkaz');
+    expect(await refusal(store.save(session))).toContain('symbolický odkaz');
+    expect(await readdir(join(parent, 'target'))).toEqual([]);
+  });
+
+  it('is refused when it is a symbolic link to nowhere', async () => {
+    const parent = await temporaryDirectory();
+    await symlink(join(parent, 'target'), join(parent, 'data'));
+
+    expect(await refusal(openBridgeDatabase(join(parent, 'data')))).toContain('symbolický odkaz');
+    expect(await readdir(parent)).toEqual(['data']);
+  });
+
+  it('may lie under a parent that is a symbolic link', async () => {
+    const parent = await temporaryDirectory();
+    await mkdir(join(parent, 'target'), { mode: 0o700 });
+    await symlink(join(parent, 'target'), join(parent, 'linked'));
+    const dataDir = join(parent, 'linked', 'data');
+
+    (await openBridgeDatabase(dataDir)).close();
+    const store = new FileT3SessionStore(dataDir);
+    await store.save(session);
+
+    expect(await store.load()).toEqual(session);
   });
 
   it('is refused when it is a file', async () => {

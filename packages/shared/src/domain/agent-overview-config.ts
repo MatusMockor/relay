@@ -14,6 +14,9 @@ const hasPlainParts = (value: string): boolean => {
   return url.username === '' && url.password === '' && !/[?#]/.test(value);
 };
 
+const hasNoPath = (value: string): boolean =>
+  !URL.canParse(value) || new URL(value).pathname === '/';
+
 const isEncryptedOrLoopback = (value: string): boolean => {
   if (!URL.canParse(value)) {
     return false;
@@ -30,6 +33,11 @@ export const AgentLinkBaseUrlSchema = z
 export const AgentServiceUrlSchema = AgentLinkBaseUrlSchema.refine(
   isEncryptedOrLoopback,
   'Adresa musí začínať na https:// alebo smerovať na tento počítač.',
+).overwrite((value) => value.replace(/\/+$/, ''));
+
+export const AgentServiceOriginSchema = AgentServiceUrlSchema.refine(
+  hasNoPath,
+  'Zadaj len adresu servera, bez cesty za ňou.',
 );
 
 export const SshHostSchema = z.string().regex(HOST_PATTERN, 'SSH server má neplatný názov.');
@@ -59,7 +67,7 @@ export const HermesAgentConfigSchema = z.object({
 export type HermesAgentConfig = z.infer<typeof HermesAgentConfigSchema>;
 
 export const PaperclipConnectionSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('direct'), baseUrl: AgentServiceUrlSchema }),
+  z.object({ kind: z.literal('direct'), baseUrl: AgentServiceOriginSchema }),
   z.object({ kind: z.literal('ssh'), target: SshTargetSchema, servicePort: NetworkPortSchema }),
 ]);
 export type PaperclipConnection = z.infer<typeof PaperclipConnectionSchema>;
@@ -99,8 +107,11 @@ export type AgentSignInInput = z.infer<typeof AgentSignInInputSchema>;
 export const SignInAgentSourceSchema = AgentSourceKindSchema.extract(['t3', 'hermes']);
 export type SignInAgentSource = z.infer<typeof SignInAgentSourceSchema>;
 
+export const AgentSignInStatusSchema = z.enum(['signedOut', 'signedIn', 'expired']);
+export type AgentSignInStatus = z.infer<typeof AgentSignInStatusSchema>;
+
 export const AgentSignInStateSchema = z.object({
-  signedIn: z.boolean(),
+  status: AgentSignInStatusSchema,
   expiresAt: IsoDateTimeSchema.nullable(),
 });
 export type AgentSignInState = z.infer<typeof AgentSignInStateSchema>;

@@ -26,7 +26,7 @@
   <key>ThrottleInterval</key>
   <integer>60</integer>
   <key>ExitTimeOut</key>
-  <integer>45</integer>
+  <integer>90</integer>
   <key>ProcessType</key>
   <string>Background</string>
   <key>Umask</key>

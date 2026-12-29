@@ -4,6 +4,7 @@ import {
   AgentServiceUrlSchema,
   EMPTY_AGENT_OVERVIEW_CONFIG,
   AgentOverviewConfigSchema,
+  PaperclipConnectionSchema,
   SshTargetSchema,
 } from '../src/domain';
 
@@ -23,6 +24,25 @@ describe('agent overview configuration', () => {
     'not an address',
   ])('refuses %s', (url) => {
     expect(AgentServiceUrlSchema.safeParse(url).success).toBe(false);
+  });
+
+  it.each([
+    ['https://agents.example.test/', 'https://agents.example.test'],
+    ['http://localhost:3773/mcp/', 'http://localhost:3773/mcp'],
+  ])('stores %s without the trailing slash', (url, expected) => {
+    expect(AgentServiceUrlSchema.parse(url)).toBe(expected);
+  });
+
+  it('takes only a bare server address for Paperclip', () => {
+    const direct = (baseUrl: string) =>
+      PaperclipConnectionSchema.safeParse({ kind: 'direct', baseUrl });
+    expect(direct('https://paperclip.example.test/').data).toEqual({
+      kind: 'direct',
+      baseUrl: 'https://paperclip.example.test',
+    });
+    expect(direct('https://paperclip.example.test/ACM').error?.issues[0]?.message).toBe(
+      'Zadaj len adresu servera, bez cesty za ňou.',
+    );
   });
 
   it.each(['-oProxyCommand=x', 'box;id', 'a b', ''])('refuses SSH server %j', (host) => {

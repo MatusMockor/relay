@@ -1,18 +1,19 @@
-import type { AddResult } from '../selection/message-selection';
+import type { AddResult, ClearResult, SelectionState } from '../selection/message-selection';
 import type { MessageView } from '../rest/interaction-api';
 import { actionRow, button, textBlock } from './components';
-import { CLEAR_SELECTION_ID } from './control-id';
+import { clearSelectionId } from './control-id';
 
-const selectionText = ({ status, count }: AddResult): string => {
-  if (status === 'full') {
-    return `Výber je plný, táto správa sa nepridala. Počet vybraných správ: ${count}`;
-  }
-  return `Počet vybraných správ: ${count}`;
-};
-
-export const selectionView = (result: AddResult): MessageView => [
-  textBlock(selectionText(result)),
-  actionRow([button({ label: 'Zrušiť výber', customId: CLEAR_SELECTION_ID })]),
+const withClearButton = (text: string, selection: SelectionState): MessageView => [
+  textBlock(`${text}Počet vybraných správ: ${selection.count}`),
+  actionRow([button({ label: 'Zrušiť výber', customId: clearSelectionId(selection) })]),
 ];
 
-export const clearedSelectionView = (): MessageView => [textBlock('Výber je zrušený.')];
+export const selectionView = ({ status, selection }: AddResult): MessageView =>
+  withClearButton(status === 'full' ? 'Výber je plný, táto správa sa nepridala. ' : '', selection);
+
+export const clearResultView = (result: ClearResult): MessageView => {
+  if (result.status === 'changed') {
+    return withClearButton('Výber sa medzitým zmenil.\n', result.selection);
+  }
+  return [textBlock(result.status === 'empty' ? 'Výber je už prázdny.' : 'Výber je zrušený.')];
+};

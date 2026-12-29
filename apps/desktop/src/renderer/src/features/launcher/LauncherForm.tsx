@@ -1,11 +1,12 @@
 import { Segmented, type SegmentedOption } from '@relay/ui';
-import { errorText, loadFailureText, replacedText, UNSETTLED_TEXT } from './launcher-labels';
+import { errorText } from './launcher-labels';
+import { EarlierNotice } from './EarlierNotice';
 import { LauncherFooter } from './LauncherFooter';
 import { LauncherPreview } from './LauncherPreview';
 import { LauncherProblem } from './LauncherProblem';
 import { UnsettledFooter } from './UnsettledFooter';
 import { PickerFields } from './picker/PickerFields';
-import type { Picker } from './picker/use-picker';
+import { MachineNotice, PickerNotice } from './picker/PickerNotices';
 import type { LaunchScope } from './source/launch-scope';
 import type { LauncherDialogModel } from './use-launcher-dialog';
 
@@ -36,44 +37,6 @@ function Source({ draft }: Pick<LauncherDialogModel, 'draft'>) {
   );
 }
 
-function PickerNotice({ picker }: { readonly picker: Picker }) {
-  if (picker.loading) {
-    return null;
-  }
-  if (picker.failure !== null) {
-    return (
-      <LauncherProblem
-        text={loadFailureText(picker.failure)}
-        reason={picker.failure.reason}
-        onRetry={picker.reload}
-      />
-    );
-  }
-  if (picker.error !== null) {
-    return <LauncherProblem text={errorText(picker.error)} reason={null} onRetry={picker.reload} />;
-  }
-  const replaced = replacedText(picker.proposal?.replaced ?? []);
-  return replaced === null ? null : (
-    <p className="lch-note" role="status">
-      {replaced}
-    </p>
-  );
-}
-
-function EarlierNotice({ earlier }: Pick<LauncherDialogModel, 'earlier'>) {
-  if (earlier.checking) {
-    return null;
-  }
-  if (earlier.error !== null) {
-    return (
-      <LauncherProblem text={errorText(earlier.error)} reason={null} onRetry={earlier.verify} />
-    );
-  }
-  return earlier.unsettled ? (
-    <LauncherProblem text={UNSETTLED_TEXT} reason={null} onRetry={null} />
-  ) : null;
-}
-
 export interface LauncherFormProps {
   readonly model: LauncherDialogModel;
   readonly withScope: boolean;
@@ -97,6 +60,7 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
       {unreadable ? null : (
         <>
           <PickerFields picker={picker} disabled={launching} />
+          <MachineNotice picker={picker} disabled={launching} />
           <PickerNotice picker={picker} />
         </>
       )}
@@ -104,7 +68,7 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
       {phase.name === 'failed' ? (
         <LauncherProblem text={phase.text} reason={phase.reason} onRetry={null} />
       ) : null}
-      {earlier.unsettled ? (
+      {model.mode === 'unsettled' ? (
         <UnsettledFooter
           launching={launching}
           checking={earlier.checking}
@@ -115,6 +79,7 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
       ) : (
         <LauncherFooter
           rememberFor={draft.data?.rememberFor ?? null}
+          another={model.mode === 'another'}
           launching={launching}
           disabled={!model.startable}
           onStart={model.start}

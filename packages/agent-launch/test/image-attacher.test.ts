@@ -103,6 +103,64 @@ describe('ImageAttacher', () => {
     expect(t3.state.uploads.size).toBe(0);
   });
 
+  it.each(['', 'application/octet-stream', 'Binary/Octet-Stream; x=1'])(
+    'decides by the content when the source declares only "%s"',
+    async (mimeType) => {
+      const image = files.serve('/undeclared', PNG, 'application/octet-stream');
+      const other = files.serve('/other', PAGE, 'application/octet-stream');
+      const message = sourceMessage({
+        attachments: [
+          sourceAttachment({ url: image, name: 'snimka', mimeType }),
+          sourceAttachment({ url: other, name: 'data', mimeType }),
+          sourceAttachment({ url: image, name: 'big', mimeType, sizeBytes: TEN_MIB + 1 }),
+        ],
+      });
+
+      const images = await attacher.attach('slack', [message], { canUpload: true });
+
+      expect(images.attachments).toMatchObject([{ name: 'snimka', mimeType: 'image/png' }]);
+      expect(images.missing).toEqual([
+        { name: 'data', reason: 'not-an-image' },
+        { name: 'big', reason: 'too-large' },
+      ]);
+    },
+  );
+
+  it('does not download a file of a declared other type', async () => {
+    const url = files.serve('/declared-text', PNG);
+    const message = sourceMessage({
+      attachments: [sourceAttachment({ url, name: 'log.txt', mimeType: 'text/plain' })],
+    });
+
+    const images = await attacher.attach('slack', [message], { canUpload: true });
+
+    expect(images.missing).toEqual([{ name: 'log.txt', reason: 'not-an-image' }]);
+    expect(files.requests).not.toContain('/declared-text');
+  });
+
+  it('keeps the places for declared images before files of an unknown type', async () => {
+    const unknown = files.serve('/unknown', PAGE, 'application/octet-stream');
+    const known = files.serve('/known.png', PNG);
+    const message = sourceMessage({
+      attachments: [
+        ...Array.from({ length: 8 }, (_, index) =>
+          sourceAttachment({
+            url: unknown,
+            name: `${index}.bin`,
+            mimeType: 'application/octet-stream',
+          }),
+        ),
+        sourceAttachment({ url: known, name: 'known.png' }),
+      ],
+    });
+
+    const images = await attacher.attach('slack', [message], { canUpload: true });
+
+    expect(images.attachments).toMatchObject([{ name: 'known.png' }]);
+    expect(images.missing).toHaveLength(8);
+    expect(images.missing).toContainEqual({ name: '7.bin', reason: 'too-many' });
+  });
+
   it('sends eight images at most and names what stayed behind', async () => {
     const url = files.serve('/many.png', PNG);
     const message = messageWith(...Array.from({ length: 9 }, () => url));
