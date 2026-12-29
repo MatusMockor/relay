@@ -1,20 +1,23 @@
 import { useId, useState } from 'react';
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '../../state/search-filters';
 import { useUiStore } from '../../state/ui-store';
+import { openChatHit } from './chat/open-chat-hit';
+import { hasMailFilters, searchesMail, type SearchPlace, widerPlace } from './chat/search-place';
+import { type ChatSearchResults, useChatSearchResults } from './chat/use-chat-search-results';
+import { type SearchPlaceModel, useSearchPlace } from './chat/use-search-place';
+import { foundEntries, type PaletteEntry, recentEntries } from './palette-entries';
+import { readRecentSearches } from './recent-searches';
 import { openSearchResult, showResultsInList } from './search-actions';
 import { type SearchChip, toggleChip } from './search-filters';
-import type { SearchResult } from '@relay/client';
-import { readRecentSearches } from './recent-searches';
 import { type SearchResults, useSearchResults } from './use-search-results';
-
-export type PaletteEntry =
-  | { readonly kind: 'recent'; readonly key: string; readonly query: string }
-  | { readonly kind: 'result'; readonly key: string; readonly result: SearchResult };
 
 export interface SearchPaletteModel {
   readonly query: string;
   readonly filters: SearchFilters;
+  readonly places: SearchPlaceModel;
   readonly results: SearchResults;
+  readonly chat: ChatSearchResults;
+  readonly wider: SearchPlace | null;
   readonly entries: readonly PaletteEntry[];
   readonly active: PaletteEntry | undefined;
   readonly listId: string;
@@ -22,6 +25,7 @@ export interface SearchPaletteModel {
   readonly optionId: (entry: PaletteEntry) => string;
   readonly setQuery: (value: string) => void;
   readonly toggle: (chip: SearchChip) => void;
+  readonly choosePlace: (place: SearchPlace) => void;
   readonly hover: (entry: PaletteEntry) => void;
   readonly move: (delta: number) => void;
   readonly pick: (entry: PaletteEntry | undefined) => void;
@@ -36,12 +40,6 @@ const initialQuery = (): string => {
 const initialFilters = (): SearchFilters =>
   useUiStore.getState().searchFilters ?? DEFAULT_SEARCH_FILTERS;
 
-const resultEntry = (result: SearchResult): PaletteEntry => ({
-  kind: 'result',
-  key: `${result.source}:${result.key}`,
-  result,
-});
-
 export const useSearchPalette = (): SearchPaletteModel => {
   const [query, setQueryValue] = useState(initialQuery);
   const [filters, setFilters] = useState(initialFilters);
@@ -49,20 +47,35 @@ export const useSearchPalette = (): SearchPaletteModel => {
   const [recent] = useState(readRecentSearches);
   const listId = useId();
   const [followActive, setFollowActive] = useState(false);
-  const results = useSearchResults(query, filters);
-  const entries: PaletteEntry[] =
-    query.trim() === ''
-      ? recent.map((item) => ({ kind: 'recent', key: `recent:${item}`, query: item }))
-      : [...results.local, ...results.server].map(resultEntry);
+  const places = useSearchPlace();
+  const { place } = places;
+  const inMail = searchesMail(place);
+  const results = useSearchResults(inMail ? query : '', filters);
+  const chat = useChatSearchResults(
+    query,
+    place,
+    places.names,
+    !inMail || !hasMailFilters(filters),
+  );
+  const settled = results.localStatus !== 'pending' && chat.storedStatus !== 'pending';
+  const wider = settled ? widerPlace(place, places.places) : null;
+  const entries = query.trim() === '' ? recentEntries(recent) : foundEntries(results, chat, wider);
   const active = entries.find((entry) => entry.key === cursorKey) ?? entries[0];
   const setQuery = (value: string) => {
     setQueryValue(value);
     setCursorKey(null);
   };
+  const choosePlace = (next: SearchPlace) => {
+    places.choose(next);
+    setCursorKey(null);
+  };
   return {
     query,
     filters,
+    places,
     results,
+    chat,
+    wider,
     entries,
     active,
     listId,
@@ -73,6 +86,7 @@ export const useSearchPalette = (): SearchPaletteModel => {
       setFilters((current) => toggleChip(current, chip));
       setCursorKey(null);
     },
+    choosePlace,
     hover: (entry) => {
       setFollowActive(false);
       setCursorKey(entry.key);
@@ -91,10 +105,20 @@ export const useSearchPalette = (): SearchPaletteModel => {
         setQuery(entry.query);
         return;
       }
+      if (entry.kind === 'widen') {
+        choosePlace(entry.place);
+        return;
+      }
+      if (entry.kind === 'message') {
+        openChatHit(entry.hit, query);
+        return;
+      }
       openSearchResult(entry.result.thread.id, query);
     },
     showAll: () => {
-      showResultsInList(query, filters);
+      if (inMail) {
+        showResultsInList(query, filters);
+      }
     },
   };
 };

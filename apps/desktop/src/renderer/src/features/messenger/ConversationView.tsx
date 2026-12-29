@@ -6,6 +6,7 @@ import {
 } from '@relay/client/react';
 import type { ChatConnection, ChatConversationId, ChatMessage } from '@relay/shared';
 import { useCallback } from 'react';
+import { CHAT_OUTAGE_TEXT, useChatOutage } from '../sources/use-chat-outage';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationHeader } from './ConversationHeader';
 import { ConversationMessages } from './ConversationMessages';
@@ -25,12 +26,9 @@ export interface ConversationViewProps {
 
 const NO_EXTENSIONS: readonly MessageMenuExtension[] = [];
 
-const statusText = ({ status, lastError }: ChatConnection): string | null => {
-  if (status === 'ok') {
+const failureText = ({ status, lastError }: ChatConnection): string | null => {
+  if (status !== 'error') {
     return null;
-  }
-  if (status === 'connecting') {
-    return 'Pripájam sa k Slacku. Zatiaľ vidíš uložené správy.';
   }
   const reason = lastError === null ? '' : ` ${lastError}`;
   return `Slack nie je pripojený, vidíš uložené správy.${reason}`;
@@ -44,14 +42,17 @@ function OpenConversation({
   readonly extensions: readonly MessageMenuExtension[];
 }) {
   const value = useMessengerValue(entry);
-  const [threadTs, setThreadTs] = useOpenThread(entry.conversation.id);
+  const { threadTs, threadTarget, target, setThread, leaveTarget } = useOpenThread(
+    entry.conversation.id,
+  );
   const openThread = useCallback(
     (message: ChatMessage) => {
-      setThreadTs(threadTsOf(message));
+      setThread(threadTsOf(message));
     },
-    [setThreadTs],
+    [setThread],
   );
-  const status = statusText(entry.connection);
+  const outage = useChatOutage(entry.connection);
+  const status = outage ? CHAT_OUTAGE_TEXT : failureText(entry.connection);
   return (
     <MessengerContext value={value}>
       <MessageActionsProvider onOpenThread={openThread}>
@@ -63,16 +64,17 @@ function OpenConversation({
               </p>
             )}
             <ConversationHeader conversation={entry.conversation} />
-            <ConversationMessages extensions={extensions} />
+            <ConversationMessages extensions={extensions} target={target} onNewest={leaveTarget} />
             <ConversationComposer threadTs={null} />
           </section>
           {threadTs === null ? null : (
             <ThreadPane
               key={threadTs}
               threadTs={threadTs}
+              target={threadTarget}
               extensions={extensions}
               onClose={() => {
-                setThreadTs(null);
+                setThread(null);
               }}
             />
           )}

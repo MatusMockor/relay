@@ -21,6 +21,7 @@ export interface ChatMessageViewProps {
   readonly inThread: boolean;
   readonly active: boolean;
   readonly editing: boolean;
+  readonly marked: boolean;
   readonly now: Date;
   readonly extensions: readonly MessageMenuExtension[];
   readonly onEdit: (messageId: string | null) => void;
@@ -44,6 +45,7 @@ function ChatMessageRow({
   inThread,
   active,
   editing: requested,
+  marked,
   now,
   extensions,
   onEdit,
@@ -68,7 +70,13 @@ function ChatMessageRow({
   };
   return (
     <article
-      className={cx('cm', grouped && 'grouped', message.isSystem && 'sys', editing && 'editing')}
+      className={cx(
+        'cm',
+        grouped && 'grouped',
+        message.isSystem && 'sys',
+        editing && 'editing',
+        marked && 'marked',
+      )}
       data-message={message.id}
       tabIndex={active ? 0 : -1}
       aria-label={`${message.authorName}, ${messageTimeLabel(message.sentAt, now)}`}

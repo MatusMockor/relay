@@ -1,6 +1,6 @@
-import { chatConversationTitle } from '@relay/client';
 import type { ChatConversation } from '@relay/shared';
 import { useUiStore } from '../../state/ui-store';
+import { ConversationName } from '../sources/ConversationName';
 
 const useTitleInTopBar = (): boolean =>
   useUiStore(
@@ -15,7 +15,11 @@ export function ConversationHeader({ conversation }: { readonly conversation: Ch
   }
   return (
     <header className="cm-head">
-      {titled ? null : <h2>{chatConversationTitle(conversation)}</h2>}
+      {titled ? null : (
+        <h2>
+          <ConversationName conversation={conversation} size={14} />
+        </h2>
+      )}
       {topic === null ? null : (
         <p className="cm-topic" title={topic}>
           {topic}

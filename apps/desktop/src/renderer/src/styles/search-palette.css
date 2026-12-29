@@ -173,3 +173,57 @@
     animation: none;
   }
 }
+.spal-chips + .spal-chips {
+  padding-top: 6px;
+}
+.spal-chips:has(+ .spal-chips) {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+.spal-msg .l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spal-msg .n {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  color: var(--fg3);
+  text-overflow: ellipsis;
+}
+.spal-conv {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 34%;
+  color: var(--fg2);
+}
+.spal-conv svg {
+  flex: none;
+  color: var(--fg4);
+}
+.spal-conv > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spal-ws {
+  max-width: 110px;
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spal-widen {
+  margin-top: 6px;
+  color: var(--accent);
+}
+.spal-widen svg {
+  color: inherit;
+}
+.spal-note button {
+  margin-left: 8px;
+  color: var(--accent);
+  font-weight: var(--w-medium);
+}

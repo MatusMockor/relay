@@ -13,6 +13,7 @@ export interface MentionOption {
   readonly label: string;
   readonly reference: ChatReference;
   readonly avatarUrl: string | null;
+  readonly kind: ChatConversationKind | null;
   readonly warning: string | null;
 }
 
@@ -38,6 +39,7 @@ export const personOptions = (members: readonly ChatMember[]): readonly MentionO
       label: `@${member.displayName}`,
       reference: { type: 'member' as const, memberId: member.id },
       avatarUrl: member.avatarUrl,
+      kind: null,
       warning: null,
     }))
     .sort(byName);
@@ -58,6 +60,7 @@ export const conversationOptions = (
         externalId: parseChatConversationId(item.id).externalId,
       },
       avatarUrl: null,
+      kind: item.kind,
       warning: null,
     }))
     .sort(byName);
@@ -71,6 +74,7 @@ export const everyoneOptions = (kind: ChatConversationKind): readonly MentionOpt
         label: `@${range}`,
         reference: { type: 'broadcast' as const, range },
         avatarUrl: null,
+        kind: null,
         warning: EVERYONE_WARNING,
       }));
 

@@ -1,51 +1,39 @@
 import { Icon, Sheet } from '@relay/ui';
 import { useRef } from 'react';
-import { LocalSection } from './LocalSection';
+import { placeLabel, searchesMail, type SearchPlace } from './chat/search-place';
+import { SearchPlaces } from './chat/SearchPlaces';
+import type { SearchPlaceModel } from './chat/use-search-place';
 import { paletteKeyHandler } from './palette-keys';
 import { RecentSearches } from './RecentSearches';
 import { closeSearchPalette } from './search-actions';
-import type { SearchResult } from '@relay/client';
 import { SearchChips } from './SearchChips';
+import { SearchFound } from './SearchFound';
 import { SearchKeys } from './SearchKeys';
-import { SearchResultRow } from './SearchResultRow';
-import { ServerSection } from './ServerSection';
 import { useActiveOptionScroll } from './use-active-option-scroll';
 import { useSearchPalette } from './use-search-palette';
 
-const LABEL = 'Hľadať v pošte';
+const LABELS: Readonly<Record<SearchPlace['kind'], (name: string) => string>> = {
+  mail: () => 'Hľadať v pošte',
+  everything: () => 'Hľadať v pošte a v Slacku',
+  workspace: (name) => `Hľadať vo workspace ${name}`,
+  conversation: (name) => `Hľadať v konverzácii ${name}`,
+};
+
+const labelOf = ({ place, names }: SearchPlaceModel): string =>
+  LABELS[place.kind](placeLabel(place, names));
 
 export function SearchPalette() {
   const model = useSearchPalette();
   const input = useRef<HTMLInputElement>(null);
-  const now = new Date();
   const searching = model.query.trim() !== '';
   const activeId = model.active === undefined ? undefined : model.optionId(model.active);
   useActiveOptionScroll(model.followActive ? activeId : undefined);
-  const row = (result: SearchResult) => {
-    const entry = model.entries.find((item) => item.key === `${result.source}:${result.key}`);
-    return (
-      <SearchResultRow
-        key={`${result.source}:${result.key}`}
-        id={entry === undefined ? '' : model.optionId(entry)}
-        result={result}
-        query={model.query}
-        now={now}
-        active={entry !== undefined && entry === model.active}
-        onHover={() => {
-          if (entry !== undefined) {
-            model.hover(entry);
-          }
-        }}
-        onPick={() => {
-          model.pick(entry);
-        }}
-      />
-    );
-  };
+  const label = labelOf(model.places);
+  const inMail = searchesMail(model.places.place);
   return (
     <Sheet
       placement="top"
-      label={LABEL}
+      label={label}
       className="pal spal"
       onClose={closeSearchPalette}
       onKey={paletteKeyHandler(model, () => input.current)}
@@ -60,10 +48,10 @@ export function SearchPalette() {
           aria-controls={model.listId}
           aria-activedescendant={activeId}
           aria-autocomplete="list"
-          placeholder="Hľadať v pošte…"
+          placeholder={`${label}…`}
           autoComplete="off"
           spellCheck={false}
-          aria-label={LABEL}
+          aria-label={label}
           value={model.query}
           onChange={(event) => {
             model.setQuery(event.target.value);
@@ -73,28 +61,23 @@ export function SearchPalette() {
           Esc
         </span>
       </div>
-      <SearchChips filters={model.filters} onToggle={model.toggle} />
+      <SearchPlaces model={model.places} onChoose={model.choosePlace} />
+      {inMail ? <SearchChips filters={model.filters} onToggle={model.toggle} /> : null}
       <div className="pal-body" id={model.listId} role="listbox" aria-label="Výsledky hľadania">
         {searching ? (
-          <>
-            <LocalSection query={model.query} results={model.results} renderRow={row} />
-            <ServerSection
-              state={model.results.serverState}
-              results={model.results.server}
-              renderRow={row}
-            />
-          </>
+          <SearchFound model={model} />
         ) : (
           <RecentSearches
             entries={model.entries}
             active={model.active}
+            inMail={inMail}
             optionId={model.optionId}
             onHover={model.hover}
             onPick={model.pick}
           />
         )}
       </div>
-      <SearchKeys />
+      <SearchKeys inMail={inMail} />
     </Sheet>
   );
 }

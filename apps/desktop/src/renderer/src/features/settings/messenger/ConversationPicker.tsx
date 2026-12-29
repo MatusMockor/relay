@@ -3,6 +3,7 @@ import { useChatConversations, useSetChatConversationVisible } from '@relay/clie
 import type { ChatConnection, ChatConversation } from '@relay/shared';
 import { Field, Switch } from '@relay/ui';
 import { useState } from 'react';
+import { ConversationName } from '../../sources/ConversationName';
 import { showToast } from '../../../state/toast-store';
 
 const byTitle = (left: ChatConversation, right: ChatConversation): number =>
@@ -32,7 +33,7 @@ export function ConversationPicker({ connection }: { readonly connection: ChatCo
           const title = chatConversationTitle(conversation);
           return (
             <li key={conversation.id}>
-              <span>{title}</span>
+              <ConversationName conversation={conversation} />
               <Switch
                 label={`Zobraziť ${title}`}
                 checked={conversation.visible}

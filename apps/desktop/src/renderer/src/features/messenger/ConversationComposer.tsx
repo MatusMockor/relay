@@ -14,7 +14,12 @@ const readOnlyReason = (archived: boolean, canWrite: boolean): string | null => 
   return canWrite ? null : 'Pripojenie je iba na čítanie.';
 };
 
-export function ConversationComposer({ threadTs }: { readonly threadTs: ChatTs | null }) {
+export interface ConversationComposerProps {
+  readonly threadTs: ChatTs | null;
+  readonly autoFocus?: boolean;
+}
+
+export function ConversationComposer({ threadTs, autoFocus = false }: ConversationComposerProps) {
   const { platform } = useAppContext();
   const { connection, conversation } = useMessenger();
   const { mutateAsync: send } = useSendChatMessage();
@@ -41,7 +46,7 @@ export function ConversationComposer({ threadTs }: { readonly threadTs: ChatTs |
       target={{ conversationId: conversation.id, threadTs }}
       label={inThread ? 'Odpovedz vo vlákne…' : 'Napíš správu…'}
       alsoLabel={inThread ? alsoInChannelLabel(conversation.kind) : null}
-      autoFocus={inThread}
+      autoFocus={autoFocus}
       send={send}
     />
   );

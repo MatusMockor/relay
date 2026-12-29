@@ -38,6 +38,7 @@ export interface MessageFocusOptions {
 export interface MessageFocus {
   readonly tabStop: string | null;
   readonly onKey: (event: KeyboardEvent, message: ChatMessage) => void;
+  readonly focus: (key: string) => void;
 }
 
 export const useMessageFocus = (options: MessageFocusOptions): MessageFocus => {
@@ -81,5 +82,9 @@ export const useMessageFocus = (options: MessageFocusOptions): MessageFocus => {
     setActive(target.key);
     reveal(all.indexOf(target));
   }, []);
-  return { tabStop, onKey };
+  const focus = useCallback((key: string) => {
+    pending.current = key;
+    latest.current.setActive(key);
+  }, []);
+  return { tabStop, onKey, focus };
 };

@@ -3,7 +3,7 @@ import { MOD } from '../../lib/platform-keys';
 
 const MOD_KEY = MOD.replace('+', '');
 
-export function SearchKeys() {
+export function SearchKeys({ inMail }: { readonly inMail: boolean }) {
   return (
     <div className="pal-foot">
       <span>
@@ -12,9 +12,11 @@ export function SearchKeys() {
       <span>
         <Kbd keys={['↵']} /> otvoriť
       </span>
-      <span>
-        <Kbd keys={[MOD_KEY, '↵']} /> všetky výsledky v zozname
-      </span>
+      {inMail ? (
+        <span>
+          <Kbd keys={[MOD_KEY, '↵']} /> všetky výsledky v zozname
+        </span>
+      ) : null}
     </div>
   );
 }
