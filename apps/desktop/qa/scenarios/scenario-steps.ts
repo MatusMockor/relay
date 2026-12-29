@@ -5,7 +5,10 @@ export interface StepRecorder {
   readonly failures: readonly string[];
 }
 
-export const stepRecorder = (session: AppSession): StepRecorder => {
+export const stepRecorder = (
+  session: AppSession,
+  recover: () => Promise<void> = () => Promise.resolve(),
+): StepRecorder => {
   const failures: string[] = [];
   return {
     failures,
@@ -19,6 +22,7 @@ export const stepRecorder = (session: AppSession): StepRecorder => {
         failures.push(`${label}: ${message ?? ''}`);
         session.step(`FAILED ${label}: ${message ?? ''}`);
         await session.screenshot(`${label}-failed`).catch(() => undefined);
+        await recover().catch(() => undefined);
         return false;
       }
     },

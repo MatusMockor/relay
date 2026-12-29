@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   type BridgeDatabase,
+  SqliteIdentifyWindowRepository,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
   SqliteMessageArchiveRepository,
@@ -67,6 +68,19 @@ describe('a database locked by another process', () => {
     expect(await preferences.lastUsed()).toEqual(choice);
     expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
     expect(await archive.search('export', 5)).toHaveLength(1);
+  });
+
+  it('does not write a cancelled count of new sessions after the lock is released', async () => {
+    const { database, release } = await lockedDatabase();
+    const windows = new SqliteIdentifyWindowRepository(database.db);
+    const cancelled = new AbortController();
+    const saving = windows.save('app-1', { startedAtMs: 1, used: 1 }, cancelled.signal);
+
+    cancelled.abort();
+    release();
+
+    await expect(saving).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await windows.find('app-1')).toBeNull();
   });
 
   it('still answers reads at once', async () => {

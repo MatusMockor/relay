@@ -86,6 +86,13 @@ export class FakeDiscord {
     socket?.close(code);
   }
 
+  dropEveryConnection(code: number): void {
+    this.live = null;
+    for (const socket of this.sockets.clients) {
+      socket.close(code);
+    }
+  }
+
   stopReading(): void {
     this.live?.pause();
   }

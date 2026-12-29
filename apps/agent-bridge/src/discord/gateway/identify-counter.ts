@@ -42,7 +42,7 @@ export class IdentifyCounter {
     await this.load(signal);
     await this.untilDone(signal, async () => {
       const next = countIdentify(this.stored, clock.now().getTime());
-      await windows.save(applicationId, next);
+      await windows.save(applicationId, next, signal);
       this.stored = next;
     });
   }
@@ -53,13 +53,16 @@ export class IdentifyCounter {
         await work();
         return;
       } catch (error) {
-        this.report(error);
+        this.report(error, signal);
       }
       await pause(backoffDelay(this.options.backoff, attempt), signal);
     }
   }
 
-  private report(error: unknown): void {
+  private report(error: unknown, signal: AbortSignal): void {
+    if (signal.aborted) {
+      return;
+    }
     this.options.log.write({
       event: 'persistence-failed',
       step: 'identify-count',

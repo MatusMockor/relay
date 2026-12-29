@@ -12,8 +12,9 @@ export class MemoryIdentifyWindowRepository implements IdentifyWindowRepository 
     return Promise.resolve(this.windows.get(applicationId) ?? null);
   }
 
-  async save(applicationId: string, window: IdentifyWindow): Promise<void> {
+  async save(applicationId: string, window: IdentifyWindow, signal: AbortSignal): Promise<void> {
     await this.saveGate;
+    signal.throwIfAborted();
     if (this.refusal !== null) {
       return Promise.reject(this.refusal);
     }

@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Page } from 'playwright';
+import type { ElectronApplication, Page } from 'playwright';
+import { screenPicture } from './screen-picture';
 import { freshScenarioDir } from './screenshot-dir';
 
 const slugOf = (name: string): string =>
@@ -29,9 +31,20 @@ export class ScreenshotBook {
   }
 
   async take(name: string): Promise<string> {
+    const file = this.nextFile(name);
+    await this.page.screenshot({ path: file });
+    return file;
+  }
+
+  async takeScreen(name: string, electron: ElectronApplication): Promise<string> {
+    const file = this.nextFile(name);
+    await writeFile(file, await screenPicture(electron));
+    return file;
+  }
+
+  private nextFile(name: string): string {
     this.taken += 1;
     const file = join(this.dir, `${String(this.taken).padStart(2, '0')}-${slugOf(name)}.png`);
-    await this.page.screenshot({ path: file });
     console.error(`screenshot ${file}`);
     return file;
   }

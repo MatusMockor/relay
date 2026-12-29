@@ -22,7 +22,7 @@ const LOST: ApiErrorBody = { code: 'internal', message: 'IPC transport failed' }
 const MESSAGE: SendChatMessageInput = {
   conversationId: demoChatIds.general,
   threadTs: null,
-  text: `${chatMention('U01PETER')} pozri *toto* <#C02RELEASES>`,
+  text: `${chatMention('U01PETER')} pozri *toto* <#C02RELEASES> <!here>`,
   alsoInChannel: false,
 };
 
@@ -68,7 +68,9 @@ describe('chat message whose reply got lost', () => {
 
     expect(answer.status).toBe('sent');
     await waitFor(() => {
-      expect(ownTexts(result.current.messages)).toContain('@Peter Novák pozri *toto* #nasadenia');
+      expect(ownTexts(result.current.messages)).toContain(
+        '@Peter Novák pozri *toto* #nasadenia @here',
+      );
     });
   });
 

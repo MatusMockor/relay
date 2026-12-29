@@ -1,5 +1,5 @@
 import type { ChatInline } from '@relay/shared/domain';
-import { ChatBlockSchema } from '@relay/shared/domain';
+import { ChatBlockSchema, chatLiteralText } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { SlackDirectory } from '../src/directory/slack-directory';
 import { messageBlocks } from '../src/text/message-blocks';
@@ -218,12 +218,44 @@ describe('rich_text', () => {
 });
 
 describe('outgoing text', () => {
-  it('escapes typed control sequences and keeps only member mentions', () => {
-    expect(outgoingText('<!channel> <!here|x> <!subteam^S1> a & b')).toBe(
-      '&lt;!channel&gt; &lt;!here|x&gt; &lt;!subteam^S1&gt; a &amp; b',
-    );
-    expect(outgoingText('Ahoj <@U1ALICE>!')).toBe('Ahoj <@U1ALICE>!');
-    expect(outgoingText('<@channel> <@U1ALICE|x>')).toBe('&lt;@channel&gt; &lt;@U1ALICE|x&gt;');
-    expect(outgoingText('&lt;!channel&gt;')).toBe('&amp;lt;!channel&amp;gt;');
+  it.each([
+    '<@U1ALICE>',
+    '<@W1ALICE>',
+    '<#C1ABC>',
+    '<#G1ABC>',
+    '<!channel>',
+    '<!here>',
+    '<!everyone>',
+  ])('sends the reference %s as a Slack token', (token) => {
+    expect(outgoingText(`a < b ${token} & c`)).toBe(`a &lt; b ${token} &amp; c`);
+  });
+
+  it.each([
+    ['<@channel>', '&lt;@channel&gt;'],
+    ['<@C1ABC>', '&lt;@C1ABC&gt;'],
+    ['<@u1alice>', '&lt;@u1alice&gt;'],
+    ['<@U1>', '&lt;@U1&gt;'],
+    ['<#general>', '&lt;#general&gt;'],
+    ['<#U1ALICE>', '&lt;#U1ALICE&gt;'],
+    ['<#D1ABC>', '&lt;#D1ABC&gt;'],
+    ['<@U1ALICE|x>', '&lt;@U1ALICE|x&gt;'],
+    ['<#C1ABC|x>', '&lt;#C1ABC|x&gt;'],
+    ['<!here|x>', '&lt;!here|x&gt;'],
+    ['<!subteam^S1>', '&lt;!subteam^S1&gt;'],
+    ['<https://a.test|x>', '&lt;https://a.test|x&gt;'],
+  ])('sends the unknown reference %s as text', (typed, sent) => {
+    expect(outgoingText(typed)).toBe(sent);
+  });
+
+  it.each([
+    ['@channel @here @everyone #general', '@channel @here @everyone #general'],
+    ['<!channel>', '&lt;!channel&gt;'],
+    ['<\\!channel>', '&lt;\\!channel&gt;'],
+    ['<@U1ALICE> <#C1ABC>', '&lt;@U1ALICE&gt; &lt;#C1ABC&gt;'],
+    ['&lt;!channel&gt;', '&amp;lt;!channel&amp;gt;'],
+    ['<<!here>>', '&lt;&lt;!here&gt;&gt;'],
+    ['a < b & c > d', 'a &lt; b &amp; c &gt; d'],
+  ])('never turns the typed text %s into a mention', (typed, sent) => {
+    expect(outgoingText(chatLiteralText(typed))).toBe(sent);
   });
 });
