@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { parseResponse } from '../output/parse-response';
 import type { ParseResult } from '../output/parse-result';
 import { COMMON_TEXTS } from './common-texts';
-import type { MailToolName } from './mail-tools';
+import type { AgentToolName } from './mail-tools';
 import type { PreparedPrompt } from './prepared-prompt';
 import type { PromptContext, PromptSpec } from './prompt-spec';
 import { untrustedMarkers, wrapUntrusted } from './untrusted-content';
@@ -10,7 +10,7 @@ import { untrustedMarkers, wrapUntrusted } from './untrusted-content';
 interface PromptParts<Output> {
   readonly kind: string;
   readonly sections: readonly string[];
-  readonly tools: readonly MailToolName[];
+  readonly tools: readonly AgentToolName[];
   readonly parse: (raw: string) => ParseResult<Output>;
   readonly context: PromptContext;
   readonly jsonSchema: string;
