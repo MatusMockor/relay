@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  LauncherCatalogInputSchema,
   LauncherCatalogSchema,
   LauncherConnectionSchema,
   LauncherDraftIdSchema,
@@ -8,12 +9,20 @@ import {
   LauncherLaunchInputSchema,
   LauncherLaunchResultSchema,
   LauncherMachinesSchema,
+  LauncherModelsSchema,
   LauncherOptionsSchema,
   LauncherSignInInputSchema,
   LauncherSignInResultSchema,
   LauncherSignOutResultSchema,
   LauncherSourceSchema,
 } from '../domain/launcher';
+import { LauncherModelReferenceSchema } from '../domain/launcher-catalog';
+import {
+  LauncherAddedProjectSchema,
+  LauncherNewProjectSchema,
+  LauncherProjectsInputSchema,
+  LauncherProjectsSchema,
+} from '../domain/launcher-projects';
 import { invokeChannel } from './define';
 
 export const launcherInvokeChannels = {
@@ -26,9 +35,20 @@ export const launcherInvokeChannels = {
     LauncherOptionsSchema,
   ),
   'local.launcher.refreshMachines': invokeChannel(z.undefined(), LauncherMachinesSchema),
-  'local.launcher.catalog': invokeChannel(
-    z.object({ environmentId: z.string().min(1).max(512) }),
-    LauncherCatalogSchema,
+  'local.launcher.catalog': invokeChannel(LauncherCatalogInputSchema, LauncherCatalogSchema),
+  'local.launcher.refreshProjects': invokeChannel(
+    LauncherProjectsInputSchema,
+    LauncherProjectsSchema,
+  ),
+  'local.launcher.addProject': invokeChannel(LauncherNewProjectSchema, LauncherAddedProjectSchema),
+  'local.launcher.models': invokeChannel(z.undefined(), LauncherModelsSchema),
+  'local.launcher.defaultModel': invokeChannel(
+    z.undefined(),
+    LauncherModelReferenceSchema.nullable(),
+  ),
+  'local.launcher.setDefaultModel': invokeChannel(
+    LauncherModelReferenceSchema,
+    LauncherModelReferenceSchema,
   ),
   'local.launcher.reconcile': invokeChannel(
     z.object({ draftId: LauncherDraftIdSchema }),

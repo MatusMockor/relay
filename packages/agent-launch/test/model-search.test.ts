@@ -34,8 +34,8 @@ const models = async (...wanted: string[]): Promise<string[]> => {
   return agents.map(({ model }) => model);
 };
 
-const refuseSearches = (): void => {
-  for (let search = 0; search < SEARCHES_AT_ONCE; search += 1) {
+const refuseSearches = (count: number): void => {
+  for (let search = 0; search < count; search += 1) {
     t3.failNext(CAPABILITIES, { type: 'tool-error', code: 'busy', message: 'x' });
   }
 };
@@ -117,6 +117,97 @@ describe('the models T3 Code leaves out of its short list', () => {
     expect(await models()).toEqual(['nova-1', 'nova-2', 'fresh']);
   });
 
+  it('are all found for lists shaped like the real ones with few searches', async () => {
+    const versions = (family: string, numbers: string[]): FakeProvider['models'] =>
+      numbers.map((number) => ({ id: `nova-${family}-${number.replace('.', '-')}` }));
+    t3.state.local.providers = [
+      provider({
+        models: [{ id: 'orb-6.3-red' }, { id: 'orb-6.2-sun' }, { id: 'orb-6-moon' }],
+        unlistedModels: ['5.9-red', '5.9-sun', '5.6-moon', '5.5', '5.4-mini', '4o'].map((id) => ({
+          id: `orb-${id}`,
+        })),
+      }),
+      provider({
+        providerInstanceId: 'nova',
+        displayName: 'Nova',
+        models: [...versions('major', ['5.6', '5.5']), ...versions('minor', ['5.6', '5.5'])],
+        unlistedModels: [
+          ...versions('major', ['5', '4.8', '4.7', '4.6', '4.5']),
+          ...versions('minor', ['5', '4.6']),
+          ...versions('mythic', ['5.2', '5.1', '5']),
+          ...versions('micro', ['5.5', '4.5']),
+        ],
+      }),
+      provider({ providerInstanceId: 'third', models: named(8, 'terra') }),
+    ];
+
+    expect(await models()).toHaveLength(9 + 16 + 8);
+    expect(searches()).toBeLessThanOrEqual(31);
+  });
+
+  it('include a wanted one that replaced another one at an unchanged count', async () => {
+    const withHidden = (id: string): FakeProvider =>
+      provider({ models: named(2, 'nova'), unlistedModels: [{ id }] });
+    t3.state.local.providers = [withHidden('old')];
+    expect(await models()).toEqual(['nova-1', 'nova-2', 'old']);
+    t3.state.local.providers = [withHidden('fresh')];
+
+    expect(await models('fresh')).toContain('fresh');
+    await directory.refreshAll();
+    expect(await models()).toEqual(['nova-1', 'nova-2', 'fresh']);
+  });
+
+  it('are asked for a missing wanted one again only after a while', async () => {
+    t3.state.local.providers = [
+      provider({ models: named(2, 'nova'), unlistedModels: [{ id: 'x' }] }),
+    ];
+    const checks = (): number =>
+      t3.callsTo(CAPABILITIES).filter(({ search }) => search === 'gone').length;
+    await models('gone');
+    await models('gone');
+    expect(checks()).toBe(1);
+
+    clock.advance(60 * 1000);
+    await models('gone');
+    expect(checks()).toBe(2);
+  });
+
+  it('show a wanted one again when an old negative answer cannot be confirmed', async () => {
+    t3.state.local.providers = [
+      provider({ models: named(2, 'nova'), unlistedModels: [{ id: 'x' }] }),
+    ];
+    expect(await models('gone')).not.toContain('gone');
+
+    clock.advance(60 * 1000);
+    await directory.refreshAll();
+    refuseSearches(1);
+
+    expect(await models('gone')).toContain('gone');
+  });
+
+  it('carry the current name of their provider', async () => {
+    const renamed = (displayName: string): FakeProvider =>
+      provider({ displayName, models: named(1, 'nova'), unlistedModels: [{ id: 'x' }] });
+    t3.state.local.providers = [renamed('Before')];
+    await models();
+    t3.state.local.providers = [renamed('After')];
+    await directory.refreshAll();
+
+    const agents = await directory.agents('env-local');
+
+    expect(agents.map(({ provider: name }) => name)).toEqual(['After', 'After']);
+  });
+
+  it('cost only a limited number of searches when some can never be found', async () => {
+    t3.state.local.providers = [provider({ models: named(2, 'nova'), omittedModels: 40 })];
+    for (let round = 0; round < 3; round += 1) {
+      await models();
+      await directory.refreshAll();
+    }
+
+    expect(searches()).toBeLessThanOrEqual(65);
+  });
+
   it('are checked again after an hour even when the short list stays the same', async () => {
     const withHidden = (id: string): FakeProvider =>
       provider({ models: named(2, 'nova'), unlistedModels: [{ id }] });
@@ -130,18 +221,6 @@ describe('the models T3 Code leaves out of its short list', () => {
     clock.advance(60 * 60 * 1000);
     await directory.refreshAll();
     expect(await models()).toEqual(['nova-1', 'nova-2', 'fresh']);
-  });
-
-  it('are all found when more of them appear during the search', async () => {
-    t3.state.local.providers = [
-      provider({
-        models: named(2, 'nova'),
-        omittedModels: 1,
-        unlistedModels: named(30, 'terra'),
-      }),
-    ];
-
-    expect(await models()).toHaveLength(32);
   });
 
   it('put a wanted one first in the search', async () => {
@@ -165,9 +244,9 @@ describe('the models T3 Code leaves out of its short list', () => {
       provider({ models: named(2, 'nova'), unlistedModels: named(9, 'x') }),
     ];
     t3.failNext(CAPABILITIES, { type: 'delay', milliseconds: 0 });
-    refuseSearches();
+    refuseSearches(SEARCHES_AT_ONCE);
     await directory.refreshAll();
-    refuseSearches();
+    refuseSearches(SEARCHES_AT_ONCE + 1);
 
     expect(await models('x-9')).toEqual(['nova-1', 'nova-2', 'x-9']);
     expect(await models('x-9')).toHaveLength(11);
@@ -183,16 +262,16 @@ describe('the models T3 Code leaves out of its short list', () => {
     const mac = t3.linkMachine({
       environmentId: 'env-mac',
       delayMs: 150,
-      providers: [provider({ models: named(8, 'nova'), unlistedModels: named(60, 'terra-x') })],
+      providers: [provider({ models: named(8, 'nova'), unlistedModels: named(30, 'terra-x') })],
     });
     const startedAt = performance.now();
     const first = await directory.agents('env-mac');
 
     expect(performance.now() - startedAt).toBeLessThan(ANSWER_WITHIN_MS + 150);
     expect(first.length).toBeGreaterThanOrEqual(8);
-    expect(first.length).toBeLessThan(68);
+    expect(first.length).toBeLessThan(38);
 
     mac.delayMs = 0;
-    await expect.poll(async () => (await directory.agents('env-mac')).length).toBe(68);
+    await expect.poll(async () => (await directory.agents('env-mac')).length).toBe(38);
   });
 });

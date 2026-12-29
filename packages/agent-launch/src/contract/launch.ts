@@ -57,6 +57,7 @@ export interface FailedLaunch {
   status: 'failed';
   reason: LaunchFailureReason;
   detail: string;
+  mayHaveStarted?: boolean;
 }
 
 export type LaunchOutcome = StartedLaunch | FailedLaunch;

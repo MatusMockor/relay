@@ -9,7 +9,7 @@ import {
 
 describe('the path of a new project', () => {
   it.each([
-    [' /work/shop/ ', '/work/shop'],
+    ['/work/shop/', '/work/shop'],
     ['/work//shop/../other/./api', '/work/other/api'],
     ['/work/Môj projekt', '/work/Môj projekt'],
     ['C:/work\\shop\\', 'C:\\work\\shop'],
@@ -22,6 +22,8 @@ describe('the path of a new project', () => {
     '',
     '/',
     '/work/../..',
+    ' /work/shop',
+    '/work/shop ',
     'C:\\',
     'work/shop',
     '~/shop',
@@ -40,7 +42,9 @@ describe('the path of a new project', () => {
 
   it('is compared after it is normalised', () => {
     expect(isSameWorkspace('/work/shop/', '/work/shop')).toBe(true);
-    expect(isSameWorkspace('/work/Mo\u0302j', '/work/M\u00f4j')).toBe(true);
+    expect(isSameWorkspace('/', '/')).toBe(true);
+    expect(isSameWorkspace('/work/Mo\u0302j', '/work/M\u00f4j')).toBe(false);
+    expect(isSameWorkspace('/work/shop ', '/work/shop')).toBe(false);
     expect(isSameWorkspace('C:\\Work\\Shop', 'c:/work/shop')).toBe(true);
     expect(isSameWorkspace('/work/shop2', '/work/shop')).toBe(false);
     expect(isSameWorkspace('/work/Shop', '/work/shop')).toBe(false);

@@ -1,27 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BridgeHarness } from './support/bridge-harness';
-import { CHANNEL_ID, checkCommand, discordMessage } from './support/interactions';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { BridgeHarness } from './support/bridge-harness';
+import { CHANNEL_ID } from './support/interactions';
 import { launchChoice } from './support/launch-choice';
-import { LAPTOP, launchAgent } from './support/memory-agent-directory';
+import { claude, codex, LiveBench } from './support/live-bench';
 import type { ResponseView } from './support/response-view';
 
 const SET_DEFAULT = 'Nastaviť model ako predvolený';
 const MARKED = 'Sonnet (predvolený)';
-const SONNET = { instanceId: 'claude', driverKind: 'claude', model: 'sonnet' };
+const SONNET = { instanceId: 'claude', driverKind: 'claudeAgent', model: 'sonnet' };
 
 describe('the default model', () => {
+  let bench: LiveBench;
   let harness: BridgeHarness;
 
   beforeEach(async () => {
-    harness = new BridgeHarness();
+    bench = await LiveBench.start();
+    harness = bench.harness;
     await harness.usedBefore({ instanceId: 'codex', model: 'gpt' });
-    await harness.start();
   });
 
-  afterEach(() => harness.stop());
-
-  const open = (): Promise<ResponseView> =>
-    harness.send(checkCommand(discordMessage('61', 'prosím pozri')));
+  const open = (): Promise<ResponseView> => bench.open();
 
   const chosen = (view: ResponseView) => [view.selected('agent'), view.selected('model')];
 
@@ -73,19 +71,17 @@ describe('the default model', () => {
   });
 
   it('comes back on a machine that has it', async () => {
-    const work = { driverKind: 'claude', provider: 'Claude práca' };
-    harness.directory.agentLists.set(LAPTOP, [
-      launchAgent('claude-work', 'opus', work),
-      launchAgent('claude-work', 'sonnet', work),
-    ]);
-    harness.directory.agentList = [launchAgent('codex', 'gpt')];
+    bench.mac.providers = [
+      claude({ providerInstanceId: 'claude-work', displayName: 'Claude práca' }),
+    ];
+    bench.t3.state.local.providers = [codex()];
     await harness.defaultModels.save(SONNET);
     const fallback = await open();
-    expect(chosen(fallback)).toEqual(['Codex', 'gpt']);
+    expect(chosen(fallback)).toEqual(['Codex', 'GPT']);
 
-    const mac = await harness.choose(fallback, 'machine', 'Mac (offline)');
+    const mac = await harness.choose(fallback, 'machine', 'Mac');
 
-    expect(chosen(mac)).toEqual(['Claude práca', 'sonnet (predvolený)']);
+    expect(chosen(mac)).toEqual(['Claude práca', MARKED]);
     expect(mac.text).not.toContain('Skontroluj: agent');
   });
 
@@ -93,7 +89,7 @@ describe('the default model', () => {
     await harness.defaultModels.save(SONNET);
     const codex = await harness.choose(await open(), 'agent', 'Codex');
 
-    const mac = await harness.choose(codex, 'machine', 'Mac (offline)');
+    const mac = await harness.choose(codex, 'machine', 'Mac');
 
     expect(chosen(mac)).toEqual(['Codex', 'GPT']);
   });
@@ -111,8 +107,9 @@ describe('the default model', () => {
   });
 
   it('keeps its mark visible behind a long name', async () => {
-    const long = launchAgent('claude', 'sonnet', { modelName: 'm'.repeat(300) });
-    harness.directory.agentList = [long];
+    bench.t3.state.local.providers = [
+      claude({ models: [{ id: 'sonnet', label: 'm'.repeat(300) }] }),
+    ];
     await harness.defaultModels.save(SONNET);
 
     const [option] = (await open()).options('model');

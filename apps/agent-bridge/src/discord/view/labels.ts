@@ -1,26 +1,4 @@
-import type { AgentAction, LaunchFailureReason, MachineStatus } from '@relay/agent-launch';
-import type { PickerField } from '../picker/choice';
-
-export const ACTION_LABELS: Readonly<Record<AgentAction, string>> = {
-  check: 'Iba skontrolovať',
-  propose: 'Navrhnúť opravu',
-  fix: 'Opraviť vo vlastnej vetve',
-};
-
-export const MACHINE_SUFFIXES: Readonly<Record<MachineStatus, string>> = {
-  online: '',
-  offline: ' (offline)',
-  expired: ' (prepojenie vypršalo)',
-};
-
-export const FIELD_NAMES: Readonly<Record<PickerField, string>> = {
-  project: 'projekt',
-  folder: 'priečinok',
-  machine: 'stroj',
-  agent: 'agent',
-  model: 'model',
-  action: 'čo spraviť',
-};
+import type { LaunchFailureReason } from '@relay/agent-launch';
 
 export const CHOICE_NOT_SAVED = 'Voľbu sa nepodarilo zapamätať.';
 

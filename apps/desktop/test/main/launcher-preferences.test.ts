@@ -44,6 +44,19 @@ describe('JsonLaunchPreferences', () => {
     expect(await preferences.lastUsed()).toEqual(fix);
   });
 
+  it('keeps the default model beside the choices, also after a restart', async () => {
+    const model = { instanceId: 'agent-1', driverKind: 'agent', model: 'model-2' };
+    const written = openPreferences();
+    await written.saveLastUsed(check, EARLIER);
+    await written.save(model);
+    await written.saveLastUsed(fix, LATER);
+
+    const preferences = openPreferences();
+
+    expect(await preferences.find()).toEqual(model);
+    expect(await preferences.lastUsed()).toEqual(fix);
+  });
+
   it('reads choices written before projects had folders', async () => {
     const { folderPath: _folderPath, ...choice } = check;
     const older = {
@@ -68,6 +81,7 @@ describe('JsonLaunchPreferences', () => {
     await writeFile(dir.file('launcher-preferences.json'), JSON.stringify(older));
     const preferences = openPreferences();
     expect(await preferences.lastUsed()).toEqual(check);
+    expect(await preferences.find()).toBeNull();
     expect(await preferences.forContainer('slack', 'C1')).toEqual(check);
 
     await preferences.remember('slack', 'C1', fix, EARLIER);

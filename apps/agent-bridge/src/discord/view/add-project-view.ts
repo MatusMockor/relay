@@ -1,8 +1,8 @@
-import { folderNameOf, type AddProjectFailureReason } from '@relay/agent-launch';
+import { folderNameOf } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
 import { optionValueOf } from '../picker/option-value';
 import type { PickerState } from '../picker/picker-state';
-import type { ProjectAdding } from '../projects/project-adding';
+import type { AddRefusalReason, ProjectAdding } from '../projects/project-adding';
 import type { MessageView } from '../rest/interaction-api';
 import { plainText } from '../text/markdown';
 import { cancelButton } from './cancel-button';
@@ -20,7 +20,7 @@ const NAME_LIMIT = 100;
 const BACK: AddButton = { label: 'Späť', control: 'add-back' };
 const ENTER_PATH: AddButton = { label: 'Zadať cestu…', control: 'add-path' };
 
-const FAILURES: Readonly<Record<AddProjectFailureReason, string>> = {
+const FAILURES: Readonly<Record<AddRefusalReason, string>> = {
   'sign-in-required':
     'Prihlásenie do T3 Code chýba alebo už neplatí. Na serveri spusti `bin/agent-bridge t3-sign-in` a skús to znova.',
   'access-denied':
@@ -31,6 +31,8 @@ const FAILURES: Readonly<Record<AddProjectFailureReason, string>> = {
   'invalid-path':
     'Toto nie je platná cesta. Zadaj celú cestu k priečinku od koreňa disku, bez skratky ~.',
   'folder-missing': 'Taký priečinok na vybranom stroji nie je. Skontroluj cestu.',
+  'folder-not-allowed':
+    'Na tomto stroji sa dá pridať iba viditeľný priečinok v tvojom domovskom priečinku. Skontroluj cestu.',
   'project-hidden':
     'Tento priečinok už v T3 Code projekt má, ale v zozname nie je, napríklad je archivovaný. Obnov ho v T3 Code.',
   refused: 'T3 Code tento priečinok ako projekt neprijal.',
@@ -39,7 +41,7 @@ const FAILURES: Readonly<Record<AddProjectFailureReason, string>> = {
   unavailable: 'T3 Code teraz neodpovedá, projekt sa nepridal. Skús to znova o chvíľu.',
 };
 
-const RETRYABLE: ReadonlySet<AddProjectFailureReason> = new Set([
+const RETRYABLE: ReadonlySet<AddRefusalReason> = new Set([
   'sign-in-required',
   'machine-offline',
   'machine-expired',
@@ -47,9 +49,10 @@ const RETRYABLE: ReadonlySet<AddProjectFailureReason> = new Set([
   'unavailable',
 ]);
 
-const PATH_IS_WRONG: ReadonlySet<AddProjectFailureReason> = new Set([
+const PATH_IS_WRONG: ReadonlySet<AddRefusalReason> = new Set([
   'invalid-path',
   'folder-missing',
+  'folder-not-allowed',
   'refused',
 ]);
 

@@ -1,71 +1,28 @@
 const CHARACTERS = Array.from('0123456789abcdefghijklmnopqrstuvwxyz');
 const WORD_BREAKS = /[^\p{L}\p{N}]+/u;
-const MAX_TERMS = 3;
 const MAX_QUERY_LENGTH = 200;
+const MAX_QUERIES = 60;
 
-const LEVELS = ['wanted', 'words', 'characters', 'refinements'] as const;
-type Level = (typeof LEVELS)[number];
+const wordsOf = (text: string): string[] => text.toLowerCase().split(WORD_BREAKS);
 
-const wordsOf = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .split(WORD_BREAKS)
-    .filter((word) => word !== '');
+const isQuery = (text: string): boolean => text !== '' && text.length <= MAX_QUERY_LENGTH;
 
 export class ModelQueries {
-  private readonly seen = new Set<string>();
-  private readonly waiting: Record<Level, string[]> = {
-    wanted: [],
-    words: [],
-    characters: [],
-    refinements: [],
-  };
+  private readonly asked = new Set<string>();
 
-  constructor() {
-    this.add('characters', CHARACTERS);
-  }
-
-  get isEmpty(): boolean {
-    return LEVELS.every((name) => this.waiting[name].length === 0);
-  }
-
-  want(models: readonly string[]): void {
-    this.add('wanted', models);
-  }
-
-  learn(texts: readonly string[]): void {
-    this.add('words', texts.flatMap(wordsOf));
-  }
-
-  refine(query: string): void {
-    const terms = query.split(' ');
-    if (terms.length >= MAX_TERMS) {
-      return;
+  next(knownTexts: readonly string[]): string | null {
+    if (this.asked.size >= MAX_QUERIES) {
+      return null;
     }
-    const narrower = CHARACTERS.map((character) =>
-      query.includes(character) ? character.repeat(2) : character,
-    );
-    this.add(
-      'refinements',
-      narrower.map((term) => [...terms, term].toSorted().join(' ')),
-    );
+    const candidates = [...knownTexts.flatMap(wordsOf).filter(isQuery), ...CHARACTERS];
+    return candidates.find((query) => !this.asked.has(query)) ?? null;
   }
 
-  next(): string | null {
-    const level = LEVELS.find((name) => this.waiting[name].length > 0);
-    return level === undefined ? null : (this.waiting[level].shift() ?? null);
+  begin(query: string): void {
+    this.asked.add(query);
   }
 
-  putBack(query: string): void {
-    this.waiting.wanted.unshift(query);
-  }
-
-  private add(level: Level, queries: readonly string[]): void {
-    for (const query of queries) {
-      if (query.length > 0 && query.length <= MAX_QUERY_LENGTH && !this.seen.has(query)) {
-        this.seen.add(query);
-        this.waiting[level].push(query);
-      }
-    }
+  cancel(query: string): void {
+    this.asked.delete(query);
   }
 }

@@ -34,6 +34,8 @@ Setup sa opýta iba na to, čo sa nedá zistiť:
 
 Setup môžeš spustiť znova. Existujúce nastavenie prepíše až po potvrdení a hodnoty, ktoré nemeníš, nechá tak. Bežiacu službu po zmene reštartuj. Keď setup zrušíš cez Ctrl+C pred uložením, nezmení sa nič.
 
+Nový token uloží setup do nového súboru `discord-token-<id>` a až potom naň prepne `env`. Starý súbor zmaže iba vtedy, keď ho sám vytvoril pod takým menom. Súbor `discord-token` alebo iný vlastný súbor nechá tak, po zmene tokenu ho môžeš zmazať.
+
 Databázu a prihlásenie do T3 Code ukladá služba do `~/.local/share/agent-bridge` (na Linuxe aj na macOS, prednosť má `XDG_DATA_HOME`). Iný priečinok nastavíš premennou `AGENT_BRIDGE_DATA_DIR` v súbore `env`.
 
 **Bez terminálu.** Token si setup prečíta zo súboru, ktorý patrí tebe a má práva `600`. Token nikdy nepíš priamo do príkazu:
@@ -187,13 +189,13 @@ Ak sa tento počet nedá prečítať alebo uložiť, služba sa do Discordu nepr
 2. Pri poslednej správe zvoľ **Skontrolovať v kóde**.
 3. Skontroluj projekt, priečinok, stroj, agenta, model a akciu a klikni na **Spustiť**.
 
-**Zrušiť** zahodí výber aj pozbierané správy. Po odoslaní do T3 Code sa už zrušiť nedá.
+**Zrušiť** zahodí výber aj pozbierané správy. Ak z tej istej správy už vlákno vzniklo alebo mohlo vzniknúť, okno na to upozorní. Po odoslaní do T3 Code sa už zrušiť nedá.
 
 ### Projekt a priečinok
 
 - **Priečinok** sa ukáže pri projekte, v ktorom T3 Code sleduje priečinky. Vyber celý projekt alebo jeden priečinok. Oprava v projekte s viacerými repozitármi potrebuje konkrétny priečinok.
 - **Bez projektu** je posledná možnosť v zozname. Služba ju predvyberie, iba ak si ju naposledy použil.
-- **Pridať projekt…** pridá do T3 Code priečinok, ktorý v zozname chýba. Na stroji, kde beží služba aj T3 Code, ho nájdeš prechádzaním domovského priečinka, na prepojenom stroji zadáš cestu. Pridanie vždy potvrdíš a žiadne vlákno sa tým nespustí.
+- **Pridať projekt…** pridá do T3 Code priečinok, ktorý v zozname chýba. Na stroji, kde beží služba aj T3 Code, ho nájdeš prechádzaním domovského priečinka, na prepojenom stroji zadáš cestu. Na stroji so službou sa dá pridať iba viditeľný priečinok v domovskom priečinku, aj keď cestu napíšeš. Pridanie vždy potvrdíš a žiadne vlákno sa tým nespustí.
 - T3 Code dovolí pridať projekt iba prihláseniu s plným prístupom (full-access). `t3-sign-in` ho nežiada, ani s `--allow-edits`, preto služba zatiaľ iba vysvetlí, že priečinok treba pridať priamo v T3 Code.
 
 ### Agent a model

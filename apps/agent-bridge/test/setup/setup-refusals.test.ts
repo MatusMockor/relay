@@ -38,7 +38,7 @@ describe('agent-bridge setup with a refused token', () => {
 
     expect(exitCode).toBe(0);
     expect(text).toContain('obsahuje medzery');
-    expect((await harness.configuration())['discord-token']).toBe(`${TOKEN}\n`);
+    expect((await harness.savedToken()).content).toBe(`${TOKEN}\n`);
   });
 });
 

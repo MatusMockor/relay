@@ -1,6 +1,6 @@
 import type { APIMessageTopLevelComponent } from '@discordjs/core';
+import type { PickerField } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
-import type { PickerField } from '../picker/choice';
 import type { PickerState } from '../picker/picker-state';
 import { textBlock } from './components';
 import { controlId } from './control-id';

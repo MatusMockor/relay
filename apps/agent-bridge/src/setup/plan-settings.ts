@@ -11,6 +11,7 @@ export interface SettingsPlan {
   readonly values: StoredValues;
   readonly changes: readonly SettingsChange[];
   readonly contents: readonly PrivateFileContent[];
+  readonly replacedTokenFile: string | null;
 }
 
 export const nonEmpty = (value: string | undefined): string | null =>
@@ -43,19 +44,20 @@ export const planSettings = (
   files: StoredFiles,
   draft: SetupDraft,
   paths: SetupPaths,
+  newTokenFile: string,
 ): SettingsPlan => {
   const keepsInlineToken = files.inlineToken === draft.botToken;
+  const writesToken = !keepsInlineToken && files.fileToken !== draft.botToken;
   const dataDir = nonEmpty(files.values['AGENT_BRIDGE_DATA_DIR']) ?? paths.dataDir;
   const edits = envEdits(files, {
     DISCORD_APPLICATION_ID: draft.applicationId,
     DISCORD_OWNER_ID: draft.ownerId,
     ...(!keepsInlineToken && {
       DISCORD_BOT_TOKEN: null,
-      DISCORD_BOT_TOKEN_FILE: files.tokenFile,
+      DISCORD_BOT_TOKEN_FILE: writesToken ? newTokenFile : files.tokenFile,
     }),
     AGENT_BRIDGE_DATA_DIR: dataDir,
   });
-  const writesToken = !keepsInlineToken && files.fileToken !== draft.botToken;
   const changesToken = writesToken || edits.has('DISCORD_BOT_TOKEN');
   return {
     dataDir,
@@ -65,10 +67,11 @@ export const planSettings = (
       ...(changesToken ? [{ kind: 'token' as const }] : []),
     ],
     contents: [
-      ...(writesToken ? [{ path: files.tokenFile, content: `${draft.botToken}\n` }] : []),
+      ...(writesToken ? [{ path: newTokenFile, content: `${draft.botToken}\n` }] : []),
       ...(edits.size > 0
         ? [{ path: paths.envFile, content: editEnvText(files.envText, edits) }]
         : []),
     ],
+    replacedTokenFile: writesToken ? files.tokenFile : null,
   };
 };

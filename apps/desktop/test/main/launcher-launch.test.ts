@@ -42,7 +42,7 @@ describe('launcher options', () => {
     const { draftId } = await harness.open();
 
     const options = await harness.call('local.launcher.options', { draftId });
-    const catalog = await harness.call('local.launcher.catalog', { environmentId: 'env-local' });
+    const catalog = await harness.catalog();
 
     expect(options).toMatchObject({
       status: 'ready',
@@ -90,7 +90,7 @@ describe('launcher options', () => {
     t3.revokeTokens();
     const revoked = await harness.call('local.launcher.options', { draftId });
     await harness.call('local.launcher.signOut');
-    const missing = await harness.call('local.launcher.catalog', { environmentId: 'env-local' });
+    const missing = await harness.catalog();
     const machines = await harness.call('local.launcher.refreshMachines');
 
     expect(machines).toMatchObject({ status: 'failed', reason: 'sign-in-required' });

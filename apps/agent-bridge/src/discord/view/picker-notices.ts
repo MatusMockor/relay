@@ -1,17 +1,15 @@
-import type { MachineCertainty } from '@relay/agent-launch';
+import {
+  FOLDER_NEEDED_TEXT,
+  isFolderMissing,
+  MACHINE_WARNINGS,
+  replacedText,
+} from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
-import { isFolderMissing } from '../picker/choice';
 import { isMachineMissing, type PickerState, type ProjectNotice } from '../picker/picker-state';
 import type { MessageView } from '../rest/interaction-api';
 import { actionRow, button, linkButton, textBlock } from './components';
 import { controlId } from './control-id';
-import { CHOICE_NOT_SAVED, FAILURE_TEXTS, FIELD_NAMES } from './labels';
-
-const MACHINE_WARNINGS: Readonly<Record<MachineCertainty, string | null>> = {
-  verified: null,
-  stale: 'Zoznam strojov je starší, T3 Code ho teraz nepotvrdil.',
-  incomplete: 'Zoznam strojov nemusí byť úplný, T3 Code ho nevrátil včas.',
-};
+import { CHOICE_NOT_SAVED, FAILURE_TEXTS } from './labels';
 
 export const earlierNotice = ({ earlier }: LaunchDraft): MessageView => {
   if (earlier === null) {
@@ -53,11 +51,7 @@ const choiceText = (picker: PickerState): string | null => {
   if (isMachineMissing(picker)) {
     return 'Vybraný stroj už nie je v zozname. Vyber iný stroj.';
   }
-  if (replaced.length === 0) {
-    return null;
-  }
-  const names = replaced.map((field) => FIELD_NAMES[field]).join(', ');
-  return `Pôvodná voľba tu nie je dostupná. Skontroluj: ${names}.`;
+  return replacedText(replaced);
 };
 
 export const choiceNotice = (picker: PickerState): MessageView => {
@@ -77,6 +71,4 @@ export const projectNotice = ({ projectNotice: notice }: PickerState): MessageVi
   notice === null ? [] : [textBlock(PROJECT_NOTICES[notice])];
 
 export const folderNotice = ({ choice }: PickerState): MessageView =>
-  isFolderMissing(choice)
-    ? [textBlock('Projekt má viac repozitárov. Na opravu vyber jeden priečinok.')]
-    : [];
+  isFolderMissing(choice) ? [textBlock(FOLDER_NEEDED_TEXT)] : [];

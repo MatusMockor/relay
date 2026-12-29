@@ -44,6 +44,8 @@ export * from './jira-event';
 export * from './jira-subject';
 export * from './label';
 export * from './launcher';
+export * from './launcher-catalog';
+export * from './launcher-projects';
 export * from './label-name-keys';
 export * from './mailbox';
 export * from './message';

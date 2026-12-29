@@ -1,7 +1,7 @@
 import { MAX_PATH_LENGTH } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
 import type { PickerState } from '../picker/picker-state';
-import { knownParentOf } from '../projects/add-project-service';
+import { knownParentOf } from '../projects/folder-access';
 import type { ModalView } from '../rest/interaction-api';
 import { controlId } from './control-id';
 

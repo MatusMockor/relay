@@ -13,6 +13,7 @@ const cancelled: DraftChange = (draft) => ({
   loadFailure: null,
   picker: null,
   adding: null,
+  folderLoad: null,
   phase: { name: 'cancelled' },
 });
 

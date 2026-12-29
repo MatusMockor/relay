@@ -1,9 +1,9 @@
+import { proposeChoice, startingEnvironment } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
 import type { LaunchDraft } from '../draft/launch-draft';
 import type { EarlierLaunch } from '../launch/earlier-launch';
 import { summarizeFailure, type DiscordLog } from '../log';
 import type { CatalogLoader } from './catalog';
-import { proposeChoice, startingEnvironment } from './choice';
 import { loadFailureOf, type LoadFailure } from './load-failure';
 import type { PickerPreferences } from './picker-preferences';
 import {
@@ -151,12 +151,11 @@ export class PickerService {
     }
     const catalog = await catalogs.load(report, environmentId, wishes);
     const { choice, replaced } = proposeChoice(catalog, { preferred, previous: null, wishes });
-    const isMachineReplaced = preferred !== null && preferred.environmentId !== environmentId;
     return {
       catalog,
       choice,
       pages: {},
-      replaced: isMachineReplaced ? ['machine', ...replaced] : replaced,
+      replaced,
       pendingEnvironmentId: null,
       wishes,
       defaultModel,
