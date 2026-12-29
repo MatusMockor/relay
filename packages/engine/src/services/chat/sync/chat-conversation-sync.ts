@@ -17,6 +17,7 @@ import type { ChatActivity } from '../shared/chat-activity';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest, SyncStateStep } from '../shared/chat-ingest';
 import { isRetained, retentionCutoff, retentionCutoffTs } from '../shared/chat-retention-window';
+import { settledBefore } from '../shared/chat-settled';
 import { byChatTs } from '../shared/chat-threading';
 import { chatTsOf, laterChatTs, newestTsOf, oldestTsOf, precedingChatTs } from '../shared/chat-ts';
 import { isChatAuthFailure } from '../shared/chat-failures';
@@ -24,7 +25,6 @@ import { RateLimitedError } from '../../../errors';
 
 const BEGINNING_TS: ChatTs = '0000000000.000000';
 const REFRESH_SIZE = 50;
-const SETTLED_AFTER_MS = 60_000;
 
 interface Pass {
   readonly connection: ChatConnectionRecord;
@@ -128,10 +128,9 @@ export class ChatConversationSync {
   private async settledMessages(
     conversationId: ChatConversationId,
   ): Promise<readonly ChatMessageRecord[]> {
-    const settledAt = new Date(this.deps.clock.now().getTime() - SETTLED_AFTER_MS);
     const page = await this.deps.repositories.messages.page({
       conversationId,
-      before: chatTsOf(settledAt),
+      before: settledBefore(this.deps.clock),
       limit: REFRESH_SIZE,
     });
     return page.messages;

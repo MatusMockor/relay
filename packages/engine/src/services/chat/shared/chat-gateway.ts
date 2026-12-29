@@ -3,7 +3,7 @@ import {
   type ChatCredentials,
   ChatCredentialsSchema,
 } from '@relay/shared/domain';
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../errors';
+import { ForbiddenError, NotFoundError, ProviderError, ValidationError } from '../../../errors';
 import type { ChatAccess, ChatConnectionRecord } from '../../../model/chat';
 import type {
   ChatDeps,
@@ -14,6 +14,7 @@ import type {
 import { untilAborted } from './chat-abort';
 import {
   CHAT_MISSING_SECRET_MESSAGE,
+  CHAT_STOPPED_MESSAGE,
   CHAT_UNSUPPORTED_MESSAGE,
   isChatAuthFailure,
   toChatError,
@@ -53,6 +54,9 @@ export class ChatGateway {
     work: ProviderWork<Result>,
     signal?: AbortSignal,
   ): Promise<Result> {
+    if (signal?.aborted === true) {
+      throw new ProviderError(CHAT_STOPPED_MESSAGE);
+    }
     const result = await untilAborted(this.call(id, work), signal);
     await this.connection(id);
     return result;

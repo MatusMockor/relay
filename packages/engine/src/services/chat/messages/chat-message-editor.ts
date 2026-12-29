@@ -56,7 +56,7 @@ export class ChatMessageEditor {
         provider.remove(access, { externalId, ts }),
       );
     } catch (error) {
-      if (!(error instanceof NotFoundError) || (await this.parts.lookup.isListed(context, ts))) {
+      if (!(error instanceof NotFoundError) || (await this.parts.lookup.isListed(context))) {
         throw error;
       }
     }

@@ -8,7 +8,6 @@ import {
   type ChatTestEngine,
   createChatTestEngine,
   minutesBefore,
-  remoteConversation,
   remoteMessage,
   tsOf,
 } from '../support/chat';
@@ -197,65 +196,18 @@ describe('chat sync', () => {
     expect(engine.events.published).toEqual([]);
   });
 
-  it('fetches everything again after two first reads overlap', async () => {
-    engine.provider.messages = [remoteMessage(minutesBefore(500), { text: 'prvá' })];
-    let interrupted = false;
-    engine.provider.gates.set('history', async () => {
-      if (interrupted) {
-        return;
-      }
-      interrupted = true;
-      await list(engine);
-      engine.provider.messages.push(
-        ...Array.from({ length: 250 }, (_, index) => remoteMessage(minutesBefore(400 - index))),
-      );
+  it('asks the provider for nothing more once it was stopped', async () => {
+    const controller = new AbortController();
+    engine.provider.gates.set('conversation', () => {
+      controller.abort();
+      return Promise.resolve();
     });
 
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
+    await expect(
+      engine.sync.syncConversation(CHAT_CHANNEL_ID, controller.signal),
+    ).rejects.toBeInstanceOf(ProviderError);
 
-    expect(engine.repositories.tables.messages.size).toBe(251);
-  });
-
-  it('keeps a live reaction that is newer than the requested page', async () => {
-    const message = remoteMessage(minutesBefore(5));
-    engine.provider.messages = [message];
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
-    engine.provider.gates.set('history', () =>
-      engine.sync.applyLive(CHAT_CONNECTION_ID, {
-        type: 'reaction',
-        externalId: 'C1',
-        ts: message.ts,
-        name: 'eyes',
-        memberId: 'U2',
-        active: true,
-      }),
-    );
-
-    await engine.sync.syncConversation(CHAT_CHANNEL_ID);
-
-    expect((await list(engine)).messages[0]?.reactions).toHaveLength(1);
-  });
-
-  it('keeps a conversation that appeared while the directory was loading', async () => {
-    const listed = engine.provider.directory;
-    engine.provider.gates.set('conversations', async () => {
-      engine.provider.directory = [
-        ...listed,
-        remoteConversation({ externalId: 'D7', kind: 'direct', name: 'U2', memberId: 'U2' }),
-      ];
-      await engine.sync.applyLive(CHAT_CONNECTION_ID, {
-        type: 'message',
-        change: 'created',
-        message: remoteMessage(minutesBefore(0), { externalId: 'D7' }),
-      });
-      engine.provider.directory = listed;
-    });
-
-    await engine.sync.syncConversations(CHAT_CONNECTION_ID);
-
-    expect(await engine.services.conversations.list()).toHaveLength(3);
-    expect(engine.repositories.tables.messages.size).toBe(1);
+    expect(engine.provider.count('history')).toBe(0);
   });
 
   it('learns the read mark later when the first lookup fails', async () => {

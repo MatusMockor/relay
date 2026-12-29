@@ -18,7 +18,10 @@ import { CHAT_NOT_OWN_MESSAGE, CHAT_READ_ONLY_MESSAGE } from './chat-failures';
 import type { ChatGateway } from './chat-gateway';
 import type { ChatMemberDirectory } from './chat-member-directory';
 import { memberIdsToResolve, toChatMessageRecord } from './chat-message-mapper';
-import { followingChatTs } from './chat-ts';
+import { isThreadReply } from './chat-threading';
+import { followingChatTs, precedingChatTs } from './chat-ts';
+
+const REPLIES_CHECK_SIZE = 10;
 
 export interface ChatConversationContext {
   readonly connection: ChatConnectionRecord;
@@ -84,11 +87,21 @@ export class ChatLookup {
     return context;
   }
 
-  async isListed(
-    { connection, externalId }: ChatConversationContext,
-    ts: ChatTs,
-  ): Promise<boolean> {
-    return (await this.fetch(connection, externalId, ts)) !== null;
+  async isListed({ connection, externalId, message }: ChatMessageContext): Promise<boolean> {
+    const { ts, threadTs } = message;
+    if (threadTs === null || !isThreadReply(message)) {
+      return (await this.fetch(connection, externalId, ts)) !== null;
+    }
+    const page = await this.gateway.call(connection.id, (provider, access) =>
+      provider.replies(access, {
+        externalId,
+        threadTs,
+        oldest: precedingChatTs(ts),
+        cursor: null,
+        limit: REPLIES_CHECK_SIZE,
+      }),
+    );
+    return page.messages.some((reply) => reply.ts === ts);
   }
 
   private async remoteMessage(

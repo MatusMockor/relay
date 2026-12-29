@@ -92,6 +92,18 @@ describe('chat live events', () => {
     expect(channel?.latest).toBeNull();
   });
 
+  it('counts replies that arrive out of order', async () => {
+    const root = remoteMessage(minutesBefore(5));
+    await receive(root);
+    await receive(remoteMessage(minutesBefore(1), { threadTs: root.ts }));
+    await receive(remoteMessage(minutesBefore(2), { threadTs: root.ts }));
+
+    expect(await stored(root.ts)).toMatchObject({
+      replyCount: 2,
+      latestReplyAt: minutesBefore(1).toISOString(),
+    });
+  });
+
   it('applies reactions idempotently', async () => {
     const message = remoteMessage(engine.clock.now());
     await receive(message);

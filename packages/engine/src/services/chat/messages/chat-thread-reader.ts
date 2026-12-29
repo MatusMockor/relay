@@ -4,6 +4,7 @@ import {
   type ChatMessageId,
   chatMessageId,
   type ChatThreadInput,
+  compareChatTs,
 } from '@relay/shared/domain';
 import type {
   ChatMessageRecord,
@@ -15,6 +16,7 @@ import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest } from '../shared/chat-ingest';
 import type { ChatConversationContext, ChatLookup } from '../shared/chat-lookup';
 import { toChatMessage } from '../shared/chat-message-mapper';
+import { settledBefore } from '../shared/chat-settled';
 import { byChatTs, isThreadReply } from '../shared/chat-threading';
 
 const REPLIES_PAGE_SIZE = 200;
@@ -68,8 +70,14 @@ export class ChatThreadReader {
     const requestedAt = this.parts.ingest.position();
     const remote = await this.fetchAll(context, input);
     const present = new Set(remote.map(({ ts }) => ts));
+    const settledTs = settledBefore(this.deps.clock);
     const removedIds = stored
-      .filter((message) => isThreadReply(message) && !present.has(message.ts))
+      .filter(
+        (message) =>
+          isThreadReply(message) &&
+          !present.has(message.ts) &&
+          compareChatTs(message.ts, settledTs) < 0,
+      )
       .map(({ id }) => id);
     return this.parts.ingest.apply({
       connection: context.connection,

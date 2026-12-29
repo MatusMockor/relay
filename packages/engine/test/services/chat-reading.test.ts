@@ -1,6 +1,6 @@
 import type { ChatMessagePage } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ProviderError } from '../../src';
+import { NotFoundError, ProviderError } from '../../src';
 import {
   CHAT_CHANNEL_ID,
   CHAT_CONNECTION_ID,
@@ -154,6 +154,47 @@ describe('chat reading', () => {
     });
 
     expect(thread.map(({ text }) => text)).toEqual(['koreň', 'živá']);
+  });
+
+  it('brings back a reply that a thread refresh missed', async () => {
+    const root = remoteMessage(minutesBefore(9));
+    const reply = remoteMessage(minutesBefore(5), { threadTs: root.ts });
+    const input = { conversationId: CHAT_CHANNEL_ID, threadTs: root.ts };
+    engine.provider.messages = [root, reply];
+    await engine.services.messages.thread(input);
+    engine.provider.messages = [root];
+    engine.clock.advance(2 * 60_000);
+    const missed = await engine.services.messages.thread(input);
+    engine.provider.messages = [root, reply];
+    engine.clock.advance(2 * 60_000);
+
+    const found = await engine.services.messages.thread(input);
+
+    expect([missed.length, found.length]).toEqual([1, 2]);
+  });
+
+  it('does not cache a file that arrives after the disconnect', async () => {
+    const file = {
+      id: 'F1',
+      name: 'a.png',
+      mimeType: 'image/png',
+      sizeBytes: 3,
+      isImage: true,
+      externalUrl: null,
+    };
+    const message = remoteMessage(minutesBefore(5), { files: [file] });
+    engine.provider.messages = [message];
+    await list(engine);
+    engine.provider.gates.set('readFile', () =>
+      engine.services.connections.disconnect({ id: CHAT_CONNECTION_ID }),
+    );
+
+    await expect(
+      engine.services.files.read({
+        messageId: messageIdOf(CHAT_CHANNEL_ID, message.ts),
+        fileId: file.id,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('merges local and provider search and hides unlisted conversations', async () => {
