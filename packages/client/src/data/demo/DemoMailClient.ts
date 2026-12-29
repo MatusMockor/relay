@@ -23,8 +23,12 @@ import { createDemoCalendarClient } from './demo-calendar';
 import { createDemoLabels } from './demo-labels';
 import { demoSend } from './demo-compose';
 import { acceptingOutbox, type DemoOutbox, sendThroughOutbox } from './demo-outbox';
-import { demoLookupSent } from './demo-sent-lookup';
-import { createDemoDraftStore, type DemoDraftWrites } from './demo-draft-store';
+import { demoLookupSent, type DemoSentLookups } from './demo-sent-lookup';
+import {
+  createDemoDraftStore,
+  type DemoDraftReads,
+  type DemoDraftWrites,
+} from './demo-draft-store';
 import { dropAccountData, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
 import { createDemoManualTask } from './demo-manual-task';
@@ -57,6 +61,8 @@ export interface DemoMailClientOptions {
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
   readonly draftWrites?: DemoDraftWrites;
+  readonly draftReads?: DemoDraftReads;
+  readonly sentLookups?: DemoSentLookups;
   readonly deletions?: DemoDeletions;
   readonly taskWrites?: DemoTaskWriteOptions;
   readonly threadList?: DemoThreadListOptions;
@@ -185,13 +191,22 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     refreshFolder: (request) => refreshes.refresh(request, state.accounts),
     historyProgress: () => run(() => history.progress(state.accounts)),
     offlineStats: () => Promise.resolve(DEMO_OFFLINE_STATS),
-    ...createDemoDraftStore({ state, now, draftsChanged, writes: options.draftWrites }),
+    ...createDemoDraftStore({
+      state,
+      now,
+      draftsChanged,
+      writes: options.draftWrites,
+      reads: options.draftReads,
+    }),
     ...createDemoAttachments(state, now),
     ...createDemoAutomations(state, now, createDemoAutomationApply(state, moves, upserted, now)),
     ...createDemoAutomationHistory(state, now, new DemoRuleUndo(state, moves, upserted)),
     ...createDemoFolders(state, now, emit),
     send: sendThroughOutbox(outbox, (body) => run(() => demoSend(state, body, now()))),
-    lookupSentMail: (input) => run(() => demoLookupSent(state, input)),
+    lookupSentMail: async (input) => {
+      await options.sentLookups?.();
+      return run(() => demoLookupSent(state, input));
+    },
     listScheduled: () =>
       Promise.resolve(state.scheduled.filter((item) => item.status === 'pending')),
     cancelScheduled: (scheduledSendId) =>
