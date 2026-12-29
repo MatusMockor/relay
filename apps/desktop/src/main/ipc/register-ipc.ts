@@ -7,6 +7,7 @@ import {
 } from '@relay/shared/ipc';
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
 import type { IpcInvokeRouter, IpcStreamRouter } from '@relay/local-runtime/ipc';
+import { ownerIdOf } from './owner-id';
 
 export interface IpcRouters {
   readonly invoke: IpcInvokeRouter;
@@ -29,7 +30,7 @@ export const registerIpc = (
     isTrustedSender(event.senderFrame?.url ?? '');
   const watchedSenders = new Set<number>();
   const watchSender = (sender: WebContents): string => {
-    const ownerId = String(sender.id);
+    const ownerId = ownerIdOf(sender);
     if (watchedSenders.has(sender.id)) {
       return ownerId;
     }
@@ -50,7 +51,7 @@ export const registerIpc = (
     if (!trusted(event)) {
       return untrusted;
     }
-    return routers.invoke.dispatch(envelope);
+    return routers.invoke.dispatch(envelope, { ownerId: ownerIdOf(event.sender) });
   });
   ipcMain.handle(IPC_STREAM_START, (event: IpcMainInvokeEvent, envelope: unknown) => {
     if (!trusted(event)) {
