@@ -9,7 +9,7 @@ import { showToast } from '../../state/toast-store';
 import { setUi } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { useMailCommands } from './MailActionsProvider';
-import { openThread } from './navigation';
+import { openConversation, openThread } from './navigation';
 
 export const useOpenItem = () => {
   const actions = useMailCommands();
@@ -53,6 +53,10 @@ export const useOpenItem = () => {
       if (item.kind === 'thread') {
         openThread(item.thread.id);
         actions.thread.markRead(item.thread);
+        return;
+      }
+      if (item.kind === 'conversation') {
+        openConversation(item.conversation.id);
         return;
       }
       const draft = item.draft;

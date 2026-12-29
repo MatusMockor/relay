@@ -48,6 +48,18 @@ export const STROKE_ICONS = {
   device: '<rect x="2" y="3" width="12" height="8" rx="1.3"/><path d="M5.5 13.5h5M8 11v2.5"/>',
   shield: '<path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4z"/>',
   spam: '<path d="M5.6 2h4.8L14 5.6v4.8L10.4 14H5.6L2 10.4V5.6z"/><path d="M8 5v3.4M8 10.9h.01"/>',
+  hash: '<path d="M6.3 2.5l-1.4 11M11.1 2.5l-1.4 11M3 5.8h10.5M2.5 10.2H13"/>',
+  external:
+    '<path d="M9.5 3H13v3.5M13 3L7.5 8.5"/><path d="M12 9.5v2.8a1 1 0 01-1 1H4a1 1 0 01-1-1v-7a1 1 0 011-1h2.8"/>',
+  quote: '<path d="M3 3.5v9"/><path d="M6 5h7.5M6 8h7.5M6 11h4.5"/>',
+  smile: '<circle cx="8" cy="8" r="6"/><path d="M5.5 9.5a2.9 2.9 0 005 0M6 6.3h.01M10 6.3h.01"/>',
+  bubble:
+    '<path d="M3.5 3h9A1.5 1.5 0 0114 4.5v5a1.5 1.5 0 01-1.5 1.5H8l-3 2.7V11H3.5A1.5 1.5 0 012 9.5v-5A1.5 1.5 0 013.5 3z"/>',
+  people:
+    '<circle cx="6" cy="5.7" r="2.2"/><path d="M2 13c.4-2.3 2-3.5 4-3.5s3.6 1.2 4 3.5"/><path d="M10.3 3.7a2.1 2.1 0 010 4M11.8 9.8c1.2.5 2 1.6 2.2 3.2"/>',
+  robot:
+    '<rect x="3" y="5.5" width="10" height="7.5" rx="1.8"/><path d="M8 5.5V3M8 2.6h.01M6 8.7h.01M10 8.7h.01M6.3 11h3.4"/>',
+  layers: '<path d="M8 2.5l6 3-6 3-6-3z"/><path d="M2.5 8.3L8 11l5.5-2.7M2.5 11L8 13.7l5.5-2.7"/>',
   image:
     '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M13.5 11l-3.5-3.5-6 5.5"/>',
 } as const;
