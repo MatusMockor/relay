@@ -1,6 +1,4 @@
-const HIDDEN = 'head, style, script, template, noscript';
-
-const isShown = (node: Node): boolean => node.parentElement?.closest(HIDDEN) === null;
+import { shownTextFilter } from './shown-text';
 
 const textNodes = (root: Element): Text[] => {
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -10,7 +8,7 @@ const textNodes = (root: Element): Text[] => {
     found.push(node as Text);
     node = walker.nextNode();
   }
-  return found.filter(isShown);
+  return found.filter(shownTextFilter());
 };
 
 const partBefore = (range: Range, node: Text): string => {
