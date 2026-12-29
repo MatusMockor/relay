@@ -3,7 +3,11 @@ import { defineEndpoint } from '../endpoint';
 
 export const API_VERSION = 1;
 export const CHAT_QUOTES_CAPABILITY = 'chatQuotes';
-export const SERVER_CAPABILITIES: readonly string[] = [CHAT_QUOTES_CAPABILITY];
+export const CHAT_QUOTE_SOURCES_CAPABILITY = 'chatQuoteSources';
+export const SERVER_CAPABILITIES: readonly string[] = [
+  CHAT_QUOTES_CAPABILITY,
+  CHAT_QUOTE_SOURCES_CAPABILITY,
+];
 
 export const HealthResponseSchema = z.object({
   name: z.literal('relay'),
