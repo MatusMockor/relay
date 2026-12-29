@@ -7,6 +7,7 @@ import {
   CHAT_INPUT,
   remoteConversation,
   remoteMessage,
+  tsOf,
 } from '@relay/engine/testing/chat';
 import { slackConnectionId } from '@relay/shared/domain';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -83,6 +84,7 @@ describe('chat runtime', () => {
       type: 'messages.changed',
       conversationId: CHAT_CHANNEL_ID,
       threadTs: null,
+      changes: [{ ts: tsOf(harness.time.now()), kind: 'added' }],
     });
   });
 

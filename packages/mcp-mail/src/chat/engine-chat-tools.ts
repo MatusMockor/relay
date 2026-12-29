@@ -2,6 +2,7 @@ import type { ChatServices } from '@relay/engine';
 import type {
   ChatConnectionId,
   ChatConversation,
+  ChatSearchAnswer,
   ChatSearchHit,
   ChatThreadInput,
   ListChatMessagesInput,
@@ -28,7 +29,7 @@ export interface ChatToolServices extends ChatDirectoryServices {
 
 interface ConnectionSearch {
   readonly connectionId: ChatConnectionId;
-  readonly hits: readonly ChatSearchHit[] | null;
+  readonly answer: ChatSearchAnswer | null;
 }
 
 const latestFirst = (left: ChatConversation, right: ChatConversation): number =>
@@ -88,20 +89,19 @@ export class EngineChatToolBackend implements ChatToolBackend {
 
   async search(input: SearchChatInput): Promise<ChatSearchResult> {
     const readable = await this.access.readable();
-    const targets = [...readable.connections.keys()].filter(
-      (id) => input.connectionId === null || id === input.connectionId,
-    );
+    const targets = searchedConnections(readable, input);
     const outcomes = await Promise.all(
       targets.map((connectionId) => this.searchConnection(input, connectionId)),
     );
     return {
       hits: outcomes
-        .flatMap(({ hits }) => hits ?? [])
+        .flatMap(({ answer }) => answer?.hits ?? [])
         .filter((hit) => isReadableHit(readable, hit))
         .sort(newestFirst)
         .slice(0, input.limit),
+      incomplete: outcomes.some(({ answer }) => answer?.incomplete === true),
       unavailableConnectionIds: outcomes
-        .filter(({ hits }) => hits === null)
+        .filter(({ answer }) => answer === null)
         .map(({ connectionId }) => connectionId),
     };
   }
@@ -110,10 +110,26 @@ export class EngineChatToolBackend implements ChatToolBackend {
     input: SearchChatInput,
     connectionId: ChatConnectionId,
   ): Promise<ConnectionSearch> {
-    const hits = await this.services.messages.search({ ...input, connectionId }).catch(() => null);
-    return { connectionId, hits };
+    const answer = await this.services.messages
+      .search({ ...input, connectionId })
+      .catch(() => null);
+    return { connectionId, answer };
   }
 }
+
+const searchedConnections = (
+  { connections, conversations }: ReadableChat,
+  { connectionId, conversationId }: SearchChatInput,
+): readonly ChatConnectionId[] => {
+  const wanted = [...connections.keys()].filter(
+    (id) => connectionId === null || id === connectionId,
+  );
+  if (conversationId === undefined) {
+    return wanted;
+  }
+  const conversation = conversations.get(conversationId);
+  return wanted.filter((id) => id === conversation?.connectionId);
+};
 
 const isReadableHit = (readable: ReadableChat, hit: ChatSearchHit): boolean =>
   readable.conversations.get(hit.conversationId)?.connectionId === hit.connectionId;

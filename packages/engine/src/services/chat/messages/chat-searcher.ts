@@ -1,20 +1,23 @@
 import {
   type ChatConnectionId,
   type ChatConversation,
-  chatConversationId,
   type ChatConversationId,
   type ChatMessageId,
-  chatMessageId,
+  type ChatSearchAnswer,
   type ChatSearchHit,
   compareChatTs,
   isChatConversationShown,
+  isChatSearchAreaValid,
   MAX_CHAT_PAGE_SIZE,
   parseChatConversationId,
   type SearchChatInput,
 } from '@relay/shared/domain';
+import { ValidationError } from '../../../errors';
 import type { ChatConnectionRecord, ChatMessageRecord } from '../../../model/chat';
-import type { ChatDeps, ChatSearchPlace } from '../../../ports/chat';
+import type { ChatDeps } from '../../../ports/chat';
+import { CHAT_FOREIGN_PLACE_MESSAGE } from '../shared/chat-failures';
 import type { ChatGateway } from '../shared/chat-gateway';
+import type { ChatRemoteSearcher } from './chat-remote-searcher';
 
 type ConversationsById = ReadonlyMap<ChatConversationId, ChatConversation>;
 
@@ -24,9 +27,9 @@ interface SearchArea {
   readonly within: ChatConversation | null;
 }
 
-interface RemoteOutcome {
-  readonly hits: ChatSearchHit[];
-  readonly error: unknown;
+export interface ChatSearcherParts {
+  readonly gateway: ChatGateway;
+  readonly remote: ChatRemoteSearcher;
 }
 
 const localHit = (message: ChatMessageRecord, conversation: ChatConversation): ChatSearchHit => ({
@@ -42,26 +45,23 @@ const localHit = (message: ChatMessageRecord, conversation: ChatConversation): C
   permalink: null,
 });
 
-const placeOf = (conversation: ChatConversation | null): ChatSearchPlace | null => {
-  if (conversation === null) {
-    return null;
-  }
-  const { id, kind, name, memberId } = conversation;
-  return { externalId: parseChatConversationId(id).externalId, kind, name, memberId };
-};
-
 export class ChatSearcher {
   constructor(
-    private readonly deps: Pick<ChatDeps, 'repositories' | 'logger'>,
-    private readonly gateway: ChatGateway,
+    private readonly deps: Pick<ChatDeps, 'repositories'>,
+    private readonly parts: ChatSearcherParts,
   ) {}
 
-  async search(input: SearchChatInput): Promise<ChatSearchHit[]> {
+  async search(input: SearchChatInput): Promise<ChatSearchAnswer> {
+    if (!isChatSearchAreaValid(input)) {
+      throw new ValidationError(CHAT_FOREIGN_PLACE_MESSAGE);
+    }
     const area = await this.areaOf(input);
     const local = input.source === 'provider' ? [] : await this.searchLocally(input, area);
     const remote = input.source === 'stored' ? [] : area.connections;
     const outcomes = await Promise.all(
-      remote.map((connection) => this.searchRemotely(input, connection.id, area)),
+      remote.map(({ id: connectionId }) =>
+        this.parts.remote.search({ ...area, ...input, connectionId }),
+      ),
     );
     const hits = new Map<ChatMessageId, ChatSearchHit>();
     [...local, ...outcomes.flatMap((outcome) => outcome.hits)].forEach((hit) => {
@@ -71,9 +71,12 @@ export class ChatSearcher {
     if (hits.size === 0 && failed.length > 0 && failed.length === outcomes.length) {
       throw failed[0]?.error;
     }
-    return [...hits.values()]
-      .sort((left, right) => compareChatTs(right.ts, left.ts))
-      .slice(0, input.limit);
+    return {
+      hits: [...hits.values()]
+        .sort((left, right) => compareChatTs(right.ts, left.ts))
+        .slice(0, input.limit),
+      incomplete: outcomes.some(({ incomplete }) => incomplete),
+    };
   }
 
   private async areaOf({ connectionId, conversationId }: SearchChatInput): Promise<SearchArea> {
@@ -93,7 +96,7 @@ export class ChatSearcher {
 
   private async connectionsOf(id: ChatConnectionId | null): Promise<ChatConnectionRecord[]> {
     if (id !== null) {
-      return [await this.gateway.connection(id)];
+      return [await this.parts.gateway.connection(id)];
     }
     return this.deps.repositories.connections.list();
   }
@@ -125,31 +128,5 @@ export class ChatSearcher {
       const conversation = shown.get(message.conversationId);
       return conversation === undefined ? [] : [localHit(message, conversation)];
     });
-  }
-
-  private async searchRemotely(
-    { query }: SearchChatInput,
-    connectionId: ChatConnectionId,
-    { shown, within }: SearchArea,
-  ): Promise<RemoteOutcome> {
-    try {
-      const found = await this.gateway.call(connectionId, (provider, access) =>
-        provider.search(access, { query, within: placeOf(within), limit: MAX_CHAT_PAGE_SIZE }),
-      );
-      const hits = found.flatMap(({ externalId, authorId: _authorId, ...hit }) => {
-        const conversationId = chatConversationId(connectionId, externalId);
-        const conversation = shown.get(conversationId);
-        if (conversation === undefined) {
-          return [];
-        }
-        const messageId = chatMessageId(conversationId, hit.ts);
-        const conversationName = conversation.name;
-        return [{ ...hit, messageId, conversationId, connectionId, conversationName }];
-      });
-      return { hits, error: null };
-    } catch (error) {
-      this.deps.logger.warn('Chat search at the provider failed', { connectionId, error });
-      return { hits: [], error };
-    }
   }
 }

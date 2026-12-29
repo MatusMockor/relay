@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_CHAT_FILE_BYTES, MAX_CHAT_TEXT_LENGTH } from '../src/domain';
+import {
+  ChatConversationIdSchema,
+  MAX_CHAT_FILE_BYTES,
+  MAX_CHAT_TEXT_LENGTH,
+  parseChatConversationId,
+} from '../src/domain';
 import { ipcInvokeChannels, ipcStreamChannels } from '../src/ipc';
 
-const conversationId = 'slack_T0TEAM_U0SELF:C0GENERAL';
+const conversationId = ChatConversationIdSchema.parse('slack_T0TEAM_U0SELF:C0GENERAL');
 const TS = '1767340800.000100';
 const messageId = `${conversationId}:${TS}`;
 
@@ -54,6 +59,15 @@ describe('chat channels', () => {
     expect(input.safeParse({ ...search, source: 'provider' }).success).toBe(true);
     expect(input.safeParse({ ...search, source: 'elsewhere' }).success).toBe(false);
     expect(input.safeParse({ ...search, conversationId: 'C1' }).success).toBe(false);
+  });
+
+  it('refuses a search of a conversation from another workspace', () => {
+    const { input } = ipcInvokeChannels['local.chat.messages.search'];
+    const search = { query: 'kôň', limit: 20, conversationId };
+    const { connectionId } = parseChatConversationId(conversationId);
+
+    expect(input.safeParse({ ...search, connectionId }).success).toBe(true);
+    expect(input.safeParse({ ...search, connectionId: 'slack_T9_U9' }).success).toBe(false);
   });
 
   it('refuses empty and oversized outgoing text and keeps the rest as typed', () => {

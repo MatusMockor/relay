@@ -215,7 +215,7 @@ describe('chat reading', () => {
       { ...hit, externalId: 'C9', ts: tsOf(older), sentAt: older.toISOString() },
     ];
 
-    const hits = await engine.services.messages.search({
+    const { hits } = await engine.services.messages.search({
       query: 'faktura',
       connectionId: null,
       limit: 20,
@@ -231,8 +231,10 @@ describe('chat reading', () => {
     engine.provider.messages = [remoteMessage(minutesBefore(5), { text: 'faktúra' })];
     await list(engine);
     engine.provider.failures.set('search', new ProviderError('Výpadok'));
-    const search = (query: string) =>
-      engine.services.messages.search({ query, connectionId: CHAT_CONNECTION_ID, limit: 5 });
+    const search = async (query: string) => {
+      const request = { query, connectionId: CHAT_CONNECTION_ID, limit: 5 };
+      return (await engine.services.messages.search(request)).hits;
+    };
 
     expect(await search('faktúra')).toHaveLength(1);
     await expect(search('nenájdené')).rejects.toBeInstanceOf(ProviderError);

@@ -1,5 +1,6 @@
+import { slackConnectionId } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChatRateLimitedError, ProviderError } from '../../src';
+import { ChatRateLimitedError, ProviderError, ValidationError } from '../../src';
 import type { RemoteChatSearchHit } from '../../src';
 import {
   CHAT_CHANNEL_ID,
@@ -45,8 +46,12 @@ describe('chat search', () => {
     engine.provider.hits = [hitAt('C1', 60 * DAY), hitAt('D1', 61 * DAY)];
   });
 
-  const search = (input: Partial<Parameters<typeof engine.services.messages.search>[0]>) =>
+  type SearchInput = Parameters<typeof engine.services.messages.search>[0];
+
+  const answer = (input: Partial<SearchInput>) =>
     engine.services.messages.search({ query: 'faktura', connectionId: null, limit: 20, ...input });
+
+  const search = async (input: Partial<SearchInput>) => (await answer(input)).hits;
 
   it('answers from the store without asking the provider', async () => {
     const hits = await search({ source: 'stored' });
@@ -83,6 +88,39 @@ describe('chat search', () => {
 
     expect(await search({ conversationId: CHAT_CHANNEL_ID })).toEqual([]);
     expect(engine.provider.count('search')).toBe(0);
+  });
+
+  it('refuses a conversation of another workspace', async () => {
+    const other = slackConnectionId('T2', 'U9');
+
+    await expect(
+      search({ connectionId: other, conversationId: CHAT_CHANNEL_ID }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(engine.provider.count('search')).toBe(0);
+  });
+
+  it('says when the provider may have more than it could show', async () => {
+    engine.provider.hasMoreHits = true;
+
+    expect((await answer({ source: 'provider', limit: 2 })).incomplete).toBe(false);
+    expect((await answer({ source: 'provider' })).incomplete).toBe(true);
+    expect((await answer({ source: 'stored' })).incomplete).toBe(false);
+  });
+
+  it('shows an edited message as it is now and leaves out a removed one', async () => {
+    const edited = hitAt('C1', 5);
+    const removed = hitAt('D1', 4);
+    engine.provider.hits = [edited, removed];
+    await engine.sync.applyLive(CHAT_CONNECTION_ID, {
+      type: 'messageRemoved',
+      externalId: 'D1',
+      ts: removed.ts,
+      threadTs: null,
+    });
+
+    const hits = await search({ source: 'provider' });
+
+    expect(hits.map(({ text }) => text)).toEqual(['Faktúra v kanáli']);
   });
 
   it('says why the provider did not answer', async () => {

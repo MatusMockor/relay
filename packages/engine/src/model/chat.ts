@@ -139,6 +139,11 @@ export interface RemoteChatSearchHit {
   readonly permalink: string | null;
 }
 
+export interface RemoteChatSearchPage {
+  readonly hits: readonly RemoteChatSearchHit[];
+  readonly hasMore: boolean;
+}
+
 export type ChatLiveEvent =
   | {
       readonly type: 'message';

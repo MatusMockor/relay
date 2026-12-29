@@ -144,6 +144,7 @@ describe('local mode chat (SQLite + Slack stub)', () => {
         type: 'messages.changed',
         conversationId: channel.id,
         threadTs: null,
+        changes: [{ ts: expect.any(String) as string, kind: 'added' }],
       });
     });
     stop();

@@ -40,6 +40,8 @@ export type ChatMessageChange = (message: ChatMessageRecord) => ChatMessageRecor
 interface Changes {
   readonly saved: readonly ChatMessageRecord[];
   readonly removed: readonly ChatMessageRecord[];
+  readonly syncState?: ChatSyncState | null;
+  readonly edited: readonly ChatMessageRecord[];
 }
 
 const isAfterLatest = (
@@ -76,9 +78,8 @@ export class ChatIngest {
       const removed = await this.stored(request.removedIds ?? []);
       const saved = await this.changedOf(records, request);
       const syncState = await this.nextState(request);
-      await this.write(request.conversationId, { saved, removed }, syncState);
-      this.noteEdits([...(request.source === 'live' ? saved : []), ...removed]);
-      return { saved, removed };
+      const edited = [...(request.source === 'live' ? saved : []), ...removed];
+      return { saved, removed, syncState, edited };
     });
     return records;
   }
@@ -89,14 +90,12 @@ export class ChatIngest {
     await this.exclusive(conversationId, true, async () => {
       const current = await this.deps.repositories.messages.findById(id);
       if (current === null) {
-        return { saved: [], removed: [] };
+        return { saved: [], removed: [], edited: [] };
       }
       const next = change(current);
       result = next;
       const saved = isSameChatMessage(current, next) ? [] : [next];
-      await this.write(conversationId, { saved, removed: [] }, null);
-      this.noteEdits(saved);
-      return { saved, removed: [] };
+      return { saved, removed: [], edited: saved };
     });
     return result;
   }
@@ -107,10 +106,12 @@ export class ChatIngest {
     await this.exclusive(conversationId, true, async () => {
       const removed = await this.stored([id]);
       const saved = await this.rootsWithout(removed);
-      await this.write(conversationId, { saved, removed }, null);
-      this.noteEdits(saved);
-      return { saved, removed };
+      return { saved, removed, edited: saved };
     });
+  }
+
+  wasRemoved(id: ChatMessageId): boolean {
+    return this.removals.has(id);
   }
 
   private noteEdits(saved: readonly ChatMessageRecord[]): void {
@@ -142,7 +143,11 @@ export class ChatIngest {
       if ((await this.deps.repositories.conversations.findById(conversationId)) === null) {
         return;
       }
-      const { saved, removed } = await work();
+      const changes = await work();
+      const { saved, removed } = changes;
+      const previous = announce ? await this.stored(saved.map(({ id }) => id)) : [];
+      await this.write(conversationId, changes);
+      this.noteEdits(changes.edited);
       if (saved.length + removed.length === 0) {
         return;
       }
@@ -150,14 +155,13 @@ export class ChatIngest {
       if (!announce) {
         return;
       }
-      await announceMessages(this.deps.events, conversationId, [...saved, ...removed]);
+      await announceMessages(this.deps.events, conversationId, { saved, removed, previous });
     });
   }
 
   private async write(
     conversationId: ChatConversationId,
-    { saved, removed }: Changes,
-    syncState: ChatSyncState | null,
+    { saved, removed, syncState = null }: Changes,
   ): Promise<void> {
     if (saved.length + removed.length === 0 && syncState === null) {
       return;

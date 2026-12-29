@@ -1,4 +1,4 @@
-import { type ChatSearchHit, compareChatTs, type SearchChatInput } from '@relay/shared';
+import { type ChatSearchAnswer, compareChatTs, type SearchChatInput } from '@relay/shared';
 import { foldText } from '../../../lib/text';
 import { demoPermalink } from './demo-chat-messages';
 import type { DemoChatState } from './demo-chat-state';
@@ -8,9 +8,9 @@ const wordsOf = (query: string): string[] => foldText(query).split(/\s+/).filter
 export const searchDemoMessages = (
   state: DemoChatState,
   { query, connectionId, conversationId, limit }: SearchChatInput,
-): ChatSearchHit[] => {
+): ChatSearchAnswer => {
   const words = wordsOf(query);
-  return state
+  const hits = state
     .allMessages()
     .filter(({ text, authorName }) => {
       const content = foldText(`${authorName} ${text}`);
@@ -36,4 +36,5 @@ export const searchDemoMessages = (
       text: message.text,
       permalink: demoPermalink(state, message),
     }));
+  return { hits, incomplete: false };
 };

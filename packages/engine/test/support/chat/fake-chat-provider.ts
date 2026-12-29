@@ -29,6 +29,7 @@ import type {
   RemoteChatMessage,
   RemoteChatMessagePage,
   RemoteChatSearchHit,
+  RemoteChatSearchPage,
 } from '../../../src';
 import { CHAT_ACCOUNT, remoteMessage, tsOf } from './chat-fixtures';
 import { sentContent } from './sent-content';
@@ -84,6 +85,7 @@ export class FakeChatProvider implements ChatProvider {
   emoji: RemoteChatEmoji[] = [];
   messages: RemoteChatMessage[] = [];
   hits: RemoteChatSearchHit[] = [];
+  hasMoreHits = false;
   halted = false;
   lostReply: { readonly delivered: boolean; readonly error: Error } | null = null;
 
@@ -223,8 +225,8 @@ export class FakeChatProvider implements ChatProvider {
     return this.answer('customEmoji', null, () => this.emoji);
   }
 
-  search(_access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchHit[]> {
-    return this.answer('search', request, () => this.hits);
+  search(_access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchPage> {
+    return this.answer('search', request, () => ({ hits: this.hits, hasMore: this.hasMoreHits }));
   }
 
   permalink(_access: ChatAccess, { externalId, ts }: ChatMessageTarget): Promise<string> {

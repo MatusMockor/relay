@@ -5,7 +5,7 @@ import type {
   ChatMessagesAround,
   ChatMessagesAroundInput,
   ChatPermalink,
-  ChatSearchHit,
+  ChatSearchAnswer,
   ChatThreadInput,
   EditChatMessageInput,
   ListChatMessagesInput,
@@ -52,7 +52,7 @@ export class ChatMessages implements ChatMessageService {
     return this.parts.threads.thread(input);
   }
 
-  search(input: SearchChatInput): Promise<ChatSearchHit[]> {
+  search(input: SearchChatInput): Promise<ChatSearchAnswer> {
     return this.parts.searcher.search(input);
   }
 

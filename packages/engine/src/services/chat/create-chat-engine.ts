@@ -14,6 +14,7 @@ import { ChatMessages } from './messages/chat-messages';
 import { ChatNewerReader } from './messages/chat-newer-reader';
 import { ChatPageReader } from './messages/chat-page-reader';
 import { ChatReadMarker } from './messages/chat-read-marker';
+import { ChatRemoteSearcher } from './messages/chat-remote-searcher';
 import { ChatSearcher } from './messages/chat-searcher';
 import { ChatSender } from './messages/chat-sender';
 import { ChatThreadReader } from './messages/chat-thread-reader';
@@ -93,7 +94,10 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
         pages,
         context: new ChatContextReader({ lookup, pages, newer }),
         threads: new ChatThreadReader(deps, { gateway, lookup, ingest }),
-        searcher: new ChatSearcher(deps, gateway),
+        searcher: new ChatSearcher(deps, {
+          gateway,
+          remote: new ChatRemoteSearcher(deps, { gateway, ingest }),
+        }),
         sender: new ChatSender(deps, { gateway, lookup, ingest, delivery }),
         editor: new ChatMessageEditor(deps, { gateway, lookup, ingest, members }),
         reads,

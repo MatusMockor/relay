@@ -71,7 +71,11 @@ describe('local chat client', () => {
   });
 
   it('covers settings, search, links, threads and files', async () => {
-    const hits = await client.searchMessages({ query: 'kosik', connectionId: null, limit: 10 });
+    const { hits } = await client.searchMessages({
+      query: 'kosik',
+      connectionId: null,
+      limit: 10,
+    });
     const root = hits.find((hit) => hit.text.startsWith('Zákazník'));
     expect(root?.threadTs).toBe(root?.ts);
     expect(
@@ -85,7 +89,7 @@ describe('local chat client', () => {
     expect(around.messages[0]?.id).toBe(root?.messageId);
     expect(around.messages.length).toBeLessThanOrEqual(2);
     const cake = await client.searchMessages({ query: 'tortička', connectionId: null, limit: 1 });
-    const messageId = cake[0]?.messageId ?? UNKNOWN_MESSAGE;
+    const messageId = cake.hits[0]?.messageId ?? UNKNOWN_MESSAGE;
     expect((await client.getPermalink(messageId)).url).toMatch(
       /^https:\/\/acme-digital\.slack\.com\/archives\/C03RANDOM\/p\d{16}$/,
     );

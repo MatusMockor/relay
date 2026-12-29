@@ -19,7 +19,7 @@ import type {
   RemoteChatMember,
   RemoteChatMessage,
   RemoteChatMessagePage,
-  RemoteChatSearchHit,
+  RemoteChatSearchPage,
 } from '@relay/engine';
 import type {
   ChatCredentials,
@@ -33,6 +33,7 @@ import { SlackFileDownloader } from '../files/slack-file-downloader';
 import { SlackLiveConnector } from '../live/slack-live-connector';
 import type { SocketModeOptions } from '../live/socket-mode-session';
 import { SlackMessageReader } from '../messages/slack-message-reader';
+import { SlackMessageSearcher } from '../messages/slack-message-searcher';
 import { SlackMessageTranslator } from '../messages/slack-message-translator';
 import { SlackMessageWriter } from '../messages/slack-message-writer';
 import { SLACK_NETWORK_POLICY, type SlackNetworkPolicy } from '../network-policy';
@@ -51,6 +52,7 @@ export class SlackChatProvider implements ChatProvider {
   private readonly verifier: SlackAccountVerifier;
   private readonly directories: SlackDirectoryLoader;
   private readonly reader: SlackMessageReader;
+  private readonly searcher: SlackMessageSearcher;
   private readonly writer: SlackMessageWriter;
   private readonly files: SlackFileDownloader;
   private readonly live: SlackLiveConnector;
@@ -64,6 +66,7 @@ export class SlackChatProvider implements ChatProvider {
     this.directories = directories;
     this.verifier = new SlackAccountVerifier(api);
     this.reader = new SlackMessageReader({ api, directories, translator });
+    this.searcher = new SlackMessageSearcher({ api, directories });
     this.writer = new SlackMessageWriter({ api, reader: this.reader, translator });
     this.files = new SlackFileDownloader(network);
     this.live = new SlackLiveConnector(
@@ -133,8 +136,8 @@ export class SlackChatProvider implements ChatProvider {
     return toCustomEmoji(emoji);
   }
 
-  search(access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchHit[]> {
-    return this.reader.search(access, request);
+  search(access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchPage> {
+    return this.searcher.search(access, request);
   }
 
   permalink(access: ChatAccess, target: ChatMessageTarget): Promise<string> {

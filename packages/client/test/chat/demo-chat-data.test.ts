@@ -51,13 +51,11 @@ describe('demo chat data', () => {
 
   it('finds every word in any order within one conversation or everywhere', async () => {
     const client = createDemoChatClient({ now: () => NOW });
-    const find = (query: string, conversationId?: ChatConversationId) =>
-      client.searchMessages({
-        query,
-        connectionId: null,
-        limit: 20,
-        ...(conversationId === undefined ? {} : { conversationId }),
-      });
+    const find = async (query: string, conversationId?: ChatConversationId) => {
+      const place = conversationId === undefined ? {} : { conversationId };
+      const request = { query, connectionId: null, limit: 20, ...place };
+      return (await client.searchMessages(request)).hits;
+    };
     const everywhere = await find('ZAKAZNIK kosik');
     const swapped = await find('košík zákazník');
 

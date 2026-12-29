@@ -12,7 +12,7 @@ import type {
   ChatMessagesAround,
   ChatMessagesAroundInput,
   ChatPermalink,
-  ChatSearchHit,
+  ChatSearchAnswer,
   ChatThreadInput,
   ConnectChatInput,
   EditChatMessageInput,
@@ -43,7 +43,7 @@ export interface ChatMessageReader {
   list(input: ListChatMessagesInput): Promise<ChatMessagePage>;
   around(input: ChatMessagesAroundInput): Promise<ChatMessagesAround>;
   thread(input: ChatThreadInput): Promise<ChatMessage[]>;
-  search(input: SearchChatInput): Promise<ChatSearchHit[]>;
+  search(input: SearchChatInput): Promise<ChatSearchAnswer>;
   permalink(input: ChatMessageRefInput): Promise<ChatPermalink>;
 }
 

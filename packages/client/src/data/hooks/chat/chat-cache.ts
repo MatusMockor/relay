@@ -11,6 +11,7 @@ import {
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { invalidateBatched } from '../invalidation-batch';
 import { chatKeys } from './chat-keys';
+import { touchedChatKeys } from './chat-touched-keys';
 
 const staleKeysOf = (event: ChatEvent): QueryKey[] => {
   if (event.type === 'connection.changed') {
@@ -20,7 +21,12 @@ const staleKeysOf = (event: ChatEvent): QueryKey[] => {
     return [chatKeys.conversations()];
   }
   if (event.type === 'messages.changed') {
-    return [chatKeys.conversationMessages(event.conversationId), chatKeys.conversations()];
+    const { conversationId } = event;
+    return [
+      chatKeys.messageList(conversationId),
+      chatKeys.threads(conversationId),
+      chatKeys.conversations(),
+    ];
   }
   if (event.type === 'emoji.changed') {
     return [chatKeys.emoji(event.connectionId)];
@@ -29,7 +35,7 @@ const staleKeysOf = (event: ChatEvent): QueryKey[] => {
 };
 
 export const applyChatEvent = (queryClient: QueryClient, event: ChatEvent): void => {
-  staleKeysOf(event).forEach((key) => {
+  [...staleKeysOf(event), ...touchedChatKeys(queryClient, event)].forEach((key) => {
     invalidateBatched(queryClient, key);
   });
 };

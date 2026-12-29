@@ -46,6 +46,7 @@ export const CHAT_SOCKET_SCHEMAS = {
     params: SearchChatInputSchema,
     result: z.object({
       hits: z.array(ChatSearchHitSchema),
+      incomplete: z.boolean(),
       unavailableConnectionIds: z.array(ChatConnectionIdSchema),
     }),
   },

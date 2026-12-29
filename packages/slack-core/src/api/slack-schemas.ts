@@ -165,7 +165,10 @@ export const SlackSearchMatchSchema = z.object({
 });
 
 export const SlackSearchSchema = z.object({
-  messages: z.object({ matches: z.array(z.unknown()) }),
+  messages: z.object({
+    matches: z.array(z.unknown()),
+    paging: z.object({ pages: z.number().int().nonnegative() }).nullish(),
+  }),
 });
 
 export const SlackSocketUrlSchema = z.object({ url: z.string().min(1) });

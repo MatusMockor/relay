@@ -7,7 +7,7 @@ import { chatKeys } from './chat-keys';
 
 export const CHAT_PAGE_SIZE = 50;
 
-interface ChatHistoryPage extends ChatMessagePage {
+export interface ChatHistoryPage extends ChatMessagePage {
   readonly hasNewer: boolean;
 }
 

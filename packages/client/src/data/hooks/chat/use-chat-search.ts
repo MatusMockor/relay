@@ -1,4 +1,9 @@
-import type { ChatConnectionId, ChatSearchHit, SearchChatInput } from '@relay/shared';
+import type {
+  ChatConnectionId,
+  ChatSearchAnswer,
+  ChatSearchHit,
+  SearchChatInput,
+} from '@relay/shared';
 import { skipToken, useQueries, useQuery } from '@tanstack/react-query';
 import { useChatClient } from './chat-client-context';
 import { chatKeys } from './chat-keys';
@@ -10,10 +15,13 @@ export type ChatSearchRequest = Omit<SearchChatInput, 'source'>;
 export interface ProviderChatSearch {
   readonly connectionId: ChatConnectionId;
   readonly hits: readonly ChatSearchHit[];
+  readonly incomplete: boolean;
   readonly pending: boolean;
   readonly error: Error | null;
   readonly retry: () => void;
 }
+
+const hitsOf = ({ hits }: ChatSearchAnswer): readonly ChatSearchHit[] => hits;
 
 export const useStoredChatSearch = (request: ChatSearchRequest | null) => {
   const client = useChatClient();
@@ -22,6 +30,7 @@ export const useStoredChatSearch = (request: ChatSearchRequest | null) => {
   return useQuery({
     queryKey: input === null ? chatKeys.off() : chatKeys.search(input),
     queryFn: client === null || input === null ? skipToken : () => client.searchMessages(input),
+    select: hitsOf,
     networkMode: 'always',
     staleTime: 0,
   });
@@ -52,7 +61,8 @@ export const useProviderChatSearches = (
       : [
           {
             connectionId,
-            hits: result.data ?? [],
+            hits: result.data?.hits ?? [],
+            incomplete: result.data?.incomplete ?? false,
             pending: result.isFetching,
             error: result.isFetching ? null : result.error,
             retry: () => {

@@ -15,7 +15,7 @@ import type {
   RemoteChatMember,
   RemoteChatMessage,
   RemoteChatMessagePage,
-  RemoteChatSearchHit,
+  RemoteChatSearchPage,
 } from '../../model/chat';
 import type { ChatLiveListener, ChatLiveSession } from './chat-live';
 
@@ -97,7 +97,7 @@ export interface ChatProvider {
   members(access: ChatAccess): Promise<RemoteChatMember[]>;
   member(access: ChatAccess, memberId: ChatExternalId): Promise<RemoteChatMember | null>;
   customEmoji(access: ChatAccess): Promise<RemoteChatEmoji[]>;
-  search(access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchHit[]>;
+  search(access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchPage>;
   permalink(access: ChatAccess, target: ChatMessageTarget): Promise<string>;
   readFile(access: ChatAccess, request: ChatFileRequest): Promise<ChatFileContent>;
   openLive(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession>;

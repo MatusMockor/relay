@@ -47,7 +47,7 @@ describe('chat over the SQLite store', () => {
       limit: 50,
     });
     const thread = await messages.thread({ conversationId: CHAT_CHANNEL_ID, threadTs: root.ts });
-    const hits = await messages.search({
+    const { hits } = await messages.search({
       query: 'fakturu',
       connectionId: CHAT_CONNECTION_ID,
       limit: 10,

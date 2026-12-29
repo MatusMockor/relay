@@ -105,13 +105,18 @@ describe('chat handlers', () => {
       ok: true,
       data: { messages: [{ text: 'Ahoj' }, { text: 'Odpoveď' }], hasNewer: false },
     });
-    expect(found).toMatchObject({ ok: true, data: [{ text: 'Odpoveď' }] });
+    expect(found).toMatchObject({ ok: true, data: { hits: [{ text: 'Odpoveď' }] } });
     expect(members).toMatchObject({ ok: true, data: [{ id: 'U1' }, { id: 'U2' }] });
     expect(received.filter(({ kind }) => kind !== 'event')).toEqual([]);
     expect(received).toContainEqual({
       streamId: 's1',
       kind: 'event',
-      event: { type: 'messages.changed', conversationId: CHAT_CHANNEL_ID, threadTs: null },
+      event: {
+        type: 'messages.changed',
+        conversationId: CHAT_CHANNEL_ID,
+        threadTs: null,
+        changes: [{ ts: expect.any(String) as string, kind: 'added' }],
+      },
     });
   });
 

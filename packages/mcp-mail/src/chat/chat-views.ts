@@ -87,5 +87,6 @@ export const chatSearchView = (result: ChatSearchResult) => ({
     text: clip(hit.text, MAX_TEXT_CHARS),
     permalink: hit.permalink,
   })),
+  incomplete: result.incomplete,
   unavailableConnectionIds: result.unavailableConnectionIds,
 });
