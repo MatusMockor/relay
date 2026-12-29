@@ -28,6 +28,7 @@ export class InboxQueryService {
       everywhere: query.everywhere ?? false,
       hasAttachment: query.hasAttachment ?? false,
       unread: query.unread ?? false,
+      allSplits: query.allSplits ?? false,
       cursor: query.cursor ?? null,
       limit: query.limit,
     });
