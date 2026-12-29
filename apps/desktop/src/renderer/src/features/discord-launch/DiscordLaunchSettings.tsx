@@ -25,7 +25,9 @@ export function DiscordLaunchSettings({ client }: { readonly client: DiscordLaun
       <DoctorPanel client={client} />
       <SettingsGroup title="Discord aplikácia" />
       <ApplicationPanel client={client} state={state.data} />
-      {application === null ? null : <CommandsPanel client={client} application={application} />}
+      {application === null ? null : (
+        <CommandsPanel key={application.id} client={client} application={application} />
+      )}
       <SettingsGroup title="T3 Code" />
       <p className="lch-note">
         Služba má vlastné prihlásenie a smie iba kontrolovať a navrhovať. Párovací kód vytvoríš v T3

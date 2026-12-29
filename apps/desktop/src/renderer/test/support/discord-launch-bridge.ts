@@ -81,6 +81,7 @@ export class DiscordLaunchBridgeStub {
   };
   verification = foundApplication();
   asksToReplace = false;
+  reportsChanges = true;
   registration: DiscordLaunchRegistration = {
     status: 'registered',
     commands: ['Skontrolovať v kóde', 'Pridať do výberu'],
@@ -106,6 +107,9 @@ export class DiscordLaunchBridgeStub {
 
   change(state: Partial<DiscordLaunchState>): void {
     this.state = { ...this.state, ...state };
+    if (!this.reportsChanges) {
+      return;
+    }
     this.followers.forEach((listener) => {
       listener.onEvent({ type: 'changed' });
     });

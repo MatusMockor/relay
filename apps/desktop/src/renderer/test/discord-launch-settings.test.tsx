@@ -92,6 +92,35 @@ describe('launching from Discord in the settings', () => {
     expect(screen.queryByLabelText('Token bota')).toBeNull();
   });
 
+  it('shows the result of an action also when no change is reported', async () => {
+    discord.reportsChanges = false;
+    open();
+    press('Som to ja', await verifyToken());
+    await screen.findByRole('button', { name: 'Zmeniť token' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Spúšťanie z Discordu' }));
+
+    await waitFor(() => {
+      const toggle = screen.getByRole('switch', { name: 'Spúšťanie z Discordu' });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+    });
+  });
+
+  it('forgets the registration of the previous application', async () => {
+    discord.state = { ...discord.state, application: savedApplication };
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Zaregistrovať príkazy' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Zaregistrovať/ }));
+    await screen.findByText(/^Zaregistrované:/);
+
+    act(() => {
+      discord.change({ application: { ...savedApplication, id: OWNER_ID, name: 'Iný most' } });
+    });
+
+    await screen.findByText(/všetky príkazy aplikácie Iný most/);
+    expect(screen.queryByText(/^Zaregistrované:/)).toBeNull();
+  });
+
   it('refuses an empty token and explains one that Discord refused', async () => {
     discord.verification = { status: 'failed', reason: 'invalid-token' };
     open();
