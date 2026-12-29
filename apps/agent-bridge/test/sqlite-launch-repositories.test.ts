@@ -1,0 +1,105 @@
+import { mkdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { LaunchChoice, LaunchRecord } from '@relay/agent-launch';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import {
+  type BridgeDatabase,
+  SqliteLaunchPreferenceRepository,
+  SqliteLaunchRecordRepository,
+  openBridgeDatabase,
+} from '../src/persistence';
+import { choice, container } from './support/source-fixtures';
+import { temporaryDirectory } from './support/temporary-directory';
+
+const open = (dataDir: string): BridgeDatabase => {
+  const database = openBridgeDatabase(dataDir);
+  onTestFinished(() => {
+    database.close();
+  });
+  return database;
+};
+
+const failed: LaunchRecord = {
+  requestKey: 'key-1',
+  container,
+  choice,
+  outcome: { status: 'failed', reason: 'uncertain', detail: 'Odpoveď sa stratila' },
+  createdAt: '2026-12-29T10:00:00.000Z',
+};
+
+const started: LaunchRecord = {
+  ...failed,
+  outcome: {
+    status: 'started',
+    environmentId: 'env-1',
+    threadId: 'thread-1',
+    url: 'https://t3.example.test/threads/env-1/thread-1',
+  },
+  createdAt: '2026-12-29T10:01:00.000Z',
+};
+
+describe('openBridgeDatabase', () => {
+  it('creates a data directory only the owner can open', async () => {
+    const dataDir = join(await temporaryDirectory(), 'nested', 'data');
+    open(dataDir);
+    expect((await stat(dataDir)).mode & 0o777).toBe(0o700);
+  });
+
+  it('opens an existing directory again without losing data', async () => {
+    const dataDir = await temporaryDirectory();
+    const first = openBridgeDatabase(dataDir);
+    await new SqliteLaunchRecordRepository(first.db).save(started);
+    await new SqliteLaunchPreferenceRepository(first.db).saveLastUsed(choice);
+    first.close();
+
+    const second = open(dataDir);
+    expect(await new SqliteLaunchRecordRepository(second.db).find('key-1')).toEqual(started);
+    expect(await new SqliteLaunchPreferenceRepository(second.db).lastUsed()).toEqual(choice);
+  });
+
+  it('fails when the database path is not a file', async () => {
+    const dataDir = await temporaryDirectory();
+    await mkdir(join(dataDir, 'agent-bridge.sqlite'));
+    expect(() => openBridgeDatabase(dataDir)).toThrow();
+  });
+});
+
+describe('SqliteLaunchRecordRepository', () => {
+  it('returns null for an unknown key and the latest record for a saved one', async () => {
+    const records = new SqliteLaunchRecordRepository(open(await temporaryDirectory()).db);
+    expect(await records.find('key-1')).toBeNull();
+
+    await records.save(failed);
+    expect(await records.find('key-1')).toEqual(failed);
+
+    await records.save(started);
+    expect(await records.find('key-1')).toEqual(started);
+    expect(await records.find('key-2')).toBeNull();
+  });
+});
+
+describe('SqliteLaunchPreferenceRepository', () => {
+  it('remembers the latest choice per source kind and container', async () => {
+    const preferences = new SqliteLaunchPreferenceRepository(open(await temporaryDirectory()).db);
+    const fix: LaunchChoice = { ...choice, action: 'fix' };
+    await preferences.remember('discord', 'channel-1', choice);
+    await preferences.remember('discord', 'channel-1', fix);
+
+    expect(await preferences.forContainer('discord', 'channel-1')).toEqual(fix);
+    expect(await preferences.forContainer('slack', 'channel-1')).toBeNull();
+    expect(await preferences.forContainer('discord', 'channel-2')).toBeNull();
+  });
+
+  it('keeps the last used choice independent from remembered ones', async () => {
+    const preferences = new SqliteLaunchPreferenceRepository(open(await temporaryDirectory()).db);
+    await preferences.remember('discord', 'channel-1', choice);
+    expect(await preferences.lastUsed()).toBeNull();
+
+    const other: LaunchChoice = { ...choice, projectId: 'project-2' };
+    await preferences.saveLastUsed(choice);
+    await preferences.saveLastUsed(other);
+
+    expect(await preferences.lastUsed()).toEqual(other);
+    expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
+  });
+});
