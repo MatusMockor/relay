@@ -8,6 +8,7 @@ import type {
 import type {
   ChatAccess,
   ChatAccount,
+  ChatConnectionEpoch,
   RemoteChatConversation,
   RemoteChatEmoji,
   RemoteChatMember,
@@ -20,6 +21,10 @@ import type { ChatLiveListener, ChatLiveSession } from './chat-live';
 export interface ChatMessageTarget {
   readonly externalId: ChatExternalId;
   readonly ts: ChatTs;
+}
+
+export interface ChatMessageLocation extends ChatMessageTarget {
+  readonly threadTs: ChatTs | null;
 }
 
 export interface ChatHistoryRequest {
@@ -45,7 +50,7 @@ export interface ChatSendRequest {
   readonly alsoInChannel: boolean;
 }
 
-export interface ChatEditRequest extends ChatMessageTarget {
+export interface ChatEditRequest extends ChatMessageLocation {
   readonly text: string;
 }
 
@@ -76,7 +81,7 @@ export interface ChatProvider {
   replies(access: ChatAccess, request: ChatRepliesRequest): Promise<RemoteChatMessagePage>;
   send(access: ChatAccess, request: ChatSendRequest): Promise<RemoteChatMessage>;
   edit(access: ChatAccess, request: ChatEditRequest): Promise<RemoteChatMessage>;
-  remove(access: ChatAccess, target: ChatMessageTarget): Promise<void>;
+  remove(access: ChatAccess, target: ChatMessageLocation): Promise<void>;
   react(access: ChatAccess, request: ChatReactRequest): Promise<void>;
   markRead(access: ChatAccess, target: ChatMessageTarget): Promise<void>;
   members(access: ChatAccess): Promise<RemoteChatMember[]>;
@@ -86,4 +91,5 @@ export interface ChatProvider {
   permalink(access: ChatAccess, target: ChatMessageTarget): Promise<string>;
   readFile(access: ChatAccess, request: ChatFileRequest): Promise<ChatFileContent>;
   openLive(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession>;
+  release(connection: ChatConnectionEpoch): void;
 }

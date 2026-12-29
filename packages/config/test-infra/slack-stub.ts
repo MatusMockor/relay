@@ -57,7 +57,7 @@ const paramsOf = (raw: string): Record<string, string> =>
 
 export const startSlackStub = async (): Promise<SlackStub> => {
   const state = createState();
-  const socket = await startSlackStubSocket(state.self.userId);
+  const socket = await startSlackStubSocket(state.self.userId, state.team.id);
   const requests: SlackStubRequest[] = [];
   const fileRequests: SlackStubFileRequest[] = [];
   const failures = new Map<string, SlackStubFailure[]>();

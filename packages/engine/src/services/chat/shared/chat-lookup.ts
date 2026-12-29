@@ -12,6 +12,7 @@ import type {
   ChatConnectionRecord,
   ChatMessageRecord,
   RemoteChatMessage,
+  RemoteChatMessagePage,
 } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import { CHAT_NOT_OWN_MESSAGE, CHAT_READ_ONLY_MESSAGE } from './chat-failures';
@@ -90,7 +91,8 @@ export class ChatLookup {
   async isListed({ connection, externalId, message }: ChatMessageContext): Promise<boolean> {
     const { ts, threadTs } = message;
     if (threadTs === null || !isThreadReply(message)) {
-      return (await this.fetch(connection, externalId, ts)) !== null;
+      const listed = await this.fetchPage(connection, externalId, ts);
+      return listed.incomplete || listed.messages.some((listing) => listing.ts === ts);
     }
     const page = await this.gateway.call(connection.id, (provider, access) =>
       provider.replies(access, {
@@ -101,7 +103,7 @@ export class ChatLookup {
         limit: REPLIES_CHECK_SIZE,
       }),
     );
-    return page.messages.some((reply) => reply.ts === ts);
+    return page.incomplete || page.messages.some((reply) => reply.ts === ts);
   }
 
   private async remoteMessage(
@@ -117,11 +119,20 @@ export class ChatLookup {
   }
 
   private async fetch(
-    { id }: ChatConnectionRecord,
+    connection: ChatConnectionRecord,
     externalId: ChatExternalId,
     ts: ChatTs,
   ): Promise<RemoteChatMessage | null> {
-    const page = await this.gateway.call(id, (provider, access) =>
+    const page = await this.fetchPage(connection, externalId, ts);
+    return page.messages.find((message) => message.ts === ts) ?? null;
+  }
+
+  private fetchPage(
+    { id }: ChatConnectionRecord,
+    externalId: ChatExternalId,
+    ts: ChatTs,
+  ): Promise<RemoteChatMessagePage> {
+    return this.gateway.call(id, (provider, access) =>
       provider.history(access, {
         externalId,
         oldest: null,
@@ -130,6 +141,5 @@ export class ChatLookup {
         limit: 1,
       }),
     );
-    return page.messages.find((message) => message.ts === ts) ?? null;
   }
 }

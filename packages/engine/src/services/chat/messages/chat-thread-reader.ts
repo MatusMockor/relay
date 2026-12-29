@@ -28,6 +28,8 @@ export interface ChatThreadReaderParts {
   readonly ingest: ChatIngest;
 }
 
+type ThreadReplies = Pick<RemoteChatMessagePage, 'messages' | 'incomplete'>;
+
 export class ChatThreadReader {
   private readonly fetchedAt = new Map<ChatMessageId, number>();
 
@@ -68,10 +70,10 @@ export class ChatThreadReader {
     stored: readonly ChatMessageRecord[],
   ): Promise<ChatMessageRecord[]> {
     const requestedAt = this.parts.ingest.position();
-    const remote = await this.fetchAll(context, input);
+    const { messages: remote, incomplete } = await this.fetchAll(context, input);
     const present = new Set(remote.map(({ ts }) => ts));
     const settledTs = settledBefore(this.deps.clock);
-    const removedIds = stored
+    const removedIds = (incomplete ? [] : stored)
       .filter(
         (message) =>
           isThreadReply(message) &&
@@ -93,8 +95,9 @@ export class ChatThreadReader {
   private async fetchAll(
     { connection, externalId }: ChatConversationContext,
     { threadTs }: ChatThreadInput,
-  ): Promise<RemoteChatMessage[]> {
+  ): Promise<ThreadReplies> {
     const messages: RemoteChatMessage[] = [];
+    let incomplete = false;
     let cursor: string | null = null;
     do {
       const page: RemoteChatMessagePage = await this.fetchPage(connection.id, {
@@ -105,9 +108,10 @@ export class ChatThreadReader {
         limit: REPLIES_PAGE_SIZE,
       });
       messages.push(...page.messages);
+      incomplete = incomplete || page.incomplete;
       cursor = page.nextCursor;
     } while (cursor !== null);
-    return messages;
+    return { messages, incomplete };
   }
 
   private fetchPage(

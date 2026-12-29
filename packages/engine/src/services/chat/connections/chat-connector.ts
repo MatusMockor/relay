@@ -32,11 +32,10 @@ export class ChatConnector {
   private async store(input: ConnectChatInput, account: ChatAccount): Promise<ChatConnection> {
     const { connections } = this.deps.repositories;
     const existing = await connections.findById(account.connectionId);
-    if (existing === null) {
-      await connections.save(this.recordOf(input, account, null, 'connecting'));
-    }
+    const current =
+      existing ?? (await connections.save(this.recordOf(input, account, null, 'connecting')));
     await this.storeSecret(input, account, existing === null);
-    const saved = await connections.save(this.recordOf(input, account, existing, 'ok'));
+    const saved = await connections.save(this.recordOf(input, account, current, 'ok'));
     this.parts.sessions.restart(saved.id);
     await this.deps.events.publish({ type: 'connection.changed', connectionId: saved.id });
     return toChatConnection(saved);

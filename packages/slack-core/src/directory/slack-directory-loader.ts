@@ -1,5 +1,6 @@
 import {
   type ChatAccess,
+  type ChatConnectionEpoch,
   NotFoundError,
   type RemoteChatConversation,
   type RemoteChatMember,
@@ -10,7 +11,8 @@ import type { SlackWebClient } from '../api/slack-web-client';
 import type { MessageReferences } from '../text/message-references';
 import { isJoined, toRemoteConversation } from './conversation-mapper';
 import { toRemoteMember } from './member-mapper';
-import { SlackDirectory } from './slack-directory';
+import type { SlackDirectory } from './slack-directory';
+import { SlackDirectoryStore } from './slack-directory-store';
 import { SlackMemberLoader } from './slack-member-loader';
 
 const PAGE_SIZE = 200;
@@ -19,7 +21,7 @@ const MAX_CONVERSATION_LOOKUPS = 10;
 const CONVERSATION_TYPES = 'public_channel,private_channel,mpim,im';
 
 export class SlackDirectoryLoader {
-  private readonly directories = new Map<string, SlackDirectory>();
+  private readonly store = new SlackDirectoryStore();
   private readonly memberLoader: SlackMemberLoader;
 
   constructor(private readonly api: SlackWebClient) {
@@ -27,13 +29,11 @@ export class SlackDirectoryLoader {
   }
 
   of(access: ChatAccess): SlackDirectory {
-    const known = this.directories.get(access.connectionId);
-    if (known?.selfMemberId === access.selfMemberId) {
-      return known;
-    }
-    const directory = new SlackDirectory(access.selfMemberId);
-    this.directories.set(access.connectionId, directory);
-    return directory;
+    return this.store.of(access);
+  }
+
+  release(connection: ChatConnectionEpoch): void {
+    this.store.release(connection);
   }
 
   async conversations(access: ChatAccess): Promise<RemoteChatConversation[]> {

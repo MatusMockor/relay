@@ -31,6 +31,8 @@ const CONVERSATION_EVENTS: ReadonlySet<string> = new Set([
   'im_open',
 ]);
 
+const MISSED: ChatLiveEvent = { type: 'resync' };
+
 export interface SlackLiveTranslatorDeps {
   readonly directories: SlackDirectoryLoader;
   readonly translator: SlackMessageTranslator;
@@ -72,7 +74,7 @@ export class SlackLiveTranslator {
   private async message(raw: SlackRawEvent): Promise<ChatLiveEvent[]> {
     const parsed = MessageEventSchema.safeParse(raw);
     if (!parsed.success) {
-      return [];
+      return [MISSED];
     }
     const event = parsed.data;
     const discovered = await this.discover(event.channel);
@@ -82,13 +84,16 @@ export class SlackLiveTranslator {
     if (event.subtype === 'message_deleted') {
       return [...discovered, ...this.removal(event)];
     }
-    const nested = readMessage(event.message);
-    const message = nested ?? readMessage(raw);
-    if (message === null || (nested === null && event.hidden === true)) {
+    const isNested = event.message != null;
+    if (!isNested && event.hidden === true) {
       return discovered;
     }
+    const message = readMessage(isNested ? event.message : raw);
+    if (message === null) {
+      return [...discovered, MISSED];
+    }
     const messages = await this.deps.translator.translate(this.access, event.channel, [message]);
-    const change = nested === null ? 'created' : 'updated';
+    const change = isNested ? 'updated' : 'created';
     return [
       ...discovered,
       ...messages.map((item): ChatLiveEvent => ({ type: 'message', change, message: item })),
@@ -98,7 +103,7 @@ export class SlackLiveTranslator {
   private removal(event: SlackMessageEvent): ChatLiveEvent[] {
     const ts = event.deleted_ts ?? event.previous_message?.ts ?? null;
     if (ts === null) {
-      return [];
+      return [MISSED];
     }
     const threadTs = parentTsOf({ ts, thread_ts: event.previous_message?.thread_ts });
     return [{ type: 'messageRemoved', externalId: event.channel, ts, threadTs }];

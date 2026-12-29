@@ -8,7 +8,11 @@ import {
 } from '../../src';
 import { SlackWebClient, type SlackWebClientOptions } from '../../src/api/slack-web-client';
 
-export const FAST_WEB: SlackWebClientOptions = { retryDelaysMs: [10, 10], backgroundIntervalMs: 0 };
+export const FAST_WEB: SlackWebClientOptions = {
+  retryDelaysMs: [10, 10],
+  backgroundIntervalMs: 0,
+  sendPace: { channelIntervalMs: 0, workspaceIntervalMs: 0 },
+};
 
 export const stubNetwork = (stub: SlackStub): SlackNetworkPolicy => ({
   apiUrl: stub.apiUrl,
@@ -24,6 +28,8 @@ export const tokensOf = (stub: SlackStub) => ({
 
 export const accessOf = (stub: SlackStub): ChatAccess => ({
   connectionId: slackConnectionId(stub.team.id, stub.self.userId),
+  connectedAt: '2026-12-29T08:00:00.000Z',
+  externalWorkspaceId: stub.team.id,
   selfMemberId: stub.self.userId,
   credentials: { provider: 'slack', ...tokensOf(stub) },
 });

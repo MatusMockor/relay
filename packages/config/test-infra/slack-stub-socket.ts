@@ -10,7 +10,7 @@ export interface SlackStubSocket {
   readonly acceptedCount: number;
   sendsHello: boolean;
   issueUrl(): string;
-  sendEvent(event: SlackStubRecord, eventId?: string, viewerId?: string): string;
+  sendEvent(event: SlackStubRecord, eventId?: string, wrapper?: SlackStubRecord): string;
   sendRaw(frame: unknown): void;
   disconnect(reason: string): void;
   dropConnections(): void;
@@ -21,7 +21,10 @@ export interface SlackStubSocket {
 const textOf = (data: RawData): string =>
   Buffer.isBuffer(data) ? data.toString('utf8') : Buffer.from(data as ArrayBuffer).toString('utf8');
 
-export const startSlackStubSocket = async (ownerId: string): Promise<SlackStubSocket> => {
+export const startSlackStubSocket = async (
+  ownerId: string,
+  workspaceId: string,
+): Promise<SlackStubSocket> => {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const { port } = server.address() as AddressInfo;
@@ -77,7 +80,7 @@ export const startSlackStubSocket = async (ownerId: string): Promise<SlackStubSo
       tickets.add(ticket);
       return `ws://127.0.0.1:${String(port)}/link?ticket=${ticket}`;
     },
-    sendEvent: (event, eventId, viewerId = ownerId) => {
+    sendEvent: (event, eventId, wrapper = {}) => {
       state.envelopes += 1;
       const envelopeId = `envelope-${String(state.envelopes)}`;
       sendRaw({
@@ -87,8 +90,10 @@ export const startSlackStubSocket = async (ownerId: string): Promise<SlackStubSo
         payload: {
           type: 'event_callback',
           event_id: eventId ?? `Ev${String(state.envelopes)}`,
-          authorizations: [{ user_id: viewerId, is_bot: false }],
+          team_id: workspaceId,
+          authorizations: [{ team_id: workspaceId, user_id: ownerId, is_bot: false }],
           event,
+          ...wrapper,
         },
       });
       return envelopeId;

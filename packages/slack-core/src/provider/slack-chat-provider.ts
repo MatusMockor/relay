@@ -1,11 +1,13 @@
 import type {
   ChatAccess,
   ChatAccount,
+  ChatConnectionEpoch,
   ChatEditRequest,
   ChatFileRequest,
   ChatHistoryRequest,
   ChatLiveListener,
   ChatLiveSession,
+  ChatMessageLocation,
   ChatMessageTarget,
   ChatProvider,
   ChatReactRequest,
@@ -101,7 +103,7 @@ export class SlackChatProvider implements ChatProvider {
     return this.writer.edit(access, request);
   }
 
-  remove(access: ChatAccess, target: ChatMessageTarget): Promise<void> {
+  remove(access: ChatAccess, target: ChatMessageLocation): Promise<void> {
     return this.writer.remove(access, target);
   }
 
@@ -152,5 +154,9 @@ export class SlackChatProvider implements ChatProvider {
 
   openLive(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession> {
     return this.live.open(access, listener);
+  }
+
+  release(connection: ChatConnectionEpoch): void {
+    this.directories.release(connection);
   }
 }

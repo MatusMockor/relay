@@ -8,7 +8,7 @@ import {
   ValidationError,
 } from '@relay/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { SlackMethod } from '../src/api/slack-methods';
+import { SLACK_METHODS, type SlackMethod } from '../src/api/slack-methods';
 import { channel, slackMessage, tokensOf, webClientFor } from './support/slack';
 
 const errorOf = async (promise: Promise<unknown>): Promise<Error> => {
@@ -145,6 +145,37 @@ describe('SlackWebClient', () => {
     await expect(send()).rejects.toThrow(ChatRateLimitedError);
     await expect(send()).rejects.toThrow(ChatRateLimitedError);
     expect(stub.requestsTo('chat.postMessage')).toHaveLength(1);
+  });
+
+  it('leaves a second between messages in a channel without holding up other channels', async () => {
+    stub.conversations.push(channel('C2', 'random'));
+    const client = webClientFor(stub, {
+      sendPace: SLACK_METHODS['chat.postMessage'].pace ?? undefined,
+    });
+    const send = (id: string, text: string) =>
+      client.call(tokensOf(stub), 'chat.postMessage', { channel: id, text });
+
+    await Promise.all([send('C1', 'prvá'), send('C1', 'druhá'), send('C2', 'inde')]);
+
+    const sent = stub.requestsTo('chat.postMessage');
+    const at = (text: string) => sent.find(({ params }) => params.text === text)?.at ?? 0;
+    expect(sent.map(({ params }) => params.text)).toEqual(['prvá', 'inde', 'druhá']);
+    expect(at('druhá') - at('prvá')).toBeGreaterThanOrEqual(995);
+    expect(at('inde') - at('prvá')).toBeGreaterThanOrEqual(195);
+    expect(at('inde') - at('prvá')).toBeLessThan(900);
+  });
+
+  it('keeps the pace between messages sent one after another', async () => {
+    const pace = { channelIntervalMs: 300, workspaceIntervalMs: 0 };
+    const client = webClientFor(stub, { sendPace: pace });
+    const send = (text: string) =>
+      client.call(tokensOf(stub), 'chat.postMessage', { channel: 'C1', text });
+
+    await send('prvá');
+    await send('druhá');
+
+    const [first, second] = stub.requestsTo('chat.postMessage').map(({ at }) => at);
+    expect((second ?? 0) - (first ?? 0)).toBeGreaterThanOrEqual(295);
   });
 
   it('knows that a message was not sent when no connection was made', async () => {

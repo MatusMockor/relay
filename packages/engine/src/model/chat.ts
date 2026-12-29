@@ -54,8 +54,13 @@ export interface ChatSyncState {
   readonly syncedAt: string;
 }
 
-export interface ChatAccess {
+export interface ChatConnectionEpoch {
   readonly connectionId: ChatConnectionId;
+  readonly connectedAt: string;
+}
+
+export interface ChatAccess extends ChatConnectionEpoch {
+  readonly externalWorkspaceId: ChatExternalId;
   readonly selfMemberId: ChatExternalId;
   readonly credentials: ChatCredentials;
 }
@@ -118,6 +123,7 @@ export interface RemoteChatMessage {
 export interface RemoteChatMessagePage {
   readonly messages: RemoteChatMessage[];
   readonly nextCursor: string | null;
+  readonly incomplete: boolean;
 }
 
 export interface RemoteChatSearchHit {

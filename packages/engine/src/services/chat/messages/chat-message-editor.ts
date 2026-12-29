@@ -34,8 +34,9 @@ export class ChatMessageEditor {
   async edit({ messageId, text }: EditChatMessageInput): Promise<ChatMessage> {
     const context = await this.parts.lookup.ownMessage(messageId);
     const { connection, externalId, ts } = context;
+    const { threadTs } = context.message;
     const remote = await this.parts.gateway.call(connection.id, (provider, access) =>
-      provider.edit(access, { externalId, ts, text }),
+      provider.edit(access, { externalId, ts, threadTs, text }),
     );
     const members = await this.parts.members.resolve(connection, memberIdsToResolve(remote));
     const edited = toChatMessageRecord(connection, remote, members);
@@ -51,9 +52,10 @@ export class ChatMessageEditor {
   async remove({ messageId }: ChatMessageRefInput): Promise<void> {
     const context = await this.parts.lookup.ownMessage(messageId);
     const { connection, externalId, ts } = context;
+    const { threadTs } = context.message;
     try {
       await this.parts.gateway.call(connection.id, (provider, access) =>
-        provider.remove(access, { externalId, ts }),
+        provider.remove(access, { externalId, ts, threadTs }),
       );
     } catch (error) {
       if (!(error instanceof NotFoundError) || (await this.parts.lookup.isListed(context))) {

@@ -9,7 +9,13 @@ import {
   openDatabase,
 } from '../src';
 import { bundledMigrations, migrateBundled } from '../src/expo';
-import { buildMessage, CONNECTION, seedDirectory, storeMessages } from './support/chat-fixtures';
+import {
+  buildMessage,
+  CONNECTION,
+  countRows,
+  seedDirectory,
+  storeMessages,
+} from './support/chat-fixtures';
 import { plainSnippet } from './support/expo-test-database';
 import { buildMailbox } from './support/fixtures';
 import { insertLegacyAccount } from './support/legacy-account';
@@ -92,4 +98,38 @@ describe('chat migrations', () => {
     expect(database.sqlite.pragma('foreign_key_check')).toEqual([]);
     database.close();
   });
+
+  it.each(UPGRADES)(
+    'indexes messages stored at 0044 with the %s migrations',
+    async (_, upgrade) => {
+      const directory = createTempDirectory();
+      directories.push(directory);
+      const path = tempDatabasePath(directory);
+      const old = openDatabase(path);
+      migrate(old, { migrationsFolder: writeMigrationsBefore('0045_chat_fts', directory.path) });
+      const stored = createSqliteChatRepositories(old);
+      await seedDirectory(stored);
+      const kept = buildMessage(1, { text: 'Vianočný večierok' });
+      const edited = buildMessage(2, { text: 'Pôvodné znenie' });
+      const removed = buildMessage(3, { text: 'Dočasný odkaz' });
+      await storeMessages(stored, [kept, edited, removed]);
+      old.close();
+
+      const database = openDatabase(path);
+      upgrade(database);
+      const chat = createSqliteChatRepositories(database);
+      const find = (text: string) =>
+        chat.messages.search({ text, connectionIds: [CONNECTION], limit: 5 });
+
+      expect(await find('vianocny')).toEqual([kept]);
+      expect(await find('bob')).toHaveLength(3);
+      await storeMessages(chat, [{ ...edited, text: 'Opravené znenie' }]);
+      await chat.messages.delete(removed.id);
+      expect(await find('povodne')).toEqual([]);
+      expect(await find('opravene')).toHaveLength(1);
+      expect(await find('docasny')).toEqual([]);
+      expect(countRows(database, 'chat_messages_fts')).toBe(2);
+      database.close();
+    },
+  );
 });
