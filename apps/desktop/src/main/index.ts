@@ -15,6 +15,7 @@ import { startNativeShell } from './bootstrap/native-shell';
 import { createQuitGuard } from './bootstrap/quit-guard';
 import { reportFatalError } from './bootstrap/report-fatal-error';
 import { composeIpc } from './composition/compose-ipc';
+import { electronDiscordWeb } from './discord-web/electron-discord-web';
 import { createLocalRuntime } from './composition/local-runtime';
 import { bakedGoogleClient } from './oauth/baked-google-client';
 import { AttachmentPicker } from './files/attachment-picker';
@@ -83,6 +84,13 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   const fullScreen = new FullScreenState();
   const trackpadScroll = new EventHub<TrackpadScrollEvent>();
   const previewKeys = new EventHub<PreviewKeyEvent>();
+  const discordWeb = electronDiscordWeb({
+    deviceSettings: runtime.infrastructure.deviceSettings,
+    preferencesFile: paths.discordWeb,
+    logger,
+    opener: platform.opener,
+  });
+  await discordWeb.start();
 
   const unregisterIpc = registerIpc(
     ipcMain,
@@ -109,6 +117,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
         contextMenuWindow(electronWindows),
         electronContextMenuFactory,
       ),
+      discordWeb,
     }),
     createTrustedSenderPredicate(rendererUrl, rendererFileUrl.href),
   );
@@ -204,7 +213,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       themeSync.stop();
       unregisterIpc();
       shell.dispose();
-      await Promise.all([background.stop(), remoteAi.stop()])
+      await Promise.all([background.stop(), remoteAi.stop(), discordWeb.stop()])
         .then(() => runtime.close())
         .catch((error: unknown) => {
           logger.error('Shutdown failed', { error });

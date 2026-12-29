@@ -11,7 +11,7 @@ const bareBuiltinNames = [
 const bareBuiltinRegex = `^(${bareBuiltinNames.map(escapeRegex).join('|')})(/|$)`;
 
 const appsRestriction = {
-  regex: '^@relay/(desktop|server|mobile-native)(/|$)|(^|/)apps/',
+  regex: '^@relay/(desktop|server|mobile-native|agent-bridge)(/|$)|(^|/)apps/',
   message: 'Packages must never import from apps.',
 };
 
@@ -25,7 +25,7 @@ const portableRestrictions = [
     message: 'Portable packages must not import React Native or Expo.',
   },
   {
-    regex: '^@relay/(ai|mcp-mail|task-systems|calendar)(/|$)',
+    regex: '^@relay/(ai|mcp-mail|task-systems|calendar|slack-core|agent-overview)(/|$)',
     message: 'Portable packages must not import Node-only workspace packages.',
   },
 ];

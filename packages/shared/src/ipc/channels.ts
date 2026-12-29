@@ -1,8 +1,13 @@
 import type { z } from 'zod';
+import {
+  agentOverviewInvokeChannels,
+  agentOverviewStreamChannels,
+} from './agent-overview-channels';
 import { appInvokeChannels, appStreamChannels } from './app-channels';
 import { attachmentInvokeChannels } from './attachment-channels';
 import { attachmentOpenInvokeChannels } from './attachment-open-channels';
 import { automationHistoryInvokeChannels } from './automation-history-channels';
+import { chatInvokeChannels, chatStreamChannels } from './chat-channels';
 import { contextMenuInvokeChannels } from './context-menu-channels';
 import { discordWebInvokeChannels } from './discord-web-channels';
 import { localInvokeChannels, localStreamChannels } from './local-channels';
@@ -33,6 +38,8 @@ export const ipcInvokeChannels = {
   ...notificationInvokeChannels,
   ...contextMenuInvokeChannels,
   ...discordWebInvokeChannels,
+  ...chatInvokeChannels,
+  ...agentOverviewInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,
@@ -41,6 +48,8 @@ export const ipcStreamChannels = {
   ...notificationStreamChannels,
   ...menuStreamChannels,
   ...windowStreamChannels,
+  ...chatStreamChannels,
+  ...agentOverviewStreamChannels,
 };
 
 export type IpcInvokeChannels = typeof ipcInvokeChannels;

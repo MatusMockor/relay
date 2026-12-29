@@ -1,4 +1,3 @@
-import { ForbiddenError } from '@relay/engine';
 import type { UrlOpener } from '@relay/local-runtime';
 import type { DiscordWebBounds, DiscordWebShowRequest, DiscordWebStatus } from '@relay/shared/ipc';
 import { toViewBounds } from './discord-web-bounds';
@@ -65,9 +64,6 @@ export class DiscordWebController<View extends DiscordWebView> {
   }
 
   async forget(): Promise<void> {
-    if (!this.deps.access.enabled()) {
-      throw new ForbiddenError('Discord je vypnutý');
-    }
     const cleared = Promise.all([this.clearing, this.release()]).then(() =>
       this.deps.profile.clear(),
     );

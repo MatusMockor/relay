@@ -1,3 +1,4 @@
+export * from './agent-overview-channels';
 export * from './app-channels';
 export * from './attachment-channels';
 export * from './attachment-open-channels';
@@ -5,6 +6,7 @@ export * from './automation-history-channels';
 export * from './bridge';
 export * from './calendar-channels';
 export * from './channels';
+export * from './chat-channels';
 export * from './context-menu-channels';
 export * from './define';
 export * from './discord-web-channels';

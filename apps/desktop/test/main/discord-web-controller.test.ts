@@ -41,9 +41,7 @@ describe('DiscordWebController', () => {
     expect(await show()).toBe('inactive');
     discord.setBounds(BOUNDS);
     discord.hide();
-    await expect(discord.forget()).rejects.toThrow('Discord je vypnutý');
     expect(profile.views).toEqual([]);
-    expect(profile.openViewsAtClear).toEqual([]);
   });
 
   it('keeps one view and loads only when the address changes or a reload is asked for', async () => {

@@ -3,6 +3,7 @@ import {
   type DeviceSettingsPatch,
   DeviceSettingsSchema,
   DEFAULT_DEVICE_SETTINGS,
+  mergeDeviceFeatures,
 } from '@relay/shared';
 
 export const mergeDeviceSettings = (
@@ -13,6 +14,7 @@ export const mergeDeviceSettings = (
     ...current,
     ...patch,
     panelWidths: { ...current.panelWidths, ...patch.panelWidths },
+    features: mergeDeviceFeatures(current.features, patch.features),
   };
   const parsed = DeviceSettingsSchema.safeParse(merged);
   return parsed.success ? parsed.data : current;
