@@ -48,6 +48,12 @@ export class ChatGateway {
   }
 
   async call<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
+    const result = await this.attempt(id, work);
+    await this.connection(id);
+    return result;
+  }
+
+  private async attempt<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
     const { provider, access } = await this.open(id);
     try {
       return await work(provider, access);
@@ -58,7 +64,7 @@ export class ChatGateway {
   }
 
   openLive(id: ChatConnectionId, listener: ChatLiveListener): Promise<ChatLiveSession> {
-    return this.call(id, (provider, access) =>
+    return this.attempt(id, (provider, access) =>
       provider.openLive(access, {
         onEvent: (event) => {
           listener.onEvent(event);

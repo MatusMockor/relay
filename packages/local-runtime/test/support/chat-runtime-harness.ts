@@ -1,9 +1,12 @@
 import type { ChatRepositories } from '@relay/engine';
 import {
+  CHAT_CHANNEL_ID,
+  CHAT_INPUT,
   createMemoryChatRepositories,
   FakeChatProvider,
   MemoryChatSecrets,
   remoteConversation,
+  remoteMessage,
 } from '@relay/engine/testing/chat';
 import { type ChatEvent, DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from '@relay/shared/domain';
 import { createChatRuntime } from '../../src';
@@ -56,3 +59,22 @@ export const createChatHarness = ({
 };
 
 export type ChatHarness = ReturnType<typeof createChatHarness>;
+
+export const createConnectedChatHarness = async (): Promise<ChatHarness> => {
+  const harness = createChatHarness();
+  await harness.runtime.start();
+  await harness.runtime.services.connections.connect(CHAT_INPUT);
+  await harness.time.advance(0);
+  return harness;
+};
+
+export const say = ({ provider, time }: ChatHarness, text: string, externalId = 'C1') => {
+  const message = remoteMessage(time.now(), { text, externalId });
+  provider.messages.push(message);
+  return message;
+};
+
+export const storedTexts = async ({ repositories }: ChatHarness, id = CHAT_CHANNEL_ID) => {
+  const page = await repositories.messages.page({ conversationId: id, before: null, limit: 100 });
+  return page.messages.map(({ text }) => text);
+};

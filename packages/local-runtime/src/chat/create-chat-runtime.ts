@@ -72,6 +72,7 @@ export const createChatRuntime = (input: ChatRuntimeInput): ChatRuntime => {
   const housekeeping = new ChatHousekeeping({
     sync: engine.sync,
     intervalMs: cadence.retentionMs,
+    stopWaitMs: cadence.stopWaitMs,
     timers,
     logger,
   });

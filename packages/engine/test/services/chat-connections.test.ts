@@ -112,6 +112,18 @@ describe('chat connections', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('drops an answer that arrives after the disconnect', async () => {
+    await engine.connect();
+    engine.provider.messages = [remoteMessage(minutesBefore(1))];
+    engine.provider.gates.set('members', () =>
+      engine.services.connections.disconnect({ id: CHAT_CONNECTION_ID }),
+    );
+
+    await expect(engine.sync.syncMembers(CHAT_CONNECTION_ID)).rejects.toThrow(NotFoundError);
+
+    expect(engine.repositories.tables.members.size).toBe(0);
+  });
+
   it('marks the connection as failed when the token is revoked', async () => {
     await engine.connect();
     engine.provider.failures.set('history', new ReauthorizationRequiredError('Token je zrušený'));

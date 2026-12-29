@@ -10,6 +10,7 @@ import { ChatDirectoryRefresher } from './chat-directory-refresher';
 import { ChatEventQueue } from './chat-event-queue';
 import { ChatLiveLink } from './chat-live-link';
 import { ChatPoller } from './chat-poller';
+import { settleWithin } from './settle-within';
 
 export interface ChatConnectionWorkerDeps {
   readonly sync: ChatSync;
@@ -72,12 +73,13 @@ export class ChatConnectionWorker {
     this.stopped = true;
     this.waiting?.cancel();
     this.waiting = null;
-    await Promise.all([
+    const stopping = Promise.all([
       this.link.stop(),
       this.queue.stop(),
       this.poller.stop(),
       this.directory.stop(),
     ]);
+    await settleWithin(stopping, this.deps.cadence.stopWaitMs, this.deps.timers);
   }
 
   refresh(): void {

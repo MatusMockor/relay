@@ -132,7 +132,8 @@ export class FakeChatProvider implements ChatProvider {
         .filter((message) => !isReply(message) || message.alsoInChannel)
         .filter(({ ts }) => inRange(ts, request.oldest, request.latest))
         .sort((left, right) => compareChatTs(right.ts, left.ts));
-      return pageOf(found, request.cursor, request.limit);
+      const page = pageOf(found, request.cursor, request.limit);
+      return { ...page, messages: page.messages.toReversed() };
     });
   }
 

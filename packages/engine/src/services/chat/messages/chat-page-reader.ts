@@ -74,7 +74,7 @@ export class ChatPageReader {
     if (state !== null) {
       return state;
     }
-    await this.parts.sync.sync(context.conversation, 'catchUp');
+    await this.parts.sync.open(context.conversation);
     return syncStates.find(id);
   }
 

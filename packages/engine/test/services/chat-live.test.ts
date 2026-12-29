@@ -1,3 +1,4 @@
+import { ChatCustomEmojiSchema } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   CHAT_CHANNEL_ID,
@@ -144,6 +145,25 @@ describe('chat live events', () => {
     await receive(remoteMessage(engine.clock.now()));
     expect(engine.repositories.tables.messages.size).toBe(1);
     expect(await engine.sync.trackedConversations(CHAT_CONNECTION_ID)).toHaveLength(1);
+  });
+
+  it('passes emoji aliases on for the client to resolve', async () => {
+    engine.provider.emoji = [
+      { name: 'relay', url: 'https://acme.slack.test/relay.png' },
+      { name: 'logo', url: 'alias:relay' },
+      { name: 'super', url: 'alias:thumbsup' },
+    ];
+
+    await engine.sync.syncEmoji(CHAT_CONNECTION_ID);
+
+    const emoji = await engine.services.emoji.list({ connectionId: CHAT_CONNECTION_ID });
+    expect(emoji.map(({ name, url }) => [name, url])).toEqual(
+      expect.arrayContaining([
+        ['logo', 'alias:relay'],
+        ['super', 'alias:thumbsup'],
+      ]),
+    );
+    expect(emoji.every((entry) => ChatCustomEmojiSchema.safeParse(entry).success)).toBe(true);
   });
 
   it('refreshes one member and the custom emoji', async () => {

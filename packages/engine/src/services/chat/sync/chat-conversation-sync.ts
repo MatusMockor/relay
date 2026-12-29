@@ -1,7 +1,6 @@
 import {
   type ChatConversation,
   type ChatConversationId,
-  type ChatMessageId,
   type ChatTs,
   compareChatTs,
   MAX_CHAT_PAGE_SIZE,
@@ -19,21 +18,20 @@ import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest, SyncStateStep } from '../shared/chat-ingest';
 import { isRetained, retentionCutoff, retentionCutoffTs } from '../shared/chat-retention-window';
 import { byChatTs } from '../shared/chat-threading';
-import { chatTsOf, followingChatTs, laterChatTs, newestTsOf, oldestTsOf } from '../shared/chat-ts';
+import { chatTsOf, laterChatTs, newestTsOf, oldestTsOf, precedingChatTs } from '../shared/chat-ts';
 import { isChatAuthFailure } from '../shared/chat-failures';
 import { RateLimitedError } from '../../../errors';
 
 export type ChatSyncDepth = 'catchUp' | 'refresh';
 
+const BEGINNING_TS: ChatTs = '0000000000.000000';
 const REFRESH_SIZE = 50;
+const SETTLED_AFTER_MS = 60_000;
 
 interface Pass {
   readonly connection: ChatConnectionRecord;
   readonly conversation: ChatConversation;
-  readonly state: ChatSyncState | null;
-  readonly from: ChatTs;
-  readonly rereads: boolean;
-  readonly limit: number;
+  readonly oldest: ChatTs | null;
 }
 
 export class ChatConversationSync {
@@ -44,6 +42,11 @@ export class ChatConversationSync {
     private readonly activity: ChatActivity,
   ) {}
 
+  async open(conversation: ChatConversation): Promise<void> {
+    const connection = await this.gateway.connection(conversation.connectionId);
+    await this.begin({ connection, conversation, oldest: null });
+  }
+
   async sync(
     conversation: ChatConversation,
     depth: ChatSyncDepth,
@@ -52,21 +55,11 @@ export class ChatConversationSync {
     const connection = await this.gateway.connection(conversation.connectionId);
     const state = await this.deps.repositories.syncStates.find(conversation.id);
     if (state === null) {
-      await this.startReading(connection, conversation);
+      return this.begin({ connection, conversation, oldest: BEGINNING_TS });
     }
-    const cutoffTs = retentionCutoffTs(this.deps.clock);
-    const rereads = state === null || depth === 'refresh';
-    return this.run(
-      {
-        connection,
-        conversation,
-        state,
-        from: laterChatTs(state?.newestTs ?? null, cutoffTs) ?? cutoffTs,
-        rereads,
-        limit: state !== null && rereads ? REFRESH_SIZE : MAX_CHAT_PAGE_SIZE,
-      },
-      signal,
-    );
+    const known = depth === 'refresh' ? await this.settledMessages(conversation.id) : [];
+    const oldest = this.resumePoint(state, known);
+    return this.resume({ connection, conversation, oldest }, known, signal);
   }
 
   async syncReadState(conversation: ChatConversation): Promise<void> {
@@ -80,33 +73,71 @@ export class ChatConversationSync {
     await this.activity.refresh(conversation.id, remote.lastReadTs);
   }
 
-  private async run(pass: Pass, signal: AbortSignal | undefined): Promise<number> {
+  private async begin(pass: Pass): Promise<number> {
+    await this.startReading(pass.connection, pass.conversation);
+    const page = await this.fetch(pass, null);
+    const records = await this.ingest.apply({
+      connection: pass.connection,
+      conversationId: pass.conversation.id,
+      messages: page.messages,
+      source: 'page',
+      announce: true,
+      syncState: this.begun(pass.conversation.id, page),
+    });
+    await this.keepOrder(pass.conversation.id, records);
+    return 1;
+  }
+
+  private async resume(
+    pass: Pass,
+    known: readonly ChatMessageRecord[],
+    signal: AbortSignal | undefined,
+  ): Promise<number> {
+    const seen = new Set<ChatTs>();
     let calls = 0;
     let cursor: string | null = null;
-    let newestTs: ChatTs | null = null;
     while (signal?.aborted !== true) {
       const page: RemoteChatMessagePage = await this.fetch(pass, cursor);
       calls += 1;
-      newestTs = laterChatTs(newestTs, newestTsOf(page.messages));
-      const done = this.isDone(pass, page);
-      const records = await this.ingest.apply({
+      page.messages.forEach(({ ts }) => seen.add(ts));
+      const batch = {
         connection: pass.connection,
         conversationId: pass.conversation.id,
         messages: page.messages,
         source: 'page',
         announce: true,
-        removedIds: pass.rereads ? await this.missingFrom(pass, page) : [],
-        ...(done ? { syncState: this.finished(pass.conversation.id, page, newestTs) } : {}),
-      });
-      if (pass.state === null) {
-        await this.keepOrder(pass.conversation.id, records);
+      } as const;
+      if (page.nextCursor === null) {
+        const removedIds = known.filter(({ ts }) => !seen.has(ts)).map(({ id }) => id);
+        await this.ingest.apply({ ...batch, removedIds, syncState: this.resumed(seen) });
+        return calls;
       }
-      if (done) {
-        break;
-      }
+      await this.ingest.apply(batch);
       cursor = page.nextCursor;
     }
     return calls;
+  }
+
+  private async settledMessages(
+    conversationId: ChatConversationId,
+  ): Promise<readonly ChatMessageRecord[]> {
+    const settledAt = new Date(this.deps.clock.now().getTime() - SETTLED_AFTER_MS);
+    const page = await this.deps.repositories.messages.page({
+      conversationId,
+      before: chatTsOf(settledAt),
+      limit: REFRESH_SIZE,
+    });
+    return page.messages;
+  }
+
+  private resumePoint(state: ChatSyncState, known: readonly ChatMessageRecord[]): ChatTs {
+    const cutoffTs = retentionCutoffTs(this.deps.clock);
+    const from = laterChatTs(state.newestTs, cutoffTs) ?? cutoffTs;
+    const oldestKnown = oldestTsOf(known);
+    if (oldestKnown === null || compareChatTs(oldestKnown, from) > 0) {
+      return from;
+    }
+    return precedingChatTs(oldestKnown);
   }
 
   private async keepOrder(
@@ -125,52 +156,39 @@ export class ChatConversationSync {
     return this.gateway.call(pass.connection.id, (provider, access) =>
       provider.history(access, {
         externalId,
-        oldest: pass.rereads ? null : pass.from,
+        oldest: pass.oldest,
         latest: null,
         cursor,
-        limit: pass.limit,
+        limit: MAX_CHAT_PAGE_SIZE,
       }),
     );
   }
 
-  private isDone(pass: Pass, page: RemoteChatMessagePage): boolean {
-    if (page.nextCursor === null || pass.state === null) {
-      return true;
-    }
-    const oldest = oldestTsOf(page.messages);
-    return pass.rereads && oldest !== null && compareChatTs(oldest, pass.from) <= 0;
-  }
-
-  private finished(
-    conversationId: ChatConversationId,
-    page: RemoteChatMessagePage,
-    newestTs: ChatTs | null,
-  ): SyncStateStep {
+  private begun(conversationId: ChatConversationId, page: RemoteChatMessagePage): SyncStateStep {
     const syncedAt = this.deps.clock.now().toISOString();
     return (current) => ({
       conversationId,
-      newestTs: laterChatTs(current?.newestTs ?? null, newestTs),
+      newestTs: laterChatTs(current?.newestTs ?? null, newestTsOf(page.messages)),
       oldestTs: current?.oldestTs ?? oldestTsOf(page.messages),
       historyComplete: current?.historyComplete ?? page.nextCursor === null,
       syncedAt,
     });
   }
 
-  private async missingFrom(pass: Pass, page: RemoteChatMessagePage): Promise<ChatMessageId[]> {
-    const newest = newestTsOf(page.messages);
-    const oldest = oldestTsOf(page.messages);
-    if (newest === null || oldest === null) {
-      return [];
-    }
-    const present = new Set(page.messages.map(({ ts }) => ts));
-    const local = await this.deps.repositories.messages.page({
-      conversationId: pass.conversation.id,
-      before: followingChatTs(newest),
-      limit: MAX_CHAT_PAGE_SIZE,
-    });
-    return local.messages
-      .filter(({ ts }) => compareChatTs(ts, oldest) >= 0 && !present.has(ts))
-      .map(({ id }) => id);
+  private resumed(seen: ReadonlySet<ChatTs>): SyncStateStep {
+    const syncedAt = this.deps.clock.now().toISOString();
+    const fetched = [...seen].map((ts) => ({ ts }));
+    return (current) => {
+      if (current === null) {
+        return null;
+      }
+      return {
+        ...current,
+        newestTs: laterChatTs(current.newestTs, newestTsOf(fetched)),
+        oldestTs: current.oldestTs ?? oldestTsOf(fetched),
+        syncedAt,
+      };
+    };
   }
 
   private async startReading(

@@ -94,10 +94,10 @@ export class ChatDeliveryCheck {
     oldest: ChatTs,
   ): Promise<RemoteChatMessage[]> {
     const page = await this.gateway.call(connection.id, (provider, access) => {
-      const range = { externalId, oldest, cursor: null, limit: CHECK_SIZE };
+      const range = { externalId, cursor: null, limit: CHECK_SIZE };
       return threadTs === null
-        ? provider.history(access, { ...range, latest: null })
-        : provider.replies(access, { ...range, threadTs });
+        ? provider.history(access, { ...range, oldest: null, latest: null })
+        : provider.replies(access, { ...range, oldest, threadTs });
     });
     return page.messages;
   }
