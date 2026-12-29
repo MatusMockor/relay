@@ -6,6 +6,7 @@ import type {
 } from '@relay/agent-launch';
 import type { LoadFailure } from '../picker/load-failure';
 import type { PickerState } from '../picker/picker-state';
+import type { ProjectAdding } from '../projects/project-adding';
 
 export interface AcceptedLaunch {
   request: LaunchRequest;
@@ -19,6 +20,7 @@ export interface EarlierThread {
 
 export type DraftPhase =
   | { name: 'choosing' }
+  | { name: 'cancelled' }
   | { name: 'launching'; launch: AcceptedLaunch }
   | { name: 'started'; projectTitle: string; url: string; choiceSaved: boolean }
   | { name: 'failed'; launch: AcceptedLaunch; reason: LaunchFailureReason; detail: string };
@@ -38,6 +40,7 @@ export interface LaunchDraft {
   load: symbol | null;
   loadFailure: LoadFailure | null;
   picker: PickerState | null;
+  adding: ProjectAdding | null;
   phase: DraftPhase;
 }
 

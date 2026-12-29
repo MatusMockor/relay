@@ -3,6 +3,7 @@ export * from './fake-file-host';
 export * from './fixed-clock';
 export * from './image-fixtures';
 export * from './launch-fixtures';
+export * from './memory-default-model-repository';
 export * from './memory-launch-preference-repository';
 export * from './memory-launch-record-repository';
 export * from './memory-message-archive-repository';

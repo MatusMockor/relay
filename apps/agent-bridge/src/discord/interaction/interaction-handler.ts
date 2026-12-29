@@ -14,6 +14,7 @@ import {
   ComponentClickSchema,
   InteractionEnvelopeSchema,
   MessageCommandSchema,
+  ModalSubmitSchema,
   type InteractionEnvelope,
 } from './interaction-schema';
 
@@ -80,6 +81,13 @@ export class InteractionHandler {
       const click = ComponentClickSchema.safeParse(payload);
       await (click.success
         ? components.handle(interaction, click.data)
+        : this.rejectMalformed(interaction));
+      return;
+    }
+    if (interaction.type === InteractionType.ModalSubmit) {
+      const submit = ModalSubmitSchema.safeParse(payload);
+      await (submit.success
+        ? components.handle(interaction, submit.data)
         : this.rejectMalformed(interaction));
       return;
     }

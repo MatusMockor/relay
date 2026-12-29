@@ -15,8 +15,10 @@ export const MACHINE_SUFFIXES: Readonly<Record<MachineStatus, string>> = {
 
 export const FIELD_NAMES: Readonly<Record<PickerField, string>> = {
   project: 'projekt',
+  folder: 'priečinok',
   machine: 'stroj',
   agent: 'agent',
+  model: 'model',
   action: 'čo spraviť',
 };
 
@@ -31,6 +33,10 @@ export const FAILURE_TEXTS: Readonly<Record<LaunchFailureReason, string>> = {
     'Prepojenie s vybraným strojom vypršalo, vlákno nevzniklo. Obnov ho v T3 Code a skús to znova.',
   'project-missing':
     'Projekt sa na vybranom stroji nenašiel, vlákno nevzniklo. Spusti príkaz odznova a vyber iný projekt.',
+  'folder-missing':
+    'Vybraný priečinok už v projekte nie je, vlákno nevzniklo. Spusti príkaz odznova a vyber iný priečinok.',
+  'folder-required':
+    'Projekt má viac repozitárov, vlákno nevzniklo. Spusti príkaz odznova a na opravu vyber konkrétny priečinok.',
   'agent-unavailable':
     'Vybraný agent alebo model nie je dostupný, vlákno nevzniklo. Skús to znova, alebo spusti príkaz odznova a vyber iného.',
   'access-denied': 'Prihlásenie do T3 Code nemá oprávnenie na túto akciu, vlákno nevzniklo.',

@@ -9,6 +9,12 @@ import {
 import { FakeDiscord } from './support/fake-discord';
 import { APPLICATION_ID, CHANNEL_ID } from './support/interactions';
 
+const PATH_FIELD = { type: 18, label: 'x', component: { type: 4, custom_id: 'path', style: 1 } };
+const PATH_MODAL = {
+  custom_id: `pick:${'a'.repeat(16)}:1:add-path-entered`,
+  title: 'x',
+  components: [PATH_FIELD],
+};
 const PRIVATE = { flags: 64, components: [] };
 
 describe('Discord REST allowlist', () => {
@@ -41,6 +47,17 @@ describe('Discord REST allowlist', () => {
     ['post', '/interactions/1/token/callback', { type: 5 }],
     ['post', '/interactions/1/token/callback', { type: 5, data: { flags: 0 } }],
     ['post', '/interactions/1/token/callback', { type: 9, data: { title: 'x' } }],
+    ['post', '/interactions/1/token/callback', { type: 9, data: { ...PATH_MODAL, flags: 0 } }],
+    [
+      'post',
+      '/interactions/1/token/callback',
+      { type: 9, data: { ...PATH_MODAL, custom_id: 'x' } },
+    ],
+    [
+      'post',
+      '/interactions/1/token/callback',
+      { type: 9, data: { ...PATH_MODAL, components: [PATH_FIELD, PATH_FIELD] } },
+    ],
     ['post', '/interactions/1/token/callback', undefined],
     ['put', `/applications/${APPLICATION_ID}/guilds/1/commands`, []],
     ['post', `/applications/${APPLICATION_ID}/commands`, {}],
@@ -60,6 +77,7 @@ describe('Discord REST allowlist', () => {
     ['post', '/interactions/1/token/callback', { type: 5, data: { flags: 64 } }],
     ['post', '/interactions/1/token/callback', { type: 6 }],
     ['post', '/interactions/1/token/callback', { type: 7, data: { components: [] } }],
+    ['post', '/interactions/1/token/callback', { type: 9, data: PATH_MODAL }],
     ['patch', `/webhooks/${APPLICATION_ID}/token/messages/@original`, { components: [] }],
     ['put', `/applications/${APPLICATION_ID}/commands`, []],
   ] as const)('lets %s %s with body %j through', async (method, path, body) => {

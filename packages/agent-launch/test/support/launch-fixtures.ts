@@ -32,6 +32,7 @@ export const launchRequest = (overrides: Partial<LaunchRequest> = {}): LaunchReq
   choice: {
     environmentId: 'env-local',
     projectId: 'project-1',
+    folderPath: null,
     instanceId: 'agent-1',
     model: 'model-1',
     action: 'check',

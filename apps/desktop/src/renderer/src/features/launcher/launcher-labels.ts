@@ -39,6 +39,8 @@ const LOAD_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   'machine-offline': 'Vybraný stroj je offline. Zapni ho alebo vyber iný.',
   'machine-expired': 'Prepojenie s vybraným strojom vypršalo. Obnov ho v T3 Code alebo vyber iný.',
   'project-missing': 'Projekt sa na vybranom stroji nenašiel.',
+  'folder-missing': 'Priečinok sa vo vybranom projekte nenašiel.',
+  'folder-required': 'Projekt má viac repozitárov, treba vybrať konkrétny priečinok.',
   'agent-unavailable': 'Na vybranom stroji nie je dostupný žiadny agent.',
   'access-denied': 'Prihlásenie do T3 Code nemá oprávnenie čítať tieto údaje.',
   uncertain: 'Zoznam sa nepodarilo načítať.',
@@ -59,6 +61,10 @@ const LAUNCH_FAILURES: Readonly<Record<LauncherFailure['reason'], string>> = {
   'machine-expired':
     'Vlákno nevzniklo, prepojenie s vybraným strojom vypršalo. Obnov ho v T3 Code alebo vyber iný.',
   'project-missing': 'Vlákno nevzniklo, projekt sa na vybranom stroji nenašiel. Vyber iný projekt.',
+  'folder-missing':
+    'Vlákno nevzniklo, vybraný priečinok sa v projekte nenašiel. Vyber projekt znova.',
+  'folder-required':
+    'Vlákno nevzniklo. Projekt má viac repozitárov a oprava potrebuje jeden z nich. Vyber projekt konkrétneho repozitára.',
   'agent-unavailable':
     'Vlákno nevzniklo, vybraný agent alebo model nie je dostupný. Vyber iného agenta.',
   'access-denied': 'Vlákno nevzniklo, prihlásenie do T3 Code nemá oprávnenie na túto akciu.',

@@ -1,11 +1,14 @@
 import { actionsWithin } from '../access/action-plan';
-import { lowestMode, parseGrantedMode } from '../access/granted-mode';
+import { allowsMode, lowestMode, parseGrantedMode } from '../access/granted-mode';
 import type {
   AgentAction,
   AgentDirectory,
   LaunchAgent,
   LaunchMachine,
   LaunchProject,
+  ModelReference,
+  ProjectAccess,
+  ProjectLists,
   T3Session,
 } from '../contract';
 import {
@@ -15,13 +18,14 @@ import {
   T3ClientError,
   type T3ClientFailure,
   type T3Client,
-  type T3EnvironmentLink,
   type T3EnvironmentLinks,
+  type T3GrantedMode,
 } from '../ports';
 import { inTime } from './deadline';
-import { linkedMachine, localMachine, toLaunchAgents, toLaunchProjects } from './directory-mapper';
+import { linkedMachine, localMachine, toLaunchAgents } from './directory-mapper';
 import { DirectorySnapshot } from './directory-snapshot';
 import type { MachineCertainty, MachineReport, MachineReporter } from './machine-report';
+import { toLaunchProjects } from './project-mapper';
 import type { RefreshingCache } from './refreshing-cache';
 
 export interface CachedAgentDirectoryOptions {
@@ -59,7 +63,9 @@ interface View {
   snapshot: DirectorySnapshot;
 }
 
-export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
+export class CachedAgentDirectory
+  implements AgentDirectory, MachineReporter, ProjectLists, ProjectAccess
+{
   private readonly localLabel: string;
   private readonly freshForMs: number;
   private readonly answerWithinMs: number;
@@ -120,28 +126,51 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     return toLaunchProjects(environmentId, projects ?? []);
   }
 
-  async agents(environmentId: string): Promise<LaunchAgent[]> {
+  async agents(
+    environmentId: string,
+    wanted: readonly ModelReference[] = [],
+  ): Promise<LaunchAgent[]> {
+    const answerBy = performance.now() + this.answerWithinMs;
     const view = await this.view();
     const capabilities = await this.readFrom(view, view.snapshot.capabilities, environmentId);
-    return toLaunchAgents(capabilities?.providers ?? []);
+    if (capabilities === null) {
+      return [];
+    }
+    const search = view.snapshot.modelSearch(environmentId, capabilities);
+    if (this.isReachable(view, environmentId)) {
+      await inTime(search.run(wanted), Math.max(0, answerBy - performance.now()));
+    }
+    return toLaunchAgents(search.providers(wanted));
+  }
+
+  async refreshProjects(environmentId: string): Promise<LaunchProject[]> {
+    const { snapshot } = await this.view();
+    return toLaunchProjects(environmentId, await snapshot.reloadProjects(environmentId));
+  }
+
+  async canAddProjects(environmentId: string): Promise<boolean> {
+    return allowsMode(await this.grantedMode(environmentId), 'full-access');
   }
 
   async allowedActions(environmentId: string): Promise<AgentAction[]> {
+    return actionsWithin(await this.grantedMode(environmentId));
+  }
+
+  private async grantedMode(environmentId: string): Promise<T3GrantedMode> {
     const view = await this.view();
     const { session, snapshot } = view;
     const isLocal = environmentId === session.environmentId;
     const links = isLocal ? null : await this.linksInTime(snapshot);
     const link = links?.links.find((candidate) => candidate.environmentId === environmentId);
     if (!isLocal && (link === undefined || link.status === 'expired')) {
-      return [];
+      return 'read-only';
     }
     const capabilities = await this.knownCapabilities(view, environmentId);
-    const granted = lowestMode(
+    return lowestMode(
       session.grantedMode,
       ...(link === undefined ? [] : [parseGrantedMode(link.access)]),
       ...(capabilities === null ? [] : [capabilities.runtimeMode]),
     );
-    return actionsWithin(granted);
   }
 
   private async knownCapabilities(
@@ -219,8 +248,7 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     cache: RefreshingCache<Value>,
     environmentId: string,
   ): Promise<Value | null> {
-    const link = this.knownLink(view, environmentId);
-    if (link !== null && link.status !== 'reachable') {
+    if (!this.isReachable(view, environmentId)) {
       return cache.peek(environmentId);
     }
     const answer = await inTime(cache.read(environmentId), this.answerWithinMs);
@@ -230,8 +258,9 @@ export class CachedAgentDirectory implements AgentDirectory, MachineReporter {
     return answer.value;
   }
 
-  private knownLink(view: View, environmentId: string): T3EnvironmentLink | null {
-    const links = view.snapshot.knownLinks()?.links ?? [];
-    return links.find((link) => link.environmentId === environmentId) ?? null;
+  private isReachable({ snapshot }: View, environmentId: string): boolean {
+    const links = snapshot.knownLinks()?.links ?? [];
+    const link = links.find((known) => known.environmentId === environmentId);
+    return link === undefined || link.status === 'reachable';
   }
 }

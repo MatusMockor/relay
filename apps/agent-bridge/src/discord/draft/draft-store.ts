@@ -30,6 +30,7 @@ export class DraftStore {
       load: null,
       loadFailure: null,
       picker: null,
+      adding: null,
       phase: { name: 'choosing' },
     };
     this.drafts.set(draft.id, draft);

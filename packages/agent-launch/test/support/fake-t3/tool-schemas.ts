@@ -13,6 +13,12 @@ const AttachmentSchema = z.strictObject({
 
 export const ProjectListInput = z.strictObject({ environmentId: EnvironmentTarget, ...Page });
 
+export const ProjectCreateInput = z.strictObject({
+  environmentId: EnvironmentTarget,
+  title: z.string().trim().min(1),
+  workspaceRoot: z.string().trim().min(1),
+});
+
 export const CapabilitiesInput = z.strictObject({
   environmentId: EnvironmentTarget,
   search: z.string().min(1).max(200).optional(),
@@ -38,6 +44,10 @@ export const ThreadLaunchInput = z.strictObject({
         baseRef: z.string().optional(),
         branch: z.string().optional(),
         startFromOrigin: z.boolean().optional(),
+        repositories: z
+          .array(z.object({ path: z.string().min(1) }))
+          .max(128)
+          .optional(),
       }),
     ])
     .optional(),

@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { z } from 'zod';
+import { createProject } from './create-tool';
 import { FakeInvalidArguments, FakeToolFailure } from './failure';
 import { launchThread } from './launch-tool';
 import { type FakeEnvironment, type FakeSession, type FakeThread, lowerOf } from './model';
+import { listModels } from './model-listing';
 import type { FakeT3State } from './state';
 import {
   CapabilitiesInput,
   EnvironmentLinksInput,
   PrepareUploadInput,
+  ProjectCreateInput,
   ProjectListInput,
   ThreadLaunchInput,
   ThreadListInput,
@@ -50,6 +53,11 @@ export class FakeT3Tools {
     }
     if (tool === 't3_project_list') {
       return this.withInput(ProjectListInput, input, (query) => this.projectList(query));
+    }
+    if (tool === 't3_project_create') {
+      return this.withInput(ProjectCreateInput, input, (project) =>
+        this.projectCreate(project, session),
+      );
     }
     if (tool === 'orchestrator_capabilities') {
       return this.withInput(CapabilitiesInput, input, (query) => this.capabilities(query, session));
@@ -137,6 +145,13 @@ export class FakeT3Tools {
     return { projects: page.rows, nextCursor: page.nextCursor };
   }
 
+  private async projectCreate(input: z.infer<typeof ProjectCreateInput>, session: FakeSession) {
+    const environment = await this.reach(input.environmentId);
+    return environment instanceof FakeToolFailure
+      ? environment
+      : createProject(environment, session, input);
+  }
+
   private async capabilities(input: z.infer<typeof CapabilitiesInput>, session: FakeSession) {
     const environment = await this.reach(input.environmentId);
     if (environment instanceof FakeToolFailure) {
@@ -149,7 +164,7 @@ export class FakeT3Tools {
       inheritedModel: null,
       runtimeMode: ceiling === 'read-only' ? 'approval-required' : ceiling,
       interactionMode: 'default',
-      providers: environment.providers,
+      providers: environment.providers.map((provider) => listModels(provider, input.search)),
       features: { threadManagement: true, incrementalThreadRead: true },
     };
   }

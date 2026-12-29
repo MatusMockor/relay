@@ -11,7 +11,7 @@ import type { DiscordBridge, DiscordBridgeOptions } from '../src/discord';
 import { SqliteLaunchRecordRepository, openBridgeDatabase } from '../src/persistence';
 import { BridgeHarness } from './discord/support/bridge-harness';
 import { CHANNEL_ID, checkCommand, click, discordMessage } from './discord/support/interactions';
-import { LOCAL, project } from './discord/support/memory-agent-directory';
+import { launchAgent, LOCAL, project } from './discord/support/memory-agent-directory';
 import type { ResponseView } from './discord/support/response-view';
 import { temporaryDirectory } from './support/temporary-directory';
 
@@ -33,9 +33,7 @@ class RestartingBridge {
       grantedMode: 'auto-accept-edits',
     });
     this.harness.directory.projectLists.set(LOCAL, [project(LOCAL, 'project-1')]);
-    this.harness.directory.agentList = [
-      { instanceId: 'agent-1', model: 'model-1', label: 'Agent' },
-    ];
+    this.harness.directory.agentList = [launchAgent('agent-1', 'model-1')];
   }
 
   static async create(): Promise<RestartingBridge> {
@@ -77,8 +75,12 @@ class RestartingBridge {
     };
   }
 
-  open(): Promise<ResponseView> {
-    return this.harness.send(checkCommand(discordMessage('71', 'prosím pozri')));
+  async open(): Promise<ResponseView> {
+    const view = await this.harness.send(checkCommand(discordMessage('71', 'prosím pozri')));
+    if (view.selected('project') !== undefined) {
+      return view;
+    }
+    return this.harness.choose(view, 'project', 'Projekt project-1');
   }
 
   async launch(customId: string): Promise<ResponseView> {

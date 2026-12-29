@@ -50,17 +50,20 @@ describe('the machine in the picker', () => {
     expect(selected(view)).toEqual([
       'Projekt mac-alpha',
       'Mac (offline)',
-      'Claude Opus',
+      'Claude',
       'Iba skontrolovať',
     ]);
     expect(view.text).not.toContain('Skontroluj');
   });
 
   it('warns when the other machine does not have the repository', async () => {
-    const view = await select(await open(), 'machine', 'Mac (offline)');
+    const beta = await select(await open(), 'project', 'Projekt beta');
 
-    expect(view.selected('project')).toBe('Projekt mac-gamma');
+    const view = await select(beta, 'machine', 'Mac (offline)');
+
+    expect(view.selected('project')).toBeUndefined();
     expect(view.text).toContain('Skontroluj: projekt.');
+    expect(view.button('Spustiť').disabled).toBe(true);
   });
 
   it('disables the start when a machine has no project', async () => {
@@ -86,7 +89,7 @@ describe('the machine in the picker', () => {
   });
 
   it('does not start with an old project while another machine is loading', async () => {
-    const opened = await open();
+    const opened = await select(await open(), 'project', 'Projekt alpha');
     const gate = deferred();
     harness.directory.gate = gate.promise;
     const change = click(opened.customId('machine'), [opened.value('machine', 'Mac (offline)')]);
@@ -98,6 +101,6 @@ describe('the machine in the picker', () => {
     expect(harness.launcher.requests).toEqual([]);
 
     gate.resolve();
-    expect((await harness.edited(change)).selected('project')).toBe('Projekt mac-gamma');
+    expect((await harness.edited(change)).selected('project')).toBe('Projekt mac-alpha');
   });
 });

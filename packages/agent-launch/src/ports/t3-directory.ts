@@ -24,9 +24,16 @@ export interface T3ProjectQuery {
   limit?: number;
 }
 
+export interface T3TrackedFolder {
+  path: string;
+  name: string;
+}
+
 export interface T3Project {
   id: string;
   title: string;
+  workspaceRoot?: string | null;
+  trackedFolders?: T3TrackedFolder[] | null;
   repositoryIdentity?: { canonicalKey: string } | null;
   updatedAt?: string | null;
   deletedAt?: string | null;
@@ -36,6 +43,12 @@ export interface T3Project {
 export interface T3ProjectPage {
   projects: T3Project[];
   nextCursor: number | null;
+}
+
+export interface T3NewProject {
+  environmentId?: string;
+  workspaceRoot: string;
+  title: string;
 }
 
 export interface T3CapabilitiesQuery {

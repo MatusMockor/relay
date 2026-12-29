@@ -4,6 +4,7 @@ import type { SourceContainer, SourceMessage } from './source';
 export interface LaunchChoice {
   environmentId: string;
   projectId: string;
+  folderPath: string | null;
   instanceId: string;
   model: string;
   action: AgentAction;
@@ -29,6 +30,8 @@ export type LaunchFailureReason =
   | 'machine-offline'
   | 'machine-expired'
   | 'project-missing'
+  | 'folder-missing'
+  | 'folder-required'
   | 'agent-unavailable'
   | 'access-denied'
   | 'uncertain'

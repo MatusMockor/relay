@@ -75,6 +75,9 @@ describe('CachedAgentDirectory', () => {
       projectId: 'p-119',
       title: 'Ukážkový projekt',
       repositoryKey: 'git.example.test/team/example',
+      workspaceRoot: '/work/example',
+      folders: [],
+      isScratch: false,
       updatedAt: '1970-01-01T00:01:59.000Z',
     });
   });
@@ -88,10 +91,21 @@ describe('CachedAgentDirectory', () => {
       fakeProvider({ providerInstanceId: 'unsafe', runtimeModes: ['full-access'] }),
     ];
 
+    const agent = { instanceId: 'agent-1', driverKind: 'agent', provider: 'Agent', vendor: null };
     expect(await directory.agents('env-local')).toEqual([
-      { instanceId: 'agent-1', model: 'liked', label: 'Agent - Obľúbený' },
-      { instanceId: 'agent-1', model: 'plain', label: 'Agent - plain' },
+      { ...agent, model: 'liked', modelName: 'Obľúbený', label: 'Agent - Obľúbený' },
+      { ...agent, model: 'plain', modelName: 'plain', label: 'Agent - plain' },
     ]);
+  });
+
+  it.each([
+    ['codex', 'OpenAI'],
+    ['claudeAgent', 'Anthropic'],
+    ['somethingNew', null],
+  ])('names the company behind %s as %s', async (driverKind, vendor) => {
+    t3.state.local.providers = [fakeProvider({ driverKind, displayName: null })];
+
+    expect(await directory.agents('env-local')).toMatchObject([{ provider: driverKind, vendor }]);
   });
 
   it.each([

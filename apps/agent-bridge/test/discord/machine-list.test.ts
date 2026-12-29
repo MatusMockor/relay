@@ -13,6 +13,7 @@ describe('a list of machines T3 Code did not verify', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 
@@ -80,7 +81,9 @@ describe('a list of machines T3 Code did not verify', () => {
 
     const chosen = await harness.choose(refused, 'machine', 'Mac (offline)');
     expect(chosen.text).not.toContain('Vyber iný stroj.');
-    expect(chosen.button('Spustiť').disabled).toBe(false);
+    expect(chosen.text).toContain('Skontroluj: projekt.');
+    const complete = await harness.choose(chosen, 'project', 'Projekt mac-alpha');
+    expect(complete.button('Spustiť').disabled).toBe(false);
   });
 
   it('keeps the picker when the refresh fails and asks for a sign-in when needed', async () => {
@@ -124,6 +127,6 @@ describe('a list of machines T3 Code did not verify', () => {
     await harness.press(loading, REFRESH);
     gate.resolve();
 
-    expect((await harness.edited(change)).selected('project')).toBe('Projekt mac-gamma');
+    expect((await harness.edited(change)).selected('machine')).toBe('Mac (offline)');
   });
 });

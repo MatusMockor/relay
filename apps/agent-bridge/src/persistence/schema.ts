@@ -39,6 +39,13 @@ export const lastUsedChoice = sqliteTable('last_used_choice', {
   chosenAtMs: integer('chosen_at_ms').notNull().default(0),
 });
 
+export const defaultModel = sqliteTable('default_model', {
+  id: integer('id').primaryKey(),
+  instanceId: text('instance_id').notNull(),
+  driverKind: text('driver_kind'),
+  model: text('model').notNull(),
+});
+
 export const archivedMessages = sqliteTable(
   'archived_messages',
   {

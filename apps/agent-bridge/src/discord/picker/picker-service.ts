@@ -1,4 +1,3 @@
-import type { LaunchChoice, LaunchPreferenceRepository, MachineReport } from '@relay/agent-launch';
 import type { DraftStore } from '../draft/draft-store';
 import type { LaunchDraft } from '../draft/launch-draft';
 import type { EarlierLaunch } from '../launch/earlier-launch';
@@ -6,7 +5,10 @@ import { summarizeFailure, type DiscordLog } from '../log';
 import type { CatalogLoader } from './catalog';
 import { proposeChoice, startingEnvironment } from './choice';
 import { loadFailureOf, type LoadFailure } from './load-failure';
+import type { PickerPreferences } from './picker-preferences';
 import {
+  canSetDefault,
+  currentWishes,
   machineByValue,
   selectOption,
   turnPage,
@@ -19,7 +21,7 @@ import {
 export interface PickerServiceDependencies {
   drafts: DraftStore;
   catalogs: CatalogLoader;
-  preferences: LaunchPreferenceRepository;
+  preferences: PickerPreferences;
   earlier: EarlierLaunch;
   log: DiscordLog;
 }
@@ -65,6 +67,22 @@ export class PickerService {
     );
   }
 
+  setDefault(draft: LaunchDraft): (() => Promise<void>) | null {
+    const { picker } = draft;
+    const agent = picker?.choice.agent ?? null;
+    if (picker === null || agent === null || !canSetDefault(picker)) {
+      return null;
+    }
+    return async () => {
+      const isSaved = await this.dependencies.preferences.saveDefault(agent);
+      this.change(draft, (current) => ({
+        ...current,
+        defaultModel: isSaved ? agent : current.defaultModel,
+        isDefaultUnsaved: !isSaved,
+      }));
+    };
+  }
+
   chooseMachine(draft: LaunchDraft, value: string): (() => Promise<void>) | null {
     const { picker } = draft;
     const environmentId = picker && machineByValue(picker, value);
@@ -74,18 +92,18 @@ export class PickerService {
     }
     const load = this.dependencies.drafts.beginLoad(draft.id);
     this.change(draft, (current) => ({ ...current, pendingEnvironmentId: environmentId }));
-    return () => this.loadMachine(draft.id, load, picker.catalog, environmentId);
+    return () => this.loadMachine(draft.id, load, picker, environmentId);
   }
 
   private async loadMachine(
     draftId: string,
     load: symbol,
-    report: MachineReport,
+    picker: PickerState,
     environmentId: string,
   ): Promise<void> {
     const { catalogs, drafts } = this.dependencies;
     try {
-      const catalog = await catalogs.load(report, environmentId);
+      const catalog = await catalogs.load(picker.catalog, environmentId, currentWishes(picker));
       drafts.finishLoad(draftId, load, (current) => ({
         ...current,
         picker: current.picker && withCatalog(current.picker, catalog),
@@ -122,17 +140,17 @@ export class PickerService {
   }
 
   private async initialPicker(draft: LaunchDraft): Promise<PickerState | null> {
-    const { catalogs } = this.dependencies;
-    const [report, preferred] = await Promise.all([
+    const { catalogs, preferences } = this.dependencies;
+    const [report, { choice: preferred, defaultModel, wishes }] = await Promise.all([
       catalogs.machines(),
-      this.preferredChoice(draft),
+      preferences.load(draft.preferenceContainerId),
     ]);
     const environmentId = startingEnvironment(report.machines, preferred);
     if (environmentId === null) {
       return null;
     }
-    const catalog = await catalogs.load(report, environmentId);
-    const { choice, replaced } = proposeChoice(catalog, preferred, null);
+    const catalog = await catalogs.load(report, environmentId, wishes);
+    const { choice, replaced } = proposeChoice(catalog, { preferred, previous: null, wishes });
     const isMachineReplaced = preferred !== null && preferred.environmentId !== environmentId;
     return {
       catalog,
@@ -140,21 +158,10 @@ export class PickerService {
       pages: {},
       replaced: isMachineReplaced ? ['machine', ...replaced] : replaced,
       pendingEnvironmentId: null,
+      wishes,
+      defaultModel,
+      isDefaultUnsaved: false,
+      projectNotice: null,
     };
-  }
-
-  private async preferredChoice(draft: LaunchDraft): Promise<LaunchChoice | null> {
-    const { preferences, log } = this.dependencies;
-    try {
-      const remembered = await preferences.forContainer('discord', draft.preferenceContainerId);
-      return remembered ?? (await preferences.lastUsed());
-    } catch (error) {
-      log.write({
-        event: 'persistence-failed',
-        step: 'load-preference',
-        failure: summarizeFailure(error),
-      });
-      return null;
-    }
   }
 }

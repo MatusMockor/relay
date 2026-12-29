@@ -7,6 +7,8 @@ import type {
   MachineCertainty,
   MachineReport,
   MachineReporter,
+  ModelReference,
+  ProjectAccess,
 } from '@relay/agent-launch';
 
 export const LOCAL = 'env-local';
@@ -21,11 +23,32 @@ export const project = (
   projectId,
   title: `Projekt ${projectId}`,
   repositoryKey: null,
+  workspaceRoot: null,
+  folders: [],
+  isScratch: false,
   updatedAt: null,
   ...overrides,
 });
 
-export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
+export const launchAgent = (
+  instanceId: string,
+  model: string,
+  overrides: Partial<LaunchAgent> = {},
+): LaunchAgent => {
+  const provider = `${instanceId.charAt(0).toUpperCase()}${instanceId.slice(1)}`;
+  return {
+    instanceId,
+    driverKind: instanceId,
+    provider,
+    vendor: null,
+    model,
+    modelName: model,
+    label: `${provider} - ${model}`,
+    ...overrides,
+  };
+};
+
+export class MemoryAgentDirectory implements AgentDirectory, MachineReporter, ProjectAccess {
   machineList: LaunchMachine[] = [
     { environmentId: LOCAL, label: 'Linux', status: 'online', isLocal: true },
     { environmentId: LAPTOP, label: 'Mac', status: 'offline', isLocal: false },
@@ -47,10 +70,14 @@ export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
     ],
   ]);
   agentList: LaunchAgent[] = [
-    { instanceId: 'claude', model: 'opus', label: 'Claude Opus' },
-    { instanceId: 'codex', model: 'gpt', label: 'Codex GPT' },
+    launchAgent('claude', 'opus', { vendor: 'Anthropic', modelName: 'Opus' }),
+    launchAgent('claude', 'sonnet', { vendor: 'Anthropic', modelName: 'Sonnet' }),
+    launchAgent('codex', 'gpt', { vendor: 'OpenAI', modelName: 'GPT' }),
   ];
+  unlistedAgents: LaunchAgent[] = [];
+  agentLists = new Map<string, LaunchAgent[]>();
   actionList: AgentAction[] = ['fix', 'check', 'propose'];
+  isFullAccess = false;
   certainty: MachineCertainty = 'verified';
   refreshed: MachineReport | null = null;
   gate: Promise<unknown> = Promise.resolve();
@@ -79,8 +106,15 @@ export class MemoryAgentDirectory implements AgentDirectory, MachineReporter {
     return this.answer(this.projectLists.get(environmentId) ?? []);
   }
 
-  agents(): Promise<LaunchAgent[]> {
-    return this.answer(this.agentList);
+  agents(environmentId: string, wanted: readonly ModelReference[] = []): Promise<LaunchAgent[]> {
+    const found = this.unlistedAgents.filter((agent) =>
+      wanted.some(({ model }) => model === agent.model),
+    );
+    return this.answer([...(this.agentLists.get(environmentId) ?? this.agentList), ...found]);
+  }
+
+  canAddProjects(): Promise<boolean> {
+    return this.answer(this.isFullAccess);
   }
 
   allowedActions(): Promise<AgentAction[]> {

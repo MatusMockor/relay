@@ -9,6 +9,7 @@ const promptFor = (overrides: Partial<LaunchRequest>): string =>
   buildLaunchPrompt({
     request: launchRequest(overrides),
     projectTitle: 'Ukážkový projekt',
+    folder: null,
     boundaryId: BOUNDARY,
     replyStyle: DEFAULT_REPLY_STYLES.discord,
     missingAttachments: [],

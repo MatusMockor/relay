@@ -23,6 +23,7 @@ export interface FakeProject {
   id: string;
   title: string;
   workspaceRoot: string;
+  trackedFolders?: { path: string; name: string; discovered?: boolean }[];
   repositoryIdentity: { canonicalKey: string } | null;
   createdAt: string;
   updatedAt: string;
@@ -35,7 +36,8 @@ export interface FakeProvider {
   driverKind: string;
   displayName: string | null;
   models: { id: string; label?: string; favorite?: true }[];
-  omittedModels?: number;
+  unlistedModels?: FakeProvider['models'];
+  omittedModels?: number | undefined;
   runtimeModes?: Exclude<FakeAccess, 'read-only'>[];
   canRunChildTask: boolean;
   canRunCrossProviderChildTask: boolean;
@@ -48,6 +50,7 @@ export interface FakeEnvironment {
   status: 'reachable' | 'unreachable' | 'expired';
   access: FakeAccess;
   projects: FakeProject[];
+  folders: Record<string, FakeProject['trackedFolders']>;
   providers: FakeProvider[];
   delayMs: number;
 }
@@ -129,6 +132,7 @@ export const fakeEnvironment = (overrides: Partial<FakeEnvironment> = {}): FakeE
   status: 'reachable',
   access: 'auto-accept-edits',
   projects: [fakeProject({ id: 'linked-project-1' })],
+  folders: {},
   providers: [fakeProvider()],
   delayMs: 0,
   ...overrides,

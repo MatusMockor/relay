@@ -88,6 +88,29 @@ export const MessageCommandSchema = z
   });
 export type MessageCommand = z.infer<typeof MessageCommandSchema>;
 
+const PathInputSchema = z.object({ value: z.string() });
+
+const isPrivateMessage = (message: { flags?: number | null | undefined } | null | undefined) =>
+  ((message?.flags ?? 0) & MessageFlags.Ephemeral) !== 0;
+
+export const ModalSubmitSchema = z
+  .object({
+    channel: z.object({ id: SnowflakeSchema }),
+    message: z.object({ flags: z.number().int().nullish() }).nullish(),
+    data: z.object({
+      custom_id: z.string(),
+      components: z.tuple([z.object({ component: PathInputSchema })]),
+    }),
+  })
+  .transform(
+    ({ channel, data, message }): ComponentClick => ({
+      channelId: channel.id,
+      isPrivate: isPrivateMessage(message),
+      customId: data.custom_id,
+      value: data.components[0].component.value,
+    }),
+  );
+
 export const ComponentClickSchema = z
   .object({
     channel: z.object({ id: SnowflakeSchema }),
@@ -96,7 +119,7 @@ export const ComponentClickSchema = z
   })
   .transform(({ channel, data, message }) => ({
     channelId: channel.id,
-    isPrivate: ((message?.flags ?? 0) & MessageFlags.Ephemeral) !== 0,
+    isPrivate: isPrivateMessage(message),
     customId: data.custom_id,
     value: data.values[0] ?? null,
   }));

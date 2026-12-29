@@ -1,8 +1,18 @@
-import { type Clock, HttpsFileFetcher, ImageAttacher, LaunchService } from '@relay/agent-launch';
+import { homedir } from 'node:os';
+import {
+  type Clock,
+  HttpsFileFetcher,
+  ImageAttacher,
+  isLoopbackUrl,
+  LaunchService,
+  ProjectRegistrar,
+} from '@relay/agent-launch';
 import type { BridgeConfig } from '../config/bridge-config';
 import { DISCORD_ATTACHMENT_HOSTS, type GatewayFatalReason, createDiscordBridge } from '../discord';
+import { LocalFolders } from '../folders/local-folders';
 import type { BridgeLog } from '../logging';
 import {
+  SqliteDefaultModelRepository,
   SqliteIdentifyWindowRepository,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
@@ -39,8 +49,11 @@ export const createBridgeApp = async (options: BridgeAppOptions): Promise<Bridge
     applicationId: config.applicationId,
     ownerId: config.ownerId,
     directory,
+    registry: new ProjectRegistrar({ client, sessions, lists: directory }),
+    localFolders: isLoopbackUrl(config.t3McpUrl) ? new LocalFolders(homedir()) : null,
     launcher,
     preferences: new SqliteLaunchPreferenceRepository(database.db),
+    defaultModels: new SqliteDefaultModelRepository(database.db),
     archive: new SqliteMessageArchiveRepository(database.db),
     identifyWindows: new SqliteIdentifyWindowRepository(database.db),
     clock,

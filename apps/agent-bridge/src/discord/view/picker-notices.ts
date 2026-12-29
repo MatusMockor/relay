@@ -1,6 +1,7 @@
 import type { MachineCertainty } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
-import { isMachineMissing, type PickerState } from '../picker/picker-state';
+import { isFolderMissing } from '../picker/choice';
+import { isMachineMissing, type PickerState, type ProjectNotice } from '../picker/picker-state';
 import type { MessageView } from '../rest/interaction-api';
 import { actionRow, button, linkButton, textBlock } from './components';
 import { controlId } from './control-id';
@@ -63,3 +64,19 @@ export const choiceNotice = (picker: PickerState): MessageView => {
   const text = choiceText(picker);
   return text === null ? [] : [textBlock(text)];
 };
+
+export const defaultNotice = ({ isDefaultUnsaved }: PickerState): MessageView =>
+  isDefaultUnsaved ? [textBlock('Predvolený model sa nepodarilo uložiť.')] : [];
+
+const PROJECT_NOTICES: Readonly<Record<ProjectNotice, string>> = {
+  added: 'Projekt je pridaný a vybraný.',
+  existing: 'Tento priečinok už projekt má, vybral som ho.',
+};
+
+export const projectNotice = ({ projectNotice: notice }: PickerState): MessageView =>
+  notice === null ? [] : [textBlock(PROJECT_NOTICES[notice])];
+
+export const folderNotice = ({ choice }: PickerState): MessageView =>
+  isFolderMissing(choice)
+    ? [textBlock('Projekt má viac repozitárov. Na opravu vyber jeden priečinok.')]
+    : [];

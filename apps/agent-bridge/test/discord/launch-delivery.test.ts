@@ -16,6 +16,7 @@ describe('starting a thread when Discord misbehaves', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 

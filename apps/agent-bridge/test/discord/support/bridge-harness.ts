@@ -1,5 +1,7 @@
+import type { LaunchChoice } from '@relay/agent-launch';
 import {
   FixedClock,
+  MemoryDefaultModelRepository,
   MemoryLaunchPreferenceRepository,
   MemoryMessageArchiveRepository,
 } from '@relay/agent-launch/testing';
@@ -11,8 +13,10 @@ import {
   type DiscordLogEvent,
   type GatewayFatalReason,
 } from '../../../src/discord';
+import { ClosedProjectRegistry } from './closed-project-registry';
 import { FakeDiscord } from './fake-discord';
 import { APPLICATION_ID, click, OWNER_ID, type SentInteraction } from './interactions';
+import { launchChoice } from './launch-choice';
 import { MemoryAgentDirectory } from './memory-agent-directory';
 import { MemoryAgentLauncher } from './memory-agent-launcher';
 import { MemoryIdentifyWindowRepository } from './memory-identify-window-repository';
@@ -25,6 +29,7 @@ export class BridgeHarness {
   readonly discord = new FakeDiscord();
   readonly directory = new MemoryAgentDirectory();
   readonly preferences = new MemoryLaunchPreferenceRepository();
+  readonly defaultModels = new MemoryDefaultModelRepository();
   readonly archive = new MemoryMessageArchiveRepository();
   readonly identifyWindows = new MemoryIdentifyWindowRepository();
   readonly clock = new FixedClock('2026-12-29T12:00:00.000Z');
@@ -44,8 +49,11 @@ export class BridgeHarness {
       applicationId: APPLICATION_ID,
       ownerId: OWNER_ID,
       directory: this.directory,
+      registry: new ClosedProjectRegistry(),
+      localFolders: null,
       launcher: this.launcher,
       preferences: this.preferences,
+      defaultModels: this.defaultModels,
       archive: this.archive,
       identifyWindows: this.identifyWindows,
       clock: this.clock,
@@ -59,6 +67,19 @@ export class BridgeHarness {
     return this.running;
   }
 
+  usedBefore(overrides: Partial<LaunchChoice> = {}): Promise<void> {
+    return this.preferences.saveLastUsed(
+      launchChoice({
+        projectId: 'beta',
+        instanceId: 'claude',
+        model: 'opus',
+        action: 'check',
+        ...overrides,
+      }),
+      '2026-12-29T11:00:00.000Z',
+    );
+  }
+
   async stop(): Promise<void> {
     await this.running?.stop();
     await this.discord.close();
@@ -70,7 +91,11 @@ export class BridgeHarness {
   }
 
   choose(view: ResponseView, field: string, label: string): Promise<ResponseView> {
-    return this.send(click(view.customId(field), [view.value(field, label)]));
+    return this.chooseValue(view, field, view.value(field, label));
+  }
+
+  chooseValue(view: ResponseView, field: string, value: string): Promise<ResponseView> {
+    return this.send(click(view.customId(field), [value]));
   }
 
   press(view: ResponseView, label: string): Promise<ResponseView> {

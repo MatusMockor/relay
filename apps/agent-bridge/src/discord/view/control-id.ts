@@ -1,7 +1,18 @@
 import type { PickerField } from '../picker/choice';
 import type { SelectionVersion } from '../selection/message-selection';
 
+export type AddProjectControl =
+  | 'add-project'
+  | 'add-path'
+  | 'add-path-entered'
+  | 'add-open'
+  | 'add-up'
+  | 'add-use'
+  | 'add-back'
+  | 'add-confirm';
+
 export type DraftControl =
+  | AddProjectControl
   | PickerField
   | 'start'
   | 'start-remember'
@@ -10,7 +21,9 @@ export type DraftControl =
   | 'verify'
   | 'retry'
   | 'reload'
-  | 'refresh';
+  | 'refresh'
+  | 'set-default'
+  | 'cancel';
 
 export interface ControlTarget {
   draftId: string;
@@ -20,8 +33,10 @@ export interface ControlTarget {
 
 const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'project',
+  'folder',
   'machine',
   'agent',
+  'model',
   'action',
   'start',
   'start-remember',
@@ -31,6 +46,16 @@ const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'retry',
   'reload',
   'refresh',
+  'set-default',
+  'cancel',
+  'add-project',
+  'add-path',
+  'add-path-entered',
+  'add-open',
+  'add-up',
+  'add-use',
+  'add-back',
+  'add-confirm',
 ]);
 const CONTROL_ID = /^pick:([A-Za-z0-9_-]{16}):(\d{1,9}):([a-z-]+)$/;
 const CLEAR_SELECTION_ID = /^selection:clear:([A-Za-z0-9_-]{16}):(\d{1,9})$/;

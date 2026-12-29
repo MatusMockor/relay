@@ -185,7 +185,24 @@ Ak sa tento počet nedá prečítať alebo uložiť, služba sa do Discordu nepr
 
 1. Voliteľne pri viacerých správach zvoľ **Pridať do výberu**.
 2. Pri poslednej správe zvoľ **Skontrolovať v kóde**.
-3. Skontroluj projekt, stroj, agenta a akciu a klikni na **Spustiť**.
+3. Skontroluj projekt, priečinok, stroj, agenta, model a akciu a klikni na **Spustiť**.
+
+**Zrušiť** zahodí výber aj pozbierané správy. Po odoslaní do T3 Code sa už zrušiť nedá.
+
+### Projekt a priečinok
+
+- **Priečinok** sa ukáže pri projekte, v ktorom T3 Code sleduje priečinky. Vyber celý projekt alebo jeden priečinok. Oprava v projekte s viacerými repozitármi potrebuje konkrétny priečinok.
+- **Bez projektu** je posledná možnosť v zozname. Služba ju predvyberie, iba ak si ju naposledy použil.
+- **Pridať projekt…** pridá do T3 Code priečinok, ktorý v zozname chýba. Na stroji, kde beží služba aj T3 Code, ho nájdeš prechádzaním domovského priečinka, na prepojenom stroji zadáš cestu. Pridanie vždy potvrdíš a žiadne vlákno sa tým nespustí.
+- T3 Code dovolí pridať projekt iba prihláseniu s plným prístupom (full-access). `t3-sign-in` ho nežiada, ani s `--allow-edits`, preto služba zatiaľ iba vysvetlí, že priečinok treba pridať priamo v T3 Code.
+
+### Agent a model
+
+Zoznam agentov aj modelov ide priamo z T3 Code. Modely, ktoré T3 Code nepošle naraz, si služba dohľadá na pozadí, pri dlhom zozname sa preto niektoré ukážu až pri ďalšom otvorení. Modely skryté v T3 Code sa neukážu.
+
+**Nastaviť model ako predvolený** uloží agenta a model pre všetky stroje. Prednosť má voľba zapamätaná pre kanál. Ak model na stroji chýba, okno to oznámi a vyberie iný.
+
+### Opakované spustenie
 
 Ak z rovnakých správ už vlákno vzniklo, okno ukáže odkaz naň a ďalšie spustíš cez **Spustiť ďalšie**. Ak sa po spustení nepodarilo uložiť voľbu alebo kópiu správ, služba to dokončí, keď príkaz na rovnakých správach spustíš znova. Keď T3 Code nepotvrdí zoznam strojov, načítaš ho znova cez **Obnoviť zoznam**.
 
@@ -195,10 +212,10 @@ Výber drží služba iba v pamäti, po reštarte je prázdny.
 
 V `AGENT_BRIDGE_DATA_DIR`, čitateľné iba pre teba:
 
-- `agent-bridge.sqlite`: zapamätané voľby, spustené vlákna, kópie správ, z ktorých si vlákno spustil, a počet nových spojení s Discordom za posledný deň,
+- `agent-bridge.sqlite`: zapamätané voľby, predvolený model, spustené vlákna, kópie správ, z ktorých si vlákno spustil, a počet nových spojení s Discordom za posledný deň,
 - `t3-session.json`: prihlásenie do T3 Code.
 
-Logy obsahujú iba udalosti a ID, nikdy text správ ani tokeny.
+Logy obsahujú iba udalosti a ID, nikdy text správ, cesty k priečinkom ani tokeny.
 
 ## Keď niečo nefunguje
 

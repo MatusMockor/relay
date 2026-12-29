@@ -23,3 +23,4 @@ export {
   type RegisteredCommand,
 } from './rest/register-commands';
 export { DISCORD_ATTACHMENT_HOSTS, isDiscordAttachmentUrl } from './source/attachment-hosts';
+export type { FolderBrowser, FolderListing } from './projects/folder-browser';

@@ -4,6 +4,7 @@ import type { LaunchChoice, LaunchRecord } from '@relay/agent-launch';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   type BridgeDatabase,
+  SqliteDefaultModelRepository,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
   openBridgeDatabase,
@@ -154,5 +155,20 @@ describe('SqliteLaunchPreferenceRepository', () => {
     await preferences.saveLastUsed(fix, LATER);
     expect(await preferences.forContainer('discord', 'channel-1')).toEqual(fix);
     expect(await preferences.lastUsed()).toEqual(fix);
+  });
+});
+
+describe('SqliteDefaultModelRepository', () => {
+  it('keeps one default model after a restart', async () => {
+    const dataDir = await temporaryDirectory();
+    const first = new SqliteDefaultModelRepository((await open(dataDir)).db);
+    expect(await first.find()).toBeNull();
+    const model = { instanceId: 'agent-1', driverKind: 'agent', model: 'model-1' };
+    await first.save(model);
+    await first.save({ ...model, driverKind: null, model: 'model-2' });
+
+    const second = new SqliteDefaultModelRepository((await open(dataDir)).db);
+
+    expect(await second.find()).toEqual({ ...model, driverKind: null, model: 'model-2' });
   });
 });

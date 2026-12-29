@@ -29,14 +29,14 @@ describe('private picker', () => {
   const selected = (view: ResponseView): (string | undefined)[] =>
     FIELDS.map((field) => view.selected(field));
 
-  it('opens as one private message with the first available values', async () => {
+  it('opens as one private message and waits for the project', async () => {
     const view = await open();
 
     expect(view.body).toMatchObject({
       type: 4,
       data: { flags: 32832, allowed_mentions: { parse: [] } },
     });
-    expect(selected(view)).toEqual(['Projekt beta', 'Linux', 'Claude Opus', 'Iba skontrolovať']);
+    expect(selected(view)).toEqual([undefined, 'Linux', 'Claude', 'Iba skontrolovať']);
     expect(view.text).toMatch(/Projekt[^]*Kde[^]*Agent[^]*Čo spraviť/);
     expect(view.options('machine').map(({ label }) => label)).toEqual(['Linux', 'Mac (offline)']);
     expect(view.options('action').map(({ label }) => label)).toEqual([
@@ -44,9 +44,17 @@ describe('private picker', () => {
       'Navrhnúť opravu',
       'Opraviť vo vlastnej vetve',
     ]);
-    expect(view.button('Spustiť').disabled).toBe(false);
-    expect(view.button('Spustiť a zapamätať pre tento kanál').disabled).toBe(false);
-    expect(view.components.length).toBeLessThanOrEqual(40);
+    expect(view.text).not.toContain('Skontroluj');
+    expect(view.button('Spustiť').disabled).toBe(true);
+    expect(view.button('Spustiť a zapamätať pre tento kanál').disabled).toBe(true);
+
+    const refused = await harness.send(click(view.customId('start')));
+    expect(refused.has('project')).toBe(true);
+    expect(harness.launcher.requests).toEqual([]);
+
+    const chosen = await select(refused, 'project', 'Projekt alpha');
+    expect(chosen.button('Spustiť').disabled).toBe(false);
+    expect(chosen.button('Spustiť a zapamätať pre tento kanál').disabled).toBe(false);
   });
 
   it('prefers the choice of the channel, then the last used one', async () => {
@@ -57,17 +65,12 @@ describe('private picker', () => {
     expect(selected(await open())).toEqual([
       'Projekt beta',
       'Linux',
-      'Codex GPT',
+      'Codex',
       'Opraviť vo vlastnej vetve',
     ]);
 
     await harness.preferences.remember('discord', CHANNEL_ID, launchChoice(), CHOSEN_AT);
-    expect(selected(await open())).toEqual([
-      'Projekt alpha',
-      'Linux',
-      'Codex GPT',
-      'Navrhnúť opravu',
-    ]);
+    expect(selected(await open())).toEqual(['Projekt alpha', 'Linux', 'Codex', 'Navrhnúť opravu']);
   });
 
   it('uses the choice of the parent channel inside a thread', async () => {
@@ -90,7 +93,8 @@ describe('private picker', () => {
 
     const view = await open();
 
-    expect(selected(view)).toEqual(['Projekt beta', 'Linux', 'Codex GPT', 'Iba skontrolovať']);
+    expect(selected(view)).toEqual([undefined, 'Linux', 'Codex', 'Iba skontrolovať']);
+    expect(view.button('Spustiť').disabled).toBe(true);
     expect(view.options('action')).toHaveLength(1);
     expect(view.text).toContain('Skontroluj: projekt, čo spraviť.');
   });
@@ -98,11 +102,11 @@ describe('private picker', () => {
   it('keeps every change selected in the next update', async () => {
     const opened = await open();
     const changedProject = await select(opened, 'project', 'Projekt alpha');
-    const changedAgent = await select(changedProject, 'agent', 'Codex GPT');
+    const changedAgent = await select(changedProject, 'agent', 'Codex');
     const view = await select(changedAgent, 'action', 'Navrhnúť opravu');
 
     expect(view.body.type).toBe(7);
-    expect(selected(view)).toEqual(['Projekt alpha', 'Linux', 'Codex GPT', 'Navrhnúť opravu']);
+    expect(selected(view)).toEqual(['Projekt alpha', 'Linux', 'Codex', 'Navrhnúť opravu']);
   });
 
   it('pages a long project list and keeps the hidden choice visible', async () => {
@@ -110,7 +114,7 @@ describe('private picker', () => {
       LOCAL,
       Array.from({ length: 60 }, (_, index) => project(LOCAL, String(index))),
     );
-    const first = await open();
+    const first = await select(await open(), 'project', 'Projekt 0');
     expect(first.options('project')).toHaveLength(25);
     expect(first.selected('project')).toBe('Projekt 0');
 
@@ -150,7 +154,7 @@ describe('private picker', () => {
   it('expires after 14 minutes', async () => {
     const opened = await open();
     harness.clock.advance(DRAFT_TTL_MS - 1);
-    expect((await select(opened, 'agent', 'Codex GPT')).has('start')).toBe(true);
+    expect((await select(opened, 'agent', 'Codex')).has('start')).toBe(true);
 
     harness.clock.advance(1);
     const expired = await harness.send(click(opened.customId('start')));

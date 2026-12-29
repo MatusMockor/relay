@@ -1,4 +1,4 @@
-import type { AgentAction } from '../contract';
+import type { AgentAction, LaunchFolder } from '../contract';
 import type {
   T3GrantedMode,
   T3InteractionMode,
@@ -30,6 +30,16 @@ export const ACTION_PLANS: Readonly<Record<AgentAction, ActionPlan>> = {
     interactionMode: 'default',
     workspaceStrategy: { type: 'worktree' },
   },
+};
+
+export const workspaceFor = (
+  { workspaceStrategy }: ActionPlan,
+  folder: LaunchFolder | null,
+): T3WorkspaceStrategy => {
+  if (folder === null || workspaceStrategy.type === 'root') {
+    return workspaceStrategy;
+  }
+  return { ...workspaceStrategy, repositories: [{ path: folder.path }] };
 };
 
 const ACTIONS = ['check', 'propose', 'fix'] as const satisfies readonly AgentAction[];

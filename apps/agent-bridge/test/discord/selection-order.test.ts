@@ -18,6 +18,7 @@ describe('the order of changes in one channel', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 
@@ -90,7 +91,7 @@ describe('the order of changes in one channel', () => {
   it('does not bring back messages a launch used while the clearing was refused', async () => {
     const selected = await harness.send(selectCommand(discordMessage('43', 'a')));
     const picker = await harness.send(checkCommand(discordMessage('44', 'b')));
-    const clear = click(selected.button('Zrušiť výber').custom_id ?? '');
+    const clear = click(selected.button('Zrušiť').custom_id ?? '');
     const release = await holdAnswer(clear);
     const start = click(picker.customId('start'));
     await harness.send(start);
