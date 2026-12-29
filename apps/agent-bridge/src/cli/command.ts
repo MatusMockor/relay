@@ -1,13 +1,40 @@
 import { z } from 'zod';
 
-export const BridgeCommandSchema = z.enum(['start', 'register-commands', 't3-sign-in', 'doctor']);
-export type BridgeCommand = z.infer<typeof BridgeCommandSchema>;
+export const BridgeCommandNameSchema = z.enum([
+  'start',
+  'register-commands',
+  't3-sign-in',
+  'doctor',
+]);
+export type BridgeCommandName = z.infer<typeof BridgeCommandNameSchema>;
 
-export const BRIDGE_USAGE = `agent-bridge ${BridgeCommandSchema.options.join(' | ')}`;
+export interface BridgeCommand {
+  readonly name: BridgeCommandName;
+  readonly allowEdits: boolean;
+}
+
+const ALLOW_EDITS = '--allow-edits';
+
+export const BRIDGE_USAGE = [
+  'Použitie: agent-bridge <príkaz>',
+  '',
+  '  start                       spustí službu',
+  '  register-commands           zaregistruje príkazy v Discorde',
+  `  t3-sign-in [${ALLOW_EDITS}]  prihlási službu do T3 Code`,
+  '  doctor                      skontroluje nastavenie a spojenia',
+].join('\n');
 
 export const parseCommand = (args: readonly string[]): BridgeCommand | null => {
-  if (args.length !== 1) {
+  const [first, ...options] = args;
+  const name = BridgeCommandNameSchema.safeParse(first).data;
+  if (name === undefined) {
     return null;
   }
-  return BridgeCommandSchema.safeParse(args[0]).data ?? null;
+  if (options.length === 0) {
+    return { name, allowEdits: false };
+  }
+  if (name === 't3-sign-in' && options.length === 1 && options[0] === ALLOW_EDITS) {
+    return { name, allowEdits: true };
+  }
+  return null;
 };

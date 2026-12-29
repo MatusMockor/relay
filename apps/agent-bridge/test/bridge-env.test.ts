@@ -49,6 +49,7 @@ describe('parseBridgeEnv', () => {
     ['T3_MCP_URL', 'not a url'],
     ['T3_MCP_URL', 'ftp://127.0.0.1/mcp'],
     ['T3_MCP_URL', 'http://t3.example.test/mcp'],
+    ['T3_MCP_URL', 'https://user:pass@t3.example.test/mcp'],
     ['AGENT_BRIDGE_DATA_DIR', undefined],
     ['AGENT_BRIDGE_DATA_DIR', 'data'],
     ['AGENT_BRIDGE_STYLE_FILE', 'style.md'],
@@ -59,7 +60,20 @@ describe('parseBridgeEnv', () => {
   it('rejects two token sources without printing the token', () => {
     const both = { ...valid, DISCORD_BOT_TOKEN_FILE: '/run/secrets/bot-token' };
     expect(() => parseBridgeEnv(both)).toThrow(
-      /^(?!.*test-bot-token).*DISCORD_BOT_TOKEN: set either this or DISCORD_BOT_TOKEN_FILE/,
+      /^(?!.*test-bot-token).*DISCORD_BOT_TOKEN: nastav buď túto premennú, alebo DISCORD_BOT_TOKEN_FILE/s,
+    );
+  });
+
+  it('lists every problem in Slovak without the wrong values', () => {
+    const wrong = { ...valid, DISCORD_OWNER_ID: 'tajne', DISCORD_BOT_TOKEN: '' };
+    const { AGENT_BRIDGE_DATA_DIR: _, ...withoutDataDir } = wrong;
+    expect(() => parseBridgeEnv(withoutDataDir)).toThrow(
+      [
+        'Neplatné nastavenie agent-bridge:',
+        '- DISCORD_OWNER_ID: musí byť ID z Discordu (17 až 20 číslic)',
+        '- AGENT_BRIDGE_DATA_DIR: chýba hodnota',
+        '- DISCORD_BOT_TOKEN: nastav buď túto premennú, alebo DISCORD_BOT_TOKEN_FILE (práve jednu)',
+      ].join('\n'),
     );
   });
 });

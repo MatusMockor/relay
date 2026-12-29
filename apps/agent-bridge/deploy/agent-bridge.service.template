@@ -1,0 +1,33 @@
+[Unit]
+Description=Relay agent bridge
+StartLimitIntervalSec=1h
+StartLimitBurst=20
+
+[Service]
+Type=exec
+Environment="PATH=@NODE_DIR@:/usr/local/bin:/usr/bin:/bin"
+Environment="AGENT_BRIDGE_ENV_FILE=@ENV_FILE@"
+ExecStart="@APP_DIR@/bin/agent-bridge" start
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=78
+KillMode=mixed
+TimeoutStopSec=45
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths="@DATA_DIR@"
+PrivateTmp=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=default.target
