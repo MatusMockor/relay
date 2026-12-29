@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { LaunchRecordsSchema } from '../../src/main/launcher/persistence/json-launch-records';
 import { choiceOf, LauncherHarness, mailSource } from './support/launcher-harness';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
@@ -101,6 +103,9 @@ describe('launch of a message that was launched before', () => {
     expect(settled).toEqual(earlier);
     expect(options).toMatchObject({ preferred: choice });
     expect(remembered).toMatchObject({ preferred: choice });
+    const stored = await readFile(dir.file('launcher-records.json'), 'utf8');
+    const { records } = LaunchRecordsSchema.parse(JSON.parse(stored));
+    expect(records.map(({ isFollowUpPending }) => isFollowUpPending)).toEqual([false, false]);
     expect(t3.callsTo(LAUNCH)).toHaveLength(2);
   });
 });

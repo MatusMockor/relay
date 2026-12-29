@@ -16,6 +16,7 @@ export const launchRecords = sqliteTable(
     choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
     remember: integer('remember', { mode: 'boolean' }).notNull().default(false),
     outcome: text('outcome', { mode: 'json' }).$type<LaunchOutcome>().notNull(),
+    isFollowUpPending: integer('follow_up_pending', { mode: 'boolean' }).notNull().default(false),
     createdAt: text('created_at').notNull(),
   },
   (table) => [index('launch_records_source_fingerprint_idx').on(table.sourceFingerprint)],
@@ -27,6 +28,7 @@ export const containerPreferences = sqliteTable(
     kind: text('kind').$type<SourceKind>().notNull(),
     containerId: text('container_id').notNull(),
     choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
+    chosenAtMs: integer('chosen_at_ms').notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.kind, table.containerId] })],
 );
@@ -34,6 +36,7 @@ export const containerPreferences = sqliteTable(
 export const lastUsedChoice = sqliteTable('last_used_choice', {
   id: integer('id').primaryKey(),
   choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
+  chosenAtMs: integer('chosen_at_ms').notNull().default(0),
 });
 
 export const archivedMessages = sqliteTable(

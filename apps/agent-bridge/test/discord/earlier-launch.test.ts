@@ -128,9 +128,33 @@ describe('a source with an unsettled launch', () => {
 
   it('says when the choice of a found thread could not be remembered', async () => {
     await loseFirstLaunch('start-remember');
-    harness.preferences.remember = () => Promise.reject(new Error('disk full'));
-
+    harness.preferences.refusal = new Error('disk full');
     expect((await open()).text).toContain('Voľbu sa nepodarilo zapamätať.');
+
+    harness.preferences.refusal = null;
+
+    expect((await open()).text).not.toContain('Voľbu sa nepodarilo zapamätať.');
+    await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject({
+      projectId: 'beta',
+    });
+  });
+
+  it('does not replace a newer choice with the one of a launch found late', async () => {
+    harness.launcher.isThreadListed = false;
+    await loseFirstLaunch('start-remember');
+    harness.clock.advance(60_000);
+    const other = await harness.send(checkCommand(discordMessage('72', 'iné')));
+    const changed = await harness.choose(other, 'action', 'Navrhnúť opravu');
+    await launch(changed.customId('start-remember'));
+    harness.launcher.isThreadListed = true;
+
+    expect((await open()).text.startsWith(NOTICE)).toBe(true);
+
+    const newer = { action: 'propose' };
+    await expect(harness.preferences.lastUsed()).resolves.toMatchObject(newer);
+    await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject(
+      newer,
+    );
   });
 
   it('does not let a second open picker start the same source by accident', async () => {

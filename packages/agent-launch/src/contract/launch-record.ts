@@ -8,6 +8,7 @@ export interface LaunchRecord {
   choice: LaunchChoice;
   remember: boolean;
   outcome: LaunchOutcome;
+  isFollowUpPending: boolean;
   createdAt: string;
 }
 

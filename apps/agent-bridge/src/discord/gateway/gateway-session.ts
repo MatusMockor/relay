@@ -4,7 +4,7 @@ import { GatewayDispatchEvents } from '@discordjs/core';
 import type { REST } from '@discordjs/rest';
 import { WebSocketShardEvents, WebSocketShardStatus, type WebSocketManager } from '@discordjs/ws';
 import type { Clock } from '@relay/agent-launch';
-import { HANDSHAKE_GRACE_MS } from '../../runtime/stop-grace';
+import { CLOSE_GRACE_MS, HANDSHAKE_GRACE_MS } from '../../runtime/stop-grace';
 import { summarizeFailure, type DiscordLog } from '../log';
 import { createGuardedRest } from '../rest/guarded-rest';
 import { gatewayDiscoveryRoute } from '../rest/route-policy';
@@ -19,6 +19,7 @@ import {
 import { ValidatedWebSocketManager } from './gateway-information';
 import { IdentifyTurns } from './identify-turns';
 import type { IdentifyWindowRepository } from './identify-window';
+import { pause } from './pause';
 
 export interface GatewaySessionOptions {
   token: string;
@@ -30,6 +31,7 @@ export interface GatewaySessionOptions {
   onInteraction: (payload: unknown) => void;
   onFatal: (reason: GatewayFatalReason) => void;
   backoff?: Partial<BackoffPolicy>;
+  closeGraceMs?: number;
 }
 
 export class GatewaySession {
@@ -50,7 +52,7 @@ export class GatewaySession {
       clock,
       log,
       stopping: this.stopping.signal,
-      spacingMs: this.backoff.identifySpacingMs,
+      backoff: this.backoff,
     });
     this.rest = createGuardedRest({ token, apiUrl, policy: gatewayDiscoveryRoute });
   }
@@ -77,7 +79,20 @@ export class GatewaySession {
       return;
     }
     await this.finishHandshake(this.manager);
-    await this.manager.destroy({ reason: 'Agent bridge is stopping' });
+    await this.close(this.manager);
+  }
+
+  private async close(manager: WebSocketManager): Promise<void> {
+    const waiting = new AbortController();
+    const closing = manager.destroy({ reason: 'Agent bridge is stopping' });
+    try {
+      await Promise.race([
+        closing,
+        pause(this.options.closeGraceMs ?? CLOSE_GRACE_MS, waiting.signal),
+      ]);
+    } finally {
+      waiting.abort();
+    }
   }
 
   private async tryConnect(): Promise<Error | null> {

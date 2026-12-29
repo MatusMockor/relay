@@ -1,6 +1,6 @@
 import type { MachineCertainty } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
-import type { PickerState } from '../picker/picker-state';
+import { isMachineMissing, type PickerState } from '../picker/picker-state';
 import type { MessageView } from '../rest/interaction-api';
 import { actionRow, button, linkButton, textBlock } from './components';
 import { controlId } from './control-id';
@@ -44,9 +44,13 @@ export const machineNotice = (
   ];
 };
 
-const choiceText = ({ pendingEnvironmentId, replaced }: PickerState): string | null => {
+const choiceText = (picker: PickerState): string | null => {
+  const { pendingEnvironmentId, replaced } = picker;
   if (pendingEnvironmentId !== null) {
     return 'Načítavam projekty pre vybraný stroj...';
+  }
+  if (isMachineMissing(picker)) {
+    return 'Vybraný stroj už nie je v zozname. Vyber iný stroj.';
   }
   if (replaced.length === 0) {
     return null;

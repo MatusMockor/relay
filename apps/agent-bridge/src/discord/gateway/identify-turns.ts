@@ -1,46 +1,30 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import type { IIdentifyThrottler, WebSocketManager } from '@discordjs/ws';
-import type { Clock } from '@relay/agent-launch';
-import { summarizeFailure, type DiscordLog } from '../log';
-import {
-  countIdentify,
-  identifyBlockedUntil,
-  toIdentifyReport,
-  type IdentifyReport,
-  type IdentifyWindow,
-  type IdentifyWindowRepository,
-} from './identify-window';
+import { summarizeFailure } from '../log';
+import { IdentifyCounter, type IdentifyCounterOptions } from './identify-counter';
+import { identifyBlockedUntil, toIdentifyReport, type IdentifyReport } from './identify-window';
 import { never } from './never';
+import { pause } from './pause';
 
 export type GatewayInformationSource = Pick<WebSocketManager, 'fetchGatewayInformation'>;
 
-export interface IdentifyTurnsOptions {
-  applicationId: string;
-  windows: IdentifyWindowRepository;
-  clock: Clock;
-  log: DiscordLog;
+export interface IdentifyTurnsOptions extends IdentifyCounterOptions {
   stopping: AbortSignal;
-  spacingMs: number;
 }
 
 const MAX_WAIT_MS = 60 * 60 * 1000;
 
-const pause = async (delayMs: number, signal: AbortSignal): Promise<void> => {
-  if (delayMs > 0) {
-    await delay(delayMs, undefined, { signal }).catch(() => undefined);
-  }
-};
-
 export class IdentifyTurns {
   private report: IdentifyReport | null = null;
-  private window: IdentifyWindow | null = null;
   private lastIdentifyAt = Number.NEGATIVE_INFINITY;
+  private readonly counter: IdentifyCounter;
 
-  constructor(private readonly options: IdentifyTurnsOptions) {}
+  constructor(private readonly options: IdentifyTurnsOptions) {
+    this.counter = new IdentifyCounter(options);
+  }
 
   async beforeFirstConnection(source: GatewayInformationSource): Promise<void> {
     await this.refresh(source);
-    this.window ??= await this.loadWindow();
+    await this.counter.load(this.options.stopping);
     await this.untilAllowed(source, this.options.stopping);
   }
 
@@ -54,18 +38,17 @@ export class IdentifyTurns {
   }
 
   private async take(source: GatewayInformationSource, closed: AbortSignal): Promise<void> {
-    const { stopping, spacingMs } = this.options;
+    const { backoff, stopping } = this.options;
     const interrupted = AbortSignal.any([stopping, closed]);
     await this.untilAllowed(source, interrupted);
-    await pause(this.lastIdentifyAt + spacingMs - performance.now(), interrupted);
-    if (!interrupted.aborted) {
-      this.lastIdentifyAt = performance.now();
-      await this.count();
-    }
+    await pause(this.lastIdentifyAt + backoff.identifySpacingMs - performance.now(), interrupted);
+    await this.counter.reserve(interrupted);
     if (stopping.aborted) {
       return never();
     }
     closed.throwIfAborted();
+    this.lastIdentifyAt = performance.now();
+    this.useReported();
   }
 
   private async untilAllowed(source: GatewayInformationSource, signal: AbortSignal): Promise<void> {
@@ -88,7 +71,7 @@ export class IdentifyTurns {
     if (this.report === null) {
       return null;
     }
-    return identifyBlockedUntil({ report: this.report, window: this.window }, nowMs);
+    return identifyBlockedUntil({ report: this.report, window: this.counter.window }, nowMs);
   }
 
   private async refresh(source: GatewayInformationSource): Promise<void> {
@@ -107,32 +90,11 @@ export class IdentifyTurns {
     });
   }
 
-  private async count(): Promise<void> {
-    const { applicationId, windows } = this.options;
-    this.window = countIdentify(this.window, this.nowMs());
+  private useReported(): void {
     if (this.report !== null) {
       this.report = { ...this.report, remaining: this.report.remaining - 1 };
     }
-    await windows.save(applicationId, this.window).catch(this.reportPersistence);
   }
-
-  private async loadWindow(): Promise<IdentifyWindow | null> {
-    const { applicationId, windows } = this.options;
-    try {
-      return await windows.find(applicationId);
-    } catch (error) {
-      this.reportPersistence(error);
-      return null;
-    }
-  }
-
-  private readonly reportPersistence = (error: unknown): void => {
-    this.options.log.write({
-      event: 'persistence-failed',
-      step: 'identify-count',
-      failure: summarizeFailure(error),
-    });
-  };
 
   private nowMs(): number {
     return this.options.clock.now().getTime();

@@ -10,6 +10,12 @@ import {
 } from './support';
 
 const PNG = PNG_IMAGE;
+const withPngSize = (width: number, height: number): Buffer => {
+  const image = Buffer.from(PNG);
+  image.writeUInt32BE(width, 16);
+  image.writeUInt32BE(height, 20);
+  return image;
+};
 const PAGE = Buffer.from('<!doctype html><title>Prihlásenie</title>');
 const TEN_MIB = 10 * 1024 * 1024;
 
@@ -89,6 +95,15 @@ describe('ImageAttacher', () => {
     ['an image served as a page', PNG, 'text/html'],
     ['an image served as another format', PNG, 'image/jpeg'],
     ['a cut signature', PNG.subarray(0, 4), 'image/png'],
+    ['a signature without an image', PNG.subarray(0, 8), 'image/png'],
+    ['an image cut in its header', PNG.subarray(0, 32), 'image/png'],
+    ['an image without a width', withPngSize(0, 1), 'image/png'],
+    ['an image without a height', withPngSize(1, 0), 'image/png'],
+    [
+      'a signature followed by something else',
+      Buffer.concat([PNG.subarray(0, 8), Buffer.alloc(60, 1)]),
+      'image/png',
+    ],
     ['a sound in the container of webp', Buffer.from('RIFF\0\0\0\0WAVEfmt '), 'image/webp'],
     ['an empty file', Buffer.alloc(0), 'image/png'],
   ])('does not upload %s', async (_name, bytes, contentType) => {

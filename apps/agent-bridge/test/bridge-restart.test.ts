@@ -123,6 +123,60 @@ describe('a bridge that stopped before it saved the result of a launch', () => {
     await expect(archive.search('prosím', 5)).resolves.toHaveLength(1);
   });
 
+  it('finishes the archive and the choice that failed after the thread started', async () => {
+    const bridge = await RestartingBridge.create();
+    const { archive, preferences } = bridge.harness;
+    archive.refusal = new Error('disk full');
+    preferences.refusal = new Error('disk full');
+    const first = await bridge.start();
+    const started = await bridge.launch((await bridge.open()).customId('start-remember'));
+    expect(started.text).toContain('Vlákno beží');
+    await first.stop();
+    archive.refusal = null;
+    preferences.refusal = null;
+
+    const second = await bridge.start();
+    await bridge.open();
+    await second.stop();
+
+    await expect(archive.search('prosím', 5)).resolves.toHaveLength(1);
+    const saved = { projectId: 'project-1' };
+    await expect(preferences.lastUsed()).resolves.toMatchObject(saved);
+    await expect(preferences.forContainer('discord', CHANNEL_ID)).resolves.toMatchObject(saved);
+    expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(1);
+
+    archive.refusal = new Error('written twice');
+    const third = await bridge.start();
+    const failures = bridge.harness.log.length;
+    await bridge.open();
+    await third.stop();
+    const repeated = bridge.harness.log.slice(failures);
+    expect(repeated.map(({ event }) => event)).not.toContain('persistence-failed');
+  });
+
+  it('keeps warning about a second start when only the first thread is found', async () => {
+    const bridge = await RestartingBridge.create();
+    const { stop } = await bridge.start({ deferAfterMs: 2_000 });
+    bridge.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 1 });
+    const unsure = await bridge.launch((await bridge.open()).customId('start'));
+    bridge.harness.clock.advance(1000);
+    bridge.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 2 });
+    const again = await bridge.launch(unsure.customId('start-anyway'));
+
+    const verified = await bridge.harness.press(again, 'Overiť znova');
+    const settled = await bridge.harness.press(verified, 'Overiť znova');
+    await stop();
+
+    const [first, second] = bridge.t3.threads.map(({ threadId }) => encodeURIComponent(threadId));
+    expect(verified.text).toContain('Z tejto správy už vzniklo vlákno');
+    expect(verified.text).toContain('Toto zadanie možno už beží');
+    expect(verified.button('Otvoriť vlákno').url).toContain(first);
+    expect(verified.has('start-anyway')).toBe(true);
+    expect(settled.text).not.toContain('Toto zadanie možno už beží');
+    expect(settled.button('Otvoriť vlákno').url).toContain(second);
+    expect(bridge.t3.callsTo(LAUNCH)).toHaveLength(2);
+  });
+
   it('shows the thread T3 Code already started', async () => {
     const bridge = await RestartingBridge.create();
     const first = await bridge.start();

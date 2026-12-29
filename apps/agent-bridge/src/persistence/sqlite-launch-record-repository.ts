@@ -23,16 +23,12 @@ export class SqliteLaunchRecordRepository implements LaunchRecordRepository {
   }
 
   async save(record: LaunchRecord): Promise<void> {
-    const { requestKey, sourceFingerprint, container, choice, remember, outcome, createdAt } =
-      record;
+    const { requestKey, ...content } = record;
     await retryWhileBusy(() =>
       this.db
         .insert(launchRecords)
-        .values({ requestKey, sourceFingerprint, container, choice, remember, outcome, createdAt })
-        .onConflictDoUpdate({
-          target: launchRecords.requestKey,
-          set: { sourceFingerprint, container, choice, remember, outcome, createdAt },
-        })
+        .values({ requestKey, ...content })
+        .onConflictDoUpdate({ target: launchRecords.requestKey, set: content })
         .run(),
     );
   }

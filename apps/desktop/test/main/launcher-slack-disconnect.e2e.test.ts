@@ -50,6 +50,7 @@ const recordOf = (
   choice: choiceOf(),
   remember: false,
   outcome,
+  isFollowUpPending: false,
   createdAt: new Date(Date.now() - hoursAgo * HOUR_MS).toISOString(),
 });
 
@@ -94,10 +95,11 @@ it('forgets the choices and launches of a disconnected Slack except fresh unsett
   const preferences: LaunchPreferences = {
     version: 1,
     lastUsed: choiceOf(),
+    lastUsedAt: null,
     remembered: [
-      { kind: 'slack', containerId: own, choice: choiceOf() },
-      { kind: 'slack', containerId: other, choice: choiceOf() },
-      { kind: 'mail', containerId: 'eva@klient.test', choice: choiceOf() },
+      { kind: 'slack', containerId: own, choice: choiceOf(), chosenAt: null },
+      { kind: 'slack', containerId: other, choice: choiceOf(), chosenAt: null },
+      { kind: 'mail', containerId: 'eva@klient.test', choice: choiceOf(), chosenAt: null },
     ],
   };
   await writeFile(join(directory, 'launcher-records.json'), JSON.stringify(records));

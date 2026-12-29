@@ -1,7 +1,7 @@
 import type { APIMessageTopLevelComponent } from '@discordjs/core';
 import type { LaunchDraft } from '../draft/launch-draft';
 import { toLaunchChoice } from '../picker/choice';
-import type { PickerState } from '../picker/picker-state';
+import { isMachineMissing, type PickerState } from '../picker/picker-state';
 import { actionRow, button, type ButtonInput } from './components';
 import { controlId, type DraftControl } from './control-id';
 
@@ -40,7 +40,7 @@ export const startButtons = (
 ): APIMessageTopLevelComponent => {
   const { id: draftId, revision } = draft;
   const isLoading = picker.pendingEnvironmentId !== null;
-  const disabled = isLoading || toLaunchChoice(picker.choice) === null;
+  const disabled = isLoading || isMachineMissing(picker) || toLaunchChoice(picker.choice) === null;
   return actionRow(
     buttonsFor(draft, isLoading, disabled).map(({ control, ...input }) =>
       button({ ...input, customId: controlId({ draftId, revision, control }) }),

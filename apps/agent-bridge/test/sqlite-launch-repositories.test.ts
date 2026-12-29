@@ -19,6 +19,9 @@ const open = async (dataDir: string): Promise<BridgeDatabase> => {
   return database;
 };
 
+const EARLIER = '2026-12-29T10:00:00.000Z';
+const LATER = '2026-12-29T10:01:00.000Z';
+
 const failed: LaunchRecord = {
   requestKey: 'key-1',
   sourceFingerprint: 'source-1',
@@ -26,6 +29,7 @@ const failed: LaunchRecord = {
   choice,
   remember: true,
   outcome: { status: 'failed', reason: 'uncertain', detail: 'Odpoveď sa stratila' },
+  isFollowUpPending: false,
   createdAt: '2026-12-29T10:00:00.000Z',
 };
 
@@ -37,6 +41,7 @@ const started: LaunchRecord = {
     threadId: 'thread-1',
     url: 'https://t3.example.test/threads/env-1/thread-1',
   },
+  isFollowUpPending: true,
   createdAt: '2026-12-29T10:01:00.000Z',
 };
 
@@ -61,7 +66,7 @@ describe('openBridgeDatabase', () => {
     const dataDir = await temporaryDirectory();
     const first = await openBridgeDatabase(dataDir);
     await new SqliteLaunchRecordRepository(first.db).save(started);
-    await new SqliteLaunchPreferenceRepository(first.db).saveLastUsed(choice);
+    await new SqliteLaunchPreferenceRepository(first.db).saveLastUsed(choice, EARLIER);
     first.close();
 
     const second = await open(dataDir);
@@ -107,8 +112,8 @@ describe('SqliteLaunchPreferenceRepository', () => {
       (await open(await temporaryDirectory())).db,
     );
     const fix: LaunchChoice = { ...choice, action: 'fix' };
-    await preferences.remember('discord', 'channel-1', choice);
-    await preferences.remember('discord', 'channel-1', fix);
+    await preferences.remember('discord', 'channel-1', choice, EARLIER);
+    await preferences.remember('discord', 'channel-1', fix, EARLIER);
 
     expect(await preferences.forContainer('discord', 'channel-1')).toEqual(fix);
     expect(await preferences.forContainer('slack', 'channel-1')).toBeNull();
@@ -119,14 +124,35 @@ describe('SqliteLaunchPreferenceRepository', () => {
     const preferences = new SqliteLaunchPreferenceRepository(
       (await open(await temporaryDirectory())).db,
     );
-    await preferences.remember('discord', 'channel-1', choice);
+    await preferences.remember('discord', 'channel-1', choice, EARLIER);
     expect(await preferences.lastUsed()).toBeNull();
 
     const other: LaunchChoice = { ...choice, projectId: 'project-2' };
-    await preferences.saveLastUsed(choice);
-    await preferences.saveLastUsed(other);
+    await preferences.saveLastUsed(choice, EARLIER);
+    await preferences.saveLastUsed(other, EARLIER);
 
     expect(await preferences.lastUsed()).toEqual(other);
     expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
+  });
+
+  it('does not replace a newer choice with an older one, also after a restart', async () => {
+    const dataDir = await temporaryDirectory();
+    const fix: LaunchChoice = { ...choice, action: 'fix' };
+    const first = await openBridgeDatabase(dataDir);
+    const written = new SqliteLaunchPreferenceRepository(first.db);
+    await written.remember('discord', 'channel-1', choice, LATER);
+    await written.saveLastUsed(choice, LATER);
+    first.close();
+
+    const preferences = new SqliteLaunchPreferenceRepository((await open(dataDir)).db);
+    await preferences.remember('discord', 'channel-1', fix, EARLIER);
+    await preferences.saveLastUsed(fix, EARLIER);
+    expect(await preferences.forContainer('discord', 'channel-1')).toEqual(choice);
+    expect(await preferences.lastUsed()).toEqual(choice);
+
+    await preferences.remember('discord', 'channel-1', fix, LATER);
+    await preferences.saveLastUsed(fix, LATER);
+    expect(await preferences.forContainer('discord', 'channel-1')).toEqual(fix);
+    expect(await preferences.lastUsed()).toEqual(fix);
   });
 });
