@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef } from 'react';
-import type { ChatTurn } from './chat-store';
+import type { ChatTurn } from './chat-turn';
 
 const END_TOLERANCE = 24;
 

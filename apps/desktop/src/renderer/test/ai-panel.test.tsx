@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MailClient } from '@relay/client';
 import { createDemoMailClient } from '@relay/client/demo';
+import { answeringClient } from './support/answer-selection';
 import { renderApp, resetStores } from './support/render-app';
 
 const REVIEW = 'Code review: refaktor platobnej brány';
@@ -36,25 +37,23 @@ describe('AI panel', () => {
   });
 
   it('turns chat answer references into links that open the thread', async () => {
-    renderApp();
-    await openThreadBySubject(REVIEW);
+    const base = createDemoMailClient({ aiStepMs: 0 });
+    const inbox = await base.listThreads({ view: 'inbox' });
+    const review = inbox.items.find((thread) => thread.subject === REVIEW);
+    expect(review).toBeDefined();
+    renderApp({
+      demo: () => answeringClient([], 'Pozri si review.', review === undefined ? [] : [review.id]),
+    });
+    await screen.findByRole('option', { name: new RegExp(REVIEW) });
     const pane = openAiTab();
     const input = within(pane).getByRole('textbox', { name: 'Otázka pre AI' });
-    fireEvent.change(input, { target: { value: 'Zhrň toto vlákno' } });
+    fireEvent.change(input, { target: { value: 'Čo dnes vybaviť?' } });
     act(() => {
       fireEvent.keyDown(input, { key: 'Enter' });
     });
     const related = await within(pane).findByRole('group', { name: 'Súvisiace vlákna' });
-    const link = within(related).getByRole('button', { name: REVIEW });
     act(() => {
-      fireEvent.keyDown(document.body, { key: 'Escape' });
-    });
-    await screen.findByRole('listbox', { name: 'Konverzácie' });
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { level: 1, name: REVIEW })).toBeNull();
-    });
-    act(() => {
-      fireEvent.click(link);
+      fireEvent.click(within(related).getByRole('button', { name: REVIEW }));
     });
     expect(await screen.findByRole('heading', { level: 1, name: REVIEW })).toBeDefined();
   });

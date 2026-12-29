@@ -1,22 +1,25 @@
 import { Icon } from '@relay/ui';
-import { ChatAnswer } from '../ChatAnswer';
-import { ChatSteps } from '../ChatSteps';
-import type { ChatRunOptions } from '../use-chat-runs';
+import type { SideThread } from '../ai-conversation';
+import { closeAside, setAsideDraft } from '../chat-store';
+import type { ChatContext } from '../use-chat-context';
+import type { TurnRunner } from '../use-turn-runner';
 import type { Citation } from './citation';
 import { CitationLink } from './CitationLink';
-import { closeSideQuestion, setSideDraft, SIDE_QUESTION_INPUT } from './side-question-store';
+import { SideTurns } from './SideTurns';
 import { useSideRun } from './use-side-run';
 
+export const SIDE_QUESTION_INPUT = 'chat-aside-q';
+
 export interface SideQuestionProps {
-  readonly options: ChatRunOptions;
+  readonly context: ChatContext;
+  readonly aside: SideThread;
+  readonly runner: TurnRunner;
   readonly onReveal: (citation: Citation) => void;
 }
 
-export function SideQuestion({ options, onReveal }: SideQuestionProps) {
-  const { citation, draft, turn, running, ask } = useSideRun(options);
-  if (citation === null) {
-    return null;
-  }
+export function SideQuestion({ context, aside, runner, onReveal }: SideQuestionProps) {
+  const { citation, draft, turns } = aside;
+  const { running, ask } = useSideRun(context, aside, runner.run);
   return (
     <section className="aside-q" aria-label="Otázka bokom">
       <header>
@@ -27,7 +30,7 @@ export function SideQuestion({ options, onReveal }: SideQuestionProps) {
           title="Zavrieť"
           aria-label="Zavrieť otázku bokom"
           onClick={() => {
-            closeSideQuestion();
+            closeAside(context.key);
             document.getElementById('chat-q')?.focus();
           }}
         >
@@ -35,19 +38,8 @@ export function SideQuestion({ options, onReveal }: SideQuestionProps) {
         </button>
       </header>
       <CitationLink citation={citation} onReveal={onReveal} />
-      {turn === null ? null : (
-        <div className="aside-log" aria-live="polite">
-          <div className="bub">{turn.question}</div>
-          <ChatSteps turn={turn} />
-          {turn.answer === '' ? null : (
-            <ChatAnswer
-              text={turn.answer}
-              references={turn.references}
-              failed={turn.status === 'error'}
-            />
-          )}
-          {turn.foot === '' ? null : <div className="ans-foot">{turn.foot}</div>}
-        </div>
+      {turns.length === 0 ? null : (
+        <SideTurns turns={turns} onReveal={onReveal} onRetry={runner.retry} />
       )}
       <div className="aside-in">
         <input
@@ -58,7 +50,7 @@ export function SideQuestion({ options, onReveal }: SideQuestionProps) {
           aria-label="Otázka bokom"
           value={draft}
           onChange={(event) => {
-            setSideDraft(event.target.value);
+            setAsideDraft(context.key, event.target.value);
           }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) {
