@@ -158,6 +158,21 @@ describe('chat writing', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('tells the provider which thread a reply belongs to', async () => {
+    const root = remoteMessage(minutesBefore(5));
+    const reply = remoteMessage(minutesBefore(4), { threadTs: root.ts, authorId: 'U1' });
+    engine.provider.messages = [root, reply];
+    await engine.services.messages.thread({ conversationId: CHAT_CHANNEL_ID, threadTs: root.ts });
+    const messageId = messageIdOf(CHAT_CHANNEL_ID, reply.ts);
+    const location = { externalId: 'C1', ts: reply.ts, threadTs: root.ts };
+
+    await engine.services.messages.edit({ messageId, text: 'Oprava' });
+    await engine.services.messages.remove({ messageId });
+
+    expect(engine.provider.requests('edit')).toEqual([{ ...location, text: 'Oprava' }]);
+    expect(engine.provider.requests('remove')).toEqual([location]);
+  });
+
   it('removes an own message even when the provider no longer has it', async () => {
     const own = remoteMessage(minutesBefore(5), { authorId: 'U1' });
     engine.provider.messages = [own];

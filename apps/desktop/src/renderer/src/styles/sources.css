@@ -15,9 +15,8 @@
 .src-add svg {
   flex: none;
 }
-.chat-row .who .ico {
+.chat-row .who svg {
   flex: none;
-  color: var(--muted);
 }
 .a-row .who small.chat-n.mention {
   color: var(--accent);
@@ -47,10 +46,15 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+.chat-conn + .chat-conn {
+  margin-top: var(--sec-above);
+  padding-top: var(--sec-below);
+  border-top: 1px solid var(--line);
+}
 .chat-pick {
   display: grid;
   gap: 8px;
-  padding: 4px 0 14px;
+  padding: 14px 0;
 }
 .chat-pick ul {
   max-height: 260px;

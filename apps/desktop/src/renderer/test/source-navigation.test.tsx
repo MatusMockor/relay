@@ -61,6 +61,15 @@ describe('navigation of chat, discord and agents', () => {
     expect(await screen.findByRole('region', { name: 'Agenti' })).toBeDefined();
   });
 
+  it('counts unread direct messages, channel mentions and nothing for muted channels', async () => {
+    await renderSources({ features: { chat: true } });
+
+    expect(await sidebar().findByRole('button', { name: 'Zuzana Poláková 1' })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: 'vseobecne 1' })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: 'novy-web' }).className).toContain('unread');
+    expect(sidebar().getByRole('button', { name: 'kavicka' }).className).not.toContain('unread');
+  });
+
   it('opens a conversation, returns with Escape and keeps it in the history', async () => {
     await renderSources({ features: { chat: true } });
     await sidebar().findByRole('button', { name: 'Acme Digital' });

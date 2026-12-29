@@ -43,7 +43,7 @@ export function SlackConnectionCard({
     );
   };
   return (
-    <section aria-label={`Slack ${connection.workspaceName}`}>
+    <section className="chat-conn" aria-label={`Slack ${connection.workspaceName}`}>
       <div className="srow">
         <div className="l">
           <b>{connection.workspaceName}</b>

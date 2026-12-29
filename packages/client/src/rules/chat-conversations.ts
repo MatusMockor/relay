@@ -23,6 +23,13 @@ export const isChatUnread = (
 ): boolean =>
   conversation.mentionCount > 0 || (!conversation.muted && conversation.unreadCount > 0);
 
+export const chatUnreadBadge = (
+  conversation: Pick<ChatConversation, 'kind' | 'muted' | 'unreadCount' | 'mentionCount'>,
+): number =>
+  isChatChannel(conversation) || conversation.muted
+    ? conversation.mentionCount
+    : conversation.unreadCount;
+
 export const shownChatEntries = (
   connections: readonly ChatConnection[],
   conversations: readonly ChatConversation[],

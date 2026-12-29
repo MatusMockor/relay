@@ -1,6 +1,7 @@
 import { ProviderError, ValidationError } from '@relay/engine';
 import type { SlackNetworkPolicy } from '../network-policy';
 import { delay } from './delay';
+import type { PaceLimit } from './lane-pace';
 import type { SlackPriority } from './method-lane';
 import { MethodLanes } from './method-lanes';
 import {
@@ -21,6 +22,7 @@ import {
   type SlackMethod,
   type SlackMethodSpec,
   type SlackResult,
+  type SlackSendPace,
 } from './slack-methods';
 import { SlackEnvelopeSchema } from './slack-schemas';
 import { neverSent } from './transport-errors';
@@ -46,6 +48,7 @@ export interface SlackWebClientOptions {
   readonly timeoutMs?: number;
   readonly retryDelaysMs?: readonly number[];
   readonly backgroundIntervalMs?: number;
+  readonly sendPace?: SlackSendPace;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -109,10 +112,22 @@ export class SlackWebClient {
       priority: options.priority ?? 'user',
       rateLimitRetries: spec.recovery === 'uncertain' ? 0 : RATE_LIMIT_RETRIES,
       backgroundIntervalMs: this.options.backgroundIntervalMs ?? spec.backgroundIntervalMs,
+      limits: this.limitsOf(spec, params),
       signal: options.signal,
       run: () => this.attempt(method, spec, token, params, options.signal),
     });
     return reply as SlackReply<SlackResult<Method>>;
+  }
+
+  private limitsOf(spec: SlackMethodSpec, { channel }: SlackParams): readonly PaceLimit[] {
+    if (spec.pace === null) {
+      return [];
+    }
+    const { channelIntervalMs, workspaceIntervalMs } = this.options.sendPace ?? spec.pace;
+    return [
+      { key: 'workspace', intervalMs: workspaceIntervalMs },
+      { key: `channel ${String(channel)}`, intervalMs: channelIntervalMs },
+    ];
   }
 
   private async attempt(

@@ -1,4 +1,5 @@
 import { ChatRateLimitedError } from '@relay/engine';
+import { LanePace, type PaceLimit } from './lane-pace';
 import { rateLimited } from './slack-api-errors';
 
 export type SlackPriority = 'user' | 'background';
@@ -7,6 +8,7 @@ export interface LaneTask<Result> {
   readonly priority: SlackPriority;
   readonly rateLimitRetries: number;
   readonly backgroundIntervalMs: number;
+  readonly limits?: readonly PaceLimit[];
   readonly signal?: AbortSignal | undefined;
   run(): Promise<Result>;
 }
@@ -14,6 +16,7 @@ export interface LaneTask<Result> {
 interface Job {
   readonly priority: SlackPriority;
   readonly backgroundIntervalMs: number;
+  readonly limits: readonly PaceLimit[];
   readonly failsWhenPaused: boolean;
   retriesLeft: number;
   execute(): Promise<void>;
@@ -28,6 +31,7 @@ const asError = (error: unknown): Error =>
 export class MethodLane {
   private readonly waiting: Record<SlackPriority, Job[]> = { user: [], background: [] };
   private readonly running = new Set<SlackPriority>();
+  private readonly pace = new LanePace();
   private pausedUntil = 0;
   private nextBackgroundAt = 0;
   private timer: NodeJS.Timeout | null = null;
@@ -37,6 +41,7 @@ export class MethodLane {
       this.running.size === 0 &&
       this.waiting.user.length === 0 &&
       this.waiting.background.length === 0 &&
+      this.pace.settled &&
       Math.max(this.pausedUntil, this.nextBackgroundAt) <= Date.now()
     );
   }
@@ -47,6 +52,7 @@ export class MethodLane {
       const job: Job = {
         priority: task.priority,
         backgroundIntervalMs: task.backgroundIntervalMs,
+        limits: task.limits ?? [],
         failsWhenPaused: task.rateLimitRetries === 0,
         retriesLeft: task.rateLimitRetries,
         execute: async () => {
@@ -95,17 +101,29 @@ export class MethodLane {
     }
   }
 
-  private readyAt(priority: SlackPriority): number {
+  private openAt(priority: SlackPriority): number {
     return priority === 'user'
       ? this.pausedUntil
       : Math.max(this.pausedUntil, this.nextBackgroundAt);
   }
 
+  private readyAt(priority: SlackPriority): number {
+    const paced = this.waiting[priority].map(({ limits }) => this.pace.readyAt(limits));
+    return Math.max(this.openAt(priority), Math.min(...paced));
+  }
+
+  private takeReady(priority: SlackPriority): Job | undefined {
+    const now = Date.now();
+    const queue = this.waiting[priority];
+    const index = queue.findIndex(({ limits }) => this.pace.readyAt(limits) <= now);
+    return index === -1 ? undefined : queue.splice(index, 1)[0];
+  }
+
   private startNext(priority: SlackPriority): void {
-    if (this.running.has(priority) || this.readyAt(priority) > Date.now()) {
+    if (this.running.has(priority) || this.openAt(priority) > Date.now()) {
       return;
     }
-    const job = this.waiting[priority].shift();
+    const job = this.takeReady(priority);
     if (job === undefined) {
       return;
     }
@@ -120,6 +138,7 @@ export class MethodLane {
       })
       .finally(() => {
         this.running.delete(priority);
+        this.pace.note(job.limits);
         this.pump();
       });
   }

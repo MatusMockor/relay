@@ -3,6 +3,10 @@ import { z } from 'zod';
 
 const text = z.string().nullish();
 const flag = z.boolean().nullish();
+const optionalText = text.catch(null);
+const optionalFlag = flag.catch(null);
+const optionalList = z.array(z.unknown()).nullish().catch(null);
+const optionalIcons = z.record(z.string(), z.unknown()).nullish().catch(null);
 
 export const SlackEnvelopeSchema = z.object({
   ok: z.boolean(),
@@ -20,43 +24,41 @@ export const SlackReactionSchema = z.object({
 
 export const SlackFileSchema = z.object({
   id: ChatExternalIdSchema,
-  name: text,
-  title: text,
-  mimetype: text,
-  size: z.number().nullish(),
-  mode: text,
-  is_external: flag,
-  external_url: text,
-  url_private: text,
-  url_private_download: text,
-  permalink: text,
-  file_access: text,
+  name: optionalText,
+  title: optionalText,
+  mimetype: optionalText,
+  size: z.number().nullish().catch(null),
+  mode: optionalText,
+  is_external: optionalFlag,
+  external_url: optionalText,
+  url_private: optionalText,
+  url_private_download: optionalText,
+  permalink: optionalText,
+  file_access: optionalText,
 });
 
 export const SlackMessageSchema = z.object({
-  type: text,
-  subtype: text,
+  type: optionalText,
+  subtype: optionalText,
   ts: ChatTsSchema,
-  user: text,
-  username: text,
-  bot_id: text,
-  bot_profile: z
-    .object({ name: text, icons: z.record(z.string(), z.unknown()).nullish() })
-    .nullish(),
-  text: text,
-  hidden: flag,
-  thread_ts: text,
-  parent_user_id: text,
-  reply_count: z.number().int().nonnegative().nullish(),
-  latest_reply: text,
-  subscribed: flag,
-  last_read: text,
-  edited: z.object({ ts: z.string() }).nullish(),
-  blocks: z.array(z.unknown()).nullish(),
-  attachments: z.array(z.unknown()).nullish(),
-  files: z.array(z.unknown()).nullish().catch(null),
+  user: optionalText,
+  username: optionalText,
+  bot_id: optionalText,
+  bot_profile: z.object({ name: optionalText, icons: optionalIcons }).nullish().catch(null),
+  text: optionalText,
+  hidden: optionalFlag,
+  thread_ts: ChatTsSchema.nullish(),
+  parent_user_id: optionalText,
+  reply_count: z.number().int().nonnegative().nullish().catch(null),
+  latest_reply: optionalText,
+  subscribed: optionalFlag,
+  last_read: optionalText,
+  edited: z.object({ ts: z.string() }).nullish().catch(null),
+  blocks: optionalList,
+  attachments: optionalList,
+  files: optionalList,
   reactions: z.array(SlackReactionSchema).nullish().catch(null),
-  icons: z.record(z.string(), z.unknown()).nullish(),
+  icons: optionalIcons,
 });
 
 export const SlackConversationSchema = z.object({
@@ -153,13 +155,13 @@ export const SlackPermalinkSchema = z.object({ permalink: z.string() });
 export const SlackFileInfoSchema = z.object({ file: SlackFileSchema });
 
 export const SlackSearchMatchSchema = z.object({
-  channel: z.object({ id: ChatExternalIdSchema, name: text }),
+  channel: z.object({ id: ChatExternalIdSchema, name: optionalText }),
   ts: ChatTsSchema,
-  user: text,
-  username: text,
-  text: text,
-  blocks: z.array(z.unknown()).nullish(),
-  permalink: text,
+  user: optionalText,
+  username: optionalText,
+  text: optionalText,
+  blocks: optionalList,
+  permalink: optionalText,
 });
 
 export const SlackSearchSchema = z.object({

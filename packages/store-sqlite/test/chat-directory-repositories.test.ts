@@ -221,11 +221,16 @@ describe('chat members, emoji and sync states', () => {
       member('M7', { displayName: 'Žofia', avatarUrl: 'https://a.example/z.png' }),
       member('M7', { connectionId: OTHER_CONNECTION }),
     ]);
+    await members.upsertAll([member('M8', { displayName: 'Prvá' }), member('M8')]);
     await members.upsertAll([]);
 
     expect(await members.listByConnection(CONNECTION)).toHaveLength(250);
     expect(await members.findById(CONNECTION, 'M7')).toEqual(
       member('M7', { displayName: 'Žofia', avatarUrl: 'https://a.example/z.png' }),
+    );
+    expect(await members.findById(CONNECTION, 'M8')).toEqual(member('M8'));
+    expect(await members.findById(OTHER_CONNECTION, 'M7')).toEqual(
+      member('M7', { connectionId: OTHER_CONNECTION }),
     );
     expect(await members.findById(CONNECTION, 'missing')).toBeNull();
   });
@@ -240,7 +245,8 @@ describe('chat members, emoji and sync states', () => {
     await emoji.replaceAll(CONNECTION, [custom('old'), custom('party')]);
     await emoji.replaceAll(OTHER_CONNECTION, [custom('old', OTHER_CONNECTION)]);
 
-    await emoji.replaceAll(CONNECTION, [custom('party'), custom('nove')]);
+    const outdated = { ...custom('nove'), url: 'https://emoji.example/stare.png' };
+    await emoji.replaceAll(CONNECTION, [outdated, custom('party'), custom('nove')]);
 
     expect(await emoji.listByConnection(CONNECTION)).toEqual([custom('nove'), custom('party')]);
     expect(await emoji.listByConnection(OTHER_CONNECTION)).toHaveLength(1);

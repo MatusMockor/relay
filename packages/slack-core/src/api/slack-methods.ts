@@ -21,24 +21,32 @@ import {
 export type SlackTokenKind = 'user' | 'app';
 export type SlackRecovery = 'retry' | 'fail' | 'uncertain';
 
+export interface SlackSendPace {
+  readonly channelIntervalMs: number;
+  readonly workspaceIntervalMs: number;
+}
+
 export interface SlackMethodSpec<Schema extends z.ZodType = z.ZodType> {
   readonly token: SlackTokenKind;
   readonly backgroundIntervalMs: number;
   readonly recovery: SlackRecovery;
+  readonly pace: SlackSendPace | null;
   readonly schema: Schema;
 }
 
 const TIER_2_MS = 3000;
 const TIER_3_MS = 1200;
 const TIER_4_MS = 600;
+const SEND_PACE: SlackSendPace = { channelIntervalMs: 1000, workspaceIntervalMs: 200 };
 
 const spec = <Schema extends z.ZodType>(
   schema: Schema,
   backgroundIntervalMs: number,
-  overrides: Partial<Pick<SlackMethodSpec, 'token' | 'recovery'>> = {},
+  overrides: Partial<Pick<SlackMethodSpec, 'token' | 'recovery' | 'pace'>> = {},
 ): SlackMethodSpec<Schema> => ({
   token: 'user',
   recovery: 'retry',
+  pace: null,
   schema,
   backgroundIntervalMs,
   ...overrides,
@@ -52,7 +60,10 @@ export const SLACK_METHODS = {
   'auth.test': spec(SlackAuthSchema, TIER_4_MS),
   'chat.delete': spec(SlackAcceptedSchema, TIER_3_MS),
   'chat.getPermalink': spec(SlackPermalinkSchema, TIER_4_MS),
-  'chat.postMessage': spec(SlackPostedSchema, TIER_3_MS, { recovery: 'uncertain' }),
+  'chat.postMessage': spec(SlackPostedSchema, TIER_3_MS, {
+    recovery: 'uncertain',
+    pace: SEND_PACE,
+  }),
   'chat.update': spec(SlackUpdatedSchema, TIER_3_MS),
   'conversations.history': spec(SlackMessagePageSchema, TIER_3_MS),
   'conversations.info': spec(SlackConversationInfoSchema, TIER_3_MS),

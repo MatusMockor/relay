@@ -13,14 +13,18 @@ const EnvelopeSchema = z.object({
 const EventCallbackSchema = z.object({
   type: z.literal('event_callback'),
   event_id: z.string().min(1),
+  team_id: z.string().nullish().catch(null),
   event: z.looseObject({ type: z.string() }),
   authorizations: z
-    .array(z.object({ user_id: z.string().nullish() }))
+    .array(z.object({ user_id: z.string().nullish(), team_id: z.string().nullish() }))
     .nullish()
     .catch(null),
 });
 
-const RateLimitedSchema = z.object({ type: z.literal('app_rate_limited') });
+const RateLimitedSchema = z.object({
+  type: z.literal('app_rate_limited'),
+  team_id: z.string().nullish().catch(null),
+});
 
 export type SlackRawEvent = z.output<typeof EventCallbackSchema>['event'];
 
@@ -30,14 +34,22 @@ export type SocketFrame =
   | { readonly kind: 'envelope'; readonly envelopeId: string; readonly payload: unknown }
   | { readonly kind: 'unknown' };
 
+export interface SocketViewer {
+  readonly memberId: string;
+  readonly workspaceId: string;
+}
+
+export interface SocketEvent {
+  readonly kind: 'event';
+  readonly id: string;
+  readonly event: SlackRawEvent;
+  readonly workspaceId: string | null;
+  readonly viewers: readonly SocketViewer[];
+}
+
 export type SocketPayload =
-  | {
-      readonly kind: 'event';
-      readonly id: string;
-      readonly event: SlackRawEvent;
-      readonly viewerIds: readonly string[];
-    }
-  | { readonly kind: 'overflow' }
+  | SocketEvent
+  | { readonly kind: 'overflow'; readonly workspaceId: string | null }
   | { readonly kind: 'ignored' };
 
 const parseJson = (raw: string): unknown => {
@@ -69,14 +81,17 @@ export const readFrame = (raw: string): SocketFrame => {
 };
 
 export const readPayload = (payload: unknown): SocketPayload => {
-  if (RateLimitedSchema.safeParse(payload).success) {
-    return { kind: 'overflow' };
+  const limited = RateLimitedSchema.safeParse(payload);
+  if (limited.success) {
+    return { kind: 'overflow', workspaceId: limited.data.team_id ?? null };
   }
   const callback = EventCallbackSchema.safeParse(payload);
   if (!callback.success) {
     return { kind: 'ignored' };
   }
-  const { event_id: id, event, authorizations } = callback.data;
-  const viewerIds = (authorizations ?? []).flatMap(({ user_id: viewer }) => viewer ?? []);
-  return { kind: 'event', id, event, viewerIds };
+  const { event_id: id, event, team_id: workspaceId, authorizations } = callback.data;
+  const viewers = (authorizations ?? []).flatMap(({ user_id: memberId, team_id: teamId }) =>
+    memberId == null || teamId == null ? [] : [{ memberId, workspaceId: teamId }],
+  );
+  return { kind: 'event', id, event, workspaceId: workspaceId ?? null, viewers };
 };

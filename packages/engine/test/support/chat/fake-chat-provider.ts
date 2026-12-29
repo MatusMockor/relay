@@ -8,12 +8,14 @@ import {
 import type {
   ChatAccess,
   ChatAccount,
+  ChatConnectionEpoch,
   ChatEditRequest,
   ChatFileRequest,
   ChatHistoryRequest,
   ChatLiveEvent,
   ChatLiveListener,
   ChatLiveSession,
+  ChatMessageLocation,
   ChatMessageTarget,
   ChatProvider,
   ChatReactRequest,
@@ -51,11 +53,15 @@ const pageOf = (
   messages: readonly RemoteChatMessage[],
   cursor: string | null,
   limit: number,
+  unreadable: ReadonlySet<ChatTs>,
 ): RemoteChatMessagePage => {
   const start = Number(cursor ?? '0');
   const end = start + limit;
+  const listed = messages.slice(start, end);
+  const readable = listed.filter(({ ts }) => !unreadable.has(ts));
   return {
-    messages: messages.slice(start, end),
+    messages: readable,
+    incomplete: readable.length < listed.length,
     nextCursor: end < messages.length ? String(end) : null,
   };
 };
@@ -66,6 +72,7 @@ export class FakeChatProvider implements ChatProvider {
   readonly failures = new Map<ProviderMethod, Error>();
   readonly gates = new Map<ProviderMethod, () => Promise<void>>();
   readonly sessions: { readonly listener: ChatLiveListener; closed: boolean }[] = [];
+  readonly unreadable = new Set<ChatTs>();
   readonly files = new Map<ChatExternalId, ChatFileContent>();
   account: ChatAccount = CHAT_ACCOUNT;
   directory: RemoteChatConversation[] = [];
@@ -135,7 +142,7 @@ export class FakeChatProvider implements ChatProvider {
         .filter((message) => !isReply(message) || message.alsoInChannel)
         .filter(({ ts }) => inRange(ts, request.oldest, request.latest))
         .sort((left, right) => compareChatTs(right.ts, left.ts));
-      const page = pageOf(found, request.cursor, request.limit);
+      const page = pageOf(found, request.cursor, request.limit, this.unreadable);
       return { ...page, messages: page.messages.toReversed() };
     });
   }
@@ -147,7 +154,7 @@ export class FakeChatProvider implements ChatProvider {
         .filter(({ ts, threadTs }) => (threadTs ?? ts) === request.threadTs)
         .filter(({ ts }) => ts === request.threadTs || inRange(ts, request.oldest, null))
         .sort((left, right) => compareChatTs(left.ts, right.ts));
-      return pageOf(found, request.cursor, request.limit);
+      return pageOf(found, request.cursor, request.limit, this.unreadable);
     });
   }
 
@@ -184,7 +191,7 @@ export class FakeChatProvider implements ChatProvider {
     });
   }
 
-  remove(_access: ChatAccess, target: ChatMessageTarget): Promise<void> {
+  remove(_access: ChatAccess, target: ChatMessageLocation): Promise<void> {
     return this.answer('remove', target, () => {
       this.messages = this.messages.filter((message) => !isTarget(message, target));
     });
@@ -245,6 +252,10 @@ export class FakeChatProvider implements ChatProvider {
         },
       };
     });
+  }
+
+  release(connection: ChatConnectionEpoch): void {
+    this.calls.push({ method: 'release', request: connection });
   }
 
   tsNow(): ChatTs {

@@ -96,8 +96,13 @@ describe('chat connections', () => {
       ts: engine.provider.tsNow(),
     });
 
+    const connection = await engine.repositories.connections.findById(CHAT_CONNECTION_ID);
+
     await engine.services.connections.disconnect({ id: CHAT_CONNECTION_ID });
 
+    expect(engine.provider.requests('release')).toEqual([
+      { connectionId: CHAT_CONNECTION_ID, connectedAt: connection?.createdAt },
+    ]);
     const { tables } = engine.repositories;
     expect(tables.connections.size).toBe(0);
     expect(tables.conversations.size).toBe(0);

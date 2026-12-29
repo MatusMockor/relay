@@ -1,5 +1,6 @@
 import { chatConversationTitle, isChatChannel, isChatUnread } from '@relay/client';
 import { cx, Icon } from '@relay/ui';
+import type { ChatConversation } from '@relay/shared';
 import { memo } from 'react';
 import type { ConversationItem, ListItem } from '../mail/list-items';
 import { ConversationActions } from '../sources/ConversationActions';
@@ -28,6 +29,9 @@ const unreadTitle = (unread: number, mentions: number): string =>
   mentions > 0
     ? `Neprečítané: ${String(unread)}, zmienky: ${String(mentions)}`
     : `Neprečítané: ${String(unread)}`;
+
+const repeatsName = ({ kind, name, latest }: ChatConversation): boolean =>
+  kind === 'direct' && latest?.authorName === name;
 
 function ConversationRowItem({ item, selected, context, onOpen, position }: ConversationRowProps) {
   const { conversation, connection } = item;
@@ -68,9 +72,11 @@ function ConversationRowItem({ item, selected, context, onOpen, position }: Conv
           <span className="snip">Zatiaľ bez správ</span>
         ) : (
           <>
-            <span className="subj">
-              <Highlight text={latest.authorName} query={context.query} />
-            </span>
+            {repeatsName(conversation) ? null : (
+              <span className="subj">
+                <Highlight text={latest.authorName} query={context.query} />
+              </span>
+            )}
             <span className="snip">
               <Highlight text={latest.text.replace(/\s+/g, ' ')} query={context.query} />
             </span>

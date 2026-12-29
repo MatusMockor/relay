@@ -7,6 +7,7 @@ import {
 import type { ChatMessageRecord, ChatSyncState, RemoteChatMessagePage } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import type { ChatConversationSync } from '../sync/chat-conversation-sync';
+import { ChatGapPatience } from '../shared/chat-gap-patience';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest, SyncStateStep } from '../shared/chat-ingest';
 import type { ChatConversationContext, ChatLookup } from '../shared/chat-lookup';
@@ -40,6 +41,8 @@ const toPage = (
 ): ChatMessagePage => ({ messages: messages.map(toChatMessage), nextBefore });
 
 export class ChatPageReader {
+  private readonly patience = new ChatGapPatience();
+
   constructor(
     private readonly deps: Pick<ChatDeps, 'repositories' | 'clock' | 'logger'>,
     private readonly parts: ChatPageReaderParts,
@@ -106,6 +109,8 @@ export class ChatPageReader {
     if (remote === null) {
       return toPage(local, oldestTsOf(local));
     }
+    const reached =
+      latest === bottom && !this.patience.holds(input.conversationId, remote.incomplete);
     const records = await this.parts.ingest.apply({
       connection: context.connection,
       conversationId: input.conversationId,
@@ -113,7 +118,7 @@ export class ChatPageReader {
       source: 'page',
       announce: false,
       requestedAt,
-      ...(latest === bottom ? { syncState: this.extended(remote) } : {}),
+      ...(reached ? { syncState: this.extended(remote) } : {}),
     });
     const known = new Set(local.map(({ id }) => id));
     const older = records.filter((record) => isInChannel(record) && !known.has(record.id));
