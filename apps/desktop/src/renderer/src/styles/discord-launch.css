@@ -24,11 +24,14 @@
 .dl-dot-error {
   background: var(--bad);
 }
+.dl-note:has(+ .dl-list) {
+  padding-top: 12px;
+}
 .dl-list {
   display: grid;
   gap: 8px;
   margin: 0;
-  padding: 4px 0 12px;
+  padding: 12px 0;
   list-style: none;
   color: var(--fg2);
   font-size: var(--fs-sm);
@@ -58,6 +61,9 @@
   margin: 0;
   font-size: var(--fs-sm);
   line-height: 1.45;
+}
+p.dl-ok[role='status'] {
+  padding: 10px 0;
 }
 .dl-note {
   color: var(--muted);

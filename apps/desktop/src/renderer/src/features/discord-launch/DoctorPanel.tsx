@@ -2,7 +2,9 @@ import type { DiscordLaunchCheck } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { useState } from 'react';
 import { SettingRow } from '../settings/SettingRow';
+import { useAppContext } from '../../data/hooks/services-context';
 import type { DiscordLaunchClient } from './discord-launch-client';
+import { timeText } from './service-labels';
 import { TaskFailure } from './TaskFailure';
 import { useTask } from './use-task';
 
@@ -12,13 +14,20 @@ const STATUS_NAMES: Readonly<Record<DiscordLaunchCheck['status'], string>> = {
   failed: 'Chyba',
 };
 
+interface CheckResult {
+  readonly at: string;
+  readonly checks: readonly DiscordLaunchCheck[];
+}
+
 export function DoctorPanel({ client }: { readonly client: Pick<DiscordLaunchClient, 'doctor'> }) {
+  const { now } = useAppContext();
   const task = useTask();
-  const [checks, setChecks] = useState<readonly DiscordLaunchCheck[]>([]);
+  const [result, setResult] = useState<CheckResult | null>(null);
   const check = () => {
-    setChecks([]);
+    setResult(null);
     void task.run(async () => {
-      setChecks(await client.doctor());
+      const checks = await client.doctor();
+      setResult({ at: (now?.() ?? new Date()).toISOString(), checks });
       return null;
     });
   };
@@ -33,17 +42,20 @@ export function DoctorPanel({ client }: { readonly client: Pick<DiscordLaunchCli
         </Button>
       </SettingRow>
       <TaskFailure failure={task.failure} />
-      {checks.length === 0 ? null : (
-        <ul className="dl-list" aria-label="Výsledok kontroly">
-          {checks.map(({ detail, name, status }) => (
-            <li key={name}>
-              <span className={`dl-check dl-check-${status}`}>{STATUS_NAMES[status]}</span>
-              <span>
-                <b>{name}</b>: {detail}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {result === null ? null : (
+        <>
+          <p className="dl-note">Výsledok kontroly z {timeText(result.at)}</p>
+          <ul className="dl-list" aria-label="Výsledok kontroly">
+            {result.checks.map(({ detail, name, status }) => (
+              <li key={name}>
+                <span className={`dl-check dl-check-${status}`}>{STATUS_NAMES[status]}</span>
+                <span>
+                  <b>{name}</b>: {detail}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );
