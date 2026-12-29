@@ -9,6 +9,7 @@ describe('loading the picker', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 

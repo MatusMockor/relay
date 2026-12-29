@@ -17,6 +17,7 @@ import { temporaryDirectory } from './support/temporary-directory';
 const MIGRATIONS = fileURLToPath(new URL('../drizzle', import.meta.url));
 const BEFORE_FOLLOW_UPS = 3;
 const CREATED_AT = '2026-12-29T10:00:00.000Z';
+const { folderPath: _folderPath, ...olderChoice } = choice;
 const outcome = {
   status: 'started',
   environmentId: 'env-1',
@@ -67,20 +68,22 @@ const olderDatabase = async (): Promise<string> => {
       requestKey: 'key-1',
       sourceFingerprint: 'source-1',
       container,
-      choice,
+      choice: olderChoice,
       remember: true,
       outcome,
       createdAt: CREATED_AT,
     })
     .run();
-  db.insert(olderPreferences).values({ kind: 'discord', containerId: 'channel-1', choice }).run();
-  db.insert(olderLastUsed).values({ id: 1, choice }).run();
+  db.insert(olderPreferences)
+    .values({ kind: 'discord', containerId: 'channel-1', choice: olderChoice })
+    .run();
+  db.insert(olderLastUsed).values({ id: 1, choice: olderChoice }).run();
   sqlite.close();
   return dataDir;
 };
 
-describe('the migration that adds the work after a launch', () => {
-  it('keeps older rows, treats their work as done and accepts any newer choice', async () => {
+describe('the migrations of an older database', () => {
+  it('keep older rows with no folder, treat their work as done and accept any newer choice', async () => {
     const database = await openBridgeDatabase(await olderDatabase());
     onTestFinished(() => {
       database.close();

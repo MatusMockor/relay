@@ -75,6 +75,9 @@ describe('CachedAgentDirectory', () => {
       projectId: 'p-119',
       title: 'Ukážkový projekt',
       repositoryKey: 'git.example.test/team/example',
+      workspaceRoot: '/work/example',
+      folders: [],
+      isScratch: false,
       updatedAt: '1970-01-01T00:01:59.000Z',
     });
   });

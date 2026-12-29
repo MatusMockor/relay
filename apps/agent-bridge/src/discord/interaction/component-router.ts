@@ -50,6 +50,7 @@ const isMachineLoading = ({ picker }: LaunchDraft): boolean =>
 export class ComponentRouter {
   private readonly controls: Readonly<Record<DraftControl, ControlHandler>> = {
     project: (click) => this.choose(click, 'project'),
+    folder: (click) => this.choose(click, 'folder'),
     agent: (click) => this.choose(click, 'agent'),
     action: (click) => this.choose(click, 'action'),
     machine: (click) => this.chooseMachine(click),

@@ -2,6 +2,7 @@ export type * from './contract';
 export * from './ports';
 export * from './auth';
 export * from './attachments';
+export * from './choice';
 export * from './concurrency';
 export * from './directory';
 export * from './launch';

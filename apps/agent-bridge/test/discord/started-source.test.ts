@@ -14,6 +14,7 @@ describe('a source that already has a thread', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 

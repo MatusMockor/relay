@@ -2,6 +2,7 @@ import { createRequestKey } from '@relay/agent-launch';
 import type { AcceptedLaunch, LaunchDraft } from '../draft/launch-draft';
 import { toLaunchChoice } from '../picker/choice';
 import { isMachineMissing } from '../picker/picker-state';
+import { projectTitle } from '../picker/project-label';
 
 export interface StartOptions {
   remember: boolean;
@@ -39,6 +40,6 @@ export const acceptLaunch = (
       ...(repeat && { repeat }),
       ...(remember && { remember }),
     },
-    projectTitle: picker.choice.project?.title ?? choice.projectId,
+    projectTitle: picker.choice.project ? projectTitle(picker.choice.project) : choice.projectId,
   };
 };

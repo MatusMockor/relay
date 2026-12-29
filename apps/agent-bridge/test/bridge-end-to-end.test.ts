@@ -1,3 +1,4 @@
+import { fakeProject } from '@relay/agent-launch/testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   SqliteLaunchPreferenceRepository,
@@ -50,6 +51,12 @@ class RunningBridge {
     });
   }
 
+  async pick(message: typeof FIRST): Promise<ResponseView> {
+    const picker = await this.send(checkCommand(message));
+    const project = picker.value('project', 'Ukážkový projekt');
+    return this.send(click(picker.customId('project'), [project]));
+  }
+
   async result(interaction: SentInteraction): Promise<ResponseView> {
     return vi.waitFor(() => {
       const [edit] = this.harness.discord.edits(interaction.token);
@@ -71,7 +78,7 @@ describe('agent-bridge start', () => {
     const bridge = await RunningBridge.start(harness);
 
     await bridge.send(selectCommand(SECOND));
-    const picker = await bridge.send(checkCommand(FIRST));
+    const picker = await bridge.pick(FIRST);
     const updated = await bridge.send(click(picker.customId('action'), ['fix']));
     const start = click(updated.customId('start-remember'));
     await bridge.send(start);
@@ -109,10 +116,33 @@ describe('agent-bridge start', () => {
     expect(await archive.search('prazdnom datume', 5)).toHaveLength(1);
   });
 
+  it('fixes only the chosen repository of a project with several', async () => {
+    const harness = await signedIn();
+    const trackedFolders = ['api', 'web'].map((name) => ({ path: `/work/shop/${name}`, name }));
+    harness.t3.state.local.projects = [
+      fakeProject({ workspaceRoot: '/work/shop', repositoryIdentity: null, trackedFolders }),
+    ];
+    const bridge = await RunningBridge.start(harness);
+    const picker = await bridge.pick(FIRST);
+    const fix = await bridge.send(click(picker.customId('action'), ['fix']));
+    expect(fix.button('Spustiť').disabled).toBe(true);
+
+    const web = fix.value('folder', 'web');
+    const chosen = await bridge.send(click(fix.customId('folder'), [web]));
+    const start = click(chosen.customId('start'));
+    await bridge.send(start);
+    await bridge.result(start);
+
+    expect(harness.t3.threads[0]?.workspaceStrategy).toEqual({
+      type: 'worktree',
+      repositories: [{ path: '/work/shop/web' }],
+    });
+  });
+
   it('preselects the remembered choice after a restart', async () => {
     const harness = await signedIn();
     const first = await RunningBridge.start(harness);
-    const picker = await first.send(checkCommand(FIRST));
+    const picker = await first.pick(FIRST);
     const updated = await first.send(click(picker.customId('action'), ['propose']));
     const start = click(updated.customId('start-remember'));
     await first.send(start);
@@ -128,7 +158,7 @@ describe('agent-bridge start', () => {
   it('finds a thread whose reply was lost instead of starting another', async () => {
     const harness = await signedIn();
     const bridge = await RunningBridge.start(harness);
-    const picker = await bridge.send(checkCommand(FIRST));
+    const picker = await bridge.pick(FIRST);
     harness.t3.failNext('t3_thread_launch', { type: 'drop-after-run' });
     const start = click(picker.customId('start'));
     await bridge.send(start);
@@ -140,7 +170,7 @@ describe('agent-bridge start', () => {
   it('lets a running launch finish before it stops', async () => {
     const harness = await signedIn();
     const bridge = await RunningBridge.start(harness);
-    const picker = await bridge.send(checkCommand(FIRST));
+    const picker = await bridge.pick(FIRST);
     harness.t3.failNext('t3_thread_launch', { type: 'delay', milliseconds: 300 });
     const start = click(picker.customId('start'));
     await bridge.send(start);
@@ -153,7 +183,7 @@ describe('agent-bridge start', () => {
   it('writes no message text or secrets to the log', async () => {
     const harness = await signedIn();
     const bridge = await RunningBridge.start(harness);
-    const picker = await bridge.send(checkCommand(FIRST));
+    const picker = await bridge.pick(FIRST);
     const start = click(picker.customId('start'));
     await bridge.send(start);
     await bridge.result(start);

@@ -5,7 +5,9 @@ import {
   providerSupports,
 } from '../access/action-plan';
 import { allowsMode, lowestMode, parseGrantedMode } from '../access/granted-mode';
-import type { LaunchChoice } from '../contract';
+import { folderByPath, needsFolder } from '../choice';
+import type { LaunchChoice, LaunchFolder, LaunchProject } from '../contract';
+import { toLaunchProject } from '../directory/project-mapper';
 import { loadProjects } from '../directory/project-pages';
 import type { SessionSource, T3Client, T3EnvironmentLink, T3GrantedMode } from '../ports';
 import { LaunchRefusal } from './launch-failure';
@@ -13,8 +15,24 @@ import { LaunchRefusal } from './launch-failure';
 export interface LaunchTarget {
   remoteEnvironmentId: string | undefined;
   projectTitle: string;
+  folder: LaunchFolder | null;
   plan: ActionPlan;
 }
+
+const checkedFolder = (project: LaunchProject, choice: LaunchChoice): LaunchFolder | null => {
+  const { action, folderPath } = choice;
+  if (needsFolder(project, folderPath, action)) {
+    throw new LaunchRefusal(
+      'folder-required',
+      'Projekt má viac repozitárov. Na opravu vyber konkrétny priečinok.',
+    );
+  }
+  const folder = folderByPath(project, folderPath);
+  if (folderPath !== null && folder === null) {
+    throw new LaunchRefusal('folder-missing', 'Vybraný priečinok už v projekte nie je.');
+  }
+  return folder;
+};
 
 export class LaunchPreflight {
   constructor(
@@ -84,6 +102,7 @@ export class LaunchPreflight {
     if (project === undefined) {
       throw new LaunchRefusal('project-missing', 'Vybraný projekt v T3 Code už nie je.');
     }
-    return { remoteEnvironmentId, projectTitle: project.title, plan };
+    const folder = checkedFolder(toLaunchProject(choice.environmentId, project), choice);
+    return { remoteEnvironmentId, projectTitle: project.title, folder, plan };
   }
 }

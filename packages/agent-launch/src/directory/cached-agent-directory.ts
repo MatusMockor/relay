@@ -19,9 +19,10 @@ import {
   type T3EnvironmentLinks,
 } from '../ports';
 import { inTime } from './deadline';
-import { linkedMachine, localMachine, toLaunchAgents, toLaunchProjects } from './directory-mapper';
+import { linkedMachine, localMachine, toLaunchAgents } from './directory-mapper';
 import { DirectorySnapshot } from './directory-snapshot';
 import type { MachineCertainty, MachineReport, MachineReporter } from './machine-report';
+import { toLaunchProjects } from './project-mapper';
 import type { RefreshingCache } from './refreshing-cache';
 
 export interface CachedAgentDirectoryOptions {

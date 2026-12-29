@@ -1,6 +1,6 @@
 import { providerSupports } from '../access/action-plan';
-import type { LaunchAgent, LaunchMachine, LaunchProject, MachineStatus } from '../contract';
-import type { T3EnvironmentLink, T3Model, T3Project, T3Provider } from '../ports';
+import type { LaunchAgent, LaunchMachine, MachineStatus } from '../contract';
+import type { T3EnvironmentLink, T3Model, T3Provider } from '../ports';
 
 const MACHINE_STATUS: Readonly<Record<T3EnvironmentLink['status'], MachineStatus>> = {
   reachable: 'online',
@@ -21,19 +21,6 @@ export const linkedMachine = (link: T3EnvironmentLink): LaunchMachine => ({
   status: MACHINE_STATUS[link.status],
   isLocal: false,
 });
-
-const updatedTime = (project: T3Project): number => Date.parse(project.updatedAt ?? '') || 0;
-
-export const toLaunchProjects = (environmentId: string, projects: T3Project[]): LaunchProject[] =>
-  projects
-    .toSorted((left, right) => updatedTime(right) - updatedTime(left))
-    .map((project) => ({
-      environmentId,
-      projectId: project.id,
-      title: project.title,
-      repositoryKey: project.repositoryIdentity?.canonicalKey ?? null,
-      updatedAt: project.updatedAt ?? null,
-    }));
 
 const favoriteFirst = (left: T3Model, right: T3Model): number =>
   Number(right.favorite ?? false) - Number(left.favorite ?? false);

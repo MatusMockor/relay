@@ -36,6 +36,7 @@ const recordAt = (
   choice: {
     environmentId: 'env-1',
     projectId: 'project-1',
+    folderPath: null,
     instanceId: 'codex',
     model: 'gpt-5',
     action: 'check',

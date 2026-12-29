@@ -1,7 +1,7 @@
 import type { AgentAction, LaunchAgent, LaunchProject, MachineReport } from '@relay/agent-launch';
 import type { PickerCatalog } from './catalog';
 import { proposeChoice, type PickedChoice, type PickerField } from './choice';
-import { optionValueOf } from './option-value';
+import { optionValueOf, WHOLE_PROJECT } from './option-value';
 import { parsePageValue } from './paging';
 
 export interface PickerState {
@@ -28,12 +28,28 @@ const withChoice = (
   };
 };
 
+const withProject = (picker: PickerState, project: LaunchProject): PickerState => {
+  if (project.projectId === picker.choice.project?.projectId) {
+    return withChoice(picker, 'project', { project });
+  }
+  return withChoice(withChoice(picker, 'folder', { folder: null }), 'project', { project });
+};
+
 const pickers: Record<ListField, (picker: PickerState, value: string) => PickerState> = {
   project: (picker, value) => {
     const project = picker.catalog.projects?.find(
       (item: LaunchProject) => optionValueOf.project(item) === value,
     );
-    return project === undefined ? picker : withChoice(picker, 'project', { project });
+    return project === undefined ? picker : withProject(picker, project);
+  },
+  folder: (picker, value) => {
+    if (value === WHOLE_PROJECT) {
+      return withChoice(picker, 'folder', { folder: null });
+    }
+    const folder = picker.choice.project?.folders.find(
+      (item) => optionValueOf.folder(item) === value,
+    );
+    return folder === undefined ? picker : withChoice(picker, 'folder', { folder });
   },
   agent: (picker, value) => {
     const agent = picker.catalog.agents?.find(

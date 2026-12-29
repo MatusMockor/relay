@@ -45,6 +45,11 @@ export const ProjectPageSchema: z.ZodType<T3ProjectPage> = z.object({
     z.object({
       id: z.string().min(1),
       title: z.string(),
+      workspaceRoot: z.string().nullable().optional(),
+      trackedFolders: z
+        .array(z.object({ path: z.string().min(1), name: z.string() }))
+        .nullable()
+        .optional(),
       repositoryIdentity: z.object({ canonicalKey: z.string() }).nullable().optional(),
       updatedAt: z.string().nullable().optional(),
       deletedAt: z.string().nullable().optional(),

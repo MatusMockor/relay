@@ -1,5 +1,6 @@
 import type { MachineCertainty } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
+import { isFolderMissing } from '../picker/choice';
 import { isMachineMissing, type PickerState } from '../picker/picker-state';
 import type { MessageView } from '../rest/interaction-api';
 import { actionRow, button, linkButton, textBlock } from './components';
@@ -63,3 +64,8 @@ export const choiceNotice = (picker: PickerState): MessageView => {
   const text = choiceText(picker);
   return text === null ? [] : [textBlock(text)];
 };
+
+export const folderNotice = ({ choice }: PickerState): MessageView =>
+  isFolderMissing(choice)
+    ? [textBlock('Projekt má viac repozitárov. Na opravu vyber jeden priečinok.')]
+    : [];

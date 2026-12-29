@@ -10,6 +10,7 @@ describe('message selection', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 

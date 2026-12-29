@@ -11,6 +11,7 @@ export const container: SourceContainer = {
 export const choice: LaunchChoice = {
   environmentId: 'env-1',
   projectId: 'project-1',
+  folderPath: null,
   instanceId: 'agent-1',
   model: 'model-1',
   action: 'check',

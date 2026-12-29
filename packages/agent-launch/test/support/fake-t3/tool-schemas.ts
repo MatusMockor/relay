@@ -38,6 +38,10 @@ export const ThreadLaunchInput = z.strictObject({
         baseRef: z.string().optional(),
         branch: z.string().optional(),
         startFromOrigin: z.boolean().optional(),
+        repositories: z
+          .array(z.object({ path: z.string().min(1) }))
+          .max(128)
+          .optional(),
       }),
     ])
     .optional(),

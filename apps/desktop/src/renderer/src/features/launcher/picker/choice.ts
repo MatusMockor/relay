@@ -146,6 +146,7 @@ export const toLauncherChoice = (choice: PickedChoice): LauncherChoice | null =>
   return {
     environmentId,
     projectId: project.projectId,
+    folderPath: null,
     instanceId: agent.instanceId,
     model: agent.model,
     action,

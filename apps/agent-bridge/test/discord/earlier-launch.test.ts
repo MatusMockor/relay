@@ -19,6 +19,7 @@ describe('a source with an unsettled launch', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 
@@ -35,7 +36,8 @@ describe('a source with an unsettled launch', () => {
 
   const loseFirstLaunch = async (control = 'start'): Promise<ResponseView> => {
     harness.launcher.loseReply = new Error('reply lost');
-    const unsure = await launch((await open()).customId(control));
+    const changed = await harness.choose(await open(), 'action', 'Opraviť vo vlastnej vetve');
+    const unsure = await launch(changed.customId(control));
     harness.launcher.loseReply = null;
     return unsure;
   };
@@ -76,17 +78,17 @@ describe('a source with an unsettled launch', () => {
     const unsure = await loseFirstLaunch();
     expect(unsure.text).toContain(WARNING);
 
-    const changed = await harness.send(click(unsure.customId('action'), ['fix']));
+    const changed = await harness.send(click(unsure.customId('action'), ['propose']));
     expect(changed.text).toContain(WARNING);
     await launch(changed.button('Spustiť aj tak').custom_id ?? '');
 
-    expect(harness.launcher.requests[1]?.choice.action).toBe('fix');
+    expect(harness.launcher.requests[1]?.choice.action).toBe('propose');
   });
 
   it('finds the thread with a later check and finishes what the owner asked for', async () => {
     harness.launcher.isThreadListed = false;
     const unsure = await loseFirstLaunch('start-remember');
-    await expect(harness.preferences.lastUsed()).resolves.toBeNull();
+    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({ action: 'check' });
     harness.launcher.isThreadListed = true;
     const changed = await harness.choose(unsure, 'action', 'Navrhnúť opravu');
 
@@ -105,7 +107,7 @@ describe('a source with an unsettled launch', () => {
 
     await open();
 
-    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({ projectId: 'beta' });
+    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({ action: 'fix' });
     await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toBeNull();
     await expect(harness.archive.search('prosím', 5)).resolves.toHaveLength(1);
   });
@@ -193,15 +195,16 @@ describe('a source with an unsettled launch', () => {
     const mac = unsure.value('machine', 'Mac (offline)');
     const change = click(unsure.customId('machine'), [mac]);
     await harness.send(change);
-    const loading = await harness.send(click(unsure.customId('action'), ['fix']));
+    const loading = await harness.send(click(unsure.customId('action'), ['propose']));
     expect(loading.button('Overiť znova').disabled).toBe(true);
 
     await harness.press(loading, 'Overiť znova');
     lists.resolve();
 
     const loaded = await harness.edited(change);
-    expect(loaded.selected('project')).toBe('Projekt mac-gamma');
-    expect(loaded.button('Spustiť aj tak').disabled).toBe(false);
+    expect(loaded.selected('machine')).toBe('Mac (offline)');
+    const chosen = await harness.choose(loaded, 'project', 'Projekt mac-gamma');
+    expect(chosen.button('Spustiť aj tak').disabled).toBe(false);
   });
 
   it('drops the messages of a found launch from the selection', async () => {

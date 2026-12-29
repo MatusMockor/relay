@@ -77,8 +77,12 @@ class RestartingBridge {
     };
   }
 
-  open(): Promise<ResponseView> {
-    return this.harness.send(checkCommand(discordMessage('71', 'prosím pozri')));
+  async open(): Promise<ResponseView> {
+    const view = await this.harness.send(checkCommand(discordMessage('71', 'prosím pozri')));
+    if (view.selected('project') !== undefined) {
+      return view;
+    }
+    return this.harness.choose(view, 'project', 'Projekt project-1');
   }
 
   async launch(customId: string): Promise<ResponseView> {

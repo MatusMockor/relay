@@ -70,6 +70,7 @@ const LaunchTargetIdSchema = z.string().min(1).max(512);
 export const LauncherChoiceSchema = z.object({
   environmentId: LaunchTargetIdSchema,
   projectId: LaunchTargetIdSchema,
+  folderPath: z.string().min(1).max(4096).nullable().default(null),
   instanceId: LaunchTargetIdSchema,
   model: LaunchTargetIdSchema,
   action: LaunchActionSchema,
@@ -81,6 +82,8 @@ export const LauncherFailureReasonSchema = z.enum([
   'machine-offline',
   'machine-expired',
   'project-missing',
+  'folder-missing',
+  'folder-required',
   'agent-unavailable',
   'access-denied',
   'uncertain',

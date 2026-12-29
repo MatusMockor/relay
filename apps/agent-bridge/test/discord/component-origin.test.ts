@@ -16,6 +16,7 @@ describe('the message a click comes from', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 

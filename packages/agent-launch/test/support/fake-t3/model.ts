@@ -23,6 +23,7 @@ export interface FakeProject {
   id: string;
   title: string;
   workspaceRoot: string;
+  trackedFolders?: { path: string; name: string; discovered?: boolean }[];
   repositoryIdentity: { canonicalKey: string } | null;
   createdAt: string;
   updatedAt: string;

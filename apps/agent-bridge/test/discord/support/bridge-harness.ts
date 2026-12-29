@@ -1,3 +1,4 @@
+import type { LaunchChoice } from '@relay/agent-launch';
 import {
   FixedClock,
   MemoryLaunchPreferenceRepository,
@@ -13,6 +14,7 @@ import {
 } from '../../../src/discord';
 import { FakeDiscord } from './fake-discord';
 import { APPLICATION_ID, click, OWNER_ID, type SentInteraction } from './interactions';
+import { launchChoice } from './launch-choice';
 import { MemoryAgentDirectory } from './memory-agent-directory';
 import { MemoryAgentLauncher } from './memory-agent-launcher';
 import { MemoryIdentifyWindowRepository } from './memory-identify-window-repository';
@@ -59,6 +61,19 @@ export class BridgeHarness {
     return this.running;
   }
 
+  usedBefore(overrides: Partial<LaunchChoice> = {}): Promise<void> {
+    return this.preferences.saveLastUsed(
+      launchChoice({
+        projectId: 'beta',
+        instanceId: 'claude',
+        model: 'opus',
+        action: 'check',
+        ...overrides,
+      }),
+      '2026-12-29T11:00:00.000Z',
+    );
+  }
+
   async stop(): Promise<void> {
     await this.running?.stop();
     await this.discord.close();
@@ -70,7 +85,11 @@ export class BridgeHarness {
   }
 
   choose(view: ResponseView, field: string, label: string): Promise<ResponseView> {
-    return this.send(click(view.customId(field), [view.value(field, label)]));
+    return this.chooseValue(view, field, view.value(field, label));
+  }
+
+  chooseValue(view: ResponseView, field: string, value: string): Promise<ResponseView> {
+    return this.send(click(view.customId(field), [value]));
   }
 
   press(view: ResponseView, label: string): Promise<ResponseView> {

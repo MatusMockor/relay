@@ -24,8 +24,11 @@ const updatedAt = (project: LaunchProject): number => {
   return Number.isNaN(time) ? 0 : time;
 };
 
+const scratchLast = (left: LaunchProject, right: LaunchProject): number =>
+  Number(left.isScratch) - Number(right.isScratch);
+
 const newestFirst = (left: LaunchProject, right: LaunchProject): number =>
-  updatedAt(right) - updatedAt(left);
+  scratchLast(left, right) || updatedAt(right) - updatedAt(left);
 
 const unique = <Item>(items: readonly Item[], valueOf: (item: Item) => string): Item[] => [
   ...new Map(items.map((item) => [valueOf(item), item])).values(),

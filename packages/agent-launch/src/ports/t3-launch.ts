@@ -3,7 +3,13 @@ import type { T3Attachment } from './t3-upload';
 
 export type T3WorkspaceStrategy =
   | { type: 'root'; branch?: string }
-  | { type: 'worktree'; baseRef?: string; branch?: string; startFromOrigin?: boolean };
+  | {
+      type: 'worktree';
+      baseRef?: string;
+      branch?: string;
+      startFromOrigin?: boolean;
+      repositories?: { path: string }[];
+    };
 
 export interface T3ModelSelection {
   instanceId: string;

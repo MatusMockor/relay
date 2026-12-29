@@ -20,6 +20,7 @@ const promptFor = (request: LaunchRequest, overrides: Partial<LaunchPromptInput>
   buildLaunchPrompt({
     request,
     projectTitle: 'Ukážkový projekt',
+    folder: null,
     boundaryId: 'b0b0',
     replyStyle: DEFAULT_REPLY_STYLES[request.container.kind],
     missingAttachments: [],

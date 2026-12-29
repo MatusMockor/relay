@@ -40,6 +40,7 @@ const catalog = (overrides: Partial<LauncherCatalog> = {}): LauncherCatalog => (
 const PREFERRED: LauncherChoice = {
   environmentId: 'a',
   projectId: 'web',
+  folderPath: null,
   instanceId: 'agent',
   model: 'large',
   action: 'propose',

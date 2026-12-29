@@ -44,6 +44,21 @@ describe('JsonLaunchPreferences', () => {
     expect(await preferences.lastUsed()).toEqual(fix);
   });
 
+  it('reads choices written before projects had folders', async () => {
+    const { folderPath: _folderPath, ...choice } = check;
+    const older = {
+      version: 1,
+      lastUsed: choice,
+      lastUsedAt: EARLIER,
+      remembered: [{ kind: 'slack', containerId: 'C1', choice, chosenAt: EARLIER }],
+    };
+    await writeFile(dir.file('launcher-preferences.json'), JSON.stringify(older));
+    const preferences = openPreferences();
+
+    expect(await preferences.lastUsed()).toEqual({ ...choice, folderPath: null });
+    expect(await preferences.forContainer('slack', 'C1')).toEqual({ ...choice, folderPath: null });
+  });
+
   it('reads choices written before their time was stored and lets a new one replace them', async () => {
     const older = {
       version: 1,

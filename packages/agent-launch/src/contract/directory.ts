@@ -9,11 +9,19 @@ export interface LaunchMachine {
   isLocal: boolean;
 }
 
+export interface LaunchFolder {
+  path: string;
+  name: string;
+}
+
 export interface LaunchProject {
   environmentId: string;
   projectId: string;
   title: string;
   repositoryKey: string | null;
+  workspaceRoot: string | null;
+  folders: LaunchFolder[];
+  isScratch: boolean;
   updatedAt: string | null;
 }
 

@@ -22,6 +22,7 @@ describe('starting a thread', () => {
 
   beforeEach(async () => {
     harness = new BridgeHarness();
+    await harness.usedBefore();
     await harness.start();
   });
 
@@ -80,6 +81,7 @@ describe('starting a thread', () => {
         choice: {
           environmentId: LOCAL,
           projectId: 'beta',
+          folderPath: null,
           instanceId: 'claude',
           model: 'opus',
           action: 'check',
@@ -90,8 +92,12 @@ describe('starting a thread', () => {
   });
 
   it('saves the last choice and the archive, and the channel only on request', async () => {
-    await harness.edited(await press((await open()).customId('start')));
-    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({ projectId: 'beta' });
+    const changed = await harness.choose(await open(), 'action', 'Navrhnúť opravu');
+    await harness.edited(await press(changed.customId('start')));
+    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({
+      projectId: 'beta',
+      action: 'propose',
+    });
     await expect(harness.preferences.forContainer('discord', CHANNEL_ID)).resolves.toBeNull();
     await expect(harness.archive.search('dôverný', 5)).resolves.toHaveLength(1);
 
@@ -130,12 +136,13 @@ describe('starting a thread', () => {
   ])('explains the failure %s and offers a retry', async (reason, text) => {
     harness.launcher.outage = { reason, detail: 'internal english detail' };
 
-    const result = await harness.edited(await press((await open()).customId('start')));
+    const changed = await harness.choose(await open(), 'action', 'Navrhnúť opravu');
+    const result = await harness.edited(await press(changed.customId('start')));
 
     expect(result.text).toContain(text);
     expect(result.text).not.toContain('english');
     expect(result.button('Skúsiť znova').custom_id).toMatch(/:retry$/);
-    await expect(harness.preferences.lastUsed()).resolves.toBeNull();
+    await expect(harness.preferences.lastUsed()).resolves.toMatchObject({ action: 'check' });
   });
 
   it('adds the reason T3 Code gave when it did not start the thread', async () => {

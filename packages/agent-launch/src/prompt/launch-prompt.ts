@@ -1,4 +1,4 @@
-import type { AgentAction, LaunchRequest } from '../contract';
+import type { AgentAction, LaunchFolder, LaunchRequest } from '../contract';
 import type { MissingAttachment, MissingReason } from '../ports';
 import { buildSourceBlock, conversationUrl } from './source-block';
 import { clip, singleLine } from './text';
@@ -6,10 +6,12 @@ import { clip, singleLine } from './text';
 const MAX_NOTE_LENGTH = 10_000;
 const MAX_STYLE_LENGTH = 5_000;
 const MAX_NAME_LENGTH = 200;
+const MAX_PATH_LENGTH = 1_000;
 
 export interface LaunchPromptInput {
   request: LaunchRequest;
   projectTitle: string;
+  folder: LaunchFolder | null;
   boundaryId: string;
   replyStyle: string;
   missingAttachments: readonly MissingAttachment[];
@@ -39,6 +41,19 @@ const MISSING_REASONS: Readonly<Record<MissingReason, string>> = {
   'too-large': 'príliš veľký súbor',
   'too-many': 'nad limit počtu obrázkov',
   'transfer-failed': 'súbor sa nepodarilo preniesť',
+};
+
+const folderLines = (folder: LaunchFolder | null, action: AgentAction): string[] => {
+  if (folder === null) {
+    return [];
+  }
+  const name = singleLine(folder.name, MAX_NAME_LENGTH);
+  if (action === 'fix') {
+    return [`Priečinok v projekte: ${name}. Pracuj iba v jeho worktree.`];
+  }
+  return [
+    `Priečinok v projekte: ${name} (${singleLine(folder.path, MAX_PATH_LENGTH)}). Pracuj iba v ňom.`,
+  ];
 };
 
 const missingLines = (missing: readonly MissingAttachment[]): string[] => {
@@ -72,6 +87,7 @@ export const buildLaunchPrompt = (input: LaunchPromptInput): string => {
   return [
     ...TASKS[request.choice.action],
     `Projekt: ${singleLine(input.projectTitle, MAX_NAME_LENGTH)}`,
+    ...folderLines(input.folder, request.choice.action),
     'Platia pravidlá Fleet (CLAUDE.md a AGENTS.md).',
     ...noteLines(request.note),
     '',

@@ -37,6 +37,7 @@ export const CONVERSATION_ID = 'slack_T0TEAM_U0SELF:C0GENERAL';
 export const choiceOf = (overrides: Partial<LauncherChoice> = {}): LauncherChoice => ({
   environmentId: 'env-local',
   projectId: 'project-1',
+  folderPath: null,
   instanceId: 'agent-1',
   model: 'model-1',
   action: 'check',

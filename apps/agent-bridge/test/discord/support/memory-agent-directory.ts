@@ -21,6 +21,9 @@ export const project = (
   projectId,
   title: `Projekt ${projectId}`,
   repositoryKey: null,
+  workspaceRoot: null,
+  folders: [],
+  isScratch: false,
   updatedAt: null,
   ...overrides,
 });

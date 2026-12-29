@@ -20,6 +20,7 @@ export interface ControlTarget {
 
 const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'project',
+  'folder',
   'machine',
   'agent',
   'action',

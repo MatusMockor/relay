@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { KeyedTurns } from '../concurrency';
+import { workspaceFor } from '../access/action-plan';
 import type {
   AgentLauncher,
   EarlierLaunches,
@@ -141,6 +142,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
       message: buildLaunchPrompt({
         request,
         projectTitle: target.projectTitle,
+        folder: target.folder,
         boundaryId: randomBytes(12).toString('hex'),
         replyStyle: styles[container.kind],
         missingAttachments: images.missing,
@@ -148,7 +150,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
       modelSelection: { instanceId: choice.instanceId, model: choice.model },
       runtimeMode: target.plan.runtimeMode,
       interactionMode: target.plan.interactionMode,
-      workspaceStrategy: target.plan.workspaceStrategy,
+      workspaceStrategy: workspaceFor(target.plan, target.folder),
       clientRequestId: request.requestKey,
       ...(images.attachments.length === 0 ? {} : { attachments: images.attachments }),
     };

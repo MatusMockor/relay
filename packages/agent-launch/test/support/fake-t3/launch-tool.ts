@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { FakeToolFailure } from './failure';
 import { type FakeAccess, type FakeEnvironment, isAbove, lowerOf } from './model';
-import type { FakeSession, FakeThread } from './model';
+import type { FakeProject, FakeSession, FakeThread } from './model';
 import type { FakeT3State } from './state';
 import type { ThreadLaunchInput } from './tool-schemas';
 
@@ -79,6 +79,18 @@ const refuseModel = (
   return null;
 };
 
+const refuseRepositories = (
+  project: FakeProject,
+  { workspaceStrategy }: LaunchInput,
+): FakeToolFailure | null => {
+  const repositories =
+    workspaceStrategy?.type === 'worktree' ? (workspaceStrategy.repositories ?? []) : [];
+  const tracked = (project.trackedFolders ?? []).map(({ path }) => path);
+  return repositories.every(({ path }) => tracked.includes(path))
+    ? null
+    : new FakeToolFailure('invalid_request', 'The repository is not tracked by the project.');
+};
+
 export const launchThread = (
   state: FakeT3State,
   session: FakeSession,
@@ -100,7 +112,8 @@ export const launchThread = (
   if (replayed !== undefined) {
     return launchResult(replayed);
   }
-  if (!environment.projects.some(({ id }) => id === input.projectId)) {
+  const project = environment.projects.find(({ id }) => id === input.projectId);
+  if (project === undefined) {
     return new FakeToolFailure('invalid_request', 'The project was not found.');
   }
   if (input.modelSelection === undefined) {
@@ -108,7 +121,9 @@ export const launchThread = (
   }
   const { instanceId, model } = input.modelSelection;
   const refusal =
-    refuseModel(environment, instanceId, model) ?? refuseAttachments(state, input, environment);
+    refuseModel(environment, instanceId, model) ??
+    refuseRepositories(project, input) ??
+    refuseAttachments(state, input, environment);
   if (refusal !== null) {
     return refusal;
   }
