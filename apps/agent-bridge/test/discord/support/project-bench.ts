@@ -1,6 +1,7 @@
-import { mkdir, realpath } from 'node:fs/promises';
+import { mkdir, realpath, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FakeAccess, FakeT3Server } from '@relay/agent-launch/testing';
+import type { FolderBrowser } from '../../../src/discord';
 import { LocalFolders } from '../../../src/folders/local-folders';
 import { temporaryDirectory } from '../../support/temporary-directory';
 import type { BridgeHarness } from './bridge-harness';
@@ -22,11 +23,18 @@ export class ProjectBench {
     this.harness = live.harness;
   }
 
-  static async start(access: FakeAccess = 'full-access'): Promise<ProjectBench> {
-    const home = await realpath(await temporaryDirectory());
+  static async start(
+    access: FakeAccess = 'full-access',
+    browserFor: (folders: LocalFolders) => FolderBrowser = (folders) => folders,
+  ): Promise<ProjectBench> {
+    const directory = await realpath(await temporaryDirectory());
+    const home = join(directory, 'home');
     await mkdir(join(home, 'dev', 'shop', 'api'), { recursive: true });
     await mkdir(join(home, 'dev', 'known'));
-    const localFolders = new LocalFolders(home);
+    await mkdir(join(home, '.hidden', 'inner'), { recursive: true });
+    await mkdir(join(directory, 'outside'));
+    await symlink(join(directory, 'outside'), join(home, 'link'));
+    const localFolders = browserFor(new LocalFolders(home));
     const live = await LiveBench.start({ access, bridge: { localFolders } });
     const bench = new ProjectBench(live, home);
     live.mac.access = 'full-access';

@@ -32,6 +32,7 @@ import { CatalogLoader } from './picker/catalog';
 import { PickerPreferences } from './picker/picker-preferences';
 import { PickerService } from './picker/picker-service';
 import { AddProjectService } from './projects/add-project-service';
+import { FolderAccess } from './projects/folder-access';
 import type { FolderBrowser } from './projects/folder-browser';
 import { DISCORD_API_URL, createGuardedRest } from './rest/guarded-rest';
 import { InteractionApi } from './rest/interaction-api';
@@ -117,7 +118,12 @@ const createInteractionHandler = (
       runner,
       presenter,
       adding: new AddProjectControls(
-        new AddProjectService({ drafts, registry, localFolders, log }),
+        new AddProjectService({
+          drafts,
+          registry,
+          folders: new FolderAccess(localFolders),
+          log,
+        }),
         presenter,
       ),
       cancellation: new DraftCancellation(drafts, used),

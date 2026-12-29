@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Clock } from '@relay/agent-launch';
+import type { FolderLoad } from '../projects/project-adding';
 import type { DraftChange, LaunchDraft } from './launch-draft';
 
 export const DRAFT_TTL_MS = 14 * 60 * 1_000;
@@ -31,6 +32,7 @@ export class DraftStore {
       loadFailure: null,
       picker: null,
       adding: null,
+      folderLoad: null,
       phase: { name: 'choosing' },
     };
     this.drafts.set(draft.id, draft);
@@ -55,7 +57,7 @@ export class DraftStore {
   restore(draft: LaunchDraft): void {
     if (this.drafts.has(draft.id)) {
       const picker = draft.picker && { ...draft.picker, pendingEnvironmentId: null };
-      this.drafts.set(draft.id, { ...draft, load: null, picker });
+      this.drafts.set(draft.id, { ...draft, load: null, folderLoad: null, picker });
     }
   }
 
@@ -63,7 +65,7 @@ export class DraftStore {
     const load = Symbol('load');
     const draft = this.drafts.get(id);
     if (draft !== undefined) {
-      this.drafts.set(id, { ...draft, load });
+      this.drafts.set(id, { ...draft, load, folderLoad: null });
     }
     return load;
   }
@@ -74,6 +76,26 @@ export class DraftStore {
       return;
     }
     this.update(id, (current) => ({ ...change(current), load: null }));
+  }
+
+  beginFolderLoad(id: string, environmentId: string): FolderLoad {
+    const folderLoad = { environmentId };
+    const draft = this.drafts.get(id);
+    if (draft !== undefined) {
+      this.drafts.set(id, { ...draft, folderLoad });
+    }
+    return folderLoad;
+  }
+
+  finishFolderLoad(id: string, load: FolderLoad, change: DraftChange): void {
+    const draft = this.drafts.get(id);
+    const isCurrent =
+      draft?.folderLoad === load &&
+      draft.phase.name === 'choosing' &&
+      draft.picker?.choice.environmentId === load.environmentId;
+    if (isCurrent) {
+      this.update(id, (current) => ({ ...change(current), folderLoad: null }));
+    }
   }
 
   private dropExpired(): void {

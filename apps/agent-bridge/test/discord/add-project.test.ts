@@ -1,4 +1,6 @@
+import { rm, symlink } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
+import { deferred } from './support/bridge-harness';
 import { click, submitModal } from './support/interactions';
 import { CREATE, ProjectBench } from './support/project-bench';
 import type { ResponseView } from './support/response-view';
@@ -138,6 +140,74 @@ describe('adding a project of this machine', () => {
     const added = await harness.press(unsure, 'Overiť a skúsiť znova');
     expect(added.selected('project')).toBe('shop');
     expect(t3.callsTo(CREATE)).toHaveLength(2);
+  });
+
+  it('drops folders that load after the owner moved to another machine', async () => {
+    const gate = deferred();
+    const bench = await ProjectBench.start('full-access', (folders) => ({
+      open: async (path) => {
+        await gate.promise;
+        return folders.open(path);
+      },
+    }));
+    const { harness } = bench;
+    const picker = await bench.open();
+    const browse = click(picker.button(ADD).custom_id ?? '');
+    harness.discord.sendInteraction(browse.payload);
+    const mac = await harness.choose(picker, 'machine', 'Mac');
+    expect(mac.selected('machine')).toBe('Mac');
+    gate.resolve();
+
+    const late = await harness.response(browse);
+
+    expect(late.has('add-open')).toBe(false);
+    expect(late.selected('machine')).toBe('Mac');
+  });
+
+  it.each([
+    ['outside', 'outside the home folder'],
+    ['home/.hidden/inner', 'in a hidden folder'],
+    ['home/link', 'behind a link that leads out'],
+    ['home/missing', 'that does not exist'],
+    ['home', 'that is the home folder itself'],
+  ])('refuses the typed path %s, a folder %s', async (path) => {
+    const bench = await ProjectBench.start();
+    const { harness, t3 } = bench;
+    const typed = bench.path('..', path);
+    t3.state.local.folders = { [typed]: [] };
+    const modal = await harness.press(await browseTo(bench), ENTER_PATH);
+
+    const refused = await bench.submit(modal, typed);
+
+    expect(refused.text).toContain('iba viditeľný priečinok v tvojom domovskom priečinku');
+    expect(refused.has('add-confirm')).toBe(false);
+    expect((await harness.press(refused, ENTER_PATH)).body.type).toBe(MODAL);
+    expect(t3.callsTo(CREATE)).toHaveLength(0);
+  });
+
+  it('proposes the real folder behind a typed link', async () => {
+    const bench = await ProjectBench.start();
+    await symlink(bench.path('dev', 'shop'), bench.path('shortcut'));
+    const modal = await bench.harness.press(await browseTo(bench), ENTER_PATH);
+
+    const proposed = await bench.submit(modal, bench.path('shortcut'));
+
+    expect(proposed.text).toContain('Názov: shop');
+  });
+
+  it('checks the folder again right before it is added', async () => {
+    const bench = await ProjectBench.start();
+    const { harness, t3 } = bench;
+    const shop = bench.path('dev', 'shop');
+    t3.state.local.folders = { [shop]: [] };
+    const proposed = await harness.press(await browseTo(bench, 'shop'), USE);
+    await rm(shop, { recursive: true });
+    await symlink(bench.path('..', 'outside'), shop);
+
+    const refused = await harness.press(proposed, CONFIRM);
+
+    expect(refused.text).toContain('iba viditeľný priečinok v tvojom domovskom priečinku');
+    expect(t3.callsTo(CREATE)).toHaveLength(0);
   });
 
   it('never writes the path to the log', async () => {
