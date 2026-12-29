@@ -246,6 +246,44 @@ describe('when a recovery copy may disappear', () => {
     expect(await composedText()).toBe('Práve odchádza');
   });
 
+  it('keeps the warning when the response about the saved draft of an unknown send was lost', async () => {
+    let closing = false;
+    const first = await start({
+      outbox: refuse,
+      draftWrites: async () => {
+        const [copy] = closing ? await desktop.recoveryCopies.list() : [];
+        if (copy !== undefined) {
+          const stamp = new Date().toISOString();
+          state.drafts.push({
+            ...copy.content,
+            id: LUNCH_TWIN,
+            createdAt: stamp,
+            updatedAt: stamp,
+          });
+        }
+        await refuse();
+      },
+    });
+    press('Enter', { ctrlKey: true }, writeMessage('Práve odchádza'));
+    startQueuedSends();
+    await screen.findByText(/^Nie je isté, či sa mail odoslal/);
+    closing = true;
+    await first.close();
+    expect(await desktop.copies()).toEqual(['Práve odchádza']);
+
+    await start({ sentLookups: refuse });
+    await desktop.settled();
+    expect(bodies(state).filter((body) => body === 'Práve odchádza')).toHaveLength(1);
+    expect(
+      await screen.findByText(
+        'Nie je isté, či sa mail „Zmluva“ odoslal. Pozri Odoslané, jeho text je v Konceptoch.',
+      ),
+    ).toBeDefined();
+    openNotice();
+    await answer(/^Otvoriť ako koncept/);
+    expect(await composedText()).toBe('Práve odchádza');
+  });
+
   it('does not take an unknown answer of the lookup for a mail that was not sent', async () => {
     await leaveWhileSending();
     await start({ sentLookups: () => Promise.resolve({ status: 'unknown' }) });

@@ -14,5 +14,9 @@ export const fullTextOf = (content: DraftContent): string => {
   ]);
 };
 
-export const trimmedTextOf = (content: DraftContent): string =>
-  fullTextOf({ ...content, subject: content.subject.trim(), body: content.body.trim() });
+export const persistedTextOf = (content: DraftContent): string =>
+  fullTextOf({
+    ...content,
+    subject: content.subject.trim(),
+    body: content.body.replace(/\r\n?/g, '\n'),
+  });
