@@ -1,7 +1,7 @@
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { stagePrivateFiles } from '../../src/secrets/private-file-set';
+import { PartialWriteError, stagePrivateFiles } from '../../src/secrets/private-file-set';
 import { temporaryDirectory } from '../support/temporary-directory';
 
 const contentsIn = (directory: string): { path: string; content: string }[] => [
@@ -43,6 +43,19 @@ describe('stagePrivateFiles', () => {
 
     expect(await readFile(first, 'utf8')).toBe('old first');
     expect((await readdir(directory)).sort()).toEqual(['first', 'second']);
+  });
+
+  it('says so when the earlier file cannot be put back', async () => {
+    const directory = await temporaryDirectory();
+    const first = join(directory, 'first');
+    await writeFile(first, 'old first', { mode: 0o600 });
+    const staged = await stagePrivateFiles(contentsIn(directory));
+    await mkdir(join(directory, 'second'));
+    await chmod(directory, 0o755);
+    const commit = staged.commit();
+
+    await expect(commit).rejects.toBeInstanceOf(PartialWriteError);
+    await expect(commit).rejects.toThrow(first);
   });
 
   it('removes the earlier file when it did not exist before', async () => {
