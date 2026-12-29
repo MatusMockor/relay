@@ -39,9 +39,7 @@ export class ChatLiveApplier {
       case 'message':
         return this.applyMessage(id, event);
       case 'messageRemoved':
-        return this.ingest.remove(
-          chatMessageId(chatConversationId(id, event.externalId), event.ts),
-        );
+        return this.applyRemoval(id, event);
       case 'reaction':
         return this.applyReaction(id, event);
       case 'membersChanged':
@@ -53,7 +51,7 @@ export class ChatLiveApplier {
 
   private async applyMessage(
     id: ChatConnectionId,
-    { message }: Extract<ChatContentEvent, { type: 'message' }>,
+    { message, change }: Extract<ChatContentEvent, { type: 'message' }>,
   ): Promise<void> {
     const connection = await this.gateway.connection(id);
     const conversation = await this.conversationOf(connection, message.externalId);
@@ -66,7 +64,16 @@ export class ChatLiveApplier {
       messages: [message],
       source: 'live',
       announce: true,
+      isRewrite: change === 'updated',
     });
+  }
+
+  private applyRemoval(
+    id: ChatConnectionId,
+    { externalId, ts, threadTs }: Extract<ChatContentEvent, { type: 'messageRemoved' }>,
+  ): Promise<void> {
+    const messageId = chatMessageId(chatConversationId(id, externalId), ts);
+    return this.ingest.remove(messageId, { ts, threadTs, alsoInChannel: true, replyCount: 0 });
   }
 
   private async applyReaction(

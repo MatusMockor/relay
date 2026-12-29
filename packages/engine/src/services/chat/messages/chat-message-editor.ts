@@ -62,7 +62,7 @@ export class ChatMessageEditor {
         throw error;
       }
     }
-    await this.parts.ingest.remove(messageId);
+    await this.parts.ingest.remove(messageId, context.message);
   }
 
   async react({ messageId, name, active }: ReactToChatMessageInput): Promise<ChatMessage> {
@@ -87,7 +87,11 @@ export class ChatMessageEditor {
     { message }: ChatMessageContext,
     change: ChatMessageChange,
   ): Promise<ChatMessage> {
-    const stored: ChatMessageRecord | null = await this.parts.ingest.modify(message.id, change);
+    const stored: ChatMessageRecord | null = await this.parts.ingest.modify(
+      message.id,
+      change,
+      message,
+    );
     return toChatMessage(stored ?? change(message));
   }
 }

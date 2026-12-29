@@ -106,6 +106,29 @@ describe('messages around a found one', () => {
     expect(newerRequests().length).toBeLessThanOrEqual(MAX_FOLLOWING_REQUESTS);
   });
 
+  it.each([
+    { gap: 10, count: 3_000, requests: 3, title: 'ten quiet minutes' },
+    { gap: 50, count: 8_000, requests: 5, title: 'most of a quiet hour' },
+    { gap: 9 * HOUR, count: 6_000, requests: 11, title: 'a quiet night' },
+    { gap: 9 * DAY, count: 3_000, requests: 15, title: 'a quiet week' },
+  ])('finds a rush that follows $title', async ({ gap, count, requests }) => {
+    say(count + 1, (index) => 200 * DAY - (index === 0 ? 0 : gap + (index - 1) / 60));
+
+    const page = await around(0, 20);
+
+    expect(page.texts).toEqual(Array.from({ length: 21 }, (_, index) => `m${String(index)}`));
+    expect(page.hasNewer).toBe(true);
+    expect(newerRequests().length).toBeLessThanOrEqual(requests);
+  });
+
+  it('keeps the messages between a found one and a later rush', async () => {
+    say(3_002, (index) => 200 * DAY - (index < 2 ? index * 5 : 20 + index / 60));
+
+    const page = await around(0, 20);
+
+    expect(page.texts).toEqual(Array.from({ length: 21 }, (_, index) => `m${String(index)}`));
+  });
+
   it('stops asking after a few requests', async () => {
     say(2, (index) => 200 * DAY - index);
     const history = engine.provider.history.bind(engine.provider);

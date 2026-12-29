@@ -5,8 +5,10 @@ import {
   type ChatHarness,
   createChatHarness,
   createConnectedChatHarness,
+  hold,
   say,
   storedTexts,
+  switchChat,
 } from '../support/chat-runtime-harness';
 
 const SECOND = 1_000;
@@ -127,6 +129,58 @@ describe('chat runtime lifecycle', () => {
     await harness.time.advance(0);
 
     expect([off, pending, on, harness.provider.openSessions()]).toEqual([0, 0, 1, 0]);
+  });
+
+  it('stays off when it was switched on for a moment while a request was held', async () => {
+    const harness = await startConnected();
+    const emoji = hold(harness, 'customEmoji');
+    harness.provider.emit({ type: 'emojiChanged' });
+    await harness.time.advance(0);
+
+    await switchChat(harness, false, true, false);
+    await harness.time.advance(0);
+    const calls = harness.provider.calls.length;
+    emoji.release();
+    await harness.time.advance(MINUTE);
+
+    expect(harness.provider.halted).toBe(true);
+    expect(harness.provider.sessions).toHaveLength(1);
+    expect(harness.provider.openSessions()).toBe(0);
+    expect(harness.provider.calls).toHaveLength(calls);
+    expect(harness.time.pendingCount).toBe(0);
+  });
+
+  it('runs one session when it ends switched on while a request was held', async () => {
+    const harness = await startConnected();
+    const emoji = hold(harness, 'customEmoji');
+    harness.provider.emit({ type: 'emojiChanged' });
+    await harness.time.advance(0);
+
+    await switchChat(harness, false, true, false, true);
+    await harness.time.advance(0);
+    emoji.release();
+    await harness.time.advance(MINUTE);
+
+    expect(harness.provider.halted).toBe(false);
+    expect(harness.provider.sessions).toHaveLength(2);
+    expect(harness.provider.openSessions()).toBe(1);
+  });
+
+  it('stays off when it is switched off while it wakes up', async () => {
+    const harness = await startConnected();
+    const emoji = hold(harness, 'customEmoji');
+    harness.provider.emit({ type: 'emojiChanged' });
+    await harness.time.advance(0);
+
+    harness.power.emitSuspend();
+    harness.power.emitResume();
+    await switchChat(harness, false);
+    emoji.release();
+    await harness.time.advance(MINUTE);
+
+    expect(harness.provider.halted).toBe(true);
+    expect(harness.provider.openSessions()).toBe(0);
+    expect(harness.time.pendingCount).toBe(0);
   });
 
   it('does nothing while the feature is off', async () => {

@@ -62,6 +62,11 @@ describe('chat that is switched off', () => {
 
     engine.sync.resume();
     await sync();
+    expect(engine.provider.calls).toHaveLength(calls);
+    expect(engine.provider.halted).toBe(true);
+
+    engine.sync.speak();
+    await sync();
     expect(engine.provider.calls.length).toBeGreaterThan(calls);
     expect(engine.provider.halted).toBe(false);
   });
