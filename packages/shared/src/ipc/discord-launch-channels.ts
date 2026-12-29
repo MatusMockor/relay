@@ -17,37 +17,42 @@ import {
 import { LauncherModelReferenceSchema } from '../domain/launcher-catalog';
 import { invokeChannel, streamChannel } from './define';
 
+const launchChannel = <Input, Parsed, Output>(
+  input: z.ZodType<Parsed, Input>,
+  output: z.ZodType<Output>,
+) => invokeChannel(input, output);
+
 export const discordLaunchInvokeChannels = {
-  'local.discordLaunch.state': invokeChannel(z.undefined(), DiscordLaunchStateSchema),
-  'local.discordLaunch.verify': invokeChannel(
+  'local.discordLaunch.state': launchChannel(z.undefined(), DiscordLaunchStateSchema),
+  'local.discordLaunch.verify': launchChannel(
     DiscordLaunchVerifyInputSchema,
     DiscordLaunchVerificationSchema,
   ),
-  'local.discordLaunch.save': invokeChannel(
+  'local.discordLaunch.save': launchChannel(
     DiscordLaunchSaveInputSchema,
     DiscordLaunchSaveResultSchema,
   ),
-  'local.discordLaunch.registerCommands': invokeChannel(
+  'local.discordLaunch.registerCommands': launchChannel(
     z.undefined(),
     DiscordLaunchRegistrationSchema,
   ),
-  'local.discordLaunch.signIn': invokeChannel(
+  'local.discordLaunch.signIn': launchChannel(
     DiscordLaunchSignInInputSchema,
     LauncherSignInResultSchema,
   ),
-  'local.discordLaunch.signOut': invokeChannel(z.undefined(), LauncherSignOutResultSchema),
-  'local.discordLaunch.setEnabled': invokeChannel(
+  'local.discordLaunch.signOut': launchChannel(z.undefined(), LauncherSignOutResultSchema),
+  'local.discordLaunch.setEnabled': launchChannel(
     z.object({ enabled: z.boolean() }),
     DiscordLaunchStateSchema,
   ),
-  'local.discordLaunch.restart': invokeChannel(z.undefined(), DiscordLaunchStateSchema),
-  'local.discordLaunch.doctor': invokeChannel(z.undefined(), z.array(DiscordLaunchCheckSchema)),
-  'local.discordLaunch.models': invokeChannel(z.undefined(), LauncherModelsSchema),
-  'local.discordLaunch.defaultModel': invokeChannel(
+  'local.discordLaunch.restart': launchChannel(z.undefined(), DiscordLaunchStateSchema),
+  'local.discordLaunch.doctor': launchChannel(z.undefined(), z.array(DiscordLaunchCheckSchema)),
+  'local.discordLaunch.models': launchChannel(z.undefined(), LauncherModelsSchema),
+  'local.discordLaunch.defaultModel': launchChannel(
     z.undefined(),
     LauncherModelReferenceSchema.nullable(),
   ),
-  'local.discordLaunch.setDefaultModel': invokeChannel(
+  'local.discordLaunch.setDefaultModel': launchChannel(
     LauncherModelReferenceSchema,
     LauncherModelReferenceSchema,
   ),
