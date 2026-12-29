@@ -1,5 +1,5 @@
 import type { LaunchProject } from '../contract';
-import { isWindowsPath } from '../projects/workspace-path';
+import { isWindowsPath } from '../projects/windows-path';
 
 const WINDOWS_SEPARATORS = /[\\/]+/;
 const POSIX_SEPARATORS = /\/+/;
