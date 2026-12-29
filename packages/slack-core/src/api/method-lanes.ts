@@ -4,11 +4,7 @@ import type { SlackMethod } from './slack-methods';
 export class MethodLanes {
   private readonly lanes = new Map<string, MethodLane>();
 
-  submit<Result>(
-    workspace: string,
-    method: SlackMethod,
-    task: LaneTask<Result>,
-  ): Promise<Result> {
+  submit<Result>(workspace: string, method: SlackMethod, task: LaneTask<Result>): Promise<Result> {
     this.dropIdle();
     const key = `${workspace} ${method}`;
     const lane = this.lanes.get(key) ?? new MethodLane();

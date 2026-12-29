@@ -12,6 +12,7 @@ import {
   slackApiError,
   SlackNotSentError,
   SlackUnavailableError,
+  slackUnreachable,
   uncertainDelivery,
 } from './slack-api-errors';
 import {
@@ -143,10 +144,7 @@ export class SlackWebClient {
     params: SlackParams,
     signal: AbortSignal | undefined,
   ): Promise<SlackReply<unknown>> {
-    const lost = () =>
-      spec.recovery === 'uncertain'
-        ? uncertainDelivery()
-        : new SlackUnavailableError(SLACK_UNREACHABLE_MESSAGE);
+    const lost = () => (spec.recovery === 'uncertain' ? uncertainDelivery() : slackUnreachable());
     const response = await this.post(method, token, params, signal).catch((error: unknown) => {
       throw neverSent(error) && spec.recovery === 'uncertain'
         ? new SlackNotSentError(SLACK_UNREACHABLE_MESSAGE)

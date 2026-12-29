@@ -86,3 +86,6 @@ export const slackApiError = (code: string): Error => {
 
 export const uncertainDelivery = (): DeliveryUncertainError =>
   new DeliveryUncertainError(SLACK_UNCERTAIN_MESSAGE);
+
+export const slackUnreachable = (): SlackUnavailableError =>
+  new SlackUnavailableError(SLACK_UNREACHABLE_MESSAGE);

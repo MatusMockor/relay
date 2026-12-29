@@ -1,3 +1,4 @@
+import { ChatExternalIdSchema, ChatTsSchema } from '@relay/shared/domain';
 import { z } from 'zod';
 
 const text = z.string().nullish();
@@ -18,7 +19,7 @@ export const SlackReactionSchema = z.object({
 });
 
 export const SlackFileSchema = z.object({
-  id: z.string(),
+  id: ChatExternalIdSchema,
   name: text,
   title: text,
   mimetype: text,
@@ -35,11 +36,13 @@ export const SlackFileSchema = z.object({
 export const SlackMessageSchema = z.object({
   type: text,
   subtype: text,
-  ts: z.string().min(1),
+  ts: ChatTsSchema,
   user: text,
   username: text,
   bot_id: text,
-  bot_profile: z.object({ name: text, icons: z.record(z.string(), z.unknown()).nullish() }).nullish(),
+  bot_profile: z
+    .object({ name: text, icons: z.record(z.string(), z.unknown()).nullish() })
+    .nullish(),
   text: text,
   hidden: flag,
   thread_ts: text,
@@ -51,13 +54,13 @@ export const SlackMessageSchema = z.object({
   edited: z.object({ ts: z.string() }).nullish(),
   blocks: z.array(z.unknown()).nullish(),
   attachments: z.array(z.unknown()).nullish(),
-  files: z.array(SlackFileSchema).nullish().catch(null),
+  files: z.array(z.unknown()).nullish().catch(null),
   reactions: z.array(SlackReactionSchema).nullish().catch(null),
   icons: z.record(z.string(), z.unknown()).nullish(),
 });
 
 export const SlackConversationSchema = z.object({
-  id: z.string().min(1),
+  id: ChatExternalIdSchema,
   name: text,
   is_channel: flag,
   is_group: flag,
@@ -77,7 +80,7 @@ export const SlackConversationSchema = z.object({
 });
 
 export const SlackUserSchema = z.object({
-  id: z.string().min(1),
+  id: ChatExternalIdSchema,
   name: text,
   real_name: text,
   deleted: flag,
@@ -88,7 +91,7 @@ export const SlackUserSchema = z.object({
 });
 
 export const SlackUserGroupSchema = z.object({
-  id: z.string().min(1),
+  id: ChatExternalIdSchema,
   handle: text,
   name: text,
   users: z.array(z.string()).nullish(),
@@ -97,9 +100,9 @@ export const SlackUserGroupSchema = z.object({
 export const SlackAuthSchema = z.object({
   url: z.string(),
   team: z.string(),
-  team_id: z.string().min(1),
+  team_id: ChatExternalIdSchema,
   user: z.string(),
-  user_id: z.string().min(1),
+  user_id: ChatExternalIdSchema,
 });
 
 export const SlackTeamSchema = z.object({
@@ -125,13 +128,13 @@ export const SlackMessagePageSchema = z.object({
 
 export const SlackPostedSchema = z.object({
   channel: z.string(),
-  ts: z.string().min(1),
+  ts: ChatTsSchema,
   message: z.unknown(),
 });
 
 export const SlackUpdatedSchema = z.object({
   channel: z.string(),
-  ts: z.string().min(1),
+  ts: ChatTsSchema,
 });
 
 export const SlackUserPageSchema = z.object({
@@ -150,8 +153,8 @@ export const SlackPermalinkSchema = z.object({ permalink: z.string() });
 export const SlackFileInfoSchema = z.object({ file: SlackFileSchema });
 
 export const SlackSearchMatchSchema = z.object({
-  channel: z.object({ id: z.string().min(1) }),
-  ts: z.string().min(1),
+  channel: z.object({ id: ChatExternalIdSchema, name: text }),
+  ts: ChatTsSchema,
   user: text,
   username: text,
   text: text,

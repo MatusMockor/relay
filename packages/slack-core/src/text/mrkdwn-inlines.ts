@@ -9,24 +9,6 @@ const STYLE_OF: Record<MarkCharacter, 'bold' | 'italic' | 'strike'> = {
   '~': 'strike',
 };
 
-const closerIndex = (
-  tokens: readonly MrkdwnToken[],
-  from: number,
-  end: number,
-  mark: MarkCharacter,
-): number => {
-  for (let index = from; index < end; index += 1) {
-    const token = tokens[index];
-    if (token?.kind === 'text' && token.text.includes('\n')) {
-      return -1;
-    }
-    if (token?.kind === 'mark' && token.mark === mark && token.closes) {
-      return index;
-    }
-  }
-  return -1;
-};
-
 const renderToken = (token: MrkdwnToken, style: TextStyle): ChatInline => {
   if (token.kind === 'inline') {
     return token.inline;
@@ -37,59 +19,52 @@ const renderToken = (token: MrkdwnToken, style: TextStyle): ChatInline => {
   return textInline(token.kind === 'mark' ? token.mark : token.text, style);
 };
 
-const renderRange = (
-  tokens: readonly MrkdwnToken[],
-  start: number,
-  end: number,
-  style: TextStyle,
-): ChatInline[] => {
-  const inlines: ChatInline[] = [];
-  const unmatchedUntil: Record<MarkCharacter, number> = { '*': start, _: start, '~': start };
-  let index = start;
-  while (index < end) {
+const closerIndex = (tokens: readonly MrkdwnToken[], from: number, mark: MarkCharacter): number => {
+  for (let index = from; index < tokens.length; index += 1) {
     const token = tokens[index];
-    if (token === undefined) {
-      break;
+    if (token?.kind === 'mark' && token.mark === mark && token.closes) {
+      return index;
     }
-    if (token.kind === 'text' && token.text.includes('\n')) {
-      unmatchedUntil['*'] = unmatchedUntil._ = unmatchedUntil['~'] = index;
+  }
+  return -1;
+};
+
+const renderTokens = (tokens: readonly MrkdwnToken[], style: TextStyle): ChatInline[] => {
+  const inlines: ChatInline[] = [];
+  const unmatched = new Set<MarkCharacter>();
+  let skipUntil = 0;
+  for (const [index, token] of tokens.entries()) {
+    if (index < skipUntil) {
+      continue;
     }
-    const closer = openedUntil(tokens, index, end, style, unmatchedUntil);
-    if (closer === null || token.kind !== 'mark') {
+    if (
+      token.kind !== 'mark' ||
+      !token.opens ||
+      style[STYLE_OF[token.mark]] ||
+      unmatched.has(token.mark)
+    ) {
       inlines.push(renderToken(token, style));
-      index += 1;
+      continue;
+    }
+    const closer = closerIndex(tokens, index + 2, token.mark);
+    if (closer === -1) {
+      unmatched.add(token.mark);
+      inlines.push(renderToken(token, style));
       continue;
     }
     const nested = { ...style, [STYLE_OF[token.mark]]: true };
-    inlines.push(...renderRange(tokens, index + 1, closer, nested));
-    index = closer + 1;
+    inlines.push(...renderTokens(tokens.slice(index + 1, closer), nested));
+    skipUntil = closer + 1;
   }
   return inlines;
 };
 
-const openedUntil = (
-  tokens: readonly MrkdwnToken[],
-  index: number,
-  end: number,
-  style: TextStyle,
-  unmatchedUntil: Record<MarkCharacter, number>,
-): number | null => {
-  const token = tokens[index];
-  if (token?.kind !== 'mark' || !token.opens || style[STYLE_OF[token.mark]]) {
-    return null;
-  }
-  if (unmatchedUntil[token.mark] > index) {
-    return null;
-  }
-  const closer = closerIndex(tokens, index + 2, end, token.mark);
-  if (closer === -1) {
-    unmatchedUntil[token.mark] = end;
-    return null;
-  }
-  return closer;
-};
-
-export const mrkdwnInlines = (text: string, labels: SlackLabels): ChatInline[] => {
-  const tokens = mrkdwnTokens(text, labels);
-  return mergeText(renderRange(tokens, 0, tokens.length, PLAIN));
-};
+export const mrkdwnInlines = (text: string, labels: SlackLabels): ChatInline[] =>
+  mergeText(
+    text
+      .split('\n')
+      .flatMap((line, index) => [
+        ...(index === 0 ? [] : [textInline('\n')]),
+        ...renderTokens(mrkdwnTokens(line, labels), PLAIN),
+      ]),
+  );

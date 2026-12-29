@@ -1,6 +1,6 @@
 import { ForbiddenError, ProviderError } from '@relay/engine';
 import { delay } from '../api/delay';
-import { SLACK_INVALID_MESSAGE } from '../api/slack-api-errors';
+import { SLACK_INVALID_MESSAGE, slackUnreachable } from '../api/slack-api-errors';
 import type { SlackTokens, SlackWebClient } from '../api/slack-web-client';
 import { parseUrl, type SlackNetworkPolicy } from '../network-policy';
 import { DEFAULT_RECONNECT_POLICY, ReconnectDelay, type ReconnectPolicy } from './reconnect-delay';
@@ -11,7 +11,7 @@ import { readPayload, type SlackRawEvent } from './socket-frames';
 export interface SocketModeListener {
   onConnected(): void;
   onGap(): void;
-  onDisconnected(): void;
+  onAttemptFailed(error: Error): void;
   onFailed(error: Error): void;
   onEvent(event: SlackRawEvent): Promise<void> | void;
 }
@@ -70,13 +70,12 @@ export class SocketModeSession {
     void this.replace();
   }
 
-  async close(): Promise<void> {
+  close(): void {
     this.lifetime.abort();
     this.current = null;
     for (const connection of this.connections) {
       connection.terminate();
     }
-    await this.processing;
   }
 
   private async replace(): Promise<void> {
@@ -84,10 +83,7 @@ export class SocketModeSession {
       return;
     }
     this.replacing = true;
-    while (!this.closed) {
-      if ((await this.connect()) && this.current !== null) {
-        break;
-      }
+    while (!(await this.connect())) {
       await delay(this.reconnectDelay.next(), this.lifetime.signal);
     }
     this.replacing = false;
@@ -101,16 +97,23 @@ export class SocketModeSession {
         {},
         { signal: this.lifetime.signal },
       );
-      return await this.open(this.checkedUrl(url));
+      await this.open(this.checkedUrl(url));
+      return this.closed || this.current !== null;
     } catch (error) {
-      if (this.closed) {
-        return false;
-      }
-      if (error instanceof ForbiddenError) {
-        this.fail(error);
-      }
-      return false;
+      this.attemptFailed(error instanceof Error ? error : slackUnreachable());
+      return this.closed;
     }
+  }
+
+  private attemptFailed(error: Error): void {
+    if (this.closed) {
+      return;
+    }
+    if (error instanceof ForbiddenError) {
+      this.fail(error);
+      return;
+    }
+    this.listener.onAttemptFailed(error);
   }
 
   private checkedUrl(value: string): URL {
@@ -121,17 +124,15 @@ export class SocketModeSession {
     return url;
   }
 
-  private open(url: URL): Promise<boolean> {
-    if (this.closed) {
-      return Promise.resolve(false);
-    }
-    return new Promise((resolve) => {
+  private open(url: URL): Promise<void> {
+    this.lifetime.signal.throwIfAborted();
+    return new Promise((resolve, reject) => {
       const connection: SocketConnection = new SocketConnection(
         url,
         {
           onHello: () => {
             this.adopt(connection);
-            resolve(true);
+            resolve();
           },
           onPayload: (payload) => {
             this.accept(payload);
@@ -141,7 +142,7 @@ export class SocketModeSession {
           },
           onClosed: () => {
             this.connections.delete(connection);
-            resolve(false);
+            reject(slackUnreachable());
             this.lost(connection);
           },
         },
@@ -156,6 +157,9 @@ export class SocketModeSession {
   }
 
   private adopt(connection: SocketConnection): void {
+    if (this.closed) {
+      return;
+    }
     const previous = this.current;
     this.current = { connection, since: this.now() };
     previous?.connection.close();
@@ -182,12 +186,11 @@ export class SocketModeSession {
     }
     this.reconnectDelay.settled(this.now() - this.current.since);
     this.current = null;
-    this.listener.onDisconnected();
     void this.replace();
   }
 
   private fail(error: Error): void {
-    void this.close();
+    this.close();
     this.listener.onFailed(error);
   }
 
