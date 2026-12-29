@@ -110,6 +110,20 @@ describe('CachedAgentDirectory', () => {
     expect(await directory.allowedActions('env-unknown')).toEqual([]);
   });
 
+  it('offers no action on an expired link', async () => {
+    t3.linkMachine({ environmentId: 'env-old', status: 'expired' });
+
+    expect(await directory.allowedActions('env-old')).toEqual([]);
+  });
+
+  it('asks for a sign-in instead of guessing the actions of a revoked session', async () => {
+    t3.revokeTokens();
+
+    await expect(directory.allowedActions('env-local')).rejects.toMatchObject({
+      failure: { kind: 'sign-in-required' },
+    });
+  });
+
   it('answers in time for this machine while a linked one hangs', async () => {
     t3.linkMachine({ environmentId: 'env-mac', delayMs: 1000 });
     const startedAt = performance.now();

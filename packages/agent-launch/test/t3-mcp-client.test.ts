@@ -44,20 +44,23 @@ afterEach(async () => {
 });
 
 describe('T3McpClient', () => {
-  it.each(['json', 'sse'] as const)('reads validated results from a %s reply', async (replyAs) => {
-    t3.state.replyAs = replyAs;
-    t3.linkMachine({ label: 'Mac', status: 'unreachable' });
-    const client = clientFor();
+  it.each(['json', 'sse', 'open-sse'] as const)(
+    'reads validated results from a %s reply',
+    async (replyAs) => {
+      t3.state.replyAs = replyAs;
+      t3.linkMachine({ label: 'Mac', status: 'unreachable' });
+      const client = clientFor();
 
-    const links = await client.environmentLinks();
-    const page = await client.projects({ limit: 100 });
-    const capabilities = await client.capabilities({});
+      const links = await client.environmentLinks();
+      const page = await client.projects({ limit: 100 });
+      const capabilities = await client.capabilities({});
 
-    expect(links.environmentId).toBe('env-local');
-    expect(links.links[0]).toMatchObject({ label: 'Mac', status: 'unreachable' });
-    expect(page.projects[0]).toMatchObject({ id: 'project-1' });
-    expect(capabilities.providers[0]).toMatchObject({ providerInstanceId: 'agent-1' });
-  });
+      expect(links.environmentId).toBe('env-local');
+      expect(links.links[0]).toMatchObject({ label: 'Mac', status: 'unreachable' });
+      expect(page.projects[0]).toMatchObject({ id: 'project-1' });
+      expect(capabilities.providers[0]).toMatchObject({ providerInstanceId: 'agent-1' });
+    },
+  );
 
   it('opens one MCP session for parallel calls and a new one after a server restart', async () => {
     const client = clientFor();
@@ -92,6 +95,7 @@ describe('T3McpClient', () => {
 
   it.each([
     { type: 'http-status', status: 502, run: true },
+    { type: 'http-status', status: 202, run: true },
     { type: 'garbled-reply' },
     { type: 'delay', milliseconds: 600 },
     { type: 'rpc-error', code: -32603, message: 'Internal error' },
@@ -99,6 +103,12 @@ describe('T3McpClient', () => {
     t3.failNext('t3_thread_launch', fault);
 
     expect(await failureOf(clientFor().launch(launchInput))).toEqual({ kind: 'reply-lost' });
+  });
+
+  it('refuses a server that speaks another protocol version', async () => {
+    t3.state.protocolVersion = '2030-01-01';
+
+    expect(await failureOf(clientFor().projects({}))).toEqual({ kind: 'protocol' });
   });
 
   it('keeps the code and message of a tool refusal', async () => {

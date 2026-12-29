@@ -14,7 +14,7 @@ export const ToolResultSchema = z.object({
 });
 export type ToolResult = z.infer<typeof ToolResultSchema>;
 
-const parseJson = (text: string): unknown => {
+export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
   } catch {
@@ -22,32 +22,9 @@ const parseJson = (text: string): unknown => {
   }
 };
 
-const eventData = (event: string): string =>
-  event
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice('data:'.length).trimStart())
-    .join('\n');
-
-const messagesIn = (contentType: string | null, body: string): string[] => {
-  if (contentType?.includes('text/event-stream') !== true) {
-    return [body];
-  }
-  return body.split(/\r?\n\r?\n/).map(eventData);
-};
-
-export const readRpcReply = (
-  contentType: string | null,
-  body: string,
-  id: number,
-): RpcReply | null => {
-  for (const message of messagesIn(contentType, body)) {
-    const reply = RpcReplySchema.safeParse(parseJson(message));
-    if (reply.success && reply.data.id === id) {
-      return reply.data;
-    }
-  }
-  return null;
+export const parseRpcReply = (text: string, id: number): RpcReply | null => {
+  const reply = RpcReplySchema.safeParse(parseJson(text));
+  return reply.success && reply.data.id === id ? reply.data : null;
 };
 
 export const toolResultText = (result: ToolResult): string =>
@@ -55,5 +32,3 @@ export const toolResultText = (result: ToolResult): string =>
 
 export const toolResultValue = (result: ToolResult): unknown =>
   result.structuredContent ?? parseJson(toolResultText(result));
-
-export const parseFailureText = (text: string): unknown => parseJson(text);

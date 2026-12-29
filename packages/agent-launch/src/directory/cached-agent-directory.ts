@@ -11,6 +11,7 @@ import type {
 import {
   type Clock,
   type SessionSource,
+  type T3Capabilities,
   T3ClientError,
   type T3Client,
   type T3EnvironmentLink,
@@ -108,18 +109,30 @@ export class CachedAgentDirectory implements AgentDirectory {
     const isLocal = environmentId === session.environmentId;
     const links = isLocal ? null : await this.linksInTime(snapshot);
     const link = links?.links.find((candidate) => candidate.environmentId === environmentId);
-    if (!isLocal && link === undefined) {
+    if (!isLocal && (link === undefined || link.status === 'expired')) {
       return [];
     }
-    const capabilities = await this.readFrom(view, snapshot.capabilities, environmentId).catch(
-      () => null,
-    );
+    const capabilities = await this.knownCapabilities(view, environmentId);
     const granted = lowestMode(
       session.grantedMode,
       ...(link === undefined ? [] : [parseGrantedMode(link.access)]),
       ...(capabilities === null ? [] : [capabilities.runtimeMode]),
     );
     return actionsWithin(granted);
+  }
+
+  private async knownCapabilities(
+    view: View,
+    environmentId: string,
+  ): Promise<T3Capabilities | null> {
+    try {
+      return await this.readFrom(view, view.snapshot.capabilities, environmentId);
+    } catch (error) {
+      if (error instanceof T3ClientError && error.failure.kind !== 'sign-in-required') {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async view(): Promise<View> {

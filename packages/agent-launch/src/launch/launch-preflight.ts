@@ -1,4 +1,9 @@
-import { ACTION_PLANS, type ActionPlan, providerSupports } from '../access/action-plan';
+import {
+  ACTION_PLANS,
+  type ActionPlan,
+  providerOffers,
+  providerSupports,
+} from '../access/action-plan';
 import { allowsMode, lowestMode, parseGrantedMode } from '../access/granted-mode';
 import type { LaunchChoice } from '../contract';
 import { loadProjects } from '../directory/project-pages';
@@ -71,6 +76,9 @@ export class LaunchPreflight {
         'agent-unavailable',
         'Vybraný agent teraz nie je dostupný alebo túto akciu nepodporuje.',
       );
+    }
+    if (!providerOffers(provider, choice.model)) {
+      throw new LaunchRefusal('agent-unavailable', 'Vybraný model už nie je v ponuke.');
     }
     const project = projects.find(({ id }) => id === choice.projectId);
     if (project === undefined) {

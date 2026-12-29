@@ -1,4 +1,8 @@
+import { mkdtemp, rmdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { T3Session } from '../src';
 import { T3SessionService, T3SignIn } from '../src/auth';
 import { T3McpClient } from '../src/t3/t3-mcp-client';
 import { FakeT3Server, FixedClock, MemoryT3SessionStore } from './support';
@@ -62,6 +66,20 @@ describe('T3SignIn', () => {
     await expect(signIn('PAIR-1')).rejects.toMatchObject({ failure: 'protocol' });
     expect(t3.state.sessions.size).toBe(0);
     expect(await store.load()).toBeNull();
+  });
+
+  it('revokes the new token when the session cannot be stored', async () => {
+    t3.addPairingCode('PAIR-1');
+    const directory = await mkdtemp(join(tmpdir(), 'sign-in-'));
+    const save = (session: T3Session) => writeFile(directory, JSON.stringify(session));
+    const fileStore = { load: () => store.load(), clear: () => store.clear(), save };
+    const input = { pairingCode: 'PAIR-1', access: 'auto', clientName: 'relay-test' } as const;
+
+    const signingIn = new T3SignIn({ mcpUrl: t3.mcpUrl, store: fileStore, clock }).signIn(input);
+
+    await expect(signingIn).rejects.toMatchObject({ code: 'EISDIR' });
+    expect(t3.state.sessions.size).toBe(0);
+    await rmdir(directory);
   });
 
   it('says when T3 Code is not running', async () => {

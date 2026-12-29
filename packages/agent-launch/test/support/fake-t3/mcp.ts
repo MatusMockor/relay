@@ -97,7 +97,7 @@ export class FakeT3Mcp {
     this.state.mcpSessions.set(mcpSession, session.token);
     response.setHeader('mcp-session-id', mcpSession);
     this.reply(response, rpc, {
-      protocolVersion: PROTOCOL_VERSION,
+      protocolVersion: this.state.protocolVersion,
       capabilities: { tools: {} },
       serverInfo: { name: 'fake-t3', version: '0' },
     });
@@ -198,6 +198,9 @@ export class FakeT3Mcp {
     const progress = { jsonrpc: '2.0', method: 'notifications/message', params: {} };
     response.writeHead(200, { 'content-type': 'text/event-stream' });
     response.write(`event: message\ndata: ${JSON.stringify(progress)}\n\n`);
-    response.end(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
+    response.write(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
+    if (this.state.replyAs === 'sse') {
+      response.end();
+    }
   }
 }

@@ -1,12 +1,11 @@
-import type { MissingAttachment, MissingReason } from '../attachments/image-attacher';
 import type { AgentAction, LaunchRequest } from '../contract';
-import { buildSourceBlock } from './source-block';
+import type { MissingAttachment, MissingReason } from '../ports';
+import { buildSourceBlock, CONVERSATION_LINK } from './source-block';
 import { clip, singleLine } from './text';
 
 const MAX_NOTE_LENGTH = 10_000;
 const MAX_STYLE_LENGTH = 5_000;
 const MAX_NAME_LENGTH = 200;
-const MAX_URL_LENGTH = 2000;
 
 export interface LaunchPromptInput {
   request: LaunchRequest;
@@ -61,14 +60,8 @@ const noteLines = (note: string | null): string[] => {
   return text === '' ? [] : ['', 'Poznámka k zadaniu:', clip(text, MAX_NOTE_LENGTH, '...')];
 };
 
-const sourceUrl = ({ container, messages }: LaunchRequest): string | null => {
-  const url = container.url ?? messages.at(-1)?.url ?? null;
-  return url === null ? null : singleLine(url, MAX_URL_LENGTH);
-};
-
 export const buildLaunchPrompt = (input: LaunchPromptInput): string => {
   const { request, boundaryId } = input;
-  const url = sourceUrl(request);
   return [
     ...TASKS[request.choice.action],
     `Projekt: ${singleLine(input.projectTitle, MAX_NAME_LENGTH)}`,
@@ -85,7 +78,7 @@ export const buildLaunchPrompt = (input: LaunchPromptInput): string => {
     'Na konci napíš:',
     '1. Zistenia, každé s odkazom súbor:riadok.',
     '2. Návrh odpovede v bloku kódu.',
-    ...(url === null ? [] : [`3. Pod návrhom odkaz na pôvodnú konverzáciu: ${url}`]),
+    `3. Pod návrhom odkaz na pôvodnú konverzáciu z riadku „${CONVERSATION_LINK}“ v citovanom bloku, ak tam je.`,
     '',
     'Štýl návrhu odpovede:',
     clip(input.replyStyle.trim(), MAX_STYLE_LENGTH, '...'),

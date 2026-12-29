@@ -32,14 +32,19 @@ export class T3SignIn {
   async signIn(input: T3SignInInput): Promise<T3Session> {
     const signedInAt = this.options.clock.now().getTime();
     const issued = await this.authorize(input);
-    const session: T3Session = {
-      accessToken: issued.access_token,
-      expiresAt: new Date(signedInAt + issued.expires_in * 1000).toISOString(),
-      environmentId: await this.environmentId(issued.access_token),
-      grantedMode: input.access,
-    };
-    await this.options.store.save(session);
-    return session;
+    try {
+      const session: T3Session = {
+        accessToken: issued.access_token,
+        expiresAt: new Date(signedInAt + issued.expires_in * 1000).toISOString(),
+        environmentId: await this.environmentId(issued.access_token),
+        grantedMode: input.access,
+      };
+      await this.options.store.save(session);
+      return session;
+    } catch (error) {
+      await this.oauth.revoke(issued.access_token).catch(() => undefined);
+      throw error;
+    }
   }
 
   private async authorize(input: T3SignInInput): Promise<IssuedToken> {
@@ -90,7 +95,6 @@ export class T3SignIn {
       const links = await client.environmentLinks();
       return links.environmentId;
     } catch (cause) {
-      await this.oauth.revoke(accessToken).catch(() => undefined);
       throw new T3SignInError('protocol', 'T3 Code did not say which machine this is.', { cause });
     }
   }
