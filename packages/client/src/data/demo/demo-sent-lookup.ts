@@ -2,7 +2,7 @@ import type { Message, SentLookup, SentLookupInput } from '@relay/shared';
 import type { DemoState } from './demo-state';
 import { demoIds } from './seed/ids';
 
-export type DemoSentLookups = () => Promise<void>;
+export type DemoSentLookups = () => Promise<SentLookup | null>;
 
 const SENT = demoIds.mailbox('sent');
 

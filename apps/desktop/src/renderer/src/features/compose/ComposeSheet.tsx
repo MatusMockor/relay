@@ -50,14 +50,14 @@ function ComposeForm({
   const [chosenAccountId, setAccountId] = useState(init.accountId);
   const accountId = chosenAccountId ?? fallback;
   const account = accountId === undefined ? undefined : model.byId.get(accountId);
-  const [start] = useState(() =>
-    composeStart(
-      init,
+  const [opened] = useState(
+    () =>
+      init.opened ??
       queryClient
         .getQueryData<Draft[]>(queryKeys.drafts())
         ?.find((draft) => draft.id === init.draftId),
-    ),
   );
+  const [start] = useState(() => composeStart(init, opened));
   const [recipients, setRecipients] = useState(start.recipients);
   usePublishRecipient(recipients.to);
   const [visible, setVisible] = useState(start.visible);
@@ -67,7 +67,7 @@ function ComposeForm({
   const [popup, setPopup] = useState<Popup>(null);
   const expanded = useUiStore((state) => state.composeExpanded);
   const [writer] = useState(
-    () => init.writer ?? createDraftWriter(client, queryClient, init.draftId ?? null),
+    () => init.writer ?? createDraftWriter(client, queryClient, opened ?? null),
   );
   const draft = useComposeDraft(writer);
   const contentWith = (attachments: Draft['attachments']): DraftContent | null =>
@@ -123,7 +123,7 @@ function ComposeForm({
       return;
     }
     setSaving(true);
-    draft.save(ready).then(
+    draft.keep(ready).then(
       () => {
         close();
         showToast('Koncept uložený do Konceptov');

@@ -11,7 +11,7 @@ export const replyWriter = (
   if (reply.writer !== undefined) {
     return reply.writer;
   }
-  const writer = createDraftWriter(client, queryClient, reply.draftId);
+  const writer = createDraftWriter(client, queryClient, reply.opened ?? null);
   setUi((state) =>
     state.reply?.threadId === reply.threadId && state.reply.writer === undefined
       ? { reply: { ...state.reply, writer } }

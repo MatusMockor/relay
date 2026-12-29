@@ -2,6 +2,7 @@
 import './support/node-abort-globals';
 import { writeFile } from 'node:fs/promises';
 import { buildDemoState, type DemoState } from '@relay/client/demo';
+import type { AccountId } from '@relay/shared';
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JsonRecoveryCopyRepository } from '../../src/main/recovery/json-recovery-copy-repository';
@@ -134,5 +135,41 @@ describe('a subject longer than a draft allows', () => {
     const draft = desktop.state.drafts.find(({ body }) => body.includes('Text správy'));
     expect(draft?.subject.length).toBeLessThanOrEqual(998);
     expect(draft?.body).toBe(`${LONG}\n\nText správy`);
+  });
+
+  it('never moves an address it cannot use into the text', async () => {
+    const accountId = desktop.state.accounts[0]?.id as AccountId;
+    await desktop.recoveryCopies.put({
+      id: crypto.randomUUID(),
+      content: {
+        accountId,
+        to: [{ name: null, email: 'eva@firma.sk' }],
+        cc: [{ name: null, email: 'peter(zavináč)firma.sk' }],
+        bcc: [{ name: 'Tajný', email: 'tajny@' }],
+        subject: 'Zmluva',
+        body: 'Text správy',
+        inReplyToThreadId: null,
+        inReplyToMessageId: null,
+        attachments: [],
+      },
+      stage: 'writing',
+      messageIdHeader: null,
+      savedAt: new Date().toISOString(),
+    });
+    await desktop.start();
+    await waitFor(() => {
+      expect(notices()).toEqual([UNSAVED]);
+    });
+    openNotice();
+    await desktop.settled();
+    expect(
+      await screen.findByText(
+        'Tieto adresy zadaj znova. Kópia: peter(zavináč)firma.sk. Skrytá kópia: tajny@.',
+      ),
+    ).toBeDefined();
+    const draft = desktop.state.drafts.find(({ subject }) => subject === 'Zmluva');
+    expect(draft?.body).toBe('Text správy');
+    expect(draft?.to).toEqual([{ name: null, email: 'eva@firma.sk' }]);
+    expect(draft?.bcc).toEqual([]);
   });
 });

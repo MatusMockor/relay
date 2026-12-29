@@ -26,7 +26,7 @@ export const useComposeSaving = (input: ComposeSavingInput): void => {
   useUnsavedWork({
     text: () => {
       const ready = worthSaving();
-      return ready === null ? null : writtenText(ready);
+      return ready === null || draft.isSaved(ready) ? null : writtenText(ready);
     },
     save: ({ content }) => draft.save(content),
     draftId: draft.current,

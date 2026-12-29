@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { useAccountsModel } from '../use-accounts-model';
 import type { ReturnedToast } from '../use-returned-sends';
-import { keptDraftOf, withoutRepeats } from './kept-text';
+import { withoutRepeats } from './kept-text';
 import { recoveredNoticeOf } from './recovered-notice';
 import {
   askToRestore,
@@ -13,6 +13,7 @@ import {
   settleRecovered,
   useRecoveredStore,
 } from './recovered-store';
+import { isSettled, keepWarning } from './settled-copy';
 import { sendStateOf } from './send-state';
 import { useOpenRecovered } from './use-open-recovered';
 
@@ -40,22 +41,18 @@ export const useRecoveredTexts = (): readonly ReturnedToast[] => {
     })),
   }).map(({ data }) => data);
   const settled =
-    drafts === undefined
-      ? []
-      : own.filter((copy, at) => states[at] === 'sent' || keptDraftOf(copy, drafts) !== undefined);
+    drafts === undefined ? [] : own.filter((copy, at) => isSettled(copy, states[at], drafts));
+  const stateOf = new Map(own.map(({ id }, at) => [id, states[at]]));
   const settledIds = settled.map(({ id }) => id).join();
   useEffect(() => {
-    settledIds
-      .split(',')
-      .filter((id) => id !== '')
-      .forEach((id) => {
-        void settleRecovered(recoveryCopies, id);
-      });
+    settled.forEach((copy) => {
+      keepWarning(copy, stateOf.get(copy.id), drafts ?? []);
+      void settleRecovered(recoveryCopies, copy.id);
+    });
   }, [recoveryCopies, settledIds]);
   if (drafts === undefined) {
     return [];
   }
-  const stateOf = new Map(own.map(({ id }, at) => [id, states[at]]));
   const offered = own.filter(
     (copy) => stateOf.get(copy.id) !== undefined && !settled.includes(copy),
   );
@@ -69,7 +66,12 @@ export const useRecoveredTexts = (): readonly ReturnedToast[] => {
         label: 'Otvoriť',
         run: () => {
           if (copy.stage === 'sending') {
-            askToRestore(copy);
+            askToRestore({
+              subject: copy.content.subject,
+              open: () => {
+                openRecovered(copy);
+              },
+            });
             return;
           }
           openRecovered(copy);

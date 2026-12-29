@@ -204,8 +204,8 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     ...createDemoFolders(state, now, emit),
     send: sendThroughOutbox(outbox, (body) => run(() => demoSend(state, body, now()))),
     lookupSentMail: async (input) => {
-      await options.sentLookups?.();
-      return run(() => demoLookupSent(state, input));
+      const answer = (await options.sentLookups?.()) ?? null;
+      return answer ?? run(() => demoLookupSent(state, input));
     },
     listScheduled: () =>
       Promise.resolve(state.scheduled.filter((item) => item.status === 'pending')),

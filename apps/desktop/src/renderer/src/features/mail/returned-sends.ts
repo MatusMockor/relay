@@ -9,12 +9,16 @@ const ReturnedSendSchema = z.object({
   accountId: AccountIdSchema,
   draftId: DraftIdSchema.nullable(),
   subject: z.string(),
+  uncertain: z.boolean().default(false),
 });
 
 export type ReturnedSend = Readonly<z.infer<typeof ReturnedSendSchema>>;
 
 export const readReturned = (): readonly ReturnedSend[] =>
   readStored(RETURNED_KEY, z.array(ReturnedSendSchema), []);
+
+export const isUncertainDraft = (draftId: string): boolean =>
+  readReturned().some((send) => send.uncertain && send.draftId === draftId);
 
 export const returnedSendOf = (
   { accountId, subject }: DraftContent,
@@ -24,6 +28,7 @@ export const returnedSendOf = (
   accountId,
   draftId: draftId as DraftId | null,
   subject,
+  uncertain: false,
 });
 
 const isSameDraft = (left: ReturnedSend, right: ReturnedSend): boolean =>

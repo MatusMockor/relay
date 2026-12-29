@@ -215,6 +215,7 @@ describe('reply composer', () => {
     await openThreadBySubject('Obed v piatok?');
     press('r', {}, document.body);
     const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    fireEvent.change(area, { target: { value: 'Zmenený text' } });
     press('j', { ctrlKey: true }, area);
     fireEvent.click(screen.getByRole('button', { name: 'kratšie' }));
     press('Escape', {}, screen.getByRole('textbox', { name: 'Odpoveď' }));

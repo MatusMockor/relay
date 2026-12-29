@@ -3,7 +3,7 @@ import type { ToastAction } from '@relay/ui';
 import { useEffect, useMemo } from 'react';
 import { isGone, type ReturnedNotice, returnedNoticesOf } from './returned-notices';
 import { useRecoveredStore } from './recovery/recovered-store';
-import { loadReturned, settleReturned, useReturnedStore } from './returned-store';
+import { closeReturned, loadReturned, settleReturned, useReturnedStore } from './returned-store';
 import { useAccountsModel } from './use-accounts-model';
 import { useOpenDraft } from './use-open-draft';
 
@@ -18,6 +18,7 @@ export const useReturnedSends = (): readonly ReturnedToast[] => {
   const { accounts } = useAccountsModel();
   const drafts = useDrafts().data;
   const stored = useReturnedStore((state) => state.returned);
+  const hidden = useReturnedStore((state) => state.hidden);
   const recovered = useRecoveredStore((state) => state.copies);
   const { openDraft, openDrafts } = useOpenDraft();
   useEffect(loadReturned, []);
@@ -52,11 +53,11 @@ export const useReturnedSends = (): readonly ReturnedToast[] => {
     };
   };
   return returnedNoticesOf(
-    returned.filter(({ id }) => !withText.has(id)),
+    returned.filter(({ id }) => !withText.has(id) && !hidden.has(id)),
     drafts,
   ).map((notice) => {
     const close = () => {
-      settleReturned((send) => notice.sends.includes(send));
+      closeReturned(notice.sends);
     };
     return {
       key: notice.key,

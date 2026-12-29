@@ -13,6 +13,7 @@ export const restoredReply = (threadId: ThreadId, draft: Draft): ReplyState => (
   accountId: draft.accountId,
   text: draft.body,
   draftId: draft.id,
+  opened: draft,
   stored: storedReplyOf(draft),
   aiOpen: false,
   busy: false,
@@ -30,6 +31,7 @@ export const showDraft = (draft: Draft): void => {
     reply: null,
     overlay: composeOverlay({
       draftId: draft.id,
+      opened: draft,
       to: draft.to,
       cc: draft.cc,
       bcc: draft.bcc,

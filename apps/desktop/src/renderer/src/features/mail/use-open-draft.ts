@@ -7,6 +7,8 @@ import { showToast } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { isInEditor, isLeavingEditor } from '../../state/unsaved-work';
 import { createDraftOpening, LEAVING } from './draft-opening';
+import { askToRestore } from './recovery/recovered-store';
+import { isUncertainDraft } from './returned-sends';
 import { selectFolder, selectScope } from './navigation';
 import { settleReturned } from './returned-store';
 
@@ -37,6 +39,21 @@ export const useOpenDraft = (): DraftOpener => {
     const opening = createDraftOpening(client, queryClient);
     const isOfDraft = (draft: Draft) => (send: { readonly draftId: string | null }) =>
       send.draftId === draft.id;
+    const openCurrent = (draft: Draft) => {
+      void opening.request(async (isWanted) => {
+        const current = await currentOf(client, draft);
+        if (!isWanted()) {
+          return;
+        }
+        if (current === undefined) {
+          settleReturned(isOfDraft(draft));
+          void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
+          showToast('Koncept už neexistuje, bol odoslaný alebo zmazaný');
+          return;
+        }
+        await opening.show(isWanted, current);
+      });
+    };
     return {
       openDraft: (draft) => {
         if (isInEditor(draft.id)) {
@@ -47,19 +64,16 @@ export const useOpenDraft = (): DraftOpener => {
           showToast(LEAVING);
           return;
         }
-        void opening.request(async (isWanted) => {
-          const current = await currentOf(client, draft);
-          if (!isWanted()) {
-            return;
-          }
-          if (current === undefined) {
-            settleReturned(isOfDraft(draft));
-            void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
-            showToast('Koncept už neexistuje, bol odoslaný alebo zmazaný');
-            return;
-          }
-          await opening.show(isWanted, current);
-        });
+        if (isUncertainDraft(draft.id)) {
+          askToRestore({
+            subject: draft.subject,
+            open: () => {
+              openCurrent(draft);
+            },
+          });
+          return;
+        }
+        openCurrent(draft);
       },
       openDrafts: (accountIds) => {
         void opening.request((isWanted) =>

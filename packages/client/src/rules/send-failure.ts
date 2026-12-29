@@ -35,8 +35,12 @@ const isUnprovenFailure = ({ code, message, status }: MailClientError): boolean 
 const isUncertain = (error: MailClientError): boolean =>
   error.delivery === 'uncertain' || UNKNOWN_OUTCOMES.has(error.code) || isUnprovenFailure(error);
 
-const reasonOf = (error: MailClientError): string => {
-  if (error.code !== 'provider_error') {
+export const isUncertainSend = (error: unknown): boolean =>
+  !(error instanceof UserFacingError) &&
+  (!(error instanceof MailClientError) || isUncertain(error));
+
+const reasonOf = (error: unknown): string => {
+  if (!(error instanceof MailClientError) || error.code !== 'provider_error') {
     return NOT_SENT;
   }
   const kind = connectionProblemKind(error.message);
@@ -46,12 +50,10 @@ const reasonOf = (error: MailClientError): string => {
 const detailOf = (error: unknown): Pick<SendFailure, 'detail'> =>
   error instanceof Error ? { detail: error.message } : {};
 
-export const describeSendFailure = (error: unknown): SendFailure => {
+export const describeSendFailure = (error: unknown, started = true): SendFailure => {
   if (error instanceof UserFacingError) {
     return { message: `${NOT_SENT} ${error.message}.` };
   }
-  if (!(error instanceof MailClientError) || isUncertain(error)) {
-    return { message: UNCERTAIN, ...detailOf(error) };
-  }
-  return { message: reasonOf(error), detail: error.message };
+  const message = started && isUncertainSend(error) ? UNCERTAIN : reasonOf(error);
+  return { message, ...detailOf(error) };
 };
