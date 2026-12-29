@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { FakeT3Server, fakeProvider } from '@relay/agent-launch/testing';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setUi } from '../../src/renderer/src/state/ui-store';
 import { resetStores } from '../../src/renderer/test/support/render-app';
 import { PAIRING_CODE } from '../main/support/launcher-harness';
-import { click, type LauncherFixture, startLauncherFixture } from './support/launcher-app';
+import {
+  choose,
+  chosen,
+  click,
+  type LauncherFixture,
+  startLauncherFixture,
+} from './support/launcher-app';
 
 let app: LauncherFixture;
 
@@ -79,5 +86,88 @@ describe('T3 Code sign-in in the settings', () => {
     expect(within(settings).getByRole('heading', { name: 'Agenti' })).toBeDefined();
     expect(within(settings).queryByRole('heading', { name: 'Spúšťanie agentov' })).toBeNull();
     expect(within(settings).queryByLabelText('Adresa T3 servera')).toBeNull();
+  });
+});
+
+describe('the default model in the settings', () => {
+  beforeEach(() => {
+    app.t3.state.local.providers = [
+      fakeProvider({
+        models: [
+          { id: 'small', label: 'Malý' },
+          { id: 'large', label: 'Veľký' },
+        ],
+      }),
+    ];
+  });
+
+  const openSignedIn = async (): Promise<HTMLElement> => {
+    await app.harness.signIn();
+    await app.show();
+    const settings = await openAgents();
+    await within(settings).findByText('Predvolený model');
+    await waitFor(() => {
+      expect(chosen(settings, 'Agent')).not.toBe('Načítavam…');
+    });
+    return settings;
+  };
+
+  it('is not set at first and can be chosen', async () => {
+    const settings = await openSignedIn();
+    expect(chosen(settings, 'Agent')).toBe('Nenastavený');
+    const agent = within(settings).getByRole('combobox', { name: 'Agent' });
+    act(() => {
+      fireEvent.change(agent, { target: { value: 'agent-1' } });
+    });
+    await waitFor(() => {
+      expect(chosen(settings, 'Model')).toBe('Malý');
+    });
+
+    choose(settings, 'Model', 'Veľký');
+
+    await waitFor(() => {
+      expect(chosen(settings, 'Model')).toBe('Veľký');
+    });
+    expect(await app.harness.call('local.launcher.defaultModel')).toMatchObject({
+      instanceId: 'agent-1',
+      model: 'large',
+    });
+  });
+
+  it('offers the models of the server Relay signed in to last', async () => {
+    const settings = await openSignedIn();
+    const other = await FakeT3Server.start();
+    other.state.local.providers = [fakeProvider({ providerInstanceId: 'other-1' })];
+    other.addPairingCode(PAIRING_CODE);
+    app.harness.clock.advance(26 * 24 * 60 * 60 * 1000);
+    act(() => {
+      setUi({ overlay: null });
+    });
+    await openAgents();
+    const again = screen.getByRole('dialog', { name: 'Nastavenia' });
+    expect(settings.isConnected).toBe(false);
+    await within(again).findByLabelText('Adresa T3 servera');
+
+    type('Adresa T3 servera', other.mcpUrl);
+    type('Párovací kód', PAIRING_CODE);
+    click(within(again).getByRole('button', { name: 'Prihlásiť' }));
+
+    await waitFor(() => {
+      const agents = within(again).getByRole<HTMLSelectElement>('combobox', { name: 'Agent' });
+      expect([...agents.options].map(({ value }) => value)).toContain('other-1');
+    });
+    await other.stop();
+  });
+
+  it('names a saved model that T3 Code no longer offers', async () => {
+    await app.harness.call('local.launcher.setDefaultModel', {
+      instanceId: 'agent-1',
+      driverKind: 'agent',
+      model: 'retired',
+    });
+
+    const settings = await openSignedIn();
+
+    expect(chosen(settings, 'Model')).toBe('retired (nie je v zozname)');
   });
 });

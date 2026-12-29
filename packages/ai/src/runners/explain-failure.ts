@@ -1,6 +1,7 @@
 import type { AiModelAvailability } from '@relay/engine';
 import type { AiRunnerKind } from '@relay/shared/domain';
 import type { CliFailure } from './cli-dialect';
+import { shortenMessage } from './shorten-message';
 
 const RUNNER_NAMES: Readonly<Record<AiRunnerKind, string>> = {
   claude: 'Claude Code',
@@ -20,8 +21,6 @@ export async function explainFailure(failure: CliFailure, run: FailedRun): Promi
   if (!(await run.availability.isUnlisted(run.runner, run.model))) {
     return failure;
   }
-  return {
-    code: failure.code,
-    message: `Model „${run.model}“ sa nepodarilo spustiť, ${RUNNER_NAMES[run.runner]} ho už neponúka. Vyber iný model.`,
-  };
+  const explanation = `Model „${run.model}“ nie je v zozname ${RUNNER_NAMES[run.runner]} a nepodarilo sa ho spustiť.`;
+  return { code: failure.code, message: shortenMessage(`${explanation} ${failure.message}`) };
 }

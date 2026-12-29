@@ -10,6 +10,7 @@ export interface PickerSelectProps {
   readonly options: readonly PickerOption[];
   readonly value: string | null;
   readonly emptyText: string;
+  readonly placeholder?: string;
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
 }
@@ -19,6 +20,7 @@ export function PickerSelect({
   options,
   value,
   emptyText,
+  placeholder = 'Vyber',
   disabled,
   onChange,
 }: PickerSelectProps) {
@@ -37,6 +39,11 @@ export function PickerSelect({
         }}
       >
         {empty ? <option value="">{emptyText}</option> : null}
+        {!empty && value === null ? (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        ) : null}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

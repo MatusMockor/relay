@@ -18,4 +18,7 @@ export const folderByPath = (
 export const folderByName = (
   { folders }: Pick<LaunchProject, 'folders'>,
   name: string,
-): LaunchFolder | null => folders.find((folder) => folder.name === name) ?? null;
+): LaunchFolder | null => {
+  const named = folders.filter((folder) => folder.name === name);
+  return named.length === 1 ? (named[0] ?? null) : null;
+};

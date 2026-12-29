@@ -9,6 +9,10 @@ import {
   LaunchService,
   type LaunchServiceOptions,
   type MachineReporter,
+  type ProjectAccess,
+  type ProjectLists,
+  ProjectRegistrar,
+  type ProjectRegistry,
   type SourceFileFetcher,
   T3McpClient,
   T3SessionService,
@@ -22,8 +26,13 @@ export const T3_CLIENT_NAME = 'relay-desktop';
 
 export interface T3Runtime {
   readonly mcpUrl: string;
-  readonly directory: AgentDirectory & MachineReporter;
+  readonly directory: AgentDirectory & MachineReporter & ProjectLists & ProjectAccess;
+  readonly projects: ProjectRegistry;
   readonly launcher: AgentLauncher & LaunchReconciler;
+}
+
+export interface T3RuntimeSource {
+  current(): Promise<T3Runtime | null>;
 }
 
 export interface T3RuntimesOptions {
@@ -34,7 +43,7 @@ export interface T3RuntimesOptions {
   readonly launch?: Pick<LaunchServiceOptions, 'delay' | 'lookupWaitsMs'>;
 }
 
-export class T3Runtimes {
+export class T3Runtimes implements T3RuntimeSource {
   private runtime: T3Runtime | null = null;
 
   constructor(private readonly options: T3RuntimesOptions) {}
@@ -58,15 +67,17 @@ export class T3Runtimes {
       clock,
     });
     const client = new T3McpClient({ mcpUrl, tokens: sessions, clientName: T3_CLIENT_NAME });
+    const directory = new CachedAgentDirectory({
+      client,
+      sessions,
+      clock,
+      localLabel: machineLabelOf(mcpUrl),
+      answerWithinMs: ANSWER_WITHIN_MS,
+    });
     return {
       mcpUrl,
-      directory: new CachedAgentDirectory({
-        client,
-        sessions,
-        clock,
-        localLabel: machineLabelOf(mcpUrl),
-        answerWithinMs: ANSWER_WITHIN_MS,
-      }),
+      directory,
+      projects: new ProjectRegistrar({ client, sessions, lists: directory }),
       launcher: new LaunchService({
         client,
         sessions,

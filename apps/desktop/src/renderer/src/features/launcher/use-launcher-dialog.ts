@@ -1,9 +1,10 @@
+import { toLaunchChoice } from '@relay/agent-launch/choice';
 import { useState } from 'react';
+import { useDefaultModel } from './default-model/use-default-model';
 import { useEarlierLaunch } from './launch/use-earlier-launch';
 import { useLaunch } from './launch/use-launch';
 import type { LauncherClient } from './launcher-client';
 import type { LauncherOpening } from './launcher-store';
-import { toLauncherChoice } from './picker/choice';
 import { usePicker } from './picker/use-picker';
 import type { LaunchScope } from './source/launch-scope';
 import { useLauncherDraft } from './source/use-launcher-draft';
@@ -22,17 +23,21 @@ export const useLauncherDialog = (client: LauncherClient, opening: LauncherOpeni
   const [remember, setRemember] = useState(false);
   const draft = useLauncherDraft(client, opening, scope);
   const draftId = draft.data?.draftId ?? null;
-  const picker = usePicker(client, opening.id, draftId);
+  const defaultModel = useDefaultModel(client);
+  const picker = usePicker(client, opening.id, draftId, defaultModel.value);
   const earlier = useEarlierLaunch(client, draftId);
   const launch = useLaunch(client, earlier.learn);
   const { phase } = launch;
   const launching = phase.name === 'launching';
   const mode = startModeOf(earlier.unsettled, earlier.started !== null);
-  const picked = picker.proposal?.choice ?? null;
-  const choice = picked === null ? null : toLauncherChoice(picked);
+  const project = picker.choice?.project ?? null;
+  const choice = picker.choice === null ? null : toLaunchChoice(picker.choice);
   const startable =
     draftId !== null &&
     choice !== null &&
+    project !== null &&
+    !picker.busy &&
+    !picker.projects.formOpen &&
     earlier.checked &&
     !earlier.checking &&
     !launching &&
@@ -47,13 +52,14 @@ export const useLauncherDialog = (client: LauncherClient, opening: LauncherOpeni
       choice,
       remember: withRemember,
       repeat: mode !== 'first',
-      projectTitle: picked?.project?.title ?? '',
+      project,
     });
   };
   return {
     scope,
     draft,
     picker,
+    defaultModel,
     earlier,
     phase,
     launching,

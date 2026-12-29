@@ -227,7 +227,7 @@ describe('Skontrolovať v kóde from a mail', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Skontrolovať v kóde' });
 
     const signIn = await within(dialog).findByRole('button', { name: 'Prihlásiť sa' });
-    for (const label of ['Projekt', 'Kde', 'Agent', 'Čo spraviť']) {
+    for (const label of ['Projekt', 'Kde', 'Agent', 'Model', 'Čo spraviť']) {
       expect(chosen(dialog, label)).toBe('Nedostupné');
       expect(within(dialog).getByRole('combobox', { name: label })).toHaveProperty(
         'disabled',
@@ -273,6 +273,7 @@ describe('Skontrolovať v kóde from Slack', () => {
       expect(within(preview()).getAllByRole('article').length).toBeGreaterThan(1);
     });
     const shown = within(preview()).getAllByRole('article').length;
+    choose(dialog, 'Projekt', 'Ukážkový projekt');
     await start(dialog);
 
     await within(dialog).findByText(/Vlákno beží/);

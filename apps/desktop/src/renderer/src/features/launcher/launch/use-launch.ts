@@ -1,4 +1,4 @@
-import type { LauncherChoice, LauncherEarlier } from '@relay/shared';
+import type { LauncherChoice, LauncherEarlier, LaunchProjectOption } from '@relay/shared';
 import { useEffect, useRef, useState } from 'react';
 import { showFailure, showToast } from '../../../state/toast-store';
 import type { LauncherClient } from '../launcher-client';
@@ -16,7 +16,7 @@ export interface FrozenLaunch {
   readonly choice: LauncherChoice;
   readonly remember: boolean;
   readonly repeat: boolean;
-  readonly projectTitle: string;
+  readonly project: LaunchProjectOption;
 }
 
 export interface Launch {
@@ -59,15 +59,15 @@ export const useLaunch = (
   };
   return {
     phase,
-    start: ({ projectTitle, ...input }) => {
-      if (running.current) {
+    start: ({ project, ...input }) => {
+      if (running.current || !visible.current) {
         return;
       }
       running.current = true;
       setPhase({ name: 'launching' });
       void client.launch(input).then(
         (result) => {
-          settle(input.draftId, settledLaunch(projectTitle, result));
+          settle(input.draftId, settledLaunch(project, result));
         },
         (error: unknown) => {
           settle(input.draftId, failedLaunch(errorText(error), null));

@@ -1,4 +1,5 @@
-import { pathSegments, type LaunchFolder, type LaunchProject } from '@relay/agent-launch';
+import type { LaunchFolder, LaunchProject } from '../contract';
+import { pathSegments } from './project-match';
 
 const TAIL_SEGMENTS = 2;
 
@@ -8,8 +9,12 @@ const pathTail = (path: string): string => {
   return segments.length > TAIL_SEGMENTS ? `…/${tail}` : `/${tail}`;
 };
 
-export const projectTitle = ({ isScratch, title }: LaunchProject): string =>
-  isScratch ? 'Bez projektu' : title;
+export const WHOLE_PROJECT_LABEL = 'Celý projekt';
+
+export const projectTitle = ({
+  isScratch,
+  title,
+}: Pick<LaunchProject, 'isScratch' | 'title'>): string => (isScratch ? 'Bez projektu' : title);
 
 export const projectDescription = (project: LaunchProject): string | null => {
   const { folders, isScratch, repositoryKey, workspaceRoot } = project;

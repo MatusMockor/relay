@@ -1,6 +1,6 @@
 import type { APIMessageTopLevelComponent } from '@discordjs/core';
+import { toLaunchChoice } from '@relay/agent-launch';
 import type { LaunchDraft } from '../draft/launch-draft';
-import { toLaunchChoice } from '../picker/choice';
 import { isMachineMissing, type PickerState } from '../picker/picker-state';
 import { cancelButton } from './cancel-button';
 import { actionRow, button, type ButtonInput } from './components';

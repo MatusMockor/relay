@@ -1,14 +1,23 @@
 import {
+  changeAction,
+  changeAgent,
+  changeFolder,
+  changeModel,
+  changeProject,
   matchModel,
-  proposeModelOf,
+  orderedProjects,
+  proposeChoice,
   type AgentAction,
+  type ChoiceProposal,
   type LaunchAgent,
+  type LaunchFolder,
   type LaunchProject,
   type MachineReport,
   type ModelReference,
+  type PickedChoice,
+  type PickerField,
 } from '@relay/agent-launch';
-import { orderedProjects, type PickerCatalog } from './catalog';
-import { proposeChoice, type PickedChoice, type PickerField } from './choice';
+import type { PickerCatalog } from './catalog';
 import { optionValueOf, WHOLE_PROJECT } from './option-value';
 import { parsePageValue } from './paging';
 
@@ -28,40 +37,43 @@ export interface PickerState {
 
 export type ListField = Exclude<PickerField, 'machine'>;
 
-const withChoice = (
+const withoutPage = (picker: PickerState, field: ListField): PickerState => {
+  const { [field]: _page, ...pages } = picker.pages;
+  return { ...picker, pages };
+};
+
+const withChange = (
   picker: PickerState,
   field: ListField,
-  change: Partial<PickedChoice>,
-): PickerState => {
-  const { [field]: _page, ...pages } = picker.pages;
-  return {
-    ...picker,
-    projectNotice: null,
-    pages,
-    choice: { ...picker.choice, ...change },
-    replaced: picker.replaced.filter((name) => name !== field),
-  };
-};
+  { choice, replaced }: ChoiceProposal,
+): PickerState => ({ ...withoutPage(picker, field), projectNotice: null, choice, replaced });
 
 const withProject = (picker: PickerState, project: LaunchProject): PickerState => {
-  if (project.projectId === picker.choice.project?.projectId) {
-    return withChoice(picker, 'project', { project });
-  }
-  return withChoice(withChoice(picker, 'folder', { folder: null }), 'project', { project });
+  const isSame = project.projectId === picker.choice.project?.projectId;
+  const paged = isSame ? picker : withoutPage(picker, 'folder');
+  return withChange(paged, 'project', changeProject(picker, project));
 };
 
-const withModel = (picker: PickerState, agent: LaunchAgent): PickerState => ({
-  ...withChoice(picker, 'model', { agent }),
+const withFolder = (picker: PickerState, folder: LaunchFolder | null): PickerState =>
+  withChange(picker, 'folder', changeFolder(picker, folder));
+
+const withWish = (picker: PickerState, agent: LaunchAgent): PickerState => ({
+  ...picker,
   wishes: [agent, ...picker.wishes],
   isDefaultUnsaved: false,
 });
 
+const withModel = (picker: PickerState, agent: LaunchAgent): PickerState =>
+  withChange(withWish(picker, agent), 'model', changeModel(picker, agent));
+
 const withAgent = (picker: PickerState, agent: LaunchAgent): PickerState => {
-  if (agent.instanceId === picker.choice.agent?.instanceId) {
-    return withChoice(picker, 'agent', {});
+  const { catalog, choice, defaultModel } = picker;
+  const proposal = changeAgent(picker, catalog.agents ?? [], agent, defaultModel);
+  const picked = proposal.choice.agent;
+  if (picked === null || picked === choice.agent) {
+    return withChange(picker, 'agent', proposal);
   }
-  const proposed = proposeModelOf(picker.catalog.agents ?? [], agent, picker.defaultModel);
-  return withChoice(withModel(picker, proposed ?? agent), 'agent', {});
+  return withChange(withoutPage(withWish(picker, picked), 'model'), 'agent', proposal);
 };
 
 export const withAddedProject = (
@@ -83,12 +95,12 @@ const pickers: Record<ListField, (picker: PickerState, value: string) => PickerS
   },
   folder: (picker, value) => {
     if (value === WHOLE_PROJECT) {
-      return withChoice(picker, 'folder', { folder: null });
+      return withFolder(picker, null);
     }
     const folder = picker.choice.project?.folders.find(
       (item) => optionValueOf.folder(item) === value,
     );
-    return folder === undefined ? picker : withChoice(picker, 'folder', { folder });
+    return folder === undefined ? picker : withFolder(picker, folder);
   },
   agent: (picker, value) => {
     const agent = picker.catalog.agents?.find(
@@ -106,7 +118,9 @@ const pickers: Record<ListField, (picker: PickerState, value: string) => PickerS
     const action = picker.catalog.actions?.find(
       (item: AgentAction) => optionValueOf.action(item) === value,
     );
-    return action === undefined ? picker : withChoice(picker, 'action', { action });
+    return action === undefined
+      ? picker
+      : withChange(picker, 'action', changeAction(picker, action));
   },
 };
 

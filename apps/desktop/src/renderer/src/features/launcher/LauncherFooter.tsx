@@ -1,4 +1,5 @@
 import { Button } from '@relay/ui';
+import { CancelButton } from './CancelButton';
 
 export interface LauncherFooterProps {
   readonly rememberFor: string | null;
@@ -6,6 +7,7 @@ export interface LauncherFooterProps {
   readonly launching: boolean;
   readonly disabled: boolean;
   readonly onStart: (remember: boolean) => void;
+  readonly onCancel: () => void;
 }
 
 export function LauncherFooter({
@@ -14,10 +16,12 @@ export function LauncherFooter({
   launching,
   disabled,
   onStart,
+  onCancel,
 }: LauncherFooterProps) {
   const label = another ? 'Spustiť ďalšie' : 'Spustiť';
   return (
     <div className="lch-foot">
+      <CancelButton disabled={launching} onCancel={onCancel} />
       {rememberFor === null ? null : (
         <Button
           disabled={disabled}

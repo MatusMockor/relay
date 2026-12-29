@@ -1,4 +1,5 @@
 import { Segmented, type SegmentedOption } from '@relay/ui';
+import { useRef } from 'react';
 import { errorText } from './launcher-labels';
 import { EarlierNotice } from './EarlierNotice';
 import { LauncherFooter } from './LauncherFooter';
@@ -9,6 +10,7 @@ import { PickerFields } from './picker/PickerFields';
 import { MachineNotice, PickerNotice } from './picker/PickerNotices';
 import type { LaunchScope } from './source/launch-scope';
 import type { LauncherDialogModel } from './use-launcher-dialog';
+import { useKeptFocus } from './use-kept-focus';
 
 const SCOPES: readonly SegmentedOption<LaunchScope>[] = [
   { value: 'message', label: 'Iba táto správa' },
@@ -40,13 +42,16 @@ function Source({ draft }: Pick<LauncherDialogModel, 'draft'>) {
 export interface LauncherFormProps {
   readonly model: LauncherDialogModel;
   readonly withScope: boolean;
+  readonly onCancel: () => void;
 }
 
-export function LauncherForm({ model, withScope }: LauncherFormProps) {
+export function LauncherForm({ model, withScope, onCancel }: LauncherFormProps) {
   const { draft, picker, phase, launching, earlier } = model;
   const unreadable = draft.isError && picker.machines.length === 0;
+  const content = useRef<HTMLDivElement>(null);
+  useKeptFocus(content);
   return (
-    <>
+    <div ref={content} className="lch-form">
       {withScope ? (
         <Segmented
           label="Čo poslať agentovi"
@@ -59,7 +64,7 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
       <Source draft={draft} />
       {unreadable ? null : (
         <>
-          <PickerFields picker={picker} disabled={launching} />
+          <PickerFields picker={picker} defaultModel={model.defaultModel} disabled={launching} />
           <MachineNotice picker={picker} disabled={launching} />
           <PickerNotice picker={picker} />
         </>
@@ -75,6 +80,7 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
           disabled={!model.startable}
           onVerify={model.verify}
           onStartAnyway={model.startAnyway}
+          onCancel={onCancel}
         />
       ) : (
         <LauncherFooter
@@ -83,8 +89,9 @@ export function LauncherForm({ model, withScope }: LauncherFormProps) {
           launching={launching}
           disabled={!model.startable}
           onStart={model.start}
+          onCancel={onCancel}
         />
       )}
-    </>
+    </div>
   );
 }

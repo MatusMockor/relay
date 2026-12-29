@@ -1,61 +1,50 @@
-import type { LauncherCatalog, LauncherChoice, LaunchMachineOption } from '@relay/shared';
+import type { PickedChoice } from '@relay/agent-launch/choice';
+import type { LaunchAgentOption, LaunchMachineOption, LaunchProjectOption } from '@relay/shared';
+import { MAX_WANTED_MODELS } from '@relay/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  carriedChoice,
-  isMachineLost,
-  proposeChoice,
-  startingEnvironment,
-  toLauncherChoice,
-  withField,
-} from '../src/features/launcher/picker/choice';
+import { carriedChoice, isMachineLost } from '../src/features/launcher/picker/choice';
+import { filterOptions } from '../src/features/launcher/picker/filter-options';
+import { withFirstWish, withLastWish } from '../src/features/launcher/picker/wishes';
 
-const machine = (
-  environmentId: string,
-  status: LaunchMachineOption['status'] = 'online',
-): LaunchMachineOption => ({ environmentId, label: environmentId, status, isLocal: false });
-
-const project = (
-  environmentId: string,
-  projectId: string,
-  repositoryKey: string | null = null,
-) => ({
+const machine = (environmentId: string): LaunchMachineOption => ({
   environmentId,
+  label: environmentId,
+  status: 'online',
+  isLocal: false,
+});
+
+const API = { path: '/work/shop/api', name: 'api' };
+
+const project = (projectId: string): LaunchProjectOption => ({
+  environmentId: 'a',
   projectId,
   title: projectId,
-  repositoryKey,
+  repositoryKey: null,
+  workspaceRoot: null,
+  folders: [API],
+  isScratch: false,
   updatedAt: null,
 });
 
-const agent = (model: string) => ({ instanceId: 'agent', model, label: model });
-
-const catalog = (overrides: Partial<LauncherCatalog> = {}): LauncherCatalog => ({
-  environmentId: 'a',
-  projects: [project('a', 'first'), project('a', 'web', 'git/web')],
-  agents: [agent('small'), agent('large')],
-  actions: ['check', 'propose'],
-  failure: null,
-  ...overrides,
+const agent = (model: string): LaunchAgentOption => ({
+  instanceId: 'agent',
+  driverKind: 'agent',
+  provider: 'Agent',
+  vendor: null,
+  model,
+  modelName: model,
+  label: model,
 });
 
-const PREFERRED: LauncherChoice = {
+const picked: PickedChoice = {
   environmentId: 'a',
-  projectId: 'web',
-  folderPath: null,
-  instanceId: 'agent',
-  model: 'large',
+  project: project('shop'),
+  folder: API,
+  agent: agent('large'),
   action: 'propose',
 };
 
 describe('launcher choice', () => {
-  it('starts on the preferred machine even when it is offline, else on the first online one', () => {
-    const machines = [machine('a', 'offline'), machine('b')];
-
-    expect(startingEnvironment(machines, PREFERRED)).toBe('a');
-    expect(startingEnvironment(machines, null)).toBe('b');
-    expect(startingEnvironment([machine('a', 'expired')], null)).toBe('a');
-    expect(startingEnvironment([], PREFERRED)).toBeNull();
-  });
-
   it('notices that the visible machine left the list, but not while the list is empty', () => {
     expect(isMachineLost([machine('a')], 'b')).toBe(true);
     expect(isMachineLost([machine('a')], 'a')).toBe(false);
@@ -63,49 +52,66 @@ describe('launcher choice', () => {
     expect(isMachineLost([], 'b')).toBe(false);
   });
 
-  it('offers the preferred choice, or the first items without one', () => {
-    const preferred = proposeChoice(catalog(), PREFERRED, null);
-    const first = proposeChoice(catalog(), null, null);
+  it('survives a machine that offers nothing', () => {
+    const nothing = { project: null, folder: null, agent: null, action: null };
 
-    expect(toLauncherChoice(preferred.choice)).toEqual(PREFERRED);
-    expect(preferred.replaced).toEqual([]);
-    expect(first.choice.project?.projectId).toBe('first');
-    expect(first.replaced).toEqual([]);
+    const carried = carriedChoice({ environmentId: 'b', ...nothing }, picked);
+
+    expect(carried).toEqual({ ...picked, environmentId: 'b' });
+    expect(carriedChoice(null, picked)).toBe(picked);
   });
 
-  it('names everything it had to replace until the owner picks it', () => {
-    const proposal = proposeChoice(
-      catalog({ environmentId: 'b', projects: [project('b', 'other')], actions: ['check'] }),
-      PREFERRED,
-      null,
-    );
+  it('does not carry the folder of an earlier project to a new one', () => {
+    const current = { ...picked, project: project('web'), folder: null };
 
-    expect(proposal.replaced).toEqual(['machine', 'project', 'action']);
-    expect(withField(proposal, 'action', { action: 'check' }).replaced).toEqual([
-      'machine',
-      'project',
+    expect(carriedChoice(current, picked)).toMatchObject({
+      project: { projectId: 'web' },
+      folder: null,
+    });
+  });
+});
+
+describe('wished models', () => {
+  const names = (wishes: ReturnType<typeof withFirstWish>) => wishes.map(({ model }) => model);
+
+  it('start with the picked one and list each model once', () => {
+    const wishes = withFirstWish(withFirstWish([], agent('a')), agent('b'));
+
+    expect(names(withFirstWish(wishes, agent('a')))).toEqual(['a', 'b']);
+    expect(names(withLastWish(wishes, agent('b')))).toEqual(['b', 'a']);
+    expect(names(withLastWish(wishes, agent('c')))).toEqual(['b', 'a', 'c']);
+  });
+
+  it('keep the known provider of a model remembered without it', () => {
+    const remembered = [{ instanceId: 'agent', driverKind: null, model: 'a' }];
+
+    expect(withLastWish(remembered, agent('a'))).toEqual([
+      { instanceId: 'agent', driverKind: 'agent', model: 'a' },
     ]);
   });
 
-  it('follows the repository to another machine and survives an unreachable one', () => {
-    const picked = proposeChoice(catalog(), PREFERRED, null).choice;
-    const unreachable = proposeChoice(
-      catalog({ environmentId: 'b', projects: null, agents: null, actions: null }),
-      PREFERRED,
-      picked,
-    ).choice;
-    const next = proposeChoice(
-      catalog({
-        environmentId: 'c',
-        projects: [project('c', 'zero'), project('c', 'web-copy', 'git/web')],
-      }),
-      PREFERRED,
-      carriedChoice(unreachable, picked),
-    );
+  it('stay within the limit of one request', () => {
+    const many = Array.from({ length: 30 }, (_, index) => agent(String(index)));
 
-    expect(toLauncherChoice(unreachable)).toBeNull();
-    expect(next.choice.project?.projectId).toBe('web-copy');
-    expect(next.choice.agent?.model).toBe('large');
-    expect(next.replaced).toEqual([]);
+    const wishes = many.reduce(withFirstWish, withFirstWish([], null));
+
+    expect(wishes).toHaveLength(MAX_WANTED_MODELS);
+    expect(wishes[0]?.model).toBe('29');
+  });
+});
+
+describe('filtered options', () => {
+  const option = (label: string, description: string | null = null) => ({
+    value: label,
+    label,
+    description,
+  });
+  const options = [option('Účtovníctvo', 'git/billing'), option('Obchod', '…/me/shop')];
+
+  it('match every word in the name or the description without diacritics', () => {
+    expect(filterOptions(options, 'uctov')).toEqual([options[0]]);
+    expect(filterOptions(options, 'SHOP obch')).toEqual([options[1]]);
+    expect(filterOptions(options, ' ')).toEqual(options);
+    expect(filterOptions(options, 'sklad')).toEqual([]);
   });
 });

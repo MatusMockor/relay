@@ -1,8 +1,6 @@
-import { createRequestKey } from '@relay/agent-launch';
+import { createRequestKey, projectTitle, toLaunchChoice } from '@relay/agent-launch';
 import type { AcceptedLaunch, LaunchDraft } from '../draft/launch-draft';
-import { toLaunchChoice } from '../picker/choice';
 import { isMachineMissing } from '../picker/picker-state';
-import { projectTitle } from '../picker/project-label';
 
 export interface StartOptions {
   remember: boolean;

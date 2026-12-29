@@ -1,16 +1,19 @@
-import type {
-  AgentAction,
-  AgentDirectory,
-  LaunchAgent,
-  LaunchProject,
-  MachineReport,
-  MachineReporter,
-  ModelReference,
-  ProjectAccess,
+import {
+  distinctMachines,
+  distinctModels,
+  orderedActions,
+  orderedProjects,
+  type AgentAction,
+  type AgentDirectory,
+  type LaunchAgent,
+  type LaunchProject,
+  type MachineReport,
+  type MachineReporter,
+  type ModelReference,
+  type ProjectAccess,
 } from '@relay/agent-launch';
 import { summarizeFailure, type DiscordLog } from '../log';
 import { loadFailureOf } from './load-failure';
-import { optionValueOf } from './option-value';
 
 export interface PickerCatalog extends MachineReport {
   environmentId: string;
@@ -20,29 +23,9 @@ export interface PickerCatalog extends MachineReport {
   canAddProjects: boolean | null;
 }
 
-const ACTION_ORDER: readonly AgentAction[] = ['check', 'propose', 'fix'];
-
-const updatedAt = (project: LaunchProject): number => {
-  const time = Date.parse(project.updatedAt ?? '');
-  return Number.isNaN(time) ? 0 : time;
-};
-
-const scratchLast = (left: LaunchProject, right: LaunchProject): number =>
-  Number(left.isScratch) - Number(right.isScratch);
-
-const newestFirst = (left: LaunchProject, right: LaunchProject): number =>
-  scratchLast(left, right) || updatedAt(right) - updatedAt(left);
-
-const unique = <Item>(items: readonly Item[], valueOf: (item: Item) => string): Item[] => [
-  ...new Map(items.map((item) => [valueOf(item), item])).values(),
-];
-
-export const orderedProjects = (projects: readonly LaunchProject[]): LaunchProject[] =>
-  unique(projects, optionValueOf.project).sort(newestFirst);
-
 const withoutDuplicates = ({ certainty, machines }: MachineReport): MachineReport => ({
   certainty,
-  machines: unique(machines, optionValueOf.machine),
+  machines: distinctMachines(machines),
 });
 
 export class CatalogLoader {
@@ -75,8 +58,8 @@ export class CatalogLoader {
       machines,
       environmentId,
       projects: projects && orderedProjects(projects),
-      agents: agents && unique(agents, optionValueOf.model),
-      actions: actions && ACTION_ORDER.filter((action) => actions.includes(action)),
+      agents: agents && distinctModels(agents),
+      actions: actions && orderedActions(actions),
       canAddProjects,
     };
   }

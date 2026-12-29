@@ -1,4 +1,4 @@
-import type { PickerField } from '../picker/choice';
+import type { PickerField } from '@relay/agent-launch';
 import type { SelectionVersion } from '../selection/message-selection';
 
 export type AddProjectControl =

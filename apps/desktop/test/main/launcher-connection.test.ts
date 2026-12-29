@@ -38,7 +38,19 @@ describe('launcher connection', () => {
       harness.request('local.launcher.signOut'),
       harness.request('local.launcher.open', slackSource()),
       harness.request('local.launcher.options', { draftId: 'draft-1' }),
-      harness.request('local.launcher.catalog', { environmentId: 'env-local' }),
+      harness.request('local.launcher.catalog', { environmentId: 'env-local', wanted: [] }),
+      harness.request('local.launcher.refreshProjects', { environmentId: 'env-local' }),
+      harness.request('local.launcher.addProject', {
+        environmentId: 'env-local',
+        workspaceRoot: '/work/new',
+      }),
+      harness.request('local.launcher.models'),
+      harness.request('local.launcher.defaultModel'),
+      harness.request('local.launcher.setDefaultModel', {
+        instanceId: 'agent-1',
+        driverKind: null,
+        model: 'model-1',
+      }),
       harness.request('local.launcher.refreshMachines'),
       harness.request('local.launcher.reconcile', { draftId: 'draft-1' }),
     ]);
