@@ -19,7 +19,7 @@ import { setFolderEdit } from '../../src/features/folders/edit/folder-edit-store
 import { forgetOffsets } from '../../src/features/list/scroll-memory';
 import { resetHistoryPresses } from '../../src/features/history/history-press-gate';
 import { resetTrackpadSwipe } from '../../src/features/shell/trackpad-swipe';
-import { useChat } from '../../src/features/side/chat-store';
+import { resetChat } from '../../src/features/side/chat-store';
 import { INITIAL_SESSION, useSessionStore } from '../../src/session/session-store';
 import { SessionController } from '../../src/session/SessionController';
 import { resetPriorityWrites } from '../../src/features/tasks/priority-write';
@@ -51,7 +51,7 @@ export const resetMemoryStores = (): void => {
   resetTrackpadSwipe();
   useSessionStore.setState(INITIAL_SESSION);
   useUiStore.setState(INITIAL_UI);
-  useChat.setState({ turns: [], queued: null });
+  resetChat();
   resetToasts();
   resetPriorityWrites();
   setFolderEdit(null);

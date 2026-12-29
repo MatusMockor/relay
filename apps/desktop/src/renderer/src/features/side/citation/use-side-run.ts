@@ -1,50 +1,35 @@
-import { useClient } from '@relay/client/react';
 import { systemTimeZone } from '../../calendar/calendar-time';
-import { newTurn, useChat } from '../chat-store';
-import { reduceTurn } from '../chat-turn-reducer';
-import { type ChatRunOptions, requestOf } from '../use-chat-runs';
+import type { SideThread } from '../ai-conversation';
+import { historyOf } from '../chat-history';
+import { addAsideTurn, useConversation } from '../chat-store';
+import { isRunning, newTurn } from '../chat-turn';
+import type { ChatContext } from '../use-chat-context';
+import type { RunTurn } from '../use-turn-runner';
 import { quoteOf } from './citation';
-import {
-  startSideTurn,
-  trackSideRun,
-  updateSideTurn,
-  useSideQuestion,
-} from './side-question-store';
 
-export const useSideRun = ({ override, runnerLabel, threadId }: ChatRunOptions) => {
-  const client = useClient();
-  const { citation, draft, turn } = useSideQuestion();
-  const source = useChat((state) => state.turns.find((item) => item.id === citation?.turnId));
-  const running = turn?.status === 'running';
+export const useSideRun = (
+  { key, threadId }: ChatContext,
+  { citation, draft, turns }: SideThread,
+  run: RunTurn,
+) => {
+  const conversation = useConversation(key);
+  const source = conversation.turns.find((turn) => turn.id === citation.turnId);
+  const running = isRunning(turns);
   const ask = (): void => {
     const question = draft.trim();
-    if (question === '' || running || citation === null || source === undefined) {
+    if (question === '' || running || source === undefined) {
       return;
     }
-    const next = newTurn(question, [citation]);
-    const started = performance.now();
-    startSideTurn(next);
-    trackSideRun(
-      client.runAi(
-        requestOf(
-          {
-            kind: 'chatAnswer',
-            question,
-            threadId,
-            history: [
-              { role: 'user', text: source.question },
-              { role: 'assistant', text: source.answer },
-            ],
-            quote: [quoteOf(citation)],
-            timeZone: systemTimeZone(),
-          },
-          override,
-        ),
-        (event) => {
-          updateSideTurn(next.id, reduceTurn(event, runnerLabel, started));
-        },
-      ),
-    );
+    const turn = newTurn(question, {
+      kind: 'chatAnswer',
+      question,
+      threadId,
+      history: historyOf([source, ...turns]),
+      quote: [quoteOf(citation)],
+      timeZone: systemTimeZone(),
+    });
+    addAsideTurn(key, turn);
+    run(turn);
   };
-  return { citation, draft, turn, running, ask };
+  return { running, ask };
 };

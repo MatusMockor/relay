@@ -87,5 +87,15 @@ describe('AI chat scrolling', () => {
 
     submit(pane, 'Druhá otázka');
     expect(log?.scrollTop).toBe(1_400);
+
+    scrollTo(log as Element, 300);
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Zrušiť: Druhá otázka' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova: Druhá otázka' }));
+    });
+    stream('Opakovaná odpoveď. ');
+    expect(log?.scrollTop).toBe(300);
   });
 });
