@@ -34,6 +34,10 @@ export class ModelSearch {
     this.learnWords();
   }
 
+  get isSettled(): boolean {
+    return this.isComplete() || this.searchesLeft <= 0 || this.queries.isEmpty;
+  }
+
   run(wanted: readonly ModelReference[] = []): Promise<void> {
     this.queries.want(this.unknown(wanted));
     this.running ??= this.explore().finally(() => {

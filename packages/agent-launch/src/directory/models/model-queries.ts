@@ -25,6 +25,10 @@ export class ModelQueries {
     this.add('characters', CHARACTERS);
   }
 
+  get isEmpty(): boolean {
+    return LEVELS.every((name) => this.waiting[name].length === 0);
+  }
+
   want(models: readonly string[]): void {
     this.add('wanted', models);
   }

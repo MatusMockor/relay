@@ -81,6 +81,17 @@ describe('folders in the picker', () => {
     });
   });
 
+  it('describes a tracked folder that is the project itself', async () => {
+    const itself = { path: '/home/me/tools', name: 'tools' };
+    harness.directory.projectLists.set(LOCAL, [
+      project(LOCAL, 'tools', { title: 'tools', workspaceRoot: itself.path, folders: [itself] }),
+    ]);
+
+    const view = await harness.choose(await open(), 'project', 'tools');
+
+    expect(view.options('folder')[1]).toMatchObject({ label: 'tools', description: '…/me/tools' });
+  });
+
   it('starts in the chosen folder and preselects it next time', async () => {
     const web = await harness.choose(await openShop(), 'folder', 'web');
     await harness.launch(web, 'Spustiť');

@@ -41,7 +41,9 @@ describe('the path of a new project', () => {
   it('is compared after it is normalised', () => {
     expect(isSameWorkspace('/work/shop/', '/work/shop')).toBe(true);
     expect(isSameWorkspace('/work/Mo\u0302j', '/work/M\u00f4j')).toBe(true);
+    expect(isSameWorkspace('C:\\Work\\Shop', 'c:/work/shop')).toBe(true);
     expect(isSameWorkspace('/work/shop2', '/work/shop')).toBe(false);
+    expect(isSameWorkspace('/work/Shop', '/work/shop')).toBe(false);
     expect(isSameWorkspace(null, '/work/shop')).toBe(false);
   });
 });
@@ -53,6 +55,7 @@ describe('the common parent of known projects', () => {
     [['/home/me/dev/a', '/home/me/dev/a/packages/b'], '/home/me/dev'],
     [['/home/me/dev/a'], '/home/me/dev'],
     [['C:\\work\\a', 'C:\\work\\b'], 'C:\\work'],
+    [['C:\\work\\a', 'C:\\other\\b'], null],
     [['/a/b', '/c/d'], null],
     [[], null],
     [['relative'], null],

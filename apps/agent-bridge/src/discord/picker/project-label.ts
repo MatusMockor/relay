@@ -28,5 +28,6 @@ export const folderDescription = (
   const root = pathSegments(workspaceRoot);
   const segments = pathSegments(path);
   const isInside = root.length > 0 && root.every((segment, index) => segment === segments[index]);
-  return isInside ? segments.slice(root.length).join('/') : pathTail(path);
+  const inside = isInside ? segments.slice(root.length).join('/') : '';
+  return inside === '' ? pathTail(path) : inside;
 };

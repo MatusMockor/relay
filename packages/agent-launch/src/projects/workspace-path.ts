@@ -19,7 +19,10 @@ export const normalizeWorkspaceRoot = (value: string): string | null => {
 
 export const folderNameOf = (path: string): string => flavourOf(path).basename(path);
 
-const comparable = (path: string): string => (normalizeWorkspaceRoot(path) ?? path).normalize();
+const comparable = (path: string): string => {
+  const normalized = (normalizeWorkspaceRoot(path) ?? path).normalize();
+  return WINDOWS_ROOT.test(normalized) ? normalized.toLowerCase() : normalized;
+};
 
 export const isSameWorkspace = (left: string | null, right: string): boolean =>
   left !== null && comparable(left) === comparable(right);
@@ -38,6 +41,5 @@ export const commonParentOf = (paths: readonly string[]): string | null => {
   const flavour = flavourOf(first);
   const parents = roots.map((root) => flavour.dirname(root).split(flavour.sep));
   const [start = [], ...others] = parents;
-  const shared = others.reduce(sharedStart, start).join(flavour.sep);
-  return shared === '' ? null : shared;
+  return normalizeWorkspaceRoot(others.reduce(sharedStart, start).join(flavour.sep));
 };

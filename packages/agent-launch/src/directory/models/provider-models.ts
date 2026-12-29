@@ -9,7 +9,7 @@ export class ProviderModels {
   private readonly known: Set<string>;
   private readonly ruledOut = new Set<string>();
   private readonly found: T3Model[] = [];
-  private readonly total: number;
+  private total: number;
 
   constructor(private readonly listed: T3Provider) {
     this.known = new Set(listed.models.map(({ id }) => id));
@@ -25,6 +25,7 @@ export class ProviderModels {
   }
 
   accept(query: string, { models, omittedModels = 0 }: T3Provider): { isCut: boolean } {
+    this.total = Math.max(this.total, models.length + omittedModels);
     for (const model of models.filter(({ id }) => !this.known.has(id))) {
       this.known.add(model.id);
       this.found.push(model);

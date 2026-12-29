@@ -7,7 +7,8 @@ import type {
   T3Project,
 } from '../ports';
 import { isUsable } from './directory-mapper';
-import { ModelSearch, signatureOf } from './models/model-search';
+import type { ModelSearch } from './models/model-search';
+import { ModelSearches } from './models/model-searches';
 import { loadProjects } from './project-pages';
 import { RefreshingCache } from './refreshing-cache';
 
@@ -17,12 +18,12 @@ export class DirectorySnapshot {
   readonly projects: RefreshingCache<T3Project[]>;
   readonly capabilities: RefreshingCache<T3Capabilities>;
   private readonly links: RefreshingCache<T3EnvironmentLinks>;
-  private readonly searches = new Map<string, { signature: string; search: ModelSearch }>();
+  private readonly searches: ModelSearches;
 
   constructor(
     readonly accessToken: string,
     private readonly localEnvironmentId: string,
-    private readonly client: T3Client,
+    client: T3Client,
     clock: Clock,
     freshForMs: number,
   ) {
@@ -33,21 +34,14 @@ export class DirectorySnapshot {
     this.capabilities = new RefreshingCache(clock, freshForMs, (environmentId) =>
       client.capabilities(this.target(environmentId)),
     );
+    this.searches = new ModelSearches(clock, async (environmentId, search) => {
+      const found = await client.capabilities({ ...this.target(environmentId), search });
+      return found.providers;
+    });
   }
 
   modelSearch(environmentId: string, { providers }: T3Capabilities): ModelSearch {
-    const usable = providers.filter(isUsable);
-    const signature = signatureOf(usable);
-    const known = this.searches.get(environmentId);
-    if (known?.signature === signature) {
-      return known.search;
-    }
-    const search = new ModelSearch(usable, async (text) => {
-      const found = await this.client.capabilities({ ...this.target(environmentId), search: text });
-      return found.providers;
-    });
-    this.searches.set(environmentId, { signature, search });
-    return search;
+    return this.searches.of(environmentId, providers.filter(isUsable));
   }
 
   knownLinks(): T3EnvironmentLinks | null {
@@ -78,8 +72,8 @@ export class DirectorySnapshot {
   }
 
   private async refreshModels(environmentId: string): Promise<void> {
-    const capabilities = await this.capabilities.refresh(environmentId);
-    await this.modelSearch(environmentId, capabilities).run();
+    const { providers } = await this.capabilities.refresh(environmentId);
+    await this.searches.refresh(environmentId, providers.filter(isUsable));
   }
 
   private target(environmentId: string): T3CapabilitiesQuery {

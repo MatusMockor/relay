@@ -117,6 +117,33 @@ describe('the models T3 Code leaves out of its short list', () => {
     expect(await models()).toEqual(['nova-1', 'nova-2', 'fresh']);
   });
 
+  it('are checked again after an hour even when the short list stays the same', async () => {
+    const withHidden = (id: string): FakeProvider =>
+      provider({ models: named(2, 'nova'), unlistedModels: [{ id }] });
+    t3.state.local.providers = [withHidden('old')];
+    expect(await models()).toEqual(['nova-1', 'nova-2', 'old']);
+    t3.state.local.providers = [withHidden('fresh')];
+
+    await directory.refreshAll();
+    expect(await models()).toContain('old');
+
+    clock.advance(60 * 60 * 1000);
+    await directory.refreshAll();
+    expect(await models()).toEqual(['nova-1', 'nova-2', 'fresh']);
+  });
+
+  it('are all found when more of them appear during the search', async () => {
+    t3.state.local.providers = [
+      provider({
+        models: named(2, 'nova'),
+        omittedModels: 1,
+        unlistedModels: named(30, 'terra'),
+      }),
+    ];
+
+    expect(await models()).toHaveLength(32);
+  });
+
   it('put a wanted one first in the search', async () => {
     t3.state.local.providers = [
       provider({
