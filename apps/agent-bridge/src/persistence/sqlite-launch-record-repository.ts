@@ -15,15 +15,22 @@ export class SqliteLaunchRecordRepository implements LaunchRecordRepository {
     return record ?? null;
   }
 
+  async findBySource(sourceFingerprint: string): Promise<LaunchRecord[]> {
+    return this.db
+      .select()
+      .from(launchRecords)
+      .where(eq(launchRecords.sourceFingerprint, sourceFingerprint));
+  }
+
   async save(record: LaunchRecord): Promise<void> {
-    const { requestKey, container, choice, outcome, createdAt } = record;
+    const { requestKey, sourceFingerprint, container, choice, outcome, createdAt } = record;
     await retryWhileBusy(() =>
       this.db
         .insert(launchRecords)
-        .values({ requestKey, container, choice, outcome, createdAt })
+        .values({ requestKey, sourceFingerprint, container, choice, outcome, createdAt })
         .onConflictDoUpdate({
           target: launchRecords.requestKey,
-          set: { container, choice, outcome, createdAt },
+          set: { sourceFingerprint, container, choice, outcome, createdAt },
         })
         .run(),
     );

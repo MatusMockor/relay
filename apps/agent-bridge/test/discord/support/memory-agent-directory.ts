@@ -50,12 +50,16 @@ export class MemoryAgentDirectory implements AgentDirectory {
   actionList: AgentAction[] = ['fix', 'check', 'propose'];
   gate: Promise<unknown> = Promise.resolve();
   failure: Error | null = null;
+  listFailure: Error | null = null;
 
   machines(): Promise<LaunchMachine[]> {
     return this.answer(this.machineList);
   }
 
   projects(environmentId: string): Promise<LaunchProject[]> {
+    if (this.listFailure !== null) {
+      return Promise.reject(this.listFailure);
+    }
     return this.answer(this.projectLists.get(environmentId) ?? []);
   }
 

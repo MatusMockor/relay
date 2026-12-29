@@ -1,11 +1,10 @@
 import type { AgentAction, LaunchAgent, LaunchProject } from '@relay/agent-launch';
 import type { PickerCatalog } from './catalog';
-import type { PickedChoice, PickerField } from './choice';
+import { proposeChoice, type PickedChoice, type PickerField } from './choice';
 import { optionValueOf } from './option-value';
 import { parsePageValue } from './paging';
 
 export interface PickerState {
-  revision: number;
   catalog: PickerCatalog;
   choice: PickedChoice;
   pages: Partial<Record<PickerField, number>>;
@@ -64,6 +63,13 @@ export const turnPage = (
 
 export const selectOption = (picker: PickerState, field: ListField, value: string): PickerState =>
   pickers[field](picker, value);
+
+export const withCatalog = (picker: PickerState, catalog: PickerCatalog): PickerState => ({
+  ...proposeChoice(catalog, null, picker.choice),
+  catalog,
+  pages: {},
+  pendingEnvironmentId: null,
+});
 
 export const machineByValue = (picker: PickerState, value: string): string | null =>
   picker.catalog.machines.find((machine) => optionValueOf.machine(machine) === value)

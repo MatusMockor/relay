@@ -1,12 +1,24 @@
 import type { DraftStore } from '../draft/draft-store';
+import type { DraftTurns } from '../draft/draft-turns';
 import type { LaunchDraft } from '../draft/launch-draft';
+import { acceptLaunch, type StartOptions } from '../launch/accepted-launch';
 import type { LaunchRunner } from '../launch/launch-runner';
+import type { DiscordLog } from '../log';
 import type { PickerService } from '../picker/picker-service';
+import type { ListField } from '../picker/picker-state';
 import type { InteractionApi, InteractionHandle, MessageView } from '../rest/interaction-api';
 import type { MessageSelection } from '../selection/message-selection';
-import { CLEAR_SELECTION_ID, parseControlId, type DraftControl } from '../view/control-id';
-import { changedPickerView, draftView, expiredView } from '../view/draft-view';
+import { textBlock } from '../view/components';
+import {
+  CLEAR_SELECTION_ID,
+  parseControlId,
+  type ControlTarget,
+  type DraftControl,
+} from '../view/control-id';
+import { changedDraftView, draftView, expiredView } from '../view/draft-view';
 import { clearedSelectionView } from '../view/selection-view';
+import { refuseOrigin, type OriginRefusal } from './component-origin';
+import type { ComponentResponse } from './component-response';
 import type { ComponentClick } from './interaction-schema';
 import type { TimedResponse } from './timed-response';
 import { undoOnFailure } from './undo-on-failure';
@@ -15,22 +27,24 @@ export interface ComponentRouterDependencies {
   api: InteractionApi;
   responses: TimedResponse;
   drafts: DraftStore;
+  turns: DraftTurns;
   selection: MessageSelection;
   picker: PickerService;
   runner: LaunchRunner;
+  log: DiscordLog;
 }
 
 interface DraftClick {
-  interaction: InteractionHandle;
+  response: ComponentResponse;
   draft: LaunchDraft;
-  revision: number;
   value: string;
 }
 
-type ControlHandler = (click: DraftClick) => Promise<void>;
+type SlowWork = (() => Promise<void>) | null;
+type ControlHandler = (click: DraftClick) => Promise<SlowWork>;
 
-const viewOf = (draft: LaunchDraft | null): MessageView =>
-  draft === null ? expiredView() : draftView(draft);
+const ORIGIN_REFUSAL_TEXT =
+  'Tento výber sa dá ovládať iba v súkromnej správe a v kanáli, kde vznikol.';
 
 export class ComponentRouter {
   private readonly controls: Readonly<Record<DraftControl, ControlHandler>> = {
@@ -38,8 +52,10 @@ export class ComponentRouter {
     agent: (click) => this.choose(click, 'agent'),
     action: (click) => this.choose(click, 'action'),
     machine: (click) => this.chooseMachine(click),
-    start: (click) => this.start(click, false),
-    'start-remember': (click) => this.start(click, true),
+    start: (click) => this.start(click, { remember: false, repeat: false }),
+    'start-remember': (click) => this.start(click, { remember: true, repeat: false }),
+    'start-anyway': (click) => this.start(click, { remember: click.draft.remember, repeat: true }),
+    verify: (click) => this.verify(click),
     retry: (click) => this.retry(click),
     reload: (click) => this.reload(click),
   };
@@ -47,67 +63,122 @@ export class ComponentRouter {
   constructor(private readonly dependencies: ComponentRouterDependencies) {}
 
   async handle(interaction: InteractionHandle, click: ComponentClick): Promise<void> {
-    const { api, drafts, selection } = this.dependencies;
-    if (click.customId === CLEAR_SELECTION_ID) {
-      const undo = selection.clear(click.channelId);
-      await undoOnFailure(api.update(interaction, clearedSelectionView()), undo);
-      return;
-    }
+    const { api, drafts, responses, turns } = this.dependencies;
     const target = parseControlId(click.customId);
     const draft = target && drafts.find(target.draftId);
+    const refusal = refuseOrigin(click, draft);
+    if (refusal !== null) {
+      await this.refuse(interaction, refusal);
+      return;
+    }
+    if (click.customId === CLEAR_SELECTION_ID) {
+      await this.clearSelection(interaction, click.channelId);
+      return;
+    }
     if (target === null || draft === null) {
       await api.update(interaction, expiredView());
       return;
     }
-    if (draft.phase.name === 'launching') {
-      await api.deferUpdate(interaction);
-      return;
+    const response = responses.begin(interaction);
+    const slowWork = await turns.take(draft.id, () =>
+      this.accept(response, target, click.value ?? ''),
+    );
+    await slowWork?.();
+  }
+
+  private async refuse(interaction: InteractionHandle, reason: OriginRefusal): Promise<void> {
+    const { api, log } = this.dependencies;
+    log.write({ event: 'component-refused', interactionId: interaction.id, reason });
+    await api.reply(interaction, [textBlock(ORIGIN_REFUSAL_TEXT)]);
+  }
+
+  private async clearSelection(interaction: InteractionHandle, channelId: string): Promise<void> {
+    const { api, selection } = this.dependencies;
+    const undo = selection.clear(channelId);
+    await undoOnFailure(api.update(interaction, clearedSelectionView()), undo);
+  }
+
+  private async accept(
+    response: ComponentResponse,
+    { draftId, revision, control }: ControlTarget,
+    value: string,
+  ): Promise<SlowWork> {
+    const draft = this.dependencies.drafts.find(draftId);
+    if (draft?.phase.name === 'launching') {
+      await response.acknowledge();
+      return null;
     }
-    await this.controls[target.control]({
-      interaction,
-      draft,
-      revision: target.revision,
-      value: click.value ?? '',
-    });
-  }
-
-  private choose(
-    { interaction, draft, value }: DraftClick,
-    field: 'project' | 'agent' | 'action',
-  ): Promise<void> {
-    const { api, picker } = this.dependencies;
-    return api.update(interaction, viewOf(picker.choose(draft, field, value)));
-  }
-
-  private chooseMachine({ interaction, draft, value }: DraftClick): Promise<void> {
-    const { picker, responses } = this.dependencies;
-    return responses.update(interaction, picker.chooseMachine(draft, value).then(viewOf));
-  }
-
-  private start({ interaction, draft, revision }: DraftClick, remember: boolean): Promise<void> {
-    const { api, runner } = this.dependencies;
-    if (draft.phase.name !== 'choosing') {
-      return api.update(interaction, draftView(draft));
+    if (draft !== null && draft.revision === revision) {
+      return this.controls[control]({ response, draft, value });
     }
-    if (draft.picker !== null && draft.picker.revision !== revision) {
-      return api.update(interaction, changedPickerView(draft));
-    }
-    return runner.run(interaction, draft, remember);
+    await response.show(draft === null ? expiredView() : changedDraftView(draft));
+    return null;
   }
 
-  private retry({ interaction, draft }: DraftClick): Promise<void> {
-    const { api, runner } = this.dependencies;
+  private choose({ response, draft, value }: DraftClick, field: ListField): Promise<SlowWork> {
+    this.dependencies.picker.choose(draft, field, value);
+    return this.showCurrent(response, draft.id);
+  }
+
+  private async chooseMachine({ response, draft, value }: DraftClick): Promise<SlowWork> {
+    const load = this.dependencies.picker.chooseMachine(draft, value);
+    if (load === null) {
+      return this.showCurrent(response, draft.id);
+    }
+    return this.showAfter(response, draft.id, load);
+  }
+
+  private async start({ response, draft }: DraftClick, options: StartOptions): Promise<SlowWork> {
+    const isOffered = draft.phase.name === 'choosing' && draft.isUnsettled === options.repeat;
+    const launch = isOffered ? acceptLaunch(draft, options) : null;
+    if (launch === null) {
+      return this.showCurrent(response, draft.id);
+    }
+    return this.dependencies.runner.begin(response, draft, launch);
+  }
+
+  private async retry({ response, draft }: DraftClick): Promise<SlowWork> {
     if (draft.phase.name !== 'failed') {
-      return api.update(interaction, draftView(draft));
+      return this.showCurrent(response, draft.id);
     }
-    return runner.run(interaction, draft, draft.remember);
+    return this.dependencies.runner.begin(response, draft, draft.phase.launch);
   }
 
-  private reload({ interaction, draft }: DraftClick): Promise<void> {
-    const { api, picker, responses } = this.dependencies;
-    if (draft.phase.name !== 'choosing' || draft.picker !== null) {
-      return api.update(interaction, draftView(draft));
+  private async verify({ response, draft }: DraftClick): Promise<SlowWork> {
+    const { picker } = this.dependencies;
+    const isLoading = (draft.picker?.pendingEnvironmentId ?? null) !== null;
+    if (draft.phase.name !== 'choosing' || !draft.isUnsettled || isLoading) {
+      return this.showCurrent(response, draft.id);
     }
-    return responses.update(interaction, picker.open(draft).then(viewOf));
+    return this.showAfter(response, draft.id, () => picker.verify(draft));
+  }
+
+  private async reload({ response, draft }: DraftClick): Promise<SlowWork> {
+    const { picker } = this.dependencies;
+    if (draft.phase.name !== 'choosing' || draft.loadFailure === null) {
+      return this.showCurrent(response, draft.id);
+    }
+    return this.showAfter(response, draft.id, () => picker.open(draft));
+  }
+
+  private showAfter(
+    response: ComponentResponse,
+    draftId: string,
+    work: () => Promise<void>,
+  ): SlowWork {
+    return async () => {
+      await work();
+      await this.dependencies.turns.take(draftId, () => this.showCurrent(response, draftId));
+    };
+  }
+
+  private async showCurrent(response: ComponentResponse, draftId: string): Promise<null> {
+    await response.show(this.currentView(draftId));
+    return null;
+  }
+
+  private currentView(draftId: string): MessageView {
+    const draft = this.dependencies.drafts.find(draftId);
+    return draft === null ? expiredView() : draftView(draft);
   }
 }

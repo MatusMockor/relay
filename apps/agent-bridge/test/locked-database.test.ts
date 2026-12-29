@@ -45,6 +45,7 @@ describe('a database locked by another process', () => {
     const archive = new SqliteMessageArchiveRepository(database.db);
     const record = {
       requestKey: 'key-1',
+      sourceFingerprint: 'source-1',
       container,
       choice,
       outcome: { status: 'failed', reason: 'uncertain', detail: '' },

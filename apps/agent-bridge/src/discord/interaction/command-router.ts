@@ -58,7 +58,10 @@ export class CommandRouter {
       messages: mergeMessages(selectedMessages, target),
       selectedMessages,
     });
-    const view = picker.open(draft).then((opened) => (opened ? draftView(opened) : expiredView()));
+    const view = picker.open(draft).then(() => {
+      const opened = drafts.find(draft.id);
+      return opened === null ? expiredView() : draftView(opened);
+    });
     await responses.reply(interaction, view);
   }
 }
