@@ -7,7 +7,7 @@ import { optionPage, pageOfIndex, pageValue } from '../picker/paging';
 import { clip, plainText, singleLine } from '../text/markdown';
 import { actionRow, textBlock } from './components';
 
-const OPTION_TEXT_LIMIT = 100;
+export const OPTION_TEXT_LIMIT = 100;
 const SELECTED_TEXT_LIMIT = 100;
 
 export interface FieldOption {

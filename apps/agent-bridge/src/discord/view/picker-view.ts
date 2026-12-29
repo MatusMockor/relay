@@ -7,11 +7,13 @@ import { controlId } from './control-id';
 import { fieldContents } from './field-contents';
 import {
   choiceNotice,
+  defaultNotice,
   earlierNotice,
   folderNotice,
   machineNotice,
   unsettledNotice,
 } from './picker-notices';
+import { extraButtons } from './extra-buttons';
 import { selectField } from './select-field';
 import { sourcePreview } from './source-preview';
 import { startButtons } from './start-buttons';
@@ -51,6 +53,8 @@ export const pickerView = (
     ...machineNotice(draft, picker),
     ...choiceNotice(picker),
     ...folderNotice(picker),
+    ...defaultNotice(picker),
     startButtons(draft, picker),
+    ...extraButtons(draft, picker),
   ];
 };

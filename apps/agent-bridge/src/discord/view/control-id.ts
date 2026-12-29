@@ -10,7 +10,8 @@ export type DraftControl =
   | 'verify'
   | 'retry'
   | 'reload'
-  | 'refresh';
+  | 'refresh'
+  | 'set-default';
 
 export interface ControlTarget {
   draftId: string;
@@ -33,6 +34,7 @@ const CONTROLS: ReadonlySet<string> = new Set<DraftControl>([
   'retry',
   'reload',
   'refresh',
+  'set-default',
 ]);
 const CONTROL_ID = /^pick:([A-Za-z0-9_-]{16}):(\d{1,9}):([a-z-]+)$/;
 const CLEAR_SELECTION_ID = /^selection:clear:([A-Za-z0-9_-]{16}):(\d{1,9})$/;

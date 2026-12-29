@@ -1,4 +1,4 @@
-import { fakeProject } from '@relay/agent-launch/testing';
+import { fakeProject, fakeProvider } from '@relay/agent-launch/testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   SqliteLaunchPreferenceRepository,
@@ -137,6 +137,27 @@ describe('agent-bridge start', () => {
       type: 'worktree',
       repositories: [{ path: '/work/shop/web' }],
     });
+  });
+
+  it('offers a model outside the short list of T3 Code and keeps it as the default', async () => {
+    const harness = await signedIn();
+    harness.t3.state.local.providers = [
+      fakeProvider({ unlistedModels: [{ id: 'model-old', label: 'Starší model' }] }),
+    ];
+    const first = await RunningBridge.start(harness);
+    const picker = await first.pick(FIRST);
+    const older = picker.value('model', 'Starší model');
+    const chosen = await first.send(click(picker.customId('model'), [older]));
+    await first.send(click(chosen.customId('set-default')));
+    await first.stop();
+
+    const second = await RunningBridge.start(harness);
+    const next = await second.pick(SECOND);
+    expect(next.selected('model')).toBe('Starší model (predvolený)');
+    const start = click(next.customId('start'));
+    await second.send(start);
+    expect((await second.result(start)).text).toContain('Vlákno beží');
+    expect(harness.t3.threads[0]).toMatchObject({ model: 'model-old' });
   });
 
   it('preselects the remembered choice after a restart', async () => {

@@ -1,4 +1,5 @@
 export type * from './action';
+export type * from './default-model';
 export type * from './directory';
 export type * from './launch';
 export type * from './launch-preference';

@@ -40,6 +40,7 @@ export type DiscordLogEvent =
       event: 'persistence-failed';
       step:
         | 'load-preference'
+        | 'default-model'
         | 'last-used'
         | 'remember'
         | 'archive'

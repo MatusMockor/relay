@@ -36,6 +36,13 @@
       "when": 1798562821337,
       "tag": "0004_launch_choice_folder",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798563474795,
+      "tag": "0005_default_model",
+      "breakpoints": true
     }
   ]
 }

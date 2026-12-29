@@ -65,6 +65,9 @@ export const choiceNotice = (picker: PickerState): MessageView => {
   return text === null ? [] : [textBlock(text)];
 };
 
+export const defaultNotice = ({ isDefaultUnsaved }: PickerState): MessageView =>
+  isDefaultUnsaved ? [textBlock('Predvolený model sa nepodarilo uložiť.')] : [];
+
 export const folderNotice = ({ choice }: PickerState): MessageView =>
   isFolderMissing(choice)
     ? [textBlock('Projekt má viac repozitárov. Na opravu vyber jeden priečinok.')]

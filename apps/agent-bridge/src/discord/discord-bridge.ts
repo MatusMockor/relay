@@ -3,6 +3,7 @@ import {
   type AgentDirectory,
   type AgentLauncher,
   type Clock,
+  type DefaultModelRepository,
   type LaunchPreferenceRepository,
   type LaunchReconciler,
   type MachineReporter,
@@ -23,6 +24,7 @@ import { LaunchJournal } from './launch/launch-journal';
 import { LaunchRunner } from './launch/launch-runner';
 import type { DiscordLog } from './log';
 import { CatalogLoader } from './picker/catalog';
+import { PickerPreferences } from './picker/picker-preferences';
 import { PickerService } from './picker/picker-service';
 import { DISCORD_API_URL, createGuardedRest } from './rest/guarded-rest';
 import { InteractionApi } from './rest/interaction-api';
@@ -39,6 +41,7 @@ export interface DiscordBridgeOptions {
   directory: AgentDirectory & MachineReporter;
   launcher: AgentLauncher & LaunchReconciler;
   preferences: LaunchPreferenceRepository;
+  defaultModels: DefaultModelRepository;
   archive: MessageArchiveRepository;
   identifyWindows: IdentifyWindowRepository;
   clock: Clock;
@@ -60,7 +63,8 @@ const createInteractionHandler = (
   options: DiscordBridgeOptions,
   apiUrl: string,
 ): InteractionHandler => {
-  const { token, applicationId, ownerId, launcher, preferences, archive, clock, log } = options;
+  const { token, applicationId, ownerId, launcher, archive, clock, log } = options;
+  const { preferences, defaultModels } = options;
   const rest = createGuardedRest({ token, apiUrl, policy: interactionRoutes(applicationId) });
   const api = new InteractionApi(rest, applicationId);
   const responses = new TimedResponse(api, options.deferAfterMs ?? DEFER_AFTER_MS);
@@ -73,7 +77,13 @@ const createInteractionHandler = (
   const used = new UsedMessages(selection, channels);
   const journal = new LaunchJournal({ launches: launcher, preferences, archive, clock, log });
   const earlier = new EarlierLaunch({ launcher, journal, used, log });
-  const picker = new PickerService({ drafts, catalogs, preferences, earlier, log });
+  const picker = new PickerService({
+    drafts,
+    catalogs,
+    preferences: new PickerPreferences({ preferences, defaultModels, log }),
+    earlier,
+    log,
+  });
   const runner = new LaunchRunner({
     drafts,
     turns,

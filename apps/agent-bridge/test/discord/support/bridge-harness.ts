@@ -1,6 +1,7 @@
 import type { LaunchChoice } from '@relay/agent-launch';
 import {
   FixedClock,
+  MemoryDefaultModelRepository,
   MemoryLaunchPreferenceRepository,
   MemoryMessageArchiveRepository,
 } from '@relay/agent-launch/testing';
@@ -27,6 +28,7 @@ export class BridgeHarness {
   readonly discord = new FakeDiscord();
   readonly directory = new MemoryAgentDirectory();
   readonly preferences = new MemoryLaunchPreferenceRepository();
+  readonly defaultModels = new MemoryDefaultModelRepository();
   readonly archive = new MemoryMessageArchiveRepository();
   readonly identifyWindows = new MemoryIdentifyWindowRepository();
   readonly clock = new FixedClock('2026-12-29T12:00:00.000Z');
@@ -48,6 +50,7 @@ export class BridgeHarness {
       directory: this.directory,
       launcher: this.launcher,
       preferences: this.preferences,
+      defaultModels: this.defaultModels,
       archive: this.archive,
       identifyWindows: this.identifyWindows,
       clock: this.clock,

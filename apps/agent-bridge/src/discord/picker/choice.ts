@@ -1,10 +1,8 @@
 import {
   folderByName,
   folderByPath,
-  matchModel,
-  matchProvider,
-  modelOf,
   needsFolder,
+  proposeModel,
   sameProjectIn,
   type AgentAction,
   type LaunchAgent,
@@ -29,6 +27,12 @@ export interface PickedChoice {
 export interface ChoiceProposal {
   choice: PickedChoice;
   replaced: PickerField[];
+}
+
+export interface ProposalSource {
+  preferred: LaunchChoice | null;
+  previous: PickedChoice | null;
+  wishes: readonly ModelReference[];
 }
 
 interface Found<Item> {
@@ -91,25 +95,6 @@ const pickFolder = (
   return { item, replaced: item === null };
 };
 
-const pickAgent = (
-  agents: readonly LaunchAgent[] | null,
-  wanted: ModelReference | null,
-): { item: LaunchAgent | null; replaced: PickerField[] } => {
-  const first = agents?.[0] ?? null;
-  if (agents === null || wanted === null) {
-    return { item: first, replaced: [] };
-  }
-  const match = matchModel(agents, wanted);
-  if (match !== null) {
-    return { item: match, replaced: [] };
-  }
-  const sameProvider = matchProvider(agents, wanted);
-  return {
-    item: sameProvider ?? first,
-    replaced: sameProvider === null ? ['agent', 'model'] : ['model'],
-  };
-};
-
 const wantedAction = (wanted: AgentAction | null): ((action: AgentAction) => boolean) | null => {
   if (wanted === null) {
     return null;
@@ -119,25 +104,24 @@ const wantedAction = (wanted: AgentAction | null): ((action: AgentAction) => boo
 
 export const proposeChoice = (
   catalog: PickerCatalog,
-  preferred: LaunchChoice | null,
-  previous: PickedChoice | null,
+  { preferred, previous, wishes }: ProposalSource,
 ): ChoiceProposal => {
   const project = pickProject(catalog, preferred, previous?.project ?? null);
   const folder = pickFolder(project.item, preferred, previous?.folder ?? null);
-  const agent = pickAgent(catalog.agents, previous?.agent ?? (preferred && modelOf(preferred)));
+  const model = proposeModel(catalog.agents ?? [], catalog.agents === null ? [] : wishes);
   const action = pick(catalog.actions, wantedAction(previous?.action ?? preferred?.action ?? null));
   return {
     choice: {
       environmentId: catalog.environmentId,
       project: project.item,
       folder: folder.item,
-      agent: agent.item,
+      agent: model.agent,
       action: action.item,
     },
     replaced: [
       ...replacedField('project', project),
       ...replacedField('folder', folder),
-      ...agent.replaced,
+      ...model.replaced,
       ...replacedField('action', action),
     ],
   };

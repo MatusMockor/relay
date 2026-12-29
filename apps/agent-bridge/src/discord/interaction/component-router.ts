@@ -63,6 +63,7 @@ export class ComponentRouter {
     retry: (click) => this.retry(click),
     reload: (click) => this.reload(click),
     refresh: (click) => this.refresh(click),
+    'set-default': (click) => this.setDefault(click),
   };
 
   constructor(private readonly dependencies: ComponentRouterDependencies) {}
@@ -126,6 +127,15 @@ export class ComponentRouter {
       return this.showCurrent(response, draft.id);
     }
     return this.showAfter(response, draft.id, load);
+  }
+
+  private async setDefault({ response, draft }: DraftClick): Promise<SlowWork> {
+    const isReady = draft.phase.name === 'choosing' && !isMachineLoading(draft);
+    const save = isReady ? this.dependencies.picker.setDefault(draft) : null;
+    if (save === null) {
+      return this.showCurrent(response, draft.id);
+    }
+    return this.showAfter(response, draft.id, save);
   }
 
   private async start({ response, draft }: DraftClick, options: StartOptions): Promise<SlowWork> {

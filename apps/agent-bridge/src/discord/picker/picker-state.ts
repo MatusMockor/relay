@@ -1,4 +1,12 @@
-import type { AgentAction, LaunchAgent, LaunchProject, MachineReport } from '@relay/agent-launch';
+import {
+  matchModel,
+  proposeModelOf,
+  type AgentAction,
+  type LaunchAgent,
+  type LaunchProject,
+  type MachineReport,
+  type ModelReference,
+} from '@relay/agent-launch';
 import type { PickerCatalog } from './catalog';
 import { proposeChoice, type PickedChoice, type PickerField } from './choice';
 import { optionValueOf, WHOLE_PROJECT } from './option-value';
@@ -10,6 +18,9 @@ export interface PickerState {
   pages: Partial<Record<PickerField, number>>;
   replaced: PickerField[];
   pendingEnvironmentId: string | null;
+  wishes: ModelReference[];
+  defaultModel: ModelReference | null;
+  isDefaultUnsaved: boolean;
 }
 
 export type ListField = Exclude<PickerField, 'machine'>;
@@ -35,11 +46,18 @@ const withProject = (picker: PickerState, project: LaunchProject): PickerState =
   return withChoice(withChoice(picker, 'folder', { folder: null }), 'project', { project });
 };
 
+const withModel = (picker: PickerState, agent: LaunchAgent): PickerState => ({
+  ...withChoice(picker, 'model', { agent }),
+  wishes: [agent, ...picker.wishes],
+  isDefaultUnsaved: false,
+});
+
 const withAgent = (picker: PickerState, agent: LaunchAgent): PickerState => {
   if (agent.instanceId === picker.choice.agent?.instanceId) {
     return withChoice(picker, 'agent', {});
   }
-  return withChoice(withChoice(picker, 'model', { agent }), 'agent', {});
+  const proposed = proposeModelOf(picker.catalog.agents ?? [], agent, picker.defaultModel);
+  return withChoice(withModel(picker, proposed ?? agent), 'agent', {});
 };
 
 const pickers: Record<ListField, (picker: PickerState, value: string) => PickerState> = {
@@ -68,7 +86,7 @@ const pickers: Record<ListField, (picker: PickerState, value: string) => PickerS
     const agent = picker.catalog.agents?.find(
       (item: LaunchAgent) => optionValueOf.model(item) === value,
     );
-    return agent === undefined ? picker : withChoice(picker, 'model', { agent });
+    return agent === undefined ? picker : withModel(picker, agent);
   },
   action: (picker, value) => {
     const action = picker.catalog.actions?.find(
@@ -93,8 +111,26 @@ export const turnPage = (
 export const selectOption = (picker: PickerState, field: ListField, value: string): PickerState =>
   pickers[field](picker, value);
 
+export const currentWishes = ({ choice, wishes }: PickerState): ModelReference[] => [
+  ...wishes,
+  ...(choice.agent === null ? [] : [choice.agent]),
+];
+
+export const defaultAgent = ({ catalog, defaultModel }: PickerState): LaunchAgent | null =>
+  defaultModel && matchModel(catalog.agents ?? [], defaultModel);
+
+export const canSetDefault = (picker: PickerState): boolean => {
+  const { agent } = picker.choice;
+  return agent !== null && agent !== defaultAgent(picker);
+};
+
 export const withCatalog = (picker: PickerState, catalog: PickerCatalog): PickerState => ({
-  ...proposeChoice(catalog, null, picker.choice),
+  ...picker,
+  ...proposeChoice(catalog, {
+    preferred: null,
+    previous: picker.choice,
+    wishes: currentWishes(picker),
+  }),
   catalog,
   pages: {},
   pendingEnvironmentId: null,
