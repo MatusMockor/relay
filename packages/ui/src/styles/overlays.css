@@ -182,6 +182,26 @@
   animation: toastin 0.18s ease-out;
   overflow-wrap: anywhere;
 }
+.toast .detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.toast .x {
+  flex: none;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.toast .x:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
 .toast .dt {
   color: var(--muted);
 }

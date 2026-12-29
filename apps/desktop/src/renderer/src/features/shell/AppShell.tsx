@@ -10,6 +10,7 @@ import { useKeyboard } from '../keyboard/use-keyboard';
 import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
+import { useReturnedSends } from '../mail/use-returned-sends';
 import { RightPanel } from '../side/RightPanel';
 import { useSourceFolderValidation } from '../sources/use-source-folder-validation';
 import { useTaskSystemFolderValidation } from '../task-systems/use-task-system-folder-validation';
@@ -37,6 +38,7 @@ function Shell() {
   useRemoteAutomationNotifications(platform);
   useTrayReporter();
   useNotificationNavigation();
+  useReturnedSends();
   const commit = useLayoutPersistence();
   useScopeValidation();
   useTaskSystemFolderValidation();

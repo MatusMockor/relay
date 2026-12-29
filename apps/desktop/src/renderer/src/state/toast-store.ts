@@ -4,6 +4,7 @@ export interface ToastEntry {
   readonly id: number;
   readonly message: string;
   readonly undo: boolean;
+  readonly detail?: string;
 }
 
 interface UndoEntry {
@@ -69,9 +70,9 @@ export const dismissToast = (id: number): void => {
   useToastStore.setState(({ toast }) => (toast?.id === id ? { toast: null } : {}));
 };
 
-export const showFailure = (message: string): void => {
+export const showFailure = (message: string, detail?: string): void => {
   sequence += 1;
-  useToastStore.setState({ failure: { id: sequence, message, undo: false } });
+  useToastStore.setState({ failure: { id: sequence, message, undo: false, detail } });
   clearTimeout(failureTimer);
   failureTimer = setTimeout(() => {
     useToastStore.setState({ failure: null });

@@ -1,5 +1,10 @@
 import { composeOverlay } from '../../state/compose-overlay';
-import { buildReplyDraft, DEFAULT_UNDO_SEND_MS, describeError, describeWhen } from '@relay/client';
+import {
+  buildReplyDraft,
+  DEFAULT_UNDO_SEND_MS,
+  describeSendFailure,
+  describeWhen,
+} from '@relay/client';
 import { queryKeys, useClient } from '@relay/client/react';
 import type {
   AccountId,
@@ -21,6 +26,7 @@ import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
 import { returnCancelledSend } from './cancelled-send';
 import { queueSend } from './queue-send';
+import { returnedSendOf } from './returned-sends';
 
 const UNSENT_BEFORE_LOGOUT = 'Správu sa nepodarilo odoslať pred odhlásením';
 
@@ -52,9 +58,8 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       return;
     }
     refresh();
-    showFailure(
-      `Odoslanie zlyhalo: ${describeError(error)}${kept ? '. Správa ostala v Konceptoch.' : ''}`,
-    );
+    const { message, detail } = describeSendFailure(error);
+    showFailure(`${message}${kept ? ' Správa ostala v Konceptoch.' : ''}`, detail);
   };
   const startReply = (threadId: ThreadId, accountId: AccountId, text?: string) => {
     const draft = (
@@ -127,6 +132,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       sent: `Odoslané${via}`,
       send: () => deliver(client, content, draftId),
       keep: () => keepAsDraft(client, content, draftId),
+      returned: returnedSendOf(content, draftId),
       afterSent: async () => {
         await client.applyThreadAction(threadId, { type: 'archive' }).catch(() => undefined);
         refresh();
@@ -180,6 +186,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       sent: `Odoslané ${name}`.trim(),
       send: () => deliver(client, content, draftId),
       keep: () => keepAsDraft(client, content, draftId),
+      returned: returnedSendOf(content, draftId),
       afterSent: refresh,
       onFailure: fail(content, draftId),
       onUndo: () => {

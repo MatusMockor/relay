@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { MailClient } from '@relay/client';
+import { MailClientError, type MailClient } from '@relay/client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
@@ -11,7 +11,11 @@ import {
 } from './support/composer';
 import { renderApp, resetStores } from './support/render-app';
 
-const FAILURE = 'Odoslanie zlyhalo: SMTP neodpovedá. Správa ostala v Konceptoch.';
+const REFUSAL = 'Sending failed: SMTP send failed: connect ECONNREFUSED 127.0.0.1:3025';
+const FAILURE = `Mail sa neodoslal, server na odosielanie je nedostupný. Správa ostala v Konceptoch.${REFUSAL}`;
+
+const refused = () =>
+  Promise.reject(new MailClientError({ code: 'provider_error', message: REFUSAL }));
 
 const start = async (client: MailClient, undoSendMs?: number) => {
   renderApp({ demo: () => client, undoSendMs });
@@ -134,11 +138,12 @@ describe('send feedback', () => {
 
   it('keeps a failure on screen while the user goes on working', async () => {
     const base = demoClient();
-    await start({ ...base, send: () => Promise.reject(new Error('SMTP neodpovedá')) });
+    await start({ ...base, send: refused });
     writeTo('eva@firma.sk');
     await waitFor(() => {
       expect(toasts()).toEqual([FAILURE]);
     });
+    expect(screen.getByText(REFUSAL).tagName).toBe('SMALL');
     expect((await base.listDrafts()).map((draft) => draft.body)).toContain(
       'Správa pre eva@firma.sk',
     );
@@ -156,7 +161,7 @@ describe('send feedback', () => {
         send: async (body) => {
           const toFirst = body.source === 'inline' && body.draft.to[0]?.email === 'prva@firma.sk';
           await (toFirst ? first : second).wait();
-          return toFirst ? Promise.reject(new Error('SMTP neodpovedá')) : base.send(body);
+          return toFirst ? refused() : base.send(body);
         },
       },
       UNDO_WINDOW_MS,
@@ -244,7 +249,7 @@ describe('send feedback', () => {
     const actions: string[] = [];
     await start({
       ...base,
-      send: () => Promise.reject(new Error('SMTP neodpovedá')),
+      send: refused,
       applyThreadAction: (id, action) => {
         actions.push(action.type);
         return base.applyThreadAction(id, action);

@@ -19,6 +19,7 @@ import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
 import { NOTHING_OPEN } from './state/open-item';
+import { resetNotices } from './state/notice-store';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
 import { useSaveOnWindowClose } from './state/use-unsaved-work';
@@ -105,6 +106,7 @@ export function App({ createQueryClient = defaultQueryClient, theme, ...context 
         resetChat();
         resetContextMenu();
         resetToasts();
+        resetNotices();
         closeSessionViews();
         await sendQueue.flushAll();
       }),
