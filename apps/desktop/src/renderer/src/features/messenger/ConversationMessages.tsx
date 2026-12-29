@@ -1,11 +1,12 @@
 import { describeError } from '@relay/client';
 import { useChatMessages } from '@relay/client/react';
-import { type ChatMessage, type ChatTs, compareChatTs } from '@relay/shared';
+import { type ChatMessage, type ChatTs, isUnreadChatMessage } from '@relay/shared';
 import { useMemo, useState } from 'react';
 import { conversationEntries } from './entries/conversation-entries';
 import { MessageList } from './list/MessageList';
 import type { OlderMessages } from './list/use-older-messages';
 import type { MessageMenuExtension } from './message/message-actions';
+import { useReadMarker } from './read/use-read-marker';
 import { MessengerLoading, MessengerState } from './MessengerState';
 import { useMessenger } from './state/messenger-context';
 import { useToday } from './state/use-today';
@@ -19,9 +20,7 @@ const unreadBoundary = (
   if (lastReadTs === null) {
     return null;
   }
-  const unread = messages.some(
-    (message) => !message.isOwn && compareChatTs(message.ts, lastReadTs) > 0,
-  );
+  const unread = messages.some((message) => isUnreadChatMessage(message, lastReadTs));
   return unread ? lastReadTs : null;
 };
 
@@ -35,6 +34,8 @@ function LoadedMessages({ messages, older, extensions }: LoadedMessagesProps) {
   const { conversation } = useMessenger();
   const now = useToday();
   const [unreadAfter] = useState(() => unreadBoundary(conversation.lastReadTs, messages));
+  const [atEnd, setAtEnd] = useState(false);
+  useReadMarker(messages, atEnd);
   const complete = !older.hasMore;
   const entries = useMemo(
     () => conversationEntries({ messages, unreadAfter, complete, now }),
@@ -49,6 +50,7 @@ function LoadedMessages({ messages, older, extensions }: LoadedMessagesProps) {
       inThread={false}
       now={now}
       extensions={extensions}
+      onAtEnd={setAtEnd}
     />
   );
 }

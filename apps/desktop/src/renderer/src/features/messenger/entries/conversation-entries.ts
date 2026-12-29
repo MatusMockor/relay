@@ -1,5 +1,5 @@
 import { dayDiff } from '@relay/client';
-import { type ChatMessage, type ChatTs, compareChatTs } from '@relay/shared';
+import { type ChatMessage, type ChatTs, isUnreadChatMessage } from '@relay/shared';
 import { dayLabel } from './day-label';
 
 export interface MessageEntry {
@@ -44,9 +44,7 @@ const firstUnreadIndex = (messages: readonly ChatMessage[], unreadAfter: ChatTs 
   if (unreadAfter === null) {
     return -1;
   }
-  return messages.findIndex(
-    (message) => !message.isOwn && compareChatTs(message.ts, unreadAfter) > 0,
-  );
+  return messages.findIndex((message) => isUnreadChatMessage(message, unreadAfter));
 };
 
 const dayKeyOf = (message: ChatMessage): string => `day:${new Date(message.sentAt).toDateString()}`;

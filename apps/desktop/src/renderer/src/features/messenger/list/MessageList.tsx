@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ConversationEntry } from '../entries/conversation-entries';
 import { ChatMessageView } from '../message/ChatMessageView';
 import { type MessageMenuExtension, useMessageActions } from '../message/message-actions';
 import { ListEdge } from './ListEdge';
 import { useMessageFocus } from './use-message-focus';
-import { END_THRESHOLD, useMessageVirtualizer } from './use-message-virtualizer';
+import { END_THRESHOLD, PADDING_END, useMessageVirtualizer } from './use-message-virtualizer';
 import { type OlderMessages, useOlderMessages } from './use-older-messages';
 
 export interface MessageListProps {
@@ -15,6 +15,7 @@ export interface MessageListProps {
   readonly inThread: boolean;
   readonly now: Date;
   readonly extensions: readonly MessageMenuExtension[];
+  readonly onAtEnd?: (atEnd: boolean) => void;
 }
 
 export function MessageList({
@@ -25,6 +26,7 @@ export function MessageList({
   inThread,
   now,
   extensions,
+  onAtEnd,
 }: MessageListProps) {
   const { openThread } = useMessageActions();
   const [editing, setEditing] = useState<string | null>(null);
@@ -47,6 +49,10 @@ export function MessageList({
   });
   const items = virtualizer.getVirtualItems();
   useOlderMessages(older, virtualizer.range?.startIndex ?? -1);
+  const newestVisible = virtualizer.isAtEnd(PADDING_END);
+  useEffect(() => {
+    onAtEnd?.(newestVisible);
+  }, [newestVisible, onAtEnd]);
   return (
     <div className="cm-wrap">
       <ListEdge older={older} />
