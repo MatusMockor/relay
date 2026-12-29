@@ -4,6 +4,7 @@ import { attachmentInvokeChannels } from './attachment-channels';
 import { attachmentOpenInvokeChannels } from './attachment-open-channels';
 import { automationHistoryInvokeChannels } from './automation-history-channels';
 import { contextMenuInvokeChannels } from './context-menu-channels';
+import { discordWebInvokeChannels } from './discord-web-channels';
 import { localInvokeChannels, localStreamChannels } from './local-channels';
 import { menuStreamChannels } from './menu-channels';
 import { notificationInvokeChannels, notificationStreamChannels } from './notification-channels';
@@ -31,6 +32,7 @@ export const ipcInvokeChannels = {
   ...trayInvokeChannels,
   ...notificationInvokeChannels,
   ...contextMenuInvokeChannels,
+  ...discordWebInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,
