@@ -14,7 +14,7 @@ import type {
 } from '@relay/shared/domain';
 import type { DataFolders } from './data-folders';
 import type { DiscordSettingsStore } from './discord-settings-store';
-import type { IdentityRetirement } from './identity-retirement';
+import type { IdentityReplacement } from './identity-replacement';
 import { SecretSettingsRepository } from './secret-settings-repository';
 import { EnteredSettingsWriter } from './settings-writer';
 import { TerminalSettingsWriter } from './terminal-settings-writer';
@@ -42,7 +42,7 @@ export interface ApplicationDeskDeps {
   readonly settings: DiscordSettingsStore;
   readonly takeover: Pick<TerminalTakeover, 'read' | 'complete'>;
   readonly folders: Pick<DataFolders, 'fresh'>;
-  readonly retirement: Pick<IdentityRetirement, 'retire'>;
+  readonly replacement: Pick<IdentityReplacement, 'run'>;
   readonly newId: () => string;
 }
 

@@ -24,7 +24,8 @@ import { ApplicationDesk } from '../discord-launch/setup/application-desk';
 import { CommandRegistration } from '../discord-launch/setup/command-registration';
 import { DataFolders } from '../discord-launch/setup/data-folders';
 import { DiscordSettingsStore } from '../discord-launch/setup/discord-settings-store';
-import { IdentityRetirement } from '../discord-launch/setup/identity-retirement';
+import { IdentityGate } from '../discord-launch/setup/identity-gate';
+import { IdentityReplacement } from '../discord-launch/setup/identity-replacement';
 import {
   LaunchPreferencesSchema,
   LaunchPreferencesStore,
@@ -99,12 +100,13 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
     logger,
   });
   const control = new ServiceControl({ planner, supervisor, deviceSettings, logger });
+  const gate = new IdentityGate();
   const applications = new ApplicationDesk({
     inspector: new DiscordApplicationInspector(discordApiUrl ?? undefined),
     settings,
     takeover,
     folders,
-    retirement: new IdentityRetirement({ preferences, control, connections }),
+    replacement: new IdentityReplacement({ gate, preferences, control, connections }),
     newId: randomUUID,
   });
   const launch = new DiscordLaunch({
@@ -123,6 +125,7 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
     control,
     supervisor,
     folders,
+    gate,
     logger,
   });
   return {

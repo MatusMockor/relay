@@ -1,13 +1,13 @@
 import type { BridgeConfig } from '@relay/discord-bridge';
 import type { DiscordSettings, DiscordSettingsStore } from './discord-settings-store';
-import type { IdentityRetirement } from './identity-retirement';
+import type { IdentityReplacement } from './identity-replacement';
 import { isSameIdentity, type NewSettings, type SettingsWriter } from './settings-writer';
 import type { TerminalTakeover } from './terminal-takeover';
 
 export interface TerminalSettingsDeps {
   readonly settings: Pick<DiscordSettingsStore, 'save'>;
   readonly takeover: Pick<TerminalTakeover, 'complete'>;
-  readonly retirement: Pick<IdentityRetirement, 'retire'>;
+  readonly replacement: Pick<IdentityReplacement, 'run'>;
 }
 
 export class TerminalSettingsWriter implements SettingsWriter {
@@ -17,12 +17,10 @@ export class TerminalSettingsWriter implements SettingsWriter {
   ) {}
 
   write(next: NewSettings, stored: DiscordSettings | null): Promise<void> {
-    const { retirement, settings, takeover } = this.deps;
-    return takeover.complete(this.terminal, async (taken) => {
-      if (stored !== null && !isSameIdentity(stored, next)) {
-        await retirement.retire();
-      }
-      await settings.save({ ...next, ...taken });
+    const { replacement, settings, takeover } = this.deps;
+    return takeover.complete(this.terminal, (taken) => {
+      const save = () => settings.save({ ...next, ...taken });
+      return stored === null || isSameIdentity(stored, next) ? save() : replacement.run(save);
     });
   }
 }

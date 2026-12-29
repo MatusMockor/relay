@@ -17,6 +17,10 @@ import type { T3Connection, T3ConnectionStore } from './t3/t3-connection-store';
 
 const MODES_WITH_EDITS: readonly string[] = ['auto-accept-edits', 'auto', 'full-access'];
 
+export type SessionCommit = (write: () => Promise<void>) => Promise<void>;
+
+const commitAtOnce: SessionCommit = (write) => write();
+
 export class LauncherConnections {
   constructor(
     private readonly store: T3ConnectionStore,
@@ -29,12 +33,16 @@ export class LauncherConnections {
     return this.describe(await this.store.load());
   }
 
-  async signIn(input: LauncherSignInInput): Promise<LauncherSignInResult> {
+  async signIn(
+    input: LauncherSignInInput,
+    commit: SessionCommit = commitAtOnce,
+  ): Promise<LauncherSignInResult> {
     const mcpUrl = toMcpUrl(input.serverUrl);
+    const sessions = this.store.sessionsOf(mcpUrl);
     const previous = await this.store.load();
     const signIn = new T3SignIn({
       mcpUrl,
-      store: this.store.sessionsOf(mcpUrl),
+      store: { ...sessions, save: (session) => commit(() => sessions.save(session)) },
       clock: this.clock,
     });
     try {
