@@ -29,13 +29,23 @@ export const useFolderItems = (): FolderItems => {
   const { hasMore, failed: pageFailed, loadMore } = mail.paging;
   const merged = useMemo(
     () =>
-      mergeSources([
-        { id: 'mail', items: mail.items, status: mail.status, hasMore, pageFailed },
-        { id: 'chat', items: chat.items, status: chat.status, hasMore: false, pageFailed: false },
-      ]),
-    [mail.items, mail.status, hasMore, pageFailed, chat.items, chat.status],
+      mergeSources(
+        unified
+          ? [
+              { id: 'mail', items: mail.items, status: mail.status, hasMore, pageFailed },
+              {
+                id: 'chat',
+                items: chat.items,
+                status: chat.status,
+                hasMore: false,
+                pageFailed: false,
+              },
+            ]
+          : [],
+      ),
+    [unified, mail.items, mail.status, hasMore, pageFailed, chat.items, chat.status],
   );
-  const starved = unified && merged.starved === 'mail';
+  const starved = merged.starved === 'mail';
   useEffect(() => {
     if (starved) {
       loadMore();
