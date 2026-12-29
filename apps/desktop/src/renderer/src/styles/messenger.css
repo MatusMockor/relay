@@ -514,6 +514,7 @@ button.cm-re:hover {
   field-sizing: content;
 }
 .cm-cmp {
+  anchor-name: --conversation-composer;
   flex: none;
   display: grid;
   gap: 8px;
@@ -524,6 +525,7 @@ button.cm-re:hover {
   background: var(--bg);
 }
 .cm-thread .cm-cmp {
+  anchor-name: --thread-composer;
   margin: 4px 14px 14px;
 }
 .cm-cmp:focus-within {

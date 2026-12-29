@@ -1,4 +1,6 @@
 import type { Stats } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { ConfigurationError } from '../config/configuration-error';
 
 const ACCESS_FOR_OTHERS = 0o077;
@@ -18,6 +20,14 @@ export const readStats = async (
     }
     throw new ConfigurationError(`Cesta ${path} sa nedá skontrolovať.`);
   }
+};
+
+export const isSameFile = async (first: string, second: string): Promise<boolean> => {
+  if (resolve(first) === resolve(second)) {
+    return true;
+  }
+  const [one, other] = await Promise.all([readStats(first, stat), readStats(second, stat)]);
+  return one !== null && other !== null && one.ino === other.ino && one.dev === other.dev;
 };
 
 export const isMine = ({ uid }: Stats): boolean => {

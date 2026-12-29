@@ -11,7 +11,7 @@
 }
 .a-row {
   display: grid;
-  grid-template-columns: 6px clamp(120px, 15cqi, 184px) minmax(0, 1fr) auto;
+  grid-template-columns: 6px clamp(148px, 18cqi, 200px) minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
   height: var(--row-h);
@@ -237,7 +237,7 @@
 }
 @container main (max-width: 600px) {
   .a-row {
-    grid-template-columns: 6px 112px minmax(0, 1fr) auto;
+    grid-template-columns: 6px 128px minmax(0, 1fr) auto;
     gap: 10px;
     padding: 0 10px;
   }

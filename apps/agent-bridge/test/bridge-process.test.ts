@@ -92,6 +92,22 @@ describe('the settings file of the launcher', () => {
   });
 });
 
+describe('the setup through the launcher', () => {
+  it('needs no settings file and stops at a missing token file', async () => {
+    const harness = await CliHarness.start();
+    const { child, output } = await spawnWithReadOnlyCheckout({
+      command: LAUNCHER,
+      args: ['setup', '--token-file', join(harness.dataDir, 'missing'), '--yes'],
+      env: { AGENT_BRIDGE_ENV_FILE: join(harness.dataDir, 'config', 'env') },
+      writableDir: harness.dataDir,
+    });
+
+    expect(await once(child, 'exit')).toEqual([78, null]);
+    expect(output.text).toContain('--token-file: súbor');
+    expect(output.text).toContain('nastavenie ostalo bez zmeny');
+  });
+});
+
 describe('agent-bridge as a real process that may write only to its data directory', () => {
   it.each(['SIGTERM', 'SIGINT'] as const)('starts and stops cleanly after %s', async (signal) => {
     const harness = await CliHarness.start();

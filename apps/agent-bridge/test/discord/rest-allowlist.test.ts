@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerDiscordCommands } from '../../src/discord';
 import { BlockedDiscordRequestError, createGuardedRest } from '../../src/discord/rest/guarded-rest';
-import { gatewayDiscoveryRoute, interactionRoutes } from '../../src/discord/rest/route-policy';
+import {
+  currentApplicationRoute,
+  gatewayDiscoveryRoute,
+  interactionRoutes,
+} from '../../src/discord/rest/route-policy';
 import { FakeDiscord } from './support/fake-discord';
 import { APPLICATION_ID, CHANNEL_ID } from './support/interactions';
 
@@ -43,6 +47,7 @@ describe('Discord REST allowlist', () => {
     ['put', '/applications/999/commands', []],
     ['get', '/gateway/bot', undefined],
     ['get', '/users/@me', undefined],
+    ['get', '/applications/@me', undefined],
   ] as const)('blocks %s %s with body %j', async (method, path, body) => {
     const request = rest()[method](path, body === undefined ? {} : { body });
 
@@ -76,6 +81,25 @@ describe('Discord REST allowlist', () => {
     await expect(
       gateway.post(`/channels/${CHANNEL_ID}/messages`, { body: { content: 'x' } }),
     ).rejects.toBeInstanceOf(BlockedDiscordRequestError);
+  });
+
+  it.each([
+    ['patch', '/applications/@me'],
+    ['get', `/applications/${APPLICATION_ID}`],
+    ['get', '/applications/@me/commands'],
+    ['get', '/gateway/bot'],
+    ['put', `/applications/${APPLICATION_ID}/commands`],
+  ] as const)('gives the setup only the current application, not %s %s', async (method, path) => {
+    const setup = createGuardedRest({
+      token: 'fake',
+      apiUrl: discord.apiUrl,
+      policy: currentApplicationRoute,
+    });
+
+    await expect(setup.get('/applications/@me')).resolves.toBeDefined();
+    const before = discord.requests.length;
+    await expect(setup[method](path)).rejects.toBeInstanceOf(BlockedDiscordRequestError);
+    expect(discord.requests).toHaveLength(before);
   });
 
   it('registers exactly the two user-installed message commands', async () => {
