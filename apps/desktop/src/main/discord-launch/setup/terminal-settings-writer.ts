@@ -18,7 +18,7 @@ export class TerminalSettingsWriter implements SettingsWriter {
 
   write(next: NewSettings, stored: DiscordSettings | null): Promise<void> {
     const { replacement, settings, takeover } = this.deps;
-    return takeover.complete(this.terminal, (taken) => {
+    return takeover.complete(this.terminal, next, (taken) => {
       const save = () => settings.save({ ...next, ...taken });
       return stored === null || isSameIdentity(stored, next) ? save() : replacement.run(save);
     });

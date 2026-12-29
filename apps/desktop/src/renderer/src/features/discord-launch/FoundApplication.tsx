@@ -3,7 +3,7 @@ import { Button } from '@relay/ui';
 import { useState } from 'react';
 import { ConnectInput } from '../settings/task-systems/ConnectInput';
 import { ConcernList } from './ConcernList';
-import { needsOwner, ownerText } from './verification-labels';
+import { leavesHistory, needsOwner, ownerText, STARTS_EMPTY } from './verification-labels';
 
 export interface FoundApplicationProps {
   readonly found: DiscordLaunchFound;
@@ -70,6 +70,11 @@ export function FoundApplication({ found, pending, onConfirm, onClose }: FoundAp
             </>
           ) : null}
           <p className="dl-note">Službu bude môcť používať iba tento účet.</p>
+          {leavesHistory(found, entered) ? (
+            <p className="dl-note" role="status">
+              {STARTS_EMPTY}
+            </p>
+          ) : null}
           <div className="ts-form-acts">
             <Button type="submit" variant="primary" disabled={pending}>
               Som to ja

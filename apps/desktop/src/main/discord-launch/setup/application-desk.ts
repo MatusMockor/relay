@@ -64,6 +64,9 @@ const ownerOf = ({ owner }: InspectedApplication, entered: string | null): strin
   return entered;
 };
 
+const historyOwnerOf = ({ id }: InspectedApplication, { terminal }: Candidate): string | null =>
+  terminal?.applicationId === id ? terminal.ownerId : null;
+
 export class ApplicationDesk {
   private pending: Pending | null = null;
 
@@ -85,6 +88,7 @@ export class ApplicationDesk {
       application: { id: application.id, name: application.name },
       owner: application.owner,
       knownOwnerId: candidate.knownOwnerId,
+      historyOwnerId: historyOwnerOf(application, candidate),
       concerns: [...application.concerns],
     };
   }

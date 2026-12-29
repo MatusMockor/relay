@@ -91,6 +91,7 @@ export const DiscordLaunchFoundSchema = z.object({
   application: z.object({ id: DiscordUserIdSchema, name: z.string() }),
   owner: DiscordLaunchOwnerSchema,
   knownOwnerId: DiscordUserIdSchema.nullable(),
+  historyOwnerId: DiscordUserIdSchema.nullable(),
   concerns: z.array(DiscordLaunchConcernSchema),
 });
 export type DiscordLaunchFound = z.infer<typeof DiscordLaunchFoundSchema>;

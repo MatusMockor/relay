@@ -4,9 +4,11 @@ import { FakeT3Server } from '@relay/agent-launch/testing';
 import { acquireInstanceLock } from '@relay/discord-bridge';
 import {
   APPLICATION_ID,
+  applicationResponse,
   type FakeDiscord,
   OWNER_ID,
   STRANGER_ID,
+  TEAM,
 } from '@relay/discord-bridge/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiscordLaunchHarness } from './support/discord-launch-harness';
@@ -84,6 +86,36 @@ describe('taking over a setup made in the terminal', () => {
     expect((await saveTerminal(await verificationOf())).ok).toBe(true);
 
     expect(await harness.call('local.discordLaunch.defaultModel')).toEqual(TERMINAL_MODEL);
+  });
+
+  it('takes no history for another owner of a team application', async () => {
+    harness.application = applicationResponse({ team: TEAM });
+    const before = await originalsOf(terminalFiles);
+    const found = await harness.call('local.discordLaunch.verify', { source: 'terminal' });
+    expect(found).toMatchObject({ knownOwnerId: OWNER_ID, historyOwnerId: OWNER_ID });
+
+    await harness.call('local.discordLaunch.save', {
+      verificationId: found.status === 'found' ? found.verificationId : '',
+      ownerId: STRANGER_ID,
+      confirmed: false,
+    });
+
+    expect((await harness.call('local.discordLaunch.state')).application).toMatchObject({
+      ownerId: STRANGER_ID,
+    });
+    expect(await harness.call('local.discordLaunch.defaultModel')).toBeNull();
+    expect(await originalsOf(terminalFiles)).toEqual(before);
+  });
+
+  it('takes no history of another application', async () => {
+    harness.application = applicationResponse({ id: '100000000000000009' });
+    const found = await harness.call('local.discordLaunch.verify', { source: 'terminal' });
+    expect(found).toMatchObject({ historyOwnerId: null });
+    expect((await saveTerminal(found.status === 'found' ? found.verificationId : '')).ok).toBe(
+      true,
+    );
+
+    expect(await harness.call('local.discordLaunch.defaultModel')).toBeNull();
   });
 
   it('asks for a new check when the terminal setup changed in the meantime', async () => {
