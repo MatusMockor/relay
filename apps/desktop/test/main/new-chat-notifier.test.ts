@@ -88,7 +88,7 @@ describe('NewChatNotifier (SQLite)', () => {
   it('shows nothing while paused, when notifications are off or the feature is off', async () => {
     const { addConversation, receive, shown, pause, state } = await setup('urgent');
     const direct = await addConversation('D1');
-    pause.pause('untilResumed');
+    pause.pause('indefinite');
     await receive(direct, [10]);
     pause.resume();
     state.mode = 'off';
