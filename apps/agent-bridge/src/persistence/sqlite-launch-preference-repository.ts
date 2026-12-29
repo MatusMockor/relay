@@ -1,5 +1,5 @@
 import type { LaunchChoice, LaunchPreferenceRepository, SourceKind } from '@relay/agent-launch';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, lte } from 'drizzle-orm';
 import type { BridgeDb } from './bridge-database';
 import { retryWhileBusy } from './retry-while-busy';
 import { containerPreferences, lastUsedChoice } from './schema';
@@ -27,25 +27,37 @@ export class SqliteLaunchPreferenceRepository implements LaunchPreferenceReposit
     return row?.choice ?? null;
   }
 
-  async remember(kind: SourceKind, containerId: string, choice: LaunchChoice): Promise<void> {
+  async remember(
+    kind: SourceKind,
+    containerId: string,
+    choice: LaunchChoice,
+    chosenAt: string,
+  ): Promise<void> {
+    const chosenAtMs = Date.parse(chosenAt);
     await retryWhileBusy(() =>
       this.db
         .insert(containerPreferences)
-        .values({ kind, containerId, choice })
+        .values({ kind, containerId, choice, chosenAtMs })
         .onConflictDoUpdate({
           target: [containerPreferences.kind, containerPreferences.containerId],
-          set: { choice },
+          set: { choice, chosenAtMs },
+          setWhere: lte(containerPreferences.chosenAtMs, chosenAtMs),
         })
         .run(),
     );
   }
 
-  async saveLastUsed(choice: LaunchChoice): Promise<void> {
+  async saveLastUsed(choice: LaunchChoice, chosenAt: string): Promise<void> {
+    const chosenAtMs = Date.parse(chosenAt);
     await retryWhileBusy(() =>
       this.db
         .insert(lastUsedChoice)
-        .values({ id: LAST_USED_ID, choice })
-        .onConflictDoUpdate({ target: lastUsedChoice.id, set: { choice } })
+        .values({ id: LAST_USED_ID, choice, chosenAtMs })
+        .onConflictDoUpdate({
+          target: lastUsedChoice.id,
+          set: { choice, chosenAtMs },
+          setWhere: lte(lastUsedChoice.chosenAtMs, chosenAtMs),
+        })
         .run(),
     );
   }

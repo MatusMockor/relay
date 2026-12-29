@@ -12,9 +12,13 @@ const newestFirst = (left: ArchivedMessage, right: ArchivedMessage): number =>
   Date.parse(right.message.sentAt) - Date.parse(left.message.sentAt);
 
 export class MemoryMessageArchiveRepository implements MessageArchiveRepository {
+  refusal: Error | null = null;
   private readonly archived = new Map<string, ArchivedMessage>();
 
   save(container: SourceContainer, messages: SourceMessage[], _archivedAt: string): Promise<void> {
+    if (this.refusal !== null) {
+      return Promise.reject(this.refusal);
+    }
     for (const message of messages) {
       this.archived.set(messageKey(container, message), structuredClone({ container, message }));
     }

@@ -24,11 +24,11 @@ export const TEST_BACKOFF = { initialMs: 5, maximumMs: 20, identifySpacingMs: 0 
 export class BridgeHarness {
   readonly discord = new FakeDiscord();
   readonly directory = new MemoryAgentDirectory();
-  readonly launcher = new MemoryAgentLauncher();
   readonly preferences = new MemoryLaunchPreferenceRepository();
   readonly archive = new MemoryMessageArchiveRepository();
   readonly identifyWindows = new MemoryIdentifyWindowRepository();
   readonly clock = new FixedClock('2026-12-29T12:00:00.000Z');
+  readonly launcher = new MemoryAgentLauncher(this.clock);
   readonly log: DiscordLogEvent[] = [];
   readonly fatal: GatewayFatalReason[] = [];
   private running: DiscordBridge | null = null;

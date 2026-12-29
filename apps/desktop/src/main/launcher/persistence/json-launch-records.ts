@@ -30,6 +30,7 @@ export const LaunchRecordsSchema = z.object({
       choice: LauncherChoiceSchema,
       remember: z.boolean().default(false),
       outcome: LauncherOutcomeSchema,
+      isFollowUpPending: z.boolean().default(false),
       createdAt: IsoDateTimeSchema,
     }),
   ),

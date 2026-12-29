@@ -3,7 +3,7 @@ import type { DraftStore } from '../draft/draft-store';
 import type { AcceptedLaunch, DraftChange, LaunchDraft } from '../draft/launch-draft';
 import type { InteractionResponse } from '../interaction/interaction-response';
 import { summarizeFailure, type DiscordLog } from '../log';
-import type { MessageSelection } from '../selection/message-selection';
+import type { UsedMessages } from '../selection/used-messages';
 import { draftView, launchingView } from '../view/draft-view';
 import type { EarlierLaunch } from './earlier-launch';
 import type { LaunchJournal } from './launch-journal';
@@ -11,7 +11,7 @@ import type { LaunchJournal } from './launch-journal';
 export interface LaunchRunnerDependencies {
   drafts: DraftStore;
   turns: KeyedTurns;
-  selection: MessageSelection;
+  used: UsedMessages;
   launcher: AgentLauncher;
   journal: LaunchJournal;
   earlier: EarlierLaunch;
@@ -71,25 +71,23 @@ export class LaunchRunner {
     launch: AcceptedLaunch,
     outcome: LaunchOutcome,
   ): Promise<DraftChange> {
-    const { earlier, journal, log, selection } = this.dependencies;
+    const { earlier, journal, log, used } = this.dependencies;
     if (outcome.status === 'failed') {
       return this.settleFailure(draft.id, launch, outcome);
     }
-    const { threadId, url } = outcome;
-    selection.remove(draft.container.containerId, draft.selectedMessages);
+    const { followUps = [], threadId, url } = outcome;
     if (outcome.isEarlier === true) {
-      const adopted = await earlier.adopt(draft, outcome);
+      const [adopted] = await Promise.all([earlier.adopt(draft, outcome), used.drop(draft)]);
       return (current) => ({ ...adopted(current), phase: { name: 'choosing' } });
     }
     log.write({ event: 'launch-started', draftId: draft.id, threadId });
-    const { projectTitle, request } = launch;
-    const { choiceSaved } = await journal.record(draft, {
-      choice: request.choice,
-      remember: request.remember ?? false,
-    });
+    const [{ choiceSaved }] = await Promise.all([
+      journal.record(draft, followUps),
+      used.drop(draft),
+    ]);
     return (current) => ({
       ...current,
-      phase: { name: 'started', projectTitle, url, choiceSaved },
+      phase: { name: 'started', projectTitle: launch.projectTitle, url, choiceSaved },
     });
   }
 

@@ -29,6 +29,14 @@ describe('LaunchService', () => {
       environmentId: 'env-local',
       threadId,
       url: threadUrl('env-local', threadId),
+      followUps: [
+        {
+          requestKey: 'key-1',
+          launchedAt: '2026-12-29T10:00:00.000Z',
+          choice: requestWith({ action }).choice,
+          remember: false,
+        },
+      ],
     });
     expect(t3.callsTo(LAUNCH)[0]).toMatchObject({
       projectId: 'project-1',
@@ -38,7 +46,12 @@ describe('LaunchService', () => {
       workspaceStrategy: { type: workspace },
       clientRequestId: 'key-1',
     });
-    expect((await bench.records.find('key-1'))?.outcome).toEqual(outcome);
+    expect((await bench.records.find('key-1'))?.outcome).toEqual({
+      status: 'started',
+      environmentId: 'env-local',
+      threadId,
+      url: threadUrl('env-local', threadId),
+    });
   });
 
   it('starts one thread for a double click, a repeat and a restart of the service', async () => {
@@ -107,6 +120,7 @@ describe('LaunchService', () => {
       choice: launchRequest().choice,
       remember: false,
       outcome: { status: 'failed', reason: 'uncertain', detail: '' },
+      isFollowUpPending: false,
       createdAt: '2026-12-29T09:59:00.000Z',
     });
 

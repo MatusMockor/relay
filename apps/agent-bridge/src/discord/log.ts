@@ -38,7 +38,13 @@ export type DiscordLogEvent =
   | { event: 'launch-result-undelivered'; draftId: string; failure: FailureSummary }
   | {
       event: 'persistence-failed';
-      step: 'load-preference' | 'last-used' | 'remember' | 'archive' | 'identify-count';
+      step:
+        | 'load-preference'
+        | 'last-used'
+        | 'remember'
+        | 'archive'
+        | 'follow-up'
+        | 'identify-count';
       failure: FailureSummary;
     };
 

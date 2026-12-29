@@ -28,6 +28,7 @@ import { DISCORD_API_URL, createGuardedRest } from './rest/guarded-rest';
 import { InteractionApi } from './rest/interaction-api';
 import { interactionRoutes } from './rest/route-policy';
 import { MessageSelection } from './selection/message-selection';
+import { UsedMessages } from './selection/used-messages';
 import { PendingWork } from '../runtime/pending-work';
 import { STOP_GRACE_MS } from '../runtime/stop-grace';
 
@@ -69,13 +70,14 @@ const createInteractionHandler = (
   const selection = new MessageSelection(clock);
   const catalogs = new CatalogLoader(options.directory, log);
   const selecting = new SelectionCommands({ responses, selection, channels });
-  const journal = new LaunchJournal({ preferences, archive, clock, log });
-  const earlier = new EarlierLaunch({ launcher, journal, selection, log });
+  const used = new UsedMessages(selection, channels);
+  const journal = new LaunchJournal({ launches: launcher, preferences, archive, clock, log });
+  const earlier = new EarlierLaunch({ launcher, journal, used, log });
   const picker = new PickerService({ drafts, catalogs, preferences, earlier, log });
   const runner = new LaunchRunner({
     drafts,
     turns,
-    selection,
+    used,
     launcher,
     journal,
     earlier,

@@ -1,9 +1,4 @@
-import type {
-  LaunchPreferenceRepository,
-  LaunchChoice,
-  RecoveredLaunch,
-  StartedLaunch,
-} from '@relay/agent-launch';
+import type { LaunchPreferenceRepository, LaunchChoice } from '@relay/agent-launch';
 import type { Logger } from '@relay/engine';
 import type {
   LauncherDraft,
@@ -15,6 +10,7 @@ import type {
 } from '@relay/shared/domain';
 import type { LaunchDraft } from './launch-draft';
 import type { LaunchDraftStore } from './launch-draft-store';
+import { LaunchFollowUps } from './launch-follow-ups';
 import type { LaunchSource, PreferenceContainer } from './source/launch-source';
 import { mailLaunchSource } from './source/mail-launch-source';
 import { slackLaunchSource } from './source/slack-launch-source';
@@ -46,7 +42,11 @@ const toView = (draft: LaunchDraft): LauncherDraft => ({
 });
 
 export class LaunchDesk {
-  constructor(private readonly deps: LaunchDeskDeps) {}
+  private readonly followUps: LaunchFollowUps;
+
+  constructor(private readonly deps: LaunchDeskDeps) {
+    this.followUps = new LaunchFollowUps(deps);
+  }
 
   open(source: LauncherSource): LauncherDraft {
     return toView(this.deps.drafts.open(toLaunchSource(source)));
@@ -79,7 +79,11 @@ export class LaunchDesk {
     if (started === null) {
       return { started, unsettled };
     }
-    const choiceSaved = await this.adopted(draft, started);
+    const choiceSaved = await this.followUps.finish(
+      runtime.launcher,
+      draft.source.preference,
+      started,
+    );
     return { started: { url: started.url, choiceSaved }, unsettled };
   }
 
@@ -94,7 +98,7 @@ export class LaunchDesk {
     if (runtime === null) {
       return { outcome: { status: 'failed', ...SIGN_IN_REQUIRED }, choiceSaved: false };
     }
-    const { request, outcome } = await draft.launch(
+    const outcome = await draft.launch(
       runtime.launcher,
       { choice, remember, repeat },
       this.reportCrash,
@@ -103,11 +107,12 @@ export class LaunchDesk {
       this.deps.logger.warn('Agent launch failed', { reason: outcome.reason });
       return { outcome, choiceSaved: false };
     }
-    if (outcome.isEarlier === true) {
-      return { outcome, choiceSaved: await this.adopted(draft, outcome) };
-    }
-    const launched = { choice: request.choice, remember: request.remember ?? false };
-    return { outcome, choiceSaved: await this.saved(draft, launched) };
+    const choiceSaved = await this.followUps.finish(
+      runtime.launcher,
+      draft.source.preference,
+      outcome,
+    );
+    return { outcome, choiceSaved };
   }
 
   private readonly reportCrash = (error: unknown): void => {
@@ -121,27 +126,5 @@ export class LaunchDesk {
     const remembered =
       container === null ? null : await preferences.forContainer(container.kind, container.id);
     return remembered ?? (await preferences.lastUsed());
-  }
-
-  private adopted(draft: LaunchDraft, { recovered }: StartedLaunch): Promise<boolean> {
-    return recovered === undefined ? Promise.resolve(true) : this.saved(draft, recovered);
-  }
-
-  private async saved(
-    { source }: LaunchDraft,
-    { choice, remember }: RecoveredLaunch,
-  ): Promise<boolean> {
-    const { preferences, logger } = this.deps;
-    const container = remember ? source.preference : null;
-    try {
-      await preferences.saveLastUsed(choice);
-      if (container !== null) {
-        await preferences.remember(container.kind, container.id, choice);
-      }
-      return true;
-    } catch (error) {
-      logger.warn('The launch choice was not saved', { error });
-      return false;
-    }
   }
 }
