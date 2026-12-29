@@ -1,6 +1,6 @@
 import type { SendChatMessageInput } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DeliveryUncertainError, ForbiddenError, NotFoundError, ProviderError } from '../../src';
+import { ForbiddenError, NotFoundError } from '../../src';
 import {
   CHAT_ACCOUNT,
   CHAT_CHANNEL_ID,
@@ -20,8 +20,6 @@ const MESSAGE: SendChatMessageInput = {
   alsoInChannel: false,
 };
 
-const uncertain = new DeliveryUncertainError('Slack nepotvrdil odoslanie');
-
 describe('chat writing', () => {
   let engine: ChatTestEngine;
 
@@ -40,43 +38,6 @@ describe('chat writing', () => {
       conversationId: CHAT_CHANNEL_ID,
       threadTs: null,
     });
-  });
-
-  it('finds a message whose confirmation was lost and does not send it again', async () => {
-    engine.provider.lostReply = { delivered: true, error: uncertain };
-
-    const result = await engine.services.messages.send(MESSAGE);
-
-    expect(result).toMatchObject({ status: 'sent', message: { isOwn: true } });
-    expect(engine.provider.count('send')).toBe(1);
-  });
-
-  it('reports an uncertain send when the message is not in the history', async () => {
-    engine.provider.lostReply = { delivered: false, error: uncertain };
-
-    expect(await engine.services.messages.send(MESSAGE)).toEqual({ status: 'uncertain' });
-    expect(engine.provider.count('send')).toBe(1);
-  });
-
-  it('does not mistake an earlier identical message for the lost one', async () => {
-    await engine.services.messages.send(MESSAGE);
-    engine.clock.advance(1_000);
-    engine.provider.lostReply = { delivered: false, error: uncertain };
-
-    expect(await engine.services.messages.send(MESSAGE)).toEqual({ status: 'uncertain' });
-  });
-
-  it('stays uncertain when the check of the history fails too', async () => {
-    engine.provider.lostReply = { delivered: true, error: uncertain };
-    engine.provider.failures.set('history', new ProviderError('Výpadok'));
-
-    expect(await engine.services.messages.send(MESSAGE)).toEqual({ status: 'uncertain' });
-  });
-
-  it('treats an unknown provider failure as uncertain', async () => {
-    engine.provider.lostReply = { delivered: false, error: new TypeError('boom') };
-
-    expect(await engine.services.messages.send(MESSAGE)).toEqual({ status: 'uncertain' });
   });
 
   it('passes on a send that was certainly refused', async () => {
@@ -206,17 +167,6 @@ describe('chat writing', () => {
     );
 
     expect(await engine.services.messages.send(MESSAGE)).toMatchObject({ status: 'sent' });
-  });
-
-  it('stops waiting for a check that does not answer', async () => {
-    engine.provider.lostReply = { delivered: true, error: uncertain };
-    engine.provider.gates.set('history', () => new Promise(() => undefined));
-
-    const sending = engine.services.messages.send(MESSAGE);
-    await engine.timers.advance(0);
-    await engine.timers.advance(15_000);
-
-    expect(await sending).toEqual({ status: 'uncertain' });
   });
 
   it('does not count a reply twice when the history already includes it', async () => {

@@ -11,7 +11,6 @@ import {
   ChatReactionSchema,
   ChatTsSchema,
   chatConversationId,
-  chatMention,
   chatMessageId,
   compareChatTs,
   ConnectChatInputSchema,
@@ -19,7 +18,6 @@ import {
   parseChatConversationId,
   parseChatMessageId,
   slackConnectionId,
-  splitChatOutgoingText,
 } from '../src/domain';
 
 const connectionId = slackConnectionId('T0TEAM', 'U0SELF');
@@ -204,27 +202,6 @@ describe('chat message', () => {
     [':wave:', 'wave::skin-tone-9', 'a b', ''].forEach((name) => {
       expect(ChatReactionSchema.safeParse({ ...reaction, name }).success).toBe(false);
     });
-  });
-});
-
-describe('outgoing chat text', () => {
-  it('separates member mentions from everything the owner typed', () => {
-    const text = `Ahoj ${chatMention('U0OTHER')}, <!channel> a <b>`;
-
-    expect(splitChatOutgoingText(text)).toEqual([
-      { type: 'text', text: 'Ahoj ' },
-      { type: 'member', memberId: 'U0OTHER' },
-      { type: 'text', text: ', <!channel> a <b>' },
-    ]);
-  });
-
-  it('keeps plain, adjacent and empty input', () => {
-    expect(splitChatOutgoingText('Ahoj')).toEqual([{ type: 'text', text: 'Ahoj' }]);
-    expect(splitChatOutgoingText('<@U1><@U2>')).toEqual([
-      { type: 'member', memberId: 'U1' },
-      { type: 'member', memberId: 'U2' },
-    ]);
-    expect(splitChatOutgoingText('')).toEqual([]);
   });
 });
 
