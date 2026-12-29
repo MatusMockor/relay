@@ -47,6 +47,7 @@ export interface DiscordBridgeOptions {
   backoff?: Partial<BackoffPolicy>;
   deferAfterMs?: number;
   stopGraceMs?: number;
+  closeGraceMs?: number;
 }
 
 export interface DiscordBridge {
@@ -114,6 +115,7 @@ export const createDiscordBridge = (options: DiscordBridgeOptions): DiscordBridg
     },
     onFatal: options.onFatal,
     ...(options.backoff && { backoff: options.backoff }),
+    ...(options.closeGraceMs !== undefined && { closeGraceMs: options.closeGraceMs }),
   });
   return {
     start: () => gateway.start(),
