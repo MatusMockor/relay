@@ -17,6 +17,7 @@ export * from './background/mode-aware-background';
 export * from './background/offline-window-reactor';
 export * from './background/periodic-runner';
 export * from './background/power-aware-lifecycle';
+export * from './chat';
 export * from './composition/disabled-extensions';
 export * from './composition/google-account-connector';
 export * from './composition/local-core';
