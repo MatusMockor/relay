@@ -37,6 +37,7 @@ describe('chat writing', () => {
       type: 'messages.changed',
       conversationId: CHAT_CHANNEL_ID,
       threadTs: null,
+      changes: [{ ts: expect.any(String) as string, kind: 'added' }],
     });
   });
 
@@ -67,6 +68,10 @@ describe('chat writing', () => {
       type: 'messages.changed',
       conversationId: CHAT_CHANNEL_ID,
       threadTs: root.ts,
+      changes: [
+        { ts: expect.any(String) as string, kind: 'added' },
+        { ts: root.ts, kind: 'updated' },
+      ],
     });
   });
 

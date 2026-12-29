@@ -24,9 +24,16 @@ export interface ChatMessagePageQuery {
   readonly limit: number;
 }
 
+export interface ChatFollowingMessagesQuery {
+  readonly conversationId: ChatConversationId;
+  readonly after: ChatTs;
+  readonly limit: number;
+}
+
 export interface ChatMessageSearchQuery {
   readonly text: string;
   readonly connectionIds: readonly ChatConnectionId[];
+  readonly conversationId: ChatConversationId | null;
   readonly limit: number;
 }
 
@@ -34,6 +41,7 @@ export interface ChatMessageRepository {
   applyBatch(batch: ChatMessageBatch): Promise<void>;
   findById(id: ChatMessageId): Promise<ChatMessageRecord | null>;
   page(query: ChatMessagePageQuery): Promise<ChatMessageRecordPage>;
+  following(query: ChatFollowingMessagesQuery): Promise<ChatMessageRecord[]>;
   thread(conversationId: ChatConversationId, threadTs: ChatTs): Promise<ChatMessageRecord[]>;
   latest(conversationId: ChatConversationId): Promise<ChatMessageRecord | null>;
   countUnread(conversationId: ChatConversationId, after: ChatTs | null): Promise<ChatUnreadCounts>;

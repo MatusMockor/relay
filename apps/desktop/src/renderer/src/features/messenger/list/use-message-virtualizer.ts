@@ -27,6 +27,7 @@ const lastMessageOf = (entries: readonly ConversationEntry[]) => {
 export const useMessageVirtualizer = (
   entries: readonly ConversationEntry[],
   pinned: readonly (string | null)[],
+  opensOnTarget: boolean,
 ) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const getItemKey = useCallback(
@@ -57,7 +58,11 @@ export const useMessageVirtualizer = (
     initialRect: { width: 0, height: FALLBACK_HEIGHT },
   });
   const opening = useRef(entries.findIndex((entry) => entry.kind === 'unread'));
+  const targeted = useRef(opensOnTarget);
   useLayoutEffect(() => {
+    if (targeted.current) {
+      return;
+    }
     if (opening.current > 0) {
       virtualizer.scrollToIndex(opening.current, { align: 'start' });
       return;

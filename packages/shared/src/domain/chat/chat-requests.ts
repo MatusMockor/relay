@@ -2,11 +2,14 @@ import { z } from 'zod';
 import { IsoDateTimeSchema } from '../primitives';
 import { ChatHttpUrlSchema } from './chat-connection';
 import {
+  type ChatConnectionId,
   ChatConnectionIdSchema,
+  type ChatConversationId,
   ChatConversationIdSchema,
   ChatExternalIdSchema,
   ChatMessageIdSchema,
   ChatTsSchema,
+  parseChatConversationId,
 } from './chat-ids';
 import { ChatMessageSchema, MAX_CHAT_FILE_BYTES } from './chat-message';
 import { ChatReactionNameSchema } from './chat-reaction';
@@ -49,6 +52,16 @@ export const ChatMessagePageSchema = z.object({
 });
 export type ChatMessagePage = z.infer<typeof ChatMessagePageSchema>;
 
+export const ChatMessagesAroundInputSchema = z.object({
+  conversationId: ChatConversationIdSchema,
+  ts: ChatTsSchema,
+  limit: PageLimitSchema,
+});
+export type ChatMessagesAroundInput = z.infer<typeof ChatMessagesAroundInputSchema>;
+
+export const ChatMessagesAroundSchema = ChatMessagePageSchema.extend({ hasNewer: z.boolean() });
+export type ChatMessagesAround = z.infer<typeof ChatMessagesAroundSchema>;
+
 export const ChatThreadInputSchema = z.object({
   conversationId: ChatConversationIdSchema,
   threadTs: ChatTsSchema,
@@ -89,11 +102,32 @@ export type MarkChatReadInput = z.infer<typeof MarkChatReadInputSchema>;
 export const ChatPermalinkSchema = z.object({ url: ChatHttpUrlSchema });
 export type ChatPermalink = z.infer<typeof ChatPermalinkSchema>;
 
-export const SearchChatInputSchema = z.object({
-  query: z.string().trim().min(1).max(500),
-  connectionId: ChatConnectionIdSchema.nullable(),
-  limit: PageLimitSchema,
-});
+export const ChatSearchSourceSchema = z.enum(['stored', 'provider']);
+export type ChatSearchSource = z.infer<typeof ChatSearchSourceSchema>;
+
+export const isChatSearchAreaValid = ({
+  connectionId,
+  conversationId,
+}: {
+  readonly connectionId: ChatConnectionId | null;
+  readonly conversationId?: ChatConversationId | undefined;
+}): boolean =>
+  connectionId === null ||
+  conversationId === undefined ||
+  parseChatConversationId(conversationId).connectionId === connectionId;
+
+export const SearchChatInputSchema = z
+  .object({
+    query: z.string().trim().min(1).max(500),
+    connectionId: ChatConnectionIdSchema.nullable(),
+    conversationId: ChatConversationIdSchema.optional(),
+    source: ChatSearchSourceSchema.optional(),
+    limit: PageLimitSchema,
+  })
+  .refine(isChatSearchAreaValid, {
+    path: ['conversationId'],
+    message: 'Konverzácia nepatrí do zvoleného workspace',
+  });
 export type SearchChatInput = z.infer<typeof SearchChatInputSchema>;
 
 export const ChatSearchHitSchema = z.object({
@@ -109,6 +143,12 @@ export const ChatSearchHitSchema = z.object({
   permalink: ChatHttpUrlSchema.nullable(),
 });
 export type ChatSearchHit = z.infer<typeof ChatSearchHitSchema>;
+
+export const ChatSearchAnswerSchema = z.object({
+  hits: z.array(ChatSearchHitSchema),
+  incomplete: z.boolean(),
+});
+export type ChatSearchAnswer = z.infer<typeof ChatSearchAnswerSchema>;
 
 export const ReadChatFileInputSchema = ChatMessageRefInputSchema.extend({
   fileId: ChatExternalIdSchema,

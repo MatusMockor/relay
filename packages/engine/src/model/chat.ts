@@ -123,6 +123,7 @@ export interface RemoteChatMessage {
 export interface RemoteChatMessagePage {
   readonly messages: RemoteChatMessage[];
   readonly nextCursor: string | null;
+  readonly hasMore?: boolean;
   readonly incomplete: boolean;
 }
 
@@ -136,6 +137,11 @@ export interface RemoteChatSearchHit {
   readonly sentAt: string;
   readonly text: string;
   readonly permalink: string | null;
+}
+
+export interface RemoteChatSearchPage {
+  readonly hits: readonly RemoteChatSearchHit[];
+  readonly hasMore: boolean;
 }
 
 export type ChatLiveEvent =

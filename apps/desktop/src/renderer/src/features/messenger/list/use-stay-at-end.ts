@@ -10,20 +10,27 @@ export const useStayAtEnd = (list: RefObject<HTMLElement | null>, tolerance: num
       return undefined;
     }
     let height = element.clientHeight;
+    let top = element.scrollTop;
     let atEnd = isAtEnd(element, tolerance);
+    const remember = () => {
+      height = element.clientHeight;
+      top = element.scrollTop;
+      atEnd = isAtEnd(element, tolerance);
+    };
     const follow = () => {
       if (element.clientHeight === height) {
-        atEnd = isAtEnd(element, tolerance);
+        remember();
       }
     };
     const observer = new ResizeObserver(() => {
       if (element.clientHeight === height) {
         return;
       }
-      height = element.clientHeight;
-      if (atEnd) {
+      const stayed = element.scrollTop === top || isAtEnd(element, tolerance);
+      if (atEnd && stayed) {
         element.scrollTop = element.scrollHeight;
       }
+      remember();
     });
     observer.observe(element);
     element.addEventListener('scroll', follow);

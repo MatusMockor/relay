@@ -27,6 +27,7 @@ const handlersOf = (chat: ChatClient): Readonly<Partial<Record<IpcInvokeChannel,
     'local.chat.emoji.list': ({ connectionId }: { connectionId: never }) =>
       chat.listEmoji(connectionId),
     'local.chat.messages.list': (input) => chat.listMessages(input),
+    'local.chat.messages.around': (input) => chat.listMessagesAround(input),
     'local.chat.messages.thread': (input) => chat.getThread(input),
     'local.chat.messages.permalink': ({ messageId }: { messageId: never }) =>
       chat.getPermalink(messageId),

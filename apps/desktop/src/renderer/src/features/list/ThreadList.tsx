@@ -10,7 +10,7 @@ import { useOpenItem } from '../mail/use-open-item';
 import { usePrefetchSelectedThread, usePrefetchThread } from '../mail/use-prefetch-thread';
 import { ListEmpty } from './ListEmpty';
 import { buildListLayout } from './list-entries';
-import { SourceStrips } from './SourceStrip';
+import { ChatOutageStrip, SourceStrips } from './SourceStrip';
 import { useRowContext } from './use-row-context';
 import { ROW_HEIGHT } from './use-list-virtualizer';
 import { VirtualThreadList } from './VirtualThreadList';
@@ -56,9 +56,12 @@ export function ThreadList() {
   if (loading) {
     return <div className="a-list" aria-busy="true" />;
   }
+  const outage =
+    folder.kind === 'chatWorkspace' ? <ChatOutageStrip connectionId={folder.connectionId} /> : null;
   if (items.length === 0) {
     return (
       <>
+        {outage}
         <SourceStrips failures={failures} />
         <div className="a-list">
           <ListEmpty sync={sync} />
@@ -70,6 +73,7 @@ export function ThreadList() {
   const listKey = `${folderKey(folder)}|${scope}|${query.trim()}|${density}`;
   return (
     <>
+      {outage}
       <SourceStrips failures={failures} />
       {folder.kind !== 'chatWorkspace' && sync.isInitialSync && sync.banner !== null ? (
         <SyncStrip text={sync.banner.text} ratio={sync.banner.ratio} />

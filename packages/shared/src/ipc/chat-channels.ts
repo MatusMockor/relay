@@ -11,9 +11,11 @@ import {
   ChatMemberSchema,
   ChatMessagePageSchema,
   ChatMessageRefInputSchema,
+  ChatMessagesAroundInputSchema,
+  ChatMessagesAroundSchema,
   ChatMessageSchema,
   ChatPermalinkSchema,
-  ChatSearchHitSchema,
+  ChatSearchAnswerSchema,
   ChatThreadInputSchema,
   ConnectChatInputSchema,
   EditChatMessageInputSchema,
@@ -43,6 +45,10 @@ export const chatInvokeChannels = {
     ChatConversationSchema,
   ),
   'local.chat.messages.list': invokeChannel(ListChatMessagesInputSchema, ChatMessagePageSchema),
+  'local.chat.messages.around': invokeChannel(
+    ChatMessagesAroundInputSchema,
+    ChatMessagesAroundSchema,
+  ),
   'local.chat.messages.thread': invokeChannel(ChatThreadInputSchema, z.array(ChatMessageSchema)),
   'local.chat.messages.send': invokeChannel(
     SendChatMessageInputSchema,
@@ -53,7 +59,7 @@ export const chatInvokeChannels = {
   'local.chat.messages.react': invokeChannel(ReactToChatMessageInputSchema, ChatMessageSchema),
   'local.chat.messages.markRead': invokeChannel(MarkChatReadInputSchema, OkResponseSchema),
   'local.chat.messages.permalink': invokeChannel(ChatMessageRefInputSchema, ChatPermalinkSchema),
-  'local.chat.messages.search': invokeChannel(SearchChatInputSchema, z.array(ChatSearchHitSchema)),
+  'local.chat.messages.search': invokeChannel(SearchChatInputSchema, ChatSearchAnswerSchema),
   'local.chat.members.list': invokeChannel(ChatConnectionRefInputSchema, z.array(ChatMemberSchema)),
   'local.chat.emoji.list': invokeChannel(
     ChatConnectionRefInputSchema,

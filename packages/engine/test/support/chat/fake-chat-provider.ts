@@ -29,8 +29,10 @@ import type {
   RemoteChatMessage,
   RemoteChatMessagePage,
   RemoteChatSearchHit,
+  RemoteChatSearchPage,
 } from '../../../src';
 import { CHAT_ACCOUNT, remoteMessage, tsOf } from './chat-fixtures';
+import { inRange, isReply, isTarget, pageOf } from './remote-message-pages';
 import { sentContent } from './sent-content';
 
 type ProviderMethod = Exclude<keyof ChatProvider, 'kind'>;
@@ -39,33 +41,6 @@ export interface ChatProviderCall {
   readonly method: ProviderMethod;
   readonly request: unknown;
 }
-
-const isReply = ({ ts, threadTs }: RemoteChatMessage): boolean =>
-  threadTs !== null && threadTs !== ts;
-
-const isTarget = (message: RemoteChatMessage, { externalId, ts }: ChatMessageTarget): boolean =>
-  message.externalId === externalId && message.ts === ts;
-
-const inRange = (ts: ChatTs, oldest: ChatTs | null, latest: ChatTs | null): boolean =>
-  (oldest === null || compareChatTs(ts, oldest) > 0) &&
-  (latest === null || compareChatTs(ts, latest) < 0);
-
-const pageOf = (
-  messages: readonly RemoteChatMessage[],
-  cursor: string | null,
-  limit: number,
-  unreadable: ReadonlySet<ChatTs>,
-): RemoteChatMessagePage => {
-  const start = Number(cursor ?? '0');
-  const end = start + limit;
-  const listed = messages.slice(start, end);
-  const readable = listed.filter(({ ts }) => !unreadable.has(ts));
-  return {
-    messages: readable,
-    incomplete: readable.length < listed.length,
-    nextCursor: end < messages.length ? String(end) : null,
-  };
-};
 
 export class FakeChatProvider implements ChatProvider {
   readonly kind = 'slack';
@@ -84,6 +59,8 @@ export class FakeChatProvider implements ChatProvider {
   emoji: RemoteChatEmoji[] = [];
   messages: RemoteChatMessage[] = [];
   hits: RemoteChatSearchHit[] = [];
+  hasMoreHits = false;
+  halted = false;
   lostReply: { readonly delivered: boolean; readonly error: Error } | null = null;
 
   constructor(private readonly clock: Clock) {}
@@ -222,8 +199,8 @@ export class FakeChatProvider implements ChatProvider {
     return this.answer('customEmoji', null, () => this.emoji);
   }
 
-  search(_access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchHit[]> {
-    return this.answer('search', request, () => this.hits);
+  search(_access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchPage> {
+    return this.answer('search', request, () => ({ hits: this.hits, hasMore: this.hasMoreHits }));
   }
 
   permalink(_access: ChatAccess, { externalId, ts }: ChatMessageTarget): Promise<string> {
@@ -257,6 +234,14 @@ export class FakeChatProvider implements ChatProvider {
 
   release(connection: ChatConnectionEpoch): void {
     this.calls.push({ method: 'release', request: connection });
+  }
+
+  halt(): void {
+    this.halted = true;
+  }
+
+  resume(): void {
+    this.halted = false;
   }
 
   tsNow(): ChatTs {

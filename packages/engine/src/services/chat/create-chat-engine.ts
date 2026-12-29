@@ -6,11 +6,15 @@ import { ChatConversations } from './connections/chat-conversations';
 import { ChatDisconnector } from './connections/chat-disconnector';
 import { ChatFileCache } from './files/chat-file-cache';
 import { ChatFileReader } from './files/chat-file-reader';
+import { ChatContextReader } from './messages/chat-context-reader';
 import { ChatDeliveryCheck } from './messages/chat-delivery-check';
+import { ChatFollowingHistory } from './messages/chat-following-history';
 import { ChatMessageEditor } from './messages/chat-message-editor';
 import { ChatMessages } from './messages/chat-messages';
+import { ChatNewerReader } from './messages/chat-newer-reader';
 import { ChatPageReader } from './messages/chat-page-reader';
 import { ChatReadMarker } from './messages/chat-read-marker';
+import { ChatRemoteSearcher } from './messages/chat-remote-searcher';
 import { ChatSearcher } from './messages/chat-searcher';
 import { ChatSender } from './messages/chat-sender';
 import { ChatThreadReader } from './messages/chat-thread-reader';
@@ -19,6 +23,8 @@ import { ChatGateway } from './shared/chat-gateway';
 import { ChatIngest } from './shared/chat-ingest';
 import { ChatLookup } from './shared/chat-lookup';
 import { ChatMemberDirectory } from './shared/chat-member-directory';
+import { ChatReachability } from './shared/chat-reachability';
+import { ChatRunState } from './shared/chat-run-state';
 import { type ChatSessionControl, NO_CHAT_SESSIONS } from './shared/chat-session-control';
 import type { ChatTimers } from './shared/chat-timers';
 import { ChatConversationSync } from './sync/chat-conversation-sync';
@@ -40,7 +46,12 @@ export interface ChatEngine {
 export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
   const { repositories, timers } = deps;
   const sessions = deps.sessions ?? NO_CHAT_SESSIONS;
-  const gateway = new ChatGateway(deps);
+  const reachability = new ChatReachability(deps, timers);
+  const run = new ChatRunState();
+  const gateway = new ChatGateway(deps, reachability, run);
+  reachability.probeWith((id) =>
+    gateway.call(id, (provider, access) => provider.member(access, access.selfMemberId)),
+  );
   const members = new ChatMemberDirectory(deps, gateway);
   const activity = new ChatActivity(deps);
   const ingest = new ChatIngest(deps, members, activity);
@@ -51,25 +62,42 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
   const conversationSync = new ChatConversationSync(deps, gateway, ingest, activity);
   const directory = new ChatDirectorySync(deps, gateway, members, activity);
   const delivery = new ChatDeliveryCheck(deps, gateway, timers);
+  const pages = new ChatPageReader(deps, {
+    gateway,
+    lookup,
+    ingest,
+    sync: conversationSync,
+    sessions,
+  });
+  const newer = new ChatNewerReader(deps, {
+    following: new ChatFollowingHistory(deps, gateway),
+    ingest,
+  });
   return {
     services: {
       connections: new ChatConnections(deps, {
         connector: new ChatConnector(deps, { gateway, sessions, serializer }),
-        disconnector: new ChatDisconnector(deps, { gateway, sessions, serializer, reads, files }),
+        disconnector: new ChatDisconnector(deps, {
+          gateway,
+          sessions,
+          serializer,
+          reads,
+          files,
+          reachability,
+        }),
         sessions,
+        reachability,
       }),
       conversations: new ChatConversations(deps, sessions),
       messages: new ChatMessages({
         gateway,
-        pages: new ChatPageReader(deps, {
-          gateway,
-          lookup,
-          ingest,
-          sync: conversationSync,
-          sessions,
-        }),
+        pages,
+        context: new ChatContextReader({ lookup, pages, newer }),
         threads: new ChatThreadReader(deps, { gateway, lookup, ingest }),
-        searcher: new ChatSearcher(deps, gateway),
+        searcher: new ChatSearcher(deps, {
+          gateway,
+          remote: new ChatRemoteSearcher(deps, { gateway, ingest }),
+        }),
         sender: new ChatSender(deps, { gateway, lookup, ingest, delivery }),
         editor: new ChatMessageEditor(deps, { gateway, lookup, ingest, members }),
         reads,
@@ -86,6 +114,8 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
       retention: new ChatRetention(deps, activity),
       reads,
       files,
+      reachability,
+      run,
     }),
   };
 };

@@ -67,4 +67,21 @@ describe('message list next to a growing composer', () => {
     resizeTo(450);
     expect(list.scrollTop).toBe(100);
   });
+
+  it('leaves a message it was just moved to when the height changes at the same time', () => {
+    const list = listAt(400);
+    size.height = 700;
+    list.scrollTop = 100;
+    fireEvent.scroll(list);
+    resizeTo(700);
+    expect(list.scrollTop).toBe(100);
+  });
+
+  it('keeps the newest message visible when a taller list moves the end', () => {
+    const list = listAt(400);
+    size.height = 700;
+    list.scrollTop = 300;
+    resizeTo(700);
+    expect(list.scrollTop).toBe(CONTENT_HEIGHT);
+  });
 });

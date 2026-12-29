@@ -6,6 +6,7 @@ import { ListEdge } from './ListEdge';
 import { useMessageFocus } from './use-message-focus';
 import { END_THRESHOLD, PADDING_END, useMessageVirtualizer } from './use-message-virtualizer';
 import { type OlderMessages, useOlderMessages } from './use-older-messages';
+import { type MessageListTarget, useTargetMessage } from './use-target-message';
 
 export interface MessageListProps {
   readonly label: string;
@@ -13,6 +14,8 @@ export interface MessageListProps {
   readonly entries: readonly ConversationEntry[];
   readonly older: OlderMessages;
   readonly inThread: boolean;
+  readonly target: MessageListTarget | null;
+  readonly onNewest?: (() => void) | undefined;
   readonly now: Date;
   readonly extensions: readonly MessageMenuExtension[];
   readonly onAtEnd?: (atEnd: boolean) => void;
@@ -24,6 +27,8 @@ export function MessageList({
   entries,
   older,
   inThread,
+  target,
+  onNewest,
   now,
   extensions,
   onAtEnd,
@@ -31,7 +36,11 @@ export function MessageList({
   const { openThread } = useMessageActions();
   const [editing, setEditing] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
-  const { scrollRef, virtualizer } = useMessageVirtualizer(entries, [active, editing]);
+  const { scrollRef, virtualizer } = useMessageVirtualizer(
+    entries,
+    [active, editing],
+    target !== null,
+  );
   const focus = useMessageFocus({
     entries,
     active,
@@ -46,6 +55,14 @@ export function MessageList({
       }
       openThread(message);
     },
+  });
+  const marked = useTargetMessage({
+    entries,
+    target,
+    reveal: (index) => {
+      virtualizer.scrollToIndex(index, { align: 'center' });
+    },
+    focus: focus.focus,
   });
   const items = virtualizer.getVirtualItems();
   useOlderMessages(older, virtualizer.range?.startIndex ?? -1);
@@ -81,6 +98,7 @@ export function MessageList({
                     inThread={inThread}
                     active={focus.tabStop === entry.key}
                     editing={editing === entry.key}
+                    marked={marked === entry.key}
                     now={now}
                     extensions={extensions}
                     onEdit={setEditing}
@@ -95,13 +113,16 @@ export function MessageList({
           })}
         </div>
       </div>
-      {virtualizer.isAtEnd(END_THRESHOLD) ? null : (
+      {virtualizer.isAtEnd(END_THRESHOLD) && onNewest === undefined ? null : (
         <button
           type="button"
           className="btn cm-jump"
-          onClick={() => {
-            virtualizer.scrollToEnd();
-          }}
+          onClick={
+            onNewest ??
+            (() => {
+              virtualizer.scrollToEnd();
+            })
+          }
         >
           Na najnovšie
         </button>

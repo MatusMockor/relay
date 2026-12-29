@@ -1,4 +1,5 @@
 import type {
+  ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
   ChatMessageRecord,
@@ -16,7 +17,13 @@ import { assertPageLimit } from '../../pagination/page-limit';
 import { chatMessages } from '../../schema';
 import { toFtsMatchExpression } from '../threads/fts-match-expression';
 import { writeChatMessageBatch } from './chat-message-batch-writer';
-import { channelPageQuery, searchQuery, threadQuery, unreadQuery } from './chat-message-queries';
+import {
+  channelPageQuery,
+  followingQuery,
+  searchQuery,
+  threadQuery,
+  unreadQuery,
+} from './chat-message-queries';
 import { pruneStep } from './chat-retention';
 
 export class SqliteChatMessageRepository implements ChatMessageRepository {
@@ -45,6 +52,10 @@ export class SqliteChatMessageRepository implements ChatMessageRepository {
         nextBefore: rows.length > limit ? (messages[0]?.ts ?? null) : null,
       };
     });
+  }
+
+  following(query: ChatFollowingMessagesQuery): Promise<ChatMessageRecord[]> {
+    return this.executor.read((db) => followingQuery(db, query).all().map(toChatMessageRecord));
   }
 
   thread(conversationId: ChatConversationId, threadTs: ChatTs): Promise<ChatMessageRecord[]> {

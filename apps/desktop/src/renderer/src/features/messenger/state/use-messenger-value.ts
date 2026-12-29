@@ -17,7 +17,7 @@ export const useMessengerValue = ({
   const shown = useShownChatEntries();
   return useMemo(() => {
     const names = new Map(members?.map((member) => [member.id, member.displayName]));
-    const openable = new Set(shown.map((entry) => entry.conversation.id));
+    const kinds = new Map(shown.map((entry) => [entry.conversation.id, entry.conversation.kind]));
     return {
       connection,
       conversation,
@@ -28,9 +28,11 @@ export const useMessengerValue = ({
         conversations: conversationOptions(shown, connection.id),
       },
       memberName: (memberId) => names.get(memberId) ?? null,
+      conversationKindOf: (externalId) =>
+        kinds.get(chatConversationId(connection.id, externalId)) ?? null,
       openConversationOf: (externalId) => {
         const id = chatConversationId(connection.id, externalId);
-        if (id === conversation.id || !openable.has(id)) {
+        if (id === conversation.id || !kinds.has(id)) {
           return null;
         }
         return () => {

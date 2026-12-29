@@ -1,5 +1,4 @@
 import { describeError } from '@relay/client';
-import { useChatMessages } from '@relay/client/react';
 import { type ChatMessage, type ChatTs, isUnreadChatMessage } from '@relay/shared';
 import { useMemo, useState } from 'react';
 import { conversationEntries } from './entries/conversation-entries';
@@ -8,7 +7,9 @@ import type { OlderMessages } from './list/use-older-messages';
 import type { MessageMenuExtension } from './message/message-actions';
 import { useReadMarker } from './read/use-read-marker';
 import { MessengerLoading, MessengerState } from './MessengerState';
+import type { MessageTarget } from './state/message-target';
 import { useMessenger } from './state/messenger-context';
+import { type ChatHistory, useTargetedHistory } from './state/use-targeted-history';
 import { useToday } from './state/use-today';
 
 const START_TEXT = 'Tu sa začína načítaná história. Staršie správy nájdeš v Slacku.';
@@ -25,18 +26,32 @@ const unreadBoundary = (
 };
 
 interface LoadedMessagesProps {
-  readonly messages: readonly ChatMessage[];
-  readonly older: OlderMessages;
+  readonly history: ChatHistory;
+  readonly target: MessageTarget | null;
+  readonly inSight: boolean;
   readonly extensions: readonly MessageMenuExtension[];
+  readonly onNewest: () => void;
 }
 
-function LoadedMessages({ messages, older, extensions }: LoadedMessagesProps) {
+const olderOf = (history: ChatHistory): OlderMessages => ({
+  hasMore: history.hasOlder,
+  loading: history.loadingOlder,
+  failed: history.olderFailed,
+  load: () => {
+    void history.loadOlder({ cancelRefetch: false });
+  },
+});
+
+function LoadedMessages({ history, target, inSight, extensions, onNewest }: LoadedMessagesProps) {
+  const { messages, hasNewer, hasOlder } = history;
   const { conversation } = useMessenger();
   const now = useToday();
-  const [unreadAfter] = useState(() => unreadBoundary(conversation.lastReadTs, messages));
+  const [unreadAfter] = useState(() =>
+    hasNewer ? null : unreadBoundary(conversation.lastReadTs, messages),
+  );
   const [atEnd, setAtEnd] = useState(false);
-  useReadMarker(messages, atEnd);
-  const complete = !older.hasMore;
+  useReadMarker(messages, inSight && atEnd && !hasNewer);
+  const complete = !hasOlder;
   const entries = useMemo(
     () => conversationEntries({ messages, unreadAfter, complete, now }),
     [messages, unreadAfter, complete, now],
@@ -46,8 +61,10 @@ function LoadedMessages({ messages, older, extensions }: LoadedMessagesProps) {
       label="Správy"
       startText={START_TEXT}
       entries={entries}
-      older={older}
+      older={olderOf(history)}
       inThread={false}
+      target={target === null ? null : { ...target, settled: true }}
+      onNewest={hasNewer ? onNewest : undefined}
       now={now}
       extensions={extensions}
       onAtEnd={setAtEnd}
@@ -55,42 +72,46 @@ function LoadedMessages({ messages, older, extensions }: LoadedMessagesProps) {
   );
 }
 
+export interface ConversationMessagesProps {
+  readonly extensions: readonly MessageMenuExtension[];
+  readonly target: MessageTarget | null;
+  readonly inSight: boolean;
+  readonly onNewest: () => void;
+}
+
 export function ConversationMessages({
   extensions,
-}: {
-  readonly extensions: readonly MessageMenuExtension[];
-}) {
+  target,
+  inSight,
+  onNewest,
+}: ConversationMessagesProps) {
   const { conversation } = useMessenger();
-  const query = useChatMessages(conversation.id);
-  if (query.messages.length > 0) {
+  const { history, around } = useTargetedHistory(conversation.id, target, onNewest);
+  if (history.messages.length > 0) {
     return (
       <LoadedMessages
-        messages={query.messages}
-        older={{
-          hasMore: query.hasOlder,
-          loading: query.loadingOlder,
-          failed: query.olderFailed,
-          load: () => {
-            void query.loadOlder({ cancelRefetch: false });
-          },
-        }}
+        key={around ?? 'newest'}
+        history={history}
+        target={target}
+        inSight={inSight}
         extensions={extensions}
+        onNewest={onNewest}
       />
     );
   }
-  if (query.error !== null) {
+  if (history.error !== null) {
     return (
       <MessengerState
         failed
         title="Správy sa nenačítali"
-        text={describeError(query.error)}
+        text={describeError(history.error)}
         onRetry={() => {
-          void query.refetch();
+          void history.refetch();
         }}
       />
     );
   }
-  if (query.isPending) {
+  if (history.isPending) {
     return <MessengerLoading label="Načítavam správy…" />;
   }
   return (

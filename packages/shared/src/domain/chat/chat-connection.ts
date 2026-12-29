@@ -22,6 +22,7 @@ export const ChatConnectionSchema = z.object({
   canWrite: z.boolean(),
   agentAccess: z.boolean(),
   showAll: z.boolean(),
+  liveInterrupted: z.boolean().optional(),
 });
 export type ChatConnection = z.infer<typeof ChatConnectionSchema>;
 

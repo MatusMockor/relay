@@ -6,11 +6,13 @@ export const BETA = 'Beta Štúdio';
 
 export const ACME_CHANNEL = 'vyvoj';
 export const ACME_PRIVATE = 'vedenie';
+export const ACME_ARCHIVE = 'porady';
 export const BETA_CHANNEL = 'dizajn';
 export const DIRECT_PARTNER = 'Petra Nováková';
 
 export const CHANNEL_ID = 'C0VYVOJ';
 export const DIRECT_ID = 'D0PETRA';
+export const ARCHIVE_ID = 'C0PORADY';
 export const BETA_CHANNEL_ID = 'C0DIZAJN';
 
 export const TEXTS = {
@@ -21,6 +23,7 @@ export const TEXTS = {
   direct: 'Ahoj, máš chvíľu na krátky hovor o novom návrhu?',
   directLater: 'Stačí mi desať minút, ideálne pred obedom.',
   leadership: 'Rozpočet na prvý kvartál je schválený.',
+  archived: 'Dohodli sme sa, že záloha databázy pobeží každú noc.',
   design: 'Nové ikony sú pripravené na kontrolu.',
 } as const;
 
@@ -52,6 +55,17 @@ const channelMessages = (): SlackStubMessage[] => {
   ];
 };
 
+const MEETING_SPACING = 8 * 3_600;
+export const MEETINGS = 300;
+const ARCHIVED_MEETING = 75;
+
+const meetingMessages = (): SlackStubMessage[] =>
+  Array.from({ length: MEETINGS }, (_item, index) => {
+    const number = index + 1;
+    const text = number === ARCHIVED_MEETING ? TEXTS.archived : `Porada číslo ${String(number)}.`;
+    return said(number % 2 === 0 ? PETRA : MAREK, text, (MEETINGS - index + 5) * MEETING_SPACING);
+  });
+
 const grantScopes = (stub: SlackStub): void => {
   stub.self.scopes.push('im:history', 'im:write', 'reactions:write', 'files:read');
   stub.sentAtSeconds = Math.floor(Date.now() / 1_000);
@@ -78,9 +92,17 @@ export const seedAcme = (stub: SlackStub): void => {
       is_member: true,
       last_read: secondsAgo(60),
     },
+    {
+      id: ARCHIVE_ID,
+      name: ACME_ARCHIVE,
+      is_channel: true,
+      is_member: true,
+      last_read: secondsAgo(60),
+    },
     { id: DIRECT_ID, is_im: true, is_open: true, user: PETRA, last_read: secondsAgo(9_000) },
   );
   stub.messages.set(CHANNEL_ID, channelMessages());
+  stub.messages.set(ARCHIVE_ID, meetingMessages());
   stub.messages.set('G0VEDENIE', [said(MAREK, TEXTS.leadership, 7_200)]);
   stub.messages.set(DIRECT_ID, [
     said(PETRA, TEXTS.direct, 1_800),

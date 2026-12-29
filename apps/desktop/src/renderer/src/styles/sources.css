@@ -76,3 +76,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.conv-name {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.conv-name svg {
+  flex: none;
+  color: var(--fg4);
+}
+.conv-name-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

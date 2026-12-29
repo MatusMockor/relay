@@ -9,6 +9,7 @@ import {
 } from '@relay/shared/domain';
 import { ValidationError } from '../../../src';
 import type {
+  ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
   ChatMessageRecord,
@@ -69,6 +70,15 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
     return Promise.resolve({ messages, nextBefore });
   }
 
+  following({
+    conversationId,
+    after,
+    limit,
+  }: ChatFollowingMessagesQuery): Promise<ChatMessageRecord[]> {
+    const newer = this.channel(conversationId).filter(({ ts }) => compareChatTs(ts, after) > 0);
+    return Promise.resolve(newer.slice(0, limit));
+  }
+
   thread(conversationId: ChatConversationId, threadTs: ChatTs): Promise<ChatMessageRecord[]> {
     return Promise.resolve(
       this.of(conversationId).filter((message) => rootTsOf(message) === threadTs),
@@ -90,12 +100,18 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
     return Promise.resolve({ unreadCount: unread.length, mentionCount });
   }
 
-  search({ text, connectionIds, limit }: ChatMessageSearchQuery): Promise<ChatMessageRecord[]> {
+  search({
+    text,
+    connectionIds,
+    conversationId: within,
+    limit,
+  }: ChatMessageSearchQuery): Promise<ChatMessageRecord[]> {
     const phrases = toSearchPhrases(text);
     const found = [...this.tables.messages.values()]
       .filter(({ conversationId }) =>
         connectionIds.includes(parseChatConversationId(conversationId).connectionId),
       )
+      .filter(({ conversationId }) => within === null || conversationId === within)
       .filter((message) => matchesEveryPhrase([message.text, message.authorName], phrases))
       .sort((left, right) => byTs(right, left));
     return Promise.resolve(found.slice(0, limit));

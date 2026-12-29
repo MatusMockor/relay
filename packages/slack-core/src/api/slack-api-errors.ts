@@ -1,5 +1,6 @@
 import {
   ChatRateLimitedError,
+  ChatUnreachableError,
   DeliveryUncertainError,
   ForbiddenError,
   NotFoundError,
@@ -62,9 +63,9 @@ export const rateLimited = (retryAfterMs: number): ChatRateLimitedError =>
     retryAfterMs,
   );
 
-export class SlackUnavailableError extends ProviderError {}
+export class SlackUnavailableError extends ChatUnreachableError {}
 
-export class SlackNotSentError extends ProviderError {}
+export class SlackNotSentError extends ChatUnreachableError {}
 
 export const isServerFailure = (code: string): boolean => SERVER_FAILED.has(code);
 
@@ -89,3 +90,6 @@ export const uncertainDelivery = (): DeliveryUncertainError =>
 
 export const slackUnreachable = (): SlackUnavailableError =>
   new SlackUnavailableError(SLACK_UNREACHABLE_MESSAGE);
+
+export const slackTransferFailed = (): ProviderError =>
+  new ProviderError(SLACK_UNREACHABLE_MESSAGE);

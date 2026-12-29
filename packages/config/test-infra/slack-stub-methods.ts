@@ -1,3 +1,4 @@
+import { searchStubMessages } from './slack-stub-search';
 import type { SlackStubMessage, SlackStubRecord, SlackStubState } from './slack-stub-types';
 
 export type SlackStubParams = Readonly<Record<string, string>>;
@@ -186,8 +187,7 @@ export const SLACK_STUB_METHODS: Readonly<Record<string, Handler>> = {
     found('file', state.fileInfo.get(params.file ?? ''), 'file_not_found'),
   'reactions.add': (state, params) => react(state, params, true),
   'reactions.remove': (state, params) => react(state, params, false),
-  'search.messages': (state) =>
-    success({ messages: { total: state.searchMatches.length, matches: state.searchMatches } }),
+  'search.messages': (state, params) => success({ messages: searchStubMessages(state, params) }),
   'team.info': ({ team }) =>
     success({ team: { id: team.id, name: team.name, icon: { image_132: team.icon } } }),
   'usergroups.list': ({ usergroups }) => success({ usergroups }),

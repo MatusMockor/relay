@@ -20,6 +20,7 @@ export const sentAtOf = (ts: string): string => new Date(Number(ts) * 1_000).toI
 
 export class InMemoryChat implements ChatToolServices {
   enabled = true;
+  incomplete = false;
   readonly searches: SearchChatInput[] = [];
   readonly failing = new Set<ChatConnectionId>();
   private readonly connectionList: ChatConnection[] = [];
@@ -53,9 +54,12 @@ export class InMemoryChat implements ChatToolServices {
       if (input.connectionId !== null && this.failing.has(input.connectionId)) {
         return Promise.reject(new ProviderError('Workspace is unavailable'));
       }
-      return Promise.resolve(
-        this.messageList.filter((message) => message.text.includes(input.query)).map(this.hitOf),
-      );
+      return Promise.resolve({
+        hits: this.messageList
+          .filter((message) => message.text.includes(input.query))
+          .map(this.hitOf),
+        incomplete: this.incomplete,
+      });
     },
   };
 

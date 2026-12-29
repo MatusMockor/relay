@@ -1,16 +1,51 @@
 import type { ChatConversationId, ChatTs } from '@relay/shared';
-import { useEffect, useState } from 'react';
-import { requestThread, useThreadRequest } from '../state/thread-request-store';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  type ConversationRequest,
+  requestConversation,
+  useConversationRequest,
+} from '../state/conversation-request-store';
+import { type MessageTarget, messageTarget } from '../state/message-target';
+
+export interface OpenPlace {
+  readonly threadTs: ChatTs | null;
+  readonly threadTarget: MessageTarget | null;
+  readonly target: MessageTarget | null;
+  readonly visiting: boolean;
+}
+
+const NOTHING: OpenPlace = { threadTs: null, threadTarget: null, target: null, visiting: false };
+
+const placeOf = ({ threadTs, messageTs }: ConversationRequest): OpenPlace => {
+  const target = messageTs === null ? null : messageTarget(messageTs);
+  return threadTs === null
+    ? { threadTs, threadTarget: null, target, visiting: false }
+    : { threadTs, threadTarget: target, target: null, visiting: target !== null };
+};
 
 export const useOpenThread = (conversationId: ChatConversationId) => {
-  const [threadTs, setThreadTs] = useState<ChatTs | null>(null);
-  const request = useThreadRequest(conversationId);
+  const [place, setPlace] = useState<OpenPlace>(NOTHING);
+  const request = useConversationRequest(conversationId);
   useEffect(() => {
     if (request === null) {
       return;
     }
-    setThreadTs(request.threadTs);
-    requestThread(null);
+    setPlace(placeOf(request));
+    requestConversation(null);
   }, [request]);
-  return [threadTs, setThreadTs] as const;
+  const setThread = useCallback((threadTs: ChatTs | null) => {
+    setPlace((current) => ({
+      ...current,
+      threadTs,
+      threadTarget: null,
+      visiting: current.visiting && threadTs !== null,
+    }));
+  }, []);
+  const enterChannel = useCallback(() => {
+    setPlace((current) => (current.visiting ? { ...current, visiting: false } : current));
+  }, []);
+  const leaveTarget = useCallback(() => {
+    setPlace((current) => ({ ...current, target: null }));
+  }, []);
+  return { ...place, setThread, leaveTarget, enterChannel };
 };

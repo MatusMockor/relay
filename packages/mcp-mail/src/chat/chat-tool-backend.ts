@@ -36,6 +36,7 @@ export interface ChatThreadResult {
 
 export interface ChatSearchResult {
   readonly hits: readonly ChatSearchHit[];
+  readonly incomplete: boolean;
   readonly unavailableConnectionIds: readonly ChatConnectionId[];
 }
 

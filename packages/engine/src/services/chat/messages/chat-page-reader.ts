@@ -7,15 +7,15 @@ import {
 import type { ChatMessageRecord, ChatSyncState, RemoteChatMessagePage } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import type { ChatConversationSync } from '../sync/chat-conversation-sync';
+import { type ChatCoverage, chatCoverageOf } from '../shared/chat-coverage';
 import { ChatGapPatience } from '../shared/chat-gap-patience';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest, SyncStateStep } from '../shared/chat-ingest';
 import type { ChatConversationContext, ChatLookup } from '../shared/chat-lookup';
 import { toChatMessage } from '../shared/chat-message-mapper';
-import { retentionCutoffTs } from '../shared/chat-retention-window';
 import type { ChatSessionControl } from '../shared/chat-session-control';
 import { byChatTs, isInChannel } from '../shared/chat-threading';
-import { laterChatTs, oldestTsOf } from '../shared/chat-ts';
+import { oldestTsOf } from '../shared/chat-ts';
 
 export interface ChatPageReaderParts {
   readonly gateway: ChatGateway;
@@ -23,11 +23,6 @@ export interface ChatPageReaderParts {
   readonly ingest: ChatIngest;
   readonly sync: ChatConversationSync;
   readonly sessions: ChatSessionControl;
-}
-
-interface Coverage {
-  readonly bottom: ChatTs;
-  readonly complete: boolean;
 }
 
 const MIN_REMOTE_PAGE = 50;
@@ -55,7 +50,7 @@ export class ChatPageReader {
     }
     const state = await this.syncedState(context);
     const local = await this.deps.repositories.messages.page(input);
-    const coverage = this.coverageOf(state);
+    const coverage = chatCoverageOf(state, this.deps.clock);
     if (coverage.complete) {
       return toPage(local.messages, local.nextBefore);
     }
@@ -77,21 +72,11 @@ export class ChatPageReader {
     return syncStates.find(id);
   }
 
-  private coverageOf(state: ChatSyncState | null): Coverage {
-    const cutoffTs = retentionCutoffTs(this.deps.clock);
-    const oldestTs = state?.oldestTs ?? null;
-    const pruned = oldestTs !== null && compareChatTs(oldestTs, cutoffTs) < 0;
-    return {
-      bottom: laterChatTs(oldestTs, cutoffTs) ?? cutoffTs,
-      complete: state?.historyComplete === true && !pruned,
-    };
-  }
-
   private async extend(
     context: ChatConversationContext,
     input: ListChatMessagesInput,
     local: readonly ChatMessageRecord[],
-    { bottom }: Coverage,
+    { bottom }: ChatCoverage,
   ): Promise<ChatMessagePage> {
     const latest = earlier(input.before, bottom);
     const limit = Math.max(MIN_REMOTE_PAGE, input.limit - local.length);

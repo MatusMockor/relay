@@ -66,7 +66,8 @@ export const useSendChatMessage = () =>
     run: (client, input: SendChatMessageInput, queryClient) =>
       deliverChatMessage(client, input, knownChatHistory(queryClient, input)),
     stale: ({ conversationId }) => [
-      chatKeys.conversationMessages(conversationId),
+      chatKeys.messageList(conversationId),
+      chatKeys.threads(conversationId),
       chatKeys.conversations(),
     ],
   });
@@ -74,13 +75,17 @@ export const useSendChatMessage = () =>
 export const useEditChatMessage = () =>
   useChatMutation({
     run: (client, input: EditChatMessageInput) => client.editMessage(input),
-    stale: ({ messageId }) => [messagesOf(messageId), chatKeys.conversations()],
+    stale: ({ messageId }) => [
+      messagesOf(messageId),
+      chatKeys.conversations(),
+      chatKeys.searches(),
+    ],
   });
 
 export const useRemoveChatMessage = () =>
   useChatMutation({
     run: (client, messageId: ChatMessageId) => client.removeMessage(messageId),
-    stale: (messageId) => [messagesOf(messageId), chatKeys.conversations()],
+    stale: (messageId) => [messagesOf(messageId), chatKeys.conversations(), chatKeys.searches()],
   });
 
 export const useReactToChatMessage = () =>
@@ -99,13 +104,13 @@ export const useMarkChatRead = () =>
 export const useSetChatConversationVisible = () =>
   useChatMutation({
     run: (client, input: SetChatConversationVisibleInput) => client.setConversationVisible(input),
-    stale: () => [chatKeys.conversations()],
+    stale: () => [chatKeys.conversations(), chatKeys.searches()],
     after: saveCachedChatConversation,
   });
 
 export const useUpdateChatConnection = () =>
   useChatMutation({
     run: (client, input: UpdateChatConnectionInput) => client.updateConnection(input),
-    stale: () => [chatKeys.connections(), chatKeys.conversations()],
+    stale: () => [chatKeys.connections(), chatKeys.conversations(), chatKeys.searches()],
     after: saveCachedChatConnection,
   });

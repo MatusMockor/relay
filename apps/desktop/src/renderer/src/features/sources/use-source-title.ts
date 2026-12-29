@@ -1,8 +1,8 @@
-import { chatConversationTitle, isChatChannel } from '@relay/client';
 import { useChatConnections, useChatConversations } from '@relay/client/react';
 import type { StrokeIconName } from '@relay/ui';
 import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
 import type { Folder } from '../../state/folders';
+import { conversationIcon } from './conversation-icon';
 
 export interface SourceTitle {
   readonly label: string;
@@ -29,9 +29,7 @@ export const useSourceTitle = (folder: Folder): SourceTitle | null => {
     if (conversation === undefined) {
       return { label: 'Konverzácia', icon: 'bubble' };
     }
-    return isChatChannel(conversation)
-      ? { label: conversation.name, icon: 'hash' }
-      : { label: chatConversationTitle(conversation), icon: 'bubble' };
+    return { label: conversation.name, icon: conversationIcon(conversation.kind) };
   }
   if (folder.kind === 'discord') {
     const shortcut = shortcuts.find((item) => item.id === folder.shortcutId);

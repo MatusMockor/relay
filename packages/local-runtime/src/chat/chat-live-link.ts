@@ -16,6 +16,7 @@ export interface ChatLiveLinkDeps {
 interface Attempt {
   session: ChatLiveSession | null;
   openedAt: number;
+  interrupted: boolean;
   ended: boolean;
 }
 
@@ -31,11 +32,15 @@ export class ChatLiveLink {
     return this.current?.session != null;
   }
 
+  get isDelivering(): boolean {
+    return this.isUp && this.current?.interrupted === false;
+  }
+
   async connect(): Promise<void> {
     if (this.stopped) {
       return;
     }
-    const attempt: Attempt = { session: null, openedAt: 0, ended: false };
+    const attempt: Attempt = { session: null, openedAt: 0, interrupted: false, ended: false };
     this.current = attempt;
     try {
       const session = await this.deps.open({
@@ -47,6 +52,12 @@ export class ChatLiveLink {
         },
         onClosed: (error) => {
           this.lost(attempt, error);
+        },
+        onInterrupted: () => {
+          attempt.interrupted = true;
+        },
+        onRestored: () => {
+          attempt.interrupted = false;
         },
       });
       await this.adopt(attempt, session);

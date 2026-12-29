@@ -5,9 +5,11 @@ import type {
   UpdateChatConnectionInput,
 } from '@relay/shared/domain';
 import { NotFoundError } from '../../../errors';
+import type { ChatConnectionRecord } from '../../../model/chat';
 import type { ChatConnectionService, ChatDeps } from '../../../ports/chat';
+import type { ChatReachability } from '../shared/chat-reachability';
 import type { ChatSessionControl } from '../shared/chat-session-control';
-import { toChatConnection } from './chat-connection-view';
+import { reachableView, toChatConnection } from './chat-connection-view';
 import type { ChatConnector } from './chat-connector';
 import type { ChatDisconnector } from './chat-disconnector';
 
@@ -15,6 +17,7 @@ export interface ChatConnectionsParts {
   readonly connector: ChatConnector;
   readonly disconnector: ChatDisconnector;
   readonly sessions: ChatSessionControl;
+  readonly reachability: ChatReachability;
 }
 
 export class ChatConnections implements ChatConnectionService {
@@ -25,7 +28,7 @@ export class ChatConnections implements ChatConnectionService {
 
   async list(): Promise<ChatConnection[]> {
     const records = await this.deps.repositories.connections.list();
-    return records.map(toChatConnection);
+    return records.map((record) => this.view(record));
   }
 
   connect(input: ConnectChatInput): Promise<ChatConnection> {
@@ -47,6 +50,14 @@ export class ChatConnections implements ChatConnectionService {
     }
     await this.deps.events.publish({ type: 'connection.changed', connectionId: id });
     this.parts.sessions.refresh(id);
-    return toChatConnection(updated);
+    return this.view(updated);
+  }
+
+  private view(record: ChatConnectionRecord): ChatConnection {
+    const { reachability } = this.parts;
+    return reachableView(toChatConnection(record), {
+      lost: reachability.isLost(record.id),
+      liveLost: reachability.isLiveLost(record.id),
+    });
   }
 }

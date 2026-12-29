@@ -7,7 +7,7 @@ import {
   ReauthorizationRequiredError,
   ValidationError,
 } from '@relay/engine';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SLACK_METHODS, type SlackMethod } from '../src/api/slack-methods';
 import { channel, slackMessage, tokensOf, webClientFor } from './support/slack';
 
@@ -50,6 +50,30 @@ describe('SlackWebClient', () => {
       { authorization: `Bearer ${stub.self.userToken}`, params: { channel: 'C1' } },
       { authorization: `Bearer ${stub.self.appToken}`, params: {} },
     ]);
+  });
+
+  it('sends nothing after it is halted, not even a waiting retry', async () => {
+    const client = webClientFor(stub, { retryDelaysMs: [500, 500] });
+    stub.failNext('conversations.history', { status: 503 });
+    stub.failNext('conversations.info', 'hang');
+    stub.failNext('users.info', { status: 429, headers: { 'retry-after': '1' } });
+    const waiting = [
+      client.call(tokensOf(stub), 'conversations.history', { channel: 'C1' }),
+      client.call(tokensOf(stub), 'conversations.info', { channel: 'C1' }),
+      client.call(tokensOf(stub), 'users.info', { user: 'U0OWNER' }),
+    ].map(errorOf);
+    await vi.waitFor(() => {
+      expect(stub.requests).toHaveLength(3);
+    });
+
+    client.halt();
+    await Promise.all(waiting);
+    await errorOf(client.call(tokensOf(stub), 'conversations.history', { channel: 'C1' }));
+    expect(stub.requests).toHaveLength(3);
+
+    client.resume();
+    await client.call(tokensOf(stub), 'conversations.history', { channel: 'C1' });
+    expect(stub.requests).toHaveLength(4);
   });
 
   it('waits for Retry-After on the limited method while other methods continue', async () => {

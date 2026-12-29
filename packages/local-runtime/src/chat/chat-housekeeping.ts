@@ -30,6 +30,7 @@ export class ChatHousekeeping implements BackgroundWorker {
   }
 
   start(): Promise<void> {
+    this.deps.sync.resume();
     this.retention.start();
     return Promise.resolve();
   }

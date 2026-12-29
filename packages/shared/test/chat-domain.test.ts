@@ -212,6 +212,12 @@ describe('chat events', () => {
       { type: 'conversation.changed', conversationId },
       { type: 'messages.changed', conversationId, threadTs: null },
       { type: 'messages.changed', conversationId, threadTs: TS },
+      {
+        type: 'messages.changed',
+        conversationId,
+        threadTs: null,
+        changes: [{ ts: TS, kind: 'edited' }],
+      },
       { type: 'emoji.changed', connectionId },
       { type: 'reset' },
     ].forEach((event) => {

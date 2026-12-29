@@ -1,6 +1,7 @@
 import type { ChatInline } from '@relay/shared';
 import { cx } from '@relay/ui';
 import { EmojiGlyph } from '../../emoji/EmojiGlyph';
+import { ConversationName } from '../../sources/ConversationName';
 import { useMessenger } from '../state/messenger-context';
 import { ChatLink } from './ChatLink';
 
@@ -41,8 +42,14 @@ function ConversationMention({
   readonly externalId: string;
   readonly label: string;
 }) {
-  const { openConversationOf } = useMessenger();
-  const text = `#${label.replace(/^#/, '')}`;
+  const { openConversationOf, conversationKindOf } = useMessenger();
+  const name = label.replace(/^#/, '');
+  const text =
+    conversationKindOf(externalId) === 'privateChannel' ? (
+      <ConversationName conversation={{ kind: 'privateChannel', name }} size={12} />
+    ) : (
+      `#${name}`
+    );
   const open = openConversationOf(externalId);
   if (open === null) {
     return <span className="cm-at">{text}</span>;

@@ -1,4 +1,4 @@
-import { useUserSettings } from '@relay/client/react';
+import { useChatEnabled, useUserSettings } from '@relay/client/react';
 import { Segmented } from '@relay/ui';
 import type { NotificationMode } from '@relay/shared';
 import { setUi } from '../../../state/ui-store';
@@ -24,6 +24,18 @@ const MODES: readonly (readonly [NotificationMode, string, string])[] = [
 const openAutomations = () => {
   setUi({ overlay: { kind: 'settings', section: 'automations', adding: false } });
 };
+
+function ChatNotificationsNote() {
+  if (!useChatEnabled()) {
+    return null;
+  }
+  return (
+    <p className="sh-note">
+      Nastavenie platí aj pre Slack: pre priame a skupinové správy a pre zmienky o tebe. Stíšené
+      konverzácie zostávajú ticho a výnimky nižšie platia len pre poštu.
+    </p>
+  );
+}
 
 export function NotificationsSection() {
   const settings = useUserSettings();
@@ -52,6 +64,7 @@ export function NotificationsSection() {
         </button>
         .
       </p>
+      <ChatNotificationsNote />
       <NotificationExceptions />
     </>
   );

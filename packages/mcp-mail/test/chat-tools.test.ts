@@ -14,6 +14,8 @@ import {
   type ConnectedClient,
 } from './support/mcp-client';
 
+type ConnectionId = ChatConversation['connectionId'];
+
 const CHAT_TOOL_NAMES = [
   'list_chat_conversations',
   'get_chat_messages',
@@ -186,6 +188,31 @@ describe('chat MCP tools', () => {
     expect(result.hits.map((hit) => hit.conversationId)).toEqual([open.id]);
     expect(denied.hits).toEqual([]);
     expect(chat.searches.map((search) => search.connectionId)).toEqual(['slack_T1_U1']);
+  });
+
+  it('checks the conversation before it searches anything', async () => {
+    const backend = engineChatToolBackend(chat, () => Promise.resolve(chat.enabled));
+    const search = (conversationId: ChatConversation['id'], connectionId: ConnectionId | null) =>
+      backend.search({ query: 'Faktúra', connectionId, conversationId, limit: 10 });
+
+    for (const { id, connectionId } of [closed, hidden]) {
+      expect((await search(id, null)).hits).toEqual([]);
+      expect((await search(id, connectionId)).hits).toEqual([]);
+      expect((await search(id, open.connectionId)).hits).toEqual([]);
+    }
+    expect(chat.searches).toEqual([]);
+
+    expect((await search(open.id, null)).hits.map(({ conversationId }) => conversationId)).toEqual([
+      open.id,
+    ]);
+  });
+
+  it('tells the agent when the results may be incomplete', async () => {
+    chat.incomplete = true;
+
+    const result = await callJson(connected.client, 'search_chat', { query: 'Faktúra' });
+
+    expect(result).toMatchObject({ incomplete: true });
   });
 
   it('keeps the hits of working workspaces when another one fails', async () => {

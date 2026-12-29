@@ -1,4 +1,8 @@
-import type { ChatMessagePageQuery, ChatMessageSearchQuery } from '@relay/engine';
+import type {
+  ChatFollowingMessagesQuery,
+  ChatMessagePageQuery,
+  ChatMessageSearchQuery,
+} from '@relay/engine';
 import type { ChatConversationId, ChatTs } from '@relay/shared/domain';
 import { and, asc, count, desc, eq, getTableColumns, gt, inArray, lt, sum } from 'drizzle-orm';
 import type { RelayDb } from '../../database/sqlite-database';
@@ -20,6 +24,17 @@ export const channelPageQuery = (db: RelayDb, query: ChatMessagePageQuery) =>
     )
     .orderBy(desc(chatMessages.ts))
     .limit(query.limit);
+
+export const followingQuery = (
+  db: RelayDb,
+  { conversationId, after, limit }: ChatFollowingMessagesQuery,
+) =>
+  db
+    .select()
+    .from(chatMessages)
+    .where(and(inChannelOf(conversationId), gt(chatMessages.ts, after)))
+    .orderBy(asc(chatMessages.ts))
+    .limit(limit);
 
 export const threadQuery = (db: RelayDb, conversationId: ChatConversationId, threadTs: ChatTs) =>
   db
@@ -51,7 +66,7 @@ export const unreadQuery = (
 export const searchQuery = (
   db: RelayDb,
   match: string,
-  { connectionIds, limit }: ChatMessageSearchQuery,
+  { connectionIds, conversationId, limit }: ChatMessageSearchQuery,
 ) =>
   db
     .select(getTableColumns(chatMessages))
@@ -67,6 +82,7 @@ export const searchQuery = (
             .where(matchesChatText(match)),
         ),
         inArray(chatConversations.connectionId, [...connectionIds]),
+        conversationId === null ? undefined : eq(chatMessages.conversationId, conversationId),
       ),
     )
     .orderBy(desc(chatMessages.ts), desc(chatMessages.id))

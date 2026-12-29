@@ -17,9 +17,16 @@ export const chatKeys = {
     ['chat', 'messages', conversationId] as const,
   messageList: (conversationId: ChatConversationId) =>
     ['chat', 'messages', conversationId, 'list'] as const,
+  historyWindows: (conversationId: ChatConversationId) =>
+    ['chat', 'messages', conversationId, 'around'] as const,
+  threads: (conversationId: ChatConversationId) =>
+    ['chat', 'messages', conversationId, 'thread'] as const,
+  messagesAround: (conversationId: ChatConversationId, ts: ChatTs) =>
+    ['chat', 'messages', conversationId, 'around', ts] as const,
   thread: (conversationId: ChatConversationId, threadTs: ChatTs) =>
     ['chat', 'messages', conversationId, 'thread', threadTs] as const,
   searches: () => ['chat', 'search'] as const,
+  storedSearches: () => ['chat', 'search', { source: 'stored' }] as const,
   search: (input: SearchChatInput) => ['chat', 'search', input] as const,
   file: (messageId: ChatMessageId, fileId: string) => ['chat', 'files', messageId, fileId] as const,
 };

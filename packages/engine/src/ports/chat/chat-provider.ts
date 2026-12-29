@@ -1,4 +1,5 @@
 import type {
+  ChatConversationKind,
   ChatCredentials,
   ChatExternalId,
   ChatFileContent,
@@ -14,7 +15,7 @@ import type {
   RemoteChatMember,
   RemoteChatMessage,
   RemoteChatMessagePage,
-  RemoteChatSearchHit,
+  RemoteChatSearchPage,
 } from '../../model/chat';
 import type { ChatLiveListener, ChatLiveSession } from './chat-live';
 
@@ -33,6 +34,7 @@ export interface ChatHistoryRequest {
   readonly latest: ChatTs | null;
   readonly cursor: string | null;
   readonly limit: number;
+  readonly awaited?: boolean;
 }
 
 export interface ChatRepliesRequest {
@@ -59,8 +61,16 @@ export interface ChatReactRequest extends ChatMessageTarget {
   readonly active: boolean;
 }
 
+export interface ChatSearchPlace {
+  readonly externalId: ChatExternalId;
+  readonly kind: ChatConversationKind;
+  readonly name: string;
+  readonly memberId: ChatExternalId | null;
+}
+
 export interface ChatRemoteSearchRequest {
   readonly query: string;
+  readonly within: ChatSearchPlace | null;
   readonly limit: number;
 }
 
@@ -87,9 +97,11 @@ export interface ChatProvider {
   members(access: ChatAccess): Promise<RemoteChatMember[]>;
   member(access: ChatAccess, memberId: ChatExternalId): Promise<RemoteChatMember | null>;
   customEmoji(access: ChatAccess): Promise<RemoteChatEmoji[]>;
-  search(access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchHit[]>;
+  search(access: ChatAccess, request: ChatRemoteSearchRequest): Promise<RemoteChatSearchPage>;
   permalink(access: ChatAccess, target: ChatMessageTarget): Promise<string>;
   readFile(access: ChatAccess, request: ChatFileRequest): Promise<ChatFileContent>;
   openLive(access: ChatAccess, listener: ChatLiveListener): Promise<ChatLiveSession>;
   release(connection: ChatConnectionEpoch): void;
+  halt(): void;
+  resume(): void;
 }

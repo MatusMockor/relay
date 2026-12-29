@@ -1,4 +1,4 @@
-import { chatConversationTitle, isChatChannel } from '@relay/client';
+import { chatConversationTitle } from '@relay/client';
 import { useChatEnabled, useShownChatEntries } from '@relay/client/react';
 import { Icon } from '@relay/ui';
 import { useDeviceFeatures } from '../../data/hooks/use-device-features';
@@ -8,6 +8,7 @@ import { openDiscordShortcut } from '../discord-web/discord-pick';
 import { selectFolder } from '../mail/navigation';
 import type { Command } from '../palette/use-commands';
 import { UNIFIED_G } from '../shell/split-keys';
+import { conversationIcon } from './conversation-icon';
 import { AGENTS_LABEL, UNIFIED_LABEL } from './use-source-title';
 
 const goTo = (folder: Folder) => () => {
@@ -50,7 +51,7 @@ export const useSourceCommands = (): Command[] => {
       label: chatConversationTitle(conversation),
       sub: connection.workspaceName,
       keys: [],
-      icon: <Icon name={isChatChannel(conversation) ? 'hash' : 'bubble'} />,
+      icon: <Icon name={conversationIcon(conversation.kind)} />,
       alias: 'slack kanal sprava konverzacia',
       run: goTo(chatConversationFolder(conversation.id)),
     })),

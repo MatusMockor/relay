@@ -17,12 +17,13 @@ import { buildDemoWorkspace } from './demo-chat-build';
 import {
   appendDemoMessage,
   demoMessagePage,
+  demoMessagesAround,
   demoPermalink,
   demoThread,
   removeDemoMessage,
-  searchDemoMessages,
 } from './demo-chat-messages';
 import { toggleDemoReaction } from './demo-chat-reactions';
+import { searchDemoMessages } from './demo-chat-search';
 import { DEMO_SEVERKA } from './demo-chat-severka';
 import { DemoChatState } from './demo-chat-state';
 
@@ -119,6 +120,7 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
     listMembers: (connectionId) => settled(() => state.listMembers(connectionId)),
     listEmoji: (connectionId) => settled(() => state.listEmoji(connectionId)),
     listMessages: (input) => settled(() => demoMessagePage(state, input)),
+    listMessagesAround: (input) => settled(() => demoMessagesAround(state, input)),
     getThread: ({ conversationId, threadTs }) =>
       settled(() => demoThread(state, conversationId, threadTs)),
     getPermalink: (messageId) =>

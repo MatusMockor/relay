@@ -3,11 +3,9 @@ import {
   type ChatHistoryRequest,
   type ChatMessageLocation,
   type ChatMessageTarget,
-  type ChatRemoteSearchRequest,
   type ChatRepliesRequest,
   ProviderError,
   type RemoteChatMessagePage,
-  type RemoteChatSearchHit,
 } from '@relay/engine';
 import { compareChatTs } from '@relay/shared/domain';
 import { collectPages, cursorOf } from '../api/collect-pages';
@@ -18,7 +16,6 @@ import type { SlackWebClient } from '../api/slack-web-client';
 import type { SlackDirectoryLoader } from '../directory/slack-directory-loader';
 import { httpUrlOrNull } from '../text/http-url';
 import { readMessage, readMessages, type SlackMessageTranslator } from './slack-message-translator';
-import { readSearchMatches, toSearchHit } from './search-mapper';
 
 export interface SlackMessageReaderDeps {
   readonly api: SlackWebClient;
@@ -26,11 +23,12 @@ export interface SlackMessageReaderDeps {
   readonly translator: SlackMessageTranslator;
 }
 
-const MAX_SEARCH_RESULTS = 100;
 const THREAD_LOOKUP_SIZE = 100;
 
-const priorityOf = (request: { readonly oldest: string | null }): SlackPriority =>
-  request.oldest === null ? 'user' : 'background';
+const priorityOf = (request: {
+  readonly oldest: string | null;
+  readonly awaited?: boolean;
+}): SlackPriority => (request.oldest === null || request.awaited === true ? 'user' : 'background');
 
 export class SlackMessageReader {
   constructor(private readonly deps: SlackMessageReaderDeps) {}
@@ -43,7 +41,9 @@ export class SlackMessageReader {
       { channel: externalId, oldest, latest, cursor, limit },
       { priority: priorityOf(request) },
     );
-    return await this.page(access, externalId, page.messages, cursorOf(page.response_metadata));
+    const nextCursor = cursorOf(page.response_metadata);
+    const read = await this.page(access, externalId, page.messages, nextCursor);
+    return { ...read, hasMore: page.has_more === true };
   }
 
   async replies(access: ChatAccess, request: ChatRepliesRequest): Promise<RemoteChatMessagePage> {
@@ -64,21 +64,6 @@ export class SlackMessageReader {
       throw new ProviderError(SLACK_INVALID_MESSAGE);
     }
     return messages.find((message) => message?.ts === ts) ?? null;
-  }
-
-  async search(
-    access: ChatAccess,
-    { query, limit }: ChatRemoteSearchRequest,
-  ): Promise<RemoteChatSearchHit[]> {
-    const { messages } = await this.deps.api.call(access.credentials, 'search.messages', {
-      query,
-      count: Math.min(limit, MAX_SEARCH_RESULTS),
-      sort: 'timestamp',
-      sort_dir: 'desc',
-    });
-    const matches = readSearchMatches(messages.matches);
-    const directory = this.deps.directories.of(access);
-    return matches.map((match) => toSearchHit(match, directory)).slice(0, limit);
   }
 
   async permalink(access: ChatAccess, { externalId, ts }: ChatMessageTarget): Promise<string> {

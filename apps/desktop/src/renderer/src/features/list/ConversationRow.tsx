@@ -1,8 +1,9 @@
-import { chatConversationTitle, isChatChannel, isChatUnread } from '@relay/client';
+import { chatConversationTitle, isChatUnread } from '@relay/client';
 import { cx, Icon } from '@relay/ui';
 import type { ChatConversation } from '@relay/shared';
 import { memo } from 'react';
 import type { ConversationItem, ListItem } from '../mail/list-items';
+import { conversationIcon } from '../sources/conversation-icon';
 import { ConversationActions } from '../sources/ConversationActions';
 import { Highlight } from './Highlight';
 import type { RowContext, RowPosition } from './ListRow';
@@ -53,7 +54,7 @@ function ConversationRowItem({ item, selected, context, onOpen, position }: Conv
     >
       <span className={unread ? 'dot' : undefined} />
       <span className="who">
-        <Icon name={isChatChannel(conversation) ? 'hash' : 'bubble'} size={13} />
+        <Icon name={conversationIcon(conversation.kind)} size={13} />
         <span className="who-n">
           <Highlight text={conversation.name} query={context.query} />
         </span>

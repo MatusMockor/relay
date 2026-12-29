@@ -2,14 +2,13 @@ import {
   type ChatMessage,
   chatMessageId,
   type ChatMessagePage,
-  type ChatSearchHit,
+  type ChatMessagesAround,
+  type ChatMessagesAroundInput,
   type ChatTs,
   compareChatTs,
   type ListChatMessagesInput,
-  type SearchChatInput,
   type SendChatMessageInput,
 } from '@relay/shared';
-import { foldText } from '../../../lib/text';
 import { chatConversationUrl } from '../../../rules/chat-conversations';
 import { demoBlocks, demoPlainText } from './demo-chat-blocks';
 import { demoTs } from './demo-chat-build';
@@ -33,6 +32,21 @@ export const demoMessagePage = (
   const messages = older.slice(-limit);
   const hasOlder = older.length > messages.length;
   return { messages, nextBefore: hasOlder ? (messages[0]?.ts ?? null) : null };
+};
+
+export const demoMessagesAround = (
+  state: DemoChatState,
+  { conversationId, ts, limit }: ChatMessagesAroundInput,
+): ChatMessagesAround => {
+  const roots = state.messagesOf(conversationId).filter(isRoot).sort(byTs);
+  const older = roots.filter((message) => compareChatTs(message.ts, ts) <= 0);
+  const newer = roots.slice(older.length);
+  const messages = [...older.slice(-limit), ...newer.slice(0, limit)];
+  return {
+    messages,
+    nextBefore: older.length > limit ? (messages[0]?.ts ?? null) : null,
+    hasNewer: newer.length > limit,
+  };
 };
 
 export const demoThread = (
@@ -111,32 +125,4 @@ export const demoPermalink = (state: DemoChatState, message: ChatMessage): strin
   const conversation = state.conversation(message.conversationId);
   const connection = state.connection(conversation.connectionId);
   return `${chatConversationUrl({ connection, conversation })}/p${message.ts.replace('.', '')}`;
-};
-
-export const searchDemoMessages = (
-  state: DemoChatState,
-  { query, connectionId, limit }: SearchChatInput,
-): ChatSearchHit[] => {
-  const needle = foldText(query).trim();
-  return state
-    .allMessages()
-    .filter((message) => foldText(message.text).includes(needle))
-    .map((message) => ({ message, conversation: state.conversation(message.conversationId) }))
-    .filter(
-      ({ conversation }) => connectionId === null || conversation.connectionId === connectionId,
-    )
-    .sort((left, right) => byTs(right.message, left.message))
-    .slice(0, limit)
-    .map(({ message, conversation }) => ({
-      messageId: message.id,
-      conversationId: conversation.id,
-      connectionId: conversation.connectionId,
-      conversationName: conversation.name,
-      ts: message.ts,
-      threadTs: message.threadTs,
-      authorName: message.authorName,
-      sentAt: message.sentAt,
-      text: message.text,
-      permalink: demoPermalink(state, message),
-    }));
 };

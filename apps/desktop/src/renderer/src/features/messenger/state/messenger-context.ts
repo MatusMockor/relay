@@ -1,4 +1,9 @@
-import type { ChatConnection, ChatConversation, ChatCustomEmoji } from '@relay/shared';
+import type {
+  ChatConnection,
+  ChatConversation,
+  ChatConversationKind,
+  ChatCustomEmoji,
+} from '@relay/shared';
 import { createContext, useContext } from 'react';
 import type { MentionSources } from '../mentions/mention-options';
 
@@ -8,6 +13,7 @@ export interface MessengerValue {
   readonly customEmoji: readonly ChatCustomEmoji[];
   readonly mentionSources: MentionSources;
   readonly memberName: (memberId: string) => string | null;
+  readonly conversationKindOf: (externalId: string) => ChatConversationKind | null;
   readonly openConversationOf: (externalId: string) => (() => void) | null;
 }
 

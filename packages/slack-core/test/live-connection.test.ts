@@ -1,5 +1,10 @@
 import type { SlackStub } from '@relay/config/test-infra';
-import { ForbiddenError, ProviderError, ReauthorizationRequiredError } from '@relay/engine';
+import {
+  ChatUnreachableError,
+  ForbiddenError,
+  ProviderError,
+  ReauthorizationRequiredError,
+} from '@relay/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LiveHarness, messageEvent, startLiveHarness } from './support/live-harness';
 import { accessOf, providerFor, recordingListener } from './support/slack';
@@ -41,6 +46,30 @@ describe('SlackChatProvider live connection', () => {
 
     await vi.waitFor(() => {
       expect(listener.events).toEqual([{ type: 'resync' }]);
+    });
+    expect(listener.closed).toEqual([]);
+  });
+
+  it('tells an unreachable Slack from a socket that is only blocked', async () => {
+    const listener = await live.open();
+    stub.socket.sendsHello = false;
+    stub.socket.dropConnections();
+    await vi.waitFor(() => {
+      expect(listener.interruptions.length).toBeGreaterThan(0);
+    });
+    expect(listener.interruptions[0]).not.toBeInstanceOf(ChatUnreachableError);
+    expect(listener.restored.count).toBe(0);
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      stub.failNext('apps.connections.open', { status: 503 });
+    }
+    await vi.waitFor(() => {
+      expect(listener.interruptions.at(-1)).toBeInstanceOf(ChatUnreachableError);
+    });
+    stub.socket.sendsHello = true;
+
+    await vi.waitFor(() => {
+      expect(listener.restored.count).toBe(1);
     });
     expect(listener.closed).toEqual([]);
   });

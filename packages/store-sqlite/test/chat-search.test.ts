@@ -1,3 +1,4 @@
+import type { ChatConversationId } from '@relay/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildMessage,
@@ -5,6 +6,7 @@ import {
   CONNECTION,
   createChatTestStore,
   FOREIGN,
+  GENERAL,
   messageIdAt,
   OTHER_CONNECTION,
   storeMessages,
@@ -18,8 +20,11 @@ describe('chat full-text search', () => {
     text: string,
     connectionIds = [CONNECTION, OTHER_CONNECTION],
     limit = 10,
-  ): Promise<string[]> =>
-    (await store.chat.messages.search({ text, connectionIds, limit })).map(({ id }) => id);
+    conversationId: ChatConversationId | null = null,
+  ): Promise<string[]> => {
+    const query = { text, connectionIds, conversationId, limit };
+    return (await store.chat.messages.search(query)).map(({ id }) => id);
+  };
 
   beforeEach(async () => {
     store = await createChatTestStore();
@@ -49,6 +54,14 @@ describe('chat full-text search', () => {
   it('searches only the given connections', async () => {
     expect(await idsFor('kon', [CONNECTION])).toEqual([messageIdAt(3), messageIdAt(1)]);
     expect(await idsFor('kon', [])).toEqual([]);
+  });
+
+  it('searches one conversation', async () => {
+    const all = [CONNECTION, OTHER_CONNECTION];
+
+    expect(await idsFor('kon', all, 10, FOREIGN)).toEqual([messageIdAt(4, FOREIGN)]);
+    expect(await idsFor('kon', all, 1, GENERAL)).toEqual([messageIdAt(3)]);
+    expect(await idsFor('kon', [CONNECTION], 10, FOREIGN)).toEqual([]);
   });
 
   it('treats FTS syntax as plain text', async () => {

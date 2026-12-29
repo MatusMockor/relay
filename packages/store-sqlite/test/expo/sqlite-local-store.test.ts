@@ -37,6 +37,7 @@ describe('createSqliteLocalStore on the expo driver', () => {
     const found = await store.chat.messages.search({
       text: 'zlty kon',
       connectionIds: [CONNECTION],
+      conversationId: null,
       limit: 5,
     });
     const pruned = await store.chat.messages.prune('2027-01-01T00:00:00.000Z');

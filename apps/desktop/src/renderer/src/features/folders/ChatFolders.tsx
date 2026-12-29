@@ -1,14 +1,11 @@
-import {
-  type ChatConversationEntry,
-  chatUnreadBadge,
-  isChatChannel,
-  isChatUnread,
-} from '@relay/client';
+import { type ChatConversationEntry, chatUnreadBadge, isChatUnread } from '@relay/client';
 import { useChatConnections, useChatEnabled, useShownChatEntries } from '@relay/client/react';
 import type { ChatConnection } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { chatConversationFolder, chatWorkspaceFolder } from '../../state/folders';
 import { setUi } from '../../state/ui-store';
+import { conversationIcon } from '../sources/conversation-icon';
+import { useChatOutage } from '../sources/use-chat-outage';
 import { sidebarConversations } from './chat-folder-entries';
 import { SidebarSection } from './SidebarSection';
 import { SourceFolder } from './SourceFolder';
@@ -21,7 +18,7 @@ function ConversationFolder({ conversation }: ChatConversationEntry) {
   return (
     <SourceFolder
       folder={chatConversationFolder(conversation.id)}
-      icon={isChatChannel(conversation) ? 'hash' : 'bubble'}
+      icon={conversationIcon(conversation.kind)}
       label={conversation.name}
       title={conversation.topic ?? conversation.name}
       count={chatUnreadBadge(conversation)}
@@ -30,13 +27,16 @@ function ConversationFolder({ conversation }: ChatConversationEntry) {
   );
 }
 
+const failureOf = ({ status, lastError }: ChatConnection): string | null =>
+  status === 'error' ? (lastError ?? 'Pripojenie nefunguje') : null;
+
 interface WorkspaceSectionProps {
   readonly connection: ChatConnection;
   readonly entries: readonly ChatConversationEntry[];
 }
 
 function WorkspaceSection({ connection, entries }: WorkspaceSectionProps) {
-  const failed = connection.status === 'error';
+  const outage = useChatOutage(connection);
   return (
     <SidebarSection
       Heading="h5"
@@ -48,7 +48,7 @@ function WorkspaceSection({ connection, entries }: WorkspaceSectionProps) {
         icon="layers"
         label="Všetky konverzácie"
         title={`Slack, ${connection.workspaceName}`}
-        warning={failed ? (connection.lastError ?? 'Pripojenie nefunguje') : null}
+        warning={outage ?? failureOf(connection)}
       />
       {sidebarConversations(entries).map((entry) => (
         <ConversationFolder key={entry.conversation.id} {...entry} />
