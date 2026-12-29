@@ -10,6 +10,7 @@ export interface SourceBlockInput {
 
 const MAX_SOURCE_LENGTH = 100_000;
 const MAX_NAME_LENGTH = 200;
+const REMOVED_MARK = '[odstránené]';
 
 export const SOURCE_NAMES: Readonly<Record<SourceKind, string>> = {
   discord: 'Discord',
@@ -70,7 +71,7 @@ export const renderSourceBlock = (input: SourceBlockInput): string => {
   const content = [channel, ...messages].filter((part) => part !== null).join('\n\n');
   return [
     `<<<ZDROJ-${input.delimiterId}`,
-    content.replaceAll(input.delimiterId, ''),
+    content.replaceAll(input.delimiterId, REMOVED_MARK),
     `ZDROJ-${input.delimiterId}>>>`,
   ].join('\n');
 };
