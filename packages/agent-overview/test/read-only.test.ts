@@ -15,6 +15,7 @@ import { type HermesReadMethod, HermesSocket } from '../src/hermes/hermes-socket
 import { AllowlistTransport } from '../src/http/allowlist-transport';
 import { sshForwardArguments } from '../src/ssh/ssh-command';
 import { T3McpClient, type T3ReadTool } from '../src/t3/t3-mcp-client';
+import { createT3AuthTransport, createT3ReadTransport } from '../src/t3/t3-transport';
 import { HermesStub } from './support/hermes-stub';
 import { MemoryCredentials } from './support/memory-credentials';
 import { COMPANY_ID, PaperclipStub } from './support/paperclip-stub';
@@ -62,6 +63,18 @@ describe('read-only client layer', () => {
     });
     const forbidden: string = 't3_thread_send';
     const call = client.call(forbidden as T3ReadTool, {}, z.unknown(), signal);
+    await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
+    expect(stub.requests).toEqual([]);
+  });
+
+  it.each([
+    ['reading', createT3ReadTransport, '/oauth/mcp/register'],
+    ['reading', createT3ReadTransport, '/oauth/mcp/token'],
+    ['reading', createT3ReadTransport, '/oauth/mcp/revoke'],
+    ['signing in', createT3AuthTransport, '/mcp'],
+  ])('keeps T3 Code %s apart: %o %s', async (_name, createTransport, path) => {
+    const transport = createTransport(new NodeHttpTransport(), `${stub.url}/mcp`);
+    const call = transport.send({ method: 'POST', url: new URL(path, stub.url), signal });
     await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
     expect(stub.requests).toEqual([]);
   });
