@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chatMessage, conversationPane, threadPane } from '../app/messenger';
+import { chatMessage, conversationPane, threadPane, isVisibleInList } from '../app/messenger';
 import { openSearch, searchOption, searchPlace } from '../app/search';
 import { openSidebarFolder } from '../app/sidebar';
 import { takeInEverySize } from '../capture/small-window-shots';
@@ -10,6 +10,7 @@ import { UNIFIED } from './unified-steps';
 const STORED = 'Slack';
 const FROM_SLACK = 'Ďalšie správy v Slacku';
 const EVERYWHERE = 'Pošta aj Slack';
+const SETTLED_MS = 500;
 const MARKED = '.cm.marked';
 
 export const searchMessages = async (context: SourcesContext): Promise<void> => {
@@ -38,6 +39,9 @@ export const searchMessages = async (context: SourcesContext): Promise<void> => 
     await takeInEverySize(context, 'search older message');
     await page.keyboard.press('Enter');
     await conversationPane(page).locator(MARKED, { hasText: TEXTS.archived }).waitFor();
+    await page.waitForTimeout(SETTLED_MS);
+    const found = chatMessage(conversationPane(page), TEXTS.archived);
+    assert.equal(await isVisibleInList(found), true, 'the found message is in view');
     await context.screenshot('search opened older message');
     await page.getByRole('button', { name: 'Na najnovšie' }).click();
     await chatMessage(conversationPane(page), `Porada číslo ${String(MEETINGS)}.`).waitFor();

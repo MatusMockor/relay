@@ -1,4 +1,5 @@
 import type { Locator, Page } from 'playwright';
+import { eventually } from '../greenmail/eventually';
 
 const WAIT_MS = 10_000;
 
@@ -13,6 +14,16 @@ export const chatMessage = (pane: Locator, text: string): Locator =>
 
 export const waitForMessage = (pane: Locator, text: string): Promise<void> =>
   chatMessage(pane, text).first().waitFor({ timeout: WAIT_MS });
+
+const isInList = (message: Locator): Promise<boolean> =>
+  message.evaluate((element) => {
+    const list = element.closest('.cm-list')?.getBoundingClientRect();
+    const { top, bottom } = element.getBoundingClientRect();
+    return list !== undefined && top >= list.top && bottom <= list.bottom;
+  });
+
+export const isVisibleInList = (message: Locator): Promise<boolean> =>
+  eventually(() => isInList(message), Boolean);
 
 export const chatRow = (page: Page, conversation: string): Locator =>
   page.locator('.a-row.chat-row', {
