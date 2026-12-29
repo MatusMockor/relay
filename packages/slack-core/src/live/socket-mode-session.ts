@@ -78,11 +78,12 @@ export class SocketModeSession {
     }
   }
 
-  private async replace(): Promise<void> {
+  private async replace(waitMs = 0): Promise<void> {
     if (this.replacing || this.closed) {
       return;
     }
     this.replacing = true;
+    await delay(waitMs, this.lifetime.signal);
     while (!(await this.connect())) {
       await delay(this.reconnectDelay.next(), this.lifetime.signal);
     }
@@ -184,9 +185,9 @@ export class SocketModeSession {
     if (this.closed || this.current?.connection !== connection) {
       return;
     }
-    this.reconnectDelay.settled(this.now() - this.current.since);
+    const waitMs = this.reconnectDelay.afterLoss(this.now() - this.current.since);
     this.current = null;
-    void this.replace();
+    void this.replace(waitMs);
   }
 
   private fail(error: Error): void {

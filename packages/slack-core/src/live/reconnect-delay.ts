@@ -26,9 +26,11 @@ export class ReconnectDelay {
     return ceiling / 2 + Math.random() * (ceiling / 2);
   }
 
-  settled(connectedForMs: number): void {
-    if (connectedForMs >= this.policy.stableAfterMs) {
-      this.attempts = 0;
+  afterLoss(connectedForMs: number): number {
+    if (connectedForMs < this.policy.stableAfterMs) {
+      return this.next();
     }
+    this.attempts = 0;
+    return 0;
   }
 }

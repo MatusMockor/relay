@@ -174,6 +174,18 @@ describe('SlackChatProvider live session', () => {
     expect(listener.closed).toEqual([]);
   });
 
+  it('slows down when connections keep closing right after they open', async () => {
+    await open({ socket: { reconnect: { firstDelayMs: 200, maxDelayMs: 2000 } } });
+
+    stub.socket.dropConnections();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(stub.requestsTo('apps.connections.open')).toHaveLength(1);
+
+    await vi.waitFor(() => {
+      expect(stub.socket.acceptedCount).toBe(2);
+    });
+  });
+
   it('replaces a connection that stopped answering', async () => {
     const listener = await open({
       socket: { pingIntervalMs: 50, reconnect: { firstDelayMs: 10, maxDelayMs: 20 } },
