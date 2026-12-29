@@ -3,9 +3,11 @@ import type {
   AgentLauncher,
   Clock,
   LaunchPreferenceRepository,
+  LaunchReconciler,
   MessageArchiveRepository,
 } from '@relay/agent-launch';
 import { DraftStore } from './draft/draft-store';
+import { DraftTurns } from './draft/draft-turns';
 import type { BackoffPolicy } from './gateway/backoff';
 import type { GatewayFatalReason } from './gateway/gateway-failure';
 import { GatewaySession } from './gateway/gateway-session';
@@ -13,6 +15,7 @@ import { CommandRouter } from './interaction/command-router';
 import { ComponentRouter } from './interaction/component-router';
 import { InteractionHandler } from './interaction/interaction-handler';
 import { DEFER_AFTER_MS, TimedResponse } from './interaction/timed-response';
+import { EarlierLaunch } from './launch/earlier-launch';
 import { LaunchJournal } from './launch/launch-journal';
 import { LaunchRunner } from './launch/launch-runner';
 import type { DiscordLog } from './log';
@@ -31,7 +34,7 @@ export interface DiscordBridgeOptions {
   applicationId: string;
   ownerId: string;
   directory: AgentDirectory;
-  launcher: AgentLauncher;
+  launcher: AgentLauncher & LaunchReconciler;
   preferences: LaunchPreferenceRepository;
   archive: MessageArchiveRepository;
   clock: Clock;
@@ -51,20 +54,22 @@ const createInteractionHandler = (
   options: DiscordBridgeOptions,
   apiUrl: string,
 ): InteractionHandler => {
-  const { token, applicationId, ownerId, preferences, archive, clock, log } = options;
+  const { token, applicationId, ownerId, launcher, preferences, archive, clock, log } = options;
   const rest = createGuardedRest({ token, apiUrl, policy: interactionRoutes(applicationId) });
   const api = new InteractionApi(rest, applicationId);
   const responses = new TimedResponse(api, options.deferAfterMs ?? DEFER_AFTER_MS);
   const drafts = new DraftStore(clock);
+  const turns = new DraftTurns();
   const selection = new MessageSelection(clock);
   const catalogs = new CatalogLoader(options.directory, log);
-  const picker = new PickerService({ drafts, catalogs, preferences, log });
+  const earlier = new EarlierLaunch({ launcher, selection, log });
+  const picker = new PickerService({ drafts, catalogs, preferences, earlier, log });
   const journal = new LaunchJournal({ preferences, archive, clock, log });
   const runner = new LaunchRunner({
-    api,
     drafts,
+    turns,
     selection,
-    launcher: options.launcher,
+    launcher,
     journal,
     log,
   });
@@ -72,7 +77,16 @@ const createInteractionHandler = (
     access: { applicationId, ownerId },
     api,
     commands: new CommandRouter({ api, responses, drafts, selection, picker }),
-    components: new ComponentRouter({ api, responses, drafts, selection, picker, runner }),
+    components: new ComponentRouter({
+      api,
+      responses,
+      drafts,
+      turns,
+      selection,
+      picker,
+      runner,
+      log,
+    }),
     log,
   });
 };

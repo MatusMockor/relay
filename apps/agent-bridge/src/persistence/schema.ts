@@ -7,13 +7,18 @@ import type {
 } from '@relay/agent-launch';
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-export const launchRecords = sqliteTable('launch_records', {
-  requestKey: text('request_key').primaryKey(),
-  container: text('container', { mode: 'json' }).$type<SourceContainer>().notNull(),
-  choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
-  outcome: text('outcome', { mode: 'json' }).$type<LaunchOutcome>().notNull(),
-  createdAt: text('created_at').notNull(),
-});
+export const launchRecords = sqliteTable(
+  'launch_records',
+  {
+    requestKey: text('request_key').primaryKey(),
+    sourceFingerprint: text('source_fingerprint').notNull().default(''),
+    container: text('container', { mode: 'json' }).$type<SourceContainer>().notNull(),
+    choice: text('choice', { mode: 'json' }).$type<LaunchChoice>().notNull(),
+    outcome: text('outcome', { mode: 'json' }).$type<LaunchOutcome>().notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('launch_records_source_fingerprint_idx').on(table.sourceFingerprint)],
+);
 
 export const containerPreferences = sqliteTable(
   'container_preferences',

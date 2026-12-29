@@ -32,8 +32,19 @@ export class DirectorySnapshot {
     return this.links.peek(LINKS_KEY);
   }
 
+  hasFreshLinks(): boolean {
+    return this.links.isFresh(LINKS_KEY);
+  }
+
   readLinks(): Promise<T3EnvironmentLinks> {
     return this.links.read(LINKS_KEY);
+  }
+
+  async refreshEnvironment(environmentId: string): Promise<void> {
+    await Promise.allSettled([
+      this.projects.refresh(environmentId),
+      this.capabilities.refresh(environmentId),
+    ]);
   }
 
   refreshLinks(): Promise<T3EnvironmentLinks> {

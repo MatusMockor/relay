@@ -3,6 +3,8 @@ import type { AnchorRect } from '@relay/ui';
 import { useCallback, type MouseEvent } from 'react';
 import { setUi } from '../../state/ui-store';
 import { useContextMenu } from '../context-menu/use-context-menu';
+import { openLauncher } from '../launcher/launcher-store';
+import { useLauncherEnabled } from '../launcher/use-launcher-client';
 import { actionView } from '../mail/action-view';
 import type { ListItem } from '../mail/list-items';
 import { useMailCommands } from '../mail/MailActionsProvider';
@@ -20,6 +22,7 @@ const pointOf = (event: MouseEvent): AnchorRect => ({
 
 export const useThreadMenu = () => {
   const showMenu = useContextMenu();
+  const launcher = useLauncherEnabled();
   const { thread: commands } = useMailCommands();
   return useCallback(
     (event: MouseEvent, item: ThreadListItem, view: FolderView) => {
@@ -47,14 +50,19 @@ export const useThreadMenu = () => {
         rule: () => {
           setUi({ overlay: { kind: 'ruleFromMail', threadId: item.thread.id } });
         },
+        launch: () => {
+          openLauncher({ kind: 'mail', threadId: item.thread.id });
+        },
       };
-      void showMenu(event, threadMenuItems(actionView(view, item), item.thread)).then((id) => {
-        if (id === null) {
-          return;
-        }
-        handlers[id]?.();
-      });
+      void showMenu(event, threadMenuItems(actionView(view, item), item.thread, launcher)).then(
+        (id) => {
+          if (id === null) {
+            return;
+          }
+          handlers[id]?.();
+        },
+      );
     },
-    [commands, showMenu],
+    [commands, launcher, showMenu],
   );
 };

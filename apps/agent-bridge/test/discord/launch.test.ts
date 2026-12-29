@@ -121,13 +121,12 @@ describe('starting a thread', () => {
   });
 
   it.each<[LaunchFailureReason, string]>([
-    ['sign-in-required', 'Prihlásenie do T3 Code vypršalo.'],
+    ['sign-in-required', '`bin/agent-bridge t3-sign-in`'],
     ['machine-offline', 'Vybraný stroj je offline'],
     ['machine-expired', 'Prepojenie s vybraným strojom vypršalo'],
     ['project-missing', 'Projekt sa na vybranom stroji nenašiel'],
     ['agent-unavailable', 'Vybraný agent alebo model nie je dostupný'],
     ['access-denied', 'nemá oprávnenie na túto akciu'],
-    ['uncertain', 'Nepodarilo sa potvrdiť, či vlákno vzniklo.'],
   ])('explains the failure %s and offers a retry', async (reason, text) => {
     harness.launcher.outage = { reason, detail: 'internal english detail' };
 
@@ -170,10 +169,10 @@ describe('starting a thread', () => {
     const { launcher } = harness;
     launcher.loseReply = new Error(SECRET_TEXT);
     const unsure = await harness.edited(await press((await open()).customId('start')));
-    expect(unsure.text).toContain('Nepodarilo sa potvrdiť');
+    expect(unsure.text).toContain('Toto zadanie možno už beží');
     expect(JSON.stringify(harness.log)).not.toContain(SECRET_TEXT);
 
-    const found = await harness.edited(await press(unsure.button('Skúsiť znova').custom_id ?? ''));
+    const found = await harness.send(click(unsure.button('Overiť znova').custom_id ?? ''));
 
     expect(found.button('Otvoriť vlákno').url).toBe(threadUrl(LOCAL, 'thread-1'));
     expect(launcher.threads.size).toBe(1);
@@ -206,6 +205,19 @@ describe('starting a thread', () => {
     await harness.edited(await press((await open()).customId('start')));
 
     const added = await harness.send(selectCommand(discordMessage('72', 'b')));
+    expect(added.text).toContain('Počet vybraných správ: 2');
+  });
+
+  it('keeps the target when it was selected for another task meanwhile', async () => {
+    const gate = deferred();
+    harness.launcher.gate = gate.promise;
+    const start = await press((await open()).customId('start'));
+    await harness.send(selectCommand(discordMessage('71', SECRET_TEXT)));
+    gate.resolve();
+    await harness.edited(start);
+
+    const added = await harness.send(selectCommand(discordMessage('72', 'b')));
+
     expect(added.text).toContain('Počet vybraných správ: 2');
   });
 

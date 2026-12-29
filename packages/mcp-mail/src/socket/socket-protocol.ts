@@ -18,6 +18,7 @@ import {
   TimeZoneSchema,
 } from '@relay/shared/domain';
 import { z } from 'zod';
+import { CHAT_SOCKET_METHODS } from '../chat/chat-socket-protocol';
 
 export const HelloSchema = z.object({ type: z.literal('hello'), token: z.string().min(1) });
 export const HelloReplySchema = z.discriminatedUnion('type', [
@@ -25,17 +26,20 @@ export const HelloReplySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('rejected'), message: z.string() }),
 ]);
 
+const MAIL_SOCKET_METHODS = [
+  'listFolder',
+  'getThread',
+  'listTasks',
+  'createTask',
+  'createDraft',
+  'listEvents',
+  'getThreadEvents',
+] as const;
+export type MailSocketMethodName = (typeof MAIL_SOCKET_METHODS)[number];
+
 export const SocketRequestSchema = z.object({
   id: z.number().int().nonnegative(),
-  method: z.enum([
-    'listFolder',
-    'getThread',
-    'listTasks',
-    'createTask',
-    'createDraft',
-    'listEvents',
-    'getThreadEvents',
-  ]),
+  method: z.enum([...MAIL_SOCKET_METHODS, ...CHAT_SOCKET_METHODS]),
   params: z.unknown(),
 });
 export type SocketRequest = z.infer<typeof SocketRequestSchema>;
@@ -104,4 +108,4 @@ export const SOCKET_SCHEMAS = {
       invitations: z.array(CalendarInvitationSchema),
     }),
   },
-} as const satisfies Record<SocketMethodName, { params: z.ZodType; result: z.ZodType }>;
+} as const satisfies Record<MailSocketMethodName, { params: z.ZodType; result: z.ZodType }>;

@@ -13,11 +13,15 @@ export type MessageView = APIMessageTopLevelComponent[];
 export interface InteractionHandle {
   id: string;
   token: string;
+  receivedAt: number;
 }
 
-const CALLBACK_TIMEOUT_MS = 2_500;
+const RESPOND_WITHIN_MS = 2_700;
 const ALREADY_ACKNOWLEDGED = 40060;
 const PRIVATE_VIEW_FLAGS: MessageFlags = MessageFlags.Ephemeral | MessageFlags.IsComponentsV2;
+
+const timeLeft = ({ receivedAt }: InteractionHandle): number =>
+  Math.max(0, Math.round(receivedAt + RESPOND_WITHIN_MS - performance.now()));
 
 const isAlreadyAcknowledged = (error: unknown): boolean =>
   error instanceof DiscordAPIError && error.code === ALREADY_ACKNOWLEDGED;
@@ -63,14 +67,15 @@ export class InteractionApi {
   }
 
   private async callback(
-    { id, token }: InteractionHandle,
+    interaction: InteractionHandle,
     body: APIInteractionResponse,
   ): Promise<void> {
+    const { id, token } = interaction;
     try {
       await this.rest.post(Routes.interactionCallback(id, token), {
         body,
         auth: false,
-        signal: AbortSignal.timeout(CALLBACK_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeLeft(interaction)),
       });
     } catch (error) {
       if (!isAlreadyAcknowledged(error)) {

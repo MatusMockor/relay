@@ -20,6 +20,9 @@ const MODE_DELIVERY: Readonly<Record<NotificationMode, NotificationDelivery>> = 
   urgent: 'immediate',
 };
 
+export const notificationModeDelivery = (mode: NotificationMode): NotificationDelivery =>
+  MODE_DELIVERY[mode];
+
 const EXCEPTION_DELIVERY: Readonly<Record<NotificationExceptionMode, NotificationDelivery>> = {
   never: 'silent',
   digest: 'digest',
@@ -67,5 +70,5 @@ export const resolveNotificationDelivery: NotificationPolicy = (thread, preferen
   if (thread.splitIds.length > 0) {
     return 'silent';
   }
-  return MODE_DELIVERY[preferences.notifications];
+  return notificationModeDelivery(preferences.notifications);
 };

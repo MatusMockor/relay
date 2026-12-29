@@ -1,7 +1,10 @@
 import type { ApiErrorBody } from '@relay/shared/api';
 import { IpcInvokeEnvelopeSchema } from '@relay/shared/ipc';
 
-const DELIVERING_CHANNELS: ReadonlySet<string> = new Set(['local.send']);
+const DELIVERING_CHANNELS: ReadonlySet<string> = new Set([
+  'local.send',
+  'local.chat.messages.send',
+]);
 
 export const deliversOn = (channel: string): boolean => DELIVERING_CHANNELS.has(channel);
 

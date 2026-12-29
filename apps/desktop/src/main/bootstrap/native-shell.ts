@@ -9,6 +9,7 @@ import { AutomationNotifier } from '../native/automation-notifier';
 import type { MenuCommandRequests } from '../native/menu-command-requests';
 import { electronNotifications } from '../native/electron-notification-factory';
 import { installAppMenu } from '../native/install-app-menu';
+import { NewChatNotifier } from '../native/new-chat-notifier';
 import { NewMailNotifier } from '../native/new-mail-notifier';
 import { NotificationPause } from '../native/notification-pause';
 import { PausableNotificationPresenter } from '../native/pausable-notification-presenter';
@@ -102,8 +103,19 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     logger,
   });
   const automations = new AutomationNotifier(hub, presenter);
+  const chat = new NewChatNotifier({
+    hub: runtime.chat.runtime.hub,
+    source: runtime.chat.notifications,
+    presenter,
+    enabled: runtime.chat.enabled,
+    preferences: () => runtime.userSettings(),
+    clock,
+    timers: systemTimers,
+    logger,
+  });
   notifier.start();
   automations.start();
+  chat.start();
   const relay = new SessionNotificationRelay({
     view: deps.rendererView,
     gate: pause,
@@ -121,6 +133,7 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     dispose: () => {
       notifier.stop();
       automations.stop();
+      chat.stop();
       stopRelaying();
       relay.stop();
       system.dispose();

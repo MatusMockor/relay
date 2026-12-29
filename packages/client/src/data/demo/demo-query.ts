@@ -34,7 +34,7 @@ const inInbox = (state: DemoState, thread: ThreadSummary, params: ThreadListPara
   if (params.splitId !== undefined) {
     return inSplit(state, thread, params.splitId);
   }
-  if (isDemoSearching(params.q)) {
+  if (params.allSplits === true || isDemoSearching(params.q)) {
     return true;
   }
   return thread.splitIds.length === 0;

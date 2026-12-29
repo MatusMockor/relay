@@ -1,0 +1,33 @@
+import { createRequestKey } from '@relay/agent-launch';
+import type { AcceptedLaunch, LaunchDraft } from '../draft/launch-draft';
+import { toLaunchChoice } from '../picker/choice';
+
+export interface StartOptions {
+  remember: boolean;
+  repeat: boolean;
+}
+
+export const acceptLaunch = (
+  draft: LaunchDraft,
+  { remember, repeat }: StartOptions,
+): AcceptedLaunch | null => {
+  const { picker, container, messages } = draft;
+  if (picker === null || picker.pendingEnvironmentId !== null) {
+    return null;
+  }
+  const choice = toLaunchChoice(picker.choice);
+  if (choice === null) {
+    return null;
+  }
+  const requestKey = createRequestKey({
+    kind: container.kind,
+    messageIds: messages.map(({ id }) => id),
+    action: choice.action,
+    draftId: `${draft.id}:${draft.attempt}`,
+  });
+  return {
+    request: { requestKey, container, messages, choice, note: null, ...(repeat && { repeat }) },
+    projectTitle: picker.choice.project?.title ?? choice.projectId,
+    remember,
+  };
+};

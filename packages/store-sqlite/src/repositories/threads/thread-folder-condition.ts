@@ -35,6 +35,7 @@ const folderScopeCondition = (
       view: query.view,
       splitSelected: query.splitId !== null,
       searching: toFtsMatchExpression(query.search) !== null,
+      allSplits: query.allSplits === true,
     }),
     splitCondition(query.splitId),
     labelCondition(query.labelId),

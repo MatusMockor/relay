@@ -10,7 +10,7 @@ export const startBridge: CommandHandler = async (context) => {
   const log = new JsonLineLog(stdout, clock);
   const stopRequest = new StopRequest(signals);
   try {
-    const app = createBridgeApp({
+    const app = await createBridgeApp({
       config,
       clock,
       log,

@@ -43,10 +43,11 @@ export interface FolderViewFilterInput {
   readonly view: FolderView;
   readonly splitSelected: boolean;
   readonly searching: boolean;
+  readonly allSplits: boolean;
 }
 
 const inboxFilter = (input: FolderViewFilterInput): SQL => {
-  if (input.splitSelected || input.searching) {
+  if (input.splitSelected || input.searching || input.allSplits) {
     return sql`${threads.state} = 'inbox'`;
   }
   return sql`${threads.state} = 'inbox' and ${outsideExclusiveSplits}`;

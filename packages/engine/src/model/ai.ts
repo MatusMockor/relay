@@ -15,6 +15,7 @@ export interface AiMailToolsEndpoint {
   readonly url: string | null;
   readonly headers: Readonly<Record<string, string>>;
   readonly env?: Readonly<Record<string, string>>;
+  readonly chatTools?: boolean;
 }
 
 export interface AiRequest {

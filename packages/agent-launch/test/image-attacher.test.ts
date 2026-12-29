@@ -1,8 +1,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HttpsFileFetcher, ImageAttacher, T3McpClient } from '../src';
-import { FakeFileHost, FakeT3Server, sourceAttachment, sourceMessage } from './support';
+import {
+  FakeFileHost,
+  FakeT3Server,
+  IMAGE_FIXTURES,
+  PNG_IMAGE,
+  sourceAttachment,
+  sourceMessage,
+} from './support';
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const PNG = PNG_IMAGE;
+const PAGE = Buffer.from('<!doctype html><title>Prihlásenie</title>');
 const TEN_MIB = 10 * 1024 * 1024;
 
 let files: FakeFileHost;
@@ -57,6 +65,42 @@ describe('ImageAttacher', () => {
     ]);
     const uploaded = t3.state.uploads.get(images.attachments[0]?.id ?? '');
     expect(uploaded?.bytes).toEqual(PNG);
+  });
+
+  it.each(Object.entries(IMAGE_FIXTURES))(
+    'recognizes %s by its content, whatever the source called it',
+    async (mimeType, bytes) => {
+      const typed = files.serve('/typed', bytes, `${mimeType}; charset=binary`);
+      const untyped = files.serve('/untyped', bytes, 'application/octet-stream');
+
+      const images = await attacher.attach('slack', [messageWith(typed, untyped)], {
+        canUpload: true,
+      });
+
+      expect(images.missing).toEqual([]);
+      expect(images.attachments).toMatchObject([{ mimeType }, { mimeType }]);
+    },
+  );
+
+  it.each([
+    ['a page', PAGE, 'text/html'],
+    ['a page served as an image', PAGE, 'image/png'],
+    ['a page without a type', PAGE, undefined],
+    ['an image served as a page', PNG, 'text/html'],
+    ['an image served as another format', PNG, 'image/jpeg'],
+    ['a cut signature', PNG.subarray(0, 4), 'image/png'],
+    ['a sound in the container of webp', Buffer.from('RIFF\0\0\0\0WAVEfmt '), 'image/webp'],
+    ['an empty file', Buffer.alloc(0), 'image/png'],
+  ])('does not upload %s', async (_name, bytes, contentType) => {
+    const url = files.serve('/doubtful.png', bytes, contentType);
+
+    const images = await attacher.attach('slack', [messageWith(url)], { canUpload: true });
+
+    expect(images).toEqual({
+      attachments: [],
+      missing: [{ name: '0.png', reason: 'not-an-image' }],
+    });
+    expect(t3.state.uploads.size).toBe(0);
   });
 
   it('sends eight images at most and names what stayed behind', async () => {
@@ -132,7 +176,7 @@ describe('HttpsFileFetcher', () => {
   it('stops at the size cap and at the timeout', async () => {
     const big = files.serve('/big.png', Buffer.alloc(200_000));
     const slow = files.handle('/slow.png', (_request, response) => {
-      response.write(PNG);
+      response.write(PNG.subarray(0, 4));
     });
 
     await expect(fetcher.fetch('slack', sourceAttachment({ url: big }), 100)).rejects.toThrow(
