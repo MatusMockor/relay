@@ -37,8 +37,8 @@ export class ChatConnector {
     }
     await this.storeSecret(input, account, existing === null);
     const saved = await connections.save(this.recordOf(input, account, existing, 'ok'));
-    await this.deps.events.publish({ type: 'connection.changed', connectionId: saved.id });
     this.parts.sessions.restart(saved.id);
+    await this.deps.events.publish({ type: 'connection.changed', connectionId: saved.id });
     return toChatConnection(saved);
   }
 
