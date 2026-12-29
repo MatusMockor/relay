@@ -10,6 +10,11 @@ import { LiveBench, t3Project } from './live-bench';
 import type { ResponseView } from './response-view';
 
 export const CREATE = 't3_project_create';
+export const ADD = 'Pridať projekt…';
+export const CONFIRM = 'Pridať projekt';
+export const USE = 'Použiť tento priečinok';
+export const ENTER_PATH = 'Zadať cestu…';
+export const MODAL = 9;
 
 export class ProjectBench {
   readonly t3: FakeT3Server;
@@ -51,6 +56,18 @@ export class ProjectBench {
 
   open(): Promise<ResponseView> {
     return this.live.open();
+  }
+
+  async browseTo(...names: string[]): Promise<ResponseView> {
+    let view = await this.harness.press(await this.open(), ADD);
+    for (const name of names) {
+      view = await this.harness.choose(view, 'add-open', name);
+    }
+    return view;
+  }
+
+  async onMac(): Promise<ResponseView> {
+    return this.harness.choose(await this.open(), 'machine', 'Mac');
   }
 
   submit(modal: ResponseView, value: string): Promise<ResponseView> {

@@ -8,6 +8,9 @@ const cancelledText = ({
   earlier,
   isUnsettled,
 }: Pick<LaunchDraft, 'earlier' | 'isUnsettled'>): string => {
+  if (isUnsettled && earlier !== null) {
+    return `${CANCELLED} Z tejto správy už vzniklo vlákno a skorší pokus mohol vytvoriť ďalšie, over to v T3 Code.`;
+  }
   if (isUnsettled) {
     return `${CANCELLED} Skorší pokus však mohol vytvoriť vlákno, over to v T3 Code.`;
   }

@@ -50,20 +50,24 @@ export class ProviderModels {
   }
 
   needsCheck(wanted: ModelReference, now: number): boolean {
-    const checkedAt = this.checks.get(wanted.model)?.at ?? -Infinity;
-    return this.isUnknown(wanted) && now - checkedAt >= CHECK_AGAIN_AFTER_MS;
+    return this.isUnknown(wanted) && this.recentCheck(wanted.model, now) === null;
   }
 
-  completed(current: T3Provider, wanted: readonly ModelReference[]): T3Provider {
+  completed(current: T3Provider, wanted: readonly ModelReference[], now: number): T3Provider {
     const unconfirmed = wanted
       .filter((reference) => this.isUnknown(reference))
-      .filter(({ model }) => this.checks.get(model)?.isMissing !== true)
+      .filter(({ model }) => this.recentCheck(model, now)?.isMissing !== true)
       .map(({ model }) => model);
     const placeholders = [...new Set(unconfirmed)].map((id) => ({ id }));
     return {
       ...current,
       models: [...current.models, ...this.found.toSorted(byName), ...placeholders],
     };
+  }
+
+  private recentCheck(model: string, now: number): Check | null {
+    const check = this.checks.get(model);
+    return check !== undefined && now - check.at < CHECK_AGAIN_AFTER_MS ? check : null;
   }
 
   private get omitted(): number {

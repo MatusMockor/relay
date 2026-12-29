@@ -86,7 +86,7 @@ export class BridgeHarness {
     );
   }
 
-  private signedOutRegistry(): ProjectRegistrar {
+  signedOutRegistry(): ProjectRegistrar {
     const { clock } = this;
     const mcpUrl = 'http://127.0.0.1:9/mcp';
     const sessions = new T3SessionService({ mcpUrl, store: new MemoryT3SessionStore(), clock });

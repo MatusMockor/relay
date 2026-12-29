@@ -104,7 +104,9 @@ export const ModalSubmitSchema = z
     message: z.object({ flags: z.number().int().nullish() }).nullish(),
     data: z.object({
       custom_id: z.string().regex(PATH_MODAL_ID),
-      components: z.tuple([z.object({ component: PathInputSchema })]),
+      components: z.tuple([
+        z.object({ type: z.literal(ComponentType.Label), component: PathInputSchema }),
+      ]),
     }),
   })
   .transform(
@@ -120,7 +122,10 @@ export const ComponentClickSchema = z
   .object({
     channel: z.object({ id: SnowflakeSchema }),
     message: z.object({ flags: z.number().int().nullish() }).nullish(),
-    data: z.object({ custom_id: z.string(), values: z.array(z.string()).default([]) }),
+    data: z.object({
+      custom_id: z.string().refine((id) => !PATH_MODAL_ID.test(id)),
+      values: z.array(z.string()).default([]),
+    }),
   })
   .transform(({ channel, data, message }) => ({
     channelId: channel.id,

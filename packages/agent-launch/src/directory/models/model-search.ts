@@ -40,9 +40,10 @@ export class ModelSearch {
   }
 
   providers(current: readonly T3Provider[], wanted: readonly ModelReference[] = []): T3Provider[] {
+    const now = this.now();
     return current.map(
       (provider) =>
-        this.models.get(provider.providerInstanceId)?.completed(provider, wanted) ?? provider,
+        this.models.get(provider.providerInstanceId)?.completed(provider, wanted, now) ?? provider,
     );
   }
 

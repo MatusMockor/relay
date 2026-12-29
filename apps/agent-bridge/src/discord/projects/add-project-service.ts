@@ -14,7 +14,7 @@ import { parsePageValue } from '../picker/paging';
 import { withAddedProject, type PickerState } from '../picker/picker-state';
 import type { FolderAccess } from './folder-access';
 import type { FolderListing } from './folder-browser';
-import type { AddingStep, AddRefusalReason } from './project-adding';
+import type { AddingStep, AddRefusalReason, ProjectAdding } from './project-adding';
 
 export interface AddProjectServiceDependencies {
   drafts: DraftStore;
@@ -84,8 +84,8 @@ export class AddProjectService {
   }
 
   openChild(draft: LaunchDraft, value: string): Promise<void> {
-    const { adding } = draft;
-    if (adding?.name !== 'browsing') {
+    const adding = this.browsingOf(draft);
+    if (adding === null) {
       return Promise.resolve();
     }
     const page = parsePageValue(value);
@@ -99,14 +99,13 @@ export class AddProjectService {
   }
 
   openParent(draft: LaunchDraft): Promise<void> {
-    const parent = draft.adding?.name === 'browsing' ? draft.adding.listing.parent : null;
+    const parent = this.browsingOf(draft)?.listing.parent ?? null;
     return parent === null ? Promise.resolve() : this.browse(draft, parent);
   }
 
   useOpenFolder(draft: LaunchDraft): Promise<void> {
-    return draft.adding?.name === 'browsing'
-      ? this.propose(draft, draft.adding.listing.path)
-      : Promise.resolve();
+    const adding = this.browsingOf(draft);
+    return adding === null ? Promise.resolve() : this.propose(draft, adding.listing.path);
   }
 
   propose(draft: LaunchDraft, value: string): Promise<void> {
@@ -138,6 +137,18 @@ export class AddProjectService {
       const project = { environmentId, workspaceRoot: path };
       this.settle(draft, project, await this.addAllowed(picker, project));
     };
+  }
+
+  private browsingOf(draft: LaunchDraft): Extract<ProjectAdding, { name: 'browsing' }> | null {
+    const { adding, picker } = draft;
+    if (adding?.name !== 'browsing') {
+      return null;
+    }
+    if (adding.environmentId !== picker?.choice.environmentId) {
+      this.leave(draft);
+      return null;
+    }
+    return adding;
   }
 
   private browse(draft: LaunchDraft, path: string): Promise<void> {

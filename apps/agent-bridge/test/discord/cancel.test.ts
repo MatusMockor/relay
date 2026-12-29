@@ -152,6 +152,18 @@ describe('cancelling', () => {
     expect(cancelled.text).toContain(MAY_RUN);
   });
 
+  it('mentions both a thread that exists and one that may exist', async () => {
+    await harness.launch(await open(), START);
+    const picker = await open();
+    bench.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 100 });
+    const unsure = await harness.launch(picker, 'Spustiť ďalšie');
+
+    const cancelled = await harness.press(unsure, CANCEL);
+
+    expect(cancelled.text).toContain('Z tejto správy už vzniklo vlákno');
+    expect(cancelled.text).toContain('mohol vytvoriť ďalšie');
+  });
+
   it('mentions the thread that already exists', async () => {
     await harness.launch(await open(), START);
 

@@ -6,7 +6,9 @@ const WINDOWS_ROOT = /^(?:[a-z]:[\\/]|\\\\)/i;
 const TRAILING_SEPARATORS = /(?<=[^/])\/+$/;
 const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
-const flavourOf = (path: string): PlatformPath => (WINDOWS_ROOT.test(path) ? win32 : posix);
+export const isWindowsPath = (path: string): boolean => WINDOWS_ROOT.test(path);
+
+const flavourOf = (path: string): PlatformPath => (isWindowsPath(path) ? win32 : posix);
 
 export const normalizeWorkspaceRoot = (value: string): string | null => {
   const flavour = flavourOf(value);
@@ -21,9 +23,7 @@ export const normalizeWorkspaceRoot = (value: string): string | null => {
 export const folderNameOf = (path: string): string => flavourOf(path).basename(path);
 
 const comparable = (path: string): string =>
-  WINDOWS_ROOT.test(path)
-    ? win32.join(path, '.').toLowerCase()
-    : path.replace(TRAILING_SEPARATORS, '');
+  isWindowsPath(path) ? win32.join(path, '.').toLowerCase() : path.replace(TRAILING_SEPARATORS, '');
 
 export const isSameWorkspace = (left: string | null, right: string): boolean =>
   left !== null && comparable(left) === comparable(right);

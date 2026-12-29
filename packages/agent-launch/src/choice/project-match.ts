@@ -1,13 +1,19 @@
 import type { LaunchProject } from '../contract';
+import { isWindowsPath } from '../projects/workspace-path';
 
-const SEPARATORS = /[\\/]+/;
+const WINDOWS_SEPARATORS = /[\\/]+/;
+const POSIX_SEPARATORS = /\/+/;
 
 export const pathSegments = (path: string | null): string[] =>
-  (path ?? '').split(SEPARATORS).filter((segment) => segment !== '');
+  (path ?? '')
+    .split(isWindowsPath(path ?? '') ? WINDOWS_SEPARATORS : POSIX_SEPARATORS)
+    .filter((segment) => segment !== '');
 
-const isSameFolderName = (left: LaunchProject, right: LaunchProject): boolean =>
-  left.title === right.title &&
-  pathSegments(left.workspaceRoot).at(-1) === pathSegments(right.workspaceRoot).at(-1);
+const isSameFolderName = (left: LaunchProject, right: LaunchProject): boolean => {
+  const name = pathSegments(left.workspaceRoot).at(-1);
+  const isSameFolder = name !== undefined && name === pathSegments(right.workspaceRoot).at(-1);
+  return isSameFolder && left.title === right.title;
+};
 
 export const onlyOne = <Item>(items: readonly Item[]): Item | null =>
   items.length === 1 ? (items[0] ?? null) : null;

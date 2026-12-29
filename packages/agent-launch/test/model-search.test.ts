@@ -172,6 +172,19 @@ describe('the models T3 Code leaves out of its short list', () => {
     expect(checks()).toBe(2);
   });
 
+  it('show a wanted one again when an old negative answer cannot be confirmed', async () => {
+    t3.state.local.providers = [
+      provider({ models: named(2, 'nova'), unlistedModels: [{ id: 'x' }] }),
+    ];
+    expect(await models('gone')).not.toContain('gone');
+
+    clock.advance(60 * 1000);
+    await directory.refreshAll();
+    refuseSearches(1);
+
+    expect(await models('gone')).toContain('gone');
+  });
+
   it('carry the current name of their provider', async () => {
     const renamed = (displayName: string): FakeProvider =>
       provider({ displayName, models: named(1, 'nova'), unlistedModels: [{ id: 'x' }] });

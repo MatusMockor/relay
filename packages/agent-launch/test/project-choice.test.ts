@@ -59,6 +59,15 @@ describe('the same project on another machine', () => {
     expect(sameProjectIn(projects.slice(0, 1), wanted)).toBeNull();
   });
 
+  it('is not guessed by the title when the folder is not known', () => {
+    const shop = (environmentId: string) => ({
+      ...on(environmentId, { title: 'Obchod', ...withoutRepository }),
+      workspaceRoot: null,
+    });
+
+    expect(sameProjectIn([shop('b')], shop('a'))).toBeNull();
+  });
+
   it('is the scratch project only for the scratch project', () => {
     const scratch = { title: 'No project', workspaceRoot: '/x/.t3/scratch', ...withoutRepository };
     const projects = [on('b', { id: 'scratch', ...scratch, workspaceRoot: '/y/.t3/scratch/' })];
@@ -71,6 +80,15 @@ describe('the same project on another machine', () => {
 });
 
 describe('folders of a project', () => {
+  it('keep a backslash in a POSIX name', () => {
+    const folder = (path: string) => ({ path, name: 'api' });
+    const project = { workspaceRoot: '/y', folders: [folder('/y/client/api')] };
+    const from = { workspaceRoot: '/x' };
+
+    expect(sameFolderIn(project, from, folder('/x/client/api'))).toEqual(folder('/y/client/api'));
+    expect(sameFolderIn(project, from, folder('/x/client\\api'))).toBeNull();
+  });
+
   const trackedFolders = [
     { path: '/work/shop/api', name: 'api', discovered: true },
     { path: '/work/shop/web', name: 'web' },
