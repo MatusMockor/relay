@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import './support/node-abort-globals';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setUi } from '../../src/renderer/src/state/ui-store';
+import { resetStores } from '../../src/renderer/test/support/render-app';
+import { PAIRING_CODE } from '../main/support/launcher-harness';
+import { click, type LauncherFixture, startLauncherFixture } from './support/launcher-app';
+
+let app: LauncherFixture;
+
+const openAgents = async (): Promise<HTMLElement> => {
+  act(() => {
+    setUi({ overlay: { kind: 'settings', section: 'agents', adding: false } });
+  });
+  return screen.findByRole('dialog', { name: 'Nastavenia' });
+};
+
+const type = (label: string, value: string): void => {
+  act(() => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  });
+};
+
+beforeEach(async () => {
+  resetStores();
+  app = await startLauncherFixture();
+});
+
+afterEach(async () => {
+  resetStores();
+  await app.close();
+});
+
+describe('T3 Code sign-in in the settings', () => {
+  it('signs in with a hidden pairing code, shows the expiry and signs out', async () => {
+    app.t3.addPairingCode(PAIRING_CODE);
+    await app.show();
+    const settings = await openAgents();
+    await within(settings).findByLabelText('Adresa T3 servera');
+    expect(screen.getByLabelText('Párovací kód').getAttribute('type')).toBe('password');
+
+    type('Adresa T3 servera', app.t3.mcpUrl);
+    type('Párovací kód', PAIRING_CODE);
+    click(within(settings).getByRole('button', { name: 'Prihlásiť' }));
+
+    expect(await within(settings).findByText(/Prihlásenie platí do/)).toBeDefined();
+    expect(within(settings).getByText(/môže len čítať a navrhovať/)).toBeDefined();
+    expect(screen.queryByLabelText('Párovací kód')).toBeNull();
+    click(within(settings).getByRole('button', { name: 'Odhlásiť' }));
+
+    expect(await within(settings).findByText('Relay nie je prihlásený.')).toBeDefined();
+    expect(app.t3.state.sessions.size).toBe(0);
+  });
+
+  it('explains wrong input and a refused code, and forgets the typed code', async () => {
+    await app.show();
+    const settings = await openAgents();
+    await within(settings).findByLabelText('Adresa T3 servera');
+    type('Adresa T3 servera', 'http://t3.example.com');
+    click(within(settings).getByRole('button', { name: 'Prihlásiť' }));
+
+    expect(within(settings).getByText(/ktorá začína https/)).toBeDefined();
+    expect(within(settings).getByText('Zadaj párovací kód.')).toBeDefined();
+
+    type('Adresa T3 servera', app.t3.mcpUrl);
+    type('Párovací kód', 'NESPRAVNY');
+    click(within(settings).getByRole('button', { name: 'Prihlásiť' }));
+
+    expect((await within(settings).findByRole('alert')).textContent).toContain('neprijal');
+    expect(screen.getByLabelText<HTMLInputElement>('Párovací kód').value).toBe('');
+  });
+
+  it('shows no sign-in until the feature is turned on', async () => {
+    await app.show({ launcher: false });
+    const settings = await openAgents();
+
+    expect(within(settings).queryByLabelText('Adresa T3 servera')).toBeNull();
+    click(within(settings).getByRole('switch', { name: 'Skontrolovať v kóde' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Adresa T3 servera')).toBeDefined();
+    });
+  });
+});

@@ -1,0 +1,97 @@
+import { describeError } from '@relay/client';
+import { Button, Switch } from '@relay/ui';
+import { useState } from 'react';
+import { showToast } from '../../../state/toast-store';
+import { ConnectInput } from '../../settings/task-systems/ConnectInput';
+import { SettingRow } from '../../settings/SettingRow';
+import { parseSignInForm, SIGN_IN_FAILURES, type SignInErrors } from './sign-in-form';
+import type { useLauncherConnection } from './use-launcher-connection';
+
+export interface SignInFormProps {
+  readonly serverUrl: string;
+  readonly signIn: ReturnType<typeof useLauncherConnection>['signIn'];
+}
+
+export function SignInForm({ serverUrl, signIn }: SignInFormProps) {
+  const [values, setValues] = useState({ serverUrl, pairingCode: '', allowEdits: false });
+  const [errors, setErrors] = useState<SignInErrors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const submit = () => {
+    const form = parseSignInForm(values);
+    setFailure(null);
+    if (!form.ok) {
+      setErrors(form.errors);
+      return;
+    }
+    setErrors({});
+    setValues((current) => ({ ...current, pairingCode: '' }));
+    void signIn.mutateAsync(form.input).then(
+      (result) => {
+        if (result.status === 'failed') {
+          setFailure(SIGN_IN_FAILURES[result.reason]);
+          return;
+        }
+        showToast('Relay je prihlásený do T3 Code.');
+      },
+      (error: unknown) => {
+        setFailure(describeError(error));
+      },
+    );
+  };
+  return (
+    <form
+      className="ts-form"
+      aria-label="Prihlásenie do T3 Code"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <ConnectInput
+        label="Adresa T3 servera"
+        placeholder="https://t3.priklad.sk"
+        inputMode="url"
+        value={values.serverUrl}
+        error={errors.serverUrl}
+        disabled={signIn.isPending}
+        onChange={(event) => {
+          setValues((current) => ({ ...current, serverUrl: event.target.value }));
+        }}
+      />
+      <ConnectInput
+        label="Párovací kód"
+        type="password"
+        value={values.pairingCode}
+        error={errors.pairingCode}
+        disabled={signIn.isPending}
+        onChange={(event) => {
+          setValues((current) => ({ ...current, pairingCode: event.target.value }));
+        }}
+      />
+      <SettingRow
+        title="Povoliť úpravy vo vlastnej vetve"
+        description="Bez toho môže agent len čítať a navrhovať."
+      >
+        <Switch
+          label="Povoliť úpravy vo vlastnej vetve"
+          checked={values.allowEdits}
+          disabled={signIn.isPending}
+          onChange={(allowEdits) => {
+            setValues((current) => ({ ...current, allowEdits }));
+          }}
+        />
+      </SettingRow>
+      {failure === null ? null : (
+        <p className="ts-err" role="alert">
+          {failure}
+        </p>
+      )}
+      <div className="ts-form-acts">
+        <Button type="submit" variant="primary" disabled={signIn.isPending}>
+          {signIn.isPending ? 'Prihlasujem…' : 'Prihlásiť'}
+        </Button>
+      </div>
+    </form>
+  );
+}

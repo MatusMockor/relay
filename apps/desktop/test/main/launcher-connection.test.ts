@@ -124,15 +124,38 @@ describe('launcher connection', () => {
     expect(await readFile(dir.file('secrets.bin'), 'latin1')).not.toContain(token);
   });
 
-  it('forgets the session on sign-out but keeps the address for the next sign-in', async () => {
+  it('revokes the access on sign-out and keeps the address for the next sign-in', async () => {
     await harness.signIn();
 
     expect(await harness.call('local.launcher.signOut')).toEqual({
-      serverUrl: t3.mcpUrl,
-      state: 'missing',
-      expiresAt: null,
-      allowsEdits: false,
+      revoked: true,
+      connection: {
+        serverUrl: t3.mcpUrl,
+        state: 'missing',
+        expiresAt: null,
+        allowsEdits: false,
+      },
     });
+    expect(t3.state.sessions.size).toBe(0);
+  });
+
+  it('signs out locally and admits it when T3 Code could not revoke the access', async () => {
+    await harness.signIn();
+    await t3.stop();
+
+    expect(await harness.call('local.launcher.signOut')).toMatchObject({
+      revoked: false,
+      connection: { state: 'missing' },
+    });
+  });
+
+  it('revokes the replaced access after a new sign-in', async () => {
+    await harness.signIn();
+    const [first = ''] = [...t3.state.sessions.keys()];
+    await harness.signIn({ allowEdits: true });
+
+    expect(t3.state.sessions.size).toBe(1);
+    expect(t3.state.sessions.has(first)).toBe(false);
   });
 
   it('never sends the token of one server to another', async () => {

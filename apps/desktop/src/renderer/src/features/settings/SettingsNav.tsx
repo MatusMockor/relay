@@ -33,6 +33,7 @@ const GROUPS: readonly (readonly [string, readonly Entry[]])[] = [
     [
       ['notifications', 'Notifikácie', 'bell'],
       ['ai', 'AI', 'spark'],
+      ['agents', 'Agenti', 'robot'],
       ['look', 'Vzhľad', 'palette'],
       ['keys', 'Klávesové skratky', 'keyboard'],
       ['about', 'O aplikácii', 'info'],

@@ -43,7 +43,7 @@ export const createLauncher = (input: LauncherInput): LauncherHandlerDeps => {
   });
   return {
     deviceSettings,
-    connections: new LauncherConnections(connections, clock),
+    connections: new LauncherConnections(connections, clock, logger),
     catalog: new LauncherCatalogReader(runtimes),
     desk: new LaunchDesk({
       drafts: new LaunchDraftStore(randomUUID),

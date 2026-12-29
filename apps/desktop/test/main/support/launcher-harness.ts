@@ -12,7 +12,12 @@ import {
   type LauncherSource,
   LauncherSourceSchema,
 } from '@relay/shared/domain';
-import type { IpcInvokeArgs, IpcInvokeChannel, IpcInvokeOutput } from '@relay/shared/ipc';
+import type {
+  IpcInvokeArgs,
+  IpcInvokeChannel,
+  IpcInvokeOutput,
+  RelayBridge,
+} from '@relay/shared/ipc';
 import { expect } from 'vitest';
 import { composeIpc } from '../../../src/main/composition/compose-ipc';
 import { createLauncher } from '../../../src/main/launcher/create-launcher';
@@ -122,6 +127,10 @@ export class LauncherHarness {
     readonly t3: FakeT3Server,
   ) {
     this.bridge = this.connect();
+  }
+
+  get rendererBridge(): RelayBridge {
+    return this.bridge;
   }
 
   restart(): void {

@@ -213,3 +213,9 @@ export const LauncherSignInResultSchema = z.discriminatedUnion('status', [
   }),
 ]);
 export type LauncherSignInResult = z.infer<typeof LauncherSignInResultSchema>;
+
+export const LauncherSignOutResultSchema = z.object({
+  connection: LauncherConnectionSchema,
+  revoked: z.boolean(),
+});
+export type LauncherSignOutResult = z.infer<typeof LauncherSignOutResultSchema>;

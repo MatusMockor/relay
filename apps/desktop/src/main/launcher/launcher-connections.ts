@@ -1,8 +1,16 @@
-import { type Clock, describeSession, T3SignIn, T3SignInError } from '@relay/agent-launch';
+import {
+  type Clock,
+  describeSession,
+  OAuthClient,
+  T3SignIn,
+  T3SignInError,
+} from '@relay/agent-launch';
+import type { Logger } from '@relay/engine';
 import type {
   LauncherConnection,
   LauncherSignInInput,
   LauncherSignInResult,
+  LauncherSignOutResult,
 } from '@relay/shared/domain';
 import { toMcpUrl } from './t3/mcp-address';
 import type { T3Connection, T3ConnectionStore } from './t3/t3-connection-store';
@@ -14,6 +22,7 @@ export class LauncherConnections {
   constructor(
     private readonly store: T3ConnectionStore,
     private readonly clock: Clock,
+    private readonly logger: Logger,
   ) {}
 
   async current(): Promise<LauncherConnection> {
@@ -22,6 +31,7 @@ export class LauncherConnections {
 
   async signIn(input: LauncherSignInInput): Promise<LauncherSignInResult> {
     const mcpUrl = toMcpUrl(input.serverUrl);
+    const previous = await this.store.load();
     const signIn = new T3SignIn({
       mcpUrl,
       store: this.store.sessionsOf(mcpUrl),
@@ -39,15 +49,31 @@ export class LauncherConnections {
       }
       return { status: 'failed', reason: error.failure };
     }
+    await this.revoke(previous);
     return { status: 'signed-in', connection: await this.current() };
   }
 
-  async signOut(): Promise<LauncherConnection> {
+  async signOut(): Promise<LauncherSignOutResult> {
     const connection = await this.store.load();
     if (connection !== null) {
       await this.store.sessionsOf(connection.mcpUrl).clear();
     }
-    return this.current();
+    return { revoked: await this.revoke(connection), connection: await this.current() };
+  }
+
+  private async revoke(connection: T3Connection | null): Promise<boolean> {
+    if (connection === null || connection.session === null) {
+      return true;
+    }
+    try {
+      await new OAuthClient(new URL(connection.mcpUrl).origin).revoke(
+        connection.session.accessToken,
+      );
+      return true;
+    } catch (error) {
+      this.logger.warn('The T3 Code access was not revoked', { error });
+      return false;
+    }
   }
 
   private describe(connection: T3Connection | null): LauncherConnection {
