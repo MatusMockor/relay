@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
 import { DeviceSettingsStore } from '@relay/local-runtime';
-import { DeviceSettingsSchema } from '@relay/shared/domain';
+import { DeviceSettingsSchema, type DiscordShortcut } from '@relay/shared/domain';
 import { pushLayer } from '@relay/ui';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,10 +10,7 @@ import { createDiscordWeb, type DiscordWeb } from '../../src/main/discord-web/cr
 import { JsonFile } from '../../src/main/storage/json-file';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { AppContextProvider } from '../../src/renderer/src/data/hooks/services-context';
-import {
-  type DiscordShortcutView,
-  DiscordView,
-} from '../../src/renderer/src/features/discord-web/DiscordView';
+import { DiscordView } from '../../src/renderer/src/features/discord-web/DiscordView';
 import { createBrowserPlatform } from '../../src/renderer/src/platform/BrowserPlatform';
 import { createElectronPlatform } from '../../src/renderer/src/platform/ElectronPlatform';
 import type { Platform } from '../../src/renderer/src/platform/Platform';
@@ -29,7 +26,6 @@ import {
   FakeDiscordProfile,
   RecordingBrowser,
 } from '../main/support/discord-web-doubles';
-import { createTestLogger } from '../main/support/memory-log-sink';
 import { createTempDir, type TempDir } from '../main/support/temp-dir';
 
 const appMetadata = {
@@ -39,12 +35,18 @@ const appMetadata = {
   platform: 'darwin',
   electronVersion: '45.3.2',
 };
-const GENERAL: DiscordShortcutView = {
+const GENERAL: DiscordShortcut = {
+  id: 'general',
   serverId: '123456789012345678',
   channelId: '876543210987654321',
   label: 'Všeobecné',
 };
-const HELP: DiscordShortcutView = { ...GENERAL, channelId: '876543210987654322', label: 'Pomoc' };
+const HELP: DiscordShortcut = {
+  ...GENERAL,
+  id: 'help',
+  channelId: '876543210987654322',
+  label: 'Pomoc',
+};
 const GENERAL_URL = 'https://discord.com/channels/123456789012345678/876543210987654321';
 const HELP_URL = 'https://discord.com/channels/123456789012345678/876543210987654322';
 
@@ -74,8 +76,6 @@ describe('Discord view', () => {
     const host = new FakeDiscordHost();
     const discordWeb = createDiscordWeb({
       deviceSettings,
-      preferencesFile: dir.file('discord-web.json'),
-      logger: createTestLogger().logger,
       opener: new RecordingBrowser(),
       currentHost: () => host,
       createProfile: () => profile,
@@ -98,7 +98,7 @@ describe('Discord view', () => {
       },
     };
     const session = new SessionController(recording, useSessionStore);
-    const page = (current: DiscordShortcutView) => (
+    const page = (current: DiscordShortcut) => (
       <AppContextProvider value={{ platform: recording, session }}>
         <DiscordView shortcut={current} />
       </AppContextProvider>
@@ -107,7 +107,7 @@ describe('Discord view', () => {
     return {
       opened,
       unmount: rendered.unmount,
-      switchTo: (next: DiscordShortcutView) => {
+      switchTo: (next: DiscordShortcut) => {
         rendered.rerender(page(next));
       },
     };
@@ -242,21 +242,6 @@ describe('Discord view', () => {
     expect(useToastStore.getState().toast?.message).toBe(
       'Discord je odhlásený a jeho dáta sú zmazané',
     );
-  });
-
-  it('turns notifications on from the toolbar', async () => {
-    const { platform } = await startDesktop();
-    open(platform);
-    const toggle = screen.getByRole('switch', { name: 'Upozornenia z Discordu' });
-    await waitFor(() => {
-      expect(toggle).toHaveProperty('disabled', false);
-    });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(toggle);
-    await waitFor(() => {
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
-    });
-    expect(running?.switches.preferences()).toEqual({ notifications: true });
   });
 
   it('opens the same address in the browser and goes back to Relay', async () => {

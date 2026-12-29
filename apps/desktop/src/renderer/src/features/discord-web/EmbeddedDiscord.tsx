@@ -1,12 +1,11 @@
 import type { DiscordWebTarget } from '@relay/shared';
-import { Button, ConfirmDialog, Icon, IconButton, Switch } from '@relay/ui';
+import { Button, ConfirmDialog, Icon, IconButton } from '@relay/ui';
 import { useRef, useState } from 'react';
 import { showToast } from '../../state/toast-store';
 import type { DiscordWebClient } from './discord-web-client';
 import { DiscordSubstitute } from './DiscordSubstitute';
 import { DiscordToolbar } from './DiscordToolbar';
 import { useDiscordFrame } from './use-discord-frame';
-import { useDiscordNotifications } from './use-discord-notifications';
 import { useFrameCovered } from './use-frame-covered';
 
 export interface EmbeddedDiscordProps {
@@ -30,7 +29,6 @@ export function EmbeddedDiscord({
   const [forgetStep, setForgetStep] = useState<ForgetStep>('idle');
   const covered = useFrameCovered() || forgetStep !== 'idle';
   const { status, reload } = useDiscordFrame({ client, frame, target, covered });
-  const notifications = useDiscordNotifications(client);
   const forget = () => {
     setForgetStep('running');
     client.forget().then(
@@ -46,16 +44,7 @@ export function EmbeddedDiscord({
   };
   return (
     <section className="dw" aria-label={`Discord - ${label}`}>
-      <DiscordToolbar label={label} onBack={onBack} onOpenInBrowser={onOpenInBrowser}>
-        <span className="dw-notify">
-          Upozornenia
-          <Switch
-            label="Upozornenia z Discordu"
-            checked={notifications.enabled === true}
-            disabled={notifications.enabled === null}
-            onChange={notifications.setEnabled}
-          />
-        </span>
+      <DiscordToolbar onBack={onBack} onOpenInBrowser={onOpenInBrowser}>
         <IconButton label="Načítať znova" side="above" onClick={reload}>
           <Icon name="refresh" />
         </IconButton>

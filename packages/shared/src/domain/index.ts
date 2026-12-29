@@ -26,6 +26,7 @@ export * from './automation-entry';
 export * from './credentials';
 export * from './device';
 export * from './device-features';
+export * from './discord-shortcut';
 export * from './draft';
 export * from './failed-invitation';
 export * from './folder-view';

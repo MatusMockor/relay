@@ -1,5 +1,6 @@
 import type { ThreadId } from '@relay/shared';
 import { INBOX, usesThreadList } from '../../state/folders';
+import { NOTHING_OPEN } from '../../state/open-item';
 import type { SearchFilters } from '../../state/search-filters';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { runBackGuards } from '../mail/back-guards';
@@ -39,7 +40,7 @@ export const showResultsInList = (query: string, filters: SearchFilters): void =
   leaveReply(null);
   setUi((state) => ({
     folder: usesThreadList(state.folder) ? state.folder : INBOX,
-    openThreadId: null,
+    ...NOTHING_OPEN,
     reply: null,
     searchOpen: true,
     query: q,

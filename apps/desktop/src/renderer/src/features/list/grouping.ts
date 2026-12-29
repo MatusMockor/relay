@@ -13,6 +13,10 @@ export const groupOf = (item: ListItem, view: FolderView, now: Date): DayGroup =
   if (item.kind === 'scheduled') {
     return plainGroup(describeWhen(new Date(item.scheduled.scheduledAt), now).group);
   }
+  if (item.kind === 'conversation') {
+    const { latest } = item.conversation;
+    return latest === null ? plainGroup('Bez správ') : dayGroupOf(latest.sentAt, now);
+  }
   if (view === 'reminders' && item.thread.remindAt !== null) {
     return plainGroup(describeWhen(new Date(item.thread.remindAt), now).group);
   }
@@ -25,6 +29,10 @@ export const timeLabelOf = (item: ListItem, view: FolderView, now: Date): string
   }
   if (item.kind === 'scheduled') {
     return describeWhen(new Date(item.scheduled.scheduledAt), now).short;
+  }
+  if (item.kind === 'conversation') {
+    const { latest } = item.conversation;
+    return latest === null ? '' : threadTimeLabel(latest.sentAt, now);
   }
   if (view === 'reminders' && item.thread.remindAt !== null) {
     return describeWhen(new Date(item.thread.remindAt), now).short;

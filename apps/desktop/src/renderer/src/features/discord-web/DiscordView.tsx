@@ -1,4 +1,4 @@
-import { type DiscordWebTarget, discordWebUrl } from '@relay/shared';
+import { type DiscordShortcut, discordWebUrl } from '@relay/shared';
 import { useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { INBOX } from '../../state/folders';
@@ -8,15 +8,11 @@ import { DiscordInBrowser } from './DiscordInBrowser';
 import { DiscordToolbar } from './DiscordToolbar';
 import { EmbeddedDiscord } from './EmbeddedDiscord';
 
-export interface DiscordShortcutView extends DiscordWebTarget {
-  readonly label: string;
-}
-
 const backToRelay = (): void => {
   selectFolder(INBOX);
 };
 
-export function DiscordView({ shortcut }: { readonly shortcut: DiscordShortcutView }) {
+export function DiscordView({ shortcut }: { readonly shortcut: DiscordShortcut }) {
   const { platform } = useAppContext();
   const { bridge } = platform;
   const client = useMemo(() => (bridge === null ? null : createDiscordWebClient(bridge)), [bridge]);
@@ -26,11 +22,7 @@ export function DiscordView({ shortcut }: { readonly shortcut: DiscordShortcutVi
   if (client === null) {
     return (
       <section className="dw" aria-label={`Discord - ${shortcut.label}`}>
-        <DiscordToolbar
-          label={shortcut.label}
-          onBack={backToRelay}
-          onOpenInBrowser={openInBrowser}
-        />
+        <DiscordToolbar onBack={backToRelay} onOpenInBrowser={openInBrowser} />
         <div className="dw-frame">
           <DiscordInBrowser onOpen={openInBrowser} />
         </div>

@@ -86,8 +86,6 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   const previewKeys = new EventHub<PreviewKeyEvent>();
   const discordWeb = electronDiscordWeb({
     deviceSettings: runtime.infrastructure.deviceSettings,
-    preferencesFile: paths.discordWeb,
-    logger,
     opener: platform.opener,
   });
   await discordWeb.start();

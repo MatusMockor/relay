@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { DeviceSettingsStore } from '@relay/local-runtime';
 import { DeviceSettingsSchema } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,7 +12,6 @@ import {
   FakeDiscordProfile,
   RecordingBrowser,
 } from './support/discord-web-doubles';
-import { createTestLogger } from './support/memory-log-sink';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
 const appMetadata = {
@@ -51,8 +49,6 @@ describe('Discord web over IPC', () => {
     const accesses: DiscordWebAccess[] = [];
     const discordWeb = createDiscordWeb({
       deviceSettings,
-      preferencesFile: dir.file('discord-web.json'),
-      logger: createTestLogger().logger,
       opener: new RecordingBrowser(),
       currentHost: () => host,
       createProfile: (access) => {
@@ -77,10 +73,6 @@ describe('Discord web over IPC', () => {
       data: { status: 'inactive' },
     });
     expect(await bridge.invoke('app.discordWeb.forget')).toEqual(forbidden);
-    expect(await bridge.invoke('app.discordWeb.preferences')).toEqual(forbidden);
-    expect(await bridge.invoke('app.discordWeb.setPreferences', { notifications: true })).toEqual(
-      forbidden,
-    );
     expect(profile.views).toEqual([]);
     expect(profile.openViewsAtClear).toEqual([]);
   });
@@ -102,23 +94,22 @@ describe('Discord web over IPC', () => {
     });
   });
 
-  it('keeps notifications denied until the owner turns them on and remembers the choice', async () => {
+  it('keeps notifications denied until the owner turns them on and follows every change', async () => {
     const first = await start();
     await first.bridge.invoke('settings.device.set', { features: { discord: true } });
-    expect(await first.bridge.invoke('app.discordWeb.preferences')).toEqual({
-      ok: true,
-      data: { notifications: false },
-    });
     expect(first.notifications()).toEqual([false]);
-    await first.bridge.invoke('app.discordWeb.setPreferences', { notifications: true });
+    await first.bridge.invoke('settings.device.set', { discord: { notifications: true } });
     expect(first.notifications()).toEqual([true]);
-    expect(JSON.parse(await readFile(dir.file('discord-web.json'), 'utf8'))).toEqual({
-      notifications: true,
-    });
     const second = await start();
     expect(second.notifications()).toEqual([true]);
-    await second.bridge.invoke('settings.device.set', { features: { discord: false } });
+    await second.bridge.invoke('settings.device.set', { discord: { notifications: false } });
     expect(second.notifications()).toEqual([false]);
+  });
+
+  it('denies notifications when the whole feature is off', async () => {
+    const { bridge, notifications } = await start();
+    await bridge.invoke('settings.device.set', { discord: { notifications: true } });
+    expect(notifications()).toEqual([false]);
   });
 
   it('clears the profile once the page is closed', async () => {

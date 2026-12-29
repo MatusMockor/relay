@@ -1,7 +1,6 @@
 import { MailClientError } from '@relay/client';
 import type {
   DiscordWebBounds,
-  DiscordWebPreferences,
   DiscordWebShowRequest,
   DiscordWebStatus,
   IpcResult,
@@ -13,8 +12,6 @@ export interface DiscordWebClient {
   setBounds(bounds: DiscordWebBounds): void;
   hide(): void;
   forget(): Promise<void>;
-  preferences(): Promise<DiscordWebPreferences>;
-  setPreferences(preferences: DiscordWebPreferences): Promise<DiscordWebPreferences>;
 }
 
 const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
@@ -40,7 +37,4 @@ export const createDiscordWebClient = (bridge: RelayBridge): DiscordWebClient =>
   forget: async () => {
     await unwrap(bridge.invoke('app.discordWeb.forget'));
   },
-  preferences: () => unwrap(bridge.invoke('app.discordWeb.preferences')),
-  setPreferences: (preferences) =>
-    unwrap(bridge.invoke('app.discordWeb.setPreferences', preferences)),
 });
