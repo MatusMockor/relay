@@ -5,6 +5,7 @@ import { setUi, useUiStore } from '../../state/ui-store';
 import { ComposeHost } from '../compose/ComposeSheet';
 import { AccountMenu } from '../folders/AccountMenu';
 import { LabelHost } from '../labels/LabelHost';
+import { LauncherHost } from '../launcher/LauncherHost';
 import { MoveHost } from '../mail/MoveHost';
 import { selectScope } from '../mail/navigation';
 import { useAccountsModel } from '../mail/use-accounts-model';
@@ -61,6 +62,7 @@ export function OverlayHost() {
       {overlay?.kind === 'labels' ? <LabelHost /> : null}
       {overlay?.kind === 'ruleFromMail' ? <RuleFromMailHost /> : null}
       {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
+      <LauncherHost />
       <div className="toasts">
         {failure === null ? null : <Toast key={failure.id} message={failure.message} />}
         {toast === null ? null : (

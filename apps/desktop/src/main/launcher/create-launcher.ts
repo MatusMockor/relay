@@ -1,0 +1,57 @@
+import type { Clock, Logger } from '@relay/engine';
+import type { DeviceSettingsStore, SecretStore } from '@relay/local-runtime';
+import type { LaunchServiceOptions } from '@relay/agent-launch';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { JsonFile } from '../storage/json-file';
+import { LaunchDesk } from './launch-desk';
+import { LaunchDraftStore } from './launch-draft-store';
+import { LauncherCatalogReader } from './launcher-catalog';
+import { LauncherConnections } from './launcher-connections';
+import type { LauncherHandlerDeps } from './launcher-handlers';
+import {
+  JsonLaunchPreferences,
+  LaunchPreferencesSchema,
+} from './persistence/json-launch-preferences';
+import { JsonLaunchRecords, LaunchRecordsSchema } from './persistence/json-launch-records';
+import { type LauncherFileReaders, RelayFileFetcher } from './source/launcher-file-reader';
+import { T3ConnectionStore } from './t3/t3-connection-store';
+import { T3Runtimes } from './t3/t3-runtimes';
+
+export interface LauncherInput {
+  readonly directory: string;
+  readonly secrets: SecretStore;
+  readonly deviceSettings: DeviceSettingsStore;
+  readonly files: LauncherFileReaders;
+  readonly clock: Clock;
+  readonly logger: Logger;
+  readonly launch?: Pick<LaunchServiceOptions, 'delay' | 'lookupWaitsMs'>;
+}
+
+export const createLauncher = (input: LauncherInput): LauncherHandlerDeps => {
+  const { clock, deviceSettings, directory } = input;
+  const logger = input.logger.child({ component: 'launcher' });
+  const connections = new T3ConnectionStore(input.secrets);
+  const runtimes = new T3Runtimes({
+    connections,
+    clock,
+    records: new JsonLaunchRecords(
+      new JsonFile(join(directory, 'launcher-records.json'), LaunchRecordsSchema),
+    ),
+    files: new RelayFileFetcher(input.files),
+    ...(input.launch === undefined ? {} : { launch: input.launch }),
+  });
+  return {
+    deviceSettings,
+    connections: new LauncherConnections(connections, clock, logger),
+    catalog: new LauncherCatalogReader(runtimes),
+    desk: new LaunchDesk({
+      drafts: new LaunchDraftStore(randomUUID),
+      runtimes,
+      preferences: new JsonLaunchPreferences(
+        new JsonFile(join(directory, 'launcher-preferences.json'), LaunchPreferencesSchema),
+      ),
+      logger,
+    }),
+  };
+};

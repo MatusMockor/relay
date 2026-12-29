@@ -56,7 +56,13 @@ export class OAuthClient {
   }
 
   async revoke(token: string): Promise<void> {
-    await this.send('/oauth/mcp/revoke', new URLSearchParams({ token }));
+    const response = await this.send('/oauth/mcp/revoke', new URLSearchParams({ token }));
+    if (!response.ok) {
+      throw new T3SignInError(
+        'protocol',
+        `T3 Code refused the revocation with HTTP ${response.status}.`,
+      );
+    }
   }
 
   private async post<Value>(exchange: Exchange<Value>): Promise<Value> {

@@ -109,6 +109,7 @@ export {
   type UnsubscribeTransport,
 } from './unsubscribe/pinned-https-transport';
 export { type HostResolver, type ResolvedAddress } from './unsubscribe/public-host-guard';
+export { htmlBodyToText } from './parser/html-body-text';
 export { buildSnippet, htmlToText, SNIPPET_LENGTH } from './parser/snippet';
 export { type DomainToAsciiKind, domainToAsciiKind } from './parser/domain-to-ascii';
 

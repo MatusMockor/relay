@@ -12,6 +12,8 @@ import { centerRect } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { openRight, selectFolder, toggleRight } from '../mail/navigation';
 import { openSearchPalette } from '../search/search-actions';
+import { launcherCommand } from '../launcher/launcher-command';
+import { useLauncherEnabled } from '../launcher/use-launcher-client';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { conversationCommands } from '../sources/conversation-commands';
 import { useSourceCommands } from '../sources/use-source-commands';
@@ -61,6 +63,7 @@ export const useCommands = (): Command[] => {
   const unified = useChatEnabled();
   const sourceCommands = useSourceCommands();
   const { platform } = useAppContext();
+  const launcher = useLauncherEnabled();
   const current = actions.current;
   const ctx = current?.kind === 'thread' ? current.thread.subject.slice(0, 38) : undefined;
   const thread = current?.kind === 'thread' ? current.thread : null;
@@ -116,6 +119,7 @@ export const useCommands = (): Command[] => {
                 },
                 ...threadComposeCommands(thread.id, ctx, actions.compose),
                 ...threadActionCommands(thread, ctx, actions.thread),
+                ...(launcher ? [launcherCommand(thread, ctx)] : []),
                 ...(inTasks ? priorityCommands(thread, ctx, setPriority) : []),
               ]),
           {
