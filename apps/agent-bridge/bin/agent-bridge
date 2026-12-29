@@ -2,13 +2,8 @@
 set -eu
 
 app_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
-env_file=${AGENT_BRIDGE_ENV_FILE:-"$HOME/.config/agent-bridge/env"}
-
-if [ ! -r "$env_file" ]; then
-  echo "Chýba súbor s nastavením: $env_file" >&2
-  exit 78
-fi
+export AGENT_BRIDGE_ENV_FILE="${AGENT_BRIDGE_ENV_FILE:-$HOME/.config/agent-bridge/env}"
+export TSX_DISABLE_CACHE=1
 
 cd "$app_dir"
-export TSX_DISABLE_CACHE=1
-exec node --env-file="$env_file" --import tsx src/main.ts "$@"
+exec node --import tsx src/main.ts "$@"
