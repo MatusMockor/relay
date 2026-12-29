@@ -3,12 +3,13 @@ import {
   proposeModelOf,
   type AgentAction,
   type LaunchAgent,
+  type LaunchChoice,
   type LaunchProject,
   type MachineReport,
   type ModelReference,
 } from '@relay/agent-launch';
 import { orderedProjects, type PickerCatalog } from './catalog';
-import { proposeChoice, type PickedChoice, type PickerField } from './choice';
+import { proposeChoice, toLaunchChoice, type PickedChoice, type PickerField } from './choice';
 import { optionValueOf, WHOLE_PROJECT } from './option-value';
 import { parsePageValue } from './paging';
 
@@ -138,18 +139,30 @@ export const canSetDefault = (picker: PickerState): boolean => {
   return agent !== null && agent !== defaultAgent(picker);
 };
 
-export const withCatalog = (picker: PickerState, catalog: PickerCatalog): PickerState => ({
-  ...picker,
-  projectNotice: null,
-  ...proposeChoice(catalog, {
+export const isFolderUnconfirmed = ({ choice, replaced }: PickerState): boolean =>
+  choice.project !== null && replaced.includes('folder');
+
+export const launchChoiceOf = (picker: PickerState): LaunchChoice | null =>
+  isFolderUnconfirmed(picker) ? null : toLaunchChoice(picker.choice);
+
+export const withCatalog = (picker: PickerState, catalog: PickerCatalog): PickerState => {
+  const { choice, replaced } = proposeChoice(catalog, {
     preferred: null,
     previous: picker.choice,
     wishes: currentWishes(picker),
-  }),
-  catalog,
-  pages: {},
-  pendingEnvironmentId: null,
-});
+  });
+  return {
+    ...picker,
+    projectNotice: null,
+    choice,
+    replaced: isFolderUnconfirmed(picker)
+      ? [...new Set([...replaced, 'folder' as const])]
+      : replaced,
+    catalog,
+    pages: {},
+    pendingEnvironmentId: null,
+  };
+};
 
 export const withMachines = (
   picker: PickerState,

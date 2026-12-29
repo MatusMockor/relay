@@ -1,9 +1,16 @@
-import type { LaunchChoice } from '@relay/agent-launch';
+import {
+  CachedAgentDirectory,
+  type LaunchChoice,
+  ProjectRegistrar,
+  T3McpClient,
+  T3SessionService,
+} from '@relay/agent-launch';
 import {
   FixedClock,
   MemoryDefaultModelRepository,
   MemoryLaunchPreferenceRepository,
   MemoryMessageArchiveRepository,
+  MemoryT3SessionStore,
 } from '@relay/agent-launch/testing';
 import { expect, vi } from 'vitest';
 import {
@@ -13,7 +20,6 @@ import {
   type DiscordLogEvent,
   type GatewayFatalReason,
 } from '../../../src/discord';
-import { ClosedProjectRegistry } from './closed-project-registry';
 import { FakeDiscord } from './fake-discord';
 import { APPLICATION_ID, click, OWNER_ID, type SentInteraction } from './interactions';
 import { launchChoice } from './launch-choice';
@@ -49,7 +55,7 @@ export class BridgeHarness {
       applicationId: APPLICATION_ID,
       ownerId: OWNER_ID,
       directory: this.directory,
-      registry: new ClosedProjectRegistry(),
+      registry: this.signedOutRegistry(),
       localFolders: null,
       launcher: this.launcher,
       preferences: this.preferences,
@@ -78,6 +84,15 @@ export class BridgeHarness {
       }),
       '2026-12-29T11:00:00.000Z',
     );
+  }
+
+  private signedOutRegistry(): ProjectRegistrar {
+    const { clock } = this;
+    const mcpUrl = 'http://127.0.0.1:9/mcp';
+    const sessions = new T3SessionService({ mcpUrl, store: new MemoryT3SessionStore(), clock });
+    const client = new T3McpClient({ mcpUrl, tokens: sessions });
+    const lists = new CachedAgentDirectory({ client, sessions, clock });
+    return new ProjectRegistrar({ client, sessions, lists });
   }
 
   async stop(): Promise<void> {

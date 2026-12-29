@@ -1,7 +1,7 @@
 import type { LaunchAgent } from '@relay/agent-launch';
 import type { PickerField } from '../picker/choice';
 import { optionValueOf, WHOLE_PROJECT } from '../picker/option-value';
-import { defaultAgent, type PickerState } from '../picker/picker-state';
+import { defaultAgent, isFolderUnconfirmed, type PickerState } from '../picker/picker-state';
 import { folderDescription, projectDescription, projectTitle } from '../picker/project-label';
 import { clip, singleLine } from '../text/markdown';
 import { ACTION_LABELS, MACHINE_SUFFIXES } from './labels';
@@ -25,8 +25,17 @@ const emptyText = (
   return items === null ? LOAD_FAILED : text;
 };
 
-const folderContent = ({ choice: { folder, project } }: PickerState): FieldContent | null => {
-  if (project === null || project.folders.length === 0) {
+const selectedFolder = (picker: PickerState): string | null => {
+  const { folder } = picker.choice;
+  if (folder !== null) {
+    return optionValueOf.folder(folder);
+  }
+  return isFolderUnconfirmed(picker) ? null : WHOLE_PROJECT;
+};
+
+const folderContent = (picker: PickerState): FieldContent | null => {
+  const { project } = picker.choice;
+  if (project === null || (project.folders.length === 0 && !isFolderUnconfirmed(picker))) {
     return null;
   }
   return {
@@ -41,7 +50,7 @@ const folderContent = ({ choice: { folder, project } }: PickerState): FieldConte
         description: folderDescription(project, item),
       })),
     ],
-    selected: folder === null ? WHOLE_PROJECT : optionValueOf.folder(folder),
+    selected: selectedFolder(picker),
   };
 };
 

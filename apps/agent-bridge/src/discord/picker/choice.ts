@@ -1,8 +1,8 @@
 import {
-  folderByName,
   folderByPath,
   needsFolder,
   proposeModel,
+  sameFolderIn,
   sameProjectIn,
   type AgentAction,
   type LaunchAgent,
@@ -84,14 +84,19 @@ const pickProject = (
 const pickFolder = (
   project: LaunchProject | null,
   preferred: LaunchChoice | null,
-  previous: LaunchFolder | null,
+  previous: PickedChoice | null,
 ): Found<LaunchFolder> => {
-  const wantedPath = previous?.path ?? preferred?.folderPath ?? null;
+  const from = previous?.project ?? null;
+  const wanted = previous?.folder ?? null;
+  const wantedPath = wanted?.path ?? preferred?.folderPath ?? null;
   if (project === null || wantedPath === null) {
     return NOTHING_WANTED;
   }
+  const isElsewhere = from !== null && from.environmentId !== project.environmentId;
   const item =
-    folderByPath(project, wantedPath) ?? (previous && folderByName(project, previous.name));
+    isElsewhere && wanted !== null
+      ? sameFolderIn(project, from, wanted)
+      : folderByPath(project, wantedPath);
   return { item, replaced: item === null };
 };
 
@@ -107,7 +112,7 @@ export const proposeChoice = (
   { preferred, previous, wishes }: ProposalSource,
 ): ChoiceProposal => {
   const project = pickProject(catalog, preferred, previous?.project ?? null);
-  const folder = pickFolder(project.item, preferred, previous?.folder ?? null);
+  const folder = pickFolder(project.item, preferred, previous);
   const model = proposeModel(catalog.agents ?? [], catalog.agents === null ? [] : wishes);
   const action = pick(catalog.actions, wantedAction(previous?.action ?? preferred?.action ?? null));
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { folderByName, type LaunchProject, needsFolder, sameProjectIn } from '../src';
+import { folderByPath, type LaunchProject, needsFolder, sameFolderIn, sameProjectIn } from '../src';
 import { toLaunchProject } from '../src/directory/project-mapper';
 import { fakeProject } from './support';
 
@@ -21,6 +21,30 @@ describe('the same project on another machine', () => {
     expect(sameProjectIn(projects, wanted)?.projectId).toBe('same');
     expect(sameProjectIn(projects.slice(0, 2), wanted)?.projectId).toBe('copy');
     expect(sameProjectIn(projects.slice(0, 1), wanted)).toBeNull();
+  });
+
+  it('is not guessed among several checkouts of one repository', () => {
+    const wanted = on('a', { title: 'Obchod', ...repository('git/shop') });
+    const copies = ['one', 'two'].map((id) =>
+      on('b', { id, title: 'Kópia', workspaceRoot: `/x/${id}`, ...repository('git/shop') }),
+    );
+
+    expect(sameProjectIn(copies, wanted)).toBeNull();
+  });
+
+  it('is not guessed among several projects of the same name', () => {
+    const shop = (root: string, id = root) =>
+      on('b', { id, title: 'Obchod', workspaceRoot: root, ...withoutRepository });
+
+    expect(sameProjectIn([shop('/x/shop'), shop('/y/shop')], shop('/z/shop'))).toBeNull();
+  });
+
+  it('is never a repository when the wanted one has none', () => {
+    const wanted = on('a', { title: 'Obchod', workspaceRoot: '/x/shop', ...withoutRepository });
+    const other = on('b', { title: 'Obchod', workspaceRoot: '/y/shop', ...repository('git/shop') });
+
+    expect(sameProjectIn([other], wanted)).toBeNull();
+    expect(sameProjectIn([wanted], other)).toBeNull();
   });
 
   it('needs the same title and folder name when it has no repository', () => {
@@ -56,9 +80,25 @@ describe('folders of a project', () => {
     const shop = on('a', { workspaceRoot: '/work/shop', trackedFolders });
     const scratch = on('a', { workspaceRoot: '/home/.t3/scratch', trackedFolders });
 
-    expect(folderByName(shop, 'web')).toEqual({ path: '/work/shop/web', name: 'web' });
-    expect(folderByName(shop, 'mobile')).toBeNull();
+    expect(folderByPath(shop, '/work/shop/web')).toEqual({ path: '/work/shop/web', name: 'web' });
     expect(scratch).toMatchObject({ isScratch: true, folders: [] });
+  });
+
+  it('are the same on another machine only at the same place of the project', () => {
+    const tracked = (root: string, paths: string[]): LaunchProject =>
+      on('b', {
+        workspaceRoot: root,
+        trackedFolders: paths.map((path) => ({ path: `${root}${path}`, name: 'api' })),
+      });
+    const wanted = { path: '/work/shop/client/api', name: 'api' };
+    const from = on('a', { workspaceRoot: '/work/shop' });
+    const windows = tracked('C:\\dev\\shop', ['\\internal\\api', '\\client\\api']);
+
+    expect(sameFolderIn(windows, from, wanted)?.path).toBe('C:\\dev\\shop\\client\\api');
+    expect(sameFolderIn(tracked('/x', ['/internal/api']), from, wanted)).toBeNull();
+    expect(
+      sameFolderIn(tracked('/x', ['/client/api']), from, { path: '/else/client/api', name: 'api' }),
+    ).toBeNull();
   });
 
   it.each([

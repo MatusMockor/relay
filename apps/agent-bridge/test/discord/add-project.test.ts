@@ -17,10 +17,8 @@ const browseTo = async (bench: ProjectBench, ...names: string[]): Promise<Respon
   return view;
 };
 
-const onMac = async (bench: ProjectBench): Promise<ResponseView> => {
-  await bench.open();
-  return bench.harness.choose(await bench.open(), 'machine', 'Mac');
-};
+const onMac = async (bench: ProjectBench): Promise<ResponseView> =>
+  bench.harness.choose(await bench.open(), 'machine', 'Mac');
 
 describe('adding a project of this machine', () => {
   it('browses folders, asks for a confirmation and selects the new project', async () => {
@@ -46,7 +44,6 @@ describe('adding a project of this machine', () => {
     expect(added.selected('project')).toBe('shop');
     expect(added.options('folder').map(({ label }) => label)).toEqual(['Celý projekt', 'api']);
     expect(added.selected('action')).toBe('Navrhnúť opravu');
-    expect(harness.launcher.requests).toEqual([]);
     expect(t3.threads).toHaveLength(0);
     expect((await bench.open()).options('project')).toHaveLength(2);
   });
@@ -93,8 +90,8 @@ describe('adding a project of this machine', () => {
 
     const browsing = await harness.press(back, ADD);
     const cancelled = await harness.press(browsing, 'Zrušiť');
-    expect(cancelled.text).toBe('Zrušené. Nič sa nespustilo.');
-    expect((await harness.press(proposed, CONFIRM)).text).toBe('Zrušené. Nič sa nespustilo.');
+    expect(cancelled.text).toBe('Výber bol zrušený.');
+    expect((await harness.press(proposed, CONFIRM)).text).toBe('Výber bol zrušený.');
     expect(t3.callsTo(CREATE)).toHaveLength(0);
   });
 
@@ -156,8 +153,11 @@ describe('adding a project of this machine', () => {
 describe('adding a project by its path', () => {
   it('asks for the path on a linked machine and starts at the parent of its projects', async () => {
     const bench = await ProjectBench.start();
-    const { harness, t3 } = bench;
-    const mac = t3.linkMachine({ environmentId: 'env-mac', label: 'Mac', access: 'full-access' });
+    const {
+      harness,
+      live: { mac },
+      t3,
+    } = bench;
     mac.folders = { '/work/shop': [] };
     const picker = await onMac(bench);
 
@@ -213,8 +213,10 @@ describe('adding a project by its path', () => {
 
   it('says when the machine went offline and can try again', async () => {
     const bench = await ProjectBench.start();
-    const { harness, t3 } = bench;
-    const mac = t3.linkMachine({ environmentId: 'env-mac', label: 'Mac', access: 'full-access' });
+    const {
+      harness,
+      live: { mac },
+    } = bench;
     mac.folders = { '/work/shop': [] };
     const modal = await harness.press(await onMac(bench), ADD);
     const proposed = await bench.submit(modal, '/work/shop');

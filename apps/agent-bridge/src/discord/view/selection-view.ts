@@ -1,7 +1,7 @@
 import type { AddResult, ClearResult, SelectionState } from '../selection/message-selection';
 import type { MessageView } from '../rest/interaction-api';
 import { CANCEL_LABEL } from './cancel-button';
-import { NOTHING_STARTED } from './cancelled-view';
+import { CANCELLED } from './cancelled-view';
 import { actionRow, button, textBlock } from './components';
 import { clearSelectionId } from './control-id';
 
@@ -17,5 +17,5 @@ export const clearResultView = (result: ClearResult): MessageView => {
   if (result.status === 'changed') {
     return withClearButton('Výber sa medzitým zmenil.\n', result.selection);
   }
-  return [textBlock(result.status === 'empty' ? 'Výber je už prázdny.' : NOTHING_STARTED)];
+  return [textBlock(result.status === 'empty' ? 'Výber je už prázdny.' : CANCELLED)];
 };

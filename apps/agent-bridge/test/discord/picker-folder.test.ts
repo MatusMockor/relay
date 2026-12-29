@@ -1,43 +1,36 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BridgeHarness } from './support/bridge-harness';
-import { checkCommand, discordMessage } from './support/interactions';
-import { LAPTOP, LOCAL, project } from './support/memory-agent-directory';
+import type { FakeProject } from '@relay/agent-launch/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { BridgeHarness } from './support/bridge-harness';
+import { LiveBench, repository, t3Project } from './support/live-bench';
 import type { ResponseView } from './support/response-view';
 
 const folders = (root: string, names: string[]) =>
-  names.map((name) => ({ path: `${root}/${name}`, name }));
+  names.map((path) => ({ path: `${root}/${path}`, name: path.split('/').at(-1) ?? path }));
 
-const shop = (environmentId: string, root: string, names: string[]) =>
-  project(environmentId, `${environmentId}-shop`, {
-    title: 'Obchod',
-    workspaceRoot: root,
-    folders: folders(root, names),
-  });
+const shop = (id: string, root: string, names: string[]) =>
+  t3Project(id, { title: 'Obchod', workspaceRoot: root, trackedFolders: folders(root, names) });
 
 describe('folders in the picker', () => {
+  let bench: LiveBench;
   let harness: BridgeHarness;
 
   beforeEach(async () => {
-    harness = new BridgeHarness();
-    harness.directory.projectLists.set(LOCAL, [
-      project(LOCAL, 'scratch', {
+    bench = await LiveBench.start();
+    harness = bench.harness;
+    bench.t3.state.local.projects = [
+      t3Project('scratch', {
         title: 'No project',
         workspaceRoot: '/home/me/.t3/scratch',
-        isScratch: true,
         updatedAt: '2026-12-29T00:00:00Z',
       }),
-      shop(LOCAL, '/home/me/shop', ['api', 'web']),
-      project(LOCAL, 'api', { title: 'api', repositoryKey: 'git/api' }),
-      project(LOCAL, 'other', { title: 'Obchod', workspaceRoot: '/home/me/old/shop' }),
-    ]);
-    harness.directory.projectLists.set(LAPTOP, [shop(LAPTOP, '/Users/me/shop', ['docs', 'web'])]);
-    await harness.start();
+      shop('shop', '/home/me/shop', ['api', 'web']),
+      t3Project('api', { title: 'api', ...repository('git/api') }),
+      t3Project('other', { title: 'Obchod', workspaceRoot: '/home/me/old/shop' }),
+    ];
+    bench.mac.projects = [shop('mac-shop', '/Users/me/shop', ['docs', 'web'])];
   });
 
-  afterEach(() => harness.stop());
-
-  const open = (): Promise<ResponseView> =>
-    harness.send(checkCommand(discordMessage('61', 'prosím pozri')));
+  const open = (): Promise<ResponseView> => bench.open();
 
   const chooseValue = (view: ResponseView, description: string): Promise<ResponseView> => {
     const option = view.options('project').find((item) => item.description === description);
@@ -75,17 +68,15 @@ describe('folders in the picker', () => {
     const alone = await harness.choose(api, 'project', 'api');
     expect(alone.has('folder')).toBe(false);
     await harness.launch(alone, 'Spustiť');
-    expect(harness.launcher.requests[0]?.choice).toMatchObject({
-      projectId: 'api',
-      folderPath: null,
-    });
+    expect(bench.launches[0]).toMatchObject({ projectId: 'api' });
+    expect(bench.launches[0]?.['message']).not.toContain('Priečinok v projekte');
   });
 
   it('describes a tracked folder that is the project itself', async () => {
     const itself = { path: '/home/me/tools', name: 'tools' };
-    harness.directory.projectLists.set(LOCAL, [
-      project(LOCAL, 'tools', { title: 'tools', workspaceRoot: itself.path, folders: [itself] }),
-    ]);
+    bench.t3.state.local.projects = [
+      t3Project('tools', { title: 'tools', workspaceRoot: itself.path, trackedFolders: [itself] }),
+    ];
 
     const view = await harness.choose(await open(), 'project', 'tools');
 
@@ -96,8 +87,8 @@ describe('folders in the picker', () => {
     const web = await harness.choose(await openShop(), 'folder', 'web');
     await harness.launch(web, 'Spustiť');
 
-    expect(harness.launcher.requests[0]?.choice.folderPath).toBe('/home/me/shop/web');
-    const next = await harness.send(checkCommand(discordMessage('62', 'ďalšia')));
+    expect(bench.launches[0]?.['message']).toContain('/home/me/shop/web');
+    const next = await bench.open('72');
     expect(next.selected('project')).toBe('Obchod');
     expect(next.selected('folder')).toBe('web');
   });
@@ -113,31 +104,81 @@ describe('folders in the picker', () => {
     expect(chosen.button('Spustiť').disabled).toBe(false);
   });
 
-  it('keeps the folder by its name on another machine', async () => {
-    const web = await harness.choose(await openShop(), 'folder', 'web');
-    const mac = await harness.choose(web, 'machine', 'Mac (offline)');
+  const onMac = async (folder: string, projects: FakeProject[]): Promise<ResponseView> => {
+    bench.mac.projects = projects;
+    const chosen = await harness.choose(await openShop(), 'folder', folder);
+    return harness.choose(chosen, 'machine', 'Mac');
+  };
+
+  it('keeps the folder at the same place of the project on another machine', async () => {
+    const mac = await onMac('web', [shop('mac', '/Users/me/shop', ['docs', 'web'])]);
+
     expect(mac.selected('project')).toBe('Obchod');
     expect(mac.selected('folder')).toBe('web');
     expect(mac.text).not.toContain('Skontroluj');
+    expect(mac.button('Spustiť').disabled).toBe(false);
+  });
 
-    const api = await harness.choose(await openShop(), 'folder', 'api');
-    const withoutApi = await harness.choose(api, 'machine', 'Mac (offline)');
-    expect(withoutApi.selected('folder')).toBe('Celý projekt');
-    expect(withoutApi.text).toContain('Skontroluj: priečinok.');
+  it('never takes a folder of the same name from another place', async () => {
+    bench.t3.state.local.projects = [shop('shop', '/home/me/shop', ['client/api', 'web'])];
+
+    const mac = await onMac('api', [shop('mac', '/Users/me/shop', ['internal/api', 'web'])]);
+
+    expect(mac.selected('project')).toBe('Obchod');
+    expect(mac.selected('folder')).toBeUndefined();
+    expect(mac.text).toContain('Skontroluj: priečinok.');
+    expect(mac.button('Spustiť').disabled).toBe(true);
+    const refused = await harness.press(mac, 'Spustiť');
+    expect(refused.has('folder')).toBe(true);
+    expect(bench.launches).toEqual([]);
+
+    const whole = await harness.choose(refused, 'folder', 'Celý projekt');
+    expect(whole.selected('folder')).toBe('Celý projekt');
+    expect(whole.button('Spustiť').disabled).toBe(false);
+  });
+
+  it('still waits for the folder after the machine changes once more', async () => {
+    bench.t3.state.local.projects = [shop('shop', '/home/me/shop', ['api', 'web'])];
+    const mac = await onMac('api', [shop('mac', '/Users/me/shop', ['docs', 'web'])]);
+
+    const linux = await harness.choose(mac, 'machine', 'Linux');
+
+    expect(linux.selected('project')).toBe('Obchod');
+    expect(linux.selected('folder')).toBeUndefined();
+    expect(linux.button('Spustiť').disabled).toBe(true);
+  });
+
+  it('waits for a confirmation when the project has no folders there', async () => {
+    const mac = await onMac('api', [shop('mac', '/Users/me/shop', [])]);
+
+    expect(mac.button('Spustiť').disabled).toBe(true);
+    const whole = await harness.choose(mac, 'folder', 'Celý projekt');
+    expect(whole.button('Spustiť').disabled).toBe(false);
+  });
+
+  it('does not guess between two projects of the same name', async () => {
+    const mac = await onMac('web', [
+      shop('first', '/Users/me/shop', ['web']),
+      shop('second', '/Users/me/old/shop', ['web']),
+    ]);
+
+    expect(mac.selected('project')).toBeUndefined();
+    expect(mac.text).toContain('Skontroluj: projekt.');
+    expect(mac.button('Spustiť').disabled).toBe(true);
   });
 
   it('preselects the scratch project only after it was used', async () => {
     const chosen = await harness.choose(await open(), 'project', 'Bez projektu');
     await harness.launch(chosen, 'Spustiť');
 
-    const next = await harness.send(checkCommand(discordMessage('62', 'ďalšia')));
+    const next = await bench.open('72');
 
     expect(next.selected('project')).toBe('Bez projektu');
   });
 
   it('pages many folders', async () => {
     const names = Array.from({ length: 40 }, (_, index) => `repo-${index}`);
-    harness.directory.projectLists.set(LOCAL, [shop(LOCAL, '/home/me/shop', names)]);
+    bench.t3.state.local.projects = [shop('shop', '/home/me/shop', names)];
     const first = await harness.choose(await open(), 'project', 'Obchod');
     expect(first.options('folder')).toHaveLength(25);
 

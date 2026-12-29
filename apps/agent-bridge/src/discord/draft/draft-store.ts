@@ -54,7 +54,8 @@ export class DraftStore {
 
   restore(draft: LaunchDraft): void {
     if (this.drafts.has(draft.id)) {
-      this.drafts.set(draft.id, draft);
+      const picker = draft.picker && { ...draft.picker, pendingEnvironmentId: null };
+      this.drafts.set(draft.id, { ...draft, load: null, picker });
     }
   }
 
