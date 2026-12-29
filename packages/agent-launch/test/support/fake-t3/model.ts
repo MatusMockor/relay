@@ -53,6 +53,7 @@ export interface FakeEnvironment {
   folders: Record<string, FakeProject['trackedFolders']>;
   providers: FakeProvider[];
   delayMs: number;
+  gate: Promise<unknown>;
 }
 
 export interface FakeAttachment {
@@ -135,5 +136,6 @@ export const fakeEnvironment = (overrides: Partial<FakeEnvironment> = {}): FakeE
   folders: {},
   providers: [fakeProvider()],
   delayMs: 0,
+  gate: Promise.resolve(),
   ...overrides,
 });

@@ -22,15 +22,10 @@ export class AddProjectControls {
     'add-project': (click) => this.open(click),
     'add-path': (click) => this.askForPath(click),
     'add-path-entered': (click) =>
-      this.changed(click, () => {
-        this.adding.propose(click.draft, click.value);
-      }),
+      this.later(click, () => this.adding.propose(click.draft, click.value.trim())),
     'add-open': (click) => this.later(click, () => this.adding.openChild(click.draft, click.value)),
     'add-up': (click) => this.later(click, () => this.adding.openParent(click.draft)),
-    'add-use': (click) =>
-      this.changed(click, () => {
-        this.adding.useOpenFolder(click.draft);
-      }),
+    'add-use': (click) => this.later(click, () => this.adding.useOpenFolder(click.draft)),
     'add-back': (click) =>
       this.changed(click, () => {
         this.adding.leave(click.draft);
@@ -84,6 +79,8 @@ export class AddProjectControls {
   }
 
   private later({ response, draft }: DraftClick, work: () => Promise<void>): Promise<SlowWork> {
-    return Promise.resolve(this.presenter.showAfter(response, draft.id, work));
+    return isReady(draft)
+      ? Promise.resolve(this.presenter.showAfter(response, draft.id, work))
+      : this.presenter.showCurrent(response, draft.id);
   }
 }

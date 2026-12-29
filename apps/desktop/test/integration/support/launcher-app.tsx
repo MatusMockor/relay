@@ -81,17 +81,58 @@ export const click = (element: Element): void => {
   });
 };
 
-export const choose = (dialog: HTMLElement, label: string, option: string): void => {
-  const select = within(dialog).getByRole<HTMLSelectElement>('combobox', { name: label });
-  const value = within(select).getByRole<HTMLOptionElement>('option', { name: option }).value;
+export const press = (element: Element, key: string): void => {
   act(() => {
-    fireEvent.change(select, { target: { value } });
+    fireEvent.keyDown(element, { key });
   });
 };
 
-export const chosen = (dialog: HTMLElement, label: string): string | undefined =>
-  within(dialog).getByRole<HTMLSelectElement>('combobox', { name: label }).selectedOptions[0]
-    ?.textContent;
+export const fieldOf = (dialog: HTMLElement, label: string): HTMLElement =>
+  within(dialog).getByRole('combobox', { name: label });
+
+export const openList = (dialog: HTMLElement, label: string, query = ''): HTMLElement => {
+  const field = fieldOf(dialog, label);
+  act(() => {
+    field.focus();
+    fireEvent.click(field);
+  });
+  if (query !== '') {
+    act(() => {
+      fireEvent.change(field, { target: { value: query } });
+    });
+  }
+  return within(dialog).getByRole('dialog', { name: `Možnosti: ${label}` });
+};
+
+export const optionsOf = (dialog: HTMLElement, label: string): (string | null)[] => {
+  const field = fieldOf(dialog, label);
+  if (field instanceof HTMLSelectElement) {
+    return [...field.options].map((option) => option.textContent);
+  }
+  const labels = [...openList(dialog, label).querySelectorAll('.lch-opt')];
+  press(field, 'Escape');
+  return labels.map((option) => option.textContent);
+};
+
+export const choose = (dialog: HTMLElement, label: string, option: string): void => {
+  const field = fieldOf(dialog, label);
+  if (field instanceof HTMLInputElement) {
+    click(within(openList(dialog, label)).getByText(option, { selector: '.lch-opt' }));
+    return;
+  }
+  const { value } = within(field).getByRole<HTMLOptionElement>('option', { name: option });
+  act(() => {
+    fireEvent.change(field, { target: { value } });
+  });
+};
+
+export const chosen = (dialog: HTMLElement, label: string): string | null | undefined => {
+  const field = fieldOf(dialog, label);
+  if (field instanceof HTMLSelectElement) {
+    return field.selectedOptions[0]?.textContent;
+  }
+  return field.getAttribute('value') || field.getAttribute('placeholder');
+};
 
 export const openMailMenu = async (subject: string): Promise<HTMLElement> => {
   const rows = within(screen.getByRole('listbox', { name: 'Konverzácie' })).getAllByRole('option');
@@ -109,8 +150,16 @@ export const readyDialog = async (): Promise<HTMLElement> => {
   return dialog;
 };
 
-export const launchFromMail = async (subject = 'Obed v piatok?'): Promise<HTMLElement> => {
+export const openFromMail = async (subject = 'Obed v piatok?'): Promise<HTMLElement> => {
   const menu = await openMailMenu(subject);
   click(within(menu).getByRole('menuitem', { name: 'Skontrolovať v kóde…' }));
   return readyDialog();
+};
+
+export const launchFromMail = async (subject?: string): Promise<HTMLElement> => {
+  const dialog = await openFromMail(subject);
+  if (chosen(dialog, 'Projekt') === 'Vyber projekt') {
+    choose(dialog, 'Projekt', 'Ukážkový projekt');
+  }
+  return dialog;
 };

@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DRAFT_TTL_MS } from '../../src/discord/draft/draft-store';
-import { BridgeHarness } from './support/bridge-harness';
+import type { BridgeHarness } from './support/bridge-harness';
 import { CHANNEL_ID, checkCommand, click, discordMessage } from './support/interactions';
 import { launchChoice } from './support/launch-choice';
-import { LAPTOP, LOCAL, project } from './support/memory-agent-directory';
+import { LiveBench, repository, t3Project } from './support/live-bench';
+import { LAPTOP } from './support/memory-agent-directory';
 import type { ResponseView } from './support/response-view';
 
 const FIELDS = ['project', 'machine', 'agent', 'action'];
@@ -11,14 +12,13 @@ const FIELDS = ['project', 'machine', 'agent', 'action'];
 const CHOSEN_AT = '2026-12-29T11:00:00.000Z';
 
 describe('private picker', () => {
+  let bench: LiveBench;
   let harness: BridgeHarness;
 
   beforeEach(async () => {
-    harness = new BridgeHarness();
-    await harness.start();
+    bench = await LiveBench.start();
+    harness = bench.harness;
   });
-
-  afterEach(() => harness.stop());
 
   const open = (text = 'prosím pozri'): Promise<ResponseView> =>
     harness.send(checkCommand(discordMessage('61', text)));
@@ -30,6 +30,8 @@ describe('private picker', () => {
     FIELDS.map((field) => view.selected(field));
 
   it('opens as one private message and waits for the project', async () => {
+    bench.mac.status = 'unreachable';
+
     const view = await open();
 
     expect(view.body).toMatchObject({
@@ -50,7 +52,7 @@ describe('private picker', () => {
 
     const refused = await harness.send(click(view.customId('start')));
     expect(refused.has('project')).toBe(true);
-    expect(harness.launcher.requests).toEqual([]);
+    expect(bench.launches).toEqual([]);
 
     const chosen = await select(refused, 'project', 'Projekt alpha');
     expect(chosen.button('Spustiť').disabled).toBe(false);
@@ -83,7 +85,7 @@ describe('private picker', () => {
   });
 
   it('says which remembered values are gone and never offers a denied action', async () => {
-    harness.directory.actionList = ['check'];
+    await bench.signIn('approval-required');
     await harness.preferences.remember(
       'discord',
       CHANNEL_ID,
@@ -95,7 +97,7 @@ describe('private picker', () => {
 
     expect(selected(view)).toEqual([undefined, 'Linux', 'Codex', 'Iba skontrolovať']);
     expect(view.button('Spustiť').disabled).toBe(true);
-    expect(view.options('action')).toHaveLength(1);
+    expect(view.options('action')).toHaveLength(2);
     expect(view.text).toContain('Skontroluj: projekt, čo spraviť.');
   });
 
@@ -110,9 +112,8 @@ describe('private picker', () => {
   });
 
   it('pages a long project list and keeps the hidden choice visible', async () => {
-    harness.directory.projectLists.set(
-      LOCAL,
-      Array.from({ length: 60 }, (_, index) => project(LOCAL, String(index))),
+    bench.t3.state.local.projects = Array.from({ length: 60 }, (_, index) =>
+      t3Project(String(index)),
     );
     const first = await select(await open(), 'project', 'Projekt 0');
     expect(first.options('project')).toHaveLength(25);
@@ -130,10 +131,10 @@ describe('private picker', () => {
   });
 
   it('keeps option texts within the Discord limits', async () => {
-    harness.directory.projectLists.set(LOCAL, [
-      project(LOCAL, 'p'.repeat(300), { title: 'ž'.repeat(300), repositoryKey: 'r'.repeat(300) }),
-      project(LOCAL, 'prázdny', { title: ' ' }),
-    ]);
+    bench.t3.state.local.projects = [
+      t3Project('p'.repeat(300), { title: 'ž'.repeat(300), ...repository('r'.repeat(300)) }),
+      t3Project('prázdny', { title: ' ' }),
+    ];
 
     const [long, empty] = (await open()).options('project');
 
@@ -160,7 +161,7 @@ describe('private picker', () => {
     const expired = await harness.send(click(opened.customId('start')));
 
     expect(expired.text).toBe('Tento výber už vypršal. Spusti príkaz na správe znova.');
-    expect(harness.launcher.requests).toEqual([]);
+    expect(bench.launches).toEqual([]);
   });
 
   it('ignores a value that is not on the list', async () => {

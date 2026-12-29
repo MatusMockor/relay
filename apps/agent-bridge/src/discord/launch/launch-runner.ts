@@ -94,11 +94,15 @@ export class LaunchRunner {
   private settleFailure(
     draftId: string,
     launch: AcceptedLaunch,
-    { reason, detail }: Extract<LaunchOutcome, { status: 'failed' }>,
+    { reason, detail, mayHaveStarted = false }: Extract<LaunchOutcome, { status: 'failed' }>,
   ): DraftChange {
     this.dependencies.log.write({ event: 'launch-failed', draftId, reason });
     if (reason !== 'uncertain') {
-      return (current) => ({ ...current, phase: { name: 'failed', launch, reason, detail } });
+      return (current) => ({
+        ...current,
+        isUnsettled: current.isUnsettled || mayHaveStarted,
+        phase: { name: 'failed', launch, reason, detail },
+      });
     }
     return (current) => ({
       ...current,

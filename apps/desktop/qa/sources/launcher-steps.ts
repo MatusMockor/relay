@@ -26,6 +26,13 @@ const openFromSlack = async (context: SourcesContext): Promise<Locator> => {
   return dialog;
 };
 
+const pickProject = async (dialog: Locator, title: string): Promise<void> => {
+  const field = dialog.getByRole('combobox', { name: 'Projekt', exact: true });
+  await field.click();
+  await field.fill(title);
+  await dialog.getByRole('option', { name: title }).click();
+};
+
 const showNativeMenu = async (context: SourcesContext): Promise<void> => {
   const { check, guard, page } = context;
   await check.attempt('the message menu offers the launcher', async () => {
@@ -71,7 +78,7 @@ const launchFromSlack = async (context: SourcesContext): Promise<void> => {
       .getByRole('region', { name: 'Text pre agenta' })
       .getByText(TEXTS.lastReply)
       .waitFor();
-    await dialog.getByLabel('Projekt').selectOption({ label: 'Ukážkový projekt' });
+    await pickProject(dialog, 'Ukážkový projekt');
     await takeThemed(context, 'launcher ready');
     await dialog.getByRole('button', { name: 'Spustiť', exact: true }).click();
     await dialog.getByText('Vlákno beží v projekte').waitFor();
@@ -94,7 +101,7 @@ const launchFromMail = async (context: SourcesContext): Promise<void> => {
   await check.attempt('an unreachable T3 Code reports that nothing started', async () => {
     await runPaletteCommand(page, `${TITLE}…`);
     const dialog = dialogOf(context);
-    await dialog.getByLabel('Projekt').selectOption({ label: 'Ukážkový projekt' });
+    await pickProject(dialog, 'Ukážkový projekt');
     await context.screenshot('launcher mail');
     await agents.launcher.stop();
     await dialog.getByRole('button', { name: 'Spustiť', exact: true }).click();
@@ -108,7 +115,7 @@ const launchFromMail = async (context: SourcesContext): Promise<void> => {
   await check.attempt('a mail starts a T3 Code thread', async () => {
     await runPaletteCommand(page, `${TITLE}…`);
     const dialog = dialogOf(context);
-    await dialog.getByLabel('Projekt').selectOption({ label: 'Ukážkový projekt' });
+    await pickProject(dialog, 'Ukážkový projekt');
     await dialog.getByRole('button', { name: 'Spustiť', exact: true }).click();
     await dialog.getByText('Vlákno beží v projekte').waitFor();
     assert.equal(agents.launcher.threads.length, 2);

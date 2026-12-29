@@ -1,24 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BridgeHarness, deferred } from './support/bridge-harness';
-import { CHANNEL_ID, checkCommand, click, discordMessage } from './support/interactions';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { type BridgeHarness, deferred } from './support/bridge-harness';
+import { CHANNEL_ID, click } from './support/interactions';
 import { launchChoice } from './support/launch-choice';
-import { LAPTOP, LOCAL } from './support/memory-agent-directory';
+import { LiveBench } from './support/live-bench';
 import type { ResponseView } from './support/response-view';
 
 const FIELDS = ['project', 'machine', 'agent', 'action'];
 
 describe('the machine in the picker', () => {
+  let bench: LiveBench;
   let harness: BridgeHarness;
 
   beforeEach(async () => {
-    harness = new BridgeHarness();
-    await harness.start();
+    bench = await LiveBench.start({ bridge: { deferAfterMs: 300 } });
+    harness = bench.harness;
   });
 
-  afterEach(() => harness.stop());
-
-  const open = (text = 'prosím pozri'): Promise<ResponseView> =>
-    harness.send(checkCommand(discordMessage('61', text)));
+  const open = (): Promise<ResponseView> => bench.open();
 
   const select = (view: ResponseView, field: string, label: string): Promise<ResponseView> =>
     harness.send(click(view.customId(field), [view.value(field, label)]));
@@ -27,7 +25,7 @@ describe('the machine in the picker', () => {
     FIELDS.map((field) => view.selected(field));
 
   it('falls back to an online machine when the remembered one is unknown', async () => {
-    harness.directory.machineList.reverse();
+    bench.mac.status = 'unreachable';
     await harness.preferences.remember(
       'discord',
       CHANNEL_ID,
@@ -45,21 +43,16 @@ describe('the machine in the picker', () => {
     const opened = await open();
     const alpha = await select(opened, 'project', 'Projekt alpha');
 
-    const view = await select(alpha, 'machine', 'Mac (offline)');
+    const view = await select(alpha, 'machine', 'Mac');
 
-    expect(selected(view)).toEqual([
-      'Projekt mac-alpha',
-      'Mac (offline)',
-      'Claude',
-      'Iba skontrolovať',
-    ]);
+    expect(selected(view)).toEqual(['Projekt mac-alpha', 'Mac', 'Claude', 'Iba skontrolovať']);
     expect(view.text).not.toContain('Skontroluj');
   });
 
   it('warns when the other machine does not have the repository', async () => {
     const beta = await select(await open(), 'project', 'Projekt beta');
 
-    const view = await select(beta, 'machine', 'Mac (offline)');
+    const view = await select(beta, 'machine', 'Mac');
 
     expect(view.selected('project')).toBeUndefined();
     expect(view.text).toContain('Skontroluj: projekt.');
@@ -67,7 +60,7 @@ describe('the machine in the picker', () => {
   });
 
   it('disables the start when a machine has no project', async () => {
-    harness.directory.projectLists.delete(LOCAL);
+    bench.t3.state.local.projects = [];
 
     const view = await open();
 
@@ -76,11 +69,11 @@ describe('the machine in the picker', () => {
     expect(view.button('Spustiť').disabled).toBe(true);
     const start = await harness.send(click(view.customId('start')));
     expect(start.has('machine')).toBe(true);
-    expect(harness.launcher.requests).toEqual([]);
+    expect(bench.launches).toEqual([]);
   });
 
   it('does not claim that an unreachable machine has no projects', async () => {
-    harness.directory.projectLists.delete(LAPTOP);
+    bench.mac.status = 'unreachable';
 
     const view = await select(await open(), 'machine', 'Mac (offline)');
 
@@ -91,14 +84,14 @@ describe('the machine in the picker', () => {
   it('does not start with an old project while another machine is loading', async () => {
     const opened = await select(await open(), 'project', 'Projekt alpha');
     const gate = deferred();
-    harness.directory.gate = gate.promise;
-    const change = click(opened.customId('machine'), [opened.value('machine', 'Mac (offline)')]);
+    bench.mac.gate = gate.promise;
+    const change = click(opened.customId('machine'), [opened.value('machine', 'Mac')]);
     expect((await harness.send(change)).body).toEqual({ type: 6 });
 
     const start = await harness.send(click(opened.customId('start')));
     expect(start.text).toContain('Načítavam projekty');
     expect(start.button('Spustiť').disabled).toBe(true);
-    expect(harness.launcher.requests).toEqual([]);
+    expect(bench.launches).toEqual([]);
 
     gate.resolve();
     expect((await harness.edited(change)).selected('project')).toBe('Projekt mac-alpha');

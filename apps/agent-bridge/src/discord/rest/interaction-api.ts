@@ -9,6 +9,7 @@ import {
   type RESTPatchAPIInteractionOriginalResponseJSONBody,
 } from '@discordjs/core';
 import { DiscordAPIError, type REST } from '@discordjs/rest';
+import { PATH_INPUT_ID } from '../view/control-id';
 
 export type MessageView = APIMessageTopLevelComponent[];
 
@@ -80,7 +81,7 @@ export class InteractionApi {
             label,
             component: {
               type: ComponentType.TextInput,
-              custom_id: 'path',
+              custom_id: PATH_INPUT_ID,
               style: TextInputStyle.Short,
               required: true,
               max_length: maxLength,

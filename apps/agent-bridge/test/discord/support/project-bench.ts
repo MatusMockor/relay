@@ -1,43 +1,52 @@
-import { mkdir, realpath } from 'node:fs/promises';
+import { mkdir, realpath, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  CachedAgentDirectory,
-  ProjectRegistrar,
-  T3McpClient,
-  T3SessionService,
-} from '@relay/agent-launch';
-import { fakeProject, FakeT3Server, MemoryT3SessionStore } from '@relay/agent-launch/testing';
-import { onTestFinished } from 'vitest';
+import type { FakeAccess, FakeT3Server } from '@relay/agent-launch/testing';
+import type { FolderBrowser } from '../../../src/discord';
 import { LocalFolders } from '../../../src/folders/local-folders';
 import { temporaryDirectory } from '../../support/temporary-directory';
-import { BridgeHarness } from './bridge-harness';
-import { checkCommand, discordMessage, submitModal } from './interactions';
-import { LOCAL } from './memory-agent-directory';
+import type { BridgeHarness } from './bridge-harness';
+import { submitModal } from './interactions';
+import { LiveBench, t3Project } from './live-bench';
 import type { ResponseView } from './response-view';
 
 export const CREATE = 't3_project_create';
-
-type Access = NonNullable<Parameters<FakeT3Server['issueToken']>[0]>;
+export const ADD = 'Pridať projekt…';
+export const CONFIRM = 'Pridať projekt';
+export const USE = 'Použiť tento priečinok';
+export const ENTER_PATH = 'Zadať cestu…';
+export const MODAL = 9;
 
 export class ProjectBench {
-  readonly harness = new BridgeHarness();
+  readonly t3: FakeT3Server;
+  readonly harness: BridgeHarness;
 
   private constructor(
-    readonly t3: FakeT3Server,
+    readonly live: LiveBench,
     readonly home: string,
-  ) {}
+  ) {
+    this.t3 = live.t3;
+    this.harness = live.harness;
+  }
 
-  static async start(access: Access = 'full-access'): Promise<ProjectBench> {
-    const t3 = await FakeT3Server.start();
-    onTestFinished(() => t3.stop());
-    const bench = new ProjectBench(t3, await realpath(await temporaryDirectory()));
-    onTestFinished(() => bench.harness.stop());
-    await mkdir(join(bench.home, 'dev', 'shop', 'api'), { recursive: true });
-    await mkdir(join(bench.home, 'dev', 'known'));
-    t3.state.local.projects = [
-      fakeProject({ title: 'Známy', workspaceRoot: join(bench.home, 'dev', 'known') }),
+  static async start(
+    access: FakeAccess = 'full-access',
+    browserFor: (folders: LocalFolders) => FolderBrowser = (folders) => folders,
+  ): Promise<ProjectBench> {
+    const directory = await realpath(await temporaryDirectory());
+    const home = join(directory, 'home');
+    await mkdir(join(home, 'dev', 'shop', 'api'), { recursive: true });
+    await mkdir(join(home, 'dev', 'known'));
+    await mkdir(join(home, '.hidden', 'inner'), { recursive: true });
+    await mkdir(join(directory, 'outside'));
+    await symlink(join(directory, 'outside'), join(home, 'link'));
+    const localFolders = browserFor(new LocalFolders(home));
+    const live = await LiveBench.start({ access, bridge: { localFolders } });
+    const bench = new ProjectBench(live, home);
+    live.mac.access = 'full-access';
+    live.mac.projects = [t3Project('mac', { workspaceRoot: '/work/example' })];
+    bench.t3.state.local.projects = [
+      t3Project('known', { title: 'Známy', workspaceRoot: bench.path('dev', 'known') }),
     ];
-    await bench.connect(access);
     return bench;
   }
 
@@ -46,31 +55,22 @@ export class ProjectBench {
   }
 
   open(): Promise<ResponseView> {
-    return this.harness.send(checkCommand(discordMessage('71', 'prosím pozri')));
+    return this.live.open();
+  }
+
+  async browseTo(...names: string[]): Promise<ResponseView> {
+    let view = await this.harness.press(await this.open(), ADD);
+    for (const name of names) {
+      view = await this.harness.choose(view, 'add-open', name);
+    }
+    return view;
+  }
+
+  async onMac(): Promise<ResponseView> {
+    return this.harness.choose(await this.open(), 'machine', 'Mac');
   }
 
   submit(modal: ResponseView, value: string): Promise<ResponseView> {
     return this.harness.send(submitModal(modal.body.data?.custom_id ?? '', value));
-  }
-
-  private async connect(access: Access): Promise<void> {
-    const { clock } = this.harness;
-    const { mcpUrl } = this.t3;
-    const store = new MemoryT3SessionStore({
-      accessToken: this.t3.issueToken(access),
-      expiresAt: '2027-01-28T10:00:00.000Z',
-      environmentId: LOCAL,
-      resource: mcpUrl,
-      grantedMode: access,
-    });
-    const sessions = new T3SessionService({ mcpUrl, store, clock });
-    const client = new T3McpClient({ mcpUrl, tokens: sessions });
-    const directory = new CachedAgentDirectory({ client, sessions, clock });
-    await this.harness.start({
-      directory,
-      registry: new ProjectRegistrar({ client, sessions, lists: directory }),
-      localFolders: new LocalFolders(this.home),
-      deferAfterMs: 2_000,
-    });
   }
 }

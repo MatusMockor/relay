@@ -1,5 +1,6 @@
+import { MACHINE_WARNINGS, replacedText } from '@relay/agent-launch/choice';
 import { Button } from '@relay/ui';
-import { errorText, loadFailureText, MACHINE_WARNINGS, replacedText } from '../launcher-labels';
+import { errorText, loadFailureText } from '../launcher-labels';
 import { LauncherProblem } from '../LauncherProblem';
 import type { Picker } from './use-picker';
 
@@ -16,7 +17,7 @@ export function MachineNotice({ picker, disabled }: MachineNoticeProps) {
   return (
     <div className="lch-notice" role="status">
       <p>{warning}</p>
-      <Button disabled={disabled || picker.refreshing} onClick={picker.refreshMachines}>
+      <Button disabled={disabled || picker.busy} onClick={picker.refreshMachines}>
         {picker.refreshing ? 'Obnovujem…' : 'Obnoviť zoznam'}
       </Button>
     </div>
@@ -33,11 +34,19 @@ export function PickerNotice({ picker }: { readonly picker: Picker }) {
         text={loadFailureText(picker.failure)}
         reason={picker.failure.reason}
         onRetry={picker.reload}
+        retryDisabled={picker.busy}
       />
     );
   }
   if (picker.error !== null) {
-    return <LauncherProblem text={errorText(picker.error)} reason={null} onRetry={picker.reload} />;
+    return (
+      <LauncherProblem
+        text={errorText(picker.error)}
+        reason={null}
+        onRetry={picker.reload}
+        retryDisabled={picker.busy}
+      />
+    );
   }
   const replaced = replacedText(picker.replaced);
   return replaced === null ? null : (

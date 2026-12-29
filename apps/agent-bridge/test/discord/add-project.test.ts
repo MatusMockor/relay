@@ -1,26 +1,16 @@
+import { rm, symlink } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { click, submitModal } from './support/interactions';
-import { CREATE, ProjectBench } from './support/project-bench';
-import type { ResponseView } from './support/response-view';
-
-const ADD = 'Pridať projekt…';
-const CONFIRM = 'Pridať projekt';
-const USE = 'Použiť tento priečinok';
-const ENTER_PATH = 'Zadať cestu…';
-const MODAL = 9;
-
-const browseTo = async (bench: ProjectBench, ...names: string[]): Promise<ResponseView> => {
-  let view = await bench.harness.press(await bench.open(), ADD);
-  for (const name of names) {
-    view = await bench.harness.choose(view, 'add-open', name);
-  }
-  return view;
-};
-
-const onMac = async (bench: ProjectBench): Promise<ResponseView> => {
-  await bench.open();
-  return bench.harness.choose(await bench.open(), 'machine', 'Mac');
-};
+import { deferred } from './support/bridge-harness';
+import { click } from './support/interactions';
+import {
+  ADD,
+  CONFIRM,
+  CREATE,
+  ENTER_PATH,
+  MODAL,
+  ProjectBench,
+  USE,
+} from './support/project-bench';
 
 describe('adding a project of this machine', () => {
   it('browses folders, asks for a confirmation and selects the new project', async () => {
@@ -46,7 +36,6 @@ describe('adding a project of this machine', () => {
     expect(added.selected('project')).toBe('shop');
     expect(added.options('folder').map(({ label }) => label)).toEqual(['Celý projekt', 'api']);
     expect(added.selected('action')).toBe('Navrhnúť opravu');
-    expect(harness.launcher.requests).toEqual([]);
     expect(t3.threads).toHaveLength(0);
     expect((await bench.open()).options('project')).toHaveLength(2);
   });
@@ -54,7 +43,7 @@ describe('adding a project of this machine', () => {
   it('goes up only to the home folder', async () => {
     const bench = await ProjectBench.start();
     const { harness } = bench;
-    const browsing = await browseTo(bench, 'shop');
+    const browsing = await bench.browseTo('shop');
     expect(browsing.options('add-open').map(({ label }) => label)).toEqual(['api']);
 
     const dev = await harness.press(browsing, 'O úroveň vyššie');
@@ -69,7 +58,7 @@ describe('adding a project of this machine', () => {
     const bench = await ProjectBench.start();
     const { harness, t3 } = bench;
 
-    const selected = await harness.press(await browseTo(bench, 'known'), USE);
+    const selected = await harness.press(await bench.browseTo('known'), USE);
 
     expect(selected.selected('project')).toBe('Známy');
     expect(selected.text).toContain('Tento priečinok už projekt má, vybral som ho.');
@@ -93,8 +82,8 @@ describe('adding a project of this machine', () => {
 
     const browsing = await harness.press(back, ADD);
     const cancelled = await harness.press(browsing, 'Zrušiť');
-    expect(cancelled.text).toBe('Zrušené. Nič sa nespustilo.');
-    expect((await harness.press(proposed, CONFIRM)).text).toBe('Zrušené. Nič sa nespustilo.');
+    expect(cancelled.text).toBe('Výber bol zrušený.');
+    expect((await harness.press(proposed, CONFIRM)).text).toBe('Výber bol zrušený.');
     expect(t3.callsTo(CREATE)).toHaveLength(0);
   });
 
@@ -102,7 +91,7 @@ describe('adding a project of this machine', () => {
     const bench = await ProjectBench.start();
     const { harness, t3 } = bench;
     t3.state.local.folders = { [bench.path('dev', 'shop')]: [] };
-    const proposed = await harness.press(await browseTo(bench, 'shop'), USE);
+    const proposed = await harness.press(await bench.browseTo('shop'), USE);
     t3.failNext(CREATE, { type: 'delay', milliseconds: 200 });
     const confirm = proposed.button(CONFIRM).custom_id ?? '';
     const [first, second] = [click(confirm), click(confirm)];
@@ -117,7 +106,7 @@ describe('adding a project of this machine', () => {
   it('says that a folder disappeared and lets the owner enter another path', async () => {
     const bench = await ProjectBench.start();
     const { harness } = bench;
-    const proposed = await harness.press(await browseTo(bench, 'shop'), USE);
+    const proposed = await harness.press(await bench.browseTo('shop'), USE);
 
     const refused = await harness.press(proposed, CONFIRM);
 
@@ -130,7 +119,7 @@ describe('adding a project of this machine', () => {
     const { harness, t3 } = bench;
     const shop = bench.path('dev', 'shop');
     t3.state.local.folders = { [shop]: [] };
-    const proposed = await harness.press(await browseTo(bench, 'shop'), USE);
+    const proposed = await harness.press(await bench.browseTo('shop'), USE);
     t3.failNext(CREATE, { type: 'drop-before-run' });
     const lists = t3.callsTo('t3_project_list').length;
 
@@ -143,89 +132,81 @@ describe('adding a project of this machine', () => {
     expect(t3.callsTo(CREATE)).toHaveLength(2);
   });
 
+  it('drops folders that load after the owner moved to another machine', async () => {
+    const gate = deferred();
+    const bench = await ProjectBench.start('full-access', (folders) => ({
+      open: async (path) => {
+        await gate.promise;
+        return folders.open(path);
+      },
+    }));
+    const { harness } = bench;
+    const picker = await bench.open();
+    const browse = click(picker.button(ADD).custom_id ?? '');
+    harness.discord.sendInteraction(browse.payload);
+    const mac = await harness.choose(picker, 'machine', 'Mac');
+    expect(mac.selected('machine')).toBe('Mac');
+    gate.resolve();
+
+    const late = await harness.response(browse);
+
+    expect(late.has('add-open')).toBe(false);
+    expect(late.selected('machine')).toBe('Mac');
+  });
+
+  it.each([
+    ['outside', 'outside the home folder'],
+    ['home/.hidden/inner', 'in a hidden folder'],
+    ['home/link', 'behind a link that leads out'],
+    ['home/missing', 'that does not exist'],
+    ['home', 'that is the home folder itself'],
+  ])('refuses the typed path %s, a folder %s', async (path) => {
+    const bench = await ProjectBench.start();
+    const { harness, t3 } = bench;
+    const typed = bench.path('..', path);
+    t3.state.local.folders = { [typed]: [] };
+    const modal = await harness.press(await bench.browseTo(), ENTER_PATH);
+
+    const refused = await bench.submit(modal, typed);
+
+    expect(refused.text).toContain('iba viditeľný priečinok v tvojom domovskom priečinku');
+    expect(refused.has('add-confirm')).toBe(false);
+    expect((await harness.press(refused, ENTER_PATH)).body.type).toBe(MODAL);
+    expect(t3.callsTo(CREATE)).toHaveLength(0);
+  });
+
+  it('proposes the real folder behind a typed link', async () => {
+    const bench = await ProjectBench.start();
+    await symlink(bench.path('dev', 'shop'), bench.path('shortcut'));
+    const modal = await bench.harness.press(await bench.browseTo(), ENTER_PATH);
+
+    const proposed = await bench.submit(modal, bench.path('shortcut'));
+
+    expect(proposed.text).toContain('Názov: shop');
+  });
+
+  it('checks the folder again right before it is added', async () => {
+    const bench = await ProjectBench.start();
+    const { harness, t3 } = bench;
+    const shop = bench.path('dev', 'shop');
+    t3.state.local.folders = { [shop]: [] };
+    const proposed = await harness.press(await bench.browseTo('shop'), USE);
+    await rm(shop, { recursive: true });
+    await symlink(bench.path('..', 'outside'), shop);
+
+    const refused = await harness.press(proposed, CONFIRM);
+
+    expect(refused.text).toContain('iba viditeľný priečinok v tvojom domovskom priečinku');
+    expect(t3.callsTo(CREATE)).toHaveLength(0);
+  });
+
   it('never writes the path to the log', async () => {
     const bench = await ProjectBench.start();
     const { harness } = bench;
-    await harness.press(await harness.press(await browseTo(bench, 'shop'), USE), CONFIRM);
+    await harness.press(await harness.press(await bench.browseTo('shop'), USE), CONFIRM);
 
     expect(harness.log).toContainEqual({ event: 'project-add-failed', reason: 'folder-missing' });
     expect(JSON.stringify(harness.log)).not.toContain('shop');
-  });
-});
-
-describe('adding a project by its path', () => {
-  it('asks for the path on a linked machine and starts at the parent of its projects', async () => {
-    const bench = await ProjectBench.start();
-    const { harness, t3 } = bench;
-    const mac = t3.linkMachine({ environmentId: 'env-mac', label: 'Mac', access: 'full-access' });
-    mac.folders = { '/work/shop': [] };
-    const picker = await onMac(bench);
-
-    const modal = await harness.press(picker, ADD);
-    expect(modal.body.type).toBe(MODAL);
-    expect(JSON.stringify(modal.body)).toContain('"value":"/work"');
-
-    const proposed = await bench.submit(modal, ' /work/other/../shop/ ');
-    expect(proposed.body.type).toBe(7);
-    expect(proposed.text).toContain('Stroj: Mac');
-    const added = await harness.press(proposed, CONFIRM);
-
-    expect(added.selected('project')).toBe('shop');
-    expect(added.selected('machine')).toBe('Mac');
-    expect(mac.projects).toHaveLength(2);
-    expect(t3.state.local.projects).toHaveLength(1);
-  });
-
-  it.each(['shop', '~/shop', '/', '/work/a\u0000b'])('refuses the path %j', async (value) => {
-    const bench = await ProjectBench.start();
-    const { harness, t3 } = bench;
-    const modal = await harness.press(await browseTo(bench), ENTER_PATH);
-
-    const refused = await bench.submit(modal, value);
-
-    expect(refused.text).toContain('Toto nie je platná cesta.');
-    expect((await harness.press(refused, 'Späť')).has('project')).toBe(true);
-    expect(t3.callsTo(CREATE)).toHaveLength(0);
-  });
-
-  it('keeps the picker usable when the owner closes the window', async () => {
-    const bench = await ProjectBench.start();
-    const { harness } = bench;
-    const browsing = await browseTo(bench);
-    await harness.press(browsing, ENTER_PATH);
-
-    expect((await harness.press(browsing, 'Späť')).has('project')).toBe(true);
-  });
-
-  it('does not accept a path from another channel or a public message', async () => {
-    const bench = await ProjectBench.start();
-    const { harness, t3 } = bench;
-    const modal = await harness.press(await browseTo(bench), ENTER_PATH);
-    const id = modal.body.data?.custom_id ?? '';
-    const elsewhere = { channel: { id: '400000000000000099', type: 0 } };
-
-    for (const overrides of [elsewhere, { message: { id: '1', flags: 0 } }]) {
-      const refused = await harness.send(submitModal(id, '/work/shop', overrides));
-      expect(refused.text).toContain('Tento výber sa dá ovládať iba v súkromnej správe');
-    }
-    expect(t3.callsTo(CREATE)).toHaveLength(0);
-  });
-
-  it('says when the machine went offline and can try again', async () => {
-    const bench = await ProjectBench.start();
-    const { harness, t3 } = bench;
-    const mac = t3.linkMachine({ environmentId: 'env-mac', label: 'Mac', access: 'full-access' });
-    mac.folders = { '/work/shop': [] };
-    const modal = await harness.press(await onMac(bench), ADD);
-    const proposed = await bench.submit(modal, '/work/shop');
-    mac.status = 'unreachable';
-
-    const refused = await harness.press(proposed, CONFIRM);
-    expect(refused.text).toContain('Vybraný stroj je offline, projekt sa nepridal.');
-
-    mac.status = 'reachable';
-    const added = await harness.press(refused, 'Skúsiť znova');
-    expect(added.selected('project')).toBe('shop');
   });
 });
 

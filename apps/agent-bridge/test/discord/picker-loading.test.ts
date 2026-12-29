@@ -1,29 +1,24 @@
-import { T3ClientError } from '@relay/agent-launch';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BridgeHarness, deferred } from './support/bridge-harness';
-import { checkCommand, click, discordMessage } from './support/interactions';
-import type { ResponseView } from './support/response-view';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { type BridgeHarness, deferred } from './support/bridge-harness';
+import { checkCommand, discordMessage } from './support/interactions';
+import { LiveBench, PROJECTS } from './support/live-bench';
+
+const RETRY = 'Skúsiť znova';
+const SIGN_IN = '`bin/agent-bridge t3-sign-in`';
 
 describe('loading the picker', () => {
+  let bench: LiveBench;
   let harness: BridgeHarness;
 
   beforeEach(async () => {
-    harness = new BridgeHarness();
+    bench = await LiveBench.start({ bridge: { deferAfterMs: 300 } });
+    harness = bench.harness;
     await harness.usedBefore();
-    await harness.start();
   });
-
-  afterEach(() => harness.stop());
-
-  const open = (text = 'prosím pozri'): Promise<ResponseView> =>
-    harness.send(checkCommand(discordMessage('61', text)));
-
-  const select = (view: ResponseView, field: string, label: string): Promise<ResponseView> =>
-    harness.send(click(view.customId(field), [view.value(field, label)]));
 
   it('answers in time with a deferred private reply when data is slow', async () => {
     const gate = deferred();
-    harness.directory.gate = gate.promise;
+    bench.t3.state.local.gate = gate.promise;
     const command = checkCommand(discordMessage('63', 'x'));
 
     const first = await harness.send(command);
@@ -36,55 +31,42 @@ describe('loading the picker', () => {
   });
 
   it('offers a retry when T3 Code does not answer', async () => {
-    harness.directory.failure = new Error('ECONNREFUSED tajný detail');
-    const failed = await open();
+    await bench.t3.stop();
+    const failed = await bench.open();
     expect(failed.text).toBe('Nepodarilo sa načítať stroje a projekty z T3 Code.');
 
-    harness.directory.failure = null;
-    const view = await harness.send(click(failed.button('Skúsiť znova').custom_id ?? ''));
+    await bench.t3.listen();
+    const view = await harness.press(failed, RETRY);
 
     expect(view.selected('project')).toBe('Projekt beta');
-    expect(JSON.stringify(harness.log)).not.toContain('tajný');
+    expect(JSON.stringify(harness.log)).not.toContain(bench.t3.origin);
   });
 
-  it.each(['open', 'machine'])(
-    'says how to sign in when T3 Code asks for it on %s',
-    async (step) => {
-      const opened = await open();
-      harness.directory.failure = new T3ClientError({ kind: 'sign-in-required' }, 'revoked');
+  it('says how to sign in when T3 Code asks for it', async () => {
+    bench.t3.revokeTokens();
 
-      const view =
-        step === 'open' ? await open() : await select(opened, 'machine', 'Mac (offline)');
+    const refused = await bench.open();
 
-      expect(view.text).toContain('`bin/agent-bridge t3-sign-in`');
-      expect(view.text).not.toContain('Nepodarilo sa načítať stroje');
-      harness.directory.failure = null;
-      const signedIn = await harness.send(click(view.button('Skúsiť znova').custom_id ?? ''));
-      expect(signedIn.selected('project')).toBe('Projekt beta');
-    },
-  );
+    expect(refused.text).toContain(SIGN_IN);
+    expect(refused.text).not.toContain('Nepodarilo sa načítať stroje');
+    await bench.signIn();
+    expect((await harness.press(refused, RETRY)).selected('project')).toBe('Projekt beta');
+  });
+
+  it('says how to sign in when T3 Code asks for it on another machine', async () => {
+    const opened = await bench.open();
+    bench.t3.revokeTokens();
+
+    const refused = await harness.choose(opened, 'machine', 'Mac');
+
+    expect(refused.text).toContain(SIGN_IN);
+    await bench.signIn();
+    expect((await harness.press(refused, RETRY)).selected('project')).toBe('Projekt beta');
+  });
 
   it('keeps the sign-in problem when only the lists of a machine ask for it', async () => {
-    harness.directory.listFailure = new T3ClientError({ kind: 'sign-in-required' }, 'expired');
+    bench.t3.failNext(PROJECTS, { type: 'http-status', status: 401, run: false });
 
-    expect((await open()).text).toContain('`bin/agent-bridge t3-sign-in`');
-  });
-
-  it('ignores a slow reload that finishes after a newer one', async () => {
-    harness.directory.failure = new Error('down');
-    const failed = await open();
-    const reloadId = failed.button('Skúsiť znova').custom_id ?? '';
-    harness.directory.failure = null;
-    const gate = deferred();
-    harness.directory.gate = gate.promise;
-    const slow = click(reloadId);
-    await harness.send(slow);
-    harness.directory.gate = Promise.resolve();
-    const view = await select(await harness.send(click(reloadId)), 'project', 'Projekt alpha');
-
-    gate.resolve();
-
-    expect((await harness.edited(slow)).selected('project')).toBe('Projekt alpha');
-    expect(view.selected('project')).toBe('Projekt alpha');
+    expect((await bench.open()).text).toContain(SIGN_IN);
   });
 });

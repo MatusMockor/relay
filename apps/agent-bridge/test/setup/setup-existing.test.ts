@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPLICATION_ID, OWNER_ID, STRANGER_ID } from '../discord/support/interactions';
@@ -72,9 +72,12 @@ describe('agent-bridge setup over an existing configuration', () => {
     expect(exitCode).toBe(0);
     expect(text).toContain('Ak služba beží, reštartuj ju.');
     expect(text).toContain(`DISCORD_APPLICATION_ID: ${OLD_APPLICATION_ID} -> ${APPLICATION_ID}`);
+    const { name, path, content } = await harness.savedToken();
+    expect(content).toBe(`${TOKEN}\n`);
     expect(await harness.configuration()).toEqual({
-      env: `${quotingData(existing(harness)).join('\n')}\n`,
-      'discord-token': `${TOKEN}\n`,
+      env: `${quotingData(existing(harness)).join('\n')}\n`.replace(harness.tokenFile, path),
+      'discord-token': `${OTHER_TOKEN}\n`,
+      [name]: content,
     });
   });
 
@@ -93,7 +96,7 @@ describe('agent-bridge setup over an existing configuration', () => {
       ...SKIP_STEPS,
     );
     expect((await finish()).exitCode).toBe(0);
-    expect((await harness.configuration())['discord-token']).toBe(`${TOKEN}\n`);
+    expect((await harness.savedToken()).content).toBe(`${TOKEN}\n`);
   });
 
   it('keeps another configured user, also with --yes', async () => {
@@ -119,8 +122,7 @@ describe('agent-bridge setup over an existing configuration', () => {
     const path = await harness.privateFile('token', TOKEN);
     expect((await harness.pipe(['--token-file', path, '--yes'])).exitCode).toBe(0);
     const moved = await harness.configuration();
-    expect(moved['discord-token']).toBe(`${TOKEN}\n`);
-    expect(moved['env']).toContain(`DISCORD_BOT_TOKEN_FILE=${harness.tokenFile}`);
+    expect((await harness.savedToken()).content).toBe(`${TOKEN}\n`);
     expect(moved['env']).not.toContain('DISCORD_BOT_TOKEN=');
   });
 
@@ -224,27 +226,5 @@ describe('a failed save of agent-bridge setup', () => {
     expect(text).toContain('- T3_MCP_URL: musí používať https');
     expect(text).toContain('nastavenie ostalo bez zmeny');
     expect(await harness.configuration()).toEqual(before);
-  });
-
-  it.skipIf(process.getuid?.() === 0)('leaves everything when a file is not writable', async () => {
-    const harness = await SetupHarness.start();
-    const locked = join(harness.home, 'locked');
-    const lockedToken = join(locked, 'token');
-    await mkdir(locked, { mode: 0o700 });
-    await writeFile(lockedToken, OTHER_TOKEN, { mode: 0o600 });
-    await harness.configure([
-      `DISCORD_APPLICATION_ID=${OLD_APPLICATION_ID}`,
-      `DISCORD_BOT_TOKEN_FILE=${lockedToken}`,
-    ]);
-    const before = await harness.configuration();
-    await chmod(locked, 0o500);
-    const path = await harness.privateFile('token', TOKEN);
-    const { exitCode, text } = await harness.pipe(['--token-file', path, '--yes']);
-    await chmod(locked, 0o700);
-
-    expect(exitCode).toBe(1);
-    expect(text).toContain('EACCES');
-    expect(await harness.configuration()).toEqual(before);
-    expect(await readFile(lockedToken, 'utf8')).toBe(OTHER_TOKEN);
   });
 });

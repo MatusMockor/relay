@@ -1,26 +1,32 @@
 import type { LaunchProject } from '../contract';
+import { isWindowsPath } from '../projects/workspace-path';
 
-const SEPARATORS = /[\\/]+/;
+const WINDOWS_SEPARATORS = /[\\/]+/;
+const POSIX_SEPARATORS = /\/+/;
 
 export const pathSegments = (path: string | null): string[] =>
-  (path ?? '').split(SEPARATORS).filter((segment) => segment !== '');
+  (path ?? '')
+    .split(isWindowsPath(path ?? '') ? WINDOWS_SEPARATORS : POSIX_SEPARATORS)
+    .filter((segment) => segment !== '');
 
-const isSameFolderName = (left: LaunchProject, right: LaunchProject): boolean =>
-  left.title === right.title &&
-  pathSegments(left.workspaceRoot).at(-1) === pathSegments(right.workspaceRoot).at(-1);
+const isSameFolderName = (left: LaunchProject, right: LaunchProject): boolean => {
+  const name = pathSegments(left.workspaceRoot).at(-1);
+  const isSameFolder = name !== undefined && name === pathSegments(right.workspaceRoot).at(-1);
+  return isSameFolder && left.title === right.title;
+};
+
+export const onlyOne = <Item>(items: readonly Item[]): Item | null =>
+  items.length === 1 ? (items[0] ?? null) : null;
 
 export const sameProjectIn = (
   projects: readonly LaunchProject[],
   wanted: LaunchProject,
 ): LaunchProject | null => {
-  const candidates = projects.filter(({ isScratch }) => isScratch === wanted.isScratch);
-  if (wanted.isScratch) {
-    return candidates[0] ?? null;
-  }
-  const { repositoryKey, title } = wanted;
-  if (repositoryKey === null) {
-    return candidates.find((project) => isSameFolderName(project, wanted)) ?? null;
-  }
-  const checkouts = candidates.filter((project) => project.repositoryKey === repositoryKey);
-  return checkouts.find((project) => project.title === title) ?? checkouts[0] ?? null;
+  const { isScratch, repositoryKey } = wanted;
+  const candidates = projects.filter(
+    (project) => project.isScratch === isScratch && project.repositoryKey === repositoryKey,
+  );
+  const isIdentified = isScratch || repositoryKey !== null;
+  const byIdentity = isIdentified ? onlyOne(candidates) : null;
+  return byIdentity ?? onlyOne(candidates.filter((project) => isSameFolderName(project, wanted)));
 };

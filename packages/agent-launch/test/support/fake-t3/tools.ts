@@ -107,6 +107,7 @@ export class FakeT3Tools {
       );
     }
     await delay(environment.delayMs);
+    await environment.gate;
     if (environment.status === 'expired') {
       return new FakeToolFailure('capability_denied', 'The link has expired.');
     }

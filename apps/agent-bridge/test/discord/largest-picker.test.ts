@@ -43,6 +43,7 @@ const largest: PickerState = {
     environmentId: LOCAL,
     project: projects[0] ?? null,
     folder: null,
+    isFolderUnconfirmed: false,
     agent: manyModels[0] ?? null,
     action: 'fix',
   },
