@@ -6,6 +6,7 @@ import {
   T3SessionService,
 } from '@relay/agent-launch';
 import type { BridgeConfig } from '../config/bridge-config';
+import { LAUNCH_TIMEOUT_MS } from '../runtime/stop-grace';
 import { FileT3SessionStore } from '../secrets/file-t3-session-store';
 
 export interface T3Services {
@@ -30,7 +31,11 @@ export const createT3Services = ({
     store: new FileT3SessionStore(config.dataDir),
     clock,
   });
-  const client = new T3McpClient({ mcpUrl: config.t3McpUrl, tokens: sessions });
+  const client = new T3McpClient({
+    mcpUrl: config.t3McpUrl,
+    tokens: sessions,
+    launchTimeoutMs: LAUNCH_TIMEOUT_MS,
+  });
   const directory = new CachedAgentDirectory({
     client,
     sessions,
