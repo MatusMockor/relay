@@ -12,14 +12,17 @@ const FAILURES: Readonly<Record<T3SignInFailure, string>> = {
   protocol: 'T3 Code odpovedal nečakane. Skontroluj jeho verziu a adresu T3_MCP_URL.',
 };
 
-export const signInToT3 = async (context: CliContext, allowEdits: boolean): Promise<ExitCode> => {
-  const { stdin, stdout, stderr, clock } = context;
-  const env = parseBridgeEnv(context.env);
-  const pairingCode = await readSecret(stdin, stdout, 'Párovací kód z T3 Code (nezobrazí sa): ');
+export const signInWithCode = async (
+  context: CliContext,
+  pairingCode: string,
+  allowEdits: boolean,
+): Promise<ExitCode> => {
+  const { stdout, stderr, clock } = context;
   if (pairingCode === '') {
     printLine(stderr, 'Párovací kód je prázdny.');
     return ExitCode.failed;
   }
+  const env = parseBridgeEnv(context.env);
   const store = new FileT3SessionStore(env.AGENT_BRIDGE_DATA_DIR);
   try {
     const session = await new T3SignIn({ mcpUrl: env.T3_MCP_URL, store, clock }).signIn({
@@ -36,4 +39,11 @@ export const signInToT3 = async (context: CliContext, allowEdits: boolean): Prom
     printLine(stderr, FAILURES[error.failure]);
     return ExitCode.failed;
   }
+};
+
+export const signInToT3 = async (context: CliContext, allowEdits: boolean): Promise<ExitCode> => {
+  parseBridgeEnv(context.env);
+  const { stdin, stdout } = context;
+  const pairingCode = await readSecret(stdin, stdout, 'Párovací kód z T3 Code (nezobrazí sa): ');
+  return signInWithCode(context, pairingCode, allowEdits);
 };
