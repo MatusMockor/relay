@@ -1,4 +1,9 @@
-import type { LauncherEarlier, LauncherFailure, LauncherLaunchResult } from '@relay/shared';
+import type {
+  LauncherEarlier,
+  LauncherFailure,
+  LauncherLaunchResult,
+  LaunchProjectOption,
+} from '@relay/shared';
 import { ALREADY_STARTED_TEXT, launchFailureText, startedText } from '../launcher-labels';
 
 export type LaunchPhase =
@@ -34,7 +39,7 @@ export const failedLaunch = (
 });
 
 export const settledLaunch = (
-  projectTitle: string,
+  project: LaunchProjectOption,
   { outcome, choiceSaved }: LauncherLaunchResult,
 ): SettledLaunch => {
   if (outcome.status === 'failed') {
@@ -52,7 +57,7 @@ export const settledLaunch = (
       news: { text: ALREADY_STARTED_TEXT, failed: false },
     };
   }
-  const text = startedText(projectTitle);
+  const text = startedText(project);
   return {
     phase: { name: 'started', text, url, choiceSaved },
     earlier: null,

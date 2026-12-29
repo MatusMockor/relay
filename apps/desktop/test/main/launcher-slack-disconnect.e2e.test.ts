@@ -96,6 +96,7 @@ it('forgets the choices and launches of a disconnected Slack except fresh unsett
     version: 1,
     lastUsed: choiceOf(),
     lastUsedAt: null,
+    defaultModel: { instanceId: 'agent-1', driverKind: 'agent', model: 'model-1' },
     remembered: [
       { kind: 'slack', containerId: own, choice: choiceOf(), chosenAt: null },
       { kind: 'slack', containerId: other, choice: choiceOf(), chosenAt: null },
@@ -115,5 +116,6 @@ it('forgets the choices and launches of a disconnected Slack except fresh unsett
   expect(await harness.runtime.chat.runtime.services.connections.list()).toEqual([]);
   expect(left.records.map(({ requestKey }) => requestKey)).toEqual(['fresh', 'other', 'mail']);
   expect(kept.lastUsed).toEqual(choiceOf());
+  expect(kept.defaultModel).toEqual(preferences.defaultModel);
   expect(kept.remembered.map(({ containerId }) => containerId)).toEqual([other, 'eva@klient.test']);
 });

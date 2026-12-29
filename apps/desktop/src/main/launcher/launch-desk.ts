@@ -1,4 +1,10 @@
-import type { LaunchPreferenceRepository, LaunchChoice } from '@relay/agent-launch';
+import {
+  type DefaultModelRepository,
+  type LaunchChoice,
+  type LaunchPreferenceRepository,
+  modelWishes,
+  type ModelReference,
+} from '@relay/agent-launch';
 import type { Logger } from '@relay/engine';
 import type {
   LauncherDraft,
@@ -21,7 +27,13 @@ export interface LaunchDeskDeps {
   readonly drafts: LaunchDraftStore;
   readonly runtimes: T3Runtimes;
   readonly preferences: LaunchPreferenceRepository;
+  readonly defaultModels: DefaultModelRepository;
   readonly logger: Logger;
+}
+
+interface WantedChoice {
+  readonly preferred: LaunchChoice | null;
+  readonly wishes: ModelReference[];
 }
 
 const toLaunchSource = (source: LauncherSource): LaunchSource =>
@@ -59,11 +71,11 @@ export class LaunchDesk {
       return { status: 'failed', ...SIGN_IN_REQUIRED };
     }
     try {
-      const [report, preferred] = await Promise.all([
+      const [report, wanted] = await Promise.all([
         runtime.directory.machineReport(),
-        this.preferredChoice(preference),
+        this.wantedChoice(preference),
       ]);
-      return { status: 'ready', ...report, preferred };
+      return { status: 'ready', ...report, ...wanted };
     } catch (error) {
       return { status: 'failed', ...toLauncherFailure(error) };
     }
@@ -119,12 +131,16 @@ export class LaunchDesk {
     this.deps.logger.error('Agent launch crashed', { error });
   };
 
-  private async preferredChoice(
-    container: PreferenceContainer | null,
-  ): Promise<LaunchChoice | null> {
-    const { preferences } = this.deps;
-    const remembered =
-      container === null ? null : await preferences.forContainer(container.kind, container.id);
-    return remembered ?? (await preferences.lastUsed());
+  private async wantedChoice(container: PreferenceContainer | null): Promise<WantedChoice> {
+    const { defaultModels, preferences } = this.deps;
+    const [remembered, defaultModel, lastUsed] = await Promise.all([
+      container === null ? null : preferences.forContainer(container.kind, container.id),
+      defaultModels.find(),
+      preferences.lastUsed(),
+    ]);
+    return {
+      preferred: remembered ?? lastUsed,
+      wishes: modelWishes({ remembered, defaultModel, lastUsed }),
+    };
   }
 }

@@ -9,6 +9,8 @@ import { LaunchDraftStore } from './launch-draft-store';
 import { LauncherCatalogReader } from './launcher-catalog';
 import { LauncherConnections } from './launcher-connections';
 import type { LauncherHandlerDeps } from './launcher-handlers';
+import { LauncherModelDesk } from './launcher-models';
+import { LauncherProjectDesk } from './launcher-projects';
 import {
   JsonLaunchPreferences,
   LaunchPreferencesSchema,
@@ -56,10 +58,13 @@ export const createLauncher = (input: LauncherInput): Launcher => {
       deviceSettings,
       connections: new LauncherConnections(connections, clock, logger),
       catalog: new LauncherCatalogReader(runtimes),
+      projects: new LauncherProjectDesk(runtimes),
+      models: new LauncherModelDesk({ runtimes, defaultModels: preferences }),
       desk: new LaunchDesk({
         drafts: new LaunchDraftStore(randomUUID),
         runtimes,
         preferences,
+        defaultModels: preferences,
         logger,
       }),
     },

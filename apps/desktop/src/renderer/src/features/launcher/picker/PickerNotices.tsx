@@ -1,5 +1,6 @@
+import { MACHINE_WARNINGS, replacedText } from '@relay/agent-launch/choice';
 import { Button } from '@relay/ui';
-import { errorText, loadFailureText, MACHINE_WARNINGS, replacedText } from '../launcher-labels';
+import { errorText, loadFailureText } from '../launcher-labels';
 import { LauncherProblem } from '../LauncherProblem';
 import type { Picker } from './use-picker';
 
@@ -16,7 +17,7 @@ export function MachineNotice({ picker, disabled }: MachineNoticeProps) {
   return (
     <div className="lch-notice" role="status">
       <p>{warning}</p>
-      <Button disabled={disabled || picker.refreshing} onClick={picker.refreshMachines}>
+      <Button disabled={disabled || picker.busy} onClick={picker.refreshMachines}>
         {picker.refreshing ? 'Obnovujem…' : 'Obnoviť zoznam'}
       </Button>
     </div>

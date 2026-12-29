@@ -8,11 +8,15 @@ import type {
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LauncherClient } from '../launcher-client';
 import { ONCE } from '../source/use-launcher-draft';
+import type { Wishes } from './wishes';
+
+const NO_WISHES: Wishes = [];
 
 export interface Machines {
   readonly list: readonly LaunchMachineOption[];
   readonly certainty: LaunchMachineCertainty | null;
   readonly preferred: LauncherChoice | null;
+  readonly wishes: Wishes;
   readonly loading: boolean;
   readonly refreshing: boolean;
   readonly error: unknown;
@@ -51,6 +55,7 @@ export const useMachines = (
     list: ready?.machines ?? [],
     certainty: ready?.certainty ?? null,
     preferred: ready?.preferred ?? null,
+    wishes: ready?.wishes ?? NO_WISHES,
     loading: options.isPending || options.isFetching,
     refreshing: refresh.isPending,
     error: options.error ?? refresh.error,

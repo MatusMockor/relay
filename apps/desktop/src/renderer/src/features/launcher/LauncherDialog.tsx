@@ -43,7 +43,7 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
           onClose={onClose}
         />
       ) : (
-        <LauncherForm model={model} withScope={offersScope(opening.target)} />
+        <LauncherForm model={model} withScope={offersScope(opening.target)} onCancel={onClose} />
       )}
     </Sheet>
   );
