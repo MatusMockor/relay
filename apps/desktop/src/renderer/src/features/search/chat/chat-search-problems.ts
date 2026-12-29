@@ -10,6 +10,8 @@ export interface ChatSearchProblem {
 
 export const CHAT_OFFLINE_NOTE = 'Slack je odpojený, hľadám len v uložených správach.';
 export const CHAT_LIMITED_NOTE = 'Slack teraz obmedzuje hľadanie. Skús to o chvíľu znova.';
+export const CHAT_INCOMPLETE_NOTE =
+  'Slack našiel priveľa správ, staršie tu môžu chýbať. Skús presnejšie slová.';
 
 const failureText = (error: Error): string =>
   error instanceof MailClientError && error.code === 'rate_limited'
@@ -32,10 +34,13 @@ const problemOf = (
   if (!online || status === 'connecting') {
     return { connectionId: id, text: CHAT_OFFLINE_NOTE, retry: null };
   }
-  if (search === undefined || search.error === null) {
+  if (search === undefined || search.pending) {
     return null;
   }
-  return { connectionId: id, text: failureText(search.error), retry: search.retry };
+  if (search.error !== null) {
+    return { connectionId: id, text: failureText(search.error), retry: search.retry };
+  }
+  return search.incomplete ? { connectionId: id, text: CHAT_INCOMPLETE_NOTE, retry: null } : null;
 };
 
 export const problemsOf = (

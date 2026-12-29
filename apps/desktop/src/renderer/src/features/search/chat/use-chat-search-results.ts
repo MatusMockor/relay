@@ -42,6 +42,14 @@ const requestFor = (place: SearchPlace, query: string): ChatSearchRequest => ({
   ...(place.kind === 'conversation' ? { conversationId: place.conversationId } : {}),
 });
 
+const inShownConversations = (
+  hits: readonly ChatSearchHit[],
+  { entries }: PlaceNames,
+): readonly ChatSearchHit[] => {
+  const shown = new Set(entries.map(({ conversation }) => conversation.id));
+  return hits.filter(({ conversationId }) => shown.has(conversationId));
+};
+
 const olderThanStored = (
   searches: readonly ProviderChatSearch[],
   stored: readonly ChatSearchHit[],
@@ -88,11 +96,11 @@ export const useChatSearchResults = (
     reachable.map(({ id }) => id),
   );
   const waiting = askable && reachable.length > 0 && !settled;
-  const hits = stored.data ?? [];
+  const hits = inShownConversations(stored.data ?? [], names);
   return {
     stored: hits,
     storedStatus: storedStatus(active, stored),
-    older: olderThanStored(searches, hits),
+    older: inShownConversations(olderThanStored(searches, hits), names),
     olderPending: waiting || searches.some(({ pending }) => pending),
     olderAsked: askable && reachable.length > 0,
     problems: askable ? problemsOf(connections, searches, online) : [],
