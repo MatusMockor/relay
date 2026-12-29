@@ -1,4 +1,4 @@
-import { chmod, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BOT_TOKEN, CliHarness, PAIRING_CODE } from './support/cli-harness';
@@ -113,6 +113,16 @@ describe('agent-bridge doctor', () => {
     expect(stdout.text).toContain('[CHYBA] Discord: token neplatí');
     expect(stdout.text).toContain('[CHYBA] Prihlásenie do T3 Code: chýba');
     expect(stdout.text).toContain('[CHYBA] Stroje');
+  });
+
+  it('goes on when the database cannot be opened', async () => {
+    const harness = await CliHarness.start();
+    await harness.signIn();
+    await mkdir(join(harness.dataDir, 'agent-bridge.sqlite'));
+    const { exitCode, stdout } = harness.run(['doctor']);
+    expect(await exitCode).toBe(1);
+    expect(stdout.text).toContain('[CHYBA] Databáza: kontrola zlyhala (EISDIR)');
+    expect(stdout.text).toContain('[OK] Discord');
   });
 
   it('tells how to fix an open or damaged session file', async () => {

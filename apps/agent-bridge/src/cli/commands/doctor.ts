@@ -26,8 +26,16 @@ const describeCrash = (error: unknown): CheckResult => {
   return failed(`kontrola zlyhala (${code ?? name})`);
 };
 
+const inspect = async (check: DoctorCheck): Promise<CheckResult> => {
+  try {
+    return await check.run();
+  } catch (error) {
+    return describeCrash(error);
+  }
+};
+
 const report = async (check: DoctorCheck, output: Writable): Promise<CheckResult> => {
-  const result = await check.run().catch(describeCrash);
+  const result = await inspect(check);
   printLine(output, `${MARKS[result.status]} ${check.name}: ${result.detail}`);
   return result;
 };

@@ -68,6 +68,8 @@ DATA_DIR=/cesta/z/AGENT_BRIDGE_DATA_DIR
 render() { sed -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@NODE_DIR@|$NODE_DIR|g" -e "s|@ENV_FILE@|$ENV_FILE|g" -e "s|@DATA_DIR@|$DATA_DIR|g" "$1"; }
 ```
 
+Po zmene verzie Node alebo presune repozitára vytvor súbor služby znova.
+
 **Linux (systemd)**
 
 ```sh
