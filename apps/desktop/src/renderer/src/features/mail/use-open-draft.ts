@@ -1,18 +1,22 @@
 import { describeError, type MailClient } from '@relay/client';
 import { queryKeys, useClient } from '@relay/client/react';
-import type { AccountId, Draft } from '@relay/shared';
+import type { AccountId, Draft, RecoveryCopy } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useAppContext } from '../../data/hooks/services-context';
 import { guardSession } from '../../session/session-guard';
 import { showToast } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { saveEditors } from '../../state/unsaved-work';
 import { selectFolder, selectScope } from './navigation';
+import { settleRecovered } from './recovery/recovered-store';
+import { restoreCopy } from './recovery/restore-copy';
 import { settleReturned } from './returned-store';
 import { showDraft } from './show-draft';
 
 export interface DraftOpener {
   readonly openDraft: (draft: Draft) => void;
+  readonly openRecovered: (copy: RecoveryCopy) => void;
   readonly openDrafts: (accountIds: readonly AccountId[]) => void;
 }
 
@@ -41,6 +45,7 @@ const closeComposer = (): void => {
 export const useOpenDraft = (): DraftOpener => {
   const client = useClient();
   const queryClient = useQueryClient();
+  const { recoveryCopies } = useAppContext().platform;
   return useMemo(() => {
     const sameSession = guardSession(client);
     const startRequest = (): (() => boolean) => {
@@ -78,7 +83,30 @@ export const useOpenDraft = (): DraftOpener => {
         showDraft(current);
       });
     };
+    const restore = async (copy: RecoveryCopy): Promise<void> => {
+      const isLatest = startRequest();
+      const draft = await restoreCopy(client, copy, isBeingEdited);
+      await settleRecovered(recoveryCopies, copy.id);
+      settleReturned((send) => send.id === copy.id);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
+      if (!isLatest()) {
+        return;
+      }
+      if (draft === undefined) {
+        showToast('Mail medzitým odišiel alebo je v Konceptoch');
+        return;
+      }
+      if (isBeingEdited(draft)) {
+        return;
+      }
+      await saveThen(isLatest, () => {
+        showDraft(draft);
+      });
+    };
     return {
+      openRecovered: (copy) => {
+        void restore(copy).catch(report);
+      },
       openDraft: (draft) => {
         if (isBeingEdited(draft)) {
           settleReturned((send) => send.draftId === draft.id);
@@ -96,5 +124,5 @@ export const useOpenDraft = (): DraftOpener => {
         }).catch(report);
       },
     };
-  }, [client, queryClient]);
+  }, [client, queryClient, recoveryCopies]);
 };

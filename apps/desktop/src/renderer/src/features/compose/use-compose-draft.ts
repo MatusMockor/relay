@@ -2,6 +2,7 @@ import { queryKeys, useClient } from '@relay/client/react';
 import type { Draft, DraftContent, DraftId } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { rememberDraft } from '../../state/unsaved-text';
 import { withoutAttachments } from './compose-start';
 
 export const AUTOSAVE_DELAY_MS = 1_200;
@@ -15,10 +16,7 @@ export const useComposeDraft = (initialId: DraftId | null) => {
   const inFlight = useRef(0);
   const remember = (draft: Draft): DraftId => {
     id.current = draft.id;
-    queryClient.setQueryData<Draft[]>(queryKeys.drafts(), (list) =>
-      list === undefined ? list : [draft, ...list.filter((item) => item.id !== draft.id)],
-    );
-    return draft.id;
+    return rememberDraft(queryClient, draft);
   };
   const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
     inFlight.current += 1;

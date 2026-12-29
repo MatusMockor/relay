@@ -4,9 +4,11 @@ import type { MailAccount, UpdateAccountBody } from '@relay/shared';
 import { AccountSquare, Button, ConfirmDialog, Segmented, Switch } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useAppContext } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
 import { setUi } from '../../../state/ui-store';
 import { AddAccountForm } from '../../accounts/AddAccountForm';
+import { dropAccountCopies } from '../../mail/recovery/recovered-store';
 import { accountLike } from '../../mail/use-accounts-model';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
@@ -121,6 +123,7 @@ export function AccountsSection({ adding }: { readonly adding: boolean }) {
   const accounts = useAccounts();
   const list = accounts.data ?? [];
   const client = useClient();
+  const { recoveryCopies } = useAppContext().platform;
   const queryClient = useQueryClient();
   const [removing, setRemoving] = useState<MailAccount | null>(null);
   const setAdding = (value: boolean) => {
@@ -190,6 +193,7 @@ export function AccountsSection({ adding }: { readonly adding: boolean }) {
             setRemoving(null);
             client
               .removeAccount(target.id)
+              .then(() => dropAccountCopies(recoveryCopies, target.id))
               .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.all }))
               .then(() => {
                 showToast(`Účet ${target.displayName} je odpojený`);

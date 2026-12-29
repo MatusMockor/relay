@@ -22,6 +22,7 @@ import { useSessionStore } from './session/session-store';
 import { NOTHING_OPEN } from './state/open-item';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
+import { forgetLoadedRecovered } from './features/mail/recovery/recovered-store';
 import { useSaveOnWindowClose } from './state/use-unsaved-work';
 import { createDocumentThemeController } from './theme/document-theme';
 import { ThemeProvider } from './theme/theme-context';
@@ -107,6 +108,7 @@ export function App({ createQueryClient = defaultQueryClient, theme, ...context 
         resetContextMenu();
         resetToasts();
         forgetLoadedReturned();
+        forgetLoadedRecovered();
         closeSessionViews();
         await sendQueue.flushAll();
       }),

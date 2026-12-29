@@ -13,17 +13,18 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '../../data/hooks/services-context';
 import { guardSession } from '../../session/session-guard';
+import { holdUntilDone } from '../../state/hold-until-done';
 import { showFailure, showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, type StoredReply, useUiStore } from '../../state/ui-store';
+import { writtenText } from '../../state/unsaved-text';
 import type { ListItem } from './list-items';
 import { backToList, openListItem, openThread } from './navigation';
-import { withoutAttachments } from '../compose/compose-start';
 import { neighborOf } from './selection';
 import { deliver, keepAsDraft } from './deliver';
 import { returnCancelledSend } from './cancelled-send';
 import { queueSend } from './queue-send';
 import { replyContent, storedReplyOf } from './reply-content';
-import { returnedSendOf } from './returned-sends';
+import { sendingText } from './sending-text';
 import { isSimpleReply, restoredReply, showDraft } from './show-draft';
 
 const UNSENT_BEFORE_LOGOUT = 'Správu sa nepodarilo odoslať pred odhlásením';
@@ -54,12 +55,15 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     );
     if (!sameSession()) {
       showFailure(UNSENT_BEFORE_LOGOUT);
-      return;
+      return kept;
     }
     refresh();
     const { message, detail } = describeSendFailure(error);
     showFailure(`${message}${kept ? ' Správa ostala v Konceptoch.' : ''}`, detail);
+    return kept;
   };
+  const keepDraft = async (content: DraftContent, draftId: string | null): Promise<DraftId> =>
+    (await keepAsDraft(client, content, draftId)).id;
   const startReply = (threadId: ThreadId, accountId: AccountId, text?: string) => {
     const { reply } = useUiStore.getState();
     openThread(threadId);
@@ -100,11 +104,14 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       return;
     }
     const content = replyContent({ detail, account, accounts, ...reply });
+    const saving = keepAsDraft(client, content, reply.draftId);
+    const release = holdUntilDone(writtenText(queryClient, content, reply.draftId), saving);
     try {
-      await (reply.draftId === null
-        ? client.createDraft(content)
-        : client.updateDraft(reply.draftId as DraftId, withoutAttachments(content)));
+      await saving;
     } catch (error) {
+      if (useUiStore.getState().reply === null) {
+        release();
+      }
       setUi((state) =>
         state.reply === null
           ? {
@@ -122,6 +129,8 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
   const sendReply = (input: ReplySendInput) => {
     const { detail, text, account, accounts, draftId } = input;
     const content = replyContent(input);
+    const written = writtenText(queryClient, content, draftId);
+    const inFlight = sendingText(queryClient, written);
     const threadId = detail.thread.id;
     const next = neighborOf(items, threadId);
     setUi({ reply: null });
@@ -134,9 +143,10 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       sameSession,
       sending: `Odosiela sa${via}`,
       sent: `Odoslané${via}`,
-      send: () => deliver(client, content, draftId),
-      keep: () => keepAsDraft(client, content, draftId),
-      returned: returnedSendOf(content, draftId),
+      text: written,
+      inFlight,
+      send: () => deliver(client, inFlight),
+      keep: () => keepDraft(content, draftId),
       afterSent: async () => {
         await client.applyThreadAction(threadId, { type: 'archive' }).catch(() => undefined);
         refresh();
@@ -144,8 +154,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       onFailure: fail(content, draftId),
       onUndo: () => {
         returnCancelledSend(client, refresh, {
-          content,
-          draftId,
+          text: written,
           sameSession,
           editorBusy: () => useUiStore.getState().reply !== null,
           reopen: () => {
@@ -172,8 +181,11 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
       return;
     }
     const name = content.to[0]?.name ?? content.to[0]?.email ?? '';
+    const draftId = init.draftId ?? null;
+    const written = writtenText(queryClient, content, draftId);
     if (scheduledAt !== null) {
-      void deliver(client, content, init.draftId ?? null, scheduledAt)
+      const failed = fail(content, draftId);
+      const settled = deliver(client, written, scheduledAt)
         .then((result) => {
           if (!sameSession()) {
             return;
@@ -187,24 +199,29 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
             },
           });
         })
-        .catch(fail(content, init.draftId ?? null));
+        .catch(async (error: unknown) => {
+          if (!(await failed(error))) {
+            throw error;
+          }
+        });
+      holdUntilDone({ ...written, stage: 'sending' }, settled);
       return;
     }
-    const draftId = init.draftId ?? null;
+    const inFlight = sendingText(queryClient, written);
     queueSend({
       undoMs,
       sameSession,
       sending: `Odosiela sa ${name}`.trim(),
       sent: `Odoslané ${name}`.trim(),
-      send: () => deliver(client, content, draftId),
-      keep: () => keepAsDraft(client, content, draftId),
-      returned: returnedSendOf(content, draftId),
+      text: written,
+      inFlight,
+      send: () => deliver(client, inFlight),
+      keep: () => keepDraft(content, draftId),
       afterSent: refresh,
       onFailure: fail(content, draftId),
       onUndo: () => {
         returnCancelledSend(client, refresh, {
-          content,
-          draftId,
+          text: written,
           sameSession,
           editorBusy: () => useUiStore.getState().overlay?.kind === 'compose',
           reopen: () => {

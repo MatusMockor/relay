@@ -8,13 +8,14 @@ import {
 import { useClient } from '@relay/client/react';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { AccountSquare, type AnchorRect, Avatar, Button, Spark } from '@relay/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';
 import { AI_BUSY } from '../compose/compose-validation';
 import { showToast } from '../../state/toast-store';
-import { type ReplyState, setUi } from '../../state/ui-store';
-import { nothingToSave } from '../../state/unsaved-work';
+import { type ReplyState, setUi, useUiStore } from '../../state/ui-store';
+import { rememberDraft, writtenText } from '../../state/unsaved-text';
 import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rewriteText } from '../ai/run-ai';
 import { AiBar, BusyOverlay } from '../compose/AiBar';
@@ -53,6 +54,7 @@ export function ReplyComposer({
 }) {
   const actions = useMailActions();
   const client = useClient();
+  const queryClient = useQueryClient();
   const model = useAccountsModel();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [fromAnchor, setFromAnchor] = useState<AnchorRect | null>(null);
@@ -81,15 +83,25 @@ export function ReplyComposer({
     });
   };
   useBackGuard(save);
-  useUnsavedWork(() =>
-    account === undefined || reply.text.trim() === ''
-      ? nothingToSave()
-      : keepAsDraft(
-          client,
-          replyContent({ detail, account, accounts: model.accounts, ...reply }),
-          reply.draftId,
-        ),
-  );
+  const { threadId } = reply;
+  useUnsavedWork({
+    text: () => {
+      const current = useUiStore.getState().reply;
+      if (account === undefined || current?.threadId !== threadId || current.text.trim() === '') {
+        return null;
+      }
+      const content = replyContent({ detail, account, accounts: model.accounts, ...current });
+      return writtenText(queryClient, content, current.draftId);
+    },
+    save: async ({ content, draftId }) => {
+      const id = rememberDraft(queryClient, await keepAsDraft(client, content, draftId));
+      setUi((state) =>
+        state.reply?.threadId === threadId && state.reply.draftId === null
+          ? { reply: { ...state.reply, draftId: id } }
+          : {},
+      );
+    },
+  });
   const send = () => {
     if (account === undefined || sending.current) {
       return;
@@ -117,7 +129,6 @@ export function ReplyComposer({
     if (reply.busy) {
       return;
     }
-    const { threadId } = reply;
     rewriteRun += 1;
     const run = rewriteRun;
     const base =
