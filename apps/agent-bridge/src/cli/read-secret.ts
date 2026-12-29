@@ -50,6 +50,7 @@ const readHiddenLine = (input: SecretInput): Promise<string> =>
       }
     };
     input.on('data', onData);
+    input.resume();
   });
 
 export const readSecret = async (

@@ -41,6 +41,17 @@ describe('readSecret', () => {
     expect(rawModes).toEqual([true, false]);
   });
 
+  it('reads one secret after another', async () => {
+    const { input } = terminal();
+    const first = readSecret(input, new MemoryOutput(), PROMPT);
+    input.push('first\r');
+    expect(await first).toBe('first');
+
+    const second = readSecret(input, new MemoryOutput(), PROMPT);
+    input.push('second\r');
+    expect(await second).toBe('second');
+  });
+
   it('restores the terminal after Ctrl+C', async () => {
     const { input, rawModes } = terminal();
     const secret = readSecret(input, new MemoryOutput(), PROMPT);
