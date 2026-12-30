@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ChatClient } from '@relay/client';
-import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
+import { createDemoChatClient, DEMO_SELF, demoChatIds } from '@relay/client/demo';
 import { createLocalChatClient } from '@relay/client/local';
 import { useChatAttention, useChatSync, useMarkChatThreadRead } from '@relay/client/react';
 import { act, cleanup, waitFor } from '@testing-library/react';
@@ -112,5 +112,54 @@ describe('chat attention', () => {
       expect(result.current.data).toHaveLength(1);
     });
     expect(calls).toEqual(['attention', 'attention']);
+  });
+
+  it('waits for the owner in their own thread until it is read or answered', async () => {
+    const client = createDemoChatClient({
+      now: () => NOW,
+      workspaces: [
+        {
+          teamId: 'T01ACME',
+          name: 'Acme Digital',
+          url: 'https://acme-digital.slack.com',
+          selfId: DEMO_SELF,
+          showAll: true,
+          members: [],
+          emoji: [],
+          conversations: [
+            {
+              externalId: 'C01GENERAL',
+              kind: 'channel',
+              name: 'vseobecne',
+              messages: [
+                {
+                  minutesAgo: 30,
+                  author: DEMO_SELF,
+                  text: 'Moje vlákno',
+                  replies: [{ minutesAgo: 20, author: 'U01LUCIA', text: 'Odpoveď' }],
+                },
+                {
+                  minutesAgo: 25,
+                  author: 'U01LUCIA',
+                  text: 'Cudzie vlákno',
+                  replies: [{ minutesAgo: 10, author: 'U01PETER', text: 'Nie pre mňa' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const [item, ...others] = await client.listAttention();
+    expect(item).toMatchObject({ isMention: false, message: { text: 'Odpoveď' } });
+    expect(others).toEqual([]);
+
+    await client.markThreadRead({
+      conversationId: demoChatIds.general,
+      threadTs: item?.message.threadTs ?? '',
+      ts: item?.message.ts ?? '',
+    });
+
+    expect(await client.listAttention()).toEqual([]);
   });
 });

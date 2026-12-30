@@ -7,8 +7,10 @@ import type {
   ChatMember,
   ChatMessage,
   ChatMessageId,
+  ChatTs,
+  MarkChatThreadReadInput,
 } from '@relay/shared';
-import { chatConversationId, parseChatMessageId } from '@relay/shared';
+import { chatConversationId, compareChatTs, parseChatMessageId } from '@relay/shared';
 import { MailClientError } from '../../errors';
 import { type DemoChatWorkspace, demoLatestOf } from './demo-chat-build';
 
@@ -20,6 +22,7 @@ export class DemoChatState {
   private members: readonly ChatMember[] = [];
   private emoji: readonly ChatCustomEmoji[] = [];
   private readonly messages = new Map<ChatConversationId, readonly ChatMessage[]>();
+  private readonly threadReads = new Map<string, ChatTs>();
 
   add(workspace: DemoChatWorkspace): void {
     this.connections = [...this.connections, workspace.connection];
@@ -91,6 +94,17 @@ export class DemoChatState {
 
   messagesOf(id: ChatConversationId): readonly ChatMessage[] {
     return this.messages.get(id) ?? [];
+  }
+
+  threadReadTs(id: ChatConversationId, threadTs: ChatTs): ChatTs | null {
+    return this.threadReads.get(`${id}:${threadTs}`) ?? null;
+  }
+
+  readThread({ conversationId, threadTs, ts }: MarkChatThreadReadInput): void {
+    const readTs = this.threadReadTs(conversationId, threadTs);
+    if (readTs === null || compareChatTs(ts, readTs) > 0) {
+      this.threadReads.set(`${conversationId}:${threadTs}`, ts);
+    }
   }
 
   allMessages(): ChatMessage[] {

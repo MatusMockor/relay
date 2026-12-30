@@ -5,7 +5,9 @@ import {
   type ChatConversation,
   type ChatInline,
   type ChatMessage,
+  type ChatTs,
   compareChatTs,
+  isChatThreadOnly,
   isUnreadChatMessage,
 } from '@relay/shared';
 import { shownChatEntries } from '../../../rules/chat-conversations';
@@ -54,9 +56,45 @@ const latestOf = (
   return latest === undefined ? [] : [{ message: latest, isMention: mentions(latest, selfId) }];
 };
 
+const waitingReplies = (
+  state: DemoChatState,
+  conversation: ChatConversation,
+  selfId: string,
+): ChatAttentionItem[] => {
+  const all = state.messagesOf(conversation.id);
+  const everyReply = conversation.kind === 'direct' && !conversation.muted;
+  const isInvolved = (threadTs: ChatTs): boolean =>
+    all.some(({ ts, threadTs: thread, isOwn }) => isOwn && (thread ?? ts) === threadTs);
+  const isAnsweredInThread = (message: ChatMessage): boolean =>
+    all.some(
+      (later) =>
+        later.isOwn &&
+        later.threadTs === message.threadTs &&
+        compareChatTs(later.ts, message.ts) > 0,
+    );
+  const newest = new Map<ChatTs, ChatAttentionItem>();
+  all
+    .filter((message) => isChatThreadOnly(message))
+    .sort((left, right) => compareChatTs(left.ts, right.ts))
+    .forEach((message) => {
+      const threadTs = message.threadTs ?? message.ts;
+      const isMention = mentions(message, selfId);
+      const isExpected = isMention || everyReply || (!conversation.muted && isInvolved(threadTs));
+      const isUnread = isUnreadChatMessage(message, state.threadReadTs(conversation.id, threadTs));
+      if (!isExpected || !isUnread || isAnsweredInThread(message)) {
+        return;
+      }
+      if (isMention || newest.get(threadTs)?.isMention !== true) {
+        newest.set(threadTs, { message, isMention });
+      }
+    });
+  return [...newest.values()];
+};
+
 export const demoAttention = (state: DemoChatState): ChatAttentionItem[] =>
   shownChatEntries(state.listConnections(), state.listConversations())
-    .flatMap(({ connection, conversation }) =>
-      latestOf(state, conversation, connection.selfMemberId),
-    )
+    .flatMap(({ connection, conversation }) => [
+      ...latestOf(state, conversation, connection.selfMemberId),
+      ...waitingReplies(state, conversation, connection.selfMemberId),
+    ])
     .sort((left, right) => compareChatTs(right.message.ts, left.message.ts));

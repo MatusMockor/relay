@@ -27,14 +27,17 @@ import { toggleDemoReaction } from './demo-chat-reactions';
 import { searchDemoMessages } from './demo-chat-search';
 import { DEMO_SEVERKA } from './demo-chat-severka';
 import { DemoChatState } from './demo-chat-state';
+import type { DemoChatWorkspaceSeed } from './demo-chat-types';
 
 export interface DemoChatClientOptions {
   readonly now?: () => Date;
   readonly connected?: boolean;
   readonly readOnly?: boolean;
+  readonly workspaces?: readonly DemoChatWorkspaceSeed[];
+  readonly attentionReads?: () => Promise<void>;
 }
 
-const WORKSPACES = [DEMO_ACME, DEMO_SEVERKA];
+const WORKSPACES: readonly DemoChatWorkspaceSeed[] = [DEMO_ACME, DEMO_SEVERKA];
 
 const PIXEL_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -46,16 +49,17 @@ const invalid = (message: string) => new MailClientError({ code: 'validation_fai
 
 export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatClient => {
   const now = options.now ?? (() => new Date());
+  const workspaces = options.workspaces ?? WORKSPACES;
   const canWrite = options.readOnly !== true;
   const state = new DemoChatState();
   const bus = new EventBus<ChatEvent>();
-  const seed = (workspace: (typeof WORKSPACES)[number]): ChatConnection => {
+  const seed = (workspace: DemoChatWorkspaceSeed): ChatConnection => {
     const built = buildDemoWorkspace(workspace, now(), canWrite);
     state.add(built);
     return built.connection;
   };
   if (options.connected !== false) {
-    WORKSPACES.forEach(seed);
+    workspaces.forEach(seed);
   }
   const connect = (input: ConnectChatInput): ChatConnection => {
     const parsed = ConnectChatInputSchema.safeParse(input);
@@ -63,7 +67,7 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
       throw invalid(parsed.error.issues[0]?.message ?? 'Neplatný token');
     }
     const known = new Set(state.listConnections().map((connection) => connection.workspaceName));
-    const next = WORKSPACES.find((workspace) => !known.has(workspace.name));
+    const next = workspaces.find((workspace) => !known.has(workspace.name));
     const connection = next === undefined ? state.listConnections()[0] : seed(next);
     if (connection === undefined) {
       throw invalid('Slack token odmietol');
@@ -122,7 +126,10 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
     listEmoji: (connectionId) => settled(() => state.listEmoji(connectionId)),
     listMessages: (input) => settled(() => demoMessagePage(state, input)),
     listMessagesAround: (input) => settled(() => demoMessagesAround(state, input)),
-    listAttention: () => settled(() => demoAttention(state)),
+    listAttention: async () => {
+      await options.attentionReads?.();
+      return demoAttention(state);
+    },
     getThread: ({ conversationId, threadTs }) =>
       settled(() => demoThread(state, conversationId, threadTs)),
     getPermalink: (messageId) =>
@@ -175,8 +182,10 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
       settled(() => {
         markRead(input);
       }),
-    markThreadRead: ({ conversationId }) =>
+    markThreadRead: (input) =>
       settled(() => {
+        const { conversationId } = input;
+        state.readThread(input);
         bus.emit({ type: 'conversation.changed', conversationId });
       }),
     subscribe: (listener) => bus.subscribe(listener),
