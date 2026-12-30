@@ -111,6 +111,8 @@ describe('text written in a reply', () => {
     await waitFor(async () => {
       expect(await bodies(mail)).toContain(TEXT);
     });
+    const saved = (await mail.listDrafts()).find(({ body }) => body === TEXT);
+    expect(saved?.to).toEqual([]);
   });
 
   it('says why it cannot be sent when the accounts could not be loaded', async () => {

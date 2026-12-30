@@ -7,10 +7,17 @@ let dropping = false;
 let endings = 0;
 
 const track = (save: Promise<void>): void => {
-  saves.add(save);
-  void save.finally(() => {
+  const forget = () => {
     saves.delete(save);
-  });
+  };
+  saves.add(save);
+  save.then(forget, forget);
+};
+
+const settleSaves = async (): Promise<void> => {
+  while (saves.size > 0) {
+    await Promise.all(saves);
+  }
 };
 
 export const closeReply = (): void => {
@@ -40,7 +47,7 @@ export const endReplies = async (): Promise<void> => {
   endings += 1;
   try {
     closeReply();
-    await Promise.all(saves);
+    await settleSaves();
   } finally {
     endings -= 1;
   }

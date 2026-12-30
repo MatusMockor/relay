@@ -26,6 +26,7 @@ export const replyContent = ({
   opened,
 }: ReplyParts): DraftContent => ({
   ...buildReplyDraft(detail, text, account, accounts),
+  ...(accounts.length === 0 ? { to: [] } : {}),
   ...stored,
   ...(text === opened?.body ? { body: text } : {}),
 });

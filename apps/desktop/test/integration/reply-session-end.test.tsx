@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
+import { demoIds } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { selectFolder } from '../../src/renderer/src/features/mail/navigation';
+import { openThread, selectFolder } from '../../src/renderer/src/features/mail/navigation';
 import { useSessionStore } from '../../src/renderer/src/session/session-store';
 import { NEXT } from '../../src/renderer/src/state/folders';
 import { useUiStore } from '../../src/renderer/src/state/ui-store';
@@ -59,6 +60,34 @@ describe('an open reply when the session ends', () => {
     expect(inSession()).toBe(false);
     expect(saved()).toEqual([TEXT]);
     expect(await desktop.copies()).toEqual([]);
+  });
+
+  it('waits also for a reply that was left while signing out', async () => {
+    const [first, second] = [gate(), gate()];
+    const waits = [first.wait, second.wait];
+    const { session } = await desktop.start({
+      draftWrites: () => waits.shift()?.() ?? Promise.resolve(),
+    });
+    await typeReply();
+    const leaving = session.logout();
+    act(() => {
+      openThread(demoIds.thread('fl-dph'));
+    });
+    await screen.findByRole('button', { name: 'Odpovedať' });
+    press('r', {}, document.body);
+    change(await screen.findByRole('textbox', { name: 'Odpoveď' }), 'Druhá odpoveď');
+    act(() => {
+      selectFolder(NEXT);
+    });
+
+    first.open();
+    await settle();
+    expect(inSession()).toBe(true);
+
+    second.open();
+    await act(() => leaving);
+    expect(inSession()).toBe(false);
+    expect(bodies(desktop.state)).toEqual(expect.arrayContaining([TEXT, 'Druhá odpoveď']));
   });
 
   it('stays on this device when it could not be saved before signing out', async () => {

@@ -7,6 +7,7 @@ import { isTyping } from '../keyboard/key-handlers';
 import { selectScope } from '../mail/navigation';
 import { syncMail } from '../mail/sync-mail';
 import type { Platform } from '../../platform/Platform';
+import { useSessionStore } from '../../session/session-store';
 import { showToast } from '../../state/toast-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { openAboutUnlessBusy } from './open-about';
@@ -47,7 +48,12 @@ const composeWhenMailVisible = async (settings: Settings): Promise<void> => {
     return;
   }
   const overlay = composeOverlay({});
-  if (!(await isMailVisible(settings))) {
+  const { services } = useSessionStore.getState();
+  const visible = await isMailVisible(settings);
+  if (useSessionStore.getState().services !== services) {
+    return;
+  }
+  if (!visible) {
     showToast(MAIL_HIDDEN);
     return;
   }

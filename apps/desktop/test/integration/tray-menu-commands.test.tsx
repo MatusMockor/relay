@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { selectFolder, selectScope } from '../../src/renderer/src/features/mail/navigation';
 import { INBOX, NEXT } from '../../src/renderer/src/state/folders';
 import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
+import { gate, settle } from '../../src/renderer/test/features-support';
 import { renderApp, resetStores } from '../../src/renderer/test/support/render-app';
 import { composeSender, renderTrayDesktop, startTrayDesktop } from './support/tray-desktop';
 
@@ -89,6 +90,41 @@ describe('tray menu commands in the renderer', () => {
       desktop.menuCommands.request({ command: 'compose' });
     });
     expect(await screen.findByText('Pošta je skrytá, zobrazíš ju v Zdrojoch')).toBeDefined();
+    expect(useUiStore.getState().overlay).toBeNull();
+  });
+
+  it('does not open a new message in the next session', async () => {
+    const { menuCommands, delivered, platform } = startTrayDesktop();
+    const reading = gate();
+    let held = false;
+    const { session } = renderApp({
+      platform: {
+        ...platform,
+        deviceSettings: async () => {
+          if (held) {
+            await reading.wait();
+          }
+          return platform.deviceSettings();
+        },
+      },
+    });
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    held = true;
+    act(() => {
+      menuCommands.request({ command: 'compose' });
+    });
+    await waitFor(() => {
+      expect(delivered).toHaveLength(1);
+    });
+    held = false;
+    act(() => {
+      session.goTo('auth');
+    });
+    await act(() => session.continueOffline());
+
+    reading.open();
+    await settle();
+
     expect(useUiStore.getState().overlay).toBeNull();
   });
 
