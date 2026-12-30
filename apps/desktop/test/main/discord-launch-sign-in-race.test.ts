@@ -1,12 +1,13 @@
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import { applicationResponse, type FakeDiscord, STRANGER_ID } from '@relay/discord-bridge/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DiscordLaunchHarness, PAIRING_CODE } from './support/discord-launch-harness';
 import { startFakeDiscord } from './support/discord-service';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
 const LAST_STEP = 't3_environment_links';
 const SLOW_MS = 1_500;
+const CANCELLED = 'Prihlásenie bolo zrušené.';
 const OTHER_OWNER = { id: STRANGER_ID, username: 'eva', global_name: 'Eva', avatar: null };
 
 let dir: TempDir;
@@ -71,5 +72,43 @@ describe('a T3 Code sign-in that is still running during a replacement', () => {
 
     expect(await signIn.result).toMatchObject({ ok: true, data: { status: 'signed-in' } });
     expect((await connection()).state).toBe('active');
+  });
+});
+
+describe('a T3 Code sign-in of the Discord service that is still running', () => {
+  const hide = (hiddenSources: ('discord' | 't3')[]) => () =>
+    harness.call('settings.device.set', { hiddenSources });
+
+  it.each([
+    ['T3 Code is hidden', hide(['t3'])],
+    ['Discord is hidden', hide(['discord'])],
+    ['its form is closed', () => harness.call('local.discordLaunch.cancelSignIn')],
+    ['the user signs out', () => harness.call('local.discordLaunch.signOut')],
+  ])('saves nothing and gives the access back when %s', async (_case, stop) => {
+    const signIn = await startSlowSignIn();
+    await stop();
+    expect(signIn.isPending()).toBe(true);
+
+    expect(await signIn.result).toMatchObject({ ok: false, error: { message: CANCELLED } });
+    expect(t3.state.sessions.size).toBe(0);
+    await hide([])();
+    expect((await connection()).state).toBe('missing');
+  });
+
+  it('never replaces the server of a newer sign-in', async () => {
+    const other = await FakeT3Server.start({ environmentId: 'env-other' });
+    onTestFinished(() => other.stop());
+    other.addPairingCode(PAIRING_CODE);
+    const older = await startSlowSignIn();
+    const newer = await harness.call('local.discordLaunch.signIn', {
+      serverUrl: other.mcpUrl,
+      pairingCode: PAIRING_CODE,
+    });
+    expect(newer).toMatchObject({ status: 'signed-in' });
+    expect(older.isPending()).toBe(true);
+
+    expect(await older.result).toMatchObject({ ok: false, error: { message: CANCELLED } });
+    expect(await connection()).toMatchObject({ serverUrl: other.mcpUrl, state: 'active' });
+    expect(t3.state.sessions.size).toBe(0);
   });
 });

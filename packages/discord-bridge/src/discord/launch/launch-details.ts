@@ -14,7 +14,7 @@ export interface LaunchDetails {
 
 export interface KeptLaunchDetails {
   readonly since: Date;
-  readonly keep: readonly string[];
+  readonly launching: () => readonly string[];
 }
 
 export interface LaunchDetailsRepository {

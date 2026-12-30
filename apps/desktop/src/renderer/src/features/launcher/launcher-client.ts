@@ -18,12 +18,14 @@ import type {
   LauncherSignInResult,
   LauncherSignOutResult,
   LauncherSource,
+  OkResponse,
   RelayBridge,
 } from '@relay/shared';
 
 export interface LauncherClient {
   connection(): Promise<LauncherConnection>;
   signIn(input: LauncherSignInInput): Promise<LauncherSignInResult>;
+  cancelSignIn(): Promise<OkResponse>;
   signOut(): Promise<LauncherSignOutResult>;
   open(source: LauncherSource): Promise<LauncherDraft>;
   options(draftId: string): Promise<LauncherOptions>;
@@ -40,12 +42,19 @@ export interface LauncherClient {
 
 export type LauncherAccountClient = Pick<
   LauncherClient,
-  'connection' | 'signIn' | 'signOut' | 'models' | 'defaultModel' | 'setDefaultModel'
+  | 'connection'
+  | 'signIn'
+  | 'cancelSignIn'
+  | 'signOut'
+  | 'models'
+  | 'defaultModel'
+  | 'setDefaultModel'
 >;
 
 export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   connection: () => unwrap(bridge.invoke('local.launcher.connection')),
   signIn: (input) => unwrap(bridge.invoke('local.launcher.signIn', input)),
+  cancelSignIn: () => unwrap(bridge.invoke('local.launcher.cancelSignIn')),
   signOut: () => unwrap(bridge.invoke('local.launcher.signOut')),
   open: (source) => unwrap(bridge.invoke('local.launcher.open', source)),
   options: (draftId) => unwrap(bridge.invoke('local.launcher.options', { draftId })),

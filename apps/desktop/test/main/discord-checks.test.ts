@@ -212,6 +212,29 @@ describe('checks started from Discord', () => {
     expect(await list()).toHaveLength(1);
   });
 
+  it.each([
+    ['local.discordChecks.changes', ['discord']],
+    ['local.discordLaunch.changes', ['t3']],
+  ] as const)('end the open stream %s once %s is hidden', async (channel, hidden) => {
+    await harness.setUp();
+    const events: unknown[] = [];
+    const ended: string[] = [];
+    harness.rendererBridge.subscribe(channel, {
+      onEvent: (event) => events.push(event),
+      onEnd: () => ended.push(channel),
+    });
+    await vi.waitFor(() => {
+      expect(events.length).toBeGreaterThan(0);
+    });
+    expect(ended).toEqual([]);
+
+    await hide([...hidden]);
+
+    await vi.waitFor(() => {
+      expect(ended).toEqual([channel]);
+    });
+  });
+
   it('leave a service that was off also off when Discord is shown again', async () => {
     await harness.setUp();
     await harness.signIn();
