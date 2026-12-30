@@ -12,6 +12,7 @@ import type {
   RemoteChatMessagePage,
 } from '../../../model/chat';
 import type { ChatDeps, ChatRepliesRequest } from '../../../ports/chat';
+import { CursorTrail } from '../../shared/cursor-trail';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest } from '../shared/chat-ingest';
 import type { ChatConversationContext, ChatLookup } from '../shared/chat-lookup';
@@ -102,11 +103,10 @@ export class ChatThreadReader {
     { threadTs }: ChatThreadInput,
   ): Promise<ThreadReplies> {
     const messages: RemoteChatMessage[] = [];
-    const requested = new Set<string | null>();
+    const trail = new CursorTrail(MAX_REPLY_PAGES);
     let incomplete = false;
     let cursor: string | null = null;
     do {
-      requested.add(cursor);
       const page: RemoteChatMessagePage = await this.fetchPage(connection.id, {
         externalId,
         threadTs,
@@ -116,9 +116,9 @@ export class ChatThreadReader {
       });
       messages.push(...page.messages);
       incomplete = incomplete || page.incomplete;
-      cursor = page.nextCursor;
-    } while (cursor !== null && !requested.has(cursor) && requested.size < MAX_REPLY_PAGES);
-    return { messages, incomplete: incomplete || cursor !== null };
+      cursor = trail.follow(page.nextCursor);
+    } while (cursor !== null);
+    return { messages, incomplete: incomplete || trail.isCut };
   }
 
   private fetchPage(
