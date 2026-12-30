@@ -13,7 +13,7 @@ export interface PanelState {
 export const panelCommands = ({ leftVisible, rightOpen }: PanelState): Command[] => [
   {
     id: 'left',
-    label: leftVisible ? 'Skryť priečinky' : 'Zobraziť priečinky',
+    label: leftVisible ? 'Skryť ľavý panel' : 'Zobraziť ľavý panel',
     keys: ['['],
     icon: <Icon name="panelLeft" />,
     alias: 'lavy panel sidebar priecinky zdroje',

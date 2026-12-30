@@ -7,7 +7,7 @@ import { HTML_SUBJECT } from './marked-mails';
 import type { SelectionContext } from './selection-context';
 
 const WIDTHS = [SMALLEST.width, 960, 1100, 1280, 1440] as const;
-const PANELS = ['Skryť pravý panel', 'Zobraziť priečinky', 'Zobraziť pravý panel'] as const;
+const PANELS = ['Skryť pravý panel', 'Zobraziť ľavý panel', 'Zobraziť pravý panel'] as const;
 
 const TRASH = 'Do koša';
 

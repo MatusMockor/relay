@@ -24,7 +24,10 @@ const appMetadata = {
 const target = { serverId: '123456789012345678', channelId: null };
 const bounds = { x: 0, y: 0, width: 100, height: 100 };
 const request = { target, bounds, reload: false };
-const forbidden = { ok: false, error: { code: 'forbidden', message: 'Discord je vypnutý' } };
+const forbidden = {
+  ok: false,
+  error: { code: 'forbidden', message: 'Discord je v Relay skrytý.' },
+};
 
 describe('Discord web over IPC', () => {
   let dir: TempDir;

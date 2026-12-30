@@ -24,7 +24,7 @@ export function TopBar({ leftVisible, rightVisible, starting = false }: TopBarPr
       {leftVisible ? null : (
         <IconButton
           className="lt-btn"
-          label="Zobraziť priečinky"
+          label="Zobraziť ľavý panel"
           shortcut={['[']}
           onClick={() => {
             setUi({ leftUser: true });

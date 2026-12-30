@@ -68,7 +68,7 @@ export function LookSection() {
         </Button>
       </SettingRow>
       <SettingRow
-        title="Priečinky vľavo"
+        title="Ľavý panel"
         description={
           <KeyHint
             text={
@@ -81,7 +81,7 @@ export function LookSection() {
       >
         <Switch
           checked={layout.leftVisible}
-          label="Priečinky vľavo"
+          label="Ľavý panel"
           onChange={(next) => {
             setUi({ leftUser: next });
           }}

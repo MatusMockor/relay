@@ -13,7 +13,7 @@ const ROWS: readonly (readonly [string, readonly string[]])[] = [
   ['Všetky účty', [`${MOD}0`]],
   ['Prejsť na Doručenú poštu', ['G', 'I']],
   ['Prejsť na Hotovo', ['G', 'E']],
-  ['Skryť priečinky / pravý panel', ['[', 'I']],
+  ['Skryť ľavý / pravý panel', ['[', 'I']],
   ['Späť', [`${MOD}[`]],
   ['Dopredu', [`${MOD}]`]],
 ];
@@ -24,10 +24,7 @@ export function KeysSection() {
       <SectionHeader title="Klávesové skratky">
         Celá pošta sa dá ovládať z klávesnice. Prehľad otvoríš kedykoľvek cez ?
       </SectionHeader>
-      <SettingRow
-        title="Prehľad všetkých skratiek"
-        description="Zoznam, vlákno, písanie, priečinky a panely"
-      >
+      <SettingRow title="Prehľad všetkých skratiek" description="Zoznam, vlákno, písanie a panely">
         <Button
           onClick={() => {
             setUi({ overlay: { kind: 'shortcuts' } });

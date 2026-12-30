@@ -1,6 +1,6 @@
 # Relay
 
-AI-native mail client: an Electron desktop app for macOS and Linux plus an optional, self-hostable NestJS sync server. AI features (one-line summaries, thread summaries, reply suggestions, chat over mail, Jira triage) run either on the server or locally through the user's own Claude Code / Codex CLI.
+Slack, Discord, AI agents and mail in one place: an Electron desktop app for macOS and Linux plus an optional, self-hostable NestJS sync server for mail. AI features (one-line summaries, thread summaries, reply suggestions, chat over mail, Jira triage) run either on the server or locally through the user's own Claude Code / Codex CLI.
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for modes, package boundaries and the domain model, and [`CLAUDE.md`](CLAUDE.md) for the engineering rules.
 
