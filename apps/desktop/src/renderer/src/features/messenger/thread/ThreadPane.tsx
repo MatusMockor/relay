@@ -11,6 +11,7 @@ import type { MessageListTarget } from '../list/use-target-message';
 import { NO_OLDER_MESSAGES } from '../list/use-older-messages';
 import type { MessageMenuExtension } from '../message/message-actions';
 import { MessengerLoading, MessengerState } from '../MessengerState';
+import { useThreadReadMarker } from '../read/use-thread-read-marker';
 import type { MessageTarget } from '../state/message-target';
 import { useMessenger } from '../state/messenger-context';
 import { useToday } from '../state/use-today';
@@ -37,6 +38,7 @@ function ThreadMessages({
   readonly extensions: readonly MessageMenuExtension[];
 }) {
   const now = useToday();
+  useThreadReadMarker(threadTs, messages);
   const entries = useMemo(
     () => threadEntries({ messages, threadTs, now }),
     [messages, threadTs, now],

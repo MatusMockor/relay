@@ -79,7 +79,15 @@ export const toChatMessageRecord = (
   remote: RemoteChatMessage,
   members: ChatMembersById,
 ): ChatMessageRecord => {
-  const { externalId, authorName, authorAvatarUrl, reactions, ...rest } = remote;
+  const {
+    externalId,
+    authorName,
+    authorAvatarUrl,
+    reactions,
+    threadIsOwn: _threadIsOwn,
+    threadReadTs: _threadReadTs,
+    ...rest
+  } = remote;
   const conversationId = chatConversationId(connection.id, externalId);
   const author = remote.authorId === null ? undefined : members.get(remote.authorId);
   return {
@@ -95,10 +103,12 @@ export const toChatMessageRecord = (
       mine: reaction.memberIds.includes(connection.selfMemberId),
     })),
     isOwn: remote.authorId === connection.selfMemberId,
+    awaitsOwner: false,
   };
 };
 
 export const toChatMessage = ({
   mentionsSelf: _mentionsSelf,
+  awaitsOwner: _awaitsOwner,
   ...message
 }: ChatMessageRecord): ChatMessage => message;

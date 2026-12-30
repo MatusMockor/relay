@@ -175,6 +175,10 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
       settled(() => {
         markRead(input);
       }),
+    markThreadRead: ({ conversationId }) =>
+      settled(() => {
+        bus.emit({ type: 'conversation.changed', conversationId });
+      }),
     subscribe: (listener) => bus.subscribe(listener),
     dispose: () => {
       bus.clear();

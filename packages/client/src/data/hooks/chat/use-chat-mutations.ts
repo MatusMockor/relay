@@ -1,6 +1,7 @@
 import {
   type EditChatMessageInput,
   type MarkChatReadInput,
+  type MarkChatThreadReadInput,
   type ChatMessageId,
   parseChatMessageId,
   type ReactToChatMessageInput,
@@ -99,6 +100,12 @@ export const useMarkChatRead = () =>
     run: (client, input: MarkChatReadInput) => client.markRead(input),
     stale: () => [chatKeys.conversations()],
     before: markCachedChatRead,
+  });
+
+export const useMarkChatThreadRead = () =>
+  useChatMutation({
+    run: (client, input: MarkChatThreadReadInput) => client.markThreadRead(input),
+    stale: () => [chatKeys.attention()],
   });
 
 export const useSetChatConversationVisible = () =>

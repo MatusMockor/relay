@@ -39,7 +39,7 @@ export const mergeChatMessage = (
   if (stored === null) {
     return incoming;
   }
-  const merged = keepNewerText(stored, incoming);
+  const merged = { ...keepNewerText(stored, incoming), awaitsOwner: stored.awaitsOwner };
   if (source === 'stalePage') {
     return keepStoredDetails(stored, merged);
   }

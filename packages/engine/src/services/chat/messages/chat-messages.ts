@@ -11,6 +11,7 @@ import type {
   EditChatMessageInput,
   ListChatMessagesInput,
   MarkChatReadInput,
+  MarkChatThreadReadInput,
   ReactToChatMessageInput,
   SearchChatInput,
   SendChatMessageInput,
@@ -19,6 +20,7 @@ import type {
 import { parseChatMessageId } from '@relay/shared/domain';
 import type { ChatMessageService } from '../../../ports/chat';
 import type { ChatGateway } from '../shared/chat-gateway';
+import type { ChatIngest } from '../shared/chat-ingest';
 import type { ChatAttentionReader } from './chat-attention-reader';
 import type { ChatContextReader } from './chat-context-reader';
 import type { ChatMessageEditor } from './chat-message-editor';
@@ -38,6 +40,7 @@ export interface ChatMessagesParts {
   readonly sender: ChatSender;
   readonly editor: ChatMessageEditor;
   readonly reads: ChatReadMarker;
+  readonly ingest: Pick<ChatIngest, 'readThread'>;
 }
 
 export class ChatMessages implements ChatMessageService {
@@ -89,5 +92,9 @@ export class ChatMessages implements ChatMessageService {
 
   markRead(input: MarkChatReadInput): Promise<void> {
     return this.parts.reads.markRead(input);
+  }
+
+  markThreadRead(input: MarkChatThreadReadInput): Promise<void> {
+    return this.parts.ingest.readThread(input);
   }
 }

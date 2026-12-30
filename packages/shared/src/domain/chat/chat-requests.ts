@@ -99,6 +99,9 @@ export const MarkChatReadInputSchema = z.object({
 });
 export type MarkChatReadInput = z.infer<typeof MarkChatReadInputSchema>;
 
+export const MarkChatThreadReadInputSchema = ChatThreadInputSchema.extend({ ts: ChatTsSchema });
+export type MarkChatThreadReadInput = z.infer<typeof MarkChatThreadReadInputSchema>;
+
 export const ChatPermalinkSchema = z.object({ url: ChatHttpUrlSchema });
 export type ChatPermalink = z.infer<typeof ChatPermalinkSchema>;
 

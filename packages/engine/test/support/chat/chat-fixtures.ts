@@ -61,6 +61,8 @@ export const remoteMessage = (
   externalId: 'C1',
   ts: tsOf(sentAt),
   threadTs: null,
+  threadIsOwn: false,
+  threadReadTs: null,
   authorId: 'U2',
   authorName: null,
   authorAvatarUrl: null,

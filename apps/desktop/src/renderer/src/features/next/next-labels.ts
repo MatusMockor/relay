@@ -8,6 +8,7 @@ import {
 } from '@relay/shared';
 import { SOURCE_NAME, type StatusMeta } from '../agents/source-meta';
 import type { MessageItem, NextFilter, NextSectionId, RunItem } from './next-item';
+import { isThreadReply } from './thread-reply';
 
 export const SECTION_LABEL: Readonly<Record<NextSectionId, string>> = {
   messages: 'Zmienky a priame správy',
@@ -45,7 +46,10 @@ export const messagePlace = ({ entry }: MessageItem): string =>
     entry.conversation.kind === 'direct' ? null : conversationName(entry.conversation),
   ]);
 
-export const messageKind = ({ isMention, entry }: MessageItem): string => {
+export const messageKind = ({ message, isMention, entry }: MessageItem): string => {
+  if (isThreadReply(message)) {
+    return isMention ? 'Zmienka vo vlákne' : 'Odpoveď vo vlákne';
+  }
   if (isMention) {
     return 'Zmienka';
   }

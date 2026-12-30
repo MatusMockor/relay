@@ -1,8 +1,10 @@
 import {
+  type ChatConversation,
   chatConversationId,
   type ChatConversationId,
   chatMessageId,
   type ChatMessageId,
+  type MarkChatThreadReadInput,
   parseChatMessageId,
 } from '@relay/shared/domain';
 import type {
@@ -20,6 +22,7 @@ import {
   rewriteKindOf,
   type UnstoredChange,
 } from './chat-announcements';
+import { ChatAwaitingReplies, ownThreadsOf, threadReadsOf } from './chat-awaiting-replies';
 import type { ChatMemberDirectory } from './chat-member-directory';
 import { memberIdsToResolve, toChatMessageRecord } from './chat-message-mapper';
 import { type ChatMessageSource, isSameChatMessage, mergeChatMessage } from './chat-message-merge';
@@ -49,6 +52,7 @@ interface Changes {
   readonly syncState?: ChatSyncState | null;
   readonly edited: readonly ChatMessageRecord[];
   readonly unstored?: readonly UnstoredChange[];
+  readonly hasReadReplies?: boolean;
 }
 
 interface Announcing {
@@ -61,6 +65,7 @@ export class ChatIngest {
   private readonly removals: ChatRecentChanges;
   private readonly edits: ChatRecentChanges;
   private readonly replies: ChatReplyCounter;
+  private readonly awaiting: ChatAwaitingReplies;
 
   constructor(
     private readonly deps: Pick<ChatDeps, 'repositories' | 'events' | 'clock'>,
@@ -70,6 +75,7 @@ export class ChatIngest {
     this.removals = new ChatRecentChanges(deps.clock);
     this.edits = new ChatRecentChanges(deps.clock);
     this.replies = new ChatReplyCounter(deps);
+    this.awaiting = new ChatAwaitingReplies(deps);
   }
 
   position(): number {
@@ -78,13 +84,16 @@ export class ChatIngest {
 
   async apply(request: ChatIngestRequest): Promise<ChatMessageRecord[]> {
     const records = await this.toRecords(request.connection, request.messages);
-    await this.exclusive(request.conversationId, request, async () => {
+    await this.exclusive(request.conversationId, request, async (conversation) => {
       const removed = await this.stored(request.removedIds ?? []);
-      const saved = await this.changedOf(records, request);
+      const changed = await this.changedOf(records, request, conversation);
+      const reads = threadReadsOf(request.messages, records);
+      const after = await this.awaiting.afterReading(conversation.id, changed, reads);
+      const { saved, hasReadReplies } = after;
       const syncState = await this.nextState(request);
       const edited = [...(request.source === 'live' ? saved : []), ...removed];
       const unstored = await this.unstoredOf(records, request);
-      return { saved, removed, syncState, edited, unstored };
+      return { saved, removed, syncState, edited, unstored, hasReadReplies };
     });
     return records;
   }
@@ -128,6 +137,14 @@ export class ChatIngest {
     });
   }
 
+  async readThread({ conversationId, threadTs, ts }: MarkChatThreadReadInput): Promise<void> {
+    await this.exclusive(conversationId, { announce: false }, async () => {
+      const reads = new Map([[threadTs, ts]]);
+      const after = await this.awaiting.afterReading(conversationId, [], reads);
+      return { ...after, removed: [], edited: [] };
+    });
+  }
+
   wasRemoved(id: ChatMessageId): boolean {
     return this.removals.has(id);
   }
@@ -155,19 +172,23 @@ export class ChatIngest {
   private async exclusive(
     conversationId: ChatConversationId,
     { announce, isRewrite = false }: Announcing,
-    work: () => Promise<Changes>,
+    work: (conversation: ChatConversation) => Promise<Changes>,
   ): Promise<void> {
     await this.serializer.run(conversationId, async () => {
-      if ((await this.deps.repositories.conversations.findById(conversationId)) === null) {
+      const conversation = await this.deps.repositories.conversations.findById(conversationId);
+      if (conversation === null) {
         return;
       }
-      const changes = await work();
+      const changes = await work(conversation);
       const { saved, removed, unstored = [] } = changes;
       const previous = announce ? await this.stored(saved.map(({ id }) => id)) : [];
       await this.write(conversationId, changes);
       this.noteEdits(changes.edited);
       if (saved.length + removed.length > 0) {
         await this.activity.refresh(conversationId);
+      }
+      if (changes.hasReadReplies === true) {
+        await this.deps.events.publish({ type: 'conversation.changed', conversationId });
       }
       if (!announce) {
         return;
@@ -196,10 +217,14 @@ export class ChatIngest {
 
   private async changedOf(
     records: readonly ChatMessageRecord[],
-    { source, requestedAt }: ChatIngestRequest,
+    { source, requestedAt, messages, isRewrite = false }: ChatIngestRequest,
+    conversation: ChatConversation,
   ): Promise<ChatMessageRecord[]> {
     const cutoff = retentionCutoff(this.deps.clock);
     const changed = new Map<ChatMessageId, ChatMessageRecord>();
+    const ownThreads = ownThreadsOf(messages);
+    const arrived = (message: ChatMessageRecord) =>
+      this.awaiting.arrived(message, conversation, ownThreads);
     for (const record of records) {
       if (this.removals.has(record.id)) {
         continue;
@@ -216,8 +241,10 @@ export class ChatIngest {
       if (isSameChatMessage(stored, merged)) {
         continue;
       }
-      changed.set(merged.id, merged);
-      await this.replies.count(changed, stored === null && source === 'live' ? merged : null);
+      const isArrival = stored === null && source === 'live';
+      const kept = isArrival && !isRewrite ? await arrived(merged) : merged;
+      changed.set(kept.id, kept);
+      await this.replies.count(changed, isArrival ? kept : null);
     }
     return [...changed.values()];
   }

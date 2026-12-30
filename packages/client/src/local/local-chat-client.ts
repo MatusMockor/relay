@@ -66,6 +66,7 @@ export const createLocalChatClient = (
       ignore(bridge.invoke('local.chat.messages.remove', { messageId })),
     react: (input) => unwrap(bridge.invoke('local.chat.messages.react', input)),
     markRead: (input) => ignore(bridge.invoke('local.chat.messages.markRead', input)),
+    markThreadRead: (input) => ignore(bridge.invoke('local.chat.messages.markThreadRead', input)),
     subscribe: (listener) => {
       const unsubscribe = bus.subscribe(listener);
       start();

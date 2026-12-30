@@ -19,6 +19,7 @@ import type {
   EditChatMessageInput,
   ListChatMessagesInput,
   MarkChatReadInput,
+  MarkChatThreadReadInput,
   ReactToChatMessageInput,
   ReadChatFileInput,
   SearchChatInput,
@@ -58,6 +59,7 @@ export interface ChatMessageWriteClient {
   removeMessage(messageId: ChatMessageId): Promise<void>;
   react(input: ReactToChatMessageInput): Promise<ChatMessage>;
   markRead(input: MarkChatReadInput): Promise<void>;
+  markThreadRead(input: MarkChatThreadReadInput): Promise<void>;
 }
 
 export interface ChatClient

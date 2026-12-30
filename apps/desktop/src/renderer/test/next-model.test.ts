@@ -134,6 +134,28 @@ describe('what is next', () => {
     expect(keysOf({ attention: [item], entries: [] }).messages).toEqual([]);
   });
 
+  it('keeps a reply hidden in a thread apart from the read state of its channel', () => {
+    const { message } = attention(demoChatIds.general, 5);
+    const threadTs = '1700000000.000001';
+    const reply = { isMention: false, message: { ...message, threadTs } };
+    const shared = { isMention: false, message: { ...message, threadTs, alsoInChannel: true } };
+    const channel = attention(demoChatIds.general, 6);
+    const entriesReadTo = (lastReadTs: string | null) =>
+      entryOf(demoChatIds.general, { lastReadTs });
+    const threadKey = `thread:${demoChatIds.general}:${threadTs}`;
+
+    expect(keysOf({ attention: [reply, channel], entries: entriesReadTo(null) }).messages).toEqual([
+      threadKey,
+      `message:${demoChatIds.general}`,
+    ]);
+    expect(
+      keysOf({ attention: [reply, channel], entries: entriesReadTo(message.ts) }).messages,
+    ).toEqual([threadKey]);
+    expect(keysOf({ attention: [shared], entries: entriesReadTo(message.ts) }).messages).toEqual(
+      [],
+    );
+  });
+
   it('shows a finished run for a day or until it is opened, and a failed one always', () => {
     const finished = run('export', 'done', 30);
     const seen = withSeen([], finished, NOW);

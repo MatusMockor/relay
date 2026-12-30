@@ -1,3 +1,4 @@
+import type { ChatAwaitingRepliesQuery } from '@relay/engine';
 import type { ChatConversationId } from '@relay/shared/domain';
 import { and, desc, eq, getTableColumns, gt, inArray, isNull, notExists, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
@@ -57,3 +58,19 @@ export const awaitingQuery = (
     .from(chatConversations)
     .innerJoin(chatMessages, eq(chatMessages.seq, latestCandidate(db, mentionsOnly)))
     .where(inArray(chatConversations.id, [...conversationIds]));
+
+export const awaitingRepliesQuery = (
+  db: RelayDb,
+  { conversationId, limit }: ChatAwaitingRepliesQuery,
+) =>
+  db
+    .select()
+    .from(chatMessages)
+    .where(
+      and(
+        eq(chatMessages.awaitsOwner, true),
+        conversationId === null ? undefined : eq(chatMessages.conversationId, conversationId),
+      ),
+    )
+    .orderBy(desc(chatMessages.ts))
+    .limit(limit);
