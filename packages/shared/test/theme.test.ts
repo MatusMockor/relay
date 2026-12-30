@@ -28,7 +28,7 @@ describe('theme device setting', () => {
       ...legacyDeviceSettings,
       theme: 'dark',
       offlineWindow: '6m',
-      features: { chat: false, discord: false, launcher: false, agentOverview: false },
+      hiddenSources: [],
       discord: { shortcuts: [], notifications: false },
     });
   });

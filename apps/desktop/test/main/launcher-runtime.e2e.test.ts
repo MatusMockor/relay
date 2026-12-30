@@ -21,19 +21,19 @@ describe('agent launcher in the local runtime', () => {
     await dir.remove();
   });
 
-  it('stays off until the feature is turned on', async () => {
+  it('refuses to open while T3 Code is hidden', async () => {
     const { bridge } = harness;
+    await bridge.invoke('settings.device.set', { hiddenSources: ['t3'] });
     expect(await bridge.invoke('local.launcher.open', slackSource())).toMatchObject({
       ok: false,
       error: { code: 'forbidden' },
     });
-    await bridge.invoke('settings.device.set', { features: { launcher: true } });
+    await bridge.invoke('settings.device.set', { hiddenSources: [] });
     expect(await bridge.invoke('local.launcher.open', slackSource())).toMatchObject({ ok: true });
   });
 
   it('keeps the session away from the renderer secret channel', async () => {
     const { bridge } = harness;
-    await bridge.invoke('settings.device.set', { features: { launcher: true } });
     t3.addPairingCode(PAIRING_CODE);
     expect(
       await bridge.invoke('local.launcher.signIn', {

@@ -23,7 +23,7 @@ describe('icons of channels', () => {
   });
 
   it('draws a private channel differently from a public one in the list', async () => {
-    await renderSources({ features: { chat: true } });
+    await renderSources();
     await screen.findByRole('button', { name: /Acme Digital/ });
     act(() => {
       setUi({ folder: chatWorkspaceFolder(demoChatIds.acme) });
