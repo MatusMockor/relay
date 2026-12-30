@@ -1,9 +1,19 @@
-import type { ChatAwaitingRepliesQuery } from '@relay/engine';
 import type { ChatConversationId } from '@relay/shared/domain';
-import { and, desc, eq, getTableColumns, gt, inArray, isNull, notExists, or } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNull,
+  max,
+  notExists,
+  or,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { RelayDb } from '../../database/sqlite-database';
-import { chatConversations, chatMessages } from '../../schema';
+import { chatConnections, chatConversations, chatMessages } from '../../schema';
 
 const candidate = alias(chatMessages, 'candidate');
 const answer = alias(chatMessages, 'answer');
@@ -59,18 +69,34 @@ export const awaitingQuery = (
     .innerJoin(chatMessages, eq(chatMessages.seq, latestCandidate(db, mentionsOnly)))
     .where(inArray(chatConversations.id, [...conversationIds]));
 
-export const awaitingRepliesQuery = (
-  db: RelayDb,
-  { conversationId, limit }: ChatAwaitingRepliesQuery,
-) =>
+const isInReach = and(
+  eq(chatConversations.archived, false),
+  or(eq(chatConnections.showAll, true), eq(chatConversations.visible, true)),
+  or(eq(chatConversations.muted, false), eq(chatMessages.mentionsSelf, true)),
+  or(
+    eq(chatMessages.inChannel, false),
+    isNull(chatConversations.lastReadTs),
+    gt(chatMessages.ts, chatConversations.lastReadTs),
+  ),
+);
+
+const newestReplies = (db: RelayDb, limit: number) =>
   db
-    .select()
+    .select({ seq: chatMessages.seq, newestTs: max(chatMessages.ts).as('newest_ts') })
     .from(chatMessages)
-    .where(
-      and(
-        eq(chatMessages.awaitsOwner, true),
-        conversationId === null ? undefined : eq(chatMessages.conversationId, conversationId),
-      ),
-    )
-    .orderBy(desc(chatMessages.ts))
-    .limit(limit);
+    .innerJoin(chatConversations, eq(chatConversations.id, chatMessages.conversationId))
+    .innerJoin(chatConnections, eq(chatConnections.id, chatConversations.connectionId))
+    .where(and(eq(chatMessages.awaitsOwner, true), isInReach))
+    .groupBy(chatMessages.conversationId, chatMessages.rootTs, chatMessages.mentionsSelf)
+    .orderBy(desc(max(chatMessages.ts)))
+    .limit(limit)
+    .as('newest_replies');
+
+export const awaitingRepliesQuery = (db: RelayDb, limit: number) => {
+  const newest = newestReplies(db, limit);
+  return db
+    .select(getTableColumns(chatMessages))
+    .from(newest)
+    .innerJoin(chatMessages, eq(chatMessages.seq, newest.seq))
+    .orderBy(desc(chatMessages.ts));
+};

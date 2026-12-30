@@ -4,14 +4,13 @@ import {
   type ChatConversation,
   compareChatTs,
   isChatConversationShown,
-  isChatThreadOnly,
-  isUnreadChatMessage,
 } from '@relay/shared/domain';
 import type { ChatMessageRecord } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
-import { MAX_AWAITING_REPLIES } from '../shared/chat-awaiting-replies';
 import { toChatMessage } from '../shared/chat-message-mapper';
 import { isThreadReply } from '../shared/chat-threading';
+
+const MAX_AWAITING_THREADS = 500;
 
 const toItem = (record: ChatMessageRecord): ChatAttentionItem => ({
   message: toChatMessage(record),
@@ -33,23 +32,16 @@ const oncePerThread = (records: readonly ChatMessageRecord[]): ChatMessageRecord
   return [...places.values()];
 };
 
-const isStillAwaiting = (reply: ChatMessageRecord, conversation: ChatConversation): boolean => {
-  if (conversation.archived || (conversation.muted && !reply.mentionsSelf)) {
-    return false;
-  }
-  return isChatThreadOnly(reply) || isUnreadChatMessage(reply, conversation.lastReadTs);
-};
-
 export class ChatAttentionReader {
   constructor(private readonly deps: Pick<ChatDeps, 'repositories'>) {}
 
   async attention(): Promise<ChatAttentionItem[]> {
-    const { conversations } = this.deps.repositories;
+    const { conversations, messages } = this.deps.repositories;
     const unread = await this.shownOf(await conversations.listUnread());
     const [personal, mentions, replies] = await Promise.all([
       this.awaitingIn(unread, false),
       this.awaitingIn(unread, true),
-      this.replies(),
+      messages.awaitingReplies(MAX_AWAITING_THREADS),
     ]);
     return oncePerThread([...personal, ...mentions, ...replies])
       .sort((left, right) => compareChatTs(right.ts, left.ts))
@@ -74,21 +66,5 @@ export class ChatAttentionReader {
       .filter((conversation) => chatAttentionReach(conversation) === reach)
       .map(({ id }) => id);
     return this.deps.repositories.messages.latestAwaiting({ conversationIds, mentionsOnly });
-  }
-
-  private async replies(): Promise<ChatMessageRecord[]> {
-    const { conversations, messages } = this.deps.repositories;
-    const waiting = await messages.awaitingReplies({
-      conversationId: null,
-      limit: MAX_AWAITING_REPLIES,
-    });
-    const ids = [...new Set(waiting.map(({ conversationId }) => conversationId))];
-    const found = await Promise.all(ids.map((id) => conversations.findById(id)));
-    const shown = await this.shownOf(found.filter((conversation) => conversation !== null));
-    const byId = new Map(shown.map((conversation) => [conversation.id, conversation]));
-    return waiting.filter((reply) => {
-      const conversation = byId.get(reply.conversationId);
-      return conversation !== undefined && isStillAwaiting(reply, conversation);
-    });
   }
 }

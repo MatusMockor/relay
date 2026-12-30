@@ -1,6 +1,5 @@
-import type { ChatTs } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { RemoteChatConversation, RemoteChatMessage } from '../../src';
+import type { RemoteChatConversation } from '../../src';
 import {
   CHAT_CHANNEL_ID,
   CHAT_CONNECTION_ID,
@@ -10,17 +9,13 @@ import {
   minutesBefore,
   remoteConversation,
   remoteMessage,
+  THREAD_OWNER,
+  THREAD_ROOT_TS,
+  threadReply as reply,
+  threadRoot as root,
+  threadSteps,
   tsOf,
 } from '../support/chat';
-
-const OWNER = 'U1';
-const ROOT_TS = tsOf(minutesBefore(50));
-
-const root = (overrides: Partial<RemoteChatMessage> = {}) =>
-  remoteMessage(minutesBefore(50), { text: 'začiatok', ...overrides });
-
-const reply = (minutes: number, text: string, overrides: Partial<RemoteChatMessage> = {}) =>
-  remoteMessage(minutesBefore(minutes), { text, threadTs: ROOT_TS, ...overrides });
 
 describe('chat attention in threads', () => {
   let engine: ChatTestEngine;
@@ -31,31 +26,7 @@ describe('chat attention in threads', () => {
     await engine.services.connections.update({ id: CHAT_CONNECTION_ID, showAll: true });
   });
 
-  const receive = async (...messages: readonly RemoteChatMessage[]) => {
-    for (const message of messages) {
-      await engine.sync.applyLive(CHAT_CONNECTION_ID, {
-        type: 'message',
-        change: 'created',
-        message,
-      });
-    }
-  };
-
-  const attention = async () =>
-    (await engine.services.messages.attention()).map(({ message, isMention }) => [
-      message.text,
-      isMention,
-    ]);
-
-  const openThread = () =>
-    engine.services.messages.thread({ conversationId: CHAT_CHANNEL_ID, threadTs: ROOT_TS });
-
-  const readUpTo = (ts: ChatTs) =>
-    engine.services.messages.markThreadRead({
-      conversationId: CHAT_CHANNEL_ID,
-      threadTs: ROOT_TS,
-      ts,
-    });
+  const { receive, attention, openThread, readUpTo } = threadSteps(() => engine);
 
   const relist = async (overrides: Partial<RemoteChatConversation>) => {
     engine.provider.directory = [remoteConversation(overrides)];
@@ -74,8 +45,8 @@ describe('chat attention in threads', () => {
   });
 
   it.each([
-    ['the stored start is own', [root({ authorId: OWNER })], {}],
-    ['the owner wrote in it', [root(), reply(20, 'moja odpoveď', { authorId: OWNER })], {}],
+    ['the stored start is own', [root({ authorId: THREAD_OWNER })], {}],
+    ['the owner wrote in it', [root(), reply(20, 'moja odpoveď', { authorId: THREAD_OWNER })], {}],
     ['only the reply knows who started it', [], { threadIsOwn: true }],
   ])('shows a plain reply when %s', async (_name, known, overrides) => {
     await receive(...known, reply(9, 'hotovo', overrides));
@@ -87,12 +58,15 @@ describe('chat attention in threads', () => {
     await receive(reply(9, 'vo vlákne', { externalId: 'D1' }));
 
     const [item] = await engine.services.messages.attention();
-    expect(item?.message).toMatchObject({ conversationId: CHAT_DIRECT_ID, threadTs: ROOT_TS });
+    expect(item?.message).toMatchObject({
+      conversationId: CHAT_DIRECT_ID,
+      threadTs: THREAD_ROOT_TS,
+    });
   });
 
   it('keeps one row for a thread and prefers the mention', async () => {
     await receive(
-      root({ authorId: OWNER }),
+      root({ authorId: THREAD_OWNER }),
       reply(9, 'zmienka', { mentionsSelf: true }),
       reply(8, 'novšia odpoveď'),
     );
@@ -101,7 +75,7 @@ describe('chat attention in threads', () => {
   });
 
   it('leaves the list when the thread is read here and returns with a newer reply', async () => {
-    await receive(root({ authorId: OWNER }), reply(9, 'prvá'), reply(8, 'druhá'));
+    await receive(root({ authorId: THREAD_OWNER }), reply(9, 'prvá'), reply(8, 'druhá'));
     const calls = engine.provider.calls.length;
     engine.events.clear();
 
@@ -134,7 +108,7 @@ describe('chat attention in threads', () => {
 
     await engine.services.messages.send({
       conversationId: CHAT_CHANNEL_ID,
-      threadTs: ROOT_TS,
+      threadTs: THREAD_ROOT_TS,
       text: 'Súhlasím',
       alsoInChannel: false,
     });
@@ -146,7 +120,7 @@ describe('chat attention in threads', () => {
     await receive(
       root(),
       reply(9, 'čo ty?', { mentionsSelf: true }),
-      reply(5, 'súhlasím', { authorId: OWNER }),
+      reply(5, 'súhlasím', { authorId: THREAD_OWNER }),
       reply(6, 'neskoro doručené', { mentionsSelf: true }),
     );
 
@@ -157,7 +131,7 @@ describe('chat attention in threads', () => {
     await receive(
       root(),
       reply(9, 'čo ty?', { mentionsSelf: true }),
-      remoteMessage(minutesBefore(5), { text: 'iná téma', authorId: OWNER }),
+      remoteMessage(minutesBefore(5), { text: 'iná téma', authorId: THREAD_OWNER }),
     );
 
     expect(await attention()).toEqual([['čo ty?', true]]);
@@ -179,7 +153,7 @@ describe('chat attention in threads', () => {
 
   it('does not flood the list with replies loaded from the history of a thread', async () => {
     engine.provider.messages = [
-      root({ authorId: OWNER, replyCount: 2 }),
+      root({ authorId: THREAD_OWNER, replyCount: 2 }),
       reply(40, 'stará odpoveď', { threadIsOwn: true }),
       reply(39, 'stará zmienka', { mentionsSelf: true }),
     ];
@@ -198,7 +172,7 @@ describe('chat attention in threads', () => {
       type: 'messageRemoved',
       externalId: 'C1',
       ts: waiting.ts,
-      threadTs: ROOT_TS,
+      threadTs: THREAD_ROOT_TS,
     });
 
     expect(await attention()).toEqual([]);
@@ -206,7 +180,7 @@ describe('chat attention in threads', () => {
 
   it('keeps only mentions from a muted conversation', async () => {
     await relist({ muted: true });
-    await receive(root({ authorId: OWNER }), reply(9, 'odpoveď'));
+    await receive(root({ authorId: THREAD_OWNER }), reply(9, 'odpoveď'));
     expect(await attention()).toEqual([]);
 
     await receive(reply(8, 'zmienka', { mentionsSelf: true }));
@@ -228,7 +202,7 @@ describe('chat attention in threads', () => {
 
   it('follows the channel for a reply that was sent to it too', async () => {
     const shared = reply(9, 'aj do kanála', { alsoInChannel: true });
-    await receive(root({ authorId: OWNER }), shared);
+    await receive(root({ authorId: THREAD_OWNER }), shared);
     expect(await attention()).toEqual([['aj do kanála', false]]);
 
     await engine.services.messages.markRead({ conversationId: CHAT_CHANNEL_ID, ts: shared.ts });

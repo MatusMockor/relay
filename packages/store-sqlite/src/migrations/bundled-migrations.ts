@@ -242,6 +242,13 @@ export const bundledMigrations: BundledMigrations = {
         when: 1798667597103,
         breakpoints: true,
       },
+      {
+        idx: 47,
+        tag: '0047_chat_thread_reads',
+        version: '6',
+        when: 1798668628221,
+        breakpoints: true,
+      },
     ],
     version: '7',
     dialect: 'sqlite',
@@ -333,5 +340,7 @@ export const bundledMigrations: BundledMigrations = {
       "CREATE VIRTUAL TABLE `chat_messages_fts` USING fts5(\n  `author`,\n  `body`,\n  tokenize = 'unicode61 remove_diacritics 2'\n);\n--> statement-breakpoint\nINSERT INTO `chat_messages_fts` (`rowid`, `author`, `body`)\nSELECT `seq`, `author_name`, `text` FROM `chat_messages`;\n--> statement-breakpoint\nCREATE TRIGGER `chat_messages_fts_after_insert` AFTER INSERT ON `chat_messages` BEGIN\n  INSERT INTO `chat_messages_fts` (`rowid`, `author`, `body`)\n  VALUES (new.`seq`, new.`author_name`, new.`text`);\nEND;\n--> statement-breakpoint\nCREATE TRIGGER `chat_messages_fts_after_delete` AFTER DELETE ON `chat_messages` BEGIN\n  DELETE FROM `chat_messages_fts` WHERE `rowid` = old.`seq`;\nEND;\n--> statement-breakpoint\nCREATE TRIGGER `chat_messages_fts_after_update` AFTER UPDATE OF `author_name`, `text` ON `chat_messages`\nWHEN old.`author_name` IS NOT new.`author_name` OR old.`text` IS NOT new.`text` BEGIN\n  DELETE FROM `chat_messages_fts` WHERE `rowid` = old.`seq`;\n  INSERT INTO `chat_messages_fts` (`rowid`, `author`, `body`)\n  VALUES (new.`seq`, new.`author_name`, new.`text`);\nEND;\n",
     m0046:
       'ALTER TABLE `chat_messages` ADD `awaits_owner` integer DEFAULT false NOT NULL;--> statement-breakpoint\nCREATE INDEX `chat_messages_awaiting_idx` ON `chat_messages` (`awaits_owner`,`ts`);',
+    m0047:
+      "CREATE TABLE `chat_thread_reads` (\n\t`conversation_id` text NOT NULL,\n\t`root_ts` text NOT NULL,\n\t`last_read_ts` text NOT NULL,\n\tPRIMARY KEY(`conversation_id`, `root_ts`),\n\tFOREIGN KEY (`conversation_id`) REFERENCES `chat_conversations`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `chat_thread_reads_position_idx` ON `chat_thread_reads` (`last_read_ts`);--> statement-breakpoint\nALTER TABLE `chat_connections` ADD `replies_since` text;--> statement-breakpoint\nUPDATE `chat_connections` SET `replies_since` = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');\n",
   },
 };

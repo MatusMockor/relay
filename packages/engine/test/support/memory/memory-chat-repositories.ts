@@ -17,6 +17,7 @@ import { MemoryChatConnectionRepository } from './memory-chat-connection-reposit
 import { MemoryChatConversationRepository } from './memory-chat-conversation-repository';
 import { MemoryChatMessageRepository } from './memory-chat-message-repository';
 import { MemoryChatTables } from './memory-chat-tables';
+import { MemoryChatThreadReadRepository } from './memory-chat-thread-read-repository';
 
 export class MemoryChatMemberRepository implements ChatMemberRepository {
   constructor(private readonly tables: MemoryChatTables) {}
@@ -94,4 +95,5 @@ export const createMemoryChatRepositories = (
   members: new MemoryChatMemberRepository(tables),
   emoji: new MemoryChatEmojiRepository(tables),
   syncStates: new MemoryChatSyncStateRepository(tables),
+  threadReads: new MemoryChatThreadReadRepository(tables),
 });

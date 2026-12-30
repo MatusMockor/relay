@@ -25,6 +25,7 @@ const CHAT_TABLES = [
   'chat_members',
   'chat_emoji',
   'chat_sync_states',
+  'chat_thread_reads',
 ] as const;
 
 const member = (id: string, overrides: Partial<ChatMember> = {}): ChatMember => ({
@@ -106,6 +107,7 @@ describe('SqliteChatConnectionRepository', () => {
         { connectionId, name: 'party', url: 'https://emoji.example/p.png' },
       ]);
       await chat.syncStates.save(syncState(conversationId));
+      await chat.threadReads.advance(conversationId, new Map([[tsAt(1), tsAt(2)]]));
     }
 
     expect(await chat.connections.deleteWithData(CONNECTION)).toBe(true);

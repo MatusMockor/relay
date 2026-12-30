@@ -16,6 +16,8 @@ export const chatConnections = sqliteTable('chat_connections', {
   showAll: integer('show_all', { mode: 'boolean' }).notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+  repliesSince: text('replies_since'),
 });
 
 export type ChatConnectionRow = typeof chatConnections.$inferSelect;
+export type ChatConnectionInsert = Omit<ChatConnectionRow, 'repliesSince'>;

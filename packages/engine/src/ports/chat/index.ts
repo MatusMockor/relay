@@ -12,3 +12,4 @@ export type * from './chat-repositories';
 export type * from './chat-secret-store';
 export type * from './chat-services';
 export type * from './chat-sync-state-repository';
+export type * from './chat-thread-read-repository';

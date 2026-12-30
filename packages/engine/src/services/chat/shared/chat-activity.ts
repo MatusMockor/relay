@@ -29,25 +29,26 @@ export class ChatActivity {
 
   constructor(private readonly deps: Pick<ChatDeps, 'repositories' | 'events' | 'clock'>) {}
 
-  refresh(id: ChatConversationId, readUpTo: ChatTs | null = null): Promise<void> {
+  refresh(id: ChatConversationId, readUpTo: ChatTs | null = null): Promise<boolean> {
     return this.serializer.run(id, () => this.recompute(id, readUpTo));
   }
 
-  private async recompute(id: ChatConversationId, readUpTo: ChatTs | null): Promise<void> {
+  private async recompute(id: ChatConversationId, readUpTo: ChatTs | null): Promise<boolean> {
     const { conversations, messages } = this.deps.repositories;
     const conversation = await conversations.findById(id);
     if (conversation === null) {
-      return;
+      return false;
     }
     const lastReadTs = laterChatTs(conversation.lastReadTs, readUpTo);
     const latest = latestOf(await messages.latest(id)) ?? this.expired(conversation.latest);
     const counts = await messages.countUnread(id, lastReadTs);
     const activity = { lastReadTs, latest, ...counts };
     if (isSame(conversation, activity)) {
-      return;
+      return false;
     }
     await conversations.recordActivity(id, activity);
     await this.deps.events.publish({ type: 'conversation.changed', conversationId: id });
+    return true;
   }
 
   async noteExpiredLatest(
