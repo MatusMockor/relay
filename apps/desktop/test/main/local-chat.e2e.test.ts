@@ -99,8 +99,18 @@ describe('local mode chat (SQLite + Slack stub)', () => {
     await dir.remove();
   });
 
-  it('is off by default: no IPC, no Slack traffic and the unchanged mail endpoint', async () => {
+  it('is on by default without Slack traffic or agent tools until a workspace is connected', async () => {
     expectOk(await harness.bridge.invoke('settings.device.set', { mode: 'local' }));
+
+    expect(expectOk(await harness.bridge.invoke('local.chat.connections.list'))).toEqual([]);
+    expect(slack.requests).toEqual([]);
+    expect(slack.socket.connectionCount).toBe(0);
+    expect(await offeredEndpoint()).toEqual(harness.runtime.mailToolsEndpoint);
+    expect(harness.runtime.mailToolsEndpoint?.args).not.toContain('--chat');
+  });
+
+  it('refuses every call and contacts nobody while Slack is hidden', async () => {
+    await setChat(false);
     const list = await harness.bridge.invoke('local.chat.connections.list');
     const attempt = await harness.bridge.invoke('local.chat.connections.connect', {
       provider: 'slack',
@@ -112,10 +122,9 @@ describe('local mode chat (SQLite + Slack stub)', () => {
     expect(attempt).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     expect(slack.requests).toEqual([]);
     expect(await offeredEndpoint()).toEqual(harness.runtime.mailToolsEndpoint);
-    expect(harness.runtime.mailToolsEndpoint?.args).not.toContain('--chat');
   });
 
-  it('stays off in synced mode even with the feature turned on', async () => {
+  it('stays off in synced mode even while Slack is visible', async () => {
     await setChat(true, 'synced');
 
     expect(await harness.bridge.invoke('local.chat.connections.list')).toMatchObject({
@@ -184,6 +193,7 @@ describe('local mode chat (SQLite + Slack stub)', () => {
 
   it('switches the agent tools on and off without a restart', async () => {
     await setChat(true);
+    const connection = await connect();
     expect(await offeredEndpoint()).toEqual(
       expect.objectContaining({
         chatTools: true,
@@ -191,7 +201,6 @@ describe('local mode chat (SQLite + Slack stub)', () => {
       }),
     );
 
-    const connection = await connect();
     const channel = await vi.waitFor(() => conversation('vyvoj'));
     expectOk(
       await harness.bridge.invoke('local.chat.connections.update', {

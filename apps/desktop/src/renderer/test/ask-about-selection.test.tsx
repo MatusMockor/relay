@@ -170,7 +170,6 @@ describe('asking about text marked in Slack', () => {
     installSelectionGeometry();
     await renderSources({
       demo: () => clientAnswering(requests, 'Jasné.'),
-      features: { chat: true },
     });
     act(() => {
       setUi({ openThreadId: null, openConversationId: demoChatIds.general });
