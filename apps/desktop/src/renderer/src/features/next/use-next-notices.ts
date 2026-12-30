@@ -1,7 +1,7 @@
 import type { AgentSourceSnapshot, SourceKey } from '@relay/shared';
 import { useSourceVisible } from '../../data/hooks/use-source-visibility';
 import { SOURCE_NAME } from '../agents/source-meta';
-import { openSourceSetup } from '../connect/source-connection';
+import { openSourceSettings } from '../connect/source-connection';
 import { useSourceReports } from '../connect/source-reports';
 import type { NextList } from './use-next-list';
 
@@ -15,10 +15,10 @@ const RETRY = 'Skúsiť znova';
 
 export const SLACK_LOCAL_ONLY = 'Slack funguje len v lokálnom režime.';
 
-const setup = (source: SourceKey, label: string): NextNotice['action'] => ({
+const settings = (source: SourceKey, label: string): NextNotice['action'] => ({
   label,
   run: () => {
-    openSourceSetup(source);
+    openSourceSettings(source);
   },
 });
 
@@ -35,7 +35,7 @@ const agentNotice = (
         {
           key: source,
           text: `${name}: treba sa znova prihlásiť.`,
-          action: setup(source, 'Prihlásiť'),
+          action: settings(source, 'Prihlásiť'),
         },
       ]
     : [];
@@ -64,7 +64,7 @@ export const useNextNotices = (list: NextList, refresh: () => void): readonly Ne
     ...[...broken].map(([id, workspace]) => ({
       key: id,
       text: `Slack ${workspace} nie je pripojený.`,
-      action: setup('slack', 'Nastaviť'),
+      action: settings('slack', 'Nastaviť'),
     })),
     ...agents.overview.flatMap((snapshot) => agentNotice(snapshot, refresh)),
     ...(slackLocalOnly && slackVisible

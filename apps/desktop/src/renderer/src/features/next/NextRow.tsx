@@ -2,6 +2,7 @@ import { listTimeLabel } from '@relay/client';
 import type { MailAccount, SourceKey } from '@relay/shared';
 import { cx, Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { isOutdated } from '../agents/outdated-runs';
 import { SourceLogo } from '../connect/SourceLogo';
 import { snippetOf } from './message-snippet';
 import type { MailItem, MessageItem, NextItem, RunItem } from './next-item';
@@ -71,7 +72,7 @@ const runParts = (item: RunItem): RowParts => {
     title: (
       <>
         <b>{item.run.title}</b>
-        {item.outdatedSince === null ? null : <span className="chip nx-old">{OUTDATED_LABEL}</span>}
+        {isOutdated(item.run) ? <span className="chip nx-old">{OUTDATED_LABEL}</span> : null}
       </>
     ),
     second: runPlace(item),

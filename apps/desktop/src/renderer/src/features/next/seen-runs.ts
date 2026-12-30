@@ -1,5 +1,6 @@
 import type { AgentOverview, AgentRun, AgentSourceKind } from '@relay/shared';
 import { z } from 'zod';
+import { isOutdated } from '../agents/outdated-runs';
 import { runKeyOf } from '../agents/run-key';
 
 export const DONE_VISIBLE_MS = 24 * 60 * 60_000;
@@ -80,11 +81,11 @@ const checkedRecord = (record: SeenRun, { run, checkedAt }: RunReading): SeenRun
 
 const readingsOf = (overview: AgentOverview): ReadonlyMap<string, RunReading> =>
   new Map(
-    overview
-      .filter(({ status }) => status === 'ok')
-      .flatMap(({ runs, checkedAt }) =>
-        runs.map((run) => [runKeyOf(run), { run, checkedAt }] as const),
-      ),
+    overview.flatMap(({ runs, checkedAt }) =>
+      runs
+        .filter((run) => !isOutdated(run))
+        .map((run) => [runKeyOf(run), { run, checkedAt }] as const),
+    ),
   );
 
 export const seenAfterReading = (

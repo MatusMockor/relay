@@ -2,7 +2,6 @@ import type { ChatConversationEntry } from '@relay/client';
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import {
   type AgentRun,
-  type AgentSourceSnapshot,
   type ChatAttentionItem,
   type ChatConversationId,
   ThreadIdSchema,
@@ -18,6 +17,7 @@ import {
 import { withSeen } from '../src/features/next/seen-runs';
 import { agentRun, agentSnapshot } from './support/agent-bridge';
 import { chatMessage } from './support/chat-messages';
+import { ENVIRONMENT, failedCheck, startedCheck } from './support/discord-checks';
 import { serverThread } from './support/thread-fixtures';
 
 const NOW = new Date('2026-12-30T10:42:00.000Z');
@@ -43,9 +43,7 @@ const keysOf = (input: Partial<NextInput>) =>
 const run = (id: string, state: AgentRun['state'], minutes: number, patch = {}): AgentRun =>
   agentRun({ source: 't3', id, state, updatedAt: minutesAgo(minutes), ...patch });
 
-const reading = (runs: AgentRun[], patch: Partial<AgentSourceSnapshot> = {}) => [
-  agentSnapshot({ source: 't3', runs, ...patch }),
-];
+const reading = (runs: AgentRun[]) => [agentSnapshot({ source: 't3', runs })];
 
 describe('what is next', () => {
   let entries: readonly ChatConversationEntry[] = [];
@@ -149,12 +147,8 @@ describe('what is next', () => {
   });
 
   it('joins a check from Discord with its run instead of adding a second row', () => {
-    const checks = [
-      { outcome: { status: 'started', environmentId: 'env', threadId: 'thread' } },
-      { outcome: { status: 'started', environmentId: 'env', threadId: 'unknown' } },
-      { outcome: { status: 'failed', reason: 'machine-offline', detail: '' } },
-    ];
-    const joined = run('env/thread', 'done', 3);
+    const checks = [startedCheck('thread'), startedCheck('unknown'), failedCheck('failed')];
+    const joined = run(`${ENVIRONMENT}/thread`, 'done', 3);
     const sections = nextSections({
       ...EMPTY,
       overview: reading([joined, joined, run('other', 'done', 4)]),
@@ -162,27 +156,8 @@ describe('what is next', () => {
     });
 
     expect(sections.flatMap(({ items }) => items)).toEqual([
-      expect.objectContaining({ key: 't3:env/thread', fromDiscord: true }),
+      expect.objectContaining({ key: `t3:${ENVIRONMENT}/thread`, fromDiscord: true }),
       expect.objectContaining({ key: 't3:other', fromDiscord: false }),
-    ]);
-  });
-
-  it('marks what comes from an older reading of a source that does not answer', () => {
-    const checkedAt = minutesAgo(90);
-    const sections = nextSections({
-      ...EMPTY,
-      overview: [
-        ...reading([run('waiting', 'needsMe', 95)], { status: 'offline', checkedAt }),
-        agentSnapshot({
-          source: 'hermes',
-          runs: [agentRun({ source: 'hermes', id: 'fresh', state: 'needsMe' })],
-        }),
-      ],
-    });
-
-    expect(sections.flatMap(({ items }) => items)).toEqual([
-      expect.objectContaining({ key: 't3:waiting', outdatedSince: checkedAt }),
-      expect.objectContaining({ key: 'hermes:fresh', outdatedSince: null }),
     ]);
   });
 

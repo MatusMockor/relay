@@ -17,7 +17,6 @@ export interface RunItem extends NextItemBase {
   readonly kind: 'run';
   readonly run: AgentRun;
   readonly fromDiscord: boolean;
-  readonly outdatedSince: string | null;
 }
 
 export interface MailItem extends NextItemBase {

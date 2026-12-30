@@ -23,7 +23,7 @@ const factsOf = (
 ];
 
 export function RunPreview({ item, now, onOpen }: RunPreviewProps) {
-  const { run, outdatedSince } = item;
+  const { run } = item;
   const name = SOURCE_NAME[run.source];
   const { tone, label } = RUN_STATE[run.state];
   return (
@@ -38,9 +38,9 @@ export function RunPreview({ item, now, onOpen }: RunPreviewProps) {
       </div>
       <h2>{run.title}</h2>
       {run.detail === null ? null : <p className="nx-detail">{run.detail}</p>}
-      {outdatedSince === null ? null : (
+      {run.outdatedSince === undefined ? null : (
         <p className="nx-quiet">
-          {`${OUTDATED_LABEL} z posledného čítania, ${dayAndTime(outdatedSince, now)}.`}
+          {`${OUTDATED_LABEL} z posledného čítania, ${dayAndTime(run.outdatedSince, now)}.`}
         </p>
       )}
       <dl className="nx-facts">

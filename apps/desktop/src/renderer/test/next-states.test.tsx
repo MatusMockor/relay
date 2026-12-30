@@ -4,7 +4,7 @@ import { createDemoChatClient, createDemoMailClient, demoChatIds } from '@relay/
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
-import { AgentBridgeStub, agentRun, agentSnapshot } from './support/agent-bridge';
+import { AgentBridgeStub, agentRun, agentSnapshot, outdated } from './support/agent-bridge';
 import {
   nextRegion,
   renderNext,
@@ -79,7 +79,7 @@ describe('states of the next view', () => {
 
   it('offers a retry for an agent that does not answer and a sign-in where it is needed', async () => {
     agents.overview = [
-      agentSnapshot({ source: 't3', status: 'offline', runs: [WAITING] }),
+      outdated(agentSnapshot({ source: 't3', runs: [WAITING] })),
       agentSnapshot({ source: 'hermes', status: 'signInRequired' }),
       agentSnapshot({ source: 'paperclip', status: 'notConfigured' }),
     ];
@@ -93,7 +93,27 @@ describe('states of the next view', () => {
       expect(agents.refreshes).toBe(1);
     });
     fireEvent.click(nextRegion().getByRole('button', { name: 'Prihlásiť' }));
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings' });
+    expect(useUiStore.getState().overlay).toMatchObject({
+      kind: 'settings',
+      section: 'hermes',
+      adding: false,
+    });
+  });
+
+  it('marks only the runs of a machine that does not answer', async () => {
+    const away = {
+      ...WAITING,
+      id: 'linked/price',
+      title: 'Úloha z iného stroja',
+      outdatedSince: '2026-12-30T08:00:00.000Z',
+    };
+    agents.overview = [agentSnapshot({ source: 't3', runs: [WAITING, away] })];
+    renderNext({ bridge: agents.bridge });
+
+    await waitFor(() => {
+      expect(rowTitled('Úloha z iného stroja')?.textContent).toContain('Staršie údaje');
+    });
+    expect(rowTitled('Opraviť prepočet ceny')?.textContent).not.toContain('Staršie údaje');
   });
 
   it('refreshes every source at once', async () => {

@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useLauncherStore } from '../src/features/launcher/launcher-store';
 import { useUiStore } from '../src/state/ui-store';
-import { AgentBridgeStub, agentRun, agentSnapshot } from './support/agent-bridge';
+import { AgentBridgeStub, agentRun, agentSnapshot, outdated } from './support/agent-bridge';
 import { nextRows, renderNext, resetNext, rowOf } from './support/render-next';
 
 const RUN = agentRun({
@@ -109,9 +109,7 @@ describe('next preview', () => {
 
   it('says that the details come from an older reading', async () => {
     const checkedAt = new Date(2026, 11, 3, 9, 5).toISOString();
-    agents.overview = [
-      agentSnapshot({ source: 'hermes', status: 'offline', runs: [RUN], checkedAt }),
-    ];
+    agents.overview = [outdated(agentSnapshot({ source: 'hermes', runs: [RUN], checkedAt }))];
     renderNext({ bridge: agents.bridge });
     await choose('hermes:docs');
 

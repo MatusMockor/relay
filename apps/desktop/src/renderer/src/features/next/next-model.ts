@@ -7,7 +7,6 @@ import {
   isUnreadChatMessage,
   type ThreadSummary,
 } from '@relay/shared';
-import { outdatedSince } from '../agents/outdated-runs';
 import { runKeyOf } from '../agents/run-key';
 import type {
   MailItem,
@@ -67,7 +66,7 @@ export const messageItems = (
     .sort(newestFirst);
 };
 
-const runItem = (run: AgentRun, { overview, discordRuns }: NextInput): RunItem => {
+const runItem = (run: AgentRun, { discordRuns }: NextInput): RunItem => {
   const key = runKeyOf(run);
   return {
     kind: 'run',
@@ -75,7 +74,6 @@ const runItem = (run: AgentRun, { overview, discordRuns }: NextInput): RunItem =
     at: run.updatedAt,
     run,
     fromDiscord: discordRuns.has(key),
-    outdatedSince: outdatedSince(overview, run.source),
   };
 };
 

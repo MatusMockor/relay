@@ -16,7 +16,7 @@ import {
   reloadSeenRuns,
   SEEN_RUNS_KEY,
 } from '../src/features/next/seen-runs-store';
-import { agentRun, agentSnapshot } from './support/agent-bridge';
+import { agentRun, agentSnapshot, outdated } from './support/agent-bridge';
 
 const NOW = new Date('2026-12-30T10:42:00.000Z');
 
@@ -25,12 +25,8 @@ const at = (minutes: number): string => new Date(NOW.getTime() + minutes * 60_00
 const finished = (minutes: number, patch: Partial<AgentRun> = {}): AgentRun =>
   agentRun({ source: 't3', id: 'env/export', state: 'done', updatedAt: at(minutes), ...patch });
 
-const reading = (
-  run: AgentRun,
-  minutes: number,
-  patch: Partial<AgentSourceSnapshot> = {},
-): AgentSourceSnapshot[] => [
-  agentSnapshot({ source: run.source, runs: [run], checkedAt: at(minutes), ...patch }),
+const reading = (run: AgentRun, minutes: number): AgentSourceSnapshot[] => [
+  agentSnapshot({ source: run.source, runs: [run], checkedAt: at(minutes) }),
 ];
 
 const opened = (run: AgentRun): SeenMemory => ({
@@ -97,7 +93,7 @@ describe('opened finished runs', () => {
 
   it('learns nothing from old data or from a reading without the run', () => {
     const memory = opened(finished(-30));
-    const old = reading(finished(20, { state: 'failed' }), 20, { status: 'offline' });
+    const old = reading(finished(20, { state: 'failed' }), 20).map((item) => outdated(item));
 
     expect(seenAfterReading(memory, old).seen).toBe(memory.seen);
     expect(seenAfterReading(memory, []).seen).toBe(memory.seen);
