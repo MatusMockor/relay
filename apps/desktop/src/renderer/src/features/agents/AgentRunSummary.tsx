@@ -36,7 +36,7 @@ export function AgentRunSummary({ run, outdatedSince, now, onOpen }: AgentRunSum
       {run.detail === null ? null : <p className="ag-sum-d">{run.detail}</p>}
       {outdatedSince === null ? null : (
         <p className="ag-sum-old">
-          {`${name} teraz neodpovedá. Údaje sú z posledného čítania, ${dayAndTime(outdatedSince, now)}.`}
+          {`Staršie údaje z posledného čítania, ${dayAndTime(outdatedSince, now)}.`}
         </p>
       )}
       <dl className="ag-facts">

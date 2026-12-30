@@ -74,14 +74,12 @@
   background: var(--panel);
   font-size: var(--fs-sm);
 }
-.ag-trouble b {
+.ag-trouble > :not(.ag-trouble-t) {
   flex: none;
+}
+.ag-trouble b {
   color: var(--fg);
   font-weight: var(--w-medium);
-}
-.ag-trouble .stat,
-.ag-trouble .btn {
-  flex: none;
 }
 .ag-trouble-t {
   flex: 1;
@@ -90,7 +88,7 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.ag-runs:focus {
+.ag-runs {
   outline: none;
 }
 .ag-runs:focus-visible .ag-row.sel {

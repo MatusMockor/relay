@@ -85,7 +85,7 @@ describe('agent run detail', () => {
     select('t3:busy');
     renderAgents(<AgentRunDetail />, agents);
 
-    expect(await screen.findByText(/^T3 Code teraz neodpovedá\. Údaje sú z/)).toBeDefined();
+    expect(await screen.findByText(/^Staršie údaje z posledného čítania/)).toBeDefined();
     expect(connections().getByText('Nedostupné')).toBeDefined();
   });
 
