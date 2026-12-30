@@ -1,3 +1,4 @@
+import { useAccounts } from '@relay/client/react';
 import type { AgentSourceSnapshot, SourceKey } from '@relay/shared';
 import { useSourceVisible } from '../../data/hooks/use-source-visibility';
 import { SOURCE_NAME } from '../agents/source-meta';
@@ -43,7 +44,9 @@ const agentNotice = (
 
 export const useNextNotices = (list: NextList, refresh: () => void): readonly NextNotice[] => {
   const { messages, agents, mail } = list;
-  const slackLocalOnly = useSourceReports().slack === 'unavailable';
+  const reports = useSourceReports();
+  const { refetch: readAccounts } = useAccounts();
+  const slackLocalOnly = reports.slack === 'unavailable';
   const slackVisible = useSourceVisible('slack');
   const broken = new Map(
     messages.connections
@@ -55,7 +58,17 @@ export const useNextNotices = (list: NextList, refresh: () => void): readonly Ne
     { key: 'agents', source: agents, text: 'Agentov sa nepodarilo načítať.' },
     { key: 'mail', source: mail, text: 'Poštu sa nepodarilo načítať.' },
   ].filter(({ source }) => source.status === 'failed');
+  const accountsUnknown = reports.mail === 'failed' && mail.status !== 'failed';
   return [
+    ...(accountsUnknown
+      ? [
+          {
+            key: 'accounts',
+            text: 'Účty pošty sa nepodarilo načítať.',
+            action: { label: RETRY, run: () => void readAccounts() },
+          },
+        ]
+      : []),
     ...failed.map(({ key, source, text }) => ({
       key,
       text,
