@@ -20,7 +20,7 @@ describe('AI conversation in the side panel', () => {
   const runs: ManualRun[] = [];
 
   const start = async (chat = false) => {
-    await renderSources({ demo: () => manualAiClient(runs), features: { chat } });
+    await renderSources({ demo: () => manualAiClient(runs), hiddenSources: chat ? [] : ['slack'] });
     return openAiPane();
   };
 
