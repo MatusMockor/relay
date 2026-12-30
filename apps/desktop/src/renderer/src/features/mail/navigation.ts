@@ -1,14 +1,29 @@
 import type { AccountScope } from '@relay/client';
 import type { ChatConversationId, ThreadId } from '@relay/shared';
-import { type Folder, folderKey, INBOX, isAccountFolder, sameFolder } from '../../state/folders';
+import {
+  type Folder,
+  folderKey,
+  INBOX,
+  isAccountFolder,
+  isMailFolder,
+  sameFolder,
+} from '../../state/folders';
 import { conversationKey, NOTHING_OPEN, openKeyOf } from '../../state/open-item';
-import { type RightTab, setUi, useUiStore } from '../../state/ui-store';
+import { type RightTab, setUi, type UiState, useUiStore } from '../../state/ui-store';
+import { type LayoutModel, layoutOf } from '../shell/layout-model';
+import { rightPanelOpened, rightPlaceOf, rightTabOpened } from '../side/right-panel-state';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
+
+const narrowPanelIn = (folder: Folder, { rightNarrow }: UiState): UiState['rightNarrow'] =>
+  rightPlaceOf({ folder, openThreadId: null, openConversationId: null }) === rightNarrow
+    ? rightNarrow
+    : null;
 
 export const selectFolder = (folder: Folder): void => {
   setUi((state) => ({
     folder,
+    rightNarrow: narrowPanelIn(folder, state),
     agentRunKey: sameFolder(state.folder, folder) ? state.agentRunKey : null,
     ...NOTHING_OPEN,
     reply: null,
@@ -18,12 +33,15 @@ export const selectFolder = (folder: Folder): void => {
   }));
 };
 
+const keepsFolder = (folder: Folder): boolean =>
+  folder.kind === 'unified' || (isMailFolder(folder) && !isAccountFolder(folder));
+
 export const selectScope = (scope: AccountScope): void => {
   setUi((state) => ({
     scope,
     ...NOTHING_OPEN,
     reply: null,
-    folder: isAccountFolder(state.folder) ? INBOX : state.folder,
+    folder: keepsFolder(state.folder) ? state.folder : INBOX,
   }));
 };
 
@@ -78,16 +96,22 @@ export const moveSelection = (items: readonly ListItem[], delta: number): ListIt
   return next;
 };
 
-export const toggleLeft = (visible: boolean): void => {
-  setUi({ leftUser: !visible });
+const layoutNow = (state: UiState): LayoutModel => layoutOf(window.innerWidth, state);
+
+export const setRightOpen = (open: boolean): void => {
+  setUi((state) => rightPanelOpened(state, layoutNow(state).narrow, open));
 };
 
 export const toggleRight = (): void => {
-  setUi((state) => ({ rightOpen: !state.rightOpen }));
+  setRightOpen(layoutNow(useUiStore.getState()).rightPanel === 0);
 };
 
 export const openRight = (tab: RightTab): void => {
-  setUi({ rightOpen: true, rightTab: tab });
+  setUi((state) => rightTabOpened(state, layoutNow(state).narrow, tab));
+};
+
+export const showRowDetail = (): void => {
+  openRight('contact');
 };
 
 export const openSearch = (): void => {
@@ -99,9 +123,14 @@ export const closeSearch = (): void => {
 };
 
 export const goBack = (): void => {
-  if (openKeyOf(useUiStore.getState()) !== null) {
+  const { rightNarrow, searchOpen, ...open } = useUiStore.getState();
+  if (openKeyOf(open) !== null) {
     backToList();
     return;
   }
-  closeSearch();
+  if (searchOpen || rightNarrow === null) {
+    closeSearch();
+    return;
+  }
+  setUi({ rightNarrow: null });
 };

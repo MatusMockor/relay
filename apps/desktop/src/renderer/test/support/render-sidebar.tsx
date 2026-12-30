@@ -64,7 +64,7 @@ export const renderSidebar = ({
   return platform;
 };
 
-export const panel = () => within(screen.getByRole('navigation', { name: 'Priečinky' }));
+export const panel = () => within(screen.getByRole('navigation', { name: 'Zdroje' }));
 
 export const row = (label: string): HTMLElement | null =>
   panel()

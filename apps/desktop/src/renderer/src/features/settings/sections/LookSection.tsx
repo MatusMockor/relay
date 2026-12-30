@@ -12,6 +12,7 @@ import { SettingsGroup } from '../SettingsGroup';
 import { ThemePicker } from '../theme/ThemePicker';
 import { themeDescription } from '../theme/theme-options';
 import { useThemeChoice } from '../theme/use-theme-choice';
+import { DEFAULT_WIDTHS } from '../../shell/panel-widths';
 
 export function LookSection() {
   const settings = useUserSettings();
@@ -59,8 +60,8 @@ export function LookSection() {
       >
         <Button
           onClick={() => {
-            setUi({ widths: { sidebar: 214, rightPanel: 300 } });
-            void platform.updateDeviceSettings({ panelWidths: { sidebar: 214, rightPanel: 300 } });
+            setUi({ widths: DEFAULT_WIDTHS });
+            void platform.updateDeviceSettings({ panelWidths: DEFAULT_WIDTHS });
           }}
         >
           Obnoviť predvolené
@@ -72,7 +73,7 @@ export function LookSection() {
           <KeyHint
             text={
               layout.leftVisible
-                ? 'Zobrazené, v úzkom okne sa skryjú samy · skratka [[]'
+                ? 'Zobrazené, v úzkom okne ustúpia otvorenému detailu · skratka [[]'
                 : 'Skryté, zoznam má viac miesta · skratka [[]'
             }
           />

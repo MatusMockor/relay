@@ -33,7 +33,7 @@ export const renderWithLinks = (client: MailClient): string[] => {
   return opened;
 };
 
-export const sidebar = (): HTMLElement => screen.getByRole('navigation', { name: 'Priečinky' });
+export const sidebar = (): HTMLElement => screen.getByRole('navigation', { name: 'Zdroje' });
 
 export const sidebarItem = (label: string): HTMLElement | null =>
   within(sidebar())

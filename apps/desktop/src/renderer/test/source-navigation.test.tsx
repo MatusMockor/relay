@@ -22,7 +22,7 @@ const SHORTCUT: DiscordShortcut = {
   label: 'Komunita',
 };
 
-const sidebar = () => within(screen.getByRole('navigation', { name: 'Priečinky' }));
+const sidebar = () => within(screen.getByRole('navigation', { name: 'Zdroje' }));
 
 const folderNames = (): string[] =>
   sidebar()

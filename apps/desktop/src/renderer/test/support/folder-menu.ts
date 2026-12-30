@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
-export const sidebar = () => screen.getByRole('navigation', { name: 'Priečinky' });
+export const sidebar = () => screen.getByRole('navigation', { name: 'Zdroje' });
 
 export const group = (name: string) => within(sidebar()).getByRole('region', { name });
 

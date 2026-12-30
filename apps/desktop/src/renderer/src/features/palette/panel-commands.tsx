@@ -3,6 +3,7 @@ import { ALT } from '../../lib/platform-keys';
 import { setUi } from '../../state/ui-store';
 import { openRight, toggleRight } from '../mail/navigation';
 import type { Command } from './command';
+import { DEFAULT_WIDTHS } from '../shell/panel-widths';
 
 export interface PanelState {
   readonly leftVisible: boolean;
@@ -65,7 +66,7 @@ export const panelCommands = ({ leftVisible, rightOpen }: PanelState): Command[]
     icon: <Icon name="panelLeft" />,
     alias: 'sirka panel resize predvolene',
     run: () => {
-      setUi({ widths: { sidebar: 214, rightPanel: 300 } });
+      setUi({ widths: DEFAULT_WIDTHS });
     },
   },
 ];

@@ -7,7 +7,7 @@ import { setUi, useUiStore } from '../src/state/ui-store';
 import { press } from './features-support';
 import { renderApp, resetStores } from './support/render-app';
 
-const sidebar = () => screen.getByRole('navigation', { name: 'Priečinky' });
+const sidebar = () => screen.getByRole('navigation', { name: 'Zdroje' });
 
 const withoutTasks = (): MailClient => {
   const state = buildDemoState();

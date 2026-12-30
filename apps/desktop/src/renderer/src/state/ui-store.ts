@@ -18,6 +18,8 @@ import { type Folder, NEXT } from './folders';
 import type { SearchFilters } from './search-filters';
 
 export type RightTab = 'contact' | 'ai' | 'calendar';
+export type RightPlace = 'next' | 'agents' | 'mail' | 'chat' | 'discord' | 'sources';
+export type SourceRightPlace = Exclude<RightPlace, 'mail'>;
 export type { SettingsSection };
 
 export interface ComposeInit {
@@ -98,6 +100,9 @@ export interface UiState {
   readonly leftUser: boolean | null;
   readonly rightOpen: boolean;
   readonly rightTab: RightTab;
+  readonly rightOpenIn: Readonly<Partial<Record<SourceRightPlace, boolean>>>;
+  readonly rightTabIn: Readonly<Partial<Record<SourceRightPlace, RightTab>>>;
+  readonly rightNarrow: RightPlace | null;
   readonly widths: { readonly sidebar: number; readonly rightPanel: number };
   readonly overlay: OverlayState | null;
   readonly composeExpanded: boolean;
@@ -121,7 +126,10 @@ export const INITIAL_UI: UiState = {
   leftUser: null,
   rightOpen: true,
   rightTab: 'contact',
-  widths: { sidebar: 214, rightPanel: 300 },
+  rightOpenIn: {},
+  rightTabIn: {},
+  rightNarrow: null,
+  widths: { sidebar: 242, rightPanel: 300 },
   overlay: null,
   composeExpanded: false,
   reply: null,
