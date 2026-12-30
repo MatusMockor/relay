@@ -19,10 +19,24 @@ export type SignInFormResult =
 
 type SignInFailure = Extract<LauncherSignInResult, { readonly status: 'failed' }>['reason'];
 
-export const SIGN_IN_FAILURES: Readonly<Record<SignInFailure, string>> = {
-  'pairing-rejected': 'T3 Code párovací kód neprijal. Vytvor nový a skús to znova.',
-  unreachable: 'T3 Code na tejto adrese neodpovedá. Skontroluj adresu a či server beží.',
-  protocol: 'Server neodpovedal ako T3 Code. Skontroluj adresu.',
+export interface SignInProblem {
+  readonly text: string;
+  readonly field: keyof SignInErrors;
+}
+
+export const SIGN_IN_FAILURES: Readonly<Record<SignInFailure, SignInProblem>> = {
+  'pairing-rejected': {
+    text: 'T3 Code párovací kód neprijal. Vytvor nový a skús to znova.',
+    field: 'pairingCode',
+  },
+  unreachable: {
+    text: 'T3 Code na tejto adrese neodpovedá. Skontroluj adresu a či server beží.',
+    field: 'serverUrl',
+  },
+  protocol: {
+    text: 'Server neodpovedal ako T3 Code. Skontroluj adresu.',
+    field: 'serverUrl',
+  },
 };
 
 export const parseSignInForm = (values: SignInValues): SignInFormResult => {

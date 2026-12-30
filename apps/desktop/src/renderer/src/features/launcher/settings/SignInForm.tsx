@@ -5,7 +5,12 @@ import { showToast } from '../../../state/toast-store';
 import { useFormFocus } from '../../connect/use-form-focus';
 import { ConnectInput } from '../../settings/task-systems/ConnectInput';
 import { SettingRow } from '../../settings/SettingRow';
-import { parseSignInForm, SIGN_IN_FAILURES, type SignInErrors } from './sign-in-form';
+import {
+  parseSignInForm,
+  SIGN_IN_FAILURES,
+  type SignInErrors,
+  type SignInProblem,
+} from './sign-in-form';
 import type { useLauncherConnection } from './use-launcher-connection';
 
 export interface SignInFormProps {
@@ -17,8 +22,13 @@ export interface SignInFormProps {
 export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) {
   const [values, setValues] = useState({ serverUrl, pairingCode: '', allowEdits: false });
   const [errors, setErrors] = useState<SignInErrors>({});
-  const [failure, setFailure] = useState<string | null>(null);
-  const formRef = useFormFocus({ errors, focusFirst: false, failure });
+  const [failure, setFailure] = useState<SignInProblem | null>(null);
+  const formRef = useFormFocus({
+    errors,
+    focusFirst: false,
+    failure: signIn.isPending ? null : (failure?.text ?? null),
+    failureField: failure?.field ?? null,
+  });
   const submit = () => {
     const form = parseSignInForm(values);
     setFailure(null);
@@ -37,7 +47,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
         showToast('Relay je prihlásený do T3 Code.');
       },
       (error: unknown) => {
-        setFailure(describeError(error));
+        setFailure({ text: describeError(error), field: 'pairingCode' });
       },
     );
   };
@@ -54,6 +64,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
     >
       <ConnectInput
         label="Adresa T3 servera"
+        name="serverUrl"
         placeholder="https://t3.priklad.sk"
         inputMode="url"
         value={values.serverUrl}
@@ -65,6 +76,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
       />
       <ConnectInput
         label="Párovací kód"
+        name="pairingCode"
         type="password"
         value={values.pairingCode}
         error={errors.pairingCode}
@@ -90,7 +102,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
       ) : null}
       {failure === null ? null : (
         <p className="ts-err" role="alert">
-          {failure}
+          {failure.text}
         </p>
       )}
       <div className="ts-form-acts">

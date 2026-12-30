@@ -11,7 +11,12 @@ import {
   RateLimitedError,
   ValidationError,
 } from '../../../errors';
-import type { ChatAccess, ChatConnectionRecord, RemoteChatMessagePage } from '../../../model/chat';
+import type {
+  ChatAccess,
+  ChatConnectionRecord,
+  ChatLiveEvent,
+  RemoteChatMessagePage,
+} from '../../../model/chat';
 import type {
   ChatDeps,
   ChatHistoryRequest,

@@ -76,7 +76,25 @@ describe('T3 Code sign-in in the settings', () => {
     click(within(settings).getByRole('button', { name: 'Prihlásiť' }));
 
     expect((await within(settings).findByRole('alert')).textContent).toContain('neprijal');
-    expect(screen.getByLabelText<HTMLInputElement>('Párovací kód').value).toBe('');
+    const code = screen.getByLabelText<HTMLInputElement>('Párovací kód');
+    expect(code.value).toBe('');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(code);
+    });
+  });
+
+  it('returns to the address when no T3 Code answers there', async () => {
+    await app.show();
+    const settings = await openAgents();
+    await within(settings).findByLabelText('Adresa T3 servera');
+    type('Adresa T3 servera', 'http://127.0.0.1:1/mcp');
+    type('Párovací kód', PAIRING_CODE);
+    click(within(settings).getByRole('button', { name: 'Prihlásiť' }));
+
+    await within(settings).findByRole('alert');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Adresa T3 servera'));
+    });
   });
 
   it('is hidden while the feature is off', async () => {
