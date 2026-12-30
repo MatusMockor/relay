@@ -203,13 +203,6 @@ describe('local mode chat (SQLite + Slack stub)', () => {
   it('switches the agent tools on and off without a restart', async () => {
     await setChat(true);
     const connection = await connect();
-    expect(await offeredEndpoint()).toEqual(
-      expect.objectContaining({
-        chatTools: true,
-        args: [...(harness.runtime.mailToolsEndpoint?.args ?? []), '--chat'],
-      }),
-    );
-
     const channel = await vi.waitFor(() => conversation('vyvoj'));
     expectOk(
       await harness.bridge.invoke('local.chat.connections.update', {
@@ -217,12 +210,19 @@ describe('local mode chat (SQLite + Slack stub)', () => {
         showAll: true,
       }),
     );
+    expect(await offeredEndpoint()).toEqual(harness.runtime.mailToolsEndpoint);
     const { tools, close } = await openTools();
     const read = { conversationId: channel.id, before: null, limit: 10 };
     expect(await tools.getMessages(read)).toBeNull();
 
     const allow = { id: connection.id, agentAccess: true };
     expectOk(await harness.bridge.invoke('local.chat.connections.update', allow));
+    expect(await offeredEndpoint()).toEqual(
+      expect.objectContaining({
+        chatTools: true,
+        args: [...(harness.runtime.mailToolsEndpoint?.args ?? []), '--chat'],
+      }),
+    );
     const page = await tools.getMessages(read);
     expect(page?.messages.map((message) => message.text)).toContain('Faktúra je hotová');
 
