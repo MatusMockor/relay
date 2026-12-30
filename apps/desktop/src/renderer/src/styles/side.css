@@ -25,6 +25,7 @@
   height: 26px;
 }
 .spane {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
