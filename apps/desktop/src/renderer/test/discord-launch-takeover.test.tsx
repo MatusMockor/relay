@@ -17,7 +17,7 @@ const takeOver = async (found: Parameters<typeof foundApplication>[0]) => {
   const discord = new DiscordLaunchBridgeStub();
   discord.state = { ...discord.state, canTakeOver: true };
   discord.verification = foundApplication({ source: 'terminal', knownOwnerId: OWNER_ID, ...found });
-  renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge, launcher: true });
+  renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge });
   fireEvent.click(await screen.findByRole('button', { name: 'Prevziať nastavenie' }));
   await screen.findByRole('region', { name: 'Aplikácia Môj most' });
 };

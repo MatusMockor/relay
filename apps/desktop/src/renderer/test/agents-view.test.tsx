@@ -69,7 +69,7 @@ describe('agents view', () => {
   });
 
   it('puts what waits for the owner first and the newest on top', async () => {
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
 
     const waiting = await screen.findByRole('region', { name: 'Čaká na teba' });
     expect(groupNames()).toEqual(['Čaká na teba', 'Zlyhalo', 'Pracuje', 'Dokončené']);
@@ -81,7 +81,7 @@ describe('agents view', () => {
   });
 
   it('opens a run in its own app and offers no link without an address', async () => {
-    const opened = renderAgents(<AgentsView />, agents);
+    const opened = renderAgents(<AgentsView source={null} />, agents);
 
     const link = await screen.findByRole('link', { name: /older-question/ });
     act(() => {
@@ -94,7 +94,7 @@ describe('agents view', () => {
   });
 
   it('shows the state of every source and leads to the settings', async () => {
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
 
     const hermes = await screen.findByRole('region', { name: 'Hermes' });
     expect(within(hermes).getByText('Treba sa prihlásiť')).toBeDefined();
@@ -105,7 +105,7 @@ describe('agents view', () => {
   });
 
   it('follows changes of one source without touching the others', async () => {
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
     await screen.findByText('broken');
 
     act(() => {
@@ -122,7 +122,7 @@ describe('agents view', () => {
   });
 
   it('watches the sources only while the window is visible', async () => {
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
     await screen.findByText('broken');
     expect(agents.watching).toBe(1);
 
@@ -134,7 +134,7 @@ describe('agents view', () => {
   });
 
   it('refreshes on request', async () => {
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
     await screen.findByText('broken');
     agents.overview = [agentSnapshot({ source: 't3' })];
 
@@ -149,14 +149,14 @@ describe('agents view', () => {
       agentSnapshot({ source: 't3', status: 'notConfigured' }),
       agentSnapshot({ source: 'hermes', status: 'offline' }),
     ];
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
 
     expect(await screen.findByText('Žiadny zdroj nie je pripojený')).toBeDefined();
   });
 
   it('reports a failed read and tries again', async () => {
     agents.failure = 'Prehľad sa nedá prečítať.';
-    renderAgents(<AgentsView />, agents);
+    renderAgents(<AgentsView source={null} />, agents);
     await screen.findByText('Prehľad sa nedá prečítať.');
     agents.failure = null;
 
@@ -168,7 +168,7 @@ describe('agents view', () => {
   });
 
   it('explains that the browser has no overview', () => {
-    renderAgents(<AgentsView />, { bridge: null });
+    renderAgents(<AgentsView source={null} />, { bridge: null });
 
     expect(screen.getByText('Len v aplikácii pre počítač')).toBeDefined();
   });

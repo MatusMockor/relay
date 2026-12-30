@@ -15,7 +15,7 @@ describe('notification settings', () => {
   afterEach(resetStores);
 
   it('say that they also apply to Slack while it is on', async () => {
-    await renderSources({ features: { chat: true } });
+    await renderSources();
     openNotifications();
     expect(await screen.findByText(/platí aj pre Slack/)).toBeDefined();
   });
