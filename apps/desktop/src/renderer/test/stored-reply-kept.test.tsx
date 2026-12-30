@@ -82,7 +82,7 @@ describe('a stored reply that is closed without text', () => {
     expect(lunchDraft(state)).toMatchObject({ ...own, body: '' });
   });
 
-  it('stays when it was erased but got an attachment meanwhile', async () => {
+  it('stays without text when it was erased but got an attachment meanwhile', async () => {
     const state = seeded();
     patchStored(state, lunchThreadDefaults(state));
     await start(state);
@@ -95,7 +95,7 @@ describe('a stored reply that is closed without text', () => {
     };
     patchStored(state, { attachments: [attachment] });
     await escape();
-    expect(lunchDraft(state).attachments).toEqual([attachment]);
+    expect(lunchDraft(state)).toMatchObject({ attachments: [attachment], body: '' });
   });
 
   it('is deleted when its owner erased the text and nothing else was set', async () => {

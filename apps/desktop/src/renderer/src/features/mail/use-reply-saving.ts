@@ -71,9 +71,11 @@ export const useReplySaving = () => {
     }
     if (isErased(reply) && isPlainReply(parts)) {
       supersedeSave(writer);
-      await writer.remove(({ attachments }) => attachments.length > 0);
+      const settled = await writer.remove(({ attachments }) => attachments.length > 0);
       refreshDrafts(queryClient);
-      return;
+      if (settled) {
+        return;
+      }
     }
     if (reply.text.trim() === '' && senderGone) {
       return;

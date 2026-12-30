@@ -39,9 +39,9 @@ export const useComposeDraft = (writer: DraftWriter) => {
       void save(content).catch(() => undefined);
     }, AUTOSAVE_DELAY_MS);
   };
-  const discard = (): Promise<void> => {
+  const discard = async (): Promise<void> => {
     cancelScheduled();
-    return writer.remove();
+    await writer.remove();
   };
   useEffect(() => cancelScheduled, []);
   return {
