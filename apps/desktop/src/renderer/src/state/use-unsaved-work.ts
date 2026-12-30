@@ -11,6 +11,7 @@ export const useUnsavedWork = (work: Omit<UnsavedWork, 'id'>): void => {
         text: () => current.current.text(),
         save: (text) => current.current.save(text),
         draftId: () => current.current.draftId(),
+        copyable: () => current.current.copyable?.() ?? true,
       }),
     [],
   );

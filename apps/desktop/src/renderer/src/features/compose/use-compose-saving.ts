@@ -2,6 +2,7 @@ import type { DraftContent } from '@relay/shared';
 import { useEffect, useRef } from 'react';
 import { writtenText } from '../../state/unsaved-text';
 import { useUnsavedWork } from '../../state/use-unsaved-work';
+import { SENDER_GONE } from '../mail/sender';
 import type { ComposeDraft } from './use-compose-draft';
 
 interface ComposeSavingInput {
@@ -9,6 +10,7 @@ interface ComposeSavingInput {
   readonly content: () => DraftContent | null;
   readonly blank: boolean;
   readonly saving: boolean;
+  readonly senderGone: boolean;
   readonly changes: readonly unknown[];
 }
 
@@ -19,17 +21,22 @@ export const useComposeSaving = (input: ComposeSavingInput): void => {
   const autosave = useRef<() => void>(() => undefined);
   autosave.current = () => {
     const ready = worthSaving();
-    if (ready !== null && !input.saving) {
+    if (ready !== null && !input.saving && !input.senderGone) {
       draft.schedule(ready);
     }
   };
   useUnsavedWork({
     text: () => {
       const ready = worthSaving();
-      return ready === null || draft.isSaved(ready) ? null : writtenText(ready);
+      if (ready === null || (!input.senderGone && draft.isSaved(ready))) {
+        return null;
+      }
+      return writtenText(ready);
     },
-    save: ({ content }) => draft.save(content),
+    save: ({ content }) =>
+      input.senderGone ? Promise.reject(new Error(SENDER_GONE)) : draft.save(content),
     draftId: draft.current,
+    copyable: () => !input.senderGone,
   });
   const touched = useRef(false);
   useEffect(() => {

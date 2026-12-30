@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import type { MailClient } from '@relay/client';
-import { createDemoMailClient, type DemoMailClientOptions } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openThread, selectFolder } from '../src/features/mail/navigation';
@@ -10,41 +8,19 @@ import { gate, press, settle } from './features-support';
 import { choose, rightClick } from './support/folder-menu';
 import { renderNext, resetNext } from './support/render-next';
 import { renderApp } from './support/render-app';
-
-const SUBJECT = 'Code review: refaktor platobnej brány';
-const SUGGESTED = 'pozriem to do obeda';
-const TEXT = 'Rozpísaná odpoveď';
+import {
+  bodies,
+  clientWith,
+  field,
+  openReview,
+  refuse,
+  REVIEW,
+  SUGGESTED,
+  TEXT,
+  typeReply,
+} from './support/review-mail';
 
 const ui = () => useUiStore.getState();
-
-const refuse = () => Promise.reject(new Error('server neodpovedá'));
-
-const clientWith = (options: DemoMailClientOptions = {}): MailClient =>
-  createDemoMailClient({ aiStepMs: 0, ...options });
-
-const field = () => screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Odpoveď' });
-
-const openMail = async (mail: MailClient): Promise<void> => {
-  await screen.findByRole('region', { name: 'Na rade' });
-  const { items } = await mail.listThreads({ view: 'inbox', q: 'Code review' });
-  const found = items.find(({ subject }) => subject === SUBJECT);
-  expect(found).toBeDefined();
-  act(() => {
-    if (found !== undefined) {
-      openThread(found.id);
-    }
-  });
-  await screen.findByRole('heading', { level: 1, name: SUBJECT });
-  await screen.findByText('Pozriem do obeda');
-};
-
-const typeReply = async (): Promise<void> => {
-  press('r', {}, document.body);
-  fireEvent.change(await field(), { target: { value: TEXT } });
-};
-
-const bodies = async (mail: MailClient): Promise<string[]> =>
-  (await mail.listDrafts()).map(({ body }) => body);
 
 const hideMail = async (): Promise<void> => {
   rightClick(await screen.findByRole('button', { name: /^Pošta/ }));
@@ -58,7 +34,7 @@ describe('text written in a reply', () => {
   it('is not replaced by the key of a suggestion', async () => {
     const mail = clientWith();
     renderNext({ mail });
-    await openMail(mail);
+    await openReview(mail);
     await typeReply();
     (await field()).blur();
 
@@ -71,7 +47,7 @@ describe('text written in a reply', () => {
   it('stays in its draft when a suggestion starts another reply', async () => {
     const mail = clientWith();
     renderNext({ mail });
-    await openMail(mail);
+    await openReview(mail);
     const threadId = ui().openThreadId;
     await typeReply();
     act(() => {
@@ -83,7 +59,7 @@ describe('text written in a reply', () => {
         openThread(threadId);
       }
     });
-    await screen.findByRole('heading', { level: 1, name: SUBJECT });
+    await screen.findByRole('heading', { level: 1, name: REVIEW });
     await settle();
 
     press('1', { code: 'Digit1' }, document.body);
@@ -101,7 +77,7 @@ describe('text written in a reply', () => {
   it('is saved on leaving when the accounts could not be loaded', async () => {
     const mail = clientWith({ accountReads: refuse });
     renderNext({ mail });
-    await openMail(mail);
+    await openReview(mail);
     await typeReply();
 
     act(() => {
@@ -118,7 +94,7 @@ describe('text written in a reply', () => {
   it('says why it cannot be sent when the accounts could not be loaded', async () => {
     const mail = clientWith({ accountReads: refuse });
     renderNext({ mail });
-    await openMail(mail);
+    await openReview(mail);
     await typeReply();
 
     fireEvent.click(screen.getByRole('button', { name: 'Odoslať' }));
@@ -133,7 +109,7 @@ describe('text written in a reply', () => {
   ])('is saved and the mail closes when mail is hidden over %s', async (_name, folder) => {
     const mail = clientWith();
     renderNext({ mail });
-    await openMail(mail);
+    await openReview(mail);
     act(() => {
       useUiStore.setState({ folder });
     });
@@ -152,7 +128,7 @@ describe('text written in a reply', () => {
   it('stays open with a message when mail is hidden and saving fails', async () => {
     const mail = clientWith({ draftWrites: refuse });
     renderNext({ mail });
-    await openMail(mail);
+    await openReview(mail);
     await typeReply();
 
     await hideMail();
@@ -166,7 +142,7 @@ describe('text written in a reply', () => {
   it('stops signing out when it can be kept nowhere', async () => {
     const mail = clientWith({ draftWrites: refuse });
     const { session } = renderApp({ demo: () => mail, folder: NEXT });
-    await openMail(mail);
+    await openReview(mail);
     await typeReply();
 
     await act(() =>
@@ -181,7 +157,7 @@ describe('text written in a reply', () => {
     const mail = clientWith({ draftWrites: () => writing.wait().then(refuse) });
     const clients = [mail, clientWith()];
     const { session } = renderApp({ demo: () => clients.shift() ?? mail, folder: NEXT });
-    await openMail(mail);
+    await openReview(mail);
     await typeReply();
     act(() => {
       session.goTo('auth');

@@ -6,6 +6,7 @@ export interface UnsavedWork {
   readonly text: () => UnsavedText | null;
   readonly save: (text: UnsavedText) => Promise<unknown>;
   readonly draftId: () => string | null;
+  readonly copyable?: () => boolean;
 }
 
 export interface DueWork {

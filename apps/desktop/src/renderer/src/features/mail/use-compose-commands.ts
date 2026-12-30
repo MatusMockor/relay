@@ -74,7 +74,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     const content = replyContent(input);
     const threadId = detail.thread.id;
     const next = neighborOf(items, threadId);
-    supersedeSave(threadId);
+    supersedeSave(writer);
     dropReply();
     if (!openListItem(next)) {
       backToList();
