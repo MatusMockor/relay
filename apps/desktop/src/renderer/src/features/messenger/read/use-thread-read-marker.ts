@@ -5,13 +5,17 @@ import { useMessenger } from '../state/messenger-context';
 import { READ_DELAY_MS } from './use-read-marker';
 import { useWindowActive } from './use-window-active';
 
-export const useThreadReadMarker = (threadTs: ChatTs, messages: readonly ChatMessage[]): void => {
+export const useThreadReadMarker = (
+  threadTs: ChatTs,
+  messages: readonly ChatMessage[],
+  atEnd: boolean,
+): void => {
   const { id: conversationId } = useMessenger().conversation;
   const { mutate } = useMarkChatThreadRead();
-  const windowActive = useWindowActive();
+  const reading = useWindowActive() && atEnd;
   const ts = messages.at(-1)?.ts ?? null;
   useEffect(() => {
-    if (!windowActive || ts === null) {
+    if (!reading || ts === null) {
       return undefined;
     }
     const timer = window.setTimeout(() => {
@@ -20,5 +24,5 @@ export const useThreadReadMarker = (threadTs: ChatTs, messages: readonly ChatMes
     return () => {
       window.clearTimeout(timer);
     };
-  }, [conversationId, mutate, threadTs, ts, windowActive]);
+  }, [conversationId, mutate, reading, threadTs, ts]);
 };

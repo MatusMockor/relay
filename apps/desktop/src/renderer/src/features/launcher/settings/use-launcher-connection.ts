@@ -2,7 +2,11 @@ import type { LauncherConnection, LauncherSignInInput } from '@relay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LauncherAccountClient } from '../launcher-client';
 
-export const useLauncherConnection = (client: LauncherAccountClient, scope = 'launcher') => {
+export const useLauncherConnection = (
+  client: LauncherAccountClient,
+  scope = 'launcher',
+  onSignedIn?: () => void,
+) => {
   const queryKey = [scope, 'connection'];
   const queryClient = useQueryClient();
   const store = (connection: LauncherConnection) => {
@@ -19,9 +23,14 @@ export const useLauncherConnection = (client: LauncherAccountClient, scope = 'la
     networkMode: 'always',
     gcTime: 0,
     onSuccess: (result) => {
-      if (result.status === 'signed-in') {
-        store(result.connection);
+      if (result.status !== 'signed-in') {
+        return;
       }
+      store(result.connection);
+      queryClient.removeQueries({ queryKey: [scope, 'options'] });
+      queryClient.removeQueries({ queryKey: [scope, 'catalog'] });
+      void queryClient.invalidateQueries({ queryKey: [scope, 'models'] });
+      onSignedIn?.();
     },
   });
   const signOut = useMutation({

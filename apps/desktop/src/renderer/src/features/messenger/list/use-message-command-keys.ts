@@ -6,6 +6,7 @@ import {
   useMessageActions,
   visibleExtensions,
 } from '../message/message-actions';
+import { isBeingEdited } from '../state/edited-messages';
 import type { MessageCommandKeys } from './use-message-focus';
 
 export const useMessageCommandKeys = (
@@ -24,7 +25,7 @@ export const useMessageCommandKeys = (
       [
         shortcut.key,
         (message: ChatMessage, row: Element) => {
-          if (!message.isSystem) {
+          if (!message.isSystem && !isBeingEdited(message.id)) {
             run(message, rectOf(row));
           }
         },

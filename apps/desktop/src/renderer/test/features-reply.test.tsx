@@ -53,6 +53,15 @@ describe('reply composer', () => {
     });
   });
 
+  it('keeps a reply open while Cmd+Enter is only held from before', async () => {
+    renderApp({ demo: () => demoClient() });
+    await openThreadBySubject('Obed v piatok?');
+    press('r', {}, document.body);
+    const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    press('Enter', { ctrlKey: true, repeat: true }, area);
+    expect(screen.getByRole('textbox', { name: 'Odpoveď' })).toBe(area);
+  });
+
   it('delivers a reply once when it is sent twice in a row', async () => {
     const base = demoClient();
     let deliveries = 0;
