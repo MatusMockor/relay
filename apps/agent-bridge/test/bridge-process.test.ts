@@ -2,9 +2,24 @@ import { once } from 'node:events';
 import { chmod, readFile, realpath, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OWNER_ID } from '@relay/discord-bridge/testing';
-import { describe, expect, it, vi } from 'vitest';
-import { LAUNCHER, spawnWithReadOnlyCheckout } from './support/bridge-process';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BridgeSurroundings } from './support/bridge-process';
 import { CliHarness, PAIRING_CODE } from './support/cli-harness';
+import type { FolderState } from './support/folder-state';
+
+let surroundings: BridgeSurroundings;
+let untouched: FolderState;
+
+beforeAll(async () => {
+  surroundings = await BridgeSurroundings.create();
+  untouched = await surroundings.state();
+});
+
+afterEach(async () => {
+  expect(await surroundings.state(), 'written outside the data directory').toEqual(untouched);
+});
+
+afterAll(() => surroundings.remove());
 
 const environmentOf = async (harness: CliHarness): Promise<Record<string, string>> => ({
   ...harness.env,
@@ -12,15 +27,13 @@ const environmentOf = async (harness: CliHarness): Promise<Record<string, string
 });
 
 const launch = async (
-  harness: CliHarness,
   envFile: string,
   env: Readonly<Record<string, string>> = {},
 ): Promise<{ exit: unknown[]; text: string }> => {
-  const { child, output } = await spawnWithReadOnlyCheckout({
-    command: LAUNCHER,
+  const { child, output } = surroundings.spawn({
+    command: surroundings.launcher,
     args: ['register-commands'],
     env: { ...env, AGENT_BRIDGE_ENV_FILE: envFile },
-    writableDir: harness.dataDir,
   });
   return { exit: await once(child, 'exit'), text: output.text };
 };
@@ -32,7 +45,7 @@ describe('the settings file of the launcher', () => {
     const harness = await CliHarness.start();
     const envFile = join(harness.dataDir, 'env');
     await writeFile(envFile, invalidSettings, { mode: 0o600 });
-    const { exit, text } = await launch(harness, envFile);
+    const { exit, text } = await launch(envFile);
 
     expect(exit).toEqual([78, null]);
     expect(text).toContain('- DISCORD_OWNER_ID: musí byť ID z Discordu');
@@ -42,7 +55,7 @@ describe('the settings file of the launcher', () => {
     const harness = await CliHarness.start();
     const envFile = join(harness.dataDir, 'env');
     await writeFile(envFile, invalidSettings, { mode: 0o600 });
-    const { text } = await launch(harness, envFile, { DISCORD_OWNER_ID: OWNER_ID });
+    const { text } = await launch(envFile, { DISCORD_OWNER_ID: OWNER_ID });
 
     expect(text).toContain('- DISCORD_APPLICATION_ID: chýba hodnota');
     expect(text).not.toContain('- DISCORD_OWNER_ID');
@@ -53,7 +66,7 @@ describe('the settings file of the launcher', () => {
     const envFile = join(harness.dataDir, 'env');
     await writeFile(envFile, invalidSettings);
     await chmod(envFile, mode);
-    const { exit, text } = await launch(harness, envFile);
+    const { exit, text } = await launch(envFile);
 
     expect(exit).toEqual([78, null]);
     expect(text).toContain(`chmod 600 "${envFile}"`);
@@ -68,9 +81,9 @@ describe('the settings file of the launcher', () => {
     await symlink(target, link);
 
     const [linked, directory, missing] = await Promise.all([
-      launch(harness, link),
-      launch(harness, harness.dataDir),
-      launch(harness, join(harness.dataDir, 'missing')),
+      launch(link),
+      launch(harness.dataDir),
+      launch(join(harness.dataDir, 'missing')),
     ]);
 
     expect([linked.exit, directory.exit, missing.exit]).toEqual([
@@ -84,8 +97,7 @@ describe('the settings file of the launcher', () => {
   });
 
   it.skipIf(process.getuid?.() === 0)('is refused when it belongs to someone else', async () => {
-    const harness = await CliHarness.start();
-    const { exit, text } = await launch(harness, '/etc/hosts');
+    const { exit, text } = await launch('/etc/hosts');
 
     expect(exit).toEqual([78, null]);
     expect(text).toContain('nepatrí používateľovi');
@@ -95,11 +107,10 @@ describe('the settings file of the launcher', () => {
 describe('the setup through the launcher', () => {
   it('needs no settings file and stops at a missing token file', async () => {
     const harness = await CliHarness.start();
-    const { child, output } = await spawnWithReadOnlyCheckout({
-      command: LAUNCHER,
+    const { child, output } = surroundings.spawn({
+      command: surroundings.launcher,
       args: ['setup', '--token-file', join(harness.dataDir, 'missing'), '--yes'],
       env: { AGENT_BRIDGE_ENV_FILE: join(harness.dataDir, 'config', 'env') },
-      writableDir: harness.dataDir,
     });
 
     expect(await once(child, 'exit')).toEqual([78, null]);
@@ -108,11 +119,11 @@ describe('the setup through the launcher', () => {
   });
 });
 
-describe('agent-bridge as a real process that may write only to its data directory', () => {
+describe('agent-bridge as a real process that writes only to its data directory', () => {
   it.each(['SIGTERM', 'SIGINT'] as const)('starts and stops cleanly after %s', async (signal) => {
     const harness = await CliHarness.start();
     await harness.signIn();
-    const { child, output } = await spawnWithReadOnlyCheckout({
+    const { child, output } = surroundings.spawn({
       command: process.execPath,
       args: ['--import', 'tsx', 'test/support/start-bridge-process.ts'],
       env: {
@@ -120,7 +131,6 @@ describe('agent-bridge as a real process that may write only to its data directo
         FAKE_DISCORD_API_URL: harness.discord.apiUrl,
         TSX_DISABLE_CACHE: '1',
       },
-      writableDir: harness.dataDir,
     });
     await vi.waitFor(
       () => {
@@ -142,11 +152,10 @@ describe('agent-bridge as a real process that may write only to its data directo
       ([name, value]) => `${name}=${value}`,
     );
     await writeFile(envFile, lines.join('\n'), { mode: 0o600 });
-    const { child, output } = await spawnWithReadOnlyCheckout({
-      command: LAUNCHER,
+    const { child, output } = surroundings.spawn({
+      command: surroundings.launcher,
       args: ['t3-sign-in'],
       env: { AGENT_BRIDGE_ENV_FILE: envFile },
-      writableDir: harness.dataDir,
     });
     child.stdin?.end(`${PAIRING_CODE}\n`);
 

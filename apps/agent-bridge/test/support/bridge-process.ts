@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { realpath } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { MemoryOutput } from '@relay/discord-bridge/testing';
 import { onTestFinished } from 'vitest';
-
-const APP_DIR = fileURLToPath(new URL('../..', import.meta.url));
+import { copyCheckout } from './checkout-copy';
+import { type FolderState, stateOf } from './folder-state';
 
 export interface BridgeProcess {
   readonly child: ChildProcess;
@@ -16,35 +16,48 @@ export interface BridgeProcessOptions {
   readonly command: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
-  readonly writableDir: string;
 }
 
-const onlyWritingTo = (directory: string): string =>
-  [
-    '--permission',
-    '--allow-fs-read=*',
-    `--allow-fs-write=${directory}`,
-    '--allow-addons',
-    '--allow-child-process',
-    '--allow-worker',
-    '--disable-warning=SecurityWarning',
-  ].join(' ');
+export class BridgeSurroundings {
+  private constructor(
+    private readonly root: string,
+    private readonly appDir: string,
+  ) {}
 
-export const spawnWithReadOnlyCheckout = async (
-  options: BridgeProcessOptions,
-): Promise<BridgeProcess> => {
-  const { command, args, env, writableDir } = options;
-  const child = spawn(command, args, {
-    cwd: APP_DIR,
-    env: { ...process.env, ...env, NODE_OPTIONS: onlyWritingTo(await realpath(writableDir)) },
-  });
-  const output = new MemoryOutput();
-  child.stdout.pipe(output, { end: false });
-  child.stderr.pipe(output, { end: false });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return { child, output };
-};
+  static async create(): Promise<BridgeSurroundings> {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-bridge-surroundings-')));
+    await Promise.all(['home', 'tmp'].map((name) => mkdir(join(root, name))));
+    return new BridgeSurroundings(root, await copyCheckout(join(root, 'checkout')));
+  }
 
-export const LAUNCHER = join(APP_DIR, 'bin/agent-bridge');
+  get launcher(): string {
+    return join(this.appDir, 'bin/agent-bridge');
+  }
+
+  state(): Promise<FolderState> {
+    return stateOf(this.root);
+  }
+
+  spawn({ args, command, env }: BridgeProcessOptions): BridgeProcess {
+    const child = spawn(command, args, {
+      cwd: this.appDir,
+      env: {
+        PATH: process.env['PATH'],
+        HOME: join(this.root, 'home'),
+        TMPDIR: join(this.root, 'tmp'),
+        ...env,
+      },
+    });
+    const output = new MemoryOutput();
+    child.stdout.pipe(output, { end: false });
+    child.stderr.pipe(output, { end: false });
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
+    return { child, output };
+  }
+
+  remove(): Promise<void> {
+    return rm(this.root, { recursive: true, force: true });
+  }
+}
