@@ -1,11 +1,14 @@
 import { ForbiddenError } from '@relay/engine';
 import type { DeviceSettingsStore } from '@relay/local-runtime';
 import type { IpcInvokeHandlers } from '@relay/local-runtime/ipc';
+import { isLauncherEnabled } from '@relay/shared/domain';
 import type { LaunchDesk } from './launch-desk';
 import type { LauncherCatalogReader } from './launcher-catalog';
 import type { LauncherConnections } from './launcher-connections';
 import type { LauncherModelDesk } from './launcher-models';
 import type { LauncherProjectDesk } from './launcher-projects';
+
+export const LAUNCHER_HIDDEN_MESSAGE = 'T3 Code je v Relay skrytý.';
 
 export interface LauncherHandlerDeps {
   readonly deviceSettings: Pick<DeviceSettingsStore, 'get'>;
@@ -21,9 +24,8 @@ export const createLauncherHandlers = (deps: LauncherHandlerDeps): IpcInvokeHand
   const whenEnabled =
     <Input, Output>(handle: (input: Input) => Promise<Output> | Output) =>
     async (input: Input): Promise<Output> => {
-      const { features } = await deviceSettings.get();
-      if (!features.launcher) {
-        throw new ForbiddenError('Spúšťanie agentov je vypnuté.');
+      if (!isLauncherEnabled(await deviceSettings.get())) {
+        throw new ForbiddenError(LAUNCHER_HIDDEN_MESSAGE);
       }
       return handle(input);
     };

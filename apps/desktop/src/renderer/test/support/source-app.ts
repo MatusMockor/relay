@@ -7,18 +7,18 @@ import { renderApp, storageWith } from './render-app';
 type RenderOptions = Omit<NonNullable<Parameters<typeof renderApp>[0]>, 'storage'>;
 
 export interface SourceOptions extends RenderOptions {
-  readonly features?: Partial<DeviceSettings['features']>;
+  readonly hiddenSources?: DeviceSettings['hiddenSources'];
   readonly discord?: DeviceSettings['discord'];
 }
 
 export const renderSources = async ({
-  features = {},
+  hiddenSources = [],
   discord = DEFAULT_DEVICE_SETTINGS.discord,
   ...options
 }: SourceOptions = {}) => {
   const storage = storageWith({
     mode: 'local',
-    features: { ...DEFAULT_DEVICE_SETTINGS.features, ...features },
+    hiddenSources,
     discord,
   });
   const app = renderApp({ ...options, storage });

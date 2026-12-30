@@ -1,11 +1,6 @@
 import { z } from 'zod';
 import { AiSettingsPatchSchema, AiSettingsSchema, DEFAULT_AI_SETTINGS } from './ai-settings';
 import {
-  defaultDeviceFeatures,
-  DeviceFeaturesPatchSchema,
-  DeviceFeaturesSchema,
-} from './device-features';
-import {
   defaultDiscordSettings,
   DiscordSettingsPatchSchema,
   DiscordSettingsSchema,
@@ -15,6 +10,7 @@ import { type JiraEventKind, JiraTaskEventsSchema } from './jira-event';
 import { NotificationExceptionsSchema } from './notification-exception';
 import { DEFAULT_OFFLINE_WINDOW, OfflineWindowSchema } from './offline-window';
 import { ServerUrlSchema } from './primitives';
+import { HiddenSourcesSchema, isSourceVisible } from './source-visibility';
 import { DEFAULT_THEME, ThemePreferenceSchema } from './theme';
 
 export const NotificationModeSchema = z.enum(['off', 'digest', 'urgent']);
@@ -82,7 +78,7 @@ export const DeviceSettingsSchema = z.object({
   selectedAccountId: AccountIdSchema.nullable(),
   theme: ThemePreferenceSchema.default(DEFAULT_THEME),
   offlineWindow: OfflineWindowSchema.default(DEFAULT_OFFLINE_WINDOW),
-  features: DeviceFeaturesSchema.default(defaultDeviceFeatures),
+  hiddenSources: HiddenSourcesSchema.default(() => []),
   discord: DiscordSettingsSchema.default(defaultDiscordSettings),
 });
 export type DeviceSettings = z.infer<typeof DeviceSettingsSchema>;
@@ -98,7 +94,7 @@ export const DeviceSettingsPatchSchema = z.object({
   selectedAccountId: AccountIdSchema.nullable().optional(),
   theme: ThemePreferenceSchema.optional(),
   offlineWindow: OfflineWindowSchema.optional(),
-  features: DeviceFeaturesPatchSchema.optional(),
+  hiddenSources: HiddenSourcesSchema.optional(),
   discord: DiscordSettingsPatchSchema.optional(),
 });
 export type DeviceSettingsPatch = z.infer<typeof DeviceSettingsPatchSchema>;
@@ -111,9 +107,9 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   selectedAccountId: null,
   theme: DEFAULT_THEME,
   offlineWindow: DEFAULT_OFFLINE_WINDOW,
-  features: defaultDeviceFeatures(),
+  hiddenSources: [],
   discord: defaultDiscordSettings(),
 };
 
-export const isChatEnabled = (settings: Pick<DeviceSettings, 'mode' | 'features'>): boolean =>
-  settings.mode === 'local' && settings.features.chat;
+export const isChatEnabled = (settings: Pick<DeviceSettings, 'mode' | 'hiddenSources'>): boolean =>
+  settings.mode === 'local' && isSourceVisible(settings, 'slack');

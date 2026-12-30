@@ -59,7 +59,7 @@ export const startSlackDesktop = async (): Promise<SlackDesktop> => {
   const desktop = await startDesktop({
     googleConfigured: false,
     chatProviders: slackProvidersAt(door.url, slacks),
-    device: { mode: 'local', features: { chat: true } },
+    device: { mode: 'local' },
   });
   await desktop.harness.runtime.start();
   const client = createLocalChatClient(desktop.harness.bridge);

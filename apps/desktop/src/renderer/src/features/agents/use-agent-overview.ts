@@ -2,6 +2,7 @@ import type { AgentOverview } from '@relay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
+import { useAgentOverviewEnabled } from '../../data/hooks/use-source-visibility';
 import { AGENT_OVERVIEW_QUERY, applyOverviewEvent } from './agent-overview-cache';
 import { type AgentOverviewClient, createAgentOverviewClient } from './agent-overview-client';
 import { usePageVisible } from './use-page-visible';
@@ -10,6 +11,11 @@ export const useAgentOverviewClient = (): AgentOverviewClient | null => {
   const { platform } = useAppContext();
   const { bridge } = platform;
   return useMemo(() => (bridge === null ? null : createAgentOverviewClient(bridge)), [bridge]);
+};
+
+export const useVisibleAgentClient = (): AgentOverviewClient | null => {
+  const client = useAgentOverviewClient();
+  return useAgentOverviewEnabled() ? client : null;
 };
 
 export const useAgentOverview = (client: AgentOverviewClient) => {

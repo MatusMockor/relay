@@ -61,7 +61,6 @@ describe('local mode chat over unreadable Slack messages', () => {
     await start();
     await harness.bridge.invoke('settings.device.set', {
       mode: 'local',
-      features: { chat: true },
     });
     await harness.bridge.invoke('local.chat.connections.connect', {
       provider: 'slack',

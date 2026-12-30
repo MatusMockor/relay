@@ -1,7 +1,14 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { AgentSource, AgentSourceCollector } from '@relay/agent-overview';
 import type { Logger } from '@relay/engine';
 import { type DeviceSettingsStore, EventHub, type Timers } from '@relay/local-runtime';
-import type { AgentOverview, AgentOverviewEvent, DeviceSettings } from '@relay/shared/domain';
+import {
+  type AgentOverview,
+  type AgentOverviewEvent,
+  type AgentSourceKind,
+  type DeviceSettings,
+  visibleAgentSources,
+} from '@relay/shared/domain';
 import { AgentSourcePoller } from './agent-source-poller';
 
 export const VISIBLE_REFRESH_MS = 15_000;
@@ -20,7 +27,7 @@ export class AgentOverviewService {
   private pollers: readonly AgentSourcePoller[] = [];
   private transition: Promise<void> = Promise.resolve();
   private stopListening: (() => void) | null = null;
-  private isEnabled = false;
+  private visible: readonly AgentSourceKind[] = [];
   private views = 0;
 
   constructor(private readonly deps: AgentOverviewServiceDeps) {}
@@ -36,7 +43,7 @@ export class AgentOverviewService {
   async stop(): Promise<void> {
     this.stopListening?.();
     await this.enqueue(() => {
-      this.isEnabled = false;
+      this.visible = [];
       this.clear();
       return Promise.resolve();
     });
@@ -80,20 +87,23 @@ export class AgentOverviewService {
     };
   }
 
-  private follow({ features }: DeviceSettings): void {
+  private follow(settings: DeviceSettings): void {
+    const visible = visibleAgentSources(settings);
     void this.enqueue(async () => {
-      if (features.agentOverview === this.isEnabled) {
+      if (isDeepStrictEqual(visible, this.visible)) {
         return;
       }
-      this.isEnabled = features.agentOverview;
+      this.visible = visible;
       await this.load();
     });
   }
 
   private async load(): Promise<void> {
     this.clear();
-    const sources = this.isEnabled ? await this.deps.loadSources() : [];
-    this.pollers = sources.map(
+    const { visible } = this;
+    const sources = visible.length === 0 ? [] : await this.deps.loadSources();
+    const shown = sources.filter(({ kind }) => visible.includes(kind));
+    this.pollers = shown.map(
       (source) =>
         new AgentSourcePoller({
           source,

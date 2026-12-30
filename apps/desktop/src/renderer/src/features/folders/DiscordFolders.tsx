@@ -1,6 +1,6 @@
 import { Icon } from '@relay/ui';
-import { useDeviceFeatures } from '../../data/hooks/use-device-features';
 import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
+import { useSourceVisible } from '../../data/hooks/use-source-visibility';
 import { discordFolder } from '../../state/folders';
 import { setUi } from '../../state/ui-store';
 import { openDiscordShortcut } from '../discord-web/discord-pick';
@@ -8,7 +8,7 @@ import { SidebarSection } from './SidebarSection';
 import { SourceFolder } from './SourceFolder';
 
 export function DiscordFolders() {
-  const { discord } = useDeviceFeatures();
+  const discord = useSourceVisible('discord');
   const shortcuts = useDiscordShortcuts();
   if (!discord) {
     return null;
