@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startOnSources } from '../app/app-generation';
@@ -18,6 +18,7 @@ import {
 import { isService, servicesOf } from './service-children';
 import { runAfterRestart, runService } from './service-steps';
 import { setUp } from './setup-steps';
+import { keepTakenChecks, takeOverTerminal } from './takeover-steps';
 
 const NAME = 'discord-launch';
 
@@ -45,7 +46,13 @@ const assertStopped = async (
   assert.equal(world.discord.openSockets, 0);
 };
 
-const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promise<void> => {
+type Steps = (context: DiscordLaunchContext) => Promise<void>;
+
+const runSessions = async (
+  world: DiscordLaunchWorld,
+  profileDir: string,
+  [first, second]: readonly [Steps, Steps],
+): Promise<void> => {
   const guarded = await guardLaunch(profileDir, { routes: [], discordPage: DISCORD_PAGE });
   const run = new GuardedRun(NAME, {
     args: guarded.args,
@@ -58,7 +65,7 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
     profileDir,
   });
   const services: number[] = [];
-  const start = async (steps: (context: DiscordLaunchContext) => Promise<void>): Promise<void> => {
+  const start = async (steps: Steps): Promise<void> => {
     await run.start(async (session) => {
       try {
         await steps({ ...session, world });
@@ -68,9 +75,9 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
     });
     await assertStopped(world, services);
   };
-  await start(firstRun);
+  await start(first);
   if (run.failures.length === 0) {
-    await start(runAfterRestart);
+    await start(second);
   }
   await run.assertClean({
     secrets: [BOT_TOKEN, PAIRING_CODE],
@@ -78,15 +85,30 @@ const runSessions = async (world: DiscordLaunchWorld, profileDir: string): Promi
   });
 };
 
-export const runDiscordLaunchScenario = async (): Promise<void> => {
-  const profileDir = await mkdtemp(join(tmpdir(), 'relay-qa-discord-launch-'));
+const PROFILES: Readonly<Record<string, readonly [Steps, Steps]>> = {
+  entered: [firstRun, runAfterRestart],
+  terminal: [takeOverTerminal, keepTakenChecks],
+};
+
+const runProfile = async (profileDir: string, steps: readonly [Steps, Steps]): Promise<void> => {
+  await mkdir(profileDir, { recursive: true });
   const world = await startDiscordLaunchWorld(join(profileDir, 'home'));
   try {
-    await runSessions(world, profileDir);
+    await runSessions(world, profileDir, steps);
   } finally {
     await world.close();
+  }
+};
+
+export const runDiscordLaunchScenario = async (): Promise<void> => {
+  const directory = await mkdtemp(join(tmpdir(), 'relay-qa-discord-launch-'));
+  try {
+    for (const [name, steps] of Object.entries(PROFILES)) {
+      await runProfile(join(directory, name), steps);
+    }
+  } finally {
     if (!readQaEnv().QA_KEEP_PROFILE) {
-      await rm(profileDir, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true });
     }
   }
 };

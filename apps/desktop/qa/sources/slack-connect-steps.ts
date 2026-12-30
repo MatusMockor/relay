@@ -34,7 +34,7 @@ export const connectWorkspaces = async (context: SourcesContext): Promise<void> 
   });
   await check.attempt('connecting the second workspace', async () => {
     const panel = await openSettings(page, 'messenger');
-    await panel.getByRole('button', { name: 'Pripojiť workspace' }).click();
+    await panel.getByRole('button', { name: 'Pripojiť ďalší pracovný priestor' }).click();
     await submitTokens(panel, slack.beta.self.userToken, slack.beta.self.appToken);
     await connectedCard(panel, BETA).waitFor();
     await takeThemed(context, 'slack settings connected');
