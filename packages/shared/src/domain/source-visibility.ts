@@ -30,6 +30,9 @@ export const isAgentOverviewEnabled = (settings: SourceVisibility): boolean =>
 export const isLauncherEnabled = (settings: SourceVisibility): boolean =>
   isSourceVisible(settings, 't3');
 
+export const isDiscordLaunchEnabled = (settings: SourceVisibility): boolean =>
+  isLauncherEnabled(settings) && isSourceVisible(settings, 'discord');
+
 export const withSourceHidden = (
   { hiddenSources }: SourceVisibility,
   key: SourceKey,

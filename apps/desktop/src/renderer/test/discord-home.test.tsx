@@ -211,14 +211,14 @@ describe('the Discord page', () => {
     expect(await screen.findByText(/iba aplikácia Relay pre počítač/)).toBeDefined();
   });
 
-  it('reads no checks while Discord is hidden', async () => {
+  it('reads no checks and no service while Discord is hidden', async () => {
     runService(stub);
     stub.checks = [startedCheck('one')];
     openHome(stub, { hiddenSources: ['discord'] });
-    await screen.findByRole('status', { name: 'Stav služby' });
     await act(() => Promise.resolve());
 
     expect(stub.following).toBe(0);
+    expect(stub.launch.calls).toEqual([]);
     expect(screen.queryByText(/Správa one/)).toBeNull();
   });
 });

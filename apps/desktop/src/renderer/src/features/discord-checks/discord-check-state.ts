@@ -5,6 +5,7 @@ import type {
   AgentSourceSnapshot,
   DiscordCheck,
 } from '@relay/shared';
+import { isOutdated } from '../agents/outdated-runs';
 
 export type DiscordCheckState = AgentRunState | 'unknown';
 
@@ -12,6 +13,7 @@ export interface JoinedDiscordCheck {
   readonly check: DiscordCheck;
   readonly run: AgentRun | null;
   readonly state: DiscordCheckState;
+  readonly outdated: boolean;
 }
 
 const LAUNCHING_MS = 2 * 60_000;
@@ -63,5 +65,6 @@ export const joinDiscordCheck = (
 ): JoinedDiscordCheck => {
   const snapshot = t3SnapshotOf(overview);
   const run = runOf(check, snapshot);
-  return { check, run, state: stateOf(check, run, snapshot, now) };
+  const state = stateOf(check, run, snapshot, now);
+  return { check, run, state, outdated: state !== 'unknown' && run !== null && isOutdated(run) };
 };

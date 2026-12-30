@@ -12,13 +12,15 @@ export interface DiscordCheckStatus {
   readonly label: string;
 }
 
-export const CHECK_STATUS: Readonly<Record<DiscordCheckState, DiscordCheckStatus>> = {
+const CHECK_STATUS: Readonly<Record<DiscordCheckState, DiscordCheckStatus>> = {
   working: { tone: 'busy', label: 'Pracuje' },
   needsMe: { tone: 'warn', label: 'Čaká na teba' },
   failed: { tone: 'bad', label: 'Zlyhalo' },
   done: { tone: 'ok', label: 'Hotovo' },
   unknown: { tone: 'off', label: 'Stav nezistený' },
 };
+
+export const OUTDATED_LABEL = 'Staršie údaje';
 
 const ACTION: Readonly<Record<LaunchAction, string | null>> = {
   check: null,
@@ -51,6 +53,9 @@ const placeOf = (check: DiscordCheck, shortcuts: readonly DiscordShortcut[]): st
   const server = onServer.find(({ channelId }) => channelId === null)?.label ?? null;
   return [server, channelOf(check)].filter((part) => part !== null).join(' ') || null;
 };
+
+export const checkStatus = ({ outdated, state }: JoinedDiscordCheck): DiscordCheckStatus =>
+  outdated ? { ...CHECK_STATUS[state], tone: 'off' } : CHECK_STATUS[state];
 
 export const checkTitle = ({ check, run }: JoinedDiscordCheck): string =>
   check.excerpt ?? run?.title ?? `Správa z ${channelOf(check) ?? 'Discordu'}`;

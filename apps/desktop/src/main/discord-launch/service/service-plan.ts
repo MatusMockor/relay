@@ -1,6 +1,6 @@
 import type { TerminalSetup } from '@relay/discord-bridge';
 import type { DeviceSettingsStore } from '@relay/local-runtime';
-import { isLauncherEnabled } from '@relay/shared/domain';
+import { isDiscordLaunchEnabled } from '@relay/shared/domain';
 import type { T3ConnectionStore } from '../../launcher/t3/t3-connection-store';
 import type { StartCommand } from '../process/service-supervisor';
 import type { DataFolders } from '../setup/data-folders';
@@ -27,7 +27,7 @@ export class ServicePlanner {
       this.deps.deviceSettings.get(),
       this.deps.preferences.load(),
     ]);
-    return enabled && isLauncherEnabled(settings);
+    return enabled && isDiscordLaunchEnabled(settings);
   }
 
   async startCommand(): Promise<StartCommand | null> {

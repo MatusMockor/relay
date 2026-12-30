@@ -10,7 +10,7 @@ export {
 } from './config/bridge-env';
 export { ConfigurationError } from './config/configuration-error';
 export { type Environment, loadEnvironment } from './config/env-file';
-export { registerDiscordCommands } from './discord';
+export { LAUNCH_HISTORY_MS, registerDiscordCommands } from './discord';
 export { summarizeFailure } from './discord/log';
 export type { DoctorAdvice } from './doctor/doctor-advice';
 export type { CheckResult, DoctorCheck } from './doctor/doctor-check';
