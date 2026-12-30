@@ -4,9 +4,11 @@ import type { MouseEvent } from 'react';
 import { useSetSourceHidden } from '../../data/hooks/use-source-visibility';
 import { showToast } from '../../state/toast-store';
 import { useContextMenu } from '../context-menu/use-context-menu';
+import { useHideNote } from '../discord-launch/use-hide-note';
 import { SOURCE_LABEL } from '../sources/source-names';
 
 const HIDE_ID = 'hide-source';
+const NOTE_TOAST_MS = 10_000;
 
 export interface SourceMenuAction {
   readonly id: string;
@@ -33,6 +35,7 @@ const itemsOf = (actions: readonly SourceMenuAction[]): ContextMenuItem[] => [
 
 export const useSourceMenu = (): SourceMenu => {
   const showMenu = useContextMenu();
+  const hideNote = useHideNote();
   const { mutateAsync } = useSetSourceHidden();
   const setHidden = async (source: SourceKey, hidden: boolean): Promise<boolean> => {
     try {
@@ -44,10 +47,13 @@ export const useSourceMenu = (): SourceMenu => {
     }
   };
   const hide = async (source: SourceKey): Promise<void> => {
+    const note = await hideNote(source);
     if (!(await setHidden(source, true))) {
       return;
     }
-    showToast(`${SOURCE_LABEL[source]}: zdroj je skrytý. Vrátiš ho cez Spravovať zdroje.`, {
+    const hidden = `${SOURCE_LABEL[source]}: zdroj je skrytý. Vrátiš ho cez Spravovať zdroje.`;
+    showToast(note === null ? hidden : `${hidden} ${note}`, {
+      ...(note === null ? {} : { ms: NOTE_TOAST_MS }),
       undo: () => {
         void setHidden(source, false);
       },

@@ -5,15 +5,13 @@ import type {
   LaunchReconciler,
   MessageArchiveRepository,
 } from '@relay/agent-launch';
-import type { AcceptedLaunch, LaunchDraft } from '../draft/launch-draft';
+import type { LaunchDraft } from '../draft/launch-draft';
 import { summarizeFailure, type DiscordLog, type DiscordLogEvent } from '../log';
-import { detailsOf, type LaunchDetailsRepository } from './launch-details';
 
 export interface LaunchJournalDependencies {
   launches: Pick<LaunchReconciler, 'complete'>;
   preferences: LaunchPreferenceRepository;
   archive: MessageArchiveRepository;
-  details: LaunchDetailsRepository;
   clock: Clock;
   log: DiscordLog;
 }
@@ -24,10 +22,6 @@ type PersistenceStep = Extract<DiscordLogEvent, { event: 'persistence-failed' }>
 
 export class LaunchJournal {
   constructor(private readonly dependencies: LaunchJournalDependencies) {}
-
-  async describe(launch: AcceptedLaunch): Promise<void> {
-    await this.attempt('details', () => this.dependencies.details.save(detailsOf(launch)));
-  }
 
   async record(
     source: LaunchedSource,
