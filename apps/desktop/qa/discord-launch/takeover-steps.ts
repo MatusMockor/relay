@@ -60,6 +60,8 @@ export const takeOverTerminal = async (context: DiscordLaunchContext): Promise<v
     await panel.getByRole('button', { name: 'Prevziať nastavenie' }).click();
     await panel.getByRole('button', { name: 'Som to ja' }).click();
     await panel.getByRole('button', { name: 'Zmeniť token' }).waitFor();
+    await closeSettings(page);
+    await context.screenshot('taken over without a shortcut');
     await addShortcut(page);
     await closeSettings(page);
   });
