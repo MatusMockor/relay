@@ -45,13 +45,14 @@ describe('search palette shortcuts', () => {
     expect(useUiStore.getState().searchOpen).toBe(false);
   });
 
-  it('opens when the Hľadať field in the top bar is clicked', async () => {
+  it('leaves the Hľadať všade field in the top bar to the palette', async () => {
     await start();
     act(() => {
-      fireEvent.click(screen.getByRole('button', { name: /Hľadať/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Hľadať všade' }));
     });
 
-    expect(searchDialog()).not.toBeNull();
+    expect(overlayKind()).toBe('palette');
+    expect(searchDialog()).toBeNull();
   });
 
   it('closes with Escape and leaves the list as it was', async () => {

@@ -79,8 +79,11 @@ export interface RenderedApp {
 }
 
 const startAt = (folder: Folder | undefined): void => {
-  const current = useUiStore.getState().folder;
-  useUiStore.setState({ folder: folder ?? (sameFolder(current, NEXT) ? INBOX : current) });
+  const { folder: current, leftUser } = useUiStore.getState();
+  useUiStore.setState({
+    folder: folder ?? (sameFolder(current, NEXT) ? INBOX : current),
+    leftUser: leftUser ?? false,
+  });
 };
 
 export const renderApp = (

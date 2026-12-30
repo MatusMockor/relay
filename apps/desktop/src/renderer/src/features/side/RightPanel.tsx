@@ -1,71 +1,106 @@
-import { Icon, Spark, Tabs } from '@relay/ui';
+import { Icon, IconButton, Tabs } from '@relay/ui';
 import type { ComponentType } from 'react';
-import { ALT } from '../../lib/platform-keys';
+import { useShallow } from 'zustand/react/shallow';
 import { type RightTab, useUiStore } from '../../state/ui-store';
 import { AgentRunDetail } from '../agents/AgentRunDetail';
-import { openRight } from '../mail/navigation';
-import { NextPreview } from '../next/NextPreview';
+import { openRight, setRightOpen } from '../mail/navigation';
 import { AiChatPane } from './AiChatPane';
 import { CalendarPane } from './CalendarPane';
 import { ContactPane, useContactIdle } from './ContactPane';
+import { NextPane } from './NextPane';
+import { panelTabs, PREVIEW_TITLE } from './panel-tabs';
 import type { RightPanelContent } from './right-panel-content';
+import { rightPanelOf } from './right-panel-state';
 
-const TABS = [
-  { key: 'ai' as const, label: 'AI', icon: <Spark />, hint: `AI (${ALT}2)` },
-  {
-    key: 'calendar' as const,
-    label: 'Kalendár',
-    icon: <Icon name="calendar" />,
-    hint: `Kalendár (${ALT}3)`,
-  },
-];
-
-const PREVIEW: Readonly<
-  Partial<Record<RightPanelContent, { label: string; Pane: ComponentType }>>
-> = {
-  next: { label: 'Náhľad', Pane: NextPreview },
-  agentRun: { label: 'Detail úlohy', Pane: AgentRunDetail },
+const OWN_PANE: Readonly<Record<Exclude<RightPanelContent, 'none'>, ComponentType>> = {
+  next: NextPane,
+  agentRun: AgentRunDetail,
+  mail: ContactPane,
 };
 
-const previewTab = (label: string) => ({
-  key: 'contact' as const,
-  label,
-  icon: <Icon name="layers" />,
-  hint: `${label} (${ALT}1)`,
-});
+function CloseButton() {
+  return (
+    <IconButton
+      className="side-x"
+      label="Zavrieť panel"
+      shortcut={['I']}
+      onClick={() => {
+        setRightOpen(false);
+      }}
+    >
+      <Icon name="x" />
+    </IconButton>
+  );
+}
 
-const contactTab = (idle: boolean) => ({
-  key: 'contact' as const,
-  label: idle ? 'Prehľad' : 'Kontakt',
-  icon: <Icon name={idle ? 'sun' : 'user'} />,
-  hint: `${idle ? 'Prehľad' : 'Kontakt'} (${ALT}1)`,
-});
+interface PanelHeadProps {
+  readonly content: RightPanelContent;
+  readonly tab: RightTab;
+}
+
+function PanelHead({ content, tab }: PanelHeadProps) {
+  const idle = useContactIdle();
+  const title = PREVIEW_TITLE[content];
+  if (title !== undefined && tab === 'contact') {
+    return (
+      <div className="stabs side-h">
+        <h2>{title}</h2>
+        <CloseButton />
+      </div>
+    );
+  }
+  const tabs = (
+    <Tabs<RightTab>
+      className="stabs"
+      label="Pravý panel"
+      items={panelTabs(content, idle)}
+      active={tab}
+      onSelect={openRight}
+    />
+  );
+  if (content === 'mail') {
+    return tabs;
+  }
+  return (
+    <div className="side-tabs">
+      {tabs}
+      <CloseButton />
+    </div>
+  );
+}
+
+function OwnPane({ content }: { readonly content: RightPanelContent }) {
+  const idle = useContactIdle();
+  if (content === 'none') {
+    return null;
+  }
+  const Pane = OWN_PANE[content];
+  const title = PREVIEW_TITLE[content];
+  if (title !== undefined) {
+    return (
+      <div className="spane" role="region" aria-label={title}>
+        <Pane />
+      </div>
+    );
+  }
+  return (
+    <div className="spane" role="tabpanel" aria-label={idle ? 'Prehľad' : 'Kontakt'}>
+      <Pane />
+    </div>
+  );
+}
 
 export interface RightPanelProps {
   readonly width: number;
-  readonly content?: RightPanelContent;
+  readonly narrow: boolean;
 }
 
-export function RightPanel({ width, content = 'mail' }: RightPanelProps) {
-  const tab = useUiStore((state) => state.rightTab);
-  const idle = useContactIdle();
-  const preview = PREVIEW[content];
-  const first = preview === undefined ? contactTab(idle) : previewTab(preview.label);
-  const Pane = preview?.Pane ?? ContactPane;
+export function RightPanel({ width, narrow }: RightPanelProps) {
+  const { content, tab } = useUiStore(useShallow((state) => rightPanelOf(state, narrow)));
   return (
     <aside className="side" id="side" aria-label="Pravý panel" style={{ width }}>
-      <Tabs<RightTab>
-        className="stabs"
-        label="Pravý panel"
-        items={[first, ...TABS]}
-        active={tab}
-        onSelect={openRight}
-      />
-      {tab === 'contact' ? (
-        <div className="spane" role="tabpanel" aria-label={first.label}>
-          <Pane />
-        </div>
-      ) : null}
+      <PanelHead content={content} tab={tab} />
+      {tab === 'contact' ? <OwnPane content={content} /> : null}
       {tab === 'ai' ? <AiChatPane /> : null}
       {tab === 'calendar' ? <CalendarPane /> : null}
     </aside>

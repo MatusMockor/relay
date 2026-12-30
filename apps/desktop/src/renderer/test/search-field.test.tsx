@@ -70,7 +70,7 @@ describe('top bar search field', () => {
     await start(3);
     const closed = field();
     expect(closed.className).toBe('srch');
-    expect(closed.querySelector('.srch-key')?.textContent).toBe('/');
+    expect(closed.querySelector('.srch-key')?.textContent).toBe('Ctrl+K');
     expect(document.querySelector('.qbox')).toBeNull();
 
     const box = openInline();
