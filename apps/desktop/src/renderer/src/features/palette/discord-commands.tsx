@@ -1,6 +1,6 @@
 import type { DiscordShortcut } from '@relay/shared';
-import { Icon } from '@relay/ui';
 import { DISCORD_HOME } from '../../state/folders';
+import { SourceLogo } from '../connect/SourceLogo';
 import { openDiscordShortcut } from '../discord-web/discord-pick';
 import { selectFolder } from '../mail/navigation';
 import { SOURCE_LABEL } from '../sources/source-names';
@@ -12,7 +12,7 @@ export const discordCommands = (shortcuts: readonly DiscordShortcut[]): Command[
     label: SOURCE_LABEL.discord,
     sub: 'Web a skratky',
     keys: [],
-    icon: <Icon name="people" />,
+    icon: <SourceLogo source="discord" size={16} />,
     alias: 'discord web skratky kontroly',
     group: 'sources',
     run: () => {
@@ -25,7 +25,7 @@ export const discordCommands = (shortcuts: readonly DiscordShortcut[]): Command[
       label,
       sub: SOURCE_LABEL.discord,
       keys: [],
-      icon: <Icon name="people" />,
+      icon: <SourceLogo source="discord" size={16} />,
       alias: 'discord server kanal skratka',
       group: 'sources',
       typedOnly: true,

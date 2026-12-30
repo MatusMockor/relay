@@ -2,6 +2,7 @@ import { type ChatConversationEntry, chatConversationTitle } from '@relay/client
 import type { ChatConnection } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { chatConversationFolder, chatWorkspaceFolder } from '../../state/folders';
+import { SourceLogo } from '../connect/SourceLogo';
 import { selectFolder } from '../mail/navigation';
 import { conversationIcon } from '../sources/conversation-icon';
 import type { Command } from './command';
@@ -12,7 +13,7 @@ export const workspaceCommands = (connections: readonly ChatConnection[]): Comma
     label: workspaceName,
     sub: 'Slack',
     keys: [],
-    icon: <Icon name="hash" />,
+    icon: <SourceLogo source="slack" size={16} />,
     alias: 'slack workspace pracovny priestor',
     group: 'sources',
     run: () => {

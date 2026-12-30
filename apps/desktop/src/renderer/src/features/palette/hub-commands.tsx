@@ -1,6 +1,7 @@
 import type { SourceKey } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { NEXT, SOURCES, UNIFIED } from '../../state/folders';
+import { SourceLogo } from '../connect/SourceLogo';
 import { openSourceSetup } from '../connect/source-connection';
 import { selectFolder } from '../mail/navigation';
 import { UNIFIED_G } from '../shell/split-keys';
@@ -55,7 +56,7 @@ export const connectCommands = (keys: readonly SourceKey[]): Command[] =>
     id: `connect-${key}`,
     label: connectLabel(key),
     keys: [],
-    icon: <Icon name="plus" />,
+    icon: <SourceLogo source={key} size={16} />,
     alias: `${SOURCE_LABEL[key]} zdroj prihlasit nastavit`,
     group: 'sources',
     run: () => {

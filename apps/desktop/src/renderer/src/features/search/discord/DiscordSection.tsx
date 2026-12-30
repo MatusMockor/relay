@@ -1,5 +1,5 @@
-import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { SourceLogo } from '../../connect/SourceLogo';
 import { matchCount, type ShownMatches } from '../shown-matches';
 import type { DiscordHit } from './discord-matches';
 
@@ -18,7 +18,7 @@ export function DiscordSection({ results, renderHit }: DiscordSectionProps) {
   return (
     <div role="group" aria-label={DISCORD_SECTION}>
       <div className="spal-sec">
-        <Icon name="people" size={14} />
+        <SourceLogo source="discord" size={14} />
         {DISCORD_SECTION}
         <span className="r">{matchCount(results)}</span>
       </div>

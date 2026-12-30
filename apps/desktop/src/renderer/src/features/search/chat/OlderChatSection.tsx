@@ -1,7 +1,7 @@
 import { resultCount } from '@relay/client';
 import type { ChatSearchHit } from '@relay/shared';
-import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { SourceLogo } from '../../connect/SourceLogo';
 import { SkeletonRow } from '../SkeletonRow';
 import type { ChatSearchProblem } from './chat-search-problems';
 import type { ChatSearchResults } from './use-chat-search-results';
@@ -44,7 +44,7 @@ export function OlderChatSection({ results, renderHit }: OlderChatSectionProps) 
             {olderPending ? (
               <span className="spal-spin" aria-hidden="true" />
             ) : (
-              <Icon name="bubble" size={14} />
+              <SourceLogo source="slack" size={14} />
             )}
             {OLDER_CHAT_SECTION}
             <span className="r">{olderPending ? 'hľadám…' : resultCount(older.length)}</span>

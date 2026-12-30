@@ -47,7 +47,6 @@ export const useCommands = (): Command[] => {
   const actions = useMailActions();
   const model = useAccountsModel();
   const scope = useUiStore((state) => state.scope);
-  const rightOpen = useUiStore((state) => state.rightOpen);
   const splits = splitsInScope(useSplits().data ?? [], scope);
   const layout = useLayout();
   const unified = useChatEnabled();
@@ -138,7 +137,7 @@ export const useCommands = (): Command[] => {
     ...scopeCommands(model),
     ...accountCommands,
     ...(mail ? mailViewCommands(splits, unified) : []),
-    ...panelCommands({ leftVisible: layout.leftVisible, rightOpen }),
+    ...panelCommands({ leftVisible: layout.leftVisible, rightOpen: layout.rightPanel > 0 }),
     {
       id: 'search',
       label: 'Hľadať všade',

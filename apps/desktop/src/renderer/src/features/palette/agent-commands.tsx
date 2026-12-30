@@ -1,6 +1,7 @@
 import type { AgentSourceKind } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { AGENTS, agentsFolder } from '../../state/folders';
+import { SourceLogo } from '../connect/SourceLogo';
 import { selectFolder } from '../mail/navigation';
 import { SOURCE_LABEL } from '../sources/source-names';
 import type { Command } from './command';
@@ -26,7 +27,7 @@ export const agentCommands = (connected: readonly AgentSourceKind[]): Command[] 
       label: SOURCE_LABEL[source],
       sub: 'Agenti',
       keys: [],
-      icon: <Icon name="robot" />,
+      icon: <SourceLogo source={source} size={16} />,
       alias: 'agent agenti ulohy',
       group: 'sources',
       run: () => {

@@ -7,6 +7,13 @@ import type { RunResults } from './use-run-results';
 export const AGENT_SECTION = 'Agenti';
 export const AGENT_ERROR_NOTE = 'Prehľad agentov sa nepodarilo načítať, ich úlohy tu chýbajú.';
 
+export const AGENT_NOT_LOADED_NOTE = 'Prehľad agentov ešte nie je načítaný, ich úlohy tu chýbajú.';
+
+const NOTES: Partial<Record<RunResults['status'], string>> = {
+  error: AGENT_ERROR_NOTE,
+  notLoaded: AGENT_NOT_LOADED_NOTE,
+};
+
 export interface AgentSectionProps {
   readonly results: RunResults;
   readonly renderRun: (run: AgentRun) => ReactNode;
@@ -15,10 +22,11 @@ export interface AgentSectionProps {
 export function AgentSection({ results, renderRun }: AgentSectionProps) {
   const { items, status } = results;
   const pending = status === 'pending';
-  if (status === 'error') {
+  const note = NOTES[status];
+  if (note !== undefined) {
     return (
       <div className="spal-note" role="status">
-        {AGENT_ERROR_NOTE}
+        {note}
       </div>
     );
   }

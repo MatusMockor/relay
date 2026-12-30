@@ -5,7 +5,7 @@ import { NO_MATCHES, type ShownMatches, shownMatches } from '../shown-matches';
 import { matchingRuns } from './run-matches';
 
 export interface RunResults extends ShownMatches<AgentRun> {
-  readonly status: 'idle' | 'pending' | 'ready' | 'error';
+  readonly status: 'idle' | 'pending' | 'ready' | 'error' | 'notLoaded';
 }
 
 const IDLE: RunResults = { ...NO_MATCHES, status: 'idle' };
@@ -25,5 +25,5 @@ export const useRunResults = (query: string, sources: readonly AgentSourceKind[]
   if (loaded.isError) {
     return { ...IDLE, status: 'error' };
   }
-  return loaded.isFetching ? { ...IDLE, status: 'pending' } : IDLE;
+  return { ...IDLE, status: loaded.isFetching ? 'pending' : 'notLoaded' };
 };

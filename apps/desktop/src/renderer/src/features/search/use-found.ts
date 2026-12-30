@@ -39,7 +39,7 @@ export const useFound = (
   const mailOnlyFilters = inMail && hasMailFilters(filters);
   const beyondMail = everywhere && !mailOnlyFilters;
   const results = useSearchResults(inMail ? query : '', filters);
-  const chat = useChatSearchResults(query, place, names, !mailOnlyFilters);
+  const chat = useChatSearchResults(query, place, names, sources.chat && !mailOnlyFilters);
   const runs = useRunResults(beyondMail ? query : '', sources.agents);
   const discord = useDiscordResults(query, beyondMail && sources.discord);
   const settled = results.localStatus !== 'pending' && chat.storedStatus !== 'pending';

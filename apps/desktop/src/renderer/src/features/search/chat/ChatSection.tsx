@@ -1,7 +1,7 @@
 import { resultCount } from '@relay/client';
 import type { ChatSearchHit } from '@relay/shared';
-import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { SourceLogo } from '../../connect/SourceLogo';
 import type { ChatSearchResults } from './use-chat-search-results';
 
 export const CHAT_SECTION = 'Slack';
@@ -35,7 +35,7 @@ export function ChatSection({ query, results, renderHit }: ChatSectionProps) {
   return (
     <div role="group" aria-label={CHAT_SECTION} aria-busy={pending}>
       <div className="spal-sec">
-        <Icon name="bubble" size={14} />
+        <SourceLogo source="slack" size={14} />
         {CHAT_SECTION}
         {pending ? <span className="r">hľadám…</span> : null}
         {storedStatus === 'ready' ? <span className="r">{resultCount(stored.length)}</span> : null}

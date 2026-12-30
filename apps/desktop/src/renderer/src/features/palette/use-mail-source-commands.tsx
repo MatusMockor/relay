@@ -1,8 +1,9 @@
 import { useAccountsMailboxes, useLabels } from '@relay/client/react';
 import type { MailAccount } from '@relay/shared';
-import { FolderIcon, Icon } from '@relay/ui';
+import { FolderIcon } from '@relay/ui';
 import { type Folder, INBOX } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
+import { SourceLogo } from '../connect/SourceLogo';
 import { labelEntries, mailboxEntries } from '../folders/folder-sections';
 import type { FolderTreeEntry } from '../folders/folder-tree';
 import { selectFolder } from '../mail/navigation';
@@ -55,7 +56,7 @@ export const useMailSourceCommands = (): Command[] => {
       label: SOURCE_LABEL.mail,
       sub: model.current?.displayName ?? 'Všetky účty',
       keys: [],
-      icon: <Icon name="mail" />,
+      icon: <SourceLogo source="mail" size={16} />,
       alias: 'mail dorucena posta inbox',
       group: 'sources',
       run: goTo(INBOX),

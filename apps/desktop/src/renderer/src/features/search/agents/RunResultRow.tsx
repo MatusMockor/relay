@@ -1,5 +1,6 @@
 import type { AgentRun } from '@relay/shared';
 import { SOURCE_NAME } from '../../agents/source-meta';
+import { SourceLogo } from '../../connect/SourceLogo';
 import { MatchedText } from '../MatchedText';
 import { PaletteOption } from '../PaletteOption';
 import type { ResultRowProps } from '../result-row-props';
@@ -13,7 +14,10 @@ export interface RunResultRowProps extends ResultRowProps {
 export function RunResultRow({ run, query, now, ...option }: RunResultRowProps) {
   return (
     <PaletteOption className="spal-row spal-run" {...option}>
-      <span className="w">{SOURCE_NAME[run.source]}</span>
+      <span className="w spal-from">
+        <SourceLogo source={run.source} size={14} />
+        {SOURCE_NAME[run.source]}
+      </span>
       <span className="l">
         <span className="s">
           <MatchedText text={run.title} query={query} />
