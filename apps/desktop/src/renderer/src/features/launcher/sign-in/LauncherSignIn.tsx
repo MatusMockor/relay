@@ -1,24 +1,24 @@
-import type { LauncherConnection } from '@relay/shared';
+import { useRef } from 'react';
 import { CancelButton } from '../CancelButton';
 import { SignInForm, type SignInFormProps } from '../settings/SignInForm';
+import { useKeptFocus } from '../use-kept-focus';
 
 export interface LauncherSignInProps {
-  readonly connection: LauncherConnection;
+  readonly reason: string;
+  readonly serverUrl: string;
   readonly signIn: SignInFormProps['signIn'];
   readonly onCancel: () => void;
 }
 
-export function LauncherSignIn({ connection, signIn, onCancel }: LauncherSignInProps) {
-  const reason =
-    connection.state === 'expired'
-      ? 'Prihlásenie do T3 Code vypršalo.'
-      : 'Relay ešte nie je prihlásený do T3 Code.';
+export function LauncherSignIn({ reason, serverUrl, signIn, onCancel }: LauncherSignInProps) {
+  const content = useRef<HTMLDivElement>(null);
+  useKeptFocus(content);
   return (
-    <div className="lch-form">
+    <div ref={content} className="lch-form">
       <p className="lch-lead">
         {reason} Prihlás ho a vyberieš projekt, agenta a model. Nič sa zatiaľ nespustí.
       </p>
-      <SignInForm serverUrl={connection.serverUrl ?? ''} offersEdits signIn={signIn} />
+      <SignInForm serverUrl={serverUrl} offersEdits signIn={signIn} />
       <div className="lch-foot">
         <CancelButton disabled={false} onCancel={onCancel} />
       </div>

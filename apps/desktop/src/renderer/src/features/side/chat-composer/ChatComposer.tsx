@@ -59,7 +59,9 @@ export function ChatComposer({
           }
           if (event.key === 'Enter' && !event.defaultPrevented) {
             event.preventDefault();
-            onSubmit();
+            if (!event.repeat) {
+              onSubmit();
+            }
           }
         }}
       />

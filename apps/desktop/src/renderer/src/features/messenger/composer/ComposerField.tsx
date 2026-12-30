@@ -120,7 +120,9 @@ export function ComposerField({
           }
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
-            onSubmit();
+            if (!event.repeat) {
+              onSubmit();
+            }
           }
         }}
       />

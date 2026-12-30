@@ -8,10 +8,13 @@ import { chooseMenuItem } from '../../src/renderer/test/support/messenger';
 import { resetStores } from '../../src/renderer/test/support/render-app';
 import { PAIRING_CODE } from '../main/support/launcher-harness';
 import {
+  choose,
   click,
+  fieldOf,
   type LauncherFixture,
   launchFromMail,
   openMailMenu,
+  readyDialog,
   startLauncherFixture,
 } from './support/launcher-app';
 
@@ -46,6 +49,18 @@ afterEach(async () => {
   resetStores();
   await app.close();
 });
+
+const signInWith = (form: HTMLElement): void => {
+  act(() => {
+    fireEvent.change(within(form).getByLabelText('Adresa T3 servera'), {
+      target: { value: app.t3.mcpUrl },
+    });
+    fireEvent.change(within(form).getByLabelText('Párovací kód'), {
+      target: { value: PAIRING_CODE },
+    });
+  });
+  click(within(form).getByRole('button', { name: 'Prihlásiť' }));
+};
 
 describe('the choice before the start', () => {
   const summaryOf = (dialog: HTMLElement): Promise<HTMLElement> =>
@@ -110,18 +125,84 @@ describe('Odovzdať agentovi without a sign-in', () => {
     const form = await within(dialog).findByRole('form', { name: 'Prihlásenie do T3 Code' });
     expect(within(dialog).queryByRole('alert')).toBeNull();
 
-    act(() => {
-      fireEvent.change(within(form).getByLabelText('Adresa T3 servera'), {
-        target: { value: app.t3.mcpUrl },
-      });
-      fireEvent.change(within(form).getByLabelText('Párovací kód'), {
-        target: { value: PAIRING_CODE },
-      });
-    });
-    click(within(form).getByRole('button', { name: 'Prihlásiť' }));
+    signInWith(form);
 
     const preview = await within(dialog).findByRole('region', { name: 'Text pre agenta' });
     expect(preview.textContent).toContain(SLACK_TEXT);
     expect(app.t3.threads).toHaveLength(0);
+  });
+
+  it('shows the form for an access T3 Code revoked and loads the lists again', async () => {
+    app.t3.revokeTokens();
+    await app.show();
+    openGeneral();
+    await chooseMenuItem(SLACK_TEXT, ITEM);
+    const dialog = await screen.findByRole('dialog', { name: 'Odovzdať agentovi' });
+    click(await within(dialog).findByRole('button', { name: 'Prihlásiť sa' }));
+
+    const form = await within(dialog).findByRole('form', { name: 'Prihlásenie do T3 Code' });
+    expect(within(form).getByLabelText<HTMLInputElement>('Adresa T3 servera').value).toBe(
+      app.t3.mcpUrl,
+    );
+    app.t3.addPairingCode(PAIRING_CODE);
+    signInWith(form);
+
+    const ready = await readyDialog();
+    expect(within(ready).queryByRole('alert')).toBeNull();
+    expect(fieldOf(ready, 'Projekt')).toHaveProperty('disabled', false);
+    expect(ready.textContent).toContain(SLACK_TEXT);
+  });
+});
+
+describe('the shortcut that starts a thread', () => {
+  const pressStart = (target: Element, init: KeyboardEventInit = {}): void => {
+    act(() => {
+      fireEvent.keyDown(target, { key: 'Enter', metaKey: true, ...init });
+    });
+  };
+
+  it('works from the fields and the start button, never from other buttons or a held key', async () => {
+    await app.show();
+    const dialog = await launchFromMail();
+    await waitFor(() => {
+      expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    });
+    pressStart(button(dialog, 'Zrušiť'));
+    pressStart(button(dialog, 'Zavrieť'));
+    pressStart(button(dialog, 'Spustiť'), { repeat: true });
+    pressStart(fieldOf(dialog, 'Čo spraviť'), { repeat: true });
+    expect(within(dialog).queryByText('Spúšťam…')).toBeNull();
+    expect(app.t3.threads).toHaveLength(0);
+
+    pressStart(fieldOf(dialog, 'Čo spraviť'));
+    await within(dialog).findByText(/Vlákno beží/);
+    expect(app.t3.threads).toHaveLength(1);
+  });
+
+  it('does not work from the button that changes the choice', async () => {
+    const openOn = async (text: string): Promise<HTMLElement> => {
+      await chooseMenuItem(text, ITEM);
+      return screen.findByRole('dialog', { name: 'Odovzdať agentovi' });
+    };
+    await app.show();
+    openGeneral();
+    await openOn(SLACK_TEXT);
+    const first = await readyDialog();
+    choose(first, 'Projekt', 'Ukážkový projekt');
+    await start(first, 'Spustiť a zapamätať');
+    await within(first).findByText(/Vlákno beží/);
+    click(button(first, 'Zavrieť'));
+
+    const dialog = await openOn('Podrobnosti sú v tikete');
+    const change = await within(dialog).findByRole('button', { name: 'Zmeniť' });
+    await waitFor(() => {
+      expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    });
+    pressStart(change);
+    expect(within(dialog).queryByText('Spúšťam…')).toBeNull();
+    pressStart(button(dialog, 'Spustiť'));
+    expect(within(dialog).getByText('Spúšťam…')).toBeDefined();
+    await within(dialog).findByText(/Vlákno beží/);
+    expect(app.t3.threads).toHaveLength(2);
   });
 });
