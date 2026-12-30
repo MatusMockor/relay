@@ -1,6 +1,7 @@
 export * from './core/agent-source';
 export * from './core/agent-source-collector';
 export * from './core/agent-source-error';
+export { isWithinWindow } from './core/shown-window';
 export * from './create-agent-sources';
 export * from './hermes/hermes-auth-client';
 export * from './hermes/hermes-credentials';

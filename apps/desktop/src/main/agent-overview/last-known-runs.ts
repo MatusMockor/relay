@@ -1,3 +1,4 @@
+import { isWithinWindow } from '@relay/agent-overview';
 import type { AgentSourceSnapshot } from '@relay/shared/domain';
 
 export const withLastKnownRuns = (
@@ -11,6 +12,9 @@ export const withLastKnownRuns = (
     return next;
   }
   const { checkedAt } = previous;
-  const runs = previous.runs.map((run) => ({ outdatedSince: checkedAt, ...run }));
+  const now = new Date(next.checkedAt);
+  const runs = previous.runs
+    .filter((run) => isWithinWindow(run, now))
+    .map((run) => ({ outdatedSince: checkedAt, ...run }));
   return { ...next, runs, checkedAt };
 };

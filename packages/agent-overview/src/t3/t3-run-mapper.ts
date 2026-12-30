@@ -1,5 +1,5 @@
 import type { AgentRun, AgentRunState } from '@relay/shared/domain';
-import { isRecent } from '../core/finished-window';
+import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { encodeSegment, withoutTrailingSlash } from '../core/url-segment';
@@ -45,8 +45,8 @@ export const toT3Run = (thread: T3Thread, context: T3RunContext): AgentRun | nul
   if (outcome === null) {
     return null;
   }
-  const isFinished = outcome.state === 'done' || outcome.state === 'failed';
-  if (isFinished && !isRecent(thread.updatedAt, context.now)) {
+  const { updatedAt } = thread;
+  if (!isWithinWindow({ state: outcome.state, updatedAt }, context.now)) {
     return null;
   }
   const path = [context.environmentId, thread.threadId].map(encodeSegment).join('/');
@@ -58,6 +58,6 @@ export const toT3Run = (thread: T3Thread, context: T3RunContext): AgentRun | nul
     project: context.projects.get(thread.projectId ?? '') ?? null,
     machine: context.machine,
     url: `${withoutTrailingSlash(context.webUrl)}/threads/${path}`,
-    updatedAt: toIso(thread.updatedAt),
+    updatedAt: toIso(updatedAt),
   };
 };

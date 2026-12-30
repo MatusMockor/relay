@@ -61,7 +61,9 @@ export class T3AgentSource implements AgentSource {
       this.finishTimes,
     );
     const own = await client.call('t3_environment_links', {}, T3EnvironmentLinksSchema, signal);
-    this.lastKnown.keepOnly(new Set(own.links.map(({ environmentId }) => environmentId)));
+    const machines = new Set([own, ...own.links].map(({ environmentId }) => environmentId));
+    this.lastKnown.keepOnly(machines);
+    this.finishTimes.keepOnly(machines);
     const [local, ...linked] = await Promise.all([
       reader.read(
         {
