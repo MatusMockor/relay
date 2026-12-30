@@ -17,12 +17,13 @@ const CONNECTIONS: readonly SegmentedOption<PaperclipKind>[] = [
 export function PaperclipConfigForm({
   client,
   config,
+  focusFirst,
   onSaved,
   onCancel,
 }: ConfigFormProps<PaperclipAgentConfig>) {
   const action = useSetupAction();
   const [kind, setKind] = useState<PaperclipKind>(config?.connection.kind ?? 'direct');
-  const { values, bind, setErrors } = useFormValues(paperclipValuesOf(config));
+  const { values, errors, bind, setErrors } = useFormValues(paperclipValuesOf(config));
   const submit = async () => {
     const result = parsePaperclipForm(kind, values);
     if (!result.ok) {
@@ -40,6 +41,8 @@ export function PaperclipConfigForm({
       submitLabel="Uložiť"
       pendingLabel="Ukladám…"
       action={action}
+      errors={errors}
+      focusFirst={focusFirst}
       onSubmit={() => {
         void submit();
       }}

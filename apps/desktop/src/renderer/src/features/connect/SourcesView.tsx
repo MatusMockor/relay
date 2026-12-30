@@ -1,51 +1,59 @@
-import { describeError } from '@relay/client';
-import { SOURCE_KEYS } from '@relay/shared';
-import { Button } from '@relay/ui';
-import { useSetSourceHidden, useSourceVisibility } from '../../data/hooks/use-source-visibility';
-import { showToast } from '../../state/toast-store';
-import { SettingRow } from '../settings/SettingRow';
-import { SOURCE_LABEL } from '../sources/source-names';
-import { openSourceSetup, useSourceConnections } from './source-connection';
+import type { SourceKey } from '@relay/shared';
+import { useId } from 'react';
+import { SOURCE_GROUPS, type SourceGroup } from './source-catalog';
+import { SourceRow } from './SourceRow';
+import { useHideSource } from './use-hide-source';
+import { useSourceStates } from './use-source-states';
 
 export function SourcesView() {
-  const connections = useSourceConnections();
-  const { hiddenSources } = useSourceVisibility();
-  const visibility = useSetSourceHidden();
+  const states = useSourceStates();
+  const { hiddenSources, pending, setHidden } = useHideSource();
+  const baseId = useId();
+  const isHidden = (source: SourceKey): boolean => hiddenSources.includes(source);
+  const isAnyConnected = Object.values(states).some(({ kind }) =>
+    ['connected', 'checking', 'problem'].includes(kind),
+  );
+  const groups: readonly SourceGroup[] = [
+    ...SOURCE_GROUPS.map(({ title, sources }) => ({
+      title,
+      sources: sources.filter((source) => !isHidden(source)),
+    })),
+    { title: 'Skryté', sources: hiddenSources },
+  ].filter(({ sources }) => sources.length > 0);
   return (
     <div className="a-list" role="region" aria-label="Zdroje">
-      {SOURCE_KEYS.map((key) => {
-        const hidden = hiddenSources.includes(key);
-        return (
-          <SettingRow key={key} title={SOURCE_LABEL[key]}>
-            <Button
-              aria-label={`${hidden ? 'Zobraziť' : 'Skryť'} ${SOURCE_LABEL[key]}`}
-              disabled={visibility.isPending}
-              onClick={() => {
-                visibility.mutate(
-                  { source: key, hidden: !hidden },
-                  {
-                    onError: (error) => {
-                      showToast(describeError(error));
-                    },
-                  },
-                );
-              }}
-            >
-              {hidden ? 'Zobraziť' : 'Skryť'}
-            </Button>
-            {hidden || connections[key] === 'unavailable' ? null : (
-              <Button
-                aria-label={`${connections[key] === 'missing' ? 'Pripojiť' : 'Nastaviť'} ${SOURCE_LABEL[key]}`}
-                onClick={() => {
-                  openSourceSetup(key);
-                }}
-              >
-                {connections[key] === 'missing' ? 'Pripojiť' : 'Nastaviť'}
-              </Button>
-            )}
-          </SettingRow>
-        );
-      })}
+      <div className="cn-page">
+        <h1>Čo chceš sledovať v Relay?</h1>
+        <p className="cn-intro">
+          {isAnyConnected
+            ? 'Tu pripojíš ďalší zdroj alebo zmeníš nastavenie toho, ktorý už máš.'
+            : 'Začni jedným zdrojom. Ďalšie môžeš kedykoľvek pripojiť vľavo.'}
+        </p>
+        {groups.map(({ title, sources }) => (
+          <section key={title} aria-labelledby={`${baseId}-${title}`}>
+            <h2 id={`${baseId}-${title}`}>{title}</h2>
+            <ul>
+              {sources.map((source) => (
+                <SourceRow
+                  key={source}
+                  source={source}
+                  state={states[source]}
+                  hidden={isHidden(source)}
+                  pending={pending}
+                  onHide={(hidden) => {
+                    setHidden(source, hidden);
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+        <p className="cn-foot">
+          {hiddenSources.length === 0
+            ? 'Zdroje môžeš neskôr skryť alebo znova zobraziť.'
+            : 'Skryté zdroje sa nezobrazujú v ľavom paneli ani na stránke Na rade.'}
+        </p>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import { chatConversationUrl } from '@relay/client';
+import { chatConversationTitle, chatConversationUrl, isChatChannel } from '@relay/client';
 import { useSendChatMessage } from '@relay/client/react';
-import type { ChatTs } from '@relay/shared';
+import type { ChatConversation, ChatTs } from '@relay/shared';
 import { Button, Icon } from '@relay/ui';
 import { useAppContext } from '../../data/hooks/services-context';
 import { MessageComposer } from './composer/MessageComposer';
@@ -12,6 +12,15 @@ const readOnlyReason = (archived: boolean, canWrite: boolean): string | null => 
     return 'Konverzácia je archivovaná.';
   }
   return canWrite ? null : 'Pripojenie je iba na čítanie.';
+};
+
+const composerLabel = (conversation: ChatConversation, inThread: boolean): string => {
+  if (inThread) {
+    return 'Odpovedať vo vlákne';
+  }
+  return isChatChannel(conversation)
+    ? `Napísať do ${chatConversationTitle(conversation)}`
+    : 'Napísať do konverzácie';
 };
 
 export interface ConversationComposerProps {
@@ -44,7 +53,7 @@ export function ConversationComposer({ threadTs, autoFocus = false }: Conversati
   return (
     <MessageComposer
       target={{ conversationId: conversation.id, threadTs }}
-      label={inThread ? 'Odpovedz vo vlákne…' : 'Napíš správu…'}
+      label={composerLabel(conversation, inThread)}
       alsoLabel={inThread ? alsoInChannelLabel(conversation.kind) : null}
       autoFocus={autoFocus}
       send={send}

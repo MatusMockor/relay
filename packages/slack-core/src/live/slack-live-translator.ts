@@ -12,24 +12,8 @@ import {
   type SlackMessageEvent,
   UserEventSchema,
 } from './live-event-schemas';
+import { isConversationEvent } from './slack-event-names';
 import type { SlackRawEvent } from './socket-frames';
-
-const CONVERSATION_EVENTS: ReadonlySet<string> = new Set([
-  'channel_archive',
-  'channel_deleted',
-  'channel_left',
-  'channel_rename',
-  'channel_unarchive',
-  'group_archive',
-  'group_close',
-  'group_left',
-  'group_open',
-  'group_rename',
-  'group_unarchive',
-  'im_close',
-  'im_created',
-  'im_open',
-]);
 
 const MISSED: ChatLiveEvent = { type: 'resync' };
 
@@ -64,7 +48,7 @@ export class SlackLiveTranslator {
       this.directory.forgetGroups();
       return [];
     }
-    return CONVERSATION_EVENTS.has(event.type) ? this.conversation(event) : [];
+    return isConversationEvent(event.type) ? this.conversation(event) : [];
   }
 
   private get directory() {

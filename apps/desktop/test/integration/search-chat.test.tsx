@@ -7,7 +7,7 @@ import {
   CHAT_LIMITED_NOTE,
   CHAT_OFFLINE_NOTE,
 } from '../../src/renderer/src/features/search/chat/chat-search-problems';
-import { MAIL_FILTERS_NOTE } from '../../src/renderer/src/features/search/SearchFound';
+import { MAIL_FILTERS_NOTE } from '../../src/renderer/src/features/search/SearchNotes';
 import {
   chatConversationFolder,
   chatWorkspaceFolder,
@@ -52,7 +52,7 @@ import {
 
 const GENERAL = chatConversationFolder(places.general);
 const WORKSPACE = chatWorkspaceFolder(ACME_ID);
-const EVERYTHING = 'Pošta aj Slack';
+const EVERYTHING = 'Všade';
 
 const manySaying = (text: string, count: number) =>
   Array.from({ length: count }, (_item, index) => said(JANA, text, 60 + index));

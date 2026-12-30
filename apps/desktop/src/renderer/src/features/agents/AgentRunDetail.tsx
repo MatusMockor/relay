@@ -3,7 +3,6 @@ import { useUiStore } from '../../state/ui-store';
 import { AgentConnections } from './AgentConnections';
 import { AgentRunSummary } from './AgentRunSummary';
 import { agentsScreen } from './agents-screen';
-import { outdatedSince } from './outdated-runs';
 import { useAgentOverviewQuery, useVisibleAgentClient } from './use-agent-overview';
 import { useOpenRun } from './use-open-run';
 import { shownSnapshots, useVisibleAgentSources } from './use-visible-overview';
@@ -24,12 +23,7 @@ export function AgentRunDetail() {
       {selected === null ? (
         <p className="ag-none">Keď tu bude úloha, uvidíš jej detail.</p>
       ) : (
-        <AgentRunSummary
-          run={selected}
-          outdatedSince={outdatedSince(overview, selected.source)}
-          now={now}
-          onOpen={openRun}
-        />
+        <AgentRunSummary run={selected} now={now} onOpen={openRun} />
       )}
       {client === null ? null : (
         <AgentConnections sources={sources} overview={overview} failed={isError} />

@@ -17,12 +17,17 @@ export const renderAgents = (
   options: {
     readonly bridge: RelayBridge | null;
     readonly hiddenSources?: DeviceSettings['hiddenSources'];
+    readonly discord?: DeviceSettings['discord'];
   },
 ): string[] => {
   const opened: string[] = [];
   const platform = {
     ...createBrowserPlatform(
-      storageWith({ mode: 'local', hiddenSources: options.hiddenSources ?? [] }),
+      storageWith({
+        mode: 'local',
+        hiddenSources: options.hiddenSources ?? [],
+        ...(options.discord === undefined ? {} : { discord: options.discord }),
+      }),
       openContextMenu,
     ),
     bridge: options.bridge,

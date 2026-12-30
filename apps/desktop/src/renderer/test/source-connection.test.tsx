@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChatGate } from '../src/data/hooks/ChatGate';
 import { AppContextProvider, ServicesProvider } from '../src/data/hooks/services-context';
 import {
+  openSourceSettings,
   openSourceSetup,
   type SourceConnections,
   useSourceConnections,
@@ -138,13 +139,17 @@ describe('source connections', () => {
   });
 
   it.each([
-    ['slack', 'messenger', false],
-    ['discord', 'discord', false],
-    ['hermes', 'agents', false],
-    ['mail', 'accounts', true],
-  ] as const)('opens the setup of %s', (source, section, adding) => {
+    ['slack', 'messenger'],
+    ['discord', 'discord'],
+    ['t3', 't3'],
+    ['hermes', 'hermes'],
+    ['paperclip', 'paperclip'],
+    ['mail', 'accounts'],
+  ] as const)('opens the setup and the settings of %s', (source, section) => {
     openSourceSetup(source);
+    expect(useUiStore.getState().overlay).toEqual({ kind: 'settings', section, adding: true });
 
-    expect(useUiStore.getState().overlay).toEqual({ kind: 'settings', section, adding });
+    openSourceSettings(source);
+    expect(useUiStore.getState().overlay).toEqual({ kind: 'settings', section, adding: false });
   });
 });

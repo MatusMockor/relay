@@ -13,7 +13,7 @@ const labels = (
     message: chatMessage(SENT, patch),
     canWrite: options.canWrite ?? true,
     inThread: options.inThread ?? false,
-    extensions: [{ id: 'check', label: 'Skontrolovať v kóde', run: () => undefined }],
+    extensions: [{ id: 'check', label: 'Odovzdať agentovi', run: () => undefined }],
   }).map((item) => (item.type === 'item' ? item.label : '-'));
 
 describe('message menu', () => {
@@ -25,7 +25,7 @@ describe('message menu', () => {
       'Kopírovať',
       'Otvoriť v Slacku',
       '-',
-      'Skontrolovať v kóde',
+      'Odovzdať agentovi',
     ]);
   });
 
@@ -44,7 +44,7 @@ describe('message menu', () => {
       'Kopírovať',
       'Otvoriť v Slacku',
       '-',
-      'Skontrolovať v kóde',
+      'Odovzdať agentovi',
     ]);
     expect(labels({ replyCount: 2 }, { canWrite: false })[0]).toBe('Zobraziť vlákno');
   });

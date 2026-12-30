@@ -185,7 +185,12 @@ describe('AgentOverviewService', () => {
     await time.advance(BACKGROUND_REFRESH_MS);
 
     expect(await service.snapshot()).toMatchObject([
-      { source: 'hermes', status: 'offline', runs: [RUN], checkedAt: readAt },
+      {
+        source: 'hermes',
+        status: 'offline',
+        runs: [{ ...RUN, outdatedSince: readAt }],
+        checkedAt: readAt,
+      },
       { source: 'paperclip', status: 'ok' },
     ]);
 

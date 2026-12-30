@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentRunDetail } from '../src/features/agents/AgentRunDetail';
 import { AGENTS, agentsFolder } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
-import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
+import { AgentBridgeStub, agentSnapshot, outdated } from './support/agent-bridge';
 import { agentsFixture } from './support/agents-fixture';
 import { renderAgents } from './support/render-agents';
 import { resetStores } from './support/render-app';
@@ -80,7 +80,7 @@ describe('agent run detail', () => {
 
   it('marks the data of an unreachable source as old', async () => {
     agents.overview = agentsFixture().map((snapshot) =>
-      snapshot.source === 't3' ? { ...snapshot, status: 'offline' } : snapshot,
+      snapshot.source === 't3' ? outdated(snapshot) : snapshot,
     );
     select('t3:busy');
     renderAgents(<AgentRunDetail />, agents);

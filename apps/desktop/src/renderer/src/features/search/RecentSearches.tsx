@@ -1,30 +1,36 @@
 import { Icon } from '@relay/ui';
+import type { SearchPlace } from './chat/search-place';
 import { PaletteOption } from './PaletteOption';
 import type { PaletteEntry } from './palette-entries';
 
 export interface RecentSearchesProps {
   readonly entries: readonly PaletteEntry[];
   readonly active: PaletteEntry | undefined;
-  readonly inMail: boolean;
+  readonly place: SearchPlace;
   readonly optionId: (entry: PaletteEntry) => string;
   readonly onHover: (entry: PaletteEntry) => void;
   readonly onPick: (entry: PaletteEntry) => void;
 }
 
-const MAIL_HINT =
-  'Hľadaj podľa odosielateľa, predmetu alebo textu. Staršiu poštu prehľadám aj na serveri.';
 const CHAT_HINT = 'Hľadaj podľa autora alebo textu správy. Staršie správy nájdem priamo v Slacku.';
+
+const HINTS: Readonly<Record<SearchPlace['kind'], string>> = {
+  everything: 'Hľadaj podľa mena, názvu alebo textu. Prehľadám všetky pripojené zdroje naraz.',
+  mail: 'Hľadaj podľa odosielateľa, predmetu alebo textu. Staršiu poštu prehľadám aj na serveri.',
+  workspace: CHAT_HINT,
+  conversation: CHAT_HINT,
+};
 
 export function RecentSearches({
   entries,
   active,
-  inMail,
+  place,
   optionId,
   onHover,
   onPick,
 }: RecentSearchesProps) {
   if (entries.length === 0) {
-    return <div className="pal-empty">{inMail ? MAIL_HINT : CHAT_HINT}</div>;
+    return <div className="pal-empty">{HINTS[place.kind]}</div>;
   }
   return (
     <div role="group" aria-label="Nedávne hľadania">

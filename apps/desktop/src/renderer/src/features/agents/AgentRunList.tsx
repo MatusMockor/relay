@@ -1,13 +1,11 @@
-import type { AgentOverview, AgentRun } from '@relay/shared';
+import type { AgentRun } from '@relay/shared';
 import { useId } from 'react';
 import { useActiveOptionScroll } from '../search/use-active-option-scroll';
 import { AgentRunRow } from './AgentRunRow';
-import { outdatedSince } from './outdated-runs';
 import type { AgentRunGroup } from './run-groups';
 import { runKeyOf } from './run-key';
 
 export interface AgentRunListProps {
-  readonly overview: AgentOverview;
   readonly groups: readonly AgentRunGroup[];
   readonly selected: AgentRun | null;
   readonly now: Date;
@@ -15,14 +13,7 @@ export interface AgentRunListProps {
   readonly onOpen: (run: AgentRun) => void;
 }
 
-export function AgentRunList({
-  overview,
-  groups,
-  selected,
-  now,
-  onSelect,
-  onOpen,
-}: AgentRunListProps) {
+export function AgentRunList({ groups, selected, now, onSelect, onOpen }: AgentRunListProps) {
   const listId = useId();
   const rowId = (run: AgentRun) => `${listId}-${runKeyOf(run)}`;
   const activeId = selected === null ? undefined : rowId(selected);
@@ -48,7 +39,6 @@ export function AgentRunList({
               run={run}
               now={now}
               selected={run === selected}
-              outdated={outdatedSince(overview, run.source) !== null}
               onSelect={onSelect}
               onOpen={onOpen}
             />

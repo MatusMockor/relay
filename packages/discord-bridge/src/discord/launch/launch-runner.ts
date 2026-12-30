@@ -48,7 +48,8 @@ export class LaunchRunner {
     draft: LaunchDraft,
     launch: AcceptedLaunch,
   ): Promise<void> {
-    const { drafts, turns } = this.dependencies;
+    const { drafts, journal, turns } = this.dependencies;
+    await journal.describe(launch);
     const outcome = await this.launch(draft.id, launch.request);
     const change = await this.settle(draft, launch, outcome);
     await turns.take(draft.id, () =>

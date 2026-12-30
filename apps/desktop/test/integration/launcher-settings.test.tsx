@@ -83,7 +83,7 @@ describe('T3 Code sign-in in the settings', () => {
     await app.show({ launcher: false });
     const settings = await openAgents();
 
-    expect(within(settings).getByRole('heading', { name: 'Agenti' })).toBeDefined();
+    expect(within(settings).getByRole('heading', { name: 'T3 Code' })).toBeDefined();
     expect(within(settings).queryByRole('heading', { name: 'Spúšťanie agentov' })).toBeNull();
     expect(within(settings).queryByLabelText('Adresa T3 servera')).toBeNull();
   });

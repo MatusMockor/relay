@@ -5,7 +5,6 @@ import { deviceRegistrationOf, type Platform } from '../platform/Platform';
 import {
   INITIAL_SESSION,
   type OnboardingStep,
-  type SessionPhase,
   type SessionState,
   useSessionStore,
 } from './session-store';
@@ -73,17 +72,7 @@ export class SessionController {
     if (!this.isCurrent(ticket)) {
       return;
     }
-    this.enterOffline('booting');
-    const services = this.state.services;
-    if (services?.mode !== 'local') {
-      this.store.setState({ phase: 'ready' });
-      return;
-    }
-    const empty = !(await hasAnyAccount(() => services.client.listAccounts()));
-    if (this.state.services?.client !== services.client) {
-      return;
-    }
-    this.store.setState(empty ? { phase: 'onboarding', step: 'account' } : { phase: 'ready' });
+    this.enterOffline();
   }
 
   async verifyServer(input: string): Promise<string> {
@@ -221,11 +210,11 @@ export class SessionController {
     this.store.setState({ user: me.user, device: me.device });
   }
 
-  private enterOffline(phase: SessionPhase = 'ready'): void {
+  private enterOffline(): void {
     this.nextTransition();
     this.dispose();
     const services = createOfflineServices(this.platform, this.serviceHooks());
-    this.store.setState({ ...INITIAL_SESSION, phase, services });
+    this.store.setState({ ...INITIAL_SESSION, phase: 'ready', services });
   }
 
   private enterSynced(url: string, session: AuthSession | null, bundle: ServerApiBundle): void {

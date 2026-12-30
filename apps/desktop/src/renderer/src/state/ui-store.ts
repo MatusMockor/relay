@@ -60,7 +60,7 @@ export interface SettingsOverlay {
 
 export type OverlayState =
   | { readonly kind: 'palette' }
-  | { readonly kind: 'search' }
+  | { readonly kind: 'search'; readonly query?: string }
   | { readonly kind: 'shortcuts' }
   | SettingsOverlay
   | { readonly kind: 'compose'; readonly init: ComposeInit; readonly scope: AccountScope }
