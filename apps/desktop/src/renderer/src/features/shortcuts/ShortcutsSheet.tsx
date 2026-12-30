@@ -2,25 +2,38 @@ import { useChatEnabled } from '@relay/client/react';
 import { Kbd, Sheet } from '@relay/ui';
 import { ALT, MOD } from '../../lib/platform-keys';
 import { setUi } from '../../state/ui-store';
+import { MAIN_SOURCES } from '../keyboard/source-keys';
 import { UNIFIED_G } from '../shell/split-keys';
 
 type ShortcutGroup = readonly [string, readonly (readonly [string, readonly string[]])[]];
 
+const SOURCES_GROUP: ShortcutGroup = [
+  'Zdroje',
+  MAIN_SOURCES.map(({ label }, index) => [label, [`${ALT}${MOD}${String(index + 1)}`]] as const),
+];
+
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
+  SOURCES_GROUP,
   [
-    'Zoznam',
+    'Na rade a Agenti',
+    [
+      ['Vybrať položku', ['↑', '↓']],
+      ['Otvoriť položku', ['↵']],
+    ],
+  ],
+  [
+    'Pošta',
     [
       ['Ďalšia / predchádzajúca', ['J', 'K']],
       ['Otvoriť konverzáciu', ['↵']],
       ['Ďalší split', ['Tab']],
       ['Predchádzajúci split', ['⇧', 'Tab']],
       ['Synchronizovať poštu', [`${MOD}R`]],
-      ['Hľadať v pošte', [`${MOD}F`, '/']],
       ['Všetky výsledky v zozname', [`${MOD}↵`]],
     ],
   ],
   [
-    'Akcie',
+    'Akcie s mailom',
     [
       ['Hotovo', ['E']],
       ['Vrátiť z Hotovo, Archívu, Spamu alebo Koša', ['E']],
@@ -67,15 +80,15 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   ],
   [
-    'Účty',
+    'Poštové účty',
     [
       ['Účty v poradí', [`${MOD}1`, '…', `${MOD}9`]],
       ['Všetky účty', [`${MOD}0`]],
-      ['Prepínač účtov', ['klik vľavo hore']],
+      ['Prepínač účtov', ['klik v časti Pošta']],
     ],
   ],
   [
-    'Prejsť na',
+    'Prejsť v pošte na',
     [
       ['Dôležité', ['G', 'I']],
       ['Moje úlohy', ['G', 'U']],
@@ -96,7 +109,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       ['Pravý panel', ['I']],
       ['Šírka panela na úchyte', ['←', '→']],
       ['Pôvodná šírka', ['dvojklik']],
-      ['Kontakt / AI / Kalendár', [`${ALT}1`, `${ALT}2`, `${ALT}3`]],
+      ['Kontakt alebo detail / AI / Kalendár', [`${ALT}1`, `${ALT}2`, `${ALT}3`]],
       ['Spýtať sa AI v paneli', ['A']],
       ['Opýtať sa AI na označený text správy', ['Q']],
       ['Označiť slovo / riadok v odpovedi AI', ['←', '→', '↑', '↓']],
@@ -107,7 +120,9 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   [
     'Všeobecné',
     [
-      ['Príkazy', [`${MOD}K`]],
+      ['Hľadať všade, prepnúť zdroj alebo príkaz', [`${MOD}K`]],
+      ['Hľadať v pošte', ['/', `${MOD}F`]],
+      ['Zavrieť vlákno, hľadanie alebo okno', ['Esc']],
       ['Nastavenia', [`${MOD},`]],
       ['Späť', [`${MOD}[`]],
       ['Dopredu', [`${MOD}]`]],
