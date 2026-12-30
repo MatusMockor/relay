@@ -28,6 +28,7 @@ import { resetToasts } from '../../src/state/toast-store';
 import { forgetUnsavedWork } from '../../src/state/unsaved-work';
 import { DEFAULT_LIST_VIEWPORT, setListViewport } from './list-geometry';
 import type { ThemeController } from '../../src/theme/theme-controller';
+import { type Folder, INBOX, NEXT, sameFolder } from '../../src/state/folders';
 import { INITIAL_UI, useUiStore } from '../../src/state/ui-store';
 
 export const memoryStorage = (
@@ -53,7 +54,7 @@ export const resetMemoryStores = (): void => {
   resetHistoryPresses();
   resetTrackpadSwipe();
   useSessionStore.setState(INITIAL_SESSION);
-  useUiStore.setState(INITIAL_UI);
+  useUiStore.setState({ ...INITIAL_UI, folder: INBOX });
   resetChat();
   resetToasts();
   resetPriorityWrites();
@@ -77,8 +78,14 @@ export interface RenderedApp {
   readonly session: SessionController;
 }
 
+const startAt = (folder: Folder | undefined): void => {
+  const current = useUiStore.getState().folder;
+  useUiStore.setState({ folder: folder ?? (sameFolder(current, NEXT) ? INBOX : current) });
+};
+
 export const renderApp = (
   options: {
+    readonly folder?: Folder;
     readonly storage?: KeyValueStorage;
     readonly demo?: () => MailClient;
     readonly demoChat?: () => ChatClient;
@@ -89,6 +96,7 @@ export const renderApp = (
     readonly undoSendMs?: number;
   } = {},
 ): RenderedApp => {
+  startAt(options.folder);
   const platform =
     options.platform ??
     createBrowserPlatform(options.storage ?? storageWith({ mode: 'local' }), openContextMenu);

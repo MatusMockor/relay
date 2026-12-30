@@ -1,6 +1,8 @@
 import { ForbiddenError } from '@relay/engine';
 import { type DeviceSettingsStore, streamHub } from '@relay/local-runtime';
 import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
+import { isLauncherEnabled } from '@relay/shared/domain';
+import { LAUNCHER_HIDDEN_MESSAGE } from '../launcher/launcher-handlers';
 import type { LauncherModelDesk } from '../launcher/launcher-models';
 import { withReadableFailure } from './bridge-failure';
 import type { DiscordLaunch, DiscordLaunchChanged } from './discord-launch';
@@ -20,9 +22,8 @@ export interface DiscordLaunchHandlerDeps {
 const requireLauncher = async (
   deviceSettings: DiscordLaunchHandlerDeps['deviceSettings'],
 ): Promise<void> => {
-  const { features } = await deviceSettings.get();
-  if (!features.launcher) {
-    throw new ForbiddenError('Spúšťanie agentov je vypnuté.');
+  if (!isLauncherEnabled(await deviceSettings.get())) {
+    throw new ForbiddenError(LAUNCHER_HIDDEN_MESSAGE);
   }
 };
 

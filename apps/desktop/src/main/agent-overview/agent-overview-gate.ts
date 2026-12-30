@@ -1,7 +1,8 @@
 import { ForbiddenError } from '@relay/engine';
 import type { DeviceSettingsStore } from '@relay/local-runtime';
+import { isAgentOverviewEnabled } from '@relay/shared/domain';
 
-const DISABLED_MESSAGE = 'Prehľad agentov je vypnutý.';
+const DISABLED_MESSAGE = 'Všetky zdroje agentov sú v Relay skryté.';
 
 export class AgentOverviewGate {
   private period = new AbortController();
@@ -10,8 +11,8 @@ export class AgentOverviewGate {
   constructor(private readonly settings: Pick<DeviceSettingsStore, 'get' | 'onChange'>) {}
 
   start(): void {
-    this.stopListening = this.settings.onChange(({ features }) => {
-      if (!features.agentOverview) {
+    this.stopListening = this.settings.onChange((settings) => {
+      if (!isAgentOverviewEnabled(settings)) {
         this.endPeriod();
       }
     });
@@ -27,8 +28,7 @@ export class AgentOverviewGate {
   }
 
   async assertEnabled(): Promise<void> {
-    const { features } = await this.settings.get();
-    if (!features.agentOverview) {
+    if (!isAgentOverviewEnabled(await this.settings.get())) {
       throw new ForbiddenError(DISABLED_MESSAGE);
     }
   }

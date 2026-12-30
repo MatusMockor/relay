@@ -1,6 +1,5 @@
 import { FolderIcon, Icon, rovingIndex, Spark, type StrokeIconName } from '@relay/ui';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { useDeviceFeatures } from '../../data/hooks/use-device-features';
 import { useSessionStore } from '../../session/session-store';
 import type { SettingsSection } from '../../state/ui-store';
 import { StorageNote } from './StorageNote';
@@ -71,16 +70,8 @@ export interface SettingsNavProps {
 
 export function SettingsNav({ section, onSelect }: SettingsNavProps) {
   const synced = useSessionStore((state) => state.services?.mode === 'synced');
-  const features = useDeviceFeatures();
-  const shown: Partial<Record<SettingsSection, boolean>> = {
-    devices: synced,
-    messenger: features.chat && !synced,
-    discord: features.discord,
-    agents: features.agentOverview || features.launcher,
-    discordLaunch: features.launcher,
-  };
-  const visible = (entries: readonly Entry[]) => entries.filter(([key]) => shown[key] ?? true);
-  const groups = GROUPS.filter(([, entries]) => visible(entries).length > 0);
+  const visible = (entries: readonly Entry[]) =>
+    entries.filter(([key]) => key !== 'devices' || synced);
   const order = GROUPS.flatMap(([, entries]) => visible(entries).map(([key]) => key));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = rovingIndex(event.key, order.indexOf(section), order.length, true);
@@ -102,7 +93,7 @@ export function SettingsNav({ section, onSelect }: SettingsNavProps) {
         aria-label="Sekcie nastavení"
         onKeyDown={onKeyDown}
       >
-        {groups.map(([title, entries]) => (
+        {GROUPS.map(([title, entries]) => (
           <div className="sh-grp" role="none" key={title}>
             <h5 aria-hidden="true">{title}</h5>
             {visible(entries).map(([key, label, icon]) => (
