@@ -198,7 +198,9 @@ export function ReplyComposer({
             }
             if (mod && event.key === 'Enter') {
               event.preventDefault();
-              send();
+              if (!event.repeat) {
+                send();
+              }
               return;
             }
             if (mod && event.key.toLowerCase() === 'j') {

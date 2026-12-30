@@ -162,6 +162,20 @@ describe('compose sheet', () => {
     held.open();
   });
 
+  it('does not run AI on a held Enter', async () => {
+    const held = gate();
+    const requests: AiRunRequest[] = [];
+    const dialog = await openCompose(heldAi(demoClient(), held, requests));
+    press('j', { ctrlKey: true }, field(dialog, 'Text správy'));
+    const instruction = field(dialog, 'Pokyn pre AI');
+    fireEvent.change(instruction, { target: { value: 'poďakuj' } });
+    press('Enter', { repeat: true }, instruction);
+    expect(requests).toHaveLength(0);
+    press('Enter', {}, instruction);
+    expect(requests).toHaveLength(1);
+    held.open();
+  });
+
   it('does not pick a recipient when Enter confirms an IME composition', async () => {
     const dialog = await openCompose(demoClient());
     const to = field(dialog, 'Komu');

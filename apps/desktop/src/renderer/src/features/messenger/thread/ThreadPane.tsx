@@ -38,7 +38,8 @@ function ThreadMessages({
   readonly extensions: readonly MessageMenuExtension[];
 }) {
   const now = useToday();
-  useThreadReadMarker(threadTs, messages);
+  const [atEnd, setAtEnd] = useState(false);
+  useThreadReadMarker(threadTs, messages, atEnd);
   const entries = useMemo(
     () => threadEntries({ messages, threadTs, now }),
     [messages, threadTs, now],
@@ -54,6 +55,7 @@ function ThreadMessages({
       target={target}
       now={now}
       extensions={extensions}
+      onAtEnd={setAtEnd}
     />
   );
 }

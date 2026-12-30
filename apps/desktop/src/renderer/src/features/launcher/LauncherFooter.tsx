@@ -35,6 +35,7 @@ export function LauncherFooter({
       )}
       <Button
         variant="primary"
+        data-launch-start=""
         disabled={disabled}
         onClick={() => {
           onStart(false);
