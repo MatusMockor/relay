@@ -13,6 +13,7 @@ export const SlackEnvelopeSchema = z.object({
   error: text,
   needed: text,
 });
+export type SlackEnvelope = z.infer<typeof SlackEnvelopeSchema>;
 
 export const SlackPagingSchema = z.object({ next_cursor: text }).nullish();
 

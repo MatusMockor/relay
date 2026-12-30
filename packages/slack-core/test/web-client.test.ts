@@ -253,6 +253,30 @@ describe('SlackWebClient', () => {
     }
   });
 
+  it('names the scope that a token is missing', async () => {
+    const client = webClientFor(stub);
+    const missing = (needed?: string) => ({
+      status: 200,
+      body: { ok: false, error: 'missing_scope', needed },
+    });
+    stub.failNext('emoji.list', missing('emoji:read'));
+    const user = await errorOf(client.call(tokensOf(stub), 'emoji.list'));
+    stub.failNext('apps.connections.open', missing('connections:write'));
+    const app = await errorOf(client.call(tokensOf(stub), 'apps.connections.open'));
+    stub.failNext('emoji.list', missing('xoxp-echo-1'));
+    const echoed = await errorOf(client.call(tokensOf(stub), 'emoji.list'));
+    stub.failNext('emoji.list', missing());
+    const unnamed = await errorOf(client.call(tokensOf(stub), 'emoji.list'));
+
+    expect(user).toBeInstanceOf(ForbiddenError);
+    expect(user.message).toBe(
+      'Slack tokenu chýba oprávnenie emoji:read. Pridaj ho v nastavení svojej Slack aplikácie a nainštaluj ju znova.',
+    );
+    expect(app.message).toContain('Tokenu aplikácie chýba oprávnenie connections:write.');
+    expect(echoed.message).toContain('Slack tokenu chýba potrebné oprávnenie.');
+    expect(unnamed.message).toBe(echoed.message);
+  });
+
   it('does not follow a redirect of the API', async () => {
     const client = webClientFor(stub);
     const location = `${stub.url}/files/other`;

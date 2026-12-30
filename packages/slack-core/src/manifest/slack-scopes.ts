@@ -57,7 +57,7 @@ export const EVENT_SCOPES: Readonly<Record<string, readonly string[]>> = {
   'message.mpim': ['mpim:history'],
   reaction_added: ['reactions:read'],
   reaction_removed: ['reactions:read'],
-  member_joined_channel: ['channels:read', 'groups:read'],
+  member_joined_channel: ['channels:read', 'groups:read', 'mpim:read'],
   member_left_channel: ['channels:read', 'groups:read'],
   user_change: ['users:read'],
   team_join: ['users:read'],

@@ -34,6 +34,14 @@ describe('slack app manifest', () => {
     );
   });
 
+  it('names every scope that tells who joined a conversation', () => {
+    expect(EVENT_SCOPES.member_joined_channel).toEqual([
+      'channels:read',
+      'groups:read',
+      'mpim:read',
+    ]);
+  });
+
   it('uses Socket Mode, whose scope belongs only to the app token', () => {
     expect(SLACK_APP_MANIFEST.settings.socket_mode_enabled).toBe(true);
     expect(SLACK_USER_SCOPES).not.toContain(SOCKET_SCOPE);
