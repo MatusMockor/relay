@@ -31,6 +31,7 @@ describe('chat channels', () => {
       'local.chat.messages.edit',
       'local.chat.messages.list',
       'local.chat.messages.markRead',
+      'local.chat.messages.markThreadRead',
       'local.chat.messages.permalink',
       'local.chat.messages.react',
       'local.chat.messages.remove',

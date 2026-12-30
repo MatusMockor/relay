@@ -39,6 +39,7 @@ const handlersOf = (chat: ChatClient): Readonly<Partial<Record<IpcInvokeChannel,
       ok(chat.removeMessage(messageId)),
     'local.chat.messages.react': (input) => chat.react(input),
     'local.chat.messages.markRead': (input) => ok(chat.markRead(input)),
+    'local.chat.messages.markThreadRead': (input) => ok(chat.markThreadRead(input)),
     'local.chat.files.read': (input) => chat.readFile(input),
   };
 };

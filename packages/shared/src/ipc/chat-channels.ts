@@ -22,6 +22,7 @@ import {
   EditChatMessageInputSchema,
   ListChatMessagesInputSchema,
   MarkChatReadInputSchema,
+  MarkChatThreadReadInputSchema,
   ReactToChatMessageInputSchema,
   ReadChatFileInputSchema,
   SearchChatInputSchema,
@@ -60,6 +61,10 @@ export const chatInvokeChannels = {
   'local.chat.messages.remove': invokeChannel(ChatMessageRefInputSchema, OkResponseSchema),
   'local.chat.messages.react': invokeChannel(ReactToChatMessageInputSchema, ChatMessageSchema),
   'local.chat.messages.markRead': invokeChannel(MarkChatReadInputSchema, OkResponseSchema),
+  'local.chat.messages.markThreadRead': invokeChannel(
+    MarkChatThreadReadInputSchema,
+    OkResponseSchema,
+  ),
   'local.chat.messages.permalink': invokeChannel(ChatMessageRefInputSchema, ChatPermalinkSchema),
   'local.chat.messages.search': invokeChannel(SearchChatInputSchema, ChatSearchAnswerSchema),
   'local.chat.members.list': invokeChannel(ChatConnectionRefInputSchema, z.array(ChatMemberSchema)),

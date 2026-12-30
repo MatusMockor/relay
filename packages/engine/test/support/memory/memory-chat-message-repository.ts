@@ -11,6 +11,7 @@ import {
 import { ValidationError } from '../../../src';
 import type {
   ChatAwaitingMessagesQuery,
+  ChatAwaitingRepliesQuery,
   ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
@@ -117,6 +118,17 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
       return latest === undefined ? [] : [latest];
     });
     return Promise.resolve(found);
+  }
+
+  awaitingReplies({
+    conversationId,
+    limit,
+  }: ChatAwaitingRepliesQuery): Promise<ChatMessageRecord[]> {
+    const found = [...this.tables.messages.values()]
+      .filter(({ awaitsOwner }) => awaitsOwner)
+      .filter((message) => conversationId === null || message.conversationId === conversationId)
+      .sort((left, right) => byTs(right, left));
+    return Promise.resolve(found.slice(0, limit));
   }
 
   search({

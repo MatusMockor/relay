@@ -2,7 +2,7 @@
 import type { ChatClient } from '@relay/client';
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import { createLocalChatClient } from '@relay/client/local';
-import { useChatAttention, useChatSync } from '@relay/client/react';
+import { useChatAttention, useChatSync, useMarkChatThreadRead } from '@relay/client/react';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { chatBridge } from '../support/chat-bridge';
@@ -37,6 +37,39 @@ describe('chat attention', () => {
       [demoChatIds.zuzana, false],
     ]);
     expect(found[0]?.message.text).toContain('vieš sa pozrieť na padajúce platby kartou?');
+  });
+
+  it('asks again after a thread was read', async () => {
+    const calls: unknown[] = [];
+    const inner = createLocalChatClient(chatBridge(demo()).bridge);
+    const client: ChatClient = {
+      ...inner,
+      listAttention: () => {
+        calls.push('attention');
+        return inner.listAttention();
+      },
+      markThreadRead: (input) => {
+        calls.push(input);
+        return inner.markThreadRead(input);
+      },
+    };
+    const useReading = () => ({ attention: useChatAttention(), reading: useMarkChatThreadRead() });
+    const { result } = renderChatHook(client, useReading);
+    await waitFor(() => {
+      expect(result.current.attention.data).toHaveLength(2);
+    });
+    const ts = result.current.attention.data?.[0]?.message.ts ?? '';
+    const input = { conversationId: demoChatIds.general, threadTs: ts, ts };
+
+    act(() => {
+      result.current.reading.mutate(input);
+    });
+
+    await waitFor(() => {
+      expect(result.current.reading.isSuccess).toBe(true);
+      expect(calls).toEqual(['attention', input, 'attention']);
+    });
+    client.dispose();
   });
 
   it('drops a message after an answer in its thread', async () => {

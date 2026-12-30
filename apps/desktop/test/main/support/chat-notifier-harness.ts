@@ -114,6 +114,7 @@ export const setupChatNotifier = async (initialMode: NotificationMode) => {
         isSystem: false,
         alsoInChannel: false,
         mentionsSelf: false,
+        awaitsOwner: false,
         ...overrides,
       };
     });
