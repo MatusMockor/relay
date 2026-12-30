@@ -59,11 +59,13 @@ export function SlackConnectionCard({
         </div>
         <div className="r">
           <Status tone={tone} label={status} />
-          {connection.status === 'error' ? (
-            <Button variant="primary" onClick={onReconnect}>
-              Znova pripojiť
-            </Button>
-          ) : null}
+          <Button
+            variant={connection.status === 'error' ? 'primary' : 'default'}
+            aria-label={`Znova pripojiť ${connection.workspaceName}`}
+            onClick={onReconnect}
+          >
+            Znova pripojiť
+          </Button>
           <Button
             variant="danger"
             onClick={() => {
@@ -90,7 +92,7 @@ export function SlackConnectionCard({
       {connection.showAll ? null : <ConversationPicker connection={connection} />}
       <SettingRow
         title="Prístup pre agentov"
-        description="Agenti môžu čítať a prehľadávať správy z tohto workspace."
+        description="Agenti môžu čítať a prehľadávať správy z tohto pracovného priestoru."
       >
         <Switch
           label={`Prístup pre agentov k ${connection.workspaceName}`}

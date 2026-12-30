@@ -6,11 +6,19 @@ import {
   type DemoServerSearchOptions,
   type DemoState,
 } from '@relay/client/demo';
-import type { ServerSearchRequest, ThreadId, ThreadState } from '@relay/shared';
+import {
+  type ServerSearchRequest,
+  SOURCE_KEYS,
+  type SourceKey,
+  type ThreadId,
+  type ThreadState,
+} from '@relay/shared';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 import { setUi } from '../../src/state/ui-store';
-import { renderApp } from './render-app';
+import { renderApp, storageWith } from './render-app';
+
+export const ONLY_MAIL: readonly SourceKey[] = SOURCE_KEYS.filter((key) => key !== 'mail');
 
 export const LOCAL_DPH = 'Podklady k DPH za október';
 export const SERVER_DELAY_MS = 900;
@@ -66,7 +74,10 @@ export const startSearch = async (options: SearchHarnessOptions = {}): Promise<S
   const demo = createDemoMailClient({ aiStepMs: 0, state, serverSearch: options.serverSearch });
   const searches = vi.spyOn(demo, 'searchServer');
   const client = options.connect?.(demo) ?? demo;
-  renderApp({ demo: () => client });
+  renderApp({
+    demo: () => client,
+    storage: storageWith({ mode: 'local', hiddenSources: [...ONLY_MAIL] }),
+  });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   return { state, client, requests: () => searches.mock.calls.map(([request]) => request) };

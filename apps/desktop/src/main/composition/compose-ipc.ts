@@ -31,6 +31,11 @@ import {
   createAiStreamHandlers,
 } from '../handlers/ai-handlers';
 import {
+  createDiscordCheckHandlers,
+  createDiscordCheckStreamHandlers,
+  type DiscordCheckHandlerDeps,
+} from '../discord-launch/checks/discord-check-handlers';
+import {
   createDiscordLaunchHandlers,
   createDiscordLaunchStreamHandlers,
   type DiscordLaunchHandlerDeps,
@@ -106,7 +111,7 @@ export interface MainProcessContext {
   readonly recoveryCopies?: WindowRecoveryCopies;
   readonly contextMenu?: ContextMenuPresenter;
   readonly launcher?: LauncherHandlerDeps;
-  readonly discordLaunch?: DiscordLaunchHandlerDeps;
+  readonly discordLaunch?: DiscordLaunchHandlerDeps & DiscordCheckHandlerDeps;
   readonly discordWeb?: DiscordWebHandlerDeps;
 }
 
@@ -138,6 +143,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.contextMenu, createContextMenuHandlers),
       optional(context.launcher, createLauncherHandlers),
       optional(context.discordLaunch, createDiscordLaunchHandlers),
+      optional(context.discordLaunch, createDiscordCheckHandlers),
       optional(context.discordWeb, createDiscordWebHandlers),
     ),
     createIpcErrorReporter(context.logger),
@@ -147,6 +153,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.ai, createAiStreamHandlers),
       optional(context.agentOverview, createAgentOverviewStreamHandlers),
       optional(context.discordLaunch, createDiscordLaunchStreamHandlers),
+      optional(context.discordLaunch, createDiscordCheckStreamHandlers),
       optional(context.local, (local) => createLocalStreamHandlers(local.hub)),
       optional(context.chat, createChatStreamHandlers),
       optional(context.updates, createUpdateStreamHandlers),

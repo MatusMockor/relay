@@ -22,6 +22,13 @@ export const launchRecords = sqliteTable(
   (table) => [index('launch_records_source_fingerprint_idx').on(table.sourceFingerprint)],
 );
 
+export const launchDetails = sqliteTable('launch_details', {
+  requestKey: text('request_key').primaryKey(),
+  excerpt: text('excerpt'),
+  projectTitle: text('project_title').notNull(),
+  modelLabel: text('model_label').notNull(),
+});
+
 export const containerPreferences = sqliteTable(
   'container_preferences',
   {

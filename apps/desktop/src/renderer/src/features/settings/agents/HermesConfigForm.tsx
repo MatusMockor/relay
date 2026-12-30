@@ -9,11 +9,12 @@ import { useFormValues } from './use-form-values';
 export function HermesConfigForm({
   client,
   config,
+  focusFirst,
   onSaved,
   onCancel,
 }: ConfigFormProps<HermesAgentConfig>) {
   const action = useSetupAction();
-  const { values, bind, setErrors } = useFormValues(hermesValuesOf(config));
+  const { values, errors, bind, setErrors } = useFormValues(hermesValuesOf(config));
   const submit = async () => {
     const result = parseHermesForm(values);
     if (!result.ok) {
@@ -31,6 +32,8 @@ export function HermesConfigForm({
       submitLabel="Uložiť"
       pendingLabel="Ukladám…"
       action={action}
+      errors={errors}
+      focusFirst={focusFirst}
       onSubmit={() => {
         void submit();
       }}

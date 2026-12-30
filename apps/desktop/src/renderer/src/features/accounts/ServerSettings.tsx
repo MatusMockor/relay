@@ -1,11 +1,13 @@
 import { type AccountFormValues, serverSummaryOf } from '@relay/client/accounts';
-import { Field, Icon } from '@relay/ui';
+import { Icon } from '@relay/ui';
+import { AccountField, type InvalidAccountField } from './AccountField';
 
 type ServerField = 'imapHost' | 'imapPort' | 'smtpHost' | 'smtpPort';
 
 export interface ServerSettingsProps {
   readonly values: AccountFormValues;
   readonly open: boolean;
+  readonly invalid: InvalidAccountField | null;
   readonly onToggle: () => void;
   readonly onChange: (field: ServerField) => (event: { target: { value: string } }) => void;
 }
@@ -23,7 +25,7 @@ function Summary({ values }: { readonly values: AccountFormValues }) {
   );
 }
 
-export function ServerSettings({ values, open, onToggle, onChange }: ServerSettingsProps) {
+export function ServerSettings({ values, open, invalid, onToggle, onChange }: ServerSettingsProps) {
   return (
     <section className={open ? 'srv open' : 'srv'} aria-label="Server">
       <button
@@ -41,15 +43,17 @@ export function ServerSettings({ values, open, onToggle, onChange }: ServerSetti
       </button>
       <div id="acc-srv" className="srv-b" hidden={!open}>
         <div className="fld-2">
-          <Field
-            id="acc-f-imapHost"
+          <AccountField
+            name="imapHost"
+            invalid={invalid}
             label="IMAP server"
             placeholder="imap.firma.sk"
             value={values.imapHost}
             onChange={onChange('imapHost')}
           />
-          <Field
-            id="acc-f-imapPort"
+          <AccountField
+            name="imapPort"
+            invalid={invalid}
             label="Port IMAP"
             inputMode="numeric"
             value={values.imapPort}
@@ -57,15 +61,17 @@ export function ServerSettings({ values, open, onToggle, onChange }: ServerSetti
           />
         </div>
         <div className="fld-2">
-          <Field
-            id="acc-f-smtpHost"
+          <AccountField
+            name="smtpHost"
+            invalid={invalid}
             label="SMTP server"
             placeholder="smtp.firma.sk"
             value={values.smtpHost}
             onChange={onChange('smtpHost')}
           />
-          <Field
-            id="acc-f-smtpPort"
+          <AccountField
+            name="smtpPort"
+            invalid={invalid}
             label="Port SMTP"
             inputMode="numeric"
             value={values.smtpPort}

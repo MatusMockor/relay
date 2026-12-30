@@ -16,7 +16,7 @@ const start = async () => {
 
 const overlayKind = () => useUiStore.getState().overlay?.kind ?? null;
 
-const searchDialog = () => screen.queryByRole('dialog', { name: 'Hľadať v pošte' });
+const searchDialog = () => screen.queryByRole('dialog', { name: 'Hľadať všade' });
 
 describe('search palette shortcuts', () => {
   beforeEach(() => {
@@ -33,7 +33,7 @@ describe('search palette shortcuts', () => {
     const dialog = searchDialog();
     expect(dialog).not.toBeNull();
     expect(document.activeElement).toBe(
-      within(dialog ?? document.body).getByRole('combobox', { name: 'Hľadať v pošte' }),
+      within(dialog ?? document.body).getByRole('combobox', { name: 'Hľadať všade' }),
     );
   });
 
@@ -68,7 +68,7 @@ describe('search palette shortcuts', () => {
   it('keeps the palette open and selects the query on Cmd+F inside it', async () => {
     await start();
     press('f', { ctrlKey: true, code: 'KeyF' }, document.body);
-    const box = screen.getByRole<HTMLInputElement>('combobox', { name: 'Hľadať v pošte' });
+    const box = screen.getByRole<HTMLInputElement>('combobox', { name: 'Hľadať všade' });
     act(() => {
       fireEvent.change(box, { target: { value: 'obed' } });
     });

@@ -25,6 +25,7 @@ import { InteractionHandler } from './interaction/interaction-handler';
 import { SelectionCommands } from './interaction/selection-commands';
 import { DEFER_AFTER_MS, TimedResponse } from './interaction/timed-response';
 import { EarlierLaunch } from './launch/earlier-launch';
+import type { LaunchDetailsRepository } from './launch/launch-details';
 import { LaunchJournal } from './launch/launch-journal';
 import { LaunchRunner } from './launch/launch-runner';
 import type { DiscordLog } from './log';
@@ -54,6 +55,7 @@ export interface DiscordBridgeOptions {
   preferences: LaunchPreferenceRepository;
   defaultModels: DefaultModelRepository;
   archive: MessageArchiveRepository;
+  details: LaunchDetailsRepository;
   identifyWindows: IdentifyWindowRepository;
   clock: Clock;
   log: DiscordLog;
@@ -75,7 +77,7 @@ const createInteractionHandler = (
   options: DiscordBridgeOptions,
   apiUrl: string,
 ): InteractionHandler => {
-  const { token, applicationId, ownerId, launcher, archive, clock, log } = options;
+  const { token, applicationId, ownerId, launcher, archive, details, clock, log } = options;
   const { preferences, defaultModels, registry, localFolders } = options;
   const rest = createGuardedRest({ token, apiUrl, policy: interactionRoutes(applicationId) });
   const api = new InteractionApi(rest, applicationId);
@@ -87,7 +89,14 @@ const createInteractionHandler = (
   const catalogs = new CatalogLoader(options.directory, log);
   const selecting = new SelectionCommands({ responses, selection, channels });
   const used = new UsedMessages(selection, channels);
-  const journal = new LaunchJournal({ launches: launcher, preferences, archive, clock, log });
+  const journal = new LaunchJournal({
+    launches: launcher,
+    preferences,
+    archive,
+    details,
+    clock,
+    log,
+  });
   const earlier = new EarlierLaunch({ launcher, journal, used, log });
   const picker = new PickerService({
     drafts,

@@ -2,7 +2,7 @@
 import './support/node-abort-globals';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { INBOX } from '../../src/renderer/src/state/folders';
+import { NEXT } from '../../src/renderer/src/state/folders';
 import { useToastStore } from '../../src/renderer/src/state/toast-store';
 import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
 import { discordDesktops, openDiscord as open } from './support/discord-desktop';
@@ -10,7 +10,7 @@ import { discordDesktops, openDiscord as open } from './support/discord-desktop'
 describe('forgetting Discord', () => {
   const startDesktop = discordDesktops();
 
-  it('forgets the profile only after a confirmation and returns to the inbox', async () => {
+  it('forgets the profile only after a confirmation and returns to Relay', async () => {
     const { platform, profile } = await startDesktop();
     setUi({ folder: { kind: 'view', view: 'drafts' } });
     open(platform);
@@ -28,7 +28,7 @@ describe('forgetting Discord', () => {
       expect(profile.openViewsAtClear).toEqual([0]);
     });
     await waitFor(() => {
-      expect(useUiStore.getState().folder).toEqual(INBOX);
+      expect(useUiStore.getState().folder).toEqual(NEXT);
     });
     expect(useToastStore.getState().toast?.message).toBe(
       'Discord je odhlásený a jeho dáta sú zmazané',

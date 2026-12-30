@@ -44,10 +44,10 @@ describe('settings sections as tabs', () => {
       fireEvent.keyDown(within(tablist).getByRole('tab', { name: 'Účty' }), { key: 'ArrowDown' });
     });
 
-    const next = within(tablist).getByRole('tab', { name: 'Split Inbox' });
+    const next = within(tablist).getByRole('tab', { name: 'Slack' });
     expect(next.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(next);
-    expect(within(sheet).getByRole('tabpanel', { name: 'Split Inbox' })).toBeDefined();
+    expect(within(sheet).getByRole('tabpanel', { name: 'Slack' })).toBeDefined();
 
     act(() => {
       fireEvent.keyDown(next, { key: 'End' });

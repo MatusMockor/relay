@@ -33,6 +33,7 @@ export const ServiceReportSchema = z.discriminatedUnion('event', [
     failure: FailureSchema,
   }),
   z.object({ event: z.literal('t3-session'), state: z.string() }),
+  z.object({ event: z.literal('launch-recorded') }),
   z.object({ event: z.literal('launch-failed'), reason: z.string() }),
   z.object({ event: z.literal('launch-crashed'), failure: FailureSchema }),
   z.object({ event: z.literal('interaction-failed'), failure: FailureSchema }),

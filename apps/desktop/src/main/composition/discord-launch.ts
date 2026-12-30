@@ -7,6 +7,8 @@ import {
 } from '@relay/discord-bridge';
 import type { Clock, Logger } from '@relay/engine';
 import type { DeviceSettingsStore, SecretStore, Timers } from '@relay/local-runtime';
+import type { DiscordCheckHandlerDeps } from '../discord-launch/checks/discord-check-handlers';
+import { DiscordChecks } from '../discord-launch/checks/discord-checks';
 import { DiscordLaunch } from '../discord-launch/discord-launch';
 import type { DiscordLaunchHandlerDeps } from '../discord-launch/discord-launch-handlers';
 import { LaunchOverview } from '../discord-launch/launch-overview';
@@ -55,7 +57,7 @@ export interface DiscordLaunchInput {
 }
 
 export interface DiscordLaunchModule {
-  readonly handlers: DiscordLaunchHandlerDeps;
+  readonly handlers: DiscordLaunchHandlerDeps & DiscordCheckHandlerDeps;
   start(): void;
   close(): Promise<void>;
 }
@@ -132,6 +134,7 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
     handlers: {
       deviceSettings,
       launch,
+      checks: new DiscordChecks({ settings, folders, clock }),
       applications,
       doctor: new ServiceDoctor(planner, t3, clock),
       models: new LauncherModelDesk({

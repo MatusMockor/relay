@@ -9,11 +9,12 @@ import { useFormValues } from './use-form-values';
 export function T3ConfigForm({
   client,
   config,
+  focusFirst,
   onSaved,
   onCancel,
 }: ConfigFormProps<T3AgentConfig>) {
   const action = useSetupAction();
-  const { values, bind, setErrors } = useFormValues(t3ValuesOf(config));
+  const { values, errors, bind, setErrors } = useFormValues(t3ValuesOf(config));
   const submit = async () => {
     const result = parseT3Form(values);
     if (!result.ok) {
@@ -31,6 +32,8 @@ export function T3ConfigForm({
       submitLabel="Uložiť"
       pendingLabel="Ukladám…"
       action={action}
+      errors={errors}
+      focusFirst={focusFirst}
       onSubmit={() => {
         void submit();
       }}

@@ -106,15 +106,52 @@ describe('PaperclipAgentSource', () => {
         relatedIssue: { id: issueId(1) },
       }),
       card('copy', { obligationKey: 'k', obligationLeadId: 'lead' }),
-      card('crash', { subject: { id: 'reported', title: 'Pád', href: null } }),
+      card('crash', {
+        sourceKind: 'failed_run',
+        subject: { id: 'reported', title: 'Pád', href: null },
+      }),
     ];
     const { runs } = await readSource(sourceWith());
     expect(statesByTitle(runs)).toEqual({
       'Karta lead': 'needsMe',
-      Pád: 'needsMe',
+      Pád: 'failed',
       'Úloha 2': 'done',
     });
     expect(runs).toHaveLength(3);
+  });
+
+  it.each([
+    ['approval', 'needsMe'],
+    ['decision', 'needsMe'],
+    ['issue_thread_interaction', 'needsMe'],
+    ['join_request', 'needsMe'],
+    ['review', 'needsMe'],
+    ['blocker_attention', 'needsMe'],
+    ['budget_alert', 'needsMe'],
+    ['failed_run', 'failed'],
+    ['agent_error_alert', 'failed'],
+    ['recovery_action', 'failed'],
+  ])('shows a card of kind %s as %s', async (sourceKind, state) => {
+    stub.cards = [card('a', { sourceKind })];
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({ 'Karta a': state });
+  });
+
+  it('shows a live run that only the board can recover as failed', async () => {
+    stub.live = [
+      run(1, 'running', { execution: { phase: 'recovery_needed', recoveryOwner: 'board' } }),
+      run(2, 'running', { execution: { phase: 'reconnecting', recoveryOwner: 'agent' } }),
+    ];
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({
+      'Úloha 1': 'failed',
+      'Úloha 2': 'working',
+    });
+  });
+
+  it('dates a finished run by its end, not by its start', async () => {
+    const finishedAt = '2026-01-02T08:30:00.000Z';
+    stub.finished = [run(1, 'succeeded', { finishedAt }), run(2, 'failed', { finishedAt })];
+    const { runs } = await readSource(sourceWith());
+    expect(runs.map((item) => item.updatedAt)).toEqual([finishedAt, finishedAt]);
   });
 
   it('reads every page of waiting cards', async () => {

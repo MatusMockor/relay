@@ -1,72 +1,48 @@
-import { fuzzyScore, listTimeLabel } from '@relay/client';
-import { queryKeys } from '@relay/client/react';
-import type { ThreadPage, ThreadSummary } from '@relay/shared';
-import { Avatar, Icon, Kbd, Overlay } from '@relay/ui';
-import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Icon, Kbd, Overlay } from '@relay/ui';
+import { useId, useState } from 'react';
+import { useSourceVisible } from '../../data/hooks/use-source-visibility';
 import { setUi } from '../../state/ui-store';
 import { isControlTarget } from '../keyboard/focus-target';
-import { Highlight } from '../list/Highlight';
 import { openThread } from '../mail/navigation';
-import { type Command, useCommands } from './use-commands';
+import { searchEverywhereFor } from '../search/search-actions';
+import { useActiveOptionScroll } from '../search/use-active-option-scroll';
+import { itemKey, paletteGroups, type PaletteItem } from './palette-items';
+import { PaletteRow } from './PaletteRow';
+import { useCommands } from './use-commands';
+import { useThreadMatches } from './use-thread-matches';
 
-type PaletteItem =
-  | { readonly kind: 'command'; readonly command: Command }
-  | { readonly kind: 'thread'; readonly thread: ThreadSummary };
+const close = (): void => {
+  setUi({ overlay: null });
+};
 
-const useThreadMatches = (query: string): ThreadSummary[] => {
-  const queryClient = useQueryClient();
-  if (query.trim() === '') {
-    return [];
+const run = (item: PaletteItem | undefined): void => {
+  if (item === undefined) {
+    return;
   }
-  const unique = new Map<string, ThreadSummary>();
-  queryClient
-    .getQueriesData<ThreadPage>({ queryKey: queryKeys.threadLists() })
-    .forEach(([, page]) => {
-      page?.items.forEach((thread) => unique.set(thread.id, thread));
-    });
-  return [...unique.values()]
-    .map((thread) => ({
-      thread,
-      score: fuzzyScore(
-        query,
-        [thread.participants[0]?.name ?? '', thread.jiraKey ?? '', thread.subject].join(' '),
-      ),
-    }))
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6)
-    .map((item) => item.thread);
+  if (item.kind === 'search') {
+    searchEverywhereFor(item.query);
+    return;
+  }
+  close();
+  if (item.kind === 'command') {
+    item.command.run();
+    return;
+  }
+  openThread(item.thread.id);
 };
 
 export function CommandPalette() {
+  const listId = useId();
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
-  const commands = useCommands()
-    .map((command) => ({ command, score: fuzzyScore(query, `${command.label} ${command.alias}`) }))
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, query.trim() === '' ? 20 : 6)
-    .map((item) => item.command);
-  const threads = useThreadMatches(query);
-  const items: PaletteItem[] = [
-    ...commands.map((command) => ({ kind: 'command' as const, command })),
-    ...threads.map((thread) => ({ kind: 'thread' as const, thread })),
-  ];
-  const close = () => {
-    setUi({ overlay: null });
-  };
-  const run = (item: PaletteItem | undefined) => {
-    if (item === undefined) {
-      return;
-    }
-    close();
-    if (item.kind === 'command') {
-      item.command.run();
-      return;
-    }
-    openThread(item.thread.id);
-  };
+  const [followActive, setFollowActive] = useState(false);
+  const commands = useCommands();
+  const threads = useThreadMatches(query, useSourceVisible('mail'));
+  const groups = paletteGroups(commands, threads, query);
+  const items = groups.flatMap((group) => group.items);
+  const idOf = (item: PaletteItem): string => `${listId}-${itemKey(item)}`;
+  const active = items[cursor];
+  useActiveOptionScroll(followActive && active !== undefined ? idOf(active) : undefined);
   const onKey = (event: KeyboardEvent) => {
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === 'k') {
@@ -78,62 +54,17 @@ export function CommandPalette() {
     const up = event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p');
     if (down || up) {
       event.preventDefault();
+      setFollowActive(true);
       setCursor((value) => Math.max(0, Math.min(items.length - 1, value + (down ? 1 : -1))));
       return true;
     }
     if (event.key === 'Enter' && !isControlTarget(event.target)) {
       event.preventDefault();
-      run(items[cursor]);
+      run(active);
       return true;
     }
     return false;
   };
-  const row = (item: PaletteItem, index: number) => (
-    <button
-      key={item.kind === 'command' ? item.command.id : item.thread.id}
-      type="button"
-      className={`pi${index === cursor ? ' on' : ''}`}
-      onMouseMove={() => {
-        setCursor(index);
-      }}
-      onClick={() => {
-        run(item);
-      }}
-    >
-      {item.kind === 'command' ? (
-        <>
-          <span className="ic">{item.command.icon}</span>
-          <span className="lb">
-            <Highlight text={item.command.label} query={query} />
-            {item.command.sub === undefined ? null : <small>{item.command.sub}</small>}
-          </span>
-          <span className="kk">
-            <Kbd keys={item.command.keys} />
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="ic">
-            <Avatar
-              name={item.thread.participants[0]?.name ?? item.thread.participants[0]?.email ?? '?'}
-              seed={item.thread.participants[0]?.email}
-              size="sm"
-            />
-          </span>
-          <span className="lb">
-            {item.thread.jiraKey === null ? null : (
-              <span className="key">{item.thread.jiraKey} </span>
-            )}
-            <Highlight text={item.thread.subject} query={query} />
-            <small>
-              <Highlight text={item.thread.participants[0]?.name ?? ''} query={query} />
-            </small>
-          </span>
-          <span className="wh">{listTimeLabel(item.thread.lastMessageAt, new Date())}</span>
-        </>
-      )}
-    </button>
-  );
   return (
     <Overlay onClose={close} onKey={onKey}>
       <div className="surface pal" role="dialog" aria-modal="true" aria-label="Príkazy">
@@ -142,10 +73,11 @@ export function CommandPalette() {
           <input
             autoFocus
             id="pal-q"
-            placeholder="Príkaz alebo konverzácia…"
+            placeholder="Prepnúť zdroj, spustiť príkaz alebo hľadať…"
             autoComplete="off"
             spellCheck={false}
             aria-label="Hľadať príkaz"
+            aria-controls={listId}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -153,21 +85,35 @@ export function CommandPalette() {
             }}
           />
         </div>
-        <div className="pal-body" role="listbox" aria-label="Výsledky">
-          {commands.length === 0 ? null : <div className="grp">Akcie</div>}
-          {commands.map((command, index) => row({ kind: 'command', command }, index))}
-          {threads.length === 0 ? null : <div className="grp">Konverzácie</div>}
-          {threads.map((thread, index) => row({ kind: 'thread', thread }, index + commands.length))}
-          {items.length === 0 ? (
-            <div className="pal-empty">{`Nič pre „${query}“. Skús „hotovo“, „jira“ alebo meno.`}</div>
-          ) : null}
+        <div className="pal-body" id={listId} role="listbox" aria-label="Výsledky">
+          {groups.map((group) => (
+            <div key={group.title} role="group" aria-label={group.title}>
+              <div className="grp">{group.title}</div>
+              {group.items.map((item) => (
+                <PaletteRow
+                  key={itemKey(item)}
+                  id={idOf(item)}
+                  item={item}
+                  query={query}
+                  active={item === active}
+                  onHover={() => {
+                    setFollowActive(false);
+                    setCursor(items.indexOf(item));
+                  }}
+                  onRun={() => {
+                    run(item);
+                  }}
+                />
+              ))}
+            </div>
+          ))}
         </div>
         <div className="pal-foot">
           <span>
             <Kbd keys={['↑', '↓']} /> vybrať
           </span>
           <span>
-            <Kbd keys={['↵']} /> spustiť
+            <Kbd keys={['↵']} /> otvoriť
           </span>
           <span>
             <Kbd keys={['Esc']} /> zavrieť

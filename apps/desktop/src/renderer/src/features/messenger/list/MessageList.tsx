@@ -1,8 +1,11 @@
+import type { ChatTs } from '@relay/shared';
 import { useEffect, useState } from 'react';
 import type { ConversationEntry } from '../entries/conversation-entries';
 import { ChatMessageView } from '../message/ChatMessageView';
-import { type MessageMenuExtension, useMessageActions } from '../message/message-actions';
+import type { MessageMenuExtension } from '../message/message-actions';
+import { EntryLine } from './EntryLine';
 import { ListEdge } from './ListEdge';
+import { useMessageCommandKeys } from './use-message-command-keys';
 import { useMessageFocus } from './use-message-focus';
 import { END_THRESHOLD, PADDING_END, useMessageVirtualizer } from './use-message-virtualizer';
 import { type OlderMessages, useOlderMessages } from './use-older-messages';
@@ -14,6 +17,7 @@ export interface MessageListProps {
   readonly entries: readonly ConversationEntry[];
   readonly older: OlderMessages;
   readonly inThread: boolean;
+  readonly openThreadTs: ChatTs | null;
   readonly target: MessageListTarget | null;
   readonly onNewest?: (() => void) | undefined;
   readonly now: Date;
@@ -27,13 +31,14 @@ export function MessageList({
   entries,
   older,
   inThread,
+  openThreadTs,
   target,
   onNewest,
   now,
   extensions,
   onAtEnd,
 }: MessageListProps) {
-  const { openThread } = useMessageActions();
+  const commands = useMessageCommandKeys(inThread, extensions);
   const [editing, setEditing] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const { scrollRef, virtualizer } = useMessageVirtualizer(
@@ -49,12 +54,7 @@ export function MessageList({
     reveal: (index) => {
       virtualizer.scrollToIndex(index, { align: 'auto' });
     },
-    onOpen: (message) => {
-      if (inThread || message.isSystem) {
-        return;
-      }
-      openThread(message);
-    },
+    commands,
   });
   const marked = useTargetMessage({
     entries,
@@ -99,6 +99,7 @@ export function MessageList({
                     active={focus.tabStop === entry.key}
                     editing={editing === entry.key}
                     marked={marked === entry.key}
+                    opened={entry.message.ts === openThreadTs}
                     now={now}
                     extensions={extensions}
                     onEdit={setEditing}
@@ -127,30 +128,6 @@ export function MessageList({
           Na najnovšie
         </button>
       )}
-    </div>
-  );
-}
-
-function EntryLine({
-  entry,
-  startText,
-}: {
-  readonly entry: Exclude<ConversationEntry, { kind: 'message' }>;
-  readonly startText: string;
-}) {
-  if (entry.kind === 'start') {
-    return <p className="cm-start">{startText}</p>;
-  }
-  if (entry.kind === 'unread') {
-    return (
-      <div className="cm-line new" role="separator" aria-label="Nové správy">
-        <span>Nové správy</span>
-      </div>
-    );
-  }
-  return (
-    <div className="cm-line" role="separator" aria-label={entry.label}>
-      <span>{entry.label}</span>
     </div>
   );
 }

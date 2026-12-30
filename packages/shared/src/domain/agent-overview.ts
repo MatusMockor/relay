@@ -40,6 +40,7 @@ export type AgentOverview = z.infer<typeof AgentOverviewSchema>;
 
 export const AgentOverviewEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('source.changed'), snapshot: AgentSourceSnapshotSchema }),
+  z.object({ type: z.literal('source.removed'), source: AgentSourceKindSchema }),
   z.object({ type: z.literal('reset') }),
 ]);
 export type AgentOverviewEvent = z.infer<typeof AgentOverviewEventSchema>;
