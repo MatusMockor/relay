@@ -1,5 +1,4 @@
-.win-drag,
-.fold-bar {
+.win-drag {
   display: none;
 }
 .mac-inset:not(.fullscreen) .win-drag {
@@ -8,24 +7,10 @@
   height: 40px;
   -webkit-app-region: drag;
 }
-.mac-inset:not(.fullscreen) .fold {
-  padding-top: 0;
-}
 .mac-inset:not(.fullscreen) .fold-bar {
-  display: block;
-  flex: none;
-  height: var(--bar-h);
-  margin: 0 -10px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line-soft);
-  -webkit-app-region: drag;
+  padding-left: 82px;
 }
-.mac-inset:not(.fullscreen) .acct {
-  height: auto;
-  margin: 0 -10px 4px;
-  padding-block: 8px;
-  border-bottom: 0;
-}
+.mac-inset .fold-bar,
 .mac-inset .a-top,
 .mac-inset .stabs {
   -webkit-app-region: drag;
@@ -33,7 +18,7 @@
 .mac-inset:not(.fullscreen) .a-top:has(> .lt-btn) {
   padding-left: 80px;
 }
-.mac-inset :is(.a-top, .stabs) :is(button, input, label, .a-tabs),
+.mac-inset :is(.a-top, .stabs, .fold-bar) :is(button, input, label, .a-tabs),
 .mac-inset :is(.ov, .pop, .rz) {
   -webkit-app-region: no-drag;
 }

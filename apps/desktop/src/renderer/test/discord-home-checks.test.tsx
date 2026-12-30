@@ -121,7 +121,7 @@ describe('checks on the Discord page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pripojiť T3 Code' }));
 
     await expectState('Správa busy', 'Stav nezistený');
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'agents' });
+    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 't3' });
   });
 
   it('says that T3 Code does not answer', async () => {

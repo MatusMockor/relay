@@ -2,6 +2,7 @@ import type { AgentRun, AgentRunState } from '@relay/shared/domain';
 import { isRecent } from '../core/finished-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
+import { reasonOf } from './paperclip-reasons';
 import type {
   PaperclipCard,
   PaperclipCompany,
@@ -127,7 +128,7 @@ export const toPaperclipRuns = (
       id: `${company.id}/card/${card.id}`,
       title: titleOf(card.subject.title, card.relatedIssue?.title),
       state: FAILURE_CARDS.has(card.sourceKind) ? 'failed' : 'needsMe',
-      detail: describe(card.whyNow),
+      detail: reasonOf(card),
       project: company.name,
       machine: null,
       url: webLink(card.subject.href, context.webUrl),

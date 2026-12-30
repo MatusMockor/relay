@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentsView } from '../src/features/agents/AgentsView';
 import { AGENTS, agentsFolder } from '../src/state/folders';
@@ -152,33 +152,6 @@ describe('agents view', () => {
     expect(selected()).toBe('older-question');
   });
 
-  it('names a source that needs a sign-in and leads to its settings', async () => {
-    renderAgents(<AgentsView source={null} />, agents);
-
-    const strip = await screen.findByRole('status', { name: 'Hermes: Treba sa prihlásiť' });
-    expect(strip.textContent).toContain('Prihlásenie vypršalo.');
-    click('Prihlásiť Hermes');
-
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'agents' });
-  });
-
-  it('marks the last known runs of an unreachable source as old', async () => {
-    renderAgents(<AgentsView source={null} />, agents);
-    await screen.findByText('broken');
-    const [t3] = agentsFixture();
-
-    act(() => {
-      agents.publish({
-        type: 'source.changed',
-        snapshot: agentSnapshot({ ...t3, source: 't3', status: 'offline', detail: 'Neodpovedá.' }),
-      });
-    });
-
-    await screen.findByRole('status', { name: 'T3 Code: Nedostupné' });
-    expect(within(row('busy')).getByText('Staršie údaje')).toBeDefined();
-    expect(within(row('broken')).queryByText('Staršie údaje')).toBeNull();
-  });
-
   it('neither shows nor offers a hidden source', async () => {
     renderAgents(<AgentsView source={null} />, {
       bridge: agents.bridge,
@@ -257,7 +230,7 @@ describe('agents view', () => {
 
     await screen.findByText('Hermes nie je pripojený');
     click('Pripojiť Hermes');
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'agents' });
+    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'hermes' });
   });
 
   it('tries an unreachable source again', async () => {

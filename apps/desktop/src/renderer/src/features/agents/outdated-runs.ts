@@ -1,8 +1,5 @@
-import type { AgentOverview, AgentSourceKind, AgentSourceSnapshot } from '@relay/shared';
+import type { AgentRun, AgentSourceSnapshot } from '@relay/shared';
 
-export const isOutdated = ({ status, runs }: AgentSourceSnapshot): boolean =>
-  status !== 'ok' && runs.length > 0;
+export const isOutdated = ({ outdatedSince }: AgentRun): boolean => outdatedSince !== undefined;
 
-export const outdatedSince = (overview: AgentOverview, source: AgentSourceKind): string | null =>
-  overview.find((snapshot) => snapshot.source === source && isOutdated(snapshot))?.checkedAt ??
-  null;
+export const hasOutdatedRuns = ({ runs }: AgentSourceSnapshot): boolean => runs.some(isOutdated);

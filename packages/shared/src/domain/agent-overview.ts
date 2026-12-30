@@ -20,6 +20,7 @@ export const AgentRunSchema = z.object({
     .nullable(),
   updatedAt: IsoDateTimeSchema,
   detail: z.string().nullable(),
+  outdatedSince: IsoDateTimeSchema.optional(),
 });
 export type AgentRun = z.infer<typeof AgentRunSchema>;
 

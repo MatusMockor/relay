@@ -8,7 +8,6 @@ import { NO_LINK_TEXT } from './use-open-run';
 
 export interface AgentRunSummaryProps {
   readonly run: AgentRun;
-  readonly outdatedSince: string | null;
   readonly now: Date;
   readonly onOpen: (run: AgentRun) => void;
 }
@@ -22,7 +21,7 @@ const factsOf = (run: AgentRun, now: Date): readonly (readonly [string, string])
     ] as const
   ).flatMap(([label, value]) => (value === null ? [] : [[label, value] as const]));
 
-export function AgentRunSummary({ run, outdatedSince, now, onOpen }: AgentRunSummaryProps) {
+export function AgentRunSummary({ run, now, onOpen }: AgentRunSummaryProps) {
   const name = SOURCE_NAME[run.source];
   const { tone, label } = RUN_STATE[run.state];
   return (
@@ -34,9 +33,9 @@ export function AgentRunSummary({ run, outdatedSince, now, onOpen }: AgentRunSum
       </div>
       <h2>{run.title}</h2>
       {run.detail === null ? null : <p className="ag-sum-d">{run.detail}</p>}
-      {outdatedSince === null ? null : (
+      {run.outdatedSince === undefined ? null : (
         <p className="ag-sum-old">
-          {`Staršie údaje z posledného čítania, ${dayAndTime(outdatedSince, now)}.`}
+          {`Staršie údaje z posledného čítania, ${dayAndTime(run.outdatedSince, now)}.`}
         </p>
       )}
       <dl className="ag-facts">

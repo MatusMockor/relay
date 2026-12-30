@@ -36,7 +36,7 @@ const run = (index: number, status: string, patch = {}) => ({
 const card = (id: string, patch = {}) => ({
   id,
   sourceKind: 'approval',
-  whyNow: 'Čaká na schválenie',
+  whyNow: 'Approval is pending a board decision.',
   subject: { id: `subject-${id}`, title: `Karta ${id}`, href: `/ACM/approvals/${id}` },
   relatedIssue: null,
   obligationKey: null,
@@ -80,7 +80,7 @@ describe('PaperclipAgentSource', () => {
       'Úloha 4': 'done',
     });
     expect(snapshot.runs.find((item) => item.title === 'Karta a')).toMatchObject({
-      detail: 'Čaká na schválenie',
+      detail: 'Čaká na tvoje schválenie.',
       project: 'Acme Demo',
       url: 'http://127.0.0.1:43100/ACM/approvals/a',
     });

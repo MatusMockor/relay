@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { OkResponseSchema } from '../api/common';
 import {
+  ChatAttentionItemSchema,
   ChatConnectionIdInputSchema,
   ChatConnectionRefInputSchema,
   ChatConnectionSchema,
@@ -49,6 +50,7 @@ export const chatInvokeChannels = {
     ChatMessagesAroundInputSchema,
     ChatMessagesAroundSchema,
   ),
+  'local.chat.messages.attention': invokeChannel(z.undefined(), z.array(ChatAttentionItemSchema)),
   'local.chat.messages.thread': invokeChannel(ChatThreadInputSchema, z.array(ChatMessageSchema)),
   'local.chat.messages.send': invokeChannel(
     SendChatMessageInputSchema,

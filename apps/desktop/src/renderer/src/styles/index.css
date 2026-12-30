@@ -28,6 +28,8 @@
 @import './task-systems.css';
 @import './sources.css';
 @import './connect.css';
+@import './sidebar-mail.css';
+@import './sidebar-sources.css';
 @import './messenger.css';
 @import './messenger-content.css';
 @import './messenger-actions.css';
@@ -38,6 +40,8 @@
 @import './discord-web.css';
 @import './discord-home.css';
 @import './agents.css';
+@import './next.css';
+@import './next-preview.css';
 @import './side-narrow.css';
 @import './palette.css';
 @import './search-palette.css';

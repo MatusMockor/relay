@@ -14,7 +14,7 @@ import { demoBlocks, demoPlainText } from './demo-chat-blocks';
 import { demoTs } from './demo-chat-build';
 import type { DemoChatState } from './demo-chat-state';
 
-const isRoot = (message: ChatMessage): boolean =>
+export const isRoot = (message: ChatMessage): boolean =>
   message.threadTs === null || message.threadTs === message.ts || message.alsoInChannel;
 
 const byTs = (left: ChatMessage, right: ChatMessage): number => compareChatTs(left.ts, right.ts);
