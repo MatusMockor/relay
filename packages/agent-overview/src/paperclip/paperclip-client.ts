@@ -74,7 +74,7 @@ export class PaperclipClient {
     );
   }
 
-  async finishedRuns(companyId: string, since: Date): Promise<PaperclipHistory> {
+  async finishedRuns(companyId: string, since: Date | null): Promise<PaperclipHistory> {
     const runs: PaperclipFinishedRun[] = [];
     for (let page = 0; page < MAX_FINISHED_PAGES; page += 1) {
       const next = await this.company(
@@ -88,7 +88,7 @@ export class PaperclipClient {
       if (
         oldest === undefined ||
         next.length < FINISHED_LIMIT ||
-        Date.parse(oldest.createdAt) < since.getTime()
+        (since !== null && Date.parse(oldest.createdAt) < since.getTime())
       ) {
         return { runs, isComplete: true };
       }
