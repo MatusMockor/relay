@@ -1,7 +1,7 @@
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import { createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
 import type { ChatClient, MailClient } from '@relay/client';
-import { DEFAULT_DEVICE_SETTINGS, type RelayBridge } from '@relay/shared';
+import type { RelayBridge } from '@relay/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../src/renderer/src/App';
 import { openContextMenu } from '../../../src/renderer/src/features/context-menu/context-menu-store';
@@ -50,7 +50,7 @@ export const startLauncherFixture = async (): Promise<LauncherFixture> => {
       const browser = createBrowserPlatform(
         storageWith({
           mode: 'local',
-          features: { ...DEFAULT_DEVICE_SETTINGS.features, chat: true, launcher },
+          hiddenSources: launcher ? [] : ['t3'],
         }),
         openContextMenu,
       );
