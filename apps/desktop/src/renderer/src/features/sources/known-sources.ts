@@ -1,12 +1,18 @@
-import type { ChatConnection, ChatConversation, DiscordShortcut } from '@relay/shared';
-import type { Folder } from '../../state/folders';
+import {
+  type ChatConnection,
+  type ChatConversation,
+  type DiscordShortcut,
+  isAgentOverviewEnabled,
+  isSourceVisible,
+  type SourceVisibility,
+} from '@relay/shared';
+import { type Folder, isMailFolder } from '../../state/folders';
 
-export interface KnownSources {
+export interface KnownSources extends SourceVisibility {
   readonly chat: boolean;
   readonly connections: readonly ChatConnection[] | undefined;
   readonly conversations: readonly ChatConversation[] | undefined;
   readonly shortcuts: readonly DiscordShortcut[];
-  readonly agents: boolean;
 }
 
 const isMissing = (items: readonly { readonly id: string }[] | undefined, id: string): boolean =>
@@ -23,7 +29,15 @@ export const isSourceFolderGone = (folder: Folder, known: KnownSources): boolean
     return !known.chat || isMissing(known.conversations, folder.conversationId);
   }
   if (folder.kind === 'discord') {
-    return isMissing(known.shortcuts, folder.shortcutId);
+    return !isSourceVisible(known, 'discord') || isMissing(known.shortcuts, folder.shortcutId);
   }
-  return folder.kind === 'agents' && !known.agents;
+  if (folder.kind === 'discordHome') {
+    return !isSourceVisible(known, 'discord');
+  }
+  if (folder.kind === 'agents') {
+    return folder.source === null
+      ? !isAgentOverviewEnabled(known)
+      : !isSourceVisible(known, folder.source);
+  }
+  return isMailFolder(folder) && !isSourceVisible(known, 'mail');
 };

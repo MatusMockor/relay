@@ -1,7 +1,7 @@
 import { ForbiddenError } from '@relay/engine';
 import { type DeviceSettings, isChatEnabled } from '@relay/shared/domain';
 
-export const CHAT_DISABLED_MESSAGE = 'Slack je v nastaveniach vypnutý.';
+export const CHAT_DISABLED_MESSAGE = 'Slack je v Relay skrytý alebo nebeží lokálny režim.';
 
 export interface ChatFeatureSettings {
   get(): Promise<DeviceSettings>;

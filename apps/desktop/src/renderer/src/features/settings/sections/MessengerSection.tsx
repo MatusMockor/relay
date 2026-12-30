@@ -3,6 +3,7 @@ import { useChatConnections, useChatEnabled, useDisconnectChat } from '@relay/cl
 import type { ChatConnection } from '@relay/shared';
 import { Button, ConfirmDialog } from '@relay/ui';
 import { useState } from 'react';
+import { useServices } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
 import { ConnectSlackForm } from '../messenger/ConnectSlackForm';
 import { SlackConnectionCard } from '../messenger/SlackConnectionCard';
@@ -83,5 +84,14 @@ function SlackSettings() {
 }
 
 export function MessengerSection() {
-  return useChatEnabled() ? <SlackSettings /> : <SourceOff title="Slack" />;
+  const { chat } = useServices();
+  const enabled = useChatEnabled();
+  if (chat === undefined) {
+    return (
+      <SectionHeader title="Slack">
+        Slack funguje len v lokálnom režime. V režime so serverom ho Relay nečíta.
+      </SectionHeader>
+    );
+  }
+  return enabled ? <SlackSettings /> : <SourceOff title="Slack" sources={['slack']} />;
 }

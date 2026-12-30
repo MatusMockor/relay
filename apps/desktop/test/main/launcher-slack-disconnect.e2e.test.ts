@@ -64,7 +64,7 @@ beforeEach(async () => {
   slack = await startSlackStub();
   harness = startLocalRuntime(dir, { chatProviders: slackStubProviders(slack) });
   await harness.runtime.start();
-  await harness.bridge.invoke('settings.device.set', { mode: 'local', features: { chat: true } });
+  await harness.bridge.invoke('settings.device.set', { mode: 'local' });
 });
 
 afterEach(async () => {

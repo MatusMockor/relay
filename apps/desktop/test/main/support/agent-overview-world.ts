@@ -1,5 +1,11 @@
 import { HermesStub, PaperclipStub, T3Stub } from '@relay/agent-overview/testing';
-import type { AgentConfigChange, AgentSignInInput, SignInAgentSource } from '@relay/shared/domain';
+import {
+  AGENT_SOURCE_KEYS,
+  type AgentConfigChange,
+  type AgentSignInInput,
+  type SignInAgentSource,
+  type SourceKey,
+} from '@relay/shared/domain';
 import { expect } from 'vitest';
 import { AesTestCipher } from './aes-test-cipher';
 import { type LocalRuntimeHarness, startLocalRuntime } from './local-runtime-harness';
@@ -53,8 +59,12 @@ export class AgentOverviewWorld {
     await this.dir.remove();
   }
 
-  async turn(agentOverview: boolean): Promise<void> {
-    expectOk(await this.bridge.invoke('settings.device.set', { features: { agentOverview } }));
+  async turn(on: boolean): Promise<void> {
+    await this.hide(on ? [] : [...AGENT_SOURCE_KEYS]);
+  }
+
+  async hide(hiddenSources: SourceKey[]): Promise<void> {
+    expectOk(await this.bridge.invoke('settings.device.set', { hiddenSources }));
   }
 
   configChange(source: SignInAgentSource, variant = 'sample'): AgentConfigChange {
