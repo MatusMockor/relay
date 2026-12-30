@@ -50,7 +50,18 @@ export function TaskSystemFolders() {
     return null;
   }
   return (
-    <SidebarSection Heading="h5" title="Task systémy" collapseKey="sec:task-systems">
+    <SidebarSection
+      Heading="h5"
+      title="Task systémy"
+      collapseKey="sec:task-systems"
+      add={{
+        title: 'Pripojiť systém',
+        label: 'Pripojiť systém',
+        onAdd: () => {
+          openTaskSystemSettings();
+        },
+      }}
+    >
       {connections.map((connection, index) => {
         const data = lists[index]?.data;
         return (
@@ -61,16 +72,6 @@ export function TaskSystemFolders() {
           />
         );
       })}
-      <button
-        type="button"
-        className="f ts-add"
-        onClick={() => {
-          openTaskSystemSettings();
-        }}
-      >
-        <Icon name="plus" size={14} />
-        <span className="fl">Pripojiť systém</span>
-      </button>
     </SidebarSection>
   );
 }
