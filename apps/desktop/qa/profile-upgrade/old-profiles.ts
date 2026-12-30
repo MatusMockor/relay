@@ -67,6 +67,7 @@ const switchedOn: OldProfile = {
       source: 'paperclip',
       config: { connection: { kind: 'direct', baseUrl: agents.paperclip.url }, webUrl: null },
     });
+    await page.reload();
     await page.getByText(ACME_CHANNEL, { exact: true }).first().waitFor();
   },
 };
