@@ -46,9 +46,8 @@ const showUnconfigured = async (context: SourcesContext): Promise<void> => {
 const showSignedOut = async (context: SourcesContext): Promise<void> => {
   const { agents, check, page } = context;
   await check.attempt('the overview of a configured source without a sign-in', async () => {
-    const panel = await openSettings(page, 'agents');
-    await setUpT3(panel, agents);
-    await setUpHermes(panel, agents);
+    await setUpT3(await openSettings(page, 't3'), agents);
+    await setUpHermes(await openSettings(page, 'hermes'), agents);
     await takeThemed(context, 'agents settings signed out');
     await closeSettings(page);
     await openAllAgents(page);
@@ -61,10 +60,9 @@ const showSignedOut = async (context: SourcesContext): Promise<void> => {
 const connectSources = async (context: SourcesContext): Promise<void> => {
   const { agents, check, page } = context;
   await check.attempt('signing in to T3 Code and Hermes and adding Paperclip', async () => {
-    const panel = await openSettings(page, 'agents');
-    await signInT3(panel, agents);
-    await signInHermes(panel, context.guard);
-    await setUpPaperclip(panel, agents);
+    await signInT3(await openSettings(page, 't3'), agents);
+    await signInHermes(await openSettings(page, 'hermes'), context.guard);
+    await setUpPaperclip(await openSettings(page, 'paperclip'), agents);
     await takeThemed(context, 'agents settings signed in');
     await closeSettings(page);
   });

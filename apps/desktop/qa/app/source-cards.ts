@@ -29,7 +29,10 @@ export const showSource = async (page: Page, source: SourceName): Promise<void> 
 };
 
 export const sourceCard = (page: Page, source: SourceName): Locator =>
-  page.getByRole('main').getByRole('group', { name: source, exact: true });
+  page
+    .getByRole('main')
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: `${SOURCES_PAGE.hide} ${source}` }) });
 
 export const connectedStatus = (page: Page, source: SourceName): Locator =>
   sourceCard(page, source).getByText(SOURCES_PAGE.connected, { exact: true });

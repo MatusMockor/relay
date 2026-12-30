@@ -58,7 +58,7 @@ const signIn = async (context: SourcesContext): Promise<void> => {
     await dialog.waitFor({ state: 'detached' });
   });
   await check.attempt('signing in the launcher', async () => {
-    const panel = await openSettings(page, 'agents');
+    const panel = await openSettings(page, 't3');
     await signInLauncher(panel, agents);
     await takeThemed(context, 'launcher settings signed in');
     await closeSettings(page);
