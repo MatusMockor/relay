@@ -6,7 +6,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { keptOpenKey } from '../src/features/folders/workspace-fold';
 import { workspaceStateOf } from '../src/features/folders/workspace-state';
-import { CHAT_LATE_TEXT, CHAT_OUTAGE_TEXT } from '../src/features/sources/use-chat-outage';
+import {
+  CHAT_LATE_TEXT,
+  CHAT_OUTAGE_TEXT,
+  CHAT_SILENT_TEXT,
+} from '../src/features/sources/use-chat-outage';
 import { chatConversationFolder, chatWorkspaceFolder } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
 import { choose, menuLabels, rightClick } from './support/folder-menu';
@@ -151,6 +155,11 @@ describe('Slack workspaces in the left panel', () => {
       tone: 'wait',
       label: 'Správy meškajú',
       detail: CHAT_LATE_TEXT,
+    });
+    expect(workspaceStateOf(ok, CHAT_SILENT_TEXT)).toEqual({
+      tone: 'wait',
+      label: 'Správy meškajú',
+      detail: CHAT_SILENT_TEXT,
     });
     expect(workspaceStateOf({ ...ok, status: 'connecting' }, CHAT_OUTAGE_TEXT)).toEqual({
       tone: 'wait',

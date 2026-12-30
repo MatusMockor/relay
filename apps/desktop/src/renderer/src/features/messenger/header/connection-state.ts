@@ -1,6 +1,6 @@
 import type { ChatConnection } from '@relay/shared';
 import type { StatusTone } from '@relay/ui';
-import { CHAT_LATE_TEXT } from '../../sources/use-chat-outage';
+import { isChatLate } from '../../sources/use-chat-outage';
 
 export interface ConnectionState {
   readonly tone: StatusTone;
@@ -17,7 +17,7 @@ export const connectionState = (
   if (outage === null) {
     return { tone: 'ok', label: 'Pripojené' };
   }
-  return outage === CHAT_LATE_TEXT
+  return isChatLate(outage)
     ? { tone: 'warn', label: 'Správy meškajú' }
     : { tone: 'warn', label: 'Pripája sa' };
 };

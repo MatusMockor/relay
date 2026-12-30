@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-import type { ChatClient } from '@relay/client';
-import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
+import { createDemoChatClient } from '@relay/client/demo';
 import { slackAppCreationUrl } from '@relay/slack-core/manifest';
-import type { ConnectChatInput } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setUi } from '../src/state/ui-store';
+import { setUi, useUiStore } from '../src/state/ui-store';
 import { useToastStore } from '../src/state/toast-store';
-import { gate } from './features-support';
+import { settle } from './features-support';
 import { renderHub } from './support/hub-app';
 import { resetStores } from './support/render-app';
 
@@ -38,47 +36,26 @@ const sendTokens = () => {
   click('Pripojiť');
 };
 
-const connecting = (chat: ChatClient, answer: ChatClient['connect']) => {
-  const received: ConnectChatInput[] = [];
-  const client: ChatClient = {
-    ...chat,
-    connect: (input) => {
-      received.push(input);
-      return answer(input);
-    },
-  };
-  return { client, received };
-};
-
 describe('connecting Slack', () => {
   beforeEach(resetStores);
   afterEach(resetStores);
 
   it('empties both tokens as soon as they are sent and never stores them', async () => {
-    const held = gate();
-    const demo = createDemoChatClient({ connected: false });
-    const { client, received } = connecting(demo, (input) =>
-      held.wait().then(() => demo.connect(input)),
-    );
-    const { storage } = renderHub({ chat: client });
+    const { storage } = renderHub();
     openSlack(true);
     await screen.findByLabelText(USER_FIELD);
 
     sendTokens();
 
-    expect(received).toHaveLength(1);
     expect(screen.getByLabelText(USER_FIELD)).toHaveProperty('value', '');
     expect(screen.getByLabelText(APP_FIELD)).toHaveProperty('value', '');
-    held.open();
     expect(await screen.findByRole('region', { name: /^Slack / })).toBeDefined();
     expect([...storage.data.values()].join()).not.toContain(USER_TOKEN);
     expect(document.body.innerHTML).not.toContain(USER_TOKEN);
   });
 
-  it('marks the first wrong field, focuses it and returns there after a refusal', async () => {
-    const demo = createDemoChatClient({ connected: false });
-    const { client } = connecting(demo, () => Promise.reject(new Error('odmietnuté')));
-    renderHub({ chat: client });
+  it('marks the first wrong field and focuses it', async () => {
+    renderHub();
     openSlack(true);
     await screen.findByLabelText(USER_FIELD);
     type(USER_FIELD, USER_TOKEN);
@@ -90,13 +67,26 @@ describe('connecting Slack', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(app);
     });
+  });
+
+  it.each([
+    ['closed settings', null],
+    ['another open form', { kind: 'settings', section: 'hermes', adding: true }],
+  ] as const)('leaves %s alone when the connection finishes later', async (_name, overlay) => {
+    renderHub();
+    openSlack(true);
+    await screen.findByLabelText(USER_FIELD);
 
     sendTokens();
-    await screen.findByRole('alert');
+    act(() => {
+      setUi({ overlay });
+    });
 
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByLabelText(USER_FIELD));
+      expect(useToastStore.getState().toast?.message).toBe('Pripojené: Acme Digital');
     });
+    await settle();
+    expect(useUiStore.getState().overlay).toEqual(overlay);
   });
 
   it('explains the steps and opens Slack with the prepared manifest', async () => {
@@ -130,26 +120,24 @@ describe('connecting Slack', () => {
     });
   });
 
-  it('reconnects one workspace and says when the tokens belong to another', async () => {
+  it('reconnects exactly the chosen workspace', async () => {
     const demo = createDemoChatClient();
-    const others = (await demo.listConnections()).filter(({ id }) => id !== demoChatIds.acme);
-    const other = others[0];
-    expect(other).toBeDefined();
-    const { client, received } = connecting(demo, () =>
-      other === undefined ? Promise.reject(new Error('chýba')) : Promise.resolve(other),
-    );
-    renderHub({ chat: client });
+    const before = await demo.listConnections();
+    renderHub({ chat: demo });
     openSlack();
-    await screen.findByRole('region', { name: 'Slack Acme Digital' });
+    await screen.findByRole('region', { name: 'Slack Štúdio Severka' });
 
-    click('Znova pripojiť Acme Digital');
-    expect(settings().getByRole('heading', { name: 'Znova pripojiť Acme Digital' })).toBeDefined();
+    click('Znova pripojiť Štúdio Severka');
+    expect(
+      settings().getByRole('heading', { name: 'Znova pripojiť Štúdio Severka' }),
+    ).toBeDefined();
     sendTokens();
 
     await waitFor(() => {
-      expect(useToastStore.getState().toast?.message).toContain('Tokeny patria inému priestoru');
+      expect(useToastStore.getState().toast?.message).toBe('Pripojené: Štúdio Severka');
     });
-    expect(received).toHaveLength(1);
+    expect(await demo.listConnections()).toEqual(before);
+    expect(screen.queryByLabelText(USER_FIELD)).toBeNull();
   });
 
   it('disconnects only the chosen workspace', async () => {

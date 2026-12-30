@@ -1,5 +1,5 @@
 import type { ChatConnection } from '@relay/shared';
-import { CHAT_LATE_TEXT } from '../sources/use-chat-outage';
+import { isChatLate } from '../sources/use-chat-outage';
 
 export interface WorkspaceState {
   readonly tone: 'ok' | 'wait' | 'bad';
@@ -23,7 +23,7 @@ export const workspaceStateOf = (
   }
   return {
     tone: 'wait',
-    label: outage === CHAT_LATE_TEXT ? 'Správy meškajú' : 'Odpojené',
+    label: isChatLate(outage) ? 'Správy meškajú' : 'Odpojené',
     detail: outage,
   };
 };

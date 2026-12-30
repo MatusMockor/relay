@@ -3,6 +3,7 @@ import { useConnectChat } from '@relay/client/react';
 import { Button } from '@relay/ui';
 import type { ChatConnection } from '@relay/shared';
 import { type ChangeEvent, useState } from 'react';
+import { useMounted } from '../../../lib/use-mounted';
 import { showToast } from '../../../state/toast-store';
 import { SlackGuide } from '../../connect/guides/SlackGuide';
 import { useFormFocus } from '../../connect/use-form-focus';
@@ -21,13 +22,6 @@ export interface ConnectSlackFormProps {
   readonly onCancel?: () => void;
 }
 
-const connectedText = (connected: ChatConnection, expected: ChatConnection | null): string => {
-  if (expected === null || expected.id === connected.id) {
-    return `Pripojené: ${connected.workspaceName}`;
-  }
-  return `Tokeny patria inému priestoru alebo účtu. Pripojené: ${connected.workspaceName}`;
-};
-
 export function ConnectSlackForm({
   focusFirst,
   reconnecting,
@@ -35,6 +29,7 @@ export function ConnectSlackForm({
   onCancel,
 }: ConnectSlackFormProps) {
   const connector = useConnectChat();
+  const mounted = useMounted();
   const [values, setValues] = useState(EMPTY_TOKENS);
   const [errors, setErrors] = useState<TokenErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -58,12 +53,18 @@ export function ConnectSlackForm({
       return;
     }
     setValues(EMPTY_TOKENS);
-    connector.connect(result.input).then(
+    connector.connect({ ...result.input, expectedConnectionId: reconnecting?.id }).then(
       (connection) => {
-        showToast(connectedText(connection, reconnecting));
-        onDone();
+        showToast(`Pripojené: ${connection.workspaceName}`);
+        if (mounted.current) {
+          onDone();
+        }
       },
       (error: unknown) => {
+        if (!mounted.current) {
+          showToast(`Slack sa nepripojil. ${describeError(error)}`);
+          return;
+        }
         setFailure(describeError(error));
       },
     );

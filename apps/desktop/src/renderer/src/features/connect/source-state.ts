@@ -1,6 +1,7 @@
 import type { AgentSourceSnapshot, ChatConnection, MailAccount } from '@relay/shared';
 import type { StatusTone } from '@relay/ui';
-import type { SourceReport } from './source-reports';
+import { CHAT_SILENT_TEXT } from '../sources/use-chat-outage';
+import type { SourceReport } from './source-report';
 
 export type SourceStateKind = SourceReport | 'problem' | 'checking';
 
@@ -49,7 +50,13 @@ export const slackState = (connections: readonly ChatConnection[]): SourceState 
     );
   }
   const isConnecting = connections.some(({ status }) => status === 'connecting');
-  return isConnecting ? state('checking', 'busy', 'Pripája sa…') : CONNECTED;
+  if (isConnecting) {
+    return state('checking', 'busy', 'Pripája sa…');
+  }
+  const silent = connections.find(({ liveSilent }) => liveSilent === true);
+  return silent === undefined
+    ? CONNECTED
+    : state('problem', 'warn', 'Správy meškajú', `${silent.workspaceName}: ${CHAT_SILENT_TEXT}`);
 };
 
 export const mailState = (accounts: readonly MailAccount[]): SourceState => {

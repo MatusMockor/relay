@@ -63,6 +63,10 @@ export function SlackGuide() {
             Otvor Basic Information, v časti App-Level Tokens klikni na Generate Token and Scopes a
             pridaj <code>{SOCKET_SCOPE}</code>. Token sa začína na <code>xapp-</code>.
           </p>
+          <p>
+            Oba tokeny musia byť z tej istej aplikácie. Slack rozdiel neohlási, len by do Relay
+            nechodili nové správy hneď.
+          </p>
         </li>
       </SetupSteps>
       <p className="ts-hint">
