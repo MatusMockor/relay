@@ -37,7 +37,10 @@ const OWNER_ID = '1';
 let streams = 0;
 
 export interface ClosingDesktopOptions
-  extends Pick<DemoMailClientOptions, 'outbox' | 'draftWrites' | 'draftReads' | 'sentLookups'> {
+  extends Pick<
+    DemoMailClientOptions,
+    'outbox' | 'draftWrites' | 'draftReads' | 'sentLookups' | 'accountReads'
+  > {
   readonly state: DemoState;
   readonly recoveryCopies?: RecoveryCopyRepository;
   readonly deadlineMs?: number;
@@ -96,7 +99,7 @@ export const startDesktop = async ({
   );
   const desktop = createElectronPlatform(bridge);
   const browser = createBrowserPlatform(storageWith({ mode: 'local' }));
-  renderApp({
+  const { session } = renderApp({
     platform: {
       ...browser,
       subscribeToWindowClosing: (save) => desktop.subscribeToWindowClosing(save),
@@ -121,7 +124,7 @@ export const startDesktop = async ({
       expect(isOpen()).toBe(false);
     });
   };
-  return { state, window, isOpen, close };
+  return { state, window, isOpen, close, session };
 };
 
 export const change = (element: HTMLElement, value: string) => {

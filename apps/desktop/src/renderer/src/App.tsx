@@ -1,4 +1,5 @@
 import { sendQueue } from '@relay/client';
+import { WINDOW_SAVE_DEADLINE_MS } from '@relay/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -11,6 +12,7 @@ import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
 import { closeLauncher } from './features/launcher/launcher-store';
 import { AppShell } from './features/shell/AppShell';
+import { endReplies } from './features/mail/leaving-reply';
 import { selectFolder } from './features/mail/navigation';
 import { forgetLoadedReturned } from './features/mail/returned-store';
 import { useScopePersistence } from './features/shell/scope-persistence';
@@ -19,6 +21,7 @@ import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
 import { ConnectedComposers } from './features/messenger/state/ConnectedComposers';
 import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
+import { withinLimit } from './lib/within-limit';
 import { useSessionStore } from './session/session-store';
 import { NEXT } from './state/folders';
 import { resetToasts } from './state/toast-store';
@@ -111,8 +114,9 @@ export function App({ createQueryClient = defaultQueryClient, theme, ...context 
         resetToasts();
         forgetLoadedReturned();
         forgetLoadedRecovered();
+        const replies = withinLimit(endReplies(), WINDOW_SAVE_DEADLINE_MS);
         closeSessionViews();
-        await sendQueue.flushAll();
+        await Promise.all([replies, sendQueue.flushAll()]);
       }),
     [context.session],
   );

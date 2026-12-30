@@ -5,8 +5,8 @@ import type { StoredReply } from '../../state/ui-store';
 export interface ReplyParts {
   readonly detail: ThreadDetail;
   readonly text: string;
-  readonly account: MailAccount;
-  readonly accounts: readonly MailAccount[];
+  readonly account: Pick<MailAccount, 'id'>;
+  readonly accounts: readonly Pick<MailAccount, 'email'>[];
   readonly stored?: StoredReply;
   readonly opened?: Draft;
 }

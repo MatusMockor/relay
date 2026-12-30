@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
-import { demoChatIds, demoIds } from '@relay/client/demo';
+import { createDemoMailClient, demoChatIds, demoIds } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openThread } from '../src/features/mail/navigation';
@@ -120,8 +120,10 @@ describe('leaving an open reply', () => {
   });
 
   it('returns to the reply when the draft could not be saved', async () => {
-    const fail = () => Promise.reject(new Error('server neodpovedá'));
-    const client: MailClient = { ...demoClient(), updateDraft: fail, createDraft: fail };
+    const client = createDemoMailClient({
+      aiStepMs: 0,
+      draftWrites: () => Promise.reject(new Error('server neodpovedá')),
+    });
     await renderSources({ demo: () => client });
     await typeReply();
     const written = ui().openThreadId;
@@ -133,6 +135,7 @@ describe('leaving an open reply', () => {
 
     expect((await replyField()).value).toBe(TEXT);
     expect(ui().openThreadId).toBe(written);
+    expect(screen.getByText('Odpoveď sa nepodarilo uložiť: server neodpovedá')).toBeDefined();
   });
 
   it('does not save a reply that was just sent', async () => {

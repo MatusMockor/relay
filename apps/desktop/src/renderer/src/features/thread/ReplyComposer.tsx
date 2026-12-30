@@ -33,6 +33,8 @@ const patchReply = (patch: Partial<ReplyState>) => {
   setUi((state) => ({ reply: state.reply === null ? null : { ...state.reply, ...patch } }));
 };
 
+const NO_SENDER = 'Účty sa nepodarilo načítať, odpoveď sa zatiaľ nedá odoslať';
+
 let rewriteRun = 0;
 
 const finishRewrite = (
@@ -62,6 +64,8 @@ export function ReplyComposer({
   const [fromAnchor, setFromAnchor] = useState<AnchorRect | null>(null);
   const account: MailAccount | undefined =
     model.byId.get(reply.accountId) ?? model.primary ?? undefined;
+  const senderOf = ({ accountId }: ReplyState): Pick<MailAccount, 'id'> | null =>
+    model.byId.get(accountId) ?? model.primary ?? (model.loaded ? null : { id: accountId });
   const recipients =
     reply.stored?.to ?? replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
   const recipient = recipients[0];
@@ -75,15 +79,15 @@ export function ReplyComposer({
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   }, [reply.aiOpen, reply.busy]);
-  useKeptReply((left) => {
-    const sender = model.byId.get(left.accountId) ?? model.primary;
+  useKeptReply(async (left) => {
+    const sender = senderOf(left);
     if (sender === null) {
       return;
     }
-    void actions.compose
+    await actions.compose
       .saveReplyDraft({ reply: left, detail, account: sender, accounts: model.accounts })
       .catch((error: unknown) => {
-        showToast(describeError(error));
+        showToast(`Odpoveď sa nepodarilo uložiť: ${describeError(error)}`);
       });
   });
   useBackGuard(closeReply);
@@ -91,10 +95,19 @@ export function ReplyComposer({
   useUnsavedWork({
     text: () => {
       const current = useUiStore.getState().reply;
-      if (account === undefined || current?.threadId !== threadId || current.text.trim() === '') {
+      if (current?.threadId !== threadId || current.text.trim() === '') {
         return null;
       }
-      const content = replyContent({ detail, account, accounts: model.accounts, ...current });
+      const sender = senderOf(current);
+      if (sender === null) {
+        return null;
+      }
+      const content = replyContent({
+        detail,
+        account: sender,
+        accounts: model.accounts,
+        ...current,
+      });
       const { isSaved } = replyWriter(client, queryClient, current);
       return isSaved(content) ? null : writtenText(content);
     },
@@ -109,7 +122,11 @@ export function ReplyComposer({
     },
   });
   const send = () => {
-    if (account === undefined || sending.current) {
+    if (sending.current) {
+      return;
+    }
+    if (account === undefined) {
+      showToast(NO_SENDER);
       return;
     }
     if (reply.busy) {

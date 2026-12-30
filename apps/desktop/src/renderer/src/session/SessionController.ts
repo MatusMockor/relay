@@ -157,7 +157,7 @@ export class SessionController {
   }
 
   dispose(): void {
-    void this.runTeardowns();
+    this.runTeardowns().catch(() => undefined);
     this.state.services?.client.dispose();
     this.state.services?.chat?.dispose();
   }

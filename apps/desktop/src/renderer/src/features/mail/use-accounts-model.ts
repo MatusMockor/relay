@@ -7,6 +7,7 @@ import { useUiStore } from '../../state/ui-store';
 export interface AccountsModel {
   readonly accounts: readonly MailAccount[];
   readonly byId: ReadonlyMap<string, MailAccount>;
+  readonly loaded: boolean;
   readonly multi: boolean;
   readonly unified: boolean;
   readonly current: MailAccount | null;
@@ -29,6 +30,7 @@ export const useAccountsModel = (): AccountsModel => {
     return {
       accounts,
       byId,
+      loaded: data !== undefined,
       multi: accounts.length > 1,
       unified: scope === 'all' && accounts.length > 1,
       current,

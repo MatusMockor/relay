@@ -17,8 +17,8 @@ export const replyRecipients = (detail: ThreadDetail, own: ReadonlySet<string>):
 export const buildReplyDraft = (
   detail: ThreadDetail,
   text: string,
-  account: MailAccount,
-  accounts: readonly MailAccount[],
+  account: Pick<MailAccount, 'id'>,
+  accounts: readonly Pick<MailAccount, 'email'>[],
 ): DraftContent => {
   const own = new Set(accounts.map((item) => item.email));
   const last = detail.messages.at(-1);
