@@ -1,13 +1,21 @@
 import { describeError } from '@relay/client';
-import type { AgentSourceKind } from '@relay/shared';
-import { Button, Icon } from '@relay/ui';
+import type { AgentRun, AgentSourceKind } from '@relay/shared';
 import { useAppContext } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
+import { setUi, useUiStore } from '../../state/ui-store';
 import type { AgentOverviewClient } from './agent-overview-client';
-import { AgentRunGroups } from './AgentRunGroups';
-import { AgentsFailure, AgentsNotice } from './AgentsNotice';
-import { AgentSourceStrip } from './AgentSourceStrip';
+import { AgentRunList } from './AgentRunList';
+import { AgentsBar } from './AgentsBar';
+import { AgentsEmpty } from './AgentsEmpty';
+import { AgentsFailure, AgentsHidden, AgentsLoading, AgentsNotice } from './AgentsNotice';
+import { agentsScreen } from './agents-screen';
+import { AgentTrouble, troubledSources } from './AgentTrouble';
+import { runKeyOf } from './run-key';
+import { lastReadLabel } from './run-time';
+import { useAgentKeys } from './use-agent-keys';
 import { useAgentOverview, useAgentOverviewClient, useRefreshAgents } from './use-agent-overview';
+import { useOpenRun } from './use-open-run';
+import { shownSnapshots, useVisibleAgentSources } from './use-visible-overview';
 
 export interface AgentsViewProps {
   readonly source: AgentSourceKind | null;
@@ -15,61 +23,103 @@ export interface AgentsViewProps {
 
 interface AgentOverviewPaneProps extends AgentsViewProps {
   readonly client: AgentOverviewClient;
+  readonly sources: readonly AgentSourceKind[];
 }
 
-function AgentOverviewPane({ client, source }: AgentOverviewPaneProps) {
-  const { now } = useAppContext();
+const selectRun = (run: AgentRun): void => {
+  setUi({ agentRunKey: runKeyOf(run) });
+};
+
+function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) {
+  const now = useAppContext().now?.() ?? new Date();
+  const selectedKey = useUiStore((state) => state.agentRunKey);
   const { data, error, refetch } = useAgentOverview(client);
   const refresh = useRefreshAgents(client);
-  if (data === undefined && error !== null) {
+  const openRun = useOpenRun();
+  const expected = sources.filter((kind) => source === null || kind === source);
+  const overview = shownSnapshots(data ?? [], sources, source);
+  const { groups, runs, selected } = agentsScreen(overview, selectedKey);
+  useAgentKeys({ runs, selected, onOpen: openRun });
+
+  const refreshAll = () => {
+    refresh.mutate(undefined, {
+      onError: (failure) => {
+        showToast(describeError(failure));
+      },
+    });
+  };
+  const body = () => {
+    if (data === undefined && error !== null) {
+      return (
+        <AgentsFailure
+          message={describeError(error)}
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      );
+    }
+    if (expected.length === 0) {
+      return <AgentsHidden source={source} />;
+    }
+    if (runs.length === 0) {
+      return (
+        <AgentsEmpty source={source} expected={expected} overview={overview} onRetry={refreshAll} />
+      );
+    }
     return (
-      <AgentsFailure
-        message={describeError(error)}
-        onRetry={() => {
-          void refetch();
-        }}
+      <AgentRunList
+        overview={overview}
+        groups={groups}
+        selected={selected}
+        now={now}
+        onSelect={selectRun}
+        onOpen={openRun}
       />
     );
-  }
-  if (data === undefined || data.length === 0) {
-    return <AgentsNotice title="Načítavam agentov" text="Zisťujem, čo práve beží." />;
-  }
-  const overview = data.filter((snapshot) => source === null || snapshot.source === source);
+  };
+
   return (
     <>
-      <div className="ag-head">
-        <AgentSourceStrip overview={overview} />
-        <Button
-          disabled={refresh.isPending}
-          onClick={() => {
-            refresh.mutate(undefined, {
-              onError: (failure) => {
-                showToast(describeError(failure));
-              },
-            });
-          }}
-        >
-          <Icon name="refresh" size={14} />
-          {refresh.isPending ? 'Obnovujem…' : 'Obnoviť'}
-        </Button>
-      </div>
-      <AgentRunGroups overview={overview} now={now?.() ?? new Date()} />
+      <AgentsBar
+        source={source}
+        sources={sources}
+        lastRead={lastReadLabel(overview, now)}
+        refreshing={refresh.isPending}
+        onRefresh={refreshAll}
+      />
+      {troubledSources(overview).map((snapshot) => (
+        <AgentTrouble key={snapshot.source} snapshot={snapshot} now={now} />
+      ))}
+      {body()}
     </>
   );
 }
 
-export function AgentsView({ source }: AgentsViewProps) {
+function AgentsContent({ source }: AgentsViewProps) {
   const client = useAgentOverviewClient();
+  const sources = useVisibleAgentSources();
+  if (client === null) {
+    return (
+      <AgentsNotice
+        title="Len v aplikácii pre počítač"
+        text="Prehľad agentov v prehliadači nefunguje."
+      />
+    );
+  }
+  if (sources === null) {
+    return <AgentsLoading />;
+  }
+  if (sources.length === 0) {
+    return <AgentsHidden source={null} />;
+  }
+  return <AgentOverviewPane client={client} source={source} sources={sources} />;
+}
+
+export function AgentsView({ source }: AgentsViewProps) {
   return (
-    <div className="a-list ag-view" role="region" aria-label="Agenti">
-      {client === null ? (
-        <AgentsNotice
-          title="Len v aplikácii pre počítač"
-          text="Prehľad agentov v prehliadači nefunguje."
-        />
-      ) : (
-        <AgentOverviewPane client={client} source={source} />
-      )}
+    <div className="ag-view" role="region" aria-label="Agenti">
+      <AgentsContent source={source} />
     </div>
   );
 }

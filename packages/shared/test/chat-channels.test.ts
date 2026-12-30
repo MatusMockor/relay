@@ -175,6 +175,8 @@ describe('agent overview channels', () => {
     expect(event.safeParse({ type: 'source.changed', snapshot }).success).toBe(true);
     expect(event.safeParse({ type: 'reset' }).success).toBe(true);
     expect(event.safeParse({ type: 'source.changed' }).success).toBe(false);
+    expect(event.safeParse({ type: 'source.removed', source: 'hermes' }).success).toBe(true);
+    expect(event.safeParse({ type: 'source.removed', source: 'slack' }).success).toBe(false);
   });
 });
 
