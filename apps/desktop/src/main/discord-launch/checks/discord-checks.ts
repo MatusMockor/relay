@@ -1,11 +1,10 @@
-import { readLaunchHistory } from '@relay/discord-bridge';
+import { LAUNCH_HISTORY_MS, readLaunchHistory } from '@relay/discord-bridge';
 import type { Clock } from '@relay/engine';
 import type { DiscordCheck } from '@relay/shared/domain';
 import type { DataFolders } from '../setup/data-folders';
 import type { DiscordSettingsStore } from '../setup/discord-settings-store';
 import { toDiscordCheck } from './discord-check-mapper';
 
-const RECENT_MS = 14 * 24 * 60 * 60_000;
 const MAX_CHECKS = 50;
 
 export interface DiscordChecksDeps {
@@ -24,7 +23,7 @@ export class DiscordChecks {
       return [];
     }
     const entries = await readLaunchHistory(folders.pathOf(saved.dataFolder), {
-      since: new Date(clock.now().getTime() - RECENT_MS),
+      since: new Date(clock.now().getTime() - LAUNCH_HISTORY_MS),
       limit: MAX_CHECKS,
     });
     return entries.flatMap((entry) => toDiscordCheck(entry) ?? []);

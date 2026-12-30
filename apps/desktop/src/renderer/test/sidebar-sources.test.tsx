@@ -9,10 +9,13 @@ import { type DiscordShortcut, SOURCE_KEYS } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { INBOX } from '../src/state/folders';
+import { CHECKS_STOP_NOTE } from '../src/features/discord-launch/use-hide-note';
 import { undoLast, useToastStore } from '../src/state/toast-store';
 import { useUiStore } from '../src/state/ui-store';
 import { choose, menuLabels, rightClick } from './support/folder-menu';
 import { AgentBridgeStub } from './support/agent-bridge';
+import { runService } from './support/discord-home';
+import { DiscordHomeBridgeStub } from './support/discord-home-bridge';
 import { resetStores } from './support/render-app';
 import {
   currentRows,
@@ -245,5 +248,18 @@ describe('sources in the left panel', () => {
       .filter((button) => !button.title.includes(button.querySelector('.fl')?.textContent ?? ''))
       .map((button) => button.textContent);
     expect(untitled).toEqual([]);
+  });
+
+  it('says in the menu that checks stop while Discord is hidden, if the service is on', async () => {
+    const stub = new DiscordHomeBridgeStub();
+    runService(stub);
+    renderSidebar({ bridge: stub.bridge, settings: { discord: DISCORD } });
+    rightClick(await findRow('Discord'));
+    await choose('Skryť zdroj');
+
+    await waitFor(() => {
+      expect(useToastStore.getState().toast?.message).toContain(CHECKS_STOP_NOTE);
+    });
+    expect(stub.launch.sent('setEnabled')).toEqual([]);
   });
 });

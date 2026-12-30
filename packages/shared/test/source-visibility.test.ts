@@ -5,6 +5,7 @@ import {
   DeviceSettingsSchema,
   isAgentOverviewEnabled,
   isChatEnabled,
+  isDiscordLaunchEnabled,
   isLauncherEnabled,
   SOURCE_KEYS,
   visibleAgentSources,
@@ -73,5 +74,14 @@ describe('source visibility', () => {
     expect(isAgentOverviewEnabled({ hiddenSources: ['t3', 'hermes', 'paperclip'] })).toBe(false);
     expect(isLauncherEnabled({ hiddenSources: ['hermes'] })).toBe(true);
     expect(isLauncherEnabled({ hiddenSources: ['t3'] })).toBe(false);
+  });
+
+  it.each([
+    [[], true],
+    [['discord' as const], false],
+    [['t3' as const], false],
+    [['slack' as const], true],
+  ])('launches from Discord with %j hidden: %s', (hiddenSources, enabled) => {
+    expect(isDiscordLaunchEnabled({ hiddenSources })).toBe(enabled);
   });
 });

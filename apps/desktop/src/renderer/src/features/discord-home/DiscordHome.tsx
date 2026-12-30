@@ -1,5 +1,5 @@
 import { useDeviceSettings } from '../../data/hooks/use-device-settings';
-import { useLauncherVisible } from '../../data/hooks/use-source-visibility';
+import { useLauncherVisible, useSourceVisible } from '../../data/hooks/use-source-visibility';
 import type { DiscordLaunchClient } from '../discord-launch/discord-launch-client';
 import {
   useDiscordLaunchClient,
@@ -22,8 +22,9 @@ function DesktopHome({ client }: { readonly client: DiscordLaunchClient }) {
 export function DiscordHome() {
   const client = useDiscordLaunchClient();
   const launcher = useLauncherVisible();
+  const visible = useSourceVisible('discord');
   const { isPending } = useDeviceSettings();
-  if (isPending) {
+  if (isPending || !visible) {
     return <div className="a-list" role="region" aria-label="Discord" aria-busy="true" />;
   }
   if (client === null) {
