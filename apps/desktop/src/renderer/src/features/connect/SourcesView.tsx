@@ -41,7 +41,7 @@ export function SourcesView() {
                   hidden={isHidden(source)}
                   pending={pending}
                   onHide={(hidden) => {
-                    setHidden(source, hidden);
+                    void setHidden(source, hidden);
                   }}
                 />
               ))}

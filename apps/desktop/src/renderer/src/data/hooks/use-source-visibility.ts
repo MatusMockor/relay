@@ -1,5 +1,6 @@
 import {
   isAgentOverviewEnabled,
+  isDiscordLaunchEnabled,
   isLauncherEnabled,
   type SourceKey,
   type SourceVisibility,
@@ -20,6 +21,8 @@ export const useSourceVisible = (key: SourceKey): boolean =>
 export const useAgentOverviewEnabled = (): boolean => isAgentOverviewEnabled(useSourceVisibility());
 
 export const useLauncherVisible = (): boolean => isLauncherEnabled(useSourceVisibility());
+
+export const useDiscordLaunchVisible = (): boolean => isDiscordLaunchEnabled(useSourceVisibility());
 
 export interface SourceVisibilityChange {
   readonly source: SourceKey;

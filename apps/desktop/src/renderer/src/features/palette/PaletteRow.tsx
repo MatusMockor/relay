@@ -2,6 +2,7 @@ import { listTimeLabel } from '@relay/client';
 import type { ThreadSummary } from '@relay/shared';
 import { Avatar, Icon, Kbd } from '@relay/ui';
 import { Highlight } from '../list/Highlight';
+import { PaletteOption } from '../search/PaletteOption';
 import type { Command } from './command';
 import type { PaletteItem } from './palette-items';
 
@@ -79,15 +80,8 @@ function Cells({ item, query }: Pick<PaletteRowProps, 'item' | 'query'>) {
 
 export function PaletteRow({ id, item, query, active, onHover, onRun }: PaletteRowProps) {
   return (
-    <button
-      id={id}
-      type="button"
-      className={active ? 'pi on' : 'pi'}
-      aria-current={active || undefined}
-      onMouseMove={onHover}
-      onClick={onRun}
-    >
+    <PaletteOption id={id} className="pi" active={active} onHover={onHover} onPick={onRun}>
       <Cells item={item} query={query} />
-    </button>
+    </PaletteOption>
   );
 }

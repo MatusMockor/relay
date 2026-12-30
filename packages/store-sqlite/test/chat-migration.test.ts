@@ -10,6 +10,7 @@ import {
 } from '../src';
 import { bundledMigrations, migrateBundled } from '../src/expo';
 import {
+  buildConnection,
   buildMessage,
   CONNECTION,
   countRows,
@@ -18,7 +19,7 @@ import {
   storeMessages,
   tsAt,
 } from './support/chat-fixtures';
-import { insertLegacyChatMessage } from './support/legacy-chat-message';
+import { insertLegacyChatMessage, seedLegacyChat } from './support/legacy-chat';
 import { plainSnippet } from './support/expo-test-database';
 import { buildMailbox } from './support/fixtures';
 import { insertLegacyAccount } from './support/legacy-account';
@@ -115,7 +116,7 @@ describe('chat migrations', () => {
       const path = tempDatabasePath(directory);
       const old = openDatabase(path);
       migrate(old, { migrationsFolder: writeMigrationsBefore('0045_chat_fts', directory.path) });
-      await seedDirectory(createSqliteChatRepositories(old));
+      await seedLegacyChat(old);
       const kept = buildMessage(1, { text: 'Vianočný večierok' });
       const edited = buildMessage(2, { text: 'Pôvodné znenie' });
       const removed = buildMessage(3, { text: 'Dočasný odkaz' });
@@ -143,7 +144,7 @@ describe('chat migrations', () => {
   );
 
   it.each(UPGRADES)(
-    'keeps replies stored at 0045 out of the waiting ones with the %s migrations',
+    'tracks replies only since the upgrade from 0045 with the %s migrations',
     async (_, upgrade) => {
       const directory = createTempDirectory();
       directories.push(directory);
@@ -151,16 +152,23 @@ describe('chat migrations', () => {
       const old = openDatabase(path);
       const before = '0046_chat_awaiting_replies';
       migrate(old, { migrationsFolder: writeMigrationsBefore(before, directory.path) });
-      await seedDirectory(createSqliteChatRepositories(old));
+      await seedLegacyChat(old);
       insertLegacyChatMessage(old, buildMessage(1, { isOwn: true }));
       insertLegacyChatMessage(old, buildMessage(2, { threadTs: tsAt(1), mentionsSelf: true }));
       old.close();
 
+      const upgradedAt = Date.now();
       const database = openDatabase(path);
       upgrade(database);
-      const { messages } = createSqliteChatRepositories(database);
+      const { connections, messages, threadReads } = createSqliteChatRepositories(database);
+      const since = Date.parse((await threadReads.trackedSince(GENERAL)) ?? '');
 
-      expect(await messages.awaitingReplies({ conversationId: null, limit: 10 })).toEqual([]);
+      expect(countRows(database, 'chat_thread_reads')).toBe(0);
+      expect(since).toBeGreaterThanOrEqual(upgradedAt);
+      expect(since).toBeLessThanOrEqual(Date.now());
+      await connections.save(buildConnection());
+      expect(Date.parse((await threadReads.trackedSince(GENERAL)) ?? '')).toBe(since);
+      expect(await messages.awaitingReplies(10)).toEqual([]);
       expect(await messages.thread(GENERAL, tsAt(1))).toEqual([
         buildMessage(1, { isOwn: true }),
         buildMessage(2, { threadTs: tsAt(1), mentionsSelf: true }),

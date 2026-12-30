@@ -1,6 +1,7 @@
 import type { ChatClient, MailClient } from '@relay/client';
 import { createDemoChatClient } from '@relay/client/demo';
 import type { DeviceSettings } from '@relay/shared';
+import type { RelayBridge } from '@relay/shared/ipc';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { ChatGate } from '../../src/data/hooks/ChatGate';
@@ -18,6 +19,7 @@ import { storageWith, testQueryClient } from './render-app';
 
 export interface HubOptions {
   readonly agents?: AgentBridgeStub | null;
+  readonly bridge?: RelayBridge;
   readonly client?: MailClient;
   readonly chat?: ChatClient;
   readonly synced?: boolean;
@@ -49,7 +51,7 @@ export const renderHub = (options: HubOptions = {}) => {
   const opened: string[] = [];
   const platform = {
     ...createBrowserPlatform(storage),
-    bridge: options.agents?.bridge ?? null,
+    bridge: options.bridge ?? options.agents?.bridge ?? null,
     openExternal: (url: string) => {
       opened.push(url);
     },

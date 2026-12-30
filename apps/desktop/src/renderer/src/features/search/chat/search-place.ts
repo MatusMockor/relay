@@ -77,7 +77,7 @@ export const placesFrom = (
   sources: SearchSources,
 ): readonly SearchPlace[] => {
   if (!searchesBeyondMail(sources)) {
-    return [MAIL_PLACE];
+    return [sources.mail ? MAIL_PLACE : EVERYTHING];
   }
   const chat = chatPlaces(ui, names);
   if (chat.length > 0) {

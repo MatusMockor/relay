@@ -23,10 +23,10 @@ export const nextCommand: Command = {
   },
 };
 
-export const unifiedCommand: Command = {
+export const unifiedCommand = (withMail: boolean): Command => ({
   id: 'go-unified',
   label: UNIFIED_LABEL,
-  sub: 'Pošta aj Slack',
+  sub: withMail ? 'Pošta aj Slack' : 'Slack',
   keys: ['G', UNIFIED_G],
   icon: <Icon name="layers" />,
   alias: 'slack maily spolu zlucene unified',
@@ -34,7 +34,7 @@ export const unifiedCommand: Command = {
   run: () => {
     selectFolder(UNIFIED);
   },
-};
+});
 
 export const manageSourcesCommand: Command = {
   id: 'go-sources',

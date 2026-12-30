@@ -1,5 +1,6 @@
 import {
   type ChatConversationId,
+  isChatConversationShown,
   isUnreadChatMessage,
   chatMessageId,
   type ChatMessageId,
@@ -11,7 +12,6 @@ import {
 import { ValidationError } from '../../../src';
 import type {
   ChatAwaitingMessagesQuery,
-  ChatAwaitingRepliesQuery,
   ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
@@ -120,15 +120,17 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
     return Promise.resolve(found);
   }
 
-  awaitingReplies({
-    conversationId,
-    limit,
-  }: ChatAwaitingRepliesQuery): Promise<ChatMessageRecord[]> {
-    const found = [...this.tables.messages.values()]
-      .filter(({ awaitsOwner }) => awaitsOwner)
-      .filter((message) => conversationId === null || message.conversationId === conversationId)
-      .sort((left, right) => byTs(right, left));
-    return Promise.resolve(found.slice(0, limit));
+  awaitingReplies(limit: number): Promise<ChatMessageRecord[]> {
+    const newest = new Map<string, ChatMessageRecord>();
+    [...this.tables.messages.values()]
+      .filter((message) => message.awaitsOwner && this.isInReach(message))
+      .sort((left, right) => byTs(right, left))
+      .forEach((message) => {
+        const { conversationId, mentionsSelf } = message;
+        const key = `${conversationId}:${rootTsOf(message)}:${String(mentionsSelf)}`;
+        newest.set(key, newest.get(key) ?? message);
+      });
+    return Promise.resolve([...newest.values()].slice(0, limit));
   }
 
   search({
@@ -169,6 +171,21 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
       }
       this.tables.conversations.set(id, { ...conversation, latest: { ...latest, text: '' } });
     });
+  }
+
+  private isInReach(message: ChatMessageRecord): boolean {
+    const conversation = this.tables.conversations.get(message.conversationId);
+    if (conversation === undefined || conversation.archived) {
+      return false;
+    }
+    const connection = this.tables.connections.get(conversation.connectionId);
+    if (connection === undefined || !isChatConversationShown(connection, conversation)) {
+      return false;
+    }
+    if (conversation.muted && !message.mentionsSelf) {
+      return false;
+    }
+    return !inChannel(message) || isUnreadChatMessage(message, conversation.lastReadTs);
   }
 
   private isAnswered(message: ChatMessageRecord): boolean {

@@ -20,7 +20,7 @@ const labelsIn = (dialog: HTMLElement, group: string): string[] =>
   );
 
 const type = (dialog: HTMLElement, value: string): void => {
-  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value } });
+  fireEvent.change(within(dialog).getByRole('combobox'), { target: { value } });
 };
 
 describe('command palette as a switch between sources', () => {
@@ -112,6 +112,54 @@ describe('command palette as a switch between sources', () => {
       ]);
     });
     expect(labelsIn(dialog, 'Akcie')).not.toContain('Napísať novú správu');
+  });
+
+  it('offers nothing of hidden mail, not even for an open thread', async () => {
+    renderSearchHub({ hiddenSources: ['mail'], folder: { kind: 'inbox', splitId: null } });
+    const dialog = await openHubPalette();
+    await waitFor(() => {
+      expect(labelsIn(dialog, 'Zdroje')).toContain('Paperclip');
+    });
+    const everything = within(dialog)
+      .getAllByRole('option')
+      .map((row) => row.textContent);
+    expect(everything.filter((text) => /pošt|mail|účet|účty/i.test(text))).toEqual([]);
+    expect(labelsIn(dialog, 'Akcie')).not.toContain('Hotovo');
+
+    ['faktura', 'ucet', 'kos', 'odpovedat', 'dolezite'].forEach((query) => {
+      type(dialog, query);
+      const ids = labelsIn(dialog, 'Hľadanie');
+      expect(ids).toEqual([`Hľadať „${query}“ všade`]);
+      expect(groupNames(dialog)).not.toContain('Konverzácie');
+      expect(dialog.textContent).not.toMatch(/Účet:|Pridať účet|Odpovedať|Prejsť na/);
+    });
+  });
+
+  it('links the field to the highlighted option', async () => {
+    renderSearchHub();
+    const dialog = await openHubPalette();
+    await waitFor(() => {
+      expect(labelsIn(dialog, 'Zdroje')).toContain('Paperclip');
+    });
+    const field = within(dialog).getByRole('combobox', { name: 'Hľadať príkaz' });
+    const list = within(dialog).getByRole('listbox', { name: 'Výsledky' });
+    const options = within(list).getAllByRole('option');
+    const selected = () =>
+      options.filter((option) => option.getAttribute('aria-selected') === 'true');
+    expect(field.getAttribute('aria-expanded')).toBe('true');
+    expect(field.getAttribute('aria-controls')).toBe(list.id);
+    expect(within(list).queryAllByRole('button')).toEqual([]);
+    expect(selected()).toEqual([options[0]]);
+    expect(field.getAttribute('aria-activedescendant')).toBe(options[0]?.id);
+
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    expect(selected()).toEqual([options[1]]);
+    expect(field.getAttribute('aria-activedescendant')).toBe(options[1]?.id);
+    expect(new Set(options.map(({ id }) => id)).size).toBe(options.length);
+
+    fireEvent.mouseMove(options[3] ?? list);
+    expect(field.getAttribute('aria-activedescendant')).toBe(options[3]?.id);
+    expect(document.activeElement).toBe(field);
   });
 
   it('hands the typed text over to the search when no command matches', async () => {

@@ -53,17 +53,17 @@ describe('keyboard on focused controls', () => {
     expect(useUiStore.getState().folder).not.toEqual(before);
   });
 
-  it('lets Enter activate a focused palette button instead of the highlighted item', async () => {
+  it('keeps Tab in the command palette on its only field', async () => {
     await start();
     press('k', { ctrlKey: true }, document.body);
     const palette = screen.getByRole('dialog', { name: 'Príkazy' });
-    const buttons = within(palette).getAllByRole('button');
-    const other = buttons[buttons.length - 1] ?? document.body;
-    act(() => {
-      other.focus();
-    });
-    expect(press('Enter', {}, other)).toBe(true);
-    expect(screen.getByRole('dialog', { name: 'Príkazy' })).toBeDefined();
+    const field = within(palette).getByRole('combobox', { name: 'Hľadať príkaz' });
+    expect(within(palette).queryAllByRole('button')).toEqual([]);
+
+    press('Tab', {}, field);
+    expect(document.activeElement).toBe(field);
+    press('Tab', { shiftKey: true }, field);
+    expect(document.activeElement).toBe(field);
   });
 
   it('lets Enter activate a focused reminder preset instead of the first one', async () => {

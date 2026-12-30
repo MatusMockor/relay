@@ -10,6 +10,14 @@ export const ACME_ARCHIVE = 'porady';
 export const BETA_CHANNEL = 'dizajn';
 export const DIRECT_PARTNER = 'Petra Nováková';
 
+export const WORKSPACE_OF = {
+  [ACME_CHANNEL]: ACME,
+  [ACME_PRIVATE]: ACME,
+  [ACME_ARCHIVE]: ACME,
+  [DIRECT_PARTNER]: ACME,
+  [BETA_CHANNEL]: BETA,
+} as const;
+
 export const CHANNEL_ID = 'C0VYVOJ';
 export const DIRECT_ID = 'D0PETRA';
 export const ARCHIVE_ID = 'C0PORADY';

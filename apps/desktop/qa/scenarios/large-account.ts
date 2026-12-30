@@ -1,6 +1,6 @@
+import { currentApp } from '../app/app-generation';
 import { submitAccountForm, fillImapAccount, imapAccountOf } from '../app/imap-account';
 import { waitForInbox } from '../app/inbox';
-import { continueWithoutAccount } from '../app/onboarding';
 import { openThreadAt } from '../app/thread-view';
 import { captureAt } from '../capture/timed-capture';
 import { readQaEnv } from '../config/qa-env';
@@ -17,12 +17,13 @@ await runScenario({
   name: 'large-account',
   seed: (user) => largeAccount(user.email, { count, archiveRatio: 0.1 }),
   run: async ({ page, user, seeded, shots, screenshot, step }) => {
-    await continueWithoutAccount(page);
+    await currentApp.openAccountForm(page);
     await fillImapAccount(page, imapAccountOf(user));
     const submitted = Date.now();
     const timed = captureAt(shots, 'after-add', AFTER_ADD_OFFSETS_MS, submitted);
     await submitAccountForm(page);
     step(`account added after ${String(Date.now() - submitted)} ms`);
+    await currentApp.showInbox(page);
     const ready = readyRows(
       threadsWith(seeded.messages(), (message) => message.mailbox === 'INBOX'),
     );

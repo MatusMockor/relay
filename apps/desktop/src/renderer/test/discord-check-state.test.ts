@@ -52,6 +52,16 @@ describe('a check joined with its run', () => {
     },
   );
 
+  it('keeps the last state of a machine that is offline and marks it as older', () => {
+    const run = agentRun({ source: 't3', id: `${ENVIRONMENT}/thread-1`, state: 'working' });
+    const outdated = { ...run, outdatedSince: '2026-12-29T09:30:00.000Z' };
+    const joined = (current: typeof run) =>
+      joinDiscordCheck(startedCheck('thread-1'), [t3With({ runs: [current] })], NOW);
+
+    expect(joined(outdated)).toMatchObject({ state: 'working', outdated: true });
+    expect(joined(run)).toMatchObject({ state: 'working', outdated: false });
+  });
+
   it('is unknown when the thread is no longer in the overview', () => {
     expect(stateOf(startedCheck('thread-9'), [t3With()])).toBe('unknown');
   });

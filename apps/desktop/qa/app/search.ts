@@ -19,3 +19,6 @@ export const searchPlace = (page: Page, name: string, chosen = true): Locator =>
   searchDialog(page)
     .getByRole('group', { name: 'Kde hľadať' })
     .getByRole('button', { name, exact: true, pressed: chosen });
+
+export const foundAnywhere = (page: Page, text: string): Locator =>
+  searchDialog(page).getByRole('option').filter({ hasText: text }).first();
