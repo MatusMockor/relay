@@ -36,7 +36,12 @@ describe('local mode chat (SQLite + Slack stub)', () => {
   };
 
   const setChat = async (chat: boolean, mode: 'local' | 'synced' = 'local') => {
-    expectOk(await harness.bridge.invoke('settings.device.set', { mode, features: { chat } }));
+    expectOk(
+      await harness.bridge.invoke('settings.device.set', {
+        mode,
+        hiddenSources: chat ? [] : ['slack'],
+      }),
+    );
   };
 
   const connect = async (): Promise<ChatConnection> =>

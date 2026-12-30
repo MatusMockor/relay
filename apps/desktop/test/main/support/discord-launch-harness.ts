@@ -73,7 +73,7 @@ export class DiscordLaunchHarness {
   }
 
   async allow(launcher = true): Promise<void> {
-    await this.call('settings.device.set', { features: { launcher } });
+    await this.call('settings.device.set', { hiddenSources: launcher ? [] : ['t3'] });
   }
 
   async verify(token = DISCORD_TOKEN): Promise<string> {

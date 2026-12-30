@@ -1,10 +1,6 @@
 import { createDemoMailClient } from '@relay/client/demo';
 import { DeviceSettingsStore } from '@relay/local-runtime';
-import {
-  DEFAULT_DEVICE_SETTINGS,
-  DeviceSettingsSchema,
-  type DiscordShortcut,
-} from '@relay/shared/domain';
+import { DeviceSettingsSchema, type DiscordShortcut } from '@relay/shared/domain';
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import { composeIpc } from '../../../src/main/composition/compose-ipc';
@@ -59,7 +55,7 @@ const startDesktop = async (dir: TempDir, enabled: boolean) => {
   const deviceSettings = new DeviceSettingsStore(
     new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
   );
-  await deviceSettings.update({ features: { discord: enabled } });
+  await deviceSettings.update({ hiddenSources: enabled ? [] : ['discord'] });
   const profile = new FakeDiscordProfile();
   const host = new FakeDiscordHost();
   const discordWeb = createDiscordWeb({
@@ -127,7 +123,6 @@ export const renderAppWithDiscord = (desktop: DiscordDesktop): void => {
   const browser = createBrowserPlatform(
     storageWith({
       mode: 'local',
-      features: { ...DEFAULT_DEVICE_SETTINGS.features, discord: true },
       discord: { shortcuts: [GENERAL, HELP], notifications: false },
     }),
   );
