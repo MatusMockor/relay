@@ -97,8 +97,11 @@ describe('Odovzdať agentovi from a mail', () => {
       expect(button(dialog, 'Spustiť').disabled).toBe(false);
     });
     act(() => {
-      fireEvent.keyDown(dialog, { key: 'Enter', metaKey: true });
-      fireEvent.keyDown(dialog, { key: 'Enter', metaKey: true });
+      fireEvent.keyDown(button(dialog, 'Spustiť'), { key: 'Enter', metaKey: true });
+      fireEvent.keyDown(dialog.querySelector('[data-launch-start]') ?? dialog, {
+        key: 'Enter',
+        metaKey: true,
+      });
     });
 
     await within(dialog).findByText(/Vlákno beží/);
@@ -120,7 +123,10 @@ describe('Odovzdať agentovi from a mail', () => {
     );
     expect(within(dialog).queryByRole('button', { name: 'Spustiť' })).toBeNull();
     act(() => {
-      fireEvent.keyDown(dialog, { key: 'Enter', metaKey: true });
+      fireEvent.keyDown(within(dialog).getByLabelText('Čo spraviť'), {
+        key: 'Enter',
+        metaKey: true,
+      });
     });
     click(button(dialog, 'Overiť znova'));
 
@@ -158,7 +164,10 @@ describe('Odovzdať agentovi from a mail', () => {
     const second = await launchFromMail();
     await within(second).findByText('Z tejto správy už vzniklo vlákno.');
     act(() => {
-      fireEvent.keyDown(second, { key: 'Enter', metaKey: true });
+      fireEvent.keyDown(within(second).getByLabelText('Čo spraviť'), {
+        key: 'Enter',
+        metaKey: true,
+      });
     });
     click(button(second, 'Otvoriť vlákno'));
     expect(app.opened[0]).toContain(encodeURIComponent(app.t3.threads[0]?.threadId ?? '-'));
@@ -237,8 +246,8 @@ describe('Odovzdať agentovi from a mail', () => {
     expect(dialog.textContent).not.toContain('Načítavam');
     click(signIn);
 
-    const settings = await screen.findByRole('dialog', { name: 'Nastavenia' });
-    expect(within(settings).getByRole('heading', { name: 'T3 Code' })).toBeDefined();
+    expect(await within(dialog).findByLabelText('Párovací kód')).toBeDefined();
+    expect(dialog.textContent).toContain('T3 Code už prihlásenie Relay neuznáva.');
   });
 
   it('is available in the command palette for the open mail', async () => {

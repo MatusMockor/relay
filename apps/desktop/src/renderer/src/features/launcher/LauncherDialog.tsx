@@ -6,7 +6,13 @@ import { LAUNCHER_TITLE } from './launcher-labels';
 import type { LauncherOpening } from './launcher-store';
 import { LauncherSession } from './LauncherSession';
 import { LauncherSignIn } from './sign-in/LauncherSignIn';
+import { SignInRequestContext } from './sign-in/sign-in-request';
 import { useSignInGate } from './sign-in/use-sign-in-gate';
+
+const START_PLACES = 'input, select, textarea, [role="radio"], [data-launch-start]';
+
+const startsLaunch = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.matches(START_PLACES);
 
 export interface LauncherDialogProps {
   readonly client: LauncherClient;
@@ -15,10 +21,13 @@ export interface LauncherDialogProps {
 }
 
 export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps) {
-  const { passed, signedOut, signIn } = useSignInGate(client);
+  const { ready, asked, signIn, requestSignIn } = useSignInGate(client);
   const shortcut = useRef<(() => void) | null>(null);
   const onKey = (event: KeyboardEvent): boolean => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
+      return false;
+    }
+    if (!startsLaunch(event.target)) {
       return false;
     }
     event.preventDefault();
@@ -36,17 +45,22 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
           <Icon name="x" />
         </IconButton>
       </header>
-      {passed ? (
-        <LauncherSession client={client} opening={opening} shortcut={shortcut} onClose={onClose} />
+      {ready ? (
+        <SignInRequestContext value={requestSignIn}>
+          <LauncherSession
+            client={client}
+            opening={opening}
+            shortcut={shortcut}
+            onClose={onClose}
+          />
+        </SignInRequestContext>
       ) : null}
-      {passed || signedOut !== null ? null : (
+      {ready || asked !== null ? null : (
         <div className="lch-foot">
           <CancelButton disabled={false} onCancel={onClose} />
         </div>
       )}
-      {signedOut === null ? null : (
-        <LauncherSignIn connection={signedOut} signIn={signIn} onCancel={onClose} />
-      )}
+      {asked === null ? null : <LauncherSignIn {...asked} signIn={signIn} onCancel={onClose} />}
     </Sheet>
   );
 }
