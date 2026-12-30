@@ -8,8 +8,8 @@ import {
 } from '../app/messenger';
 import { openSearch, searchOption, searchPlace } from '../app/search';
 import { openConversation, openUnified } from '../app/places';
-import { resizeWindow } from '../app/window-size';
-import { SMALLEST, takeInEverySize } from '../capture/small-window-shots';
+import { resizeWindow, SMALLEST } from '../app/window-size';
+import { takeInEverySize } from '../capture/small-window-shots';
 import { readQaEnv } from '../config/qa-env';
 import { MAREK } from '../slack/slack-people';
 import { ACME, ACME_ARCHIVE, ACME_CHANNEL, CHANNEL_ID, MEETINGS, TEXTS } from '../slack/slack-seed';

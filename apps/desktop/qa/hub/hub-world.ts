@@ -13,6 +13,8 @@ export interface HubWorld {
 export const MENTION = 'pozrieš sa pred vydaním na opakovanú platbu?';
 export const DIRECT = 'Stihneme dnes prejsť návrh filtrov?';
 
+export const THREAD_MENTION = 'stihneš ten export pozrieť ešte dnes?';
+
 export const RUNS = {
   waiting: 'Ktorú verziu API použiť?',
   approval: 'Schváliť návrh rozpočtu',

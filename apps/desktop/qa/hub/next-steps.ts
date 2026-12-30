@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { conversationPane, openMessageThread, waitForMessage } from '../app/messenger';
+import { conversationPane, waitForMessage } from '../app/messenger';
 import { NEXT, RIGHT_PANEL, SOURCES } from '../app/names';
 import { assertCount, assertOrder, nextRow, nextTexts, waitUntilGone } from '../app/next-list';
-import { nextList, openConversation, openNext } from '../app/places';
+import { nextList, openNext } from '../app/places';
 import { T3_WEB } from '../app/source-forms';
 import { eventually } from '../greenmail/eventually';
-import { ACME_CHANNEL, TEXTS } from '../slack/slack-seed';
 import type { HubContext } from './hub-context';
 import { takeEverywhere } from './hub-shots';
 import { COUNTED, DIRECT, MENTION, READ_MAIL, RUNS, UNREAD_MAIL } from './hub-world';
@@ -53,7 +52,7 @@ export const showWhatWaits = async (context: HubContext): Promise<void> => {
   });
 };
 
-const openRow = async ({ page }: HubContext, text: string): Promise<void> => {
+export const openRow = async ({ page }: HubContext, text: string): Promise<void> => {
   await nextRow(page, text).click();
   await page.keyboard.press('Enter');
 };
@@ -100,18 +99,5 @@ export const readMention = async (context: HubContext): Promise<void> => {
     await waitUntilGone(page, MENTION);
     await nextRow(page, DIRECT).waitFor();
     await assertCount(page, AFTER_READING);
-  });
-};
-
-export const readThread = async (context: HubContext): Promise<void> => {
-  const { check, page } = context;
-  await check.attempt('a thread opens beside its conversation', async () => {
-    await openConversation(page, ACME_CHANNEL);
-    await waitForMessage(conversationPane(page), TEXTS.root);
-    const thread = await openMessageThread(page, TEXTS.root);
-    await waitForMessage(thread, TEXTS.lastReply);
-    await takeEverywhere(context, 'slack thread');
-    await thread.getByRole('button', { name: 'Zavrieť vlákno' }).click();
-    await thread.waitFor({ state: 'detached' });
   });
 };

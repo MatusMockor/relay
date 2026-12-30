@@ -4,7 +4,7 @@ import { conversationPane, waitForMessage } from '../app/messenger';
 import { closeSettings, openSettings } from '../app/settings';
 import { openConversation } from '../app/places';
 import { submitTokens } from '../app/source-forms';
-import { resizeWindow } from '../app/window-size';
+import { resizeWindow, SMALLEST } from '../app/window-size';
 import { takeThemed } from '../capture/themed-shots';
 import { ACME, ACME_CHANNEL, TEXTS } from '../slack/slack-seed';
 import { connectedCard } from '../sources/slack-connect-steps';
@@ -59,8 +59,8 @@ export const askAboutSlack = async (context: SelectionContext): Promise<void> =>
     });
   });
   await check.attempt('the Slack button fits into the smallest window', async () => {
-    await resizeWindow(app.electron, page, { width: 960, height: 600 });
-    await takeMarked(context, 'slack message marked 960', await richMessage(context));
+    await resizeWindow(app.electron, page, SMALLEST);
+    await takeMarked(context, 'slack message marked 720', await richMessage(context));
     await page.keyboard.press('Escape');
     await askBar(page).waitFor({ state: 'detached' });
     await conversationPane(page).waitFor();

@@ -12,6 +12,7 @@ import {
 import type { QaApp } from '../app/qa-app';
 import { recoveryCopies, leaveRecoveryCopy } from '../app/recovery-copy';
 import { invokeRelay } from '../app/relay-bridge';
+import { SMALLEST } from '../app/window-size';
 import { continuedBooks } from '../capture/continued-books';
 import { takeThemed } from '../capture/themed-shots';
 import { subjectsIn } from '../greenmail/mailbox-contents';
@@ -27,7 +28,6 @@ const REPLIED = 'Nová verzia cenníka';
 const SETTLE_MS = 6_000;
 const LEFT_BEHIND = 'Text odložený v počítači';
 const UNKNOWN_SEND = 'Mail s neistým odoslaním';
-const SMALL_WINDOW = { width: 960, height: 600 };
 
 type Close = (app: QaApp) => Promise<void>;
 
@@ -129,8 +129,8 @@ const recoveryCopyProblems = async (session: RunSession): Promise<string[]> => {
     await showInbox(page);
     const shown = await returnedNotices(page, 1);
     await takeThemed(reopened, 'recovery copy');
-    await page.setViewportSize(SMALL_WINDOW);
-    await takeThemed(reopened, 'recovery copy 960x600');
+    await page.setViewportSize(SMALLEST);
+    await takeThemed(reopened, 'recovery copy 720x600');
     const body = await openReturned(page);
     const kept = (await draftBodies(reopened)).filter((text) => text === LEFT_BEHIND);
     const left = await recoveryCopies(page);
@@ -157,8 +157,8 @@ const unknownSendProblems = async (session: RunSession): Promise<string[]> => {
     await askReturned(page);
     const early = (await draftBodies(reopened)).filter((text) => text === UNKNOWN_SEND);
     await takeThemed(reopened, 'unknown send');
-    await page.setViewportSize(SMALL_WINDOW);
-    await takeThemed(reopened, 'unknown send 960x600');
+    await page.setViewportSize(SMALLEST);
+    await takeThemed(reopened, 'unknown send 720x600');
     const body = await confirmReturned(page);
     const left = await recoveryCopies(page);
     return [

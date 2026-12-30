@@ -2,7 +2,7 @@ import type { Locator, Page } from 'playwright';
 import { SIDEBAR } from './names';
 
 export const sidebar = (page: Page): Locator =>
-  page.getByRole('navigation', { name: SIDEBAR.region, exact: true });
+  page.getByRole('navigation', { name: SIDEBAR.region });
 
 export const sidebarEntry = (page: Page, name: string): Locator =>
   sidebar(page)

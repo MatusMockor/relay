@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { runAction } from '../app/actions';
 import { waitForInbox, waitForThreadRow } from '../app/inbox';
 import { ALL_SOURCES } from '../app/names';
+import { nextRow, nextTexts } from '../app/next-list';
 import { openInbox, openSourcesPage, waitForStart } from '../app/places';
 import { closeSettings, openSettings } from '../app/settings';
 import { listedEntries } from '../app/sidebar';
@@ -12,6 +13,7 @@ import { DRAFT, readProfile, RULE_NAME, type ProfileContent } from './profile-co
 import { lostValues } from './profile-diff';
 
 const THREADS = 12;
+const SETTLE_MS = 8_000;
 
 export const checkProfile = async (
   session: GuardedSession,
@@ -28,6 +30,18 @@ export const checkProfile = async (
   });
   await check.attempt(`${run}: everything stored is unchanged`, async () => {
     assert.deepEqual(lostValues(before, await readProfile(page, profile.sourceReads)), []);
+  });
+  await check.attempt(`${run}: only what is new waits on Na rade`, async () => {
+    for (const text of profile.waiting) {
+      await nextRow(page, text).waitFor({ timeout: 30_000 });
+    }
+    await page.waitForTimeout(SETTLE_MS);
+    const shown = await nextTexts(page);
+    assert.deepEqual(
+      profile.settled.filter((text) => shown.includes(text)),
+      [],
+    );
+    await screenshot(`${run} na rade`);
   });
   await check.attempt(`${run}: every source is in the sidebar`, async () => {
     assert.deepEqual(await listedEntries(page, profile.sidebar), profile.sidebar);

@@ -12,7 +12,7 @@ export type SourceName = (typeof SOURCES)[keyof typeof SOURCES];
 export const ALL_SOURCES: readonly SourceName[] = Object.values(SOURCES);
 
 export const SIDEBAR = {
-  region: 'Zdroje',
+  region: /^(?:Zdroje|Priečinky)$/,
   next: 'Na rade',
   allAgents: 'Všetci agenti',
   inbox: 'Doručená pošta',
