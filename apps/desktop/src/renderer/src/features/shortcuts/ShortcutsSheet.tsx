@@ -137,6 +137,11 @@ const SLACK_GROUP: ShortcutGroup = [
     ['Všetky správy', ['G', UNIFIED_G]],
     ['Označiť konverzáciu ako prečítanú', ['E']],
     ['Písať do konverzácie', ['R']],
+    ['Prejsť na susednú správu', ['↑', '↓']],
+    ['Vlákno označenej správy', ['↵']],
+    ['Odpovedať na označenú správu', ['R']],
+    ['Odovzdať označenú správu agentovi', ['H']],
+    ['Zavrieť vlákno', ['Esc']],
   ],
 ];
 
