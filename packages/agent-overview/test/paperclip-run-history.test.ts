@@ -67,12 +67,20 @@ describe('Paperclip run history', () => {
     expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 3 });
   });
 
-  it('says the list is cut when a failure may hide behind the last page', async () => {
-    stub.finished = [...many(500, EXPIRED), longRun('failed', RECENT)];
+  it('says the list is cut when five pages do not reach the end of the window', async () => {
+    stub.finished = [...many(500, OLD), run(2, 'failed', { createdAt: OLD })];
 
     expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 5 });
     wait(15_000);
-    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 1 });
+    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 5 });
+  });
+
+  it('does not say the list is cut once five pages reached past the window', async () => {
+    stub.finished = [run(2, 'failed'), ...many(498, OLD), ...many(200, EXPIRED)];
+
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 5 });
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 5 });
   });
 
   it('reads the whole history only every five minutes and remembers it meanwhile', async () => {

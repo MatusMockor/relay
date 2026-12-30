@@ -12,12 +12,12 @@ export class PaperclipRunHistory {
 
   async read(client: PaperclipClient, companyId: string, now: Date): Promise<PaperclipHistory> {
     const known = this.known.get(companyId);
+    const since = new Date(now.getTime() - FAILED_WINDOW_MS);
     if (known === undefined || now.getTime() - known.fullyReadAt >= FULL_READ_INTERVAL_MS) {
-      const full = await client.finishedRuns(companyId, null);
+      const full = await client.finishedRuns(companyId, { since, isFull: true });
       return this.remember(companyId, { ...full, fullyReadAt: now.getTime() });
     }
-    const since = new Date(now.getTime() - FAILED_WINDOW_MS);
-    const recent = await client.finishedRuns(companyId, since);
+    const recent = await client.finishedRuns(companyId, { since, isFull: false });
     const byId = new Map([...known.runs, ...recent.runs].map((run) => [run.id, run]));
     return this.remember(companyId, {
       runs: [...byId.values()],
