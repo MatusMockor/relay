@@ -1,7 +1,7 @@
 import { ChatClientProvider, useChatSync } from '@relay/client/react';
 import type { ReactNode } from 'react';
 import { useServices } from './services-context';
-import { useDeviceFeatures } from './use-device-features';
+import { useSourceVisible } from './use-source-visibility';
 
 function ChatSync() {
   useChatSync();
@@ -10,9 +10,9 @@ function ChatSync() {
 
 export function ChatGate({ children }: { readonly children: ReactNode }) {
   const { chat } = useServices();
-  const features = useDeviceFeatures();
+  const visible = useSourceVisible('slack');
   return (
-    <ChatClientProvider client={features.chat ? (chat ?? null) : null}>
+    <ChatClientProvider client={visible ? (chat ?? null) : null}>
       <ChatSync />
       {children}
     </ChatClientProvider>

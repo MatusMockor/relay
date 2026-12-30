@@ -1,6 +1,7 @@
 import type { AccountScope, ThreadListParams } from '@relay/client';
 import type {
   AccountId,
+  AgentSourceKind,
   ChatConnectionId,
   ChatConversationId,
   FolderView,
@@ -14,6 +15,8 @@ export type SecondaryView = Exclude<FolderView, 'inbox' | 'mailbox' | 'label'>;
 export type NavView = 'inbox' | SecondaryView;
 
 export type Folder =
+  | { readonly kind: 'next' }
+  | { readonly kind: 'sources' }
   | { readonly kind: 'inbox'; readonly splitId: SplitId | null }
   | { readonly kind: 'view'; readonly view: SecondaryView }
   | { readonly kind: 'label'; readonly labelId: LabelId }
@@ -23,7 +26,8 @@ export type Folder =
   | { readonly kind: 'chatWorkspace'; readonly connectionId: ChatConnectionId }
   | { readonly kind: 'chatConversation'; readonly conversationId: ChatConversationId }
   | { readonly kind: 'discord'; readonly shortcutId: string }
-  | { readonly kind: 'agents' };
+  | { readonly kind: 'discordHome' }
+  | { readonly kind: 'agents'; readonly source: AgentSourceKind | null };
 
 const MAIL_KINDS = ['inbox', 'view', 'label', 'mailbox'] as const;
 
@@ -33,7 +37,18 @@ export const INBOX: MailFolder = { kind: 'inbox', splitId: null };
 
 export const UNIFIED: Folder = { kind: 'unified' };
 
-export const AGENTS: Folder = { kind: 'agents' };
+export const NEXT: Folder = { kind: 'next' };
+
+export const SOURCES: Folder = { kind: 'sources' };
+
+export const DISCORD_HOME: Folder = { kind: 'discordHome' };
+
+export const agentsFolder = (source: AgentSourceKind | null): Folder => ({
+  kind: 'agents',
+  source,
+});
+
+export const AGENTS: Folder = agentsFolder(null);
 
 export const isMailFolder = (folder: Folder): folder is MailFolder =>
   MAIL_KINDS.some((kind) => kind === folder.kind);
@@ -75,6 +90,9 @@ export const folderKey = (folder: Folder): string => {
   }
   if (folder.kind === 'discord') {
     return `discord:${folder.shortcutId}`;
+  }
+  if (folder.kind === 'agents') {
+    return folder.source === null ? 'agents' : `agents:${folder.source}`;
   }
   if (folder.kind === 'view') {
     return `view:${folder.view}`;

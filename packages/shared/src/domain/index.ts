@@ -28,7 +28,7 @@ export * from './automation-criteria';
 export * from './automation-entry';
 export * from './credentials';
 export * from './device';
-export * from './device-features';
+export * from './source-visibility';
 export * from './discord-shortcut';
 export * from './draft';
 export * from './failed-invitation';

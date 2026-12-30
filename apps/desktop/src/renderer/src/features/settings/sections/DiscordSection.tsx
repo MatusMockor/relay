@@ -1,9 +1,9 @@
 import { describeError } from '@relay/client';
 import type { DiscordSettingsPatch, DiscordShortcut } from '@relay/shared';
 import { Button, Switch } from '@relay/ui';
-import { useDeviceFeatures } from '../../../data/hooks/use-device-features';
 import { useSaveDeviceSettings } from '../../../data/hooks/use-device-settings';
 import { useDiscordSettings, useDiscordShortcuts } from '../../../data/hooks/use-discord-shortcuts';
+import { useSourceVisible } from '../../../data/hooks/use-source-visibility';
 import { showToast } from '../../../state/toast-store';
 import { DiscordShortcutForm } from '../discord/DiscordShortcutForm';
 import { SectionHeader } from '../SectionHeader';
@@ -80,5 +80,9 @@ function DiscordSettings() {
 }
 
 export function DiscordSection() {
-  return useDeviceFeatures().discord ? <DiscordSettings /> : <SourceOff title="Discord" />;
+  return useSourceVisible('discord') ? (
+    <DiscordSettings />
+  ) : (
+    <SourceOff title="Discord" sources={['discord']} />
+  );
 }
