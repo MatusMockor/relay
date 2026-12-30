@@ -178,7 +178,7 @@ describe('thread labels', () => {
     });
     const palette = await screen.findByRole('dialog', { name: 'Príkazy' });
     act(() => {
-      fireEvent.change(within(palette).getByRole('textbox', { name: 'Hľadať príkaz' }), {
+      fireEvent.change(within(palette).getByRole('combobox', { name: 'Hľadať príkaz' }), {
         target: { value: 'Štítok' },
       });
     });

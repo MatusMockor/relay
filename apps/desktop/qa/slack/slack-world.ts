@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { type SlackStub, startSlackStub } from '@relay/config/test-infra';
 import { type SlackGateway, startSlackGateway } from './slack-gateway';
-import { addPeople, OWNER } from './slack-people';
-import { seedAcme, seedBeta } from './slack-seed';
+import { addPeople, MAREK, OWNER } from './slack-people';
+import { CHANNEL_ID, seedAcme, seedBeta, TEXTS } from './slack-seed';
 
 export interface SlackWorld {
   readonly acme: SlackStub;
@@ -42,23 +42,43 @@ export const startSlackWorld = async (): Promise<SlackWorld> => {
   };
 };
 
+export interface LiveMessage {
+  readonly channel: string;
+  readonly user: string;
+  readonly text: string;
+  readonly threadTs?: string;
+}
+
 export const deliverLive = (
   stub: SlackStub,
-  message: { readonly channel: string; readonly user: string; readonly text: string },
+  message: LiveMessage,
   channelType: 'channel' | 'im' = 'channel',
 ): void => {
   assert.notEqual(message.user, OWNER);
   const ts = `${String(Math.floor(Date.now() / 1_000))}.000900`;
-  const { channel, user, text } = message;
+  const { channel, user, text, threadTs } = message;
+  const thread = threadTs === undefined ? {} : { thread_ts: threadTs };
   const stored = stub.messages.get(channel) ?? [];
-  stored.push({ type: 'message', ts, user, text });
+  stored.push({ type: 'message', ts, user, text, ...thread });
   stub.messages.set(channel, stored);
   stub.socket.sendEvent(
-    { type: 'message', channel, channel_type: channelType, ts, user, text },
+    { type: 'message', channel, channel_type: channelType, ts, user, text, ...thread },
     undefined,
     {
       team_id: stub.team.id,
       authorizations: [{ team_id: stub.team.id, user_id: OWNER, is_bot: false }],
     },
   );
+};
+
+export const deliverThreadMention = (acme: SlackStub, text: string): string => {
+  const root = acme.messages.get(CHANNEL_ID)?.find((message) => message.text === TEXTS.root);
+  assert.ok(root, 'the thread has its first message');
+  deliverLive(acme, {
+    channel: CHANNEL_ID,
+    user: MAREK,
+    text: `<@${OWNER}> ${text}`,
+    threadTs: root.ts,
+  });
+  return root.ts;
 };

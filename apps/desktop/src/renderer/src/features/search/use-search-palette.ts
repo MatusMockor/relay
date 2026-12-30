@@ -1,15 +1,14 @@
 import { useId, useState } from 'react';
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '../../state/search-filters';
 import { useUiStore } from '../../state/ui-store';
-import { useAppContext } from '../../data/hooks/services-context';
 import type { SearchPlace } from './chat/search-place';
 import { type SearchPlaceModel, useSearchPlace } from './chat/use-search-place';
-import { openEntry } from './open-entry';
 import { type PaletteEntry, recentEntries } from './palette-entries';
 import { readRecentSearches } from './recent-searches';
 import { showResultsInList } from './search-actions';
 import { type SearchChip, toggleChip } from './search-filters';
 import { type Found, useFound } from './use-found';
+import { useOpenEntry } from './use-open-entry';
 
 export interface SearchPaletteModel extends Found {
   readonly query: string;
@@ -40,7 +39,7 @@ const initialFilters = (): SearchFilters =>
   useUiStore.getState().searchFilters ?? DEFAULT_SEARCH_FILTERS;
 
 export const useSearchPalette = (): SearchPaletteModel => {
-  const { platform } = useAppContext();
+  const openEntry = useOpenEntry();
   const [query, setQueryValue] = useState(initialQuery);
   const [filters, setFilters] = useState(initialFilters);
   const [cursorKey, setCursorKey] = useState<string | null>(null);
@@ -97,7 +96,7 @@ export const useSearchPalette = (): SearchPaletteModel => {
         choosePlace(entry.place);
         return;
       }
-      openEntry(entry, query, platform);
+      openEntry(entry, query);
     },
     showAll: () => {
       if (found.inMail) {

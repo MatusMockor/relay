@@ -3,7 +3,9 @@ import type { Locator, Page } from 'playwright';
 export type SettingsTab =
   | 'messenger'
   | 'discord'
-  | 'agents'
+  | 't3'
+  | 'hermes'
+  | 'paperclip'
   | 'discordLaunch'
   | 'look'
   | 'about'

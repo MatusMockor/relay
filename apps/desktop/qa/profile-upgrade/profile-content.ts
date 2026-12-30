@@ -29,7 +29,7 @@ const READS = {
   drafts: 'local.drafts.list',
 } as const;
 
-export type ProfileContent = Readonly<Record<keyof typeof READS, unknown>>;
+export type ProfileContent = Readonly<Record<string, unknown>>;
 
 const ruleOf = (accountId: string) => ({
   accountId,
@@ -49,9 +49,12 @@ const accountIdOf = async (page: Page): Promise<string> => {
   return account.id;
 };
 
-export const fillProfile = async (page: Page): Promise<void> => {
+export const fillProfile = async (
+  page: Page,
+  features: Readonly<Record<string, boolean>>,
+): Promise<void> => {
   const accountId = await accountIdOf(page);
-  await invokeRelay(page, 'settings.device.set', DEVICE);
+  await invokeRelay(page, 'settings.device.set', { ...DEVICE, features });
   await invokeRelay(page, 'local.settings.update', USER);
   await invokeRelay(page, 'local.automations.replace', { automations: [ruleOf(accountId)] });
   await invokeRelay(page, 'local.drafts.create', {
@@ -66,10 +69,13 @@ export const fillProfile = async (page: Page): Promise<void> => {
   });
 };
 
-export const readProfile = async (page: Page): Promise<ProfileContent> => ({
-  accounts: await invokeRelay(page, READS.accounts),
-  user: await invokeRelay(page, READS.user),
-  device: await invokeRelay(page, READS.device),
-  automations: await invokeRelay(page, READS.automations),
-  drafts: await invokeRelay(page, READS.drafts),
-});
+export const readProfile = async (
+  page: Page,
+  sourceReads: Readonly<Record<string, string>>,
+): Promise<ProfileContent> => {
+  const content: Record<string, unknown> = {};
+  for (const [name, channel] of Object.entries({ ...READS, ...sourceReads })) {
+    content[name] = await invokeRelay(page, channel);
+  }
+  return content;
+};
