@@ -14,6 +14,8 @@ export interface AgentSourceSettingsProps<Config> {
   readonly config: Config | null;
   readonly address: (config: Config) => string;
   readonly Form: ComponentType<ConfigFormProps<Config>>;
+  readonly guide: ReactNode;
+  readonly focusFirst: boolean;
   readonly children?: ReactNode;
 }
 
@@ -23,6 +25,8 @@ export function AgentSourceSettings<Config>({
   config,
   address,
   Form,
+  guide,
+  focusFirst,
   children,
 }: AgentSourceSettingsProps<Config>) {
   const [mode, setMode] = useState<'view' | 'edit' | 'remove'>('view');
@@ -34,20 +38,22 @@ export function AgentSourceSettings<Config>({
   if (config === null || mode === 'edit') {
     return (
       <>
-        <SettingsGroup title={name} />
+        <SettingsGroup title="Pripojenie" />
         <Form
           client={client}
           config={config}
+          focusFirst={focusFirst || mode === 'edit'}
           onSaved={close}
           {...(config === null ? {} : { onCancel: close })}
         />
+        <div className="cn-guide">{guide}</div>
       </>
     );
   }
   return (
     <>
-      <SettingsGroup title={name} />
-      <SettingRow title="Pripojenie" description={removal.failure ?? address(config)}>
+      <SettingsGroup title="Pripojenie" />
+      <SettingRow title="Adresa" description={removal.failure ?? address(config)}>
         <Button
           aria-label={`Upraviť ${name}`}
           onClick={() => {
