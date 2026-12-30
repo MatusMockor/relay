@@ -7,8 +7,9 @@ import {
 import type { ChatConnection, ChatConversationId, ChatMessage } from '@relay/shared';
 import { useCallback } from 'react';
 import { useChatOutage } from '../sources/use-chat-outage';
+import { focusThreadComposer } from './composer/focus-composer';
 import { ConversationComposer } from './ConversationComposer';
-import { ConversationHeader } from './ConversationHeader';
+import { ConversationHeader } from './header/ConversationHeader';
 import { ConversationMessages } from './ConversationMessages';
 import type { MessageMenuExtension } from './message/message-actions';
 import { MessageActionsProvider } from './message/MessageActionsProvider';
@@ -48,10 +49,16 @@ function OpenConversation({
   const { channel, covered } = useChannelCovered(threadTs);
   const openThread = useCallback(
     (message: ChatMessage) => {
-      setThread(threadTsOf(message));
+      const next = threadTsOf(message);
+      if (next === threadTs) {
+        focusThreadComposer();
+        return;
+      }
+      setThread(next);
     },
-    [setThread],
+    [setThread, threadTs],
   );
+  const hidden = covered && threadTs !== null;
   const outage = useChatOutage(entry.connection);
   const status = outage ?? failureText(entry.connection);
   return (
@@ -62,6 +69,7 @@ function OpenConversation({
             ref={channel}
             className="cm-conv"
             aria-label="Konverzácia"
+            inert={hidden}
             onPointerDown={enterChannel}
             onWheel={enterChannel}
             onKeyDown={enterChannel}
@@ -71,11 +79,12 @@ function OpenConversation({
                 {status}
               </p>
             )}
-            <ConversationHeader conversation={entry.conversation} />
+            <ConversationHeader connection={entry.connection} conversation={entry.conversation} />
             <ConversationMessages
               extensions={extensions}
               target={target}
               inSight={!visiting && !covered}
+              openThreadTs={threadTs}
               onNewest={leaveTarget}
             />
             <ConversationComposer threadTs={null} />
@@ -86,6 +95,7 @@ function OpenConversation({
               threadTs={threadTs}
               target={threadTarget}
               extensions={extensions}
+              alone={hidden}
               onClose={() => {
                 setThread(null);
               }}

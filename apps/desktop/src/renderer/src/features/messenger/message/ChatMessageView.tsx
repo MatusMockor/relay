@@ -9,11 +9,13 @@ import { MessageFiles } from '../files/MessageFiles';
 import { useMessenger } from '../state/messenger-context';
 import { editableText } from './editable-text';
 import { MemberAvatar } from './MemberAvatar';
-import type { MessageMenuExtension } from './message-actions';
+import { mentionsSelf } from './mentions-self';
+import { type MessageMenuExtension, visibleExtensions, type VisibleExtension } from './message-actions';
 import { MessageEditor } from './MessageEditor';
+import { MessageHead } from './MessageHead';
+import { MessageLinks } from './MessageLinks';
 import { MessageToolbar } from './MessageToolbar';
 import { ReactionBar } from './ReactionBar';
-import { ReplySummary } from './ReplySummary';
 import { selectedTextIn } from './selected-text';
 import { useMessageMenu } from './use-message-menu';
 
@@ -24,6 +26,7 @@ export interface ChatMessageViewProps {
   readonly active: boolean;
   readonly editing: boolean;
   readonly marked: boolean;
+  readonly opened: boolean;
   readonly now: Date;
   readonly extensions: readonly MessageMenuExtension[];
   readonly onEdit: (messageId: string | null) => void;
@@ -31,15 +34,7 @@ export interface ChatMessageViewProps {
   readonly onMessageKey: (event: KeyboardEvent, message: ChatMessage) => void;
 }
 
-function MessageHead({ message, now }: { readonly message: ChatMessage; readonly now: Date }) {
-  return (
-    <header className="cm-h">
-      <b>{message.authorName}</b>
-      <time dateTime={message.sentAt}>{messageTimeLabel(message.sentAt, now)}</time>
-      {message.alsoInChannel ? <span className="cm-note">odpoveď vo vlákne</span> : null}
-    </header>
-  );
-}
+const NO_ACTIONS: readonly VisibleExtension[] = [];
 
 function ChatMessageRow({
   message,
@@ -48,17 +43,23 @@ function ChatMessageRow({
   active,
   editing: requested,
   marked,
+  opened,
   now,
   extensions,
   onEdit,
   onActivate,
   onMessageKey,
 }: ChatMessageViewProps) {
-  const { conversation, memberName } = useMessenger();
+  const { connection, conversation, memberName } = useMessenger();
   const title = chatConversationTitle(conversation);
   const source = useMemo(() => chatQuoteSource(message, title), [message, title]);
   const draft = requested ? editableText(message, memberName) : null;
   const editing = draft !== null;
+  const offered = useMemo(
+    () => (message.isSystem ? NO_ACTIONS : visibleExtensions(extensions)),
+    [extensions, message.isSystem],
+  );
+  const prominent = opened || mentionsSelf(message, connection.selfMemberId);
   const openMenu = useMessageMenu({
     message,
     inThread,
@@ -80,6 +81,7 @@ function ChatMessageRow({
         message.isSystem && 'sys',
         editing && 'editing',
         marked && 'marked',
+        opened && !inThread && 'on',
       )}
       data-message={message.id}
       tabIndex={active ? 0 : -1}
@@ -107,7 +109,7 @@ function ChatMessageRow({
         )}
       </div>
       <div className="cm-main">
-        {grouped ? null : <MessageHead message={message} now={now} />}
+        {grouped ? null : <MessageHead message={message} inThread={inThread} now={now} />}
         {editing ? (
           <MessageEditor
             message={message}
@@ -124,13 +126,19 @@ function ChatMessageRow({
         {message.editedAt === null || editing ? null : <span className="cm-note">upravené</span>}
         <MessageFiles message={message} />
         <ReactionBar message={message} />
-        {inThread ? null : <ReplySummary message={message} now={now} />}
+        <MessageLinks
+          message={message}
+          inThread={inThread}
+          now={now}
+          extensions={prominent ? offered : NO_ACTIONS}
+        />
       </div>
       {editing ? null : (
         <MessageToolbar
           message={message}
           inThread={inThread}
           active={active}
+          extensions={prominent ? NO_ACTIONS : offered}
           onMenu={(anchor) => {
             openMenu(anchor, '');
           }}

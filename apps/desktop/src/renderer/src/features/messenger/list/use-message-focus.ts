@@ -26,13 +26,17 @@ const targetOf = (
   return messages[Math.min(Math.max(index + step, 0), messages.length - 1)];
 };
 
+export type MessageCommandKeys = Readonly<
+  Record<string, (message: ChatMessage, row: Element) => void>
+>;
+
 export interface MessageFocusOptions {
   readonly entries: readonly ConversationEntry[];
   readonly active: string | null;
   readonly setActive: (key: string) => void;
   readonly container: RefObject<HTMLElement | null>;
   readonly reveal: (index: number) => void;
-  readonly onOpen: (message: ChatMessage) => void;
+  readonly commands: MessageCommandKeys;
 }
 
 export interface MessageFocus {
@@ -67,10 +71,11 @@ export const useMessageFocus = (options: MessageFocusOptions): MessageFocus => {
     if (event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
-    const { entries: all, setActive, reveal, onOpen } = latest.current;
-    if (event.key === 'Enter') {
+    const { entries: all, setActive, reveal, commands } = latest.current;
+    const command = commands[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (command !== undefined && !event.shiftKey) {
       event.preventDefault();
-      onOpen(message);
+      command(message, event.currentTarget);
       return;
     }
     const target = targetOf(event.key, messagesOf(all), message.id);
