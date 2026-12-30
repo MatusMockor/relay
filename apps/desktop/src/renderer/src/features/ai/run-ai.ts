@@ -25,7 +25,8 @@ export const rewriteText = async (
   const output = await runAiToCompletion(client, {
     input: { kind: 'rewrite', text, instruction, draftId: null },
   });
-  return output.kind === 'rewrite' || output.kind === 'chatAnswer' ? output.text : text;
+  const rewritten = output.kind === 'rewrite' || output.kind === 'chatAnswer' ? output.text : text;
+  return rewritten.trim() === '' ? text : rewritten;
 };
 
 export const composeText = async (

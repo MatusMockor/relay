@@ -17,6 +17,17 @@ export const storedReplyOf = ({ to, subject, inReplyToMessageId }: DraftContent)
   inReplyToMessageId,
 });
 
+export const isPlainReply = ({ detail, account, accounts, stored }: ReplyParts): boolean => {
+  if (stored === undefined) {
+    return true;
+  }
+  const { to, subject } = buildReplyDraft(detail, '', account, accounts);
+  return (
+    stored.subject === subject &&
+    stored.to.map(({ email }) => email).join() === to.map(({ email }) => email).join()
+  );
+};
+
 export const replyContent = ({
   detail,
   text,

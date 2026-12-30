@@ -12,7 +12,7 @@ import { writtenText } from '../../state/unsaved-text';
 import { areRepliesEnding, onceReplyClosed } from './leaving-reply';
 import { keepCopy } from './recovery/keep-copy';
 import { refreshDrafts } from './refresh-drafts';
-import { replyContent } from './reply-content';
+import { isPlainReply, replyContent } from './reply-content';
 import { replyWriter } from './reply-writer';
 import { SENDER_GONE } from './sender';
 
@@ -27,6 +27,9 @@ const UNKEPT = 'Rozpísanú odpoveď sa pri ukončení relácie nepodarilo ulož
 
 export const keepsWritten = (written: string, text: string | undefined): boolean =>
   text === undefined || written.trim() === '' || written.trim() === text.trim();
+
+const isErased = ({ text, opened }: ReplyState): boolean =>
+  text.trim() === '' && opened?.body.trim() !== '';
 
 const withoutSender = ({ current }: DraftWriter): Pick<DraftWriter, 'current' | 'save'> => ({
   current,
@@ -61,14 +64,18 @@ export const useReplySaving = () => {
   const saveReplyDraft = async ({ reply, detail, accounts, senderGone }: LeftReply) => {
     const writer = replyWriter(client, queryClient, reply);
     const account = { id: reply.accountId };
-    const content = replyContent({ ...reply, detail, account, accounts });
-    if (reply.text.trim() !== '' && !senderGone && writer.isSaved(content)) {
+    const parts = { ...reply, detail, account, accounts };
+    const content = replyContent(parts);
+    if (!senderGone && writer.isSaved(content)) {
       return;
     }
-    if (reply.text.trim() === '') {
+    if (isErased(reply) && isPlainReply(parts)) {
       supersedeSave(writer);
-      await writer.remove();
+      await writer.remove(({ attachments }) => attachments.length > 0);
       refreshDrafts(queryClient);
+      return;
+    }
+    if (reply.text.trim() === '' && senderGone) {
       return;
     }
     const target = senderGone ? withoutSender(writer) : writer;
