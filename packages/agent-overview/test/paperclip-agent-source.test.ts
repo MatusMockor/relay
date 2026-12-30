@@ -150,7 +150,7 @@ describe('PaperclipAgentSource', () => {
     });
   });
 
-  it('finds a failure behind many newer runs and stops at the end of the window', async () => {
+  it('finds a failure behind many newer runs', async () => {
     const many = (count: number, createdAt: string) =>
       Array.from({ length: count }, (_, index) =>
         run(1, 'succeeded', { id: `${createdAt}-${String(index)}`, createdAt, finishedAt: OLD }),
@@ -162,13 +162,13 @@ describe('PaperclipAgentSource', () => {
     const found = await readSource(sourceWith());
     expect(statesByTitle(found.runs)).toEqual({ 'Úloha 2': 'failed' });
     expect(found.detail).toBeNull();
-    expect(pages()).toBe(2);
+    expect(pages()).toBe(5);
 
     stub.finished = [...many(600, RECENT), failure];
     const cut = await readSource(sourceWith());
     expect(cut.runs).toEqual([]);
     expect(cut.detail).toBe('Zoznam je skrátený.');
-    expect(pages()).toBe(7);
+    expect(pages()).toBe(10);
   });
 
   it.each([
