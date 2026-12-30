@@ -28,10 +28,8 @@ describe('Discord shortcut in the sidebar', () => {
   it('opens the Discord view and returns to the mail list', async () => {
     start(true);
     await screen.findByRole('listbox', { name: 'Konverzácie' });
-    const item = await within(sidebar()).findByRole('button', { name: /Komunita/ });
-    act(() => {
-      fireEvent.click(item);
-    });
+    fireEvent.click(await within(sidebar()).findByRole('button', { name: /^Discord.*Web/ }));
+    fireEvent.click(await within(sidebar()).findByRole('button', { name: /Komunita/ }));
     expect(await screen.findByRole('region', { name: 'Discord - Komunita' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Otvoriť Discord' })).toBeDefined();
     act(() => {
@@ -45,7 +43,7 @@ describe('Discord shortcut in the sidebar', () => {
     start(false);
     await screen.findByRole('listbox', { name: 'Konverzácie' });
     await waitFor(() => {
-      expect(within(sidebar()).queryByRole('button', { name: /Komunita/ })).toBeNull();
+      expect(within(sidebar()).queryByRole('button', { name: /Discord|Komunita/ })).toBeNull();
     });
   });
 });

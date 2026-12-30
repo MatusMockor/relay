@@ -29,6 +29,10 @@ const folderNames = (): string[] =>
     .getAllByRole('button')
     .map((button) => button.textContent);
 
+const openSource = async (name: RegExp): Promise<void> => {
+  fireEvent.click(await sidebar().findByRole('button', { name }));
+};
+
 describe('navigation of chat, discord and agents', () => {
   afterEach(() => {
     resetComposers();
@@ -52,29 +56,34 @@ describe('navigation of chat, discord and agents', () => {
       discord: { shortcuts: [SHORTCUT], notifications: false },
     });
 
-    expect(await sidebar().findByRole('button', { name: 'Acme Digital' })).toBeDefined();
-    expect(sidebar().getByRole('button', { name: 'Štúdio Severka' })).toBeDefined();
+    expect(await sidebar().findByRole('button', { name: /^Acme Digital/ })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: /^Štúdio Severka/ })).toBeDefined();
+    expect(sidebar().queryByRole('button', { name: /^vseobecne/ })).toBeNull();
+    await openSource(/^Acme Digital/);
     expect(await sidebar().findByRole('button', { name: /^vseobecne/ })).toBeDefined();
-    fireEvent.click(sidebar().getByRole('button', { name: 'Komunita' }));
+    expect(sidebar().queryByRole('button', { name: 'Komunita' })).toBeNull();
+    await openSource(/^Discord.*Web/);
+    fireEvent.click(await sidebar().findByRole('button', { name: 'Komunita' }));
     expect(
       await screen.findByRole('region', { name: `Discord - ${SHORTCUT.label}` }),
     ).toBeDefined();
-    fireEvent.click(sidebar().getByRole('button', { name: 'Prehľad agentov' }));
-    expect(await screen.findByRole('region', { name: 'Agenti' })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: /^T3 Code/ })).toBeDefined();
   });
 
   it('counts unread direct messages, channel mentions and nothing for muted channels', async () => {
     await renderSources();
+    await openSource(/^Acme Digital/);
 
     expect(await sidebar().findByRole('button', { name: 'Zuzana Poláková 1' })).toBeDefined();
     expect(sidebar().getByRole('button', { name: 'vseobecne 1' })).toBeDefined();
-    expect(sidebar().getByRole('button', { name: 'novy-web' }).className).toContain('unread');
     expect(sidebar().getByRole('button', { name: 'kavicka' }).className).not.toContain('unread');
+    await openSource(/^Štúdio Severka/);
+    expect(await sidebar().findByRole('button', { name: 'novy-web Neprečítané' })).toBeDefined();
   });
 
   it('opens a conversation, returns with Escape and keeps it in the history', async () => {
     await renderSources();
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     press('g', 'v');
     expect(useUiStore.getState().folder).toEqual({ kind: 'unified' });
 
@@ -107,7 +116,7 @@ describe('navigation of chat, discord and agents', () => {
     ],
   ])('marks a conversation opened from %s as read with E', async (_, open) => {
     await renderSources();
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     act(open);
     await screen.findByRole('feed', { name: 'Správy' });
     press('e');
@@ -119,7 +128,7 @@ describe('navigation of chat, discord and agents', () => {
 
   it('writes into an open conversation with R and leaves Tab to the focus order', async () => {
     await renderSources();
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     const folder = chatConversationFolder(demoChatIds.general);
     act(() => {
       selectFolder(folder);
@@ -156,7 +165,7 @@ describe('navigation of chat, discord and agents', () => {
     patchComposer(acme, { text: 'pre Acme' });
     patchComposer(severka, { text: 'pre Severku' });
     await renderSources({ demoChat: () => chat });
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     expect(composerOf(acme).text).toBe('pre Acme');
 
     await act(() => chat.disconnect(demoChatIds.acme));

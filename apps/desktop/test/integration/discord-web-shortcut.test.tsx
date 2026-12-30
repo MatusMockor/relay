@@ -25,7 +25,15 @@ describe('opening a Discord shortcut', () => {
     return desktop;
   };
 
+  const unfoldDiscord = async () => {
+    const discord = await within(sidebar()).findByRole('button', { name: /^Discord.*Web/ });
+    if (discord.getAttribute('aria-expanded') === 'false') {
+      fireEvent.click(discord);
+    }
+  };
+
   const clickShortcut = async (label: string) => {
+    await unfoldDiscord();
     fireEvent.click(await within(sidebar()).findByRole('button', { name: label }));
   };
 
