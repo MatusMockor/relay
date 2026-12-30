@@ -1,29 +1,44 @@
 // @vitest-environment jsdom
+import type { AgentRun, AgentSourceSnapshot } from '@relay/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   isSeen,
   MAX_SEEN_RUNS,
   parseSeenRuns,
   prunedSeen,
+  seenAfterReading,
+  type SeenMemory,
   withSeen,
 } from '../src/features/next/seen-runs';
 import {
+  checkSeenRuns,
+  markRunOpened,
   reloadSeenRuns,
-  rememberOpenedRun,
   SEEN_RUNS_KEY,
 } from '../src/features/next/seen-runs-store';
-import { agentRun } from './support/agent-bridge';
+import { agentRun, agentSnapshot } from './support/agent-bridge';
 
 const NOW = new Date('2026-12-30T10:42:00.000Z');
-const HOUR_MS = 60 * 60_000;
 
-const finished = (id: string, hoursAgo: number) =>
-  agentRun({
-    source: 'hermes',
-    id,
-    state: 'done',
-    updatedAt: new Date(NOW.getTime() - hoursAgo * HOUR_MS).toISOString(),
-  });
+const at = (minutes: number): string => new Date(NOW.getTime() + minutes * 60_000).toISOString();
+
+const finished = (minutes: number, patch: Partial<AgentRun> = {}): AgentRun =>
+  agentRun({ source: 't3', id: 'env/export', state: 'done', updatedAt: at(minutes), ...patch });
+
+const reading = (
+  run: AgentRun,
+  minutes: number,
+  patch: Partial<AgentSourceSnapshot> = {},
+): AgentSourceSnapshot[] => [
+  agentSnapshot({ source: run.source, runs: [run], checkedAt: at(minutes), ...patch }),
+];
+
+const opened = (run: AgentRun): SeenMemory => ({
+  seen: withSeen([], run, NOW),
+  followed: new Set([`${run.source}:${run.id}`]),
+});
+
+const afterRestart = ({ seen }: SeenMemory): SeenMemory => ({ seen, followed: new Set() });
 
 const stored = () => parseSeenRuns(window.localStorage.getItem(SEEN_RUNS_KEY));
 
@@ -33,37 +48,81 @@ describe('opened finished runs', () => {
     reloadSeenRuns();
   });
 
-  it('remembers a run together with the time it finished', () => {
-    const seen = withSeen([], finished('export', 2), NOW);
+  it('remembers one record per run', () => {
+    const seen = withSeen(withSeen([], finished(-60), NOW), finished(-30), NOW);
 
-    expect(isSeen(seen, finished('export', 2))).toBe(true);
-    expect(isSeen(seen, finished('export', 1))).toBe(false);
-    expect(isSeen(seen, finished('other', 2))).toBe(false);
+    expect(seen).toEqual([{ key: 't3:env/export', finishedAt: at(-30), checkedAt: at(0) }]);
+    expect(isSeen(seen, finished(-30))).toBe(true);
+    expect(isSeen(seen, finished(-30, { id: 'env/other' }))).toBe(false);
   });
 
-  it('keeps one record per run and forgets the ones older than a day', () => {
-    const first = withSeen(withSeen([], finished('old', 23), NOW), finished('export', 5), NOW);
-    const later = new Date(NOW.getTime() + 2 * HOUR_MS);
+  it('forgets a run as soon as it works, waits or fails again', () => {
+    (['working', 'needsMe', 'failed'] as const).forEach((state) => {
+      const next = seenAfterReading(opened(finished(-30)), reading(finished(1, { state }), 1));
+      expect(next.seen).toEqual([]);
+    });
+  });
 
-    expect(withSeen(first, finished('export', 1), later)).toEqual([
-      { key: 'hermes:export', finishedAt: finished('export', 1).updatedAt },
+  it('forgets a run that finished again between two readings', () => {
+    const memory = seenAfterReading(opened(finished(-30)), reading(finished(-30), 1));
+
+    expect(memory.seen).toHaveLength(1);
+    expect(seenAfterReading(memory, reading(finished(1.5), 2)).seen).toEqual([]);
+  });
+
+  it('keeps a run whose finish time only moved after a restart', () => {
+    const memory = seenAfterReading(opened(finished(-30)), reading(finished(-30), 90));
+    const restarted = seenAfterReading(afterRestart(memory), reading(finished(60), 120));
+
+    expect(restarted.seen).toEqual([
+      { key: 't3:env/export', finishedAt: at(60), checkedAt: at(120) },
     ]);
+    expect(seenAfterReading(restarted, reading(finished(60), 121)).seen).toHaveLength(1);
+    expect(seenAfterReading(restarted, reading(finished(121), 122)).seen).toEqual([]);
   });
 
-  it('never grows over its limit', () => {
+  it('allows a small move after the last reading and shows a later finish again', () => {
+    const restarted = afterRestart(opened(finished(-30)));
+
+    expect(seenAfterReading(restarted, reading(finished(4), 200)).seen).toHaveLength(1);
+    expect(seenAfterReading(restarted, reading(finished(40), 200)).seen).toEqual([]);
+  });
+
+  it('trusts the exact finish time of Paperclip even after a restart', () => {
+    const run = finished(-30, { source: 'paperclip' });
+    const again = finished(-10, { source: 'paperclip' });
+
+    expect(seenAfterReading(afterRestart(opened(run)), reading(again, 200)).seen).toEqual([]);
+  });
+
+  it('learns nothing from old data or from a reading without the run', () => {
+    const memory = opened(finished(-30));
+    const old = reading(finished(20, { state: 'failed' }), 20, { status: 'offline' });
+
+    expect(seenAfterReading(memory, old).seen).toBe(memory.seen);
+    expect(seenAfterReading(memory, []).seen).toBe(memory.seen);
+  });
+
+  it('forgets records that were not confirmed for a day and never grows over its limit', () => {
+    const record = { finishedAt: at(-60), checkedAt: at(-60) };
     const many = Array.from({ length: MAX_SEEN_RUNS + 20 }, (_, index) => ({
+      ...record,
       key: `t3:${String(index)}`,
-      finishedAt: finished('any', 1).updatedAt,
     }));
 
     expect(prunedSeen(many, NOW)).toHaveLength(MAX_SEEN_RUNS);
+    expect(prunedSeen(many, new Date(at(24 * 60)))).toEqual([]);
   });
 
-  it('stays on the device and ignores runs that did not finish', () => {
-    rememberOpenedRun(finished('export', 1), NOW);
-    rememberOpenedRun({ ...finished('waiting', 1), state: 'needsMe' }, NOW);
+  it('stays on the device, follows the readings and ignores runs that did not finish', () => {
+    markRunOpened(finished(-30), NOW);
+    markRunOpened(finished(-30, { id: 'env/waiting', state: 'needsMe' }), NOW);
+    expect(stored().map(({ key }) => key)).toEqual(['t3:env/export']);
 
-    expect(stored().map(({ key }) => key)).toEqual(['hermes:export']);
+    checkSeenRuns(reading(finished(-30), 10));
+    expect(stored().map(({ checkedAt }) => checkedAt)).toEqual([at(10)]);
+    checkSeenRuns(reading(finished(11, { state: 'working' }), 11));
+    expect(stored()).toEqual([]);
   });
 
   it.each([null, 'nonsense', '{"a":1}', '[{"key":""}]'])('starts empty from %s', (value) => {

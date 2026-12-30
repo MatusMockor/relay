@@ -15,12 +15,10 @@ import {
   type ThreadSummary,
   visibleAgentSources,
 } from '@relay/shared';
-import { skipToken, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useSourceVisibility } from '../../data/hooks/use-source-visibility';
 import { INBOX, listParamsOf } from '../../state/folders';
-import { AGENT_OVERVIEW_QUERY } from '../agents/agent-overview-cache';
-import { useVisibleAgentClient } from '../agents/use-agent-overview';
+import { useAgentOverviewQuery, useVisibleAgentClient } from '../agents/use-agent-overview';
 import type { SourceStatus } from '../sources/merge-sources';
 import { sourceStatusOf } from '../sources/source-status';
 
@@ -76,15 +74,18 @@ export interface NextAgents extends NextSource {
   readonly runs: readonly AgentRun[];
 }
 
+const lastReadOf = (overview: AgentOverview): number =>
+  Math.max(
+    0,
+    ...overview
+      .filter(({ status }) => status === 'ok')
+      .map(({ checkedAt }) => Date.parse(checkedAt)),
+  );
+
 export const useNextAgents = (): NextAgents => {
   const client = useVisibleAgentClient();
   const visibility = useSourceVisibility();
-  const query = useQuery({
-    queryKey: AGENT_OVERVIEW_QUERY,
-    queryFn: client === null ? skipToken : () => client.snapshot(),
-    staleTime: 0,
-    networkMode: 'always',
-  });
+  const query = useAgentOverviewQuery(client);
   const data = client === null ? NO_OVERVIEW : (query.data ?? NO_OVERVIEW);
   const overview = useMemo(() => {
     const visible = visibleAgentSources(visibility);
@@ -97,7 +98,7 @@ export const useNextAgents = (): NextAgents => {
     overview,
     runs,
     status: isWaiting ? 'loading' : settled,
-    updatedAt: query.dataUpdatedAt,
+    updatedAt: lastReadOf(overview),
     retry: () => {
       void query.refetch();
     },

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { createDemoChatClient, createDemoMailClient, demoChatIds } from '@relay/client/demo';
 import type { AgentRun } from '@relay/shared';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { reloadSeenRuns } from '../src/features/next/seen-runs-store';
+import { AGENTS, NEXT } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot } from './support/agent-bridge';
 import {
@@ -171,6 +173,40 @@ describe('next view', () => {
     await waitFor(() => {
       expect(rowTitled('Zhrnúť zmeny')).toBeDefined();
     });
+  });
+
+  it('drops a finished run opened from the list of agents', async () => {
+    const { opened } = renderNext({ bridge: agents.bridge });
+    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    act(() => {
+      useUiStore.setState({ folder: AGENTS });
+    });
+    const list = within(await screen.findByRole('region', { name: 'Agenti' }));
+    fireEvent.doubleClick(await list.findByRole('option', { name: /Zhrnúť zmeny/ }));
+    expect(opened).toEqual([DONE.url]);
+    act(() => {
+      useUiStore.setState({ folder: NEXT });
+    });
+
+    await loaded(MESSAGES, ATTENTION, 'Dôležitá pošta');
+    expect(rowTitled('Zhrnúť zmeny')).toBeUndefined();
+  });
+
+  it('keeps an opened run away after a restart that moved its finish time', async () => {
+    renderNext({ bridge: agents.bridge });
+    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    fireEvent.doubleClick(rowTitled('Zhrnúť zmeny') ?? document.body);
+    cleanup();
+    reloadSeenRuns();
+    agents.overview = agents.overview.map((snapshot) =>
+      snapshot.source === 'hermes'
+        ? { ...snapshot, runs: [{ ...DONE, updatedAt: minutesAgo(0) }] }
+        : snapshot,
+    );
+    renderNext({ bridge: agents.bridge });
+
+    await loaded(MESSAGES, ATTENTION, 'Dôležitá pošta');
+    expect(rowTitled('Zhrnúť zmeny')).toBeUndefined();
   });
 
   it('keeps the chosen row while the list changes around it', async () => {

@@ -2,6 +2,7 @@ import type { ChatConversationEntry } from '@relay/client';
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import {
   type AgentRun,
+  type AgentSourceSnapshot,
   type ChatAttentionItem,
   type ChatConversationId,
   ThreadIdSchema,
@@ -15,7 +16,7 @@ import {
   nextSections,
 } from '../src/features/next/next-model';
 import { withSeen } from '../src/features/next/seen-runs';
-import { agentRun } from './support/agent-bridge';
+import { agentRun, agentSnapshot } from './support/agent-bridge';
 import { chatMessage } from './support/chat-messages';
 import { serverThread } from './support/thread-fixtures';
 
@@ -27,7 +28,7 @@ const minutesAgo = (minutes: number): string =>
 const EMPTY: NextInput = {
   attention: [],
   entries: [],
-  runs: [],
+  overview: [],
   discordRuns: new Set(),
   threads: [],
   seen: [],
@@ -41,6 +42,10 @@ const keysOf = (input: Partial<NextInput>) =>
 
 const run = (id: string, state: AgentRun['state'], minutes: number, patch = {}): AgentRun =>
   agentRun({ source: 't3', id, state, updatedAt: minutesAgo(minutes), ...patch });
+
+const reading = (runs: AgentRun[], patch: Partial<AgentSourceSnapshot> = {}) => [
+  agentSnapshot({ source: 't3', runs, ...patch }),
+];
 
 describe('what is next', () => {
   let entries: readonly ChatConversationEntry[] = [];
@@ -76,7 +81,11 @@ describe('what is next', () => {
       ...EMPTY,
       attention: [attention(demoChatIds.general, 5)],
       entries: entryOf(demoChatIds.general, { lastReadTs: null }),
-      runs: [run('waiting', 'needsMe', 5), run('done', 'done', 5), run('busy', 'working', 1)],
+      overview: reading([
+        run('waiting', 'needsMe', 5),
+        run('done', 'done', 5),
+        run('busy', 'working', 1),
+      ]),
       threads: [serverThread('Zmluva', { unread: true })],
     });
 
@@ -96,12 +105,12 @@ describe('what is next', () => {
   it('puts waiting runs before failed ones and the newest first', () => {
     expect(
       keysOf({
-        runs: [
+        overview: reading([
           run('failed-new', 'failed', 1),
           run('waiting-old', 'needsMe', 90),
           run('failed-old', 'failed', 60),
           run('waiting-new', 'needsMe', 10),
-        ],
+        ]),
       }).attention,
     ).toEqual(['t3:waiting-new', 't3:waiting-old', 't3:failed-new', 't3:failed-old']);
   });
@@ -127,17 +136,16 @@ describe('what is next', () => {
     expect(keysOf({ attention: [item], entries: [] }).messages).toEqual([]);
   });
 
-  it('shows a finished run for a day, until it is opened, and again when it finishes again', () => {
+  it('shows a finished run for a day or until it is opened, and a failed one always', () => {
     const finished = run('export', 'done', 30);
     const seen = withSeen([], finished, NOW);
 
-    expect(keysOf({ runs: [finished] }).done).toEqual(['t3:export']);
-    expect(keysOf({ runs: [finished], seen }).done).toEqual([]);
-    expect(keysOf({ runs: [run('export', 'done', 2)], seen }).done).toEqual(['t3:export']);
-    expect(keysOf({ runs: [run('export', 'done', 24 * 60)] }).done).toEqual([]);
-    expect(keysOf({ runs: [run('export', 'failed', 3 * 24 * 60)], seen }).attention).toEqual([
-      't3:export',
-    ]);
+    expect(keysOf({ overview: reading([finished]) }).done).toEqual(['t3:export']);
+    expect(keysOf({ overview: reading([finished]), seen }).done).toEqual([]);
+    expect(keysOf({ overview: reading([run('export', 'done', 24 * 60)]) }).done).toEqual([]);
+    expect(
+      keysOf({ overview: reading([run('export', 'failed', 3 * 24 * 60)]), seen }).attention,
+    ).toEqual(['t3:export']);
   });
 
   it('joins a check from Discord with its run instead of adding a second row', () => {
@@ -149,13 +157,32 @@ describe('what is next', () => {
     const joined = run('env/thread', 'done', 3);
     const sections = nextSections({
       ...EMPTY,
-      runs: [joined, joined, run('other', 'done', 4)],
+      overview: reading([joined, joined, run('other', 'done', 4)]),
       discordRuns: discordRunKeys(checks),
     });
 
     expect(sections.flatMap(({ items }) => items)).toEqual([
       expect.objectContaining({ key: 't3:env/thread', fromDiscord: true }),
       expect.objectContaining({ key: 't3:other', fromDiscord: false }),
+    ]);
+  });
+
+  it('marks what comes from an older reading of a source that does not answer', () => {
+    const checkedAt = minutesAgo(90);
+    const sections = nextSections({
+      ...EMPTY,
+      overview: [
+        ...reading([run('waiting', 'needsMe', 95)], { status: 'offline', checkedAt }),
+        agentSnapshot({
+          source: 'hermes',
+          runs: [agentRun({ source: 'hermes', id: 'fresh', state: 'needsMe' })],
+        }),
+      ],
+    });
+
+    expect(sections.flatMap(({ items }) => items)).toEqual([
+      expect.objectContaining({ key: 't3:waiting', outdatedSince: checkedAt }),
+      expect.objectContaining({ key: 'hermes:fresh', outdatedSince: null }),
     ]);
   });
 

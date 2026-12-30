@@ -1,14 +1,12 @@
-import { isChatChannel, jiraActorOf, messageTimeLabel } from '@relay/client';
+import { isChatChannel, jiraActorOf } from '@relay/client';
 import {
   type AgentRunState,
-  type AgentSourceKind,
   type ChatConversation,
   displaySubject,
   type MailAccount,
   type ThreadSummary,
 } from '@relay/shared';
-import type { StatusTone } from '@relay/ui';
-import { SOURCE_NAME } from '../agents/source-meta';
+import { SOURCE_NAME, type StatusMeta } from '../agents/source-meta';
 import type { MessageItem, NextFilter, NextSectionId, RunItem } from './next-item';
 
 export const SECTION_LABEL: Readonly<Record<NextSectionId, string>> = {
@@ -23,22 +21,13 @@ export const FILTER_LABEL: Readonly<Record<NextFilter, string>> = {
   todo: 'Na riešenie',
 };
 
-export interface RunStateMeta {
-  readonly tone: StatusTone;
-  readonly label: string;
-}
+export const OUTDATED_LABEL = 'Staršie údaje';
 
-export const RUN_STATE: Readonly<Record<AgentRunState, RunStateMeta>> = {
+export const RUN_STATE: Readonly<Record<AgentRunState, StatusMeta>> = {
   needsMe: { tone: 'warn', label: 'Čaká' },
   failed: { tone: 'bad', label: 'Zlyhalo' },
   working: { tone: 'busy', label: 'Pracuje' },
   done: { tone: 'ok', label: 'Hotovo' },
-};
-
-export const PROJECT_LABEL: Readonly<Record<AgentSourceKind, string>> = {
-  t3: 'Projekt',
-  hermes: 'Profil',
-  paperclip: 'Organizácia',
 };
 
 const joined = (parts: readonly (string | null)[]): string =>
@@ -81,8 +70,3 @@ export const subjectOf = ({ subject, jiraKey }: ThreadSummary): string =>
 
 export const accountLabel = (account: MailAccount | undefined): string =>
   account === undefined ? '' : account.displayName.trim() || account.email;
-
-export const updateLabel = (iso: string, now: Date): string => {
-  const label = messageTimeLabel(iso, now);
-  return label.charAt(0).toLocaleUpperCase('sk') + label.slice(1).replace(/ (\d+:\d+)$/, ' o $1');
-};

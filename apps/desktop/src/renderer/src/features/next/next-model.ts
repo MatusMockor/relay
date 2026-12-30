@@ -1,11 +1,13 @@
 import type { ChatConversationEntry } from '@relay/client';
 import {
+  type AgentOverview,
   type AgentRun,
   type AgentRunState,
   type ChatAttentionItem,
   isUnreadChatMessage,
   type ThreadSummary,
 } from '@relay/shared';
+import { outdatedSince } from '../agents/outdated-runs';
 import { runKeyOf } from '../agents/run-key';
 import type {
   MailItem,
@@ -21,7 +23,7 @@ import { DONE_VISIBLE_MS, isSeen, type SeenRuns } from './seen-runs';
 export interface NextInput {
   readonly attention: readonly ChatAttentionItem[];
   readonly entries: readonly ChatConversationEntry[];
-  readonly runs: readonly AgentRun[];
+  readonly overview: AgentOverview;
   readonly discordRuns: ReadonlySet<string>;
   readonly threads: readonly ThreadSummary[];
   readonly seen: SeenRuns;
@@ -65,9 +67,16 @@ export const messageItems = (
     .sort(newestFirst);
 };
 
-const runItem = (run: AgentRun, discordRuns: ReadonlySet<string>): RunItem => {
+const runItem = (run: AgentRun, { overview, discordRuns }: NextInput): RunItem => {
   const key = runKeyOf(run);
-  return { kind: 'run', key, at: run.updatedAt, run, fromDiscord: discordRuns.has(key) };
+  return {
+    kind: 'run',
+    key,
+    at: run.updatedAt,
+    run,
+    fromDiscord: discordRuns.has(key),
+    outdatedSince: outdatedSince(overview, run.source),
+  };
 };
 
 const uniqueRuns = (runs: readonly AgentRun[]): AgentRun[] => [
@@ -90,8 +99,9 @@ const mailItem = (thread: ThreadSummary): MailItem => ({
 });
 
 export const nextSections = (input: NextInput): readonly NextSection[] => {
-  const { attention, entries, runs, discordRuns, threads, seen, now } = input;
-  const asItem = (run: AgentRun): RunItem => runItem(run, discordRuns);
+  const { attention, entries, overview, threads, seen, now } = input;
+  const runs = overview.flatMap((snapshot) => snapshot.runs);
+  const asItem = (run: AgentRun): RunItem => runItem(run, input);
   return [
     { id: 'messages', items: messageItems(attention, entries) },
     { id: 'attention', items: attentionRuns(runs).map(asItem).sort(mostUrgentFirst) },

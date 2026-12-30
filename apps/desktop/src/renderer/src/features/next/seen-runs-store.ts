@@ -1,6 +1,13 @@
-import type { AgentRun } from '@relay/shared';
+import type { AgentOverview, AgentRun } from '@relay/shared';
 import { create } from 'zustand';
-import { parseSeenRuns, type SeenRuns, withSeen } from './seen-runs';
+import { runKeyOf } from '../agents/run-key';
+import {
+  parseSeenRuns,
+  type SeenMemory,
+  type SeenRuns,
+  seenAfterReading,
+  withSeen,
+} from './seen-runs';
 
 export const SEEN_RUNS_KEY = 'relay.next.seen-runs';
 
@@ -20,19 +27,31 @@ const writeSeen = (seen: SeenRuns): void => {
   }
 };
 
-const useSeenRunsStore = create<{ readonly seen: SeenRuns }>(() => ({ seen: readSeen() }));
+const storedMemory = (): SeenMemory => ({ seen: readSeen(), followed: new Set() });
+
+const useSeenRunsStore = create<SeenMemory>(storedMemory);
 
 export const useSeenRuns = (): SeenRuns => useSeenRunsStore((state) => state.seen);
 
 export const reloadSeenRuns = (): void => {
-  useSeenRunsStore.setState({ seen: readSeen() });
+  useSeenRunsStore.setState(storedMemory());
 };
 
-export const rememberOpenedRun = (run: AgentRun, now: Date): void => {
+export const markRunOpened = (run: AgentRun, now: Date): void => {
   if (run.state !== 'done') {
     return;
   }
-  const seen = withSeen(readSeen(), run, now);
-  writeSeen(seen);
-  useSeenRunsStore.setState({ seen });
+  const { seen, followed } = useSeenRunsStore.getState();
+  const next = withSeen(seen, run, now);
+  writeSeen(next);
+  useSeenRunsStore.setState({ seen: next, followed: new Set([...followed, runKeyOf(run)]) });
+};
+
+export const checkSeenRuns = (overview: AgentOverview): void => {
+  const memory = useSeenRunsStore.getState();
+  const next = seenAfterReading(memory, overview);
+  if (next.seen !== memory.seen) {
+    writeSeen(next.seen);
+  }
+  useSeenRunsStore.setState(next);
 };

@@ -107,6 +107,17 @@ describe('next preview', () => {
     expect(opened).toEqual([RUN.url]);
   });
 
+  it('says that the details come from an older reading', async () => {
+    const checkedAt = new Date(2026, 11, 3, 9, 5).toISOString();
+    agents.overview = [
+      agentSnapshot({ source: 'hermes', status: 'offline', runs: [RUN], checkedAt }),
+    ];
+    renderNext({ bridge: agents.bridge });
+    await choose('hermes:docs');
+
+    expect(panel().getByText(/^Staršie údaje z posledného čítania, .+ o 9:05\.$/)).toBeDefined();
+  });
+
   it('shows an excerpt of a mail without opening it', async () => {
     renderNext();
     await waitFor(() => {

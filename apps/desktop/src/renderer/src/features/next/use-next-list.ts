@@ -56,12 +56,12 @@ export const useNextList = (): NextList => {
   const filter = useNextListStore((state) => state.filter);
   const loading = useLoadingSections(messages, agents, mail, filter);
   const { attention, entries } = messages;
-  const { runs } = agents;
+  const { overview } = agents;
   const { threads } = mail;
   const discordRuns = useMemo(() => discordRunKeys(checks), [checks]);
   const all = useMemo(
-    () => nextSections({ attention, entries, runs, discordRuns, threads, seen, now }),
-    [attention, entries, runs, discordRuns, threads, seen, now],
+    () => nextSections({ attention, entries, overview, discordRuns, threads, seen, now }),
+    [attention, entries, overview, discordRuns, threads, seen, now],
   );
   const sections = useMemo(() => filteredSections(all, filter), [all, filter]);
   const items = useMemo(() => itemsOf(sections), [sections]);

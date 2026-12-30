@@ -86,7 +86,7 @@ describe('states of the next view', () => {
     renderNext({ bridge: agents.bridge });
 
     expect(await screen.findByText('T3 Code neodpovedá.')).toBeDefined();
-    expect(rowTitled('Opraviť prepočet ceny')).toBeDefined();
+    expect(rowTitled('Opraviť prepočet ceny')?.textContent).toContain('Staršie údaje');
     expect(nextRegion().queryByText(/Paperclip/)).toBeNull();
     fireEvent.click(nextRegion().getByRole('button', { name: 'Skúsiť znova' }));
     await waitFor(() => {

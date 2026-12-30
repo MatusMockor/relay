@@ -167,7 +167,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.nx-title svg {
+.nx-title svg,
+.nx-title .nx-old {
   flex: none;
 }
 .nx-place {

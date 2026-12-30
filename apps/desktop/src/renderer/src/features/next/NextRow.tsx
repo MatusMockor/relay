@@ -9,6 +9,7 @@ import {
   accountLabel,
   messageKind,
   messagePlace,
+  OUTDATED_LABEL,
   RUN_STATE,
   runPlace,
   senderOf,
@@ -67,7 +68,12 @@ const runParts = (item: RunItem): RowParts => {
   const { tone, label } = RUN_STATE[item.run.state];
   return {
     image: <SourceTile source={item.fromDiscord ? 'discord' : item.run.source} />,
-    title: <b>{item.run.title}</b>,
+    title: (
+      <>
+        <b>{item.run.title}</b>
+        {item.outdatedSince === null ? null : <span className="chip nx-old">{OUTDATED_LABEL}</span>}
+      </>
+    ),
     second: runPlace(item),
     state: (
       <span className={`nx-state nx-state-${tone}`}>
