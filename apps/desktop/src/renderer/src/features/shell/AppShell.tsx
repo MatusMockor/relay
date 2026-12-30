@@ -4,6 +4,9 @@ import { type CSSProperties, useEffect } from 'react';
 import { useRemoteAutomationNotifications } from '../../data/hooks/use-remote-automation-notifications';
 import { useAppContext } from '../../data/hooks/services-context';
 import { setUi, useUiStore } from '../../state/ui-store';
+import { useVisibleAgentClient } from '../agents/use-agent-overview';
+import { useAgentSetupSync } from '../agents/use-agent-setup-query';
+import { useStartFolder } from '../connect/use-start-folder';
 import { ContextMenuHost } from '../context-menu/ContextMenuHost';
 import { FolderSidebar } from '../folders/FolderSidebar';
 import { useKeyboard } from '../keyboard/use-keyboard';
@@ -11,6 +14,7 @@ import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
 import { AskAboutSelection } from '../quote-selection/AskAboutSelection';
+import { rightPanelContentAt } from '../side/right-panel-content';
 import { RightPanel } from '../side/RightPanel';
 import { useSourceFolderValidation } from '../sources/use-source-folder-validation';
 import { useTaskSystemFolderValidation } from '../task-systems/use-task-system-folder-validation';
@@ -42,7 +46,10 @@ function Shell() {
   useScopeValidation();
   useTaskSystemFolderValidation();
   useSourceFolderValidation();
-  const layout = useLayout();
+  useAgentSetupSync(useVisibleAgentClient());
+  const starting = useStartFolder();
+  const panel = useUiStore(rightPanelContentAt);
+  const layout = useLayout(panel !== 'none');
   const composing = useUiStore((state) => state.overlay?.kind === 'compose');
   const settings = useUserSettings();
   useEffect(() => {
@@ -76,8 +83,8 @@ function Shell() {
         </>
       ) : null}
       <main className="a-main">
-        <TopBar leftVisible={layout.leftVisible} />
-        <MainPanel />
+        <TopBar leftVisible={layout.leftVisible} starting={starting} />
+        <MainPanel starting={starting} />
       </main>
       {layout.rightPanel > 0 ? (
         <>
@@ -93,7 +100,7 @@ function Shell() {
             }}
             onCommit={commit}
           />
-          <RightPanel width={layout.rightPanel} />
+          <RightPanel width={layout.rightPanel} content={panel} />
         </>
       ) : null}
       <AskAboutSelection />

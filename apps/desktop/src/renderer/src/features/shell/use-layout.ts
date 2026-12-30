@@ -37,9 +37,10 @@ const useViewportWidth = (): number => {
   return width;
 };
 
-export const useLayout = (): LayoutModel => {
+export const useLayout = (hasRightPanel = true): LayoutModel => {
   const viewport = useViewportWidth();
-  const { leftUser, rightOpen, widths } = useUiStore();
+  const { leftUser, rightOpen: wantsRight, widths } = useUiStore();
+  const rightOpen = wantsRight && hasRightPanel;
   const leftVisible =
     leftUser ?? viewport >= autoBreakpoint(widths.sidebar, widths.rightPanel, rightOpen);
   let sidebar = leftVisible ? clamp(widths.sidebar, LIMITS.sidebar.min, LIMITS.sidebar.max) : 0;
