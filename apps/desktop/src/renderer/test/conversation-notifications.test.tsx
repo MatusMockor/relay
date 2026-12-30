@@ -2,6 +2,7 @@
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NEXT } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { demoClient } from './features-support';
 import { messageRow } from './support/messenger';
@@ -75,12 +76,12 @@ describe('opening a conversation from a desktop notification', () => {
     });
   });
 
-  it('returns to the inbox when chat was turned off before the click', async () => {
+  it('falls back to Na rade when Slack was hidden before the click', async () => {
     const { open } = await startApp(false);
     open({ conversationId: demoChatIds.general, threadTs: null });
 
     await waitFor(() => {
-      expect(useUiStore.getState().folder).toEqual({ kind: 'inbox', splitId: null });
+      expect(useUiStore.getState().folder).toEqual(NEXT);
     });
   });
 });
