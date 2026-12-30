@@ -5,6 +5,7 @@ import { isLauncherEnabled } from '@relay/shared/domain';
 import { LAUNCHER_HIDDEN_MESSAGE } from '../launcher/launcher-handlers';
 import type { LauncherModelDesk } from '../launcher/launcher-models';
 import { withReadableFailure } from './bridge-failure';
+import { requireDiscord } from './discord-visibility';
 import type { DiscordLaunch, DiscordLaunchChanged } from './discord-launch';
 import type { ServiceDoctor } from './service-doctor';
 import type { ApplicationDesk } from './setup/application-desk';
@@ -19,9 +20,10 @@ export interface DiscordLaunchHandlerDeps {
   readonly models: Pick<LauncherModelDesk, 'offered' | 'defaultModel' | 'setDefaultModel'>;
 }
 
-const requireLauncher = async (
+const requireLaunching = async (
   deviceSettings: DiscordLaunchHandlerDeps['deviceSettings'],
 ): Promise<void> => {
+  await requireDiscord(deviceSettings);
   if (!isLauncherEnabled(await deviceSettings.get())) {
     throw new ForbiddenError(LAUNCHER_HIDDEN_MESSAGE);
   }
@@ -32,7 +34,7 @@ export const createDiscordLaunchHandlers = (deps: DiscordLaunchHandlerDeps): Ipc
   const whenEnabled =
     <Input, Output>(handle: (input: Input) => Promise<Output>) =>
     async (input: Input): Promise<Output> => {
-      await requireLauncher(deviceSettings);
+      await requireLaunching(deviceSettings);
       return withReadableFailure(() => handle(input));
     };
   return {
@@ -55,7 +57,7 @@ async function* followChanges(
   { deviceSettings, launch }: DiscordLaunchHandlerDeps,
   signal: AbortSignal,
 ): AsyncGenerator<DiscordLaunchChanged> {
-  await requireLauncher(deviceSettings);
+  await requireLaunching(deviceSettings);
   yield* streamHub(launch.changes, signal, MAX_BUFFERED_EVENTS, () => [{ type: 'changed' }]);
 }
 

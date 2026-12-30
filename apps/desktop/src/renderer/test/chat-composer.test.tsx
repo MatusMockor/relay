@@ -10,6 +10,7 @@ import {
   openModelMenu,
   openReadyAiPane,
   press,
+  questionInput,
   reasoningTrigger,
   recordingClient,
 } from './support/chat-composer';
@@ -237,5 +238,22 @@ describe('AI chat composer', () => {
       expect(requests).toHaveLength(1);
     });
     expect(requests[0]?.input).toMatchObject({ kind: 'chatAnswer', question: 'Zhrň neprečítané' });
+  });
+
+  it('does not ask on a held Enter', async () => {
+    const pane = await openReadyAiPane();
+    const input = questionInput(pane);
+    fireEvent.change(input, { target: { value: 'Zhrň neprečítané' } });
+    act(() => {
+      input.focus();
+    });
+    press('Enter', { repeat: true });
+    expect(input).toHaveProperty('value', 'Zhrň neprečítané');
+    expect(requests).toHaveLength(0);
+
+    press('Enter');
+    await waitFor(() => {
+      expect(requests).toHaveLength(1);
+    });
   });
 });

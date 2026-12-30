@@ -105,6 +105,9 @@ a.dh-row:hover {
   font-size: var(--fs-sm);
   text-align: right;
 }
+.dh-row .chip {
+  flex: none;
+}
 .dh-service {
   display: flex;
   flex-wrap: wrap;
@@ -149,7 +152,7 @@ a.dh-row:hover {
   .dh-row:has(time) .dh-name {
     flex-basis: calc(100% - 40px);
   }
-  .dh-row:has(time) .stat {
+  .dh-row:has(time) .dh-name + * {
     margin-left: 28px;
   }
   .dh-row:has(time) time {

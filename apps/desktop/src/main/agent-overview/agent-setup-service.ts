@@ -26,7 +26,7 @@ export interface AgentSetupServiceDeps {
   readonly config: AgentConfigStore;
   readonly credentials: AgentCredentialStores;
   readonly overview: Pick<AgentOverviewService, 'reload' | 'latest'>;
-  readonly gate: Pick<AgentOverviewGate, 'assertEnabled' | 'enabledPeriod'>;
+  readonly gate: Pick<AgentOverviewGate, 'assertVisible' | 'visiblePeriod'>;
   readonly t3SignIn: T3SignIn;
   readonly hermesSignIn: HermesSignIn;
   readonly hermesSession: Pick<HermesSession, 'abandon'>;
@@ -72,7 +72,7 @@ export class AgentSetupService {
   }
 
   async signIn(input: AgentSignInInput): Promise<AgentOverviewSetup> {
-    const period = this.deps.gate.enabledPeriod();
+    const period = this.deps.gate.visiblePeriod(input.source);
     await this.deps.flights.run(input.source, (flight) =>
       this.authorize(input, AbortSignal.any([flight, period])),
     );
@@ -87,7 +87,7 @@ export class AgentSetupService {
   }
 
   private async authorize(input: AgentSignInInput, signal: AbortSignal): Promise<void> {
-    await this.deps.gate.assertEnabled();
+    await this.deps.gate.assertVisible(input.source);
     const config = await this.exclusive(() => this.deps.config.get());
     try {
       await this.obtain(input, config, signal);

@@ -1,18 +1,24 @@
 import { useDeviceSettings } from '../../data/hooks/use-device-settings';
-import { useLauncherVisible } from '../../data/hooks/use-source-visibility';
+import { useDiscordLaunchVisible } from '../../data/hooks/use-source-visibility';
 import { useStoredDiscordChecks } from '../discord-checks/use-discord-checks';
 import {
   useDiscordLaunchClient,
   useDiscordLaunchStateQuery,
 } from '../discord-launch/use-discord-launch';
 import { isFilled, reportOf, type SourceReport } from './source-report';
+import { useStoredSources } from './use-stored-sources';
 
 const useApplicationReport = (): SourceReport => {
   const client = useDiscordLaunchClient();
-  const launcher = useLauncherVisible();
-  const asked = launcher ? client : null;
-  const state = useDiscordLaunchStateQuery(asked, Infinity);
-  return asked === null ? 'missing' : reportOf(state, ({ application }) => application !== null);
+  const visible = useDiscordLaunchVisible();
+  const state = useDiscordLaunchStateQuery(visible ? client : null, Infinity);
+  const stored = useStoredSources();
+  if (client === null) {
+    return 'missing';
+  }
+  return visible
+    ? reportOf(state, ({ application }) => application !== null)
+    : reportOf(stored, (sources) => sources.includes('discord'));
 };
 
 const useChecksReport = (): SourceReport => {

@@ -1,14 +1,17 @@
-import { useLauncherVisible } from '../../../data/hooks/use-source-visibility';
+import type { SourceKey } from '@relay/shared';
+import { useSourceVisibility } from '../../../data/hooks/use-source-visibility';
 import { DiscordLaunchSettings } from '../../discord-launch/DiscordLaunchSettings';
 import { useDiscordLaunchClient } from '../../discord-launch/use-discord-launch';
 import { SectionHeader } from '../SectionHeader';
 import { SourceOff } from '../SourceOff';
 
 const TITLE = 'Spúšťanie z Discordu';
+const NEEDED: readonly SourceKey[] = ['discord', 't3'];
 
 export function DiscordLaunchSection() {
   const client = useDiscordLaunchClient();
-  const launcher = useLauncherVisible();
+  const { hiddenSources } = useSourceVisibility();
+  const hidden = NEEDED.filter((source) => hiddenSources.includes(source));
   if (client === null) {
     return (
       <SectionHeader title={TITLE}>
@@ -16,8 +19,8 @@ export function DiscordLaunchSection() {
       </SectionHeader>
     );
   }
-  if (!launcher) {
-    return <SourceOff title={TITLE} sources={['t3']} />;
+  if (hidden.length > 0) {
+    return <SourceOff title={TITLE} sources={hidden} />;
   }
   return (
     <>

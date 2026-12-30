@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeHttpTransport, type T3Credentials } from '../src';
 import { T3AgentSource } from '../src/t3/t3-agent-source';
 import { MemoryCredentials } from './support/memory-credentials';
-import { NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
+import { EXPIRED, NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
 import { T3Stub } from './support/t3-stub';
 
 let stub: T3Stub;
@@ -92,6 +92,21 @@ describe('T3AgentSource', () => {
     });
   });
 
+  it('keeps a failure for 14 days unless its thread is settled or archived', async () => {
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [
+        thread('nevyriešené', 'failed', { updatedAt: OLD }),
+        thread('po dvoch týždňoch', 'failed', { updatedAt: EXPIRED }),
+        thread('vybavené', 'failed', { settled: true }),
+        thread('archivované', 'failed', { archivedAt: RECENT }),
+        thread('dávno hotové', 'completed', { updatedAt: OLD }),
+      ],
+    });
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({ nevyriešené: 'failed' });
+  });
+
   it('builds the run id from the environment and the thread', async () => {
     const { runs } = await readSource(sourceWith());
     expect(runs.find((run) => run.title === 'hotové')?.id).toBe('env-own/mcp:launch:hotové');
@@ -114,6 +129,29 @@ describe('T3AgentSource', () => {
     finish(later, 'run-1');
     expect(await finishedAt()).toBe(RECENT);
     finish(later, 'run-2');
+    expect(await finishedAt()).toBe(later);
+  });
+
+  it('forgets the finish times of a removed machine', async () => {
+    const source = sourceWith();
+    const later = '2026-01-02T08:45:00.000Z';
+    const link = (updatedAt: string) => {
+      stub.environments.set('env-mac', {
+        label: 'Notebook',
+        status: 'reachable',
+        threads: [thread('na notebooku', 'completed', { updatedAt, latestRunId: 'run-1' })],
+      });
+    };
+    const finishedAt = async () =>
+      (await readSource(source)).runs.find(({ title }) => title === 'na notebooku')?.updatedAt;
+
+    link(RECENT);
+    expect(await finishedAt()).toBe(RECENT);
+    link(later);
+    expect(await finishedAt()).toBe(RECENT);
+    stub.environments.delete('env-mac');
+    expect(await finishedAt()).toBeUndefined();
+    link(later);
     expect(await finishedAt()).toBe(later);
   });
 
@@ -223,6 +261,9 @@ describe('T3AgentSource', () => {
 
     now = new Date('2026-01-05T10:00:00.000Z');
     expect((await notebook()).states).toEqual({ otázka: 'needsMe', chyba: 'failed' });
+
+    now = new Date('2026-01-16T10:00:00.000Z');
+    expect((await notebook()).states).toEqual({ otázka: 'needsMe' });
 
     now = NOW;
     link('reachable');

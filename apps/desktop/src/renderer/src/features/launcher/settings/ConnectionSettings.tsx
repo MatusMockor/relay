@@ -1,6 +1,7 @@
 import { describeError } from '@relay/client';
 import type { LauncherConnection } from '@relay/shared';
 import { Button } from '@relay/ui';
+import { useState } from 'react';
 import { showFailure } from '../../../state/toast-store';
 import { SettingRow } from '../../settings/SettingRow';
 import type { LauncherAccountClient } from '../launcher-client';
@@ -43,7 +44,10 @@ export function ConnectionSettings({
   defaultServerUrl = '',
   offersEdits = true,
 }: ConnectionSettingsProps) {
-  const { connection, signIn, signOut } = useLauncherConnection(client, scope);
+  const [refused, setRefused] = useState(false);
+  const { connection, signIn, signOut } = useLauncherConnection(client, scope, () => {
+    setRefused(false);
+  });
   if (connection.data === undefined) {
     return connection.error === null ? (
       <p role="status">Načítavam prihlásenie…</p>
@@ -84,9 +88,16 @@ export function ConnectionSettings({
         ) : null}
       </SettingRow>
       {current.state === 'active' || current.state === 'expiring' ? (
-        <DefaultModelSettings client={client} connection={current} scope={scope} />
+        <DefaultModelSettings
+          client={client}
+          connection={current}
+          scope={scope}
+          onSignIn={() => {
+            setRefused(true);
+          }}
+        />
       ) : null}
-      {current.state === 'active' ? null : (
+      {current.state === 'active' && !refused ? null : (
         <SignInForm
           key={current.serverUrl}
           serverUrl={current.serverUrl ?? defaultServerUrl}

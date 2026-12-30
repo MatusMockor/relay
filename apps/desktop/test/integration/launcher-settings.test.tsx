@@ -97,6 +97,24 @@ describe('T3 Code sign-in in the settings', () => {
     });
   });
 
+  it('offers the form again when T3 Code revoked an active sign-in', async () => {
+    await app.harness.signIn();
+    app.t3.revokeTokens();
+    await app.show();
+    const settings = await openAgents();
+    click(await within(settings).findByRole('button', { name: 'Prihlásiť sa' }));
+    app.t3.addPairingCode(PAIRING_CODE);
+    type('Adresa T3 servera', app.t3.mcpUrl);
+    type('Párovací kód', PAIRING_CODE);
+    click(within(settings).getByRole('button', { name: 'Prihlásiť' }));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Párovací kód')).toBeNull();
+      expect(within(settings).queryByRole('alert')).toBeNull();
+    });
+    expect(within(settings).getByText(/Prihlásenie platí do/)).toBeDefined();
+  });
+
   it('is hidden while the feature is off', async () => {
     await app.show({ launcher: false });
     const settings = await openAgents();

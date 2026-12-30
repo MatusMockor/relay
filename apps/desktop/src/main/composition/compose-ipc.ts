@@ -146,7 +146,11 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.discordLaunch, createDiscordLaunchHandlers),
       optional(context.discordLaunch, createDiscordCheckHandlers),
       optional(context.discordWeb, createDiscordWebHandlers),
-      createSourceSetupHandlers({ chat: context.chat, agentOverview: context.agentOverview }),
+      createSourceSetupHandlers({
+        chat: context.chat,
+        agentOverview: context.agentOverview,
+        discordLaunch: context.discordLaunch,
+      }),
     ),
     createIpcErrorReporter(context.logger),
   ),

@@ -1,7 +1,6 @@
 import type { LauncherFailure } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { setUi } from '../../state/ui-store';
-import { closeLauncher } from './launcher-store';
+import { useSignInRequest } from './sign-in/sign-in-request';
 
 export interface LauncherProblemProps {
   readonly text: string;
@@ -10,21 +9,17 @@ export interface LauncherProblemProps {
   readonly retryDisabled?: boolean;
 }
 
-const openSignIn = (): void => {
-  closeLauncher();
-  setUi({ overlay: { kind: 'settings', section: 'agents', adding: false } });
-};
-
 export function LauncherProblem({
   text,
   reason,
   onRetry,
   retryDisabled = false,
 }: LauncherProblemProps) {
+  const requestSignIn = useSignInRequest();
   return (
     <div className="lch-problem" role="alert">
       <p>{text}</p>
-      {reason === 'sign-in-required' ? <Button onClick={openSignIn}>Prihlásiť sa</Button> : null}
+      {reason === 'sign-in-required' ? <Button onClick={requestSignIn}>Prihlásiť sa</Button> : null}
       {onRetry === null ? null : (
         <Button disabled={retryDisabled} onClick={onRetry}>
           Skúsiť znova

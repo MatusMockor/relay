@@ -153,6 +153,16 @@ describe('source connections', () => {
     });
   });
 
+  it('counts a hidden Discord that has only its application', async () => {
+    const agents = new AgentBridgeStub();
+    agents.setUp = ['discord'];
+    const seen = observe({ agents, settings: { hiddenSources: ['discord'] } });
+
+    await settled(seen);
+
+    expect(seen.connections?.discord).toBe('connected');
+  });
+
   it.each([
     [
       'a saved application',

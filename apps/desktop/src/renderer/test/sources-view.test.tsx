@@ -4,9 +4,13 @@ import type { SourceKey } from '@relay/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEVICE_SETTINGS_KEY } from '../src/platform/BrowserPlatform';
+import { CHECKS_STOP_NOTE } from '../src/features/discord-launch/use-hide-note';
+import { useToastStore } from '../src/state/toast-store';
 import { useUiStore } from '../src/state/ui-store';
 import { emptyMailClient } from './features-support';
 import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
+import { runService } from './support/discord-home';
+import { DiscordHomeBridgeStub } from './support/discord-home-bridge';
 import { type HubOptions, renderHub } from './support/hub-app';
 import { resetStores } from './support/render-app';
 
@@ -142,5 +146,23 @@ describe('the sources page', () => {
       expect(document.activeElement).toBe(hide);
     });
     expect(screen.queryByRole('region', { name: 'Skryté' })).toBeNull();
+  });
+
+  it.each([
+    [true, CHECKS_STOP_NOTE],
+    [false, undefined],
+  ])('tells that checks stop with Discord when the service is on: %s', async (enabled, note) => {
+    const stub = new DiscordHomeBridgeStub();
+    runService(stub);
+    stub.launch.change({ enabled });
+    renderHub({ ...nothingConnected(), bridge: stub.bridge });
+
+    fireEvent.click(await button('Skryť Discord'));
+
+    await button('Zobraziť Discord');
+    await waitFor(() => {
+      expect(useToastStore.getState().toast?.message).toBe(note);
+    });
+    expect(stub.launch.sent('setEnabled')).toEqual([]);
   });
 });

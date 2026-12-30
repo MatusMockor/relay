@@ -19,4 +19,12 @@ export class T3FinishTimes {
     this.seen.set(environmentId, new Map(times));
     return threads;
   }
+
+  keepOnly(environmentIds: ReadonlySet<string>): void {
+    [...this.seen.keys()]
+      .filter((environmentId) => !environmentIds.has(environmentId))
+      .forEach((environmentId) => {
+        this.seen.delete(environmentId);
+      });
+  }
 }

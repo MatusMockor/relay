@@ -62,6 +62,25 @@ describe('checks on the Discord page', () => {
     ]);
   });
 
+  it('marks the state of an offline machine as older', async () => {
+    const run = agentRun({ source: 't3', id: `${ENVIRONMENT}/away`, state: 'working' });
+    stub.agents.overview = [
+      agentSnapshot({
+        source: 't3',
+        runs: [
+          { ...run, outdatedSince: '2026-12-29T09:30:00.000Z' },
+          agentRun({ source: 't3', id: `${ENVIRONMENT}/busy`, state: 'working' }),
+        ],
+      }),
+    ];
+    stub.checks = [startedCheck('away'), startedCheck('busy')];
+    openHome(stub);
+
+    await expectState('Správa away', 'Staršie údaje');
+    await expectState('Správa away', 'Pracuje');
+    expect((await row('Správa busy')).textContent).not.toContain('Staršie údaje');
+  });
+
   it('names the shortcut, the project and the model, and the channel without a shortcut', async () => {
     stub.checks = [
       startedCheck('busy'),

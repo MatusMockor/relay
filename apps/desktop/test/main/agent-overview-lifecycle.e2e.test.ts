@@ -25,6 +25,9 @@ describe('agent overview lifecycle over IPC', () => {
     'hiding the agent sources': async () => {
       await world.turn(false);
     },
+    'hiding only this source': async (source: SignInAgentSource) => {
+      await world.hide([source]);
+    },
     'signing out': async (source: SignInAgentSource) => {
       expectOk(await world.bridge.invoke('local.agents.signOut', { source }));
     },
@@ -59,6 +62,39 @@ describe('agent overview lifecycle over IPC', () => {
       });
       await world.turn(true);
       await world.configure(world.configChange(source));
+      expect(await world.signInStatus(source)).toBe('signedOut');
+      await world.restart();
+      expect(await world.signInStatus(source)).toBe('signedOut');
+    },
+  );
+
+  it.each([
+    ['t3', 'hermes'],
+    ['hermes', 't3'],
+  ] as const)('finishes the %s sign-in when %s is hidden meanwhile', async (source, hidden) => {
+    await world.turn(true);
+    await world.configure(world.configChange(source));
+    const hold = world[source].holds.hold(TOKEN_PATHS[source]);
+    const signIn = world.signIn(source);
+    await hold.reached;
+
+    await world.hide([hidden]);
+    hold.release();
+
+    expect(expectOk(await signIn).signIn[source].status).toBe('signedIn');
+  });
+
+  it.each(['t3', 'hermes'] as const)(
+    'refuses to sign in to %s while it is hidden',
+    async (source) => {
+      await world.turn(true);
+      await world.configure(world.configChange(source));
+      await world.hide([source]);
+
+      expect(await world.signIn(source)).toMatchObject({
+        ok: false,
+        error: { message: 'Tento zdroj je v Relay skrytý.' },
+      });
       expect(await world.signInStatus(source)).toBe('signedOut');
     },
   );

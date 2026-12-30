@@ -5,6 +5,7 @@ import { openSourceSetup } from '../connect/source-connection';
 import { selectFolder } from '../mail/navigation';
 import { AgentsLoading, AgentsNotice } from './AgentsNotice';
 import { SOURCE_NAME } from './source-meta';
+import { isFirstReadDone } from './use-visible-overview';
 
 export interface AgentsEmptyProps {
   readonly source: AgentSourceKind | null;
@@ -50,7 +51,7 @@ function NotConnected({ source }: Pick<AgentsEmptyProps, 'source'>) {
 }
 
 export function AgentsEmpty({ source, expected, overview, onRetry }: AgentsEmptyProps) {
-  if (expected.some((kind) => !overview.some((snapshot) => snapshot.source === kind))) {
+  if (!isFirstReadDone(overview, expected)) {
     return <AgentsLoading />;
   }
   if (overview.every(({ status }) => status === 'notConfigured')) {
@@ -60,7 +61,7 @@ export function AgentsEmpty({ source, expected, overview, onRetry }: AgentsEmpty
     return (
       <AgentsNotice
         title="Nič nebeží a nič na teba nečaká"
-        text="Dokončené a zlyhané úlohy tu ostávajú dva dni."
+        text="Dokončené úlohy tu ostávajú dva dni, zlyhané najviac dva týždne."
       />
     );
   }

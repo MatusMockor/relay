@@ -1,7 +1,8 @@
-import type { LaunchDetails, LaunchDetailsRepository } from '../discord';
+import { and, gte, notInArray } from 'drizzle-orm';
+import type { KeptLaunchDetails, LaunchDetails, LaunchDetailsRepository } from '../discord';
 import type { BridgeDb } from './bridge-database';
 import { retryWhileBusy } from './retry-while-busy';
-import { launchDetails } from './schema';
+import { launchDetails, launchRecords } from './schema';
 
 export class SqliteLaunchDetailsRepository implements LaunchDetailsRepository {
   constructor(private readonly db: BridgeDb) {}
@@ -12,6 +13,24 @@ export class SqliteLaunchDetailsRepository implements LaunchDetailsRepository {
         .insert(launchDetails)
         .values({ requestKey, ...content })
         .onConflictDoUpdate({ target: launchDetails.requestKey, set: content })
+        .run(),
+    );
+  }
+
+  async prune({ keep, since }: KeptLaunchDetails): Promise<void> {
+    const shown = this.db
+      .select({ requestKey: launchRecords.requestKey })
+      .from(launchRecords)
+      .where(gte(launchRecords.createdAt, since.toISOString()));
+    await retryWhileBusy(() =>
+      this.db
+        .delete(launchDetails)
+        .where(
+          and(
+            notInArray(launchDetails.requestKey, shown),
+            notInArray(launchDetails.requestKey, [...keep]),
+          ),
+        )
         .run(),
     );
   }

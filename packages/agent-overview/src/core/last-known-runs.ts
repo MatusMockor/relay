@@ -1,5 +1,5 @@
 import type { AgentRun } from '@relay/shared/domain';
-import { isRecent } from './finished-window';
+import { isWithinWindow } from './shown-window';
 
 interface KnownRuns {
   readonly runs: readonly AgentRun[];
@@ -19,7 +19,7 @@ export class LastKnownRuns {
       return [];
     }
     return known.runs
-      .filter(({ state, updatedAt }) => state !== 'done' || isRecent(updatedAt, now))
+      .filter((run) => isWithinWindow(run, now))
       .map((run) => ({ ...run, outdatedSince: known.readAt }));
   }
 

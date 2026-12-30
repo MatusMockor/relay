@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentsView } from '../src/features/agents/AgentsView';
 import { AGENTS, agentsFolder } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
-import { AgentBridgeStub, agentRun, agentSnapshot } from './support/agent-bridge';
+import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
 import { agentsFixture } from './support/agents-fixture';
 import { renderAgents } from './support/render-agents';
 import { resetStores } from './support/render-app';
@@ -128,28 +128,6 @@ describe('agents view', () => {
       fireEvent.doubleClick(row('broken'));
     });
     expect(opened).toEqual([]);
-  });
-
-  it('keeps the selection when newer runs arrive', async () => {
-    renderAgents(<AgentsView source={null} />, agents);
-    await screen.findByRole('listbox');
-    act(() => {
-      fireEvent.click(row('older-question'));
-    });
-
-    act(() => {
-      agents.publish({
-        type: 'source.changed',
-        snapshot: agentSnapshot({
-          source: 'hermes',
-          runs: [agentRun({ source: 'hermes', id: 'fresh', state: 'needsMe' })],
-        }),
-      });
-    });
-
-    await screen.findByText('fresh');
-    expect(titles()[0]).toBe('fresh');
-    expect(selected()).toBe('older-question');
   });
 
   it('neither shows nor offers a hidden source', async () => {

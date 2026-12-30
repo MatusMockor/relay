@@ -290,4 +290,14 @@ describe('launching from Discord in the settings', () => {
       ]);
     });
   });
+
+  it('stays closed and reads nothing while Discord is hidden', async () => {
+    renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge, hiddenSources: ['discord'] });
+
+    expect(await screen.findByRole('button', { name: 'Zobraziť Discord' })).toBeDefined();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Zobraziť T3 Code' })).toBeNull();
+    });
+    expect(discord.calls).toEqual([]);
+  });
 });

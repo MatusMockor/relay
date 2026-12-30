@@ -5,8 +5,6 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { useAppContext, useServices } from '../../data/hooks/services-context';
 import { useHiddenSources } from './use-hidden-sources';
 
-const READ_ELSEWHERE: readonly SourceKey[] = ['discord', 'mail'];
-
 const readStored = async (
   bridge: RelayBridge | null,
   chat: ChatClient | undefined,
@@ -21,7 +19,7 @@ const readStored = async (
 export const useStoredSources = () => {
   const { bridge } = useAppContext().platform;
   const { chat } = useServices();
-  const hidden = useHiddenSources().filter((source) => !READ_ELSEWHERE.includes(source));
+  const hidden = useHiddenSources().filter((source) => source !== 'mail');
   return useQuery({
     queryKey: ['stored-sources', hidden],
     queryFn: hidden.length === 0 ? skipToken : () => readStored(bridge, chat),

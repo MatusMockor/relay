@@ -4,11 +4,12 @@ import { Icon, Status } from '@relay/ui';
 import { t3RunId } from '../agents/t3-thread';
 import { useOpenT3Thread } from '../agents/use-open-t3-thread';
 import {
-  CHECK_STATUS,
   checkFailure,
   checkMeta,
+  checkStatus,
   checkTitle,
   checkUrl,
+  OUTDATED_LABEL,
 } from '../discord-checks/discord-check-labels';
 import type { JoinedDiscordCheck } from '../discord-checks/discord-check-state';
 
@@ -30,7 +31,8 @@ function CheckCells({ joined, now, shortcuts }: CheckRowProps) {
         {meta === '' ? null : <small>{meta}</small>}
         {failure === null ? null : <small className="dh-why">{failure}</small>}
       </span>
-      <Status {...CHECK_STATUS[joined.state]} />
+      {joined.outdated ? <span className="chip">{OUTDATED_LABEL}</span> : null}
+      <Status {...checkStatus(joined)} />
       <time dateTime={startedAt}>{listTimeLabel(startedAt, now)}</time>
     </>
   );
