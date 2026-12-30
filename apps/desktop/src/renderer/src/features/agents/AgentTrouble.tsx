@@ -1,7 +1,7 @@
 import type { AgentOverview, AgentSourceSnapshot } from '@relay/shared';
 import { Button, Status } from '@relay/ui';
 import { openSourceSetup } from '../connect/source-connection';
-import { isOutdated } from './outdated-runs';
+import { hasOutdatedRuns } from './outdated-runs';
 import { dayAndTime } from './run-time';
 import { SOURCE_NAME, SOURCE_STATUS } from './source-meta';
 
@@ -10,6 +10,22 @@ const isTroubled = ({ status }: AgentSourceSnapshot): boolean =>
 
 export const troubledSources = (overview: AgentOverview): AgentOverview =>
   overview.filter(isTroubled);
+
+export const notedSources = (overview: AgentOverview): AgentOverview =>
+  overview.filter(({ status, detail }) => status === 'ok' && detail !== null);
+
+export function AgentNote({ snapshot }: Pick<AgentTroubleProps, 'snapshot'>) {
+  const name = SOURCE_NAME[snapshot.source];
+  return (
+    <div className="ag-trouble" role="status" aria-label={`${name}: upozornenie`}>
+      <b>{name}</b>
+      <span className="ag-trouble-t">
+        {snapshot.detail}
+        {hasOutdatedRuns(snapshot) ? ' Posledné známe úlohy sú označené ako staršie.' : null}
+      </span>
+    </div>
+  );
+}
 
 export interface AgentTroubleProps {
   readonly snapshot: AgentSourceSnapshot;
@@ -26,7 +42,7 @@ export function AgentTrouble({ snapshot, now }: AgentTroubleProps) {
       <Status tone={tone} label={label} />
       <span className="ag-trouble-t">
         {detail === null ? null : `${detail} `}
-        {isOutdated(snapshot)
+        {hasOutdatedRuns(snapshot)
           ? `Údaje sú z posledného čítania, ${dayAndTime(checkedAt, now)}.`
           : null}
       </span>

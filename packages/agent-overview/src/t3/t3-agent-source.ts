@@ -1,6 +1,7 @@
 import type { AgentRun, T3AgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
 import { AgentSourceError } from '../core/agent-source-error';
+import { LastKnownRuns } from '../core/last-known-runs';
 import { joinDetails } from '../core/text';
 import type { HttpTransport } from '../http/http-transport';
 import type { T3Credentials, T3CredentialStore } from './t3-credentials';
@@ -17,6 +18,12 @@ export interface T3AgentSourceOptions {
   readonly credentials: T3CredentialStore;
   readonly transport: HttpTransport;
   readonly now?: () => Date;
+}
+
+interface LinkedRead {
+  readonly status: string;
+  readonly now: Date;
+  readonly signal: AbortSignal;
 }
 
 interface LinkedReading {
@@ -37,6 +44,7 @@ export class T3AgentSource implements AgentSource {
   readonly kind = 't3';
   private readonly transport: HttpTransport;
   private readonly finishTimes = new T3FinishTimes();
+  private readonly lastKnown = new LastKnownRuns();
   private client: { readonly accessToken: string; readonly mcp: T3McpClient } | null = null;
 
   constructor(private readonly options: T3AgentSourceOptions) {
@@ -53,6 +61,7 @@ export class T3AgentSource implements AgentSource {
       this.finishTimes,
     );
     const own = await client.call('t3_environment_links', {}, T3EnvironmentLinksSchema, signal);
+    this.lastKnown.keepOnly(new Set(own.links.map(({ environmentId }) => environmentId)));
     const [local, ...linked] = await Promise.all([
       reader.read(
         {
@@ -66,8 +75,7 @@ export class T3AgentSource implements AgentSource {
         this.readLinked(
           reader,
           { environmentId: link.environmentId, machine: link.label, isLinked: true },
-          link.status,
-          signal,
+          { status: link.status, now, signal },
         ),
       ),
     ]);
@@ -88,15 +96,22 @@ export class T3AgentSource implements AgentSource {
   private async readLinked(
     reader: T3EnvironmentReader,
     environment: T3Environment & { readonly machine: string },
-    status: string,
-    signal: AbortSignal,
+    { status, now, signal }: LinkedRead,
   ): Promise<LinkedReading> {
-    const missing = { runs: [], isComplete: true, unavailable: environment.machine };
+    const { environmentId, machine } = environment;
+    const missing = {
+      runs: this.lastKnown.recall(environmentId, now),
+      isComplete: true,
+      unavailable: machine,
+    };
     if (status !== 'reachable') {
       return missing;
     }
     return reader.read(environment, signal).then(
-      (reading) => ({ ...reading, unavailable: null }),
+      (reading) => {
+        this.lastKnown.remember(environmentId, reading.runs, now);
+        return { ...reading, unavailable: null };
+      },
       (error: unknown) => {
         if (error instanceof AgentSourceError) {
           return missing;

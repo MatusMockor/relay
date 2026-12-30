@@ -10,10 +10,8 @@ export type AgentAttention = Exclude<AgentRunState, 'done'>;
 
 const MOST_URGENT_FIRST: readonly AgentAttention[] = ['needsMe', 'failed', 'working'];
 
-const knownStates = (snapshot: AgentSourceSnapshot): readonly AgentRunState[] =>
-  snapshot.runs
-    .map(({ state }) => state)
-    .filter((state) => state !== 'working' || !isOutdated(snapshot));
+const knownStates = ({ runs }: AgentSourceSnapshot): readonly AgentRunState[] =>
+  runs.filter((run) => run.state !== 'working' || !isOutdated(run)).map(({ state }) => state);
 
 export const agentAttention = (
   overview: AgentOverview,

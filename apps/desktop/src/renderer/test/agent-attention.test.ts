@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agentAttention } from '../src/features/agents/agent-attention';
 import { applyOverviewEvent } from '../src/features/agents/agent-overview-cache';
-import { agentRun, agentSnapshot } from './support/agent-bridge';
+import { agentRun, agentSnapshot, outdated } from './support/agent-bridge';
 
 const t3 = agentSnapshot({
   source: 't3',
@@ -42,8 +42,8 @@ describe('agent attention', () => {
   });
 
   it('does not claim that an unreachable source works but keeps its open question', () => {
-    expect(agentAttention([{ ...t3, status: 'offline' }], 't3')).toBeNull();
-    expect(agentAttention([{ ...hermes, status: 'offline' }], 'hermes')).toBe('needsMe');
+    expect(agentAttention([outdated(t3)], 't3')).toBeNull();
+    expect(agentAttention([outdated(hermes)], 'hermes')).toBe('needsMe');
   });
 });
 

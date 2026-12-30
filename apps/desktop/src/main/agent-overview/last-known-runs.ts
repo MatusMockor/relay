@@ -10,5 +10,7 @@ export const withLastKnownRuns = (
   if (previous.runs.length === 0) {
     return next;
   }
-  return { ...next, runs: previous.runs, checkedAt: previous.checkedAt };
+  const { checkedAt } = previous;
+  const runs = previous.runs.map((run) => ({ outdatedSince: checkedAt, ...run }));
+  return { ...next, runs, checkedAt };
 };

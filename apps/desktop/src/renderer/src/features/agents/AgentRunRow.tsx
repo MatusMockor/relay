@@ -2,6 +2,7 @@ import { listTimeLabel } from '@relay/client';
 import type { AgentRun } from '@relay/shared';
 import { cx } from '@relay/ui';
 import { AgentSourceLogo } from './AgentSourceLogo';
+import { isOutdated } from './outdated-runs';
 import { SOURCE_NAME } from './source-meta';
 
 export interface AgentRunRowProps {
@@ -9,20 +10,12 @@ export interface AgentRunRowProps {
   readonly run: AgentRun;
   readonly now: Date;
   readonly selected: boolean;
-  readonly outdated: boolean;
   readonly onSelect: (run: AgentRun) => void;
   readonly onOpen: (run: AgentRun) => void;
 }
 
-export function AgentRunRow({
-  id,
-  run,
-  now,
-  selected,
-  outdated,
-  onSelect,
-  onOpen,
-}: AgentRunRowProps) {
+export function AgentRunRow({ id, run, now, selected, onSelect, onOpen }: AgentRunRowProps) {
+  const outdated = isOutdated(run);
   return (
     <div
       id={id}
