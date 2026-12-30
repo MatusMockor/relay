@@ -6,6 +6,8 @@ export interface WindowSize {
   readonly height: number;
 }
 
+export const SMALLEST = { width: 720, height: 600 } as const;
+
 export const resizeWindow = async (
   electron: ElectronApplication,
   page: Page,
