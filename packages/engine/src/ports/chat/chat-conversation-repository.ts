@@ -4,6 +4,7 @@ import type { ChatConversationActivity, ChatConversationEntry } from '../../mode
 export interface ChatConversationRepository {
   list(): Promise<ChatConversation[]>;
   listByConnection(connectionId: ChatConnectionId): Promise<ChatConversation[]>;
+  listUnread(): Promise<ChatConversation[]>;
   findById(id: ChatConversationId): Promise<ChatConversation | null>;
   upsert(entry: ChatConversationEntry): Promise<ChatConversation>;
   replaceDirectory(

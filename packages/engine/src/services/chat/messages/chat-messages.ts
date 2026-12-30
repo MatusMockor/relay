@@ -1,4 +1,5 @@
 import type {
+  ChatAttentionItem,
   ChatMessage,
   ChatMessagePage,
   ChatMessageRefInput,
@@ -18,6 +19,7 @@ import type {
 import { parseChatMessageId } from '@relay/shared/domain';
 import type { ChatMessageService } from '../../../ports/chat';
 import type { ChatGateway } from '../shared/chat-gateway';
+import type { ChatAttentionReader } from './chat-attention-reader';
 import type { ChatContextReader } from './chat-context-reader';
 import type { ChatMessageEditor } from './chat-message-editor';
 import type { ChatPageReader } from './chat-page-reader';
@@ -30,6 +32,7 @@ export interface ChatMessagesParts {
   readonly gateway: ChatGateway;
   readonly pages: ChatPageReader;
   readonly context: ChatContextReader;
+  readonly attention: ChatAttentionReader;
   readonly threads: ChatThreadReader;
   readonly searcher: ChatSearcher;
   readonly sender: ChatSender;
@@ -46,6 +49,10 @@ export class ChatMessages implements ChatMessageService {
 
   around(input: ChatMessagesAroundInput): Promise<ChatMessagesAround> {
     return this.parts.context.around(input);
+  }
+
+  attention(): Promise<ChatAttentionItem[]> {
+    return this.parts.attention.attention();
   }
 
   thread(input: ChatThreadInput): Promise<ChatMessage[]> {

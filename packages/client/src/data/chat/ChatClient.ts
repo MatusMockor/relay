@@ -1,4 +1,5 @@
 import type {
+  ChatAttentionItem,
   ChatConnection,
   ChatConnectionId,
   ChatConversation,
@@ -44,6 +45,7 @@ export interface ChatConversationClient {
 export interface ChatMessageReadClient {
   listMessages(input: ListChatMessagesInput): Promise<ChatMessagePage>;
   listMessagesAround(input: ChatMessagesAroundInput): Promise<ChatMessagesAround>;
+  listAttention(): Promise<ChatAttentionItem[]>;
   getThread(input: ChatThreadInput): Promise<ChatMessage[]>;
   getPermalink(messageId: ChatMessageId): Promise<ChatPermalink>;
   searchMessages(input: SearchChatInput): Promise<ChatSearchAnswer>;

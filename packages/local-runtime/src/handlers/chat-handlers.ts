@@ -29,6 +29,7 @@ export const createChatHandlers = ({ services, gate }: ChatHandlerDeps): IpcInvo
     'local.chat.conversations.setVisible': guarded((input) => conversations.setVisible(input)),
     'local.chat.messages.list': guarded((input) => messages.list(input)),
     'local.chat.messages.around': guarded((input) => messages.around(input)),
+    'local.chat.messages.attention': guarded(() => messages.attention()),
     'local.chat.messages.thread': guarded((input) => messages.thread(input)),
     'local.chat.messages.send': guarded((input) => messages.send(input)),
     'local.chat.messages.edit': guarded((input) => messages.edit(input)),
