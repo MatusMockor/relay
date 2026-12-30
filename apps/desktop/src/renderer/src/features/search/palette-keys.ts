@@ -1,5 +1,6 @@
 import { setUi } from '../../state/ui-store';
 import { isControlTarget } from '../keyboard/focus-target';
+import { ignoreHeldEnter } from './held-enter';
 import type { SearchPaletteModel } from './use-search-palette';
 
 export const paletteKeyHandler =
@@ -24,10 +25,18 @@ export const paletteKeyHandler =
       model.move(down ? 1 : -1);
       return true;
     }
-    if (event.key !== 'Enter' || isControlTarget(event.target)) {
+    if (event.key !== 'Enter') {
+      return false;
+    }
+    if (event.repeat) {
+      event.preventDefault();
+      return true;
+    }
+    if (isControlTarget(event.target)) {
       return false;
     }
     event.preventDefault();
+    ignoreHeldEnter();
     if (mod) {
       model.showAll();
       return true;

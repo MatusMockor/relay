@@ -6,6 +6,7 @@ import {
   type SeenMemory,
   type SeenRuns,
   seenAfterReading,
+  withOpenedUnread,
   withSeen,
 } from './seen-runs';
 
@@ -45,6 +46,12 @@ export const markRunOpened = (run: AgentRun, now: Date): void => {
   const next = withSeen(seen, run, now);
   writeSeen(next);
   useSeenRunsStore.setState({ seen: next, followed: new Set([...followed, runKeyOf(run)]) });
+};
+
+export const markUnreadRunOpened = (key: string, now: Date): void => {
+  const next = withOpenedUnread(useSeenRunsStore.getState().seen, key, now);
+  writeSeen(next);
+  useSeenRunsStore.setState({ seen: next });
 };
 
 export const checkSeenRuns = (overview: AgentOverview): void => {
