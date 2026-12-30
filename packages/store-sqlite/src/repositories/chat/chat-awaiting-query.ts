@@ -80,23 +80,41 @@ const isInReach = and(
   ),
 );
 
-const newestReplies = (db: RelayDb, limit: number) =>
+const repliesInReach = (db: RelayDb) =>
   db
-    .select({ seq: chatMessages.seq, newestTs: max(chatMessages.ts).as('newest_ts') })
+    .select({
+      seq: chatMessages.seq,
+      conversationId: chatMessages.conversationId,
+      rootTs: chatMessages.rootTs,
+      newestTs: max(chatMessages.ts).as('newest_ts'),
+    })
     .from(chatMessages)
     .innerJoin(chatConversations, eq(chatConversations.id, chatMessages.conversationId))
     .innerJoin(chatConnections, eq(chatConnections.id, chatConversations.connectionId))
-    .where(and(eq(chatMessages.awaitsOwner, true), isInReach))
-    .groupBy(chatMessages.conversationId, chatMessages.rootTs, chatMessages.mentionsSelf)
+    .where(and(eq(chatMessages.awaitsOwner, true), isInReach));
+
+const newestThreads = (db: RelayDb, limit: number) =>
+  repliesInReach(db)
+    .groupBy(chatMessages.conversationId, chatMessages.rootTs)
     .orderBy(desc(max(chatMessages.ts)))
     .limit(limit)
+    .as('newest_threads');
+
+const newestReplies = (db: RelayDb) =>
+  repliesInReach(db)
+    .groupBy(chatMessages.conversationId, chatMessages.rootTs, chatMessages.mentionsSelf)
     .as('newest_replies');
 
-export const awaitingRepliesQuery = (db: RelayDb, limit: number) => {
-  const newest = newestReplies(db, limit);
+export const awaitingRepliesQuery = (db: RelayDb, threadLimit: number) => {
+  const threads = newestThreads(db, threadLimit);
+  const replies = newestReplies(db);
   return db
     .select(getTableColumns(chatMessages))
-    .from(newest)
-    .innerJoin(chatMessages, eq(chatMessages.seq, newest.seq))
+    .from(threads)
+    .innerJoin(
+      replies,
+      and(eq(replies.conversationId, threads.conversationId), eq(replies.rootTs, threads.rootTs)),
+    )
+    .innerJoin(chatMessages, eq(chatMessages.seq, replies.seq))
     .orderBy(desc(chatMessages.ts));
 };
