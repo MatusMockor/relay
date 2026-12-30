@@ -1,7 +1,20 @@
 .a-note {
+  flex: 0 1000 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--muted);
   font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.a-title .cm-ws-n {
+  flex: 0 1000 auto;
+  min-width: 28px;
+}
+.a-title .cm-ws .stat {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
