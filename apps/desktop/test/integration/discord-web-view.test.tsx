@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { toastClearance } from '../../src/renderer/src/features/discord-web/use-toast-clearance';
 import { createBrowserPlatform } from '../../src/renderer/src/platform/BrowserPlatform';
-import { INBOX } from '../../src/renderer/src/state/folders';
+import { NEXT } from '../../src/renderer/src/state/folders';
 import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
 import {
   discordDesktops,
@@ -136,7 +136,7 @@ describe('Discord view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Otvoriť v prehliadači' }));
     expect(opened).toEqual([GENERAL_URL]);
     fireEvent.click(screen.getByRole('button', { name: 'Späť do Relay' }));
-    expect(useUiStore.getState().folder).toEqual(INBOX);
+    expect(useUiStore.getState().folder).toEqual(NEXT);
   });
 
   it('creates no view while the feature is off', async () => {

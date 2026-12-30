@@ -2,7 +2,8 @@
 import './support/node-abort-globals';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { setUi } from '../../src/renderer/src/state/ui-store';
+import { NEXT } from '../../src/renderer/src/state/folders';
+import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
 import { sidebar } from '../../src/renderer/test/support/task-systems';
 import {
   discordDesktops,
@@ -31,7 +32,7 @@ describe('opening a Discord shortcut', () => {
 
   const leaveDiscord = async ({ profile }: DiscordDesktop) => {
     fireEvent.click(screen.getByRole('button', { name: 'Späť do Relay' }));
-    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    expect(useUiStore.getState().folder).toEqual(NEXT);
     await waitFor(() => {
       expect(profile.views[0]?.visible).toBe(false);
     });
