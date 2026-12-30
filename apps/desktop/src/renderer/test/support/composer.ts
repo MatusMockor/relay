@@ -1,9 +1,11 @@
 import { sendQueue } from '@relay/client';
 import { act, screen } from '@testing-library/react';
-import { menuCommandAction } from '../../src/features/updates/menu-command-actions';
+import { composeUnlessBusy } from '../../src/features/updates/menu-command-actions';
 
 export const requestComposer = (): void => {
-  act(menuCommandAction({ command: 'compose' }));
+  act(() => {
+    composeUnlessBusy();
+  });
 };
 
 export const openComposer = (): HTMLElement => {

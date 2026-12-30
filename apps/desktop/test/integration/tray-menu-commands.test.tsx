@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { selectFolder, selectScope } from '../../src/renderer/src/features/mail/navigation';
 import { INBOX, NEXT } from '../../src/renderer/src/state/folders';
 import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
-import { resetStores } from '../../src/renderer/test/support/render-app';
+import { renderApp, resetStores } from '../../src/renderer/test/support/render-app';
 import { composeSender, renderTrayDesktop, startTrayDesktop } from './support/tray-desktop';
 
 const WORK = AccountIdSchema.parse('acc-efa');
@@ -78,6 +78,18 @@ describe('tray menu commands in the renderer', () => {
     });
     expect(await screen.findByRole('dialog', { name: 'Nová správa' })).toBeDefined();
     expect(useUiStore.getState().folder).toEqual(NEXT);
+  });
+
+  it('says that mail is hidden instead of opening a new message', async () => {
+    const desktop = startTrayDesktop();
+    await desktop.platform.updateDeviceSettings({ hiddenSources: ['mail'] });
+    renderApp({ platform: desktop.platform, folder: NEXT });
+    await screen.findByRole('region', { name: 'Na rade' });
+    act(() => {
+      desktop.menuCommands.request({ command: 'compose' });
+    });
+    expect(await screen.findByText('Pošta je skrytá, zobrazíš ju v Zdrojoch')).toBeDefined();
+    expect(useUiStore.getState().overlay).toBeNull();
   });
 
   it('opens a new message', async () => {
