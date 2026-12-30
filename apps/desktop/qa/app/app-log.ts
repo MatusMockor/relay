@@ -1,12 +1,22 @@
 import { createWriteStream } from 'node:fs';
 import type { ElectronApplication } from 'playwright';
 
+export interface AppLogCapture {
+  markClosing(): void;
+  close(): Promise<void>;
+}
+
 export const captureAppLog = (
   electron: ElectronApplication,
   logFile: string,
   echo: boolean,
-): (() => Promise<void>) => {
+  appDir: string,
+): AppLogCapture => {
   const sink = createWriteStream(logFile, { flags: 'a' });
+  const mark = (state: string): void => {
+    sink.write(`\n[qa] ${state} ${appDir}\n`);
+  };
+  mark('running');
   const forward = (prefix: string) => (chunk: Buffer) => {
     sink.write(chunk);
     if (echo) {
@@ -15,8 +25,13 @@ export const captureAppLog = (
   };
   electron.process().stdout?.on('data', forward('[app] '));
   electron.process().stderr?.on('data', forward('[app:err] '));
-  return () =>
-    new Promise((resolve) => {
-      sink.end(resolve);
-    });
+  return {
+    markClosing: () => {
+      mark('closing');
+    },
+    close: () =>
+      new Promise((resolve) => {
+        sink.end(resolve);
+      }),
+  };
 };

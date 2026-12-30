@@ -7,7 +7,7 @@ import {
   type SourceKey,
 } from '@relay/shared/domain';
 import { expect } from 'vitest';
-import { AesTestCipher } from './aes-test-cipher';
+import { HeldCipher } from './held-cipher';
 import { type LocalRuntimeHarness, startLocalRuntime } from './local-runtime-harness';
 import { createTempDir, type TempDir } from './temp-dir';
 
@@ -22,7 +22,7 @@ export class AgentOverviewWorld {
     readonly t3: T3Stub,
     readonly hermes: HermesStub,
     readonly paperclip: PaperclipStub,
-    private readonly cipher: AesTestCipher,
+    readonly cipher: HeldCipher,
     public harness: LocalRuntimeHarness,
   ) {}
 
@@ -36,7 +36,7 @@ export class AgentOverviewWorld {
     hermes.authorizationCode = 'auth-code-1';
     hermes.profiles.set('work', {});
     t3.environments.set('env-own', { label: 'own', status: 'reachable', threads: [] });
-    const cipher = new AesTestCipher();
+    const cipher = new HeldCipher();
     const harness = startLocalRuntime(dir, { cipher });
     await harness.runtime.start();
     return new AgentOverviewWorld(dir, t3, hermes, paperclip, cipher, harness);
@@ -85,6 +85,17 @@ export class AgentOverviewWorld {
     const input: AgentSignInInput =
       source === 't3' ? { source, pairingCode: this.t3.pairingCode } : { source };
     return this.bridge.invoke('local.agents.signIn', input);
+  }
+
+  swapToken(source: SignInAgentSource, token: string): string {
+    if (source === 't3') {
+      const accepted = this.t3.token;
+      this.t3.token = token;
+      return accepted;
+    }
+    const accepted = this.hermes.accessToken;
+    this.hermes.accessToken = token;
+    return accepted;
   }
 
   async setup() {

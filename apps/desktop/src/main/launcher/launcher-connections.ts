@@ -41,8 +41,6 @@ export interface LauncherConnectionsDeps {
 }
 
 export class LauncherConnections {
-  private changes: Promise<unknown> = Promise.resolve();
-
   constructor(private readonly deps: LauncherConnectionsDeps) {}
 
   async current(): Promise<LauncherConnection> {
@@ -62,7 +60,7 @@ export class LauncherConnections {
 
   async signOut(): Promise<LauncherSignOutResult> {
     this.cancelSignIn();
-    const connection = await this.exclusive(() => this.forget());
+    const connection = await this.deps.store.forget();
     return { revoked: await this.revoke(connection), connection: await this.current() };
   }
 
@@ -76,14 +74,15 @@ export class LauncherConnections {
     const sessions = this.deps.store.sessionsOf(mcpUrl);
     let replaced: T3Connection | null = null;
     const save = async (session: T3Session): Promise<void> => {
-      const previous = await this.deps.store.load();
-      assertCurrent(signal);
-      await sessions.save(session);
-      replaced = previous;
+      const write = await this.deps.store.replaceWhile(signal, { mcpUrl, session });
+      if (!write.kept) {
+        throw cancelled();
+      }
+      replaced = write.previous;
     };
     const signIn = new T3SignIn({
       mcpUrl,
-      store: { ...sessions, save: (session) => commit(() => this.exclusive(() => save(session))) },
+      store: { ...sessions, save: (session) => commit(() => save(session)) },
       clock: this.deps.clock,
     });
     try {
@@ -99,22 +98,8 @@ export class LauncherConnections {
       assertCurrent(signal);
       return { status: 'failed', reason: error.failure };
     }
-    await this.revoke(replaced);
+    void this.revoke(replaced);
     return { status: 'signed-in', connection: await this.current() };
-  }
-
-  private async forget(): Promise<T3Connection | null> {
-    const connection = await this.deps.store.load();
-    if (connection !== null) {
-      await this.deps.store.sessionsOf(connection.mcpUrl).clear();
-    }
-    return connection;
-  }
-
-  private exclusive<Result>(work: () => Promise<Result>): Promise<Result> {
-    const next = this.changes.then(work);
-    this.changes = next.catch(() => undefined);
-    return next;
   }
 
   private async revoke(connection: T3Connection | null): Promise<boolean> {

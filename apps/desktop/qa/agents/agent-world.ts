@@ -17,6 +17,7 @@ export interface AgentWorld {
 }
 
 export const LAUNCH_CODE = 'PAIR-1234';
+export const ABANDONED_CODE = 'PAIR-9876';
 
 const minutesAgo = (minutes: number): string =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -93,13 +94,15 @@ export const startAgentWorld = async (): Promise<AgentWorld> => {
   seedT3(t3);
   seedHermes(hermes);
   seedPaperclip(paperclip);
-  launcher.addPairingCode(LAUNCH_CODE);
+  [LAUNCH_CODE, ABANDONED_CODE].forEach((code) => {
+    launcher.addPairingCode(code);
+  });
   return {
     t3,
     hermes,
     paperclip,
     launcher,
-    secrets: [t3.token, t3.pairingCode, LAUNCH_CODE, 'access-2', 'refresh-2'],
+    secrets: [t3.token, t3.pairingCode, LAUNCH_CODE, ABANDONED_CODE, 'access-2', 'refresh-2'],
     close: async () => {
       await Promise.all([t3.stop(), hermes.stop(), paperclip.stop(), launcher.stop()]);
     },

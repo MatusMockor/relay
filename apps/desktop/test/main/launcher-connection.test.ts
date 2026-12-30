@@ -1,6 +1,6 @@
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import { readFile } from 'node:fs/promises';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LauncherHarness, PAIRING_CODE, slackSource } from './support/launcher-harness';
 import { createTempDir, type TempDir } from './support/temp-dir';
 
@@ -168,8 +168,10 @@ describe('launcher connection', () => {
     const [first = ''] = [...t3.state.sessions.keys()];
     await harness.signIn({ allowEdits: true });
 
+    await vi.waitFor(() => {
+      expect(t3.state.sessions.has(first)).toBe(false);
+    });
     expect(t3.state.sessions.size).toBe(1);
-    expect(t3.state.sessions.has(first)).toBe(false);
   });
 
   it.each([

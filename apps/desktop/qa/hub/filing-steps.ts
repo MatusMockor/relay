@@ -11,7 +11,7 @@ const LOOKED_AT = 'Nová verzia cenníka';
 const DONE_BY_KEY = 'Týždenný report';
 const TRASHED_BY_BUTTON = 'Prístup do VPN';
 
-const openFromNext = async (context: HubContext, subject: string): Promise<void> => {
+export const openFromNext = async (context: HubContext, subject: string): Promise<void> => {
   const { page } = context;
   await openNext(page);
   await nextRow(page, subject).waitFor();

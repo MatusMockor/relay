@@ -22,6 +22,13 @@ export interface SignInFormProps {
 export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) {
   const [typedUrl, setTypedUrl] = useState<string | null>(null);
   const [entered, setEntered] = useState({ pairingCode: '', allowEdits: false });
+  const [offeredUrl, setOfferedUrl] = useState(serverUrl);
+  if (offeredUrl !== serverUrl) {
+    setOfferedUrl(serverUrl);
+    if (typedUrl === null) {
+      setEntered((current) => ({ ...current, pairingCode: '' }));
+    }
+  }
   const values = { ...entered, serverUrl: typedUrl ?? serverUrl };
   const [errors, setErrors] = useState<SignInErrors>({});
   const [failure, setFailure] = useState<SignInProblem | null>(null);
