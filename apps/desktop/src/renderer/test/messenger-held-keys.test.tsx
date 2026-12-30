@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { ChatClient } from '@relay/client';
 import { demoChatIds } from '@relay/client/demo';
-import type { SendChatMessageInput } from '@relay/shared';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openConversation } from '../src/features/mail/navigation';
 import { patchComposer } from '../src/features/messenger/state/composer-store';
+import { useUiStore } from '../src/state/ui-store';
+import { gate } from './features-support';
 import {
   chooseMenuItem,
   click,
@@ -18,23 +19,26 @@ import {
   resetMessenger,
   typeInto,
 } from './support/messenger';
+import { renderNext, resetNext, rowOf } from './support/render-next';
 import { press, renderSources } from './support/source-app';
+import { ROOT_TEXT, threadClient } from './support/thread-workspace';
 
 const THREAD_FEED = 'Správy vo vlákne';
 const THREAD_FIELD = 'Odpovedať vo vlákne';
 const ROOT = 'Zákazník schválil';
+const conversationId = demoChatIds.general;
 
-const recording = (overrides: Partial<ChatClient> = {}) => {
-  const demo = messengerClient(overrides);
-  const sent: SendChatMessageInput[] = [];
-  const client: ChatClient = {
-    ...demo,
-    sendMessage: (input) => {
-      sent.push(input);
-      return demo.sendMessage(input);
-    },
-  };
-  return { client, sent };
+const readThread = async (client: ChatClient, threadTs: string): Promise<readonly string[]> =>
+  (await client.getThread({ conversationId, threadTs })).map(({ text }) => text);
+
+const readChannel = async (client: ChatClient): Promise<readonly string[]> =>
+  (await client.listMessages({ conversationId, before: null, limit: 50 })).messages.map(
+    ({ text }) => text,
+  );
+
+const threadOf = async (client: ChatClient, text: string): Promise<string> => {
+  const { messages } = await client.listMessages({ conversationId, before: null, limit: 50 });
+  return messages.find((message) => message.text.includes(text))?.ts ?? '';
 };
 
 const settled = (): Promise<void> =>
@@ -51,12 +55,18 @@ const heldBy = (row: HTMLElement): void => {
   pressIn(row, 'Enter');
 };
 
-beforeEach(resetMessenger);
-afterEach(resetMessenger);
+const reset = (): void => {
+  resetNext();
+  resetMessenger();
+};
+
+beforeEach(reset);
+afterEach(reset);
 
 describe('a held Enter', () => {
   it('opens the thread and never sends its restored draft', async () => {
-    const { client, sent } = recording();
+    const client = messengerClient();
+    const threadTs = await threadOf(client, ROOT);
     renderMessenger({ client });
     const row = await messageRow(ROOT);
     heldBy(row);
@@ -73,13 +83,52 @@ describe('a held Enter', () => {
     pressIn(field, 'Enter', { repeat: true, metaKey: true });
     await settled();
     expect(field.value).toBe('rozpísané');
-    expect(sent).toEqual([]);
+    expect(await readThread(client, threadTs)).not.toContain('rozpísané');
+    expect(await readChannel(client)).not.toContain('rozpísané');
 
     pressIn(field, 'Enter');
+    expect(await messageRow('rozpísané', THREAD_FEED)).toBeDefined();
+    expect(await messageRow('rozpísané')).toBeDefined();
+    const inThread = await readThread(client, threadTs);
+    expect(inThread.filter((text) => text === 'rozpísané')).toHaveLength(1);
+    expect(field.value).toBe('');
+  });
+
+  it('that opened a conversation from Na rade never sends its restored drafts', async () => {
+    const { client, key } = await threadClient('channel', true);
+    const threadTs = await threadOf(client, ROOT_TEXT);
+    patchComposer({ conversationId, threadTs }, { text: 'do vlákna', alsoInChannel: true });
+    patchComposer({ conversationId, threadTs: null }, { text: 'do kanála' });
+    renderNext({ chat: client });
     await waitFor(() => {
-      expect(sent).toHaveLength(1);
+      expect(rowOf(key)).toBeDefined();
     });
-    expect(sent[0]).toMatchObject({ text: 'rozpísané', alsoInChannel: true });
+    act(() => {
+      useUiStore.setState({ nextKey: key });
+    });
+    press('Enter');
+    await messageFeed(THREAD_FEED);
+    pressIn(document.activeElement ?? document.body, 'Enter', { repeat: true });
+
+    for (const field of [composer(THREAD_FIELD), composer()]) {
+      act(() => {
+        field.focus();
+      });
+      pressIn(field, 'Enter', { repeat: true });
+      act(() => {
+        fireEvent.keyUp(field, { key: 'Enter' });
+      });
+    }
+    await settled();
+    expect(composer(THREAD_FIELD).value).toBe('do vlákna');
+    expect(composer().value).toBe('do kanála');
+    const kept = await readThread(client, threadTs);
+    expect(kept).not.toContain('do vlákna');
+    expect(await readChannel(client)).toEqual([ROOT_TEXT]);
+
+    pressIn(composer(THREAD_FIELD), 'Enter');
+    expect(await messageRow('do vlákna', THREAD_FEED)).toBeDefined();
+    expect(await readThread(client, threadTs)).toEqual([...kept, 'do vlákna']);
   });
 
   it('does not save an edit', async () => {
@@ -99,24 +148,14 @@ describe('a held Enter', () => {
 
 describe('the focus of a thread that is still loading', () => {
   it('stays in the channel composer that is being written in', async () => {
-    const demo = messengerClient();
-    let load: () => void = () => undefined;
-    const waiting = new Promise<void>((resolve) => {
-      load = resolve;
-    });
-    const { client } = recording({
-      getThread: async (input) => {
-        await waiting;
-        return demo.getThread(input);
-      },
-    });
-    renderMessenger({ client });
+    const held = gate();
+    renderMessenger({ client: messengerClient({}, { threadReads: held.wait }) });
     heldBy(await messageRow(ROOT));
     const field = composer();
     act(() => {
       field.focus();
     });
-    act(load);
+    act(held.open);
     await messageFeed(THREAD_FEED);
 
     expect(document.activeElement).toBe(field);
@@ -124,15 +163,15 @@ describe('the focus of a thread that is still loading', () => {
 });
 
 describe('R with an open thread', () => {
-  it.each<[string, ChatClient['getThread'], string]>([
-    ['loading', () => new Promise(() => undefined), 'Načítavam vlákno…'],
+  it.each([
+    ['loading', gate().wait, 'Načítavam vlákno…'],
     ['failed', () => Promise.reject(new Error('spadlo')), 'Vlákno sa nenačítalo'],
-  ])('never writes to the channel while the thread is %s', async (_state, getThread, shown) => {
-    const { client } = recording({ getThread });
-    patchComposer({ conversationId: demoChatIds.general, threadTs: null }, { text: 'do kanála' });
+  ])('never writes to the channel while the thread is %s', async (_state, threadReads, shown) => {
+    const client = messengerClient({}, { threadReads });
+    patchComposer({ conversationId, threadTs: null }, { text: 'do kanála' });
     await renderSources({ demoChat: () => client });
     act(() => {
-      openConversation(demoChatIds.general);
+      openConversation(conversationId);
     });
     click(await screen.findByRole('button', { name: /3 odpovede/ }));
     await screen.findByText(shown);
