@@ -14,6 +14,7 @@ export {
   type MailToolCommands,
   type MailToolQueries,
 } from './backend/mail-tool-services';
+export { ChatToolAccess } from './chat/chat-tool-access';
 export type { ChatToolName } from './chat/chat-tool';
 export type {
   ChatConversationsQuery,

@@ -33,6 +33,14 @@ export class ChatToolAccess {
     if (!(await this.enabled())) {
       throw new ForbiddenError('Chat tools are turned off in Relay');
     }
+    return this.allowed();
+  }
+
+  async hasReadable(): Promise<boolean> {
+    return (await this.enabled()) && (await this.allowed()).conversations.size > 0;
+  }
+
+  private async allowed(): Promise<ReadableChat> {
     const connections = byId(
       (await this.services.connections.list()).filter((connection) => connection.agentAccess),
     );

@@ -64,6 +64,25 @@ describe('chat attention in threads', () => {
     });
   });
 
+  it('shows a plain reply in a group conversation the owner did not write in', async () => {
+    engine.provider.directory = [
+      ...engine.provider.directory,
+      remoteConversation({ externalId: 'G1', kind: 'group', name: 'Boris, Cyril' }),
+    ];
+    await engine.sync.syncConversations(CHAT_CONNECTION_ID);
+
+    await receive(root({ externalId: 'G1' }), reply(9, 'v skupine', { externalId: 'G1' }));
+    expect(await attention()).toContainEqual(['v skupine', false]);
+
+    engine.provider.directory = engine.provider.directory.map((entry) => ({
+      ...entry,
+      muted: true,
+    }));
+    await engine.sync.syncConversations(CHAT_CONNECTION_ID);
+
+    expect(await attention()).toEqual([]);
+  });
+
   it('keeps one row for a thread and prefers the mention', async () => {
     await receive(
       root({ authorId: THREAD_OWNER }),

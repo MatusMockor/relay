@@ -92,9 +92,9 @@ export class SqliteChatMessageRepository implements ChatMessageRepository {
     );
   }
 
-  awaitingReplies(limit: number): Promise<ChatMessageRecord[]> {
+  awaitingReplies(threadLimit: number): Promise<ChatMessageRecord[]> {
     return this.executor.read((db) =>
-      awaitingRepliesQuery(db, limit).all().map(toChatMessageRecord),
+      awaitingRepliesQuery(db, threadLimit).all().map(toChatMessageRecord),
     );
   }
 

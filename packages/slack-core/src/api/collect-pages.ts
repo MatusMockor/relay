@@ -1,4 +1,4 @@
-import { ProviderError } from '@relay/engine';
+import { CursorTrail, ProviderError } from '@relay/engine';
 import { SLACK_INVALID_MESSAGE } from './slack-api-errors';
 
 export interface CursorPage<Item> {
@@ -19,19 +19,15 @@ export const collectPages = async <Item>(
   load: (cursor: string | null) => Promise<CursorPage<Item>>,
 ): Promise<Item[]> => {
   const items: Item[] = [];
-  const seen = new Set<string>();
+  const trail = new CursorTrail(MAX_PAGES);
   let cursor: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
+  do {
     const loaded: CursorPage<Item> = await load(cursor);
     items.push(...loaded.items);
-    cursor = loaded.nextCursor;
-    if (cursor === null) {
-      return items;
-    }
-    if (seen.has(cursor)) {
-      break;
-    }
-    seen.add(cursor);
+    cursor = trail.follow(loaded.nextCursor);
+  } while (cursor !== null);
+  if (trail.isCut) {
+    throw new ProviderError(SLACK_INVALID_MESSAGE);
   }
-  throw new ProviderError(SLACK_INVALID_MESSAGE);
+  return items;
 };

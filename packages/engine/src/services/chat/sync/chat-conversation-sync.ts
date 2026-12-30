@@ -13,6 +13,7 @@ import type {
   RemoteChatMessagePage,
 } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
+import { CursorTrail } from '../../shared/cursor-trail';
 import type { ChatActivity } from '../shared/chat-activity';
 import { ChatGapPatience } from '../shared/chat-gap-patience';
 import type { ChatGateway } from '../shared/chat-gateway';
@@ -26,6 +27,7 @@ import { RateLimitedError } from '../../../errors';
 
 const BEGINNING_TS: ChatTs = '0000000000.000000';
 const REFRESH_SIZE = 50;
+const MAX_CATCH_UP_PAGES = 200;
 
 interface Pass {
   readonly connection: ChatConnectionRecord;
@@ -103,6 +105,7 @@ export class ChatConversationSync {
     signal: AbortSignal | undefined,
   ): Promise<number> {
     const seen = new Set<ChatTs>();
+    const trail = new CursorTrail(MAX_CATCH_UP_PAGES);
     const requestedAt = this.ingest.position();
     let calls = 0;
     let incomplete = false;
@@ -110,7 +113,8 @@ export class ChatConversationSync {
     while (signal?.aborted !== true) {
       const page: RemoteChatMessagePage = await this.fetch(pass, cursor, signal);
       calls += 1;
-      incomplete = incomplete || page.incomplete;
+      cursor = trail.follow(page.nextCursor);
+      incomplete = incomplete || page.incomplete || trail.isCut;
       page.messages.forEach(({ ts }) => seen.add(ts));
       const batch = {
         connection: pass.connection,
@@ -120,7 +124,7 @@ export class ChatConversationSync {
         announce: true,
         requestedAt,
       } as const;
-      if (page.nextCursor === null) {
+      if (cursor === null) {
         const missing = incomplete ? [] : known.filter(({ ts }) => !seen.has(ts));
         const removedIds = missing.map(({ id }) => id);
         const held = this.holds(pass.conversation.id, incomplete);
@@ -128,7 +132,6 @@ export class ChatConversationSync {
         return calls;
       }
       await this.ingest.apply(batch);
-      cursor = page.nextCursor;
     }
     return calls;
   }

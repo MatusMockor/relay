@@ -76,3 +76,4 @@ export { errorMessage } from './shared/mail-provider-sessions';
 export * from './tasks/ai-task-builder';
 export { refreshThread } from './shared/thread-refresh';
 export * from './ai/job-model';
+export * from './shared/cursor-trail';

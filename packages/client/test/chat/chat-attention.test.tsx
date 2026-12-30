@@ -162,4 +162,46 @@ describe('chat attention', () => {
 
     expect(await client.listAttention()).toEqual([]);
   });
+
+  it.each([
+    [false, ['Pre skupinu']],
+    [true, []],
+  ])('waits for a reply in a group thread of others (muted: %s)', async (muted, expected) => {
+    const inner = createDemoChatClient({
+      now: () => NOW,
+      workspaces: [
+        {
+          teamId: 'T01ACME',
+          name: 'Acme Digital',
+          url: 'https://acme-digital.slack.com',
+          selfId: DEMO_SELF,
+          showAll: true,
+          members: [],
+          emoji: [],
+          conversations: [
+            {
+              externalId: 'G01TRIO',
+              kind: 'group',
+              name: 'Lucia, Peter',
+              muted,
+              messages: [
+                {
+                  minutesAgo: 25,
+                  author: 'U01LUCIA',
+                  text: 'Cudzie vlákno',
+                  replies: [{ minutesAgo: 10, author: 'U01PETER', text: 'Pre skupinu' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const texts = (await inner.listAttention())
+      .filter(({ message }) => message.threadTs !== null)
+      .map(({ message }) => message.text);
+
+    expect(texts).toEqual(expected);
+  });
 });

@@ -48,6 +48,27 @@ describe('thread replies waiting for the owner', () => {
     expect(await awaiting(1)).toEqual(['Správa 9']);
   });
 
+  it('counts whole threads into the limit, not their mentions and replies apart', async () => {
+    await storeMessages(store.chat, [
+      waitingAt(2),
+      ...[10, 20, 30].flatMap((root) => [
+        { ...waitingAt(root + 1, root), mentionsSelf: true },
+        waitingAt(root + 2, root),
+      ]),
+    ]);
+
+    expect(await awaiting(4)).toEqual([
+      'Správa 32',
+      'Správa 31',
+      'Správa 22',
+      'Správa 21',
+      'Správa 12',
+      'Správa 11',
+      'Správa 2',
+    ]);
+    expect(await awaiting(1)).toEqual(['Správa 32', 'Správa 31']);
+  });
+
   it('leaves room for the others when hidden and muted conversations are full', async () => {
     const { conversations } = store.chat;
     await storeMessages(store.chat, [waitingAt(2)]);

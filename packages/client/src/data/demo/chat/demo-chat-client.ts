@@ -36,6 +36,7 @@ export interface DemoChatClientOptions {
   readonly readOnly?: boolean;
   readonly workspaces?: readonly DemoChatWorkspaceSeed[];
   readonly attentionReads?: () => Promise<void>;
+  readonly threadReads?: () => Promise<void>;
 }
 
 const WORKSPACES: readonly DemoChatWorkspaceSeed[] = [DEMO_ACME, DEMO_SEVERKA];
@@ -143,8 +144,10 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
       await options.attentionReads?.();
       return demoAttention(state);
     },
-    getThread: ({ conversationId, threadTs }) =>
-      settled(() => demoThread(state, conversationId, threadTs)),
+    getThread: async ({ conversationId, threadTs }) => {
+      await options.threadReads?.();
+      return demoThread(state, conversationId, threadTs);
+    },
     getPermalink: (messageId) =>
       settled(() => ({ url: demoPermalink(state, state.message(messageId)) })),
     searchMessages: (input) => settled(() => searchDemoMessages(state, input)),
