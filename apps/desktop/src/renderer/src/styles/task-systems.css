@@ -22,13 +22,6 @@
   display: inline-flex;
   color: var(--warn);
 }
-.ts-add,
-.ts-add .ico {
-  color: var(--muted);
-}
-.ts-add svg {
-  flex: none;
-}
 .ts-list .a-day {
   top: 0;
 }

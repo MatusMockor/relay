@@ -106,7 +106,7 @@ describe('AI conversation in the side panel', () => {
 
   it('keeps the conversations of a thread, a chat and the mailbox apart', async () => {
     const pane = await start(true);
-    await screen.findByRole('button', { name: 'Acme Digital' });
+    await screen.findByRole('button', { name: /^Acme Digital/ });
     submit(pane, 'Čo dnes vybaviť?');
     const threadId = await openFirstThread();
     expect(turnNames(pane)).toEqual([]);

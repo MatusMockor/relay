@@ -21,11 +21,12 @@ function TaskSystemItem({ connection, count }: TaskSystemItemProps) {
   const folder = taskSystemFolder(connection.id);
   const on = useUiStore((state) => folderKey(state.folder) === folderKey(folder));
   const failed = connection.status === 'error';
+  const detail = failed ? (connection.lastError ?? 'Pripojenie nefunguje') : connection.siteUrl;
   return (
     <button
       type="button"
       className={`f ts-f${on ? ' on' : ''}`}
-      title={failed ? (connection.lastError ?? 'Pripojenie nefunguje') : connection.siteUrl}
+      title={`${connection.label} - ${detail}`}
       aria-current={on ? 'page' : undefined}
       onClick={() => {
         selectFolder(folder);
@@ -50,7 +51,18 @@ export function TaskSystemFolders() {
     return null;
   }
   return (
-    <SidebarSection Heading="h5" title="Task systémy" collapseKey="sec:task-systems">
+    <SidebarSection
+      Heading="h5"
+      title="Task systémy"
+      collapseKey="sec:task-systems"
+      add={{
+        title: 'Pripojiť systém',
+        label: 'Pripojiť systém',
+        onAdd: () => {
+          openTaskSystemSettings();
+        },
+      }}
+    >
       {connections.map((connection, index) => {
         const data = lists[index]?.data;
         return (
@@ -61,16 +73,6 @@ export function TaskSystemFolders() {
           />
         );
       })}
-      <button
-        type="button"
-        className="f ts-add"
-        onClick={() => {
-          openTaskSystemSettings();
-        }}
-      >
-        <Icon name="plus" size={14} />
-        <span className="fl">Pripojiť systém</span>
-      </button>
     </SidebarSection>
   );
 }

@@ -19,17 +19,17 @@ const GENERAL = conversationKey(demoChatIds.general);
 const authorOf = (conversationId: ChatConversationId): string | null | undefined =>
   row(conversationKey(conversationId))?.querySelector('.subj')?.textContent;
 
-const UNIFIED = /^Všetky správy/;
-
-const badge = (): number =>
-  Number(screen.getByRole('button', { name: UNIFIED }).querySelector('.n')?.textContent ?? 0);
-
 const unreadRows = (): number => rows().filter((item) => item.classList.contains('unread')).length;
 
 const rows = (): HTMLElement[] =>
   within(screen.getByRole('listbox', { name: 'Konverzácie' })).getAllByRole('option');
 
 const rowKeys = (): string[] => rows().map((row) => row.dataset.row ?? '');
+
+const mailKeys = (): string[] => rowKeys().filter((key) => !key.startsWith('chat:'));
+
+const everyMail = async (mail = createDemoMailClient({ aiStepMs: 0 })) =>
+  (await mail.listThreads({ view: 'inbox', allSplits: true, limit: 200 })).items;
 
 const selected = (): string | undefined =>
   rows().find((row) => row.getAttribute('aria-selected') === 'true')?.dataset.row;
@@ -39,7 +39,7 @@ const row = (key: string): HTMLElement | undefined =>
 
 const openUnified = async (demoChat?: () => ChatClient) => {
   await renderSources({ demoChat });
-  await screen.findByRole('button', { name: UNIFIED });
+  await screen.findByRole('button', { name: /^Acme Digital/ });
   press('g', 'v');
 };
 
@@ -89,12 +89,11 @@ describe('all messages', () => {
 
   it('lists mail of exclusive splits that the inbox leaves out', async () => {
     const mail = createDemoMailClient({ aiStepMs: 0 });
-    const every = (await mail.listThreads({ view: 'inbox', allSplits: true, limit: 200 })).items;
+    const every = await everyMail(mail);
     const inbox = (await mail.listThreads({ view: 'inbox', limit: 200 })).items;
     expect(every.length).toBeGreaterThan(inbox.length);
 
     await openUnified();
-    const mailKeys = () => rowKeys().filter((key) => !key.startsWith('chat:'));
     await waitFor(() => {
       expect(rowKeys()).toContain(GENERAL);
       expect(mailKeys()).toHaveLength(every.length);
@@ -106,39 +105,39 @@ describe('all messages', () => {
     });
   });
 
-  it('counts exactly the unread rows and follows a conversation marked as read', async () => {
+  it('has one unread row less after a conversation is marked as read', async () => {
+    const every = await everyMail();
     await openUnified();
     await waitFor(() => {
       expect(rowKeys()).toContain(GENERAL);
-      expect(badge()).toBe(unreadRows());
+      expect(mailKeys()).toHaveLength(every.length);
     });
-    const before = badge();
+    const before = unreadRows();
     expect(before).toBeGreaterThan(1);
 
     selectRow(GENERAL);
     press('e');
 
     await waitFor(() => {
-      expect(badge()).toBe(before - 1);
+      expect(unreadRows()).toBe(before - 1);
     });
-    expect(unreadRows()).toBe(before - 1);
   });
 
-  it('narrows the list and the count to the picked account', async () => {
+  it('narrows the unread rows to the picked account', async () => {
+    const every = await everyMail();
     await openUnified();
     await waitFor(() => {
       expect(rowKeys()).toContain(GENERAL);
-      expect(badge()).toBe(unreadRows());
+      expect(mailKeys()).toHaveLength(every.length);
     });
-    const before = badge();
+    const before = unreadRows();
 
     act(() => {
       setUi({ scope: demoIds.account('fl') });
     });
 
     await waitFor(() => {
-      expect(badge()).toBeLessThan(before);
-      expect(badge()).toBe(unreadRows());
+      expect(unreadRows()).toBeLessThan(before);
     });
   });
 

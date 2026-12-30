@@ -2,19 +2,6 @@
   color: var(--fg);
   font-weight: var(--w-medium);
 }
-.src-f .src-warn {
-  margin-left: auto;
-  flex: none;
-  display: inline-flex;
-  color: var(--warn);
-}
-.src-add,
-.src-add .ico {
-  color: var(--muted);
-}
-.src-add svg {
-  flex: none;
-}
 .chat-row .who svg {
   flex: none;
 }
