@@ -2,20 +2,20 @@ import { describeError } from '@relay/client';
 import type { AgentRun, AgentSourceKind } from '@relay/shared';
 import { useAppContext } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
-import { setUi, useUiStore } from '../../state/ui-store';
+import { setUi } from '../../state/ui-store';
 import type { AgentOverviewClient } from './agent-overview-client';
 import { AgentRunList } from './AgentRunList';
 import { AgentsBar } from './AgentsBar';
 import { AgentsEmpty } from './AgentsEmpty';
 import { AgentsFailure, AgentsHidden, AgentsLoading, AgentsNotice } from './AgentsNotice';
-import { agentsScreen } from './agents-screen';
 import { AgentNote, AgentTrouble, notedSources, troubledSources } from './AgentTrouble';
 import { runKeyOf } from './run-key';
 import { lastReadLabel } from './run-time';
 import { useAgentKeys } from './use-agent-keys';
 import { useAgentOverview, useAgentOverviewClient, useRefreshAgents } from './use-agent-overview';
+import { useAgentsScreen, useKeepShownRun } from './use-agents-screen';
 import { useOpenRun } from './use-open-run';
-import { shownSnapshots, useVisibleAgentSources } from './use-visible-overview';
+import { isFirstReadDone, useVisibleAgentSources } from './use-visible-overview';
 
 export interface AgentsViewProps {
   readonly source: AgentSourceKind | null;
@@ -32,13 +32,12 @@ const selectRun = (run: AgentRun): void => {
 
 function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) {
   const now = useAppContext().now?.() ?? new Date();
-  const selectedKey = useUiStore((state) => state.agentRunKey);
   const { data, error, refetch } = useAgentOverview(client);
   const refresh = useRefreshAgents(client);
   const openRun = useOpenRun();
   const expected = sources.filter((kind) => source === null || kind === source);
-  const overview = shownSnapshots(data ?? [], sources, source);
-  const { groups, runs, selected } = agentsScreen(overview, selectedKey);
+  const { overview, groups, runs, selected } = useAgentsScreen(data, sources, source);
+  useKeepShownRun(selected, source, isFirstReadDone(overview, expected));
   useAgentKeys({ runs, selected, onOpen: openRun });
 
   const refreshAll = () => {

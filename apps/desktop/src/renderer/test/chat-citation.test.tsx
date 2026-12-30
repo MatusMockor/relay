@@ -120,6 +120,8 @@ describe('citing an AI answer', () => {
       expect(document.activeElement).toBe(input);
     });
     fireEvent.change(input, { target: { value: 'Prečo dnes?' } });
+    press('Enter', { repeat: true });
+    expect(input).toHaveProperty('value', 'Prečo dnes?');
     press('Enter');
 
     await waitFor(() => {

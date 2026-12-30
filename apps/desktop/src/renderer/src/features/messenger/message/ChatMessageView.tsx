@@ -6,6 +6,7 @@ import { chatQuoteSource } from '../../quote-selection/quote-source';
 import { QuoteSourceContext } from '../../quote-selection/quote-source-context';
 import { ChatBlocks } from '../content/ChatBlocks';
 import { MessageFiles } from '../files/MessageFiles';
+import { useBeingEdited } from '../state/edited-messages';
 import { useMessenger } from '../state/messenger-context';
 import { editableText } from './editable-text';
 import { MemberAvatar } from './MemberAvatar';
@@ -39,6 +40,7 @@ export interface ChatMessageViewProps {
 }
 
 const NO_ACTIONS: readonly VisibleExtension[] = [];
+const NO_EXTENSIONS: readonly MessageMenuExtension[] = [];
 
 function ChatMessageRow({
   message,
@@ -49,7 +51,7 @@ function ChatMessageRow({
   marked,
   opened,
   now,
-  extensions,
+  extensions: added,
   onEdit,
   onActivate,
   onMessageKey,
@@ -59,6 +61,7 @@ function ChatMessageRow({
   const source = useMemo(() => chatQuoteSource(message, title), [message, title]);
   const draft = requested ? editableText(message, memberName) : null;
   const editing = draft !== null;
+  const extensions = useBeingEdited(message.id) || editing ? NO_EXTENSIONS : added;
   const offered = useMemo(
     () => (message.isSystem ? NO_ACTIONS : visibleExtensions(extensions)),
     [extensions, message.isSystem],

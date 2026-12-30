@@ -2,22 +2,21 @@ import { useAppContext } from '../../data/hooks/services-context';
 import { useUiStore } from '../../state/ui-store';
 import { AgentConnections } from './AgentConnections';
 import { AgentRunSummary } from './AgentRunSummary';
-import { agentsScreen } from './agents-screen';
 import { useAgentOverviewQuery, useVisibleAgentClient } from './use-agent-overview';
+import { useAgentsScreen } from './use-agents-screen';
 import { useOpenRun } from './use-open-run';
-import { shownSnapshots, useVisibleAgentSources } from './use-visible-overview';
+import { snapshotsOf, useVisibleAgentSources } from './use-visible-overview';
 
 export function AgentRunDetail() {
   const now = useAppContext().now?.() ?? new Date();
   const folder = useUiStore((state) => state.folder);
-  const selectedKey = useUiStore((state) => state.agentRunKey);
   const client = useVisibleAgentClient();
   const { data, isError } = useAgentOverviewQuery(client);
   const sources = useVisibleAgentSources() ?? [];
   const openRun = useOpenRun();
   const source = folder.kind === 'agents' ? folder.source : null;
-  const overview = shownSnapshots(data ?? [], sources, null);
-  const { selected } = agentsScreen(shownSnapshots(overview, sources, source), selectedKey);
+  const overview = snapshotsOf(data ?? [], sources);
+  const { selected } = useAgentsScreen(data, sources, source);
   return (
     <div className="ag-detail">
       {selected === null ? (

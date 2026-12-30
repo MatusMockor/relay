@@ -1,5 +1,5 @@
 import type { AgentRun, AgentRunState } from '@relay/shared/domain';
-import { isRecent } from '../core/finished-window';
+import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { reasonOf } from './paperclip-reasons';
@@ -29,6 +29,7 @@ type Outcome = Pick<AgentRun, 'state' | 'detail'>;
 
 const WAITING_PHASES = new Set(['waiting_for_answer', 'waiting_for_access']);
 const LIVE_STATUSES = new Set(['queued', 'running']);
+const CLOSED_ISSUES = new Set(['done', 'cancelled']);
 const FAILURE_CARDS = new Set(['failed_run', 'agent_error_alert', 'recovery_action']);
 
 const FINISHED: Readonly<Record<string, { state: AgentRunState; note: string | null }>> = {
@@ -55,6 +56,9 @@ const webLink = (path: string | null | undefined, webUrl: string | null): string
   const url = new URL(path, webUrl);
   return url.origin === new URL(webUrl).origin ? url.toString() : null;
 };
+
+const cardState = ({ sourceKind }: PaperclipCard): AgentRunState =>
+  FAILURE_CARDS.has(sourceKind) ? 'failed' : 'needsMe';
 
 const liveState = ({ execution }: PaperclipLiveRun): AgentRunState => {
   if (WAITING_PHASES.has(execution?.phase ?? '')) {
@@ -97,8 +101,13 @@ export const toPaperclipRuns = (
   context: PaperclipRunContext,
 ): AgentRun[] => {
   const { company, live, agentNames } = activity;
-  const cards = leadCards(activity.cards);
+  const cards = leadCards(activity.cards).filter((card) =>
+    isWithinWindow({ state: cardState(card), updatedAt: card.activityAt }, context.now),
+  );
   const issueTitles = new Map(activity.issues.map((issue) => [issue.id, issue.title]));
+  const closedIssues = new Set(
+    activity.issues.filter(({ status }) => CLOSED_ISSUES.has(status ?? '')).map(({ id }) => id),
+  );
   const covered = new Set(
     cards.flatMap((card) => [card.subject.id, card.relatedIssue?.id]).filter((id) => Boolean(id)),
   );
@@ -127,7 +136,7 @@ export const toPaperclipRuns = (
       source: 'paperclip',
       id: `${company.id}/card/${card.id}`,
       title: titleOf(card.subject.title, card.relatedIssue?.title),
-      state: FAILURE_CARDS.has(card.sourceKind) ? 'failed' : 'needsMe',
+      state: cardState(card),
       detail: reasonOf(card),
       project: company.name,
       machine: null,
@@ -156,12 +165,20 @@ export const toPaperclipRuns = (
       ),
     );
 
+  const isShown = (run: PaperclipFinishedRun, state: AgentRunState): boolean => {
+    const updatedAt = finishedAt(run);
+    if (state !== 'failed') {
+      return isWithinWindow({ state: 'done', updatedAt }, context.now);
+    }
+    const isResolved = covered.has(run.id) || closedIssues.has(run.issueId ?? '');
+    return !isResolved && isWithinWindow({ state, updatedAt }, context.now);
+  };
+
   const finished = newestPerWork(activity.finished)
     .filter((run) => !LIVE_STATUSES.has(run.status) && !liveWork.has(workKey(run)))
-    .filter((run) => isRecent(finishedAt(run), context.now))
     .flatMap((run) => {
       const outcome = FINISHED[run.status];
-      if (outcome === undefined || (outcome.state === 'failed' && covered.has(run.id))) {
+      if (outcome === undefined || !isShown(run, outcome.state)) {
         return [];
       }
       const detail = describe(agentNames.get(run.agentId), outcome.note);

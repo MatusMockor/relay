@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mentionsSelf } from '../src/features/messenger/message/mentions-self';
 import { chatMessage } from './support/chat-messages';
 import {
+  chooseMenuItem,
   click,
   composer,
   messageFeed,
   messageRow,
   messengerClient,
   MESSENGER_NOW,
+  openMessageMenu,
   pagedMessages,
   pressIn,
   renderMessenger,
@@ -122,6 +124,47 @@ describe('handing a message over', () => {
     await messageRow(PLAIN);
 
     expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+  });
+});
+
+describe('a message that is being edited', () => {
+  const OWN = 'Odhady k platbám';
+  const editor = () =>
+    screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Upraviť správu' });
+  const handOverButtons = (row: HTMLElement) =>
+    within(row).queryAllByRole('button', { name: NAME });
+
+  it('cannot be handed over until the edit is cancelled or saved', async () => {
+    renderMessenger({ extensions });
+    const row = await messageRow(OWN);
+    pressIn(row, 'r');
+    await messageFeed(THREAD_FEED);
+    const inThread = await messageRow(OWN, THREAD_FEED);
+    expect(handOverButtons(row)).toHaveLength(1);
+    expect(handOverButtons(inThread)).toHaveLength(1);
+
+    await chooseMenuItem(OWN, 'Upraviť');
+    typeInto(await editor(), 'Odhady doplním v utorok.');
+    expect(handOverButtons(row)).toHaveLength(0);
+    expect(handOverButtons(inThread)).toHaveLength(0);
+    pressIn(row, 'h');
+    pressIn(inThread, 'h');
+    const menu = await openMessageMenu(OWN, THREAD_FEED);
+    expect(within(menu).queryByRole('menuitem', { name: `${NAME}…` })).toBeNull();
+    pressIn(menu, 'Escape');
+    expect(handed).toEqual([]);
+
+    pressIn(await editor(), 'Escape');
+    expect(handOverButtons(row)).toHaveLength(1);
+    await chooseMenuItem(OWN, 'Upraviť');
+    typeInto(await editor(), 'Odhady doplním v utorok.');
+    pressIn(await editor(), 'Enter');
+    const saved = await messageRow('Odhady doplním v utorok.');
+    await waitFor(() => {
+      expect(handOverButtons(saved)).toHaveLength(1);
+    });
+    click(within(saved).getByRole('button', { name: NAME }));
+    expect(handed).toEqual(['Odhady doplním v utorok.']);
   });
 });
 

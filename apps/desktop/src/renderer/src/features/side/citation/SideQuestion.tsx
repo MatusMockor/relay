@@ -62,7 +62,9 @@ export function SideQuestion({ context, aside, runner, onReveal }: SideQuestionP
             }
             if (event.key === 'Enter') {
               event.preventDefault();
-              ask();
+              if (!event.repeat) {
+                ask();
+              }
             }
           }}
         />

@@ -6,7 +6,7 @@ import type { PaperclipConnection } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaperclipAgentSource } from '../src/paperclip/paperclip-agent-source';
 import { AGENT_ID, issueId, PaperclipStub } from './support/paperclip-stub';
-import { NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
+import { EXPIRED, NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
 
 const sshFile = fileURLToPath(new URL('./support/ssh-stub.mjs', import.meta.url));
 
@@ -118,6 +118,57 @@ describe('PaperclipAgentSource', () => {
       'Úloha 2': 'done',
     });
     expect(runs).toHaveLength(3);
+  });
+
+  it('keeps a failure for 14 days unless newer work or a closed task replaced it', async () => {
+    stub.finished = [
+      run(1, 'failed', { createdAt: OLD, finishedAt: OLD }),
+      run(2, 'timed_out', { createdAt: OLD, finishedAt: OLD }),
+      run(3, 'failed', { createdAt: EXPIRED, finishedAt: EXPIRED }),
+      run(4, 'failed', { id: 'first', createdAt: OLD, finishedAt: OLD }),
+      run(4, 'succeeded', { id: 'second', finishedAt: RECENT }),
+      run(5, 'failed', { finishedAt: RECENT }),
+      run(6, 'failed', { finishedAt: RECENT }),
+      run(7, 'succeeded', { finishedAt: RECENT }),
+      run(8, 'scheduled_retry', { createdAt: OLD, startedAt: OLD }),
+    ];
+    stub.issueStatuses.set(issueId(5), 'done');
+    stub.issueStatuses.set(issueId(6), 'cancelled');
+    stub.issueStatuses.set(issueId(7), 'done');
+    stub.cards = [
+      card('nová', { sourceKind: 'failed_run', activityAt: OLD }),
+      card('stará', { sourceKind: 'failed_run', activityAt: EXPIRED }),
+      card('otázka', { activityAt: EXPIRED }),
+    ];
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({
+      'Karta nová': 'failed',
+      'Karta otázka': 'needsMe',
+      'Úloha 1': 'failed',
+      'Úloha 2': 'failed',
+      'Úloha 4': 'done',
+      'Úloha 7': 'done',
+    });
+  });
+
+  it('finds a failure behind many newer runs and stops at the end of the window', async () => {
+    const many = (count: number, createdAt: string) =>
+      Array.from({ length: count }, (_, index) =>
+        run(1, 'succeeded', { id: `${createdAt}-${String(index)}`, createdAt, finishedAt: OLD }),
+      );
+    const pages = () => stub.requests.filter((path) => path.endsWith('/heartbeat-runs')).length;
+    const failure = run(2, 'failed', { createdAt: OLD, finishedAt: OLD });
+
+    stub.finished = [...many(150, RECENT), failure, ...many(300, EXPIRED)];
+    const found = await readSource(sourceWith());
+    expect(statesByTitle(found.runs)).toEqual({ 'Úloha 2': 'failed' });
+    expect(found.detail).toBeNull();
+    expect(pages()).toBe(2);
+
+    stub.finished = [...many(600, RECENT), failure];
+    const cut = await readSource(sourceWith());
+    expect(cut.runs).toEqual([]);
+    expect(cut.detail).toBe('Zoznam je skrátený.');
+    expect(pages()).toBe(7);
   });
 
   it.each([

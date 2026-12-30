@@ -28,9 +28,9 @@ export function AgentRunList({ groups, selected, now, onSelect, onOpen }: AgentR
     >
       {groups.map(({ state, label, runs }) => (
         <div key={state} role="group" aria-label={label}>
-          <div className="a-day" aria-hidden="true">
-            <span className="a-day-label">{label}</span>
-            <span className="a-day-date">{runs.length}</span>
+          <div className="nx-head" aria-hidden="true">
+            {label}
+            <small>{runs.length}</small>
           </div>
           {runs.map((run) => (
             <AgentRunRow
