@@ -29,8 +29,11 @@ export interface SearchPaletteModel extends Found {
 }
 
 const initialQuery = (): string => {
-  const ui = useUiStore.getState();
-  return ui.searchOpen ? ui.query : '';
+  const { overlay, searchOpen, query } = useUiStore.getState();
+  if (overlay?.kind === 'search' && overlay.query !== undefined) {
+    return overlay.query;
+  }
+  return searchOpen ? query : '';
 };
 
 const initialFilters = (): SearchFilters =>

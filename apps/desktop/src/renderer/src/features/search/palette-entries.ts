@@ -39,7 +39,11 @@ export const messageEntry = (hit: ChatSearchHit): FoundEntry => ({
   hit,
 });
 
-export const runEntry = (run: AgentRun): FoundEntry => ({ kind: 'run', key: runEntryKey(run), run });
+export const runEntry = (run: AgentRun): FoundEntry => ({
+  kind: 'run',
+  key: runEntryKey(run),
+  run,
+});
 
 export const discordEntry = (hit: DiscordHit): FoundEntry => ({
   kind: 'discord',

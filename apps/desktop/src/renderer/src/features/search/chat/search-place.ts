@@ -36,11 +36,7 @@ const conversationPlace = (conversationId: ChatConversationId): ChatPlace => {
   return { kind: 'conversation', connectionId, conversationId };
 };
 
-const openPlace = ({
-  folder,
-  openThreadId,
-  openConversationId,
-}: OpenPlace): ChatPlace | null => {
+const openPlace = ({ folder, openThreadId, openConversationId }: OpenPlace): ChatPlace | null => {
   if (openConversationId !== null) {
     return conversationPlace(openConversationId);
   }
