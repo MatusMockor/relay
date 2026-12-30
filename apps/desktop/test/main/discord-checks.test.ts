@@ -3,6 +3,7 @@ import {
   openBridgeDatabase,
   SqliteLaunchDetailsRepository,
   SqliteLaunchRecordRepository,
+  TerminalSetup,
 } from '@relay/discord-bridge';
 import { CHANNEL_ID, type FakeDiscord, GUILD_ID } from '@relay/discord-bridge/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -169,6 +170,17 @@ describe('checks started from Discord', () => {
     await hide(['discord']);
 
     expect(await harness.call('local.sources.setUp')).toEqual(['discord']);
+  });
+
+  it('leave the terminal setup of the hidden Discord alone', async () => {
+    await createTerminalSetup(dir, t3.mcpUrl);
+    await hide(['discord']);
+    const looked = vi.spyOn(TerminalSetup.prototype, 'exists');
+
+    expect(await harness.call('local.sources.setUp')).toEqual([]);
+
+    expect(looked).not.toHaveBeenCalled();
+    looked.mockRestore();
   });
 
   it('are closed and the service stops while Discord is hidden', async () => {

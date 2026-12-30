@@ -47,6 +47,13 @@ describe('a setup made in the terminal', () => {
     });
   });
 
+  it('is found without opening its file', async () => {
+    const home = await homeWith(['DISCORD_OWNER_ID=100000000000000002']);
+    await chmod(join(home, '.config', 'agent-bridge', 'env'), 0o000);
+
+    expect(await new TerminalSetup({ HOME: home }).exists()).toBe(true);
+  });
+
   it('follows the folder for data and refuses settings that others can read', async () => {
     const home = await homeWith(['DISCORD_OWNER_ID=100000000000000002']);
     const setup = new TerminalSetup({ HOME: home, XDG_DATA_HOME: '/srv/data' });

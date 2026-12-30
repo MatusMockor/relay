@@ -57,6 +57,10 @@ export class DiscordLaunch {
     this.stopListening?.();
   }
 
+  isSetUp(): Promise<boolean> {
+    return this.deps.overview.isSetUp();
+  }
+
   state(): Promise<DiscordLaunchState> {
     return this.deps.overview.read();
   }

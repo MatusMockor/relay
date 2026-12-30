@@ -26,11 +26,17 @@ const refuseUnexpected = (path: string, stats: Stats): void => {
   }
 };
 
-export const checkPrivateFile = async (path: string): Promise<void> => {
+export const privateFileExists = async (path: string): Promise<boolean> => {
   const stats = await readStats(path, lstat);
-  if (stats !== null) {
-    refuseUnexpected(path, stats);
+  if (stats === null) {
+    return false;
   }
+  refuseUnexpected(path, stats);
+  return true;
+};
+
+export const checkPrivateFile = async (path: string): Promise<void> => {
+  await privateFileExists(path);
 };
 
 const openPrivateFile = async (path: string, flags: number): Promise<FileHandle | null> => {
