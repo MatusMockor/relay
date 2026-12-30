@@ -2,11 +2,12 @@
 import { createDemoChatClient, createDemoMailClient, demoChatIds } from '@relay/client/demo';
 import type { AgentRun } from '@relay/shared';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reloadSeenRuns } from '../src/features/next/seen-runs-store';
 import { AGENTS, NEXT } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot } from './support/agent-bridge';
+import { DiscordHomeBridgeStub } from './support/discord-home-bridge';
 import {
   nextRegion,
   nextRows,
@@ -243,16 +244,48 @@ describe('next view', () => {
     });
   });
 
-  it('watches the agents once and only while it is open', async () => {
+  it('shares one agent subscription with the left panel and keeps it when it closes', async () => {
     renderNext({ bridge: agents.bridge });
     await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
 
-    expect(agents.watching).toBe(1);
+    expect([agents.watching, agents.following]).toEqual([1, 0]);
     press('g');
     press('i');
     await waitFor(() => {
-      expect(agents.watching).toBe(0);
+      expect(screen.queryByRole('region', { name: 'Na rade' })).toBeNull();
     });
+    expect([agents.watching, agents.following]).toEqual([1, 0]);
     expect(nextFolder().textContent).toBe('Na rade4');
+  });
+
+  it('follows the agents quietly while the window is hidden', async () => {
+    renderNext({ bridge: agents.bridge });
+    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect([agents.watching, agents.following]).toEqual([0, 1]);
+
+    visibility.mockRestore();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect([agents.watching, agents.following]).toEqual([1, 0]);
+  });
+
+  it('shares one subscription to the Discord checks between the list and the preview', async () => {
+    const home = new DiscordHomeBridgeStub();
+    home.agents.overview = agents.overview;
+    renderNext({ bridge: home.bridge });
+    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+
+    expect(home.following).toBe(1);
+    press('g');
+    press('i');
+    await waitFor(() => {
+      expect(home.following).toBe(0);
+    });
   });
 });

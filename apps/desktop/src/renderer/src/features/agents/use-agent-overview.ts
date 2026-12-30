@@ -1,11 +1,10 @@
-import type { AgentOverview } from '@relay/shared';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useAgentOverviewEnabled } from '../../data/hooks/use-source-visibility';
-import { AGENT_OVERVIEW_QUERY, applyOverviewEvent } from './agent-overview-cache';
+import { AGENT_OVERVIEW_QUERY } from './agent-overview-cache';
 import { type AgentOverviewClient, createAgentOverviewClient } from './agent-overview-client';
-import { usePageVisible } from './use-page-visible';
+import { useAgentStream } from './use-agent-stream';
 
 export const useAgentOverviewClient = (): AgentOverviewClient | null => {
   const { platform } = useAppContext();
@@ -26,19 +25,8 @@ export const useAgentOverviewQuery = (client: AgentOverviewClient | null) =>
     networkMode: 'always',
   });
 
-export const useAgentOverview = (client: AgentOverviewClient) => {
-  const queryClient = useQueryClient();
-  const visible = usePageVisible();
-  useEffect(() => {
-    if (!visible) {
-      return undefined;
-    }
-    return client.watch((event) => {
-      queryClient.setQueryData<AgentOverview>(AGENT_OVERVIEW_QUERY, (current) =>
-        applyOverviewEvent(current, event),
-      );
-    });
-  }, [client, queryClient, visible]);
+export const useAgentOverview = (client: AgentOverviewClient | null) => {
+  useAgentStream(client);
   return useAgentOverviewQuery(client);
 };
 

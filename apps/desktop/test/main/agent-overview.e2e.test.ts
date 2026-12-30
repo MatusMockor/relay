@@ -114,6 +114,7 @@ describe('agent overview over IPC', () => {
     await world.turn(true);
     await world.configure(world.configChange('t3', 'Linux'));
     expectOk(await configurePaperclip());
+    expect(await world.statuses()).toMatchObject({ paperclip: 'ok' });
     world.paperclip.status = 500;
     expectOk(
       await world.bridge.invoke('local.agents.signIn', {
@@ -132,7 +133,9 @@ describe('agent overview over IPC', () => {
         ),
       );
       expect(latest.get('t3')).toMatchObject({ status: 'ok', runs: [{ title: 'Oprava' }] });
-      expect(latest.get('paperclip')).toMatchObject({ status: 'offline', runs: [] });
+      const paperclip = latest.get('paperclip');
+      expect(paperclip?.status).toBe('offline');
+      expect(paperclip?.runs.map(({ outdatedSince }) => typeof outdatedSince)).toEqual(['string']);
     });
     close();
   });

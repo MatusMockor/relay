@@ -4,10 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { AGENT_SETUP_QUERY } from '../../agents/agent-overview-cache';
 import type { AgentOverviewClient } from '../../agents/agent-overview-client';
-import { useAgentSetupQuery, useAgentSetupSync } from '../../agents/use-agent-setup-query';
+import { useAgentSetupQuery } from '../../agents/use-agent-setup-query';
+import { useAgentStream } from '../../agents/use-agent-stream';
 
 export const useAgentSetup = (client: AgentOverviewClient) => {
-  useAgentSetupSync(client);
+  useAgentStream(client);
   return useAgentSetupQuery(client);
 };
 
