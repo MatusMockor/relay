@@ -23,6 +23,7 @@ export const hermesSource = (input: {
   readonly baseUrl: string;
   readonly session: HermesSession;
   readonly signInProvider?: string;
+  readonly now?: () => Date;
 }) => {
   const config = { baseUrl: input.baseUrl, signInProvider: input.signInProvider ?? 'sample' };
   return new HermesAgentSource({
@@ -32,6 +33,6 @@ export const hermesSource = (input: {
       input.session,
       config.baseUrl,
     ),
-    now: () => NOW,
+    now: input.now ?? (() => NOW),
   });
 };
