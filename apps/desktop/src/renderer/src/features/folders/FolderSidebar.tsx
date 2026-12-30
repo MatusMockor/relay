@@ -40,7 +40,7 @@ function NextRow() {
     <SidebarRow
       icon={<Icon name="layers" size={18} strokeWidth={1.4} />}
       label={NEXT_LABEL}
-      title="Zmienky, priame správy a agenti, ktorí na teba čakajú"
+      title={`${NEXT_LABEL} - zmienky, priame správy a agenti, ktorí na teba čakajú`}
       on={useFolderOn(NEXT)}
       tail={<CountBadge count={useNextCount()} />}
       onOpen={() => {

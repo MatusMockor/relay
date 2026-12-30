@@ -21,11 +21,12 @@ function TaskSystemItem({ connection, count }: TaskSystemItemProps) {
   const folder = taskSystemFolder(connection.id);
   const on = useUiStore((state) => folderKey(state.folder) === folderKey(folder));
   const failed = connection.status === 'error';
+  const detail = failed ? (connection.lastError ?? 'Pripojenie nefunguje') : connection.siteUrl;
   return (
     <button
       type="button"
       className={`f ts-f${on ? ' on' : ''}`}
-      title={failed ? (connection.lastError ?? 'Pripojenie nefunguje') : connection.siteUrl}
+      title={`${connection.label} - ${detail}`}
       aria-current={on ? 'page' : undefined}
       onClick={() => {
         selectFolder(folder);

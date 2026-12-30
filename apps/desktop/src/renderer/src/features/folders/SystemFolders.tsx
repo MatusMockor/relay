@@ -19,6 +19,11 @@ const isOn = (folder: Folder, view: NavView): boolean => {
   return folder.kind === 'view' && folder.view === view;
 };
 
+const titleOf = (view: NavView): string => {
+  const { label, sub, g } = VIEW_META[view];
+  return sub === undefined ? `${label} (G ${g})` : `${label} (G ${g}) - ${sub}`;
+};
+
 const folderFor = (view: NavView): Folder =>
   view === 'inbox' ? { kind: 'inbox', splitId: null } : { kind: 'view', view };
 
@@ -37,7 +42,7 @@ export function SystemFolders() {
             key={view}
             type="button"
             className={`f${isOn(folder, view) ? ' on' : ''}`}
-            title={`${meta.sub ?? meta.label} (G ${meta.g})`}
+            title={titleOf(view)}
             aria-current={isOn(folder, view) ? 'page' : undefined}
             onClick={() => {
               selectFolder(entry);
