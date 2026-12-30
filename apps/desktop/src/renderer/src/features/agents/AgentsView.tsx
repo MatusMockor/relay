@@ -15,7 +15,7 @@ import { useAgentKeys } from './use-agent-keys';
 import { useAgentOverview, useAgentOverviewClient, useRefreshAgents } from './use-agent-overview';
 import { useAgentsScreen, useKeepShownRun } from './use-agents-screen';
 import { useOpenRun } from './use-open-run';
-import { useVisibleAgentSources } from './use-visible-overview';
+import { isFirstReadDone, useVisibleAgentSources } from './use-visible-overview';
 
 export interface AgentsViewProps {
   readonly source: AgentSourceKind | null;
@@ -37,7 +37,7 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
   const openRun = useOpenRun();
   const expected = sources.filter((kind) => source === null || kind === source);
   const { overview, groups, runs, selected } = useAgentsScreen(data, sources, source);
-  useKeepShownRun(selected, source);
+  useKeepShownRun(selected, source, isFirstReadDone(overview, expected));
   useAgentKeys({ runs, selected, onOpen: openRun });
 
   const refreshAll = () => {

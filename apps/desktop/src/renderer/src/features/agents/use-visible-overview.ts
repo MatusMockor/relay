@@ -6,6 +6,11 @@ export const snapshotsOf = (
   sources: readonly AgentSourceKind[],
 ): AgentOverview => overview.filter(({ source }) => sources.includes(source));
 
+export const isFirstReadDone = (
+  overview: AgentOverview,
+  sources: readonly AgentSourceKind[],
+): boolean => sources.every((kind) => overview.some(({ source }) => source === kind));
+
 export const useVisibleAgentSources = (): readonly AgentSourceKind[] | null => {
   const { data } = useDeviceSettings();
   return data === undefined ? null : visibleAgentSources(data);

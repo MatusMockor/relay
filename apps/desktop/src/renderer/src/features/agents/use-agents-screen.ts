@@ -21,8 +21,9 @@ export const useAgentsScreen = (
 export const useKeepShownRun = (
   selected: AgentRun | null,
   source: AgentSourceKind | null,
+  settled: boolean,
 ): void => {
-  const key = selected === null ? null : runKeyOf(selected);
+  const key = selected === null || !settled ? null : runKeyOf(selected);
   useEffect(() => {
     if (key !== null) {
       useShownRunStore.setState({ shown: { source, key } });
