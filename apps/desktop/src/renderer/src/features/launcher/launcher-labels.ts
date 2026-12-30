@@ -1,7 +1,7 @@
 import { describeError, MailClientError } from '@relay/client';
 import type { LauncherFailure, LaunchProjectOption } from '@relay/shared';
 
-export const LAUNCHER_TITLE = 'Skontrolovať v kóde';
+export const LAUNCHER_TITLE = 'Odovzdať agentovi';
 
 export const CANCEL_LABEL = 'Zrušiť';
 

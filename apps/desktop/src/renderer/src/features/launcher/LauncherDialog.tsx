@@ -1,11 +1,12 @@
 import { Icon, IconButton, Sheet } from '@relay/ui';
-import { LaunchStarted } from './launch/LaunchStarted';
+import { useRef } from 'react';
+import { CancelButton } from './CancelButton';
 import type { LauncherClient } from './launcher-client';
 import { LAUNCHER_TITLE } from './launcher-labels';
 import type { LauncherOpening } from './launcher-store';
-import { LauncherForm } from './LauncherForm';
-import { offersScope } from './source/launch-scope';
-import { useLauncherDialog } from './use-launcher-dialog';
+import { LauncherSession } from './LauncherSession';
+import { LauncherSignIn } from './sign-in/LauncherSignIn';
+import { useSignInGate } from './sign-in/use-sign-in-gate';
 
 export interface LauncherDialogProps {
   readonly client: LauncherClient;
@@ -14,15 +15,15 @@ export interface LauncherDialogProps {
 }
 
 export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps) {
-  const model = useLauncherDialog(client, opening);
-  const { phase } = model;
+  const { passed, signedOut, signIn } = useSignInGate(client);
+  const shortcut = useRef<(() => void) | null>(null);
   const onKey = (event: KeyboardEvent): boolean => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
       return false;
     }
     event.preventDefault();
     if (!event.repeat) {
-      model.startByShortcut();
+      shortcut.current?.();
     }
     return true;
   };
@@ -35,15 +36,16 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
           <Icon name="x" />
         </IconButton>
       </header>
-      {phase.name === 'started' ? (
-        <LaunchStarted
-          text={phase.text}
-          url={phase.url}
-          choiceSaved={phase.choiceSaved}
-          onClose={onClose}
-        />
-      ) : (
-        <LauncherForm model={model} withScope={offersScope(opening.target)} onCancel={onClose} />
+      {passed ? (
+        <LauncherSession client={client} opening={opening} shortcut={shortcut} onClose={onClose} />
+      ) : null}
+      {passed || signedOut !== null ? null : (
+        <div className="lch-foot">
+          <CancelButton disabled={false} onCancel={onClose} />
+        </div>
+      )}
+      {signedOut === null ? null : (
+        <LauncherSignIn connection={signedOut} signIn={signIn} onCancel={onClose} />
       )}
     </Sheet>
   );
