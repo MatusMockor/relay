@@ -1,12 +1,28 @@
 import type { ChatFile, ChatMessage } from '@relay/shared';
-import type { AnchorRect } from '@relay/ui';
+import type { AnchorRect, StrokeIconName } from '@relay/ui';
 import { createContext, useContext } from 'react';
+
+export interface MessageShortcut {
+  readonly label: string;
+  readonly icon: StrokeIconName;
+  readonly key: string;
+}
 
 export interface MessageMenuExtension {
   readonly id: string;
   readonly label: string;
+  readonly shortcut?: MessageShortcut;
   readonly run: (message: ChatMessage, anchor: AnchorRect) => void;
 }
+
+export interface VisibleExtension extends MessageMenuExtension {
+  readonly shortcut: MessageShortcut;
+}
+
+export const visibleExtensions = (
+  extensions: readonly MessageMenuExtension[],
+): readonly VisibleExtension[] =>
+  extensions.filter((extension): extension is VisibleExtension => extension.shortcut !== undefined);
 
 export interface MessageActions {
   readonly openThread: (message: ChatMessage) => void;

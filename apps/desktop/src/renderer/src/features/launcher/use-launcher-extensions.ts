@@ -9,6 +9,7 @@ const ON: readonly MessageMenuExtension[] = [
   {
     id: 'launcher',
     label: `${LAUNCHER_TITLE}…`,
+    shortcut: { label: LAUNCHER_TITLE, icon: 'robot', key: 'h' },
     run: (message) => {
       openLauncher({ kind: 'slack', message });
     },

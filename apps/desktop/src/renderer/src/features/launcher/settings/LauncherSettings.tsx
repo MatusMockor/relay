@@ -11,8 +11,8 @@ export function LauncherSettings() {
     <>
       <SettingsGroup title="Spúšťanie agentov" />
       <p className="lch-lead">
-        „Skontrolovať v kóde“ spustí zo správy alebo mailu vlákno v T3 Code. Do Slacku ani mailom
-        nič neposiela.
+        „Odovzdať agentovi“ spustí zo správy alebo mailu vlákno v T3 Code. Do Slacku ani mailom nič
+        neposiela.
       </p>
       <p className="lch-note">
         Spúšťanie má v T3 Code vlastné prihlásenie, oddelené od prehľadu agentov, lebo prehľad smie

@@ -13,6 +13,7 @@ export type ConversationEntry =
   | { readonly kind: 'start'; readonly key: string }
   | { readonly kind: 'day'; readonly key: string; readonly label: string }
   | { readonly kind: 'unread'; readonly key: string }
+  | { readonly kind: 'replies'; readonly key: string; readonly label: string }
   | MessageEntry;
 
 export interface EntriesInput {

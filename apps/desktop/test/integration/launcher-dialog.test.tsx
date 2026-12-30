@@ -19,7 +19,7 @@ import {
 } from './support/launcher-app';
 
 const LAUNCH = 't3_thread_launch';
-const ITEM = 'Skontrolovať v kóde…';
+const ITEM = 'Odovzdať agentovi…';
 const SLACK_TEXT = 'Zákazník schválil nový košík';
 
 let app: LauncherFixture;
@@ -51,7 +51,7 @@ afterEach(async () => {
   await app.close();
 });
 
-describe('Skontrolovať v kóde from a mail', () => {
+describe('Odovzdať agentovi from a mail', () => {
   it('shows the text first, starts the thread and links to it', async () => {
     await app.show();
     const dialog = await launchFromMail();
@@ -224,7 +224,7 @@ describe('Skontrolovať v kóde from a mail', () => {
     await app.show();
     const menu = await openMailMenu('Obed v piatok?');
     click(within(menu).getByRole('menuitem', { name: ITEM }));
-    const dialog = await screen.findByRole('dialog', { name: 'Skontrolovať v kóde' });
+    const dialog = await screen.findByRole('dialog', { name: 'Odovzdať agentovi' });
 
     const signIn = await within(dialog).findByRole('button', { name: 'Prihlásiť sa' });
     for (const label of ['Projekt', 'Kde', 'Agent', 'Model', 'Čo spraviť']) {
@@ -250,16 +250,16 @@ describe('Skontrolovať v kóde from a mail', () => {
     const palette = await screen.findByRole('dialog', { name: 'Príkazy' });
     act(() => {
       fireEvent.change(within(palette).getByRole('textbox', { name: 'Hľadať príkaz' }), {
-        target: { value: 'skontrolovat v kode' },
+        target: { value: 'odovzdat agentovi' },
       });
     });
-    click(within(palette).getByRole('button', { name: /Skontrolovať v kóde/ }));
+    click(within(palette).getByRole('button', { name: /Odovzdať agentovi/ }));
 
     expect((await readyDialog()).textContent).toContain('Obed v piatok?');
   });
 });
 
-describe('Skontrolovať v kóde from Slack', () => {
+describe('Odovzdať agentovi from Slack', () => {
   it('sends one message, or the whole thread after a switch', async () => {
     await app.show();
     openGeneral();
@@ -283,7 +283,7 @@ describe('Skontrolovať v kóde from Slack', () => {
   });
 });
 
-describe('Skontrolovať v kóde when the feature is off', () => {
+describe('Odovzdať agentovi when the feature is off', () => {
   it('is missing in the menus', async () => {
     await app.show({ launcher: false });
     const mailMenu = await openMailMenu('Obed v piatok?');

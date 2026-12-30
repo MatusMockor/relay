@@ -7,9 +7,9 @@ export const END_THRESHOLD = 60;
 const OVERSCAN = 8;
 const PADDING_START = 18;
 export const PADDING_END = 14;
-const LINE_ESTIMATE = 34;
-const MESSAGE_ESTIMATE = 62;
-const GROUPED_ESTIMATE = 28;
+const LINE_ESTIMATE = 36;
+const MESSAGE_ESTIMATE = 66;
+const GROUPED_ESTIMATE = 30;
 const FALLBACK_HEIGHT = 600;
 
 const estimateOf = (entry: ConversationEntry | undefined): number => {
