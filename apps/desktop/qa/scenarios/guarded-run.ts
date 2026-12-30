@@ -47,6 +47,10 @@ export class GuardedRun {
     });
   }
 
+  assertNothingBlocked(): void {
+    assert.deepEqual([...new Set(this.blocked)], [], 'only connected services are contacted');
+  }
+
   async assertClean(forbidden: Forbidden): Promise<void> {
     const logs = await appLogs(this.options.profileDir);
     const consoleLog = {

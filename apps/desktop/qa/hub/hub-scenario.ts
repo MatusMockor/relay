@@ -51,6 +51,7 @@ const runSessions = async (world: HubWorld, user: MailUser, profileDir: string):
     secrets: [...world.slack.secrets, ...world.agents.secrets, user.password],
     texts: [...world.slack.texts(), MENTION, DIRECT],
   });
+  run.assertNothingBlocked();
 };
 
 export const runHubScenario = async (): Promise<void> => {

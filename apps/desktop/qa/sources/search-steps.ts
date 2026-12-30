@@ -18,7 +18,7 @@ import type { SourcesContext } from './sources-context';
 
 const STORED = 'Slack';
 const FROM_SLACK = 'Ďalšie správy v Slacku';
-const EVERYWHERE = 'Pošta aj Slack';
+const EVERYWHERE = 'Všade';
 const SETTLED_MS = 500;
 const MARKED = '.cm.marked';
 const BEHIND = 'Táto správa čaká za otvoreným vláknom.';
