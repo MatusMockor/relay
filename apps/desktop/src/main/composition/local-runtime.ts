@@ -101,7 +101,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       googleAuthorizer: flow,
       oauthFlights: flights,
       aiRunners,
-      mailTools: mailTools === null ? null : chatAwareMailTools(mailTools, chat.enabled),
+      mailTools: mailTools === null ? null : chatAwareMailTools(mailTools, chat.offersTools),
     }),
   );
   const { services } = core;
