@@ -10,7 +10,12 @@ import { SearchField } from './SearchField';
 import { SplitTabs } from './SplitTabs';
 import { ThreadNav } from './ThreadNav';
 
-export function TopBar({ leftVisible }: { readonly leftVisible: boolean }) {
+export interface TopBarProps {
+  readonly leftVisible: boolean;
+  readonly starting?: boolean;
+}
+
+export function TopBar({ leftVisible, starting = false }: TopBarProps) {
   const folder = useUiStore((state) => state.folder);
   const inThread = useUiStore((state) => openKeyOf(state) !== null);
   const searchOpen = useUiStore((state) => state.searchOpen);
@@ -31,7 +36,7 @@ export function TopBar({ leftVisible }: { readonly leftVisible: boolean }) {
         </IconButton>
       )}
       <HistoryNav />
-      {inThread ? <ThreadNav /> : inbox ? <SplitTabs /> : <FolderTitle />}
+      {inThread ? <ThreadNav /> : inbox ? <SplitTabs /> : starting ? null : <FolderTitle />}
       <div className="right">
         <SearchField open={searchOpen && !inThread} />
         <IconButton

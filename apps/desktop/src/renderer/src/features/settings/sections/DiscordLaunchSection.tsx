@@ -1,4 +1,4 @@
-import { useDeviceFeatures } from '../../../data/hooks/use-device-features';
+import { useLauncherVisible } from '../../../data/hooks/use-source-visibility';
 import { DiscordLaunchSettings } from '../../discord-launch/DiscordLaunchSettings';
 import { useDiscordLaunchClient } from '../../discord-launch/use-discord-launch';
 import { SectionHeader } from '../SectionHeader';
@@ -8,7 +8,7 @@ const TITLE = 'Spúšťanie z Discordu';
 
 export function DiscordLaunchSection() {
   const client = useDiscordLaunchClient();
-  const { launcher } = useDeviceFeatures();
+  const launcher = useLauncherVisible();
   if (client === null) {
     return (
       <SectionHeader title={TITLE}>
@@ -17,7 +17,7 @@ export function DiscordLaunchSection() {
     );
   }
   if (!launcher) {
-    return <SourceOff title={TITLE} />;
+    return <SourceOff title={TITLE} sources={['t3']} />;
   }
   return (
     <>

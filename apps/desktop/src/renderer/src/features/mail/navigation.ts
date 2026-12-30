@@ -1,20 +1,21 @@
 import type { AccountScope } from '@relay/client';
 import type { ChatConversationId, ThreadId } from '@relay/shared';
-import { type Folder, folderKey, INBOX, isAccountFolder } from '../../state/folders';
+import { type Folder, folderKey, INBOX, isAccountFolder, sameFolder } from '../../state/folders';
 import { conversationKey, NOTHING_OPEN, openKeyOf } from '../../state/open-item';
 import { type RightTab, setUi, useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
 
 export const selectFolder = (folder: Folder): void => {
-  setUi({
+  setUi((state) => ({
     folder,
+    agentRunKey: sameFolder(state.folder, folder) ? state.agentRunKey : null,
     ...NOTHING_OPEN,
     reply: null,
     searchOpen: false,
     query: '',
     searchFilters: null,
-  });
+  }));
 };
 
 export const selectScope = (scope: AccountScope): void => {

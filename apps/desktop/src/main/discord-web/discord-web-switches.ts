@@ -1,7 +1,7 @@
-import type { DeviceSettings } from '@relay/shared/domain';
+import { type DeviceSettings, isSourceVisible } from '@relay/shared/domain';
 import type { DiscordWebAccess } from './discord-web-ports';
 
-type DiscordSettings = Pick<DeviceSettings, 'features' | 'discord'>;
+type DiscordSettings = Pick<DeviceSettings, 'hiddenSources' | 'discord'>;
 
 export interface DiscordSettingsSource {
   get(): Promise<DiscordSettings>;
@@ -35,8 +35,9 @@ export class DiscordWebSwitches implements DiscordWebAccess {
   }
 
   private apply(settings: DiscordSettings, onDisabled: () => void): void {
-    const turnedOff = this.on && !settings.features.discord;
-    this.on = settings.features.discord;
+    const visible = isSourceVisible(settings, 'discord');
+    const turnedOff = this.on && !visible;
+    this.on = visible;
     this.notifications = settings.discord.notifications;
     if (!turnedOff) {
       return;
