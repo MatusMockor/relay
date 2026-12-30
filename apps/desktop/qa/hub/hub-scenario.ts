@@ -13,7 +13,7 @@ import { startEmpty } from './first-run-steps';
 import { handOverAndCancel } from './handoff-steps';
 import type { HubContext } from './hub-context';
 import { closeHubWorld, DIRECT, hubMail, type HubWorld, MENTION, startHubWorld } from './hub-world';
-import { openWhatFinished, readMention, showWhatWaits } from './next-steps';
+import { openWhatFinished, readMention, readThread, showWhatWaits } from './next-steps';
 import { afterRestart, leaveOneHidden } from './restart-steps';
 import { searchEverywhere, showAgents } from './search-steps';
 import { hideAndShow } from './visibility-steps';
@@ -26,6 +26,7 @@ const FIRST_RUN: readonly ((context: HubContext) => Promise<void>)[] = [
   showWhatWaits,
   openWhatFinished,
   readMention,
+  readThread,
   showAgents,
   searchEverywhere,
   handOverAndCancel,

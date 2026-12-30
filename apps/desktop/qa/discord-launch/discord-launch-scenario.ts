@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startOnSources } from '../app/app-generation';
 import { readQaEnv } from '../config/qa-env';
+import { continuedBooks } from '../capture/continued-books';
 import { DISCORD_PAGE } from '../discord/discord-page';
 import { eventually } from '../greenmail/eventually';
 import { guardLaunch } from '../guard/guard-launch';
@@ -21,6 +22,7 @@ import { setUp } from './setup-steps';
 import { keepTakenChecks, takeOverTerminal } from './takeover-steps';
 
 const NAME = 'discord-launch';
+const openBook = continuedBooks(NAME);
 
 const firstRun = async (context: DiscordLaunchContext): Promise<void> => {
   await startOnSources(context.page);
@@ -55,6 +57,7 @@ const runSessions = async (
 ): Promise<void> => {
   const guarded = await guardLaunch(profileDir, { routes: [], discordPage: DISCORD_PAGE });
   const run = new GuardedRun(NAME, {
+    openBook,
     args: guarded.args,
     env: {
       ...guarded.env,
