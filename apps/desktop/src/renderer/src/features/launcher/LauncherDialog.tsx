@@ -9,7 +9,8 @@ import { LauncherSignIn } from './sign-in/LauncherSignIn';
 import { SignInRequestContext } from './sign-in/sign-in-request';
 import { useSignInGate } from './sign-in/use-sign-in-gate';
 
-const START_PLACES = 'input, select, textarea, [role="radio"], [data-launch-start]';
+const START_PLACES =
+  '[role="dialog"], input, select, textarea, [role="radio"], [data-launch-start]';
 
 const startsLaunch = (target: EventTarget | null): boolean =>
   target instanceof Element && target.matches(START_PLACES);

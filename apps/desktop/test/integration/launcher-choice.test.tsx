@@ -179,6 +179,20 @@ describe('the shortcut that starts a thread', () => {
     expect(app.t3.threads).toHaveLength(1);
   });
 
+  it('works right after the dialog opened, before any field has the focus', async () => {
+    await app.show();
+    const dialog = await launchFromMail();
+    await waitFor(() => {
+      expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    });
+    pressStart(dialog, { repeat: true });
+    expect(app.t3.threads).toHaveLength(0);
+
+    pressStart(dialog);
+    await within(dialog).findByText(/Vlákno beží/);
+    expect(app.t3.threads).toHaveLength(1);
+  });
+
   it('does not work from the button that changes the choice', async () => {
     const openOn = async (text: string): Promise<HTMLElement> => {
       await chooseMenuItem(text, ITEM);
