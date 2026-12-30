@@ -8,6 +8,7 @@ import { chooseMenuItem } from '../../src/renderer/test/support/messenger';
 import { resetStores } from '../../src/renderer/test/support/render-app';
 import { PAIRING_CODE } from '../main/support/launcher-harness';
 import {
+  choose,
   click,
   fieldOf,
   type LauncherFixture,
@@ -92,16 +93,7 @@ describe('the choice before the start', () => {
     expect(summary.textContent).toContain('Tento počítač');
     expect(within(dialog).queryByRole('combobox', { name: 'Projekt' })).toBeNull();
 
-    await waitFor(() => {
-      expect(app.t3.callsTo('t3_thread_launch')).toHaveLength(1);
-    });
-    const change = within(summary).getByRole('button', { name: 'Zmeniť' });
-    act(() => {
-      fireEvent.keyDown(change, { key: 'Enter', metaKey: true });
-    });
-    expect(app.t3.callsTo('t3_thread_launch')).toHaveLength(1);
-    expect(within(dialog).queryByText('Spúšťam…')).toBeNull();
-    click(change);
+    click(within(summary).getByRole('button', { name: 'Zmeniť' }));
     expect(document.activeElement).toBe(within(dialog).getByRole('combobox', { name: 'Projekt' }));
     expect(within(dialog).queryByRole('region', { name: 'Nové vlákno v T3 Code' })).toBeNull();
     click(button(dialog, 'Zrušiť'));
@@ -185,5 +177,32 @@ describe('the shortcut that starts a thread', () => {
     pressStart(fieldOf(dialog, 'Čo spraviť'));
     await within(dialog).findByText(/Vlákno beží/);
     expect(app.t3.threads).toHaveLength(1);
+  });
+
+  it('does not work from the button that changes the choice', async () => {
+    const openOn = async (text: string): Promise<HTMLElement> => {
+      await chooseMenuItem(text, ITEM);
+      return screen.findByRole('dialog', { name: 'Odovzdať agentovi' });
+    };
+    await app.show();
+    openGeneral();
+    await openOn(SLACK_TEXT);
+    const first = await readyDialog();
+    choose(first, 'Projekt', 'Ukážkový projekt');
+    await start(first, 'Spustiť a zapamätať');
+    await within(first).findByText(/Vlákno beží/);
+    click(button(first, 'Zavrieť'));
+
+    const dialog = await openOn('Podrobnosti sú v tikete');
+    const change = await within(dialog).findByRole('button', { name: 'Zmeniť' });
+    await waitFor(() => {
+      expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    });
+    pressStart(change);
+    expect(within(dialog).queryByText('Spúšťam…')).toBeNull();
+    pressStart(button(dialog, 'Spustiť'));
+    expect(within(dialog).getByText('Spúšťam…')).toBeDefined();
+    await within(dialog).findByText(/Vlákno beží/);
+    expect(app.t3.threads).toHaveLength(2);
   });
 });

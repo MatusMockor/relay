@@ -37,6 +37,13 @@ const recording = (overrides: Partial<ChatClient> = {}) => {
   return { client, sent };
 };
 
+const settled = (): Promise<void> =>
+  act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+  });
+
 const heldBy = (row: HTMLElement): void => {
   act(() => {
     row.focus();
@@ -64,6 +71,7 @@ describe('a held Enter', () => {
     expect(document.activeElement).toBe(field);
     pressIn(field, 'Enter', { repeat: true });
     pressIn(field, 'Enter', { repeat: true, metaKey: true });
+    await settled();
     expect(field.value).toBe('rozpísané');
     expect(sent).toEqual([]);
 
