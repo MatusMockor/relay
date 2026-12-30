@@ -14,6 +14,7 @@ import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { setRightOpen } from '../mail/navigation';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
+import { SeenRunsKeeper } from '../next/SeenRunsKeeper';
 import { AskAboutSelection } from '../quote-selection/AskAboutSelection';
 import { RightPanel } from '../side/RightPanel';
 import { useSourceFolderValidation } from '../sources/use-source-folder-validation';
@@ -113,6 +114,7 @@ function Shell() {
           <RightPanel width={layout.rightPanel} narrow={layout.narrow} />
         </>
       ) : null}
+      <SeenRunsKeeper />
       <AskAboutSelection />
       <OverlayHost />
       <ContextMenuHost />

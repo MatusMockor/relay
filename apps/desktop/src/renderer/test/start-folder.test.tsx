@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
-import { createDemoChatClient } from '@relay/client/demo';
+import {
+  buildDemoState,
+  createDemoChatClient,
+  createDemoMailClient,
+  type DemoMailClientOptions,
+} from '@relay/client/demo';
 import type { DeviceSettings } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,10 +15,12 @@ import { INITIAL_UI, useUiStore } from '../src/state/ui-store';
 import { demoClient, gate, settle } from './features-support';
 import { renderApp, resetStores, storageWith } from './support/render-app';
 
-const withoutAccounts = (): MailClient => ({
-  ...demoClient(),
-  listAccounts: () => Promise.resolve([]),
-});
+const withoutAccounts = (options: DemoMailClientOptions = {}): MailClient =>
+  createDemoMailClient({
+    aiStepMs: 0,
+    state: { ...buildDemoState(new Date()), accounts: [] },
+    ...options,
+  });
 
 const shortcut = { id: 'a', serverId: '123456789012345678', channelId: null, label: 'Komunita' };
 
@@ -41,7 +48,7 @@ describe('the folder Relay opens on', () => {
 
   it('is the sources page when nothing is connected, without a step back', async () => {
     const held = gate();
-    start(() => ({ ...withoutAccounts(), listAccounts: () => held.wait().then(() => []) }));
+    start(() => withoutAccounts({ accountReads: held.wait }));
     await waitFor(() => {
       expect(document.querySelector('.a-main [aria-busy="true"]')).not.toBeNull();
     });
@@ -55,13 +62,18 @@ describe('the folder Relay opens on', () => {
   });
 
   it('counts a Discord shortcut as a connected source', async () => {
-    start(withoutAccounts, { discord: { shortcuts: [shortcut], notifications: false } });
+    start(() => withoutAccounts(), { discord: { shortcuts: [shortcut], notifications: false } });
 
     expect(await screen.findByRole('region', { name: 'Na rade' })).toBeDefined();
   });
 
   it('is Na rade when the accounts cannot be read', async () => {
-    start(() => ({ ...demoClient(), listAccounts: () => Promise.reject(new Error('offline')) }));
+    start(() =>
+      createDemoMailClient({
+        aiStepMs: 0,
+        accountReads: () => Promise.reject(new Error('offline')),
+      }),
+    );
 
     expect(await screen.findByRole('region', { name: 'Na rade' })).toBeDefined();
     await settle();
@@ -69,7 +81,7 @@ describe('the folder Relay opens on', () => {
   });
 
   it('decides only once, so Na rade stays reachable without any source', async () => {
-    start(withoutAccounts);
+    start(() => withoutAccounts());
     await screen.findByRole('region', { name: 'Zdroje' });
     act(() => {
       useUiStore.setState({ leftUser: true });

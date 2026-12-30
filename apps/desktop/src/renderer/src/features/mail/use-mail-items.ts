@@ -14,6 +14,7 @@ import { usePendingPriorities } from '../tasks/use-pending-priorities';
 import { draftItems, itemAccountId, type MailItem, scheduledItems, threadItem } from './list-items';
 import type { SourceStatus } from '../sources/merge-sources';
 import { sourceStatusOf } from '../sources/source-status';
+import { useMailPresence } from '../sources/use-mail-presence';
 import { useListParams } from './use-list-params';
 
 export interface MailItems {
@@ -31,21 +32,23 @@ export const useMailItems = (): MailItems => {
   const isDrafts = folder.kind === 'view' && folder.view === 'drafts';
   const isScheduled = folder.kind === 'view' && folder.view === 'scheduled';
   const isTasks = folder.kind === 'view' && folder.view === 'tasks';
-  const hasMail = isMailFolder(folder) || usesThreadList(folder);
+  const presence = useMailPresence();
+  const hasMail = presence === 'shown' && (isMailFolder(folder) || usesThreadList(folder));
+  const listsThreads = hasMail && usesThreadList(folder);
   const pending = usePendingPriorities();
   const params = useListParams();
-  const threads = useThreadList(params, usesThreadList(folder));
+  const threads = useThreadList(params, listsThreads);
   const threadPaging = useThreadListPaging(
     params,
     threads.isPlaceholderData ? undefined : threads.data,
   );
-  const paging = usesThreadList(folder) ? threadPaging : NO_PAGING;
+  const paging = listsThreads ? threadPaging : NO_PAGING;
   const drafts = useDrafts();
   const scheduled = useScheduled();
   const listed = useMemo(() => {
     const inScope = (item: MailItem) => scope === 'all' || itemAccountId(item) === scope;
     if (!hasMail) {
-      return { items: [], loading: false };
+      return { items: [], loading: presence === 'loading' };
     }
     if (isDrafts) {
       return {
@@ -66,6 +69,7 @@ export const useMailItems = (): MailItems => {
     };
   }, [
     hasMail,
+    presence,
     isTasks,
     pending,
     isDrafts,
@@ -78,12 +82,12 @@ export const useMailItems = (): MailItems => {
     threads.isPending,
     scope,
   ]);
-  const placeholder = usesThreadList(folder) && threads.isPlaceholderData;
+  const placeholder = listsThreads && threads.isPlaceholderData;
   return {
     ...listed,
     paging,
     placeholder,
-    status: sourceStatusOf([threads]),
+    status: presence === 'hidden' ? 'ready' : sourceStatusOf([threads]),
     retry: () => {
       void threads.refetch();
     },

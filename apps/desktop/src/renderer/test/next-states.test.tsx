@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { MailClientError } from '@relay/client';
-import { createDemoChatClient, createDemoMailClient, demoChatIds } from '@relay/client/demo';
+import {
+  buildDemoState,
+  createDemoChatClient,
+  createDemoMailClient,
+  demoChatIds,
+} from '@relay/client/demo';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot, outdated } from './support/agent-bridge';
+import { gate } from './support/gate';
 import {
   nextRegion,
   renderNext,
@@ -27,10 +33,20 @@ const WAITING = agentRun({
 const down = () =>
   Promise.reject(new MailClientError({ code: 'internal', message: 'Databáza neodpovedá' }));
 
-const emptyMail = () => ({
-  ...createDemoMailClient({ aiStepMs: 0 }),
-  listThreads: () => Promise.resolve({ items: [], nextCursor: null }),
-});
+const emptyMail = () =>
+  createDemoMailClient({
+    aiStepMs: 0,
+    state: { ...buildDemoState(new Date()), threads: new Map() },
+  });
+
+const readChat = async () => {
+  const chat = createDemoChatClient();
+  for (const { message } of await chat.listAttention()) {
+    await chat.markRead({ conversationId: message.conversationId, ts: message.ts });
+  }
+  expect(await chat.listAttention()).toEqual([]);
+  return chat;
+};
 
 describe('states of the next view', () => {
   let agents: AgentBridgeStub;
@@ -44,7 +60,7 @@ describe('states of the next view', () => {
   afterEach(resetNext);
 
   it('shows the other sources while Slack is loading and holds its place', async () => {
-    const chat = { ...createDemoChatClient(), listAttention: () => new Promise<never>(() => {}) };
+    const chat = createDemoChatClient({ attentionReads: gate().wait });
     renderNext({ bridge: agents.bridge, chat });
 
     await waitFor(() => {
@@ -59,17 +75,15 @@ describe('states of the next view', () => {
   });
 
   it('says quietly that a source failed and loads it on retry', async () => {
-    const working = createDemoChatClient();
-    const gate = { open: false };
-    const chat = {
-      ...working,
-      listAttention: () => (gate.open ? working.listAttention() : down()),
-    };
+    const slack = { answers: false };
+    const chat = createDemoChatClient({
+      attentionReads: () => (slack.answers ? Promise.resolve() : down()),
+    });
     renderNext({ bridge: agents.bridge, chat });
 
     expect(await screen.findByText('Slack sa nepodarilo načítať.')).toBeDefined();
     expect(rowTitled('Opraviť prepočet ceny')).toBeDefined();
-    gate.open = true;
+    slack.answers = true;
     fireEvent.click(nextRegion().getByRole('button', { name: 'Skúsiť znova' }));
     await waitFor(() => {
       expect(rowOf(GENERAL)).toBeDefined();
@@ -130,8 +144,7 @@ describe('states of the next view', () => {
   });
 
   it('says that nothing waits and names what Relay watches', async () => {
-    const chat = { ...createDemoChatClient(), listAttention: () => Promise.resolve([]) };
-    renderNext({ mail: emptyMail(), chat });
+    renderNext({ mail: emptyMail(), chat: await readChat() });
 
     expect(await screen.findByRole('heading', { name: 'Nič na teba nečaká' })).toBeDefined();
     expect(await screen.findByText('Relay sleduje: Slack, Pošta.')).toBeDefined();
@@ -145,6 +158,23 @@ describe('states of the next view', () => {
     expect(await screen.findByText('Slack funguje len v lokálnom režime.')).toBeDefined();
     expect(nextRegion().queryByRole('button', { name: /Pripojiť|Nastaviť|Skúsiť/ })).toBeNull();
     expect(sectionNames()).toEqual(['Dôležitá pošta']);
+  });
+
+  it('shows and names nothing from hidden mail', async () => {
+    renderNext({ bridge: agents.bridge, hiddenSources: ['mail'] });
+    await waitFor(() => {
+      expect(rowOf(GENERAL)).toBeDefined();
+      expect(rowTitled('Opraviť prepočet ceny')).toBeDefined();
+    });
+
+    expect(sectionNames()).toEqual(['Zmienky a priame správy', 'Agenti vyžadujú pozornosť']);
+    expect(nextRegion().queryByRole('button', { name: /dôležitú poštu/ })).toBeNull();
+  });
+
+  it('does not say that it watches a hidden source', async () => {
+    renderNext({ chat: await readChat(), hiddenSources: ['mail'] });
+
+    expect(await screen.findByText('Relay sleduje: Slack.')).toBeDefined();
   });
 
   it('leaves out hidden sources', async () => {

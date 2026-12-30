@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { conversationKey } from '../src/state/open-item';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { resetStores } from './support/render-app';
+import { choose, rightClick } from './support/folder-menu';
 import { press, renderSources } from './support/source-app';
 
 const GENERAL = conversationKey(demoChatIds.general);
@@ -189,5 +190,21 @@ describe('all messages', () => {
       expect(rowKeys()).toContain(GENERAL);
     });
     expect(screen.queryByText('Slack sa nepodarilo načítať.')).toBeNull();
+  });
+
+  it('drops everything from mail once mail is hidden', async () => {
+    await openUnified();
+    await waitFor(() => {
+      expect(rowKeys()).toContain(GENERAL);
+      expect(mailKeys().length).toBeGreaterThan(0);
+    });
+    rightClick(await screen.findByRole('button', { name: /^Pošta/ }));
+    await choose('Skryť zdroj');
+
+    await waitFor(() => {
+      expect(mailKeys()).toEqual([]);
+    });
+    expect(rowKeys()).toContain(GENERAL);
+    expect(screen.queryByText('Neprečítané podľa účtu')).toBeNull();
   });
 });

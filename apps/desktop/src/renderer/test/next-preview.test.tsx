@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useLauncherStore } from '../src/features/launcher/launcher-store';
 import { useUiStore } from '../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot, outdated } from './support/agent-bridge';
-import { nextRows, renderNext, resetNext, rowOf } from './support/render-next';
+import { nextRows, renderNext, resetNext, rowOf, selectedTitle } from './support/render-next';
+import { workspaceWith } from './support/thread-workspace';
 
 const RUN = agentRun({
   source: 'hermes',
@@ -52,37 +53,29 @@ describe('next preview', () => {
   });
 
   it('shows the last reply of a thread and opens it', async () => {
-    const chat = createDemoChatClient();
-    const item = (await chat.listAttention()).find(
-      ({ message }) => message.conversationId === demoChatIds.zuzana,
-    );
-    expect(item).toBeDefined();
-    const message = item?.message;
-    const threaded = {
-      ...chat,
-      listAttention: () =>
-        Promise.resolve(
-          message === undefined
-            ? []
-            : [{ isMention: false, message: { ...message, replyCount: 3, threadTs: message.ts } }],
-        ),
-      getThread: () =>
-        Promise.resolve(
-          message === undefined
-            ? []
-            : [
-                message,
-                {
-                  ...message,
-                  id: `${message.id}-reply` as typeof message.id,
-                  authorName: 'Ema Hmlová',
-                  text: 'Počkám na testy.',
-                  blocks: [],
-                },
+    const chat = createDemoChatClient({
+      workspaces: [
+        workspaceWith({
+          externalId: 'D01ZUZANA',
+          kind: 'direct',
+          name: 'Zuzana Poláková',
+          unread: 1,
+          messages: [
+            {
+              minutesAgo: 40,
+              author: 'U01LUCIA',
+              text: 'Kedy to nasadíme?',
+              replies: [
+                { minutesAgo: 30, author: 'U01LUCIA', text: 'Stíhame dnes?' },
+                { minutesAgo: 20, author: 'U01LUCIA', text: 'Alebo až zajtra?' },
+                { minutesAgo: 10, author: 'U01LUCIA', text: 'Počkám na testy.' },
               ],
-        ),
-    };
-    renderNext({ bridge: agents.bridge, chat: threaded });
+            },
+          ],
+        }),
+      ],
+    });
+    renderNext({ bridge: agents.bridge, chat });
     await choose(`message:${demoChatIds.zuzana}`);
 
     expect(panel().getByRole('button', { name: '3 odpovede vo vlákne' })).toBeDefined();
@@ -132,5 +125,30 @@ describe('next preview', () => {
     expect(panel().getByRole('button', { name: 'Otvoriť e-mail' })).toBeDefined();
     expect(panel().queryByRole('button', { name: 'Odovzdať agentovi' })).toBeNull();
     expect(useUiStore.getState().openThreadId).toBeNull();
+  });
+
+  it('shows the highlighted run even when it is about to leave the list', async () => {
+    const start = Date.now();
+    let current = start;
+    const leaving = agentRun({
+      source: 't3',
+      id: 'env/leaving',
+      title: 'Takmer včerajšia úloha',
+      state: 'done',
+      updatedAt: new Date(start - 24 * 60 * 60_000 + 30_000).toISOString(),
+    });
+    agents.overview = [agentSnapshot({ source: 't3', runs: [leaving] })];
+    renderNext({ bridge: agents.bridge, now: () => new Date(current) });
+    await choose('t3:env/leaving');
+    act(() => {
+      useUiStore.setState({ rightOpen: false });
+    });
+    current = start + 40_000;
+    act(() => {
+      useUiStore.setState({ rightOpen: true });
+    });
+
+    expect(selectedTitle()).toBe('Takmer včerajšia úloha');
+    expect(panel().getByRole('heading', { name: 'Takmer včerajšia úloha' })).toBeDefined();
   });
 });

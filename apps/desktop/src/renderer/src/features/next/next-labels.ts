@@ -13,6 +13,7 @@ import { isThreadReply } from './thread-reply';
 export const SECTION_LABEL: Readonly<Record<NextSectionId, string>> = {
   messages: 'Zmienky a priame správy',
   attention: 'Agenti vyžadujú pozornosť',
+  threads: 'Odpovede vo vláknach',
   done: 'Dokončené',
   mail: 'Dôležitá pošta',
 };

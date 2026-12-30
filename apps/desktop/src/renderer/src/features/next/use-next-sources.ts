@@ -21,6 +21,7 @@ import { INBOX, listParamsOf } from '../../state/folders';
 import { useAgentOverviewQuery, useVisibleAgentClient } from '../agents/use-agent-overview';
 import type { SourceStatus } from '../sources/merge-sources';
 import { sourceStatusOf } from '../sources/source-status';
+import { useMailPresence } from '../sources/use-mail-presence';
 
 export const NEXT_MAIL_LIMIT = 50;
 
@@ -110,8 +111,22 @@ export interface NextMail extends NextSource {
   readonly hasMore: boolean;
 }
 
+const NO_MAIL: Omit<NextMail, 'status'> = {
+  threads: NO_THREADS,
+  hasMore: false,
+  updatedAt: 0,
+  retry: () => undefined,
+};
+
 export const useNextMail = (): NextMail => {
-  const list = useThreadList(NEXT_MAIL_PARAMS);
+  const presence = useMailPresence();
+  const list = useThreadList(NEXT_MAIL_PARAMS, presence === 'shown');
+  if (presence !== 'shown') {
+    return {
+      ...NO_MAIL,
+      status: presence === 'loading' ? 'loading' : 'ready',
+    };
+  }
   return {
     threads: list.data?.items ?? NO_THREADS,
     hasMore: (list.data?.nextCursor ?? null) !== null,
