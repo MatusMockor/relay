@@ -32,7 +32,9 @@ export function AiBar({ placeholder, chips, onRun, onClose }: AiBarProps) {
           }
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            onRun(event.currentTarget.value.trim());
+            if (!event.repeat) {
+              onRun(event.currentTarget.value.trim());
+            }
           }
         }}
       />
