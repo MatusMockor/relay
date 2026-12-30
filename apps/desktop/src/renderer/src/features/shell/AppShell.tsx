@@ -54,7 +54,7 @@ function Shell() {
   useAgentSetupSync(useVisibleAgentClient());
   const starting = useStartFolder();
   const layout = useLayout();
-  const reveal = useRowReveal(layout.narrow);
+  const reveal = useRowReveal(layout);
   const composing = useUiStore((state) => state.overlay?.kind === 'compose');
   const settings = useUserSettings();
   useEffect(() => {

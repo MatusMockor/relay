@@ -119,17 +119,20 @@ describe('AI conversation in the side panel', () => {
     act(() => {
       setUi({ openThreadId: null, openConversationId: demoChatIds.general });
     });
-    expect(turnNames(pane)).toEqual([]);
+    click(screen.getByRole('button', { name: 'Spýtať sa AI' }));
+    const chatPane = screen.getByRole('tabpanel', { name: 'AI' });
+    expect(turnNames(chatPane)).toEqual([]);
     expect(
-      within(pane).getByRole('group', { name: /^Kontext: Celá schránka · .*vseobecne$/ }),
+      within(chatPane).getByRole('group', { name: /^Kontext: Celá schránka · .*vseobecne$/ }),
     ).toBeDefined();
-    fireEvent.change(questionInput(pane), { target: { value: 'Rozpísaná' } });
+    fireEvent.change(questionInput(chatPane), { target: { value: 'Rozpísaná' } });
 
     leave();
-    expect(questionInput(pane)).toHaveProperty('value', '');
-    expect(within(turnOf(pane, 'Čo dnes vybaviť?')).getByText('Dnes nič.')).toBeDefined();
-    expect(within(pane).getByRole('group', { name: 'Kontext: Celá schránka' })).toBeDefined();
-    const next = chatInputOf(submit(pane, 'A zajtra?')?.request);
+    const mailPane = screen.getByRole('tabpanel', { name: 'AI' });
+    expect(questionInput(mailPane)).toHaveProperty('value', '');
+    expect(within(turnOf(mailPane, 'Čo dnes vybaviť?')).getByText('Dnes nič.')).toBeDefined();
+    expect(within(mailPane).getByRole('group', { name: 'Kontext: Celá schránka' })).toBeDefined();
+    const next = chatInputOf(submit(mailPane, 'A zajtra?')?.request);
     expect(next?.threadId).toBeNull();
     expect(next?.history.map((turn) => turn.text)).toEqual(['Čo dnes vybaviť?', 'Dnes nič.']);
   });

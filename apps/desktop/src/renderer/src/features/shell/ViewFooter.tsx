@@ -1,7 +1,7 @@
 import { Kbd } from '@relay/ui';
 import { MOD } from '../../lib/platform-keys';
-import { openKeyOf } from '../../state/open-item';
 import { useUiStore } from '../../state/ui-store';
+import { showsRowList } from './row-list';
 
 const HINTS: readonly (readonly [string, readonly string[]])[] = [
   ['výber', ['↑', '↓']],
@@ -10,10 +10,7 @@ const HINTS: readonly (readonly [string, readonly string[]])[] = [
 ];
 
 export function ViewFooter() {
-  const shown = useUiStore(
-    (state) =>
-      openKeyOf(state) === null && (state.folder.kind === 'next' || state.folder.kind === 'agents'),
-  );
+  const shown = useUiStore(showsRowList);
   if (!shown) {
     return null;
   }

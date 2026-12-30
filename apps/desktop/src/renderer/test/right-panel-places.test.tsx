@@ -3,6 +3,7 @@ import { demoChatIds } from '@relay/client/demo';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { selectFolder } from '../src/features/mail/navigation';
+import { layoutOf } from '../src/features/shell/layout-model';
 import { useRowReveal } from '../src/features/shell/use-row-reveal';
 import {
   AGENTS,
@@ -119,42 +120,85 @@ describe('right panel of each kind of view', () => {
   });
 });
 
-function Rows({ narrow }: { readonly narrow: boolean }) {
+function List({ narrow }: { readonly narrow: boolean }) {
+  const state = useUiStore();
+  const { rightPanel } = layoutOf(window.innerWidth, state);
   return (
-    <main {...useRowReveal(narrow)}>
-      <button
-        type="button"
-        onClick={() => {
-          setUi({ nextKey: 'mail:1' });
-        }}
-      >
-        Riadok
-      </button>
+    <main {...useRowReveal({ narrow, rightPanel })}>
       <button type="button">Iné</button>
+      <div role="listbox" aria-label="Zoznam" tabIndex={0}>
+        <div role="option" aria-selected={true}>
+          Riadok
+          <button type="button">Odkaz</button>
+        </div>
+      </div>
     </main>
   );
 }
 
+const detailShown = () => useUiStore.getState().rightNarrow === 'next';
+
+const clickRow = () => {
+  fireEvent.click(screen.getByRole('option', { name: /Riadok/ }));
+};
+
+const close = () => {
+  act(() => {
+    setUi({ rightNarrow: null });
+  });
+};
+
+const pressEnter = () => press('Enter', {}, screen.getByRole('listbox', { name: 'Zoznam' }));
+
 describe('detail of a row in a narrow window', () => {
   beforeEach(() => {
     reset();
-    setUi({ folder: NEXT });
+    setUi({ folder: NEXT, nextKey: 'mail:1' });
+    window.innerWidth = 728;
   });
   afterEach(reset);
 
-  it('opens when a row is picked and not on another click', () => {
-    window.innerWidth = 728;
-    render(<Rows narrow />);
+  it('opens on every click of a row, also of the one already selected', () => {
+    render(<List narrow />);
+    clickRow();
+    expect(detailShown()).toBe(true);
+    close();
+    clickRow();
+    expect(detailShown()).toBe(true);
+  });
+
+  it('stays closed after a click on a button in the row or outside of it', () => {
+    render(<List narrow />);
     fireEvent.click(screen.getByRole('button', { name: 'Iné' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Odkaz' }));
+    expect(detailShown()).toBe(false);
+  });
+
+  it('opens on Enter first and leaves the next Enter to the list', () => {
+    render(<List narrow />);
+    expect(pressEnter()).toBe(false);
+    expect(detailShown()).toBe(true);
+    expect(pressEnter()).toBe(true);
+    close();
+    expect(pressEnter()).toBe(false);
+    expect(detailShown()).toBe(true);
+  });
+
+  it('leaves O and a list of mail alone', () => {
+    render(<List narrow />);
+    expect(press('o', {}, document.body)).toBe(true);
+    act(() => {
+      setUi({ folder: INBOX });
+    });
+    expect(pressEnter()).toBe(true);
     expect(useUiStore.getState().rightNarrow).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Riadok' }));
-    expect(useUiStore.getState().rightNarrow).toBe('next');
   });
 
   it('leaves a wide window as it is', () => {
     window.innerWidth = 1440;
-    render(<Rows narrow={false} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Riadok' }));
+    render(<List narrow={false} />);
+    clickRow();
+    expect(pressEnter()).toBe(true);
     expect(useUiStore.getState()).toMatchObject({ rightNarrow: null, rightOpenIn: {} });
   });
 });

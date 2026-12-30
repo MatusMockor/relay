@@ -29,11 +29,14 @@ export const useGoKeys = (splits: readonly SplitEntry[], chat: boolean): GoKeys 
       const folder =
         gFolder(key, chat) ??
         (split === undefined ? undefined : { kind: 'inbox' as const, splitId: split.id });
-      if (folder !== undefined) {
-        claim(() => {
-          selectFolder(folder);
-        });
+      if (folder === undefined && event.key.length > 1) {
+        return true;
       }
+      claim(() => {
+        if (folder !== undefined) {
+          selectFolder(folder);
+        }
+      });
       return true;
     },
   };
