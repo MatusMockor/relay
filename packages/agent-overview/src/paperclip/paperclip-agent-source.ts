@@ -1,9 +1,10 @@
 import type { AgentRun, PaperclipAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
-import { FAILED_WINDOW_MS } from '../core/shown-window';
+import { isWithinWindow } from '../core/shown-window';
 import { PaperclipClient } from './paperclip-client';
 import { connectPaperclip, type PaperclipConnectorOptions } from './paperclip-connector';
-import { toPaperclipRuns } from './paperclip-run-mapper';
+import { PaperclipRunHistory } from './paperclip-run-history';
+import { finishedAt, toPaperclipRuns } from './paperclip-run-mapper';
 import type { PaperclipCompany } from './paperclip-schemas';
 
 export interface PaperclipAgentSourceOptions extends PaperclipConnectorOptions {
@@ -13,6 +14,7 @@ export interface PaperclipAgentSourceOptions extends PaperclipConnectorOptions {
 
 export class PaperclipAgentSource implements AgentSource {
   readonly kind = 'paperclip';
+  private readonly history = new PaperclipRunHistory();
 
   constructor(private readonly options: PaperclipAgentSourceOptions) {}
 
@@ -20,11 +22,10 @@ export class PaperclipAgentSource implements AgentSource {
     const link = connectPaperclip(this.options.config.connection, this.options);
     try {
       const client = new PaperclipClient(link.transport, link.origin, signal);
-      const companies = await client.companies();
+      const companies = (await client.companies()).filter(({ status }) => status !== 'archived');
+      this.history.keepOnly(new Set(companies.map(({ id }) => id)));
       const readings = await Promise.all(
-        companies
-          .filter((company) => company.status !== 'archived')
-          .map((company) => this.readCompany(client, company)),
+        companies.map((company) => this.readCompany(client, company)),
       );
       return {
         runs: readings.flatMap(({ runs }) => runs),
@@ -43,12 +44,13 @@ export class PaperclipAgentSource implements AgentSource {
     const [cards, live, history, agents] = await Promise.all([
       client.waitingCards(company.id),
       client.liveRuns(company.id),
-      client.finishedRuns(company.id, new Date(now.getTime() - FAILED_WINDOW_MS)),
+      this.history.read(client, company.id, now),
       client.agents(company.id),
     ]);
-    const issueIds = [...live, ...history.runs].flatMap(({ issueId }) =>
-      issueId ? [issueId] : [],
+    const shown = history.runs.filter((run) =>
+      isWithinWindow({ state: 'failed', updatedAt: finishedAt(run) }, now),
     );
+    const issueIds = [...live, ...shown].flatMap(({ issueId }) => (issueId ? [issueId] : []));
     const issues = await client.issues(company.id, [...new Set(issueIds)]);
     const runs = toPaperclipRuns(
       {
