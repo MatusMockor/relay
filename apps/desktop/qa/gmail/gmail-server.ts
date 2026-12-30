@@ -1,4 +1,5 @@
 import imapkit, { type IMAPServer } from 'imapkit';
+import { addMailUser, deleteMailUser } from '../greenmail/greenmail-users';
 import { CLIENT_LABEL, gmailStorage } from './gmail-layout';
 import { createGmailMirror, type GmailMirror } from './gmail-mirror-plugin';
 
@@ -55,6 +56,7 @@ export const startGmailServer = async (options: GmailServerOptions = {}): Promis
     plugins: [...PLUGINS, mirror.plugin],
     users: { [account.email]: { password: account.password } },
   });
+  await addMailUser(account.email, account.password);
   const port = await server.start(options.port ?? 0, HOST);
   return {
     server,
@@ -62,6 +64,9 @@ export const startGmailServer = async (options: GmailServerOptions = {}): Promis
     host: HOST,
     port,
     account,
-    stop: () => server.control.shutdown({ graceful: false }),
+    stop: async () => {
+      await server.control.shutdown({ graceful: false });
+      await deleteMailUser(account.email);
+    },
   };
 };

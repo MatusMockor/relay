@@ -9,20 +9,25 @@ import {
   IpcStreamStartEnvelopeSchema,
   isIpcStreamChannel,
 } from '@relay/shared/ipc';
-import type { IpcErrorReporter } from './invoke-router';
+import { DEFAULT_CALLER, type IpcCaller, type IpcErrorReporter } from './invoke-router';
 import { safeReporter } from './safe-reporter';
 import { toApiError } from './to-api-error';
 
 export type IpcStreamHandler<C extends IpcStreamChannel> = (
   input: IpcStreamParsedInput<C>,
   signal: AbortSignal,
+  caller: IpcCaller,
 ) => AsyncIterable<IpcStreamEvent<C>>;
 
 export type IpcStreamHandlers = { readonly [C in IpcStreamChannel]?: IpcStreamHandler<C> };
 
 export type IpcStreamSink = (message: IpcStreamMessage) => void;
 
-type AnyStreamHandler = (input: unknown, signal: AbortSignal) => AsyncIterable<unknown>;
+type AnyStreamHandler = (
+  input: unknown,
+  signal: AbortSignal,
+  caller: IpcCaller,
+) => AsyncIterable<unknown>;
 
 type StartResult = IpcResult<{ ok: true }>;
 
@@ -45,7 +50,7 @@ export class IpcStreamRouter {
     this.reportError = safeReporter(reportError);
   }
 
-  start(envelope: unknown, sink: IpcStreamSink, ownerId = 'default'): StartResult {
+  start(envelope: unknown, sink: IpcStreamSink, ownerId = DEFAULT_CALLER.ownerId): StartResult {
     const parsed = IpcStreamStartEnvelopeSchema.safeParse(envelope);
     if (!parsed.success) {
       return {
@@ -81,7 +86,7 @@ export class IpcStreamRouter {
       sink,
     };
     this.active.set(streamId, stream);
-    void this.pump(stream, () => handler(parsedInput.data, stream.controller.signal));
+    void this.pump(stream, () => handler(parsedInput.data, stream.controller.signal, { ownerId }));
     return { ok: true, data: { ok: true } };
   }
 

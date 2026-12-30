@@ -1,7 +1,9 @@
-import { AI_EFFORT_LABELS, DEFAULT_AI_EFFORT } from '@relay/shared';
+import { AI_EFFORT_LABELS, type AiModelCatalogEntries } from '@relay/shared';
 import { type AnchorRect, cx, Popover } from '@relay/ui';
 import {
   choiceEfforts,
+  chosenOption,
+  defaultEffortOf,
   effectiveEffort,
   type ModelChoice,
   withEffort,
@@ -10,15 +12,24 @@ import { useMenuCursor } from './use-menu-cursor';
 
 export interface ReasoningMenuProps {
   readonly anchor: AnchorRect;
+  readonly catalog: AiModelCatalogEntries;
   readonly value: ModelChoice;
   readonly onChange: (next: ModelChoice) => void;
   readonly onClose: () => void;
   readonly onLeave: () => void;
 }
 
-export function ReasoningMenu({ anchor, value, onChange, onClose, onLeave }: ReasoningMenuProps) {
-  const efforts = choiceEfforts(value);
-  const selected = effectiveEffort(value);
+export function ReasoningMenu({
+  anchor,
+  catalog,
+  value,
+  onChange,
+  onClose,
+  onLeave,
+}: ReasoningMenuProps) {
+  const efforts = choiceEfforts(catalog, value);
+  const selected = effectiveEffort(catalog, value);
+  const standard = defaultEffortOf(chosenOption(catalog, value));
   const pick = (index: number) => {
     const effort = efforts[index];
     if (effort === undefined) {
@@ -64,7 +75,7 @@ export function ReasoningMenu({ anchor, value, onChange, onClose, onLeave }: Rea
           >
             <span className="dot">{effort === selected ? <i /> : null}</span>
             <span className="lb">{AI_EFFORT_LABELS[effort]}</span>
-            {effort === DEFAULT_AI_EFFORT ? <span className="k">predvolený</span> : null}
+            {effort === standard ? <span className="k">predvolený</span> : null}
           </button>
         ))}
       </div>

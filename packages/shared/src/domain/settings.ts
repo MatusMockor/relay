@@ -1,5 +1,15 @@
 import { z } from 'zod';
 import { AiSettingsPatchSchema, AiSettingsSchema, DEFAULT_AI_SETTINGS } from './ai-settings';
+import {
+  defaultDeviceFeatures,
+  DeviceFeaturesPatchSchema,
+  DeviceFeaturesSchema,
+} from './device-features';
+import {
+  defaultDiscordSettings,
+  DiscordSettingsPatchSchema,
+  DiscordSettingsSchema,
+} from './discord-shortcut';
 import { AccountIdSchema } from './ids';
 import { type JiraEventKind, JiraTaskEventsSchema } from './jira-event';
 import { NotificationExceptionsSchema } from './notification-exception';
@@ -72,6 +82,8 @@ export const DeviceSettingsSchema = z.object({
   selectedAccountId: AccountIdSchema.nullable(),
   theme: ThemePreferenceSchema.default(DEFAULT_THEME),
   offlineWindow: OfflineWindowSchema.default(DEFAULT_OFFLINE_WINDOW),
+  features: DeviceFeaturesSchema.default(defaultDeviceFeatures),
+  discord: DiscordSettingsSchema.default(defaultDiscordSettings),
 });
 export type DeviceSettings = z.infer<typeof DeviceSettingsSchema>;
 
@@ -86,6 +98,8 @@ export const DeviceSettingsPatchSchema = z.object({
   selectedAccountId: AccountIdSchema.nullable().optional(),
   theme: ThemePreferenceSchema.optional(),
   offlineWindow: OfflineWindowSchema.optional(),
+  features: DeviceFeaturesPatchSchema.optional(),
+  discord: DiscordSettingsPatchSchema.optional(),
 });
 export type DeviceSettingsPatch = z.infer<typeof DeviceSettingsPatchSchema>;
 
@@ -97,4 +111,9 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   selectedAccountId: null,
   theme: DEFAULT_THEME,
   offlineWindow: DEFAULT_OFFLINE_WINDOW,
+  features: defaultDeviceFeatures(),
+  discord: defaultDiscordSettings(),
 };
+
+export const isChatEnabled = (settings: Pick<DeviceSettings, 'mode' | 'features'>): boolean =>
+  settings.mode === 'local' && settings.features.chat;

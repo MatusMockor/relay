@@ -1,20 +1,33 @@
 import type { z } from 'zod';
+import {
+  agentOverviewInvokeChannels,
+  agentOverviewStreamChannels,
+} from './agent-overview-channels';
+import { agentSetupInvokeChannels, agentSetupStreamChannels } from './agent-setup-channels';
 import { appInvokeChannels, appStreamChannels } from './app-channels';
 import { attachmentInvokeChannels } from './attachment-channels';
 import { attachmentOpenInvokeChannels } from './attachment-open-channels';
 import { automationHistoryInvokeChannels } from './automation-history-channels';
+import { chatInvokeChannels, chatStreamChannels } from './chat-channels';
 import { contextMenuInvokeChannels } from './context-menu-channels';
+import { launcherInvokeChannels } from './launcher-channels';
+import {
+  discordLaunchInvokeChannels,
+  discordLaunchStreamChannels,
+} from './discord-launch-channels';
+import { discordWebInvokeChannels } from './discord-web-channels';
 import { localInvokeChannels, localStreamChannels } from './local-channels';
 import { menuStreamChannels } from './menu-channels';
 import { notificationInvokeChannels, notificationStreamChannels } from './notification-channels';
 import { calendarInvokeChannels } from './calendar-channels';
 import { googleCalendarInvokeChannels } from './google-calendar-channels';
 import { oauthInvokeChannels } from './oauth-channels';
+import { recoveryInvokeChannels } from './recovery-channels';
 import { sessionInvokeChannels } from './session-channels';
 import { taskSystemInvokeChannels } from './task-system-channels';
 import { trayInvokeChannels } from './tray-channels';
 import { updateInvokeChannels, updateStreamChannels } from './update-channels';
-import { windowStreamChannels } from './window-channels';
+import { windowInvokeChannels, windowStreamChannels } from './window-channels';
 
 export const ipcInvokeChannels = {
   ...appInvokeChannels,
@@ -31,6 +44,14 @@ export const ipcInvokeChannels = {
   ...trayInvokeChannels,
   ...notificationInvokeChannels,
   ...contextMenuInvokeChannels,
+  ...discordWebInvokeChannels,
+  ...chatInvokeChannels,
+  ...agentOverviewInvokeChannels,
+  ...launcherInvokeChannels,
+  ...discordLaunchInvokeChannels,
+  ...agentSetupInvokeChannels,
+  ...windowInvokeChannels,
+  ...recoveryInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,
@@ -39,6 +60,10 @@ export const ipcStreamChannels = {
   ...notificationStreamChannels,
   ...menuStreamChannels,
   ...windowStreamChannels,
+  ...chatStreamChannels,
+  ...agentOverviewStreamChannels,
+  ...agentSetupStreamChannels,
+  ...discordLaunchStreamChannels,
 };
 
 export type IpcInvokeChannels = typeof ipcInvokeChannels;

@@ -27,10 +27,11 @@ export interface FolderViewConditionInput {
   readonly view: FolderView;
   readonly splitSelected: boolean;
   readonly searching: boolean;
+  readonly allSplits: boolean;
 }
 
 const inboxCondition = (input: FolderViewConditionInput): SQL | undefined => {
-  if (input.splitSelected || input.searching) {
+  if (input.splitSelected || input.searching || input.allSplits) {
     return eq(threads.state, 'inbox');
   }
   return and(eq(threads.state, 'inbox'), withoutExclusiveSplits);

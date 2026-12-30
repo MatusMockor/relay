@@ -1,6 +1,7 @@
 import type { AccountRepository } from './ports/account-repository';
 import type { AiJobRepository } from './ports/ai-job-repository';
 import type { AiResultRepository } from './ports/ai-result-repository';
+import type { AiModelCatalog } from './ports/ai-model-catalog';
 import type { AiRunnerRegistry } from './ports/ai-runner-registry';
 import type { AttachmentBlobCatalog } from './ports/attachment-blob-catalog';
 import type { AttachmentExtractor } from './ports/attachment-extractor';
@@ -105,6 +106,7 @@ export const PORT_TOKENS = {
   SplitMatcher: Symbol.for('relay.engine.SplitMatcher'),
   AutomationMatcher: Symbol.for('relay.engine.AutomationMatcher'),
   SplitPatternPolicy: Symbol.for('relay.engine.SplitPatternPolicy'),
+  AiModelCatalog: Symbol.for('relay.engine.AiModelCatalog'),
   AiRunnerRegistry: Symbol.for('relay.engine.AiRunnerRegistry'),
   EventPublisher: Symbol.for('relay.engine.EventPublisher'),
   Clock: Symbol.for('relay.engine.Clock'),
@@ -162,6 +164,7 @@ export interface PortRegistry {
   SplitMatcher: SplitMatcher;
   AutomationMatcher: AutomationMatcher;
   SplitPatternPolicy: SplitPatternPolicy;
+  AiModelCatalog: AiModelCatalog;
   AiRunnerRegistry: AiRunnerRegistry;
   EventPublisher: EventPublisher;
   Clock: Clock;

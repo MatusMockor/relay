@@ -1,10 +1,12 @@
 import { messageTimeLabel } from '@relay/client';
 import { isBodyLocal, type Message, type MessageId } from '@relay/shared';
 import { Avatar, Icon, IconButton } from '@relay/ui';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { AttachmentList } from '../attachments/AttachmentList';
 import { MessageBody } from './MessageBody';
 import { MessageCopies } from './MessageCopies';
+import { mailQuoteSource } from '../quote-selection/quote-source';
+import { QuoteSourceContext } from '../quote-selection/quote-source-context';
 import { MeAvatar } from '../shell/MeAvatar';
 import { RemoteBody } from './RemoteBody';
 
@@ -23,6 +25,7 @@ function MessageViewCard({
   onCollapse,
   onForward,
 }: MessageViewProps) {
+  const source = useMemo(() => mailQuoteSource(message), [message]);
   const name = mine ? 'Ty' : (message.from?.name ?? message.from?.email ?? 'Neznámy');
   const header = (
     <>
@@ -69,16 +72,18 @@ function MessageViewCard({
           </IconButton>
         )}
       </div>
-      {isBodyLocal(message) ? (
-        <MessageBody
-          subject={message.subject}
-          snippet={message.snippet}
-          textBody={message.textBody}
-          htmlBody={message.htmlBody}
-        />
-      ) : (
-        <RemoteBody message={message} />
-      )}
+      <QuoteSourceContext value={source}>
+        {isBodyLocal(message) ? (
+          <MessageBody
+            subject={message.subject}
+            snippet={message.snippet}
+            textBody={message.textBody}
+            htmlBody={message.htmlBody}
+          />
+        ) : (
+          <RemoteBody message={message} />
+        )}
+      </QuoteSourceContext>
       <AttachmentList attachments={message.attachments} />
     </article>
   );

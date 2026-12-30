@@ -9,6 +9,7 @@ import {
   UserIdSchema,
 } from './ids';
 import { AiEffortSchema, AiModelIdSchema } from './ai-model-catalog';
+import { ChatQuotesSchema } from './chat-quote';
 import { IsoDateTimeSchema, JiraKeySchema } from './primitives';
 import { RuleSuggestionSchema, RuleSuggestRequestSchema } from './rule-suggestion';
 import { ChecklistItemSchema, ReplySuggestionSchema } from './thread';
@@ -37,6 +38,7 @@ export type AiTaskKind = z.infer<typeof AiTaskKindSchema>;
 export const ChatTurnSchema = z.object({
   role: z.enum(['user', 'assistant']),
   text: z.string().min(1),
+  quote: ChatQuotesSchema,
 });
 export type ChatTurn = z.infer<typeof ChatTurnSchema>;
 
@@ -67,6 +69,7 @@ export const AiJobInputSchema = z.discriminatedUnion('kind', [
     question: z.string().min(1).max(10_000),
     threadId: ThreadIdSchema.nullable(),
     history: z.array(ChatTurnSchema),
+    quote: ChatQuotesSchema,
     timeZone: JobTimeZoneSchema,
   }),
   z.object({

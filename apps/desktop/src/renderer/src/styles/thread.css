@@ -58,6 +58,7 @@
   margin-right: 6px;
 }
 .t-scroll {
+  position: relative;
   flex: 1;
   overflow: auto;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
@@ -217,17 +218,34 @@
   text-decoration-color: var(--faint);
 }
 @container main (max-width: 700px) {
+  .t-back {
+    margin-left: 0;
+  }
+  .t-pos > span {
+    display: none;
+  }
   .t-col {
     padding: 16px 22px 56px;
   }
 }
 @container main (max-width: 540px) {
+  .t-back {
+    margin-left: 2px;
+  }
   .t-pos {
     display: none;
   }
   .t-acts {
+    flex: 0 1 auto;
+    min-width: 0;
     margin-left: 6px;
     padding-left: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .t-acts > * {
+    flex: none;
   }
   .t-col {
     padding: 14px 16px 48px;

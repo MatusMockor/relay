@@ -1,17 +1,18 @@
-import { AI_EFFORT_LABELS } from '@relay/shared';
+import { AI_EFFORT_LABELS, type AiModelCatalogEntries } from '@relay/shared';
 import { cx, Icon } from '@relay/ui';
 import { effectiveEffort, type ModelChoice } from '../../ai/model-choice/model-choice';
 import { ReasoningMenu } from './ReasoningMenu';
 import { usePopoverAnchor } from './use-popover-anchor';
 
 export interface ReasoningTriggerProps {
+  readonly catalog: AiModelCatalogEntries;
   readonly value: ModelChoice;
   readonly onChange: (next: ModelChoice) => void;
 }
 
-export function ReasoningTrigger({ value, onChange }: ReasoningTriggerProps) {
+export function ReasoningTrigger({ catalog, value, onChange }: ReasoningTriggerProps) {
   const popover = usePopoverAnchor();
-  const effort = effectiveEffort(value);
+  const effort = effectiveEffort(catalog, value);
   if (effort === null) {
     return null;
   }
@@ -37,6 +38,7 @@ export function ReasoningTrigger({ value, onChange }: ReasoningTriggerProps) {
       {popover.anchor === null ? null : (
         <ReasoningMenu
           anchor={popover.anchor}
+          catalog={catalog}
           value={value}
           onChange={onChange}
           onClose={popover.close}

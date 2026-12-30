@@ -8,17 +8,22 @@ import {
 import { useClient } from '@relay/client/react';
 import type { MailAccount, ThreadDetail } from '@relay/shared';
 import { AccountSquare, type AnchorRect, Avatar, Button, Spark } from '@relay/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';
 import { AI_BUSY } from '../compose/compose-validation';
 import { showToast } from '../../state/toast-store';
-import { type ReplyState, setUi } from '../../state/ui-store';
+import { type ReplyState, setUi, useUiStore } from '../../state/ui-store';
+import { writtenText } from '../../state/unsaved-text';
+import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rewriteText } from '../ai/run-ai';
 import { AiBar, BusyOverlay } from '../compose/AiBar';
 import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
+import { replyContent } from '../mail/reply-content';
+import { replyWriter } from '../mail/reply-writer';
 import { useBackGuard } from '../mail/use-back-guard';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
@@ -49,12 +54,14 @@ export function ReplyComposer({
 }) {
   const actions = useMailActions();
   const client = useClient();
+  const queryClient = useQueryClient();
   const model = useAccountsModel();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [fromAnchor, setFromAnchor] = useState<AnchorRect | null>(null);
   const account: MailAccount | undefined =
     model.byId.get(reply.accountId) ?? model.primary ?? undefined;
-  const recipients = replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
+  const recipients =
+    reply.stored?.to ?? replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
   const recipient = recipients[0];
   const sending = useRef(false);
   const recipientName = recipient?.name ?? recipient?.email ?? '';
@@ -76,6 +83,27 @@ export function ReplyComposer({
     });
   };
   useBackGuard(save);
+  const { threadId } = reply;
+  useUnsavedWork({
+    text: () => {
+      const current = useUiStore.getState().reply;
+      if (account === undefined || current?.threadId !== threadId || current.text.trim() === '') {
+        return null;
+      }
+      const content = replyContent({ detail, account, accounts: model.accounts, ...current });
+      const { isSaved } = replyWriter(client, queryClient, current);
+      return isSaved(content) ? null : writtenText(content);
+    },
+    save: ({ content }) => {
+      const current = useUiStore.getState().reply;
+      const own = current?.threadId === threadId ? current : reply;
+      return replyWriter(client, queryClient, own).save(content);
+    },
+    draftId: () => {
+      const current = useUiStore.getState().reply;
+      return current?.writer?.current() ?? current?.draftId ?? null;
+    },
+  });
   const send = () => {
     if (account === undefined || sending.current) {
       return;
@@ -95,14 +123,14 @@ export function ReplyComposer({
       text: reply.text,
       account,
       accounts: model.accounts,
-      draftId: reply.draftId,
+      writer: replyWriter(client, queryClient, reply),
+      stored: reply.stored,
     });
   };
   const rewrite = (instruction: string) => {
     if (reply.busy) {
       return;
     }
-    const { threadId } = reply;
     rewriteRun += 1;
     const run = rewriteRun;
     const base =
@@ -143,7 +171,7 @@ export function ReplyComposer({
             <span>z {account.email}</span>
           </button>
         ) : null}
-        <span className="s">{replySubject(detail.thread.subject)}</span>
+        <span className="s">{reply.stored?.subject ?? replySubject(detail.thread.subject)}</span>
       </div>
       <div className="cmp-b">
         <textarea

@@ -1,5 +1,5 @@
 import type { AiEvent, AiOutput } from '@relay/shared';
-import type { ChatTurn } from './chat-store';
+import type { ChatTurn } from './chat-turn';
 
 const TOOL_LABEL: Readonly<Record<string, string>> = {
   search_mail: 'Hľadám v pošte…',
@@ -11,6 +11,10 @@ const TOOL_LABEL: Readonly<Record<string, string>> = {
   get_thread_events: 'Pozerám udalosť vo vlákne…',
   create_task: 'Vytváram úlohu…',
   create_draft: 'Pripravujem koncept…',
+  list_chat_conversations: 'Prechádzam konverzácie v Slacku…',
+  get_chat_messages: 'Čítam správy v Slacku…',
+  get_chat_thread: 'Čítam vlákno v Slacku…',
+  search_chat: 'Hľadám v Slacku…',
 };
 
 const completedTurn = (output: AiOutput, turn: ChatTurn): Partial<ChatTurn> => {

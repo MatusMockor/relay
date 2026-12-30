@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>relay.agent-bridge</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@APP_DIR@/bin/agent-bridge</string>
+    <string>start</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>@NODE_DIR@:/usr/local/bin:/usr/bin:/bin</string>
+    <key>AGENT_BRIDGE_ENV_FILE</key>
+    <string>@ENV_FILE@</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>ExitTimeOut</key>
+  <integer>90</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>Umask</key>
+  <integer>63</integer>
+  <key>StandardOutPath</key>
+  <string>@DATA_DIR@/agent-bridge.log</string>
+  <key>StandardErrorPath</key>
+  <string>@DATA_DIR@/agent-bridge.log</string>
+</dict>
+</plist>

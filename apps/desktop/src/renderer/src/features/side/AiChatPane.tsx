@@ -1,145 +1,104 @@
-import { queryKeys, useThreadDetail, useUserSettings } from '@relay/client/react';
+import { queryKeys, useUserSettings } from '@relay/client/react';
 import { DEFAULT_MODEL_SELECTION } from '@relay/shared';
-import { Icon } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { useUiStore } from '../../state/ui-store';
+import { useCallback, useEffect, useRef } from 'react';
 import type { ModelChoice } from '../ai/model-choice/model-choice';
 import { RUNNER_LABELS } from '../ai/model-choice/model-labels';
-import { useMailActions } from '../mail/MailActionsProvider';
-import { ChatAnswer } from './ChatAnswer';
+import { useAiModels } from '../ai/model-choice/use-ai-models';
 import { ChatComposer } from './chat-composer/ChatComposer';
-import { setChatChoice, setChatDraft, useChat } from './chat-store';
-import { finishedStepLabel } from './step-labels';
+import {
+  clearCitations,
+  removeCitation,
+  setChatChoice,
+  setChatDraft,
+  useChat,
+  useConversation,
+} from './chat-store';
+import { ChatExamples } from './ChatExamples';
+import { ChatHeader } from './ChatHeader';
+import { ChatLog } from './ChatLog';
+import type { AnswerCitation } from './citation/citation';
+import { CitationChips } from './citation/CitationChips';
+import { revealCitation } from './citation/reveal-citation';
+import { SideQuestion } from './citation/SideQuestion';
+import { useChatContext } from './use-chat-context';
 import { useChatRuns } from './use-chat-runs';
+import { useTurnRunner } from './use-turn-runner';
 
 export function AiChatPane() {
   const queryClient = useQueryClient();
-  const { current } = useMailActions();
-  const openThreadId = useUiStore((state) => state.openThreadId);
   const settings = useUserSettings();
-  const { turns, queued, draft: question, choice: override } = useChat();
+  const catalog = useAiModels();
+  const context = useChatContext();
+  const { key, threadId } = context;
+  const { draft, citations, aside, queued } = useConversation(key);
+  const override = useChat((state) => state.choice);
   const log = useRef<HTMLDivElement>(null);
   const choice = override ?? settings.data?.ai.defaultModel ?? DEFAULT_MODEL_SELECTION;
-  const thread = current?.kind === 'thread' ? current.thread : null;
-  const threadId = openThreadId ?? thread?.id ?? null;
-  const openDetail = useThreadDetail(openThreadId);
-  const subject = openThreadId === null ? thread?.subject : openDetail.data?.thread.subject;
-  const runs = useChatRuns({
-    override,
-    runnerLabel: RUNNER_LABELS[choice.runner],
-    threadId,
-  });
+  const runner = useTurnRunner({ catalog, override, runnerLabel: RUNNER_LABELS[choice.runner] });
+  const runs = useChatRuns(context, runner.run);
   const changeChoice = (next: ModelChoice) => {
     setChatChoice(next);
     if (next.runner !== choice.runner) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.runners() });
     }
   };
-  const submit = (text: string) => {
+  const submitText = (text: string) => {
     if (runs.ask(text)) {
-      setChatDraft('');
+      setChatDraft(key, '');
+    }
+  };
+  const submitDraft = () => {
+    if (runs.ask(draft, citations)) {
+      setChatDraft(key, '');
+      clearCitations(key);
     }
   };
   const createTask = () => {
-    if (runs.createTask(question)) {
-      setChatDraft('');
+    if (runs.createTask(draft)) {
+      setChatDraft(key, '');
     }
   };
+  const reveal = useCallback((citation: AnswerCitation) => {
+    if (log.current !== null) {
+      revealCitation(log.current, citation);
+    }
+  }, []);
   useEffect(() => {
     if (queued !== null) {
-      submit(queued);
+      submitText(queued);
     }
   });
-  useEffect(() => {
-    const element = log.current;
-    if (element !== null) {
-      element.scrollTop = element.scrollHeight;
-    }
-  }, [turns]);
-  const examples =
-    threadId === null
-      ? ['Čo dnes vybaviť?', 'Zhrň neprečítané']
-      : ['Zhrň toto vlákno', 'Priprav odpoveď', 'Čo dnes vybaviť?'];
   return (
     <div className="spane chatpane" role="tabpanel" aria-label="AI">
-      <div className="chat-ctx">
-        <span
-          className="ctx"
-          role="group"
-          title={threadId === null ? undefined : subject}
-          aria-label={`Kontext: ${threadId === null ? 'celá schránka' : (subject ?? 'vlákno')}`}
-        >
-          <Icon name="inbox" size={13} />
-          <b>{threadId === null ? 'Celá schránka' : (subject ?? 'Vlákno')}</b>
-        </span>
-      </div>
-      <div className="chat-log" ref={log}>
-        <div className="chat-day">Dnes</div>
-        {turns.length === 0 ? (
-          <p className="chat-empty">
-            Spýtaj sa na čokoľvek z pošty. AI vidí len to, čo jej dovolíš, a nikdy nič neodošle bez
-            tvojho potvrdenia.
-          </p>
-        ) : null}
-        {turns.map((turn) => (
-          <div className="turn" key={turn.id}>
-            <div className="bub">{turn.question}</div>
-            <div className="steps">
-              {turn.steps.map((step, index) => {
-                const running = turn.status === 'running' && index === turn.steps.length - 1;
-                return (
-                  <div key={index} className={running ? 'run' : undefined}>
-                    {running ? step : finishedStepLabel(step, turn.status)}
-                  </div>
-                );
-              })}
-            </div>
-            {turn.answer === '' ? null : (
-              <ChatAnswer
-                text={turn.answer}
-                references={turn.references}
-                failed={turn.status === 'error'}
-              />
-            )}
-            {turn.foot === '' ? null : <div className="ans-foot">{turn.foot}</div>}
-          </div>
-        ))}
-      </div>
-      <div className="chat-ex">
-        {examples.map((example) => (
-          <button
-            key={example}
-            type="button"
-            className="chipb"
-            title={example}
-            onClick={() => {
-              submit(example);
-            }}
-          >
-            {example}
-          </button>
-        ))}
-        {threadId === null ? null : (
-          <button
-            type="button"
-            className="chipb"
-            title="AI vytvorí úlohu z otvoreného vlákna, text v poli použije ako upresnenie"
-            disabled={runs.running}
-            onClick={createTask}
-          >
-            Vytvoriť úlohu
-          </button>
-        )}
-      </div>
-      <ChatComposer
-        question={question}
+      <ChatHeader context={context} />
+      <ChatLog key={key} log={log} contextKey={key} onReveal={reveal} onRetry={runner.retry} />
+      {aside === null ? null : (
+        <SideQuestion context={context} aside={aside} runner={runner} onReveal={reveal} />
+      )}
+      <ChatExamples
+        threadId={threadId}
         running={runs.running}
-        choice={choice}
-        onQuestion={setChatDraft}
-        onSubmit={() => {
-          submit(question);
+        onAsk={submitText}
+        onCreateTask={createTask}
+      />
+      <CitationChips
+        citations={citations}
+        onReveal={reveal}
+        onRemove={(citation) => {
+          removeCitation(key, citation);
+          document.getElementById('chat-q')?.focus();
         }}
+      />
+      <ChatComposer
+        question={draft}
+        running={runs.running}
+        catalog={catalog}
+        choice={choice}
+        onQuestion={(text) => {
+          setChatDraft(key, text);
+        }}
+        onSubmit={submitDraft}
         onChoice={changeChoice}
       />
     </div>

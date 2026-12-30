@@ -1,7 +1,7 @@
 {
   "name": "@relay/desktop",
   "productName": "Relay",
-  "version": "0.1.39",
+  "version": "0.1.40",
   "description": "Desktop mail and calendar client with an AI assistant",
   "author": {
     "name": "Matúš Močkor",
@@ -30,13 +30,17 @@
     "qa:seed": "tsx qa/seed/seed-cli.ts"
   },
   "dependencies": {
+    "@relay/agent-launch": "workspace:*",
+    "@relay/agent-overview": "workspace:*",
     "@relay/ai": "workspace:*",
     "@relay/calendar": "workspace:*",
+    "@relay/discord-bridge": "workspace:*",
     "@relay/engine": "workspace:*",
     "@relay/local-runtime": "workspace:*",
     "@relay/mail-core": "workspace:*",
     "@relay/mcp-mail": "workspace:*",
     "@relay/shared": "workspace:*",
+    "@relay/slack-core": "workspace:*",
     "@relay/store-sqlite": "workspace:*",
     "@relay/task-systems": "workspace:*",
     "better-sqlite3": "13.2.0",

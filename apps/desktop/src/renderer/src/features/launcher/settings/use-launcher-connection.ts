@@ -1,0 +1,35 @@
+import type { LauncherConnection, LauncherSignInInput } from '@relay/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LauncherAccountClient } from '../launcher-client';
+
+export const useLauncherConnection = (client: LauncherAccountClient, scope = 'launcher') => {
+  const queryKey = [scope, 'connection'];
+  const queryClient = useQueryClient();
+  const store = (connection: LauncherConnection) => {
+    queryClient.setQueryData(queryKey, connection);
+  };
+  const connection = useQuery({
+    queryKey,
+    queryFn: () => client.connection(),
+    staleTime: 0,
+    networkMode: 'always',
+  });
+  const signIn = useMutation({
+    mutationFn: (input: LauncherSignInInput) => client.signIn(input),
+    networkMode: 'always',
+    gcTime: 0,
+    onSuccess: (result) => {
+      if (result.status === 'signed-in') {
+        store(result.connection);
+      }
+    },
+  });
+  const signOut = useMutation({
+    mutationFn: () => client.signOut(),
+    networkMode: 'always',
+    onSuccess: (result) => {
+      store(result.connection);
+    },
+  });
+  return { connection, signIn, signOut };
+};

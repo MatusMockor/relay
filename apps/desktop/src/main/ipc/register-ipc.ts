@@ -7,6 +7,7 @@ import {
 } from '@relay/shared/ipc';
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
 import type { IpcInvokeRouter, IpcStreamRouter } from '@relay/local-runtime/ipc';
+import { ownerIdOf } from './owner-id';
 
 export interface IpcRouters {
   readonly invoke: IpcInvokeRouter;
@@ -24,18 +25,20 @@ export const registerIpc = (
   ipcMain: IpcMain,
   routers: IpcRouters,
   isTrustedSender: TrustedSenderPredicate,
+  onOwnerGone: (ownerId: string) => void,
 ): (() => void) => {
   const trusted = (event: IpcMainInvokeEvent): boolean =>
     isTrustedSender(event.senderFrame?.url ?? '');
   const watchedSenders = new Set<number>();
   const watchSender = (sender: WebContents): string => {
-    const ownerId = String(sender.id);
+    const ownerId = ownerIdOf(sender);
     if (watchedSenders.has(sender.id)) {
       return ownerId;
     }
     watchedSenders.add(sender.id);
     const release = () => {
       routers.streams.cancelOwner(ownerId);
+      onOwnerGone(ownerId);
     };
     sender.on('did-navigate', release);
     sender.on('render-process-gone', release);
@@ -50,7 +53,7 @@ export const registerIpc = (
     if (!trusted(event)) {
       return untrusted;
     }
-    return routers.invoke.dispatch(envelope);
+    return routers.invoke.dispatch(envelope, { ownerId: watchSender(event.sender) });
   });
   ipcMain.handle(IPC_STREAM_START, (event: IpcMainInvokeEvent, envelope: unknown) => {
     if (!trusted(event)) {

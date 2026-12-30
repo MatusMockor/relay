@@ -1,6 +1,7 @@
 import { OFFLINE_NOTE, PARTIAL_NOTE, resultCount, type SearchResult } from '@relay/client';
 import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { SkeletonRow } from './SkeletonRow';
 import type { DesktopServerSearchState } from './use-server-search';
 
 const SERVER_TITLE = 'Staršia pošta na serveri';
@@ -9,16 +10,6 @@ export interface ServerSectionProps {
   readonly state: DesktopServerSearchState;
   readonly results: readonly SearchResult[];
   readonly renderRow: (result: SearchResult) => ReactNode;
-}
-
-function SkeletonRow({ width }: { readonly width: string }) {
-  return (
-    <div className="spal-row spal-skel" aria-hidden="true">
-      <span className="sk" style={{ width: 80 }} />
-      <span className="sk" style={{ width }} />
-      <span className="sk" style={{ width: 34 }} />
-    </div>
-  );
 }
 
 export function ServerSection({ state, results, renderRow }: ServerSectionProps) {

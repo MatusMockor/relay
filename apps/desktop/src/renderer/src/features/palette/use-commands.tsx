@@ -1,9 +1,10 @@
 import { splitsInScope } from '@relay/client';
 import { composeOverlay } from '../../state/compose-overlay';
-import { useSplits } from '@relay/client/react';
+import { useChatEnabled, useSplits } from '@relay/client/react';
 import { FolderIcon, Icon, Spark } from '@relay/ui';
 import type { ThreadState } from '@relay/shared';
 import type { ReactNode } from 'react';
+import { useAppContext } from '../../data/hooks/services-context';
 import { ALT, MOD } from '../../lib/platform-keys';
 import { NAV_VIEWS, VIEW_META, viewOf } from '../../state/folders';
 import { setUi, useUiStore } from '../../state/ui-store';
@@ -11,8 +12,12 @@ import { centerRect } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { openRight, selectFolder, toggleRight } from '../mail/navigation';
 import { openSearchPalette } from '../search/search-actions';
+import { launcherCommand } from '../launcher/launcher-command';
+import { useLauncherEnabled } from '../launcher/use-launcher-client';
 import { useAccountsModel } from '../mail/use-accounts-model';
-import { splitGKey } from '../shell/SplitTabs';
+import { conversationCommands } from '../sources/conversation-commands';
+import { useSourceCommands } from '../sources/use-source-commands';
+import { splitGKey } from '../shell/split-keys';
 import { useLayout } from '../shell/use-layout';
 import { useSetTaskPriority } from '../tasks/use-set-task-priority';
 import { priorityCommands } from './priority-commands';
@@ -55,6 +60,10 @@ export const useCommands = (): Command[] => {
   const rightOpen = useUiStore((state) => state.rightOpen);
   const splits = splitsInScope(useSplits().data ?? [], scope);
   const layout = useLayout();
+  const unified = useChatEnabled();
+  const sourceCommands = useSourceCommands();
+  const { platform } = useAppContext();
+  const launcher = useLauncherEnabled();
   const current = actions.current;
   const ctx = current?.kind === 'thread' ? current.thread.subject.slice(0, 38) : undefined;
   const thread = current?.kind === 'thread' ? current.thread : null;
@@ -67,8 +76,8 @@ export const useCommands = (): Command[] => {
       setUi({ overlay: { kind: 'settings', section, adding } });
     };
   const contextual: Command[] =
-    current === null
-      ? []
+    current === null || current.kind === 'conversation'
+      ? conversationCommands(current, actions.conversation, platform)
       : [
           {
             id: 'done',
@@ -110,6 +119,7 @@ export const useCommands = (): Command[] => {
                 },
                 ...threadComposeCommands(thread.id, ctx, actions.compose),
                 ...threadActionCommands(thread, ctx, actions.thread),
+                ...(launcher ? [launcherCommand(thread, ctx)] : []),
                 ...(inTasks ? priorityCommands(thread, ctx, setPriority) : []),
               ]),
           {
@@ -176,7 +186,7 @@ export const useCommands = (): Command[] => {
     ...splits.map((split) => ({
       id: `split-${split.id}`,
       label: `Prejsť na ${split.name}`,
-      keys: gKeys(splitGKey(split)),
+      keys: gKeys(splitGKey(split, unified)),
       icon: <Icon name="inbox" />,
       alias: 'split inbox',
       run: () => {
@@ -193,6 +203,7 @@ export const useCommands = (): Command[] => {
         selectFolder({ kind: 'view', view });
       },
     })),
+    ...sourceCommands,
     {
       id: 'left',
       label: layout.leftVisible ? 'Skryť priečinky' : 'Zobraziť priečinky',

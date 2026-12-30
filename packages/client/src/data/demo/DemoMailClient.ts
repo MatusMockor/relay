@@ -13,6 +13,7 @@ import { demoAccountFrom, demoTestConnection } from './demo-accounts';
 import { DEMO_OFFLINE_STATS, DemoHistory } from './demo-history';
 import { DemoRefreshes } from './demo-refreshes';
 import { runDemoAi } from './demo-ai';
+import type { DemoAiRunner } from './demo-ai-runner';
 import { createDemoAttachments } from './demo-attachments';
 import { createDemoAutomationApply } from './demo-automation-apply';
 import { createDemoAutomationHistory } from './demo-automation-history';
@@ -20,10 +21,15 @@ import { createDemoAutomations } from './demo-automations';
 import { createDemoSplits } from './demo-splits';
 import { createDemoCalendarClient } from './demo-calendar';
 import { createDemoLabels } from './demo-labels';
-import { demoSend, newDraftKey } from './demo-compose';
+import { demoSend } from './demo-compose';
 import { acceptingOutbox, type DemoOutbox, sendThroughOutbox } from './demo-outbox';
-import { demoLookupSent } from './demo-sent-lookup';
-import { dropAccountData, removeDraft, syncDraftFlags } from './demo-drafts';
+import { demoLookupSent, type DemoSentLookups } from './demo-sent-lookup';
+import {
+  createDemoDraftStore,
+  type DemoDraftReads,
+  type DemoDraftWrites,
+} from './demo-draft-store';
+import { dropAccountData, syncDraftFlags } from './demo-drafts';
 import { requestDemoSummary } from './demo-summary';
 import { createDemoManualTask } from './demo-manual-task';
 import { createDemoTaskMethods, demoTaskFromAi } from './demo-tasks';
@@ -40,12 +46,13 @@ import { createDemoUnsubscribe } from './demo-unsubscribe';
 import { createDemoDeleteForever, type DemoDeletions } from './demo-delete-forever';
 import { run } from './demo-run';
 import type { DemoState, DemoTaskWriteOptions } from './demo-state';
+import { demoAiModels } from './seed/ai-models';
 import { buildDemoState } from './seed/build-state';
-import { demoIds } from './seed/ids';
 
 export interface DemoMailClientOptions {
   readonly now?: () => Date;
   readonly aiStepMs?: number;
+  readonly aiRunner?: DemoAiRunner;
   readonly state?: DemoState;
   readonly serverSearch?: DemoServerSearchOptions;
   readonly remoteBodies?: DemoRemoteBodies;
@@ -53,6 +60,9 @@ export interface DemoMailClientOptions {
   readonly refreshes?: DemoRefreshes;
   readonly taskSystems?: DemoTaskSystemsOptions;
   readonly outbox?: DemoOutbox;
+  readonly draftWrites?: DemoDraftWrites;
+  readonly draftReads?: DemoDraftReads;
+  readonly sentLookups?: DemoSentLookups;
   readonly deletions?: DemoDeletions;
   readonly taskWrites?: DemoTaskWriteOptions;
   readonly threadList?: DemoThreadListOptions;
@@ -97,13 +107,9 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     state.tasks = [task, ...state.tasks];
     emit({ type: 'task.upserted', at: stamp, data: { task } });
   };
-  const draft = (draftId: string) => {
-    const found = state.drafts.find((item) => item.id === draftId);
-    if (found === undefined) {
-      throw notFound('Koncept');
-    }
-    return found;
-  };
+  const aiRunner: DemoAiRunner =
+    options.aiRunner ??
+    ((request, listener) => runDemoAi(state, request.input, listener, options.aiStepMs ?? 160));
   const draftsChanged = (...threadIds: readonly (ThreadId | null)[]) => {
     syncDraftFlags(state, threadIds).forEach(upserted);
   };
@@ -185,41 +191,22 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
     refreshFolder: (request) => refreshes.refresh(request, state.accounts),
     historyProgress: () => run(() => history.progress(state.accounts)),
     offlineStats: () => Promise.resolve(DEMO_OFFLINE_STATS),
-    listDrafts: () => Promise.resolve([...state.drafts]),
-    createDraft: (content) =>
-      run(() => {
-        const stamp = now().toISOString();
-        const created = {
-          ...content,
-          attachments: content.attachments ?? [],
-          id: demoIds.draft(newDraftKey()),
-          createdAt: stamp,
-          updatedAt: stamp,
-        };
-        state.drafts.push(created);
-        draftsChanged(created.inReplyToThreadId);
-        return created;
-      }),
-    updateDraft: (draftId, patch) =>
-      run(() => {
-        const previous = draft(draftId);
-        const next = { ...previous, ...patch, updatedAt: now().toISOString() };
-        state.drafts = state.drafts.map((item) => (item.id === draftId ? next : item));
-        draftsChanged(previous.inReplyToThreadId, next.inReplyToThreadId);
-        return next;
-      }),
-    deleteDraft: (draftId) =>
-      run(() => {
-        const removed = state.drafts.find((item) => item.id === draftId);
-        removeDraft(state, draftId);
-        draftsChanged(removed?.inReplyToThreadId ?? null);
-      }),
+    ...createDemoDraftStore({
+      state,
+      now,
+      draftsChanged,
+      writes: options.draftWrites,
+      reads: options.draftReads,
+    }),
     ...createDemoAttachments(state, now),
     ...createDemoAutomations(state, now, createDemoAutomationApply(state, moves, upserted, now)),
     ...createDemoAutomationHistory(state, now, new DemoRuleUndo(state, moves, upserted)),
     ...createDemoFolders(state, now, emit),
     send: sendThroughOutbox(outbox, (body) => run(() => demoSend(state, body, now()))),
-    lookupSentMail: (input) => run(() => demoLookupSent(state, input)),
+    lookupSentMail: async (input) => {
+      const answer = (await options.sentLookups?.()) ?? null;
+      return answer ?? run(() => demoLookupSent(state, input));
+    },
     listScheduled: () =>
       Promise.resolve(state.scheduled.filter((item) => item.status === 'pending')),
     cancelScheduled: (scheduledSendId) =>
@@ -262,20 +249,17 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
           executablePath: '/usr/local/bin/codex',
         },
       ]),
+    listAiModels: () => Promise.resolve(demoAiModels(now().toISOString())),
+    refreshAiModels: () => Promise.resolve(demoAiModels(now().toISOString())),
     getAiJob: () => Promise.reject(notFound('AI úloha')),
     runAi: (request, listener) => {
-      const stop = runDemoAi(
-        state,
-        request.input,
-        (event) => {
-          if (event.type === 'completed') {
-            aiRuns.delete(stop);
-            addAiTask(event.output);
-          }
-          listener(event);
-        },
-        options.aiStepMs ?? 160,
-      );
+      const stop = aiRunner(request, (event) => {
+        if (event.type === 'completed') {
+          aiRuns.delete(stop);
+          addAiTask(event.output);
+        }
+        listener(event);
+      });
       aiRuns.add(stop);
       return () => {
         aiRuns.delete(stop);

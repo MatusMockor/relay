@@ -1,5 +1,10 @@
-import { DefaultAiRunnerRegistry } from '@relay/ai';
-import type { AiRunnerRegistry, HistoryOptions, TaskSystemAdapterRegistry } from '@relay/engine';
+import { CliDetector, CliLocator, DefaultAiRunnerRegistry } from '@relay/ai';
+import type {
+  AiRunnerRegistry,
+  ChatProviderRegistry,
+  HistoryOptions,
+  TaskSystemAdapterRegistry,
+} from '@relay/engine';
 import { type HistoryCadence, systemClock, systemTimers, type Timers } from '@relay/local-runtime';
 import { SQLITE_MIGRATIONS_FOLDER } from '@relay/store-sqlite';
 import type { RealtimeEvent } from '@relay/shared/realtime';
@@ -26,12 +31,16 @@ export interface LocalRuntimeHarness {
   close(): Promise<void>;
 }
 
+const NO_CLIS = new CliDetector({ locator: new CliLocator({ pathEnv: '', extraDirs: [] }) });
+
 let streamSequence = 0;
 
 export interface LocalRuntimeHarnessOptions {
   readonly withMailTools?: boolean;
   readonly aiRunners?: AiRunnerRegistry;
+  readonly aiDetector?: CliDetector;
   readonly taskSystems?: TaskSystemAdapterRegistry;
+  readonly chatProviders?: ChatProviderRegistry;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly timers?: Timers;
   readonly cipher?: AesTestCipher;
@@ -54,9 +63,13 @@ export const startLocalRuntime = (
     clock: systemClock,
     logger: testLogger.logger,
     env: options.env ?? {},
-    aiRunners: options.aiRunners ?? new DefaultAiRunnerRegistry([]),
+    aiDetector: options.aiDetector ?? NO_CLIS,
+    ...(options.aiDetector === undefined
+      ? { aiRunners: options.aiRunners ?? new DefaultAiRunnerRegistry([]) }
+      : {}),
     verifyGoogleAccounts: false,
     ...(options.taskSystems === undefined ? {} : { taskSystems: options.taskSystems }),
+    ...(options.chatProviders === undefined ? {} : { chatProviders: options.chatProviders }),
     allowPlaintextMail: true,
     mcpEntry:
       options.withMailTools === true

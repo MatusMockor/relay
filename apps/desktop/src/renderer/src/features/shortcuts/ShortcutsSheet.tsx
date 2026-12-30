@@ -1,11 +1,12 @@
+import { useChatEnabled } from '@relay/client/react';
 import { Kbd, Sheet } from '@relay/ui';
 import { ALT, MOD } from '../../lib/platform-keys';
 import { setUi } from '../../state/ui-store';
+import { UNIFIED_G } from '../shell/split-keys';
 
-export const SHORTCUT_GROUPS: readonly (readonly [
-  string,
-  readonly (readonly [string, readonly string[]])[],
-])[] = [
+type ShortcutGroup = readonly [string, readonly (readonly [string, readonly string[]])[]];
+
+export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   [
     'Zoznam',
     [
@@ -97,6 +98,10 @@ export const SHORTCUT_GROUPS: readonly (readonly [
       ['Pôvodná šírka', ['dvojklik']],
       ['Kontakt / AI / Kalendár', [`${ALT}1`, `${ALT}2`, `${ALT}3`]],
       ['Spýtať sa AI v paneli', ['A']],
+      ['Opýtať sa AI na označený text správy', ['Q']],
+      ['Označiť slovo / riadok v odpovedi AI', ['←', '→', '↑', '↓']],
+      ['Rozšíriť alebo skrátiť označenie', ['⇧', '←', '→']],
+      ['Citovať / opýtať sa bokom', ['Q', 'B']],
     ],
   ],
   [
@@ -111,7 +116,17 @@ export const SHORTCUT_GROUPS: readonly (readonly [
   ],
 ];
 
+const SLACK_GROUP: ShortcutGroup = [
+  'Slack',
+  [
+    ['Všetky správy', ['G', UNIFIED_G]],
+    ['Označiť konverzáciu ako prečítanú', ['E']],
+    ['Písať do konverzácie', ['R']],
+  ],
+];
+
 export function ShortcutsSheet() {
+  const groups = useChatEnabled() ? [...SHORTCUT_GROUPS, SLACK_GROUP] : SHORTCUT_GROUPS;
   const close = () => {
     setUi({ overlay: null });
   };
@@ -133,7 +148,7 @@ export function ShortcutsSheet() {
         Klávesové skratky <span>Kedykoľvek otvoríš cez ?</span>
       </h2>
       <div className="kgrid">
-        {SHORTCUT_GROUPS.map(([title, rows]) => (
+        {groups.map(([title, rows]) => (
           <div className="kg" key={title}>
             <h4>{title}</h4>
             {rows.map(([label, keys]) => (

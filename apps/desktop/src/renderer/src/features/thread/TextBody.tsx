@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuotable } from '../quote-selection/quote-source-context';
 
 const isQuoted = (line: string): boolean => line.startsWith('>');
 
@@ -31,9 +32,10 @@ export function TextBody({ text }: { readonly text: string }) {
   const own = paragraphsOf(text, false);
   const quoted = paragraphsOf(text, true);
   const [showQuoted, setShowQuoted] = useState(false);
+  const quotable = useQuotable();
   const expanded = showQuoted || own.length === 0;
   return (
-    <div className="txt">
+    <div className="txt" ref={quotable}>
       <Paragraphs paragraphs={own} />
       {quoted.length > 0 && own.length > 0 ? (
         <div className="img-note">

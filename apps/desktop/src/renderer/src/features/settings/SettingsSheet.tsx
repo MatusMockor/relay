@@ -4,14 +4,18 @@ import { type SettingsSection, setUi } from '../../state/ui-store';
 import { AboutSection } from './sections/AboutSection';
 import { AccountSection } from './sections/AccountSection';
 import { AccountsSection } from './sections/AccountsSection';
+import { AgentsSection } from './sections/AgentsSection';
 import { AiSection } from './sections/AiSection';
 import { AutomationsSection } from './sections/AutomationsSection';
 import { CalendarsSection } from './sections/CalendarsSection';
 import { DevicesSection } from './sections/DevicesSection';
+import { DiscordLaunchSection } from './sections/DiscordLaunchSection';
+import { DiscordSection } from './sections/DiscordSection';
 import { JiraSection } from './sections/JiraSection';
 import { KeysSection } from './sections/KeysSection';
 import { LabelsSection } from './sections/LabelsSection';
 import { LookSection } from './sections/LookSection';
+import { MessengerSection } from './sections/MessengerSection';
 import { NotificationsSection } from './sections/NotificationsSection';
 import { ServerSection } from './sections/ServerSection';
 import { SplitsSection } from './sections/SplitsSection';
@@ -32,6 +36,10 @@ const render = (section: SettingsSection, adding: boolean): ReactNode => {
     automations: () => <AutomationsSection />,
     jira: () => <JiraSection />,
     taskSystems: () => <TaskSystemsSection />,
+    messenger: () => <MessengerSection />,
+    discord: () => <DiscordSection />,
+    agents: () => <AgentsSection />,
+    discordLaunch: () => <DiscordLaunchSection />,
     sync: () => <SyncSection />,
     notifications: () => <NotificationsSection />,
     ai: () => <AiSection />,

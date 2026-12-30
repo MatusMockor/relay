@@ -7,9 +7,13 @@ import { useSessionStore } from '../../session/session-store';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 import { AccountFolders } from './AccountFolders';
+import { AgentsFolder } from './AgentsFolder';
+import { ChatFolders } from './ChatFolders';
+import { DiscordFolders } from './DiscordFolders';
 import { FolderEditHost } from './edit/FolderEditHost';
 import { SystemFolders } from './SystemFolders';
 import { TaskSystemFolders } from './TaskSystemFolders';
+import { UnifiedFolder } from './UnifiedFolder';
 import { rectOf } from './rect';
 import { SidebarUpdateControl } from '../updates/SidebarUpdateControl';
 import { VersionButton } from '../updates/VersionButton';
@@ -102,16 +106,22 @@ export function FolderSidebar({ width }: { readonly width: number }) {
         Napísať
         <Kbd keys={[`${MOD}N`]} />
       </button>
-      <SystemFolders />
-      <TaskSystemFolders />
-      <AccountFolders labels={scopedLabels} />
-      <FolderEditHost />
-      <div className="fold-foot">
-        <div className="fold-foot-meta">
-          <ModeStatus />
-          <VersionButton />
+      <div className="fold-list">
+        <UnifiedFolder />
+        <SystemFolders />
+        <TaskSystemFolders />
+        <ChatFolders />
+        <DiscordFolders />
+        <AgentsFolder />
+        <AccountFolders labels={scopedLabels} />
+        <FolderEditHost />
+        <div className="fold-foot">
+          <div className="fold-foot-meta">
+            <ModeStatus />
+            <VersionButton />
+          </div>
+          <SidebarUpdateControl />
         </div>
-        <SidebarUpdateControl />
       </div>
     </nav>
   );

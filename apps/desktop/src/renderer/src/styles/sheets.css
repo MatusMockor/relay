@@ -14,6 +14,8 @@
   gap: 1px;
   border-right: 1px solid var(--line-soft);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .sh-nav h3 {
   margin: 0 0 6px 10px;
@@ -47,6 +49,7 @@
   color: var(--muted);
 }
 .sh-main {
+  position: relative;
   padding: 0 32px;
   overflow: auto;
   scrollbar-width: thin;

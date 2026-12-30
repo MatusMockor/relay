@@ -7,6 +7,11 @@ export const SCENARIOS = [
   'gmail-copies',
   'gmail-large',
   'gmail-upgrade',
+  'profile-upgrade',
+  'unsent-mail',
+  'ask-selection',
+  'sources',
+  'discord-launch',
 ] as const;
 
 export const ScenarioNameSchema = z.enum(SCENARIOS);

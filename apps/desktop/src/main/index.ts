@@ -1,12 +1,19 @@
 import { fileURLToPath } from 'node:url';
 import { EventHub, ModeAwareBackground, systemClock, systemTimers } from '@relay/local-runtime';
-import type { NotificationRequest, PreviewKeyEvent, TrackpadScrollEvent } from '@relay/shared/ipc';
+import {
+  type NotificationRequest,
+  type PreviewKeyEvent,
+  type TrackpadScrollEvent,
+  WINDOW_SAVE_DEADLINE_MS,
+} from '@relay/shared/ipc';
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import appIcon from '../../resources/icon.png?asset';
 import { createRemoteAiSupervisor } from './ai/remote/create-remote-ai-supervisor';
 import { createMainLogger } from './bootstrap/create-logger';
 import { electronAttachmentLauncher } from './bootstrap/electron-attachment-launcher';
 import { electronLocalPaths, electronPlatform } from './bootstrap/electron-platform';
+import { electronDiscordService } from './bootstrap/discord-service-entry';
+import { electronDiscordWeb } from './bootstrap/electron-discord-web';
 import { electronAppUpdates } from './bootstrap/electron-updates';
 import { MainWindowController } from './bootstrap/main-window-controller';
 import { trackRendererSession } from './native/track-renderer-session';
@@ -16,6 +23,7 @@ import { createQuitGuard } from './bootstrap/quit-guard';
 import { reportFatalError } from './bootstrap/report-fatal-error';
 import { composeIpc } from './composition/compose-ipc';
 import { createLocalRuntime } from './composition/local-runtime';
+import { createWindowRecoveryCopies } from './composition/recovery-copies';
 import { bakedGoogleClient } from './oauth/baked-google-client';
 import { AttachmentPicker } from './files/attachment-picker';
 import { ElectronFileDialog } from './files/electron-file-dialog';
@@ -36,6 +44,7 @@ import { WindowStateStore } from './native/window-state-store';
 import { createAppDocumentPredicate } from './window/app-document';
 import { createMainWindow } from './window/create-main-window';
 import { FullScreenState } from './window/full-screen-state';
+import { WindowCloseGuard } from './window/window-close-guard';
 import { trackHistoryCommands } from './window/track-history-commands';
 import { trackSwipeCommands } from './window/track-swipe-commands';
 import { trackPreviewKeys } from './window/track-preview-keys';
@@ -72,6 +81,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
     env: process.env,
     bakedGoogleClient,
     mcpEntry: electronMcpEntry(),
+    discordService: electronDiscordService(),
     allowPlaintextMail: !app.isPackaged && process.env.RELAY_DEV_ALLOW_PLAINTEXT_MAIL === '1',
   });
   hardenSession(session.defaultSession);
@@ -83,7 +93,26 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   const fullScreen = new FullScreenState();
   const trackpadScroll = new EventHub<TrackpadScrollEvent>();
   const previewKeys = new EventHub<PreviewKeyEvent>();
+  const closeGuard = new WindowCloseGuard({
+    timers: systemTimers,
+    deadlineMs: WINDOW_SAVE_DEADLINE_MS,
+    quit: () => {
+      app.quit();
+    },
+    onTimeout: () => {
+      logger.warn('Unsaved work was not confirmed in time, closing the window anyway');
+    },
+  });
+  app.on('before-quit', () => {
+    closeGuard.quitRequested();
+  });
+  const discordWeb = electronDiscordWeb({
+    deviceSettings: runtime.infrastructure.deviceSettings,
+    opener: platform.opener,
+  });
+  await discordWeb.start();
 
+  const recoveryCopies = createWindowRecoveryCopies(paths);
   const unregisterIpc = registerIpc(
     ipcMain,
     composeIpc({
@@ -105,12 +134,18 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       fullScreen,
       trackpadScroll,
       previewKeys,
+      closeGuard,
+      recoveryCopies,
       contextMenu: new WindowContextMenuPresenter(
         contextMenuWindow(electronWindows),
         electronContextMenuFactory,
       ),
+      discordWeb,
     }),
     createTrustedSenderPredicate(rendererUrl, rendererFileUrl.href),
+    (ownerId) => {
+      recoveryCopies.releaseOwner(ownerId);
+    },
   );
 
   const themeSync = new NativeThemeSync(
@@ -136,6 +171,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
     });
     trackWindowState(window, windowState, logger);
     fullScreen.track(window);
+    closeGuard.watch(window);
     trackHistoryCommands(window, (command) => {
       menuCommands.request(command);
     });
@@ -204,7 +240,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       themeSync.stop();
       unregisterIpc();
       shell.dispose();
-      await Promise.all([background.stop(), remoteAi.stop()])
+      await Promise.all([background.stop(), remoteAi.stop(), discordWeb.stop()])
         .then(() => runtime.close())
         .catch((error: unknown) => {
           logger.error('Shutdown failed', { error });

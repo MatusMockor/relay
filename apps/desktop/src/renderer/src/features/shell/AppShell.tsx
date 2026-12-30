@@ -7,17 +7,17 @@ import { setUi, useUiStore } from '../../state/ui-store';
 import { ContextMenuHost } from '../context-menu/ContextMenuHost';
 import { FolderSidebar } from '../folders/FolderSidebar';
 import { useKeyboard } from '../keyboard/use-keyboard';
-import { ThreadList } from '../list/ThreadList';
 import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
+import { AskAboutSelection } from '../quote-selection/AskAboutSelection';
 import { RightPanel } from '../side/RightPanel';
-import { TaskSystemList } from '../task-systems/TaskSystemList';
+import { useSourceFolderValidation } from '../sources/use-source-folder-validation';
 import { useTaskSystemFolderValidation } from '../task-systems/use-task-system-folder-validation';
-import { ThreadView } from '../thread/ThreadView';
 import { useLayoutPersistence } from './layout-persistence';
 import { useHistoryInputs } from './use-history-inputs';
 import { useTrackpadSwipe } from './use-trackpad-swipe';
+import { MainPanel } from './MainPanel';
 import { OverlayHost } from './OverlayHost';
 import { useScopeValidation } from './scope-validation';
 import { TopBar } from './TopBar';
@@ -41,9 +41,8 @@ function Shell() {
   const commit = useLayoutPersistence();
   useScopeValidation();
   useTaskSystemFolderValidation();
+  useSourceFolderValidation();
   const layout = useLayout();
-  const inThread = useUiStore((state) => state.openThreadId !== null);
-  const folder = useUiStore((state) => state.folder);
   const composing = useUiStore((state) => state.overlay?.kind === 'compose');
   const settings = useUserSettings();
   useEffect(() => {
@@ -78,13 +77,7 @@ function Shell() {
       ) : null}
       <main className="a-main">
         <TopBar leftVisible={layout.leftVisible} />
-        {inThread ? (
-          <ThreadView />
-        ) : folder.kind === 'taskSystem' ? (
-          <TaskSystemList connectionId={folder.connectionId} />
-        ) : (
-          <ThreadList />
-        )}
+        <MainPanel />
       </main>
       {layout.rightPanel > 0 ? (
         <>
@@ -103,6 +96,7 @@ function Shell() {
           <RightPanel width={layout.rightPanel} />
         </>
       ) : null}
+      <AskAboutSelection />
       <OverlayHost />
       <ContextMenuHost />
     </div>

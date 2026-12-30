@@ -1,4 +1,5 @@
 import type { ContextMenuItem, ThreadSummary } from '@relay/shared';
+import { LAUNCHER_TITLE } from '../launcher/launcher-labels';
 
 const entry = (id: string, label: string): ContextMenuItem => ({
   type: 'item',
@@ -10,6 +11,7 @@ const entry = (id: string, label: string): ContextMenuItem => ({
 const SEPARATOR: ContextMenuItem = { type: 'separator' };
 const REMIND = entry('remind', 'Pripomenúť…');
 const TRASH = entry('trash', 'Presunúť do koša');
+const LAUNCH = entry('launch', `${LAUNCHER_TITLE}…`);
 const RULE = entry('rule', 'Vytvoriť pravidlo z mailu…');
 
 const DEFAULT_ITEMS: readonly ContextMenuItem[] = [
@@ -31,9 +33,14 @@ const readToggle = (thread: ThreadSummary): ContextMenuItem =>
     ? entry('read', 'Označiť ako prečítané')
     : entry('unread', 'Označiť ako neprečítané');
 
-export const threadMenuItems = (view: string, thread: ThreadSummary): ContextMenuItem[] => [
+export const threadMenuItems = (
+  view: string,
+  thread: ThreadSummary,
+  launcher = false,
+): ContextMenuItem[] => [
   readToggle(thread),
   ...(VIEW_ITEMS[view] ?? DEFAULT_ITEMS),
   SEPARATOR,
   RULE,
+  ...(launcher ? [LAUNCH] : []),
 ];

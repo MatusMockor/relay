@@ -22,8 +22,11 @@ export const createLocalMailClient = (
   options: LocalMailClientOptions = {},
 ): MailClient => {
   const bus = new EventBus<RealtimeEvent>();
-  const events = new LocalEventFeed(
-    bridge,
+  const events = new LocalEventFeed<RealtimeEvent>(
+    {
+      open: (handlers) => bridge.subscribe('local.events', handlers),
+      canReopen: () => bridge.isRunning?.() !== false,
+    },
     (event) => {
       bus.emit(event);
     },
@@ -124,6 +127,8 @@ export const createLocalMailClient = (
     getSettings: () => unwrap(bridge.invoke('local.settings.get')),
     updateSettings: (patch) => unwrap(bridge.invoke('local.settings.update', patch)),
     listAiRunners: () => unwrap(bridge.invoke('ai.detectRunners')),
+    listAiModels: () => unwrap(bridge.invoke('ai.listModels')),
+    refreshAiModels: () => unwrap(bridge.invoke('ai.refreshModels')),
     getAiJob: (jobId) => unwrap(bridge.invoke('local.ai.getJob', { jobId })),
     runAi: (request, listener) =>
       bridge.subscribe(

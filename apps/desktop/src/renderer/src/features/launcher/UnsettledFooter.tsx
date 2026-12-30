@@ -1,0 +1,32 @@
+import { Button } from '@relay/ui';
+import { CancelButton } from './CancelButton';
+
+export interface UnsettledFooterProps {
+  readonly launching: boolean;
+  readonly checking: boolean;
+  readonly disabled: boolean;
+  readonly onVerify: () => void;
+  readonly onStartAnyway: () => void;
+  readonly onCancel: () => void;
+}
+
+export function UnsettledFooter({
+  launching,
+  checking,
+  disabled,
+  onVerify,
+  onStartAnyway,
+  onCancel,
+}: UnsettledFooterProps) {
+  return (
+    <div className="lch-foot">
+      <CancelButton disabled={launching} onCancel={onCancel} />
+      <Button disabled={disabled} onClick={onStartAnyway}>
+        {launching ? 'Spúšťam…' : 'Spustiť aj tak'}
+      </Button>
+      <Button variant="primary" disabled={launching || checking} onClick={onVerify}>
+        {checking ? 'Overujem…' : 'Overiť znova'}
+      </Button>
+    </div>
+  );
+}

@@ -1,20 +1,22 @@
-import { AI_MODEL_CATALOG, type AiRunnerKind } from '@relay/shared';
+import type { AiModelOption, AiRunnerKind } from '@relay/shared';
 import { cx, ProviderLogo } from '@relay/ui';
-import { RUNNER_LABELS, shortLabel } from '../../ai/model-choice/model-labels';
+import { NO_MODELS_LABEL, RUNNER_LABELS } from '../../ai/model-choice/model-labels';
 import type { MenuItemProps } from './use-menu-cursor';
 
 export interface ModelRowsProps {
   readonly runner: AiRunnerKind;
+  readonly models: readonly AiModelOption[];
   readonly active: string | null;
   readonly cursor: number;
   readonly item: (index: number) => MenuItemProps;
   readonly onPick: (index: number) => void;
 }
 
-export function ModelRows({ runner, active, cursor, item, onPick }: ModelRowsProps) {
+export function ModelRows({ runner, models, active, cursor, item, onPick }: ModelRowsProps) {
   return (
     <div className="mdlm-list" role="listbox" aria-label="Model">
-      {AI_MODEL_CATALOG[runner].map((model, index) => (
+      {models.length === 0 ? <p className="mdl-none">{NO_MODELS_LABEL}</p> : null}
+      {models.map((model, index) => (
         <button
           key={model.id}
           {...item(index)}
@@ -27,7 +29,7 @@ export function ModelRows({ runner, active, cursor, item, onPick }: ModelRowsPro
           }}
         >
           <span className="mrow-tx">
-            <span className="nm">{shortLabel(model.label)}</span>
+            <span className="nm">{model.label}</span>
             <span className="pr">
               <ProviderLogo runner={runner} size={12} />
               {RUNNER_LABELS[runner]}

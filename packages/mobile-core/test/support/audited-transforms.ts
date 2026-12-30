@@ -1,4 +1,7 @@
 import {
+  AgentServiceOriginSchema,
+  AgentServiceUrlSchema,
+  AiEffortListSchema,
   AiSettingsSchema,
   AttachmentContentTypeSchema,
   AutomationEntrySchema,
@@ -106,6 +109,21 @@ export const AUDITED_TRANSFORMS: readonly AuditedTransform[] = [
     name: 'AutomationEntrySchema',
     schema: AutomationEntrySchema,
     samples: [SUPPORTED_AUTOMATION, { ...SUPPORTED_AUTOMATION, actions: [{ type: 'translate' }] }],
+  },
+  {
+    name: 'AiEffortListSchema',
+    schema: AiEffortListSchema,
+    samples: [[], ['low', 'max'], ['high', 'future-effort', 'high', 'low']],
+  },
+  {
+    name: 'AgentServiceUrlSchema',
+    schema: AgentServiceUrlSchema,
+    samples: ['https://agents.example.test/mcp', 'https://agents.example.test/mcp///'],
+  },
+  {
+    name: 'AgentServiceOriginSchema',
+    schema: AgentServiceOriginSchema,
+    samples: ['https://agents.example.test', 'http://localhost:3100/'],
   },
   {
     name: 'AttachmentContentTypeSchema',

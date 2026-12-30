@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { DEFAULT_DEVICE_SETTINGS, type DiscordShortcut } from '@relay/shared';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { renderApp, resetStores, storageWith } from './support/render-app';
+import { resetWithSidebar, sidebar } from './support/task-systems';
+
+const GENERAL: DiscordShortcut = {
+  id: 'general',
+  serverId: '123456789012345678',
+  channelId: null,
+  label: 'Komunita',
+};
+
+const start = (discord: boolean) =>
+  renderApp({
+    storage: storageWith({
+      mode: 'local',
+      features: { ...DEFAULT_DEVICE_SETTINGS.features, discord },
+      discord: { shortcuts: [GENERAL], notifications: false },
+    }),
+  });
+
+describe('Discord shortcut in the sidebar', () => {
+  beforeEach(resetWithSidebar);
+  afterEach(resetStores);
+
+  it('opens the Discord view and returns to the mail list', async () => {
+    start(true);
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    const item = await within(sidebar()).findByRole('button', { name: /Komunita/ });
+    act(() => {
+      fireEvent.click(item);
+    });
+    expect(await screen.findByRole('region', { name: 'Discord - Komunita' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Otvoriť Discord' })).toBeDefined();
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Späť do Relay' }));
+    });
+    expect(await screen.findByRole('listbox', { name: 'Konverzácie' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Discord - Komunita' })).toBeNull();
+  });
+
+  it('shows nothing about Discord while the feature is off', async () => {
+    start(false);
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    await waitFor(() => {
+      expect(within(sidebar()).queryByRole('button', { name: /Komunita/ })).toBeNull();
+    });
+  });
+});

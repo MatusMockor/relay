@@ -2,7 +2,10 @@ import type { AccountScope } from '@relay/client';
 import type {
   AccountId,
   Address,
+  ChatConversationId,
+  Draft,
   DraftAttachment,
+  DraftContent,
   MessageId,
   SettingsSection,
   TaskSystemProvider,
@@ -10,6 +13,7 @@ import type {
 } from '@relay/shared';
 import { create } from 'zustand';
 import type { AnchorRect } from '@relay/ui';
+import type { DraftWriter } from './draft-writer';
 import { type Folder, INBOX } from './folders';
 import type { SearchFilters } from './search-filters';
 
@@ -18,6 +22,8 @@ export type { SettingsSection };
 
 export interface ComposeInit {
   readonly draftId?: string;
+  readonly opened?: Draft;
+  readonly writer?: DraftWriter;
   readonly toEmail?: string;
   readonly toName?: string | null;
   readonly to?: readonly Address[];
@@ -64,11 +70,16 @@ export type OverlayState =
   | { readonly kind: 'ruleFromMail'; readonly threadId: ThreadId }
   | { readonly kind: 'accounts'; readonly anchor: AnchorRect };
 
+export type StoredReply = Pick<DraftContent, 'to' | 'subject' | 'inReplyToMessageId'>;
+
 export interface ReplyState {
   readonly threadId: ThreadId;
   readonly text: string;
   readonly accountId: AccountId;
   readonly draftId: string | null;
+  readonly opened?: Draft;
+  readonly writer?: DraftWriter;
+  readonly stored?: StoredReply;
   readonly aiOpen: boolean;
   readonly busy: boolean;
 }
@@ -77,6 +88,7 @@ export interface UiState {
   readonly scope: AccountScope;
   readonly folder: Folder;
   readonly openThreadId: ThreadId | null;
+  readonly openConversationId: ChatConversationId | null;
   readonly selected: Readonly<Record<string, string>>;
   readonly searchOpen: boolean;
   readonly query: string;
@@ -97,6 +109,7 @@ export const INITIAL_UI: UiState = {
   scope: 'all',
   folder: INBOX,
   openThreadId: null,
+  openConversationId: null,
   selected: {},
   searchOpen: false,
   query: '',

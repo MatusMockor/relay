@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  AutomationAiInputSchema,
+  AutomationAiSchema,
   AutomationConditionSchema,
   AutomationMatchModeSchema,
   AutomationSchema,
@@ -21,7 +21,7 @@ export const AutomationInputSchema = AutomationSchema.omit({
   id: AutomationIdSchema.optional(),
   match: AutomationMatchModeSchema.optional(),
   exceptions: z.array(AutomationConditionSchema).max(MAX_AUTOMATION_CONDITIONS).optional(),
-  ai: AutomationAiInputSchema,
+  ai: AutomationAiSchema,
   actions: AutomationActionsInputSchema,
 });
 export type AutomationInput = z.infer<typeof AutomationInputSchema>;

@@ -1,7 +1,7 @@
 import { describeError } from '@relay/client';
 import { Button, Status } from '@relay/ui';
-import { useQuery } from '@tanstack/react-query';
 import { useAppContext } from '../../../data/hooks/services-context';
+import { useDeviceSettings } from '../../../data/hooks/use-device-settings';
 import { useSessionStore } from '../../../session/session-store';
 import { showToast } from '../../../state/toast-store';
 import { setUi } from '../../../state/ui-store';
@@ -9,13 +9,10 @@ import { SettingRow } from '../SettingRow';
 import { SectionHeader } from '../SectionHeader';
 
 export function ServerSection() {
-  const { platform, session } = useAppContext();
+  const { session } = useAppContext();
   const services = useSessionStore((state) => state.services);
   const realtime = useSessionStore((state) => state.realtime);
-  const device = useQuery({
-    queryKey: ['device-settings'],
-    queryFn: () => platform.deviceSettings(),
-  });
+  const device = useDeviceSettings();
   const saved = device.data?.savedServers ?? [];
   const active = services?.mode === 'synced' ? services.serverUrl : null;
   const connect = () => {

@@ -47,6 +47,49 @@ function recordCall(stdin) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function isModelListing() {
+  return args[0] === 'app-server' || args[args.indexOf('--input-format') + 1] === 'stream-json';
+}
+
+function modelAnswer(message, listing) {
+  if (message.type === 'control_request') {
+    const { request_id } = message;
+    if (listing.refuses) {
+      const refusal = { subtype: 'error', request_id, error: 'refused' };
+      return { type: 'control_response', response: refusal };
+    }
+    const response = { subtype: 'success', request_id, response: { models: listing.models } };
+    return { type: 'control_response', response };
+  }
+  if (message.method === 'initialize') {
+    return { id: message.id, result: { userAgent: 'stub' } };
+  }
+  if (message.method === 'model/list') {
+    const page = Number(message.params.cursor ?? 0);
+    const nextCursor = page + 1 < listing.pages.length ? String(page + 1) : null;
+    return { id: message.id, result: { data: listing.pages[page], nextCursor } };
+  }
+  return null;
+}
+
+function listModels() {
+  const listing = config.listing ?? { fails: true };
+  fs.appendFileSync(`${self}.listings.jsonl`, `${JSON.stringify({ args, cwd: process.cwd() })}\n`);
+  if (listing.fails) {
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write('not json\n');
+  const lines = process.getBuiltinModule('node:readline').createInterface({ input: process.stdin });
+  lines.on('line', (line) => {
+    fs.appendFileSync(`${self}.messages.jsonl`, `${line}\n`);
+    const answer = listing.silent ? null : modelAnswer(JSON.parse(line), listing);
+    if (answer !== null) {
+      process.stdout.write(`${JSON.stringify(answer)}\n`);
+    }
+  });
+}
+
 async function main() {
   if (args[0] === '--version') {
     process.stdout.write(`${config.version ?? '0.0.0'}\n`);
@@ -56,6 +99,10 @@ async function main() {
     const auth = config.auth ?? { output: '', exitCode: 0 };
     process.stdout.write(`${auth.output}\n`);
     process.exitCode = auth.exitCode;
+    return;
+  }
+  if (isModelListing()) {
+    listModels();
     return;
   }
   recordCall(readStdin());

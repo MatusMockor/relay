@@ -1,16 +1,18 @@
 import { useEffect, useRef } from 'react';
 import type { ListPaging } from '@relay/client/react';
 import { folderKey } from '../../state/folders';
+import { openKeyOf } from '../../state/open-item';
 import { useUiStore } from '../../state/ui-store';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
 import { replacementKeyOf } from './selection-fallback';
-import { useFolderItems } from './use-folder-items';
+import { type SourceFailure, useFolderItems } from './use-folder-items';
 
 export interface SelectionModel {
   readonly items: readonly ListItem[];
   readonly loading: boolean;
   readonly paging: ListPaging;
+  readonly failures: readonly SourceFailure[];
   readonly selectedKey: string | null;
   readonly current: ListItem | null;
 }
@@ -55,10 +57,10 @@ const useListIdentity = (): string =>
   useUiStore((state) => `${folderKey(state.folder)}|${state.scope}|${state.query.trim()}`);
 
 export const useSelection = (): SelectionModel => {
-  const { items, loading, paging, placeholder } = useFolderItems();
+  const { items, loading, paging, placeholder, failures } = useFolderItems();
   const list = useListIdentity();
   const stored = useUiStore((state) => state.selected[folderKey(state.folder)]);
-  const openThreadId = useUiStore((state) => state.openThreadId);
+  const openKey = useUiStore(openKeyOf);
   const present = stored !== undefined && items.some((item) => item.key === stored);
   const replacement = useRemovalReplacement(
     { list, items, hasMore: paging.hasMore, settled: !loading && !placeholder },
@@ -66,11 +68,12 @@ export const useSelection = (): SelectionModel => {
     present,
   );
   const selectedKey = present ? stored : (replacement ?? items[0]?.key ?? null);
-  const focusKey = openThreadId ?? selectedKey;
+  const focusKey = openKey ?? selectedKey;
   return {
     items,
     loading,
     paging,
+    failures,
     selectedKey,
     current: items.find((item) => item.key === focusKey) ?? null,
   };

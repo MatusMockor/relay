@@ -1,5 +1,6 @@
 import type { CliExit } from '../process/cli-process';
 import type { CliFailure } from './cli-dialect';
+import { shortenMessage } from './shorten-message';
 
 export function classifyCliFailure(
   exit: CliExit,
@@ -18,12 +19,12 @@ export function classifyCliFailure(
   const diagnostics = [lastError, exit.stderr].filter((text) => text !== null && text.length > 0);
   const message = diagnostics.join('\n').trim();
   if (authPattern.test(message)) {
-    return { code: 'not_authenticated', message: message.slice(0, 2_000) };
+    return { code: 'not_authenticated', message: shortenMessage(message) };
   }
   const fallback =
     exit.message.length > 0 ? exit.message : `CLI exited with code ${String(exit.exitCode)}`;
   return {
     code: 'process_failed',
-    message: (message.length > 0 ? message : fallback).slice(0, 2_000),
+    message: shortenMessage(message.length > 0 ? message : fallback),
   };
 }

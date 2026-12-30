@@ -1,12 +1,13 @@
 import { NEUTRAL } from '@relay/client';
 import { useLabels } from '@relay/client/react';
-import { FolderIcon } from '@relay/ui';
+import { FolderIcon, Icon } from '@relay/ui';
 import { folderIconOf } from '../folders/folder-icons';
 import { useFolderMailbox } from '../folders/use-folder-mailbox';
 import { useLabelColor } from '../labels/use-label-color';
 import { VIEW_META, viewOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';
+import { useSourceTitle } from '../sources/use-source-title';
 import { TaskSystemTitle } from '../task-systems/TaskSystemTitle';
 
 export function FolderTitle() {
@@ -15,9 +16,22 @@ export function FolderTitle() {
   const labels = useLabels();
   const colorOf = useLabelColor();
   const mailbox = useFolderMailbox(folder);
+  const source = useSourceTitle(folder);
   const count = items.length;
   if (folder.kind === 'taskSystem') {
     return <TaskSystemTitle connectionId={folder.connectionId} />;
+  }
+  if (source !== null) {
+    return (
+      <div className="a-title">
+        <h2>
+          <Icon name={source.icon} size={15} />
+          <span className="a-tt" title={source.label}>
+            {source.label}
+          </span>
+        </h2>
+      </div>
+    );
   }
   if (folder.kind === 'label') {
     const label = labels.data?.find((item) => item.id === folder.labelId);

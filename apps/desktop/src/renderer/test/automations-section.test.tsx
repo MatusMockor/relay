@@ -75,6 +75,7 @@ describe('Nastavenia > Automatizácie > detail', () => {
     expect(
       within(tibor).getByText('„Vytvoriť úlohu“ používa AI. Nastavenie je voliteľné.'),
     ).toBeDefined();
+    await settle();
     click(within(tibor).getByRole('button', { name: /^Model AI:/ }));
     click(within(popover('Model AI')).getByRole('radio', { name: /Codex/ }));
     await settle();

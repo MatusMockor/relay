@@ -2,10 +2,17 @@ export { CliDetector, type CliDetectorOptions } from './detection/cli-detector';
 export { toRunnerInfo, type CliAuthState, type CliDetection } from './detection/cli-detection';
 export { CliLocator, defaultExtraDirs, type CliLocatorOptions } from './detection/cli-locator';
 export type { CliProbe } from './detection/cli-probe';
+export {
+  type CliModelCatalogOptions,
+  createCliModelCatalog,
+} from './models/create-cli-model-catalog';
 export { extractJson } from './output/extract-json';
 export { parseResponse } from './output/parse-response';
 export type { ParseResult } from './output/parse-result';
 export {
+  type AgentToolName,
+  CHAT_READ_TOOLS,
+  type ChatToolName,
   MAIL_MCP_SERVER_NAME,
   MAIL_READ_TOOLS,
   MAIL_WRITE_TOOLS,

@@ -1,4 +1,11 @@
+export {
+  createDemoChatClient,
+  type DemoChatClientOptions,
+} from './data/demo/chat/demo-chat-client';
+export { demoChatIds } from './data/demo/chat/demo-chat-ids';
 export type { DemoDeletions } from './data/demo/demo-delete-forever';
+export type { DemoAiRunner } from './data/demo/demo-ai-runner';
+export type { DemoDraftWrites } from './data/demo/demo-draft-store';
 export type { DemoOutbox } from './data/demo/demo-outbox';
 export { dropAccountData } from './data/demo/demo-drafts';
 export { DemoHistory, type DemoHistorySeed } from './data/demo/demo-history';
@@ -17,3 +24,4 @@ export { automationId } from './data/demo/seed/automations';
 export { buildDemoState } from './data/demo/seed/build-state';
 export { demoIds } from './data/demo/seed/ids';
 export type { DemoAccountKey } from './data/demo/seed/types';
+export { demoAiModels } from './data/demo/seed/ai-models';

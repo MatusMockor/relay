@@ -1,12 +1,14 @@
-import type { AiRunnerRegistry } from '@relay/engine';
-import { CliDetector, CliLocator, createCliRunnerRegistry } from '@relay/ai';
+import { createCliRunnerRegistry } from '@relay/ai';
+import type { AiModelAvailability, AiRunnerRegistry } from '@relay/engine';
 import type { ServerConfig } from '../config/server-config';
+import { createServerCliDetector } from './ai-cli-detector';
 
-const createLocator = (cliPath: string | null): CliLocator =>
-  cliPath === null ? new CliLocator() : new CliLocator({ pathEnv: cliPath, extraDirs: [] });
-
-export const createServerAiRunnerRegistry = (config: ServerConfig): AiRunnerRegistry =>
+export const createServerAiRunnerRegistry = (
+  config: ServerConfig,
+  modelAvailability: AiModelAvailability,
+): AiRunnerRegistry =>
   createCliRunnerRegistry({
     location: 'server',
-    detector: new CliDetector({ locator: createLocator(config.ai.cliPath) }),
+    detector: createServerCliDetector(config),
+    modelAvailability,
   });

@@ -38,6 +38,21 @@ describe('parseEndpointRequest', () => {
     expect(limited.success && limited.data.query.limit).toBe(10);
   });
 
+  it('reads the every split flag and drops a query key the server does not know', () => {
+    const known = parseEndpointRequest(api.threads.list, {
+      query: { view: 'inbox', allSplits: 'true' },
+    });
+    expect(known.success && known.data.query).toEqual({
+      view: 'inbox',
+      limit: 50,
+      allSplits: true,
+    });
+    const unknown = parseEndpointRequest(api.threads.list, {
+      query: { view: 'inbox', addedLater: 'true' },
+    });
+    expect(unknown.success && unknown.data.query).toEqual({ view: 'inbox', limit: 50 });
+  });
+
   it('rejects an unknown thread action with a validation error', () => {
     const result = parseEndpointRequest(api.threads.action, {
       params: { id: 'thr_1' },

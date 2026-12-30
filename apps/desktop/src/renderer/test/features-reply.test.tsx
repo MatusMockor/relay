@@ -99,7 +99,7 @@ describe('reply composer', () => {
       },
     };
     renderApp({ demo: () => client });
-    await openThreadBySubject('Obed v piatok?');
+    await openThreadBySubject('Podklady k DPH za október');
     press('r', {}, document.body);
     const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
     press('Enter', { ctrlKey: true }, area);
@@ -215,6 +215,7 @@ describe('reply composer', () => {
     await openThreadBySubject('Obed v piatok?');
     press('r', {}, document.body);
     const area = await screen.findByRole('textbox', { name: 'Odpoveď' });
+    fireEvent.change(area, { target: { value: 'Zmenený text' } });
     press('j', { ctrlKey: true }, area);
     fireEvent.click(screen.getByRole('button', { name: 'kratšie' }));
     press('Escape', {}, screen.getByRole('textbox', { name: 'Odpoveď' }));

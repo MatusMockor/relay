@@ -1,5 +1,5 @@
 import type { AiMailToolsEndpoint } from '@relay/engine';
-import { MAIL_MCP_SERVER_NAME, type MailToolName } from '../../prompts/mail-tools';
+import { MAIL_MCP_SERVER_NAME, type AgentToolName } from '../../prompts/mail-tools';
 import { endpointEnv, requireCommand, requireUrl } from '../mail-tools-endpoint';
 import { tomlInlineTable, tomlString, tomlStringArray } from './toml-value';
 
@@ -15,7 +15,7 @@ export interface CodexMcpOverrides {
 
 export function codexMcpOverrides(
   endpoint: AiMailToolsEndpoint,
-  tools: readonly MailToolName[],
+  tools: readonly AgentToolName[],
 ): CodexMcpOverrides {
   const prefix = `mcp_servers.${MAIL_MCP_SERVER_NAME}`;
   const common = [`${prefix}.enabled_tools=${tomlStringArray(tools)}`];

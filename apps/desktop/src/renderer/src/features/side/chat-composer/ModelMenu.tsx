@@ -1,46 +1,52 @@
-import { AI_MODEL_CATALOG, type AiRunnerKind } from '@relay/shared';
+import { type AiModelCatalogEntries, type AiRunnerKind, modelsOf } from '@relay/shared';
 import { type AnchorRect, Popover } from '@relay/ui';
 import { useState } from 'react';
-import {
-  effectiveModel,
-  type ModelChoice,
-  withSelection,
-} from '../../ai/model-choice/model-choice';
+import { chosenOption, type ModelChoice, withSelection } from '../../ai/model-choice/model-choice';
 import { ModelRows } from './ModelRows';
 import { ProviderRail } from './ProviderRail';
 import { useMenuCursor } from './use-menu-cursor';
 
 export interface ModelMenuProps {
   readonly anchor: AnchorRect;
+  readonly catalog: AiModelCatalogEntries;
   readonly value: ModelChoice;
   readonly onChange: (next: ModelChoice) => void;
   readonly onClose: () => void;
   readonly onLeave: () => void;
 }
 
-const activeIn = (value: ModelChoice, runner: AiRunnerKind): string | null =>
-  runner === value.runner ? effectiveModel(value) : null;
+const activeIn = (
+  catalog: AiModelCatalogEntries,
+  value: ModelChoice,
+  runner: AiRunnerKind,
+): string | null => (runner === value.runner ? (chosenOption(catalog, value)?.id ?? null) : null);
 
-const cursorFor = (value: ModelChoice, runner: AiRunnerKind): number =>
-  Math.max(
+const cursorFor = (
+  catalog: AiModelCatalogEntries,
+  value: ModelChoice,
+  runner: AiRunnerKind,
+): number => {
+  const active = activeIn(catalog, value, runner);
+  return Math.max(
     0,
-    AI_MODEL_CATALOG[runner].findIndex((model) => model.id === activeIn(value, runner)),
+    modelsOf(catalog, runner).findIndex((model) => model.id === active),
   );
+};
 
-export function ModelMenu({ anchor, value, onChange, onClose, onLeave }: ModelMenuProps) {
+export function ModelMenu({ anchor, catalog, value, onChange, onClose, onLeave }: ModelMenuProps) {
   const [listed, setListed] = useState(value.runner);
-  const models = AI_MODEL_CATALOG[listed];
+  const models = modelsOf(catalog, listed);
   const pick = (index: number) => {
     const model = models[index];
     if (model === undefined) {
       return;
     }
     onClose();
-    onChange(withSelection(value, listed, model.id));
+    onChange(withSelection(catalog, value, listed, model.id));
   };
   const menu = useMenuCursor({
     count: models.length,
-    initial: cursorFor(value, listed),
+    initial: cursorFor(catalog, value, listed),
     numbered: true,
     onPick: pick,
     onLeave,
@@ -60,12 +66,13 @@ export function ModelMenu({ anchor, value, onChange, onClose, onLeave }: ModelMe
           listed={listed}
           onList={(runner) => {
             setListed(runner);
-            menu.setCursor(cursorFor(value, runner));
+            menu.setCursor(cursorFor(catalog, value, runner));
           }}
         />
         <ModelRows
           runner={listed}
-          active={activeIn(value, listed)}
+          models={models}
+          active={activeIn(catalog, value, listed)}
           cursor={menu.cursor}
           item={menu.item}
           onPick={pick}

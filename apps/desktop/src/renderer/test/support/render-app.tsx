@@ -1,5 +1,5 @@
-import type { MailClient } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
+import type { ChatClient, MailClient } from '@relay/client';
+import { createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
 import { DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from '@relay/shared';
 import { resetLayers } from '@relay/ui';
 import { QueryClient } from '@tanstack/react-query';
@@ -19,11 +19,13 @@ import { setFolderEdit } from '../../src/features/folders/edit/folder-edit-store
 import { forgetOffsets } from '../../src/features/list/scroll-memory';
 import { resetHistoryPresses } from '../../src/features/history/history-press-gate';
 import { resetTrackpadSwipe } from '../../src/features/shell/trackpad-swipe';
-import { useChat } from '../../src/features/side/chat-store';
+import { closeLauncher } from '../../src/features/launcher/launcher-store';
+import { resetChat } from '../../src/features/side/chat-store';
 import { INITIAL_SESSION, useSessionStore } from '../../src/session/session-store';
 import { SessionController } from '../../src/session/SessionController';
 import { resetPriorityWrites } from '../../src/features/tasks/priority-write';
 import { resetToasts } from '../../src/state/toast-store';
+import { forgetUnsavedWork } from '../../src/state/unsaved-work';
 import { DEFAULT_LIST_VIEWPORT, setListViewport } from './list-geometry';
 import type { ThemeController } from '../../src/theme/theme-controller';
 import { INITIAL_UI, useUiStore } from '../../src/state/ui-store';
@@ -46,16 +48,18 @@ export const storageWith = (settings: Partial<DeviceSettings>) =>
 
 export const resetMemoryStores = (): void => {
   cleanup();
+  forgetUnsavedWork();
   resetLayers();
   resetHistoryPresses();
   resetTrackpadSwipe();
   useSessionStore.setState(INITIAL_SESSION);
   useUiStore.setState(INITIAL_UI);
-  useChat.setState({ turns: [], queued: null });
+  resetChat();
   resetToasts();
   resetPriorityWrites();
   setFolderEdit(null);
   resetContextMenu();
+  closeLauncher();
   forgetOffsets();
   setListViewport(DEFAULT_LIST_VIEWPORT);
 };
@@ -77,6 +81,7 @@ export const renderApp = (
   options: {
     readonly storage?: KeyValueStorage;
     readonly demo?: () => MailClient;
+    readonly demoChat?: () => ChatClient;
     readonly platform?: Platform;
     readonly queryClient?: QueryClient;
     readonly now?: () => Date;
@@ -89,6 +94,7 @@ export const renderApp = (
     createBrowserPlatform(options.storage ?? storageWith({ mode: 'local' }), openContextMenu);
   const session = new SessionController(platform, useSessionStore, {
     demo: options.demo ?? (() => createDemoMailClient({ aiStepMs: 0 })),
+    demoChat: options.demoChat ?? (() => createDemoChatClient()),
   });
   render(
     <App

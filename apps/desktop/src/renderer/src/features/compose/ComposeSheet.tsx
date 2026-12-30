@@ -1,10 +1,11 @@
 import { type AccountScope, describeError, type RecipientKind } from '@relay/client';
-import { queryKeys } from '@relay/client/react';
-import type { Draft, DraftContent, DraftId } from '@relay/shared';
+import { queryKeys, useClient } from '@relay/client/react';
+import type { Draft, DraftContent } from '@relay/shared';
 import { Sheet } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { MOD } from '../../lib/platform-keys';
+import { createDraftWriter } from '../../state/draft-writer';
 import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import { rectOf } from '../folders/rect';
@@ -26,6 +27,7 @@ import { RecipientRows } from './recipients/RecipientRows';
 import { useAttachmentPicker } from './use-attachment-picker';
 import { useComposeAi } from './use-compose-ai';
 import { useComposeDraft } from './use-compose-draft';
+import { useComposeSaving } from './use-compose-saving';
 import { composeShortcut } from './compose-shortcuts';
 import { usePublishRecipient } from './use-publish-recipient';
 import { SubjectField } from './SubjectField';
@@ -40,6 +42,7 @@ function ComposeForm({
   readonly scope: AccountScope;
 }) {
   const model = useAccountsModel();
+  const client = useClient();
   const queryClient = useQueryClient();
   const actions = useMailActions();
   const fallback =
@@ -47,14 +50,14 @@ function ComposeForm({
   const [chosenAccountId, setAccountId] = useState(init.accountId);
   const accountId = chosenAccountId ?? fallback;
   const account = accountId === undefined ? undefined : model.byId.get(accountId);
-  const [start] = useState(() =>
-    composeStart(
-      init,
+  const [opened] = useState(
+    () =>
+      init.opened ??
       queryClient
         .getQueryData<Draft[]>(queryKeys.drafts())
         ?.find((draft) => draft.id === init.draftId),
-    ),
   );
+  const [start] = useState(() => composeStart(init, opened));
   const [recipients, setRecipients] = useState(start.recipients);
   usePublishRecipient(recipients.to);
   const [visible, setVisible] = useState(start.visible);
@@ -63,7 +66,10 @@ function ComposeForm({
   const [saving, setSaving] = useState(false);
   const [popup, setPopup] = useState<Popup>(null);
   const expanded = useUiStore((state) => state.composeExpanded);
-  const draft = useComposeDraft((init.draftId ?? null) as DraftId | null);
+  const [writer] = useState(
+    () => init.writer ?? createDraftWriter(client, queryClient, opened ?? null),
+  );
+  const draft = useComposeDraft(writer);
   const contentWith = (attachments: Draft['attachments']): DraftContent | null =>
     account === undefined
       ? null
@@ -91,22 +97,13 @@ function ComposeForm({
     forwarded.current = true;
     attachments.forward(init.forward.messageId, init.forward.attachmentCount);
   });
-  const autosave = useRef<() => void>(() => undefined);
-  autosave.current = () => {
-    const ready = content();
-    const worth = body.trim() !== '' || subject.trim() !== '' || draft.current() !== null;
-    if (ready !== null && worth && !saving) {
-      draft.schedule(ready);
-    }
-  };
-  const touched = useRef(false);
-  useEffect(() => {
-    if (!touched.current) {
-      touched.current = true;
-      return;
-    }
-    autosave.current();
-  }, [recipients, subject, body]);
+  useComposeSaving({
+    draft,
+    content,
+    blank: body.trim() === '' && subject.trim() === '',
+    saving,
+    changes: [recipients, subject, body],
+  });
   const close = () => {
     setUi((state) =>
       state.overlay?.kind === 'compose' && state.overlay.init === init ? { overlay: null } : {},
@@ -126,7 +123,7 @@ function ComposeForm({
       return;
     }
     setSaving(true);
-    draft.save(ready).then(
+    draft.keep(ready).then(
       () => {
         close();
         showToast('Koncept uložený do Konceptov');
@@ -171,10 +168,9 @@ function ComposeForm({
       setPopup(null);
     },
     deliver: (ready, date) => {
+      draft.cancelScheduled();
+      actions.compose.sendNew(ready, { ...init, writer }, date);
       close();
-      draft.whenSettled((draftId) => {
-        actions.compose.sendNew(ready, { ...init, draftId: draftId ?? undefined }, date);
-      });
     },
   });
   const onKey = composeShortcut({
@@ -284,5 +280,6 @@ export function ComposeHost() {
   if (overlay?.kind !== 'compose') {
     return null;
   }
-  return <ComposeForm init={overlay.init} scope={overlay.scope} />;
+  const { init, scope } = overlay;
+  return <ComposeForm key={init.draftId ?? 'new'} init={init} scope={scope} />;
 }

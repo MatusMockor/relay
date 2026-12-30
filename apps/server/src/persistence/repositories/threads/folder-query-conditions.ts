@@ -65,6 +65,7 @@ const folderScopeFilter = (query: ThreadFolderQuery): SQL | undefined => {
       view: query.view,
       splitSelected: query.splitId !== null,
       searching: toSearchTerms(query.search).length > 0,
+      allSplits: query.allSplits === true,
     }),
     splitFilter(query),
     labelFilter(query),

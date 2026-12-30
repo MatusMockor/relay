@@ -31,8 +31,13 @@ export const highlightRanges = (text: string, query: string): boolean[] => {
   return marks;
 };
 
-export function Highlight({ text, query }: { readonly text: string; readonly query: string }) {
-  const marks = highlightRanges(text, query);
+export function MarkedText({
+  text,
+  marks,
+}: {
+  readonly text: string;
+  readonly marks: readonly boolean[];
+}) {
   if (!marks.includes(true)) {
     return <>{text}</>;
   }
@@ -54,4 +59,8 @@ export function Highlight({ text, query }: { readonly text: string; readonly que
       ))}
     </>
   );
+}
+
+export function Highlight({ text, query }: { readonly text: string; readonly query: string }) {
+  return <MarkedText text={text} marks={highlightRanges(text, query)} />;
 }

@@ -1,6 +1,7 @@
 import type { ComposeRecipients, RecipientEntry, RecipientKind } from '@relay/client';
 import { MOD } from '../../../lib/platform-keys';
 import { RECIPIENT_INPUT_IDS } from './compose-recipients';
+import { RECIPIENT_LABELS } from './recipient-labels';
 import { RecipientInput } from './RecipientInput';
 
 export interface RecipientRowsProps {
@@ -12,12 +13,6 @@ export interface RecipientRowsProps {
   readonly onReveal: (kind: RecipientKind) => void;
   readonly onDone: () => void;
 }
-
-const LABELS: Readonly<Record<RecipientKind, string>> = {
-  to: 'Komu',
-  cc: 'Kópia',
-  bcc: 'Skrytá kópia',
-};
 
 const SHORTCUTS: Readonly<Record<'cc' | 'bcc', string>> = { cc: 'C', bcc: 'B' };
 
@@ -32,7 +27,7 @@ function RevealButtons({ visible, onReveal }: Pick<RecipientRowsProps, 'visible'
         <button
           key={kind}
           type="button"
-          title={`${LABELS[kind]} (${MOD}⇧${SHORTCUTS[kind]})`}
+          title={`${RECIPIENT_LABELS[kind]} (${MOD}⇧${SHORTCUTS[kind]})`}
           onClick={() => {
             onReveal(kind);
           }}
@@ -56,7 +51,7 @@ export function RecipientRows(props: RecipientRowsProps) {
         <RecipientInput
           key={kind}
           id={RECIPIENT_INPUT_IDS[kind]}
-          label={LABELS[kind]}
+          label={RECIPIENT_LABELS[kind]}
           entries={recipients[kind]}
           taken={taken}
           readOnly={readOnly}

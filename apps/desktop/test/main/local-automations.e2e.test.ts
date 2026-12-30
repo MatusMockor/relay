@@ -132,7 +132,7 @@ describe('local automations through IPC (SQLite + GreenMail)', () => {
     );
   });
 
-  it('rejects a rule with a model that is not in the catalog', async () => {
+  it('rejects a rule with a malformed model id', async () => {
     const result = await harness.bridge.invoke('local.automations.replace', {
       automations: [
         {
@@ -141,8 +141,8 @@ describe('local automations through IPC (SQLite + GreenMail)', () => {
           enabled: true,
           order: 0,
           conditions: [{ type: 'jiraEvent', kind: 'mention' }],
-          ai: { runner: 'claude', model: 'gpt-6-luna', effort: null, instructions: null },
-          actions: ['summary'],
+          ai: { runner: 'claude', model: '--flag', effort: null, instructions: null },
+          actions: [{ type: 'summary' }],
         },
       ],
     });

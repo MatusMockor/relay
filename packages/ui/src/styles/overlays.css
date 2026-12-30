@@ -133,7 +133,7 @@
   display: grid;
   gap: 6px;
 }
-.cf h3 {
+.surface.cf h3 {
   margin: 0;
   font-size: var(--fs-lg);
   font-weight: var(--w-semibold);
@@ -144,7 +144,7 @@
   font-size: var(--fs-base);
   line-height: 1.5;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
   white-space: pre-line;
@@ -181,6 +181,26 @@
   color: var(--fg);
   animation: toastin 0.18s ease-out;
   overflow-wrap: anywhere;
+}
+.toast .detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.toast .x {
+  flex: none;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.toast .x:hover {
+  background: var(--hover);
+  color: var(--fg);
 }
 .toast .dt {
   color: var(--muted);

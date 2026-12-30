@@ -1,5 +1,6 @@
 import type {
   AiRunnerInfo,
+  AiRunnerModels,
   AppInfo,
   ContextMenuRequest,
   DeviceRegistration,
@@ -10,10 +11,10 @@ import type {
   GoogleCalendarAuthorizeInput,
   GoogleCalendarAuthorizeOutput,
   MenuCommand,
+  NotificationOpened,
   NotificationRequest,
   PreviewKey,
   RelayBridge,
-  ThreadId,
   TrackpadScrollPhase,
   TrayReport,
   UpdateStatus,
@@ -21,6 +22,7 @@ import type {
 import type { FetchLike } from '../data/remote/HttpApi';
 import type { SessionHooks, SessionTokens } from '../data/remote/SessionTokens';
 import type { AttachmentOpener } from './attachment-opener';
+import type { RecoveryCopies } from './recovery-copies';
 
 export interface ServerSessionHooks extends SessionHooks {
   readonly fetch?: FetchLike;
@@ -36,6 +38,8 @@ export interface Platform {
   updateDeviceSettings(patch: DeviceSettingsPatch): Promise<DeviceSettings>;
   serverSession(serverUrl: string, hooks: ServerSessionHooks): SessionTokens;
   detectLocalRunners(): Promise<AiRunnerInfo[]>;
+  listLocalModels(): Promise<AiRunnerModels[]>;
+  refreshLocalModels(): Promise<AiRunnerModels[]>;
   openExternal(url: string): void;
   saveFile(blob: Blob, filename: string): void;
   readonly attachmentOpener: AttachmentOpener | null;
@@ -47,13 +51,15 @@ export interface Platform {
   subscribeToUpdates(listener: (status: UpdateStatus) => void): () => void;
   checkForUpdates(): Promise<void>;
   installUpdate(): Promise<void>;
-  subscribeToThreadOpens(listener: (threadId: ThreadId) => void): () => void;
+  subscribeToNotificationOpens(listener: (target: NotificationOpened) => void): () => void;
   subscribeToMenuCommands(listener: (command: MenuCommand) => void): () => void;
   reportTray(report: TrayReport): void;
   showNotification(notification: NotificationRequest): Promise<void>;
   subscribeToFullScreen(listener: (fullScreen: boolean) => void): () => void;
   subscribeToTrackpadScroll(listener: (phase: TrackpadScrollPhase) => void): () => void;
   subscribeToPreviewKeys(listener: (key: PreviewKey) => void): () => void;
+  subscribeToWindowClosing(save: () => Promise<boolean>): () => void;
+  readonly recoveryCopies: RecoveryCopies;
   showContextMenu(request: ContextMenuRequest): Promise<string | null>;
 }
 

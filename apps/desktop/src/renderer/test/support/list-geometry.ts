@@ -1,6 +1,11 @@
 export const LIST_ROW_HEIGHT = 44;
 export const LIST_HEADER_HEIGHT = 34;
+export const CHAT_MESSAGE_HEIGHT = 60;
+export const CHAT_LINE_HEIGHT = 34;
 export const DEFAULT_LIST_VIEWPORT = 4_000;
+
+const VIEWPORT = '.a-list, .cm-list';
+const CONTENT = '.a-list-body, .cm-items';
 
 let viewport = DEFAULT_LIST_VIEWPORT;
 
@@ -15,11 +20,14 @@ const blockSizeOf = (element: HTMLElement): number => {
   if (element.classList.contains('a-day')) {
     return LIST_HEADER_HEIGHT;
   }
+  if (element.classList.contains('cm-slot')) {
+    return element.querySelector('.cm') === null ? CHAT_LINE_HEIGHT : CHAT_MESSAGE_HEIGHT;
+  }
   return 0;
 };
 
 const contentHeightOf = (element: HTMLElement): number => {
-  const body = element.querySelector<HTMLElement>('.a-list-body');
+  const body = element.querySelector<HTMLElement>(CONTENT);
   return body === null ? 0 : Number.parseFloat(body.style.height) || 0;
 };
 
@@ -42,13 +50,13 @@ export const installListGeometry = (): void => {
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.classList.contains('a-list') ? viewport : 0;
+      return this.matches(VIEWPORT) ? viewport : 0;
     },
   });
   Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.classList.contains('a-list') ? Math.max(contentHeightOf(this), viewport) : 0;
+      return this.matches(VIEWPORT) ? Math.max(contentHeightOf(this), viewport) : 0;
     },
   });
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', {

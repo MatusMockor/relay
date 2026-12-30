@@ -1,6 +1,8 @@
 export type * from './account-repository';
 export type * from './ai-job-repository';
 export type * from './ai-result-repository';
+export type * from './ai-model-catalog';
+export type * from './ai-model-catalog-repository';
 export type * from './ai-runner';
 export type * from './ai-runner-registry';
 export type * from './attachment-blob-catalog';
@@ -15,6 +17,7 @@ export type * from './automation-activity-repository';
 export type * from './calendar-adapters';
 export type * from './calendar-event-repository';
 export type * from './calendar-subscription-repository';
+export type * from './chat';
 export type * from './clock';
 export type * from './credential-vault';
 export type * from './draft-repository';

@@ -10,18 +10,28 @@ import type { IpcRendererListener, IpcRendererPort } from '../../src/preload/cre
 export class InMemoryIpc implements IpcRendererPort {
   private readonly listeners = new Map<string, IpcRendererListener[]>();
 
-  constructor(private readonly routers: IpcRouters) {}
+  constructor(
+    private readonly routers: IpcRouters,
+    private readonly ownerId?: string,
+  ) {}
 
   invoke(channel: string, ...args: unknown[]): Promise<unknown> {
     const [payload] = args;
     if (channel === IPC_INVOKE) {
-      return this.routers.invoke.dispatch(payload);
+      return this.routers.invoke.dispatch(
+        payload,
+        this.ownerId === undefined ? undefined : { ownerId: this.ownerId },
+      );
     }
     if (channel === IPC_STREAM_START) {
       return Promise.resolve(
-        this.routers.streams.start(payload, (message) => {
-          this.emit(IPC_STREAM_MESSAGE, message);
-        }),
+        this.routers.streams.start(
+          payload,
+          (message) => {
+            this.emit(IPC_STREAM_MESSAGE, message);
+          },
+          this.ownerId,
+        ),
       );
     }
     if (channel === IPC_STREAM_CANCEL) {

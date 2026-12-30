@@ -1,6 +1,7 @@
-import type { ThreadSummary } from '@relay/shared';
-
-export type ThreadPosition = Pick<ThreadSummary, 'id' | 'lastMessageAt'>;
+export interface ThreadPosition {
+  readonly id: string;
+  readonly lastMessageAt: string;
+}
 
 export const compareThreadPositions = (a: ThreadPosition, b: ThreadPosition): number => {
   const byTime = Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt);

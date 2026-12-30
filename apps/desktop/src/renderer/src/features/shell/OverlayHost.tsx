@@ -1,10 +1,10 @@
 import { useThreadList } from '@relay/client/react';
-import { type AnchorRect, Toast } from '@relay/ui';
-import { undoLast, useToastStore } from '../../state/toast-store';
+import type { AnchorRect } from '@relay/ui';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { ComposeHost } from '../compose/ComposeSheet';
 import { AccountMenu } from '../folders/AccountMenu';
 import { LabelHost } from '../labels/LabelHost';
+import { LauncherHost } from '../launcher/LauncherHost';
 import { MoveHost } from '../mail/MoveHost';
 import { selectScope } from '../mail/navigation';
 import { useAccountsModel } from '../mail/use-accounts-model';
@@ -14,6 +14,8 @@ import { RuleFromMailHost } from '../rule-from-mail/RuleFromMailHost';
 import { SearchPalette } from '../search/SearchPalette';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { ShortcutsSheet } from '../shortcuts/ShortcutsSheet';
+import { ConfirmRestore } from '../mail/recovery/ConfirmRestore';
+import { Toasts } from './Toasts';
 
 function AccountsPopover({ anchor }: { readonly anchor: AnchorRect }) {
   const scope = useUiStore((state) => state.scope);
@@ -46,7 +48,6 @@ function AccountsPopover({ anchor }: { readonly anchor: AnchorRect }) {
 
 export function OverlayHost() {
   const overlay = useUiStore((state) => state.overlay);
-  const { toast, failure } = useToastStore();
   return (
     <>
       {overlay?.kind === 'palette' ? <CommandPalette /> : null}
@@ -61,16 +62,9 @@ export function OverlayHost() {
       {overlay?.kind === 'labels' ? <LabelHost /> : null}
       {overlay?.kind === 'ruleFromMail' ? <RuleFromMailHost /> : null}
       {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
-      <div className="toasts">
-        {failure === null ? null : <Toast key={failure.id} message={failure.message} />}
-        {toast === null ? null : (
-          <Toast
-            key={toast.id}
-            message={toast.message}
-            onUndo={toast.undo ? undoLast : undefined}
-          />
-        )}
-      </div>
+      <LauncherHost />
+      <Toasts />
+      <ConfirmRestore />
     </>
   );
 }

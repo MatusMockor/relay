@@ -35,7 +35,7 @@ const HOST_IN_ERROR =
 const PROVIDER_FAILURE = /^Could not connect to [^\s]+: (.+)$/s;
 const PROTOCOL_SEGMENT = /(?:^|; )(IMAP|SMTP): /g;
 
-const kindOf = (error: string): ConnectionProblemKind =>
+export const connectionProblemKind = (error: string): ConnectionProblemKind =>
   KIND_PATTERNS.find(([pattern]) => pattern.test(error))?.[1] ?? 'other';
 
 const unreachableText = (host: string | null): string =>
@@ -61,7 +61,7 @@ const toProblems = (
   settings: ImapSmtpSettings | undefined,
 ): readonly ConnectionProblem[] =>
   failures.map(({ protocol, error }) => {
-    const kind = kindOf(error);
+    const kind = connectionProblemKind(error);
     const host = settings?.[protocol].host ?? HOST_IN_ERROR.exec(error)?.[1] ?? null;
     const text = textOf(kind, host);
     const message = failures.length > 1 ? `${protocol.toUpperCase()}: ${text}` : text;

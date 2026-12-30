@@ -1,9 +1,12 @@
 import {
   type AiEffort,
+  type AiModelCatalogEntries,
+  type AiModelOption,
   type AiRunnerKind,
   DEFAULT_AI_EFFORT,
   defaultAiModel,
-  effortsFor,
+  findAiModel,
+  modelsOf,
 } from '@relay/shared';
 
 export interface ModelChoice {
@@ -14,46 +17,67 @@ export interface ModelChoice {
 
 export const RUNNERS: readonly AiRunnerKind[] = ['claude', 'codex'];
 
-export const effectiveModel = (choice: ModelChoice): string =>
-  choice.model ?? defaultAiModel(choice.runner).id;
+export const chosenOption = (
+  catalog: AiModelCatalogEntries,
+  { runner, model }: ModelChoice,
+): AiModelOption | null =>
+  model === null ? defaultAiModel(catalog, runner) : findAiModel(catalog, runner, model);
 
-export const choiceEfforts = (choice: ModelChoice): readonly AiEffort[] =>
-  effortsFor(choice.runner, effectiveModel(choice));
+export const isUnlisted = (catalog: AiModelCatalogEntries, choice: ModelChoice): boolean =>
+  choice.model !== null &&
+  modelsOf(catalog, choice.runner).length > 0 &&
+  chosenOption(catalog, choice) === null;
 
-export const effectiveEffort = (choice: ModelChoice): AiEffort | null => {
-  const efforts = choiceEfforts(choice);
-  if (choice.effort !== null && efforts.includes(choice.effort)) {
+export const choiceEfforts = (
+  catalog: AiModelCatalogEntries,
+  choice: ModelChoice,
+): readonly AiEffort[] => chosenOption(catalog, choice)?.efforts ?? [];
+
+export const defaultEffortOf = (option: AiModelOption | null): AiEffort | null => {
+  const effort = option?.defaultEffort ?? DEFAULT_AI_EFFORT;
+  return option?.efforts.includes(effort) === true ? effort : null;
+};
+
+export const effectiveEffort = (
+  catalog: AiModelCatalogEntries,
+  choice: ModelChoice,
+): AiEffort | null => {
+  const option = chosenOption(catalog, choice);
+  if (option === null) {
     return choice.effort;
   }
-  return efforts.includes(DEFAULT_AI_EFFORT) ? DEFAULT_AI_EFFORT : null;
+  if (choice.effort !== null && option.efforts.includes(choice.effort)) {
+    return choice.effort;
+  }
+  return defaultEffortOf(option);
 };
 
-const supportedEffort = (
-  runner: AiRunnerKind,
-  model: string,
-  effort: AiEffort | null,
-): AiEffort | null =>
-  effort !== null && effortsFor(runner, model).includes(effort) ? effort : null;
-
-export const withRunner = (choice: ModelChoice, runner: AiRunnerKind): ModelChoice => {
-  if (runner === choice.runner) {
+const withSupportedEffort = (catalog: AiModelCatalogEntries, choice: ModelChoice): ModelChoice => {
+  const option = chosenOption(catalog, choice);
+  if (option === null || choice.effort === null || option.efforts.includes(choice.effort)) {
     return choice;
   }
-  const model = defaultAiModel(runner).id;
-  return { runner, model, effort: supportedEffort(runner, model, choice.effort) };
+  return { ...choice, effort: null };
 };
 
-export const withModel = (choice: ModelChoice, model: string): ModelChoice => ({
-  ...choice,
-  model,
-  effort: supportedEffort(choice.runner, model, choice.effort),
-});
-
 export const withSelection = (
+  catalog: AiModelCatalogEntries,
   choice: ModelChoice,
   runner: AiRunnerKind,
-  model: string,
-): ModelChoice => withModel(withRunner(choice, runner), model);
+  model: string | null,
+): ModelChoice => withSupportedEffort(catalog, { runner, model, effort: choice.effort });
+
+export const withRunner = (
+  catalog: AiModelCatalogEntries,
+  choice: ModelChoice,
+  runner: AiRunnerKind,
+): ModelChoice =>
+  runner === choice.runner ? choice : withSelection(catalog, choice, runner, null);
+
+export const explicitModel = (
+  catalog: AiModelCatalogEntries,
+  runner: AiRunnerKind,
+): string | null => (defaultAiModel(catalog, runner) ?? modelsOf(catalog, runner)[0])?.id ?? null;
 
 export const withEffort = (choice: ModelChoice, effort: AiEffort): ModelChoice => ({
   ...choice,

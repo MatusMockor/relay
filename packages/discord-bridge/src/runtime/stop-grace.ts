@@ -1,0 +1,6 @@
+const FOLLOW_UP_MS = 15_000;
+
+export const HANDSHAKE_GRACE_MS = 5_000;
+export const CLOSE_GRACE_MS = 5_000;
+export const LAUNCH_TIMEOUT_MS = 60_000;
+export const STOP_GRACE_MS = LAUNCH_TIMEOUT_MS + FOLLOW_UP_MS;

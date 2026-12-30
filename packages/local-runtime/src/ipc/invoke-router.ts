@@ -13,8 +13,15 @@ import { uncertainOn } from './delivery-uncertain';
 import { safeReporter } from './safe-reporter';
 import { toApiError } from './to-api-error';
 
+export interface IpcCaller {
+  readonly ownerId: string;
+}
+
+export const DEFAULT_CALLER: IpcCaller = { ownerId: 'default' };
+
 export type IpcInvokeHandler<C extends IpcInvokeChannel> = (
   input: IpcInvokeParsedInput<C>,
+  caller: IpcCaller,
 ) => Promise<IpcInvokeOutput<C>> | IpcInvokeOutput<C>;
 
 export type IpcInvokeHandlers = { readonly [C in IpcInvokeChannel]?: IpcInvokeHandler<C> };
@@ -23,7 +30,7 @@ export type IpcInvokeInputSchemas = {
   readonly [C in IpcInvokeChannel]?: z.ZodType<IpcInvokeParsedInput<C>>;
 };
 
-type AnyHandler = (input: unknown) => unknown;
+type AnyHandler = (input: unknown, caller: IpcCaller) => unknown;
 
 export type IpcErrorReporter = (channel: string, error: unknown) => void;
 
@@ -40,7 +47,10 @@ export class IpcInvokeRouter {
     this.reportError = safeReporter(reportError);
   }
 
-  async dispatch(envelope: unknown): Promise<IpcResult<unknown>> {
+  async dispatch(
+    envelope: unknown,
+    caller: IpcCaller = DEFAULT_CALLER,
+  ): Promise<IpcResult<unknown>> {
     const parsedEnvelope = IpcInvokeEnvelopeSchema.safeParse(envelope);
     if (!parsedEnvelope.success) {
       return this.fail('validation_failed', 'Malformed IPC request');
@@ -65,16 +75,12 @@ export class IpcInvokeRouter {
         },
       };
     }
-    return this.run(channel, handler, parsedInput.data);
+    return this.run(channel, () => handler(parsedInput.data, caller));
   }
 
-  private async run(
-    channel: IpcInvokeChannel,
-    handler: AnyHandler,
-    input: unknown,
-  ): Promise<IpcResult<unknown>> {
+  private async run(channel: IpcInvokeChannel, handle: () => unknown): Promise<IpcResult<unknown>> {
     try {
-      const output: unknown = await handler(input);
+      const output: unknown = await handle();
       const parsedOutput = ipcInvokeChannels[channel].output.safeParse(output);
       if (!parsedOutput.success) {
         const message = `Handler for "${channel}" returned an invalid result`;

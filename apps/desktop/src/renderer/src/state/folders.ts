@@ -1,6 +1,8 @@
 import type { AccountScope, ThreadListParams } from '@relay/client';
 import type {
   AccountId,
+  ChatConnectionId,
+  ChatConversationId,
   FolderView,
   LabelId,
   MailboxId,
@@ -16,13 +18,25 @@ export type Folder =
   | { readonly kind: 'view'; readonly view: SecondaryView }
   | { readonly kind: 'label'; readonly labelId: LabelId }
   | { readonly kind: 'mailbox'; readonly mailboxId: MailboxId; readonly accountId: AccountId }
-  | { readonly kind: 'taskSystem'; readonly connectionId: TaskSystemConnectionId };
+  | { readonly kind: 'taskSystem'; readonly connectionId: TaskSystemConnectionId }
+  | { readonly kind: 'unified' }
+  | { readonly kind: 'chatWorkspace'; readonly connectionId: ChatConnectionId }
+  | { readonly kind: 'chatConversation'; readonly conversationId: ChatConversationId }
+  | { readonly kind: 'discord'; readonly shortcutId: string }
+  | { readonly kind: 'agents' };
 
-export type MailFolder = Exclude<Folder, { readonly kind: 'taskSystem' }>;
+const MAIL_KINDS = ['inbox', 'view', 'label', 'mailbox'] as const;
+
+export type MailFolder = Extract<Folder, { readonly kind: (typeof MAIL_KINDS)[number] }>;
 
 export const INBOX: MailFolder = { kind: 'inbox', splitId: null };
 
-export const isMailFolder = (folder: Folder): folder is MailFolder => folder.kind !== 'taskSystem';
+export const UNIFIED: Folder = { kind: 'unified' };
+
+export const AGENTS: Folder = { kind: 'agents' };
+
+export const isMailFolder = (folder: Folder): folder is MailFolder =>
+  MAIL_KINDS.some((kind) => kind === folder.kind);
 
 export const mailFolderOf = (folder: Folder): MailFolder => (isMailFolder(folder) ? folder : INBOX);
 
@@ -30,6 +44,18 @@ export const taskSystemFolder = (connectionId: TaskSystemConnectionId): Folder =
   kind: 'taskSystem',
   connectionId,
 });
+
+export const chatWorkspaceFolder = (connectionId: ChatConnectionId): Folder => ({
+  kind: 'chatWorkspace',
+  connectionId,
+});
+
+export const chatConversationFolder = (conversationId: ChatConversationId): Folder => ({
+  kind: 'chatConversation',
+  conversationId,
+});
+
+export const discordFolder = (shortcutId: string): Folder => ({ kind: 'discord', shortcutId });
 
 export const folderKey = (folder: Folder): string => {
   if (folder.kind === 'inbox') {
@@ -41,7 +67,19 @@ export const folderKey = (folder: Folder): string => {
   if (folder.kind === 'taskSystem') {
     return `taskSystem:${folder.connectionId}`;
   }
-  return folder.kind === 'view' ? `view:${folder.view}` : `label:${folder.labelId}`;
+  if (folder.kind === 'chatWorkspace') {
+    return `chatWorkspace:${folder.connectionId}`;
+  }
+  if (folder.kind === 'chatConversation') {
+    return `chatConversation:${folder.conversationId}`;
+  }
+  if (folder.kind === 'discord') {
+    return `discord:${folder.shortcutId}`;
+  }
+  if (folder.kind === 'view') {
+    return `view:${folder.view}`;
+  }
+  return folder.kind === 'label' ? `label:${folder.labelId}` : folder.kind;
 };
 
 export const sameFolder = (a: Folder, b: Folder): boolean => folderKey(a) === folderKey(b);
@@ -55,8 +93,8 @@ export const viewOf = (folder: Folder): FolderView => {
 };
 
 export const usesThreadList = (folder: Folder): boolean => {
-  if (folder.kind === 'taskSystem') {
-    return false;
+  if (!isMailFolder(folder)) {
+    return folder.kind === 'unified';
   }
   return folder.kind !== 'view' || (folder.view !== 'drafts' && folder.view !== 'scheduled');
 };
@@ -71,6 +109,9 @@ export const listParamsOf = (target: Folder, scope: AccountScope, q: string): Th
     accountId: scope === 'all' ? undefined : scope,
     q: q.trim() === '' ? undefined : q.trim(),
   };
+  if (target.kind === 'unified') {
+    return { ...base, allSplits: true };
+  }
   if (folder.kind === 'inbox') {
     return { ...base, splitId: folder.splitId ?? undefined };
   }

@@ -1,0 +1,143 @@
+import { chatConversationTitle, hm, messageTimeLabel } from '@relay/client';
+import type { ChatMessage } from '@relay/shared';
+import { cx } from '@relay/ui';
+import { type KeyboardEvent, memo, type MouseEvent, useMemo } from 'react';
+import { chatQuoteSource } from '../../quote-selection/quote-source';
+import { QuoteSourceContext } from '../../quote-selection/quote-source-context';
+import { ChatBlocks } from '../content/ChatBlocks';
+import { MessageFiles } from '../files/MessageFiles';
+import { useMessenger } from '../state/messenger-context';
+import { editableText } from './editable-text';
+import { MemberAvatar } from './MemberAvatar';
+import type { MessageMenuExtension } from './message-actions';
+import { MessageEditor } from './MessageEditor';
+import { MessageToolbar } from './MessageToolbar';
+import { ReactionBar } from './ReactionBar';
+import { ReplySummary } from './ReplySummary';
+import { selectedTextIn } from './selected-text';
+import { useMessageMenu } from './use-message-menu';
+
+export interface ChatMessageViewProps {
+  readonly message: ChatMessage;
+  readonly grouped: boolean;
+  readonly inThread: boolean;
+  readonly active: boolean;
+  readonly editing: boolean;
+  readonly marked: boolean;
+  readonly now: Date;
+  readonly extensions: readonly MessageMenuExtension[];
+  readonly onEdit: (messageId: string | null) => void;
+  readonly onActivate: (messageId: string) => void;
+  readonly onMessageKey: (event: KeyboardEvent, message: ChatMessage) => void;
+}
+
+function MessageHead({ message, now }: { readonly message: ChatMessage; readonly now: Date }) {
+  return (
+    <header className="cm-h">
+      <b>{message.authorName}</b>
+      <time dateTime={message.sentAt}>{messageTimeLabel(message.sentAt, now)}</time>
+      {message.alsoInChannel ? <span className="cm-note">odpoveď vo vlákne</span> : null}
+    </header>
+  );
+}
+
+function ChatMessageRow({
+  message,
+  grouped,
+  inThread,
+  active,
+  editing: requested,
+  marked,
+  now,
+  extensions,
+  onEdit,
+  onActivate,
+  onMessageKey,
+}: ChatMessageViewProps) {
+  const { conversation, memberName } = useMessenger();
+  const title = chatConversationTitle(conversation);
+  const source = useMemo(() => chatQuoteSource(message, title), [message, title]);
+  const draft = requested ? editableText(message, memberName) : null;
+  const editing = draft !== null;
+  const openMenu = useMessageMenu({
+    message,
+    inThread,
+    extensions,
+    onEdit: () => {
+      onEdit(message.id);
+    },
+  });
+  const onContextMenu = (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    const { clientX: x, clientY: y } = event;
+    openMenu({ left: x, right: x, top: y, bottom: y }, selectedTextIn(event.currentTarget));
+  };
+  return (
+    <article
+      className={cx(
+        'cm',
+        grouped && 'grouped',
+        message.isSystem && 'sys',
+        editing && 'editing',
+        marked && 'marked',
+      )}
+      data-message={message.id}
+      tabIndex={active ? 0 : -1}
+      aria-label={`${message.authorName}, ${messageTimeLabel(message.sentAt, now)}`}
+      onContextMenu={editing ? undefined : onContextMenu}
+      onFocus={() => {
+        onActivate(message.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+        onMessageKey(event, message);
+      }}
+    >
+      <div className="cm-side">
+        {grouped ? (
+          <time dateTime={message.sentAt}>{hm(new Date(message.sentAt))}</time>
+        ) : (
+          <MemberAvatar
+            name={message.authorName}
+            seed={message.authorId ?? message.authorName}
+            url={message.authorAvatarUrl}
+          />
+        )}
+      </div>
+      <div className="cm-main">
+        {grouped ? null : <MessageHead message={message} now={now} />}
+        {editing ? (
+          <MessageEditor
+            message={message}
+            initial={draft}
+            onClose={() => {
+              onEdit(null);
+            }}
+          />
+        ) : (
+          <QuoteSourceContext value={source}>
+            <ChatBlocks blocks={message.blocks} text={message.text} />
+          </QuoteSourceContext>
+        )}
+        {message.editedAt === null || editing ? null : <span className="cm-note">upravené</span>}
+        <MessageFiles message={message} />
+        <ReactionBar message={message} />
+        {inThread ? null : <ReplySummary message={message} now={now} />}
+      </div>
+      {editing ? null : (
+        <MessageToolbar
+          message={message}
+          inThread={inThread}
+          active={active}
+          onMenu={(anchor) => {
+            openMenu(anchor, '');
+          }}
+        />
+      )}
+    </article>
+  );
+}
+
+export const ChatMessageView = memo(ChatMessageRow);

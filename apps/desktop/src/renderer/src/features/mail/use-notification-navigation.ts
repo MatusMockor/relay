@@ -5,6 +5,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { type OverlayState, useUiStore } from '../../state/ui-store';
+import { openNotifiedConversation } from './open-notified-conversation';
 import { openThreadAt, relocateOpenedThread } from './place-thread';
 import { placementOf, type ThreadPlacement } from './thread-placement';
 
@@ -48,11 +49,16 @@ export const useNotificationNavigation = (): void => {
   const queryClient = useQueryClient();
   useEffect(
     () =>
-      platform.subscribeToThreadOpens((threadId) => {
+      platform.subscribeToNotificationOpens((target) => {
         const { overlay, scope } = useUiStore.getState();
+        const extra = closesOnThreadOpen(overlay) ? { overlay: null } : {};
+        if ('conversationId' in target) {
+          openNotifiedConversation(target, extra);
+          return;
+        }
+        const { threadId } = target;
         const known = findKnownThread(queryClient, threadId);
         const placement = placementOf(known, scope);
-        const extra = closesOnThreadOpen(overlay) ? { overlay: null } : {};
         if (known !== null) {
           openThreadAt(threadId, placement, extra);
           return;

@@ -2,7 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AiMailToolsEndpoint } from '@relay/engine';
-import { MAIL_MCP_TOKEN_ENV, type MailToolBackend, MailToolSocketHost } from '@relay/mcp-mail';
+import {
+  type ChatToolBackend,
+  MAIL_MCP_CHAT_FLAG,
+  MAIL_MCP_TOKEN_ENV,
+  type MailToolBackend,
+  MailToolSocketHost,
+} from '@relay/mcp-mail';
 
 const MAX_SOCKET_PATH = 100;
 
@@ -40,8 +46,9 @@ export class LocalMailToolsServer {
     private readonly socketPath: string,
     backend: MailToolBackend,
     private readonly entry: McpEntryCommand,
+    chat: ChatToolBackend | null = null,
   ) {
-    this.host = new MailToolSocketHost({ path: socketPath, token: this.token, backend });
+    this.host = new MailToolSocketHost({ path: socketPath, token: this.token, backend, chat });
   }
 
   get endpoint(): MailToolsEndpoint {
@@ -53,6 +60,11 @@ export class LocalMailToolsServer {
       headers: {},
       env: { ...this.entry.env, [MAIL_MCP_TOKEN_ENV]: this.token },
     };
+  }
+
+  get chatEndpoint(): MailToolsEndpoint {
+    const { args, ...endpoint } = this.endpoint;
+    return { ...endpoint, args: [...args, MAIL_MCP_CHAT_FLAG], chatTools: true };
   }
 
   listen(): Promise<void> {

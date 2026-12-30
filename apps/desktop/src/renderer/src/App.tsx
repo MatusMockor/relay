@@ -6,17 +6,24 @@ import {
   AppContextProvider,
   ServicesProvider,
 } from './data/hooks/services-context';
+import { ChatGate } from './data/hooks/ChatGate';
 import { withLocalNetworkMode } from './data/local-network-mode';
 import { resetContextMenu } from './features/context-menu/context-menu-store';
+import { closeLauncher } from './features/launcher/launcher-store';
 import { AppShell } from './features/shell/AppShell';
+import { forgetLoadedReturned } from './features/mail/returned-store';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';
 import { OnboardingScreen } from './features/onboarding/OnboardingScreen';
+import { ConnectedComposers } from './features/messenger/state/ConnectedComposers';
 import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { useSessionStore } from './session/session-store';
+import { NOTHING_OPEN } from './state/open-item';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
+import { forgetLoadedRecovered } from './features/mail/recovery/recovered-store';
+import { useSaveOnWindowClose } from './state/use-save-on-window-close';
 import { createDocumentThemeController } from './theme/document-theme';
 import { ThemeProvider } from './theme/theme-context';
 import type { ThemeController } from './theme/theme-controller';
@@ -40,7 +47,8 @@ const closeSessionViews = (): void => {
   if (useSessionStore.getState().services === null) {
     return;
   }
-  setUi({ overlay: null, openThreadId: null });
+  closeLauncher();
+  setUi({ overlay: null, ...NOTHING_OPEN });
 };
 
 function Root({ createQueryClient }: { readonly createQueryClient: () => QueryClient }) {
@@ -78,7 +86,12 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
       {services === null ? (
         content
       ) : (
-        <ServicesProvider services={services}>{content}</ServicesProvider>
+        <ServicesProvider services={services}>
+          <ChatGate>
+            <ConnectedComposers />
+            {content}
+          </ChatGate>
+        </ServicesProvider>
       )}
     </QueryClientProvider>
   );
@@ -87,12 +100,15 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
 export function App({ createQueryClient = defaultQueryClient, theme, ...context }: AppProps) {
   const [controller] = useState(() => theme ?? createDocumentThemeController());
   useScopePersistence();
+  useSaveOnWindowClose(context.platform);
   useEffect(
     () =>
       context.session.addTeardown(async () => {
         resetChat();
         resetContextMenu();
         resetToasts();
+        forgetLoadedReturned();
+        forgetLoadedRecovered();
         closeSessionViews();
         await sendQueue.flushAll();
       }),
