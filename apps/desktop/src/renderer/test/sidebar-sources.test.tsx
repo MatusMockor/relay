@@ -8,11 +8,13 @@ import {
 import { type DiscordShortcut, SOURCE_KEYS } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { INBOX } from '../src/state/folders';
+import { DISCORD_HOME, INBOX } from '../src/state/folders';
 import { undoLast, useToastStore } from '../src/state/toast-store';
 import { useUiStore } from '../src/state/ui-store';
 import { choose, menuLabels, rightClick } from './support/folder-menu';
 import { AgentBridgeStub } from './support/agent-bridge';
+import { DiscordHomeBridgeStub } from './support/discord-home-bridge';
+import { savedApplication } from './support/discord-launch-bridge';
 import { resetStores } from './support/render-app';
 import {
   currentRows,
@@ -103,6 +105,21 @@ describe('sources in the left panel', () => {
     expect(useUiStore.getState().overlay).toMatchObject({ section: 'hermes', adding: true });
     press(await findRow('Pošta'));
     expect(useUiStore.getState().overlay).toMatchObject({ section: 'accounts', adding: true });
+  });
+
+  it('opens the page of Discord that has only its application', async () => {
+    const stub = new DiscordHomeBridgeStub();
+    stub.launch.change({ application: savedApplication });
+    renderSidebar({ agents: stub });
+    await waitFor(() => {
+      expect(row('Discord')?.title).toBe('Discord - oficiálny web, skratky a kontroly');
+    });
+
+    press(await findRow('Discord'));
+
+    expect(folder()).toEqual(DISCORD_HOME);
+    expect(useUiStore.getState().overlay).toBeNull();
+    expect(row('Pridať skratku')).not.toBeNull();
   });
 
   it('says that Slack works only in local mode instead of offering to connect it', async () => {

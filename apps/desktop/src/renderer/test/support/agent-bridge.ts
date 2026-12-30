@@ -11,6 +11,7 @@ import {
   type AgentSourceSnapshot,
   EMPTY_AGENT_OVERVIEW_CONFIG,
   type SignInAgentSource,
+  type SourceKey,
 } from '@relay/shared';
 import {
   type IpcInvokeChannel,
@@ -59,6 +60,7 @@ export class AgentBridgeStub {
     signIn: { t3: SIGNED_OUT, hermes: SIGNED_OUT },
   };
   failure: string | null = null;
+  setUp: readonly SourceKey[] = [];
   refreshes = 0;
   readonly changes: AgentConfigChange[] = [];
   readonly signIns: AgentSignInInput[] = [];
@@ -97,6 +99,9 @@ export class AgentBridgeStub {
   }
 
   private answer(channel: IpcInvokeChannel, input: unknown): IpcResult<unknown> {
+    if (channel === 'local.sources.setUp') {
+      return { ok: true, data: this.setUp };
+    }
     const contract = ipcInvokeChannels[channel];
     const parsed = contract.input.safeParse(input);
     if (!parsed.success || !channel.startsWith('local.agents.')) {

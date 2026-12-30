@@ -1,13 +1,16 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import type { MailClient } from '@relay/client';
-import { createDemoMailClient } from '@relay/client/demo';
+import { buildDemoState, createDemoMailClient } from '@relay/client/demo';
 import type { AiRunRequest } from '@relay/shared';
 import type { Gate } from './support/gate';
 
 export { type Gate, gate } from './support/gate';
 
 export const demoClient = (): MailClient => createDemoMailClient({ aiStepMs: 0 });
+
+export const emptyMailClient = (): MailClient =>
+  createDemoMailClient({ aiStepMs: 0, state: { ...buildDemoState(new Date()), accounts: [] } });
 
 export const pause = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 

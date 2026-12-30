@@ -20,7 +20,7 @@ import type { AgentBridgeStub } from './agent-bridge';
 import { storageWith, testQueryClient } from './render-app';
 
 export interface SidebarOptions {
-  readonly agents?: AgentBridgeStub;
+  readonly agents?: Pick<AgentBridgeStub, 'bridge'>;
   readonly services?: Partial<AppServices>;
   readonly settings?: Partial<DeviceSettings>;
   readonly folder?: Folder;

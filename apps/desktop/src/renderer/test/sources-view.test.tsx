@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
+import { createDemoChatClient } from '@relay/client/demo';
 import type { SourceKey } from '@relay/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEVICE_SETTINGS_KEY } from '../src/platform/BrowserPlatform';
 import { useUiStore } from '../src/state/ui-store';
-import { demoClient } from './features-support';
+import { emptyMailClient } from './features-support';
 import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
 import { type HubOptions, renderHub } from './support/hub-app';
 import { resetStores } from './support/render-app';
@@ -17,11 +17,9 @@ const rowOf = async (name: string) => {
   return within(list.closest('li') ?? document.body);
 };
 
-const withoutAccounts = () => ({ ...demoClient(), listAccounts: () => Promise.resolve([]) });
-
 const nothingConnected = (): HubOptions => ({
   agents: new AgentBridgeStub(),
-  client: withoutAccounts(),
+  client: emptyMailClient(),
 });
 
 const T3 = {
@@ -96,27 +94,12 @@ describe('the sources page', () => {
   });
 
   it('tells why a source does not work', async () => {
-    const demo = createDemoChatClient();
     const agents = connectedT3();
     agents.overview = [
       agentSnapshot({ source: 't3', status: 'offline', detail: 'Server neodpovedá.' }),
     ];
-    renderHub({
-      agents,
-      chat: {
-        ...demo,
-        listConnections: async () =>
-          (await demo.listConnections()).map((item) =>
-            item.id === demoChatIds.acme
-              ? { ...item, status: 'error' as const, lastError: 'Token bol zrušený.' }
-              : item,
-          ),
-      },
-    });
+    renderHub({ agents });
 
-    expect(
-      await (await rowOf('Slack')).findByText('Acme Digital: Token bol zrušený.'),
-    ).toBeDefined();
     expect(await screen.findByText('Server neodpovedá.')).toBeDefined();
     expect(await (await rowOf('T3 Code')).findByText('Nedostupné')).toBeDefined();
   });

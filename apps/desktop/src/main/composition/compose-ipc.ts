@@ -59,6 +59,7 @@ import { createRecoveryCopyHandlers } from '../handlers/recovery-copy-handlers';
 import { createSecureHandlers } from '../handlers/secure-handlers';
 import { createSessionHandlers } from '../handlers/session-handlers';
 import { createPreviewKeyStreamHandlers } from '../handlers/preview-key-handlers';
+import { createSourceSetupHandlers } from '../handlers/source-setup-handlers';
 import { createTrackpadStreamHandlers } from '../handlers/trackpad-handlers';
 import { createTrayInvokeHandlers } from '../handlers/tray-handlers';
 import {
@@ -145,6 +146,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.discordLaunch, createDiscordLaunchHandlers),
       optional(context.discordLaunch, createDiscordCheckHandlers),
       optional(context.discordWeb, createDiscordWebHandlers),
+      createSourceSetupHandlers({ chat: context.chat, agentOverview: context.agentOverview }),
     ),
     createIpcErrorReporter(context.logger),
   ),

@@ -25,6 +25,7 @@ import { googleCalendarInvokeChannels } from './google-calendar-channels';
 import { oauthInvokeChannels } from './oauth-channels';
 import { recoveryInvokeChannels } from './recovery-channels';
 import { sessionInvokeChannels } from './session-channels';
+import { sourceInvokeChannels } from './source-channels';
 import { taskSystemInvokeChannels } from './task-system-channels';
 import { trayInvokeChannels } from './tray-channels';
 import { updateInvokeChannels, updateStreamChannels } from './update-channels';
@@ -54,6 +55,7 @@ export const ipcInvokeChannels = {
   ...agentSetupInvokeChannels,
   ...windowInvokeChannels,
   ...recoveryInvokeChannels,
+  ...sourceInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,

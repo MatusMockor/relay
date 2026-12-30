@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { createDiscordLaunchClient, type DiscordLaunchClient } from './discord-launch-client';
@@ -22,13 +22,16 @@ export const useDiscordLaunchRefresh = (): (() => void) => {
   }, [queryClient]);
 };
 
+export const useDiscordLaunchStateQuery = (client: DiscordLaunchClient | null, staleTime = 0) =>
+  useQuery({
+    queryKey: [DISCORD_LAUNCH_SCOPE, 'state'],
+    queryFn: client === null ? skipToken : () => client.state(),
+    staleTime,
+    networkMode: 'always',
+  });
+
 export const useDiscordLaunchState = (client: DiscordLaunchClient) => {
   const refresh = useDiscordLaunchRefresh();
   useEffect(() => client.follow(refresh), [client, refresh]);
-  return useQuery({
-    queryKey: [DISCORD_LAUNCH_SCOPE, 'state'],
-    queryFn: () => client.state(),
-    staleTime: 0,
-    networkMode: 'always',
-  });
+  return useDiscordLaunchStateQuery(client);
 };

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
 import { createDemoChatClient } from '@relay/client/demo';
-import type { DeviceSettings, SourceKey } from '@relay/shared';
+import { type DeviceSettings, SOURCE_KEYS, type SourceKey } from '@relay/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +21,10 @@ import { useSessionStore } from '../src/session/session-store';
 import { useUiStore } from '../src/state/ui-store';
 import { demoClient } from './features-support';
 import { AgentBridgeStub } from './support/agent-bridge';
+import { startedCheck } from './support/discord-checks';
+import { FIXES } from './support/discord-home';
+import { DiscordHomeBridgeStub } from './support/discord-home-bridge';
+import { savedApplication } from './support/discord-launch-bridge';
 import { resetStores, storageWith, testQueryClient } from './support/render-app';
 
 interface Seen {
@@ -29,7 +33,7 @@ interface Seen {
 }
 
 interface Options {
-  readonly agents?: AgentBridgeStub | null;
+  readonly agents?: Pick<AgentBridgeStub, 'bridge'> | null;
   readonly services?: Partial<AppServices>;
   readonly settings?: Partial<DeviceSettings>;
 }
@@ -125,17 +129,54 @@ describe('source connections', () => {
     });
   });
 
-  it('settles without asking hidden sources', async () => {
+  it('counts every hidden source the same without asking the source itself', async () => {
     const agents = new AgentBridgeStub();
     agents.failure = 'Nemá sa čo pýtať.';
+    agents.setUp = ['slack', 'hermes'];
     const seen = observe({
       agents,
-      settings: { hiddenSources: ['slack', 't3', 'hermes', 'paperclip'] },
+      settings: {
+        hiddenSources: [...SOURCE_KEYS],
+        discord: { shortcuts: [FIXES], notifications: false },
+      },
     });
 
     await settled(seen);
 
-    expect(seen.connections).toMatchObject({ slack: 'missing', t3: 'missing' });
+    expect(seen.connections).toEqual({
+      slack: 'connected',
+      discord: 'connected',
+      t3: 'missing',
+      hermes: 'connected',
+      paperclip: 'missing',
+      mail: 'connected',
+    });
+  });
+
+  it.each([
+    [
+      'a saved application',
+      (stub: DiscordHomeBridgeStub) => {
+        stub.launch.change({ application: savedApplication });
+      },
+      'connected',
+    ],
+    [
+      'checks that were taken over',
+      (stub: DiscordHomeBridgeStub) => {
+        stub.report([startedCheck('thread-1')]);
+      },
+      'connected',
+    ],
+    ['nothing', () => undefined, 'missing'],
+  ] as const)('sees Discord without shortcuts by %s', async (_name, prepare, state) => {
+    const stub = new DiscordHomeBridgeStub();
+    prepare(stub);
+    const seen = observe({ agents: stub });
+
+    await settled(seen);
+
+    expect(seen.connections?.discord).toBe(state);
   });
 
   it.each([

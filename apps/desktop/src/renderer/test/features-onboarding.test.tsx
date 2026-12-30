@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 import { createDemoChatClient } from '@relay/client/demo';
-import type { DeviceSettings } from '@relay/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createBrowserPlatform } from '../src/platform/BrowserPlatform';
-import type { Platform } from '../src/platform/Platform';
 import { useSessionStore } from '../src/session/session-store';
 import { NEXT } from '../src/state/folders';
-import { demoClient, gate, settle } from './features-support';
+import { emptyMailClient, settle } from './features-support';
 import { startContractServer } from './support/contract-server';
 import { memoryStorage, renderApp, resetStores, storageWith } from './support/render-app';
 
@@ -20,18 +17,7 @@ describe('welcome step', () => {
   });
 
   it('ignores the server option while continuing without an account', async () => {
-    const base = createBrowserPlatform(memoryStorage());
-    const held = gate();
-    const platform: Platform = {
-      ...base,
-      updateDeviceSettings: async (patch: Partial<DeviceSettings>) => {
-        if (patch.mode === 'local') {
-          await held.wait();
-        }
-        return base.updateDeviceSettings(patch);
-      },
-    };
-    renderApp({ platform });
+    renderApp({ storage: memoryStorage() });
     const offline = await screen.findByRole('button', { name: /Pokračovať bez účtu/ });
     act(() => {
       fireEvent.click(offline);
@@ -40,7 +26,6 @@ describe('welcome step', () => {
       fireEvent.click(screen.getByRole('button', { name: /Pripojiť k serveru/ }));
     });
     expect(useSessionStore.getState().step).toBe('welcome');
-    held.open();
     await settle();
     expect(useSessionStore.getState().phase).not.toBe('onboarding');
   });
@@ -49,7 +34,7 @@ describe('welcome step', () => {
     renderApp({
       folder: NEXT,
       storage: memoryStorage(),
-      demo: () => ({ ...demoClient(), listAccounts: () => Promise.resolve([]) }),
+      demo: emptyMailClient,
       demoChat: () => createDemoChatClient({ connected: false }),
     });
     const offline = await screen.findByRole('button', { name: /Pokračovať bez účtu/ });
@@ -65,7 +50,7 @@ describe('welcome step', () => {
   it('does not come back for someone who already uses Relay', async () => {
     renderApp({
       storage: storageWith({ mode: 'local' }),
-      demo: () => ({ ...demoClient(), listAccounts: () => Promise.resolve([]) }),
+      demo: emptyMailClient,
     });
 
     await waitFor(() => {

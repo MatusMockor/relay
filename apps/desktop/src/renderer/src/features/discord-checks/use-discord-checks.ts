@@ -27,6 +27,19 @@ const useVisibleCheckClient = (): DiscordCheckClient | null => {
   );
 };
 
+const useCheckQuery = (client: DiscordCheckClient | null) =>
+  useQuery({
+    queryKey: DISCORD_CHECKS_QUERY,
+    queryFn: client === null ? skipToken : () => client.list(),
+    staleTime: 0,
+    networkMode: 'always',
+  });
+
+export const useStoredDiscordChecks = () => {
+  const client = useVisibleCheckClient();
+  return { asked: client !== null, answer: useCheckQuery(client) };
+};
+
 export const useDiscordCheckList = (): DiscordCheckList => {
   const client = useVisibleCheckClient();
   const queryClient = useQueryClient();
@@ -39,12 +52,7 @@ export const useDiscordCheckList = (): DiscordCheckList => {
     };
     return holdChanges(queryClient, (onClosed) => client.follow(refresh, onClosed));
   }, [client, queryClient]);
-  const { data, error, refetch } = useQuery({
-    queryKey: DISCORD_CHECKS_QUERY,
-    queryFn: client === null ? skipToken : () => client.list(),
-    staleTime: 0,
-    networkMode: 'always',
-  });
+  const { data, error, refetch } = useCheckQuery(client);
   return {
     checks: client === null ? NO_CHECKS : (data ?? NO_CHECKS),
     error: client === null ? null : error,

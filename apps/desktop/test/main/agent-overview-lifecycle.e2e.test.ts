@@ -91,6 +91,16 @@ describe('agent overview lifecycle over IPC', () => {
     expect(errors).toEqual([DISABLED.error.message, DISABLED.error.message]);
   });
 
+  it('tells only which hidden agent sources are set up', async () => {
+    await world.turn(true);
+    await world.configure(world.configChange('t3'));
+    await world.configure(world.configChange('hermes'));
+    expectOk(await world.signIn('t3'));
+    await world.turn(false);
+
+    expect(expectOk(await world.bridge.invoke('local.sources.setUp'))).toEqual(['t3']);
+  });
+
   it.each(['local.agents.view', 'local.agents.events'] as const)(
     'ends %s once the agent sources are hidden',
     async (channel) => {

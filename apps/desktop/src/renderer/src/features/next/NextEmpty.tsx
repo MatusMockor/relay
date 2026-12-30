@@ -1,5 +1,6 @@
-import { SOURCE_KEYS } from '@relay/shared';
+import { visibleSources } from '@relay/shared';
 import { Button, Icon } from '@relay/ui';
+import { useSourceVisibility } from '../../data/hooks/use-source-visibility';
 import { SOURCES } from '../../state/folders';
 import { useSourceReports } from '../connect/source-reports';
 import { selectFolder } from '../mail/navigation';
@@ -9,6 +10,7 @@ import type { NextList } from './use-next-list';
 
 const useWatched = ({ messages, agents, mail }: NextList): readonly string[] => {
   const reports = useSourceReports();
+  const visibility = useSourceVisibility();
   const answering = {
     slack: messages.status === 'ready',
     discord: true,
@@ -20,13 +22,15 @@ const useWatched = ({ messages, agents, mail }: NextList): readonly string[] => 
   const silent = agents.overview
     .filter(({ status }) => status !== 'ok')
     .map(({ source }) => source);
-  return SOURCE_KEYS.filter(
-    (key) =>
-      key !== 'discord' &&
-      reports[key] === 'connected' &&
-      answering[key] &&
-      !silent.some((source) => source === key),
-  ).map((key) => SOURCE_LABEL[key]);
+  return visibleSources(visibility)
+    .filter(
+      (key) =>
+        key !== 'discord' &&
+        reports[key] === 'connected' &&
+        answering[key] &&
+        !silent.some((source) => source === key),
+    )
+    .map((key) => SOURCE_LABEL[key]);
 };
 
 const textOf = (watched: readonly string[], filter: NextFilter): string => {

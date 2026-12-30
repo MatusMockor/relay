@@ -1,60 +1,44 @@
 import { useAccounts, useChatConnections } from '@relay/client/react';
-import type { AgentSourceKind, SourceKey } from '@relay/shared';
+import { type AgentSourceKind, isAgentSourceConnected, type SourceKey } from '@relay/shared';
 import { useServices } from '../../data/hooks/services-context';
 import { useDeviceSettings } from '../../data/hooks/use-device-settings';
-import { useAgentOverviewEnabled, useSourceVisible } from '../../data/hooks/use-source-visibility';
 import { useAgentOverviewClient, useVisibleAgentClient } from '../agents/use-agent-overview';
 import { useAgentSetupQuery } from '../agents/use-agent-setup-query';
-import { isAgentSourceConnected } from './agent-connection';
+import { isFilled, reportOf, type SourceReport } from './source-report';
+import { useDiscordReport } from './use-discord-report';
+import { useHiddenSources } from './use-hidden-sources';
+import { useStoredSources } from './use-stored-sources';
 
-export type SourceReport = 'connected' | 'missing' | 'unavailable' | 'loading' | 'failed';
+export type { SourceReport } from './source-report';
 
 export type SourceReports = Readonly<Record<SourceKey, SourceReport>>;
-
-interface Answer<Data> {
-  readonly data: Data | undefined;
-  readonly isError: boolean;
-  readonly fetchStatus: string;
-}
-
-const reportOf = <Data>(answer: Answer<Data>, connected: (data: Data) => boolean): SourceReport => {
-  if (answer.data !== undefined) {
-    return connected(answer.data) ? 'connected' : 'missing';
-  }
-  return answer.isError || answer.fetchStatus === 'paused' ? 'failed' : 'loading';
-};
-
-const isFilled = (items: readonly unknown[]): boolean => items.length > 0;
 
 export const useSourceReports = (): SourceReports => {
   const { chat } = useServices();
   const settings = useDeviceSettings();
-  const slackVisible = useSourceVisible('slack');
+  const hidden = useHiddenSources();
+  const stored = useStoredSources();
   const accounts = useAccounts();
   const connections = useChatConnections();
-  const overviewEnabled = useAgentOverviewEnabled();
+  const discord = useDiscordReport();
   const agentClient = useAgentOverviewClient();
   const setup = useAgentSetupQuery(useVisibleAgentClient());
 
-  const settled = (visible: boolean, report: () => SourceReport): SourceReport => {
+  const settled = (source: SourceKey, visible: () => SourceReport): SourceReport => {
     if (settings.data === undefined) {
       return settings.isError ? 'failed' : 'loading';
     }
-    return visible ? report() : 'missing';
+    return hidden.includes(source) ? reportOf(stored, (keys) => keys.includes(source)) : visible();
   };
   const slack = (): SourceReport =>
-    chat === undefined
-      ? 'unavailable'
-      : settled(slackVisible, () => reportOf(connections, isFilled));
+    chat === undefined ? 'unavailable' : settled('slack', () => reportOf(connections, isFilled));
   const agent = (source: AgentSourceKind): SourceReport =>
     agentClient === null
       ? 'unavailable'
-      : settled(overviewEnabled, () =>
-          reportOf(setup, (data) => isAgentSourceConnected(data, source)),
-        );
+      : settled(source, () => reportOf(setup, (data) => isAgentSourceConnected(data, source)));
   return {
     slack: slack(),
-    discord: reportOf(settings, ({ discord }) => isFilled(discord.shortcuts)),
+    discord,
     t3: agent('t3'),
     hermes: agent('hermes'),
     paperclip: agent('paperclip'),

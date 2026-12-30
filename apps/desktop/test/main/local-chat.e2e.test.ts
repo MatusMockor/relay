@@ -124,6 +124,15 @@ describe('local mode chat (SQLite + Slack stub)', () => {
     expect(await offeredEndpoint()).toEqual(harness.runtime.mailToolsEndpoint);
   });
 
+  it('tells only that the hidden Slack is set up', async () => {
+    await setChat(true);
+    expect(expectOk(await harness.bridge.invoke('local.sources.setUp'))).toEqual([]);
+    await connect();
+    await setChat(false);
+
+    expect(expectOk(await harness.bridge.invoke('local.sources.setUp'))).toEqual(['slack']);
+  });
+
   it('stays off in synced mode even while Slack is visible', async () => {
     await setChat(true, 'synced');
 

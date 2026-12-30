@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AgentSourceKindSchema } from './agent-overview';
+import { type AgentSourceKind, AgentSourceKindSchema } from './agent-overview';
 import { IsoDateTimeSchema } from './primitives';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -121,3 +121,13 @@ export const AgentOverviewSetupSchema = z.object({
   signIn: z.object({ t3: AgentSignInStateSchema, hermes: AgentSignInStateSchema }),
 });
 export type AgentOverviewSetup = z.infer<typeof AgentOverviewSetupSchema>;
+
+export const isAgentSourceConnected = (
+  { config, signIn }: AgentOverviewSetup,
+  source: AgentSourceKind,
+): boolean => {
+  if (config[source] === null) {
+    return false;
+  }
+  return source === 'paperclip' || signIn[source].status !== 'signedOut';
+};
