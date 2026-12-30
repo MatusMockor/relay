@@ -2,9 +2,11 @@ import type { Locator, Page } from 'playwright';
 
 const searchDialog = (page: Page): Locator => page.getByRole('dialog', { name: /^Hľadať / });
 
+export const searchField = (page: Page): Locator => searchDialog(page).getByRole('combobox');
+
 export const openSearch = async (page: Page, query: string): Promise<void> => {
   await page.keyboard.press('Control+F');
-  const input = searchDialog(page).getByRole('combobox');
+  const input = searchField(page);
   await input.waitFor();
   await input.fill(query);
 };

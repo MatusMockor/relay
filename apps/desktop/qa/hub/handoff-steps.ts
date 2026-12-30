@@ -16,7 +16,7 @@ const PROJECT = 'Ukážkový projekt';
 const SETTLE_MS = 2_000;
 const SIGNED_IN = 'Relay je prihlásený do T3 Code.';
 
-const openDialog = async ({ page }: HubContext): Promise<Locator> => {
+export const openDialog = async ({ page }: HubContext): Promise<Locator> => {
   await openConversation(page, ACME_CHANNEL);
   await waitForMessage(conversationPane(page), TEXTS.root);
   const message = chatMessage(conversationPane(page), TEXTS.root).first();
