@@ -1,8 +1,10 @@
 import { ServerUrlSchema } from '@relay/shared';
-import { Button, Field, Kbd } from '@relay/ui';
+import { Button, Kbd } from '@relay/ui';
 import { useState } from 'react';
 import { normalizeServerUrl } from '../../data/remote/ServerApi';
 import { useAppContext } from '../../data/hooks/services-context';
+import { useFormFocus } from '../connect/use-form-focus';
+import { OnboardingField } from './OnboardingField';
 import { OnboardingFrame } from './OnboardingFrame';
 
 export const validateServerInput = (input: string): string | null => {
@@ -17,12 +19,13 @@ export const validateServerInput = (input: string): string | null => {
 export function ServerStep() {
   const { session } = useAppContext();
   const [value, setValue] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ readonly text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const form = useFormFocus({ errors: error, focusFirst: true });
   const submit = () => {
     const invalid = validateServerInput(value);
     if (invalid !== null) {
-      setError(invalid);
+      setError({ text: invalid });
       return;
     }
     const url = normalizeServerUrl(value);
@@ -30,7 +33,9 @@ export function ServerStep() {
     session
       .verifyServer(url)
       .catch(() => {
-        setError(`Na adrese ${url} neodpovedá Relay server. Skontroluj adresu a či server beží.`);
+        setError({
+          text: `Na adrese ${url} neodpovedá Relay server. Skontroluj adresu a či server beží.`,
+        });
       })
       .finally(() => {
         setBusy(false);
@@ -46,28 +51,24 @@ export function ServerStep() {
       }}
     >
       <form
+        ref={form}
         className="form"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <Field
+        <OnboardingField
           label="Adresa servera"
-          autoFocus
           inputMode="url"
           placeholder="https://relay.domov.sk"
           value={value}
+          error={error?.text ?? null}
           onChange={(event) => {
             setValue(event.target.value);
             setError(null);
           }}
         />
-        {error === null ? null : (
-          <p className="err" role="alert">
-            {error}
-          </p>
-        )}
         <div className="btns">
           <Button variant="primary" type="submit" disabled={busy} title="Pokračovať (Enter)">
             {busy ? (
