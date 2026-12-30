@@ -6,6 +6,7 @@ import {
   AttachmentContentTypeSchema,
   AutomationEntrySchema,
   DEFAULT_AI_SETTINGS,
+  HiddenSourcesSchema,
   MessageSchema,
   SplitEntrySchema,
 } from '@relay/shared/domain';
@@ -124,6 +125,11 @@ export const AUDITED_TRANSFORMS: readonly AuditedTransform[] = [
     name: 'AgentServiceOriginSchema',
     schema: AgentServiceOriginSchema,
     samples: ['https://agents.example.test', 'http://localhost:3100/'],
+  },
+  {
+    name: 'HiddenSourcesSchema',
+    schema: HiddenSourcesSchema,
+    samples: [[], ['mail', 'slack', 'mail'], ['discord']],
   },
   {
     name: 'AttachmentContentTypeSchema',
