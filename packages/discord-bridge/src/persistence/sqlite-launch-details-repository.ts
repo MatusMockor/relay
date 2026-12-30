@@ -17,7 +17,7 @@ export class SqliteLaunchDetailsRepository implements LaunchDetailsRepository {
     );
   }
 
-  async prune({ keep, since }: KeptLaunchDetails): Promise<void> {
+  async prune({ launching, since }: KeptLaunchDetails): Promise<void> {
     const shown = this.db
       .select({ requestKey: launchRecords.requestKey })
       .from(launchRecords)
@@ -28,7 +28,7 @@ export class SqliteLaunchDetailsRepository implements LaunchDetailsRepository {
         .where(
           and(
             notInArray(launchDetails.requestKey, shown),
-            notInArray(launchDetails.requestKey, [...keep]),
+            notInArray(launchDetails.requestKey, [...launching()]),
           ),
         )
         .run(),
