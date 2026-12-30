@@ -6,11 +6,7 @@ import { nextList } from './places';
 import { sidebarBadge } from './sidebar';
 
 export const nextRow = (page: Page, text: string): Locator =>
-  nextList(page)
-    .getByRole('option')
-    .or(nextList(page).getByRole('button'))
-    .filter({ hasText: text })
-    .first();
+  nextList(page).getByRole('option').filter({ hasText: text }).first();
 
 export const nextTexts = (page: Page): Promise<string> => nextList(page).innerText();
 

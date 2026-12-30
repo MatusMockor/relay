@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { conversationPane, waitForMessage } from '../app/messenger';
-import { NEXT, SOURCES } from '../app/names';
+import { NEXT, RIGHT_PANEL, SOURCES } from '../app/names';
 import { assertCount, assertOrder, nextRow, nextTexts, waitUntilGone } from '../app/next-list';
 import { nextList, openNext } from '../app/places';
+import { T3_WEB } from '../app/source-forms';
+import { eventually } from '../greenmail/eventually';
 import type { HubContext } from './hub-context';
 import { takeEverywhere } from './hub-shots';
 import { COUNTED, DIRECT, MENTION, READ_MAIL, RUNS, UNREAD_MAIL } from './hub-world';
@@ -55,12 +57,17 @@ const openRow = async ({ page }: HubContext, text: string): Promise<void> => {
   await page.keyboard.press('Enter');
 };
 
+const runsOpened = async ({ guard }: HubContext, expected: number): Promise<number> => {
+  const count = async (): Promise<number> =>
+    (await guard.opened()).filter((url) => url.startsWith(T3_WEB)).length;
+  return eventually(count, (value) => value === expected);
+};
+
 export const openWhatFinished = async (context: HubContext): Promise<void> => {
   const { check, page } = context;
   await check.attempt('an opened finished run leaves the list', async () => {
     await openRow(context, RUNS.finished);
-    await page.getByRole('main').getByText(RUNS.finished).first().waitFor();
-    await context.screenshot('finished run open');
+    assert.equal(await runsOpened(context, 1), 1);
     await openNext(page);
     await waitUntilGone(page, RUNS.finished);
     await nextRow(page, RUNS.finishedElsewhere).waitFor();
@@ -68,6 +75,7 @@ export const openWhatFinished = async (context: HubContext): Promise<void> => {
   });
   await check.attempt('an opened failed run stays until it changes', async () => {
     await openRow(context, RUNS.failed);
+    assert.equal(await runsOpened(context, 2), 2);
     await openNext(page);
     await nextRow(page, RUNS.failed).waitFor();
     await assertCount(page, COUNTED.length);
@@ -78,7 +86,7 @@ export const readMention = async (context: HubContext): Promise<void> => {
   const { check, page } = context;
   await check.attempt('the mention has a preview with its actions', async () => {
     await nextRow(page, MENTION).click();
-    const preview = page.getByRole('complementary').filter({ hasText: NEXT.preview });
+    const preview = page.getByRole('complementary', { name: RIGHT_PANEL });
     await preview.getByText(MENTION).first().waitFor();
     await preview.getByRole('button', { name: NEXT.openThread }).waitFor();
     await takeEverywhere(context, 'next mention preview');

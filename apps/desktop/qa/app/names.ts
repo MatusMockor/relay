@@ -29,9 +29,7 @@ export const NEXT = {
     finished: 'Dokončené',
     mail: 'Dôležitá pošta',
   },
-  preview: 'Náhľad',
   openThread: /^Otvoriť (?:vlákno|konverzáciu)$/,
-  states: { waiting: 'Čaká', failed: 'Zlyhalo', finished: 'Hotovo' },
 } as const;
 
 export const SOURCES_PAGE = {
@@ -43,9 +41,9 @@ export const SOURCES_PAGE = {
   showHidden: 'Zobraziť skryté zdroje',
 } as const;
 
+export const RIGHT_PANEL = 'Pravý panel';
+
 export const AGENTS = {
-  title: 'Prehľad agentov',
-  detail: 'Detail úlohy',
   sections: ['Čaká na teba', 'Zlyhalo', 'Pracuje', 'Dokončené'],
   openIn: (source: string) => `Otvoriť v ${source}`,
 } as const;
