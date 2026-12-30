@@ -1,4 +1,5 @@
 import { useChatConnections, useShownChatEntries } from '@relay/client/react';
+import { useUiStore } from '../../state/ui-store';
 import { openSourceSetup } from '../connect/source-connection';
 import { DiscordSource } from './DiscordSource';
 import { SetupRow } from './SetupRow';
@@ -7,6 +8,7 @@ import { SlackWorkspace } from './SlackWorkspace';
 import type { SourceMenu } from './use-source-menu';
 import type { SourceState, SourceStates } from './use-source-states';
 
+const MESSAGES_KEY = 'sec:messages';
 const ADD_WORKSPACE = 'Pripojiť ďalší pracovný priestor';
 
 function SlackWorkspaces({ menu }: { readonly menu: SourceMenu }) {
@@ -54,22 +56,22 @@ export interface MessageSourcesProps {
 }
 
 export function MessageSources({ states: { slack, discord }, menu }: MessageSourcesProps) {
-  if (slack === 'connected') {
-    return (
-      <>
-        <SlackWorkspaces menu={menu} />
-        <div className="src-gap" />
-        <DiscordEntry state={discord} menu={menu} />
-      </>
-    );
-  }
+  const shut = useUiStore((state) => state.collapsed[MESSAGES_KEY] === true);
   if (slack === 'hidden' && discord === 'hidden') {
     return null;
   }
+  const connected = slack === 'connected';
   return (
-    <SidebarSection Heading="h5" title="Správy" collapseKey="sec:messages">
-      {slack === 'hidden' ? null : <SetupRow source="slack" state={slack} menu={menu} />}
-      <DiscordEntry state={discord} menu={menu} />
-    </SidebarSection>
+    <>
+      {connected ? (
+        <SlackWorkspaces menu={menu} />
+      ) : (
+        <SidebarSection Heading="h5" title="Správy" collapseKey={MESSAGES_KEY}>
+          {slack === 'hidden' ? null : <SetupRow source="slack" state={slack} menu={menu} />}
+        </SidebarSection>
+      )}
+      {connected ? <div className="src-gap" /> : null}
+      {shut && !connected ? null : <DiscordEntry state={discord} menu={menu} />}
+    </>
   );
 }

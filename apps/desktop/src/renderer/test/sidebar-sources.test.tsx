@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { buildDemoState, createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
+import {
+  buildDemoState,
+  createDemoChatClient,
+  createDemoMailClient,
+  demoChatIds,
+} from '@relay/client/demo';
 import { type DiscordShortcut, SOURCE_KEYS } from '@relay/shared';
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -119,6 +124,27 @@ describe('sources in the left panel', () => {
       expect(rowLabels()).toEqual(['Na rade', 'Spravovať zdroje', 'Klávesové skratky']);
     });
     expect(panel().queryAllByRole('heading')).toEqual([]);
+  });
+
+  it('keeps the Discord row in place while Slack connects or disconnects', async () => {
+    const chat = createDemoChatClient();
+    renderSidebar({ settings: { discord: DISCORD }, services: { chat } });
+    await findRow('Acme Digital');
+    const discord = await findRow('Discord');
+    discord.focus();
+    await act(async () => {
+      await chat.disconnect(demoChatIds.acme);
+      await chat.disconnect(demoChatIds.severka);
+    });
+    await waitFor(() => {
+      expect(linkOf('Slack')).toBe('Pripojiť');
+    });
+
+    expect(row('Discord')).toBe(discord);
+    expect(document.activeElement).toBe(discord);
+    press(panel().getByRole('button', { name: 'Správy' }));
+    expect(row('Discord')).toBeNull();
+    expect(row('Slack')).toBeNull();
   });
 
   it('hides a source from its context menu and brings it back with undo', async () => {
