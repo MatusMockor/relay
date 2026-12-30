@@ -1,0 +1,17 @@
+.spal-row .spal-state-needsMe {
+  color: var(--warn);
+}
+.spal-row .spal-state-failed {
+  color: var(--bad);
+}
+.spal-row .spal-state-working {
+  color: var(--fg2);
+}
+.spal-row .spal-from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.spal-from svg {
+  flex: none;
+}

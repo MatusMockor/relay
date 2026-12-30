@@ -8,6 +8,7 @@ import {
 } from '../../src/renderer/test/support/contract-server';
 import { session } from '../../src/renderer/test/support/fixtures';
 import { renderApp, resetStores } from '../../src/renderer/test/support/render-app';
+import { NEXT } from '../../src/renderer/src/state/folders';
 import { type DesktopFixture, GOOGLE_CLIENT_ID, startDesktop } from './support/desktop-app';
 
 const click = (name: string | RegExp) => {
@@ -37,6 +38,11 @@ const gmailAccount = (email: string) => ({
   createdAt: '2026-11-15T08:00:00.000Z',
 });
 
+const openMailSetup = async (): Promise<void> => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Pripojiť Pošta' }));
+  await screen.findByRole('heading', { name: 'Pridať účet' });
+};
+
 describe('Google sign-in from the renderer through the main process', () => {
   let desktop: DesktopFixture | null = null;
   let server: ContractServer | null = null;
@@ -55,14 +61,14 @@ describe('Google sign-in from the renderer through the main process', () => {
 
   it('connects a Gmail account in local mode and lists it in the local store', async () => {
     desktop = await startDesktop({ device: { mode: null } });
-    renderApp({ platform: desktop.platform });
+    renderApp({ folder: NEXT, platform: desktop.platform });
     await screen.findByRole('button', { name: /Pokračovať bez účtu/ });
     click(/Pokračovať bez účtu/);
-    await screen.findByRole('heading', { name: 'Pridať e-mailový účet' });
+    await openMailSetup();
     click('Prihlásiť cez Google');
     expect(await screen.findByText('Účet jana@gmail.com je pripojený')).toBeDefined();
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'Pridať e-mailový účet' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Pridať účet' })).toBeNull();
     });
     const accounts = await desktop.harness.bridge.invoke('local.accounts.list');
     expect(accounts.ok && accounts.data.map((account) => account.provider)).toEqual(['gmail']);
@@ -72,10 +78,10 @@ describe('Google sign-in from the renderer through the main process', () => {
 
   it('explains how to configure the Google client id when it is missing', async () => {
     desktop = await startDesktop({ googleConfigured: false, device: { mode: null } });
-    renderApp({ platform: desktop.platform });
+    renderApp({ folder: NEXT, platform: desktop.platform });
     await screen.findByRole('button', { name: /Pokračovať bez účtu/ });
     click(/Pokračovať bez účtu/);
-    await screen.findByRole('heading', { name: 'Pridať e-mailový účet' });
+    await openMailSetup();
     click('Prihlásiť cez Google');
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('RELAY_GOOGLE_CLIENT_ID');

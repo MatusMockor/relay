@@ -9,7 +9,7 @@ export function WelcomeStep() {
   return (
     <OnboardingFrame
       title="Vitaj v Relay"
-      lead="Pošta s AI, ktorá sa ovláda z klávesnice. Vyber si, ako chceš začať. Rozhodnutie môžeš neskôr zmeniť v Nastaveniach."
+      lead="Správy, agenti a pošta na jednom mieste. Vyber si, ako chceš začať. Rozhodnutie môžeš neskôr zmeniť v Nastaveniach."
     >
       <div className="paths">
         <button
@@ -30,7 +30,7 @@ export function WelcomeStep() {
             <b>Pokračovať bez účtu</b>
             <span>
               {platform.kind === 'electron'
-                ? 'Pošta aj AI bežia len na tomto počítači.'
+                ? 'Všetko beží na tomto počítači. Potom si vyberieš zdroje, pošta nie je povinná.'
                 : 'V prehliadači sa otvorí ukážka s ukážkovými dátami.'}
             </span>
           </span>
@@ -49,7 +49,10 @@ export function WelcomeStep() {
           </span>
           <span>
             <b>Pripojiť k serveru</b>
-            <span>Synchronizácia 24/7, viac zariadení a AI na serveri.</span>
+            <span>
+              Pošta sa synchronizuje 24/7 na viac zariadení a AI beží na serveri. Slack tu
+              nefunguje.
+            </span>
           </span>
           <Icon name="forward" />
         </button>

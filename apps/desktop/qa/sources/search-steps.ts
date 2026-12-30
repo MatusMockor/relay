@@ -40,7 +40,7 @@ const visitUnreadChannel = async (context: SourcesContext): Promise<void> => {
     await threadPane(page).locator(MARKED, { hasText: TEXTS.lastReply }).waitFor();
     await page.waitForTimeout(REPORTED_MS);
     assert.equal(readUntil(), before);
-    await page.getByRole('button', { name: 'Zavrieť vlákno' }).click();
+    await page.getByRole('button', { name: 'Späť do konverzácie' }).click();
     await waitForMessage(conversationPane(page), BEHIND);
     await page.waitForTimeout(REPORTED_MS);
     assert.notEqual(readUntil(), before);

@@ -64,7 +64,7 @@ export const toHermesRuns = (
     ...active.map((session) => ({
       session,
       outcome: outcomeOf(session.status),
-      activity: byId.get(session.id)?.last_active_at ?? session.started_at,
+      activity: byId.get(session.id)?.last_active_at ?? session.last_active ?? session.started_at,
     })),
     ...[...byId.values()]
       .filter((session) => !activeIds.has(session.id))

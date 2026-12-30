@@ -1,13 +1,12 @@
 import { Segmented, type SegmentedOption } from '@relay/ui';
 import { useRef } from 'react';
+import { LauncherChoice } from './choice/LauncherChoice';
 import { errorText } from './launcher-labels';
 import { EarlierNotice } from './EarlierNotice';
 import { LauncherFooter } from './LauncherFooter';
 import { LauncherPreview } from './LauncherPreview';
 import { LauncherProblem } from './LauncherProblem';
 import { UnsettledFooter } from './UnsettledFooter';
-import { PickerFields } from './picker/PickerFields';
-import { MachineNotice, PickerNotice } from './picker/PickerNotices';
 import type { LaunchScope } from './source/launch-scope';
 import type { LauncherDialogModel } from './use-launcher-dialog';
 import { useKeptFocus } from './use-kept-focus';
@@ -63,16 +62,15 @@ export function LauncherForm({ model, withScope, onCancel }: LauncherFormProps) 
       ) : null}
       <Source draft={draft} />
       {unreadable ? null : (
-        <>
-          <PickerFields picker={picker} defaultModel={model.defaultModel} disabled={launching} />
-          <MachineNotice picker={picker} disabled={launching} />
-          <PickerNotice picker={picker} />
-        </>
+        <LauncherChoice picker={picker} defaultModel={model.defaultModel} disabled={launching} />
       )}
       <EarlierNotice earlier={earlier} />
       {phase.name === 'failed' ? (
         <LauncherProblem text={phase.text} reason={phase.reason} onRetry={null} />
       ) : null}
+      <p className="lch-note">
+        Správa sa odovzdá až po spustení. Do Slacku ani mailom sa nič neposiela.
+      </p>
       {model.mode === 'unsettled' ? (
         <UnsettledFooter
           launching={launching}

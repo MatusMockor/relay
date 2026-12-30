@@ -1,6 +1,5 @@
-import { cp, readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
@@ -11,10 +10,10 @@ import {
   SqliteLaunchRecordRepository,
   openBridgeDatabase,
 } from '../src/persistence';
+import { firstMigrations } from './support/first-migrations';
 import { choice, container } from './support/source-fixtures';
 import { temporaryDirectory } from './support/temporary-directory';
 
-const MIGRATIONS = fileURLToPath(new URL('../drizzle', import.meta.url));
 const BEFORE_FOLLOW_UPS = 3;
 const CREATED_AT = '2026-12-29T10:00:00.000Z';
 const { folderPath: _folderPath, ...olderChoice } = choice;
@@ -46,23 +45,13 @@ const olderLastUsed = sqliteTable('last_used_choice', {
   choice: text('choice', { mode: 'json' }).notNull(),
 });
 
-const olderMigrations = async (): Promise<string> => {
-  const folder = await temporaryDirectory();
-  await cp(MIGRATIONS, folder, { recursive: true });
-  const path = join(folder, 'meta', '_journal.json');
-  const journal = JSON.parse(await readFile(path, 'utf8')) as { entries: unknown[] };
-  const entries = journal.entries.slice(0, BEFORE_FOLLOW_UPS);
-  await writeFile(path, JSON.stringify({ ...journal, entries }));
-  return folder;
-};
-
 const olderDatabase = async (): Promise<string> => {
   const dataDir = await temporaryDirectory();
   const path = join(dataDir, 'agent-bridge.sqlite');
   await writeFile(path, '', { mode: 0o600 });
   const sqlite = new Database(path);
   const db = drizzle({ client: sqlite });
-  migrate(db, { migrationsFolder: await olderMigrations() });
+  migrate(db, { migrationsFolder: await firstMigrations(BEFORE_FOLLOW_UPS) });
   db.insert(olderRecords)
     .values({
       requestKey: 'key-1',

@@ -11,6 +11,10 @@ export const openSearchPalette = (): void => {
   setUi({ overlay: { kind: 'search' } });
 };
 
+export const searchEverywhereFor = (query: string): void => {
+  setUi({ overlay: { kind: 'search', query } });
+};
+
 export const closeSearchPalette = (): void => {
   setUi({ overlay: null });
 };

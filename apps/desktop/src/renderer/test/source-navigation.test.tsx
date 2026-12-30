@@ -124,7 +124,7 @@ describe('navigation of chat, discord and agents', () => {
     act(() => {
       selectFolder(folder);
     });
-    const field = await screen.findByRole('textbox', { name: 'Napíš správu…' });
+    const field = await screen.findByRole('textbox', { name: 'Napísať do #vseobecne' });
     const leftToBrowser = fireEvent.keyDown(document.body, { key: 'Tab' });
 
     expect(leftToBrowser).toBe(true);

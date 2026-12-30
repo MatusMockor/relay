@@ -1,6 +1,7 @@
 import type { AgentSource, AgentSourceCollector } from '@relay/agent-overview';
 import type { TimerHandle, Timers } from '@relay/local-runtime';
-import type { AgentSourceSnapshot } from '@relay/shared/domain';
+import type { AgentSourceKind, AgentSourceSnapshot } from '@relay/shared/domain';
+import { withLastKnownRuns } from './last-known-runs';
 
 export interface AgentSourcePollerDeps {
   readonly source: AgentSource;
@@ -17,6 +18,10 @@ export class AgentSourcePoller {
   private timer: TimerHandle | null = null;
 
   constructor(private readonly deps: AgentSourcePollerDeps) {}
+
+  get kind(): AgentSourceKind {
+    return this.deps.source.kind;
+  }
 
   snapshot(): AgentSourceSnapshot | null {
     return this.latest;
@@ -43,7 +48,8 @@ export class AgentSourcePoller {
 
   private async collect(): Promise<AgentSourceSnapshot> {
     this.timer?.cancel();
-    const snapshot = await this.deps.collector.collect(this.deps.source, this.lifetime.signal);
+    const reading = await this.deps.collector.collect(this.deps.source, this.lifetime.signal);
+    const snapshot = withLastKnownRuns(this.latest, reading);
     if (this.lifetime.signal.aborted) {
       return snapshot;
     }

@@ -1,58 +1,49 @@
 import { listTimeLabel } from '@relay/client';
 import type { AgentRun } from '@relay/shared';
 import { cx } from '@relay/ui';
-import { useAppContext } from '../../data/hooks/services-context';
+import { AgentSourceLogo } from './AgentSourceLogo';
+import { isOutdated } from './outdated-runs';
 import { SOURCE_NAME } from './source-meta';
 
 export interface AgentRunRowProps {
+  readonly id: string;
   readonly run: AgentRun;
   readonly now: Date;
+  readonly selected: boolean;
+  readonly onSelect: (run: AgentRun) => void;
+  readonly onOpen: (run: AgentRun) => void;
 }
 
-function RunCells({ run, now }: AgentRunRowProps) {
-  const place = [run.project, run.machine].filter((part) => part !== null).join(' · ');
+export function AgentRunRow({ id, run, now, selected, onSelect, onOpen }: AgentRunRowProps) {
+  const outdated = isOutdated(run);
   return (
-    <>
+    <div
+      id={id}
+      role="option"
+      aria-selected={selected}
+      className={cx('a-row ag-row', selected && 'sel', outdated && 'ag-row-old')}
+      onClick={() => {
+        onSelect(run);
+      }}
+      onDoubleClick={() => {
+        onOpen(run);
+      }}
+    >
       <span className={cx('ag-dot', `ag-dot-${run.state}`)} aria-hidden="true" />
       <span className="who">
+        <AgentSourceLogo source={run.source} />
         <span className="who-n">{SOURCE_NAME[run.source]}</span>
       </span>
       <span className="line">
-        <span className="subj">{run.title}</span>
-        {run.detail === null ? null : <span className="snip">{run.detail}</span>}
+        <span className="subj" title={run.title}>
+          {run.title}
+        </span>
+        {outdated ? <span className="chip">Staršie údaje</span> : null}
       </span>
       <span className="ag-meta">
-        {place === '' ? null : <span className="ag-place">{place}</span>}
+        {run.project === null ? null : <span className="ag-place">{run.project}</span>}
         <time dateTime={run.updatedAt}>{listTimeLabel(run.updatedAt, now)}</time>
       </span>
-    </>
-  );
-}
-
-export function AgentRunRow({ run, now }: AgentRunRowProps) {
-  const { platform } = useAppContext();
-  const { url } = run;
-  if (url === null) {
-    return (
-      <li className="a-row ag-row">
-        <RunCells run={run} now={now} />
-      </li>
-    );
-  }
-  return (
-    <li>
-      <a
-        className="a-row ag-row"
-        href={url}
-        rel="noopener noreferrer"
-        title={`Otvoriť v ${SOURCE_NAME[run.source]}`}
-        onClick={(event) => {
-          event.preventDefault();
-          platform.openExternal(url);
-        }}
-      >
-        <RunCells run={run} now={now} />
-      </a>
-    </li>
+    </div>
   );
 }

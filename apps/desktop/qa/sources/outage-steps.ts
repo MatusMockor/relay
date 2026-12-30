@@ -18,7 +18,7 @@ export const surviveOutage = async (context: SourcesContext): Promise<void> => {
     (slack.acme.messages.get(CHANNEL_ID) ?? []).filter(({ text }) => text === TEXT).length;
   await openConversation(page, ACME_CHANNEL);
   const pane = conversationPane(page);
-  const field = pane.getByRole('textbox', { name: 'Napíš správu…' });
+  const field = pane.getByRole('textbox', { name: 'Napísať do' });
   await check.attempt('the keyboard alone reaches the composer', async () => {
     await page.locator('body').press('r');
     assert.equal(await field.evaluate((area) => area === document.activeElement), true);

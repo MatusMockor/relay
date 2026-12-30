@@ -12,5 +12,5 @@ export const useFormValues = <Field extends string>(initial: Readonly<Record<Fie
       setValues((current) => ({ ...current, [field]: value }));
     },
   });
-  return { values, bind, setErrors };
+  return { values, errors, bind, setErrors };
 };

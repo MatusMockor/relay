@@ -1,9 +1,11 @@
 import { MailClientError } from '@relay/client';
 import { EmailAddressSchema, PASSWORD_MIN_LENGTH } from '@relay/shared';
-import { Button, Field, Segmented } from '@relay/ui';
+import { Button, Segmented } from '@relay/ui';
 import { useState } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useSessionStore } from '../../session/session-store';
+import { useFormFocus } from '../connect/use-form-focus';
+import { OnboardingField } from './OnboardingField';
 import { OnboardingFrame } from './OnboardingFrame';
 
 type Mode = 'login' | 'register';
@@ -14,17 +16,24 @@ export interface AuthValues {
   readonly displayName: string;
 }
 
-export const validateAuth = (mode: Mode, values: AuthValues): string | null => {
+export interface AuthError {
+  readonly field: keyof AuthValues | null;
+  readonly message: string;
+}
+
+const wrong = (field: keyof AuthValues, message: string): AuthError => ({ field, message });
+
+export const validateAuth = (mode: Mode, values: AuthValues): AuthError | null => {
   if (!EmailAddressSchema.safeParse(values.email.trim()).success) {
-    return 'Zadaj platnú e-mailovú adresu.';
+    return wrong('email', 'Zadaj platnú e-mailovú adresu.');
   }
   if (mode === 'register' && values.displayName.trim() === '') {
-    return 'Doplň svoje meno.';
+    return wrong('displayName', 'Doplň svoje meno.');
   }
   if (mode === 'register' && values.password.length < PASSWORD_MIN_LENGTH) {
-    return `Heslo musí mať aspoň ${String(PASSWORD_MIN_LENGTH)} znakov.`;
+    return wrong('password', `Heslo musí mať aspoň ${String(PASSWORD_MIN_LENGTH)} znakov.`);
   }
-  return values.password === '' ? 'Doplň heslo.' : null;
+  return values.password === '' ? wrong('password', 'Doplň heslo.') : null;
 };
 
 const messageOf = (error: unknown, mode: Mode): string => {
@@ -46,8 +55,10 @@ export function AuthStep() {
   const serverUrl = useSessionStore((state) => state.pendingServerUrl);
   const [mode, setMode] = useState<Mode>('login');
   const [values, setValues] = useState<AuthValues>({ email: '', password: '', displayName: '' });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthError | null>(null);
   const [busy, setBusy] = useState(false);
+  const form = useFormFocus({ errors: error, focusFirst: true });
+  const errorOf = (field: keyof AuthValues) => (error?.field === field ? error.message : null);
   const set = (field: keyof AuthValues) => (event: { target: { value: string } }) => {
     setValues({ ...values, [field]: event.target.value });
     setError(null);
@@ -66,7 +77,7 @@ export function AuthStep() {
         displayName: values.displayName.trim(),
       })
       .catch((failure: unknown) => {
-        setError(messageOf(failure, mode));
+        setError({ field: null, message: messageOf(failure, mode) });
       })
       .finally(() => {
         setBusy(false);
@@ -94,6 +105,7 @@ export function AuthStep() {
         }}
       />
       <form
+        ref={form}
         className="form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -101,34 +113,37 @@ export function AuthStep() {
         }}
       >
         {mode === 'register' ? (
-          <Field
+          <OnboardingField
             label="Meno"
             placeholder="Ján Novák"
             value={values.displayName}
+            error={errorOf('displayName')}
             onChange={set('displayName')}
           />
         ) : null}
-        <Field
+        <OnboardingField
           label="E-mail"
           inputMode="email"
           placeholder="meno@domov.sk"
           value={values.email}
+          error={errorOf('email')}
           onChange={set('email')}
         />
-        <Field
+        <OnboardingField
           label="Heslo"
           type="password"
           placeholder={
             mode === 'register' ? `Aspoň ${String(PASSWORD_MIN_LENGTH)} znakov` : 'Heslo'
           }
           value={values.password}
+          error={errorOf('password')}
           onChange={set('password')}
         />
-        {error === null ? null : (
+        {error?.field === null ? (
           <p className="err" role="alert">
-            {error}
+            {error.message}
           </p>
-        )}
+        ) : null}
         <div className="btns">
           <Button variant="primary" type="submit" disabled={busy} title="Potvrdiť (Enter)">
             {busy ? 'Moment…' : mode === 'login' ? 'Prihlásiť sa' : 'Zaregistrovať sa'}

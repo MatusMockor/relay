@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { showToast } from '../../state/toast-store';
+import type { InvalidAccountField } from './AccountField';
 import { useSuggestedSenderName } from './suggested-sender-name';
 
 const isServerField = (field: keyof AccountFormValues): field is ServerField =>
@@ -28,6 +29,7 @@ export const useAddAccount = (onDone: () => void) => {
   const [serversTouched, setServersTouched] = useState<ReadonlySet<ServerField>>(new Set());
   const values = senderTouched ? edited : { ...edited, senderName: suggestedSender };
   const [error, setError] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<InvalidAccountField | null>(null);
   const [check, setCheck] = useState<TestConnectionResponse | null>(null);
   const [busy, setBusy] = useState<'test' | 'add' | null>(null);
   const [serversOpen, setServersOpen] = useState(false);
@@ -50,6 +52,7 @@ export const useAddAccount = (onDone: () => void) => {
     const next = { ...values, [field]: event.target.value };
     setEdited(field === 'email' ? withGuessedServers(next, serversTouched) : next);
     setError(null);
+    setInvalid(null);
     setCheck(null);
   };
   const reveal = (field: keyof AccountFormValues) => {
@@ -64,11 +67,13 @@ export const useAddAccount = (onDone: () => void) => {
     const result = validateAccountForm(values);
     if (!result.ok) {
       setCheck(null);
-      setError(result.error);
+      setError(null);
+      setInvalid({ field: result.field, message: result.error });
       reveal(result.field);
       return;
     }
     setError(null);
+    setInvalid(null);
     setCheck(null);
     setBusy(kind);
     const started = revision.current;
@@ -110,5 +115,5 @@ export const useAddAccount = (onDone: () => void) => {
   const toggleServers = () => {
     setServersOpen((open) => !open);
   };
-  return { values, set, run, error, check, busy, serversOpen, toggleServers };
+  return { values, set, run, error, invalid, check, busy, serversOpen, toggleServers };
 };

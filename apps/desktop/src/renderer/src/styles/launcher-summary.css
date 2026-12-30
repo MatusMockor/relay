@@ -1,0 +1,40 @@
+.lch-sum {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.lch-sum header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lch-sum h4 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--w-semibold);
+}
+.lch-sum dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.lch-sum dl > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  font-size: var(--fs-sm);
+}
+.lch-sum dt {
+  color: var(--muted);
+}
+.lch-sum dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg);
+  font-weight: var(--w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

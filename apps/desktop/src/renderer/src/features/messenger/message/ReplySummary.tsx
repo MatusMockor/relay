@@ -12,22 +12,20 @@ export function ReplySummary({
   readonly now: Date;
 }) {
   const { openThread } = useMessageActions();
-  if (message.replyCount === 0) {
-    return null;
-  }
+  const { latestReplyAt, replyCount } = message;
   return (
     <button
       type="button"
-      className="cm-replies"
+      className="cm-act"
+      title={
+        latestReplyAt === null ? undefined : `Posledná ${messageTimeLabel(latestReplyAt, now)}`
+      }
       onClick={() => {
         openThread(message);
       }}
     >
-      <Icon name="reply" size={13} />
-      <b>{replyCountLabel(message.replyCount)}</b>
-      {message.latestReplyAt === null ? null : (
-        <span>{`posledná ${messageTimeLabel(message.latestReplyAt, now)}`}</span>
-      )}
+      <Icon name="bubble" size={14} />
+      {replyCountLabel(replyCount)}
     </button>
   );
 }

@@ -77,7 +77,7 @@ export const checkThread = async (context: SourcesContext): Promise<void> => {
     await takeThemed(context, 'slack thread');
   });
   await check.attempt('a reply is sent to the thread', async () => {
-    await sendMessage(threadPane(page), 'Odpovedz vo vlákne…', REPLY);
+    await sendMessage(threadPane(page), 'Odpovedať vo vlákne', REPLY);
     const posted = slack.acme.requestsTo('chat.postMessage').map(({ params }) => params);
     assert.equal(posted.length, 1);
     assert.equal(posted[0]?.channel, CHANNEL_ID);
@@ -98,7 +98,7 @@ export const writeMessages = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
   await openConversation(page, ACME_CHANNEL);
   await check.attempt('a message is sent to the channel', async () => {
-    await sendMessage(conversationPane(page), 'Napíš správu…', POSTED);
+    await sendMessage(conversationPane(page), 'Napísať do', POSTED);
     assert.equal(slack.acme.requestsTo('chat.postMessage').at(-1)?.params.text, POSTED);
   });
   await check.attempt('a reaction is added and removed', async () => {

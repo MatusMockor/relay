@@ -80,6 +80,22 @@ describe('HermesAgentSource', () => {
     );
   });
 
+  it('dates a finished session by its last activity, then by its end', async () => {
+    const ended = '2026-01-02T08:30:00.000Z';
+    stub.profiles.set('work', {
+      active: [
+        session('so záznamom', { status: 'idle', last_active: seconds(OLD) }),
+        session('bez záznamu', { status: 'idle', last_active: seconds(ended) }),
+      ],
+      live: [session('so záznamom', { last_active_at: seconds(RECENT) })],
+    });
+    const { runs } = await readSource(sourceWith());
+    expect(Object.fromEntries(runs.map((run) => [run.title, run.updatedAt]))).toEqual({
+      'so záznamom': RECENT,
+      'bez záznamu': ended,
+    });
+  });
+
   it('calls only read methods and sends no Origin header', async () => {
     await readSource(sourceWith());
     expect(new Set(stub.calls.map((call) => call.method))).toEqual(

@@ -43,6 +43,15 @@ export const agentSnapshot = (
   ...input,
 });
 
+export const outdated = (
+  snapshot: AgentSourceSnapshot,
+  status: AgentSourceSnapshot['status'] = 'offline',
+): AgentSourceSnapshot => ({
+  ...snapshot,
+  status,
+  runs: snapshot.runs.map((run) => ({ ...run, outdatedSince: snapshot.checkedAt })),
+});
+
 export class AgentBridgeStub {
   overview: AgentOverview = [];
   setup: AgentOverviewSetup = {

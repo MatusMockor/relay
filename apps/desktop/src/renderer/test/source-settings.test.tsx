@@ -39,10 +39,9 @@ const toggle = (name: string): void => {
   fireEvent.click(screen.getByRole('switch', { name }));
 };
 
-const tabs = (): string[] =>
-  within(screen.getByRole('tablist', { name: 'Sekcie nastavení' }))
-    .getAllByRole('tab')
-    .map((tab) => tab.textContent);
+const hasTab = (name: string): boolean =>
+  within(screen.getByRole('tablist', { name: 'Sekcie nastavení' })).queryByRole('tab', { name }) !==
+  null;
 
 const stored = (storage: { readonly data: Map<string, string> }): DeviceSettings =>
   JSON.parse(storage.data.get(DEVICE_SETTINGS_KEY) ?? '{}') as DeviceSettings;
@@ -53,9 +52,11 @@ describe('settings of chat, discord and agents', () => {
   it('always lists every source and offers to show a hidden one', async () => {
     const { storage } = await renderSources({ hiddenSources: ['slack', 'paperclip'] });
     openSettings('messenger');
-    expect(tabs()).toEqual(
-      expect.arrayContaining(['Slack', 'Discord', 'Agenti', 'Spúšťanie z Discordu']),
-    );
+    expect(
+      ['Slack', 'Discord', 'Spúšťanie z Discordu', 'T3 Code', 'Hermes', 'Paperclip'].filter(
+        (name) => !hasTab(name),
+      ),
+    ).toEqual([]);
     expect(screen.queryByRole('form', { name: 'Pripojiť Slack' })).toBeNull();
 
     click('Zobraziť Slack');

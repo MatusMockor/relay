@@ -7,6 +7,7 @@ import {
 } from '@relay/shared';
 import type { SearchFilters } from '../../../state/search-filters';
 import type { UiState } from '../../../state/ui-store';
+import { type SearchSources, searchesBeyondMail } from '../search-sources';
 
 export type SearchPlace =
   | { readonly kind: 'mail' }
@@ -18,6 +19,8 @@ export type SearchPlace =
       readonly conversationId: ChatConversationId;
     };
 
+type ChatPlace = Exclude<SearchPlace, { readonly kind: 'mail' | 'everything' }>;
+
 export interface PlaceNames {
   readonly connections: readonly ChatConnection[];
   readonly entries: readonly ChatConversationEntry[];
@@ -28,12 +31,12 @@ type OpenPlace = Pick<UiState, 'folder' | 'openThreadId' | 'openConversationId'>
 export const MAIL_PLACE: SearchPlace = { kind: 'mail' };
 const EVERYTHING: SearchPlace = { kind: 'everything' };
 
-const conversationPlace = (conversationId: ChatConversationId): SearchPlace => {
+const conversationPlace = (conversationId: ChatConversationId): ChatPlace => {
   const { connectionId } = parseChatConversationId(conversationId);
   return { kind: 'conversation', connectionId, conversationId };
 };
 
-const openPlace = ({ folder, openThreadId, openConversationId }: OpenPlace): SearchPlace => {
+const openPlace = ({ folder, openThreadId, openConversationId }: OpenPlace): ChatPlace | null => {
   if (openConversationId !== null) {
     return conversationPlace(openConversationId);
   }
@@ -43,7 +46,7 @@ const openPlace = ({ folder, openThreadId, openConversationId }: OpenPlace): Sea
   if (folder.kind === 'chatWorkspace') {
     return { kind: 'workspace', connectionId: folder.connectionId };
   }
-  return folder.kind === 'unified' ? EVERYTHING : MAIL_PLACE;
+  return null;
 };
 
 const known = (place: SearchPlace, { connections, entries }: PlaceNames): boolean => {
@@ -56,16 +59,31 @@ const known = (place: SearchPlace, { connections, entries }: PlaceNames): boolea
   );
 };
 
-export const placesFrom = (ui: OpenPlace, names: PlaceNames): readonly SearchPlace[] => {
-  if (names.connections.length === 0) {
-    return [MAIL_PLACE];
-  }
+const chatPlaces = (ui: OpenPlace, names: PlaceNames): readonly SearchPlace[] => {
   const start = openPlace(ui);
+  if (start === null) {
+    return [];
+  }
   const places: readonly SearchPlace[] =
     start.kind === 'conversation'
-      ? [start, { kind: 'workspace', connectionId: start.connectionId }, EVERYTHING]
-      : [start, start.kind === 'everything' ? MAIL_PLACE : EVERYTHING];
+      ? [start, { kind: 'workspace', connectionId: start.connectionId }]
+      : [start];
   return places.filter((place) => known(place, names));
+};
+
+export const placesFrom = (
+  ui: OpenPlace,
+  names: PlaceNames,
+  sources: SearchSources,
+): readonly SearchPlace[] => {
+  if (!searchesBeyondMail(sources)) {
+    return [MAIL_PLACE];
+  }
+  const chat = chatPlaces(ui, names);
+  if (chat.length > 0) {
+    return [...chat, EVERYTHING];
+  }
+  return sources.mail ? [EVERYTHING, MAIL_PLACE] : [EVERYTHING];
 };
 
 export const placeKey = (place: SearchPlace): string => {
@@ -92,7 +110,7 @@ export const placeLabel = (place: SearchPlace, { connections, entries }: PlaceNa
     return 'Pošta';
   }
   if (place.kind === 'everything') {
-    return 'Pošta aj Slack';
+    return 'Všade';
   }
   if (place.kind === 'workspace') {
     return connections.find(({ id }) => id === place.connectionId)?.workspaceName ?? 'Slack';

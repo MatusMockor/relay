@@ -15,12 +15,12 @@ const credentials = (patch: Partial<T3Credentials> = {}) =>
     ...patch,
   });
 
-const sourceWith = (store = credentials()) =>
+const sourceWith = (store = credentials(), now = () => NOW) =>
   new T3AgentSource({
     config: { mcpUrl: stub.mcpUrl, webUrl: 'https://t3.example.test/', machineName: 'Linux' },
     credentials: store,
     transport: new NodeHttpTransport(),
-    now: () => NOW,
+    now,
   });
 
 const thread = (title: string, status: string, patch = {}) => ({
@@ -75,6 +75,59 @@ describe('T3AgentSource', () => {
     });
   });
 
+  it('asks for the owner only when T3 Code reports an open question or approval', async () => {
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [
+        thread('čaká na príkaz', 'waiting', { waitingForInput: false }),
+        thread('otázka po behu', 'completed', { waitingForInput: true }),
+        thread('starší server', 'waiting'),
+      ],
+    });
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({
+      'čaká na príkaz': 'working',
+      'otázka po behu': 'needsMe',
+      'starší server': 'working',
+    });
+  });
+
+  it('builds the run id from the environment and the thread', async () => {
+    const { runs } = await readSource(sourceWith());
+    expect(runs.find((run) => run.title === 'hotové')?.id).toBe('env-own/mcp:launch:hotové');
+  });
+
+  it('keeps the time a run finished when its thread changes later', async () => {
+    const source = sourceWith();
+    const later = '2026-01-02T08:45:00.000Z';
+    const finish = (updatedAt: string, latestRunId: string | null) => {
+      stub.environments.set('env-own', {
+        label: 'own',
+        status: 'reachable',
+        threads: [thread('hotové', 'completed', { updatedAt, latestRunId })],
+      });
+    };
+    const finishedAt = async () => (await readSource(source)).runs[0]?.updatedAt;
+
+    finish(RECENT, 'run-1');
+    expect(await finishedAt()).toBe(RECENT);
+    finish(later, 'run-1');
+    expect(await finishedAt()).toBe(RECENT);
+    finish(later, 'run-2');
+    expect(await finishedAt()).toBe(later);
+  });
+
+  it('trusts the newest time when T3 Code does not name the run', async () => {
+    const source = sourceWith();
+    await readSource(source);
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [thread('hotové', 'completed', { updatedAt: '2026-01-02T08:45:00.000Z' })],
+    });
+    expect((await readSource(source)).runs[0]?.updatedAt).toBe('2026-01-02T08:45:00.000Z');
+  });
+
   it('calls only read tools and sends no Origin header', async () => {
     await readSource(sourceWith());
     expect(new Set(stub.calls.map((call) => call.tool))).toEqual(
@@ -124,6 +177,61 @@ describe('T3AgentSource', () => {
     });
     expect(snapshot.detail).toBe('Nedostupné stroje: Vypnutý, Pokazený.');
     expect(stub.calls.some((call) => call.input.environmentId === 'env-off')).toBe(false);
+  });
+
+  it('keeps the last known runs of a machine that went offline and marks them as old', async () => {
+    let now = NOW;
+    const source = sourceWith(credentials(), () => now);
+    const link = (status: string, failure?: string) => {
+      stub.environments.set('env-mac', {
+        label: 'Notebook',
+        status,
+        threads: [
+          thread('otázka', 'waiting', { waitingForInput: true }),
+          thread('chyba', 'failed'),
+          thread('hotovo', 'completed'),
+        ],
+        ...(failure === undefined ? {} : { failure }),
+      });
+    };
+    const notebook = async () => {
+      const { status, detail, runs } = await readSource(source);
+      const known = runs.filter(({ machine }) => machine === 'Notebook');
+      return {
+        status,
+        detail,
+        states: statesByTitle(known),
+        since: [...new Set(known.map(({ outdatedSince }) => outdatedSince))],
+      };
+    };
+    const states = { otázka: 'needsMe', chyba: 'failed', hotovo: 'done' };
+
+    link('reachable');
+    expect(await notebook()).toEqual({ status: 'ok', detail: null, states, since: [undefined] });
+
+    const old = {
+      status: 'ok',
+      detail: 'Nedostupné stroje: Notebook.',
+      states,
+      since: [NOW.toISOString()],
+    };
+    now = new Date('2026-01-02T10:00:00.000Z');
+    link('unreachable');
+    expect(await notebook()).toEqual(old);
+    link('reachable', 'orchestration_error');
+    expect(await notebook()).toEqual(old);
+
+    now = new Date('2026-01-05T10:00:00.000Z');
+    expect((await notebook()).states).toEqual({ otázka: 'needsMe', chyba: 'failed' });
+
+    now = NOW;
+    link('reachable');
+    expect((await notebook()).since).toEqual([undefined]);
+
+    stub.environments.delete('env-mac');
+    expect((await notebook()).states).toEqual({});
+    link('unreachable');
+    expect((await notebook()).states).toEqual({});
   });
 
   it('reuses the MCP session and opens a new one after a server restart', async () => {

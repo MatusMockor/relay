@@ -1,33 +1,33 @@
-import { Button } from '@relay/ui';
-import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
-import { openSourceSetup } from '../connect/source-connection';
-import { openDiscordShortcut } from '../discord-web/discord-pick';
-import { EmptySource } from '../list/EmptyState';
+import { useDeviceSettings } from '../../data/hooks/use-device-settings';
+import { useLauncherVisible } from '../../data/hooks/use-source-visibility';
+import type { DiscordLaunchClient } from '../discord-launch/discord-launch-client';
+import {
+  useDiscordLaunchClient,
+  useDiscordLaunchState,
+} from '../discord-launch/use-discord-launch';
+import { DiscordPage } from './DiscordPage';
+import type { LaunchSetup } from './launch-setup';
+
+const BROWSER: LaunchSetup = { kind: 'browser' };
+const HIDDEN: LaunchSetup = { kind: 'hidden' };
+
+function DesktopHome({ client }: { readonly client: DiscordLaunchClient }) {
+  const { data, error } = useDiscordLaunchState(client);
+  if (data !== undefined) {
+    return <DiscordPage launch={{ kind: 'ready', client, state: data }} />;
+  }
+  return <DiscordPage launch={error === null ? { kind: 'loading' } : { kind: 'failed', error }} />;
+}
 
 export function DiscordHome() {
-  const shortcuts = useDiscordShortcuts();
-  return (
-    <div className="a-list" role="region" aria-label="Discord">
-      <EmptySource title="Discord" text="Skratky na servery a kanály." />
-      <div>
-        {shortcuts.map((shortcut) => (
-          <Button
-            key={shortcut.id}
-            onClick={() => {
-              openDiscordShortcut(shortcut.id);
-            }}
-          >
-            {shortcut.label}
-          </Button>
-        ))}
-        <Button
-          onClick={() => {
-            openSourceSetup('discord');
-          }}
-        >
-          Pridať skratku
-        </Button>
-      </div>
-    </div>
-  );
+  const client = useDiscordLaunchClient();
+  const launcher = useLauncherVisible();
+  const { isPending } = useDeviceSettings();
+  if (isPending) {
+    return <div className="a-list" role="region" aria-label="Discord" aria-busy="true" />;
+  }
+  if (client === null) {
+    return <DiscordPage launch={BROWSER} />;
+  }
+  return launcher ? <DesktopHome client={client} /> : <DiscordPage launch={HIDDEN} />;
 }

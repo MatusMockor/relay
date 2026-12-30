@@ -11,7 +11,7 @@ import { eventually } from '../greenmail/eventually';
 import { ACME_CHANNEL, TEXTS } from '../slack/slack-seed';
 import type { SourcesContext } from './sources-context';
 
-const TITLE = 'Skontrolovať v kóde';
+const TITLE = 'Odovzdať agentovi';
 const MAIL = 'Faktúra č. 2026-118';
 
 const dialogOf = ({ page }: SourcesContext): Locator => page.getByRole('dialog', { name: TITLE });
@@ -27,6 +27,11 @@ const openFromSlack = async (context: SourcesContext): Promise<Locator> => {
 };
 
 const pickProject = async (dialog: Locator, title: string): Promise<void> => {
+  const change = dialog.getByRole('button', { name: 'Zmeniť', exact: true });
+  await change.or(dialog.getByRole('combobox', { name: 'Projekt', exact: true })).waitFor();
+  if (await change.isVisible()) {
+    await change.click();
+  }
   const field = dialog.getByRole('combobox', { name: 'Projekt', exact: true });
   await field.click();
   await field.fill(title);
@@ -50,11 +55,11 @@ const showNativeMenu = async (context: SourcesContext): Promise<void> => {
 
 const signIn = async (context: SourcesContext): Promise<void> => {
   const { agents, check, page } = context;
-  await check.attempt('the launcher without a sign-in points to the settings', async () => {
+  await check.attempt('the launcher without a sign-in leads to the sign-in', async () => {
     const dialog = await openFromSlack(context);
-    await dialog.getByRole('alert').filter({ hasText: 'nie je prihlásený' }).waitFor();
+    await dialog.getByRole('form', { name: 'Prihlásenie do T3 Code' }).waitFor();
     await takeThemed(context, 'launcher signed out');
-    await dialog.getByRole('button', { name: 'Prihlásiť sa' }).click();
+    await dialog.getByRole('button', { name: 'Zrušiť' }).click();
     await dialog.waitFor({ state: 'detached' });
   });
   await check.attempt('signing in the launcher', async () => {
