@@ -26,6 +26,24 @@ const collisions = (page: Page): Promise<string[]> =>
     ]);
   }, TOLERANCE_PX);
 
+const isReachable = (page: Page, action: string): Promise<boolean> =>
+  page
+    .locator('.a-top .t-acts')
+    .getByRole('button', { name: action, exact: true })
+    .evaluate((button) => {
+      const { left, right, top, bottom, width } = button.getBoundingClientRect();
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      return width > 0 && left >= 0 && right <= window.innerWidth && button.contains(hit);
+    });
+
+export const assertActionReachable = async (
+  page: Page,
+  action: string,
+  state: string,
+): Promise<void> => {
+  assert.ok(await isReachable(page, action), `${state}: ${action} can be pressed`);
+};
+
 export const assertTopBarFits = async (page: Page, state: string): Promise<void> => {
   assert.ok((await page.locator('.a-top .t-acts button').count()) > 0, 'a mail is open');
   const found = await collisions(page);

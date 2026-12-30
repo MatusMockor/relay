@@ -26,6 +26,8 @@ interface Connection {
   readonly silent: readonly string[];
 }
 
+const OPENING_MS = 400;
+
 const fromPage: Connection['press'] = (page, source) => connectButton(page, source).click();
 
 const CONNECTIONS: readonly Connection[] = [
@@ -77,6 +79,7 @@ export const connectEverything = async (context: HubContext): Promise<void> => {
   for (const { source, press, fill, silent } of CONNECTIONS) {
     await check.attempt(`${source} is connected by its button`, async () => {
       await press(page, source);
+      await page.waitForTimeout(OPENING_MS);
       await screenshot(`connect ${source}`);
       await fill(context);
       await closeLayers(page);

@@ -10,6 +10,7 @@ import { assertLive } from '../sources/slack-connect-steps';
 import type { HubContext } from './hub-context';
 import { takeEverywhere } from './hub-shots';
 import { DIRECT, MENTION, READ_MAIL, RUNS } from './hub-world';
+import { NEW_MENTIONS } from './first-selection-steps';
 import { AFTER_READING } from './next-steps';
 
 const HIDDEN = SOURCES.discord;
@@ -30,7 +31,7 @@ export const afterRestart = async (context: HubContext): Promise<void> => {
     for (const text of [DIRECT, RUNS.waiting, RUNS.approval, RUNS.failed]) {
       await nextRow(page, text).waitFor({ timeout: 30_000 });
     }
-    await assertCount(page, AFTER_READING);
+    await assertCount(page, AFTER_READING + NEW_MENTIONS);
     const text = await nextTexts(page);
     assert.deepEqual(
       [MENTION, RUNS.finished].filter((item) => text.includes(item)),

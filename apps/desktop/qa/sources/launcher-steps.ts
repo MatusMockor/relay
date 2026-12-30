@@ -113,11 +113,13 @@ const launchFromMail = async (context: SourcesContext): Promise<void> => {
     await dialog.waitFor({ state: 'detached' });
   });
   await agents.launcher.listen();
-  await check.attempt('a mail starts a T3 Code thread', async () => {
+  await check.attempt('a mail starts a T3 Code thread with Ctrl+Enter from a field', async () => {
     await runPaletteCommand(page, `${TITLE}…`);
     const dialog = dialogOf(context);
     await pickProject(dialog, 'Ukážkový projekt');
-    await dialog.getByRole('button', { name: 'Spustiť', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Spustiť', exact: true, disabled: false }).waitFor();
+    await dialog.getByRole('combobox', { name: 'Čo spraviť' }).focus();
+    await page.keyboard.press('Control+Enter');
     await dialog.getByText('Vlákno beží v projekte').waitFor();
     assert.equal(agents.launcher.threads.length, 2);
     await page.keyboard.press('Escape');

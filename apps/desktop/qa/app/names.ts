@@ -26,6 +26,7 @@ export const NEXT = {
   sections: {
     chat: 'Zmienky a priame správy',
     attention: 'Agenti vyžadujú pozornosť',
+    threads: 'Odpovede vo vláknach',
     finished: 'Dokončené',
     mail: 'Dôležitá pošta',
   },
