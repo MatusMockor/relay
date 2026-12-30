@@ -11,7 +11,7 @@ import { openSidebarFolder } from '../app/sidebar';
 import { ACME_CHANNEL, CHANNEL_ID } from '../slack/slack-seed';
 import type { SourcesContext } from './sources-context';
 
-const COMPOSER = 'Napíš správu…';
+const COMPOSER = 'Napísať do';
 const FIRST = 'Stretnutie bude o tretej.';
 const EDITED = 'Stretnutie bude o štvrtej.';
 

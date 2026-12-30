@@ -14,7 +14,7 @@ const DRAFT = `@Marek Kováč ${DRAFT_TAIL}`;
 export const DRAFT_TEXTS = [MENTION_TAIL, DRAFT_TAIL];
 
 const composerOf = (page: Page): Locator =>
-  conversationPane(page).getByRole('textbox', { name: 'Napíš správu…' });
+  conversationPane(page).getByRole('textbox', { name: 'Napísať do' });
 
 const mention = async (page: Page, typed: string, name: string): Promise<Locator> => {
   const field = composerOf(page);
