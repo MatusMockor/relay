@@ -15,6 +15,9 @@ export const applyOverviewEvent = (
   if (event.type === 'reset') {
     return [];
   }
+  if (event.type === 'source.removed') {
+    return overview.filter(({ source }) => source !== event.source);
+  }
   const { snapshot } = event;
   return [...overview.filter(({ source }) => source !== snapshot.source), snapshot].sort(
     (left, right) => SOURCE_ORDER.indexOf(left.source) - SOURCE_ORDER.indexOf(right.source),

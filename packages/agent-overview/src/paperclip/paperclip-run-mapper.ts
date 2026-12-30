@@ -28,6 +28,7 @@ type Outcome = Pick<AgentRun, 'state' | 'detail'>;
 
 const WAITING_PHASES = new Set(['waiting_for_answer', 'waiting_for_access']);
 const LIVE_STATUSES = new Set(['queued', 'running']);
+const FAILURE_CARDS = new Set(['failed_run', 'agent_error_alert', 'recovery_action']);
 
 const FINISHED: Readonly<Record<string, { state: AgentRunState; note: string | null }>> = {
   succeeded: { state: 'done', note: null },
@@ -54,8 +55,12 @@ const webLink = (path: string | null | undefined, webUrl: string | null): string
   return url.origin === new URL(webUrl).origin ? url.toString() : null;
 };
 
-const isWaitingForBoard = ({ execution }: PaperclipLiveRun): boolean =>
-  WAITING_PHASES.has(execution?.phase ?? '') || execution?.recoveryOwner === 'board';
+const liveState = ({ execution }: PaperclipLiveRun): AgentRunState => {
+  if (WAITING_PHASES.has(execution?.phase ?? '')) {
+    return 'needsMe';
+  }
+  return execution?.recoveryOwner === 'board' ? 'failed' : 'working';
+};
 
 const leadCards = (cards: readonly PaperclipCard[]): PaperclipCard[] => {
   const ids = new Set(cards.map((card) => card.id));
@@ -116,12 +121,12 @@ export const toPaperclipRuns = (
     updatedAt: toIso(updatedAt),
   });
 
-  const waiting = cards.map(
+  const reported = cards.map(
     (card): AgentRun => ({
       source: 'paperclip',
       id: `${company.id}/card/${card.id}`,
       title: titleOf(card.subject.title, card.relatedIssue?.title),
-      state: 'needsMe',
+      state: FAILURE_CARDS.has(card.sourceKind) ? 'failed' : 'needsMe',
       detail: describe(card.whyNow),
       project: company.name,
       machine: null,
@@ -131,13 +136,16 @@ export const toPaperclipRuns = (
   );
 
   const running = live
-    .map((run) => ({ run, needsMe: isWaitingForBoard(run) }))
-    .filter(({ run, needsMe }) => !needsMe || (!covered.has(run.id) && !covered.has(run.issueId)))
-    .map(({ run, needsMe }) =>
+    .map((run) => ({ run, state: liveState(run) }))
+    .filter(
+      ({ run, state }) =>
+        state === 'working' || (!covered.has(run.id) && !covered.has(run.issueId)),
+    )
+    .map(({ run, state }) =>
       toRun(
         run,
         {
-          state: needsMe ? 'needsMe' : 'working',
+          state,
           detail: describe(
             run.agentName ?? agentNames.get(run.agentId),
             run.status === 'queued' ? 'V poradí' : null,
@@ -159,5 +167,5 @@ export const toPaperclipRuns = (
       return [toRun(run, { state: outcome.state, detail }, finishedAt(run))];
     });
 
-  return [...waiting, ...running, ...finished];
+  return [...reported, ...running, ...finished];
 };

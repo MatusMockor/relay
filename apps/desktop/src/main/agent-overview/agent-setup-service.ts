@@ -11,6 +11,7 @@ import type {
   AgentOverviewConfig,
   AgentOverviewSetup,
   AgentSignInInput,
+  AgentSourceKind,
   SignInAgentSource,
 } from '@relay/shared/domain';
 import type { AgentConfigStore } from './agent-config-store';
@@ -67,7 +68,7 @@ export class AgentSetupService {
     }
     const orphan = await this.exclusive(() => this.apply(change));
     await this.revoke(orphan);
-    return this.reloaded();
+    return this.reloaded(change.source);
   }
 
   async signIn(input: AgentSignInInput): Promise<AgentOverviewSetup> {
@@ -75,14 +76,14 @@ export class AgentSetupService {
     await this.deps.flights.run(input.source, (flight) =>
       this.authorize(input, AbortSignal.any([flight, period])),
     );
-    return this.reloaded();
+    return this.reloaded(input.source);
   }
 
   async signOut(source: SignInAgentSource): Promise<AgentOverviewSetup> {
     this.deps.flights.cancel(source);
     const orphan = await this.exclusive(() => this.forget(source));
     await this.revoke(orphan);
-    return this.reloaded();
+    return this.reloaded(source);
   }
 
   private async authorize(input: AgentSignInInput, signal: AbortSignal): Promise<void> {
@@ -157,8 +158,8 @@ export class AgentSetupService {
     }
   }
 
-  private async reloaded(): Promise<AgentOverviewSetup> {
-    await this.deps.overview.reload();
+  private async reloaded(source: AgentSourceKind): Promise<AgentOverviewSetup> {
+    await this.deps.overview.reload(source);
     return this.read();
   }
 

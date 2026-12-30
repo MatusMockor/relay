@@ -1,5 +1,5 @@
 import type { AgentOverview } from '@relay/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useAgentOverviewEnabled } from '../../data/hooks/use-source-visibility';
@@ -18,6 +18,14 @@ export const useVisibleAgentClient = (): AgentOverviewClient | null => {
   return useAgentOverviewEnabled() ? client : null;
 };
 
+export const useAgentOverviewQuery = (client: AgentOverviewClient | null) =>
+  useQuery({
+    queryKey: AGENT_OVERVIEW_QUERY,
+    queryFn: client === null ? skipToken : () => client.snapshot(),
+    staleTime: 0,
+    networkMode: 'always',
+  });
+
 export const useAgentOverview = (client: AgentOverviewClient) => {
   const queryClient = useQueryClient();
   const visible = usePageVisible();
@@ -31,12 +39,7 @@ export const useAgentOverview = (client: AgentOverviewClient) => {
       );
     });
   }, [client, queryClient, visible]);
-  return useQuery({
-    queryKey: AGENT_OVERVIEW_QUERY,
-    queryFn: () => client.snapshot(),
-    staleTime: 0,
-    networkMode: 'always',
-  });
+  return useAgentOverviewQuery(client);
 };
 
 export const useRefreshAgents = (client: AgentOverviewClient) => {
