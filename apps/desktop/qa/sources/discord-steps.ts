@@ -41,7 +41,7 @@ const expectFitting = async (context: SourcesContext, label: string): Promise<vo
   );
 };
 
-const openShortcut = async (context: SourcesContext): Promise<void> => {
+const addShortcut = async (context: SourcesContext): Promise<void> => {
   const { check, guard, page } = context;
   await check.attempt('adding a Discord shortcut', async () => {
     const panel = await openSettings(page, 'discord');
@@ -129,7 +129,7 @@ const leaveView = async (context: SourcesContext): Promise<void> => {
 };
 
 export const checkDiscord = async (context: SourcesContext): Promise<void> => {
-  await openShortcut(context);
+  await addShortcut(context);
   await coverView(context);
   await leaveView(context);
 };

@@ -65,22 +65,34 @@ const upgradeProfile = async (upgrade: Upgrade): Promise<void> => {
   });
 };
 
+const problemOf = async (work: Promise<void>): Promise<readonly unknown[]> => {
+  const [outcome] = await Promise.allSettled([work]);
+  if (outcome.status === 'fulfilled') {
+    return [];
+  }
+  const reason: unknown = outcome.reason;
+  return [reason];
+};
+
 const upgradeAll = async ({ user, profileDir }: MailProfile): Promise<void> => {
   const openBook = continuedBooks(NAME);
+  const problems: unknown[] = [];
   for (const profile of OLD_PROFILES) {
     const [slack, agents] = await Promise.all([startSlackWorld(), startAgentWorld()]);
     try {
-      await upgradeProfile({
+      const upgrade = {
         profile,
         profileDir: join(profileDir, profile.name.replace(' ', '-')),
         user,
         world: { slack, agents },
         openBook,
-      });
+      };
+      problems.push(...(await problemOf(upgradeProfile(upgrade))));
     } finally {
       await Promise.all([slack.close(), agents.close()]);
     }
   }
+  assert.deepEqual(problems, []);
 };
 
 export const runProfileUpgradeScenario = (): Promise<void> =>

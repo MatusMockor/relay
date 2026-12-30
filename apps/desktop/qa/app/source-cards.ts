@@ -1,4 +1,5 @@
 import type { Locator, Page } from 'playwright';
+import { sidebarEntry } from './sidebar';
 import { SOURCES_PAGE, type SourceName } from './names';
 
 const actionOn = (page: Page, action: string, source: SourceName): Locator =>
@@ -26,3 +27,12 @@ export const showSource = async (page: Page, source: SourceName): Promise<void> 
   await showButton(page, source).click();
   await hideButton(page, source).waitFor();
 };
+
+export const sourceCard = (page: Page, source: SourceName): Locator =>
+  page.getByRole('main').getByRole('group', { name: source, exact: true });
+
+export const connectedStatus = (page: Page, source: SourceName): Locator =>
+  sourceCard(page, source).getByText(SOURCES_PAGE.connected, { exact: true });
+
+export const connectFromSidebar = (page: Page, source: SourceName): Promise<void> =>
+  sidebarEntry(page, source).getByText(SOURCES_PAGE.connect, { exact: true }).click();

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import type { Locator } from 'playwright';
-import { LAUNCH_CODE } from '../agents/agent-world';
 import { conversationPane, openMessageMenu, waitForMessage } from '../app/messenger';
 import { runPaletteCommand } from '../app/palette';
 import { closeSettings, openSettings } from '../app/settings';
+import { signInLauncher } from '../app/source-forms';
 import { openConversation, openInbox } from '../app/places';
 import { openThread } from '../app/thread-view';
 import { takeThemed } from '../capture/themed-shots';
@@ -59,11 +59,7 @@ const signIn = async (context: SourcesContext): Promise<void> => {
   });
   await check.attempt('signing in the launcher', async () => {
     const panel = await openSettings(page, 'agents');
-    const form = panel.getByRole('form', { name: 'Prihlásenie do T3 Code' });
-    await form.getByLabel('Adresa T3 servera').fill(agents.launcher.origin);
-    await form.getByLabel('Párovací kód').fill(LAUNCH_CODE);
-    await form.getByRole('button', { name: 'Prihlásiť', exact: true }).click();
-    await form.waitFor({ state: 'detached' });
+    await signInLauncher(panel, agents);
     await takeThemed(context, 'launcher settings signed in');
     await closeSettings(page);
   });

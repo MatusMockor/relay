@@ -2,21 +2,11 @@ import type { SlackStub } from '@relay/config/test-infra';
 import assert from 'node:assert/strict';
 import type { Locator } from 'playwright';
 import { closeSettings, openSettings } from '../app/settings';
+import { submitTokens } from '../app/source-forms';
 import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
 import { ACME, BETA } from '../slack/slack-seed';
 import type { SourcesContext } from './sources-context';
-
-export const submitTokens = async (
-  panel: Locator,
-  userToken: string,
-  appToken: string,
-): Promise<void> => {
-  const form = panel.getByRole('form', { name: 'Pripojiť Slack' });
-  await form.getByLabel('Používateľský token').fill(userToken);
-  await form.getByLabel('Token aplikácie').fill(appToken);
-  await form.getByRole('button', { name: 'Pripojiť', exact: true }).click();
-};
 
 export const connectedCard = (panel: Locator, workspace: string): Locator =>
   panel.getByRole('region', { name: `Slack ${workspace}` }).filter({ hasText: 'Pripojené' });

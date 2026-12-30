@@ -52,4 +52,12 @@ export const AGENTS = {
 
 export const HAND_OVER = 'Odovzdať agentovi';
 
+export const LAUNCHER = {
+  title: /^(?:Skontrolovať v kóde|Odovzdať agentovi)$/,
+  signIn: 'Prihlásiť sa',
+  project: 'Projekt',
+  start: /^Spustiť(?: v T3 Code)?$/,
+  cancel: 'Zrušiť',
+} as const;
+
 export const UNIFIED = 'Všetky správy';
