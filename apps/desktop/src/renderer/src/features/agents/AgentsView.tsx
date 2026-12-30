@@ -9,7 +9,7 @@ import { AgentsBar } from './AgentsBar';
 import { AgentsEmpty } from './AgentsEmpty';
 import { AgentsFailure, AgentsHidden, AgentsLoading, AgentsNotice } from './AgentsNotice';
 import { agentsScreen } from './agents-screen';
-import { AgentTrouble, troubledSources } from './AgentTrouble';
+import { AgentNote, AgentTrouble, notedSources, troubledSources } from './AgentTrouble';
 import { runKeyOf } from './run-key';
 import { lastReadLabel } from './run-time';
 import { useAgentKeys } from './use-agent-keys';
@@ -69,7 +69,6 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
     }
     return (
       <AgentRunList
-        overview={overview}
         groups={groups}
         selected={selected}
         now={now}
@@ -90,6 +89,9 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
       />
       {troubledSources(overview).map((snapshot) => (
         <AgentTrouble key={snapshot.source} snapshot={snapshot} now={now} />
+      ))}
+      {notedSources(overview).map((snapshot) => (
+        <AgentNote key={snapshot.source} snapshot={snapshot} />
       ))}
       {body()}
     </>
