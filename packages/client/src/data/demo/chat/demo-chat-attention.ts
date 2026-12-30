@@ -62,7 +62,7 @@ const waitingReplies = (
   selfId: string,
 ): ChatAttentionItem[] => {
   const all = state.messagesOf(conversation.id);
-  const everyReply = conversation.kind === 'direct' && !conversation.muted;
+  const everyReply = chatAttentionReach(conversation) === 'everyMessage';
   const isInvolved = (threadTs: ChatTs): boolean =>
     all.some(({ ts, threadTs: thread, isOwn }) => isOwn && (thread ?? ts) === threadTs);
   const isAnsweredInThread = (message: ChatMessage): boolean =>
