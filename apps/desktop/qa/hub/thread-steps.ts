@@ -37,8 +37,8 @@ export const readThreadMention = async (context: HubContext): Promise<void> => {
     await context.screenshot('next with a thread mention');
     await openRow(context, THREAD_MENTION);
     await waitForMarked(threadPane(page), THREAD_MENTION);
+    await assertCount(page, AFTER_READING);
     await openNext(page);
     await waitUntilGone(page, THREAD_MENTION);
-    await assertCount(page, AFTER_READING);
   });
 };
