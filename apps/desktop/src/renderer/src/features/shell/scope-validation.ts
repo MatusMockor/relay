@@ -39,7 +39,7 @@ const leaveScope = (): void => {
     selectScope('all');
     return;
   }
-  setUi({ scope: 'all' });
+  setUi({ scope: 'all', openThreadId: null, reply: null });
 };
 
 export const useScopeValidation = (): void => {

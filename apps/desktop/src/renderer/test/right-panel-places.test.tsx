@@ -118,6 +118,17 @@ describe('right panel of each kind of view', () => {
     resizeTo(1440);
     expect(panel()).not.toBeNull();
   });
+
+  it('does not reopen the panel at 728 px after a visit of another view', async () => {
+    await start(728);
+    show(NEXT);
+    press('i', {}, document.body);
+    expect(panel()).not.toBeNull();
+    show(AGENTS);
+    expect(panel()).toBeNull();
+    show(NEXT);
+    expect(panel()).toBeNull();
+  });
 });
 
 function List({ narrow }: { readonly narrow: boolean }) {

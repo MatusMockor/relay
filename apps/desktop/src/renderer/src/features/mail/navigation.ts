@@ -11,13 +11,19 @@ import {
 import { conversationKey, NOTHING_OPEN, openKeyOf } from '../../state/open-item';
 import { type RightTab, setUi, type UiState, useUiStore } from '../../state/ui-store';
 import { type LayoutModel, layoutOf } from '../shell/layout-model';
-import { rightPanelOpened, rightTabOpened } from '../side/right-panel-state';
+import { rightPanelOpened, rightPlaceOf, rightTabOpened } from '../side/right-panel-state';
 import type { ListItem } from './list-items';
 import { selectKey } from './selection';
+
+const narrowPanelIn = (folder: Folder, { rightNarrow }: UiState): UiState['rightNarrow'] =>
+  rightPlaceOf({ folder, openThreadId: null, openConversationId: null }) === rightNarrow
+    ? rightNarrow
+    : null;
 
 export const selectFolder = (folder: Folder): void => {
   setUi((state) => ({
     folder,
+    rightNarrow: narrowPanelIn(folder, state),
     agentRunKey: sameFolder(state.folder, folder) ? state.agentRunKey : null,
     ...NOTHING_OPEN,
     reply: null,

@@ -77,7 +77,7 @@ describe('top bar of each view', () => {
     await start();
     show(chatWorkspaceFolder(demoChatIds.acme));
     const heading = await screen.findByRole('heading', { level: 2, name: /^Acme Digital/ });
-    expect(heading.querySelector('.stat')?.textContent).not.toBe('');
+    expect(heading.querySelector('.stat')?.textContent).toMatch(/\S/);
   });
 
   it('shows the key hints only under the lists of Na rade and agents', async () => {
