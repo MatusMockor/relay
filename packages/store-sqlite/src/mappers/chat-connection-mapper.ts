@@ -1,6 +1,6 @@
 import type { ChatConnectionRecord } from '@relay/engine';
 import { ChatConnectionSchema, ChatExternalIdSchema } from '@relay/shared/domain';
-import type { ChatConnectionRow } from '../schema';
+import type { ChatConnectionInsert, ChatConnectionRow } from '../schema';
 
 export const toChatConnectionRecord = (row: ChatConnectionRow): ChatConnectionRecord => ({
   ...ChatConnectionSchema.parse(row),
@@ -9,7 +9,7 @@ export const toChatConnectionRecord = (row: ChatConnectionRow): ChatConnectionRe
   updatedAt: row.updatedAt,
 });
 
-export const toChatConnectionRow = (record: ChatConnectionRecord): ChatConnectionRow => ({
+export const toChatConnectionRow = (record: ChatConnectionRecord): ChatConnectionInsert => ({
   id: record.id,
   provider: record.provider,
   externalWorkspaceId: record.externalWorkspaceId,

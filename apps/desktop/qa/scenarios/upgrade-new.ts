@@ -1,5 +1,6 @@
 import { runAction } from '../app/actions';
 import { waitForInbox, waitForRowCount } from '../app/inbox';
+import { openInbox } from '../app/places';
 import { searchHits, showAllResults } from '../app/palette';
 import { closeThread, metaMessageCount, openThread } from '../app/thread-view';
 import { GMAIL } from '../gmail/gmail-layout';
@@ -79,6 +80,7 @@ export const runNewPhase = async (
   context: GmailScenarioContext,
   launchedAt: number,
 ): Promise<NewPhaseResult> => {
+  await openInbox(context.page);
   await waitForInbox(context.page, SMALL_INBOX_THREADS.length);
   context.step(`new app lists the inbox ${String(Date.now() - launchedAt)} ms after launch`);
   await context.screenshot('new-inbox-after-launch');

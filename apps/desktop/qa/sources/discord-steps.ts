@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { openInbox, openShortcut } from '../app/places';
 import { closeSettings, openSettings } from '../app/settings';
-import { openSidebarFolder } from '../app/sidebar';
 import { resizeWindow } from '../app/window-size';
 import { takeThemed } from '../capture/themed-shots';
 import { readQaEnv } from '../config/qa-env';
@@ -41,7 +41,7 @@ const expectFitting = async (context: SourcesContext, label: string): Promise<vo
   );
 };
 
-const openShortcut = async (context: SourcesContext): Promise<void> => {
+const addShortcut = async (context: SourcesContext): Promise<void> => {
   const { check, guard, page } = context;
   await check.attempt('adding a Discord shortcut', async () => {
     const panel = await openSettings(page, 'discord');
@@ -54,7 +54,7 @@ const openShortcut = async (context: SourcesContext): Promise<void> => {
     await closeSettings(page);
   });
   await check.attempt('the embedded Discord opens in its frame', async () => {
-    await openSidebarFolder(page, SHORTCUT);
+    await openShortcut(page, SHORTCUT);
     await expectVisible(context, true);
     assert.equal((await discordView(context.app.electron))?.url, LINK);
     assert.ok((await guard.discordRequests()).includes(LINK));
@@ -81,11 +81,11 @@ const coverView = async (context: SourcesContext): Promise<void> => {
     await shots.takeScreen('discord under command palette', app.electron);
     await page.keyboard.press('Escape');
     await expectVisible(context, true);
-    await page.getByRole('button', { name: /Prepnúť účet/ }).click();
+    await openSettings(page, 'about');
     await expectVisible(context, false);
     await page.waitForTimeout(PAINT_MS);
-    await shots.takeScreen('discord under account menu', app.electron);
-    await page.keyboard.press('Escape');
+    await shots.takeScreen('discord under settings', app.electron);
+    await closeSettings(page);
     await expectVisible(context, true);
     await page.getByRole('button', { name: 'Odhlásiť a zabudnúť' }).click();
     await expectVisible(context, false);
@@ -122,14 +122,14 @@ const leaveView = async (context: SourcesContext): Promise<void> => {
     await expectVisible(context, true);
   });
   await check.attempt('the view disappears after leaving Discord', async () => {
-    await openSidebarFolder(page, 'Doručená pošta');
+    await openInbox(page);
     await expectVisible(context, false);
     await shots.takeScreen('discord left', app.electron);
   });
 };
 
 export const checkDiscord = async (context: SourcesContext): Promise<void> => {
-  await openShortcut(context);
+  await addShortcut(context);
   await coverView(context);
   await leaveView(context);
 };

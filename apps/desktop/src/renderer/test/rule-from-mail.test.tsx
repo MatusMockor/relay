@@ -111,11 +111,11 @@ describe('Vytvoriť pravidlo z mailu', () => {
     });
     const palette = await screen.findByRole('dialog', { name: 'Príkazy' });
     act(() => {
-      fireEvent.change(within(palette).getByRole('textbox', { name: 'Hľadať príkaz' }), {
+      fireEvent.change(within(palette).getByRole('combobox', { name: 'Hľadať príkaz' }), {
         target: { value: 'pravidlo z mailu' },
       });
     });
-    click(within(palette).getByRole('button', { name: /Vytvoriť pravidlo z mailu/ }));
+    click(within(palette).getByRole('option', { name: /Vytvoriť pravidlo z mailu/ }));
 
     const dialog = await screen.findByRole('dialog', { name: TITLE });
     expect(

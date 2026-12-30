@@ -30,6 +30,9 @@ export const chatRow = (page: Page, conversation: string): Locator =>
     has: page.locator('.who-n', { hasText: conversation }),
   });
 
+export const waitForMarked = (pane: Locator, text: string): Promise<void> =>
+  pane.locator('.cm.marked', { hasText: text }).waitFor();
+
 export const openMessageThread = async (page: Page, text: string): Promise<Locator> => {
   const message = chatMessage(conversationPane(page), text).first();
   await message.hover();

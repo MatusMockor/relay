@@ -249,11 +249,11 @@ describe('Odovzdať agentovi from a mail', () => {
     });
     const palette = await screen.findByRole('dialog', { name: 'Príkazy' });
     act(() => {
-      fireEvent.change(within(palette).getByRole('textbox', { name: 'Hľadať príkaz' }), {
+      fireEvent.change(within(palette).getByRole('combobox', { name: 'Hľadať príkaz' }), {
         target: { value: 'odovzdat agentovi' },
       });
     });
-    click(within(palette).getByRole('button', { name: /Odovzdať agentovi/ }));
+    click(within(palette).getByRole('option', { name: /Odovzdať agentovi/ }));
 
     expect((await readyDialog()).textContent).toContain('Obed v piatok?');
   });

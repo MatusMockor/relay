@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { askBar, assertBarInWindow, assertQuestionReady, quoteChips } from '../app/ask-bar';
 import { closeThread, isThreadOpen, openThread } from '../app/thread-view';
-import { resizeWindow } from '../app/window-size';
+import { resizeWindow, SMALLEST } from '../app/window-size';
 import { STUB_ANSWER } from '../ai/stub-ai-cli';
 import { takeThemed } from '../capture/themed-shots';
 import {
@@ -19,7 +19,6 @@ import type { SelectionContext } from './selection-context';
 import { takeMarked } from './marked-shots';
 import { holdMark, inHtmlMail, inTextMail, mark } from './text-marking';
 
-const SMALL = { width: 960, height: 600 };
 const LARGE = { width: 1440, height: 900 };
 
 const copied = ({ app }: SelectionContext): Promise<string> =>
@@ -103,12 +102,12 @@ export const askAboutHtmlMail = async (context: SelectionContext): Promise<void>
 
 export const markInSmallWindow = async (context: SelectionContext): Promise<void> => {
   const { app, check, page } = context;
-  await resizeWindow(app.electron, page, SMALL);
+  await resizeWindow(app.electron, page, SMALLEST);
   await check.attempt('the button fits into the smallest window', async () => {
-    await takeMarked(context, 'html mail marked 960', inHtmlMail(HTML_PASSAGE));
+    await takeMarked(context, 'html mail marked 720', inHtmlMail(HTML_PASSAGE));
     await page.keyboard.press('q');
     await assertQuestionReady(page);
-    await takeThemed(context, 'html mail quote 960');
+    await takeThemed(context, 'html mail quote 720');
     await page.getByRole('button', { name: `Odstrániť citáciu: ${HTML_PASSAGE}` }).click();
   });
   await resizeWindow(app.electron, page, LARGE);

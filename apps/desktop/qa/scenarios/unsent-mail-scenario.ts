@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import type { Page } from 'playwright';
 import { sendWritten, writeMail, writeReply } from '../app/compose';
 import { waitForInbox } from '../app/inbox';
+import { openInbox } from '../app/places';
 import {
   askReturned,
   confirmReturned,
@@ -10,12 +12,13 @@ import {
 import type { QaApp } from '../app/qa-app';
 import { recoveryCopies, leaveRecoveryCopy } from '../app/recovery-copy';
 import { invokeRelay } from '../app/relay-bridge';
+import { SMALLEST } from '../app/window-size';
 import { continuedBooks } from '../capture/continued-books';
 import { takeThemed } from '../capture/themed-shots';
 import { subjectsIn } from '../greenmail/mailbox-contents';
 import type { MailUser } from '../greenmail/mail-user';
-import { smallInbox, SMALL_INBOX_THREADS } from '../seed/small-inbox';
-import { followSystemTheme } from '../sources/feature-steps';
+import { SMALL_INBOX_THREADS } from '../seed/small-inbox';
+import { followSystemTheme } from '../app/system-theme';
 import { type AppSession, reportScenario, scenarioLog, withAppSession } from './app-session';
 import { type MailProfile, withMailProfile } from './mail-profile';
 import { onboardGreenMail } from './onboard';
@@ -25,7 +28,6 @@ const REPLIED = 'Nová verzia cenníka';
 const SETTLE_MS = 6_000;
 const LEFT_BEHIND = 'Text odložený v počítači';
 const UNKNOWN_SEND = 'Mail s neistým odoslaním';
-const SMALL_WINDOW = { width: 960, height: 600 };
 
 type Close = (app: QaApp) => Promise<void>;
 
@@ -35,6 +37,11 @@ interface UnsentCase {
   readonly leave: (session: AppSession, user: MailUser, text: string) => Promise<void>;
   readonly notice?: string;
 }
+
+const showInbox = async (page: Page): Promise<void> => {
+  await openInbox(page);
+  await waitForInbox(page);
+};
 
 const quit: Close = (app) => app.close();
 
@@ -114,16 +121,16 @@ type RunSession = <Result>(run: (session: AppSession) => Promise<Result>) => Pro
 
 const recoveryCopyProblems = async (session: RunSession): Promise<string[]> => {
   await session(async ({ page }) => {
-    await waitForInbox(page, 1);
+    await showInbox(page);
     await leaveRecoveryCopy(page, LEFT_BEHIND);
   });
   return session(async (reopened) => {
     const { page } = reopened;
-    await waitForInbox(page, 1);
+    await showInbox(page);
     const shown = await returnedNotices(page, 1);
     await takeThemed(reopened, 'recovery copy');
-    await page.setViewportSize(SMALL_WINDOW);
-    await takeThemed(reopened, 'recovery copy 960x600');
+    await page.setViewportSize(SMALLEST);
+    await takeThemed(reopened, 'recovery copy 720x600');
     const body = await openReturned(page);
     const kept = (await draftBodies(reopened)).filter((text) => text === LEFT_BEHIND);
     const left = await recoveryCopies(page);
@@ -140,18 +147,18 @@ const recoveryCopyProblems = async (session: RunSession): Promise<string[]> => {
 
 const unknownSendProblems = async (session: RunSession): Promise<string[]> => {
   await session(async ({ page }) => {
-    await waitForInbox(page, 1);
+    await showInbox(page);
     await leaveRecoveryCopy(page, UNKNOWN_SEND, 'sending');
   });
   return session(async (reopened) => {
     const { page } = reopened;
-    await waitForInbox(page, 1);
+    await showInbox(page);
     const [shown = ''] = await returnedNotices(page, 1);
     await askReturned(page);
     const early = (await draftBodies(reopened)).filter((text) => text === UNKNOWN_SEND);
     await takeThemed(reopened, 'unknown send');
-    await page.setViewportSize(SMALL_WINDOW);
-    await takeThemed(reopened, 'unknown send 960x600');
+    await page.setViewportSize(SMALLEST);
+    await takeThemed(reopened, 'unknown send 720x600');
     const body = await confirmReturned(page);
     const left = await recoveryCopies(page);
     return [
@@ -168,10 +175,7 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   const options = { profileDir, openBook: continuedBooks(NAME) };
   const session: RunSession = (run) => withAppSession(NAME, options, run);
   await session(async (first) => {
-    await onboardGreenMail(
-      { ...first, user, seeded: smallInbox(user.email) },
-      SMALL_INBOX_THREADS.length,
-    );
+    await onboardGreenMail({ ...first, user }, SMALL_INBOX_THREADS.length);
     await followSystemTheme(first);
   });
   const before = (await subjectsIn(user, 'INBOX')).length;
@@ -179,13 +183,13 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   for (const unsent of CASES) {
     const { text, close, leave } = unsent;
     await session(async (opened) => {
-      await waitForInbox(opened.page, 1);
+      await showInbox(opened.page);
       await leave(opened, user, text);
       await opened.screenshot(text);
       await close(opened.app);
     });
     const kept = await session(async (reopened) => {
-      await waitForInbox(reopened.page, 1);
+      await showInbox(reopened.page);
       const bodies = await draftBodies(reopened);
       lost.push(...(await noticeProblems(reopened, unsent)));
       return bodies.filter((body) => body === text).length;
@@ -196,7 +200,7 @@ const phases = async ({ user, profileDir }: MailProfile): Promise<void> => {
   lost.push(...(await recoveryCopyProblems(session)));
   lost.push(...(await unknownSendProblems(session)));
   await session(async ({ page, screenshot }) => {
-    await waitForInbox(page, 1);
+    await showInbox(page);
     await page.waitForTimeout(SETTLE_MS);
     lost.push(...(await returnedNotices(page, 0)).map((text) => `shown again: ${text}`));
     await page.keyboard.press('g');

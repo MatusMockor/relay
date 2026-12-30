@@ -15,3 +15,6 @@
 .spal-from svg {
   flex: none;
 }
+.pal .pi {
+  cursor: pointer;
+}

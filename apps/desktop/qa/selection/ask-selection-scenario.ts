@@ -16,7 +16,7 @@ import { onboardGreenMail } from '../scenarios/onboard';
 import { stepRecorder } from '../scenarios/scenario-steps';
 import { seedMailbox } from '../seed/mail-seeder';
 import { type SlackWorld, startSlackWorld } from '../slack/slack-world';
-import { followSystemTheme } from '../sources/feature-steps';
+import { followSystemTheme } from '../app/system-theme';
 import {
   askAboutHtmlMail,
   markHtmlMail,
@@ -50,8 +50,7 @@ interface World {
 }
 
 const runParts = async (context: SelectionContext): Promise<void> => {
-  const seeded = markedMails(context.user.email);
-  await onboardGreenMail({ ...context, seeded }, MARKED_THREADS);
+  await onboardGreenMail(context, MARKED_THREADS);
   await followSystemTheme(context);
   for (const part of PARTS) {
     await part(context);

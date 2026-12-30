@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SMALLEST } from '../app/window-size';
 
 const flag = z
   .string()
@@ -24,8 +25,8 @@ const QaEnvSchema = z.object({
     .optional()
     .transform((value) => value?.split(',') ?? []),
   QA_COUNT: z.coerce.number().int().min(1).max(100_000).optional(),
-  QA_WINDOW_WIDTH: z.coerce.number().int().min(960).max(3840).default(1440),
-  QA_WINDOW_HEIGHT: z.coerce.number().int().min(600).max(2160).default(900),
+  QA_WINDOW_WIDTH: z.coerce.number().int().min(SMALLEST.width).max(3840).default(1440),
+  QA_WINDOW_HEIGHT: z.coerce.number().int().min(SMALLEST.height).max(2160).default(900),
 });
 
 export type QaEnv = z.infer<typeof QaEnvSchema>;

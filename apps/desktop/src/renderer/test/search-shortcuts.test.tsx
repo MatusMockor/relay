@@ -84,7 +84,7 @@ describe('search palette shortcuts', () => {
     press('k', { ctrlKey: true });
     expect(overlayKind()).toBe('palette');
 
-    const commands = screen.getByRole('textbox', { name: 'Hľadať príkaz' });
+    const commands = screen.getByRole('combobox', { name: 'Hľadať príkaz' });
     act(() => {
       fireEvent.change(commands, { target: { value: 'hľadať v pošte' } });
     });

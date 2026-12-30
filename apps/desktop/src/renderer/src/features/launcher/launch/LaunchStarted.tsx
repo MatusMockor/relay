@@ -1,6 +1,7 @@
 import { Button } from '@relay/ui';
 import { CHOICE_NOT_SAVED } from '../launcher-labels';
-import { useAppContext } from '../../../data/hooks/services-context';
+import { t3ThreadAt } from '../../agents/t3-thread';
+import { useOpenT3Thread } from '../../agents/use-open-t3-thread';
 
 export interface LaunchStartedProps {
   readonly text: string;
@@ -10,7 +11,7 @@ export interface LaunchStartedProps {
 }
 
 export function LaunchStarted({ text, url, choiceSaved, onClose }: LaunchStartedProps) {
-  const { platform } = useAppContext();
+  const openThread = useOpenT3Thread();
   return (
     <>
       <p className="lch-lead" role="status">
@@ -22,7 +23,7 @@ export function LaunchStarted({ text, url, choiceSaved, onClose }: LaunchStarted
           variant="primary"
           autoFocus
           onClick={() => {
-            platform.openExternal(url);
+            openThread(t3ThreadAt(url));
             onClose();
           }}
         >
