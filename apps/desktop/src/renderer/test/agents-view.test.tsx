@@ -230,7 +230,7 @@ describe('agents view', () => {
 
     await screen.findByText('Hermes nie je pripojený');
     click('Pripojiť Hermes');
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'agents' });
+    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'hermes' });
   });
 
   it('tries an unreachable source again', async () => {
