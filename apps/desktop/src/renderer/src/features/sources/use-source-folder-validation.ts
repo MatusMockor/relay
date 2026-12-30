@@ -36,7 +36,8 @@ export const useSourceFolderValidation = (): void => {
     known !== null &&
     conversationId !== null &&
     isSourceFolderGone({ kind: 'chatConversation', conversationId }, known);
-  const threadGone = known !== null && idleThread && !isSourceVisible(known, 'mail');
+  const mailHidden = known !== null && !isSourceVisible(known, 'mail');
+  const threadGone = mailHidden && idleThread;
   useEffect(() => {
     if (folderGone) {
       appHistory.quietly(() => {
@@ -48,4 +49,9 @@ export const useSourceFolderValidation = (): void => {
       appHistory.quietly(backToList);
     }
   }, [folderGone, conversationGone, threadGone]);
+  useEffect(() => {
+    if (mailHidden && useUiStore.getState().openThreadId !== null) {
+      appHistory.quietly(backToList);
+    }
+  }, [mailHidden]);
 };
