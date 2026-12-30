@@ -10,7 +10,7 @@ import { assertLive } from '../sources/slack-connect-steps';
 import type { HubContext } from './hub-context';
 import { takeEverywhere } from './hub-shots';
 import { DIRECT, MENTION, READ_MAIL, RUNS } from './hub-world';
-import { NEW_MENTIONS } from './first-selection-steps';
+import { NEW_MENTIONS, openSelected } from './first-selection-steps';
 import { AFTER_READING } from './next-steps';
 
 const HIDDEN = SOURCES.discord;
@@ -40,6 +40,7 @@ export const afterRestart = async (context: HubContext): Promise<void> => {
     );
     await context.screenshot('restarted next');
   });
+  await openSelected(context);
   await check.attempt('sources, connections and mail survive the restart', async () => {
     await sidebarEntry(page, ACME).waitFor();
     await assertLive(slack.acme);

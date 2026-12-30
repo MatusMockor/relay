@@ -22,7 +22,7 @@ import {
   startHubWorld,
 } from './hub-world';
 import { fileFromNext } from './filing-steps';
-import { selectFirst } from './first-selection-steps';
+import { keepSelection, readEverythingStored, selectFirst } from './first-selection-steps';
 import { HELD_DRAFT, holdEnter } from './held-key-steps';
 import { keepWrittenReply } from './kept-reply-steps';
 import { openWhatFinished, readMention, showWhatWaits } from './next-steps';
@@ -69,9 +69,16 @@ const runSessions = async (world: HubWorld, user: MailUser, profileDir: string):
   const releaseSlack = world.slack.holdAnswers();
   await run.start(async (session) => {
     const context = { ...session, ...world, user };
-    await selectFirst(releaseSlack)(context);
+    await keepSelection(releaseSlack)(context);
     await afterRestart(context);
+    await readEverythingStored(context);
   });
+  world.agents.paperclip.cards = [];
+  const heldT3 = world.agents.t3.holds.hold('/mcp');
+  const releaseT3 = (): void => {
+    heldT3.release();
+  };
+  await run.start((session) => selectFirst(releaseT3)({ ...session, ...world, user }));
   await run.assertClean({
     secrets: [...world.slack.secrets, ...world.agents.secrets, user.password],
     texts: [...world.slack.texts(), MENTION, DIRECT, HELD_DRAFT],
