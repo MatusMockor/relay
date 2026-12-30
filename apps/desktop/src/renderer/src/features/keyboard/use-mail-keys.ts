@@ -25,9 +25,9 @@ export const useMailKeys = (splits: readonly SplitEntry[]): RunOfKey => {
   const queryClient = useQueryClient();
 
   const suggestionRun = (event: KeyboardEvent): KeyRun => {
-    const { openThreadId } = useUiStore.getState();
+    const { openThreadId, reply } = useUiStore.getState();
     const { current } = actions;
-    if (openThreadId === null || current?.kind !== 'thread') {
+    if (openThreadId === null || reply?.threadId === openThreadId || current?.kind !== 'thread') {
       return null;
     }
     const detail = queryClient.getQueryData<ThreadDetail>(queryKeys.thread(openThreadId));
