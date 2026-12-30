@@ -14,15 +14,16 @@ const openNotifications = (): void => {
 describe('notification settings', () => {
   afterEach(resetStores);
 
-  it('say that they also apply to Slack while it is on', async () => {
-    await renderSources({ features: { chat: true } });
+  it('say that they also apply to Slack while it is visible', async () => {
+    await renderSources();
     openNotifications();
     expect(await screen.findByText(/platí aj pre Slack/)).toBeDefined();
   });
 
-  it('do not mention Slack while it is off', async () => {
-    await renderSources();
+  it('do not mention Slack while it is hidden', async () => {
+    await renderSources({ hiddenSources: ['slack'] });
     openNotifications();
-    expect(screen.getByRole('dialog', { name: 'Nastavenia' }).textContent).not.toContain('Slack');
+    expect(await screen.findByRole('tabpanel', { name: 'Notifikácie' })).toBeDefined();
+    expect(screen.queryByText(/platí aj pre Slack/)).toBeNull();
   });
 });

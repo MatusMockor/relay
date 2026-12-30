@@ -36,8 +36,7 @@ const verifyToken = async () => {
 describe('launching from Discord in the settings', () => {
   let discord: DiscordLaunchBridgeStub;
 
-  const open = (): string[] =>
-    renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge, launcher: true });
+  const open = (): string[] => renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge });
 
   beforeEach(() => {
     resetStores();
@@ -58,10 +57,10 @@ describe('launching from Discord in the settings', () => {
     expect(screen.queryByRole('switch', { name: /Povoliť úpravy/ })).toBeNull();
   });
 
-  it('is hidden behind the launching feature', async () => {
-    renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge, launcher: false });
+  it('is not offered while T3 Code is hidden', async () => {
+    renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge, hiddenSources: ['t3'] });
 
-    expect(await screen.findByText(/Táto funkcia je vypnutá/)).toBeDefined();
+    expect(await screen.findByText(/Zdroj je skrytý/)).toBeDefined();
     expect(discord.calls).toEqual([]);
   });
 

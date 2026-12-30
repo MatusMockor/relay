@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentsSection } from '../src/features/settings/sections/AgentsSection';
 import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
@@ -20,7 +20,7 @@ const fill = (scope: HTMLElement, label: string, value: string) => {
   });
 };
 
-const click = (scope: HTMLElement, role: 'button' | 'radio' | 'switch', name: string) => {
+const click = (scope: HTMLElement, role: 'button' | 'radio', name: string) => {
   act(() => {
     fireEvent.click(within(scope).getByRole(role, { name }));
   });
@@ -35,18 +35,17 @@ describe('agents settings', () => {
   });
   afterEach(resetStores);
 
-  it('offers the sources only after the overview is turned on', async () => {
-    renderAgents(<AgentsSection />, { bridge: agents.bridge, enabled: false });
-    const toggle = screen.getByRole('switch', { name: 'Prehľad agentov' });
-    await waitFor(() => {
-      expect(toggle).toHaveProperty('disabled', false);
+  it('offers the sources once one of them is visible', async () => {
+    renderAgents(<AgentsSection />, {
+      bridge: agents.bridge,
+      hiddenSources: ['t3', 'hermes', 'paperclip'],
     });
+    await screen.findByText(/Zdroj je skrytý/);
     expect(screen.queryByRole('form')).toBeNull();
 
-    click(document.body, 'switch', 'Prehľad agentov');
+    click(document.body, 'button', 'Zobraziť T3 Code');
 
     expect(await form('Nastaviť T3 Code')).toBeDefined();
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
   it('explains wrong addresses and saves nothing', async () => {

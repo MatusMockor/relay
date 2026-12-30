@@ -94,7 +94,6 @@ beforeEach(async () => {
   const deviceSettings = new DeviceSettingsStore(
     new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
   );
-  await deviceSettings.update({ features: { launcher: true } });
   settings = new DiscordSettingsStore(secrets);
   preferences = new LaunchPreferencesStore(
     new JsonFile(dir.file('discord-launch.json'), LaunchPreferencesSchema),
