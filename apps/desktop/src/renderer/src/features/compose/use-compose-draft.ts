@@ -1,6 +1,7 @@
 import type { DraftContent, DraftId } from '@relay/shared';
 import { useEffect, useRef } from 'react';
 import type { DraftWriter } from '../../state/draft-writer';
+import { NO_ACCOUNT } from '../mail/sender';
 
 export const AUTOSAVE_DELAY_MS = 1_200;
 
@@ -24,7 +25,7 @@ export const useComposeDraft = (writer: DraftWriter) => {
     writer.ensure(() => {
       const ready = content();
       if (ready === null) {
-        throw new Error('Najprv pridaj e-mailový účet');
+        throw new Error(NO_ACCOUNT);
       }
       return ready;
     });

@@ -41,6 +41,24 @@ export const onReplyLeft = (keep: KeepReply): (() => void) =>
     track(keep(reply));
   });
 
+export const onceReplyClosed = (run: () => void): void => {
+  if (useUiStore.getState().reply === null) {
+    run();
+    return;
+  }
+  const stop = useUiStore.subscribe(({ reply }) => {
+    if (reply !== null) {
+      return;
+    }
+    stop();
+    track(
+      Promise.resolve().then(() => {
+        onceReplyClosed(run);
+      }),
+    );
+  });
+};
+
 export const areRepliesEnding = (): boolean => endings > 0;
 
 export const endReplies = async (): Promise<void> => {

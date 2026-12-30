@@ -48,6 +48,7 @@ export const useNextNotices = (list: NextList, refresh: () => void): readonly Ne
   const { refetch: readAccounts } = useAccounts();
   const slackLocalOnly = reports.slack === 'unavailable';
   const slackVisible = useSourceVisible('slack');
+  const mailVisible = useSourceVisible('mail');
   const broken = new Map(
     messages.connections
       .filter(({ status }) => status === 'error')
@@ -58,7 +59,7 @@ export const useNextNotices = (list: NextList, refresh: () => void): readonly Ne
     { key: 'agents', source: agents, text: 'Agentov sa nepodarilo načítať.' },
     { key: 'mail', source: mail, text: 'Poštu sa nepodarilo načítať.' },
   ].filter(({ source }) => source.status === 'failed');
-  const accountsUnknown = reports.mail === 'failed' && mail.status !== 'failed';
+  const accountsUnknown = mailVisible && reports.mail === 'failed' && mail.status !== 'failed';
   return [
     ...(accountsUnknown
       ? [

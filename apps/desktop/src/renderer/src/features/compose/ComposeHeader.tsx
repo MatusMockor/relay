@@ -6,11 +6,18 @@ import { ComposeSizeToggle } from './ComposeSizeToggle';
 export interface ComposeHeaderProps {
   readonly title: string;
   readonly account: MailAccount | undefined;
+  readonly senderGone: boolean;
   readonly onClose: () => void;
   readonly onPickAccount: (button: HTMLElement) => void;
 }
 
-export function ComposeHeader({ title, account, onClose, onPickAccount }: ComposeHeaderProps) {
+export function ComposeHeader({
+  title,
+  account,
+  senderGone,
+  onClose,
+  onPickAccount,
+}: ComposeHeaderProps) {
   return (
     <>
       <div className="nm-h">
@@ -26,6 +33,21 @@ export function ComposeHeader({ title, account, onClose, onPickAccount }: Compos
       </div>
       <div className="nm-f">
         <span className="lb">Od</span>
+        {senderGone ? (
+          <button
+            type="button"
+            id="nm-from"
+            className="from-btn"
+            aria-haspopup="menu"
+            aria-label="Odosielateľ už nie je pripojený. Vybrať účet"
+            onClick={(event) => {
+              onPickAccount(event.currentTarget);
+            }}
+          >
+            <span>Vybrať účet</span>
+            <Icon name="down" />
+          </button>
+        ) : null}
         {account === undefined ? null : (
           <button
             type="button"

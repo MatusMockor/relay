@@ -9,6 +9,7 @@ import {
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
+import { settle } from './features-support';
 import { AgentBridgeStub, agentRun, agentSnapshot, outdated } from './support/agent-bridge';
 import { gate } from './support/gate';
 import {
@@ -89,6 +90,28 @@ describe('states of the next view', () => {
       expect(rowOf(GENERAL)).toBeDefined();
     });
     expect(nextRegion().queryByText('Slack sa nepodarilo načítať.')).toBeNull();
+  });
+
+  it.each([
+    ['says that mail accounts failed to load', [], 1],
+    ['says nothing about the accounts of hidden mail', ['mail' as const], 0],
+  ])('%s', async (_name, hiddenSources, shown) => {
+    const read = gate();
+    const mail = createDemoMailClient({
+      aiStepMs: 0,
+      accountReads: () => {
+        read.open();
+        return down();
+      },
+    });
+    renderNext({ bridge: agents.bridge, mail, hiddenSources });
+    await waitFor(() => {
+      expect(rowTitled('Opraviť prepočet ceny')).toBeDefined();
+    });
+    await read.wait();
+    await settle();
+
+    expect(nextRegion().queryAllByText('Účty pošty sa nepodarilo načítať.')).toHaveLength(shown);
   });
 
   it('offers a retry for an agent that does not answer and a sign-in where it is needed', async () => {
