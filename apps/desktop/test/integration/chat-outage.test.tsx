@@ -8,11 +8,13 @@ import {
   OFFLINE_HOLD_MS,
 } from '../../src/renderer/src/features/sources/use-chat-outage';
 import { chatConversationFolder, chatWorkspaceFolder } from '../../src/renderer/src/state/folders';
-import { resetMessenger } from '../../src/renderer/test/support/messenger';
+import { messageFeed, resetMessenger } from '../../src/renderer/test/support/messenger';
 import { advance, setOnline } from '../../src/renderer/test/support/search-palette';
+import { SLACK_HELLO_TIMEOUT_MS } from '../main/support/stub-slack';
 import { openChatApp } from './support/chat-search';
 import { ACME_ID, places, type SlackDesktop, startSlackDesktop } from './support/slack-desktop';
 
+const LATE_AFTER_MS = 20_000;
 const GENERAL = chatConversationFolder(places.general);
 const WORKSPACE = chatWorkspaceFolder(ACME_ID);
 
@@ -28,6 +30,21 @@ describe('Slack outage', () => {
   const cutOff = (): void => {
     slack.door.reachable = false;
     slack.acme.socket.dropConnections();
+  };
+
+  const accepted = (count: number): Promise<void> =>
+    waitFor(() => {
+      expect(slack.acme.socket.acceptedCount).toBeGreaterThanOrEqual(count);
+    });
+
+  const blockLiveConnection = async (): Promise<void> => {
+    const { socket } = slack.acme;
+    const before = socket.acceptedCount;
+    socket.sendsHello = false;
+    socket.dropConnections();
+    await accepted(before + 1);
+    await advance(SLACK_HELLO_TIMEOUT_MS);
+    await accepted(before + 2);
   };
 
   beforeEach(async () => {
@@ -72,18 +89,17 @@ describe('Slack outage', () => {
   it('says that new messages are late when only the live connection is blocked', async () => {
     await openChatApp(slack, GENERAL);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
-    slack.acme.socket.sendsHello = false;
-    slack.acme.socket.dropConnections();
-    await advance(15_000);
+    await blockLiveConnection();
+    await advance(LATE_AFTER_MS / 2);
     expect(shown(CHAT_LATE_TEXT)).toBe(0);
 
-    await advance(10_000);
+    await advance(LATE_AFTER_MS / 2);
     await waitFor(() => {
       expect(shown(CHAT_LATE_TEXT)).toBe(1);
     });
     expect(shown()).toBe(0);
     slack.acme.socket.sendsHello = true;
-    await advance(5_000);
+    await advance(SLACK_HELLO_TIMEOUT_MS);
     await waitFor(() => {
       expect(shown(CHAT_LATE_TEXT)).toBe(0);
     });
@@ -91,6 +107,7 @@ describe('Slack outage', () => {
 
   it('stays quiet when the network is back in a moment', async () => {
     await openChatApp(slack, GENERAL);
+    await messageFeed();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     setOnline(false);
     await advance(OFFLINE_HOLD_MS - 100);

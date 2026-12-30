@@ -2,6 +2,8 @@ import type { SlackStub } from '@relay/config/test-infra';
 import type { ChatProviderRegistry } from '@relay/engine';
 import { createChatProviderRegistry } from '@relay/slack-core';
 
+export const SLACK_HELLO_TIMEOUT_MS = 1_000;
+
 export const slackProvidersAt = (
   url: string,
   slacks: readonly SlackStub[],
@@ -17,7 +19,7 @@ export const slackProvidersAt = (
       },
       web: { retryDelaysMs: [10, 10], backgroundIntervalMs: 0 },
       socket: {
-        helloTimeoutMs: 1_000,
+        helloTimeoutMs: SLACK_HELLO_TIMEOUT_MS,
         reconnect: { firstDelayMs: 10, maxDelayMs: 20, stableAfterMs: 0 },
       },
     },
