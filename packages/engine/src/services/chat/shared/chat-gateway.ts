@@ -11,9 +11,10 @@ import {
   RateLimitedError,
   ValidationError,
 } from '../../../errors';
-import type { ChatAccess, ChatConnectionRecord } from '../../../model/chat';
+import type { ChatAccess, ChatConnectionRecord, RemoteChatMessagePage } from '../../../model/chat';
 import type {
   ChatDeps,
+  ChatHistoryRequest,
   ChatLiveListener,
   ChatLiveSession,
   ChatProvider,
@@ -76,6 +77,23 @@ export class ChatGateway {
     return result;
   }
 
+  async history(
+    id: ChatConnectionId,
+    request: ChatHistoryRequest,
+    signal?: AbortSignal,
+  ): Promise<RemoteChatMessagePage> {
+    const mark = this.run.mark();
+    const page = await this.fetch(
+      id,
+      (provider, access) => provider.history(access, request),
+      signal,
+    );
+    this.whileCurrent(mark, () => {
+      this.reachability.silence.noteHistory(id, page.messages);
+    });
+    return page;
+  }
+
   async call<Result>(id: ChatConnectionId, work: ProviderWork<Result>): Promise<Result> {
     const mark = this.run.mark();
     const { provider, access } = await this.open(id);
@@ -101,7 +119,27 @@ export class ChatGateway {
         this.reachability.liveReached(id);
       });
     };
+    const listening = () => {
+      restored();
+      this.whileCurrent(mark, () => {
+        this.reachability.silence.opened(id);
+      });
+    };
+    const heard = ({ type }: ChatLiveEvent) => {
+      if (type === 'resync') {
+        return;
+      }
+      this.whileCurrent(mark, () => {
+        this.reachability.silence.heard(id);
+      });
+    };
+    const deaf = () => {
+      this.whileCurrent(mark, () => {
+        this.reachability.silence.closed(id);
+      });
+    };
     const interrupted = (error: unknown) => {
+      deaf();
       this.noteReach(id, error, mark);
       if (isChatAuthFailure(error)) {
         return;
@@ -114,6 +152,7 @@ export class ChatGateway {
       provider.openLive(access, {
         onEvent: (event) => {
           restored();
+          heard(event);
           listener.onEvent(event);
         },
         onClosed: (error) => {
@@ -129,7 +168,7 @@ export class ChatGateway {
           listener.onInterrupted?.(error);
         },
         onRestored: () => {
-          restored();
+          listening();
           listener.onRestored?.();
         },
       }),
@@ -137,8 +176,13 @@ export class ChatGateway {
       interrupted(error);
       throw error;
     });
-    restored();
-    return session;
+    listening();
+    return {
+      close: () => {
+        deaf();
+        return session.close();
+      },
+    };
   }
 
   private async open(

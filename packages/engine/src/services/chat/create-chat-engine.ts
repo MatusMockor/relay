@@ -77,7 +77,7 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
   return {
     services: {
       connections: new ChatConnections(deps, {
-        connector: new ChatConnector(deps, { gateway, sessions, serializer }),
+        connector: new ChatConnector(deps, { gateway, sessions, serializer, reachability }),
         disconnector: new ChatDisconnector(deps, {
           gateway,
           sessions,

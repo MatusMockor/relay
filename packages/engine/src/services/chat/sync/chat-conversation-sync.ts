@@ -179,16 +179,9 @@ export class ChatConversationSync {
     signal: AbortSignal | undefined,
   ): Promise<RemoteChatMessagePage> {
     const { externalId } = parseChatConversationId(pass.conversation.id);
-    return this.gateway.fetch(
+    return this.gateway.history(
       pass.connection.id,
-      (provider, access) =>
-        provider.history(access, {
-          externalId,
-          oldest: pass.oldest,
-          latest: null,
-          cursor,
-          limit: MAX_CHAT_PAGE_SIZE,
-        }),
+      { externalId, oldest: pass.oldest, latest: null, cursor, limit: MAX_CHAT_PAGE_SIZE },
       signal,
     );
   }

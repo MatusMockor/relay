@@ -1,5 +1,6 @@
 import {
   type ChatConnection,
+  type ChatConnectionId,
   type ChatEvent,
   compareChatTs,
   ConnectChatInputSchema,
@@ -57,17 +58,29 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
   if (options.connected !== false) {
     WORKSPACES.forEach(seed);
   }
-  const connect = (input: ConnectChatInput): ChatConnection => {
-    const parsed = ConnectChatInputSchema.safeParse(input);
-    if (!parsed.success) {
-      throw invalid(parsed.error.issues[0]?.message ?? 'Neplatný token');
+  const renewed = (expected: ChatConnectionId): ChatConnection => {
+    const connection = state.listConnections().find(({ id }) => id === expected);
+    if (connection === undefined) {
+      throw invalid('Tokeny patria inému pracovnému priestoru alebo účtu. Nič sa nezmenilo.');
     }
+    return connection;
+  };
+  const added = (): ChatConnection => {
     const known = new Set(state.listConnections().map((connection) => connection.workspaceName));
     const next = WORKSPACES.find((workspace) => !known.has(workspace.name));
     const connection = next === undefined ? state.listConnections()[0] : seed(next);
     if (connection === undefined) {
       throw invalid('Slack token odmietol');
     }
+    return connection;
+  };
+  const connect = (input: ConnectChatInput): ChatConnection => {
+    const parsed = ConnectChatInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw invalid(parsed.error.issues[0]?.message ?? 'Neplatný token');
+    }
+    const { expectedConnectionId } = parsed.data;
+    const connection = expectedConnectionId === undefined ? added() : renewed(expectedConnectionId);
     bus.emit({ type: 'connection.changed', connectionId: connection.id });
     return connection;
   };

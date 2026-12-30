@@ -1,6 +1,7 @@
 import type { ChatConnectionId } from '@relay/shared/domain';
 import type { ChatDeps } from '../../../ports/chat';
 import { ChatLossWatch } from './chat-loss-watch';
+import { ChatSilenceWatch } from './chat-silence-watch';
 import type { ChatTimerHandle, ChatTimers } from './chat-timers';
 
 export const CHAT_LOST_AFTER_MS = 1_000;
@@ -10,18 +11,20 @@ export const CHAT_RETRY_MS = 10_000;
 export type ChatReachabilityProbe = (id: ChatConnectionId) => Promise<unknown>;
 
 export class ChatReachability {
+  readonly silence: ChatSilenceWatch;
   private readonly answers: ChatLossWatch;
   private readonly live: ChatLossWatch;
   private readonly retries = new Map<ChatConnectionId, ChatTimerHandle>();
   private probe: ChatReachabilityProbe = () => Promise.resolve();
 
   constructor(
-    private readonly deps: Pick<ChatDeps, 'events' | 'logger'>,
+    private readonly deps: Pick<ChatDeps, 'events' | 'logger' | 'clock'>,
     private readonly timers: ChatTimers,
   ) {
     const announce = (id: ChatConnectionId) => {
       this.announce(id);
     };
+    this.silence = new ChatSilenceWatch(deps.clock, announce);
     this.answers = new ChatLossWatch(timers, {
       lostAfterMs: CHAT_LOST_AFTER_MS,
       onLost: (id) => {
@@ -66,10 +69,15 @@ export class ChatReachability {
     this.live.settle(id);
   }
 
+  renew(id: ChatConnectionId): void {
+    this.silence.forget(id);
+  }
+
   forget(id: ChatConnectionId): void {
     this.cancelRetry(id);
     this.answers.forget(id);
     this.live.forget(id);
+    this.silence.forget(id);
   }
 
   clear(): void {
@@ -78,6 +86,7 @@ export class ChatReachability {
     });
     this.answers.clear();
     this.live.clear();
+    this.silence.clear();
   }
 
   private retryLater(id: ChatConnectionId): void {
