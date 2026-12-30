@@ -7,6 +7,12 @@ import { pathWithoutAiClis } from '../app/app-environment';
 
 export const STUB_ANSWER = 'Toto je odpoveď skúšobnej AI na označený text.';
 
+export const STUB_REPLIES = [
+  { label: 'Áno, súhlasím', body: 'Áno, súhlasím s tým.' },
+  { label: 'Ozvem sa neskôr', body: 'Pozriem sa na to a ozvem sa neskôr.' },
+  { label: 'Teraz nie', body: 'Teraz to, žiaľ, nestihnem.' },
+] as const;
+
 const ZOD = createRequire(import.meta.url).resolve('zod');
 
 const CLAUDE = String.raw`
@@ -38,7 +44,10 @@ if (args[args.indexOf('--input-format') + 1] === 'stream-json') {
 }
 const stdin = fs.readFileSync(0, 'utf8');
 fs.appendFileSync(self + '.calls.jsonl', JSON.stringify({ stdin }) + '\n');
-const result = JSON.stringify({ text: ${JSON.stringify(STUB_ANSWER)}, threadIds: [] });
+const wantsReplies = stdin.includes('"suggestions"') && stdin.includes('"label"');
+const answer = { text: ${JSON.stringify(STUB_ANSWER)}, threadIds: [] };
+const replies = { suggestions: ${JSON.stringify(STUB_REPLIES)} };
+const result = JSON.stringify(wantsReplies ? replies : answer);
 print({ type: 'system', subtype: 'init', session_id: 'qa', tools: [], mcp_servers: [] });
 print({ type: 'result', subtype: 'success', is_error: false, result, session_id: 'qa' });
 `;

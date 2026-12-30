@@ -26,6 +26,7 @@ export class FakeT3Server {
   private readonly oauth: FakeT3OAuth;
   private readonly mcp: FakeT3Mcp;
   private port = 0;
+  private answers: Promise<void> = Promise.resolve();
 
   private constructor(options: FakeT3ServerOptions) {
     const origin = (): string => this.origin;
@@ -33,9 +34,11 @@ export class FakeT3Server {
     this.oauth = new FakeT3OAuth(this.state, origin);
     this.mcp = new FakeT3Mcp(this.state, new FakeT3Tools(this.state, origin), origin);
     this.server = createServer((request, response) => {
-      this.route(request, response).catch(() => {
-        response.destroy();
-      });
+      this.answers
+        .then(() => this.route(request, response))
+        .catch(() => {
+          response.destroy();
+        });
     });
   }
 
@@ -81,6 +84,16 @@ export class FakeT3Server {
 
   failNext(tool: string, fault: FakeFault): void {
     this.state.addFault(tool, fault);
+  }
+
+  holdAnswers(): () => void {
+    let release = (): void => undefined;
+    this.answers = new Promise((resolve) => {
+      release = resolve;
+    });
+    return () => {
+      release();
+    };
   }
 
   callsTo(tool: string): Record<string, unknown>[] {
