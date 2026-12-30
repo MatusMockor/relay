@@ -6,7 +6,7 @@ import { StorageNote } from './StorageNote';
 
 type Entry = readonly [SettingsSection, string, StrokeIconName | 'spark' | 'label' | 'task'];
 
-const GROUPS: readonly (readonly [string, readonly Entry[]])[] = [
+export const SETTINGS_GROUPS: readonly (readonly [string, readonly Entry[]])[] = [
   [
     'Účet',
     [
@@ -49,7 +49,7 @@ const GROUPS: readonly (readonly [string, readonly Entry[]])[] = [
   ],
 ];
 
-const iconOf = (name: Entry[2]): ReactNode => {
+export const settingsIcon = (name: Entry[2]): ReactNode => {
   if (name === 'spark') {
     return <Spark />;
   }
@@ -72,7 +72,7 @@ export function SettingsNav({ section, onSelect }: SettingsNavProps) {
   const synced = useSessionStore((state) => state.services?.mode === 'synced');
   const visible = (entries: readonly Entry[]) =>
     entries.filter(([key]) => key !== 'devices' || synced);
-  const order = GROUPS.flatMap(([, entries]) => visible(entries).map(([key]) => key));
+  const order = SETTINGS_GROUPS.flatMap(([, entries]) => visible(entries).map(([key]) => key));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = rovingIndex(event.key, order.indexOf(section), order.length, true);
     const next = target === null ? undefined : order[target];
@@ -93,7 +93,7 @@ export function SettingsNav({ section, onSelect }: SettingsNavProps) {
         aria-label="Sekcie nastavení"
         onKeyDown={onKeyDown}
       >
-        {GROUPS.map(([title, entries]) => (
+        {SETTINGS_GROUPS.map(([title, entries]) => (
           <div className="sh-grp" role="none" key={title}>
             <h5 aria-hidden="true">{title}</h5>
             {visible(entries).map(([key, label, icon]) => (
@@ -110,7 +110,7 @@ export function SettingsNav({ section, onSelect }: SettingsNavProps) {
                   onSelect(key);
                 }}
               >
-                {iconOf(icon)}
+                {settingsIcon(icon)}
                 {label}
               </button>
             ))}

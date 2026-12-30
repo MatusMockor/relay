@@ -11,6 +11,7 @@ import type { FolderLoad, ProjectAdding } from '../projects/project-adding';
 export interface AcceptedLaunch {
   request: LaunchRequest;
   projectTitle: string;
+  modelLabel: string;
 }
 
 export interface EarlierThread {

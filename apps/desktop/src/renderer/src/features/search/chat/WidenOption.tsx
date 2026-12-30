@@ -13,7 +13,7 @@ export interface WidenOptionProps {
 
 const widenLabel = (place: SearchPlace, names: PlaceNames): string =>
   place.kind === 'everything'
-    ? 'Hľadať v pošte aj v Slacku'
+    ? 'Hľadať všade'
     : `Hľadať v celom workspace ${placeLabel(place, names)}`;
 
 export function WidenOption({ id, place, names, active, onHover, onPick }: WidenOptionProps) {

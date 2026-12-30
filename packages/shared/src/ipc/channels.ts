@@ -11,6 +11,7 @@ import { automationHistoryInvokeChannels } from './automation-history-channels';
 import { chatInvokeChannels, chatStreamChannels } from './chat-channels';
 import { contextMenuInvokeChannels } from './context-menu-channels';
 import { launcherInvokeChannels } from './launcher-channels';
+import { discordCheckInvokeChannels, discordCheckStreamChannels } from './discord-check-channels';
 import {
   discordLaunchInvokeChannels,
   discordLaunchStreamChannels,
@@ -49,6 +50,7 @@ export const ipcInvokeChannels = {
   ...agentOverviewInvokeChannels,
   ...launcherInvokeChannels,
   ...discordLaunchInvokeChannels,
+  ...discordCheckInvokeChannels,
   ...agentSetupInvokeChannels,
   ...windowInvokeChannels,
   ...recoveryInvokeChannels,
@@ -64,6 +66,7 @@ export const ipcStreamChannels = {
   ...agentOverviewStreamChannels,
   ...agentSetupStreamChannels,
   ...discordLaunchStreamChannels,
+  ...discordCheckStreamChannels,
 };
 
 export type IpcInvokeChannels = typeof ipcInvokeChannels;

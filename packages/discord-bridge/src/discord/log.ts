@@ -48,6 +48,7 @@ export type DiscordLogEvent =
         | 'last-used'
         | 'remember'
         | 'archive'
+        | 'details'
         | 'follow-up'
         | 'identify-count';
       failure: FailureSummary;
