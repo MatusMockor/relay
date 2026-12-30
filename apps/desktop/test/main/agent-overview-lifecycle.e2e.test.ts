@@ -68,6 +68,40 @@ describe('agent overview lifecycle over IPC', () => {
     },
   );
 
+  it.each(
+    (['t3', 'hermes'] as const).flatMap((source) =>
+      (['signedOut', 'signedIn'] as const).map((before) => [source, before] as const),
+    ),
+  )('returns %s to %s when it is hidden while the sign-in is written', async (source, before) => {
+    await world.turn(true);
+    await world.configure(world.configChange(source));
+    if (before === 'signedIn') {
+      expectOk(await world.signIn(source));
+    }
+    const original = world.swapToken(source, 'cancelled-token');
+    const hold = world[source].holds.hold(TOKEN_PATHS[source]);
+    const signIn = world.signIn(source);
+    await hold.reached;
+    const write = world.cipher.holdNextWrite();
+    hold.release();
+    await write.reached;
+
+    await world.hide([source]);
+    write.release();
+
+    expect(await signIn).toMatchObject({
+      ok: false,
+      error: { message: 'Prihlásenie bolo zrušené.' },
+    });
+    world.swapToken(source, original);
+    await world.restart();
+    await world.turn(true);
+    expect(await world.signInStatus(source)).toBe(before);
+    expect(await world.statuses()).toMatchObject({
+      [source]: before === 'signedIn' ? 'ok' : 'signInRequired',
+    });
+  });
+
   it.each([
     ['t3', 'hermes'],
     ['hermes', 't3'],

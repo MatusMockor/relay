@@ -81,13 +81,29 @@ describe('taking over the terminal setup for somebody else', () => {
     });
   });
 
+  it('forgets a code typed for the server that was offered before', async () => {
+    const discord = await takeOver({ historyOwnerId: OWNER_ID });
+    const code = screen.getByLabelText('Párovací kód');
+    fireEvent.change(code, { target: { value: 'PAIR-1234' } });
+
+    await adoptTerminalServer(discord);
+
+    expect(screen.getByLabelText(ADDRESS)).toHaveProperty('value', TERMINAL_URL);
+    expect(code).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Prihlásiť' }));
+    expect(screen.getByText('Zadaj párovací kód.')).toBeDefined();
+    expect(discord.sent('signIn')).toEqual([]);
+  });
+
   it('keeps the server address the owner typed', async () => {
     const typed = 'https://t3-typed.example.test/mcp';
     const discord = await takeOver({ historyOwnerId: OWNER_ID });
     fireEvent.change(screen.getByLabelText(ADDRESS), { target: { value: typed } });
+    fireEvent.change(screen.getByLabelText('Párovací kód'), { target: { value: 'PAIR-1234' } });
 
     await adoptTerminalServer(discord);
 
     expect(screen.getByLabelText(ADDRESS)).toHaveProperty('value', typed);
+    expect(screen.getByLabelText('Párovací kód')).toHaveProperty('value', 'PAIR-1234');
   });
 });

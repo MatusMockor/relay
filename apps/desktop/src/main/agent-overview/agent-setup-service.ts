@@ -14,6 +14,7 @@ import type {
   AgentSourceKind,
   SignInAgentSource,
 } from '@relay/shared/domain';
+import { type ValueSlot, writeWhile } from '../secure/write-while';
 import type { AgentConfigStore } from './agent-config-store';
 import type { AgentOverviewGate } from './agent-overview-gate';
 import type { AgentOverviewService } from './agent-overview-service';
@@ -104,27 +105,26 @@ export class AgentSetupService {
     const { credentials, t3SignIn, hermesSignIn } = this.deps;
     if (input.source === 'hermes') {
       const issued = await hermesSignIn.signIn(configured(config.hermes), signal);
-      if (!(await this.keep(signal, () => credentials.hermes.set(issued)))) {
+      if (!(await this.keep(signal, credentials.hermes, issued))) {
         throw cancelled();
       }
       return;
     }
     const { mcpUrl } = configured(config.t3);
     const issued = await t3SignIn.signIn({ mcpUrl, pairingCode: input.pairingCode, signal });
-    if (!(await this.keep(signal, () => credentials.t3.set(issued)))) {
+    if (!(await this.keep(signal, credentials.t3, issued))) {
       await this.revoke(issued);
       throw cancelled();
     }
   }
 
-  private keep(signal: AbortSignal, save: () => Promise<void>): Promise<boolean> {
-    return this.exclusive(async () => {
-      if (signal.aborted) {
-        return false;
-      }
-      await save();
-      return true;
-    });
+  private async keep<Credentials>(
+    signal: AbortSignal,
+    slot: ValueSlot<Credentials>,
+    issued: Credentials,
+  ): Promise<boolean> {
+    const { kept } = await this.exclusive(() => writeWhile(signal, slot, issued));
+    return kept;
   }
 
   private async apply(change: AgentConfigChange): Promise<T3Credentials | null> {

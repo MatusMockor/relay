@@ -30,7 +30,6 @@ const clock = { now: () => new Date() };
 export class DiscordLaunchHarness {
   readonly logs = new MemoryLogSink();
   application = applicationResponse();
-  private readonly cipher = new AesTestCipher();
   private launch: DiscordLaunchModule;
   private bridge: RelayBridge;
 
@@ -38,6 +37,7 @@ export class DiscordLaunchHarness {
     private readonly dir: TempDir,
     readonly discord: FakeDiscord,
     readonly t3: FakeT3Server,
+    private readonly cipher = new AesTestCipher(),
   ) {
     discord.override = ({ path }) =>
       path === '/applications/@me' ? { status: 200, body: this.application } : null;
