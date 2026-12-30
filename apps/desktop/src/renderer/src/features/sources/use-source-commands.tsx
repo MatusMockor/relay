@@ -1,5 +1,5 @@
 import { useChatConnections, useChatEnabled, useShownChatEntries } from '@relay/client/react';
-import { visibleSources } from '@relay/shared';
+import { isSourceVisible, visibleSources } from '@relay/shared';
 import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
 import {
   useAgentOverviewEnabled,
@@ -37,7 +37,7 @@ export const useSourceCommands = (): Command[] => {
     ...(ready.discord ? discordCommands(shortcuts) : []),
     ...(agentOverview ? agentCommands(ready.agents) : []),
     ...(ready.mail ? mail : []),
-    ...(chat ? [unifiedCommand] : []),
+    ...(chat ? [unifiedCommand(isSourceVisible(visibility, 'mail'))] : []),
     manageSourcesCommand,
     ...connectCommands(missing),
   ];

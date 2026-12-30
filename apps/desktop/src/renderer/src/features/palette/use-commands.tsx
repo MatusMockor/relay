@@ -55,7 +55,7 @@ export const useCommands = (): Command[] => {
   const synced = useServices().mode === 'synced';
   const mail = useSourceVisible('mail');
   const launcher = useLauncherEnabled();
-  const current = actions.current;
+  const current = mail || actions.current?.kind === 'conversation' ? actions.current : null;
   const ctx = current?.kind === 'thread' ? current.thread.subject.slice(0, 38) : undefined;
   const thread = current?.kind === 'thread' ? current.thread : null;
   const inTasks = useUiStore((state) => viewOf(state.folder) === 'tasks');
@@ -134,9 +134,9 @@ export const useCommands = (): Command[] => {
         openRight('ai');
       },
     },
-    ...scopeCommands(model),
-    ...accountCommands,
-    ...(mail ? mailViewCommands(splits, unified) : []),
+    ...(mail
+      ? [...scopeCommands(model), ...accountCommands, ...mailViewCommands(splits, unified)]
+      : []),
     ...panelCommands({ leftVisible: layout.leftVisible, rightOpen: layout.rightPanel > 0 }),
     {
       id: 'search',

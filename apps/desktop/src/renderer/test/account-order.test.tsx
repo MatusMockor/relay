@@ -71,7 +71,7 @@ describe('account order and digit shortcuts', () => {
     press('k', { ctrlKey: true }, document.body);
     const palette = screen.getByRole('dialog', { name: 'Príkazy' });
     act(() => {
-      fireEvent.change(within(palette).getByRole('textbox'), { target: { value: 'Účet:' } });
+      fireEvent.change(within(palette).getByRole('combobox'), { target: { value: 'Účet:' } });
     });
     const scopes = [...palette.querySelectorAll<HTMLElement>('.pi')].filter(
       (item) => item.querySelector('.lb')?.textContent.startsWith('Účet:') ?? false,

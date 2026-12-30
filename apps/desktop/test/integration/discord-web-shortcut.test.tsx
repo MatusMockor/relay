@@ -85,7 +85,7 @@ describe('opening a Discord shortcut', () => {
     fireEvent.change(within(palette).getByLabelText('Hľadať príkaz'), {
       target: { value: GENERAL.label },
     });
-    fireEvent.click(await within(palette).findByRole('button', { name: /Discord/ }));
+    fireEvent.click(await within(palette).findByRole('option', { name: /Discord/ }));
     await expectShown(desktop, [GENERAL_URL, GENERAL_URL]);
   });
 
