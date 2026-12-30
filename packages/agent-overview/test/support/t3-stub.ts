@@ -9,6 +9,7 @@ export interface StubThread {
   readonly title: string;
   readonly status: string;
   readonly waitingForInput?: boolean;
+  readonly latestRunId?: string | null;
   readonly settled?: boolean;
   readonly updatedAt: string;
 }

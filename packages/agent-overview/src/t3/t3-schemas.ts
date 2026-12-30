@@ -33,6 +33,7 @@ export const T3ThreadSchema = z.object({
   title: z.string(),
   status: z.string(),
   waitingForInput: z.boolean().optional(),
+  latestRunId: z.string().nullish(),
   updatedAt: TimestampSchema,
 });
 export type T3Thread = z.infer<typeof T3ThreadSchema>;

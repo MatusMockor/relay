@@ -75,6 +75,59 @@ describe('T3AgentSource', () => {
     });
   });
 
+  it('asks for the owner only when T3 Code reports an open question or approval', async () => {
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [
+        thread('čaká na príkaz', 'waiting', { waitingForInput: false }),
+        thread('otázka po behu', 'completed', { waitingForInput: true }),
+        thread('starší server', 'waiting'),
+      ],
+    });
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({
+      'čaká na príkaz': 'working',
+      'otázka po behu': 'needsMe',
+      'starší server': 'working',
+    });
+  });
+
+  it('builds the run id from the environment and the thread', async () => {
+    const { runs } = await readSource(sourceWith());
+    expect(runs.find((run) => run.title === 'hotové')?.id).toBe('env-own/mcp:launch:hotové');
+  });
+
+  it('keeps the time a run finished when its thread changes later', async () => {
+    const source = sourceWith();
+    const later = '2026-01-02T08:45:00.000Z';
+    const finish = (updatedAt: string, latestRunId: string | null) => {
+      stub.environments.set('env-own', {
+        label: 'own',
+        status: 'reachable',
+        threads: [thread('hotové', 'completed', { updatedAt, latestRunId })],
+      });
+    };
+    const finishedAt = async () => (await readSource(source)).runs[0]?.updatedAt;
+
+    finish(RECENT, 'run-1');
+    expect(await finishedAt()).toBe(RECENT);
+    finish(later, 'run-1');
+    expect(await finishedAt()).toBe(RECENT);
+    finish(later, 'run-2');
+    expect(await finishedAt()).toBe(later);
+  });
+
+  it('trusts the newest time when T3 Code does not name the run', async () => {
+    const source = sourceWith();
+    await readSource(source);
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [thread('hotové', 'completed', { updatedAt: '2026-01-02T08:45:00.000Z' })],
+    });
+    expect((await readSource(source)).runs[0]?.updatedAt).toBe('2026-01-02T08:45:00.000Z');
+  });
+
   it('calls only read tools and sends no Origin header', async () => {
     await readSource(sourceWith());
     expect(new Set(stub.calls.map((call) => call.tool))).toEqual(
