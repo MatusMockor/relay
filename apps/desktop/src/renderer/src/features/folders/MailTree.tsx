@@ -35,8 +35,10 @@ export function MailTree() {
         <ComposeButton />
       </div>
       <div className="fold-tree">
-        <SystemFolders />
-        <AccountFolders labels={labels} />
+        <div className="fold-tree-in">
+          <SystemFolders />
+          <AccountFolders labels={labels} />
+        </div>
       </div>
     </>
   );

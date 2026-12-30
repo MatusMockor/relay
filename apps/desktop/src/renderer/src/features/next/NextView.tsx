@@ -34,7 +34,7 @@ export function NextView() {
     () => new Map(accounts?.map((account) => [account.id, account])),
     [accounts],
   );
-  const selected = useNextSelection(items, loading.size === 0);
+  const selected = useNextSelection(items, list.firstLoadDone);
   useSharedSelection(items, selected, list.now);
   const open = useOpenNext();
   const refresh = useRefreshNext();

@@ -255,7 +255,10 @@
   }
   .fold-mail.open > .fold-tree {
     margin-right: -7px;
-    padding: 2px 7px 10px 2px;
+    padding: 2px 0 10px 4px;
+  }
+  .fold-tree-in {
+    width: calc(100cqi - 18px);
   }
   .fold-bar {
     padding-left: 14px;
