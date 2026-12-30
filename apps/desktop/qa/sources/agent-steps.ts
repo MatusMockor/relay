@@ -22,15 +22,15 @@ const RUNNING = 'Oprava exportu faktúr';
 const overview = (page: Page): Locator => page.getByRole('main');
 
 const sourceState = (page: Page, source: SourceName, status: string): Locator =>
-  overview(page).getByRole('group', { name: source }).filter({ hasText: status });
+  overview(page).getByRole('status', { name: `${source}: ${status}`, exact: true });
 
 const runRow = (page: Page, title: string): Locator =>
   overview(page).getByRole('option').filter({ hasText: title }).first();
 
-const refreshUntil = async (page: Page, state: Locator): Promise<void> => {
-  await overview(page).getByRole('button', { name: 'Obnoviť' }).click();
-  await state.waitFor({ timeout: 40_000 });
-};
+const REFRESH_MS = 40_000;
+
+const refresh = (page: Page): Promise<void> =>
+  overview(page).getByRole('button', { name: 'Obnoviť' }).click();
 
 const showUnconfigured = async (context: SourcesContext): Promise<void> => {
   const { check, page } = context;
@@ -88,11 +88,17 @@ const loseSource = async (context: SourcesContext): Promise<void> => {
   });
   await check.attempt('an unreachable source does not hide the others', async () => {
     agents.paperclip.status = 500;
-    await refreshUntil(page, sourceState(page, SOURCES.paperclip, 'Nedostupné'));
+    await refresh(page);
+    await sourceState(page, SOURCES.paperclip, 'Nedostupné').waitFor({ timeout: REFRESH_MS });
     await runRow(page, RUNNING).waitFor();
+    await runRow(page, 'Úloha 1').getByText('Staršie údaje').waitFor();
     await takeThemed(context, 'agents source offline');
     agents.paperclip.status = 200;
-    await refreshUntil(page, runRow(page, 'Úloha 1'));
+    await refresh(page);
+    await sourceState(page, SOURCES.paperclip, 'Nedostupné').waitFor({
+      state: 'detached',
+      timeout: REFRESH_MS,
+    });
   });
 };
 
