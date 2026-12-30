@@ -1,4 +1,5 @@
 import { describeError } from '@relay/client';
+import type { AgentSourceKind } from '@relay/shared';
 import { Button, Icon } from '@relay/ui';
 import { useAppContext } from '../../data/hooks/services-context';
 import { showToast } from '../../state/toast-store';
@@ -8,7 +9,15 @@ import { AgentsFailure, AgentsNotice } from './AgentsNotice';
 import { AgentSourceStrip } from './AgentSourceStrip';
 import { useAgentOverview, useAgentOverviewClient, useRefreshAgents } from './use-agent-overview';
 
-function AgentOverviewPane({ client }: { readonly client: AgentOverviewClient }) {
+export interface AgentsViewProps {
+  readonly source: AgentSourceKind | null;
+}
+
+interface AgentOverviewPaneProps extends AgentsViewProps {
+  readonly client: AgentOverviewClient;
+}
+
+function AgentOverviewPane({ client, source }: AgentOverviewPaneProps) {
   const { now } = useAppContext();
   const { data, error, refetch } = useAgentOverview(client);
   const refresh = useRefreshAgents(client);
@@ -25,10 +34,11 @@ function AgentOverviewPane({ client }: { readonly client: AgentOverviewClient })
   if (data === undefined || data.length === 0) {
     return <AgentsNotice title="Načítavam agentov" text="Zisťujem, čo práve beží." />;
   }
+  const overview = data.filter((snapshot) => source === null || snapshot.source === source);
   return (
     <>
       <div className="ag-head">
-        <AgentSourceStrip overview={data} />
+        <AgentSourceStrip overview={overview} />
         <Button
           disabled={refresh.isPending}
           onClick={() => {
@@ -43,12 +53,12 @@ function AgentOverviewPane({ client }: { readonly client: AgentOverviewClient })
           {refresh.isPending ? 'Obnovujem…' : 'Obnoviť'}
         </Button>
       </div>
-      <AgentRunGroups overview={data} now={now?.() ?? new Date()} />
+      <AgentRunGroups overview={overview} now={now?.() ?? new Date()} />
     </>
   );
 }
 
-export function AgentsView() {
+export function AgentsView({ source }: AgentsViewProps) {
   const client = useAgentOverviewClient();
   return (
     <div className="a-list ag-view" role="region" aria-label="Agenti">
@@ -58,7 +68,7 @@ export function AgentsView() {
           text="Prehľad agentov v prehliadači nefunguje."
         />
       ) : (
-        <AgentOverviewPane client={client} />
+        <AgentOverviewPane client={client} source={source} />
       )}
     </div>
   );

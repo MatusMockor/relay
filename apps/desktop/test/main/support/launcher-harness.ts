@@ -155,7 +155,7 @@ export class LauncherHarness {
   }
 
   async enable(launcher = true): Promise<void> {
-    await this.call('settings.device.set', { features: { launcher } });
+    await this.call('settings.device.set', { hiddenSources: launcher ? [] : ['t3'] });
   }
 
   signIn(options: { serverUrl?: string; allowEdits?: boolean } = {}) {

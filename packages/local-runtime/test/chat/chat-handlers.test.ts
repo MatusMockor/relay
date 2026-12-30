@@ -1,6 +1,5 @@
 import { CHAT_CHANNEL_ID, CHAT_INPUT, remoteMessage } from '@relay/engine/testing/chat';
 import { chatInvokeChannels, type IpcStreamMessage } from '@relay/shared/ipc';
-import { DEFAULT_DEVICE_SETTINGS } from '@relay/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { createChatHandlers, createChatStreamHandlers } from '../../src/handlers/chat-handlers';
 import { IpcInvokeRouter } from '../../src/ipc/invoke-router';
@@ -40,7 +39,7 @@ describe('chat handlers', () => {
   });
 
   it.each([
-    ['the feature is off', { ...CHAT_ON, features: DEFAULT_DEVICE_SETTINGS.features }],
+    ['Slack is hidden', { ...CHAT_ON, hiddenSources: ['slack' as const] }],
     ['the app is synced', { ...CHAT_ON, mode: 'synced' as const }],
   ])('refuses every call when %s', async (_name, settings) => {
     const { harness, streams } = createRouters({ settings });

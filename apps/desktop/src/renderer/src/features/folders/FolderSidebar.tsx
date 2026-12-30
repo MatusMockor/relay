@@ -11,6 +11,7 @@ import { AgentsFolder } from './AgentsFolder';
 import { ChatFolders } from './ChatFolders';
 import { DiscordFolders } from './DiscordFolders';
 import { FolderEditHost } from './edit/FolderEditHost';
+import { NextFolder, SourcesFolder } from './HubFolders';
 import { SystemFolders } from './SystemFolders';
 import { TaskSystemFolders } from './TaskSystemFolders';
 import { UnifiedFolder } from './UnifiedFolder';
@@ -107,12 +108,14 @@ export function FolderSidebar({ width }: { readonly width: number }) {
         <Kbd keys={[`${MOD}N`]} />
       </button>
       <div className="fold-list">
+        <NextFolder />
         <UnifiedFolder />
         <SystemFolders />
         <TaskSystemFolders />
         <ChatFolders />
         <DiscordFolders />
         <AgentsFolder />
+        <SourcesFolder />
         <AccountFolders labels={scopedLabels} />
         <FolderEditHost />
         <div className="fold-foot">

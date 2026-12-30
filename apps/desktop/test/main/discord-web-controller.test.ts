@@ -30,7 +30,7 @@ const setup = async (enabled = true) => {
       return Promise.resolve();
     },
   });
-  await settings.update({ features: { discord: enabled } });
+  await settings.update({ hiddenSources: enabled ? [] : ['discord'] });
   const access = new DiscordWebSwitches(settings);
   await access.start(() => undefined);
   const profile = new FakeDiscordProfile();

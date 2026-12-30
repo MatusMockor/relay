@@ -14,7 +14,7 @@ import type {
 import { create } from 'zustand';
 import type { AnchorRect } from '@relay/ui';
 import type { DraftWriter } from './draft-writer';
-import { type Folder, INBOX } from './folders';
+import { type Folder, NEXT } from './folders';
 import type { SearchFilters } from './search-filters';
 
 export type RightTab = 'contact' | 'ai' | 'calendar';
@@ -90,6 +90,8 @@ export interface UiState {
   readonly openThreadId: ThreadId | null;
   readonly openConversationId: ChatConversationId | null;
   readonly selected: Readonly<Record<string, string>>;
+  readonly nextKey: string | null;
+  readonly agentRunKey: string | null;
   readonly searchOpen: boolean;
   readonly query: string;
   readonly searchFilters: SearchFilters | null;
@@ -107,10 +109,12 @@ export interface UiState {
 
 export const INITIAL_UI: UiState = {
   scope: 'all',
-  folder: INBOX,
+  folder: NEXT,
   openThreadId: null,
   openConversationId: null,
   selected: {},
+  nextKey: null,
+  agentRunKey: null,
   searchOpen: false,
   query: '',
   searchFilters: null,

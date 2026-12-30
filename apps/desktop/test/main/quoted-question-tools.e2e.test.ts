@@ -86,7 +86,6 @@ describe('tools of a question about marked text (SQLite + GreenMail + Slack stub
     expectOk(
       await harness.bridge.invoke('settings.device.set', {
         mode: 'local',
-        features: { chat: true },
       }),
     );
     const { id } = expectOk(

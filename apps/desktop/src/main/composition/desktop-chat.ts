@@ -17,6 +17,7 @@ export interface DesktopChat {
   readonly tools: ChatToolBackend;
   readonly notifications: ChatNotificationSource;
   readonly enabled: () => Promise<boolean>;
+  readonly offersTools: () => Promise<boolean>;
 }
 
 export const createDesktopChat = (deps: DesktopChatDeps): DesktopChat => {
@@ -38,5 +39,7 @@ export const createDesktopChat = (deps: DesktopChatDeps): DesktopChat => {
     tools: engineChatToolBackend(runtime.services, enabled),
     notifications: new ChatNotificationSource(repositories),
     enabled,
+    offersTools: async () =>
+      (await enabled()) && (await repositories.connections.list()).length > 0,
   };
 };

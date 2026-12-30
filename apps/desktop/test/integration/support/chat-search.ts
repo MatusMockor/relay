@@ -13,7 +13,7 @@ export const openChatApp = async (
   folder: Folder,
   { connected = true }: { readonly connected?: boolean } = {},
 ): Promise<void> => {
-  await renderSources({ features: { chat: true }, demoChat: () => client });
+  await renderSources({ demoChat: () => client });
   await waitFor(() => {
     expect(screen.queryAllByRole('button', { name: /Acme Digital/ }).length > 0).toBe(connected);
   });

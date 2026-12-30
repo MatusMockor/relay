@@ -1,20 +1,41 @@
+import { describeError } from '@relay/client';
+import type { SourceKey } from '@relay/shared';
 import { Button } from '@relay/ui';
-import { setUi } from '../../state/ui-store';
+import { useSetSourceHidden } from '../../data/hooks/use-source-visibility';
+import { showToast } from '../../state/toast-store';
+import { SOURCE_LABEL } from '../sources/source-names';
 import { SectionHeader } from './SectionHeader';
 
-export function SourceOff({ title }: { readonly title: string }) {
+interface SourceOffProps {
+  readonly title: string;
+  readonly sources: readonly SourceKey[];
+}
+
+export function SourceOff({ title, sources }: SourceOffProps) {
+  const visibility = useSetSourceHidden();
   return (
     <>
       <SectionHeader title={title}>
-        Táto funkcia je vypnutá. Zapneš ju v časti O aplikácii.
+        Zdroj je skrytý. Kým ho nezobrazíš, Relay ho nečíta.
       </SectionHeader>
-      <Button
-        onClick={() => {
-          setUi({ overlay: { kind: 'settings', section: 'about', adding: false } });
-        }}
-      >
-        O aplikácii
-      </Button>
+      {sources.map((source) => (
+        <Button
+          key={source}
+          disabled={visibility.isPending}
+          onClick={() => {
+            visibility.mutate(
+              { source, hidden: false },
+              {
+                onError: (error) => {
+                  showToast(describeError(error));
+                },
+              },
+            );
+          }}
+        >
+          {`Zobraziť ${SOURCE_LABEL[source]}`}
+        </Button>
+      ))}
     </>
   );
 }

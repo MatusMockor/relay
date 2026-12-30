@@ -1,25 +1,51 @@
 import { chatConversationTitle } from '@relay/client';
 import { useChatEnabled, useShownChatEntries } from '@relay/client/react';
 import { Icon } from '@relay/ui';
-import { useDeviceFeatures } from '../../data/hooks/use-device-features';
 import { useDiscordShortcuts } from '../../data/hooks/use-discord-shortcuts';
-import { AGENTS, chatConversationFolder, type Folder, UNIFIED } from '../../state/folders';
+import { useAgentOverviewEnabled } from '../../data/hooks/use-source-visibility';
+import {
+  AGENTS,
+  chatConversationFolder,
+  type Folder,
+  NEXT,
+  SOURCES,
+  UNIFIED,
+} from '../../state/folders';
 import { openDiscordShortcut } from '../discord-web/discord-pick';
 import { selectFolder } from '../mail/navigation';
 import type { Command } from '../palette/use-commands';
 import { UNIFIED_G } from '../shell/split-keys';
 import { conversationIcon } from './conversation-icon';
-import { AGENTS_LABEL, UNIFIED_LABEL } from './use-source-title';
+import { AGENTS_LABEL, NEXT_LABEL, SOURCES_LABEL, UNIFIED_LABEL } from './use-source-title';
 
 const goTo = (folder: Folder) => () => {
   selectFolder(folder);
 };
 
+const HUB_COMMANDS: readonly Command[] = [
+  {
+    id: 'go-next',
+    label: NEXT_LABEL,
+    keys: [],
+    icon: <Icon name="layers" />,
+    alias: 'na rade domov start prehlad',
+    run: goTo(NEXT),
+  },
+  {
+    id: 'go-sources',
+    label: SOURCES_LABEL,
+    keys: [],
+    icon: <Icon name="gear" />,
+    alias: 'zdroje pripojit spravovat skryt',
+    run: goTo(SOURCES),
+  },
+];
+
 export const useSourceCommands = (): Command[] => {
   const chat = useChatEnabled();
   const entries = useShownChatEntries();
   const shortcuts = useDiscordShortcuts();
-  const { agentOverview } = useDeviceFeatures();
+  const agentOverview = useAgentOverviewEnabled();
   const unified: Command[] = chat
     ? [
         {
@@ -45,6 +71,7 @@ export const useSourceCommands = (): Command[] => {
       ]
     : [];
   return [
+    ...HUB_COMMANDS,
     ...unified,
     ...entries.map(({ connection, conversation }) => ({
       id: `chat-${conversation.id}`,

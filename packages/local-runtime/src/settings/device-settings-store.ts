@@ -4,7 +4,6 @@ import {
   type DeviceSettings,
   type DeviceSettingsPatch,
   DeviceSettingsSchema,
-  mergeDeviceFeatures,
   mergeDiscordSettings,
 } from '@relay/shared/domain';
 import { EventHub } from '../events/event-hub';
@@ -20,7 +19,7 @@ const applyPatch = (current: DeviceSettings, patch: DeviceSettingsPatch): Device
     patch.selectedAccountId === undefined ? current.selectedAccountId : patch.selectedAccountId,
   theme: patch.theme ?? current.theme,
   offlineWindow: patch.offlineWindow ?? current.offlineWindow,
-  features: mergeDeviceFeatures(current.features, patch.features),
+  hiddenSources: patch.hiddenSources ?? current.hiddenSources,
   discord: mergeDiscordSettings(current.discord, patch.discord),
 });
 
