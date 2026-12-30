@@ -3,6 +3,7 @@ import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useLauncherStore } from '../src/features/launcher/launcher-store';
+import { setRightOpen } from '../src/features/mail/navigation';
 import { useUiStore } from '../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot, outdated } from './support/agent-bridge';
 import { nextRows, renderNext, resetNext, rowOf, selectedTitle } from './support/render-next';
@@ -140,12 +141,11 @@ describe('next preview', () => {
     agents.overview = [agentSnapshot({ source: 't3', runs: [leaving] })];
     renderNext({ bridge: agents.bridge, now: () => new Date(current) });
     await choose('t3:env/leaving');
-    act(() => {
-      useUiStore.setState({ rightOpen: false });
-    });
+    fireEvent.click(panel().getByRole('button', { name: /^Zavrieť panel/ }));
+    expect(screen.queryByRole('complementary', { name: 'Pravý panel' })).toBeNull();
     current = start + 40_000;
     act(() => {
-      useUiStore.setState({ rightOpen: true });
+      setRightOpen(true);
     });
 
     expect(selectedTitle()).toBe('Takmer včerajšia úloha');
