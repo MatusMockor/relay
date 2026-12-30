@@ -16,6 +16,8 @@ export interface Rect {
   readonly height: number;
 }
 
+export const MIN_WINDOW_SIZE = { width: 720, height: 600 } as const;
+
 export const DEFAULT_WINDOW_STATE: WindowState = { width: 1440, height: 900, maximized: false };
 
 const MIN_VISIBLE = 64;
@@ -43,8 +45,14 @@ export const fitWindowState = (state: WindowState, displays: readonly Rect[]): W
       best === null || display.width * display.height > best.width * best.height ? display : best,
     null,
   );
-  const width = Math.min(state.width, largest?.width ?? state.width);
-  const height = Math.min(state.height, largest?.height ?? state.height);
+  const width = Math.max(
+    MIN_WINDOW_SIZE.width,
+    Math.min(state.width, largest?.width ?? state.width),
+  );
+  const height = Math.max(
+    MIN_WINDOW_SIZE.height,
+    Math.min(state.height, largest?.height ?? state.height),
+  );
   if (state.x === undefined || state.y === undefined) {
     return { width, height, maximized: state.maximized };
   }
