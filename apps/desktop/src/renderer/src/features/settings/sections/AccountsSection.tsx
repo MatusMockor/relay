@@ -8,6 +8,7 @@ import { useAppContext } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
 import { setUi } from '../../../state/ui-store';
 import { AddAccountForm } from '../../accounts/AddAccountForm';
+import { MailGuide } from '../../connect/guides/MailGuide';
 import { dropAccountCopies } from '../../mail/recovery/recovered-store';
 import { accountLike } from '../../mail/use-accounts-model';
 import { SettingRow } from '../SettingRow';
@@ -151,6 +152,9 @@ export function AccountsSection({ adding }: { readonly adding: boolean }) {
             setAdding(false);
           }}
         />
+        <div className="cn-guide">
+          <MailGuide />
+        </div>
       </>
     );
   }

@@ -124,4 +124,21 @@ describe('adding an account', () => {
     expect(within(sheet).getByRole('heading', { name: 'Pridať účet' })).toBeDefined();
     expect(within(sheet).getByLabelText<HTMLInputElement>('E-mail').value).toBe('druhy@firma.sk');
   });
+
+  it('shows the error at the first wrong field and focuses it', async () => {
+    const sheet = await openAddForm(demoClient());
+    const email = within(sheet).getByLabelText('E-mail');
+    expect(document.activeElement).toBe(email);
+    fill(sheet, 'E-mail', 'meno@firma.sk');
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /Pridať účet/ }));
+
+    const password = within(sheet).getByLabelText('Heslo');
+    expect(document.activeElement).toBe(password);
+    expect(password.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('Doplň heslo k schránke.');
+    expect(email.getAttribute('aria-invalid')).toBeNull();
+  });
 });

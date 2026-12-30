@@ -1,5 +1,6 @@
 import { Button } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { useFormFocus } from '../../connect/use-form-focus';
 import type { SetupAction } from './use-agent-setup';
 
 export interface AgentFormProps {
@@ -7,6 +8,8 @@ export interface AgentFormProps {
   readonly submitLabel: string;
   readonly pendingLabel: string;
   readonly action: Pick<SetupAction, 'pending' | 'failure'>;
+  readonly errors: unknown;
+  readonly focusFirst: boolean;
   readonly onSubmit: () => void;
   readonly onCancel?: () => void;
   readonly children: ReactNode;
@@ -17,12 +20,16 @@ export function AgentForm({
   submitLabel,
   pendingLabel,
   action,
+  errors,
+  focusFirst,
   onSubmit,
   onCancel,
   children,
 }: AgentFormProps) {
+  const form = useFormFocus({ errors, focusFirst });
   return (
     <form
+      ref={form}
       className="ts-form ag-form"
       aria-label={label}
       noValidate

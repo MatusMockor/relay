@@ -6,6 +6,7 @@ import { useSetupAction } from './use-agent-setup';
 export interface HermesSignInRowProps {
   readonly client: AgentOverviewClient;
   readonly expired: boolean;
+  readonly focusFirst: boolean;
 }
 
 const describe = (isPending: boolean, isExpired: boolean): string => {
@@ -17,13 +18,14 @@ const describe = (isPending: boolean, isExpired: boolean): string => {
     : 'Prihlásiš sa v prehliadači.';
 };
 
-export function HermesSignInRow({ client, expired }: HermesSignInRowProps) {
+export function HermesSignInRow({ client, expired, focusFirst }: HermesSignInRowProps) {
   const { pending, failure, run } = useSetupAction();
   return (
     <SettingRow title="Prihlásenie" description={failure ?? describe(pending, expired)}>
       <Button
         variant="primary"
         aria-label="Prihlásiť Hermes"
+        autoFocus={focusFirst}
         onClick={() => {
           void run(() => client.signIn({ source: 'hermes' }));
         }}

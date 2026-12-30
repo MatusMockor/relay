@@ -1,6 +1,7 @@
 import { DiscordBotTokenSchema } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { useState } from 'react';
+import { useFormFocus } from '../connect/use-form-focus';
 import { ConnectInput } from '../settings/task-systems/ConnectInput';
 import { PortalLink } from './PortalLink';
 
@@ -12,18 +13,21 @@ export interface TokenFormProps {
 
 export function TokenForm({ pending, onVerify, onCancel }: TokenFormProps) {
   const [token, setToken] = useState('');
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [error, setError] = useState<{ readonly text: string } | null>(null);
+  const form = useFormFocus({ errors: error, focusFirst: false });
   const submit = () => {
     const parsed = DiscordBotTokenSchema.safeParse(token);
-    setError(parsed.error?.issues[0]?.message);
     if (!parsed.success) {
+      setError({ text: parsed.error.issues[0]?.message ?? 'Token nemá správny tvar.' });
       return;
     }
+    setError(null);
     setToken('');
     onVerify(parsed.data);
   };
   return (
     <form
+      ref={form}
       className="ts-form dl-form"
       aria-label="Token Discord bota"
       noValidate
@@ -38,7 +42,7 @@ export function TokenForm({ pending, onVerify, onCancel }: TokenFormProps) {
         autoComplete="off"
         spellCheck={false}
         value={token}
-        error={error}
+        error={error?.text}
         disabled={pending}
         onChange={(event) => {
           setToken(event.target.value);

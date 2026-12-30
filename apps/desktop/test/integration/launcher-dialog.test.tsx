@@ -238,7 +238,7 @@ describe('Skontrolovať v kóde from a mail', () => {
     click(signIn);
 
     const settings = await screen.findByRole('dialog', { name: 'Nastavenia' });
-    expect(within(settings).getByRole('heading', { name: 'Agenti' })).toBeDefined();
+    expect(within(settings).getByRole('heading', { name: 'T3 Code' })).toBeDefined();
   });
 
   it('is available in the command palette for the open mail', async () => {

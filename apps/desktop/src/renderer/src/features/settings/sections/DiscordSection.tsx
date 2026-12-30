@@ -5,6 +5,8 @@ import { useSaveDeviceSettings } from '../../../data/hooks/use-device-settings';
 import { useDiscordSettings, useDiscordShortcuts } from '../../../data/hooks/use-discord-shortcuts';
 import { useSourceVisible } from '../../../data/hooks/use-source-visibility';
 import { showToast } from '../../../state/toast-store';
+import { setUi } from '../../../state/ui-store';
+import { DiscordGuide } from '../../connect/guides/DiscordGuide';
 import { DiscordShortcutForm } from '../discord/DiscordShortcutForm';
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
@@ -14,7 +16,7 @@ import { SourceOff } from '../SourceOff';
 const placeOf = ({ serverId, channelId }: DiscordShortcut): string =>
   channelId === null ? `Server ${serverId}` : `Server ${serverId}, kanál ${channelId}`;
 
-function DiscordSettings() {
+function DiscordSettings({ adding }: { readonly adding: boolean }) {
   const shortcuts = useDiscordShortcuts();
   const { notifications } = useDiscordSettings();
   const save = useSaveDeviceSettings();
@@ -36,21 +38,6 @@ function DiscordSettings() {
         Skratky na servery a kanály. Relay otvára oficiálny web Discordu, správy nečíta ani
         neukladá.
       </SectionHeader>
-      <SettingRow
-        title="Upozornenia z Discordu"
-        description="Discord otvorený v Relay smie posielať systémové oznámenia. Zmena platí hneď."
-      >
-        <Switch
-          label="Upozornenia z Discordu"
-          checked={notifications}
-          onChange={(next) => {
-            void patch(
-              { notifications: next },
-              next ? 'Upozornenia z Discordu sú zapnuté' : 'Upozornenia z Discordu sú vypnuté',
-            );
-          }}
-        />
-      </SettingRow>
       {shortcuts.length === 0 ? null : <SettingsGroup title="Skratky" />}
       {shortcuts.map((shortcut) => (
         <SettingRow key={shortcut.id} title={shortcut.label} description={placeOf(shortcut)}>
@@ -71,17 +58,49 @@ function DiscordSettings() {
       <SettingsGroup title="Nová skratka" />
       <DiscordShortcutForm
         shortcuts={shortcuts}
+        focusFirst={adding}
         onAdd={(shortcut) =>
           store([...shortcuts, shortcut], `Skratka ${shortcut.label} je pridaná`)
         }
       />
+      <div className="cn-guide">
+        <DiscordGuide />
+      </div>
+      <SettingsGroup title="Ďalšie nastavenia" />
+      <SettingRow
+        title="Upozornenia z Discordu"
+        description="Discord otvorený v Relay smie posielať systémové oznámenia. Zmena platí hneď."
+      >
+        <Switch
+          label="Upozornenia z Discordu"
+          checked={notifications}
+          onChange={(next) => {
+            void patch(
+              { notifications: next },
+              next ? 'Upozornenia z Discordu sú zapnuté' : 'Upozornenia z Discordu sú vypnuté',
+            );
+          }}
+        />
+      </SettingRow>
+      <SettingRow
+        title="Spúšťanie z Discordu"
+        description="Pravým klikom na správu v Discorde spustíš kontrolu v T3 Code."
+      >
+        <Button
+          onClick={() => {
+            setUi({ overlay: { kind: 'settings', section: 'discordLaunch', adding: false } });
+          }}
+        >
+          Nastaviť spúšťanie
+        </Button>
+      </SettingRow>
     </>
   );
 }
 
-export function DiscordSection() {
+export function DiscordSection({ adding }: { readonly adding: boolean }) {
   return useSourceVisible('discord') ? (
-    <DiscordSettings />
+    <DiscordSettings adding={adding} />
   ) : (
     <SourceOff title="Discord" sources={['discord']} />
   );

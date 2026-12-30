@@ -9,9 +9,9 @@ export type SourceConnections = Record<SourceKey, SourceConnection>;
 const SETUP_SECTION: Readonly<Record<SourceKey, SettingsSection>> = {
   slack: 'messenger',
   discord: 'discord',
-  t3: 'agents',
-  hermes: 'agents',
-  paperclip: 'agents',
+  t3: 't3',
+  hermes: 'hermes',
+  paperclip: 'paperclip',
   mail: 'accounts',
 };
 
@@ -36,8 +36,14 @@ export const useSourceConnections = (): SourceConnections =>
 export const useSourceConnectionsKnown = (): Record<SourceKey, boolean> =>
   eachSource(useSourceReports(), isKnown);
 
+const openSection = (key: SourceKey, adding: boolean): void => {
+  setUi({ overlay: { kind: 'settings', section: SETUP_SECTION[key], adding } });
+};
+
 export const openSourceSetup = (key: SourceKey): void => {
-  setUi({
-    overlay: { kind: 'settings', section: SETUP_SECTION[key], adding: key === 'mail' },
-  });
+  openSection(key, true);
+};
+
+export const openSourceSettings = (key: SourceKey): void => {
+  openSection(key, false);
 };

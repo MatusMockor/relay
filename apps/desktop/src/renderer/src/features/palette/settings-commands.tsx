@@ -2,7 +2,7 @@ import type { SettingsSection } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import { MOD } from '../../lib/platform-keys';
 import { setUi } from '../../state/ui-store';
-import { SETTINGS_GROUPS, settingsIcon } from '../settings/SettingsNav';
+import { SETTINGS_GROUPS } from '../settings/settings-groups';
 import type { Command } from './command';
 
 const open =
@@ -31,15 +31,15 @@ export const accountCommands: readonly Command[] = [
 ];
 
 const sectionCommands = (synced: boolean): Command[] =>
-  SETTINGS_GROUPS.flatMap(([title, entries]) =>
+  SETTINGS_GROUPS.flatMap(({ title, entries }) =>
     entries
-      .filter(([section]) => section !== 'devices' || synced)
-      .map(([section, label, icon]) => ({
+      .filter(({ section }) => section !== 'devices' || synced)
+      .map(({ section, label, icon }) => ({
         id: `settings-${section}`,
         label: `Nastavenia: ${label}`,
         sub: title,
         keys: [],
-        icon: settingsIcon(icon),
+        icon,
         alias: 'settings sekcia',
         typedOnly: true,
         run: open(section),
