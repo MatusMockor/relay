@@ -202,6 +202,27 @@ describe('AgentOverviewService', () => {
     ]);
   });
 
+  it('drops finished runs after 48 hours and failed ones after 14 days while offline', async () => {
+    const updatedAt = new Date(time.now()).toISOString();
+    const hours = (count: number) => time.advance(count * 60 * 60_000);
+    const states = async () =>
+      (await service.refresh()).flatMap(({ runs }) => runs.map(({ state }) => state));
+    hermes.runs = (['needsMe', 'failed', 'done'] as const).map((state) => ({
+      ...RUN,
+      id: state,
+      state,
+      updatedAt,
+    }));
+    await hide();
+    hermes.error = new AgentSourceError('offline', 'Hermes nebeží.');
+
+    expect(await states()).toEqual(['needsMe', 'failed', 'done']);
+    await hours(49);
+    expect(await states()).toEqual(['needsMe', 'failed']);
+    await hours(14 * 24);
+    expect(await states()).toEqual(['needsMe']);
+  });
+
   it('forgets the runs of a source whose setup changed', async () => {
     hermes.runs = [RUN];
     await hide();

@@ -1,5 +1,6 @@
 import type { AgentRun, PaperclipAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
+import { FAILED_WINDOW_MS } from '../core/shown-window';
 import { PaperclipClient } from './paperclip-client';
 import { connectPaperclip, type PaperclipConnectorOptions } from './paperclip-connector';
 import { toPaperclipRuns } from './paperclip-run-mapper';
@@ -20,12 +21,15 @@ export class PaperclipAgentSource implements AgentSource {
     try {
       const client = new PaperclipClient(link.transport, link.origin, signal);
       const companies = await client.companies();
-      const runs = await Promise.all(
+      const readings = await Promise.all(
         companies
           .filter((company) => company.status !== 'archived')
           .map((company) => this.readCompany(client, company)),
       );
-      return { runs: runs.flat(), detail: null };
+      return {
+        runs: readings.flatMap(({ runs }) => runs),
+        detail: readings.every(({ isComplete }) => isComplete) ? null : 'Zoznam je skrátený.',
+      };
     } finally {
       link.close();
     }
@@ -34,25 +38,29 @@ export class PaperclipAgentSource implements AgentSource {
   private async readCompany(
     client: PaperclipClient,
     company: PaperclipCompany,
-  ): Promise<AgentRun[]> {
-    const [cards, live, finished, agents] = await Promise.all([
+  ): Promise<{ runs: AgentRun[]; isComplete: boolean }> {
+    const now = this.options.now?.() ?? new Date();
+    const [cards, live, history, agents] = await Promise.all([
       client.waitingCards(company.id),
       client.liveRuns(company.id),
-      client.finishedRuns(company.id),
+      client.finishedRuns(company.id, new Date(now.getTime() - FAILED_WINDOW_MS)),
       client.agents(company.id),
     ]);
-    const issueIds = [...live, ...finished].flatMap(({ issueId }) => (issueId ? [issueId] : []));
+    const issueIds = [...live, ...history.runs].flatMap(({ issueId }) =>
+      issueId ? [issueId] : [],
+    );
     const issues = await client.issues(company.id, [...new Set(issueIds)]);
-    return toPaperclipRuns(
+    const runs = toPaperclipRuns(
       {
         company,
         cards,
         live,
-        finished,
+        finished: history.runs,
         issues,
         agentNames: new Map(agents.map((agent) => [agent.id, agent.name])),
       },
-      { webUrl: this.options.config.webUrl, now: this.options.now?.() ?? new Date() },
+      { webUrl: this.options.config.webUrl, now },
     );
+    return { runs, isComplete: history.isComplete };
   }
 }
