@@ -8,6 +8,14 @@ import { sidebarBadge } from './sidebar';
 export const nextRow = (page: Page, text: string): Locator =>
   nextList(page).getByRole('option').filter({ hasText: text }).first();
 
+const rowText = (row: Locator): Promise<string> => row.first().innerText();
+
+export const firstRowText = (page: Page): Promise<string> =>
+  rowText(nextList(page).getByRole('option'));
+
+export const selectedRowText = (page: Page): Promise<string> =>
+  rowText(nextList(page).getByRole('option', { selected: true }));
+
 export const nextTexts = (page: Page): Promise<string> => nextList(page).innerText();
 
 export const assertOrder = async (page: Page, expected: readonly string[]): Promise<void> => {

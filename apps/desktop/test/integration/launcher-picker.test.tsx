@@ -16,6 +16,7 @@ import {
   optionsOf,
   press,
   startLauncherFixture,
+  button,
 } from './support/launcher-app';
 
 const LAUNCH = 't3_thread_launch';
@@ -25,9 +26,6 @@ const API = { path: '/work/shop/api', name: 'api' };
 const WEB = { path: '/work/shop/web', name: 'web' };
 
 let app: LauncherFixture;
-
-const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
-  within(dialog).getByRole<HTMLButtonElement>('button', { name });
 
 const waitUntilStartable = (dialog: HTMLElement): Promise<void> =>
   waitFor(() => {

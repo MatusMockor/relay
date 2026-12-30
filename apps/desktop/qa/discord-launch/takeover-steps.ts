@@ -4,7 +4,9 @@ import type { Locator, Page } from 'playwright';
 import { startOnSources } from '../app/app-generation';
 import { SOURCES } from '../app/names';
 import { closeSettings, openSettings } from '../app/settings';
+import { openSourcesPage } from '../app/places';
 import { openSidebarFolder } from '../app/sidebar';
+import { connectedStatus, connectOffer } from '../app/source-cards';
 import { followSystemTheme } from '../app/system-theme';
 import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
@@ -61,11 +63,12 @@ export const takeOverTerminal = async (context: DiscordLaunchContext): Promise<v
     await panel.getByRole('button', { name: 'Som to ja' }).click();
     await panel.getByRole('button', { name: 'Zmeniť token' }).waitFor();
     await closeSettings(page);
+    await openSourcesPage(page);
+    await connectedStatus(page, SOURCES.discord).waitFor();
+    assert.equal(await connectOffer(page, SOURCES.discord).count(), 0);
     await context.screenshot('taken over without a shortcut');
-    await addShortcut(page);
-    await closeSettings(page);
   });
-  await check.attempt('checks started from the terminal are on the Discord page', async () => {
+  await check.attempt('checks taken over open from the left panel without a shortcut', async () => {
     await showChecks(context);
     await takeThemed(context, 'checks taken over');
   });
@@ -80,5 +83,12 @@ export const takeOverTerminal = async (context: DiscordLaunchContext): Promise<v
 };
 
 export const keepTakenChecks = async (context: DiscordLaunchContext): Promise<void> => {
-  await context.check.attempt('the checks taken over survive a restart', () => showChecks(context));
+  const { check, page } = context;
+  await check.attempt('the checks taken over survive a restart', () => showChecks(context));
+  await check.attempt('a shortcut joins the checks', async () => {
+    await addShortcut(page);
+    await closeSettings(page);
+    await showChecks(context);
+    await takeThemed(context, 'checks with a shortcut');
+  });
 };

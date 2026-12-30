@@ -16,22 +16,14 @@ import {
   openMailMenu,
   readyDialog,
   startLauncherFixture,
+  button,
+  start,
 } from './support/launcher-app';
 
 const ITEM = 'Odovzdať agentovi…';
 const SLACK_TEXT = 'Zákazník schválil nový košík';
 
 let app: LauncherFixture;
-
-const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
-  within(dialog).getByRole<HTMLButtonElement>('button', { name });
-
-const start = async (dialog: HTMLElement, name = 'Spustiť'): Promise<void> => {
-  await waitFor(() => {
-    expect(button(dialog, name).disabled).toBe(false);
-  });
-  click(button(dialog, name));
-};
 
 const openGeneral = (): void => {
   act(() => {

@@ -18,7 +18,7 @@ export function AboutSection() {
   return (
     <>
       <SectionHeader title="O aplikácii">
-        AI mailový klient, ktorý beží lokálne alebo cez vlastný server.
+        Správy, agenti a pošta na jednom mieste, lokálne alebo cez vlastný server.
       </SectionHeader>
       <SettingRow title={name} description={`Verzia ${info?.version ?? '…'}`} />
       <SettingsGroup title="Aktualizácie" />

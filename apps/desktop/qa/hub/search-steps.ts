@@ -38,7 +38,7 @@ export const showAgents = async (context: HubContext): Promise<void> => {
   await check.attempt('the agents page groups the runs', async () => {
     await openAllAgents(page);
     for (const section of AGENTS.sections) {
-      await page.getByRole('main').getByText(section, { exact: true }).first().waitFor();
+      await page.getByRole('main').getByRole('group', { name: section, exact: true }).waitFor();
     }
     await page.getByRole('option').filter({ hasText: RUNS.waiting }).first().click();
     await takeEverywhere(context, 'agents');

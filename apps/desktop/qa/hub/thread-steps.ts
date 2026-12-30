@@ -5,14 +5,17 @@ import {
   waitForMarked,
   waitForMessage,
 } from '../app/messenger';
-import { assertCount, nextRow, waitUntilGone } from '../app/next-list';
+import { NEXT } from '../app/names';
+import { assertCount, assertOrder, nextRow, waitUntilGone } from '../app/next-list';
 import { openConversation, openNext } from '../app/places';
 import { ACME_CHANNEL, TEXTS } from '../slack/slack-seed';
-import { deliverThreadMention } from '../slack/slack-world';
+import { deliverReply, deliverThreadMention } from '../slack/slack-world';
 import type { HubContext } from './hub-context';
 import { takeEverywhere } from './hub-shots';
-import { THREAD_MENTION } from './hub-world';
+import { DIRECT, THREAD_MENTION, THREAD_REPLY } from './hub-world';
 import { AFTER_READING, openRow } from './next-steps';
+
+const READ_MS = 1_500;
 
 export const readThread = async (context: HubContext): Promise<void> => {
   const { check, page } = context;
@@ -40,5 +43,29 @@ export const readThreadMention = async (context: HubContext): Promise<void> => {
     await assertCount(page, AFTER_READING);
     await openNext(page);
     await waitUntilGone(page, THREAD_MENTION);
+  });
+};
+
+export const readThreadReply = async (context: HubContext): Promise<void> => {
+  const { check, page, slack } = context;
+  await check.attempt('a reply in an own thread is listed apart and not counted', async () => {
+    await openNext(page);
+    deliverReply(slack.acme, TEXTS.own, THREAD_REPLY);
+    await assertOrder(page, [
+      NEXT.sections.chat,
+      DIRECT,
+      NEXT.sections.attention,
+      NEXT.sections.threads,
+      THREAD_REPLY,
+      NEXT.sections.finished,
+      NEXT.sections.mail,
+    ]);
+    await assertCount(page, AFTER_READING);
+    await takeEverywhere(context, 'next with a thread reply');
+    await openRow(context, THREAD_REPLY);
+    await waitForMarked(threadPane(page), THREAD_REPLY);
+    await page.waitForTimeout(READ_MS);
+    await openNext(page);
+    await waitUntilGone(page, THREAD_REPLY);
   });
 };

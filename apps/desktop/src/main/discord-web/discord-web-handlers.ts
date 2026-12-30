@@ -33,7 +33,7 @@ export const createDiscordWebHandlers = ({
     },
     'app.discordWeb.forget': async () => {
       if (!access.enabled()) {
-        throw new ForbiddenError('Discord je vypnutý');
+        throw new ForbiddenError('Discord je v Relay skrytý.');
       }
       await presenter.forget();
       return OK;

@@ -38,7 +38,7 @@ describe('keyboard on focused controls', () => {
   it('lets Tab move focus away from a focused button instead of switching folders', async () => {
     await start();
     const before = useUiStore.getState().folder;
-    const button = screen.getByRole('button', { name: /Zobraziť priečinky|Skryť priečinky/ });
+    const button = screen.getByRole('button', { name: /Zobraziť ľavý panel|Skryť ľavý panel/ });
     act(() => {
       button.focus();
     });
