@@ -13,6 +13,7 @@ import { backToList, openListItem, openThread } from './navigation';
 import { neighborOf } from './selection';
 import { chosenMessageId, deliver } from './deliver';
 import { returnCancelledSend } from './cancelled-send';
+import { dropReply } from './leaving-reply';
 import { queueSend } from './queue-send';
 import { createSendAttempt, type SendMail } from './send-attempt';
 import { replyContent, storedReplyOf } from './reply-content';
@@ -74,7 +75,7 @@ export const useComposeCommands = (items: readonly ListItem[]) => {
     const threadId = detail.thread.id;
     const next = neighborOf(items, threadId);
     supersedeSave(threadId);
-    setUi({ reply: null });
+    dropReply();
     if (!openListItem(next)) {
       backToList();
     }

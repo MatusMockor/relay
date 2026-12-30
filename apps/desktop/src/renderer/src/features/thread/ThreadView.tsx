@@ -82,7 +82,8 @@ export function ThreadView() {
   const model = useAccountsModel();
   const actions = useMailCommands();
   const { data: detail, error } = useThreadDetail(threadId);
-  useMissingThreadFallback(threadId, error);
+  const writing = reply !== null && reply.threadId === detail?.thread.id;
+  useMissingThreadFallback(threadId, error, writing);
   const pending = useThreadAiPending(detail?.thread ?? null);
   const detailThreadId = detail?.thread.id ?? null;
   const onToggle = useCallback(
@@ -154,7 +155,7 @@ export function ThreadView() {
             />
           )}
         </div>
-        {reply?.threadId === detail.thread.id ? (
+        {writing ? (
           <ReplyComposer detail={detail} reply={reply} />
         ) : (
           <NextActions detail={detail} pending={pending.includes('replySuggestions')} />
