@@ -370,7 +370,7 @@ Slack conversations next to the mail, on desktop in local mode only. Slack is on
 
 Read-only list of agent runs. It runs while at least one agent source is visible (`isAgentOverviewEnabled`), and a hidden source is neither read nor listed. Each `AgentSource` (`t3`, `hermes`, `paperclip`) reads its runs, and `AgentSourceCollector` turns every result or failure into an `AgentSourceSnapshot` within 30 seconds, so one unreachable source never hides the others. T3 Code is read through its MCP endpoint, Hermes over a WebSocket and Paperclip over HTTP, directly or through SSH.
 
-A source that stops answering or asks for a new sign-in keeps its last known runs with the time they were read (`withLastKnownRuns`), and the agents page marks them "Staršie údaje". `T3FinishTimes` keeps the first finish time seen for a T3 Code run, so a later change of the thread does not make an old result look new.
+A source that stops answering or asks for a new sign-in keeps its last known runs (`withLastKnownRuns`), and so does one offline machine of a T3 Code server that still answers. Such a run carries `outdatedSince`, the time it was last read, and the views mark it "Staršie údaje". `T3FinishTimes` keeps the first finish time seen for a T3 Code run, so a later change of the thread does not make an old result look new.
 
 The renderer reads a snapshot and follows changes: `source.changed` replaces one source, `source.removed` drops a source that was hidden or disconnected (`agent-overview-cache.ts`).
 
