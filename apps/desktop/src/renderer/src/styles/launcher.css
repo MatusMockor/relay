@@ -1,6 +1,6 @@
 .lch {
   width: min(560px, 100%);
-  max-height: min(720px, calc(100vh - 48px));
+  max-height: min(720px, var(--sheet-room));
   overflow-y: auto;
   scroll-padding-bottom: 72px;
   scrollbar-width: thin;
