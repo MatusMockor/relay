@@ -39,5 +39,6 @@ export const acceptLaunch = (
       ...(remember && { remember }),
     },
     projectTitle: picker.choice.project ? projectTitle(picker.choice.project) : choice.projectId,
+    modelLabel: picker.choice.agent?.label ?? choice.model,
   };
 };
