@@ -2,7 +2,8 @@ import { describeError } from '@relay/client';
 import { queryKeys } from '@relay/client/react';
 import type { DraftContent } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { createRepeatedClose } from '../../state/repeated-close';
 import { showFailure, showToast } from '../../state/toast-store';
 import type { ComposeDraft } from './use-compose-draft';
 
@@ -21,6 +22,7 @@ export interface ComposeCloseInput {
 export const useComposeClose = (input: ComposeCloseInput): (() => void) => {
   const queryClient = useQueryClient();
   const warnedText = useRef<string | null>(null);
+  const [repeated] = useState(createRepeatedClose);
   const { draft, setSaving, close } = input;
   const discard = () => {
     draft.cancelScheduled();
@@ -38,11 +40,12 @@ export const useComposeClose = (input: ComposeCloseInput): (() => void) => {
       return;
     }
     if (ready === null || input.unsavable !== null) {
-      if (warnedText.current === input.text) {
+      if (warnedText.current === input.text && repeated.isDeliberate()) {
         discard();
         return;
       }
       warnedText.current = input.text;
+      repeated.refused();
       showFailure(`${input.unsavable ?? ''}. Text sa nedá uložiť, ďalšie zatvorenie ho zahodí.`);
       return;
     }

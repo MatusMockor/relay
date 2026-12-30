@@ -2,12 +2,13 @@
 import type { AccountScope, MailClient } from '@relay/client';
 import { AccountIdSchema, type MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectFolder } from '../src/features/mail/navigation';
 import { NEXT } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { press } from './features-support';
 import { openComposer } from './support/composer';
+import { later } from './support/later';
 import { renderNext, resetNext } from './support/render-next';
 import { clientWith, field, openReview, TEXT, typeReply } from './support/review-mail';
 
@@ -96,7 +97,10 @@ describe('a reply whose chosen account was disconnected', () => {
 
 describe('a new message whose account was disconnected', () => {
   beforeEach(resetNext);
-  afterEach(resetNext);
+  afterEach(() => {
+    vi.useRealTimers();
+    resetNext();
+  });
 
   const start = async (scope: AccountScope = 'all') => {
     const mail = clientWith();
@@ -135,16 +139,49 @@ describe('a new message whose account was disconnected', () => {
     expect(await sentCount(mail)).toBe(sent);
   });
 
+  const closeButton = () => screen.getByRole('button', { name: 'Zavrieť a uložiť' });
+  const close = () => {
+    click(closeButton());
+  };
+  const expectKept = (dialog: HTMLElement): void => {
+    expect(useUiStore.getState().overlay?.kind).toBe('compose');
+    expect(
+      within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Text správy' }).value,
+    ).toBe(TEXT);
+  };
+
+  it('is not dropped by a held Escape', async () => {
+    const { dialog } = await start();
+    press('Escape', {}, dialog);
+    expect(await screen.findByText(/ďalšie zatvorenie ho zahodí/)).toBeDefined();
+    later(2_000);
+    press('Escape', { repeat: true }, dialog);
+    press('Escape', { repeat: true }, dialog);
+    expectKept(dialog);
+  });
+
+  it('is not dropped by a held Enter on the closing button', async () => {
+    const { dialog } = await start();
+    close();
+    expect(press('Enter', { repeat: true }, closeButton())).toBe(false);
+    expectKept(dialog);
+  });
+
+  it('is not dropped by a double click', async () => {
+    const { dialog } = await start();
+    close();
+    close();
+    expectKept(dialog);
+  });
+
   it('warns before closing would drop its text', async () => {
     const { mail } = await start();
-    const close = () => {
-      click(screen.getByRole('button', { name: 'Zavrieť a uložiť' }));
-    };
     close();
     expect(await screen.findByText(/ďalšie zatvorenie ho zahodí/)).toBeDefined();
     expect(useUiStore.getState().overlay?.kind).toBe('compose');
     expect(await draftOf(mail, TEXT)).toBeUndefined();
 
+    later(2_000);
     close();
     expect(useUiStore.getState().overlay).toBeNull();
   });

@@ -111,7 +111,7 @@ function ComposeForm({
     content,
     empty: body.trim() === '' && subject.trim() === '' && attachments.items.length === 0,
     unsavable: sender.gone || sender.id === undefined ? sender.problem : null,
-    text: JSON.stringify([subject, body]),
+    text: JSON.stringify([recipients, subject, body, attachments.items.map(({ key }) => key)]),
     keepsDraft: init.draftId !== undefined,
     saving,
     setSaving,

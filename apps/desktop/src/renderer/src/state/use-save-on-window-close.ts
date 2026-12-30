@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { withinLimit } from '../lib/within-limit';
 import type { Platform } from '../platform/Platform';
 import { mailName } from './mail-name';
+import { createRepeatedClose } from './repeated-close';
 import { startSaving } from './save-attempt';
 import { showFailure } from './toast-store';
 import { versionOf } from './unsaved-text';
@@ -23,6 +24,7 @@ export const useSaveOnWindowClose = ({
 }: Pick<Platform, 'subscribeToWindowClosing' | 'recoveryCopies'>): void => {
   useEffect(() => {
     const warned: Versions = new Map();
+    const repeated = createRepeatedClose();
     let closing = false;
     const accept = (accepting: boolean): void => {
       closing = !accepting;
@@ -34,6 +36,7 @@ export const useSaveOnWindowClose = ({
       }
     };
     const saveBeforeClose = async (): Promise<boolean> => {
+      const deliberate = repeated.isDeliberate();
       accept(false);
       sendQueue.pause();
       const attempt = startSaving(recoveryCopies);
@@ -42,7 +45,8 @@ export const useSaveOnWindowClose = ({
         SAVE_LIMIT_MS,
       );
       const unsafe = attempt.unsafe();
-      if (unsafe.every(({ work, text }) => warned.get(work) === versionOf(text))) {
+      const known = unsafe.every(({ work, text }) => warned.get(work) === versionOf(text));
+      if (unsafe.length === 0 || (known && deliberate)) {
         return true;
       }
       unsafe.forEach(({ work, text }) => warned.set(work, versionOf(text)));
@@ -50,6 +54,7 @@ export const useSaveOnWindowClose = ({
       accept(true);
       sendQueue.resume();
       showFailure(warningOf(unsafe));
+      repeated.refused();
       return false;
     };
     window.addEventListener('beforeunload', saveOnUnload);

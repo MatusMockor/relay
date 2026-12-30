@@ -22,9 +22,16 @@ const SHIFTED: Readonly<Record<string, (actions: ComposeShortcutActions) => void
   },
 };
 
+const isHeldClose = ({ repeat, key, target }: KeyboardEvent): boolean =>
+  repeat && (key === 'Escape' || (key === 'Enter' && target instanceof HTMLButtonElement));
+
 export const composeShortcut =
   (actions: ComposeShortcutActions) =>
   (event: KeyboardEvent): boolean => {
+    if (isHeldClose(event)) {
+      event.preventDefault();
+      return true;
+    }
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
     if (mod && event.key === 'Enter') {

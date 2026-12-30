@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionStore } from '../../src/renderer/src/session/session-store';
 import { gate, openThreadBySubject, press, settle } from '../../src/renderer/test/features-support';
+import { later } from '../../src/renderer/test/support/later';
 import { REVIEW, SUGGESTED, TEXT } from '../../src/renderer/test/support/review-mail';
 import { change } from './support/closing-desktop';
 import {
@@ -36,7 +37,10 @@ describe('replies when the window closes', () => {
   beforeEach(async () => {
     desktop = await createRecoveryDesktop();
   });
-  afterEach(() => desktop.end());
+  afterEach(async () => {
+    vi.useRealTimers();
+    await desktop.end();
+  });
 
   it('keeps both replies of one thread that are still being saved', async () => {
     const writing = gate();
@@ -95,6 +99,11 @@ describe('replies when the window closes', () => {
     expect(await desktop.copies()).toEqual([]);
     expect(bodies(desktop.state)).not.toContain(TEXT);
 
+    window.close();
+    await settle();
+    expect(isOpen()).toBe(true);
+
+    later(2_000);
     await close();
   });
 });

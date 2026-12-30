@@ -4,9 +4,10 @@ import { writeFile } from 'node:fs/promises';
 import { buildDemoState, type DemoState } from '@relay/client/demo';
 import type { AccountId } from '@relay/shared';
 import { screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JsonRecoveryCopyRepository } from '../../src/main/recovery/json-recovery-copy-repository';
 import { gate, press } from '../../src/renderer/test/features-support';
+import { later } from '../../src/renderer/test/support/later';
 import { resetStores } from '../../src/renderer/test/support/render-app';
 import { createTempDir, type TempDir } from '../main/support/temp-dir';
 import { change, startDesktop, writeMessage } from './support/closing-desktop';
@@ -37,6 +38,7 @@ describe('closing a window whose text cannot be stored', () => {
     state = buildDemoState(new Date());
   });
   afterEach(async () => {
+    vi.useRealTimers();
     resetStores();
     await dir.remove();
   });
@@ -57,6 +59,7 @@ describe('closing a window whose text cannot be stored', () => {
       'Nikde neuložený',
     );
 
+    later(2_000);
     await close();
   });
 
@@ -78,6 +81,7 @@ describe('closing a window whose text cannot be stored', () => {
       expect(document.body.hasAttribute('inert')).toBe(false);
     });
     expect(isOpen()).toBe(true);
+    later(2_000);
     await close();
   });
 
