@@ -247,7 +247,10 @@
   color: var(--bad);
   font-size: var(--fs-sm);
 }
-.cm.sys .cm-state {
+.cm.sys .cm-body {
+  color: var(--muted);
+}
+.cm-state {
   position: relative;
   flex: 1;
   min-height: 0;
