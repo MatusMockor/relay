@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ComposerField } from '../composer/ComposerField';
 import { useCaretPlacement } from '../composer/use-caret-placement';
 import { type MentionText, outgoingText } from '../mentions/mention-text';
+import { useAnnouncedEdit } from '../state/edited-messages';
 import { useMessageActions } from './message-actions';
 
 export interface MessageEditorProps {
@@ -15,6 +16,7 @@ export interface MessageEditorProps {
 
 export function MessageEditor({ message, initial, onClose }: MessageEditorProps) {
   const { saveEdit } = useMessageActions();
+  useAnnouncedEdit(message.id);
   const area = useRef<HTMLTextAreaElement>(null);
   const [original] = useState(() => outgoingText(initial));
   const [value, setValue] = useState(initial);
