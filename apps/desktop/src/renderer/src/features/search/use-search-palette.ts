@@ -1,24 +1,20 @@
 import { useId, useState } from 'react';
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '../../state/search-filters';
 import { useUiStore } from '../../state/ui-store';
-import { openChatHit } from './chat/open-chat-hit';
-import { hasMailFilters, searchesMail, type SearchPlace, widerPlace } from './chat/search-place';
-import { type ChatSearchResults, useChatSearchResults } from './chat/use-chat-search-results';
+import { useAppContext } from '../../data/hooks/services-context';
+import type { SearchPlace } from './chat/search-place';
 import { type SearchPlaceModel, useSearchPlace } from './chat/use-search-place';
-import { foundEntries, type PaletteEntry, recentEntries } from './palette-entries';
+import { openEntry } from './open-entry';
+import { type PaletteEntry, recentEntries } from './palette-entries';
 import { readRecentSearches } from './recent-searches';
-import { openSearchResult, showResultsInList } from './search-actions';
+import { showResultsInList } from './search-actions';
 import { type SearchChip, toggleChip } from './search-filters';
-import { type SearchResults, useSearchResults } from './use-search-results';
+import { type Found, useFound } from './use-found';
 
-export interface SearchPaletteModel {
+export interface SearchPaletteModel extends Found {
   readonly query: string;
   readonly filters: SearchFilters;
   readonly places: SearchPlaceModel;
-  readonly results: SearchResults;
-  readonly chat: ChatSearchResults;
-  readonly wider: SearchPlace | null;
-  readonly entries: readonly PaletteEntry[];
   readonly active: PaletteEntry | undefined;
   readonly listId: string;
   readonly followActive: boolean;
@@ -41,6 +37,7 @@ const initialFilters = (): SearchFilters =>
   useUiStore.getState().searchFilters ?? DEFAULT_SEARCH_FILTERS;
 
 export const useSearchPalette = (): SearchPaletteModel => {
+  const { platform } = useAppContext();
   const [query, setQueryValue] = useState(initialQuery);
   const [filters, setFilters] = useState(initialFilters);
   const [cursorKey, setCursorKey] = useState<string | null>(null);
@@ -48,18 +45,8 @@ export const useSearchPalette = (): SearchPaletteModel => {
   const listId = useId();
   const [followActive, setFollowActive] = useState(false);
   const places = useSearchPlace();
-  const { place } = places;
-  const inMail = searchesMail(place);
-  const results = useSearchResults(inMail ? query : '', filters);
-  const chat = useChatSearchResults(
-    query,
-    place,
-    places.names,
-    !inMail || !hasMailFilters(filters),
-  );
-  const settled = results.localStatus !== 'pending' && chat.storedStatus !== 'pending';
-  const wider = settled ? widerPlace(place, places.places) : null;
-  const entries = query.trim() === '' ? recentEntries(recent) : foundEntries(results, chat, wider);
+  const found = useFound(query, filters, places);
+  const entries = query.trim() === '' ? recentEntries(recent) : found.entries;
   const active = entries.find((entry) => entry.key === cursorKey) ?? entries[0];
   const setQuery = (value: string) => {
     setQueryValue(value);
@@ -70,12 +57,10 @@ export const useSearchPalette = (): SearchPaletteModel => {
     setCursorKey(null);
   };
   return {
+    ...found,
     query,
     filters,
     places,
-    results,
-    chat,
-    wider,
     entries,
     active,
     listId,
@@ -109,14 +94,10 @@ export const useSearchPalette = (): SearchPaletteModel => {
         choosePlace(entry.place);
         return;
       }
-      if (entry.kind === 'message') {
-        openChatHit(entry.hit, query);
-        return;
-      }
-      openSearchResult(entry.result.thread.id, query);
+      openEntry(entry, query, platform);
     },
     showAll: () => {
-      if (inMail) {
+      if (found.inMail) {
         showResultsInList(query, filters);
       }
     },
