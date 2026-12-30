@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OkResponseSchema } from '../api/common';
 import {
   LauncherCatalogInputSchema,
   LauncherCatalogSchema,
@@ -28,6 +29,7 @@ import { invokeChannel } from './define';
 export const launcherInvokeChannels = {
   'local.launcher.connection': invokeChannel(z.undefined(), LauncherConnectionSchema),
   'local.launcher.signIn': invokeChannel(LauncherSignInInputSchema, LauncherSignInResultSchema),
+  'local.launcher.cancelSignIn': invokeChannel(z.undefined(), OkResponseSchema),
   'local.launcher.signOut': invokeChannel(z.undefined(), LauncherSignOutResultSchema),
   'local.launcher.open': invokeChannel(LauncherSourceSchema, LauncherDraftSchema),
   'local.launcher.options': invokeChannel(

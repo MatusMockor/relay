@@ -1,6 +1,7 @@
 import type { LauncherConnection, LauncherSignInInput } from '@relay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LauncherAccountClient } from '../launcher-client';
+import { useAbandonedSignIn } from './use-abandoned-sign-in';
 
 export const useLauncherConnection = (
   client: LauncherAccountClient,
@@ -18,8 +19,9 @@ export const useLauncherConnection = (
     staleTime: 0,
     networkMode: 'always',
   });
+  const track = useAbandonedSignIn(client);
   const signIn = useMutation({
-    mutationFn: (input: LauncherSignInInput) => client.signIn(input),
+    mutationFn: (input: LauncherSignInInput) => track(client.signIn(input)),
     networkMode: 'always',
     gcTime: 0,
     onSuccess: (result) => {

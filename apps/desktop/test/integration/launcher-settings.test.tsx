@@ -11,6 +11,7 @@ import {
   chosen,
   click,
   type LauncherFixture,
+  openMailMenu,
   startLauncherFixture,
 } from './support/launcher-app';
 
@@ -114,6 +115,41 @@ describe('T3 Code sign-in in the settings', () => {
     });
     expect(within(settings).getByText(/Prihlásenie platí do/)).toBeDefined();
   });
+
+  it.each(['Nastavenia', 'Odovzdať agentovi'])(
+    'gives up the sign-in when the dialog %s is closed before T3 Code answers',
+    async (name) => {
+      app.t3.addPairingCode(PAIRING_CODE);
+      app.t3.failNext('t3_environment_links', { type: 'delay', milliseconds: 800 });
+      await app.show();
+      if (name === 'Nastavenia') {
+        await openAgents();
+      }
+      if (name === 'Odovzdať agentovi') {
+        const menu = await openMailMenu('Obed v piatok?');
+        click(within(menu).getByRole('menuitem', { name: 'Odovzdať agentovi…' }));
+      }
+      const dialog = await screen.findByRole('dialog', { name });
+      await within(dialog).findByLabelText('Adresa T3 servera');
+      type('Adresa T3 servera', app.t3.mcpUrl);
+      type('Párovací kód', PAIRING_CODE);
+      click(within(dialog).getByRole('button', { name: 'Prihlásiť' }));
+      await waitFor(() => {
+        expect(app.t3.callsTo('t3_environment_links')).toHaveLength(1);
+      });
+      expect(app.t3.state.sessions.size).toBe(1);
+
+      click(within(dialog).getByRole('button', { name: /^Zavrieť/ }));
+
+      await waitFor(
+        () => {
+          expect(app.t3.state.sessions.size).toBe(0);
+        },
+        { timeout: 5_000 },
+      );
+      expect((await app.harness.call('local.launcher.connection')).state).toBe('missing');
+    },
+  );
 
   it('is hidden while the feature is off', async () => {
     await app.show({ launcher: false });

@@ -46,7 +46,7 @@ export class LaunchDetailsKeeper {
   private prune(): Promise<void> {
     const { clock, details } = this.options;
     const since = new Date(clock.now().getTime() - LAUNCH_HISTORY_MS);
-    return this.attempt(() => details.prune({ since, keep: [...this.launching] }));
+    return this.attempt(() => details.prune({ since, launching: () => [...this.launching] }));
   }
 
   private async attempt(work: () => Promise<void>): Promise<void> {

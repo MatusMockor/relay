@@ -83,6 +83,10 @@ export class DiscordLaunch {
     return result;
   }
 
+  cancelSignIn(): void {
+    this.deps.connections.cancelSignIn();
+  }
+
   async signOut(): Promise<LauncherSignOutResult> {
     const result = await this.deps.connections.signOut();
     this.follow();
