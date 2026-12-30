@@ -1,7 +1,10 @@
+import { useChatConnections } from '@relay/client/react';
+import type { ChatConnectionId } from '@relay/shared';
 import { useDiscordShortcut } from '../../data/hooks/use-discord-shortcuts';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useUiStore } from '../../state/ui-store';
 import { useNow } from '../calendar/use-now';
+import { WorkspaceTitle } from '../messenger/header/WorkspaceTitle';
 import { NEXT_LABEL, SOURCES_LABEL } from '../sources/use-source-title';
 import { dayTitle } from './day-title';
 import { FolderTitle } from './FolderTitle';
@@ -38,8 +41,25 @@ function DiscordTitle({ shortcutId }: { readonly shortcutId: string }) {
   return <TitleText label={shortcut?.label ?? 'Discord'} note={DISCORD_NOTE} />;
 }
 
+function SlackTitle({ connectionId }: { readonly connectionId: ChatConnectionId }) {
+  const connection = useChatConnections().data?.find(({ id }) => id === connectionId);
+  if (connection === undefined) {
+    return <TitleText label="Slack" />;
+  }
+  return (
+    <div className="a-title">
+      <h2>
+        <WorkspaceTitle connection={connection} />
+      </h2>
+    </div>
+  );
+}
+
 export function ViewTitle() {
   const folder = useUiStore((state) => state.folder);
+  if (folder.kind === 'chatWorkspace') {
+    return <SlackTitle connectionId={folder.connectionId} />;
+  }
   if (folder.kind === 'next') {
     return <NextTitle />;
   }

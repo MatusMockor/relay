@@ -3,7 +3,15 @@ import { demoChatIds } from '@relay/client/demo';
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openConversation, selectFolder } from '../src/features/mail/navigation';
-import { AGENTS, DISCORD_HOME, type Folder, INBOX, NEXT, SOURCES } from '../src/state/folders';
+import {
+  AGENTS,
+  chatWorkspaceFolder,
+  DISCORD_HOME,
+  type Folder,
+  INBOX,
+  NEXT,
+  SOURCES,
+} from '../src/state/folders';
 import { demoClient } from './features-support';
 import { renderApp, resetStores } from './support/render-app';
 
@@ -63,6 +71,13 @@ describe('top bar of each view', () => {
       openConversation(demoChatIds.general);
     });
     expect(document.title).toBe('Relay · Slack');
+  });
+
+  it('names the Slack workspace with the state of its connection', async () => {
+    await start();
+    show(chatWorkspaceFolder(demoChatIds.acme));
+    const heading = await screen.findByRole('heading', { level: 2, name: /^Acme Digital/ });
+    expect(heading.querySelector('.stat')?.textContent).not.toBe('');
   });
 
   it('shows the key hints only under the lists of Na rade and agents', async () => {
