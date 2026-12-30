@@ -6,15 +6,17 @@ import { showConversation } from '../mail/show-conversation';
 import { requestConversation } from '../messenger/state/conversation-request-store';
 import { threadTsOf } from '../messenger/thread/thread-target';
 import type { MessageItem, NextItem } from './next-item';
+import { isThreadReply } from './thread-reply';
 
 export const hasThread = ({ message }: MessageItem): boolean =>
   message.replyCount > 0 || message.threadTs !== null;
 
 const openMessage = (item: MessageItem): void => {
   const { conversationId, ts } = item.message;
+  const messageTs = isThreadReply(item.message) ? ts : null;
   requestConversation(
     hasThread(item)
-      ? { conversationId, threadTs: threadTsOf(item.message), messageTs: null }
+      ? { conversationId, threadTs: threadTsOf(item.message), messageTs }
       : { conversationId, threadTs: null, messageTs: ts },
   );
   showConversation(conversationId);

@@ -1,5 +1,6 @@
 import type {
   ChatAwaitingMessagesQuery,
+  ChatAwaitingRepliesQuery,
   ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
@@ -18,7 +19,7 @@ import { assertPageLimit } from '../../pagination/page-limit';
 import { chatMessages } from '../../schema';
 import { chunked } from '../chunked';
 import { toFtsMatchExpression } from '../threads/fts-match-expression';
-import { awaitingQuery } from './chat-awaiting-query';
+import { awaitingQuery, awaitingRepliesQuery } from './chat-awaiting-query';
 import { writeChatMessageBatch } from './chat-message-batch-writer';
 import {
   channelPageQuery,
@@ -89,6 +90,12 @@ export class SqliteChatMessageRepository implements ChatMessageRepository {
       chunked(query.conversationIds)
         .flatMap((ids) => awaitingQuery(db, ids, query.mentionsOnly).all())
         .map(toChatMessageRecord),
+    );
+  }
+
+  awaitingReplies(query: ChatAwaitingRepliesQuery): Promise<ChatMessageRecord[]> {
+    return this.executor.read((db) =>
+      awaitingRepliesQuery(db, query).all().map(toChatMessageRecord),
     );
   }
 

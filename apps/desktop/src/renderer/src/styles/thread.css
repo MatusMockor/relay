@@ -17,7 +17,8 @@
   padding: 0 10px 0 6px;
   margin-left: -8px;
   border-radius: 8px;
-  min-width: 0;
+  flex: 0 1000 auto;
+  min-width: 32px;
   white-space: nowrap;
 }
 .t-back svg {
@@ -217,6 +218,18 @@
   text-decoration: line-through;
   text-decoration-color: var(--faint);
 }
+@container main (max-width: 760px) {
+  .lt-btn ~ .t-nav .t-pos {
+    display: none;
+  }
+  .lt-btn ~ .t-nav .t-acts {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+}
 @container main (max-width: 700px) {
   .t-back {
     margin-left: 0;
@@ -228,24 +241,28 @@
     padding: 16px 22px 56px;
   }
 }
-@container main (max-width: 540px) {
-  .t-back {
-    margin-left: 2px;
-  }
+@container main (max-width: 620px) {
   .t-pos {
     display: none;
   }
   .t-acts {
     flex: 0 1 auto;
     min-width: 0;
-    margin-left: 6px;
-    padding-left: 6px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
   }
   .t-acts > * {
     flex: none;
+  }
+}
+@container main (max-width: 540px) {
+  .t-back {
+    margin-left: 2px;
+  }
+  .t-acts {
+    margin-left: 6px;
+    padding-left: 6px;
   }
   .t-col {
     padding: 14px 16px 48px;

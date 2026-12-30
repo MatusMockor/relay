@@ -54,7 +54,7 @@ export function FolderSidebar({ width }: { readonly width: number }) {
   const states = useSourceStates();
   const menu = useSourceMenu();
   return (
-    <nav className="fold" id="fold" aria-label="Priečinky" style={{ width }}>
+    <nav className="fold" id="fold" aria-label="Zdroje" style={{ width }}>
       <SidebarHeader />
       <div className="fold-list">
         <NextRow />

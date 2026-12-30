@@ -4,6 +4,8 @@ import {
   type AgentRun,
   type AgentRunState,
   type ChatAttentionItem,
+  type ChatMessage,
+  isChatThreadOnly,
   isUnreadChatMessage,
   type ThreadSummary,
 } from '@relay/shared';
@@ -17,6 +19,7 @@ import type {
   NextSectionId,
   RunItem,
 } from './next-item';
+import { isThreadReply } from './thread-reply';
 import { DONE_VISIBLE_MS, isSeen, type SeenRuns } from './seen-runs';
 
 export interface NextInput {
@@ -41,6 +44,14 @@ const urgencyOf = ({ run }: RunItem): number => URGENCY[run.state] ?? Infinity;
 const mostUrgentFirst = (left: RunItem, right: RunItem): number =>
   urgencyOf(left) - urgencyOf(right) || newestFirst(left, right);
 
+const messageKeyOf = (message: ChatMessage): string =>
+  isThreadReply(message)
+    ? `thread:${message.conversationId}:${String(message.threadTs)}`
+    : `message:${message.conversationId}`;
+
+const isWaiting = (message: ChatMessage, { conversation }: ChatConversationEntry): boolean =>
+  isChatThreadOnly(message) || isUnreadChatMessage(message, conversation.lastReadTs);
+
 export const messageItems = (
   attention: readonly ChatAttentionItem[],
   entries: readonly ChatConversationEntry[],
@@ -49,13 +60,13 @@ export const messageItems = (
   return attention
     .flatMap(({ message, isMention }): MessageItem[] => {
       const entry = byId.get(message.conversationId);
-      if (entry === undefined || !isUnreadChatMessage(message, entry.conversation.lastReadTs)) {
+      if (entry === undefined || !isWaiting(message, entry)) {
         return [];
       }
       return [
         {
           kind: 'message',
-          key: `message:${message.conversationId}`,
+          key: messageKeyOf(message),
           at: message.sentAt,
           message,
           isMention,

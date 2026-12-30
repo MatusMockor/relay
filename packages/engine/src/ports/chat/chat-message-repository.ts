@@ -42,6 +42,11 @@ export interface ChatAwaitingMessagesQuery {
   readonly mentionsOnly: boolean;
 }
 
+export interface ChatAwaitingRepliesQuery {
+  readonly conversationId: ChatConversationId | null;
+  readonly limit: number;
+}
+
 export interface ChatMessageRepository {
   applyBatch(batch: ChatMessageBatch): Promise<void>;
   findById(id: ChatMessageId): Promise<ChatMessageRecord | null>;
@@ -51,6 +56,7 @@ export interface ChatMessageRepository {
   latest(conversationId: ChatConversationId): Promise<ChatMessageRecord | null>;
   countUnread(conversationId: ChatConversationId, after: ChatTs | null): Promise<ChatUnreadCounts>;
   latestAwaiting(query: ChatAwaitingMessagesQuery): Promise<ChatMessageRecord[]>;
+  awaitingReplies(query: ChatAwaitingRepliesQuery): Promise<ChatMessageRecord[]>;
   search(query: ChatMessageSearchQuery): Promise<ChatMessageRecord[]>;
   delete(id: ChatMessageId): Promise<boolean>;
   prune(sentBefore: string): Promise<number>;

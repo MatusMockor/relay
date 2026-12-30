@@ -8,7 +8,13 @@ export interface RightPanelPlace {
   readonly openConversationId: string | null;
 }
 
-const WITHOUT_PANEL: readonly Folder['kind'][] = ['sources', 'discord', 'discordHome'];
+const WITHOUT_OWN_CONTENT: readonly Folder['kind'][] = [
+  'sources',
+  'discord',
+  'discordHome',
+  'chatWorkspace',
+  'chatConversation',
+];
 
 export const rightPanelContentOf = (folder: Folder): RightPanelContent => {
   if (folder.kind === 'next') {
@@ -17,12 +23,15 @@ export const rightPanelContentOf = (folder: Folder): RightPanelContent => {
   if (folder.kind === 'agents') {
     return 'agentRun';
   }
-  return WITHOUT_PANEL.includes(folder.kind) ? 'none' : 'mail';
+  return WITHOUT_OWN_CONTENT.includes(folder.kind) ? 'none' : 'mail';
 };
 
 export const rightPanelContentAt = (place: RightPanelPlace): RightPanelContent => {
-  if (place.openThreadId !== null || place.openConversationId !== null) {
+  if (place.openThreadId !== null) {
     return 'mail';
+  }
+  if (place.openConversationId !== null) {
+    return 'none';
   }
   return rightPanelContentOf(place.folder);
 };

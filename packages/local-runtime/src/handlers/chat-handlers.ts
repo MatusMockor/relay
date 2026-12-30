@@ -36,6 +36,7 @@ export const createChatHandlers = ({ services, gate }: ChatHandlerDeps): IpcInvo
     'local.chat.messages.remove': confirmed((input) => messages.remove(input)),
     'local.chat.messages.react': guarded((input) => messages.react(input)),
     'local.chat.messages.markRead': confirmed((input) => messages.markRead(input)),
+    'local.chat.messages.markThreadRead': confirmed((input) => messages.markThreadRead(input)),
     'local.chat.messages.permalink': guarded((input) => messages.permalink(input)),
     'local.chat.messages.search': guarded((input) => messages.search(input)),
     'local.chat.members.list': guarded((input) => members.list(input)),

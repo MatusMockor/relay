@@ -15,6 +15,7 @@ import { type CloseEvent, WindowCloseGuard } from '../../../src/main/window/wind
 import { createRelayBridge } from '../../../src/preload/create-bridge';
 import { createBrowserPlatform } from '../../../src/renderer/src/platform/BrowserPlatform';
 import { createElectronPlatform } from '../../../src/renderer/src/platform/ElectronPlatform';
+import type { Folder } from '../../../src/renderer/src/state/folders';
 import { openComposer, UNDO_WINDOW_MS } from '../../../src/renderer/test/support/composer';
 import {
   renderApp,
@@ -41,6 +42,7 @@ export interface ClosingDesktopOptions
   readonly recoveryCopies?: RecoveryCopyRepository;
   readonly deadlineMs?: number;
   readonly queryClient?: QueryClient;
+  readonly folder?: Folder;
 }
 
 export const startDesktop = async ({
@@ -48,6 +50,7 @@ export const startDesktop = async ({
   recoveryCopies,
   deadlineMs = DEADLINE_MS,
   queryClient,
+  folder,
   ...options
 }: ClosingDesktopOptions) => {
   sendQueue.resume();
@@ -102,9 +105,12 @@ export const startDesktop = async ({
     },
     demo: () => createDemoMailClient({ state, aiStepMs: 0, ...options }),
     queryClient,
+    folder,
     undoSendMs: UNDO_WINDOW_MS,
   });
-  await screen.findByRole('listbox', { name: 'Konverzácie' });
+  if (folder === undefined) {
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+  }
   await waitFor(() => {
     expect(closeGuard.requestsOf(OWNER_ID).listenerCount).toBe(1);
   });

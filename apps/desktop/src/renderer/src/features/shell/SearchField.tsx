@@ -1,22 +1,25 @@
-import { useChatEnabled } from '@relay/client/react';
 import { Icon } from '@relay/ui';
 import { MOD } from '../../lib/platform-keys';
-import { openSearchPalette } from '../search/search-actions';
+import { setUi } from '../../state/ui-store';
 import { SearchInput } from './SearchInput';
 import { SearchKey } from './SearchKey';
 
+const openPalette = (): void => {
+  setUi({ overlay: { kind: 'palette' } });
+};
+
 function SearchTrigger() {
-  const target = useChatEnabled() ? 'v pošte a v Slacku' : 'v pošte';
   return (
     <button
       type="button"
       className="srch-row"
-      title={`Hľadať ${target} (${MOD}F)`}
-      onClick={openSearchPalette}
+      aria-label="Hľadať všade"
+      title={`Hľadať všade a prepnúť zdroj (${MOD}K)`}
+      onClick={openPalette}
     >
       <Icon name="search" size={14} />
-      <span className="srch-lb">Hľadať</span>
-      <SearchKey label="/" />
+      <span className="srch-lb">Hľadať všade</span>
+      <SearchKey label={`${MOD}K`} />
     </button>
   );
 }

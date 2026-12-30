@@ -103,6 +103,7 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
         sender: new ChatSender(deps, { gateway, lookup, ingest, delivery }),
         editor: new ChatMessageEditor(deps, { gateway, lookup, ingest, members }),
         reads,
+        ingest,
       }),
       members: { list: ({ connectionId }) => repositories.members.listByConnection(connectionId) },
       emoji: { list: ({ connectionId }) => repositories.emoji.listByConnection(connectionId) },

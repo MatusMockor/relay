@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AccountIdSchema } from '@relay/shared';
 import { demoIds } from '@relay/client/demo';
 import { centerRect } from '../src/features/folders/rect';
-import { INBOX } from '../src/state/folders';
+import { openThread, selectFolder } from '../src/features/mail/navigation';
+import { INBOX, NEXT } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { demoClient, gate } from './features-support';
 import { renderApp, resetMemoryStores, resetStores } from './support/render-app';
@@ -95,6 +97,28 @@ describe('remembering the account scope', () => {
       expect(useUiStore.getState().scope).toBe('all');
     });
     expect(window.localStorage.getItem(SCOPE_KEY)).toBe(JSON.stringify('all'));
+  });
+
+  it('stays on Na rade and closes the open mail when the account is gone', async () => {
+    const [thread] = (await demoClient().listThreads({ view: 'inbox' })).items;
+    expect(thread).toBeDefined();
+    if (thread === undefined) {
+      return;
+    }
+    await start();
+    act(() => {
+      selectFolder(NEXT);
+      openThread(thread.id);
+      setUi({ scope: AccountIdSchema.parse('acc-unknown') });
+    });
+
+    await waitFor(() => {
+      expect(useUiStore.getState()).toMatchObject({
+        scope: 'all',
+        folder: NEXT,
+        openThreadId: null,
+      });
+    });
   });
 
   it('falls back to all accounts when the current account is disconnected', async () => {

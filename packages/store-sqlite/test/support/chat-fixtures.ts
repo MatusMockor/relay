@@ -96,6 +96,7 @@ export const buildMessage = (
     isSystem: false,
     alsoInChannel: false,
     mentionsSelf: false,
+    awaitsOwner: false,
     ...overrides,
   };
 };
