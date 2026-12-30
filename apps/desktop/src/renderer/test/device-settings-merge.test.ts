@@ -10,22 +10,17 @@ const SHORTCUT = {
 };
 
 describe('browser device settings', () => {
-  it('merges features and Discord settings field by field', () => {
+  it('replaces hidden sources and merges Discord settings field by field', () => {
     const first = mergeDeviceSettings(DEFAULT_DEVICE_SETTINGS, {
-      features: { chat: true },
+      hiddenSources: ['slack', 'mail'],
       discord: { shortcuts: [SHORTCUT] },
     });
     const second = mergeDeviceSettings(first, {
-      features: { discord: true },
       discord: { notifications: true },
     });
 
-    expect(second.features).toEqual({
-      chat: true,
-      discord: true,
-      launcher: false,
-      agentOverview: false,
-    });
+    expect(second.hiddenSources).toEqual(['slack', 'mail']);
+    expect(mergeDeviceSettings(second, { hiddenSources: [] }).hiddenSources).toEqual([]);
     expect(second.discord).toEqual({ shortcuts: [SHORTCUT], notifications: true });
     expect(mergeDeviceSettings(second, { discord: { shortcuts: [] } }).discord).toEqual({
       shortcuts: [],
@@ -34,8 +29,13 @@ describe('browser device settings', () => {
   });
 
   it('loads settings stored by an older version', () => {
-    const { features: _features, discord: _discord, ...legacy } = DEFAULT_DEVICE_SETTINGS;
+    const { hiddenSources: _hidden, discord: _discord, ...legacy } = DEFAULT_DEVICE_SETTINGS;
+
+    const features = { chat: false, discord: false, launcher: false, agentOverview: false };
 
     expect(parseStoredDeviceSettings(JSON.stringify(legacy))).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(parseStoredDeviceSettings(JSON.stringify({ ...legacy, features }))).toEqual(
+      DEFAULT_DEVICE_SETTINGS,
+    );
   });
 });

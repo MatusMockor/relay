@@ -33,7 +33,8 @@ afterEach(async () => {
 });
 
 describe('the setup of the Discord service in Relay', () => {
-  it('is refused while launching is off and contacts nobody', async () => {
+  it('is refused while T3 Code is hidden and contacts nobody', async () => {
+    await harness.allow(false);
     const refused = await Promise.all([
       harness.request('local.discordLaunch.state'),
       harness.request('local.discordLaunch.verify', { source: 'token', token: DISCORD_TOKEN }),
@@ -48,7 +49,8 @@ describe('the setup of the Discord service in Relay', () => {
     expect(discord.requests).toEqual([]);
   });
 
-  it('reports changes only while launching is on', async () => {
+  it('reports changes only while T3 Code is visible', async () => {
+    await harness.allow(false);
     const events: unknown[] = [];
     const codes: string[] = [];
     const follow = () =>
@@ -71,8 +73,6 @@ describe('the setup of the Discord service in Relay', () => {
   });
 
   it('starts empty, off and without a sign-in', async () => {
-    await harness.allow();
-
     expect(await harness.call('local.discordLaunch.state')).toEqual({
       application: null,
       connection: { serverUrl: null, state: 'missing', expiresAt: null, allowsEdits: false },

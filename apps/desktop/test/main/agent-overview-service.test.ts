@@ -55,13 +55,11 @@ describe('AgentOverviewService', () => {
   let hermes: CountingSource;
   let events: AgentOverviewEvent[];
 
-  const hide = async (hiddenSources: SourceKey[]) => {
+  const hide = async (...hiddenSources: SourceKey[]) => {
     await settings.update({ hiddenSources });
     await service.snapshot();
     await time.advance(0);
   };
-
-  const turn = (on: boolean) => hide(on ? [] : [...AGENT_SOURCE_KEYS]);
 
   beforeEach(async () => {
     dir = await createTempDir();
@@ -89,7 +87,7 @@ describe('AgentOverviewService', () => {
     await dir.remove();
   });
 
-  it('does nothing while every source is hidden', async () => {
+  it('does nothing while every agent source is hidden', async () => {
     service.show();
     await time.advance(BACKGROUND_REFRESH_MS * 2);
     expect(await service.refresh()).toEqual([]);
@@ -98,7 +96,7 @@ describe('AgentOverviewService', () => {
   });
 
   it('refreshes slowly in the background and quickly while the screen is open', async () => {
-    await turn(true);
+    await hide();
     expect(paperclip.reads).toBe(1);
     await time.advance(BACKGROUND_REFRESH_MS - 1);
     expect(paperclip.reads).toBe(1);
@@ -117,11 +115,11 @@ describe('AgentOverviewService', () => {
     expect(paperclip.reads).toBe(5);
   });
 
-  it('stops polling and clears the list once every source is hidden', async () => {
-    await turn(true);
+  it('stops polling and clears the list once every agent source is hidden', async () => {
+    await hide();
     expect(await service.snapshot()).toHaveLength(2);
     events.length = 0;
-    await turn(false);
+    await hide(...AGENT_SOURCE_KEYS);
     expect(events).toEqual([
       { type: 'source.removed', source: 'hermes' },
       { type: 'source.removed', source: 'paperclip' },
@@ -130,9 +128,27 @@ describe('AgentOverviewService', () => {
     expect(time.pendingCount).toBe(0);
   });
 
+  it('polls and lists only the visible sources', async () => {
+    await hide('hermes');
+    await time.advance(BACKGROUND_REFRESH_MS);
+    expect([paperclip.reads, hermes.reads]).toEqual([2, 0]);
+    expect(await service.snapshot()).toMatchObject([{ source: 'paperclip' }]);
+
+    await hide('paperclip');
+    await time.advance(BACKGROUND_REFRESH_MS);
+    expect([paperclip.reads, hermes.reads]).toEqual([2, 2]);
+    expect(await service.snapshot()).toMatchObject([{ source: 'hermes' }]);
+  });
+
+  it('keeps its schedule when a source outside the overview is hidden', async () => {
+    await hide();
+    await hide('slack', 'mail');
+    expect(paperclip.reads).toBe(1);
+  });
+
   it('reports a failing source next to a healthy one', async () => {
     hermes.error = new AgentSourceError('offline', 'Hermes nebeží.');
-    await turn(true);
+    await hide();
     expect(await service.refresh()).toMatchObject([
       { source: 'hermes', status: 'offline', detail: 'Hermes nebeží.' },
       { source: 'paperclip', status: 'ok' },
@@ -140,15 +156,15 @@ describe('AgentOverviewService', () => {
   });
 
   it('shares one read between simultaneous refreshes', async () => {
-    await turn(true);
+    await hide();
     await Promise.all([service.refresh(), service.refresh()]);
     expect(paperclip.reads).toBe(2);
   });
 
   it('neither reads nor shows a hidden source and leaves the others alone', async () => {
-    await turn(true);
+    await hide();
     events.length = 0;
-    await hide(['paperclip']);
+    await hide('paperclip');
     expect(events).toEqual([{ type: 'source.removed', source: 'paperclip' }]);
     expect(hermes.reads).toBe(1);
 
@@ -156,14 +172,14 @@ describe('AgentOverviewService', () => {
     expect([paperclip.reads, hermes.reads]).toEqual([1, 2]);
     expect(await service.refresh()).toMatchObject([{ source: 'hermes' }]);
 
-    await hide([]);
+    await hide();
     expect(paperclip.reads).toBe(2);
     expect(await service.snapshot()).toMatchObject([{ source: 'hermes' }, { source: 'paperclip' }]);
   });
 
   it('keeps the last known runs of an unreachable source with the time they were read', async () => {
     hermes.runs = [RUN];
-    await turn(true);
+    await hide();
     const readAt = new Date(time.now()).toISOString();
     hermes.error = new AgentSourceError('offline', 'Hermes nebeží.');
     await time.advance(BACKGROUND_REFRESH_MS);
@@ -183,7 +199,7 @@ describe('AgentOverviewService', () => {
 
   it('forgets the runs of a source whose setup changed', async () => {
     hermes.runs = [RUN];
-    await turn(true);
+    await hide();
     hermes.error = new AgentSourceError('signInRequired', 'Prihlás sa.');
     await service.reload('hermes');
     await time.advance(0);
