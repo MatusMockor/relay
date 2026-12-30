@@ -1,6 +1,5 @@
 import type {
   ChatAwaitingMessagesQuery,
-  ChatAwaitingRepliesQuery,
   ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
@@ -93,9 +92,9 @@ export class SqliteChatMessageRepository implements ChatMessageRepository {
     );
   }
 
-  awaitingReplies(query: ChatAwaitingRepliesQuery): Promise<ChatMessageRecord[]> {
+  awaitingReplies(limit: number): Promise<ChatMessageRecord[]> {
     return this.executor.read((db) =>
-      awaitingRepliesQuery(db, query).all().map(toChatMessageRecord),
+      awaitingRepliesQuery(db, limit).all().map(toChatMessageRecord),
     );
   }
 

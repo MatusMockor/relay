@@ -1,6 +1,6 @@
 import type { ChatDeps } from '../../../ports/chat';
 import type { ChatActivity } from '../shared/chat-activity';
-import { isRetained, retentionCutoff } from '../shared/chat-retention-window';
+import { isRetained, retentionCutoff, retentionCutoffTs } from '../shared/chat-retention-window';
 
 export class ChatRetention {
   constructor(
@@ -9,10 +9,11 @@ export class ChatRetention {
   ) {}
 
   async prune(): Promise<number> {
-    const { conversations, messages } = this.deps.repositories;
+    const { conversations, messages, threadReads } = this.deps.repositories;
     const cutoff = retentionCutoff(this.deps.clock);
     const before = await conversations.list();
     const removed = await messages.prune(cutoff.toISOString());
+    await threadReads.prune(retentionCutoffTs(this.deps.clock));
     for (const { id, latest, unreadCount } of before) {
       if (removed > 0 && unreadCount > 0) {
         await this.activity.refresh(id);

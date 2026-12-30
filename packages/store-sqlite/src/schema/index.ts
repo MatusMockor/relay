@@ -11,6 +11,7 @@ export * from './chat-emoji';
 export * from './chat-members';
 export * from './chat-messages';
 export * from './chat-sync-states';
+export * from './chat-thread-reads';
 export * from './draft-attachments';
 export * from './drafts';
 export * from './google-calendars';
