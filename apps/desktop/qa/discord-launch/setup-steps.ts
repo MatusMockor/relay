@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { OWNER_ID, TEAM } from '@relay/discord-bridge/testing';
 import type { Locator } from 'playwright';
-import { SOURCES } from '../app/names';
+import { SOURCES, SOURCES_PAGE } from '../app/names';
 import { openSourcesPage } from '../app/places';
 import { closeSettings, confirmDialog, openSettings } from '../app/settings';
 import { hideSource, showSource } from '../app/source-cards';
@@ -37,8 +37,9 @@ const followVisibility = async (context: DiscordLaunchContext): Promise<void> =>
   await closeSettings(page);
   await openSourcesPage(page);
   await hideSource(page, SOURCES.t3);
-  await openSettings(page, 'about');
-  assert.equal(await page.locator('#settings-tab-discordLaunch').count(), 0);
+  const off = await openSettings(page, 'discordLaunch');
+  await off.getByRole('button', { name: `${SOURCES_PAGE.show} ${SOURCES.t3}` }).waitFor();
+  assert.equal(await off.getByRole('switch').count(), 0);
   await closeSettings(page);
   await showSource(page, SOURCES.t3);
   const panel = await openSection(context);

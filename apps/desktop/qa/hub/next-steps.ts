@@ -111,7 +111,7 @@ export const readThread = async (context: HubContext): Promise<void> => {
     const thread = await openMessageThread(page, TEXTS.root);
     await waitForMessage(thread, TEXTS.lastReply);
     await takeEverywhere(context, 'slack thread');
-    await page.keyboard.press('Escape');
+    await thread.getByRole('button', { name: 'Zavrieť vlákno' }).click();
     await thread.waitFor({ state: 'detached' });
   });
 };

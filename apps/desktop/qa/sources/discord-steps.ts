@@ -81,11 +81,11 @@ const coverView = async (context: SourcesContext): Promise<void> => {
     await shots.takeScreen('discord under command palette', app.electron);
     await page.keyboard.press('Escape');
     await expectVisible(context, true);
-    await page.getByRole('button', { name: /Prepnúť účet/ }).click();
+    await openSettings(page, 'about');
     await expectVisible(context, false);
     await page.waitForTimeout(PAINT_MS);
-    await shots.takeScreen('discord under account menu', app.electron);
-    await page.keyboard.press('Escape');
+    await shots.takeScreen('discord under settings', app.electron);
+    await closeSettings(page);
     await expectVisible(context, true);
     await page.getByRole('button', { name: 'Odhlásiť a zabudnúť' }).click();
     await expectVisible(context, false);

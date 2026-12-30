@@ -13,6 +13,7 @@ import {
   BETA_CHANNEL_ID,
   DIRECT_ID,
   DIRECT_PARTNER,
+  WORKSPACE_OF,
 } from '../slack/slack-seed';
 import { deliverLive } from '../slack/slack-world';
 import type { SourcesContext } from './sources-context';
@@ -49,7 +50,7 @@ export const checkUnifiedList = async (context: SourcesContext): Promise<void> =
   await check.attempt('a conversation opens from the list and gets read', async () => {
     await chatRow(page, DIRECT_PARTNER).click();
     await waitForMessage(conversationPane(page), LATER);
-    await sidebarBadge(page, DIRECT_PARTNER).waitFor({ state: 'detached' });
+    await sidebarBadge(page, WORKSPACE_OF[DIRECT_PARTNER]).waitFor({ state: 'detached' });
     await takeThemed(context, 'unified conversation open');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');

@@ -37,5 +37,8 @@ export const sourceCard = (page: Page, source: SourceName): Locator =>
 export const connectedStatus = (page: Page, source: SourceName): Locator =>
   sourceCard(page, source).getByText(SOURCES_PAGE.connected, { exact: true });
 
+export const connectOffer = (page: Page, source: SourceName): Locator =>
+  sidebarEntry(page, source).getByText(SOURCES_PAGE.connect, { exact: true });
+
 export const connectFromSidebar = (page: Page, source: SourceName): Promise<void> =>
-  sidebarEntry(page, source).getByText(SOURCES_PAGE.connect, { exact: true }).click();
+  connectOffer(page, source).click();

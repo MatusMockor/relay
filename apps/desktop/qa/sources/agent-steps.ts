@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright';
-import { AGENTS, SOURCES, type SourceName } from '../app/names';
+import { AGENTS, SIDEBAR, SOURCES, type SourceName } from '../app/names';
 import { openAllAgents, openSourcesPage } from '../app/places';
 import { closeSettings, openSettings } from '../app/settings';
-import { connectButton } from '../app/source-cards';
+import { listedEntries } from '../app/sidebar';
+import { connectButton, connectOffer } from '../app/source-cards';
 import {
   setUpHermes,
   setUpPaperclip,
@@ -45,15 +46,16 @@ const showUnconfigured = async (context: SourcesContext): Promise<void> => {
 
 const showSignedOut = async (context: SourcesContext): Promise<void> => {
   const { agents, check, page } = context;
-  await check.attempt('the overview of a configured source without a sign-in', async () => {
+  await check.attempt('a source without a sign-in stays unconnected', async () => {
     await setUpT3(await openSettings(page, 't3'), agents);
     await setUpHermes(await openSettings(page, 'hermes'), agents);
     await takeThemed(context, 'agents settings signed out');
     await closeSettings(page);
-    await openAllAgents(page);
-    await sourceState(page, SOURCES.t3, 'Treba sa prihlásiť').waitFor();
-    await sourceState(page, SOURCES.hermes, 'Treba sa prihlásiť').waitFor();
-    await takeThemed(context, 'agents sign-in needed');
+    for (const source of [SOURCES.t3, SOURCES.hermes]) {
+      await connectButton(page, source).waitFor();
+      await connectOffer(page, source).waitFor();
+    }
+    assert.deepEqual(await listedEntries(page, [SIDEBAR.allAgents]), []);
   });
 };
 
