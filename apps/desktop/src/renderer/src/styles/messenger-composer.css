@@ -1,0 +1,141 @@
+.cm-edit {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 760px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--accent-tint-45);
+}
+.cm-edit-f,
+.cm-unsure-f {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cm-edit textarea,
+.cm-cmp textarea {
+  display: block;
+  width: 100%;
+  max-height: 38vh;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font-size: var(--fs-md);
+  line-height: 1.52;
+  resize: none;
+  field-sizing: content;
+}
+.cm-cmp {
+  anchor-name: --conversation-composer;
+  flex: none;
+  display: grid;
+  gap: 8px;
+  margin: 12px 19px 18px;
+  padding: 11px 10px 10px 14px;
+  border: 1px solid var(--line-hover);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+.cm-cmp textarea {
+  min-height: 44px;
+}
+.cm-cmp:focus-within {
+  border-color: var(--accent);
+}
+.cm-cmp.unsure {
+  border-color: var(--warn-tint-40);
+}
+.cm-cmp textarea::placeholder {
+  color: var(--muted);
+}
+.cm-cmp textarea:read-only {
+  color: var(--muted);
+}
+.cm-cmp-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: -6px;
+}
+.cm-cmp-f .sp {
+  flex: 1;
+}
+.cm-send {
+  flex: none;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+}
+.cm-also {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+}
+.cm-also input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.cm-unsure {
+  display: grid;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-tint-6);
+  color: var(--fg2);
+  font-size: var(--fs-sm);
+}
+.cm-unsure p {
+  margin: 0;
+}
+.cm-ro {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 26px 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.cm-field {
+  position: relative;
+  min-width: 0;
+}
+.cm-field .ecl {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: -6px;
+  z-index: 4;
+  width: 260px;
+}
+.cm-edit .ecl {
+  left: 0;
+}
+.cm-field .ecl .cm-av,
+.cm-field .ecl .av {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+.cm-mention {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-mention-warn {
+  margin-left: auto;
+  flex: none;
+  color: var(--warn);
+  font-size: var(--fs-xs);
+}

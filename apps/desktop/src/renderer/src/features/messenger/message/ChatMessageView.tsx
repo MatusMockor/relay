@@ -10,7 +10,11 @@ import { useMessenger } from '../state/messenger-context';
 import { editableText } from './editable-text';
 import { MemberAvatar } from './MemberAvatar';
 import { mentionsSelf } from './mentions-self';
-import { type MessageMenuExtension, visibleExtensions, type VisibleExtension } from './message-actions';
+import {
+  type MessageMenuExtension,
+  visibleExtensions,
+  type VisibleExtension,
+} from './message-actions';
 import { MessageEditor } from './MessageEditor';
 import { MessageHead } from './MessageHead';
 import { MessageLinks } from './MessageLinks';

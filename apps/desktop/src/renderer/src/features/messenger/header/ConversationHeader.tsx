@@ -21,7 +21,7 @@ export function ConversationHeader({ connection, conversation }: ConversationHea
       <h2>
         <ConversationName conversation={conversation} size={14} />
       </h2>
-      {topic === '' ? null : (
+      {topic === null || topic === '' ? null : (
         <p className="cm-topic" title={topic}>
           {topic}
         </p>

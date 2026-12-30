@@ -22,9 +22,7 @@ export interface VisibleExtension extends MessageMenuExtension {
 export const visibleExtensions = (
   extensions: readonly MessageMenuExtension[],
 ): readonly VisibleExtension[] =>
-  extensions.filter(
-    (extension): extension is VisibleExtension => extension.shortcut !== undefined,
-  );
+  extensions.filter((extension): extension is VisibleExtension => extension.shortcut !== undefined);
 
 export interface MessageActions {
   readonly openThread: (message: ChatMessage) => void;

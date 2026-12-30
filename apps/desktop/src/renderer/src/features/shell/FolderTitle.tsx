@@ -7,6 +7,7 @@ import { useLabelColor } from '../labels/use-label-color';
 import { VIEW_META, viewOf } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { useMailActions } from '../mail/MailActionsProvider';
+import { ConversationTopTitle } from '../messenger/header/ConversationTopTitle';
 import { useSourceTitle } from '../sources/use-source-title';
 import { TaskSystemTitle } from '../task-systems/TaskSystemTitle';
 
@@ -20,6 +21,15 @@ export function FolderTitle() {
   const count = items.length;
   if (folder.kind === 'taskSystem') {
     return <TaskSystemTitle connectionId={folder.connectionId} />;
+  }
+  if (folder.kind === 'chatConversation') {
+    return (
+      <div className="a-title">
+        <h2>
+          <ConversationTopTitle conversationId={folder.conversationId} />
+        </h2>
+      </div>
+    );
   }
   if (source !== null) {
     return (

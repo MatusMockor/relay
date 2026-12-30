@@ -7,12 +7,12 @@ import { SlackLogo } from './SlackLogo';
 export function WorkspaceTitle({ connection }: { readonly connection: ChatConnection }) {
   const { tone, label } = connectionState(connection, useChatOutage(connection));
   return (
-    <div className="cm-ws">
+    <span className="cm-ws">
       <SlackLogo />
       <span className="cm-ws-n" title={connection.workspaceName}>
         {connection.workspaceName}
       </span>
       <Status tone={tone} label={label} />
-    </div>
+    </span>
   );
 }
