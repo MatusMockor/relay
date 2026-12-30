@@ -3,6 +3,7 @@ import {
   openBridgeDatabase,
   SqliteLaunchDetailsRepository,
   SqliteLaunchRecordRepository,
+  TerminalSetup,
 } from '@relay/discord-bridge';
 import { CHANNEL_ID, type FakeDiscord, GUILD_ID } from '@relay/discord-bridge/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -171,6 +172,17 @@ describe('checks started from Discord', () => {
     expect(await harness.call('local.sources.setUp')).toEqual(['discord']);
   });
 
+  it('leave the terminal setup of the hidden Discord alone', async () => {
+    await createTerminalSetup(dir, t3.mcpUrl);
+    await hide(['discord']);
+    const looked = vi.spyOn(TerminalSetup.prototype, 'exists');
+
+    expect(await harness.call('local.sources.setUp')).toEqual([]);
+
+    expect(looked).not.toHaveBeenCalled();
+    looked.mockRestore();
+  });
+
   it('are closed and the service stops while Discord is hidden', async () => {
     await run();
     await startedOne('73');
@@ -198,6 +210,29 @@ describe('checks started from Discord', () => {
     await harness.reach('running');
     expect((await harness.call('local.discordLaunch.state')).enabled).toBe(true);
     expect(await list()).toHaveLength(1);
+  });
+
+  it.each([
+    ['local.discordChecks.changes', ['discord']],
+    ['local.discordLaunch.changes', ['t3']],
+  ] as const)('end the open stream %s once %s is hidden', async (channel, hidden) => {
+    await harness.setUp();
+    const events: unknown[] = [];
+    const ended: string[] = [];
+    harness.rendererBridge.subscribe(channel, {
+      onEvent: (event) => events.push(event),
+      onEnd: () => ended.push(channel),
+    });
+    await vi.waitFor(() => {
+      expect(events.length).toBeGreaterThan(0);
+    });
+    expect(ended).toEqual([]);
+
+    await hide([...hidden]);
+
+    await vi.waitFor(() => {
+      expect(ended).toEqual([channel]);
+    });
   });
 
   it('leave a service that was off also off when Discord is shown again', async () => {

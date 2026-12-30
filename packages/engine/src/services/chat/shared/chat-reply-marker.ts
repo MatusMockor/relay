@@ -117,7 +117,7 @@ export class ChatReplyMarker {
     );
     return {
       readTs: laterChatTs(readTs, newestTsOf(own)),
-      isJoined: conversation.kind === 'direct' || isStartedByOwner || own.length > 0,
+      isJoined: this.isPersonal() || isStartedByOwner || own.length > 0,
     };
   }
 }

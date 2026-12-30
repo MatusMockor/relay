@@ -132,7 +132,15 @@ describe('source connections', () => {
   it('counts every hidden source the same without asking the source itself', async () => {
     const agents = new AgentBridgeStub();
     agents.failure = 'Nemá sa čo pýtať.';
-    agents.setUp = ['slack', 'hermes'];
+    agents.slackWorkspaces = ['Acme'];
+    agents.setup = {
+      ...agents.setup,
+      config: {
+        ...agents.setup.config,
+        hermes: { baseUrl: 'https://hermes.example.test', signInProvider: 'github' },
+      },
+    };
+    agents.setStatus('hermes', 'signedIn');
     const seen = observe({
       agents,
       settings: {
@@ -155,7 +163,7 @@ describe('source connections', () => {
 
   it('counts a hidden Discord that has only its application', async () => {
     const agents = new AgentBridgeStub();
-    agents.setUp = ['discord'];
+    agents.hasDiscordApplication = true;
     const seen = observe({ agents, settings: { hiddenSources: ['discord'] } });
 
     await settled(seen);

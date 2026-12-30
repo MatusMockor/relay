@@ -20,7 +20,9 @@ export interface SignInFormProps {
 }
 
 export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) {
-  const [values, setValues] = useState({ serverUrl, pairingCode: '', allowEdits: false });
+  const [typedUrl, setTypedUrl] = useState<string | null>(null);
+  const [entered, setEntered] = useState({ pairingCode: '', allowEdits: false });
+  const values = { ...entered, serverUrl: typedUrl ?? serverUrl };
   const [errors, setErrors] = useState<SignInErrors>({});
   const [failure, setFailure] = useState<SignInProblem | null>(null);
   const formRef = useFormFocus({
@@ -37,7 +39,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
       return;
     }
     setErrors({});
-    setValues((current) => ({ ...current, pairingCode: '' }));
+    setEntered((current) => ({ ...current, pairingCode: '' }));
     void signIn.mutateAsync(form.input).then(
       (result) => {
         if (result.status === 'failed') {
@@ -71,7 +73,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
         error={errors.serverUrl}
         disabled={signIn.isPending}
         onChange={(event) => {
-          setValues((current) => ({ ...current, serverUrl: event.target.value }));
+          setTypedUrl(event.target.value);
         }}
       />
       <ConnectInput
@@ -82,7 +84,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
         error={errors.pairingCode}
         disabled={signIn.isPending}
         onChange={(event) => {
-          setValues((current) => ({ ...current, pairingCode: event.target.value }));
+          setEntered((current) => ({ ...current, pairingCode: event.target.value }));
         }}
       />
       {offersEdits ? (
@@ -95,7 +97,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
             checked={values.allowEdits}
             disabled={signIn.isPending}
             onChange={(allowEdits) => {
-              setValues((current) => ({ ...current, allowEdits }));
+              setEntered((current) => ({ ...current, allowEdits }));
             }}
           />
         </SettingRow>

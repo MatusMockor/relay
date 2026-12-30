@@ -1,6 +1,7 @@
 import { SettingsGroup } from '../../settings/SettingsGroup';
 import { useLauncherClient } from '../use-launcher-client';
 import { ConnectionSettings } from './ConnectionSettings';
+import { PairingCodeNote } from './PairingCodeNote';
 
 export function LauncherSettings() {
   const client = useLauncherClient();
@@ -18,10 +19,7 @@ export function LauncherSettings() {
         Spúšťanie má v T3 Code vlastné prihlásenie, oddelené od prehľadu agentov, lebo prehľad smie
         iba čítať a spúšťanie smie vytvárať vlákna.
       </p>
-      <p className="lch-note">
-        Párovací kód vytvoríš v T3 Code v časti Settings &gt; Sharing &amp; access alebo na serveri
-        príkazom <code>t3 auth pairing create</code>.
-      </p>
+      <PairingCodeNote />
       <ConnectionSettings client={client} />
     </>
   );

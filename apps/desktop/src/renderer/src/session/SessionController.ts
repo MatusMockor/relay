@@ -18,11 +18,11 @@ import {
 
 type Store = typeof useSessionStore;
 
-const hasAnyAccount = async (
+const hasNoAccount = async (
   list: () => ReturnType<MailClient['listAccounts']>,
 ): Promise<boolean> => {
-  const accounts = await list().catch(() => []);
-  return accounts.length > 0;
+  const accounts = await list().catch(() => null);
+  return accounts?.length === 0;
 };
 
 export interface Credentials {
@@ -106,7 +106,7 @@ export class SessionController {
             device,
           )
         : await server.login(credentials, device);
-    const empty = !(await hasAnyAccount(() => bundle.http.call(api.accounts.list, {})));
+    const empty = await hasNoAccount(() => bundle.http.call(api.accounts.list, {}));
     if (!this.isCurrent(ticket)) {
       return session;
     }

@@ -4,18 +4,19 @@ import type { ChatEventPublisher, ChatSecretStore } from '../../../src';
 export class MemoryChatSecrets implements ChatSecretStore {
   readonly stored = new Map<ChatConnectionId, ChatCredentials>();
   failSet: Error | null = null;
+  beforeSet: () => Promise<void> = () => Promise.resolve();
   beforeDelete: () => Promise<void> = () => Promise.resolve();
 
   get(connectionId: ChatConnectionId): Promise<ChatCredentials | null> {
     return Promise.resolve(this.stored.get(connectionId) ?? null);
   }
 
-  set(connectionId: ChatConnectionId, credentials: ChatCredentials): Promise<void> {
+  async set(connectionId: ChatConnectionId, credentials: ChatCredentials): Promise<void> {
+    await this.beforeSet();
     if (this.failSet !== null) {
       return Promise.reject(this.failSet);
     }
     this.stored.set(connectionId, credentials);
-    return Promise.resolve();
   }
 
   async delete(connectionId: ChatConnectionId): Promise<void> {

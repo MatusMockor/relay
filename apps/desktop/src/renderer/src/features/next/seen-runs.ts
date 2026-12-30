@@ -43,14 +43,26 @@ export const isSeen = (seen: SeenRuns, run: AgentRun): boolean =>
 export const prunedSeen = (seen: SeenRuns, now: Date): SeenRuns =>
   seen.filter(({ checkedAt }) => now.getTime() - Date.parse(checkedAt) < DONE_VISIBLE_MS);
 
-export const withSeen = (seen: SeenRuns, run: AgentRun, now: Date): SeenRuns => {
-  const key = runKeyOf(run);
-  const others = seen.filter((item) => item.key !== key);
-  return prunedSeen(
-    [{ key, finishedAt: run.updatedAt, checkedAt: now.toISOString() }, ...others],
+const withRecord = (seen: SeenRuns, record: SeenRun, now: Date): SeenRuns =>
+  prunedSeen([record, ...seen.filter(({ key }) => key !== record.key)], now);
+
+export const withSeen = (seen: SeenRuns, run: AgentRun, now: Date): SeenRuns =>
+  withRecord(
+    seen,
+    { key: runKeyOf(run), finishedAt: run.updatedAt, checkedAt: now.toISOString() },
     now,
   );
-};
+
+export const withOpenedUnread = (seen: SeenRuns, key: string, now: Date): SeenRuns =>
+  withRecord(
+    seen,
+    {
+      key,
+      finishedAt: now.toISOString(),
+      checkedAt: new Date(now.getTime() - FINISH_DRIFT_MS).toISOString(),
+    },
+    now,
+  );
 
 const finishedAgain = (record: SeenRun, run: AgentRun, isFollowed: boolean): boolean => {
   const finishedAt = Date.parse(run.updatedAt);
@@ -63,6 +75,9 @@ const finishedAgain = (record: SeenRun, run: AgentRun, isFollowed: boolean): boo
     finishedAt > Date.parse(record.checkedAt) + FINISH_DRIFT_MS
   );
 };
+
+const isOlderThan = ({ run, checkedAt }: RunReading, { finishedAt }: SeenRun): boolean =>
+  [run.updatedAt, checkedAt].every((time) => Date.parse(time) < Date.parse(finishedAt));
 
 const checkedRecord = (record: SeenRun, { run, checkedAt }: RunReading): SeenRun => {
   const isLater = Date.parse(checkedAt) - Date.parse(record.checkedAt) >= CHECK_STEP_MS;
@@ -92,7 +107,7 @@ export const seenAfterReading = (
   const readings = readingsOf(overview);
   const kept = seen.flatMap((record) => {
     const reading = readings.get(record.key);
-    if (reading === undefined) {
+    if (reading === undefined || isOlderThan(reading, record)) {
       return [record];
     }
     const isOver =

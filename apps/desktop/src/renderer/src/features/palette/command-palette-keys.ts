@@ -1,4 +1,5 @@
 import { isControlTarget } from '../keyboard/focus-target';
+import { ignoreHeldEnter } from '../search/held-enter';
 import { closeCommandPalette, type CommandPaletteModel } from './use-command-palette';
 
 export const commandPaletteKeyHandler =
@@ -17,10 +18,18 @@ export const commandPaletteKeyHandler =
       move(down ? 1 : -1);
       return true;
     }
-    if (event.key !== 'Enter' || isControlTarget(event.target)) {
+    if (event.key !== 'Enter') {
+      return false;
+    }
+    if (event.repeat) {
+      event.preventDefault();
+      return true;
+    }
+    if (isControlTarget(event.target)) {
       return false;
     }
     event.preventDefault();
+    ignoreHeldEnter();
     run(active);
     return true;
   };

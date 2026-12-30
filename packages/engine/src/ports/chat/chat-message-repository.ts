@@ -51,7 +51,7 @@ export interface ChatMessageRepository {
   latest(conversationId: ChatConversationId): Promise<ChatMessageRecord | null>;
   countUnread(conversationId: ChatConversationId, after: ChatTs | null): Promise<ChatUnreadCounts>;
   latestAwaiting(query: ChatAwaitingMessagesQuery): Promise<ChatMessageRecord[]>;
-  awaitingReplies(limit: number): Promise<ChatMessageRecord[]>;
+  awaitingReplies(threadLimit: number): Promise<ChatMessageRecord[]>;
   search(query: ChatMessageSearchQuery): Promise<ChatMessageRecord[]>;
   delete(id: ChatMessageId): Promise<boolean>;
   prune(sentBefore: string): Promise<number>;

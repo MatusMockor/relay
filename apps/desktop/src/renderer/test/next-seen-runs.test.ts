@@ -7,6 +7,7 @@ import {
   prunedSeen,
   seenAfterReading,
   type SeenMemory,
+  withOpenedUnread,
   withSeen,
 } from '../src/features/next/seen-runs';
 import {
@@ -88,6 +89,22 @@ describe('opened finished runs', () => {
     const again = finished(-10, { source: 'paperclip' });
 
     expect(seenAfterReading(afterRestart(opened(run)), reading(again, 200)).seen).toEqual([]);
+  });
+
+  it('remembers a run opened before its first reading', () => {
+    const memory = {
+      seen: withOpenedUnread([], 't3:env/export', NOW),
+      followed: new Set<string>(),
+    };
+    const read = (run: AgentRun, minutes: number) =>
+      seenAfterReading(memory, reading(run, minutes)).seen;
+
+    expect(read(finished(-30), 1)).toEqual([
+      { key: 't3:env/export', finishedAt: at(-30), checkedAt: at(1) },
+    ]);
+    expect(read(finished(0.5), 1)).toEqual([]);
+    expect(read(finished(0.5, { state: 'working' }), 1)).toEqual([]);
+    expect(read(finished(-40, { state: 'working' }), -1)).toBe(memory.seen);
   });
 
   it('learns nothing from old data or from a reading without the run', () => {

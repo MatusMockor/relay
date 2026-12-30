@@ -13,7 +13,6 @@ import { resetContextMenu } from './features/context-menu/context-menu-store';
 import { closeLauncher } from './features/launcher/launcher-store';
 import { AppShell } from './features/shell/AppShell';
 import { endReplies } from './features/mail/leaving-reply';
-import { selectFolder } from './features/mail/navigation';
 import { forgetLoadedReturned } from './features/mail/returned-store';
 import { useScopePersistence } from './features/shell/scope-persistence';
 import { resetChat } from './features/side/chat-store';
@@ -23,7 +22,7 @@ import { MenuCommandListener } from './features/updates/MenuCommandListener';
 import { UpdatePrompt } from './features/updates/UpdatePrompt';
 import { withinLimit } from './lib/within-limit';
 import { useSessionStore } from './session/session-store';
-import { NEXT } from './state/folders';
+import { useSessionStart } from './session/use-session-start';
 import { resetToasts } from './state/toast-store';
 import { setUi } from './state/ui-store';
 import { forgetLoadedRecovered } from './features/mail/recovery/recovered-store';
@@ -53,7 +52,6 @@ const closeSessionViews = (): void => {
   }
   closeLauncher();
   setUi({ overlay: null });
-  selectFolder(NEXT);
 };
 
 function Root({ createQueryClient }: { readonly createQueryClient: () => QueryClient }) {
@@ -105,6 +103,7 @@ function Root({ createQueryClient }: { readonly createQueryClient: () => QueryCl
 export function App({ createQueryClient = defaultQueryClient, theme, ...context }: AppProps) {
   const [controller] = useState(() => theme ?? createDocumentThemeController());
   useScopePersistence();
+  useSessionStart();
   useSaveOnWindowClose(context.platform);
   useEffect(
     () =>

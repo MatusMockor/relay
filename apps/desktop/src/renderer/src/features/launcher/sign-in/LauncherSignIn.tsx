@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { CancelButton } from '../CancelButton';
+import { PairingCodeNote } from '../settings/PairingCodeNote';
 import { SignInForm, type SignInFormProps } from '../settings/SignInForm';
 import { useKeptFocus } from '../use-kept-focus';
 
@@ -18,6 +19,7 @@ export function LauncherSignIn({ reason, serverUrl, signIn, onCancel }: Launcher
       <p className="lch-lead">
         {reason} Prihlás ho a vyberieš projekt, agenta a model. Nič sa zatiaľ nespustí.
       </p>
+      <PairingCodeNote />
       <SignInForm serverUrl={serverUrl} offersEdits signIn={signIn} />
       <div className="lch-foot">
         <CancelButton disabled={false} onCancel={onCancel} />

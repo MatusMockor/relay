@@ -12,6 +12,7 @@ import type {
   RemoteChatMessagePage,
 } from '../../../model/chat';
 import type { ChatDeps, ChatRepliesRequest } from '../../../ports/chat';
+import { CursorTrail } from '../../shared/cursor-trail';
 import type { ChatGateway } from '../shared/chat-gateway';
 import type { ChatIngest } from '../shared/chat-ingest';
 import type { ChatConversationContext, ChatLookup } from '../shared/chat-lookup';
@@ -20,6 +21,7 @@ import { settledBefore } from '../shared/chat-settled';
 import { byChatTs, isThreadReply } from '../shared/chat-threading';
 
 const REPLIES_PAGE_SIZE = 200;
+const MAX_REPLY_PAGES = 50;
 const FRESH_MS = 60_000;
 
 export interface ChatThreadReaderParts {
@@ -29,6 +31,10 @@ export interface ChatThreadReaderParts {
 }
 
 type ThreadReplies = Pick<RemoteChatMessagePage, 'messages' | 'incomplete'>;
+
+const uniqueById = (messages: readonly ChatMessageRecord[]): ChatMessageRecord[] => [
+  ...new Map(messages.map((message) => [message.id, message])).values(),
+];
 
 export class ChatThreadReader {
   private readonly fetchedAt = new Map<ChatMessageId, number>();
@@ -49,7 +55,7 @@ export class ChatThreadReader {
       const fetched = await this.refresh(context, input, stored);
       const kept = await this.stored(input);
       const keptIds = new Set(kept.map(({ id }) => id));
-      const passing = fetched.filter(({ id }) => !keptIds.has(id));
+      const passing = uniqueById(fetched.filter(({ id }) => !keptIds.has(id)));
       this.remember(rootId, passing.length === 0);
       return [...kept, ...passing].sort(byChatTs).map(toChatMessage);
     } catch (error) {
@@ -97,6 +103,7 @@ export class ChatThreadReader {
     { threadTs }: ChatThreadInput,
   ): Promise<ThreadReplies> {
     const messages: RemoteChatMessage[] = [];
+    const trail = new CursorTrail(MAX_REPLY_PAGES);
     let incomplete = false;
     let cursor: string | null = null;
     do {
@@ -109,9 +116,9 @@ export class ChatThreadReader {
       });
       messages.push(...page.messages);
       incomplete = incomplete || page.incomplete;
-      cursor = page.nextCursor;
+      cursor = trail.follow(page.nextCursor);
     } while (cursor !== null);
-    return { messages, incomplete };
+    return { messages, incomplete: incomplete || trail.isCut };
   }
 
   private fetchPage(

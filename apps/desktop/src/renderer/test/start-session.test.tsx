@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ChatClient, MailClient } from '@relay/client';
 import { createDemoChatClient } from '@relay/client/demo';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appHistory } from '../src/features/history/app-history';
 import { selectFolder } from '../src/features/mail/navigation';
@@ -91,6 +91,32 @@ describe('the first folder of a new session', () => {
 
     expect(await page('Zdroje')).toBeDefined();
     expect(folder()).toEqual(SOURCES);
+  });
+
+  it('is Na rade with a notice when the accounts could not be loaded after signing in', async () => {
+    const { session } = renderApp({ folder: NEXT, demoChat: noChat });
+    await page('Na rade');
+    server.handle('auth.login', () => ({ body: authSession('access-1') }));
+    server.handle('accounts.list', () => ({
+      status: 500,
+      body: { error: { code: 'internal', message: 'Databáza účtov neodpovedá' } },
+    }));
+
+    await act(async () => {
+      await session.verifyServer(server.url);
+      await session.authenticate('login', { email: 'jan@domov.sk', password: 'heslo-1234' });
+    });
+
+    expect(await page('Na rade')).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Pridať e-mailový účet' })).toBeNull();
+    const notice = await screen.findByText('Účty pošty sa nepodarilo načítať.');
+    server.handle('accounts.list', () => ({ body: [] }));
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Skúsiť znova' }));
+    });
+    await waitFor(() => {
+      expect(notice.isConnected).toBe(false);
+    });
   });
 
   it.each([

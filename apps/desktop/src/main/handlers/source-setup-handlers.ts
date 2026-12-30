@@ -1,17 +1,17 @@
-import type { ChatHandlerDeps, IpcInvokeHandlers } from '@relay/local-runtime/ipc';
 import {
   AGENT_SOURCE_KEYS,
+  type AgentOverviewSetup,
   type AgentSourceKind,
   isAgentSourceConnected,
   type SourceKey,
 } from '@relay/shared/domain';
-import type { AgentOverviewHandlerDeps } from '../agent-overview/agent-overview-handlers';
-import type { DiscordLaunchHandlerDeps } from '../discord-launch/discord-launch-handlers';
 
 export interface SourceSetupHandlerDeps {
-  readonly chat: Pick<ChatHandlerDeps, 'services'> | undefined;
-  readonly agentOverview: Pick<AgentOverviewHandlerDeps, 'setup'> | undefined;
-  readonly discordLaunch: Pick<DiscordLaunchHandlerDeps, 'launch'> | undefined;
+  readonly chat:
+    | { readonly services: { readonly connections: { list(): Promise<readonly unknown[]> } } }
+    | undefined;
+  readonly agentOverview: { readonly setup: { read(): Promise<AgentOverviewSetup> } } | undefined;
+  readonly discordLaunch: { readonly launch: { isSetUp(): Promise<boolean> } } | undefined;
 }
 
 const chatSources = async ({ chat }: SourceSetupHandlerDeps): Promise<SourceKey[]> => {
@@ -29,11 +29,11 @@ const agentSources = async ({
 };
 
 const discordSources = async ({ discordLaunch }: SourceSetupHandlerDeps): Promise<SourceKey[]> => {
-  const application = (await discordLaunch?.launch.state())?.application ?? null;
-  return application === null ? [] : ['discord'];
+  const isSetUp = (await discordLaunch?.launch.isSetUp()) ?? false;
+  return isSetUp ? ['discord'] : [];
 };
 
-export const createSourceSetupHandlers = (deps: SourceSetupHandlerDeps): IpcInvokeHandlers => ({
-  'local.sources.setUp': async () =>
+export const createSourceSetupHandlers = (deps: SourceSetupHandlerDeps) => ({
+  'local.sources.setUp': async (): Promise<SourceKey[]> =>
     (await Promise.all([chatSources(deps), discordSources(deps), agentSources(deps)])).flat(),
 });

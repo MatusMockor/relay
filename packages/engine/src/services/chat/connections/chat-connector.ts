@@ -6,7 +6,7 @@ import {
   ChatCredentialsSchema,
   type ConnectChatInput,
 } from '@relay/shared/domain';
-import { ValidationError } from '../../../errors';
+import { ConflictError, ValidationError } from '../../../errors';
 import type { ChatAccount, ChatConnectionRecord } from '../../../model/chat';
 import type { ChatDeps } from '../../../ports/chat';
 import type { KeyedSerializer } from '../../shared/keyed-serializer';
@@ -26,14 +26,27 @@ export interface ChatConnectorParts {
 export const CHAT_OTHER_ACCOUNT_MESSAGE =
   'Tokeny patria inému pracovnému priestoru alebo účtu. Nič sa nezmenilo.';
 
-const assertExpected = (
+export const CHAT_DISCONNECTED_MESSAGE =
+  'Pracovný priestor je medzitým odpojený. Tokeny sa neuložili.';
+
+const assertSameAccount = (
   { connectionId }: ChatAccount,
-  expected: ChatConnectionId | undefined,
+  renewed: ChatConnectionRecord | null,
 ): void => {
-  if (expected === undefined || expected === connectionId) {
+  if (renewed === null || renewed.id === connectionId) {
     return;
   }
   throw new ValidationError(CHAT_OTHER_ACCOUNT_MESSAGE);
+};
+
+const assertStillConnected = (
+  existing: ChatConnectionRecord | null,
+  renewed: ChatConnectionRecord | null,
+): void => {
+  if (renewed === null || renewed.createdAt === existing?.createdAt) {
+    return;
+  }
+  throw new ConflictError(CHAT_DISCONNECTED_MESSAGE);
 };
 
 export class ChatConnector {
@@ -44,19 +57,40 @@ export class ChatConnector {
 
   async connect({ expectedConnectionId, ...input }: ConnectChatInput): Promise<ChatConnection> {
     const credentials = ChatCredentialsSchema.parse(input);
+    const renewed = await this.connectionToRenew(expectedConnectionId);
     const account = await this.parts.gateway
       .provider(input.provider)
       .verify(credentials)
       .catch((error: unknown) => {
         throw toChatError(error);
       });
-    assertExpected(account, expectedConnectionId);
-    return this.parts.serializer.run(account.connectionId, () => this.store(credentials, account));
+    assertSameAccount(account, renewed);
+    return this.parts.serializer.run(account.connectionId, async () => {
+      const existing = await this.deps.repositories.connections.findById(account.connectionId);
+      assertStillConnected(existing, renewed);
+      return this.store(credentials, account, existing);
+    });
   }
 
-  private async store(input: ChatCredentials, account: ChatAccount): Promise<ChatConnection> {
+  private async connectionToRenew(
+    id: ChatConnectionId | undefined,
+  ): Promise<ChatConnectionRecord | null> {
+    if (id === undefined) {
+      return null;
+    }
+    const record = await this.deps.repositories.connections.findById(id);
+    if (record === null) {
+      throw new ConflictError(CHAT_DISCONNECTED_MESSAGE);
+    }
+    return record;
+  }
+
+  private async store(
+    input: ChatCredentials,
+    account: ChatAccount,
+    existing: ChatConnectionRecord | null,
+  ): Promise<ChatConnection> {
     const { connections } = this.deps.repositories;
-    const existing = await connections.findById(account.connectionId);
     const current =
       existing ?? (await connections.save(this.recordOf(input, account, null, 'connecting')));
     await this.storeSecret(input, account, existing === null);

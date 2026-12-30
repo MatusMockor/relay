@@ -80,12 +80,14 @@ const leadCards = (cards: readonly PaperclipCard[]): PaperclipCard[] => {
 const workKey = (run: { readonly agentId: string; readonly issueId?: string | null }): string =>
   `${run.agentId}/${run.issueId ?? ''}`;
 
-const finishedAt = (run: PaperclipFinishedRun): string =>
+export const finishedAt = (run: PaperclipFinishedRun): string =>
   run.finishedAt ?? run.startedAt ?? run.createdAt;
 
 const newestPerWork = (runs: readonly PaperclipFinishedRun[]): PaperclipFinishedRun[] => {
   const newestFirst = [...runs].sort(
-    (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
+    (left, right) =>
+      Date.parse(finishedAt(right)) - Date.parse(finishedAt(left)) ||
+      Date.parse(right.createdAt) - Date.parse(left.createdAt),
   );
   const seen = new Set<string>();
   return newestFirst.filter((run) => {

@@ -127,6 +127,42 @@ describe('a finished run opened outside Na rade', () => {
     await expectSeen();
   });
 
+  it.each([
+    ['leaves it when it finished before the opening', -10, false],
+    ['keeps it when it finished after the opening', 1, true],
+  ])('opens a check before the runs are loaded and %s', async (_, minutes, isShown) => {
+    keepOnly('t3');
+    const later = home.agents.overview.map((snapshot) => ({
+      ...snapshot,
+      checkedAt: new Date(Date.now() + 2 * 60_000).toISOString(),
+      runs: snapshot.runs.map((run) => ({
+        ...run,
+        updatedAt: new Date(Date.now() + minutes * 60_000).toISOString(),
+      })),
+    }));
+    home.agents.overview = [];
+    home.checks = [startedCheck('price')];
+    const { opened } = renderNext({ bridge: home.bridge });
+    act(() => {
+      setUi({ folder: DISCORD_HOME });
+    });
+    const list = await screen.findByRole('list', { name: 'Posledné kontroly' });
+    fireEvent.click(within(list).getByRole('link', { name: /Správa price/ }));
+    expect(opened).toEqual([threadUrl('price')]);
+
+    act(() => {
+      home.agents.overview = later;
+      later.forEach((snapshot) => {
+        home.agents.publish({ type: 'source.changed', snapshot });
+      });
+      setUi({ folder: NEXT });
+    });
+    await waitFor(() => {
+      expect(rowTitled('Druhá hotová úloha')).toBeDefined();
+    });
+    expect(rowTitled(TITLE) !== undefined).toBe(isShown);
+  });
+
   it('remembers it after opening the earlier thread of a mail', async () => {
     keepOnly('t3');
     const opened = renderAgents(

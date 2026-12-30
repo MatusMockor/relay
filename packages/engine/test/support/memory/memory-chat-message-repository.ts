@@ -120,17 +120,19 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
     return Promise.resolve(found);
   }
 
-  awaitingReplies(limit: number): Promise<ChatMessageRecord[]> {
-    const newest = new Map<string, ChatMessageRecord>();
+  awaitingReplies(threadLimit: number): Promise<ChatMessageRecord[]> {
+    const threads = new Map<string, ChatMessageRecord[]>();
     [...this.tables.messages.values()]
       .filter((message) => message.awaitsOwner && this.isInReach(message))
       .sort((left, right) => byTs(right, left))
       .forEach((message) => {
-        const { conversationId, mentionsSelf } = message;
-        const key = `${conversationId}:${rootTsOf(message)}:${String(mentionsSelf)}`;
-        newest.set(key, newest.get(key) ?? message);
+        const key = `${message.conversationId}:${rootTsOf(message)}`;
+        const newest = threads.get(key) ?? [];
+        const isCovered = newest.some(({ mentionsSelf }) => mentionsSelf === message.mentionsSelf);
+        threads.set(key, isCovered ? newest : [...newest, message]);
       });
-    return Promise.resolve([...newest.values()].slice(0, limit));
+    const found = [...threads.values()].slice(0, threadLimit).flat();
+    return Promise.resolve(found.sort((left, right) => byTs(right, left)));
   }
 
   search({
