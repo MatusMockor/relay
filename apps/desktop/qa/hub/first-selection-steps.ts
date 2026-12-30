@@ -14,6 +14,7 @@ import { openRow } from './next-steps';
 
 const SETTLE_MS = 2_000;
 const LOADED = [RUNS.waiting, RUNS.approval, RUNS.failed, UNREAD_MAIL] as const;
+const READ_MS = 1_500;
 const MOST_MAILS = 12;
 const STORED_SECTIONS = [NEXT.sections.chat, NEXT.sections.threads, NEXT.sections.mail];
 
@@ -68,10 +69,15 @@ export const keepSelection =
     });
   };
 
+const readMessage = async (page: Page, text: string): Promise<void> => {
+  await waitForMessage(conversationPane(page), text);
+  await page.waitForTimeout(READ_MS);
+};
+
 export const openSelected = async ({ check, page }: HubContext): Promise<void> => {
   await check.attempt('Enter opens the selected row, not the newer first one', async () => {
     await page.keyboard.press('Enter');
-    await waitForMessage(conversationPane(page), DIRECT);
+    await readMessage(page, DIRECT);
     await openNext(page);
     await waitUntilGone(page, DIRECT);
     await nextRow(page, LATEST_MENTION).waitFor();
@@ -95,6 +101,7 @@ const readMails = async (context: HubContext): Promise<void> => {
     await rows.last().click();
     await page.keyboard.press('Enter');
     await page.locator('#thread .t-h1').waitFor();
+    await page.waitForTimeout(READ_MS);
     await openNext(page);
     await eventually(
       () => rows.count(),
@@ -109,7 +116,7 @@ export const readEverythingStored = async (context: HubContext): Promise<void> =
     await openNext(page);
     for (const text of [LATEST_MENTION, OFFLINE_MENTION]) {
       await openRow(context, text);
-      await waitForMessage(conversationPane(page), text);
+      await readMessage(page, text);
       await openNext(page);
       await waitUntilGone(page, text);
     }
