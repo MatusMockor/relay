@@ -38,7 +38,7 @@ const row = (key: string): HTMLElement | undefined =>
   rows().find((item) => item.dataset.row === key);
 
 const openUnified = async (demoChat?: () => ChatClient) => {
-  await renderSources({ features: { chat: true }, demoChat });
+  await renderSources({ demoChat });
   await screen.findByRole('button', { name: UNIFIED });
   press('g', 'v');
 };

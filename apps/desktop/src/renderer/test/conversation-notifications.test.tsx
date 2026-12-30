@@ -8,11 +8,9 @@ import { messageRow } from './support/messenger';
 import { notifyingPlatform } from './support/notifying-platform';
 import { renderApp, resetStores } from './support/render-app';
 
-const FEATURES = { chat: true, discord: false, launcher: false, agentOverview: false };
-
 const startApp = async (chat: boolean) => {
   const demoChat = createDemoChatClient();
-  const notifying = notifyingPlatform({ features: { ...FEATURES, chat } });
+  const notifying = notifyingPlatform({ hiddenSources: chat ? [] : ['slack'] });
   renderApp({ platform: notifying.platform, demo: demoClient, demoChat: () => demoChat });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
   return { ...notifying, demoChat };

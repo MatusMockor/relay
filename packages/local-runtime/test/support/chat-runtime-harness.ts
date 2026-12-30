@@ -19,7 +19,6 @@ import { TestPowerEvents } from './test-power-events';
 export const CHAT_ON: DeviceSettings = {
   ...DEFAULT_DEVICE_SETTINGS,
   mode: 'local',
-  features: { ...DEFAULT_DEVICE_SETTINGS.features, chat: true },
 };
 
 export interface ChatHarnessOptions {
@@ -90,6 +89,6 @@ export const hold = ({ provider }: ChatHarness, method: 'customEmoji' | 'history
 
 export const switchChat = async ({ settings }: ChatHarness, ...states: readonly boolean[]) => {
   for (const chat of states) {
-    await settings.update({ features: { chat } });
+    await settings.update({ hiddenSources: chat ? [] : ['slack'] });
   }
 };

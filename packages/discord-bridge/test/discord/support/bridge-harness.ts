@@ -25,6 +25,7 @@ import { APPLICATION_ID, click, OWNER_ID, type SentInteraction } from './interac
 import { launchChoice } from './launch-choice';
 import { MemoryAgentDirectory } from './memory-agent-directory';
 import { MemoryAgentLauncher } from './memory-agent-launcher';
+import { MemoryLaunchDetailsRepository } from './memory-launch-details-repository';
 import { MemoryIdentifyWindowRepository } from './memory-identify-window-repository';
 import { ResponseView } from './response-view';
 
@@ -37,6 +38,7 @@ export class BridgeHarness {
   readonly preferences = new MemoryLaunchPreferenceRepository();
   readonly defaultModels = new MemoryDefaultModelRepository();
   readonly archive = new MemoryMessageArchiveRepository();
+  readonly details = new MemoryLaunchDetailsRepository();
   readonly identifyWindows = new MemoryIdentifyWindowRepository();
   readonly clock = new FixedClock('2026-12-29T12:00:00.000Z');
   readonly launcher = new MemoryAgentLauncher(this.clock);
@@ -61,6 +63,7 @@ export class BridgeHarness {
       preferences: this.preferences,
       defaultModels: this.defaultModels,
       archive: this.archive,
+      details: this.details,
       identifyWindows: this.identifyWindows,
       clock: this.clock,
       log: { write: (event) => this.log.push(event) },

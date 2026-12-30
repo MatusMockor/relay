@@ -19,7 +19,7 @@ describe('a Discord service that cannot connect', () => {
   it('says what to check when connecting takes longer than usual', async () => {
     const discord = new DiscordLaunchBridgeStub();
     discord.state = { ...discord.state, application: savedApplication, connection: signedIn };
-    renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge, launcher: true });
+    renderAgents(<DiscordLaunchSection />, { bridge: discord.bridge });
     await screen.findByRole('switch', { name: 'Spúšťanie z Discordu' });
     const connectingFor = (elapsedMs: number) => {
       const connectingSince = new Date(NOW.getTime() - elapsedMs).toISOString();

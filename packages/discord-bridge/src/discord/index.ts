@@ -16,6 +16,7 @@ export {
   type IdentifyWindow,
   type IdentifyWindowRepository,
 } from './gateway/identify-window';
+export type { LaunchDetails, LaunchDetailsRepository } from './launch/launch-details';
 export type { DiscordLog, DiscordLogEvent, FailureSummary } from './log';
 export {
   registerDiscordCommands,

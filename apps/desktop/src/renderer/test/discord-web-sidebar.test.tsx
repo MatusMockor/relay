@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { DEFAULT_DEVICE_SETTINGS, type DiscordShortcut } from '@relay/shared';
+import type { DiscordShortcut } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderApp, resetStores, storageWith } from './support/render-app';
@@ -16,7 +16,7 @@ const start = (discord: boolean) =>
   renderApp({
     storage: storageWith({
       mode: 'local',
-      features: { ...DEFAULT_DEVICE_SETTINGS.features, discord },
+      hiddenSources: discord ? [] : ['discord'],
       discord: { shortcuts: [GENERAL], notifications: false },
     }),
   });
@@ -41,7 +41,7 @@ describe('Discord shortcut in the sidebar', () => {
     expect(screen.queryByRole('region', { name: 'Discord - Komunita' })).toBeNull();
   });
 
-  it('shows nothing about Discord while the feature is off', async () => {
+  it('shows nothing about Discord while it is hidden', async () => {
     start(false);
     await screen.findByRole('listbox', { name: 'Konverzácie' });
     await waitFor(() => {
