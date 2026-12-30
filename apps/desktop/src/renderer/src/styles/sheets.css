@@ -1,7 +1,7 @@
 .sheet {
   position: relative;
   width: min(920px, 100%);
-  height: min(720px, calc(100vh - 56px));
+  height: min(720px, var(--sheet-room));
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
   overflow: hidden;

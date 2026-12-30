@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ListPaging } from '@relay/client/react';
 import { folderKey } from '../../state/folders';
 import { openKeyOf } from '../../state/open-item';
 import { useUiStore } from '../../state/ui-store';
-import type { ListItem } from './list-items';
+import { type ListItem, threadItem } from './list-items';
 import { selectKey } from './selection';
 import { replacementKeyOf } from './selection-fallback';
+import { useCachedThread } from './use-cached-thread';
 import { type SourceFailure, useFolderItems } from './use-folder-items';
 
 export interface SelectionModel {
@@ -56,6 +57,11 @@ const useRemovalReplacement = (
 const useListIdentity = (): string =>
   useUiStore((state) => `${folderKey(state.folder)}|${state.scope}|${state.query.trim()}`);
 
+const useOpenedThread = (): ListItem | null => {
+  const thread = useCachedThread(useUiStore((state) => state.openThreadId));
+  return useMemo(() => (thread === null ? null : threadItem(thread)), [thread]);
+};
+
 export const useSelection = (): SelectionModel => {
   const { items, loading, paging, placeholder, failures } = useFolderItems();
   const list = useListIdentity();
@@ -69,12 +75,13 @@ export const useSelection = (): SelectionModel => {
   );
   const selectedKey = present ? stored : (replacement ?? items[0]?.key ?? null);
   const focusKey = openKey ?? selectedKey;
+  const opened = useOpenedThread();
   return {
     items,
     loading,
     paging,
     failures,
     selectedKey,
-    current: items.find((item) => item.key === focusKey) ?? null,
+    current: items.find((item) => item.key === focusKey) ?? opened,
   };
 };

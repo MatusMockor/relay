@@ -1,0 +1,17 @@
+@container main (max-width: 620px) {
+  .t-acts:has([data-action='move']):has([data-action='trash'])
+    > :is([data-action='labels'], [data-action='spam']),
+  .lt-btn ~ .t-nav .t-acts:has([data-action='trash']) > [data-action='move'] {
+    display: none;
+  }
+}
+@container main (max-width: 552px) {
+  .lt-btn ~ .t-nav .t-acts:has([data-action='trash']) > [data-action='remind'] {
+    display: none;
+  }
+}
+@container main (max-width: 460px) {
+  .t-acts:has([data-action='trash']) > [data-action='move'] {
+    display: none;
+  }
+}

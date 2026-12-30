@@ -15,6 +15,13 @@ import { isUncertainDraft } from './returned-sends';
 import { isSimpleReply, restoredReply, showDraft } from './show-draft';
 import { useOpenDraft } from './use-open-draft';
 
+export interface LeftReply {
+  readonly reply: ReplyState;
+  readonly detail: ThreadDetail;
+  readonly account: MailAccount;
+  readonly accounts: readonly MailAccount[];
+}
+
 export const useReplyDrafts = () => {
   const client = useClient();
   const queryClient = useQueryClient();
@@ -55,16 +62,7 @@ export const useReplyDrafts = () => {
   const supersedeSave = (threadId: ThreadId) => {
     leaving.current.delete(threadId);
   };
-  const saveReplyDraft = async (
-    detail: ThreadDetail,
-    account: MailAccount,
-    accounts: readonly MailAccount[],
-  ) => {
-    const reply = useUiStore.getState().reply;
-    setUi({ reply: null });
-    if (reply === null) {
-      return;
-    }
+  const saveReplyDraft = async ({ reply, detail, account, accounts }: LeftReply) => {
     const { threadId } = reply;
     const writer = replyWriter(client, queryClient, reply);
     const content = replyContent({ detail, account, accounts, ...reply });
@@ -97,7 +95,7 @@ export const useReplyDrafts = () => {
         state.reply === null
           ? {
               reply: left,
-              openThreadId: state.openThreadId ?? threadId,
+              openThreadId: threadId,
               openConversationId: null,
             }
           : {},

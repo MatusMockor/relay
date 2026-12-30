@@ -22,9 +22,11 @@ import { AiBar, BusyOverlay } from '../compose/AiBar';
 import { AccountMenu } from '../folders/AccountMenu';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
+import { closeReply } from '../mail/leaving-reply';
 import { replyContent } from '../mail/reply-content';
 import { replyWriter } from '../mail/reply-writer';
 import { useBackGuard } from '../mail/use-back-guard';
+import { useKeptReply } from '../mail/use-kept-reply';
 import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
 
 const patchReply = (patch: Partial<ReplyState>) => {
@@ -73,16 +75,18 @@ export function ReplyComposer({
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   }, [reply.aiOpen, reply.busy]);
-  const save = () => {
-    if (account === undefined) {
-      setUi({ reply: null });
+  useKeptReply((left) => {
+    const sender = model.byId.get(left.accountId) ?? model.primary;
+    if (sender === null) {
       return;
     }
-    void actions.compose.saveReplyDraft(detail, account, model.accounts).catch((error: unknown) => {
-      showToast(describeError(error));
-    });
-  };
-  useBackGuard(save);
+    void actions.compose
+      .saveReplyDraft({ reply: left, detail, account: sender, accounts: model.accounts })
+      .catch((error: unknown) => {
+        showToast(describeError(error));
+      });
+  });
+  useBackGuard(closeReply);
   const { threadId } = reply;
   useUnsavedWork({
     text: () => {
@@ -189,7 +193,7 @@ export function ReplyComposer({
             const mod = event.metaKey || event.ctrlKey;
             if (event.key === 'Escape') {
               event.preventDefault();
-              save();
+              closeReply();
               return;
             }
             if (mod && event.key === 'Enter') {
@@ -229,7 +233,7 @@ export function ReplyComposer({
           Upraviť s AI
         </Button>
         <span className="sp" />
-        <Button title="Uložiť ako koncept (Esc)" onClick={save}>
+        <Button title="Uložiť ako koncept (Esc)" onClick={closeReply}>
           Zavrieť
         </Button>
         <Button variant="primary" onClick={send} title={`Odoslať (${MOD}Enter)`}>

@@ -1,0 +1,13 @@
+:root {
+  --toast-lane: 76px;
+  --sheet-room: calc(100vh - 2 * var(--toast-lane));
+}
+.app:has(.ov.mid) .toasts {
+  bottom: 10px;
+}
+.app:not(.composing):has(.ov.mid) .toasts {
+  left: 50%;
+  flex-flow: row wrap;
+  justify-content: center;
+  max-width: calc(100% - 32px);
+}
