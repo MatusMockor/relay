@@ -69,6 +69,9 @@ describe('held Enter', () => {
     });
     press();
     const wider = await screen.findByRole('dialog', { name: /Hľadať vo workspace/ });
+    await waitFor(() => {
+      expect(fieldOf(wider).getAttribute('aria-activedescendant')).not.toBeNull();
+    });
     const before = useUiStore.getState();
     hold();
     hold();
