@@ -1,6 +1,7 @@
 import { sendQueue } from '@relay/client';
 import { WINDOW_SAVE_DEADLINE_MS } from '@relay/shared';
 import { useEffect } from 'react';
+import { withinLimit } from '../lib/within-limit';
 import type { Platform } from '../platform/Platform';
 import { mailName } from './mail-name';
 import { startSaving } from './save-attempt';
@@ -10,15 +11,6 @@ import type { DueWork, Versions } from './unsaved-work';
 
 const CLOSING = 'inert';
 const SAVE_LIMIT_MS = WINDOW_SAVE_DEADLINE_MS - 500;
-
-const withinLimit = async (work: Promise<unknown>): Promise<void> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise((resolve) => {
-    timer = setTimeout(resolve, SAVE_LIMIT_MS);
-  });
-  await Promise.race([work, limit]);
-  clearTimeout(timer);
-};
 
 const warningOf = (unsafe: readonly DueWork[]): string => {
   const names = unsafe.map(({ text }) => mailName(text.content.subject)).join(', ');
@@ -45,7 +37,10 @@ export const useSaveOnWindowClose = ({
       accept(false);
       sendQueue.pause();
       const attempt = startSaving(recoveryCopies);
-      await withinLimit(Promise.all([attempt.finished, sendQueue.whenStartedSettle()]));
+      await withinLimit(
+        Promise.all([attempt.finished, sendQueue.whenStartedSettle()]),
+        SAVE_LIMIT_MS,
+      );
       const unsafe = attempt.unsafe();
       if (unsafe.every(({ work, text }) => warned.get(work) === versionOf(text))) {
         return true;
