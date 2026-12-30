@@ -22,7 +22,9 @@ const shown = (text = CHAT_OUTAGE_TEXT): number =>
   screen.queryAllByRole('status').filter((status) => status.textContent === text).length;
 
 const workspaceTitles = (): string[] =>
-  screen.getAllByRole('button', { name: /^Všetky konverzácie/ }).map((folder) => folder.title);
+  screen
+    .getAllByRole('button', { name: /^(Acme Digital|Štúdio Severka)/ })
+    .map((folder) => folder.title);
 
 describe('Slack outage', () => {
   let slack: SlackDesktop;
@@ -61,7 +63,7 @@ describe('Slack outage', () => {
   it('shows in the open conversation and in its workspace until Slack is back', async () => {
     await openChatApp(slack, GENERAL);
     await waitFor(() => {
-      expect(workspaceTitles()).toEqual(['Slack, Acme Digital', 'Slack, Štúdio Severka']);
+      expect(workspaceTitles()).toEqual(['Acme Digital - Pripojené', 'Štúdio Severka - Pripojené']);
     });
     expect(shown()).toBe(0);
 
@@ -69,13 +71,16 @@ describe('Slack outage', () => {
     await waitFor(() => {
       expect(shown()).toBe(1);
     });
-    expect(workspaceTitles()).toEqual([CHAT_OUTAGE_TEXT, 'Slack, Štúdio Severka']);
+    expect(workspaceTitles()).toEqual([
+      `Acme Digital - ${CHAT_OUTAGE_TEXT}`,
+      'Štúdio Severka - Pripojené',
+    ]);
 
     slack.door.reachable = true;
     await waitFor(() => {
       expect(shown()).toBe(0);
     });
-    expect(workspaceTitles()).toEqual(['Slack, Acme Digital', 'Slack, Štúdio Severka']);
+    expect(workspaceTitles()).toEqual(['Acme Digital - Pripojené', 'Štúdio Severka - Pripojené']);
   });
 
   it('shows above the conversations of the workspace', async () => {

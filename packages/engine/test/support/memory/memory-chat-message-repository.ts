@@ -1,5 +1,6 @@
 import {
   type ChatConversationId,
+  isUnreadChatMessage,
   chatMessageId,
   type ChatMessageId,
   type ChatTs,
@@ -9,6 +10,7 @@ import {
 } from '@relay/shared/domain';
 import { ValidationError } from '../../../src';
 import type {
+  ChatAwaitingMessagesQuery,
   ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
@@ -100,6 +102,23 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
     return Promise.resolve({ unreadCount: unread.length, mentionCount });
   }
 
+  latestAwaiting({
+    conversationIds,
+    mentionsOnly,
+  }: ChatAwaitingMessagesQuery): Promise<ChatMessageRecord[]> {
+    const found = conversationIds.flatMap((id) => {
+      const lastReadTs = this.tables.conversations.get(id)?.lastReadTs ?? null;
+      const latest = this.channel(id).findLast(
+        (message) =>
+          isUnreadChatMessage(message, lastReadTs) &&
+          (!mentionsOnly || message.mentionsSelf) &&
+          !this.isAnswered(message),
+      );
+      return latest === undefined ? [] : [latest];
+    });
+    return Promise.resolve(found);
+  }
+
   search({
     text,
     connectionIds,
@@ -138,6 +157,15 @@ export class MemoryChatMessageRepository implements ChatMessageRepository {
       }
       this.tables.conversations.set(id, { ...conversation, latest: { ...latest, text: '' } });
     });
+  }
+
+  private isAnswered(message: ChatMessageRecord): boolean {
+    return this.of(message.conversationId).some(
+      (later) =>
+        later.isOwn &&
+        compareChatTs(later.ts, message.ts) > 0 &&
+        (inChannel(later) || rootTsOf(later) === rootTsOf(message)),
+    );
   }
 
   private channel(conversationId: ChatConversationId): ChatMessageRecord[] {

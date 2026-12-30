@@ -37,7 +37,7 @@ describe('troubled sources in the agents view', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Prihlásiť Hermes' }));
     });
 
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'agents' });
+    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'hermes' });
   });
 
   it('marks the last known runs of an unreachable source as old', async () => {

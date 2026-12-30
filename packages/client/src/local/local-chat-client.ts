@@ -54,6 +54,7 @@ export const createLocalChatClient = (
     listEmoji: (connectionId) => unwrap(bridge.invoke('local.chat.emoji.list', { connectionId })),
     listMessages: (input) => unwrap(bridge.invoke('local.chat.messages.list', input)),
     listMessagesAround: (input) => unwrap(bridge.invoke('local.chat.messages.around', input)),
+    listAttention: () => unwrap(bridge.invoke('local.chat.messages.attention')),
     getThread: (input) => unwrap(bridge.invoke('local.chat.messages.thread', input)),
     getPermalink: (messageId) =>
       unwrap(bridge.invoke('local.chat.messages.permalink', { messageId })),

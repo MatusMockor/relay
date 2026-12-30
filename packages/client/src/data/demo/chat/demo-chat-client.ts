@@ -12,6 +12,7 @@ import { MailClientError } from '../../errors';
 import { EventBus } from '../../event-bus';
 import { settled } from '../settled';
 import { DEMO_ACME } from './demo-chat-acme';
+import { demoAttention } from './demo-chat-attention';
 import { demoBlocks, demoPlainText } from './demo-chat-blocks';
 import { buildDemoWorkspace } from './demo-chat-build';
 import {
@@ -121,6 +122,7 @@ export const createDemoChatClient = (options: DemoChatClientOptions = {}): ChatC
     listEmoji: (connectionId) => settled(() => state.listEmoji(connectionId)),
     listMessages: (input) => settled(() => demoMessagePage(state, input)),
     listMessagesAround: (input) => settled(() => demoMessagesAround(state, input)),
+    listAttention: () => settled(() => demoAttention(state)),
     getThread: ({ conversationId, threadTs }) =>
       settled(() => demoThread(state, conversationId, threadTs)),
     getPermalink: (messageId) =>

@@ -11,6 +11,7 @@ export const chatKeys = {
   off: () => ['chat', 'off'] as const,
   connections: () => ['chat', 'connections'] as const,
   conversations: () => ['chat', 'conversations'] as const,
+  attention: () => ['chat', 'conversations', 'attention'] as const,
   members: (connectionId: ChatConnectionId) => ['chat', 'members', connectionId] as const,
   emoji: (connectionId: ChatConnectionId) => ['chat', 'emoji', connectionId] as const,
   conversationMessages: (conversationId: ChatConversationId) =>

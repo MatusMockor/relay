@@ -100,7 +100,7 @@ describe('agent run detail', () => {
     expect(connections().getByText('Treba sa prihlásiť')).toBeDefined();
     expect(connections().getByText('Nepripojené')).toBeDefined();
     click('Pripojiť Paperclip');
-    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'agents' });
+    expect(useUiStore.getState().overlay).toMatchObject({ kind: 'settings', section: 'paperclip' });
     click('Prihlásiť Hermes');
     click('Spravovať zdroje');
     expect(useUiStore.getState().folder).toEqual({ kind: 'sources' });
