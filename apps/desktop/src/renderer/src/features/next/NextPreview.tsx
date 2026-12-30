@@ -1,11 +1,8 @@
-import { useUiStore } from '../../state/ui-store';
 import { MailPreview } from './MailPreview';
 import { MessagePreview } from './MessagePreview';
 import type { NextItem } from './next-item';
 import { useNextListStore } from './next-list-store';
-import { selectedNextKey } from './next-selection';
 import { RunPreview } from './RunPreview';
-import { useNextList } from './use-next-list';
 import { useOpenNext } from './use-open-next';
 
 interface ItemPreviewProps {
@@ -25,19 +22,12 @@ function ItemPreview({ item, now, onOpen }: ItemPreviewProps) {
 }
 
 export function NextPreview() {
-  const { items, now } = useNextList();
-  const chosen = useUiStore((state) => state.nextKey);
-  const order = useNextListStore((state) => state.order);
+  const shown = useNextListStore((state) => state.shown);
   const open = useOpenNext();
-  const selected = selectedNextKey(
-    chosen,
-    order,
-    items.map(({ key }) => key),
-  );
-  const item = items.find(({ key }) => key === selected);
-  if (item === undefined) {
+  if (shown === null) {
     return <p className="nx-none">Keď tu niečo pribudne, uvidíš tu detail.</p>;
   }
+  const { item, now } = shown;
   return (
     <div className="nx-preview">
       <ItemPreview

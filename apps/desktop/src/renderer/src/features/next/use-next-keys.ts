@@ -1,7 +1,7 @@
 import { hasOpenLayer } from '@relay/ui';
 import { useEffect, useRef } from 'react';
 import { setUi, useUiStore } from '../../state/ui-store';
-import { isControlTarget } from '../keyboard/focus-target';
+import { isControlTarget, isInRightPanel } from '../keyboard/focus-target';
 import { isTyping } from '../keyboard/key-handlers';
 import type { NextItem } from './next-item';
 import { steppedNextKey } from './next-selection';
@@ -40,6 +40,9 @@ const handle = (event: KeyboardEvent, input: NextKeysInput): void => {
   const { items, onOpen } = input;
   const step = STEPS[event.key];
   const key = currentKey(input);
+  if (isInRightPanel(event.target)) {
+    return;
+  }
   if (step !== undefined) {
     event.preventDefault();
     setUi({
@@ -56,7 +59,9 @@ const handle = (event: KeyboardEvent, input: NextKeysInput): void => {
     return;
   }
   event.preventDefault();
-  onOpen(item);
+  if (!event.repeat) {
+    onOpen(item);
+  }
 };
 
 export const useNextKeys = (input: NextKeysInput): void => {

@@ -6,6 +6,7 @@ import type { NextFilter, NextItem, NextSection, NextSectionId } from './next-it
 import { useNextListStore } from './next-list-store';
 import { filteredSections, itemsOf, nextCountOf, nextSections } from './next-model';
 import { useSeenRuns } from './seen-runs-store';
+import { useFirstLoadDone } from './use-first-load';
 import { useMinute } from './use-minute';
 import {
   type NextAgents,
@@ -22,6 +23,7 @@ export interface NextList {
   readonly items: readonly NextItem[];
   readonly count: number;
   readonly loading: ReadonlySet<NextSectionId>;
+  readonly firstLoadDone: boolean;
   readonly messages: NextMessages;
   readonly agents: NextAgents;
   readonly mail: NextMail;
@@ -55,6 +57,7 @@ export const useNextList = (): NextList => {
   const seen = useSeenRuns();
   const filter = useNextListStore((state) => state.filter);
   const loading = useLoadingSections(messages, agents, mail, filter);
+  const firstLoadDone = useFirstLoadDone(loading.size, messages, agents);
   const { attention, entries } = messages;
   const { overview } = agents;
   const { threads } = mail;
@@ -71,6 +74,7 @@ export const useNextList = (): NextList => {
     items,
     count: nextCountOf(all),
     loading,
+    firstLoadDone,
     messages,
     agents,
     mail,

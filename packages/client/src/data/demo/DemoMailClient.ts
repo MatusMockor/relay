@@ -66,6 +66,7 @@ export interface DemoMailClientOptions {
   readonly deletions?: DemoDeletions;
   readonly taskWrites?: DemoTaskWriteOptions;
   readonly threadList?: DemoThreadListOptions;
+  readonly accountReads?: () => Promise<void>;
 }
 
 const notFound = (what: string) =>
@@ -154,7 +155,10 @@ export const createDemoMailClient = (options: DemoMailClientOptions = {}): MailC
         return { checklist: found.checklist };
       }),
     ...createDemoLabels(state, now, emit),
-    listAccounts: () => Promise.resolve([...state.accounts]),
+    listAccounts: async () => {
+      await options.accountReads?.();
+      return [...state.accounts];
+    },
     listMailboxes: (accountId) => Promise.resolve(demoMailboxesOf(state, accountId)),
     createAccount: (body) =>
       run(() => {

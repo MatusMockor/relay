@@ -3,7 +3,6 @@ import type { AgentRun, AgentSourceSnapshot } from '@relay/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   isSeen,
-  MAX_SEEN_RUNS,
   parseSeenRuns,
   prunedSeen,
   seenAfterReading,
@@ -99,14 +98,14 @@ describe('opened finished runs', () => {
     expect(seenAfterReading(memory, []).seen).toBe(memory.seen);
   });
 
-  it('forgets records that were not confirmed for a day and never grows over its limit', () => {
+  it('forgets records only by their age, however many runs were opened', () => {
     const record = { finishedAt: at(-60), checkedAt: at(-60) };
-    const many = Array.from({ length: MAX_SEEN_RUNS + 20 }, (_, index) => ({
+    const many = Array.from({ length: 1_200 }, (_, index) => ({
       ...record,
       key: `t3:${String(index)}`,
     }));
 
-    expect(prunedSeen(many, NOW)).toHaveLength(MAX_SEEN_RUNS);
+    expect(prunedSeen(many, NOW)).toHaveLength(1_200);
     expect(prunedSeen(many, new Date(at(24 * 60)))).toEqual([]);
   });
 

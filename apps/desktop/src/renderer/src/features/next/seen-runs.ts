@@ -4,7 +4,6 @@ import { isOutdated } from '../agents/outdated-runs';
 import { runKeyOf } from '../agents/run-key';
 
 export const DONE_VISIBLE_MS = 24 * 60 * 60_000;
-export const MAX_SEEN_RUNS = 500;
 export const FINISH_DRIFT_MS = 5 * 60_000;
 
 const CHECK_STEP_MS = 60_000;
@@ -42,9 +41,7 @@ export const isSeen = (seen: SeenRuns, run: AgentRun): boolean =>
   seen.some(({ key }) => key === runKeyOf(run));
 
 export const prunedSeen = (seen: SeenRuns, now: Date): SeenRuns =>
-  seen
-    .filter(({ checkedAt }) => now.getTime() - Date.parse(checkedAt) < DONE_VISIBLE_MS)
-    .slice(0, MAX_SEEN_RUNS);
+  seen.filter(({ checkedAt }) => now.getTime() - Date.parse(checkedAt) < DONE_VISIBLE_MS);
 
 export const withSeen = (seen: SeenRuns, run: AgentRun, now: Date): SeenRuns => {
   const key = runKeyOf(run);

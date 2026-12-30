@@ -17,6 +17,7 @@ import { useNextKeys } from './use-next-keys';
 import { useNextList } from './use-next-list';
 import { useNextNotices } from './use-next-notices';
 import { useNextSelection } from './use-next-selection';
+import { useSharedSelection } from './use-shared-selection';
 import { useOpenNext } from './use-open-next';
 import { useRefreshNext, useRefreshRuns } from './use-refresh-next';
 
@@ -33,7 +34,8 @@ export function NextView() {
     () => new Map(accounts?.map((account) => [account.id, account])),
     [accounts],
   );
-  const selected = useNextSelection(items, loading.size === 0);
+  const selected = useNextSelection(items, list.firstLoadDone);
+  useSharedSelection(items, selected, list.now);
   const open = useOpenNext();
   const refresh = useRefreshNext();
   const refreshRuns = useRefreshRuns();

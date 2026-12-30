@@ -23,6 +23,7 @@ export interface RenderNextOptions {
   readonly mail?: MailClient;
   readonly chat?: ChatClient;
   readonly hiddenSources?: DeviceSettings['hiddenSources'];
+  readonly now?: () => Date;
 }
 
 export const renderNext = ({
@@ -30,6 +31,7 @@ export const renderNext = ({
   mail = createDemoMailClient({ aiStepMs: 0 }),
   chat = createDemoChatClient(),
   hiddenSources = [],
+  now,
 }: RenderNextOptions = {}): { readonly opened: readonly string[] } => {
   const opened: string[] = [];
   const device = createBrowserPlatform(
@@ -51,6 +53,7 @@ export const renderNext = ({
         new SessionController(device, useSessionStore, { demo: () => mail, demoChat: () => chat })
       }
       createQueryClient={testQueryClient}
+      now={now}
     />,
   );
   return { opened };

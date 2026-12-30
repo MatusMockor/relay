@@ -90,6 +90,7 @@ describe('what is next', () => {
     expect(sections.map(({ id, items }) => [id, items.length])).toEqual([
       ['messages', 1],
       ['attention', 1],
+      ['threads', 0],
       ['done', 1],
       ['mail', 1],
     ]);
@@ -144,16 +145,17 @@ describe('what is next', () => {
       entryOf(demoChatIds.general, { lastReadTs });
     const threadKey = `thread:${demoChatIds.general}:${threadTs}`;
 
-    expect(keysOf({ attention: [reply, channel], entries: entriesReadTo(null) }).messages).toEqual([
-      threadKey,
-      `message:${demoChatIds.general}`,
-    ]);
+    expect(keysOf({ attention: [reply, channel], entries: entriesReadTo(null) })).toMatchObject({
+      messages: [`message:${demoChatIds.general}`],
+      threads: [threadKey],
+    });
     expect(
-      keysOf({ attention: [reply, channel], entries: entriesReadTo(message.ts) }).messages,
-    ).toEqual([threadKey]);
-    expect(keysOf({ attention: [shared], entries: entriesReadTo(message.ts) }).messages).toEqual(
-      [],
-    );
+      keysOf({ attention: [reply, channel], entries: entriesReadTo(message.ts) }),
+    ).toMatchObject({ messages: [], threads: [threadKey] });
+    expect(keysOf({ attention: [shared], entries: entriesReadTo(message.ts) })).toMatchObject({
+      messages: [],
+      threads: [],
+    });
   });
 
   it('shows a finished run for a day or until it is opened, and a failed one always', () => {

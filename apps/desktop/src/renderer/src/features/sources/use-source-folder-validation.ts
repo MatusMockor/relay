@@ -29,12 +29,14 @@ const useKnownSources = (): KnownSources | null => {
 export const useSourceFolderValidation = (): void => {
   const folder = useUiStore((state) => state.folder);
   const conversationId = useUiStore((state) => state.openConversationId);
+  const idleThread = useUiStore((state) => state.openThreadId !== null && state.reply === null);
   const known = useKnownSources();
   const folderGone = known !== null && isSourceFolderGone(folder, known);
   const conversationGone =
     known !== null &&
     conversationId !== null &&
     isSourceFolderGone({ kind: 'chatConversation', conversationId }, known);
+  const threadGone = known !== null && idleThread && !isSourceVisible(known, 'mail');
   useEffect(() => {
     if (folderGone) {
       appHistory.quietly(() => {
@@ -42,8 +44,8 @@ export const useSourceFolderValidation = (): void => {
       });
       return;
     }
-    if (conversationGone) {
+    if (conversationGone || threadGone) {
       appHistory.quietly(backToList);
     }
-  }, [folderGone, conversationGone]);
+  }, [folderGone, conversationGone, threadGone]);
 };

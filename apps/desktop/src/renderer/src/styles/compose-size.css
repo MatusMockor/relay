@@ -1,5 +1,5 @@
 .nm {
-  max-height: calc(100vh - 32px);
+  max-height: var(--sheet-room);
   display: flex;
   flex-direction: column;
 }

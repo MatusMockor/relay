@@ -29,7 +29,20 @@
 .fold-mail.open > .fold-tree {
   flex: 1 1 0;
   margin-right: -10px;
-  padding: 2px 10px 10px;
+  padding: 2px 0 10px 10px;
+  overflow-x: hidden;
+}
+.fold-tree-in {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: calc(100cqi - 30px);
+}
+.fold-tree-in > * {
+  flex-shrink: 0;
+}
+.fold-tree-in button {
+  scroll-margin-right: -12px;
 }
 .fold-tree .ft-tw {
   height: 28px;

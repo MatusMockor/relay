@@ -5,9 +5,29 @@ import { capitalize, describeWhen, dm, WEEKDAYS } from '@relay/client';
 import { useTasks, useThreadList } from '@relay/client/react';
 import { AccountSquare, Icon } from '@relay/ui';
 import { accountLike } from '../mail/use-accounts-model';
+import { useMailPresence } from '../sources/use-mail-presence';
 import { MiniSection } from './Mini';
 
-export function IdlePane() {
+interface DayHeadProps {
+  readonly unified: boolean;
+  readonly now: Date;
+}
+
+function DayHead({ unified, now }: DayHeadProps) {
+  return (
+    <div className="day-h">
+      <span className="day-ic" aria-hidden="true">
+        <Icon name="calendar" size={16} />
+      </span>
+      <div>
+        <small>{unified ? 'Prehľad dňa, všetky účty' : 'Prehľad dňa'}</small>
+        <h3>{`${capitalize(WEEKDAYS[now.getDay()] ?? '')} ${dm(now)}`}</h3>
+      </div>
+    </div>
+  );
+}
+
+function MailDay() {
   const now = new Date();
   const model = useAccountsModel();
   const { items } = useMailActions();
@@ -19,15 +39,7 @@ export function IdlePane() {
     (inbox.data?.items ?? []).filter((thread) => thread.accountId === id && thread.unread).length;
   return (
     <>
-      <div className="day-h">
-        <span className="day-ic" aria-hidden="true">
-          <Icon name="calendar" size={16} />
-        </span>
-        <div>
-          <small>{model.unified ? 'Prehľad dňa, všetky účty' : 'Prehľad dňa'}</small>
-          <h3>{`${capitalize(WEEKDAYS[now.getDay()] ?? '')} ${dm(now)}`}</h3>
-        </div>
-      </div>
+      <DayHead unified={model.unified} now={now} />
       {items.length > 0 || open.length > 0 ? null : (
         <p className="day-lead">Dnes už nič nečaká. Pekný zvyšok dňa.</p>
       )}
@@ -80,5 +92,13 @@ export function IdlePane() {
         }))}
       />
     </>
+  );
+}
+
+export function IdlePane() {
+  return useMailPresence() === 'hidden' ? (
+    <DayHead unified={false} now={new Date()} />
+  ) : (
+    <MailDay />
   );
 }

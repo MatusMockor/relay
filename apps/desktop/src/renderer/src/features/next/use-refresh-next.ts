@@ -7,6 +7,7 @@ import { AGENT_OVERVIEW_QUERY } from '../agents/agent-overview-cache';
 import { useVisibleAgentClient } from '../agents/use-agent-overview';
 import { useSourceReports } from '../connect/source-reports';
 import { syncMail } from '../mail/sync-mail';
+import { useMailPresence } from '../sources/use-mail-presence';
 
 const showFailure = (error: unknown): void => {
   showToast(describeError(error));
@@ -29,7 +30,8 @@ export const useRefreshRuns = () =>
 export const useRefreshNext = () => {
   const queryClient = useQueryClient();
   const readAgents = useReadAgents();
-  const hasMail = useSourceReports().mail === 'connected';
+  const connected = useSourceReports().mail === 'connected';
+  const hasMail = useMailPresence() === 'shown' && connected;
   const readMail = async (): Promise<void> => {
     if (hasMail) {
       await syncMail();

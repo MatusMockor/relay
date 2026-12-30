@@ -6,7 +6,7 @@ import { openRight, selectFolder, selectScope } from '../mail/navigation';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { openSearchPalette } from '../search/search-actions';
 import { isSearchShortcut } from '../search/search-shortcut';
-import { scopeForDigit } from './key-handlers';
+import { isTyping, scopeForDigit } from './key-handlers';
 import { type Claim, digitOf, type KeyStep } from './key-step';
 import { folderForDigit, type SourcesState } from './source-keys';
 
@@ -86,6 +86,9 @@ export const useModifierKeys = (): KeyStep => {
     if (mod && event.altKey) {
       return openSource(digit, claim);
     }
-    return mod ? openAccount(digit, claim) : openTab(digit, claim);
+    if (mod) {
+      return openAccount(digit, claim);
+    }
+    return !isTyping(event.target) && openTab(digit, claim);
   };
 };

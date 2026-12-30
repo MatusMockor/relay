@@ -4,10 +4,14 @@ import { useEffect } from 'react';
 import { setUi } from '../../state/ui-store';
 import { appHistory } from '../history/app-history';
 
-export const useMissingThreadFallback = (threadId: ThreadId | null, error: unknown): void => {
+export const useMissingThreadFallback = (
+  threadId: ThreadId | null,
+  error: unknown,
+  writing: boolean,
+): void => {
   const missing = isNotFound(error);
   useEffect(() => {
-    if (!missing || threadId === null) {
+    if (!missing || writing || threadId === null) {
       return;
     }
     appHistory.quietly(() => {
@@ -15,5 +19,5 @@ export const useMissingThreadFallback = (threadId: ThreadId | null, error: unkno
         state.openThreadId === threadId ? { openThreadId: null, reply: null } : {},
       );
     });
-  }, [missing, threadId]);
+  }, [missing, writing, threadId]);
 };
