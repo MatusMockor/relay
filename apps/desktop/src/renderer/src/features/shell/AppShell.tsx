@@ -5,7 +5,7 @@ import { useRemoteAutomationNotifications } from '../../data/hooks/use-remote-au
 import { useAppContext } from '../../data/hooks/services-context';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { useVisibleAgentClient } from '../agents/use-agent-overview';
-import { useAgentSetupSync } from '../agents/use-agent-setup-query';
+import { useAgentStream } from '../agents/use-agent-stream';
 import { useStartFolder } from '../connect/use-start-folder';
 import { ContextMenuHost } from '../context-menu/ContextMenuHost';
 import { FolderSidebar } from '../folders/FolderSidebar';
@@ -51,7 +51,7 @@ function Shell() {
   useWindowTitle();
   useTaskSystemFolderValidation();
   useSourceFolderValidation();
-  useAgentSetupSync(useVisibleAgentClient());
+  useAgentStream(useVisibleAgentClient());
   const starting = useStartFolder();
   const layout = useLayout();
   const reveal = useRowReveal(layout);

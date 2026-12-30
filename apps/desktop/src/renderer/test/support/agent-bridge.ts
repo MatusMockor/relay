@@ -85,6 +85,10 @@ export class AgentBridgeStub {
     return this.viewers.size;
   }
 
+  get following(): number {
+    return this.followers.size;
+  }
+
   publish(event: AgentOverviewEvent): void {
     const parsed = AgentOverviewEventSchema.parse(event);
     [...this.viewers, ...this.followers].forEach((listener) => {
