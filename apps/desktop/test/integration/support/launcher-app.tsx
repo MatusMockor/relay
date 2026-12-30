@@ -88,6 +88,16 @@ export const press = (element: Element, key: string): void => {
   });
 };
 
+export const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
+  within(dialog).getByRole<HTMLButtonElement>('button', { name });
+
+export const start = async (dialog: HTMLElement, name = 'Spustiť'): Promise<void> => {
+  await waitFor(() => {
+    expect(button(dialog, name).disabled).toBe(false);
+  });
+  click(button(dialog, name));
+};
+
 export const fieldOf = (dialog: HTMLElement, label: string): HTMLElement =>
   within(dialog).getByRole('combobox', { name: label });
 
