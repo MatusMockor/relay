@@ -1,7 +1,8 @@
 import { listTimeLabel } from '@relay/client';
 import type { DiscordShortcut } from '@relay/shared';
 import { Icon, Status } from '@relay/ui';
-import { useAppContext } from '../../data/hooks/services-context';
+import { t3RunId } from '../agents/t3-thread';
+import { useOpenT3Thread } from '../agents/use-open-t3-thread';
 import {
   CHECK_STATUS,
   checkFailure,
@@ -36,9 +37,10 @@ function CheckCells({ joined, now, shortcuts }: CheckRowProps) {
 }
 
 export function CheckRow(props: CheckRowProps) {
-  const { platform } = useAppContext();
+  const openThread = useOpenT3Thread();
+  const { outcome } = props.joined.check;
   const url = checkUrl(props.joined);
-  if (url === null) {
+  if (url === null || outcome.status === 'failed') {
     return (
       <li className="dh-row">
         <CheckCells {...props} />
@@ -54,7 +56,7 @@ export function CheckRow(props: CheckRowProps) {
         title="Otvoriť vlákno v T3 Code"
         onClick={(event) => {
           event.preventDefault();
-          platform.openExternal(url);
+          openThread({ runId: t3RunId(outcome), url });
         }}
       >
         <CheckCells {...props} />

@@ -143,7 +143,7 @@ describe('spam folder', () => {
   it('offers no spam report for a conversation in the trash', async () => {
     const paletteText = (query: string) => {
       key('k', { ctrlKey: true });
-      fireEvent.change(screen.getByRole('textbox', { name: 'Hľadať príkaz' }), {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Hľadať príkaz' }), {
         target: { value: query },
       });
       const text = screen.getByRole('listbox', { name: 'Výsledky' }).textContent;

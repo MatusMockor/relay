@@ -94,6 +94,7 @@ export interface SearchHubOptions {
   readonly hiddenSources?: DeviceSettings['hiddenSources'];
   readonly chat?: Partial<ChatClient>;
   readonly folder?: Folder;
+  readonly withAgentsView?: boolean;
 }
 
 export interface SearchHub {
@@ -141,6 +142,7 @@ export const renderSearchHub = ({
   hiddenSources = [],
   chat = {},
   folder = NEXT,
+  withAgentsView = true,
 }: SearchHubOptions = {}): SearchHub => {
   const opened: string[] = [];
   const calls: string[] = [];
@@ -171,7 +173,7 @@ export const renderSearchHub = ({
         <ServicesProvider services={services}>
           <ChatGate>
             <MailActionsProvider>
-              <AgentsView source={null} />
+              {withAgentsView ? <AgentsView source={null} /> : null}
               <Palettes />
             </MailActionsProvider>
           </ChatGate>
@@ -196,7 +198,7 @@ export const openHubPalette = async (query = ''): Promise<HTMLElement> => {
     setUi({ overlay: { kind: 'palette' } });
   });
   const dialog = await screen.findByRole('dialog', { name: 'Príkazy' });
-  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: query } });
+  fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: query } });
   return dialog;
 };
 

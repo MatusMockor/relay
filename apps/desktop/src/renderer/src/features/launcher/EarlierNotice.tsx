@@ -1,5 +1,6 @@
 import { Button } from '@relay/ui';
-import { useAppContext } from '../../data/hooks/services-context';
+import { t3ThreadAt } from '../agents/t3-thread';
+import { useOpenT3Thread } from '../agents/use-open-t3-thread';
 import type { EarlierLaunch } from './launch/use-earlier-launch';
 import {
   ALREADY_STARTED_TEXT,
@@ -10,7 +11,7 @@ import {
 import { LauncherProblem } from './LauncherProblem';
 
 function StartedNotice({ started }: { readonly started: NonNullable<EarlierLaunch['started']> }) {
-  const { platform } = useAppContext();
+  const openThread = useOpenT3Thread();
   return (
     <div className="lch-notice" role="status">
       <p>
@@ -19,7 +20,7 @@ function StartedNotice({ started }: { readonly started: NonNullable<EarlierLaunc
       </p>
       <Button
         onClick={() => {
-          platform.openExternal(started.url);
+          openThread(t3ThreadAt(started.url));
         }}
       >
         Otvoriť vlákno

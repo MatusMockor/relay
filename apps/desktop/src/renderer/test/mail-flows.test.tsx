@@ -62,7 +62,7 @@ describe('mail flows', () => {
     key('Escape');
     expect(screen.queryByRole('dialog', { name: 'Klávesové skratky' })).toBeNull();
     key('k', { ctrlKey: true });
-    const input = screen.getByRole('textbox', { name: 'Hľadať príkaz' });
+    const input = screen.getByRole('combobox', { name: 'Hľadať príkaz' });
     fireEvent.change(input, { target: { value: 'kôš' } });
     key('Enter');
     expect(await screen.findByRole('heading', { name: /Kôš/ })).toBeDefined();
