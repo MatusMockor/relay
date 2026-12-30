@@ -2,34 +2,43 @@
   flex: none;
 }
 .src-logo-slack {
-  color: var(--fg3);
+  --src-color: var(--fg3);
+  color: var(--src-color);
 }
 .src-logo-discord {
-  color: #8190ff;
+  --src-color: #8190ff;
+  color: var(--src-color);
 }
 .src-logo-t3 {
-  color: #af92ef;
+  --src-color: #af92ef;
+  color: var(--src-color);
 }
 .src-logo-hermes {
-  color: #e4a561;
+  --src-color: #e4a561;
+  color: var(--src-color);
 }
 .src-logo-paperclip {
-  color: var(--acc-2);
+  --src-color: var(--acc-2);
+  color: var(--src-color);
 }
 .src-logo-mail {
-  color: var(--accent);
+  --src-color: var(--accent);
+  color: var(--src-color);
 }
 .src-logo-cut {
   stroke: #1b1524;
 }
 :is([data-theme='light'], [data-theme='paper']) .src-logo-discord {
-  color: #5865f2;
+  --src-color: #5865f2;
+  color: var(--src-color);
 }
 :is([data-theme='light'], [data-theme='paper']) .src-logo-t3 {
-  color: #8a63d9;
+  --src-color: #8a63d9;
+  color: var(--src-color);
 }
 :is([data-theme='light'], [data-theme='paper']) .src-logo-hermes {
-  color: #b9742a;
+  --src-color: #b9742a;
+  color: var(--src-color);
 }
 :is([data-theme='light'], [data-theme='paper']) .src-logo-cut {
   stroke: #fff;
@@ -233,6 +242,9 @@
 }
 .sh-nav .sh-state.bad {
   background: var(--bad);
+}
+.sh-nav .sh-tabs button svg.src-logo {
+  color: var(--src-color);
 }
 .sh-nav button.sub {
   padding-left: 34px;
