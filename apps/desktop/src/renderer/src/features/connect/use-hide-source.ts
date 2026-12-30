@@ -1,12 +1,13 @@
 import { describeError } from '@relay/client';
 import type { SourceKey } from '@relay/shared';
 import { useEffect, useRef } from 'react';
-import { useSetSourceHidden, useSourceVisibility } from '../../data/hooks/use-source-visibility';
+import { useSetSourceHidden } from '../../data/hooks/use-source-visibility';
 import { showToast } from '../../state/toast-store';
 import { visibilityButtonId } from './SourceRow';
+import { useHiddenSources } from './use-hidden-sources';
 
 export const useHideSource = () => {
-  const { hiddenSources } = useSourceVisibility();
+  const hiddenSources = useHiddenSources();
   const visibility = useSetSourceHidden();
   const moved = useRef<SourceKey | null>(null);
   useEffect(() => {

@@ -1,7 +1,7 @@
 import type { SourceKey } from '@relay/shared';
 import type { StatusTone } from '@relay/ui';
-import { useSourceVisibility } from '../../data/hooks/use-source-visibility';
 import type { SettingsSection } from '../../state/ui-store';
+import { useHiddenSources } from '../connect/use-hidden-sources';
 import { useSourceStates } from '../connect/use-source-states';
 import { useDiscordLaunchStatus } from './use-discord-launch-status';
 
@@ -14,7 +14,7 @@ const HIDDEN: SectionState = { tone: 'off', label: 'Skryté' };
 
 export const useSectionStates = (): Partial<Record<SettingsSection, SectionState>> => {
   const states = useSourceStates();
-  const { hiddenSources } = useSourceVisibility();
+  const hiddenSources = useHiddenSources();
   const discordLaunch = useDiscordLaunchStatus();
   const of = (source: SourceKey): SectionState =>
     hiddenSources.includes(source) ? HIDDEN : states[source];

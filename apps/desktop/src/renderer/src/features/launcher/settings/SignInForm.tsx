@@ -2,6 +2,7 @@ import { describeError } from '@relay/client';
 import { Button, Switch } from '@relay/ui';
 import { useState } from 'react';
 import { showToast } from '../../../state/toast-store';
+import { useFormFocus } from '../../connect/use-form-focus';
 import { ConnectInput } from '../../settings/task-systems/ConnectInput';
 import { SettingRow } from '../../settings/SettingRow';
 import { parseSignInForm, SIGN_IN_FAILURES, type SignInErrors } from './sign-in-form';
@@ -17,6 +18,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
   const [values, setValues] = useState({ serverUrl, pairingCode: '', allowEdits: false });
   const [errors, setErrors] = useState<SignInErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const formRef = useFormFocus({ errors, focusFirst: false, failure });
   const submit = () => {
     const form = parseSignInForm(values);
     setFailure(null);
@@ -41,6 +43,7 @@ export function SignInForm({ serverUrl, offersEdits, signIn }: SignInFormProps) 
   };
   return (
     <form
+      ref={formRef}
       className="ts-form"
       aria-label="Prihlásenie do T3 Code"
       noValidate
