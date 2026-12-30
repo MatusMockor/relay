@@ -3,8 +3,8 @@ import { Button } from '@relay/ui';
 import { useMemo } from 'react';
 import { INBOX } from '../../state/folders';
 import { setUi } from '../../state/ui-store';
-import type { AgentOverviewClient } from '../agents/agent-overview-client';
-import { useAgentOverview, useVisibleAgentClient } from '../agents/use-agent-overview';
+import { useVisibleAgentClient } from '../agents/use-agent-overview';
+import { useAgentStream } from '../agents/use-agent-stream';
 import { selectFolder } from '../mail/navigation';
 import { useActiveOptionScroll } from '../search/use-active-option-scroll';
 import type { NextItem } from './next-item';
@@ -24,15 +24,10 @@ const selectItem = ({ key }: NextItem): void => {
   setUi({ nextKey: key });
 };
 
-function AgentsWatch({ client }: { readonly client: AgentOverviewClient }) {
-  useAgentOverview(client);
-  return null;
-}
-
 export function NextView() {
   const list = useNextList();
   const { sections, items, loading, filter, mail } = list;
-  const agentClient = useVisibleAgentClient();
+  useAgentStream(useVisibleAgentClient());
   const accounts = useAccounts().data;
   const byId = useMemo(
     () => new Map(accounts?.map((account) => [account.id, account])),
@@ -52,7 +47,6 @@ export function NextView() {
   const moreMail = mail.hasMore && sections.some(({ id }) => id === 'mail');
   return (
     <div className="nx" role="region" aria-label="Na rade">
-      {agentClient === null ? null : <AgentsWatch client={agentClient} />}
       <NextTabs
         filter={filter}
         count={list.count}

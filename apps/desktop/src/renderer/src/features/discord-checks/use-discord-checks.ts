@@ -3,9 +3,12 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useSourceVisible } from '../../data/hooks/use-source-visibility';
+import { createSharedLease } from '../../lib/shared-lease';
 import { createDiscordCheckClient, type DiscordCheckClient } from './discord-check-client';
 
 export const DISCORD_CHECKS_QUERY = ['discord-checks'] as const;
+
+const holdChanges = createSharedLease();
 
 const NO_CHECKS: readonly DiscordCheck[] = [];
 
@@ -27,13 +30,15 @@ const useVisibleCheckClient = (): DiscordCheckClient | null => {
 export const useDiscordCheckList = (): DiscordCheckList => {
   const client = useVisibleCheckClient();
   const queryClient = useQueryClient();
-  useEffect(
-    () =>
-      client?.follow(() => {
-        void queryClient.invalidateQueries({ queryKey: DISCORD_CHECKS_QUERY });
-      }),
-    [client, queryClient],
-  );
+  useEffect(() => {
+    if (client === null) {
+      return undefined;
+    }
+    const refresh = (): void => {
+      void queryClient.invalidateQueries({ queryKey: DISCORD_CHECKS_QUERY });
+    };
+    return holdChanges(queryClient, (onClosed) => client.follow(refresh, onClosed));
+  }, [client, queryClient]);
   const { data, error, refetch } = useQuery({
     queryKey: DISCORD_CHECKS_QUERY,
     queryFn: client === null ? skipToken : () => client.list(),

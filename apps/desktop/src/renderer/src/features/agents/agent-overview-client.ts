@@ -10,11 +10,13 @@ import type {
   SignInAgentSource,
 } from '@relay/shared';
 
+type OverviewListener = (event: AgentOverviewEvent) => void;
+
 export interface AgentOverviewClient {
   snapshot(): Promise<AgentOverview>;
   refresh(): Promise<AgentOverview>;
-  watch(listener: (event: AgentOverviewEvent) => void): () => void;
-  follow(listener: () => void): () => void;
+  watch(listener: OverviewListener, onClosed: () => void): () => void;
+  follow(listener: OverviewListener, onClosed: () => void): () => void;
   setup(): Promise<AgentOverviewSetup>;
   configure(change: AgentConfigChange): Promise<AgentOverviewSetup>;
   signIn(input: AgentSignInInput): Promise<AgentOverviewSetup>;
@@ -32,10 +34,18 @@ const unwrap = async <T>(result: Promise<IpcResult<T>>): Promise<T> => {
 export const createAgentOverviewClient = (bridge: RelayBridge): AgentOverviewClient => ({
   snapshot: () => unwrap(bridge.invoke('local.agents.snapshot')),
   refresh: () => unwrap(bridge.invoke('local.agents.refresh')),
-  watch: (listener) =>
-    bridge.subscribe('local.agents.view', { onEvent: listener, onError: () => undefined }),
-  follow: (listener) =>
-    bridge.subscribe('local.agents.events', { onEvent: listener, onError: () => undefined }),
+  watch: (listener, onClosed) =>
+    bridge.subscribe('local.agents.view', {
+      onEvent: listener,
+      onEnd: onClosed,
+      onError: onClosed,
+    }),
+  follow: (listener, onClosed) =>
+    bridge.subscribe('local.agents.events', {
+      onEvent: listener,
+      onEnd: onClosed,
+      onError: onClosed,
+    }),
   setup: () => unwrap(bridge.invoke('local.agents.setup')),
   configure: (change) => unwrap(bridge.invoke('local.agents.configure', change)),
   signIn: (input) => unwrap(bridge.invoke('local.agents.signIn', input)),

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { DEVICE_SETTINGS_KEY } from '../src/platform/BrowserPlatform';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ContractServer, startContractServer } from './support/contract-server';
 import { session } from './support/fixtures';
 import { memoryStorage, renderApp, resetStores } from './support/render-app';
@@ -19,15 +19,19 @@ const click = (name: string | RegExp) => {
   });
 };
 
+const LINUX_BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36';
+
 describe('onboarding', () => {
   let server: ContractServer;
 
   beforeEach(async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(LINUX_BROWSER);
     resetStores();
     server = await startContractServer();
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     resetStores();
     await server.close();
   });

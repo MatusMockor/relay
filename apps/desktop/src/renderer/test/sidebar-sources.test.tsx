@@ -100,7 +100,7 @@ describe('sources in the left panel', () => {
     press(await findRow('Slack'));
     expect(useUiStore.getState().overlay).toMatchObject({ section: 'messenger' });
     press(await findRow('Hermes'));
-    expect(useUiStore.getState().overlay).toMatchObject({ section: 'agents' });
+    expect(useUiStore.getState().overlay).toMatchObject({ section: 'hermes', adding: true });
     press(await findRow('Pošta'));
     expect(useUiStore.getState().overlay).toMatchObject({ section: 'accounts', adding: true });
   });
