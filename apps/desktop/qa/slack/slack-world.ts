@@ -73,12 +73,12 @@ export const deliverLive = (
   );
 };
 
-export const deliverReply = (acme: SlackStub, rootText: string, text: string): void => {
+export const deliverReply = (acme: SlackStub, rootText: string, text: string): string => {
   const root = acme.messages.get(CHANNEL_ID)?.find((message) => message.text === rootText);
   assert.ok(root, 'the thread has its first message');
   deliverLive(acme, { channel: CHANNEL_ID, user: MAREK, text, threadTs: root.ts });
+  return root.ts;
 };
 
-export const deliverThreadMention = (acme: SlackStub, text: string): void => {
+export const deliverThreadMention = (acme: SlackStub, text: string): string =>
   deliverReply(acme, TEXTS.root, `<@${OWNER}> ${text}`);
-};
