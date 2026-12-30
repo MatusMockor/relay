@@ -56,7 +56,6 @@ describe('AgentSetupService', () => {
     const settings = new DeviceSettingsStore(
       new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
     );
-    await settings.update({ features: { agentOverview: true } });
     const credentials = createAgentCredentialStores(
       new NamespacedSecretStore(
         new EncryptedFileSecretStore(dir.file('secrets.json'), new AesTestCipher()),

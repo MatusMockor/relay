@@ -117,7 +117,7 @@ describe('agent overview lifecycle over IPC', () => {
 
   it('opens the settings and saves a source right after it is turned on', async () => {
     const [enabled, setup, configured] = await Promise.all([
-      world.bridge.invoke('settings.device.set', { features: { agentOverview: true } }),
+      world.bridge.invoke('settings.device.set', { hiddenSources: [] }),
       world.turn(true).then(() => world.setup()),
       world.turn(true).then(() => world.configure(world.configChange('t3'))),
     ]);
