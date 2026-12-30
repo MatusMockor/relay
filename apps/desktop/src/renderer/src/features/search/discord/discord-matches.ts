@@ -10,7 +10,7 @@ export const checkTitle = ({ excerpt, channelName }: DiscordCheck): string => {
   if (text !== '') {
     return text;
   }
-  return channelName === null ? 'Kontrola z Discordu' : `Kontrola z #${channelName}`;
+  return channelName === null ? 'Správa z Discordu' : `Správa z #${channelName}`;
 };
 
 const newestFirst = (left: DiscordCheck, right: DiscordCheck): number =>

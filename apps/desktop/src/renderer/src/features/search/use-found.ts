@@ -3,8 +3,7 @@ import { type RunResults, useRunResults } from './agents/use-run-results';
 import { hasMailFilters, searchesMail, type SearchPlace, widerPlace } from './chat/search-place';
 import { type ChatSearchResults, useChatSearchResults } from './chat/use-chat-search-results';
 import type { SearchPlaceModel } from './chat/use-search-place';
-import type { DiscordHit } from './discord/discord-matches';
-import { useDiscordResults } from './discord/use-discord-results';
+import { type DiscordResults, useDiscordResults } from './discord/use-discord-results';
 import {
   discordEntry,
   foundEntries,
@@ -14,7 +13,6 @@ import {
   runEntry,
 } from './palette-entries';
 import { type SearchSection, sectionOrder } from './section-order';
-import type { ShownMatches } from './shown-matches';
 import { type SearchResults, useSearchResults } from './use-search-results';
 
 export interface Found {
@@ -23,7 +21,7 @@ export interface Found {
   readonly results: SearchResults;
   readonly chat: ChatSearchResults;
   readonly runs: RunResults;
-  readonly discord: ShownMatches<DiscordHit>;
+  readonly discord: DiscordResults;
   readonly wider: SearchPlace | null;
   readonly order: readonly SearchSection[];
   readonly entries: readonly PaletteEntry[];

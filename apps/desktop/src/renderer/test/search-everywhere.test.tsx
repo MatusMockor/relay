@@ -6,7 +6,7 @@ import {
   AGENT_ERROR_NOTE,
   AGENT_NOT_LOADED_NOTE,
 } from '../src/features/search/agents/AgentSection';
-import { DISCORD_NOTE } from '../src/features/search/discord/DiscordSection';
+import { DISCORD_ERROR_NOTE, DISCORD_NOTE } from '../src/features/search/discord/DiscordSection';
 import { MAIL_FILTERS_NOTE } from '../src/features/search/SearchNotes';
 import { INBOX, NEXT } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
@@ -166,6 +166,15 @@ describe('search across every source', () => {
 
     await findOption(dialog, 'Slack', 'faktúru za november');
     expect(within(dialog).getByText(AGENT_ERROR_NOTE)).toBeDefined();
+  });
+
+  it('says that Discord checks failed and still shows the shortcuts', async () => {
+    renderSearchHub({ failing: 'local.discordChecks.list' });
+    await loaded();
+    const dialog = await openHubSearch('faktur');
+
+    await findOption(dialog, 'Discord', SHORTCUT.label);
+    expect(await within(dialog).findByText(DISCORD_ERROR_NOTE)).toBeDefined();
   });
 
   it('asks nobody again while typing about agents and Discord', async () => {

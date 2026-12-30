@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
 import { SourceLogo } from '../../connect/SourceLogo';
-import { matchCount, type ShownMatches } from '../shown-matches';
+import { matchCount } from '../shown-matches';
 import type { DiscordHit } from './discord-matches';
+import type { DiscordResults } from './use-discord-results';
 
 export const DISCORD_SECTION = 'Discord';
 export const DISCORD_NOTE = 'Správy z Discordu sa tu hľadať nedajú, len skratky a kontroly.';
+export const DISCORD_ERROR_NOTE =
+  'Kontroly z Discordu sa nepodarilo načítať, vo výsledkoch chýbajú.';
 
 export interface DiscordSectionProps {
-  readonly results: ShownMatches<DiscordHit>;
+  readonly results: DiscordResults;
   readonly renderHit: (hit: DiscordHit) => ReactNode;
 }
 
