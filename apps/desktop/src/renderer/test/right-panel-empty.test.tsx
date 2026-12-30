@@ -8,6 +8,7 @@ import { demoClient } from './features-support';
 import { renderApp, resetStores } from './support/render-app';
 
 const WIDTH = window.innerWidth;
+const POSITIONED: ReadonlySet<string> = new Set(['relative', 'absolute', 'fixed', 'sticky']);
 
 const addStyles = (): HTMLStyleElement => {
   const style = document.createElement('style');
@@ -20,7 +21,7 @@ const addStyles = (): HTMLStyleElement => {
 
 const positionedAncestor = (element: Element): Element | null => {
   const parent = element.parentElement;
-  if (parent === null || getComputedStyle(parent).position !== 'static') {
+  if (parent === null || POSITIONED.has(getComputedStyle(parent).position)) {
     return parent;
   }
   return positionedAncestor(parent);
