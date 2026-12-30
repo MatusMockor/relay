@@ -1,5 +1,6 @@
 import type { SlackStub } from '@relay/config/test-infra';
 import {
+  ChatRateLimitedError,
   ChatUnreachableError,
   ForbiddenError,
   ProviderError,
@@ -71,6 +72,20 @@ describe('SlackChatProvider live connection', () => {
     await vi.waitFor(() => {
       expect(listener.restored.count).toBe(1);
     });
+    expect(listener.closed).toEqual([]);
+  });
+
+  it('reports a lost connection at once when Slack limits the way back', async () => {
+    const listener = await live.open();
+    stub.failNext('apps.connections.open', { status: 429, headers: { 'retry-after': '3600' } });
+
+    stub.socket.dropConnections();
+
+    await vi.waitFor(() => {
+      expect(listener.interruptions.length).toBeGreaterThan(1);
+    });
+    expect(listener.interruptions[0]).toBeInstanceOf(ChatRateLimitedError);
+    expect(stub.requestsTo('apps.connections.open')).toHaveLength(2);
     expect(listener.closed).toEqual([]);
   });
 

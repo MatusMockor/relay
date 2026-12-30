@@ -106,7 +106,7 @@ export class SocketModeSession {
         this.identity.tokens,
         'apps.connections.open',
         {},
-        { signal: this.lifetime.signal },
+        { signal: this.lifetime.signal, waitsForLimit: false },
       );
       await this.open(this.checkedUrl(url));
       return this.closed || this.current !== null;
