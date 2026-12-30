@@ -1,20 +1,19 @@
 // @vitest-environment jsdom
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  AGENT_ERROR_NOTE,
-  AGENT_NOT_LOADED_NOTE,
-} from '../src/features/search/agents/AgentSection';
+import { AGENT_ERROR_NOTE } from '../src/features/search/agents/AgentSection';
 import { DISCORD_ERROR_NOTE, DISCORD_NOTE } from '../src/features/search/discord/DiscordSection';
 import { MAIL_FILTERS_NOTE } from '../src/features/search/SearchNotes';
 import { INBOX, NEXT } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
+import { AgentBridgeStub } from './support/agent-bridge';
 import { gate } from './support/gate';
 import { resetStores } from './support/render-app';
 import {
   CHECK,
   CHECK_URL,
+  connectedAgents,
   findOption,
   groupNames,
   openHubSearch,
@@ -189,8 +188,54 @@ describe('search across every source', () => {
     await findOption(dialog, 'Slack', 'faktúru za november');
 
     expect(calls.slice(before)).toEqual([]);
-    expect(calls.filter((channel) => channel === 'local.agents.snapshot')).toHaveLength(1);
-    expect(dialog.textContent).not.toContain(AGENT_NOT_LOADED_NOTE);
+  });
+
+  it('loads the agent runs itself when no other view did', async () => {
+    const agents = connectedAgents();
+    renderSearchHub({ agents, folder: INBOX, withAgentsView: false });
+    expect(agents.watching).toBe(0);
+    const dialog = await openHubSearch('faktur');
+
+    await findOption(dialog, 'Agenti', RUN_TITLE);
+    expect(agents.watching).toBe(1);
+    act(() => {
+      useUiStore.setState({ overlay: null });
+    });
+    expect(agents.watching).toBe(0);
+  });
+
+  it('waits for the first reading of the agents', async () => {
+    const agents = connectedAgents();
+    const [snapshot] = agents.overview;
+    agents.overview = [];
+    renderSearchHub({ agents, withAgentsView: false });
+    const dialog = await openHubSearch('faktur');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('group', { name: 'Agenti' }).getAttribute('aria-busy')).toBe(
+        'true',
+      );
+    });
+
+    agents.overview = snapshot === undefined ? [] : [snapshot];
+    act(() => {
+      agents.overview.forEach((item) => {
+        agents.publish({ type: 'source.changed', snapshot: item });
+      });
+    });
+    await findOption(dialog, 'Agenti', RUN_TITLE);
+  });
+
+  it('never mentions mail when it is hidden and nothing else is connected', async () => {
+    renderSearchHub({
+      agents: new AgentBridgeStub(),
+      hiddenSources: ['slack', 'discord', 'mail'],
+      withAgentsView: false,
+    });
+    const dialog = await openHubSearch('faktur');
+
+    expect(await within(dialog).findByText('Nič pre „faktur“.')).toBeDefined();
+    expect(groupNames(dialog)).toEqual([]);
+    expect(dialog.textContent).not.toMatch(/pošt|mail/i);
   });
 
   it('leaves out hidden sources', async () => {

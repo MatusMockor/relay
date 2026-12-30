@@ -6,7 +6,7 @@ export const runPaletteCommand = async (page: Page, label: string): Promise<void
   await page.keyboard.press('Control+K');
   const dialog = page.getByRole('dialog', COMMAND_DIALOG);
   await dialog.waitFor();
-  await dialog.getByRole('textbox', { name: 'Hľadať príkaz' }).fill(label);
+  await dialog.getByRole('combobox', { name: 'Hľadať príkaz' }).fill(label);
   await dialog.locator('.pi', { hasText: label }).first().click();
   await dialog.waitFor({ state: 'detached' });
 };

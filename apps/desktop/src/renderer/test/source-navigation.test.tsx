@@ -149,7 +149,7 @@ describe('navigation of chat, discord and agents', () => {
     act(() => {
       fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
     });
-    const query = await screen.findByRole('textbox', { name: 'Hľadať príkaz' });
+    const query = await screen.findByRole('combobox', { name: 'Hľadať príkaz' });
     fireEvent.change(query, { target: { value: 'Prehľad agentov' } });
     press('Enter');
 
