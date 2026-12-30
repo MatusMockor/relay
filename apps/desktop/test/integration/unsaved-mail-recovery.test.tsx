@@ -3,6 +3,7 @@ import './support/node-abort-globals';
 import type { DemoState } from '@relay/client/demo';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NEXT } from '../../src/renderer/src/state/folders';
 import { gate, openThreadBySubject, press, settle } from '../../src/renderer/test/features-support';
 import { change, writeMessage } from './support/closing-desktop';
 import {
@@ -45,6 +46,20 @@ describe('text left on this device when the window closed', () => {
     expect(bodies(state).filter((body) => body === 'Rozpísaný mail')).toHaveLength(1);
     expect(notices()).toEqual([]);
     expect(await copies()).toEqual([]);
+  });
+
+  it('is offered and opens also when the app starts on Na rade', async () => {
+    const first = await start({ draftWrites: refuse });
+    writeMessage('Rozpísaný mail');
+    await first.close();
+
+    await start({ folder: NEXT });
+    expect(document.title).toBe('Relay · Na rade');
+    await waitFor(() => {
+      expect(notices()).toEqual([UNSAVED]);
+    });
+    openNotice();
+    expect(await composedText()).toBe('Rozpísaný mail');
   });
 
   it('is offered at the next start when the save did not finish before the deadline', async () => {
