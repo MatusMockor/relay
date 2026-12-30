@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { openInbox, openShortcut } from '../app/places';
 import { closeSettings, openSettings } from '../app/settings';
-import { openSidebarFolder } from '../app/sidebar';
 import { resizeWindow } from '../app/window-size';
 import { takeThemed } from '../capture/themed-shots';
 import { readQaEnv } from '../config/qa-env';
@@ -54,7 +54,7 @@ const openShortcut = async (context: SourcesContext): Promise<void> => {
     await closeSettings(page);
   });
   await check.attempt('the embedded Discord opens in its frame', async () => {
-    await openSidebarFolder(page, SHORTCUT);
+    await openShortcut(page, SHORTCUT);
     await expectVisible(context, true);
     assert.equal((await discordView(context.app.electron))?.url, LINK);
     assert.ok((await guard.discordRequests()).includes(LINK));
@@ -122,7 +122,7 @@ const leaveView = async (context: SourcesContext): Promise<void> => {
     await expectVisible(context, true);
   });
   await check.attempt('the view disappears after leaving Discord', async () => {
-    await openSidebarFolder(page, 'Doručená pošta');
+    await openInbox(page);
     await expectVisible(context, false);
     await shots.takeScreen('discord left', app.electron);
   });

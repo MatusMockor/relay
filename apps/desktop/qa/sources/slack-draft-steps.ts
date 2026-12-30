@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright';
 import { chatMessage, conversationPane, waitForMessage } from '../app/messenger';
-import { openSidebarFolder } from '../app/sidebar';
+import { openConversation } from '../app/places';
 import { takeThemed } from '../capture/themed-shots';
 import { MAREK, PETRA } from '../slack/slack-people';
 import { ACME_CHANNEL, ACME_PRIVATE, CHANNEL_ID, TEXTS } from '../slack/slack-seed';
@@ -27,7 +27,7 @@ const mention = async (page: Page, typed: string, name: string): Promise<Locator
 
 export const mentionMember = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   await check.attempt('a mention is offered and sent as a member id', async () => {
     const list = await mention(page, '@pet', 'Petra Nováková');
     await takeThemed(context, 'slack mention offer');
@@ -50,16 +50,16 @@ export const mentionMember = async (context: SourcesContext): Promise<void> => {
 export const leaveDraft = async (context: SourcesContext): Promise<void> => {
   const { check, page } = context;
   await check.attempt('a draft with a mention waits in its conversation', async () => {
-    await openSidebarFolder(page, ACME_PRIVATE);
+    await openConversation(page, ACME_PRIVATE);
     await waitForMessage(conversationPane(page), TEXTS.leadership);
     await mention(page, '@mar', 'Marek Kováč');
     const field = composerOf(page);
     await field.press('Enter');
     await field.pressSequentially(DRAFT_TAIL);
-    await openSidebarFolder(page, ACME_CHANNEL);
+    await openConversation(page, ACME_CHANNEL);
     await waitForMessage(conversationPane(page), TEXTS.root);
     assert.equal(await composerOf(page).inputValue(), '');
-    await openSidebarFolder(page, ACME_PRIVATE);
+    await openConversation(page, ACME_PRIVATE);
     await waitForMessage(conversationPane(page), TEXTS.leadership);
     assert.equal(await composerOf(page).inputValue(), DRAFT);
   });
@@ -68,7 +68,7 @@ export const leaveDraft = async (context: SourcesContext): Promise<void> => {
 export const finishDraft = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
   await check.attempt('the draft survives a restart and keeps its mention', async () => {
-    await openSidebarFolder(page, ACME_PRIVATE);
+    await openConversation(page, ACME_PRIVATE);
     await waitForMessage(conversationPane(page), TEXTS.leadership);
     assert.equal(await composerOf(page).inputValue(), DRAFT);
     await takeThemed(context, 'restarted draft');

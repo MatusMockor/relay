@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { threadRow, waitForThreadRow } from '../app/inbox';
 import { chatRow, conversationPane, waitForMessage } from '../app/messenger';
-import { openSidebarFolder } from '../app/sidebar';
+import { openUnified } from '../app/places';
+import { sidebarBadge } from '../app/sidebar';
 import { openThread } from '../app/thread-view';
 import { takeThemed } from '../capture/themed-shots';
 import { SMALL_INBOX_THREADS } from '../seed/small-inbox';
@@ -16,7 +17,6 @@ import {
 import { deliverLive } from '../slack/slack-world';
 import type { SourcesContext } from './sources-context';
 
-export const UNIFIED = 'Všetky správy';
 const LATER = 'Ešte jedna otázka k návrhu.';
 const DESIGN = 'Poslal som aj tmavú verziu ikon.';
 
@@ -24,7 +24,7 @@ export const checkUnifiedList = async (context: SourcesContext): Promise<void> =
   const { check, page, slack } = context;
   const newest = SMALL_INBOX_THREADS.at(-1)?.subject ?? '';
   await check.attempt('the unified list shows mail and Slack together', async () => {
-    await openSidebarFolder(page, UNIFIED);
+    await openUnified(page);
     await waitForThreadRow(page, newest);
     for (const name of [ACME_CHANNEL, DIRECT_PARTNER, BETA_CHANNEL]) {
       await chatRow(page, name).waitFor();
@@ -49,10 +49,7 @@ export const checkUnifiedList = async (context: SourcesContext): Promise<void> =
   await check.attempt('a conversation opens from the list and gets read', async () => {
     await chatRow(page, DIRECT_PARTNER).click();
     await waitForMessage(conversationPane(page), LATER);
-    await page
-      .locator('button.src-f', { hasText: DIRECT_PARTNER })
-      .locator('.n')
-      .waitFor({ state: 'detached' });
+    await sidebarBadge(page, DIRECT_PARTNER).waitFor({ state: 'detached' });
     await takeThemed(context, 'unified conversation open');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');

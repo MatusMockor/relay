@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { OWNER_ID, TEAM } from '@relay/discord-bridge/testing';
 import type { Locator } from 'playwright';
-import { closeSettings, confirmDialog, openSettings, setSwitch } from '../app/settings';
+import { SOURCES } from '../app/names';
+import { openSourcesPage } from '../app/places';
+import { closeSettings, confirmDialog, openSettings } from '../app/settings';
+import { hideSource, showSource } from '../app/source-cards';
 import { takeThemed } from '../capture/themed-shots';
 import { attemptInOrder } from '../scenarios/scenario-steps';
 import {
@@ -27,13 +30,17 @@ const verifyToken = async (panel: Locator): Promise<Locator> => {
   return card;
 };
 
-const enableLauncher = async (context: DiscordLaunchContext): Promise<void> => {
+const followVisibility = async (context: DiscordLaunchContext): Promise<void> => {
   const { page } = context;
   const look = await openSettings(page, 'look');
   await look.getByRole('radio', { name: 'Podľa systému' }).click();
-  const about = await openSettings(page, 'about');
+  await closeSettings(page);
+  await openSourcesPage(page);
+  await hideSource(page, SOURCES.t3);
+  await openSettings(page, 'about');
   assert.equal(await page.locator('#settings-tab-discordLaunch').count(), 0);
-  await setSwitch(about, 'Spúšťanie agentov', true);
+  await closeSettings(page);
+  await showSource(page, SOURCES.t3);
   const panel = await openSection(context);
   assert.ok(await panel.getByRole('switch', { name: 'Spúšťanie z Discordu' }).isDisabled());
   await takeThemed(context, 'empty section');
@@ -92,7 +99,7 @@ export const signIn = async (context: DiscordLaunchContext): Promise<void> => {
 
 export const setUp = (context: DiscordLaunchContext): Promise<boolean> =>
   attemptInOrder(context.check, [
-    ['the section needs the launching feature', () => enableLauncher(context)],
+    ['the section follows the visibility of T3 Code', () => followVisibility(context)],
     ['a terminal setup is only offered', () => offerTakeover(context)],
     ['a token shows the application', () => explainProblems(context)],
     ['commands are registered after a warning', () => registerCommands(context)],

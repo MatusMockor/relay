@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { conversationPane, waitForMessage } from '../app/messenger';
-import { openSidebarFolder } from '../app/sidebar';
+import { openConversation } from '../app/places';
 import { takeInEverySize } from '../capture/small-window-shots';
 import { takeThemed } from '../capture/themed-shots';
 import { ACME_CHANNEL, CHANNEL_ID } from '../slack/slack-seed';
@@ -16,7 +16,7 @@ export const surviveOutage = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
   const delivered = (): number =>
     (slack.acme.messages.get(CHANNEL_ID) ?? []).filter(({ text }) => text === TEXT).length;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   const pane = conversationPane(page);
   const field = pane.getByRole('textbox', { name: 'Napíš správu…' });
   await check.attempt('the keyboard alone reaches the composer', async () => {
