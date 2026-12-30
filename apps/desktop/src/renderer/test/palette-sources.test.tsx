@@ -80,7 +80,7 @@ describe('command palette as a switch between sources', () => {
   });
 
   it.each([
-    ['pripojit hermes', 'agents'],
+    ['pripojit hermes', 'hermes'],
     ['nastavenia notifikacie', 'notifications'],
     ['nastavenia vzhlad', 'look'],
   ])('opens the settings typed as "%s"', async (query, section) => {
