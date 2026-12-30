@@ -7,6 +7,7 @@ export interface SlackGateway {
   readonly port: number;
   goOnline(): Promise<void>;
   goOffline(): Promise<void>;
+  holdAnswers(): () => void;
 }
 
 const FORWARDED = ['content-type', 'x-oauth-scopes', 'retry-after'] as const;
@@ -85,10 +86,13 @@ const joinSocket = (
 };
 
 export const startSlackGateway = async (stubs: readonly SlackStub[]): Promise<SlackGateway> => {
+  let answers: Promise<void> = Promise.resolve();
   const server = createServer((request, response) => {
-    forward(stubs, request, response).catch(() => {
-      response.destroy();
-    });
+    answers
+      .then(() => forward(stubs, request, response))
+      .catch(() => {
+        response.destroy();
+      });
   });
   server.on('upgrade', (request, client, head) => {
     joinSocket(stubs, request, client, head);
@@ -107,6 +111,15 @@ export const startSlackGateway = async (stubs: readonly SlackStub[]): Promise<Sl
   return {
     port,
     goOnline: () => listen(port),
+    holdAnswers: () => {
+      let release = (): void => undefined;
+      answers = new Promise((resolve) => {
+        release = resolve;
+      });
+      return () => {
+        release();
+      };
+    },
     goOffline: () =>
       new Promise((resolve) => {
         server.close(() => {

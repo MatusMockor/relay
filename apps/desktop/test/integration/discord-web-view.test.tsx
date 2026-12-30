@@ -142,7 +142,7 @@ describe('Discord view', () => {
   it('creates no view while the feature is off', async () => {
     const { platform, profile } = await startDesktop(false);
     open(platform);
-    expect(await screen.findByText('Discord je vypnutý')).toBeDefined();
+    expect(await screen.findByText('Discord je skrytý')).toBeDefined();
     expect(profile.views).toEqual([]);
   });
 

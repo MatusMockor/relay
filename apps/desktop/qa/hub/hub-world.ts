@@ -2,7 +2,7 @@ import type { AgentWorld } from '../agents/agent-world';
 import { startAgentWorld } from '../agents/agent-world';
 import { smallInbox } from '../seed/small-inbox';
 import { MAREK, OWNER, PETRA } from '../slack/slack-people';
-import { CHANNEL_ID, DIRECT_ID } from '../slack/slack-seed';
+import { CHANNEL_ID, DIRECT_ID, PRIVATE_ID } from '../slack/slack-seed';
 import { type SlackWorld, startSlackWorld } from '../slack/slack-world';
 
 export interface HubWorld {
@@ -14,6 +14,11 @@ export const MENTION = 'pozrieš sa pred vydaním na opakovanú platbu?';
 export const DIRECT = 'Stihneme dnes prejsť návrh filtrov?';
 
 export const THREAD_MENTION = 'stihneš ten export pozrieť ešte dnes?';
+
+export const THREAD_REPLY = 'Zákazník potvrdil, že mu to stačí.';
+export const HELD_MENTION = 'pošleš do vlákna aj odkaz na opravu?';
+export const OFFLINE_MENTION = 'potrebujem od teba schváliť rozpočet.';
+export const LATEST_MENTION = 'nasadenie skončilo, pozrieš výsledok?';
 
 export const RUNS = {
   waiting: 'Ktorú verziu API použiť?',
@@ -52,6 +57,15 @@ const leaveUnread = ({ acme }: SlackWorld): void => {
     ts: secondsAgo(5 * MINUTE),
     user: PETRA,
     text: DIRECT,
+  });
+};
+
+export const mentionWhileClosed = ({ acme }: SlackWorld): void => {
+  acme.messages.get(PRIVATE_ID)?.push({
+    type: 'message',
+    ts: secondsAgo(1),
+    user: MAREK,
+    text: `<@${OWNER}> ${OFFLINE_MENTION}`,
   });
 };
 

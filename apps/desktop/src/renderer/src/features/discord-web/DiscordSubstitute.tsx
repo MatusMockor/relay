@@ -16,7 +16,7 @@ const COPY: Readonly<Record<DiscordFrameStatus, SubstituteCopy>> = {
     title: 'Discord sa nepodarilo načítať',
     text: 'Skontroluj pripojenie na internet a skús to znova.',
   },
-  inactive: { title: 'Discord je vypnutý', text: 'Zapni ho v nastaveniach Relay.' },
+  inactive: { title: 'Discord je skrytý', text: 'Zobrazíš ho cez Spravovať zdroje.' },
 };
 
 export function DiscordSubstitute({

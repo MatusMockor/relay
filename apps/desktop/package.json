@@ -2,7 +2,7 @@
   "name": "@relay/desktop",
   "productName": "Relay",
   "version": "0.2.0",
-  "description": "Desktop mail and calendar client with an AI assistant",
+  "description": "Messages, AI agents, mail and calendar in one desktop app",
   "author": {
     "name": "Matúš Močkor",
     "email": "info@codevo.app"

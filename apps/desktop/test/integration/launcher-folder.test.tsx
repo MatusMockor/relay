@@ -11,6 +11,7 @@ import {
   type LauncherFixture,
   openFromMail,
   startLauncherFixture,
+  button,
 } from './support/launcher-app';
 
 const LAUNCH = 't3_thread_launch';
@@ -30,9 +31,6 @@ const shop = (root: string, places: readonly string[]): FakeProject =>
   });
 
 let app: LauncherFixture;
-
-const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
-  within(dialog).getByRole<HTMLButtonElement>('button', { name });
 
 const isStartBlocked = (dialog: HTMLElement): boolean => button(dialog, 'Spustiť').disabled;
 

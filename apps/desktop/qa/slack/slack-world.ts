@@ -12,6 +12,7 @@ export interface SlackWorld {
   texts(): string[];
   goOnline(): Promise<void>;
   goOffline(): Promise<void>;
+  holdAnswers(): () => void;
   close(): Promise<void>;
 }
 
@@ -38,6 +39,7 @@ export const startSlackWorld = async (): Promise<SlackWorld> => {
     texts: () => stubs.flatMap(textsOf),
     goOnline: () => gateway.goOnline(),
     goOffline: () => gateway.goOffline(),
+    holdAnswers: () => gateway.holdAnswers(),
     close: () => closeAll(stubs, gateway),
   };
 };
@@ -71,14 +73,12 @@ export const deliverLive = (
   );
 };
 
-export const deliverThreadMention = (acme: SlackStub, text: string): string => {
-  const root = acme.messages.get(CHANNEL_ID)?.find((message) => message.text === TEXTS.root);
+export const deliverReply = (acme: SlackStub, rootText: string, text: string): string => {
+  const root = acme.messages.get(CHANNEL_ID)?.find((message) => message.text === rootText);
   assert.ok(root, 'the thread has its first message');
-  deliverLive(acme, {
-    channel: CHANNEL_ID,
-    user: MAREK,
-    text: `<@${OWNER}> ${text}`,
-    threadTs: root.ts,
-  });
+  deliverLive(acme, { channel: CHANNEL_ID, user: MAREK, text, threadTs: root.ts });
   return root.ts;
 };
+
+export const deliverThreadMention = (acme: SlackStub, text: string): string =>
+  deliverReply(acme, TEXTS.root, `<@${OWNER}> ${text}`);
