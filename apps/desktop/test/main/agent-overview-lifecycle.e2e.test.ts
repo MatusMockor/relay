@@ -8,7 +8,7 @@ const TOKEN_PATHS: Readonly<Record<SignInAgentSource, string>> = {
   hermes: '/auth/native/token',
 };
 
-const DISABLED = { ok: false, error: { message: 'Prehľad agentov je vypnutý.' } };
+const DISABLED = { ok: false, error: { message: 'Všetky zdroje agentov sú v Relay skryté.' } };
 
 describe('agent overview lifecycle over IPC', () => {
   let world: AgentOverviewWorld;
@@ -22,7 +22,7 @@ describe('agent overview lifecycle over IPC', () => {
   });
 
   const interruptions = {
-    'turning the overview off': async () => {
+    'hiding the agent sources': async () => {
       await world.turn(false);
     },
     'signing out': async (source: SignInAgentSource) => {
@@ -63,7 +63,8 @@ describe('agent overview lifecycle over IPC', () => {
     },
   );
 
-  it('answers nothing while the feature is off', async () => {
+  it('answers nothing while every agent source is hidden', async () => {
+    await world.turn(false);
     expect(
       await Promise.all([
         world.bridge.invoke('local.agents.setup'),
@@ -91,7 +92,7 @@ describe('agent overview lifecycle over IPC', () => {
   });
 
   it.each(['local.agents.view', 'local.agents.events'] as const)(
-    'ends %s once the feature is turned off',
+    'ends %s once the agent sources are hidden',
     async (channel) => {
       await world.turn(true);
       await world.statuses();
@@ -115,9 +116,9 @@ describe('agent overview lifecycle over IPC', () => {
     },
   );
 
-  it('opens the settings and saves a source right after it is turned on', async () => {
+  it('opens the settings and saves a source right after it is shown', async () => {
     const [enabled, setup, configured] = await Promise.all([
-      world.bridge.invoke('settings.device.set', { features: { agentOverview: true } }),
+      world.bridge.invoke('settings.device.set', { hiddenSources: [] }),
       world.turn(true).then(() => world.setup()),
       world.turn(true).then(() => world.configure(world.configChange('t3'))),
     ]);
@@ -146,7 +147,7 @@ describe('agent overview lifecycle over IPC', () => {
     },
   );
 
-  it('keeps rotated Hermes tokens when the overview is turned off meanwhile', async () => {
+  it('keeps rotated Hermes tokens when the agent sources are hidden meanwhile', async () => {
     await world.turn(true);
     await world.configure(world.configChange('hermes'));
     expectOk(await world.signIn('hermes'));

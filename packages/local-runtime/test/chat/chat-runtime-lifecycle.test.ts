@@ -81,13 +81,23 @@ describe('chat runtime lifecycle', () => {
     harness.provider.emit({ type: 'resync' });
     await harness.time.advance(0);
 
-    await harness.settings.update({ features: { chat: false } });
+    await harness.settings.update({ hiddenSources: ['slack'] });
     await harness.time.advance(0);
     answer();
     await harness.time.advance(0);
 
     expect(await storedTexts(harness)).toEqual([]);
     expect(harness.time.pendingCount).toBe(0);
+  });
+
+  it('contacts nobody while no workspace is connected', async () => {
+    const harness = createChatHarness();
+    await harness.runtime.start();
+    await harness.time.advance(MINUTE);
+
+    expect(harness.provider.sessions).toEqual([]);
+    expect(harness.provider.calls).toEqual([]);
+    await harness.runtime.close();
   });
 
   it('stays closed when it is closed during the start', async () => {
@@ -118,11 +128,11 @@ describe('chat runtime lifecycle', () => {
 
   it('follows the settings without a restart', async () => {
     const harness = await startConnected();
-    await harness.settings.update({ features: { chat: false } });
+    await harness.settings.update({ hiddenSources: ['slack'] });
     await harness.time.advance(0);
     const off = harness.provider.openSessions();
     const pending = harness.time.pendingCount;
-    await harness.settings.update({ features: { chat: true } });
+    await harness.settings.update({ hiddenSources: [] });
     await harness.time.advance(0);
     const on = harness.provider.openSessions();
     await harness.settings.update({ mode: 'synced' });
@@ -185,7 +195,7 @@ describe('chat runtime lifecycle', () => {
 
   it('does nothing while the feature is off', async () => {
     const harness = await startConnected();
-    await harness.settings.update({ features: { chat: false } });
+    await harness.settings.update({ hiddenSources: ['slack'] });
     await harness.time.advance(0);
     const calls = harness.provider.calls.length;
     await harness.time.advance(120 * MINUTE);
@@ -200,12 +210,12 @@ describe('chat runtime lifecycle', () => {
       ts: harness.provider.tsNow(),
     });
 
-    await harness.settings.update({ features: { chat: false } });
+    await harness.settings.update({ hiddenSources: ['slack'] });
     await harness.time.advance(MINUTE);
     expect(harness.provider.count('markRead')).toBe(0);
     expect(harness.provider.halted).toBe(true);
 
-    await harness.settings.update({ features: { chat: true } });
+    await harness.settings.update({ hiddenSources: [] });
     await harness.time.advance(0);
     expect(harness.provider.halted).toBe(false);
     expect(harness.provider.openSessions()).toBe(1);
