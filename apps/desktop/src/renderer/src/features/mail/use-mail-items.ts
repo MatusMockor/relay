@@ -33,7 +33,9 @@ export const useMailItems = (): MailItems => {
   const isScheduled = folder.kind === 'view' && folder.view === 'scheduled';
   const isTasks = folder.kind === 'view' && folder.view === 'tasks';
   const presence = useMailPresence();
-  const hasMail = presence === 'shown' && (isMailFolder(folder) || usesThreadList(folder));
+  const waitsForPresence = presence === 'loading' && !isMailFolder(folder);
+  const hasMail =
+    presence !== 'hidden' && !waitsForPresence && (isMailFolder(folder) || usesThreadList(folder));
   const listsThreads = hasMail && usesThreadList(folder);
   const pending = usePendingPriorities();
   const params = useListParams();
@@ -48,7 +50,7 @@ export const useMailItems = (): MailItems => {
   const listed = useMemo(() => {
     const inScope = (item: MailItem) => scope === 'all' || itemAccountId(item) === scope;
     if (!hasMail) {
-      return { items: [], loading: presence === 'loading' };
+      return { items: [], loading: waitsForPresence };
     }
     if (isDrafts) {
       return {
@@ -69,7 +71,7 @@ export const useMailItems = (): MailItems => {
     };
   }, [
     hasMail,
-    presence,
+    waitsForPresence,
     isTasks,
     pending,
     isDrafts,
