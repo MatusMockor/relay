@@ -2,6 +2,8 @@
 import type { DiscordShortcut } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NEXT } from '../src/state/folders';
+import { useUiStore } from '../src/state/ui-store';
 import { renderApp, resetStores, storageWith } from './support/render-app';
 import { resetWithSidebar, sidebar } from './support/task-systems';
 
@@ -25,7 +27,7 @@ describe('Discord shortcut in the sidebar', () => {
   beforeEach(resetWithSidebar);
   afterEach(resetStores);
 
-  it('opens the Discord view and returns to the mail list', async () => {
+  it('opens the Discord view and returns to the start of Relay', async () => {
     start(true);
     await screen.findByRole('listbox', { name: 'Konverzácie' });
     const item = await within(sidebar()).findByRole('button', { name: /Komunita/ });
@@ -37,7 +39,7 @@ describe('Discord shortcut in the sidebar', () => {
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Späť do Relay' }));
     });
-    expect(await screen.findByRole('listbox', { name: 'Konverzácie' })).toBeDefined();
+    expect(useUiStore.getState().folder).toEqual(NEXT);
     expect(screen.queryByRole('region', { name: 'Discord - Komunita' })).toBeNull();
   });
 
