@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBrowserPlatform } from '../src/platform/BrowserPlatform';
 import type { Platform } from '../src/platform/Platform';
+import { INBOX } from '../src/state/folders';
 import { type SettingsSection, setUi, useUiStore } from '../src/state/ui-store';
 import { demoClient, gate, settle } from './features-support';
 import { type ContractServer, startContractServer } from './support/contract-server';
@@ -63,6 +64,7 @@ describe('settings in synced mode', () => {
     await waitFor(() => {
       expect(screen.getByRole('status').textContent).toContain('Odhlásenie zlyhalo');
     });
+    expect(useUiStore.getState().folder).toEqual(INBOX);
   });
 
   it('sends settings changes one at a time', async () => {
