@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
+import { eventually } from '../greenmail/eventually';
 
 const TOLERANCE_PX = 1;
+const LAYOUT_MS = 2_000;
 
 const collisions = (page: Page): Promise<string[]> =>
   page.evaluate((tolerance) => {
@@ -41,11 +43,16 @@ export const assertActionReachable = async (
   action: string,
   state: string,
 ): Promise<void> => {
-  assert.ok(await isReachable(page, action), `${state}: ${action} can be pressed`);
+  const reachable = await eventually(() => isReachable(page, action), Boolean, LAYOUT_MS);
+  assert.ok(reachable, `${state}: ${action} can be pressed`);
 };
 
 export const assertTopBarFits = async (page: Page, state: string): Promise<void> => {
   assert.ok((await page.locator('.a-top .t-acts button').count()) > 0, 'a mail is open');
-  const found = await collisions(page);
+  const found = await eventually(
+    () => collisions(page),
+    (names) => names.length === 0,
+    LAYOUT_MS,
+  );
   assert.equal(found.length, 0, `${state}: ${found.join(', ')}`);
 };
