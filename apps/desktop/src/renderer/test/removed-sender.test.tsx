@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import type { MailClient } from '@relay/client';
-import type { MailAccount } from '@relay/shared';
+import type { AccountScope, MailClient } from '@relay/client';
+import { AccountIdSchema, type MailAccount } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { selectFolder } from '../src/features/mail/navigation';
 import { NEXT } from '../src/state/folders';
-import { useUiStore } from '../src/state/ui-store';
+import { setUi, useUiStore } from '../src/state/ui-store';
 import { press } from './features-support';
 import { openComposer } from './support/composer';
 import { renderNext, resetNext } from './support/render-next';
@@ -98,10 +98,13 @@ describe('a new message whose account was disconnected', () => {
   beforeEach(resetNext);
   afterEach(resetNext);
 
-  const start = async () => {
+  const start = async (scope: AccountScope = 'all') => {
     const mail = clientWith();
     renderNext({ mail });
     await screen.findByRole('region', { name: 'Na rade' });
+    act(() => {
+      setUi({ scope });
+    });
     const dialog = openComposer();
     const from = await within(dialog).findByRole('button', { name: /^Od: / });
     const [, email = ''] =
@@ -119,8 +122,11 @@ describe('a new message whose account was disconnected', () => {
     return { mail, dialog };
   };
 
-  it('is not sent from the next account', async () => {
-    const { mail, dialog } = await start();
+  it.each([
+    ['the main account', 'all' as const],
+    ['the account on screen', AccountIdSchema.parse('acc-fl')],
+  ])('is not sent from the next account after %s went away', async (_name, scope) => {
+    const { mail, dialog } = await start(scope);
     const sent = await sentCount(mail);
     press('Enter', { ctrlKey: true }, within(dialog).getByRole('textbox', { name: 'Text správy' }));
 

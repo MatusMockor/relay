@@ -15,15 +15,15 @@ export interface ComposeSender {
 
 export const useComposeSender = (init: ComposeInit, scope: AccountScope): ComposeSender => {
   const model = useAccountsModel();
-  const first =
-    init.accountId ?? (scope === 'all' ? model.primary?.id : scope) ?? model.accounts[0]?.id;
-  const [chosen, pick] = useState(first);
+  const first = (scope === 'all' ? model.primary?.id : scope) ?? model.accounts[0]?.id;
+  const [chosen, pick] = useState(init.accountId);
   const id = chosen ?? first;
+  const shown = id === undefined ? undefined : model.byId.get(id)?.id;
   useEffect(() => {
-    if (chosen === undefined && first !== undefined) {
-      pick(first);
+    if (chosen === undefined && shown !== undefined) {
+      pick(shown);
     }
-  }, [chosen, first]);
+  }, [chosen, shown]);
   return {
     id,
     account: id === undefined ? undefined : model.byId.get(id),
