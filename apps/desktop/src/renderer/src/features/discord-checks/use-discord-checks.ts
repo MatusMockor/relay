@@ -1,7 +1,52 @@
-export interface DiscordCheck {
-  readonly id: string;
-}
+import type { DiscordCheck } from '@relay/shared';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { useAppContext } from '../../data/hooks/services-context';
+import { useSourceVisible } from '../../data/hooks/use-source-visibility';
+import { createDiscordCheckClient, type DiscordCheckClient } from './discord-check-client';
+
+export const DISCORD_CHECKS_QUERY = ['discord-checks'] as const;
 
 const NO_CHECKS: readonly DiscordCheck[] = [];
 
-export const useDiscordChecks = (): readonly DiscordCheck[] => NO_CHECKS;
+export interface DiscordCheckList {
+  readonly checks: readonly DiscordCheck[];
+  readonly error: Error | null;
+  readonly retry: () => void;
+}
+
+const useVisibleCheckClient = (): DiscordCheckClient | null => {
+  const { bridge } = useAppContext().platform;
+  const visible = useSourceVisible('discord');
+  return useMemo(
+    () => (bridge === null || !visible ? null : createDiscordCheckClient(bridge)),
+    [bridge, visible],
+  );
+};
+
+export const useDiscordCheckList = (): DiscordCheckList => {
+  const client = useVisibleCheckClient();
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      client?.follow(() => {
+        void queryClient.invalidateQueries({ queryKey: DISCORD_CHECKS_QUERY });
+      }),
+    [client, queryClient],
+  );
+  const { data, error, refetch } = useQuery({
+    queryKey: DISCORD_CHECKS_QUERY,
+    queryFn: client === null ? skipToken : () => client.list(),
+    staleTime: 0,
+    networkMode: 'always',
+  });
+  return {
+    checks: client === null ? NO_CHECKS : (data ?? NO_CHECKS),
+    error: client === null ? null : error,
+    retry: () => {
+      void refetch();
+    },
+  };
+};
+
+export const useDiscordChecks = (): readonly DiscordCheck[] => useDiscordCheckList().checks;
