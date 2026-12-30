@@ -44,7 +44,7 @@ function PanelHead({ content, tab }: PanelHeadProps) {
   if (title !== undefined && tab === 'contact') {
     return (
       <div className="stabs side-h">
-        <h2>{title}</h2>
+        <span className="side-t">{title}</span>
         <CloseButton />
       </div>
     );

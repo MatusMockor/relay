@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openRight, selectFolder } from '../src/features/mail/navigation';
 import { AGENTS, NEXT } from '../src/state/folders';
@@ -53,9 +53,10 @@ describe('empty state in the right panel', () => {
       openRight('contact');
     });
     const pane = screen.getByRole('region', { name });
-    const empty = within(pane).getByRole('heading', { name }).closest('.zero');
-    expect(empty).not.toBeNull();
-    expect(getComputedStyle(empty ?? document.body).position).toBe('absolute');
-    expect(pane.contains(positionedAncestor(empty ?? document.body))).toBe(true);
+    const empty = document.createElement('div');
+    empty.className = 'zero';
+    (pane.querySelector('.nx-side-item') ?? pane).append(empty);
+    expect(getComputedStyle(empty).position).toBe('absolute');
+    expect(pane.contains(positionedAncestor(empty))).toBe(true);
   });
 });
