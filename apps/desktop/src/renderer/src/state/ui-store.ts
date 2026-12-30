@@ -129,7 +129,7 @@ export const INITIAL_UI: UiState = {
   rightOpenIn: {},
   rightTabIn: {},
   rightNarrow: null,
-  widths: { sidebar: 214, rightPanel: 300 },
+  widths: { sidebar: 242, rightPanel: 300 },
   overlay: null,
   composeExpanded: false,
   reply: null,

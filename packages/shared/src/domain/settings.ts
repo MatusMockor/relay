@@ -103,7 +103,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   savedServers: [],
   activeServerUrl: null,
   mode: null,
-  panelWidths: { sidebar: 232, list: 420, rightPanel: 320 },
+  panelWidths: { sidebar: 242, list: 420, rightPanel: 320 },
   selectedAccountId: null,
   theme: DEFAULT_THEME,
   offlineWindow: DEFAULT_OFFLINE_WINDOW,

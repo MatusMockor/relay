@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { z } from 'zod';
 import { useAppContext } from '../../data/hooks/services-context';
+import { storedWidths } from './panel-widths';
 import {
   type RightTab,
   setUi,
@@ -69,12 +70,7 @@ export const useLayoutPersistence = (): (() => void) => {
       if (!active || useUiStore.getState().widths !== widthsAtRead) {
         return;
       }
-      setUi({
-        widths: {
-          sidebar: settings.panelWidths.sidebar,
-          rightPanel: settings.panelWidths.rightPanel,
-        },
-      });
+      setUi({ widths: storedWidths(settings.panelWidths) });
     });
     const unsubscribe = useUiStore.subscribe((state, previous) => {
       if (

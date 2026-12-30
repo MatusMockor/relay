@@ -61,7 +61,7 @@ const renderFooter = async (initial: UpdateStatus) => {
   const driver = updatablePlatform(initial);
   setUi({ leftUser: true });
   renderApp({ demo: demoClient, platform: driver.platform, now: () => NOW });
-  const sidebar = await screen.findByRole('navigation', { name: 'Priečinky' });
+  const sidebar = await screen.findByRole('navigation', { name: 'Zdroje' });
   await within(sidebar).findByRole('button', { name: VERSION });
   return { ...driver, sidebar };
 };

@@ -48,7 +48,7 @@ const tab = () => {
 
 const showShell = async () => {
   const { platform } = renderApp();
-  await screen.findByRole('navigation', { name: 'Priečinky' });
+  await screen.findByRole('navigation', { name: 'Zdroje' });
   return platform;
 };
 

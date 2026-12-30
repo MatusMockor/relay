@@ -105,7 +105,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   [
     'Panely a AI',
     [
-      ['Priečinky vľavo', ['[']],
+      ['Ľavý panel so zdrojmi', ['[']],
       ['Pravý panel', ['I']],
       ['Šírka panela na úchyte', ['←', '→']],
       ['Pôvodná šírka', ['dvojklik']],

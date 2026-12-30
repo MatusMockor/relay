@@ -2,11 +2,11 @@ import type { UiState } from '../../state/ui-store';
 import { rightPanelOf, type RightPanelState } from '../side/right-panel-state';
 
 export const LIMITS = {
-  sidebar: { min: 180, max: 360, initial: 214, cut: 120 },
+  sidebar: { min: 180, max: 360, initial: 242, cut: 120 },
   rightPanel: { min: 260, max: 520, initial: 300, cut: 200 },
 } as const;
 export const MIN_MIDDLE = 420;
-export const COMFORTABLE_MIDDLE = 500;
+const NARROW_BELOW = { withLeft: 1014, alone: 800 } as const;
 
 type LayoutState = RightPanelState & Pick<UiState, 'leftUser' | 'widths'>;
 
@@ -19,10 +19,8 @@ export interface LayoutModel {
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export const isNarrow = (viewport: number, leftUser: boolean | null): boolean => {
-  const left = leftUser === false ? 0 : LIMITS.sidebar.initial;
-  return viewport < left + LIMITS.rightPanel.initial + COMFORTABLE_MIDDLE;
-};
+export const isNarrow = (viewport: number, leftUser: boolean | null): boolean =>
+  viewport < (leftUser === false ? NARROW_BELOW.alone : NARROW_BELOW.withLeft);
 
 const fitsBoth = (viewport: number): boolean =>
   viewport >= LIMITS.sidebar.min + LIMITS.rightPanel.min + MIN_MIDDLE;

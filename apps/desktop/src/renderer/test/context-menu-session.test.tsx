@@ -41,7 +41,7 @@ describe('context menu across a session expiry', () => {
     );
     await platform.tokenStore(server.url).save(tokens('access-1'));
     const { session: controller } = renderApp({ platform });
-    await screen.findByRole('navigation', { name: 'Priečinky' });
+    await screen.findByRole('navigation', { name: 'Zdroje' });
 
     const settled: (string | null)[] = [];
     act(() => {
@@ -59,7 +59,7 @@ describe('context menu across a session expiry', () => {
       await controller.authenticate('login', { email: 'jan@domov.sk', password: 'heslo-1234' });
       controller.finishOnboarding();
     });
-    await screen.findByRole('navigation', { name: 'Priečinky' });
+    await screen.findByRole('navigation', { name: 'Zdroje' });
     expect(screen.queryByRole('menu')).toBeNull();
   });
 });
