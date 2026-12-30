@@ -6,6 +6,7 @@ import { ChatConversations } from './connections/chat-conversations';
 import { ChatDisconnector } from './connections/chat-disconnector';
 import { ChatFileCache } from './files/chat-file-cache';
 import { ChatFileReader } from './files/chat-file-reader';
+import { ChatAttentionReader } from './messages/chat-attention-reader';
 import { ChatContextReader } from './messages/chat-context-reader';
 import { ChatDeliveryCheck } from './messages/chat-delivery-check';
 import { ChatFollowingHistory } from './messages/chat-following-history';
@@ -93,6 +94,7 @@ export const createChatEngine = (deps: ChatEngineDeps): ChatEngine => {
         gateway,
         pages,
         context: new ChatContextReader({ lookup, pages, newer }),
+        attention: new ChatAttentionReader(deps),
         threads: new ChatThreadReader(deps, { gateway, lookup, ingest }),
         searcher: new ChatSearcher(deps, {
           gateway,

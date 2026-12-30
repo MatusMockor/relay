@@ -29,6 +29,11 @@ export class MemoryChatConversationRepository implements ChatConversationReposit
     return conversations.filter((conversation) => conversation.connectionId === connectionId);
   }
 
+  async listUnread(): Promise<ChatConversation[]> {
+    const conversations = await this.list();
+    return conversations.filter(({ unreadCount, archived }) => unreadCount > 0 && !archived);
+  }
+
   findById(id: ChatConversationId): Promise<ChatConversation | null> {
     return Promise.resolve(this.tables.conversations.get(id) ?? null);
   }

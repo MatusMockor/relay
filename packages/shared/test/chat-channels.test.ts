@@ -27,6 +27,7 @@ describe('chat channels', () => {
       'local.chat.files.read',
       'local.chat.members.list',
       'local.chat.messages.around',
+      'local.chat.messages.attention',
       'local.chat.messages.edit',
       'local.chat.messages.list',
       'local.chat.messages.markRead',
