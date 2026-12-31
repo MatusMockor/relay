@@ -1,4 +1,4 @@
-import { type AccountScope, describeError, type RecipientKind } from '@relay/client';
+import type { AccountScope, RecipientKind } from '@relay/client';
 import { queryKeys, useClient } from '@relay/client/react';
 import type { Draft, DraftContent } from '@relay/shared';
 import { Sheet } from '@relay/ui';
@@ -10,7 +10,6 @@ import { showToast } from '../../state/toast-store';
 import { type ComposeInit, setUi, useUiStore } from '../../state/ui-store';
 import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
-import { useAccountsModel } from '../mail/use-accounts-model';
 import { AiBar, BusyOverlay } from './AiBar';
 import { AttachmentChips } from './attachments/AttachmentChips';
 import { filesOf, inputsFromFiles } from './attachments/attachment-inputs';
@@ -26,8 +25,10 @@ import { RECIPIENT_INPUT_IDS } from './recipients/compose-recipients';
 import { RecipientRows } from './recipients/RecipientRows';
 import { useAttachmentPicker } from './use-attachment-picker';
 import { useComposeAi } from './use-compose-ai';
+import { useComposeClose } from './use-compose-close';
 import { useComposeDraft } from './use-compose-draft';
 import { useComposeSaving } from './use-compose-saving';
+import { useComposeSender } from './use-compose-sender';
 import { composeShortcut } from './compose-shortcuts';
 import { usePublishRecipient } from './use-publish-recipient';
 import { SubjectField } from './SubjectField';
@@ -41,15 +42,10 @@ function ComposeForm({
   readonly init: ComposeInit;
   readonly scope: AccountScope;
 }) {
-  const model = useAccountsModel();
+  const sender = useComposeSender(init, scope);
   const client = useClient();
   const queryClient = useQueryClient();
   const actions = useMailActions();
-  const fallback =
-    init.accountId ?? (scope === 'all' ? model.primary?.id : scope) ?? model.accounts[0]?.id;
-  const [chosenAccountId, setAccountId] = useState(init.accountId);
-  const accountId = chosenAccountId ?? fallback;
-  const account = accountId === undefined ? undefined : model.byId.get(accountId);
   const [opened] = useState(
     () =>
       init.opened ??
@@ -71,9 +67,9 @@ function ComposeForm({
   );
   const draft = useComposeDraft(writer);
   const contentWith = (attachments: Draft['attachments']): DraftContent | null =>
-    account === undefined
+    sender.id === undefined
       ? null
-      : composeContent({ accountId: account.id, recipients, subject, body, attachments, init });
+      : composeContent({ accountId: sender.id, recipients, subject, body, attachments, init });
   const attachments = useComposeAttachments({
     initial: start.attachments,
     ensureDraft: () => draft.ensure(() => contentWith([])),
@@ -102,39 +98,25 @@ function ComposeForm({
     content,
     blank: body.trim() === '' && subject.trim() === '',
     saving,
-    changes: [recipients, subject, body],
+    senderGone: sender.gone,
+    changes: [recipients, subject, body, sender.id],
   });
   const close = () => {
     setUi((state) =>
       state.overlay?.kind === 'compose' && state.overlay.init === init ? { overlay: null } : {},
     );
   };
-  const saveAndClose = () => {
-    if (saving) {
-      return;
-    }
-    const ready = content();
-    const empty = body.trim() === '' && subject.trim() === '' && attachments.items.length === 0;
-    if (ready === null || empty) {
-      draft.cancelScheduled();
-      const discard = init.draftId === undefined ? draft.discard() : Promise.resolve();
-      void discard.catch(() => undefined);
-      close();
-      return;
-    }
-    setSaving(true);
-    draft.keep(ready).then(
-      () => {
-        close();
-        showToast('Koncept uložený do Konceptov');
-        void queryClient.invalidateQueries({ queryKey: queryKeys.drafts() });
-      },
-      (error: unknown) => {
-        setSaving(false);
-        showToast(`Koncept sa nepodarilo uložiť: ${describeError(error)}`);
-      },
-    );
-  };
+  const saveAndClose = useComposeClose({
+    draft,
+    content,
+    empty: body.trim() === '' && subject.trim() === '' && attachments.items.length === 0,
+    unsavable: sender.gone || sender.id === undefined ? sender.problem : null,
+    text: JSON.stringify([recipients, subject, body, attachments.items.map(({ key }) => key)]),
+    keepsDraft: init.draftId !== undefined,
+    saving,
+    setSaving,
+    close,
+  });
   const validate = (): DraftContent | null => {
     if (saving) {
       return null;
@@ -150,6 +132,10 @@ function ComposeForm({
     });
     if (problem !== null) {
       showToast(problem);
+      return null;
+    }
+    if (sender.problem !== null) {
+      showToast(sender.problem);
       return null;
     }
     return content();
@@ -201,7 +187,8 @@ function ComposeForm({
       >
         <ComposeHeader
           title={init.draftId === undefined ? 'Nová správa' : 'Koncept'}
-          account={account}
+          account={sender.account}
+          senderGone={sender.gone}
           onClose={saveAndClose}
           onPickAccount={(button) => {
             setPopup({ kind: 'from', anchor: rectOf(button) });
@@ -264,11 +251,11 @@ function ComposeForm({
       </div>
       <ComposePopups
         popup={popup}
-        accountId={accountId}
+        accountId={sender.id}
         onClose={() => {
           setPopup(null);
         }}
-        onAccount={setAccountId}
+        onAccount={sender.pick}
         onSend={sending.send}
       />
     </Sheet>

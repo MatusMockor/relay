@@ -1,7 +1,9 @@
 .a-top {
+  --top-gap: 24px;
+  --top-near: 12px;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: var(--top-gap);
   padding: 0 28px 0 32px;
   height: var(--bar-h);
   flex: none;
@@ -9,10 +11,11 @@
 }
 .a-tabs {
   display: flex;
+  flex: 0 20 auto;
   gap: 4px;
   align-items: center;
   min-width: 0;
-  margin-left: -10px;
+  margin-left: calc(2px - var(--top-near));
   padding: 7px 0;
   position: relative;
   overflow-x: auto;
@@ -73,6 +76,13 @@
   font-size: var(--fs-sm);
   flex: none;
 }
+.a-top .right:has(> .srch.open) {
+  flex: 0 1 auto;
+  min-width: 216px;
+}
+.a-top .right > * {
+  flex: none;
+}
 .srch {
   display: flex;
   flex: none;
@@ -87,6 +97,10 @@
 .srch:not(.open):hover {
   background: var(--search-fill-hover);
   color: var(--fg3);
+}
+.a-top .right > .srch.open {
+  flex: 0 1 auto;
+  min-width: 84px;
 }
 .srch.open {
   background: var(--panel);
@@ -210,13 +224,14 @@
   font-variant-numeric: tabular-nums;
 }
 .lt-btn {
-  margin-right: -14px;
+  flex: none;
+  margin-right: calc(var(--top-near) - var(--top-gap));
 }
 .h-nav {
   display: flex;
   flex: none;
   gap: 2px;
-  margin-right: -12px;
+  margin-right: calc(var(--top-near) - var(--top-gap));
 }
 @container main (max-width: 980px) {
   .t-nav ~ .right .srch {
@@ -239,8 +254,8 @@
 }
 @container main (max-width: 700px) {
   .a-top {
+    --top-gap: 16px;
     padding: 0 18px 0 20px;
-    gap: 16px;
   }
   .srch {
     width: 200px;
@@ -248,8 +263,15 @@
 }
 @container main (max-width: 540px) {
   .a-top {
-    gap: 10px;
+    --top-gap: 10px;
+    --top-near: 8px;
     padding: 0 12px 0 14px;
+  }
+  .a-title > .a-note {
+    display: none;
+  }
+  .a-top:has(> .lt-btn):has(> .t-nav, .srch.open) > .h-nav {
+    display: none;
   }
   .a-tab {
     font-size: var(--fs-base);

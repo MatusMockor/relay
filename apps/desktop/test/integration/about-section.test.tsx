@@ -85,7 +85,7 @@ const renderDesktop = async (desktop: ReturnType<typeof startDesktop>) => {
 };
 
 const footer = (): HTMLElement => {
-  const nav = screen.getByRole('navigation', { name: 'Priečinky' });
+  const nav = screen.getByRole('navigation', { name: 'Zdroje' });
   const foot = nav.querySelector<HTMLElement>('.fold-foot');
   expect(foot).not.toBeNull();
   return foot ?? nav;

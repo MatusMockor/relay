@@ -24,7 +24,10 @@ const appMetadata = {
 const target = { serverId: '123456789012345678', channelId: null };
 const bounds = { x: 0, y: 0, width: 100, height: 100 };
 const request = { target, bounds, reload: false };
-const forbidden = { ok: false, error: { code: 'forbidden', message: 'Discord je vypnutý' } };
+const forbidden = {
+  ok: false,
+  error: { code: 'forbidden', message: 'Discord je v Relay skrytý.' },
+};
 
 describe('Discord web over IPC', () => {
   let dir: TempDir;
@@ -66,8 +69,10 @@ describe('Discord web over IPC', () => {
     return { bridge, profile, host, notifications };
   };
 
-  it('is off by default and creates no profile data', async () => {
+  it('creates no profile data before Discord is opened or while it is hidden', async () => {
     const { bridge, profile } = await start();
+    expect(profile.views).toEqual([]);
+    await bridge.invoke('settings.device.set', { hiddenSources: ['discord'] });
     expect(await bridge.invoke('app.discordWeb.show', request)).toEqual({
       ok: true,
       data: { status: 'inactive' },
@@ -77,15 +82,15 @@ describe('Discord web over IPC', () => {
     expect(profile.openViewsAtClear).toEqual([]);
   });
 
-  it('follows the feature switch and closes the page when it is turned off', async () => {
+  it('closes the page when Discord is hidden', async () => {
     const { bridge, profile, host } = await start();
-    await bridge.invoke('settings.device.set', { features: { discord: true } });
+    await bridge.invoke('settings.device.set', { hiddenSources: [] });
     expect(await bridge.invoke('app.discordWeb.show', request)).toEqual({
       ok: true,
       data: { status: 'ready' },
     });
     expect(host.children).toHaveLength(1);
-    await bridge.invoke('settings.device.set', { features: { discord: false } });
+    await bridge.invoke('settings.device.set', { hiddenSources: ['discord'] });
     expect(host.children).toEqual([]);
     expect(profile.views[0]?.webContents.isDestroyed()).toBe(true);
     expect(await bridge.invoke('app.discordWeb.show', request)).toEqual({
@@ -96,7 +101,7 @@ describe('Discord web over IPC', () => {
 
   it('keeps notifications denied until the owner turns them on and follows every change', async () => {
     const first = await start();
-    await first.bridge.invoke('settings.device.set', { features: { discord: true } });
+    await first.bridge.invoke('settings.device.set', { hiddenSources: [] });
     expect(first.notifications()).toEqual([false]);
     await first.bridge.invoke('settings.device.set', { discord: { notifications: true } });
     expect(first.notifications()).toEqual([true]);
@@ -106,15 +111,18 @@ describe('Discord web over IPC', () => {
     expect(second.notifications()).toEqual([false]);
   });
 
-  it('denies notifications when the whole feature is off', async () => {
+  it('denies notifications while Discord is hidden', async () => {
     const { bridge, notifications } = await start();
-    await bridge.invoke('settings.device.set', { discord: { notifications: true } });
+    await bridge.invoke('settings.device.set', {
+      hiddenSources: ['discord'],
+      discord: { notifications: true },
+    });
     expect(notifications()).toEqual([false]);
   });
 
   it('clears the profile once the page is closed', async () => {
     const { bridge, profile } = await start();
-    await bridge.invoke('settings.device.set', { features: { discord: true } });
+    await bridge.invoke('settings.device.set', { hiddenSources: [] });
     await bridge.invoke('app.discordWeb.show', request);
     expect(await bridge.invoke('app.discordWeb.forget')).toEqual({ ok: true, data: { ok: true } });
     expect(profile.openViewsAtClear).toEqual([0]);
@@ -122,7 +130,7 @@ describe('Discord web over IPC', () => {
 
   it('refuses an address instead of an id', async () => {
     const { bridge, profile } = await start();
-    await bridge.invoke('settings.device.set', { features: { discord: true } });
+    await bridge.invoke('settings.device.set', { hiddenSources: [] });
     const result = await bridge.invoke('app.discordWeb.show', {
       ...request,
       target: { serverId: 'https://evil.example/', channelId: null },

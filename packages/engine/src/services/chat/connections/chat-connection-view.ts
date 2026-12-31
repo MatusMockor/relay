@@ -11,11 +11,12 @@ export const toChatConnection = ({
 export interface ChatReach {
   readonly lost: boolean;
   readonly liveLost: boolean;
+  readonly liveSilent: boolean;
 }
 
 export const reachableView = (
   connection: ChatConnection,
-  { lost, liveLost }: ChatReach,
+  { lost, liveLost, liveSilent }: ChatReach,
 ): ChatConnection => {
   if (connection.status !== 'ok') {
     return connection;
@@ -23,5 +24,8 @@ export const reachableView = (
   if (lost) {
     return { ...connection, status: 'connecting' };
   }
-  return liveLost ? { ...connection, liveInterrupted: true } : connection;
+  if (liveLost) {
+    return { ...connection, liveInterrupted: true };
+  }
+  return liveSilent ? { ...connection, liveSilent: true } : connection;
 };

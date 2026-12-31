@@ -1,6 +1,7 @@
 import type { ChatConversation } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { ChatToolAccess } from '../src/chat/chat-tool-access';
 import { engineChatToolBackend } from '../src/chat/engine-chat-tools';
 import { CHAT_UNTRUSTED_NOTICE } from '../src/chat/chat-views';
 import { USER_A } from './support/fixtures';
@@ -75,6 +76,30 @@ describe('chat MCP tools', () => {
       backendFor(new InMemoryMail(), USER_A),
       engineChatToolBackend(chat, () => Promise.resolve(chat.enabled)),
     );
+  });
+
+  it('are worth offering only while a conversation may be read', async () => {
+    const only = new InMemoryChat();
+    const access = new ChatToolAccess(only, () => Promise.resolve(only.enabled));
+    expect(await access.hasReadable()).toBe(false);
+
+    const connection = only.addConnection('slack_T1_U1', { agentAccess: false, showAll: false });
+    only.addConversation(connection, 'C1');
+    expect(await access.hasReadable()).toBe(false);
+
+    only.setAgentAccess(connection.id, true);
+    expect(await access.hasReadable()).toBe(true);
+    only.enabled = false;
+    expect(await access.hasReadable()).toBe(false);
+  });
+
+  it('are not worth offering when every allowed conversation is hidden', async () => {
+    const only = new InMemoryChat();
+    const connection = only.addConnection('slack_T1_U1', { showAll: false });
+    only.addConversation(connection, 'C1', { visible: false });
+    const access = new ChatToolAccess(only, () => Promise.resolve(true));
+
+    expect(await access.hasReadable()).toBe(false);
   });
 
   afterEach(async () => {

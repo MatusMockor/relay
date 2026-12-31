@@ -9,7 +9,9 @@ export interface StubThread {
   readonly title: string;
   readonly status: string;
   readonly waitingForInput?: boolean;
+  readonly latestRunId?: string | null;
   readonly settled?: boolean;
+  readonly archivedAt?: string;
   readonly updatedAt: string;
 }
 
@@ -126,6 +128,7 @@ export class T3Stub {
     const matching = (environment?.threads ?? []).filter(
       (thread) =>
         statuses.includes(thread.status) &&
+        (thread.archivedAt !== undefined) === (input.archived ?? false) &&
         (input.settled === undefined || (thread.settled ?? false) === input.settled),
     );
     const cursor = Number(input.cursor ?? 0);

@@ -20,7 +20,7 @@ export const askReturned = async (page: Page): Promise<void> => {
   await page.getByRole('alertdialog', { name: 'Otvoriť mail znova?' }).waitFor();
 };
 
-const openedText = async (page: Page): Promise<string> => {
+export const openedText = async (page: Page): Promise<string> => {
   const field = page.locator('#nm-t').or(page.getByRole('textbox', { name: 'Odpoveď' }));
   await field.first().waitFor();
   return field.first().inputValue();

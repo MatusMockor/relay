@@ -6,10 +6,10 @@ import {
   replySubject,
 } from '@relay/client';
 import { useClient } from '@relay/client/react';
-import type { MailAccount, ThreadDetail } from '@relay/shared';
-import { AccountSquare, type AnchorRect, Avatar, Button, Spark } from '@relay/ui';
+import type { ThreadDetail } from '@relay/shared';
+import { Avatar, Button, Spark } from '@relay/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { MOD } from '../../lib/platform-keys';
 import { SendHint } from '../compose/SendHint';
 import { AI_BUSY } from '../compose/compose-validation';
@@ -19,13 +19,15 @@ import { writtenText } from '../../state/unsaved-text';
 import { useUnsavedWork } from '../../state/use-unsaved-work';
 import { rewriteText } from '../ai/run-ai';
 import { AiBar, BusyOverlay } from '../compose/AiBar';
-import { AccountMenu } from '../folders/AccountMenu';
-import { rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
+import { closeReply } from '../mail/leaving-reply';
 import { replyContent } from '../mail/reply-content';
 import { replyWriter } from '../mail/reply-writer';
 import { useBackGuard } from '../mail/use-back-guard';
-import { accountLike, useAccountsModel } from '../mail/use-accounts-model';
+import { useKeptReply } from '../mail/use-kept-reply';
+import { isSenderGone, SENDER_GONE, senderProblem } from '../mail/sender';
+import { useAccountsModel } from '../mail/use-accounts-model';
+import { ReplySender } from './ReplySender';
 
 const patchReply = (patch: Partial<ReplyState>) => {
   setUi((state) => ({ reply: state.reply === null ? null : { ...state.reply, ...patch } }));
@@ -57,9 +59,7 @@ export function ReplyComposer({
   const queryClient = useQueryClient();
   const model = useAccountsModel();
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [fromAnchor, setFromAnchor] = useState<AnchorRect | null>(null);
-  const account: MailAccount | undefined =
-    model.byId.get(reply.accountId) ?? model.primary ?? undefined;
+  const account = model.byId.get(reply.accountId);
   const recipients =
     reply.stored?.to ?? replyRecipients(detail, new Set(model.accounts.map((item) => item.email)));
   const recipient = recipients[0];
@@ -73,39 +73,57 @@ export function ReplyComposer({
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   }, [reply.aiOpen, reply.busy]);
-  const save = () => {
-    if (account === undefined) {
-      setUi({ reply: null });
-      return;
-    }
-    void actions.compose.saveReplyDraft(detail, account, model.accounts).catch((error: unknown) => {
-      showToast(describeError(error));
-    });
-  };
-  useBackGuard(save);
+  useKeptReply(async (left) => {
+    await actions.compose
+      .saveReplyDraft({
+        reply: left,
+        detail,
+        accounts: model.accounts,
+        senderGone: isSenderGone(model, left.accountId),
+      })
+      .catch((error: unknown) => {
+        showToast(`Odpoveď sa nepodarilo uložiť: ${describeError(error)}`);
+      });
+  });
+  useBackGuard(closeReply);
   const { threadId } = reply;
   useUnsavedWork({
     text: () => {
       const current = useUiStore.getState().reply;
-      if (account === undefined || current?.threadId !== threadId || current.text.trim() === '') {
+      if (current?.threadId !== threadId || current.text.trim() === '') {
         return null;
       }
-      const content = replyContent({ detail, account, accounts: model.accounts, ...current });
+      const content = replyContent({
+        detail,
+        account: { id: current.accountId },
+        accounts: model.accounts,
+        ...current,
+      });
       const { isSaved } = replyWriter(client, queryClient, current);
-      return isSaved(content) ? null : writtenText(content);
+      return isSaved(content) && !isSenderGone(model, current.accountId)
+        ? null
+        : writtenText(content);
     },
     save: ({ content }) => {
       const current = useUiStore.getState().reply;
       const own = current?.threadId === threadId ? current : reply;
+      if (isSenderGone(model, content.accountId)) {
+        return Promise.reject(new Error(SENDER_GONE));
+      }
       return replyWriter(client, queryClient, own).save(content);
     },
     draftId: () => {
       const current = useUiStore.getState().reply;
       return current?.writer?.current() ?? current?.draftId ?? null;
     },
+    copyable: () => !isSenderGone(model, useUiStore.getState().reply?.accountId ?? reply.accountId),
   });
   const send = () => {
-    if (account === undefined || sending.current) {
+    if (sending.current) {
+      return;
+    }
+    if (account === undefined) {
+      showToast(senderProblem(model, reply.accountId) ?? SENDER_GONE);
       return;
     }
     if (reply.busy) {
@@ -158,19 +176,12 @@ export function ReplyComposer({
             {recipientName}
           </span>
         </span>
-        {model.multi && account !== undefined ? (
-          <button
-            type="button"
-            className="from"
-            aria-label={`Odosielateľ: ${account.email}. Zmeniť účet`}
-            onClick={(event) => {
-              setFromAnchor(rectOf(event.currentTarget));
-            }}
-          >
-            <AccountSquare account={accountLike(account)} small />
-            <span>z {account.email}</span>
-          </button>
-        ) : null}
+        <ReplySender
+          accountId={reply.accountId}
+          onPick={(accountId) => {
+            patchReply({ accountId });
+          }}
+        />
         <span className="s">{reply.stored?.subject ?? replySubject(detail.thread.subject)}</span>
       </div>
       <div className="cmp-b">
@@ -189,12 +200,14 @@ export function ReplyComposer({
             const mod = event.metaKey || event.ctrlKey;
             if (event.key === 'Escape') {
               event.preventDefault();
-              save();
+              closeReply();
               return;
             }
             if (mod && event.key === 'Enter') {
               event.preventDefault();
-              send();
+              if (!event.repeat) {
+                send();
+              }
               return;
             }
             if (mod && event.key.toLowerCase() === 'j') {
@@ -227,7 +240,7 @@ export function ReplyComposer({
           Upraviť s AI
         </Button>
         <span className="sp" />
-        <Button title="Uložiť ako koncept (Esc)" onClick={save}>
+        <Button title="Uložiť ako koncept (Esc)" onClick={closeReply}>
           Zavrieť
         </Button>
         <Button variant="primary" onClick={send} title={`Odoslať (${MOD}Enter)`}>
@@ -235,24 +248,6 @@ export function ReplyComposer({
           <SendHint />
         </Button>
       </div>
-      {fromAnchor === null ? null : (
-        <AccountMenu
-          anchor={fromAnchor}
-          title="Odoslať z účtu"
-          accounts={model.accounts}
-          current={reply.accountId}
-          withAll={false}
-          onClose={() => {
-            setFromAnchor(null);
-          }}
-          onPick={(id) => {
-            const picked = model.byId.get(id);
-            if (picked !== undefined) {
-              patchReply({ accountId: picked.id });
-            }
-          }}
-        />
-      )}
     </div>
   );
 }

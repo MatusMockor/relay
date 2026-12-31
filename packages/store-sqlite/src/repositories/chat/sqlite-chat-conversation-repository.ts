@@ -14,7 +14,7 @@ import {
 } from '../../mappers/chat-conversation-mapper';
 import { type ChatConversationRow, chatConversations as conversations } from '../../schema';
 import { chunked } from '../chunked';
-import { conversationListQuery } from './chat-conversation-queries';
+import { conversationListQuery, unreadConversationsQuery } from './chat-conversation-queries';
 import { assertEntryOwnership } from './chat-ownership';
 
 const findRow = (db: RelayDb, id: ChatConversationId): ChatConversation | null => {
@@ -80,6 +80,10 @@ export class SqliteChatConversationRepository implements ChatConversationReposit
     return this.executor.read((db) =>
       conversationListQuery(db, connectionId).all().map(toChatConversation),
     );
+  }
+
+  listUnread(): Promise<ChatConversation[]> {
+    return this.executor.read((db) => unreadConversationsQuery(db).all().map(toChatConversation));
   }
 
   findById(id: ChatConversationId): Promise<ChatConversation | null> {

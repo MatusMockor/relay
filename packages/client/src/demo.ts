@@ -2,7 +2,12 @@ export {
   createDemoChatClient,
   type DemoChatClientOptions,
 } from './data/demo/chat/demo-chat-client';
-export { demoChatIds } from './data/demo/chat/demo-chat-ids';
+export type {
+  DemoChatConversationSeed,
+  DemoChatMessageSeed,
+  DemoChatWorkspaceSeed,
+} from './data/demo/chat/demo-chat-types';
+export { DEMO_SELF, demoChatIds } from './data/demo/chat/demo-chat-ids';
 export type { DemoDeletions } from './data/demo/demo-delete-forever';
 export type { DemoAiRunner } from './data/demo/demo-ai-runner';
 export type { DemoDraftWrites } from './data/demo/demo-draft-store';

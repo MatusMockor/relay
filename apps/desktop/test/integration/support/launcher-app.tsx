@@ -1,8 +1,9 @@
 import { FakeT3Server } from '@relay/agent-launch/testing';
 import { createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
 import type { ChatClient, MailClient } from '@relay/client';
-import { DEFAULT_DEVICE_SETTINGS, type RelayBridge } from '@relay/shared';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { RelayBridge } from '@relay/shared';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { expect } from 'vitest';
 import { App } from '../../../src/renderer/src/App';
 import { openContextMenu } from '../../../src/renderer/src/features/context-menu/context-menu-store';
 import { createBrowserPlatform } from '../../../src/renderer/src/platform/BrowserPlatform';
@@ -50,7 +51,7 @@ export const startLauncherFixture = async (): Promise<LauncherFixture> => {
       const browser = createBrowserPlatform(
         storageWith({
           mode: 'local',
-          features: { ...DEFAULT_DEVICE_SETTINGS.features, chat: true, launcher },
+          hiddenSources: launcher ? [] : ['t3'],
         }),
         openContextMenu,
       );
@@ -85,6 +86,16 @@ export const press = (element: Element, key: string): void => {
   act(() => {
     fireEvent.keyDown(element, { key });
   });
+};
+
+export const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
+  within(dialog).getByRole<HTMLButtonElement>('button', { name });
+
+export const start = async (dialog: HTMLElement, name = 'Spustiť'): Promise<void> => {
+  await waitFor(() => {
+    expect(button(dialog, name).disabled).toBe(false);
+  });
+  click(button(dialog, name));
 };
 
 export const fieldOf = (dialog: HTMLElement, label: string): HTMLElement =>
@@ -143,16 +154,29 @@ export const openMailMenu = async (subject: string): Promise<HTMLElement> => {
   return screen.findByRole('menu', { name: 'Kontextové menu' });
 };
 
+const openFields = async (dialog: HTMLElement): Promise<void> => {
+  const ready = await waitFor(() => {
+    const found =
+      within(dialog).queryByRole('button', { name: 'Zmeniť' }) ??
+      within(dialog).queryByRole('option', { name: 'Iba skontrolovať' });
+    expect(found).not.toBeNull();
+    return found;
+  });
+  if (ready instanceof HTMLButtonElement) {
+    click(ready);
+  }
+};
+
 export const readyDialog = async (): Promise<HTMLElement> => {
-  const dialog = await screen.findByRole('dialog', { name: 'Skontrolovať v kóde' });
+  const dialog = await screen.findByRole('dialog', { name: 'Odovzdať agentovi' });
   await within(dialog).findByRole('region', { name: 'Text pre agenta' });
-  await within(dialog).findByRole('option', { name: 'Iba skontrolovať' });
+  await openFields(dialog);
   return dialog;
 };
 
 export const openFromMail = async (subject = 'Obed v piatok?'): Promise<HTMLElement> => {
   const menu = await openMailMenu(subject);
-  click(within(menu).getByRole('menuitem', { name: 'Skontrolovať v kóde…' }));
+  click(within(menu).getByRole('menuitem', { name: 'Odovzdať agentovi…' }));
   return readyDialog();
 };
 

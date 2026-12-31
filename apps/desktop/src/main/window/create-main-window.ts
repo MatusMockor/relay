@@ -1,7 +1,7 @@
 import type { UrlOpener } from '@relay/local-runtime';
 import type { ThemePreference } from '@relay/shared/domain';
 import { BrowserWindow } from 'electron';
-import type { WindowState } from '../native/window-bounds';
+import { MIN_WINDOW_SIZE, type WindowState } from '../native/window-bounds';
 import { routeExternalLinks } from './route-external-links';
 import { titleBarOptions } from './title-bar-options';
 import { themeQuery, withThemeQuery } from './window-theme';
@@ -25,8 +25,8 @@ export const createMainWindow = async (options: MainWindowOptions): Promise<Brow
     ...(options.state.y === undefined ? {} : { y: options.state.y }),
     width: options.state.width,
     height: options.state.height,
-    minWidth: 960,
-    minHeight: 600,
+    minWidth: MIN_WINDOW_SIZE.width,
+    minHeight: MIN_WINDOW_SIZE.height,
     show: false,
     backgroundColor: options.backgroundColor,
     title: 'Relay',

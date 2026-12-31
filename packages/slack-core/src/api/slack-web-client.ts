@@ -3,6 +3,7 @@ import type { SlackNetworkPolicy } from '../network-policy';
 import { delay } from './delay';
 import type { PaceLimit } from './lane-pace';
 import type { SlackPriority } from './method-lane';
+import { laneOwnerOf } from './lane-owner';
 import { MethodLanes } from './method-lanes';
 import {
   isRateLimitCode,
@@ -24,7 +25,7 @@ import {
   type SlackResult,
   type SlackSendPace,
 } from './slack-methods';
-import { SlackEnvelopeSchema } from './slack-schemas';
+import { type SlackEnvelope, SlackEnvelopeSchema } from './slack-schemas';
 import { neverSent } from './transport-errors';
 
 export type SlackParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
@@ -126,7 +127,7 @@ export class SlackWebClient {
     const spec: SlackMethodSpec = SLACK_METHODS[method];
     const token = spec.token === 'app' ? tokens.appToken : tokens.userToken;
     const signal = this.signalOf(options);
-    const reply = await this.lanes.submit(token, method, {
+    const reply = await this.lanes.submit(laneOwnerOf(token), method, {
       priority: options.priority ?? 'user',
       rateLimitRetries: this.rateLimitRetries(spec, options),
       backgroundIntervalMs: this.options.backgroundIntervalMs ?? spec.backgroundIntervalMs,
@@ -212,7 +213,7 @@ export class SlackWebClient {
       throw spec.recovery === 'uncertain' ? lost() : new ProviderError(SLACK_INVALID_MESSAGE);
     }
     if (!envelope.data.ok) {
-      throw this.rejection(envelope.data.error ?? 'unknown_error', response, lost);
+      throw this.rejection(envelope.data, response, lost);
     }
     const data = spec.schema.safeParse(payload);
     if (!data.success) {
@@ -223,14 +224,19 @@ export class SlackWebClient {
     return { data: data.data, scopes: scopesOf(response) };
   }
 
-  private rejection(code: string, response: Response, lost: () => Error): Error {
+  private rejection(
+    { error, needed }: SlackEnvelope,
+    response: Response,
+    lost: () => Error,
+  ): Error {
+    const code = error ?? 'unknown_error';
     if (isRateLimitCode(code)) {
       return rateLimited(retryAfterMs(response));
     }
     if (isServerFailure(code)) {
       return lost();
     }
-    return slackApiError(code);
+    return slackApiError(code, needed ?? '');
   }
 
   private post(

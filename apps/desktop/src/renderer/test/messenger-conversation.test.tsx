@@ -69,7 +69,7 @@ describe('conversation view', () => {
     const lines = within(feed)
       .getAllByRole('separator')
       .map((line) => line.getAttribute('aria-label'));
-    expect(lines).toEqual(['Včera', 'Dnes', 'Nové správy']);
+    expect(lines).toEqual(['Včera, 28. decembra', 'Dnes, 29. decembra', 'Nové správy']);
     const texts = within(feed)
       .getAllByRole('article')
       .map((row) => row.textContent);
@@ -78,15 +78,18 @@ describe('conversation view', () => {
     expect(screen.getByText('Oznamy pre celý tím')).toBeDefined();
   });
 
-  it('names the open conversation unless the top bar already does', async () => {
+  it('names the conversation and leaves the workspace to the top bar when it shows it', async () => {
     renderMessenger();
     await messageFeed();
     expect(screen.getByRole('heading', { name: '#vseobecne' })).toBeDefined();
+    expect(screen.getByText('Acme Digital')).toBeDefined();
+    expect(screen.getByText('Pripojené')).toBeDefined();
 
     act(() => {
       setUi({ folder: { kind: 'chatConversation', conversationId: demoChatIds.general } });
     });
-    expect(screen.queryByRole('heading', { name: '#vseobecne' })).toBeNull();
+    expect(screen.getByRole('heading', { name: '#vseobecne' })).toBeDefined();
+    expect(screen.queryByText('Acme Digital')).toBeNull();
     expect(screen.getByText('Oznamy pre celý tím')).toBeDefined();
   });
 
@@ -255,6 +258,7 @@ describe('conversation view', () => {
     });
 
     expect(await messageRow('Zákazník schválil')).toBeDefined();
+    expect(screen.getByText('Nepripojené')).toBeDefined();
     expect(screen.getByText(/Slack nie je pripojený.*Token bol odvolaný\./)).toBeDefined();
   });
 

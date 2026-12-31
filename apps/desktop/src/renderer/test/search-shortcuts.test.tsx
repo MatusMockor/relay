@@ -16,7 +16,7 @@ const start = async () => {
 
 const overlayKind = () => useUiStore.getState().overlay?.kind ?? null;
 
-const searchDialog = () => screen.queryByRole('dialog', { name: 'Hľadať v pošte' });
+const searchDialog = () => screen.queryByRole('dialog', { name: 'Hľadať všade' });
 
 describe('search palette shortcuts', () => {
   beforeEach(() => {
@@ -33,7 +33,7 @@ describe('search palette shortcuts', () => {
     const dialog = searchDialog();
     expect(dialog).not.toBeNull();
     expect(document.activeElement).toBe(
-      within(dialog ?? document.body).getByRole('combobox', { name: 'Hľadať v pošte' }),
+      within(dialog ?? document.body).getByRole('combobox', { name: 'Hľadať všade' }),
     );
   });
 
@@ -45,13 +45,14 @@ describe('search palette shortcuts', () => {
     expect(useUiStore.getState().searchOpen).toBe(false);
   });
 
-  it('opens when the Hľadať field in the top bar is clicked', async () => {
+  it('leaves the Hľadať všade field in the top bar to the palette', async () => {
     await start();
     act(() => {
-      fireEvent.click(screen.getByRole('button', { name: /Hľadať/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Hľadať všade' }));
     });
 
-    expect(searchDialog()).not.toBeNull();
+    expect(overlayKind()).toBe('palette');
+    expect(searchDialog()).toBeNull();
   });
 
   it('closes with Escape and leaves the list as it was', async () => {
@@ -67,7 +68,7 @@ describe('search palette shortcuts', () => {
   it('keeps the palette open and selects the query on Cmd+F inside it', async () => {
     await start();
     press('f', { ctrlKey: true, code: 'KeyF' }, document.body);
-    const box = screen.getByRole<HTMLInputElement>('combobox', { name: 'Hľadať v pošte' });
+    const box = screen.getByRole<HTMLInputElement>('combobox', { name: 'Hľadať všade' });
     act(() => {
       fireEvent.change(box, { target: { value: 'obed' } });
     });
@@ -83,7 +84,7 @@ describe('search palette shortcuts', () => {
     press('k', { ctrlKey: true });
     expect(overlayKind()).toBe('palette');
 
-    const commands = screen.getByRole('textbox', { name: 'Hľadať príkaz' });
+    const commands = screen.getByRole('combobox', { name: 'Hľadať príkaz' });
     act(() => {
       fireEvent.change(commands, { target: { value: 'hľadať v pošte' } });
     });

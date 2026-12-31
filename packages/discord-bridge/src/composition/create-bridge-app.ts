@@ -14,6 +14,7 @@ import { LocalFolders } from '../folders/local-folders';
 import type { BridgeLog } from '../logging';
 import {
   SqliteDefaultModelRepository,
+  SqliteLaunchDetailsRepository,
   SqliteLaunchPreferenceRepository,
   SqliteLaunchRecordRepository,
   SqliteMessageArchiveRepository,
@@ -23,6 +24,7 @@ import {
 import { BridgeApp } from '../runtime/bridge-app';
 import { SessionWatch } from '../runtime/session-watch';
 import { createT3Services } from './create-t3-services';
+import { ReportedLaunchRecords } from './reported-launch-records';
 
 export interface BridgeAppOptions {
   readonly config: BridgeConfig;
@@ -42,7 +44,7 @@ export const createBridgeApp = async (options: BridgeAppOptions): Promise<Bridge
   const launcher = new LaunchService({
     client,
     sessions,
-    records: new SqliteLaunchRecordRepository(database.db),
+    records: new ReportedLaunchRecords(new SqliteLaunchRecordRepository(database.db), log),
     images: new ImageAttacher(client, files),
     clock,
     replyStyles: config.replyStyles,
@@ -58,6 +60,7 @@ export const createBridgeApp = async (options: BridgeAppOptions): Promise<Bridge
     preferences: new SqliteLaunchPreferenceRepository(database.db),
     defaultModels: new SqliteDefaultModelRepository(database.db),
     archive: new SqliteMessageArchiveRepository(database.db),
+    details: new SqliteLaunchDetailsRepository(database.db),
     identifyWindows: createIdentifyWindows(config.sharedDir, database.db),
     clock,
     log,

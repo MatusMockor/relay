@@ -6,6 +6,7 @@ import { summarizeFailure, type DiscordLog } from '../log';
 import type { UsedMessages } from '../selection/used-messages';
 import { draftView, launchingView } from '../view/draft-view';
 import type { EarlierLaunch } from './earlier-launch';
+import type { LaunchDetailsKeeper } from './launch-details-keeper';
 import type { LaunchJournal } from './launch-journal';
 
 export interface LaunchRunnerDependencies {
@@ -14,6 +15,7 @@ export interface LaunchRunnerDependencies {
   used: UsedMessages;
   launcher: AgentLauncher;
   journal: LaunchJournal;
+  details: Pick<LaunchDetailsKeeper, 'describe' | 'settle'>;
   earlier: EarlierLaunch;
   log: DiscordLog;
 }
@@ -48,12 +50,14 @@ export class LaunchRunner {
     draft: LaunchDraft,
     launch: AcceptedLaunch,
   ): Promise<void> {
-    const { drafts, turns } = this.dependencies;
+    const { details, drafts, turns } = this.dependencies;
+    await details.describe(launch);
     const outcome = await this.launch(draft.id, launch.request);
     const change = await this.settle(draft, launch, outcome);
     await turns.take(draft.id, () =>
       this.deliver(response, drafts.update(draft.id, change) ?? change(draft)),
     );
+    await details.settle(launch);
   }
 
   private async launch(draftId: string, request: LaunchRequest): Promise<LaunchOutcome> {

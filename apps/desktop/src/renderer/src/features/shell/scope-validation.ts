@@ -2,7 +2,7 @@ import type { AccountScope } from '@relay/client';
 import { useAccounts } from '@relay/client/react';
 import type { MailAccount } from '@relay/shared';
 import { useEffect } from 'react';
-import { type Folder, INBOX } from '../../state/folders';
+import { type Folder, INBOX, isMailFolder } from '../../state/folders';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { appHistory } from '../history/app-history';
 import { selectFolder, selectScope } from '../mail/navigation';
@@ -33,6 +33,15 @@ const useFolderValidation = (accounts: readonly MailAccount[] | undefined): void
   }, [accounts, folder]);
 };
 
+const leaveScope = (): void => {
+  const { folder } = useUiStore.getState();
+  if (isMailFolder(folder) || folder.kind === 'unified') {
+    selectScope('all');
+    return;
+  }
+  setUi({ scope: 'all', openThreadId: null, reply: null });
+};
+
 export const useScopeValidation = (): void => {
   const { data } = useAccounts();
   const scope = useUiStore((state) => state.scope);
@@ -45,8 +54,6 @@ export const useScopeValidation = (): void => {
     if (isKnownScope(scope, data)) {
       return;
     }
-    appHistory.quietly(() => {
-      selectScope('all');
-    });
+    appHistory.quietly(leaveScope);
   }, [data, scope]);
 };

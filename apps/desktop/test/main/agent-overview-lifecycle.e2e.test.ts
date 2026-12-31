@@ -8,7 +8,7 @@ const TOKEN_PATHS: Readonly<Record<SignInAgentSource, string>> = {
   hermes: '/auth/native/token',
 };
 
-const DISABLED = { ok: false, error: { message: 'Prehľad agentov je vypnutý.' } };
+const DISABLED = { ok: false, error: { message: 'Všetky zdroje agentov sú v Relay skryté.' } };
 
 describe('agent overview lifecycle over IPC', () => {
   let world: AgentOverviewWorld;
@@ -22,8 +22,11 @@ describe('agent overview lifecycle over IPC', () => {
   });
 
   const interruptions = {
-    'turning the overview off': async () => {
+    'hiding the agent sources': async () => {
       await world.turn(false);
+    },
+    'hiding only this source': async (source: SignInAgentSource) => {
+      await world.hide([source]);
     },
     'signing out': async (source: SignInAgentSource) => {
       expectOk(await world.bridge.invoke('local.agents.signOut', { source }));
@@ -60,10 +63,78 @@ describe('agent overview lifecycle over IPC', () => {
       await world.turn(true);
       await world.configure(world.configChange(source));
       expect(await world.signInStatus(source)).toBe('signedOut');
+      await world.restart();
+      expect(await world.signInStatus(source)).toBe('signedOut');
     },
   );
 
-  it('answers nothing while the feature is off', async () => {
+  it.each(
+    (['t3', 'hermes'] as const).flatMap((source) =>
+      (['signedOut', 'signedIn'] as const).map((before) => [source, before] as const),
+    ),
+  )('returns %s to %s when it is hidden while the sign-in is written', async (source, before) => {
+    await world.turn(true);
+    await world.configure(world.configChange(source));
+    if (before === 'signedIn') {
+      expectOk(await world.signIn(source));
+    }
+    const original = world.swapToken(source, 'cancelled-token');
+    const hold = world[source].holds.hold(TOKEN_PATHS[source]);
+    const signIn = world.signIn(source);
+    await hold.reached;
+    const write = world.cipher.holdNextWrite();
+    hold.release();
+    await write.reached;
+
+    await world.hide([source]);
+    write.release();
+
+    expect(await signIn).toMatchObject({
+      ok: false,
+      error: { message: 'Prihlásenie bolo zrušené.' },
+    });
+    world.swapToken(source, original);
+    await world.restart();
+    await world.turn(true);
+    expect(await world.signInStatus(source)).toBe(before);
+    expect(await world.statuses()).toMatchObject({
+      [source]: before === 'signedIn' ? 'ok' : 'signInRequired',
+    });
+  });
+
+  it.each([
+    ['t3', 'hermes'],
+    ['hermes', 't3'],
+  ] as const)('finishes the %s sign-in when %s is hidden meanwhile', async (source, hidden) => {
+    await world.turn(true);
+    await world.configure(world.configChange(source));
+    const hold = world[source].holds.hold(TOKEN_PATHS[source]);
+    const signIn = world.signIn(source);
+    await hold.reached;
+
+    await world.hide([hidden]);
+    hold.release();
+
+    expect(expectOk(await signIn).signIn[source].status).toBe('signedIn');
+  });
+
+  it.each(['t3', 'hermes'] as const)(
+    'refuses to sign in to %s while it is hidden',
+    async (source) => {
+      await world.turn(true);
+      await world.configure(world.configChange(source));
+      await world.hide([source]);
+
+      expect(await world.signIn(source)).toMatchObject({
+        ok: false,
+        error: { message: 'Tento zdroj je v Relay skrytý.' },
+      });
+      expect(await world.signInStatus(source)).toBe('signedOut');
+    },
+  );
+
+  it('answers nothing while every agent source is hidden', async () => {
+    await world.turn(false);
     expect(
       await Promise.all([
         world.bridge.invoke('local.agents.setup'),
@@ -90,8 +161,18 @@ describe('agent overview lifecycle over IPC', () => {
     expect(errors).toEqual([DISABLED.error.message, DISABLED.error.message]);
   });
 
+  it('tells only which hidden agent sources are set up', async () => {
+    await world.turn(true);
+    await world.configure(world.configChange('t3'));
+    await world.configure(world.configChange('hermes'));
+    expectOk(await world.signIn('t3'));
+    await world.turn(false);
+
+    expect(expectOk(await world.bridge.invoke('local.sources.setUp'))).toEqual(['t3']);
+  });
+
   it.each(['local.agents.view', 'local.agents.events'] as const)(
-    'ends %s once the feature is turned off',
+    'ends %s once the agent sources are hidden',
     async (channel) => {
       await world.turn(true);
       await world.statuses();
@@ -115,9 +196,9 @@ describe('agent overview lifecycle over IPC', () => {
     },
   );
 
-  it('opens the settings and saves a source right after it is turned on', async () => {
+  it('opens the settings and saves a source right after it is shown', async () => {
     const [enabled, setup, configured] = await Promise.all([
-      world.bridge.invoke('settings.device.set', { features: { agentOverview: true } }),
+      world.bridge.invoke('settings.device.set', { hiddenSources: [] }),
       world.turn(true).then(() => world.setup()),
       world.turn(true).then(() => world.configure(world.configChange('t3'))),
     ]);
@@ -146,7 +227,7 @@ describe('agent overview lifecycle over IPC', () => {
     },
   );
 
-  it('keeps rotated Hermes tokens when the overview is turned off meanwhile', async () => {
+  it('keeps rotated Hermes tokens when the agent sources are hidden meanwhile', async () => {
     await world.turn(true);
     await world.configure(world.configChange('hermes'));
     expectOk(await world.signIn('hermes'));

@@ -1,25 +1,15 @@
 import { describeError } from '@relay/client';
 import type { AgentOverviewSetup } from '@relay/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef, useState } from 'react';
 import { AGENT_SETUP_QUERY } from '../../agents/agent-overview-cache';
 import type { AgentOverviewClient } from '../../agents/agent-overview-client';
+import { useAgentSetupQuery } from '../../agents/use-agent-setup-query';
+import { useAgentStream } from '../../agents/use-agent-stream';
 
 export const useAgentSetup = (client: AgentOverviewClient) => {
-  const queryClient = useQueryClient();
-  useEffect(
-    () =>
-      client.follow(() => {
-        void queryClient.invalidateQueries({ queryKey: AGENT_SETUP_QUERY });
-      }),
-    [client, queryClient],
-  );
-  return useQuery({
-    queryKey: AGENT_SETUP_QUERY,
-    queryFn: () => client.setup(),
-    staleTime: 0,
-    networkMode: 'always',
-  });
+  useAgentStream(client);
+  return useAgentSetupQuery(client);
 };
 
 export interface SetupAction {

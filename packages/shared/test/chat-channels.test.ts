@@ -27,9 +27,11 @@ describe('chat channels', () => {
       'local.chat.files.read',
       'local.chat.members.list',
       'local.chat.messages.around',
+      'local.chat.messages.attention',
       'local.chat.messages.edit',
       'local.chat.messages.list',
       'local.chat.messages.markRead',
+      'local.chat.messages.markThreadRead',
       'local.chat.messages.permalink',
       'local.chat.messages.react',
       'local.chat.messages.remove',
@@ -174,6 +176,8 @@ describe('agent overview channels', () => {
     expect(event.safeParse({ type: 'source.changed', snapshot }).success).toBe(true);
     expect(event.safeParse({ type: 'reset' }).success).toBe(true);
     expect(event.safeParse({ type: 'source.changed' }).success).toBe(false);
+    expect(event.safeParse({ type: 'source.removed', source: 'hermes' }).success).toBe(true);
+    expect(event.safeParse({ type: 'source.removed', source: 'slack' }).success).toBe(false);
   });
 });
 

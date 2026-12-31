@@ -8,7 +8,8 @@ import {
   threadPane,
   waitForMessage,
 } from '../app/messenger';
-import { openSidebarFolder } from '../app/sidebar';
+import { openConversation } from '../app/places';
+import { sidebarBadge } from '../app/sidebar';
 import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
 import { PETRA } from '../slack/slack-people';
@@ -38,7 +39,7 @@ const readMarkOf = ({ slack }: SourcesContext, channel: string): Promise<string>
 export const readConversations = async (context: SourcesContext): Promise<void> => {
   const { check, page } = context;
   await check.attempt('the channel shows its messages', async () => {
-    await openSidebarFolder(page, ACME_CHANNEL);
+    await openConversation(page, ACME_CHANNEL);
     await waitForMessage(conversationPane(page), TEXTS.root);
     await waitForMessage(conversationPane(page), TEXTS.rich);
     assert.equal(await chatMessage(conversationPane(page), TEXTS.lastReply).count(), 0);
@@ -48,19 +49,19 @@ export const readConversations = async (context: SourcesContext): Promise<void> 
     assert.notEqual(await readMarkOf(context, CHANNEL_ID), '');
   });
   await check.attempt('the direct message shows and gets read', async () => {
-    const folder = page.locator('button.src-f', { hasText: DIRECT_PARTNER });
-    assert.equal(await folder.locator('.n').innerText(), '2');
-    await openSidebarFolder(page, DIRECT_PARTNER);
+    const unread = sidebarBadge(page, DIRECT_PARTNER);
+    assert.equal(await unread.innerText(), '2');
+    await openConversation(page, DIRECT_PARTNER);
     await waitForMessage(conversationPane(page), TEXTS.direct);
     await waitForMessage(conversationPane(page), TEXTS.directLater);
-    await folder.locator('.n').waitFor({ state: 'detached' });
+    await unread.waitFor({ state: 'detached' });
     assert.notEqual(await readMarkOf(context, DIRECT_ID), '');
     await takeThemed(context, 'slack direct message');
   });
   await check.attempt('the private channel and the second workspace open', async () => {
-    await openSidebarFolder(page, ACME_PRIVATE);
+    await openConversation(page, ACME_PRIVATE);
     await waitForMessage(conversationPane(page), TEXTS.leadership);
-    await openSidebarFolder(page, BETA_CHANNEL);
+    await openConversation(page, BETA_CHANNEL);
     await waitForMessage(conversationPane(page), TEXTS.design);
     await context.screenshot('slack second workspace');
   });
@@ -68,7 +69,7 @@ export const readConversations = async (context: SourcesContext): Promise<void> 
 
 export const checkThread = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   await check.attempt('the thread opens with its replies', async () => {
     const pane = await openMessageThread(page, TEXTS.root);
     await waitForMessage(pane, TEXTS.firstReply);
@@ -76,7 +77,7 @@ export const checkThread = async (context: SourcesContext): Promise<void> => {
     await takeThemed(context, 'slack thread');
   });
   await check.attempt('a reply is sent to the thread', async () => {
-    await sendMessage(threadPane(page), 'Odpovedz vo vlákne…', REPLY);
+    await sendMessage(threadPane(page), 'Odpovedať vo vlákne', REPLY);
     const posted = slack.acme.requestsTo('chat.postMessage').map(({ params }) => params);
     assert.equal(posted.length, 1);
     assert.equal(posted[0]?.channel, CHANNEL_ID);
@@ -95,9 +96,9 @@ export const checkThread = async (context: SourcesContext): Promise<void> => {
 
 export const writeMessages = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   await check.attempt('a message is sent to the channel', async () => {
-    await sendMessage(conversationPane(page), 'Napíš správu…', POSTED);
+    await sendMessage(conversationPane(page), 'Napísať do', POSTED);
     assert.equal(slack.acme.requestsTo('chat.postMessage').at(-1)?.params.text, POSTED);
   });
   await check.attempt('a reaction is added and removed', async () => {
@@ -113,7 +114,7 @@ export const writeMessages = async (context: SourcesContext): Promise<void> => {
 
 export const receiveLive = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   await check.attempt('a live message appears in the open channel', async () => {
     deliverLive(slack.acme, { channel: CHANNEL_ID, user: PETRA, text: LIVE });
     await waitForMessage(conversationPane(page), LIVE);

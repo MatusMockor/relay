@@ -2,7 +2,8 @@
 import './support/node-abort-globals';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { setUi } from '../../src/renderer/src/state/ui-store';
+import { NEXT } from '../../src/renderer/src/state/folders';
+import { setUi, useUiStore } from '../../src/renderer/src/state/ui-store';
 import { sidebar } from '../../src/renderer/test/support/task-systems';
 import {
   discordDesktops,
@@ -25,13 +26,21 @@ describe('opening a Discord shortcut', () => {
     return desktop;
   };
 
+  const unfoldDiscord = async () => {
+    const discord = await within(sidebar()).findByRole('button', { name: /^Discord.*Web/ });
+    if (discord.getAttribute('aria-expanded') === 'false') {
+      fireEvent.click(discord);
+    }
+  };
+
   const clickShortcut = async (label: string) => {
+    await unfoldDiscord();
     fireEvent.click(await within(sidebar()).findByRole('button', { name: label }));
   };
 
   const leaveDiscord = async ({ profile }: DiscordDesktop) => {
     fireEvent.click(screen.getByRole('button', { name: 'Späť do Relay' }));
-    await screen.findByRole('listbox', { name: 'Konverzácie' });
+    expect(useUiStore.getState().folder).toEqual(NEXT);
     await waitFor(() => {
       expect(profile.views[0]?.visible).toBe(false);
     });
@@ -76,7 +85,7 @@ describe('opening a Discord shortcut', () => {
     fireEvent.change(within(palette).getByLabelText('Hľadať príkaz'), {
       target: { value: GENERAL.label },
     });
-    fireEvent.click(await within(palette).findByRole('button', { name: /Discord/ }));
+    fireEvent.click(await within(palette).findByRole('option', { name: /Discord/ }));
     await expectShown(desktop, [GENERAL_URL, GENERAL_URL]);
   });
 

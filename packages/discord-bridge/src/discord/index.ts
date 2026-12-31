@@ -16,6 +16,12 @@ export {
   type IdentifyWindow,
   type IdentifyWindowRepository,
 } from './gateway/identify-window';
+export {
+  type KeptLaunchDetails,
+  LAUNCH_HISTORY_MS,
+  type LaunchDetails,
+  type LaunchDetailsRepository,
+} from './launch/launch-details';
 export type { DiscordLog, DiscordLogEvent, FailureSummary } from './log';
 export {
   registerDiscordCommands,

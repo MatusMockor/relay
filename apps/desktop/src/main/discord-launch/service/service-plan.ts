@@ -1,5 +1,6 @@
 import type { TerminalSetup } from '@relay/discord-bridge';
 import type { DeviceSettingsStore } from '@relay/local-runtime';
+import { isDiscordLaunchEnabled } from '@relay/shared/domain';
 import type { T3ConnectionStore } from '../../launcher/t3/t3-connection-store';
 import type { StartCommand } from '../process/service-supervisor';
 import type { DataFolders } from '../setup/data-folders';
@@ -22,11 +23,11 @@ export class ServicePlanner {
   constructor(private readonly deps: ServicePlannerDeps) {}
 
   async isWanted(): Promise<boolean> {
-    const [{ features }, { enabled }] = await Promise.all([
+    const [settings, { enabled }] = await Promise.all([
       this.deps.deviceSettings.get(),
       this.deps.preferences.load(),
     ]);
-    return features.launcher && enabled;
+    return enabled && isDiscordLaunchEnabled(settings);
   }
 
   async startCommand(): Promise<StartCommand | null> {

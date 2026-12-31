@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AgentsSection } from '../src/features/settings/sections/AgentsSection';
+import { HermesSection } from '../src/features/settings/sections/HermesSection';
+import { PaperclipSection } from '../src/features/settings/sections/PaperclipSection';
+import { T3Section } from '../src/features/settings/sections/T3Section';
 import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
 import { renderAgents } from './support/render-agents';
 import { resetStores } from './support/render-app';
@@ -12,6 +14,16 @@ const T3_CONFIG = {
   machineName: null,
 };
 
+function AgentSections({ adding = false }: { readonly adding?: boolean }) {
+  return (
+    <>
+      <T3Section adding={adding} />
+      <HermesSection adding={adding} />
+      <PaperclipSection adding={adding} />
+    </>
+  );
+}
+
 const form = (name: string) => screen.findByRole('form', { name });
 
 const fill = (scope: HTMLElement, label: string, value: string) => {
@@ -20,7 +32,7 @@ const fill = (scope: HTMLElement, label: string, value: string) => {
   });
 };
 
-const click = (scope: HTMLElement, role: 'button' | 'radio' | 'switch', name: string) => {
+const click = (scope: HTMLElement, role: 'button' | 'radio', name: string) => {
   act(() => {
     fireEvent.click(within(scope).getByRole(role, { name }));
   });
@@ -35,22 +47,46 @@ describe('agents settings', () => {
   });
   afterEach(resetStores);
 
-  it('offers the sources only after the overview is turned on', async () => {
-    renderAgents(<AgentsSection />, { bridge: agents.bridge, enabled: false });
-    const toggle = screen.getByRole('switch', { name: 'Prehľad agentov' });
-    await waitFor(() => {
-      expect(toggle).toHaveProperty('disabled', false);
-    });
+  it('offers a hidden source only after it is shown again', async () => {
+    renderAgents(<T3Section adding={false} />, { bridge: agents.bridge, hiddenSources: ['t3'] });
+    await screen.findByText(/Zdroj je skrytý/);
     expect(screen.queryByRole('form')).toBeNull();
 
-    click(document.body, 'switch', 'Prehľad agentov');
+    await screen.findByRole('button', { name: 'Zobraziť T3 Code' });
+    click(document.body, 'button', 'Zobraziť T3 Code');
 
     expect(await form('Nastaviť T3 Code')).toBeDefined();
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('says that agents need the desktop application', () => {
+    renderAgents(<HermesSection adding />, { bridge: null });
+
+    expect(
+      screen.getByText('Hermes sa dá pripojiť len v aplikácii Relay pre počítač.'),
+    ).toBeDefined();
+    expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('leads from the address of T3 Code to the pairing code and its command', async () => {
+    renderAgents(<T3Section adding />, agents);
+    const t3 = await form('Nastaviť T3 Code');
+    expect(document.activeElement).toBe(within(t3).getByLabelText('Adresa MCP servera'));
+    click(t3, 'button', 'Uložiť');
+    fill(t3, 'Adresa MCP servera', T3_CONFIG.mcpUrl);
+    click(t3, 'button', 'Uložiť');
+    expect(document.activeElement).toBe(
+      within(t3).getByLabelText('Adresa webu, kde sa otvárajú vlákna'),
+    );
+    fill(t3, 'Adresa webu, kde sa otvárajú vlákna', T3_CONFIG.webUrl);
+    click(t3, 'button', 'Uložiť');
+
+    const signIn = await form('Prihlásiť T3 Code');
+    expect(document.activeElement).toBe(within(signIn).getByLabelText('Párovací kód'));
+    expect(screen.getByText('t3 auth pairing create --scope orchestration:read')).toBeDefined();
   });
 
   it('explains wrong addresses and saves nothing', async () => {
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     const t3 = await form('Nastaviť T3 Code');
     fill(t3, 'Adresa MCP servera', 'http://t3.example.test/mcp');
 
@@ -64,7 +100,7 @@ describe('agents settings', () => {
   });
 
   it('saves T3 Code and signs in with a pairing code it does not keep', async () => {
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     const t3 = await form('Nastaviť T3 Code');
     fill(t3, 'Adresa MCP servera', ` ${T3_CONFIG.mcpUrl} `);
     fill(t3, 'Adresa webu, kde sa otvárajú vlákna', T3_CONFIG.webUrl);
@@ -95,7 +131,7 @@ describe('agents settings', () => {
         hermes: { baseUrl: 'https://hermes.example.test', signInProvider: 'github' },
       },
     };
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     await screen.findByText('https://hermes.example.test');
 
     click(document.body, 'button', 'Prihlásiť Hermes');
@@ -117,7 +153,7 @@ describe('agents settings', () => {
     };
     agents.setStatus('t3', 'signedIn');
     agents.setStatus('hermes', 'signedIn');
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     await screen.findByRole('button', { name: 'Odhlásiť T3 Code' });
 
     agents.setStatus('t3', 'expired');
@@ -138,7 +174,7 @@ describe('agents settings', () => {
   });
 
   it('refuses a Paperclip address with a path', async () => {
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     const paperclip = await form('Nastaviť Paperclip');
     fill(paperclip, 'Adresa Paperclipu', 'https://paperclip.example.test/ACM');
     click(paperclip, 'button', 'Uložiť');
@@ -150,7 +186,7 @@ describe('agents settings', () => {
   });
 
   it('saves Paperclip behind SSH with checked ports', async () => {
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     const paperclip = await form('Nastaviť Paperclip');
     click(paperclip, 'radio', 'Cez SSH');
     fill(paperclip, 'SSH server', '-oProxyCommand=x');
@@ -184,7 +220,7 @@ describe('agents settings', () => {
 
   it('removes a source only after a confirmation', async () => {
     agents.setup = { ...agents.setup, config: { ...agents.setup.config, t3: T3_CONFIG } };
-    renderAgents(<AgentsSection />, agents);
+    renderAgents(<AgentSections />, agents);
     await screen.findByText(T3_CONFIG.mcpUrl);
 
     click(document.body, 'button', 'Odstrániť T3 Code');

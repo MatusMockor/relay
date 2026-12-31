@@ -19,12 +19,14 @@ export interface DefaultModelSettingsProps {
   readonly client: LauncherAccountClient;
   readonly connection: LauncherConnection;
   readonly scope?: string;
+  readonly onSignIn: () => void;
 }
 
 export function DefaultModelSettings({
   client,
   connection,
   scope = 'launcher',
+  onSignIn,
 }: DefaultModelSettingsProps) {
   const defaultModel = useDefaultModel(client, scope);
   const models = useQuery({
@@ -95,6 +97,9 @@ export function DefaultModelSettings({
       {problem === null || models.isFetching ? null : (
         <div className="lch-problem" role="alert">
           <p>{problem}</p>
+          {failure?.reason === 'sign-in-required' ? (
+            <Button onClick={onSignIn}>Prihlásiť sa</Button>
+          ) : null}
           <Button
             onClick={() => {
               void models.refetch();

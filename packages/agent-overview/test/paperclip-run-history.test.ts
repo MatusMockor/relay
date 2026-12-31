@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PaperclipAgentSource } from '../src/paperclip/paperclip-agent-source';
+import { FULL_READ_INTERVAL_MS } from '../src/paperclip/paperclip-run-history';
+import { AGENT_ID, issueId, PaperclipStub } from './support/paperclip-stub';
+import { EXPIRED, NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
+
+const CUT = 'Zoznam je skrátený.';
+
+const run = (index: number, status: string, patch = {}) => ({
+  id: `run-${String(index)}`,
+  agentId: AGENT_ID,
+  status,
+  issueId: issueId(index),
+  createdAt: RECENT,
+  startedAt: RECENT,
+  finishedAt: RECENT,
+  ...patch,
+});
+
+const many = (count: number, createdAt: string) =>
+  Array.from({ length: count }, (_, index) =>
+    run(1, 'succeeded', { id: `${createdAt}-${String(index)}`, createdAt, finishedAt: OLD }),
+  );
+
+const longRun = (status: string, finishedAt: string | null) =>
+  run(2, status, { createdAt: EXPIRED, startedAt: EXPIRED, finishedAt });
+
+describe('Paperclip run history', () => {
+  let stub: PaperclipStub;
+  let now: Date;
+  let source: PaperclipAgentSource;
+
+  const read = async () => {
+    const before = stub.requests.length;
+    const { runs, detail } = await readSource(source);
+    const requests = stub.requests.slice(before);
+    return {
+      states: statesByTitle(runs),
+      detail,
+      pages: requests.filter((path) => path.endsWith('/heartbeat-runs')).length,
+      issuePages: requests.filter((path) => path.endsWith('/issues')).length,
+    };
+  };
+  const wait = (ms: number) => {
+    now = new Date(now.getTime() + ms);
+  };
+
+  beforeEach(async () => {
+    stub = await new PaperclipStub().start();
+    now = NOW;
+    source = new PaperclipAgentSource({
+      config: { connection: { kind: 'direct', baseUrl: stub.url }, webUrl: null },
+      now: () => now,
+    });
+  });
+
+  afterEach(async () => {
+    await stub.stop();
+  });
+
+  it.each([
+    ['newer runs', RECENT],
+    ['runs from before the window', EXPIRED],
+  ])('shows a fresh failure of a long run behind many %s', async (_case, createdAt) => {
+    stub.finished = [...many(250, createdAt), longRun('failed', RECENT)];
+
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 3 });
+  });
+
+  it('says the list is cut when five pages do not reach the end of the window', async () => {
+    stub.finished = [...many(500, OLD), run(2, 'failed', { createdAt: OLD })];
+
+    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 5 });
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 5 });
+  });
+
+  it('does not say the list is cut once five pages reached past the window', async () => {
+    stub.finished = [run(2, 'failed'), ...many(498, OLD), ...many(200, EXPIRED)];
+
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 5 });
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 5 });
+  });
+
+  it('reads the whole history only every five minutes and remembers it meanwhile', async () => {
+    stub.finished = [...many(250, EXPIRED), longRun('failed', RECENT)];
+    expect(await read()).toMatchObject({ pages: 3, issuePages: 1 });
+
+    stub.finished = [run(3, 'failed'), ...stub.finished];
+    wait(15_000);
+    expect(await read()).toMatchObject({
+      states: { 'Úloha 2': 'failed', 'Úloha 3': 'failed' },
+      detail: null,
+      pages: 1,
+    });
+
+    stub.finished = [run(3, 'failed'), ...many(250, EXPIRED), longRun('succeeded', RECENT)];
+    wait(FULL_READ_INTERVAL_MS);
+    expect(await read()).toMatchObject({
+      states: { 'Úloha 2': 'done', 'Úloha 3': 'failed' },
+      pages: 3,
+    });
+  });
+
+  it('notices a long run that fails between two full reads', async () => {
+    stub.finished = [...many(250, EXPIRED), longRun('running', null)];
+    expect((await read()).states).toEqual({});
+
+    stub.finished = [...many(250, EXPIRED), longRun('failed', RECENT)];
+    wait(FULL_READ_INTERVAL_MS);
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+  });
+
+  it('judges the same work by the run that ended last', async () => {
+    stub.finished = [
+      run(2, 'succeeded', { id: 'short', createdAt: OLD, finishedAt: OLD }),
+      longRun('failed', RECENT),
+    ];
+
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+  });
+});

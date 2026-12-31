@@ -22,6 +22,7 @@ export interface ChatConnectionRecord extends ChatConnection {
 
 export interface ChatMessageRecord extends ChatMessage {
   readonly mentionsSelf: boolean;
+  readonly awaitsOwner: boolean;
 }
 
 export interface ChatMessageRecordPage {
@@ -104,6 +105,8 @@ export interface RemoteChatMessage {
   readonly externalId: ChatExternalId;
   readonly ts: ChatTs;
   readonly threadTs: ChatTs | null;
+  readonly threadIsOwn: boolean;
+  readonly threadReadTs: ChatTs | null;
   readonly authorId: ChatExternalId | null;
   readonly authorName: string | null;
   readonly authorAvatarUrl: string | null;

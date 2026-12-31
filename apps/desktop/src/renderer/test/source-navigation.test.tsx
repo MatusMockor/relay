@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createDemoChatClient, demoChatIds } from '@relay/client/demo';
-import type { DiscordShortcut } from '@relay/shared';
+import { type DiscordShortcut, SOURCE_KEYS } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openConversation, selectFolder } from '../src/features/mail/navigation';
@@ -9,7 +9,7 @@ import {
   patchComposer,
   resetComposers,
 } from '../src/features/messenger/state/composer-store';
-import { chatConversationFolder } from '../src/state/folders';
+import { AGENTS, chatConversationFolder, NEXT } from '../src/state/folders';
 import { useToastStore } from '../src/state/toast-store';
 import { useUiStore } from '../src/state/ui-store';
 import { resetStores } from './support/render-app';
@@ -22,12 +22,16 @@ const SHORTCUT: DiscordShortcut = {
   label: 'Komunita',
 };
 
-const sidebar = () => within(screen.getByRole('navigation', { name: 'Priečinky' }));
+const sidebar = () => within(screen.getByRole('navigation', { name: 'Zdroje' }));
 
 const folderNames = (): string[] =>
   sidebar()
     .getAllByRole('button')
     .map((button) => button.textContent);
+
+const openSource = async (name: RegExp): Promise<void> => {
+  fireEvent.click(await sidebar().findByRole('button', { name }));
+};
 
 describe('navigation of chat, discord and agents', () => {
   afterEach(() => {
@@ -35,8 +39,11 @@ describe('navigation of chat, discord and agents', () => {
     resetStores();
   });
 
-  it('shows nothing new while every feature is off', async () => {
-    await renderSources({ discord: { shortcuts: [SHORTCUT], notifications: false } });
+  it('shows nothing about a hidden source', async () => {
+    await renderSources({
+      hiddenSources: SOURCE_KEYS.filter((key) => key !== 'mail'),
+      discord: { shortcuts: [SHORTCUT], notifications: false },
+    });
 
     const names = folderNames().join('|');
     expect(names).not.toMatch(/Všetky správy|Slack|Acme Digital|Komunita|Agent/);
@@ -46,33 +53,37 @@ describe('navigation of chat, discord and agents', () => {
 
   it('lists workspaces, conversations, shortcuts and agents', async () => {
     await renderSources({
-      features: { chat: true, discord: true, agentOverview: true },
       discord: { shortcuts: [SHORTCUT], notifications: false },
     });
 
-    expect(await sidebar().findByRole('button', { name: 'Acme Digital' })).toBeDefined();
-    expect(sidebar().getByRole('button', { name: 'Štúdio Severka' })).toBeDefined();
+    expect(await sidebar().findByRole('button', { name: /^Acme Digital/ })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: /^Štúdio Severka/ })).toBeDefined();
+    expect(sidebar().queryByRole('button', { name: /^vseobecne/ })).toBeNull();
+    await openSource(/^Acme Digital/);
     expect(await sidebar().findByRole('button', { name: /^vseobecne/ })).toBeDefined();
-    fireEvent.click(sidebar().getByRole('button', { name: 'Komunita' }));
+    expect(sidebar().queryByRole('button', { name: 'Komunita' })).toBeNull();
+    await openSource(/^Discord.*Web/);
+    fireEvent.click(await sidebar().findByRole('button', { name: 'Komunita' }));
     expect(
       await screen.findByRole('region', { name: `Discord - ${SHORTCUT.label}` }),
     ).toBeDefined();
-    fireEvent.click(sidebar().getByRole('button', { name: 'Prehľad agentov' }));
-    expect(await screen.findByRole('region', { name: 'Agenti' })).toBeDefined();
+    expect(sidebar().getByRole('button', { name: /^T3 Code/ })).toBeDefined();
   });
 
   it('counts unread direct messages, channel mentions and nothing for muted channels', async () => {
-    await renderSources({ features: { chat: true } });
+    await renderSources();
+    await openSource(/^Acme Digital/);
 
     expect(await sidebar().findByRole('button', { name: 'Zuzana Poláková 1' })).toBeDefined();
     expect(sidebar().getByRole('button', { name: 'vseobecne 1' })).toBeDefined();
-    expect(sidebar().getByRole('button', { name: 'novy-web' }).className).toContain('unread');
     expect(sidebar().getByRole('button', { name: 'kavicka' }).className).not.toContain('unread');
+    await openSource(/^Štúdio Severka/);
+    expect(await sidebar().findByRole('button', { name: 'novy-web Neprečítané' })).toBeDefined();
   });
 
   it('opens a conversation, returns with Escape and keeps it in the history', async () => {
-    await renderSources({ features: { chat: true } });
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await renderSources();
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     press('g', 'v');
     expect(useUiStore.getState().folder).toEqual({ kind: 'unified' });
 
@@ -104,8 +115,8 @@ describe('navigation of chat, discord and agents', () => {
       },
     ],
   ])('marks a conversation opened from %s as read with E', async (_, open) => {
-    await renderSources({ features: { chat: true } });
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await renderSources();
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     act(open);
     await screen.findByRole('feed', { name: 'Správy' });
     press('e');
@@ -116,13 +127,13 @@ describe('navigation of chat, discord and agents', () => {
   });
 
   it('writes into an open conversation with R and leaves Tab to the focus order', async () => {
-    await renderSources({ features: { chat: true } });
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await renderSources();
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     const folder = chatConversationFolder(demoChatIds.general);
     act(() => {
       selectFolder(folder);
     });
-    const field = await screen.findByRole('textbox', { name: 'Napíš správu…' });
+    const field = await screen.findByRole('textbox', { name: 'Napísať do #vseobecne' });
     const leftToBrowser = fireEvent.keyDown(document.body, { key: 'Tab' });
 
     expect(leftToBrowser).toBe(true);
@@ -134,16 +145,16 @@ describe('navigation of chat, discord and agents', () => {
   });
 
   it('finds the agent overview in the palette by its sidebar name', async () => {
-    await renderSources({ features: { agentOverview: true } });
+    await renderSources();
     act(() => {
       fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
     });
-    const query = await screen.findByRole('textbox', { name: 'Hľadať príkaz' });
+    const query = await screen.findByRole('combobox', { name: 'Hľadať príkaz' });
     fireEvent.change(query, { target: { value: 'Prehľad agentov' } });
     press('Enter');
 
     await waitFor(() => {
-      expect(useUiStore.getState().folder).toEqual({ kind: 'agents' });
+      expect(useUiStore.getState().folder).toEqual(AGENTS);
     });
   });
 
@@ -153,8 +164,8 @@ describe('navigation of chat, discord and agents', () => {
     const severka = { conversationId: demoChatIds.web, threadTs: null };
     patchComposer(acme, { text: 'pre Acme' });
     patchComposer(severka, { text: 'pre Severku' });
-    await renderSources({ features: { chat: true }, demoChat: () => chat });
-    await sidebar().findByRole('button', { name: 'Acme Digital' });
+    await renderSources({ demoChat: () => chat });
+    await sidebar().findByRole('button', { name: /^Acme Digital/ });
     expect(composerOf(acme).text).toBe('pre Acme');
 
     await act(() => chat.disconnect(demoChatIds.acme));
@@ -167,13 +178,13 @@ describe('navigation of chat, discord and agents', () => {
   });
 
   it('leaves a folder whose shortcut does not exist', async () => {
-    await renderSources({ features: { discord: true } });
+    await renderSources();
     act(() => {
       useUiStore.setState({ folder: { kind: 'discord', shortcutId: 'zmazana' } });
     });
 
     await waitFor(() => {
-      expect(useUiStore.getState().folder.kind).toBe('inbox');
+      expect(useUiStore.getState().folder).toEqual(NEXT);
     });
   });
 });

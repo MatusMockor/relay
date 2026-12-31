@@ -1,4 +1,5 @@
 import type {
+  ChatAwaitingMessagesQuery,
   ChatFollowingMessagesQuery,
   ChatMessageBatch,
   ChatMessagePageQuery,
@@ -15,7 +16,9 @@ import { toChatMessageRecord } from '../../mappers/chat-message-mapper';
 import { toTimestamp } from '../../mappers/timestamp';
 import { assertPageLimit } from '../../pagination/page-limit';
 import { chatMessages } from '../../schema';
+import { chunked } from '../chunked';
 import { toFtsMatchExpression } from '../threads/fts-match-expression';
+import { awaitingQuery, awaitingRepliesQuery } from './chat-awaiting-query';
 import { writeChatMessageBatch } from './chat-message-batch-writer';
 import {
   channelPageQuery,
@@ -79,6 +82,20 @@ export class SqliteChatMessageRepository implements ChatMessageRepository {
         mentionCount: counts?.mentionCount ?? 0,
       };
     });
+  }
+
+  latestAwaiting(query: ChatAwaitingMessagesQuery): Promise<ChatMessageRecord[]> {
+    return this.executor.read((db) =>
+      chunked(query.conversationIds)
+        .flatMap((ids) => awaitingQuery(db, ids, query.mentionsOnly).all())
+        .map(toChatMessageRecord),
+    );
+  }
+
+  awaitingReplies(threadLimit: number): Promise<ChatMessageRecord[]> {
+    return this.executor.read((db) =>
+      awaitingRepliesQuery(db, threadLimit).all().map(toChatMessageRecord),
+    );
   }
 
   search(query: ChatMessageSearchQuery): Promise<ChatMessageRecord[]> {

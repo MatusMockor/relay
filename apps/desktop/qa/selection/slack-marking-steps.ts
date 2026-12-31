@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { askBar, assertQuestionReady, quoteChips } from '../app/ask-bar';
 import { conversationPane, waitForMessage } from '../app/messenger';
-import { closeSettings, openSettings, setSwitch } from '../app/settings';
-import { openSidebarFolder } from '../app/sidebar';
-import { resizeWindow } from '../app/window-size';
+import { closeSettings, openSettings } from '../app/settings';
+import { openConversation } from '../app/places';
+import { submitTokens } from '../app/source-forms';
+import { resizeWindow, SMALLEST } from '../app/window-size';
 import { takeThemed } from '../capture/themed-shots';
 import { ACME, ACME_CHANNEL, TEXTS } from '../slack/slack-seed';
-import { connectedCard, submitTokens } from '../sources/slack-connect-steps';
+import { connectedCard } from '../sources/slack-connect-steps';
 import { assertUntrusted, promptOf } from './prompt-checks';
 import type { SelectionContext } from './selection-context';
 import { takeMarked } from './marked-shots';
@@ -21,9 +22,7 @@ const WRITING = [
 ];
 
 export const connectSlack = async ({ check, page, slack }: SelectionContext): Promise<void> => {
-  await check.attempt('Slack is turned on and connected', async () => {
-    const panel = await openSettings(page, 'about');
-    await setSwitch(panel, 'Slack', true);
+  await check.attempt('Slack is connected', async () => {
     const messenger = await openSettings(page, 'messenger');
     await submitTokens(messenger, slack.acme.self.userToken, slack.acme.self.appToken);
     await connectedCard(messenger, ACME).waitFor();
@@ -45,7 +44,7 @@ const richMessage = async ({ page }: SelectionContext): Promise<MarkedPlace> => 
 export const askAboutSlack = async (context: SelectionContext): Promise<void> => {
   const { app, check, page, slack } = context;
   await check.attempt('marked text of a Slack message becomes a quote', async () => {
-    await openSidebarFolder(page, ACME_CHANNEL);
+    await openConversation(page, ACME_CHANNEL);
     await waitForMessage(conversationPane(page), TEXTS.rich);
     await takeMarked(context, 'slack message marked', await richMessage(context));
     await askBar(page).getByRole('button').click();
@@ -60,8 +59,8 @@ export const askAboutSlack = async (context: SelectionContext): Promise<void> =>
     });
   });
   await check.attempt('the Slack button fits into the smallest window', async () => {
-    await resizeWindow(app.electron, page, { width: 960, height: 600 });
-    await takeMarked(context, 'slack message marked 960', await richMessage(context));
+    await resizeWindow(app.electron, page, SMALLEST);
+    await takeMarked(context, 'slack message marked 720', await richMessage(context));
     await page.keyboard.press('Escape');
     await askBar(page).waitFor({ state: 'detached' });
     await conversationPane(page).waitFor();

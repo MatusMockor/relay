@@ -19,7 +19,7 @@ import {
 } from './support/messenger';
 
 const THREAD_FEED = 'Správy vo vlákne';
-const THREAD_FIELD = 'Odpovedz vo vlákne…';
+const THREAD_FIELD = 'Odpovedať vo vlákne';
 
 const openThread = async () => {
   click(await screen.findByRole('button', { name: /3 odpovede/ }));
@@ -214,7 +214,7 @@ describe('writing in a conversation', () => {
       extensions: [
         {
           id: 'check',
-          label: 'Skontrolovať v kóde',
+          label: 'Odovzdať agentovi',
           run: (message) => {
             checked.push(message.text);
           },
@@ -227,7 +227,7 @@ describe('writing in a conversation', () => {
     });
     expect(opened[0]).toMatch(/^https:\/\/acme-digital\.slack\.com\//);
 
-    await chooseMenuItem('Podrobnosti sú', 'Skontrolovať v kóde');
+    await chooseMenuItem('Podrobnosti sú', 'Odovzdať agentovi');
     expect(checked).toEqual(['Podrobnosti sú v tikete ACME-142.']);
   });
 

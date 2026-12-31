@@ -31,6 +31,11 @@ import {
   createAiStreamHandlers,
 } from '../handlers/ai-handlers';
 import {
+  createDiscordCheckHandlers,
+  createDiscordCheckStreamHandlers,
+  type DiscordCheckHandlerDeps,
+} from '../discord-launch/checks/discord-check-handlers';
+import {
   createDiscordLaunchHandlers,
   createDiscordLaunchStreamHandlers,
   type DiscordLaunchHandlerDeps,
@@ -54,6 +59,7 @@ import { createRecoveryCopyHandlers } from '../handlers/recovery-copy-handlers';
 import { createSecureHandlers } from '../handlers/secure-handlers';
 import { createSessionHandlers } from '../handlers/session-handlers';
 import { createPreviewKeyStreamHandlers } from '../handlers/preview-key-handlers';
+import { createSourceSetupHandlers } from '../handlers/source-setup-handlers';
 import { createTrackpadStreamHandlers } from '../handlers/trackpad-handlers';
 import { createTrayInvokeHandlers } from '../handlers/tray-handlers';
 import {
@@ -106,7 +112,7 @@ export interface MainProcessContext {
   readonly recoveryCopies?: WindowRecoveryCopies;
   readonly contextMenu?: ContextMenuPresenter;
   readonly launcher?: LauncherHandlerDeps;
-  readonly discordLaunch?: DiscordLaunchHandlerDeps;
+  readonly discordLaunch?: DiscordLaunchHandlerDeps & DiscordCheckHandlerDeps;
   readonly discordWeb?: DiscordWebHandlerDeps;
 }
 
@@ -138,7 +144,13 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.contextMenu, createContextMenuHandlers),
       optional(context.launcher, createLauncherHandlers),
       optional(context.discordLaunch, createDiscordLaunchHandlers),
+      optional(context.discordLaunch, createDiscordCheckHandlers),
       optional(context.discordWeb, createDiscordWebHandlers),
+      createSourceSetupHandlers({
+        chat: context.chat,
+        agentOverview: context.agentOverview,
+        discordLaunch: context.discordLaunch,
+      }),
     ),
     createIpcErrorReporter(context.logger),
   ),
@@ -147,6 +159,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.ai, createAiStreamHandlers),
       optional(context.agentOverview, createAgentOverviewStreamHandlers),
       optional(context.discordLaunch, createDiscordLaunchStreamHandlers),
+      optional(context.discordLaunch, createDiscordCheckStreamHandlers),
       optional(context.local, (local) => createLocalStreamHandlers(local.hub)),
       optional(context.chat, createChatStreamHandlers),
       optional(context.updates, createUpdateStreamHandlers),

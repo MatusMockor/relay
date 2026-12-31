@@ -5,8 +5,8 @@ import type { StoredReply } from '../../state/ui-store';
 export interface ReplyParts {
   readonly detail: ThreadDetail;
   readonly text: string;
-  readonly account: MailAccount;
-  readonly accounts: readonly MailAccount[];
+  readonly account: Pick<MailAccount, 'id'>;
+  readonly accounts: readonly Pick<MailAccount, 'email'>[];
   readonly stored?: StoredReply;
   readonly opened?: Draft;
 }
@@ -17,6 +17,17 @@ export const storedReplyOf = ({ to, subject, inReplyToMessageId }: DraftContent)
   inReplyToMessageId,
 });
 
+export const isPlainReply = ({ detail, account, accounts, stored }: ReplyParts): boolean => {
+  if (stored === undefined) {
+    return true;
+  }
+  const { to, subject } = buildReplyDraft(detail, '', account, accounts);
+  return (
+    stored.subject === subject &&
+    stored.to.map(({ email }) => email).join() === to.map(({ email }) => email).join()
+  );
+};
+
 export const replyContent = ({
   detail,
   text,
@@ -26,6 +37,7 @@ export const replyContent = ({
   opened,
 }: ReplyParts): DraftContent => ({
   ...buildReplyDraft(detail, text, account, accounts),
+  ...(accounts.length === 0 ? { to: [] } : {}),
   ...stored,
   ...(text === opened?.body ? { body: text } : {}),
 });

@@ -11,8 +11,10 @@ import type {
   AgentOverviewConfig,
   AgentOverviewSetup,
   AgentSignInInput,
+  AgentSourceKind,
   SignInAgentSource,
 } from '@relay/shared/domain';
+import { type ValueSlot, writeWhile } from '../secure/write-while';
 import type { AgentConfigStore } from './agent-config-store';
 import type { AgentOverviewGate } from './agent-overview-gate';
 import type { AgentOverviewService } from './agent-overview-service';
@@ -25,7 +27,7 @@ export interface AgentSetupServiceDeps {
   readonly config: AgentConfigStore;
   readonly credentials: AgentCredentialStores;
   readonly overview: Pick<AgentOverviewService, 'reload' | 'latest'>;
-  readonly gate: Pick<AgentOverviewGate, 'assertEnabled' | 'enabledPeriod'>;
+  readonly gate: Pick<AgentOverviewGate, 'assertVisible' | 'visiblePeriod'>;
   readonly t3SignIn: T3SignIn;
   readonly hermesSignIn: HermesSignIn;
   readonly hermesSession: Pick<HermesSession, 'abandon'>;
@@ -67,26 +69,26 @@ export class AgentSetupService {
     }
     const orphan = await this.exclusive(() => this.apply(change));
     await this.revoke(orphan);
-    return this.reloaded();
+    return this.reloaded(change.source);
   }
 
   async signIn(input: AgentSignInInput): Promise<AgentOverviewSetup> {
-    const period = this.deps.gate.enabledPeriod();
+    const period = this.deps.gate.visiblePeriod(input.source);
     await this.deps.flights.run(input.source, (flight) =>
       this.authorize(input, AbortSignal.any([flight, period])),
     );
-    return this.reloaded();
+    return this.reloaded(input.source);
   }
 
   async signOut(source: SignInAgentSource): Promise<AgentOverviewSetup> {
     this.deps.flights.cancel(source);
     const orphan = await this.exclusive(() => this.forget(source));
     await this.revoke(orphan);
-    return this.reloaded();
+    return this.reloaded(source);
   }
 
   private async authorize(input: AgentSignInInput, signal: AbortSignal): Promise<void> {
-    await this.deps.gate.assertEnabled();
+    await this.deps.gate.assertVisible(input.source);
     const config = await this.exclusive(() => this.deps.config.get());
     try {
       await this.obtain(input, config, signal);
@@ -103,27 +105,26 @@ export class AgentSetupService {
     const { credentials, t3SignIn, hermesSignIn } = this.deps;
     if (input.source === 'hermes') {
       const issued = await hermesSignIn.signIn(configured(config.hermes), signal);
-      if (!(await this.keep(signal, () => credentials.hermes.set(issued)))) {
+      if (!(await this.keep(signal, credentials.hermes, issued))) {
         throw cancelled();
       }
       return;
     }
     const { mcpUrl } = configured(config.t3);
     const issued = await t3SignIn.signIn({ mcpUrl, pairingCode: input.pairingCode, signal });
-    if (!(await this.keep(signal, () => credentials.t3.set(issued)))) {
+    if (!(await this.keep(signal, credentials.t3, issued))) {
       await this.revoke(issued);
       throw cancelled();
     }
   }
 
-  private keep(signal: AbortSignal, save: () => Promise<void>): Promise<boolean> {
-    return this.exclusive(async () => {
-      if (signal.aborted) {
-        return false;
-      }
-      await save();
-      return true;
-    });
+  private async keep<Credentials>(
+    signal: AbortSignal,
+    slot: ValueSlot<Credentials>,
+    issued: Credentials,
+  ): Promise<boolean> {
+    const { kept } = await this.exclusive(() => writeWhile(signal, slot, issued));
+    return kept;
   }
 
   private async apply(change: AgentConfigChange): Promise<T3Credentials | null> {
@@ -157,8 +158,8 @@ export class AgentSetupService {
     }
   }
 
-  private async reloaded(): Promise<AgentOverviewSetup> {
-    await this.deps.overview.reload();
+  private async reloaded(source: AgentSourceKind): Promise<AgentOverviewSetup> {
+    await this.deps.overview.reload(source);
     return this.read();
   }
 

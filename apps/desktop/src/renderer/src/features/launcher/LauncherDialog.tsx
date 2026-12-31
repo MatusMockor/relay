@@ -1,11 +1,19 @@
 import { Icon, IconButton, Sheet } from '@relay/ui';
-import { LaunchStarted } from './launch/LaunchStarted';
+import { useRef } from 'react';
+import { CancelButton } from './CancelButton';
 import type { LauncherClient } from './launcher-client';
 import { LAUNCHER_TITLE } from './launcher-labels';
 import type { LauncherOpening } from './launcher-store';
-import { LauncherForm } from './LauncherForm';
-import { offersScope } from './source/launch-scope';
-import { useLauncherDialog } from './use-launcher-dialog';
+import { LauncherSession } from './LauncherSession';
+import { LauncherSignIn } from './sign-in/LauncherSignIn';
+import { SignInRequestContext } from './sign-in/sign-in-request';
+import { useSignInGate } from './sign-in/use-sign-in-gate';
+
+const START_PLACES =
+  '[role="dialog"], input, select, textarea, [role="radio"], [data-launch-start]';
+
+const startsLaunch = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.matches(START_PLACES);
 
 export interface LauncherDialogProps {
   readonly client: LauncherClient;
@@ -14,15 +22,18 @@ export interface LauncherDialogProps {
 }
 
 export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps) {
-  const model = useLauncherDialog(client, opening);
-  const { phase } = model;
+  const { ready, asked, signIn, requestSignIn } = useSignInGate(client);
+  const shortcut = useRef<(() => void) | null>(null);
   const onKey = (event: KeyboardEvent): boolean => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
       return false;
     }
+    if (!startsLaunch(event.target)) {
+      return false;
+    }
     event.preventDefault();
     if (!event.repeat) {
-      model.startByShortcut();
+      shortcut.current?.();
     }
     return true;
   };
@@ -35,16 +46,22 @@ export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps
           <Icon name="x" />
         </IconButton>
       </header>
-      {phase.name === 'started' ? (
-        <LaunchStarted
-          text={phase.text}
-          url={phase.url}
-          choiceSaved={phase.choiceSaved}
-          onClose={onClose}
-        />
-      ) : (
-        <LauncherForm model={model} withScope={offersScope(opening.target)} onCancel={onClose} />
+      {ready ? (
+        <SignInRequestContext value={requestSignIn}>
+          <LauncherSession
+            client={client}
+            opening={opening}
+            shortcut={shortcut}
+            onClose={onClose}
+          />
+        </SignInRequestContext>
+      ) : null}
+      {ready || asked !== null ? null : (
+        <div className="lch-foot">
+          <CancelButton disabled={false} onCancel={onClose} />
+        </div>
       )}
+      {asked === null ? null : <LauncherSignIn {...asked} signIn={signIn} onCancel={onClose} />}
     </Sheet>
   );
 }

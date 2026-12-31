@@ -43,6 +43,9 @@ export const startDiscordLaunchWorld = async (home: string): Promise<DiscordLaun
   };
 };
 
+export const terminalDataDir = (home: string): string =>
+  join(home, '.local', 'share', 'agent-bridge');
+
 export const writeTerminalSetup = async (home: string, ownerId: string): Promise<void> => {
   const folder = join(home, '.config', 'agent-bridge');
   const tokenFile = join(folder, 'discord-token');
@@ -54,7 +57,7 @@ export const writeTerminalSetup = async (home: string, ownerId: string): Promise
       `DISCORD_APPLICATION_ID=${APPLICATION_ID}`,
       `DISCORD_OWNER_ID=${ownerId}`,
       `DISCORD_BOT_TOKEN_FILE=${tokenFile}`,
-      `AGENT_BRIDGE_DATA_DIR=${join(home, '.local', 'share', 'agent-bridge')}`,
+      `AGENT_BRIDGE_DATA_DIR=${terminalDataDir(home)}`,
       '',
     ].join('\n'),
     { mode: 0o600 },

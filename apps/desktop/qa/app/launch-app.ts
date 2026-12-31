@@ -55,7 +55,7 @@ export const launchApp = async (options: LaunchOptions = {}): Promise<QaApp> => 
     env: appEnvironment(home, { ...keyring, ...options.env }),
   });
   const logFile = join(profileDir, 'app.log');
-  const closeLog = captureAppLog(electron, logFile, qaEnv.QA_VERBOSE);
+  const log = captureAppLog(electron, logFile, qaEnv.QA_VERBOSE, appDir);
   let ready = false;
   try {
     const page = await prepareWindow(electron, options.hostOverrides, {
@@ -69,8 +69,9 @@ export const launchApp = async (options: LaunchOptions = {}): Promise<QaApp> => 
       profileDir,
       logFile,
       close: async () => {
+        log.markClosing();
         await electron.close();
-        await closeLog();
+        await log.close();
         if (qaEnv.QA_KEEP_PROFILE || options.profileDir !== undefined) {
           return;
         }
@@ -80,7 +81,7 @@ export const launchApp = async (options: LaunchOptions = {}): Promise<QaApp> => 
   } finally {
     if (!ready) {
       await electron.close();
-      await closeLog();
+      await log.close();
     }
   }
 };

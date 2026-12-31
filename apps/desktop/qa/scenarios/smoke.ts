@@ -1,5 +1,5 @@
 import { openThread } from '../app/thread-view';
-import { continueWithoutAccount } from '../app/onboarding';
+import { currentApp } from '../app/app-generation';
 import { addImapAccount, fillImapAccount, imapAccountOf } from '../app/imap-account';
 import { waitForInbox, waitForThreadRow } from '../app/inbox';
 import { smallInbox, SMALL_INBOX_THREADS } from '../seed/small-inbox';
@@ -13,12 +13,13 @@ await runScenario({
   seed: (user) => smallInbox(user.email),
   run: async ({ page, user, screenshot, step }) => {
     await screenshot('welcome');
-    await continueWithoutAccount(page);
+    await currentApp.openAccountForm(page);
     const account = imapAccountOf(user);
     await fillImapAccount(page, account);
     await screenshot('account-form');
     step('adding the account');
     await addImapAccount(page, account);
+    await currentApp.showInbox(page);
     await waitForInbox(page, SMALL_INBOX_THREADS.length);
     await waitForThreadRow(page, NEWEST);
     await screenshot('inbox');

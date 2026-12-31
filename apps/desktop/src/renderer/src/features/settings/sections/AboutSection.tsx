@@ -5,7 +5,6 @@ import { reportUpdateFailure } from '../../updates/report-update-failure';
 import { describeUpdateStatus } from '../../updates/update-status-view';
 import { useAppInfo } from '../../updates/use-app-info';
 import { useUpdateStatus } from '../../updates/use-update-status';
-import { FeatureSwitches } from '../FeatureSwitches';
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
@@ -19,7 +18,7 @@ export function AboutSection() {
   return (
     <>
       <SectionHeader title="O aplikácii">
-        AI mailový klient, ktorý beží lokálne alebo cez vlastný server.
+        Správy, agenti a pošta na jednom mieste, lokálne alebo cez vlastný server.
       </SectionHeader>
       <SettingRow title={name} description={`Verzia ${info?.version ?? '…'}`} />
       <SettingsGroup title="Aktualizácie" />
@@ -47,7 +46,6 @@ export function AboutSection() {
           </Button>
         )}
       </SettingRow>
-      <FeatureSwitches />
       <SettingsGroup title="Odkazy" />
       <SettingRow title="GitHub" description="Zdrojový kód a hlásenie chýb.">
         <Button

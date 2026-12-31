@@ -3,25 +3,28 @@ import { MOD } from '../../lib/platform-keys';
 import { openKeyOf } from '../../state/open-item';
 import { setUi, useUiStore } from '../../state/ui-store';
 import { openRight, toggleRight } from '../mail/navigation';
-import { FolderTitle } from './FolderTitle';
+import { rightPlaceOf } from '../side/right-panel-state';
 import { HistoryNav } from './HistoryNav';
 import { MeAvatar } from './MeAvatar';
 import { SearchField } from './SearchField';
-import { SplitTabs } from './SplitTabs';
-import { ThreadNav } from './ThreadNav';
+import { ViewHeading } from './ViewHeading';
 
-export function TopBar({ leftVisible }: { readonly leftVisible: boolean }) {
-  const folder = useUiStore((state) => state.folder);
+export interface TopBarProps {
+  readonly leftVisible: boolean;
+  readonly rightVisible: boolean;
+  readonly starting?: boolean;
+}
+
+export function TopBar({ leftVisible, rightVisible, starting = false }: TopBarProps) {
   const inThread = useUiStore((state) => openKeyOf(state) !== null);
   const searchOpen = useUiStore((state) => state.searchOpen);
-  const rightOpen = useUiStore((state) => state.rightOpen);
-  const inbox = folder.kind === 'inbox' || (folder.kind === 'view' && folder.view === 'tasks');
+  const atSources = useUiStore((state) => rightPlaceOf(state) === 'sources');
   return (
     <div className="a-top">
       {leftVisible ? null : (
         <IconButton
           className="lt-btn"
-          label="Zobraziť priečinky"
+          label="Zobraziť ľavý panel"
           shortcut={['[']}
           onClick={() => {
             setUi({ leftUser: true });
@@ -31,7 +34,7 @@ export function TopBar({ leftVisible }: { readonly leftVisible: boolean }) {
         </IconButton>
       )}
       <HistoryNav />
-      {inThread ? <ThreadNav /> : inbox ? <SplitTabs /> : <FolderTitle />}
+      <ViewHeading starting={starting} />
       <div className="right">
         <SearchField open={searchOpen && !inThread} />
         <IconButton
@@ -44,14 +47,16 @@ export function TopBar({ leftVisible }: { readonly leftVisible: boolean }) {
         >
           <Spark />
         </IconButton>
-        <IconButton
-          label={rightOpen ? 'Skryť pravý panel' : 'Zobraziť pravý panel'}
-          shortcut={['I']}
-          active={rightOpen}
-          onClick={toggleRight}
-        >
-          <Icon name="panelRight" />
-        </IconButton>
+        {atSources && !rightVisible ? null : (
+          <IconButton
+            label={rightVisible ? 'Skryť pravý panel' : 'Zobraziť pravý panel'}
+            shortcut={['I']}
+            active={rightVisible}
+            onClick={toggleRight}
+          >
+            <Icon name="panelRight" />
+          </IconButton>
+        )}
         <TooltipButton
           className="me-btn"
           tip="Nastavenia"

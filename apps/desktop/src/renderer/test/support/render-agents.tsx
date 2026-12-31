@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import type { DeviceSettings } from '@relay/shared';
 import type { RelayBridge } from '@relay/shared/ipc';
 import { AppContextProvider } from '../../src/data/hooks/services-context';
 import { openContextMenu } from '../../src/features/context-menu/context-menu-store';
@@ -15,19 +16,20 @@ export const renderAgents = (
   children: ReactNode,
   options: {
     readonly bridge: RelayBridge | null;
-    readonly enabled?: boolean;
-    readonly launcher?: boolean;
+    readonly hiddenSources?: DeviceSettings['hiddenSources'];
+    readonly discord?: DeviceSettings['discord'];
   },
 ): string[] => {
   const opened: string[] = [];
-  const features = {
-    chat: false,
-    discord: false,
-    launcher: options.launcher ?? false,
-    agentOverview: options.enabled ?? true,
-  };
   const platform = {
-    ...createBrowserPlatform(storageWith({ mode: 'local', features }), openContextMenu),
+    ...createBrowserPlatform(
+      storageWith({
+        mode: 'local',
+        hiddenSources: options.hiddenSources ?? [],
+        ...(options.discord === undefined ? {} : { discord: options.discord }),
+      }),
+      openContextMenu,
+    ),
     bridge: options.bridge,
     openExternal: (url: string) => {
       opened.push(url);

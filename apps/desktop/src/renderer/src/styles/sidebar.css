@@ -6,25 +6,27 @@
   border-right: 1px solid var(--line-soft);
   display: flex;
   flex-direction: column;
-  padding: 12px 10px 0;
   container: fold / inline-size;
 }
 .fold > *,
-.fold-list > * {
+.fold-list > *,
+.fold-tree > * {
   flex-shrink: 0;
 }
-.fold > .fold-list {
+.fold > .fold-list,
+.fold-tree {
   position: relative;
-  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin: 0 -10px;
-  padding: 8px 10px 12px;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+}
+.fold > .fold-list {
+  flex: 0 1 auto;
+  padding: 12px 10px 4px;
 }
 .fold .compose {
   display: flex;
@@ -101,8 +103,7 @@
   font-weight: var(--w-semibold);
 }
 .fold-foot {
-  margin: auto -10px -12px;
-  padding: 12px 12px 14px 20px;
+  padding: 10px 12px 12px 20px;
   border-top: 1px solid var(--line-soft);
   display: flex;
   align-items: center;
@@ -141,18 +142,8 @@
   font-size: var(--fs-xs);
   color: var(--muted);
 }
-.acct {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: var(--bar-h);
-  margin: -12px -10px 12px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--line-soft);
-  flex: none;
-}
 .acct-btn {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -188,20 +179,6 @@
   flex: none;
   color: var(--faint);
   margin-left: auto;
-}
-.acct .hide {
-  flex: none;
-  color: var(--muted);
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.acct .hide:hover {
-  background: var(--hover);
-  color: var(--fg2);
 }
 .acm .pi {
   min-height: 44px;

@@ -16,6 +16,7 @@ import {
   optionsOf,
   press,
   startLauncherFixture,
+  button,
 } from './support/launcher-app';
 
 const LAUNCH = 't3_thread_launch';
@@ -25,9 +26,6 @@ const API = { path: '/work/shop/api', name: 'api' };
 const WEB = { path: '/work/shop/web', name: 'web' };
 
 let app: LauncherFixture;
-
-const button = (dialog: HTMLElement, name: string): HTMLButtonElement =>
-  within(dialog).getByRole<HTMLButtonElement>('button', { name });
 
 const waitUntilStartable = (dialog: HTMLElement): Promise<void> =>
   waitFor(() => {
@@ -41,8 +39,8 @@ const pause = (milliseconds: number): Promise<void> =>
 
 const openUnready = async (): Promise<HTMLElement> => {
   const menu = await openMailMenu('Obed v piatok?');
-  click(within(menu).getByRole('menuitem', { name: 'Skontrolovať v kóde…' }));
-  return screen.findByRole('dialog', { name: 'Skontrolovať v kóde' });
+  click(within(menu).getByRole('menuitem', { name: 'Odovzdať agentovi…' }));
+  return screen.findByRole('dialog', { name: 'Odovzdať agentovi' });
 };
 
 beforeEach(async () => {
@@ -153,7 +151,7 @@ describe('the project and its folder', () => {
     expect(within(none).getByText('Nič sa nenašlo')).toBeDefined();
     press(fieldOf(dialog, 'Projekt'), 'Escape');
     expect(chosen(dialog, 'Projekt')).toBe('Účtovníctvo');
-    expect(screen.getByRole('dialog', { name: 'Skontrolovať v kóde' })).toBe(dialog);
+    expect(screen.getByRole('dialog', { name: 'Odovzdať agentovi' })).toBe(dialog);
   });
 });
 

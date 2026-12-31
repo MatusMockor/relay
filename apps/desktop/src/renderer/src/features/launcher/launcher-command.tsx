@@ -10,7 +10,7 @@ export const launcherCommand = (thread: ThreadSummary, sub: string | undefined):
   sub,
   keys: [],
   icon: <Icon name="robot" />,
-  alias: 'agent t3 kod oprava skontrolovat claude codex',
+  alias: 'agent t3 kod oprava skontrolovat v kode claude codex',
   run: () => {
     openLauncher({ kind: 'mail', threadId: thread.id });
   },

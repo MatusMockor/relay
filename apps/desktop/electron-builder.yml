@@ -62,8 +62,8 @@ linux:
   category: Office
   icon: resources/icon.png
   executableName: relay
-  synopsis: AI-native e-mailový klient
-  description: Relay je e-mailový klient s AI, ktorý beží lokálne alebo so synchronizačným serverom.
+  synopsis: Správy, agenti a pošta na jednom mieste
+  description: Relay spája Slack, Discord, AI agentov a poštu v jednej aplikácii. Beží lokálne, pošta aj so synchronizačným serverom.
   maintainer: Relay <info@codevo.app>
   target:
     - target: AppImage

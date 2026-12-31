@@ -1,0 +1,53 @@
+.fold-mail {
+  padding: 0 10px;
+}
+.fold > .fold-mail.open {
+  flex: 1 1 0;
+  min-height: min(240px, 45%);
+  display: flex;
+  flex-direction: column;
+}
+.fold-mail.open > * {
+  flex-shrink: 0;
+}
+.fold-mail-top {
+  display: grid;
+  gap: 4px;
+  padding: 2px 0 6px 10px;
+}
+.fold-mail-top .acct-btn {
+  height: 30px;
+  padding-block: 0;
+}
+.fold-mail-top .acct-btn .t small {
+  display: none;
+}
+.fold-mail-top .compose {
+  height: 30px;
+  margin-bottom: 0;
+}
+.fold-mail.open > .fold-tree {
+  flex: 1 1 0;
+  margin-right: -10px;
+  padding: 2px 0 10px 10px;
+  overflow-x: hidden;
+}
+.fold-tree-in {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: calc(100cqi - 30px);
+}
+.fold-tree-in > * {
+  flex-shrink: 0;
+}
+.fold-tree-in button {
+  scroll-margin-right: -12px;
+}
+.fold-tree .ft-tw {
+  height: 28px;
+}
+.fold-tree .f {
+  height: 28px;
+  font-size: var(--fs-sm);
+}

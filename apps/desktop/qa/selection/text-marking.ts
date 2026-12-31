@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { dragHeld, type Point } from '../app/raw-mouse';
+import { eventually } from '../greenmail/eventually';
 
 export interface MarkedPlace {
   readonly root: string;
@@ -46,12 +47,27 @@ const edgesOf = (page: Page, place: MarkedPlace): Promise<readonly [Point, Point
     { ...place, frameSelector: HTML_FRAME },
   );
 
+const settledEdges = async (
+  page: Page,
+  place: MarkedPlace,
+): Promise<readonly [Point, Point] | null> => {
+  let previous = '';
+  let edges: readonly [Point, Point] | null = null;
+  await eventually(async () => {
+    const before = previous;
+    edges = await edgesOf(page, place);
+    previous = JSON.stringify(edges);
+    return edges !== null && before === previous;
+  }, Boolean);
+  return edges;
+};
+
 export const inHtmlMail = (text: string): MarkedPlace => ({ root: HTML_FRAME, text });
 
 export const inTextMail = (text: string): MarkedPlace => ({ root: '#thread .msg .txt', text });
 
 export const holdMark = async (page: Page, place: MarkedPlace): Promise<() => Promise<void>> => {
-  const edges = await edgesOf(page, place);
+  const edges = await settledEdges(page, place);
   assert.ok(edges, `the text is shown: ${place.text}`);
   return dragHeld(page, ...edges);
 };

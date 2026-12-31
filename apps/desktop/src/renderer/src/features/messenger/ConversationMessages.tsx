@@ -29,6 +29,7 @@ interface LoadedMessagesProps {
   readonly history: ChatHistory;
   readonly target: MessageTarget | null;
   readonly inSight: boolean;
+  readonly openThreadTs: ChatTs | null;
   readonly extensions: readonly MessageMenuExtension[];
   readonly onNewest: () => void;
 }
@@ -42,7 +43,14 @@ const olderOf = (history: ChatHistory): OlderMessages => ({
   },
 });
 
-function LoadedMessages({ history, target, inSight, extensions, onNewest }: LoadedMessagesProps) {
+function LoadedMessages({
+  history,
+  target,
+  inSight,
+  openThreadTs,
+  extensions,
+  onNewest,
+}: LoadedMessagesProps) {
   const { messages, hasNewer, hasOlder } = history;
   const { conversation } = useMessenger();
   const now = useToday();
@@ -63,6 +71,7 @@ function LoadedMessages({ history, target, inSight, extensions, onNewest }: Load
       entries={entries}
       older={olderOf(history)}
       inThread={false}
+      openThreadTs={openThreadTs}
       target={target === null ? null : { ...target, settled: true }}
       onNewest={hasNewer ? onNewest : undefined}
       now={now}
@@ -76,6 +85,7 @@ export interface ConversationMessagesProps {
   readonly extensions: readonly MessageMenuExtension[];
   readonly target: MessageTarget | null;
   readonly inSight: boolean;
+  readonly openThreadTs: ChatTs | null;
   readonly onNewest: () => void;
 }
 
@@ -83,6 +93,7 @@ export function ConversationMessages({
   extensions,
   target,
   inSight,
+  openThreadTs,
   onNewest,
 }: ConversationMessagesProps) {
   const { conversation } = useMessenger();
@@ -94,6 +105,7 @@ export function ConversationMessages({
         history={history}
         target={target}
         inSight={inSight}
+        openThreadTs={openThreadTs}
         extensions={extensions}
         onNewest={onNewest}
       />

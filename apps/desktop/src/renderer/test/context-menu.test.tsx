@@ -48,7 +48,7 @@ const tab = () => {
 
 const showShell = async () => {
   const { platform } = renderApp();
-  await screen.findByRole('navigation', { name: 'Priečinky' });
+  await screen.findByRole('navigation', { name: 'Zdroje' });
   return platform;
 };
 
@@ -159,7 +159,7 @@ describe('context menu popover fallback', () => {
   it('works while the folder sidebar is hidden', async () => {
     setUi({ leftUser: false });
     const { platform } = renderApp();
-    await screen.findByRole('button', { name: /Zobraziť priečinky/ });
+    await screen.findByRole('button', { name: /Zobraziť ľavý panel/ });
     const choice = open(platform);
 
     act(() => {

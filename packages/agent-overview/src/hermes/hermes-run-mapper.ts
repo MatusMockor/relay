@@ -1,5 +1,5 @@
 import type { AgentRun } from '@relay/shared/domain';
-import { isRecent } from '../core/finished-window';
+import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { hermesUrl } from './hermes-url';
@@ -31,7 +31,9 @@ const isWorthShowing = (
   updatedAt: string,
   messageCount: number | null | undefined,
   now: Date,
-): boolean => outcome.state !== 'done' || (messageCount !== 0 && isRecent(updatedAt, now));
+): boolean =>
+  isWithinWindow({ state: outcome.state, updatedAt }, now) &&
+  (outcome.state !== 'done' || messageCount !== 0);
 
 const toRun = (
   session: HermesActiveSession | HermesListedSession,
@@ -64,7 +66,7 @@ export const toHermesRuns = (
     ...active.map((session) => ({
       session,
       outcome: outcomeOf(session.status),
-      activity: byId.get(session.id)?.last_active_at ?? session.started_at,
+      activity: byId.get(session.id)?.last_active_at ?? session.last_active ?? session.started_at,
     })),
     ...[...byId.values()]
       .filter((session) => !activeIds.has(session.id))

@@ -1,3 +1,4 @@
+import { slackConnectionId } from '@relay/shared/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ForbiddenError,
@@ -6,7 +7,9 @@ import {
   ReauthorizationRequiredError,
   RateLimitedError,
 } from '../../src';
+import { CHAT_OTHER_ACCOUNT_MESSAGE } from '../../src/services/chat/connections/chat-connector';
 import {
+  CHAT_ACCOUNT,
   CHAT_CHANNEL_ID,
   CHAT_CONNECTION_ID,
   CHAT_INPUT,
@@ -83,6 +86,40 @@ describe('chat connections', () => {
     expect(again).toMatchObject({ agentAccess: true, showAll: false, status: 'ok' });
     expect(engine.secrets.stored.get(CHAT_CONNECTION_ID)?.userToken).toBe('xoxp-test-2');
     expect(await engine.services.connections.list()).toHaveLength(1);
+  });
+
+  it('changes nothing when the tokens belong to another account than expected', async () => {
+    const other = slackConnectionId('T2', 'U9');
+    await engine.connect();
+    engine.provider.account = { ...CHAT_ACCOUNT, connectionId: other, externalWorkspaceId: 'T2' };
+    await engine.services.connections.connect({ ...CHAT_INPUT, userToken: 'xoxp-other-1' });
+    const before = await engine.services.connections.list();
+    engine.events.clear();
+
+    await expect(
+      engine.services.connections.connect({
+        ...CHAT_INPUT,
+        userToken: 'xoxp-other-2',
+        expectedConnectionId: CHAT_CONNECTION_ID,
+      }),
+    ).rejects.toThrow(CHAT_OTHER_ACCOUNT_MESSAGE);
+
+    expect(engine.secrets.stored.get(other)?.userToken).toBe('xoxp-other-1');
+    expect(engine.secrets.stored.get(CHAT_CONNECTION_ID)).toEqual(CHAT_INPUT);
+    expect(await engine.services.connections.list()).toEqual(before);
+    expect(engine.events.published).toEqual([]);
+  });
+
+  it('stores only the tokens when the expected account answers', async () => {
+    await engine.connect();
+    const renewed = { ...CHAT_INPUT, userToken: 'xoxp-test-2' };
+
+    await engine.services.connections.connect({
+      ...renewed,
+      expectedConnectionId: CHAT_CONNECTION_ID,
+    });
+
+    expect(engine.secrets.stored.get(CHAT_CONNECTION_ID)).toEqual(renewed);
   });
 
   it('deletes the data and the secret on disconnect', async () => {

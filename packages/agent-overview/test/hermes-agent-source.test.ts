@@ -9,7 +9,7 @@ import {
 import { hermesCredentials, hermesSource } from './support/hermes-source';
 import { HermesStub } from './support/hermes-stub';
 import { MemoryCredentials } from './support/memory-credentials';
-import { OLD, readSource, RECENT, statesByTitle } from './support/reading';
+import { NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
 
 const seconds = (iso: string) => Date.parse(iso) / 1000;
 
@@ -80,6 +80,22 @@ describe('HermesAgentSource', () => {
     );
   });
 
+  it('dates a finished session by its last activity, then by its end', async () => {
+    const ended = '2026-01-02T08:30:00.000Z';
+    stub.profiles.set('work', {
+      active: [
+        session('so záznamom', { status: 'idle', last_active: seconds(OLD) }),
+        session('bez záznamu', { status: 'idle', last_active: seconds(ended) }),
+      ],
+      live: [session('so záznamom', { last_active_at: seconds(RECENT) })],
+    });
+    const { runs } = await readSource(sourceWith());
+    expect(Object.fromEntries(runs.map((run) => [run.title, run.updatedAt]))).toEqual({
+      'so záznamom': RECENT,
+      'bez záznamu': ended,
+    });
+  });
+
   it('calls only read methods and sends no Origin header', async () => {
     await readSource(sourceWith());
     expect(new Set(stub.calls.map((call) => call.method))).toEqual(
@@ -95,6 +111,57 @@ describe('HermesAgentSource', () => {
     expect(snapshot.status).toBe('ok');
     expect(snapshot.runs).toHaveLength(5);
     expect(snapshot.detail).toBe('Nenačítané profily: Doma.');
+  });
+
+  it('keeps the last known runs of a profile that fails to load and marks them as old', async () => {
+    let now = NOW;
+    const source = hermesSource({
+      baseUrl: stub.url,
+      session: new HermesSession(credentials()),
+      now: () => now,
+    });
+    const home = {
+      displayName: 'Doma',
+      active: [session('otázka', { status: 'waiting' })],
+      stored: [session('hotovo', { last_active_at: seconds(RECENT) })],
+    };
+    const read = async () => {
+      const { status, detail, runs } = await readSource(source);
+      const known = runs.filter(({ project }) => project === 'Doma');
+      return {
+        status,
+        detail,
+        states: statesByTitle(known),
+        since: [...new Set(known.map(({ outdatedSince }) => outdatedSince))],
+        others: runs.filter((run) => run.project === 'Práca' && !run.outdatedSince).length,
+      };
+    };
+    const fresh = {
+      status: 'ok',
+      detail: null,
+      states: { otázka: 'needsMe', hotovo: 'done' },
+      since: [undefined],
+      others: 5,
+    };
+
+    stub.profiles.set('home', home);
+    expect(await read()).toEqual(fresh);
+
+    now = new Date('2026-01-02T10:00:00.000Z');
+    stub.profiles.set('home', { ...home, fails: true });
+    expect(await read()).toEqual({
+      ...fresh,
+      detail: 'Nenačítané profily: Doma.',
+      since: [NOW.toISOString()],
+    });
+
+    stub.profiles.set('home', home);
+    expect(await read()).toEqual(fresh);
+
+    stub.profiles.delete('home');
+    expect((await read()).states).toEqual({});
+    stub.profiles.set('home', { ...home, fails: true });
+    expect((await read()).states).toEqual({});
   });
 
   it('is offline when no profile can be read', async () => {

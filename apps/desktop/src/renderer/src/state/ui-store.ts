@@ -14,10 +14,12 @@ import type {
 import { create } from 'zustand';
 import type { AnchorRect } from '@relay/ui';
 import type { DraftWriter } from './draft-writer';
-import { type Folder, INBOX } from './folders';
+import { type Folder, NEXT } from './folders';
 import type { SearchFilters } from './search-filters';
 
 export type RightTab = 'contact' | 'ai' | 'calendar';
+export type RightPlace = 'next' | 'agents' | 'mail' | 'chat' | 'discord' | 'sources';
+export type SourceRightPlace = Exclude<RightPlace, 'mail'>;
 export type { SettingsSection };
 
 export interface ComposeInit {
@@ -60,7 +62,7 @@ export interface SettingsOverlay {
 
 export type OverlayState =
   | { readonly kind: 'palette' }
-  | { readonly kind: 'search' }
+  | { readonly kind: 'search'; readonly query?: string }
   | { readonly kind: 'shortcuts' }
   | SettingsOverlay
   | { readonly kind: 'compose'; readonly init: ComposeInit; readonly scope: AccountScope }
@@ -90,12 +92,17 @@ export interface UiState {
   readonly openThreadId: ThreadId | null;
   readonly openConversationId: ChatConversationId | null;
   readonly selected: Readonly<Record<string, string>>;
+  readonly nextKey: string | null;
+  readonly agentRunKey: string | null;
   readonly searchOpen: boolean;
   readonly query: string;
   readonly searchFilters: SearchFilters | null;
   readonly leftUser: boolean | null;
   readonly rightOpen: boolean;
   readonly rightTab: RightTab;
+  readonly rightOpenIn: Readonly<Partial<Record<SourceRightPlace, boolean>>>;
+  readonly rightTabIn: Readonly<Partial<Record<SourceRightPlace, RightTab>>>;
+  readonly rightNarrow: RightPlace | null;
   readonly widths: { readonly sidebar: number; readonly rightPanel: number };
   readonly overlay: OverlayState | null;
   readonly composeExpanded: boolean;
@@ -107,17 +114,22 @@ export interface UiState {
 
 export const INITIAL_UI: UiState = {
   scope: 'all',
-  folder: INBOX,
+  folder: NEXT,
   openThreadId: null,
   openConversationId: null,
   selected: {},
+  nextKey: null,
+  agentRunKey: null,
   searchOpen: false,
   query: '',
   searchFilters: null,
   leftUser: null,
   rightOpen: true,
   rightTab: 'contact',
-  widths: { sidebar: 214, rightPanel: 300 },
+  rightOpenIn: {},
+  rightTabIn: {},
+  rightNarrow: null,
+  widths: { sidebar: 242, rightPanel: 300 },
   overlay: null,
   composeExpanded: false,
   reply: null,

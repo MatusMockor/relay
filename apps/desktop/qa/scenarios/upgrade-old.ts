@@ -1,3 +1,4 @@
+import { legacyApp } from '../app/app-generation';
 import { waitForInbox } from '../app/inbox';
 import { GMAIL } from '../gmail/gmail-layout';
 import { GMAIL_SMALL_SUBJECTS, gmailSmallMessageId } from '../gmail/gmail-small-inbox';
@@ -9,7 +10,7 @@ import { takeSnapshot, type UpgradeSnapshot } from './upgrade-snapshot';
 
 export const runOldPhase = async (context: GmailScenarioContext): Promise<UpgradeSnapshot> => {
   const started = Date.now();
-  await addGmailAccount(context);
+  await addGmailAccount(context, legacyApp);
   await waitForInbox(context.page, SMALL_INBOX_THREADS.length);
   await waitForFullSync(context);
   context.step(`old app synced the Gmail emulator in ${String(Date.now() - started)} ms`);

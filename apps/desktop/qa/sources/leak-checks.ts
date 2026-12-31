@@ -34,9 +34,17 @@ export const leaksIn = (sources: readonly LogSource[], forbidden: Forbidden): st
   ]);
 };
 
-const RELAY_PROBLEM = /^\[(?:warn|error|fatal)\].*$/gm;
+const RELAY_PROBLEM = /^\[(?:warn|error|fatal)\].*(?:(?<=\{)\n[\s\S]*?^\})?/gm;
+const APP_STATE = /^\[qa\] (.*)$/gm;
+
+const stateAt = (text: string, index: number): string =>
+  [...text.slice(0, index).matchAll(APP_STATE)].at(-1)?.[1] ?? 'unknown app';
 
 export const loggedProblems = (sources: readonly LogSource[]): string[] =>
   sources
     .filter(({ name }) => name.endsWith('app.log'))
-    .flatMap(({ text }) => [...text.matchAll(RELAY_PROBLEM)].map(([line]) => line));
+    .flatMap(({ text }) =>
+      [...text.matchAll(RELAY_PROBLEM)].map(
+        (match) => `${stateAt(text, match.index)}: ${match[0]}`,
+      ),
+    );

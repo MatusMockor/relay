@@ -323,6 +323,20 @@
       "when": 1798553894849,
       "tag": "0045_chat_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1798667597103,
+      "tag": "0046_chat_awaiting_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1798668628221,
+      "tag": "0047_chat_thread_reads",
+      "breakpoints": true
     }
   ]
 }

@@ -7,8 +7,11 @@ import {
 } from '@relay/discord-bridge';
 import type { Clock, Logger } from '@relay/engine';
 import type { DeviceSettingsStore, SecretStore, Timers } from '@relay/local-runtime';
+import type { DiscordCheckHandlerDeps } from '../discord-launch/checks/discord-check-handlers';
+import { DiscordChecks } from '../discord-launch/checks/discord-checks';
 import { DiscordLaunch } from '../discord-launch/discord-launch';
 import type { DiscordLaunchHandlerDeps } from '../discord-launch/discord-launch-handlers';
+import { discordHidden, discordLaunchHidden } from '../discord-launch/discord-visibility';
 import { LaunchOverview } from '../discord-launch/launch-overview';
 import type {
   ProcessEnvironment,
@@ -34,8 +37,10 @@ import { TerminalTakeover } from '../discord-launch/setup/terminal-takeover';
 import { DISCORD_CLIENT_NAME, T3DirectorySource } from '../discord-launch/t3-directory-source';
 import { LauncherConnections } from '../launcher/launcher-connections';
 import { LauncherModelDesk } from '../launcher/launcher-models';
+import { SignInAttempts } from '../launcher/sign-in-attempts';
 import { T3ConnectionStore } from '../launcher/t3/t3-connection-store';
 import { JsonFile } from '../storage/json-file';
+import { VisibilityGuard } from '../visibility/visibility-guard';
 
 export interface DiscordServiceInput {
   readonly commandLine: ServiceCommandLine;
@@ -55,7 +60,7 @@ export interface DiscordLaunchInput {
 }
 
 export interface DiscordLaunchModule {
-  readonly handlers: DiscordLaunchHandlerDeps;
+  readonly handlers: DiscordLaunchHandlerDeps & DiscordCheckHandlerDeps;
   start(): void;
   close(): Promise<void>;
 }
@@ -70,7 +75,14 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
   const baseDir = join(input.userData, DATA_FOLDER);
   const folders = new DataFolders(baseDir, settings);
   const t3 = new T3ConnectionStore(secrets);
-  const connections = new LauncherConnections(t3, clock, logger, DISCORD_CLIENT_NAME);
+  const visibility = new VisibilityGuard(deviceSettings, discordLaunchHidden);
+  const connections = new LauncherConnections({
+    store: t3,
+    attempts: new SignInAttempts(visibility),
+    clock,
+    logger,
+    clientName: DISCORD_CLIENT_NAME,
+  });
   const preferences = new LaunchPreferencesStore(
     new JsonFile(join(input.userData, 'discord-launch.json'), LaunchPreferencesSchema),
   );
@@ -130,8 +142,10 @@ export const createDiscordLaunch = (input: DiscordLaunchInput): DiscordLaunchMod
   });
   return {
     handlers: {
-      deviceSettings,
+      visibility,
+      checksVisibility: new VisibilityGuard(deviceSettings, discordHidden),
       launch,
+      checks: new DiscordChecks({ settings, folders, clock }),
       applications,
       doctor: new ServiceDoctor(planner, t3, clock),
       models: new LauncherModelDesk({

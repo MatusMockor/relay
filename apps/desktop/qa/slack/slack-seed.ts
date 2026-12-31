@@ -10,7 +10,16 @@ export const ACME_ARCHIVE = 'porady';
 export const BETA_CHANNEL = 'dizajn';
 export const DIRECT_PARTNER = 'Petra Nováková';
 
+export const WORKSPACE_OF = {
+  [ACME_CHANNEL]: ACME,
+  [ACME_PRIVATE]: ACME,
+  [ACME_ARCHIVE]: ACME,
+  [DIRECT_PARTNER]: ACME,
+  [BETA_CHANNEL]: BETA,
+} as const;
+
 export const CHANNEL_ID = 'C0VYVOJ';
+export const PRIVATE_ID = 'G0VEDENIE';
 export const DIRECT_ID = 'D0PETRA';
 export const ARCHIVE_ID = 'C0PORADY';
 export const BETA_CHANNEL_ID = 'C0DIZAJN';
@@ -19,6 +28,7 @@ export const TEXTS = {
   root: 'Export faktúr padá pri prázdnom zozname, vie sa na to niekto pozrieť?',
   firstReply: 'Pozriem sa na to hneď po stretnutí.',
   lastReply: 'Chýba tam kontrola prázdneho poľa.',
+  own: 'Ďakujem, dám vedieť zákazníkovi.',
   rich: 'Nasadenie beží podľa plánu, kontrolný zoznam je v dokumentácii.',
   direct: 'Ahoj, máš chvíľu na krátky hovor o novom návrhu?',
   directLater: 'Stačí mi desať minút, ideálne pred obedom.',
@@ -51,7 +61,7 @@ const channelMessages = (): SlackStubMessage[] => {
     said(MAREK, TEXTS.firstReply, 5_100, inThread),
     said(PETRA, TEXTS.lastReply, 4_800, inThread),
     said(MAREK, TEXTS.rich, 3_600),
-    said(OWNER, 'Ďakujem, dám vedieť zákazníkovi.', 3_000),
+    said(OWNER, TEXTS.own, 3_000),
   ];
 };
 
@@ -85,7 +95,7 @@ export const seedAcme = (stub: SlackStub): void => {
       last_read: secondsAgo(4_000),
     },
     {
-      id: 'G0VEDENIE',
+      id: PRIVATE_ID,
       name: ACME_PRIVATE,
       is_group: true,
       is_private: true,
@@ -103,7 +113,7 @@ export const seedAcme = (stub: SlackStub): void => {
   );
   stub.messages.set(CHANNEL_ID, channelMessages());
   stub.messages.set(ARCHIVE_ID, meetingMessages());
-  stub.messages.set('G0VEDENIE', [said(MAREK, TEXTS.leadership, 7_200)]);
+  stub.messages.set(PRIVATE_ID, [said(MAREK, TEXTS.leadership, 7_200)]);
   stub.messages.set(DIRECT_ID, [
     said(PETRA, TEXTS.direct, 1_800),
     said(PETRA, TEXTS.directLater, 1_700),

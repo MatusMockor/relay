@@ -61,6 +61,10 @@ const describeApplication = (
 export class LaunchOverview {
   constructor(private readonly deps: LaunchOverviewDeps) {}
 
+  async isSetUp(): Promise<boolean> {
+    return (await this.deps.settings.load()) !== null;
+  }
+
   async read(): Promise<DiscordLaunchState> {
     const { connections, defaultServerUrl, preferences, supervisor, takeover } = this.deps;
     const { enabled, registeredApplicationId } = await preferences.load();

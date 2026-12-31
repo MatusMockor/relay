@@ -22,6 +22,7 @@ export class PaperclipStub {
   finished: unknown[] = [];
   cards: unknown[] = [];
   cardPageSize = 100;
+  readonly issueStatuses = new Map<string, string>();
   status = 200;
   private server: StubServer | null = null;
 
@@ -57,15 +58,19 @@ export class PaperclipStub {
       return this.live;
     }
     if (resource === 'heartbeat-runs') {
-      return this.finished;
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      return this.finished.slice(offset, offset + Number(url.searchParams.get('limit')));
     }
     if (resource === 'agents') {
       return [{ id: AGENT_ID, name: 'Robin', adapterConfig: { env: { SECRET: 'hidden' } } }];
     }
     if (resource === 'issues') {
-      return (url.searchParams.get('ids') ?? '')
-        .split(',')
-        .map((id) => ({ id, title: `Úloha ${String(Number(id.slice(-12)))}`, identifier: null }));
+      return (url.searchParams.get('ids') ?? '').split(',').map((id) => ({
+        id,
+        title: `Úloha ${String(Number(id.slice(-12)))}`,
+        identifier: null,
+        status: this.issueStatuses.get(id) ?? 'in_progress',
+      }));
     }
     if (resource === 'attention') {
       const start = Number(url.searchParams.get('cursor') ?? 0);

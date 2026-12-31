@@ -107,7 +107,7 @@ describe('DeviceSettingsStore', () => {
       new JsonFile(dir.file('device-settings.json'), DeviceSettingsSchema),
     ).get();
     expect(reloaded.mode).toBe('local');
-    expect(reloaded.panelWidths).toEqual({ sidebar: 232, list: 500, rightPanel: 400 });
+    expect(reloaded.panelWidths).toEqual({ sidebar: 242, list: 500, rightPanel: 400 });
   });
 
   it('rejects a patch that produces invalid settings and keeps the previous state', async () => {
@@ -136,7 +136,7 @@ describe('DeviceSettingsStore', () => {
       ...legacy,
       theme: 'dark',
       offlineWindow: '6m',
-      features: { chat: false, discord: false, launcher: false, agentOverview: false },
+      hiddenSources: [],
       discord: { shortcuts: [], notifications: false },
     });
   });

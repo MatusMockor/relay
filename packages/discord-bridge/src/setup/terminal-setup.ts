@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { type BridgeConfig, loadBridgeConfig } from '../config/bridge-config';
 import { type Environment, loadEnvironment } from '../config/env-file';
-import { readPrivateFile } from '../secrets/private-file';
+import { privateFileExists } from '../secrets/private-file';
 import { type SetupPaths, resolveSetupPaths } from './setup-paths';
 
 const LOCATION_NAMES = ['HOME', 'XDG_DATA_HOME', 'AGENT_BRIDGE_ENV_FILE'] as const;
@@ -15,8 +15,8 @@ export class TerminalSetup {
     );
   }
 
-  async exists(): Promise<boolean> {
-    return (await readPrivateFile(this.paths.envFile)) !== null;
+  exists(): Promise<boolean> {
+    return privateFileExists(this.paths.envFile);
   }
 
   async dataDir(): Promise<string> {

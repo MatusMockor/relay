@@ -10,7 +10,7 @@ import {
 } from '../../src/main/native/app-menu-template';
 import { totalUnread } from '../../src/main/native/account-overview';
 import { AccountOverviewUpdater } from '../../src/main/native/account-overview-updater';
-import { fitWindowState } from '../../src/main/native/window-bounds';
+import { fitWindowState, MIN_WINDOW_SIZE } from '../../src/main/native/window-bounds';
 import { withUnread } from './support/account-overviews';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
@@ -38,6 +38,18 @@ describe('fitWindowState', () => {
     expect(
       fitWindowState({ x: 4000, y: 80, width: 2560, height: 1440, maximized: false }, [display]),
     ).toEqual({ width: 1920, height: 1080, maximized: false });
+  });
+
+  it('lets a window be 720 px wide and restores that width', () => {
+    const state = { x: 100, y: 80, width: 728, height: 700, maximized: false };
+    expect(MIN_WINDOW_SIZE.width).toBe(720);
+    expect(fitWindowState(state, [display])).toEqual(state);
+  });
+
+  it('widens a saved window that is smaller than the smallest allowed one', () => {
+    expect(
+      fitWindowState({ x: 100, y: 80, width: 500, height: 400, maximized: false }, [display]),
+    ).toEqual({ x: 100, y: 80, ...MIN_WINDOW_SIZE, maximized: false });
   });
 });
 

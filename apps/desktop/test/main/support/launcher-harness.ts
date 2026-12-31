@@ -122,13 +122,13 @@ class MemoryFileReader implements LauncherFileReader {
 export class LauncherHarness {
   readonly clock = new FixedClock('2026-12-29T10:00:00.000Z');
   readonly slackFiles = new Map<string, Uint8Array>();
-  private readonly cipher = new AesTestCipher();
   private bridge;
   private secrets: NamespacedSecretStore | null = null;
 
   constructor(
     private readonly dir: TempDir,
     readonly t3: FakeT3Server,
+    private readonly cipher = new AesTestCipher(),
   ) {
     this.bridge = this.connect();
   }
@@ -155,7 +155,7 @@ export class LauncherHarness {
   }
 
   async enable(launcher = true): Promise<void> {
-    await this.call('settings.device.set', { features: { launcher } });
+    await this.call('settings.device.set', { hiddenSources: launcher ? [] : ['t3'] });
   }
 
   signIn(options: { serverUrl?: string; allowEdits?: boolean } = {}) {

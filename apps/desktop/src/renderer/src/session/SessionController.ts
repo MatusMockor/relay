@@ -5,7 +5,6 @@ import { deviceRegistrationOf, type Platform } from '../platform/Platform';
 import {
   INITIAL_SESSION,
   type OnboardingStep,
-  type SessionPhase,
   type SessionState,
   useSessionStore,
 } from './session-store';
@@ -19,11 +18,11 @@ import {
 
 type Store = typeof useSessionStore;
 
-const hasAnyAccount = async (
+const hasNoAccount = async (
   list: () => ReturnType<MailClient['listAccounts']>,
 ): Promise<boolean> => {
-  const accounts = await list().catch(() => []);
-  return accounts.length > 0;
+  const accounts = await list().catch(() => null);
+  return accounts?.length === 0;
 };
 
 export interface Credentials {
@@ -73,17 +72,7 @@ export class SessionController {
     if (!this.isCurrent(ticket)) {
       return;
     }
-    this.enterOffline('booting');
-    const services = this.state.services;
-    if (services?.mode !== 'local') {
-      this.store.setState({ phase: 'ready' });
-      return;
-    }
-    const empty = !(await hasAnyAccount(() => services.client.listAccounts()));
-    if (this.state.services?.client !== services.client) {
-      return;
-    }
-    this.store.setState(empty ? { phase: 'onboarding', step: 'account' } : { phase: 'ready' });
+    this.enterOffline();
   }
 
   async verifyServer(input: string): Promise<string> {
@@ -117,7 +106,7 @@ export class SessionController {
             device,
           )
         : await server.login(credentials, device);
-    const empty = !(await hasAnyAccount(() => bundle.http.call(api.accounts.list, {})));
+    const empty = await hasNoAccount(() => bundle.http.call(api.accounts.list, {}));
     if (!this.isCurrent(ticket)) {
       return session;
     }
@@ -168,7 +157,7 @@ export class SessionController {
   }
 
   dispose(): void {
-    void this.runTeardowns();
+    this.runTeardowns().catch(() => undefined);
     this.state.services?.client.dispose();
     this.state.services?.chat?.dispose();
   }
@@ -221,11 +210,11 @@ export class SessionController {
     this.store.setState({ user: me.user, device: me.device });
   }
 
-  private enterOffline(phase: SessionPhase = 'ready'): void {
+  private enterOffline(): void {
     this.nextTransition();
     this.dispose();
     const services = createOfflineServices(this.platform, this.serviceHooks());
-    this.store.setState({ ...INITIAL_SESSION, phase, services });
+    this.store.setState({ ...INITIAL_SESSION, phase: 'ready', services });
   }
 
   private enterSynced(url: string, session: AuthSession | null, bundle: ServerApiBundle): void {

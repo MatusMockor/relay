@@ -7,11 +7,11 @@ import {
   waitForMessage,
 } from '../app/messenger';
 import { confirmDialog } from '../app/settings';
-import { openSidebarFolder } from '../app/sidebar';
+import { openConversation } from '../app/places';
 import { ACME_CHANNEL, CHANNEL_ID } from '../slack/slack-seed';
 import type { SourcesContext } from './sources-context';
 
-const COMPOSER = 'Napíš správu…';
+const COMPOSER = 'Napísať do';
 const FIRST = 'Stretnutie bude o tretej.';
 const EDITED = 'Stretnutie bude o štvrtej.';
 
@@ -28,7 +28,7 @@ export const changeOwnMessage = async (context: SourcesContext): Promise<void> =
   const { check, page, slack } = context;
   const stored = (text: string): number =>
     (slack.acme.messages.get(CHANNEL_ID) ?? []).filter((message) => message.text === text).length;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   const pane = conversationPane(page);
   await check.attempt('an own message is edited', async () => {
     await sendMessage(pane, COMPOSER, FIRST);

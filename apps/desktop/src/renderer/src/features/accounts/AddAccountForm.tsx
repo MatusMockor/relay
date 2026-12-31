@@ -1,6 +1,8 @@
 import { presetFor } from '@relay/client/accounts';
 import type { TestConnectionResponse } from '@relay/shared';
-import { Button, Field, Icon } from '@relay/ui';
+import { Button, Icon } from '@relay/ui';
+import { useEffect } from 'react';
+import { AccountField } from './AccountField';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { ServerSettings } from './ServerSettings';
 import { useAddAccount } from './use-add-account';
@@ -24,7 +26,10 @@ const checkText = (result: TestConnectionResponse): string => {
 
 export function AddAccountForm({ onDone, onCancel }: AddAccountFormProps) {
   const form = useAddAccount(onDone);
-  const { values, set, check, error, busy } = form;
+  const { values, set, check, error, invalid, busy } = form;
+  useEffect(() => {
+    document.getElementById('acc-f-email')?.focus();
+  }, []);
   const preset = presetFor(values.email);
   return (
     <form
@@ -36,16 +41,18 @@ export function AddAccountForm({ onDone, onCancel }: AddAccountFormProps) {
     >
       <GoogleSignInButton email={values.email} onDone={onDone} />
       <div className="divider">alebo IMAP</div>
-      <Field
-        id="acc-f-email"
+      <AccountField
+        name="email"
+        invalid={invalid}
         label="E-mail"
         inputMode="email"
         placeholder="meno@firma.sk"
         value={values.email}
         onChange={set('email')}
       />
-      <Field
-        id="acc-f-password"
+      <AccountField
+        name="password"
+        invalid={invalid}
         label="Heslo"
         type="password"
         placeholder="Heslo alebo heslo aplikácie"
@@ -60,8 +67,9 @@ export function AddAccountForm({ onDone, onCancel }: AddAccountFormProps) {
       )}
       <div className="fld-2 even">
         <div className="fld-n">
-          <Field
-            id="acc-f-senderName"
+          <AccountField
+            name="senderName"
+            invalid={invalid}
             label="Meno odosielateľa"
             placeholder="Meno a priezvisko"
             value={values.senderName}
@@ -70,8 +78,9 @@ export function AddAccountForm({ onDone, onCancel }: AddAccountFormProps) {
           <p className="note">Uvidia ho príjemcovia v poli Od</p>
         </div>
         <div className="fld-n">
-          <Field
-            id="acc-f-name"
+          <AccountField
+            name="name"
+            invalid={invalid}
             label="Názov účtu (nepovinné)"
             placeholder="napr. Práca"
             value={values.name}
@@ -83,6 +92,7 @@ export function AddAccountForm({ onDone, onCancel }: AddAccountFormProps) {
       <ServerSettings
         values={values}
         open={form.serversOpen}
+        invalid={invalid}
         onToggle={form.toggleServers}
         onChange={set}
       />

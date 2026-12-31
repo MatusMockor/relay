@@ -15,6 +15,7 @@ import { type CloseEvent, WindowCloseGuard } from '../../../src/main/window/wind
 import { createRelayBridge } from '../../../src/preload/create-bridge';
 import { createBrowserPlatform } from '../../../src/renderer/src/platform/BrowserPlatform';
 import { createElectronPlatform } from '../../../src/renderer/src/platform/ElectronPlatform';
+import type { Folder } from '../../../src/renderer/src/state/folders';
 import { openComposer, UNDO_WINDOW_MS } from '../../../src/renderer/test/support/composer';
 import {
   renderApp,
@@ -36,11 +37,15 @@ const OWNER_ID = '1';
 let streams = 0;
 
 export interface ClosingDesktopOptions
-  extends Pick<DemoMailClientOptions, 'outbox' | 'draftWrites' | 'draftReads' | 'sentLookups'> {
+  extends Pick<
+    DemoMailClientOptions,
+    'outbox' | 'draftWrites' | 'draftReads' | 'sentLookups' | 'accountReads'
+  > {
   readonly state: DemoState;
   readonly recoveryCopies?: RecoveryCopyRepository;
   readonly deadlineMs?: number;
   readonly queryClient?: QueryClient;
+  readonly folder?: Folder;
 }
 
 export const startDesktop = async ({
@@ -48,6 +53,7 @@ export const startDesktop = async ({
   recoveryCopies,
   deadlineMs = DEADLINE_MS,
   queryClient,
+  folder,
   ...options
 }: ClosingDesktopOptions) => {
   sendQueue.resume();
@@ -93,7 +99,7 @@ export const startDesktop = async ({
   );
   const desktop = createElectronPlatform(bridge);
   const browser = createBrowserPlatform(storageWith({ mode: 'local' }));
-  renderApp({
+  const { session } = renderApp({
     platform: {
       ...browser,
       subscribeToWindowClosing: (save) => desktop.subscribeToWindowClosing(save),
@@ -102,9 +108,12 @@ export const startDesktop = async ({
     },
     demo: () => createDemoMailClient({ state, aiStepMs: 0, ...options }),
     queryClient,
+    folder,
     undoSendMs: UNDO_WINDOW_MS,
   });
-  await screen.findByRole('listbox', { name: 'Konverzácie' });
+  if (folder === undefined) {
+    await screen.findByRole('listbox', { name: 'Konverzácie' });
+  }
   await waitFor(() => {
     expect(closeGuard.requestsOf(OWNER_ID).listenerCount).toBe(1);
   });
@@ -115,7 +124,7 @@ export const startDesktop = async ({
       expect(isOpen()).toBe(false);
     });
   };
-  return { state, window, isOpen, close };
+  return { state, window, isOpen, close, session };
 };
 
 export const change = (element: HTMLElement, value: string) => {

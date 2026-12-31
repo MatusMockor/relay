@@ -1,0 +1,140 @@
+.nx-preview {
+  padding: 20px;
+  color: var(--fg2);
+  font-size: var(--fs-base);
+}
+.nx-none {
+  margin: 0;
+  padding: 28px 20px;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+.nx-where,
+.nx-origin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+.nx-where > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-where > i {
+  color: var(--muted);
+  font-style: normal;
+}
+.nx-origin b {
+  color: var(--fg);
+  font-size: var(--fs-base);
+  font-weight: var(--w-semibold);
+}
+.nx-origin .nx-state {
+  margin-left: auto;
+}
+.nx-author {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 22px 0 10px;
+}
+.nx-author .av {
+  width: 32px;
+  height: 32px;
+}
+.nx-by {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.nx-by b {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--fs-md);
+  font-weight: var(--w-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-by time {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.nx-preview .cm-body {
+  color: var(--fg2);
+  font-size: var(--fs-base);
+}
+.nx-file,
+.nx-replies {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+.nx-replies:hover {
+  text-decoration: underline;
+}
+.nx-replies {
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--w-medium);
+}
+.nx-reply {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 3px 0 2px 13px;
+  border-left: 2px solid var(--line-hover);
+}
+.nx-preview h2 {
+  margin: 13px 0 9px;
+  color: var(--fg);
+  font-size: var(--fs-lg);
+  font-weight: var(--w-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.nx-detail,
+.nx-quiet {
+  margin: 10px 0 0;
+  line-height: var(--lh-ui);
+  overflow-wrap: anywhere;
+}
+.nx-quiet {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.nx-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 0 0;
+  font-size: var(--fs-sm);
+}
+.nx-facts > div {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 8px;
+}
+.nx-facts dt {
+  color: var(--muted);
+}
+.nx-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.nx-acts {
+  display: grid;
+  gap: 9px;
+  margin-top: 24px;
+}
+.nx-acts .btn {
+  justify-content: center;
+  width: 100%;
+}

@@ -1,6 +1,6 @@
 import { Icon, Sheet } from '@relay/ui';
 import { useRef } from 'react';
-import { placeLabel, searchesMail, type SearchPlace } from './chat/search-place';
+import { placeLabel, type SearchPlace } from './chat/search-place';
 import { SearchPlaces } from './chat/SearchPlaces';
 import type { SearchPlaceModel } from './chat/use-search-place';
 import { paletteKeyHandler } from './palette-keys';
@@ -14,7 +14,7 @@ import { useSearchPalette } from './use-search-palette';
 
 const LABELS: Readonly<Record<SearchPlace['kind'], (name: string) => string>> = {
   mail: () => 'Hľadať v pošte',
-  everything: () => 'Hľadať v pošte a v Slacku',
+  everything: () => 'Hľadať všade',
   workspace: (name) => `Hľadať vo workspace ${name}`,
   conversation: (name) => `Hľadať v konverzácii ${name}`,
 };
@@ -29,7 +29,7 @@ export function SearchPalette() {
   const activeId = model.active === undefined ? undefined : model.optionId(model.active);
   useActiveOptionScroll(model.followActive ? activeId : undefined);
   const label = labelOf(model.places);
-  const inMail = searchesMail(model.places.place);
+  const { inMail } = model;
   return (
     <Sheet
       placement="top"
@@ -70,7 +70,7 @@ export function SearchPalette() {
           <RecentSearches
             entries={model.entries}
             active={model.active}
-            inMail={inMail}
+            place={model.places.place}
             optionId={model.optionId}
             onHover={model.hover}
             onPick={model.pick}

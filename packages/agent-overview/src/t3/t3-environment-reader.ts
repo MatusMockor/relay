@@ -1,4 +1,5 @@
 import type { AgentRun } from '@relay/shared/domain';
+import type { T3FinishTimes } from './t3-finish-times';
 import type { T3McpClient } from './t3-mcp-client';
 import {
   T3_ACTIVE_STATUSES,
@@ -42,6 +43,7 @@ export class T3EnvironmentReader {
   constructor(
     private readonly client: T3McpClient,
     private readonly context: Pick<T3RunContext, 'webUrl' | 'now'>,
+    private readonly finishTimes: T3FinishTimes,
   ) {}
 
   async read(
@@ -57,8 +59,9 @@ export class T3EnvironmentReader {
         signal,
       ),
     ]);
+    const settled = this.finishTimes.settle(environment.environmentId, finished.items);
     const threads = new Map(
-      [...finished.items, ...active.items].map((thread) => [thread.threadId, thread]),
+      [...settled, ...active.items].map((thread) => [thread.threadId, thread]),
     );
     const context = { ...this.context, ...environment, projects };
     return {

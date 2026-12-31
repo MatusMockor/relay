@@ -1,6 +1,6 @@
 import type { ChatRepositories } from '@relay/engine';
 import { type ChatRuntime, createChatRuntime } from '@relay/local-runtime';
-import { type ChatToolBackend, engineChatToolBackend } from '@relay/mcp-mail';
+import { ChatToolAccess, type ChatToolBackend, engineChatToolBackend } from '@relay/mcp-mail';
 import { createChatProviderRegistry } from '@relay/slack-core';
 import { ChatNotificationSource } from '../native/chat-notification-source';
 import type { LocalRuntimeInput } from './local-runtime-input';
@@ -17,6 +17,7 @@ export interface DesktopChat {
   readonly tools: ChatToolBackend;
   readonly notifications: ChatNotificationSource;
   readonly enabled: () => Promise<boolean>;
+  readonly offersTools: () => Promise<boolean>;
 }
 
 export const createDesktopChat = (deps: DesktopChatDeps): DesktopChat => {
@@ -33,10 +34,12 @@ export const createDesktopChat = (deps: DesktopChatDeps): DesktopChat => {
     ...(input.chatCadence === undefined ? {} : { cadence: input.chatCadence }),
   });
   const enabled = () => runtime.gate.isEnabled();
+  const access = new ChatToolAccess(repositories, enabled);
   return {
     runtime,
     tools: engineChatToolBackend(runtime.services, enabled),
     notifications: new ChatNotificationSource(repositories),
     enabled,
+    offersTools: () => access.hasReadable(),
   };
 };

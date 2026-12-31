@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OkResponseSchema } from '../api/common';
 import {
   DiscordLaunchCheckSchema,
   DiscordLaunchRegistrationSchema,
@@ -40,6 +41,7 @@ export const discordLaunchInvokeChannels = {
     DiscordLaunchSignInInputSchema,
     LauncherSignInResultSchema,
   ),
+  'local.discordLaunch.cancelSignIn': launchChannel(z.undefined(), OkResponseSchema),
   'local.discordLaunch.signOut': launchChannel(z.undefined(), LauncherSignOutResultSchema),
   'local.discordLaunch.setEnabled': launchChannel(
     z.object({ enabled: z.boolean() }),

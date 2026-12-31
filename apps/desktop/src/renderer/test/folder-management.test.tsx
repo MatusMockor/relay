@@ -6,7 +6,7 @@ import { createDemoMailClient, demoIds } from '@relay/client/demo';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { renderApp, resetStores } from './support/render-app';
 
-const sidebar = () => screen.getByRole('navigation', { name: 'Priečinky' });
+const sidebar = () => screen.getByRole('navigation', { name: 'Zdroje' });
 const group = (name: string) => within(sidebar()).getByRole('region', { name });
 
 const fire = (run: () => void) => {

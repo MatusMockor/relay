@@ -1,4 +1,5 @@
 import type {
+  ChatAttentionItem,
   ChatMessage,
   ChatMessagePage,
   ChatMessageRefInput,
@@ -10,6 +11,7 @@ import type {
   EditChatMessageInput,
   ListChatMessagesInput,
   MarkChatReadInput,
+  MarkChatThreadReadInput,
   ReactToChatMessageInput,
   SearchChatInput,
   SendChatMessageInput,
@@ -18,6 +20,8 @@ import type {
 import { parseChatMessageId } from '@relay/shared/domain';
 import type { ChatMessageService } from '../../../ports/chat';
 import type { ChatGateway } from '../shared/chat-gateway';
+import type { ChatIngest } from '../shared/chat-ingest';
+import type { ChatAttentionReader } from './chat-attention-reader';
 import type { ChatContextReader } from './chat-context-reader';
 import type { ChatMessageEditor } from './chat-message-editor';
 import type { ChatPageReader } from './chat-page-reader';
@@ -30,11 +34,13 @@ export interface ChatMessagesParts {
   readonly gateway: ChatGateway;
   readonly pages: ChatPageReader;
   readonly context: ChatContextReader;
+  readonly attention: ChatAttentionReader;
   readonly threads: ChatThreadReader;
   readonly searcher: ChatSearcher;
   readonly sender: ChatSender;
   readonly editor: ChatMessageEditor;
   readonly reads: ChatReadMarker;
+  readonly ingest: Pick<ChatIngest, 'readThread'>;
 }
 
 export class ChatMessages implements ChatMessageService {
@@ -46,6 +52,10 @@ export class ChatMessages implements ChatMessageService {
 
   around(input: ChatMessagesAroundInput): Promise<ChatMessagesAround> {
     return this.parts.context.around(input);
+  }
+
+  attention(): Promise<ChatAttentionItem[]> {
+    return this.parts.attention.attention();
   }
 
   thread(input: ChatThreadInput): Promise<ChatMessage[]> {
@@ -82,5 +92,9 @@ export class ChatMessages implements ChatMessageService {
 
   markRead(input: MarkChatReadInput): Promise<void> {
     return this.parts.reads.markRead(input);
+  }
+
+  markThreadRead(input: MarkChatThreadReadInput): Promise<void> {
+    return this.parts.ingest.readThread(input);
   }
 }

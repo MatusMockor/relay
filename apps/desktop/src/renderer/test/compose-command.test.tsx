@@ -117,7 +117,7 @@ describe('new message command', () => {
     setUi({ leftUser: true });
     await start();
     const keys = `${MOD}N`;
-    const sidebar = screen.getByRole('navigation', { name: 'Priečinky' });
+    const sidebar = screen.getByRole('navigation', { name: 'Zdroje' });
     expect(sidebar.querySelector('.compose')?.textContent).toBe(`Napísať${keys}`);
     const writing = SHORTCUT_GROUPS.find(([title]) => title === 'Písanie')?.[1] ?? [];
     expect(writing[0]).toEqual(['Nová správa', [keys]]);

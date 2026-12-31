@@ -1,13 +1,27 @@
+import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 
 const COMMAND_DIALOG = { name: 'Príkazy' } as const;
+const MOST_STEPS = 60;
 
 export const runPaletteCommand = async (page: Page, label: string): Promise<void> => {
   await page.keyboard.press('Control+K');
   const dialog = page.getByRole('dialog', COMMAND_DIALOG);
   await dialog.waitFor();
-  await dialog.getByRole('textbox', { name: 'Hľadať príkaz' }).fill(label);
-  await dialog.locator('.pi', { hasText: label }).first().click();
+  await dialog.getByRole('combobox', { name: 'Hľadať príkaz' }).fill(label);
+  const wanted = dialog
+    .getByRole('listbox', { name: 'Výsledky' })
+    .getByRole('option')
+    .filter({ hasText: label })
+    .first();
+  await wanted.waitFor();
+  const isActive = async (): Promise<boolean> =>
+    (await wanted.getAttribute('aria-selected')) === 'true';
+  for (let step = 0; step < MOST_STEPS && !(await isActive()); step += 1) {
+    await page.keyboard.press('ArrowDown');
+  }
+  assert.ok(await isActive(), `the arrows reach ${label}`);
+  await page.keyboard.press('Enter');
   await dialog.waitFor({ state: 'detached' });
 };
 

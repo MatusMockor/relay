@@ -2,7 +2,9 @@
 import type { MailClient } from '@relay/client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { selectFolder } from '../src/features/mail/navigation';
 import type { SessionController } from '../src/session/SessionController';
+import { INBOX } from '../src/state/folders';
 import { useToastStore } from '../src/state/toast-store';
 import { demoClient, gate, openThreadBySubject, press, settle } from './features-support';
 import { deliverQueuedSends, openComposer, UNDO_WINDOW_MS } from './support/composer';
@@ -47,6 +49,10 @@ const signInAsSomeoneElse = async (session: SessionController) => {
   await act(() => session.continueOffline());
   act(() => {
     session.finishOnboarding();
+  });
+  await screen.findByRole('region', { name: 'Na rade' });
+  act(() => {
+    selectFolder(INBOX);
   });
   await screen.findByRole('listbox', { name: 'Konverzácie' });
 };

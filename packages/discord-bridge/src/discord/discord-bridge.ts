@@ -25,6 +25,8 @@ import { InteractionHandler } from './interaction/interaction-handler';
 import { SelectionCommands } from './interaction/selection-commands';
 import { DEFER_AFTER_MS, TimedResponse } from './interaction/timed-response';
 import { EarlierLaunch } from './launch/earlier-launch';
+import type { LaunchDetailsRepository } from './launch/launch-details';
+import { LaunchDetailsKeeper } from './launch/launch-details-keeper';
 import { LaunchJournal } from './launch/launch-journal';
 import { LaunchRunner } from './launch/launch-runner';
 import type { DiscordLog } from './log';
@@ -54,6 +56,7 @@ export interface DiscordBridgeOptions {
   preferences: LaunchPreferenceRepository;
   defaultModels: DefaultModelRepository;
   archive: MessageArchiveRepository;
+  details: LaunchDetailsRepository;
   identifyWindows: IdentifyWindowRepository;
   clock: Clock;
   log: DiscordLog;
@@ -64,6 +67,7 @@ export interface DiscordBridgeOptions {
   deferAfterMs?: number;
   stopGraceMs?: number;
   closeGraceMs?: number;
+  pruneEveryMs?: number;
 }
 
 export interface DiscordBridge {
@@ -74,6 +78,7 @@ export interface DiscordBridge {
 const createInteractionHandler = (
   options: DiscordBridgeOptions,
   apiUrl: string,
+  details: LaunchDetailsKeeper,
 ): InteractionHandler => {
   const { token, applicationId, ownerId, launcher, archive, clock, log } = options;
   const { preferences, defaultModels, registry, localFolders } = options;
@@ -87,7 +92,13 @@ const createInteractionHandler = (
   const catalogs = new CatalogLoader(options.directory, log);
   const selecting = new SelectionCommands({ responses, selection, channels });
   const used = new UsedMessages(selection, channels);
-  const journal = new LaunchJournal({ launches: launcher, preferences, archive, clock, log });
+  const journal = new LaunchJournal({
+    launches: launcher,
+    preferences,
+    archive,
+    clock,
+    log,
+  });
   const earlier = new EarlierLaunch({ launcher, journal, used, log });
   const picker = new PickerService({
     drafts,
@@ -103,6 +114,7 @@ const createInteractionHandler = (
     used,
     launcher,
     journal,
+    details,
     earlier,
     log,
   });
@@ -137,7 +149,8 @@ const createInteractionHandler = (
 
 export const createDiscordBridge = (options: DiscordBridgeOptions): DiscordBridge => {
   const apiUrl = options.apiUrl ?? DISCORD_API_URL;
-  const handler = createInteractionHandler(options, apiUrl);
+  const details = new LaunchDetailsKeeper(options);
+  const handler = createInteractionHandler(options, apiUrl, details);
   const pending = new PendingWork();
   const gateway = new GatewaySession({
     token: options.token,
@@ -154,8 +167,12 @@ export const createDiscordBridge = (options: DiscordBridgeOptions): DiscordBridg
     ...(options.closeGraceMs !== undefined && { closeGraceMs: options.closeGraceMs }),
   });
   return {
-    start: () => gateway.start(),
+    start: async () => {
+      await details.start();
+      await gateway.start();
+    },
     stop: async () => {
+      details.stop();
       await gateway.stop();
       const count = await pending.settle(options.stopGraceMs ?? STOP_GRACE_MS);
       if (count > 0) {

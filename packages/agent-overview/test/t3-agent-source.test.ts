@@ -1,54 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NodeHttpTransport, type T3Credentials } from '../src';
-import { T3AgentSource } from '../src/t3/t3-agent-source';
+import type { T3Credentials } from '../src';
 import { MemoryCredentials } from './support/memory-credentials';
-import { NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
-import { T3Stub } from './support/t3-stub';
+import { EXPIRED, OLD, readSource, RECENT, statesByTitle } from './support/reading';
+import { credentialsFor, startT3Stub, t3SourceOf, thread } from './support/t3-source';
+import type { T3Stub } from './support/t3-stub';
 
 let stub: T3Stub;
 
-const credentials = (patch: Partial<T3Credentials> = {}) =>
-  new MemoryCredentials<T3Credentials>({
-    mcpUrl: stub.mcpUrl,
-    accessToken: stub.token,
-    expiresAt: '2026-01-30T00:00:00.000Z',
-    ...patch,
-  });
+const credentials = (patch: Partial<T3Credentials> = {}) => credentialsFor(stub, patch);
 
-const sourceWith = (store = credentials()) =>
-  new T3AgentSource({
-    config: { mcpUrl: stub.mcpUrl, webUrl: 'https://t3.example.test/', machineName: 'Linux' },
-    credentials: store,
-    transport: new NodeHttpTransport(),
-    now: () => NOW,
-  });
-
-const thread = (title: string, status: string, patch = {}) => ({
-  threadId: `mcp:launch:${title}`,
-  projectId: 'project-1',
-  title,
-  status,
-  updatedAt: RECENT,
-  ...patch,
-});
+const sourceWith = (store = credentials()) => t3SourceOf(stub, store);
 
 beforeEach(async () => {
-  stub = await new T3Stub().start();
-  stub.environments.set('env-own', {
-    label: 'own',
-    status: 'reachable',
-    threads: [
-      thread('beží', 'running'),
-      thread('čaká na agenta', 'waiting'),
-      thread('čaká na mňa', 'waiting', { waitingForInput: true }),
-      thread('spadlo', 'failed'),
-      thread('hotové', 'completed'),
-      thread('zrušené', 'cancelled'),
-      thread('staré', 'completed', { updatedAt: OLD }),
-      thread('odložené', 'completed', { settled: true }),
-      thread('nečinné', 'idle'),
-    ],
-  });
+  stub = await startT3Stub();
 });
 
 afterEach(async () => {
@@ -73,6 +37,43 @@ describe('T3AgentSource', () => {
       machine: 'Linux',
       url: 'https://t3.example.test/threads/env-own/mcp%3Alaunch%3Abe%C5%BE%C3%AD',
     });
+  });
+
+  it('asks for the owner only when T3 Code reports an open question or approval', async () => {
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [
+        thread('čaká na príkaz', 'waiting', { waitingForInput: false }),
+        thread('otázka po behu', 'completed', { waitingForInput: true }),
+        thread('starší server', 'waiting'),
+      ],
+    });
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({
+      'čaká na príkaz': 'working',
+      'otázka po behu': 'needsMe',
+      'starší server': 'working',
+    });
+  });
+
+  it('keeps a failure for 14 days unless its thread is settled or archived', async () => {
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [
+        thread('nevyriešené', 'failed', { updatedAt: OLD }),
+        thread('po dvoch týždňoch', 'failed', { updatedAt: EXPIRED }),
+        thread('vybavené', 'failed', { settled: true }),
+        thread('archivované', 'failed', { archivedAt: RECENT }),
+        thread('dávno hotové', 'completed', { updatedAt: OLD }),
+      ],
+    });
+    expect(statesByTitle((await readSource(sourceWith())).runs)).toEqual({ nevyriešené: 'failed' });
+  });
+
+  it('builds the run id from the environment and the thread', async () => {
+    const { runs } = await readSource(sourceWith());
+    expect(runs.find((run) => run.title === 'hotové')?.id).toBe('env-own/mcp:launch:hotové');
   });
 
   it('calls only read tools and sends no Origin header', async () => {
@@ -101,29 +102,6 @@ describe('T3AgentSource', () => {
     const snapshot = await readSource(sourceWith());
     expect(snapshot.runs).toHaveLength(5);
     expect(snapshot.detail).toBe('Zoznam je skrátený.');
-  });
-
-  it('reads linked machines and names the ones that did not answer', async () => {
-    stub.environments.set('env-mac', {
-      label: 'Notebook',
-      status: 'reachable',
-      threads: [thread('na notebooku', 'running')],
-    });
-    stub.environments.set('env-off', { label: 'Vypnutý', status: 'unreachable', threads: [] });
-    stub.environments.set('env-bad', {
-      label: 'Pokazený',
-      status: 'reachable',
-      threads: [],
-      failure: 'orchestration_error',
-    });
-    const snapshot = await readSource(sourceWith());
-    expect(snapshot.status).toBe('ok');
-    expect(snapshot.runs.find((run) => run.title === 'na notebooku')).toMatchObject({
-      machine: 'Notebook',
-      url: 'https://t3.example.test/threads/env-mac/mcp%3Alaunch%3Ana%20notebooku',
-    });
-    expect(snapshot.detail).toBe('Nedostupné stroje: Vypnutý, Pokazený.');
-    expect(stub.calls.some((call) => call.input.environmentId === 'env-off')).toBe(false);
   });
 
   it('reuses the MCP session and opens a new one after a server restart', async () => {

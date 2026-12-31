@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { conversationPane, waitForMessage } from '../app/messenger';
-import { openSidebarFolder } from '../app/sidebar';
+import { openConversation } from '../app/places';
+import { sidebar } from '../app/sidebar';
 import { takeInEverySize } from '../capture/small-window-shots';
 import { takeThemed } from '../capture/themed-shots';
-import { ACME_CHANNEL, CHANNEL_ID } from '../slack/slack-seed';
+import { ACME, ACME_CHANNEL, CHANNEL_ID } from '../slack/slack-seed';
 import type { SourcesContext } from './sources-context';
 
 const TEXT = 'Táto správa vznikla počas výpadku.';
@@ -16,15 +17,15 @@ export const surviveOutage = async (context: SourcesContext): Promise<void> => {
   const { check, page, slack } = context;
   const delivered = (): number =>
     (slack.acme.messages.get(CHANNEL_ID) ?? []).filter(({ text }) => text === TEXT).length;
-  await openSidebarFolder(page, ACME_CHANNEL);
+  await openConversation(page, ACME_CHANNEL);
   const pane = conversationPane(page);
-  const field = pane.getByRole('textbox', { name: 'Napíš správu…' });
+  const field = pane.getByRole('textbox', { name: 'Napísať do' });
   await check.attempt('the keyboard alone reaches the composer', async () => {
     await page.locator('body').press('r');
     assert.equal(await field.evaluate((area) => area === document.activeElement), true);
   });
   const status = pane.getByText(OUTAGE);
-  const warning = page.locator(`button.f[title="${OUTAGE}"]`);
+  const warning = sidebar(page).getByTitle(`${ACME} - ${OUTAGE}`);
   assert.equal(await status.count(), 0);
   await slack.goOffline();
   await check.attempt('the conversation and its workspace say that Slack is away', async () => {

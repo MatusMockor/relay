@@ -7,19 +7,18 @@ import {
   waitForMessage,
 } from '../app/messenger';
 import { openSearch, searchOption, searchPlace } from '../app/search';
-import { openSidebarFolder } from '../app/sidebar';
-import { resizeWindow } from '../app/window-size';
-import { SMALLEST, takeInEverySize } from '../capture/small-window-shots';
+import { openConversation, openUnified } from '../app/places';
+import { resizeWindow, SMALLEST } from '../app/window-size';
+import { takeInEverySize } from '../capture/small-window-shots';
 import { readQaEnv } from '../config/qa-env';
 import { MAREK } from '../slack/slack-people';
 import { ACME, ACME_ARCHIVE, ACME_CHANNEL, CHANNEL_ID, MEETINGS, TEXTS } from '../slack/slack-seed';
 import { deliverLive } from '../slack/slack-world';
 import type { SourcesContext } from './sources-context';
-import { UNIFIED } from './unified-steps';
 
 const STORED = 'Slack';
 const FROM_SLACK = 'Ďalšie správy v Slacku';
-const EVERYWHERE = 'Pošta aj Slack';
+const EVERYWHERE = 'Všade';
 const SETTLED_MS = 500;
 const MARKED = '.cm.marked';
 const BEHIND = 'Táto správa čaká za otvoreným vláknom.';
@@ -30,7 +29,7 @@ const visitUnreadChannel = async (context: SourcesContext): Promise<void> => {
   const { QA_WINDOW_WIDTH: width, QA_WINDOW_HEIGHT: height } = readQaEnv();
   const readUntil = (): string | undefined => slack.acme.readMarks.get(CHANNEL_ID);
   await check.attempt('a found reply leaves the channel it covers unread', async () => {
-    await openSidebarFolder(page, UNIFIED);
+    await openUnified(page);
     await resizeWindow(app.electron, page, SMALLEST);
     const before = readUntil();
     deliverLive(slack.acme, { channel: CHANNEL_ID, user: MAREK, text: BEHIND });
@@ -41,7 +40,7 @@ const visitUnreadChannel = async (context: SourcesContext): Promise<void> => {
     await threadPane(page).locator(MARKED, { hasText: TEXTS.lastReply }).waitFor();
     await page.waitForTimeout(REPORTED_MS);
     assert.equal(readUntil(), before);
-    await page.getByRole('button', { name: 'Zavrieť vlákno' }).click();
+    await page.getByRole('button', { name: 'Späť do konverzácie' }).click();
     await waitForMessage(conversationPane(page), BEHIND);
     await page.waitForTimeout(REPORTED_MS);
     assert.notEqual(readUntil(), before);
@@ -52,7 +51,7 @@ const visitUnreadChannel = async (context: SourcesContext): Promise<void> => {
 export const searchMessages = async (context: SourcesContext): Promise<void> => {
   const { check, page } = context;
   await check.attempt('the search of all messages finds mail and Slack', async () => {
-    await openSidebarFolder(page, UNIFIED);
+    await openUnified(page);
     await openSearch(page, 'faktur');
     await searchOption(page, 'Maily').first().waitFor();
     await searchOption(page, STORED, TEXTS.root).waitFor();
@@ -67,7 +66,7 @@ export const searchMessages = async (context: SourcesContext): Promise<void> => 
     await threadPane(page).locator(MARKED).waitFor({ state: 'detached' });
   });
   await check.attempt('a message older than the loaded history is found and opened', async () => {
-    await openSidebarFolder(page, ACME_ARCHIVE);
+    await openConversation(page, ACME_ARCHIVE);
     await conversationPane(page).locator('article.cm').first().waitFor();
     assert.equal(await chatMessage(conversationPane(page), TEXTS.archived).count(), 0);
     await openSearch(page, 'záloha databázy');
@@ -85,7 +84,7 @@ export const searchMessages = async (context: SourcesContext): Promise<void> => 
   await check.attempt(
     'the search starts in the open conversation and widens by Enter',
     async () => {
-      await openSidebarFolder(page, ACME_ARCHIVE);
+      await openConversation(page, ACME_ARCHIVE);
       await openSearch(page, 'export faktúr');
       await searchPlace(page, `#${ACME_ARCHIVE}`).waitFor();
       await takeInEverySize(context, 'search in conversation');

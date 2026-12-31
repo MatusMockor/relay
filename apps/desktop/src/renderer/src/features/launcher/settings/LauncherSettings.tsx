@@ -1,6 +1,7 @@
 import { SettingsGroup } from '../../settings/SettingsGroup';
 import { useLauncherClient } from '../use-launcher-client';
 import { ConnectionSettings } from './ConnectionSettings';
+import { PairingCodeNote } from './PairingCodeNote';
 
 export function LauncherSettings() {
   const client = useLauncherClient();
@@ -11,13 +12,14 @@ export function LauncherSettings() {
     <>
       <SettingsGroup title="Spúšťanie agentov" />
       <p className="lch-lead">
-        „Skontrolovať v kóde“ spustí zo správy alebo mailu vlákno v T3 Code. Do Slacku ani mailom
-        nič neposiela.
+        „Odovzdať agentovi“ spustí zo správy alebo mailu vlákno v T3 Code. Do Slacku ani mailom nič
+        neposiela.
       </p>
       <p className="lch-note">
         Spúšťanie má v T3 Code vlastné prihlásenie, oddelené od prehľadu agentov, lebo prehľad smie
         iba čítať a spúšťanie smie vytvárať vlákna.
       </p>
+      <PairingCodeNote />
       <ConnectionSettings client={client} />
     </>
   );

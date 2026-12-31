@@ -1,4 +1,5 @@
 import type {
+  ChatAttentionItem,
   ChatConnection,
   ChatConnectionIdInput,
   ChatConnectionRefInput,
@@ -18,6 +19,7 @@ import type {
   EditChatMessageInput,
   ListChatMessagesInput,
   MarkChatReadInput,
+  MarkChatThreadReadInput,
   ReactToChatMessageInput,
   ReadChatFileInput,
   SearchChatInput,
@@ -42,6 +44,7 @@ export interface ChatConversationService {
 export interface ChatMessageReader {
   list(input: ListChatMessagesInput): Promise<ChatMessagePage>;
   around(input: ChatMessagesAroundInput): Promise<ChatMessagesAround>;
+  attention(): Promise<ChatAttentionItem[]>;
   thread(input: ChatThreadInput): Promise<ChatMessage[]>;
   search(input: SearchChatInput): Promise<ChatSearchAnswer>;
   permalink(input: ChatMessageRefInput): Promise<ChatPermalink>;
@@ -53,6 +56,7 @@ export interface ChatMessageWriter {
   remove(input: ChatMessageRefInput): Promise<void>;
   react(input: ReactToChatMessageInput): Promise<ChatMessage>;
   markRead(input: MarkChatReadInput): Promise<void>;
+  markThreadRead(input: MarkChatThreadReadInput): Promise<void>;
 }
 
 export interface ChatMessageService extends ChatMessageReader, ChatMessageWriter {}

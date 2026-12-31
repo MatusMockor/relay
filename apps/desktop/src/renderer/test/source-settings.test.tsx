@@ -39,10 +39,9 @@ const toggle = (name: string): void => {
   fireEvent.click(screen.getByRole('switch', { name }));
 };
 
-const tabs = (): string[] =>
-  within(screen.getByRole('tablist', { name: 'Sekcie nastavení' }))
-    .getAllByRole('tab')
-    .map((tab) => tab.textContent);
+const hasTab = (name: string): boolean =>
+  within(screen.getByRole('tablist', { name: 'Sekcie nastavení' })).queryByRole('tab', { name }) !==
+  null;
 
 const stored = (storage: { readonly data: Map<string, string> }): DeviceSettings =>
   JSON.parse(storage.data.get(DEVICE_SETTINGS_KEY) ?? '{}') as DeviceSettings;
@@ -50,47 +49,26 @@ const stored = (storage: { readonly data: Map<string, string> }): DeviceSettings
 describe('settings of chat, discord and agents', () => {
   afterEach(resetStores);
 
-  it('hides the sections until their feature is switched on', async () => {
-    const { storage } = await renderSources();
-    openSettings('about');
-    const before = tabs();
-    expect(before).not.toEqual(expect.arrayContaining(['Slack']));
-    expect(screen.queryByText('Zdroje')).toBeNull();
+  it('always lists every source and offers to show a hidden one', async () => {
+    const { storage } = await renderSources({ hiddenSources: ['slack', 'paperclip'] });
+    openSettings('messenger');
+    expect(
+      ['Slack', 'Discord', 'Spúšťanie z Discordu', 'T3 Code', 'Hermes', 'Paperclip'].filter(
+        (name) => !hasTab(name),
+      ),
+    ).toEqual([]);
+    expect(screen.queryByRole('form', { name: 'Pripojiť Slack' })).toBeNull();
 
-    toggle('Slack');
-    await waitFor(() => {
-      expect(tabs()).toContain('Slack');
-    });
-    expect(tabs()).not.toContain('Discord');
-    expect(stored(storage).features.chat).toBe(true);
-    await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Slack' })).toHaveProperty('disabled', false);
-    });
+    click('Zobraziť Slack');
 
-    toggle('Slack');
-    await waitFor(() => {
-      expect(tabs()).toEqual(before);
-    });
-  });
-
-  it('offers launching from Discord only with launching of agents', async () => {
-    await renderSources({ features: { discord: true } });
-    openSettings('about');
-    expect(tabs()).not.toContain('Spúšťanie z Discordu');
-
-    toggle('Spúšťanie agentov');
-    await waitFor(() => {
-      expect(tabs()).toContain('Spúšťanie z Discordu');
-    });
-    openSettings('discordLaunch');
-    expect(screen.getByText(/funguje len v aplikácii Relay pre počítač/)).toBeDefined();
+    expect(await screen.findByRole('region', { name: 'Slack Acme Digital' })).toBeDefined();
+    expect(stored(storage).hiddenSources).toEqual(['paperclip']);
   });
 
   it('connects a workspace with hidden tokens and forgets them afterwards', async () => {
     const received: ConnectChatInput[] = [];
     const demo = createDemoChatClient({ connected: false });
     const { storage } = await renderSources({
-      features: { chat: true },
       demoChat: () => ({
         ...demo,
         connect: (input) => {
@@ -128,7 +106,7 @@ describe('settings of chat, discord and agents', () => {
 
   it('changes agent access and picked conversations and disconnects a workspace', async () => {
     const demo = createDemoChatClient();
-    await renderSources({ features: { chat: true }, demoChat: () => demo });
+    await renderSources({ demoChat: () => demo });
     openSettings('messenger');
     const card = within(await screen.findByRole('region', { name: 'Slack Acme Digital' }));
 
@@ -161,7 +139,6 @@ describe('settings of chat, discord and agents', () => {
   it('switches discord notifications on and off without touching the shortcuts', async () => {
     const shortcuts = [{ id: 'komunita', serverId: SERVER, channelId: CHANNEL, label: 'Komunita' }];
     const { storage } = await renderSources({
-      features: { discord: true },
       discord: { ...DEFAULT_DEVICE_SETTINGS.discord, shortcuts },
     });
     openSettings('discord');
@@ -185,7 +162,7 @@ describe('settings of chat, discord and agents', () => {
   });
 
   it('adds a discord shortcut from a pasted link and removes it', async () => {
-    const { storage } = await renderSources({ features: { discord: true } });
+    const { storage } = await renderSources();
     openSettings('discord');
     await screen.findByRole('form', { name: 'Pridať skratku na Discord' });
 

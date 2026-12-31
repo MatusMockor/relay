@@ -20,7 +20,7 @@ export const startSaving = (copies: RecoveryCopies): SaveAttempt => {
   const safe: Versions = new Map();
   const copied = new Set<UnsavedWork>();
   const putCopy = async ({ work, text }: DueWork): Promise<void> => {
-    if (!hasWords(text)) {
+    if (!hasWords(text) || work.copyable?.() === false) {
       return;
     }
     await copies.put({ ...text, id: work.id, savedAt: new Date().toISOString() });

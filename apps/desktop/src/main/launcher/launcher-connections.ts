@@ -2,16 +2,19 @@ import {
   type Clock,
   describeSession,
   OAuthClient,
+  type T3Session,
   T3SignIn,
   T3SignInError,
 } from '@relay/agent-launch';
 import type { Logger } from '@relay/engine';
+import { OAuthFlowError } from '@relay/local-runtime';
 import type {
   LauncherConnection,
   LauncherSignInInput,
   LauncherSignInResult,
   LauncherSignOutResult,
 } from '@relay/shared/domain';
+import type { SignInAttempts } from './sign-in-attempts';
 import { toMcpUrl } from './t3/mcp-address';
 import type { T3Connection, T3ConnectionStore } from './t3/t3-connection-store';
 
@@ -21,52 +24,82 @@ export type SessionCommit = (write: () => Promise<void>) => Promise<void>;
 
 const commitAtOnce: SessionCommit = (write) => write();
 
+const cancelled = () => new OAuthFlowError('Prihlásenie bolo zrušené.');
+
+const assertCurrent = (signal: AbortSignal): void => {
+  if (signal.aborted) {
+    throw cancelled();
+  }
+};
+
+export interface LauncherConnectionsDeps {
+  readonly store: T3ConnectionStore;
+  readonly attempts: SignInAttempts;
+  readonly clock: Clock;
+  readonly logger: Logger;
+  readonly clientName: string;
+}
+
 export class LauncherConnections {
-  constructor(
-    private readonly store: T3ConnectionStore,
-    private readonly clock: Clock,
-    private readonly logger: Logger,
-    private readonly clientName: string,
-  ) {}
+  constructor(private readonly deps: LauncherConnectionsDeps) {}
 
   async current(): Promise<LauncherConnection> {
-    return this.describe(await this.store.load());
+    return this.describe(await this.deps.store.load());
   }
 
-  async signIn(
+  signIn(
     input: LauncherSignInInput,
     commit: SessionCommit = commitAtOnce,
   ): Promise<LauncherSignInResult> {
+    return this.deps.attempts.run((signal) => this.authorize(input, signal, commit));
+  }
+
+  cancelSignIn(): void {
+    this.deps.attempts.cancel();
+  }
+
+  async signOut(): Promise<LauncherSignOutResult> {
+    this.cancelSignIn();
+    const connection = await this.deps.store.forget();
+    return { revoked: await this.revoke(connection), connection: await this.current() };
+  }
+
+  private async authorize(
+    input: LauncherSignInInput,
+    signal: AbortSignal,
+    commit: SessionCommit,
+  ): Promise<LauncherSignInResult> {
+    assertCurrent(signal);
     const mcpUrl = toMcpUrl(input.serverUrl);
-    const sessions = this.store.sessionsOf(mcpUrl);
-    const previous = await this.store.load();
+    const sessions = this.deps.store.sessionsOf(mcpUrl);
+    let replaced: T3Connection | null = null;
+    const save = async (session: T3Session): Promise<void> => {
+      const write = await this.deps.store.replaceWhile(signal, { mcpUrl, session });
+      if (!write.kept) {
+        throw cancelled();
+      }
+      replaced = write.previous;
+    };
     const signIn = new T3SignIn({
       mcpUrl,
-      store: { ...sessions, save: (session) => commit(() => sessions.save(session)) },
-      clock: this.clock,
+      store: { ...sessions, save: (session) => commit(() => save(session)) },
+      clock: this.deps.clock,
     });
     try {
       await signIn.signIn({
         pairingCode: input.pairingCode,
         access: input.allowEdits ? 'auto-accept-edits' : 'approval-required',
-        clientName: this.clientName,
+        clientName: this.deps.clientName,
       });
     } catch (error) {
       if (!(error instanceof T3SignInError)) {
         throw error;
       }
+      assertCurrent(signal);
       return { status: 'failed', reason: error.failure };
     }
-    await this.revoke(previous);
+    void this.revoke(replaced);
     return { status: 'signed-in', connection: await this.current() };
-  }
-
-  async signOut(): Promise<LauncherSignOutResult> {
-    const connection = await this.store.load();
-    if (connection !== null) {
-      await this.store.sessionsOf(connection.mcpUrl).clear();
-    }
-    return { revoked: await this.revoke(connection), connection: await this.current() };
   }
 
   private async revoke(connection: T3Connection | null): Promise<boolean> {
@@ -81,7 +114,7 @@ export class LauncherConnections {
       await new OAuthClient(new URL(session.resource).origin).revoke(session.accessToken);
       return true;
     } catch (error) {
-      this.logger.warn('The T3 Code access was not revoked', { error });
+      this.deps.logger.warn('The T3 Code access was not revoked', { error });
       return false;
     }
   }
@@ -89,7 +122,7 @@ export class LauncherConnections {
   private describe(connection: T3Connection | null): LauncherConnection {
     const serverUrl = connection?.mcpUrl ?? null;
     const session = connection?.session ?? null;
-    const status = describeSession(session, serverUrl ?? '', this.clock.now());
+    const status = describeSession(session, serverUrl ?? '', this.deps.clock.now());
     if (session === null || status.state === 'missing' || status.state === 'address-changed') {
       return { serverUrl, state: 'missing', expiresAt: null, allowsEdits: false };
     }

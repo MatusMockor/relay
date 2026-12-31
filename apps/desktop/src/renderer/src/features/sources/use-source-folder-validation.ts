@@ -1,8 +1,9 @@
 import { useChatConnections, useChatConversations } from '@relay/client/react';
+import { isSourceVisible } from '@relay/shared';
 import { useEffect } from 'react';
 import { useDeviceSettings } from '../../data/hooks/use-device-settings';
 import { useServices } from '../../data/hooks/services-context';
-import { INBOX } from '../../state/folders';
+import { NEXT } from '../../state/folders';
 import { useUiStore } from '../../state/ui-store';
 import { appHistory } from '../history/app-history';
 import { backToList, selectFolder } from '../mail/navigation';
@@ -17,32 +18,40 @@ const useKnownSources = (): KnownSources | null => {
     return null;
   }
   return {
-    chat: data.features.chat && chat !== undefined,
+    hiddenSources: data.hiddenSources,
+    chat: isSourceVisible(data, 'slack') && chat !== undefined,
     connections,
     conversations,
-    shortcuts: data.features.discord ? data.discord.shortcuts : [],
-    agents: data.features.agentOverview,
+    shortcuts: data.discord.shortcuts,
   };
 };
 
 export const useSourceFolderValidation = (): void => {
   const folder = useUiStore((state) => state.folder);
   const conversationId = useUiStore((state) => state.openConversationId);
+  const idleThread = useUiStore((state) => state.openThreadId !== null && state.reply === null);
   const known = useKnownSources();
   const folderGone = known !== null && isSourceFolderGone(folder, known);
   const conversationGone =
     known !== null &&
     conversationId !== null &&
     isSourceFolderGone({ kind: 'chatConversation', conversationId }, known);
+  const mailHidden = known !== null && !isSourceVisible(known, 'mail');
+  const threadGone = mailHidden && idleThread;
   useEffect(() => {
     if (folderGone) {
       appHistory.quietly(() => {
-        selectFolder(INBOX);
+        selectFolder(NEXT);
       });
       return;
     }
-    if (conversationGone) {
+    if (conversationGone || threadGone) {
       appHistory.quietly(backToList);
     }
-  }, [folderGone, conversationGone]);
+  }, [folderGone, conversationGone, threadGone]);
+  useEffect(() => {
+    if (mailHidden && useUiStore.getState().openThreadId !== null) {
+      appHistory.quietly(backToList);
+    }
+  }, [mailHidden]);
 };

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { MailClient } from '@relay/client';
 import type { SplitId, ThreadSummary } from '@relay/shared';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { INBOX } from '../src/state/folders';
+import { INBOX, NEXT } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { demoClient } from './features-support';
 import { notifyingPlatform } from './support/notifying-platform';
@@ -92,6 +92,23 @@ describe('opening a thread from a desktop notification', () => {
     });
     click(thread.id);
     expect(useUiStore.getState()).toMatchObject({ folder: INBOX, openThreadId: thread.id });
+  });
+
+  it('opens the clicked mail while Na rade is on screen', async () => {
+    const client = demoClient();
+    const thread = await firstThread(client);
+    expect(thread).toBeDefined();
+    if (thread === undefined) {
+      return;
+    }
+    const { platform, click } = notifyingPlatform();
+    renderApp({ platform, demo: () => client, folder: NEXT });
+    await waitFor(() => {
+      expect(document.title).toBe('Relay · Na rade');
+    });
+    click(thread.id);
+    expect(useUiStore.getState()).toMatchObject({ folder: INBOX, openThreadId: thread.id });
+    expect(await screen.findByRole('heading', { level: 1, name: thread.subject })).toBeDefined();
   });
 
   it('opens a thread that lives in a split inside its split tab', async () => {

@@ -37,6 +37,9 @@ export const useChatConnections = () =>
 export const useChatConversations = () =>
   useChatQuery(chatKeys.conversations(), (client) => client.listConversations());
 
+export const useChatAttention = () =>
+  useChatQuery(chatKeys.attention(), (client) => client.listAttention());
+
 export const useChatConversationEntry = (
   conversationId: ChatConversationId,
 ): ChatConversationEntry | null => {

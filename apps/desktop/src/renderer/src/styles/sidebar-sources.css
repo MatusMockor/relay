@@ -1,0 +1,266 @@
+.fold-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--bar-h);
+  padding: 0 10px 0 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.fold-bar b {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--fs-base);
+  font-weight: var(--w-semibold);
+  letter-spacing: var(--ls-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold-bar .hide {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.fold-bar .hide:hover {
+  background: var(--hover);
+  color: var(--fg2);
+}
+.fold-list .ft-add {
+  margin-top: 12px;
+  opacity: 1;
+}
+.fold-list .ts-f {
+  height: 34px;
+  color: var(--fg2);
+}
+.fold-list .ts-f.on {
+  color: var(--fg);
+}
+.fold-list .ts-mark {
+  margin-inline: 2px;
+}
+.fold-sep {
+  height: 1px;
+  margin: 10px 10px 12px;
+  border: 0;
+  background: var(--line);
+}
+.fold-manage {
+  margin-top: auto;
+  padding: 8px 10px;
+}
+.fold-manage .f {
+  color: var(--fg3);
+  font-size: var(--fs-sm);
+}
+.fold-manage .f.on {
+  color: var(--fg);
+}
+.f.src-f {
+  height: 34px;
+  color: var(--fg2);
+}
+.f.src-f > svg {
+  flex: none;
+}
+.f.src-f.on,
+.f.src-f.within,
+.f.src-f.unread {
+  color: var(--fg);
+}
+.f.src-f.within,
+.f.src-f.unread {
+  font-weight: var(--w-medium);
+}
+.f.src-f.on {
+  font-weight: var(--w-semibold);
+}
+.f.src-sub {
+  height: 28px;
+  padding-left: 30px;
+  color: var(--fg3);
+  font-size: var(--fs-sm);
+}
+.f.src-sub > svg {
+  color: var(--muted);
+}
+.src-f .n {
+  color: var(--accent);
+  font-weight: var(--w-semibold);
+}
+.src-f .n + .src-conn {
+  margin-left: 0;
+}
+.src-gap {
+  height: 8px;
+}
+.src-ws-head {
+  position: relative;
+}
+.src-keep {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: -8px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 100%;
+  border-radius: 4px;
+  color: var(--muted);
+  opacity: 0;
+}
+.src-keep.shut svg {
+  transform: rotate(-90deg);
+}
+.src-ws-head:hover .src-keep,
+.src-keep:focus-visible,
+.src-keep.kept {
+  opacity: 1;
+}
+.src-keep:hover {
+  color: var(--fg);
+}
+.src-keep.kept {
+  color: var(--accent);
+}
+.src-conn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  margin-left: auto;
+  color: var(--ok);
+}
+.src-conn i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.src-conn.wait,
+.src-conn.bad {
+  color: var(--warn);
+}
+.src-conn.wait i {
+  width: 8px;
+  height: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.src-new {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--fg3);
+}
+.src-link,
+.src-note-s,
+.src-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.src-link {
+  color: var(--accent);
+  font-weight: var(--w-medium);
+}
+.src-note-s {
+  color: var(--muted);
+  font-weight: var(--w-regular);
+}
+.src-state {
+  color: var(--fg3);
+  font-weight: var(--w-medium);
+}
+.src-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.src-state.warn {
+  color: var(--warn);
+}
+.src-state.bad {
+  color: var(--bad);
+}
+.src-state.busy {
+  color: var(--accent);
+}
+.fold .src-logo-discord {
+  color: #5865f2;
+}
+.fold .src-logo-t3 {
+  color: #7f56d9;
+}
+.fold .src-logo-hermes {
+  color: #a8641c;
+}
+.fold .src-logo-paperclip {
+  color: var(--acc-2);
+}
+.fold .src-logo-mail {
+  color: var(--accent);
+}
+.fold .src-logo-cut {
+  stroke: var(--panel);
+}
+:is([data-theme='dark'], [data-theme='black'], [data-theme='dim']) .fold .src-logo-discord {
+  color: #8190ff;
+}
+:is([data-theme='dark'], [data-theme='black'], [data-theme='dim']) .fold .src-logo-t3 {
+  color: #af92ef;
+}
+:is([data-theme='dark'], [data-theme='black'], [data-theme='dim']) .fold .src-logo-hermes {
+  color: #e4a561;
+}
+@container fold (max-width: 200px) {
+  .fold > .fold-list,
+  .fold-mail,
+  .fold-manage {
+    padding-inline: 7px;
+  }
+  .f.src-f {
+    gap: 7px;
+    padding: 0 7px;
+  }
+  .fold-manage .f.src-f,
+  .f.src-sub {
+    gap: 5px;
+  }
+  .fold-tree .f {
+    gap: 7px;
+  }
+  .f.src-sub {
+    padding-left: 22px;
+  }
+  .src-keep {
+    left: -6px;
+    width: 13px;
+  }
+  .fold-mail-top {
+    padding-left: 4px;
+  }
+  .fold-mail.open > .fold-tree {
+    margin-right: -7px;
+    padding: 2px 0 10px 4px;
+  }
+  .fold-tree-in {
+    width: calc(100cqi - 18px);
+  }
+  .fold-bar {
+    padding-left: 14px;
+  }
+}

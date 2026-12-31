@@ -1,7 +1,13 @@
 import type { AgentSource, AgentSourceCollector } from '@relay/agent-overview';
 import type { Logger } from '@relay/engine';
 import { type DeviceSettingsStore, EventHub, type Timers } from '@relay/local-runtime';
-import type { AgentOverview, AgentOverviewEvent, DeviceSettings } from '@relay/shared/domain';
+import {
+  type AgentOverview,
+  type AgentOverviewEvent,
+  type AgentSourceKind,
+  type DeviceSettings,
+  visibleAgentSources,
+} from '@relay/shared/domain';
 import { AgentSourcePoller } from './agent-source-poller';
 
 export const VISIBLE_REFRESH_MS = 15_000;
@@ -20,7 +26,7 @@ export class AgentOverviewService {
   private pollers: readonly AgentSourcePoller[] = [];
   private transition: Promise<void> = Promise.resolve();
   private stopListening: (() => void) | null = null;
-  private isEnabled = false;
+  private visible: readonly AgentSourceKind[] = [];
   private views = 0;
 
   constructor(private readonly deps: AgentOverviewServiceDeps) {}
@@ -36,9 +42,8 @@ export class AgentOverviewService {
   async stop(): Promise<void> {
     this.stopListening?.();
     await this.enqueue(() => {
-      this.isEnabled = false;
-      this.clear();
-      return Promise.resolve();
+      this.visible = [];
+      return this.sync();
     });
   }
 
@@ -49,15 +54,19 @@ export class AgentOverviewService {
 
   async refresh(): Promise<AgentOverview> {
     await this.transition;
-    return Promise.all(this.pollers.map((poller) => poller.refresh()));
+    await Promise.all(this.pollers.map((poller) => poller.refresh()));
+    return this.latest();
   }
 
   latest(): AgentOverview {
     return this.pollers.map((poller) => poller.snapshot()).filter((snapshot) => snapshot !== null);
   }
 
-  reload(): Promise<void> {
-    return this.enqueue(() => this.load());
+  reload(source: AgentSourceKind): Promise<void> {
+    return this.enqueue(() => {
+      this.drop(({ kind }) => kind === source);
+      return this.sync();
+    });
   }
 
   show(): () => void {
@@ -80,42 +89,52 @@ export class AgentOverviewService {
     };
   }
 
-  private follow({ features }: DeviceSettings): void {
-    void this.enqueue(async () => {
-      if (features.agentOverview === this.isEnabled) {
-        return;
-      }
-      this.isEnabled = features.agentOverview;
-      await this.load();
+  private follow(settings: DeviceSettings): void {
+    const visible = visibleAgentSources(settings);
+    void this.enqueue(() => {
+      this.visible = visible;
+      return this.sync();
     });
   }
 
-  private async load(): Promise<void> {
-    this.clear();
-    const sources = this.isEnabled ? await this.deps.loadSources() : [];
-    this.pollers = sources.map(
-      (source) =>
-        new AgentSourcePoller({
-          source,
-          collector: this.deps.collector,
-          timers: this.deps.timers,
-          intervalMs: () => (this.views > 0 ? VISIBLE_REFRESH_MS : BACKGROUND_REFRESH_MS),
-          publish: (snapshot) => {
-            this.changes.publish({ type: 'source.changed', snapshot });
-          },
-        }),
+  private async sync(): Promise<void> {
+    const { visible } = this;
+    this.drop(({ kind }) => !visible.includes(kind));
+    const missing = visible.filter((kind) => !this.pollers.some((poller) => poller.kind === kind));
+    if (missing.length === 0) {
+      return;
+    }
+    const sources = await this.deps.loadSources();
+    const added = sources
+      .filter(({ kind }) => missing.includes(kind))
+      .map((source) => this.pollerOf(source));
+    this.pollers = [...this.pollers, ...added].sort(
+      (left, right) => visible.indexOf(left.kind) - visible.indexOf(right.kind),
     );
-    this.changes.publish({ type: 'reset' });
-    this.pollers.forEach((poller) => {
+    added.forEach((poller) => {
       void poller.refresh();
     });
   }
 
-  private clear(): void {
-    this.pollers.forEach((poller) => {
+  private drop(isDropped: (poller: AgentSourcePoller) => boolean): void {
+    const dropped = this.pollers.filter(isDropped);
+    this.pollers = this.pollers.filter((poller) => !dropped.includes(poller));
+    dropped.forEach((poller) => {
       poller.stop();
+      this.changes.publish({ type: 'source.removed', source: poller.kind });
     });
-    this.pollers = [];
+  }
+
+  private pollerOf(source: AgentSource): AgentSourcePoller {
+    return new AgentSourcePoller({
+      source,
+      collector: this.deps.collector,
+      timers: this.deps.timers,
+      intervalMs: () => (this.views > 0 ? VISIBLE_REFRESH_MS : BACKGROUND_REFRESH_MS),
+      publish: (snapshot) => {
+        this.changes.publish({ type: 'source.changed', snapshot });
+      },
+    });
   }
 
   private enqueue(work: () => Promise<void>): Promise<void> {

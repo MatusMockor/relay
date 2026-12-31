@@ -60,10 +60,13 @@ export const toRemoteMessage = ({
   const author = authorOf(message, directory);
   const editedTs = tsOrNull(message.edited?.ts);
   const latestReply = tsOrNull(message.latest_reply);
+  const threadTs = parentTsOf(message);
   return {
     externalId,
     ts: message.ts,
-    threadTs: parentTsOf(message),
+    threadTs,
+    threadIsOwn: threadTs !== null && message.parent_user_id === directory.selfMemberId,
+    threadReadTs: threadTs === null ? tsOrNull(message.last_read) : null,
     ...author,
     sentAt: isoOfTs(message.ts),
     editedAt: editedTs === null ? null : isoOfTs(editedTs),

@@ -24,6 +24,7 @@ export const HermesActiveSessionSchema = z.object({
   status: z.string(),
   message_count: z.number().nullish(),
   started_at: z.number(),
+  last_active: z.number().nullish(),
 });
 export type HermesActiveSession = z.infer<typeof HermesActiveSessionSchema>;
 

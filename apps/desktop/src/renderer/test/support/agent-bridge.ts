@@ -19,6 +19,7 @@ import {
   type IpcStreamHandlers,
   type RelayBridge,
 } from '@relay/shared/ipc';
+import { createSourceSetupHandlers } from '../../../main/handlers/source-setup-handlers';
 
 const SIGNED_OUT: AgentSignInState = { status: 'signedOut', expiresAt: null };
 
@@ -43,6 +44,15 @@ export const agentSnapshot = (
   ...input,
 });
 
+export const outdated = (
+  snapshot: AgentSourceSnapshot,
+  status: AgentSourceSnapshot['status'] = 'offline',
+): AgentSourceSnapshot => ({
+  ...snapshot,
+  status,
+  runs: snapshot.runs.map((run) => ({ ...run, outdatedSince: snapshot.checkedAt })),
+});
+
 export class AgentBridgeStub {
   overview: AgentOverview = [];
   setup: AgentOverviewSetup = {
@@ -50,15 +60,21 @@ export class AgentBridgeStub {
     signIn: { t3: SIGNED_OUT, hermes: SIGNED_OUT },
   };
   failure: string | null = null;
+  slackWorkspaces: readonly string[] = [];
+  hasDiscordApplication = false;
   refreshes = 0;
   readonly changes: AgentConfigChange[] = [];
   readonly signIns: AgentSignInInput[] = [];
   private readonly viewers = new Set<IpcStreamHandlers<AgentOverviewEvent>>();
   private readonly followers = new Set<IpcStreamHandlers<AgentOverviewEvent>>();
+  private readonly sources = createSourceSetupHandlers({
+    chat: { services: { connections: { list: () => Promise.resolve(this.slackWorkspaces) } } },
+    agentOverview: { setup: { read: () => Promise.resolve(this.setup) } },
+    discordLaunch: { launch: { isSetUp: () => Promise.resolve(this.hasDiscordApplication) } },
+  });
 
   readonly bridge: RelayBridge = {
-    invoke: (channel, ...args) =>
-      Promise.resolve(this.answer(channel, args[0]) as IpcResult<never>),
+    invoke: async (channel, ...args) => (await this.answer(channel, args[0])) as IpcResult<never>,
     subscribe: (channel, handlers, ..._args) => {
       if (!channel.startsWith('local.agents.')) {
         return () => undefined;
@@ -76,6 +92,10 @@ export class AgentBridgeStub {
     return this.viewers.size;
   }
 
+  get following(): number {
+    return this.followers.size;
+  }
+
   publish(event: AgentOverviewEvent): void {
     const parsed = AgentOverviewEventSchema.parse(event);
     [...this.viewers, ...this.followers].forEach((listener) => {
@@ -83,8 +103,17 @@ export class AgentBridgeStub {
     });
   }
 
-  private answer(channel: IpcInvokeChannel, input: unknown): IpcResult<unknown> {
+  private answer(
+    channel: IpcInvokeChannel,
+    input: unknown,
+  ): IpcResult<unknown> | Promise<IpcResult<unknown>> {
     const contract = ipcInvokeChannels[channel];
+    if (channel === 'local.sources.setUp') {
+      return this.sources[channel]().then((data) => ({
+        ok: true,
+        data: contract.output.parse(data),
+      }));
+    }
     const parsed = contract.input.safeParse(input);
     if (!parsed.success || !channel.startsWith('local.agents.')) {
       return { ok: false, error: { code: 'validation_failed', message: `Neplatné ${channel}` } };

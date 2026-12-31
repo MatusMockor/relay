@@ -54,6 +54,7 @@ export const createLocalChatClient = (
     listEmoji: (connectionId) => unwrap(bridge.invoke('local.chat.emoji.list', { connectionId })),
     listMessages: (input) => unwrap(bridge.invoke('local.chat.messages.list', input)),
     listMessagesAround: (input) => unwrap(bridge.invoke('local.chat.messages.around', input)),
+    listAttention: () => unwrap(bridge.invoke('local.chat.messages.attention')),
     getThread: (input) => unwrap(bridge.invoke('local.chat.messages.thread', input)),
     getPermalink: (messageId) =>
       unwrap(bridge.invoke('local.chat.messages.permalink', { messageId })),
@@ -65,6 +66,7 @@ export const createLocalChatClient = (
       ignore(bridge.invoke('local.chat.messages.remove', { messageId })),
     react: (input) => unwrap(bridge.invoke('local.chat.messages.react', input)),
     markRead: (input) => ignore(bridge.invoke('local.chat.messages.markRead', input)),
+    markThreadRead: (input) => ignore(bridge.invoke('local.chat.messages.markThreadRead', input)),
     subscribe: (listener) => {
       const unsubscribe = bus.subscribe(listener);
       start();

@@ -23,10 +23,11 @@ export const ChatConnectionSchema = z.object({
   agentAccess: z.boolean(),
   showAll: z.boolean(),
   liveInterrupted: z.boolean().optional(),
+  liveSilent: z.boolean().optional(),
 });
 export type ChatConnection = z.infer<typeof ChatConnectionSchema>;
 
-export const ConnectChatInputSchema = z.object({
+export const ChatCredentialsSchema = z.object({
   provider: z.literal('slack'),
   userToken: z
     .string()
@@ -39,10 +40,12 @@ export const ConnectChatInputSchema = z.object({
     .max(1024)
     .regex(/^xapp-[A-Za-z0-9-]+$/, 'Token aplikácie musí začínať na xapp-'),
 });
-export type ConnectChatInput = z.infer<typeof ConnectChatInputSchema>;
-
-export const ChatCredentialsSchema = ConnectChatInputSchema;
 export type ChatCredentials = z.infer<typeof ChatCredentialsSchema>;
+
+export const ConnectChatInputSchema = ChatCredentialsSchema.extend({
+  expectedConnectionId: ChatConnectionIdSchema.optional(),
+});
+export type ConnectChatInput = z.infer<typeof ConnectChatInputSchema>;
 
 export const UpdateChatConnectionInputSchema = z.object({
   id: ChatConnectionIdSchema,

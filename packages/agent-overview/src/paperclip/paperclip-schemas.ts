@@ -43,7 +43,12 @@ export type PaperclipFinishedRun = z.infer<typeof PaperclipFinishedRunSchema>;
 export const PaperclipFinishedRunsSchema = z.array(PaperclipFinishedRunSchema);
 
 export const PaperclipIssuesSchema = z.array(
-  z.object({ id: z.string(), title: z.string(), identifier: z.string().nullish() }),
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    identifier: z.string().nullish(),
+    status: z.string().nullish(),
+  }),
 );
 export type PaperclipIssue = z.infer<typeof PaperclipIssuesSchema>[number];
 

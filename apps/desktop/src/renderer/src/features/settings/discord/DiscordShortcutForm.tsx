@@ -1,6 +1,7 @@
 import type { DiscordShortcut } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { type ChangeEvent, useState } from 'react';
+import { useFormFocus } from '../../connect/use-form-focus';
 import { ConnectInput } from '../task-systems/ConnectInput';
 import {
   type DiscordField,
@@ -12,13 +13,15 @@ import {
 
 export interface DiscordShortcutFormProps {
   readonly shortcuts: readonly DiscordShortcut[];
+  readonly focusFirst: boolean;
   readonly onAdd: (shortcut: DiscordShortcut) => Promise<boolean>;
 }
 
-export function DiscordShortcutForm({ shortcuts, onAdd }: DiscordShortcutFormProps) {
+export function DiscordShortcutForm({ shortcuts, focusFirst, onAdd }: DiscordShortcutFormProps) {
   const [values, setValues] = useState(EMPTY_DISCORD_FORM);
   const [errors, setErrors] = useState<DiscordFormErrors>({});
   const [saving, setSaving] = useState(false);
+  const form = useFormFocus({ errors, focusFirst });
   const bind = (field: DiscordField) => ({
     value: values[field],
     error: errors[field],
@@ -42,6 +45,7 @@ export function DiscordShortcutForm({ shortcuts, onAdd }: DiscordShortcutFormPro
   };
   return (
     <form
+      ref={form}
       className="ts-form"
       aria-label="Pridať skratku na Discord"
       noValidate

@@ -30,16 +30,16 @@ describe('agent overview over IPC', () => {
     await world.close();
   });
 
-  it('stays silent and refuses changes while the feature is off', async () => {
+  it('stays silent and refuses changes while every agent source is hidden', async () => {
+    await world.turn(false);
     expect(await configurePaperclip()).toMatchObject({
       ok: false,
-      error: { message: 'Prehľad agentov je vypnutý.' },
+      error: { message: 'Všetky zdroje agentov sú v Relay skryté.' },
     });
     expect(world.paperclip.requests).toEqual([]);
   });
 
   it('reads a configured source and keeps the configuration after a restart', async () => {
-    await world.turn(true);
     expect(await world.statuses()).toEqual({
       t3: 'notConfigured',
       hermes: 'notConfigured',
@@ -114,6 +114,7 @@ describe('agent overview over IPC', () => {
     await world.turn(true);
     await world.configure(world.configChange('t3', 'Linux'));
     expectOk(await configurePaperclip());
+    expect(await world.statuses()).toMatchObject({ paperclip: 'ok' });
     world.paperclip.status = 500;
     expectOk(
       await world.bridge.invoke('local.agents.signIn', {
@@ -132,7 +133,9 @@ describe('agent overview over IPC', () => {
         ),
       );
       expect(latest.get('t3')).toMatchObject({ status: 'ok', runs: [{ title: 'Oprava' }] });
-      expect(latest.get('paperclip')).toMatchObject({ status: 'offline', runs: [] });
+      const paperclip = latest.get('paperclip');
+      expect(paperclip?.status).toBe('offline');
+      expect(paperclip?.runs.map(({ outdatedSince }) => typeof outdatedSince)).toEqual(['string']);
     });
     close();
   });

@@ -10,7 +10,7 @@ export interface DraftWriter {
   readonly isSaved: (content: DraftContent) => boolean;
   readonly save: (content: DraftContent) => Promise<DraftId>;
   readonly ensure: (content: () => DraftContent) => Promise<DraftId>;
-  readonly remove: () => Promise<void>;
+  readonly remove: (isSpared?: (stored: Draft) => boolean) => Promise<boolean>;
   readonly inTurn: <T>(work: (draftId: DraftId | null) => Promise<T>) => Promise<T>;
 }
 
@@ -87,18 +87,24 @@ export const createDraftWriter = (
     inTurn,
     save: (content) => inTurn(() => (known === null ? create(content) : update(known, content))),
     ensure: (content) => inTurn(async (current) => current ?? create(content())),
-    remove: () =>
+    remove: (isSpared = () => false) =>
       inTurn(async () => {
         if (known === null) {
-          return;
+          return true;
         }
         const { id } = known;
         const stored = await onServer(known);
-        if (stored === undefined || isOwn(known, stored)) {
-          await client.deleteDraft(id);
-          changeCached((drafts) => drafts.filter((item) => item.id !== id));
+        if (stored !== undefined && !isOwn(known, stored)) {
+          known = null;
+          return true;
         }
+        if (stored !== undefined && isSpared(stored)) {
+          return false;
+        }
+        await client.deleteDraft(id);
+        changeCached((drafts) => drafts.filter((item) => item.id !== id));
         known = null;
+        return true;
       }),
   };
 };

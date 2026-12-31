@@ -9,6 +9,7 @@ const isInChannel = (message: ChatMessageRecord): boolean =>
 export const toChatMessageRecord = (row: ChatMessageRow): ChatMessageRecord => ({
   ...ChatMessageSchema.parse(row),
   mentionsSelf: row.mentionsSelf,
+  awaitsOwner: row.awaitsOwner,
 });
 
 export const toChatMessageRow = (message: ChatMessageRecord): ChatMessageInsert => ({
@@ -34,4 +35,5 @@ export const toChatMessageRow = (message: ChatMessageRecord): ChatMessageInsert 
   isSystem: message.isSystem,
   alsoInChannel: message.alsoInChannel,
   mentionsSelf: message.mentionsSelf,
+  awaitsOwner: message.awaitsOwner,
 });

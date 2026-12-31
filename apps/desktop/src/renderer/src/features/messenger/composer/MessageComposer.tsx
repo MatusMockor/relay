@@ -1,7 +1,8 @@
-import { type AnchorRect, cx, Icon, IconButton } from '@relay/ui';
+import { type AnchorRect, Button, cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef, useState } from 'react';
 import { EmojiPicker } from '../../emoji/EmojiPicker';
 import { rectOf } from '../../folders/rect';
+import { isTyping } from '../../keyboard/key-handlers';
 import { SmileIcon } from '../icons';
 import { type MentionText, typedText } from '../mentions/mention-text';
 import {
@@ -44,7 +45,7 @@ export function MessageComposer({
   const [picker, setPicker] = useState<AnchorRect | null>(null);
   const locked = state.send.kind === 'sending' || state.send.kind === 'uncertain';
   useEffect(() => {
-    if (autoFocus) {
+    if (autoFocus && !isTyping(document.activeElement)) {
       area.current?.focus();
     }
   }, [autoFocus]);
@@ -115,16 +116,17 @@ export function MessageComposer({
             Odosielam…
           </span>
         ) : null}
-        <button
-          type="button"
-          className="send"
+        <Button
+          variant="primary"
+          className="cm-send"
           aria-label="Odoslať správu"
           title="Odoslať (Enter)"
           disabled={!canSubmit(state)}
           onClick={submit}
         >
-          <Icon name="arrowUp" size={14} strokeWidth={1.9} />
-        </button>
+          <Icon name="send" size={14} />
+          Odoslať
+        </Button>
       </div>
       {picker === null ? null : (
         <EmojiPicker

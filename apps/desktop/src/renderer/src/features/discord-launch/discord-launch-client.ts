@@ -40,6 +40,7 @@ export const createDiscordLaunchClient = (bridge: RelayBridge): DiscordLaunchCli
     connection: async () => (await state()).connection,
     signIn: ({ serverUrl, pairingCode }) =>
       unwrap(bridge.invoke('local.discordLaunch.signIn', { serverUrl, pairingCode })),
+    cancelSignIn: () => unwrap(bridge.invoke('local.discordLaunch.cancelSignIn')),
     signOut: () => unwrap(bridge.invoke('local.discordLaunch.signOut')),
     models: () => unwrap(bridge.invoke('local.discordLaunch.models')),
     defaultModel: () => unwrap(bridge.invoke('local.discordLaunch.defaultModel')),

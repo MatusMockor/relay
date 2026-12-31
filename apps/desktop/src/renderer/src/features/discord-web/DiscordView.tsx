@@ -1,7 +1,7 @@
 import { type DiscordShortcut, discordWebUrl } from '@relay/shared';
 import { useMemo } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
-import { INBOX } from '../../state/folders';
+import { NEXT } from '../../state/folders';
 import { selectFolder } from '../mail/navigation';
 import { createDiscordWebClient } from './discord-web-client';
 import { DiscordInBrowser } from './DiscordInBrowser';
@@ -9,7 +9,7 @@ import { DiscordToolbar } from './DiscordToolbar';
 import { EmbeddedDiscord } from './EmbeddedDiscord';
 
 const backToRelay = (): void => {
-  selectFolder(INBOX);
+  selectFolder(NEXT);
 };
 
 export function DiscordView({ shortcut }: { readonly shortcut: DiscordShortcut }) {

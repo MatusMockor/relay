@@ -11,6 +11,7 @@ import { automationHistoryInvokeChannels } from './automation-history-channels';
 import { chatInvokeChannels, chatStreamChannels } from './chat-channels';
 import { contextMenuInvokeChannels } from './context-menu-channels';
 import { launcherInvokeChannels } from './launcher-channels';
+import { discordCheckInvokeChannels, discordCheckStreamChannels } from './discord-check-channels';
 import {
   discordLaunchInvokeChannels,
   discordLaunchStreamChannels,
@@ -24,6 +25,7 @@ import { googleCalendarInvokeChannels } from './google-calendar-channels';
 import { oauthInvokeChannels } from './oauth-channels';
 import { recoveryInvokeChannels } from './recovery-channels';
 import { sessionInvokeChannels } from './session-channels';
+import { sourceInvokeChannels } from './source-channels';
 import { taskSystemInvokeChannels } from './task-system-channels';
 import { trayInvokeChannels } from './tray-channels';
 import { updateInvokeChannels, updateStreamChannels } from './update-channels';
@@ -49,9 +51,11 @@ export const ipcInvokeChannels = {
   ...agentOverviewInvokeChannels,
   ...launcherInvokeChannels,
   ...discordLaunchInvokeChannels,
+  ...discordCheckInvokeChannels,
   ...agentSetupInvokeChannels,
   ...windowInvokeChannels,
   ...recoveryInvokeChannels,
+  ...sourceInvokeChannels,
 };
 export const ipcStreamChannels = {
   ...appStreamChannels,
@@ -64,6 +68,7 @@ export const ipcStreamChannels = {
   ...agentOverviewStreamChannels,
   ...agentSetupStreamChannels,
   ...discordLaunchStreamChannels,
+  ...discordCheckStreamChannels,
 };
 
 export type IpcInvokeChannels = typeof ipcInvokeChannels;

@@ -8,7 +8,7 @@ export const useMenuCommands = (): void => {
   useEffect(() => {
     const cancels = new Set<() => void>();
     const unsubscribe = platform.subscribeToMenuCommands((command) => {
-      cancels.add(whenSessionReady(menuCommandAction(command)));
+      cancels.add(whenSessionReady(menuCommandAction(command, platform)));
     });
     return () => {
       unsubscribe();

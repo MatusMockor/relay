@@ -30,7 +30,6 @@ const clock = { now: () => new Date() };
 export class DiscordLaunchHarness {
   readonly logs = new MemoryLogSink();
   application = applicationResponse();
-  private readonly cipher = new AesTestCipher();
   private launch: DiscordLaunchModule;
   private bridge: RelayBridge;
 
@@ -38,6 +37,7 @@ export class DiscordLaunchHarness {
     private readonly dir: TempDir,
     readonly discord: FakeDiscord,
     readonly t3: FakeT3Server,
+    private readonly cipher = new AesTestCipher(),
   ) {
     discord.override = ({ path }) =>
       path === '/applications/@me' ? { status: 200, body: this.application } : null;
@@ -73,7 +73,7 @@ export class DiscordLaunchHarness {
   }
 
   async allow(launcher = true): Promise<void> {
-    await this.call('settings.device.set', { features: { launcher } });
+    await this.call('settings.device.set', { hiddenSources: launcher ? [] : ['t3'] });
   }
 
   async verify(token = DISCORD_TOKEN): Promise<string> {

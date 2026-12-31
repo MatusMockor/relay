@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
 import { checkCommand, discordMessage } from '@relay/discord-bridge/testing';
 import type { Locator } from 'playwright';
-import { setSwitch } from '../app/settings';
+import { SOURCES, SOURCES_PAGE } from '../app/names';
+import { openSourcesPage } from '../app/places';
+import { closeSettings, openSettings, setSwitch } from '../app/settings';
+import { hideSource, showSource } from '../app/source-cards';
+import { toast } from '../app/toasts';
 import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
 import { attemptInOrder } from '../scenarios/scenario-steps';
 import { BOT_TOKEN, type DiscordLaunchContext, PAIRING_CODE } from './discord-launch-world';
-import { exposesAny, onlyServiceOf } from './service-children';
+import { exposesAny, onlyServiceOf, servicesOf } from './service-children';
 import { openSection, signIn } from './setup-steps';
 
 const SWITCH = 'Spúšťanie z Discordu';
+const HIDDEN_NOTE = 'Kým je Discord skrytý, kontroly pravým klikom na správu nefungujú.';
 const HOUR_MS = 3_600_000;
 
 const showsState = (panel: Locator, state: string): Promise<void> =>
@@ -96,6 +101,38 @@ const showOtherStates = async (context: DiscordLaunchContext): Promise<void> => 
   await showsState(panel, 'Beží');
 };
 
+const hideDiscord = async (context: DiscordLaunchContext): Promise<void> => {
+  const { page, world } = context;
+  await showsState(await openSection(context), 'Beží');
+  await closeSettings(page);
+  await openSourcesPage(page);
+  await hideSource(page, SOURCES.discord);
+  await toast(page, HIDDEN_NOTE).waitFor();
+  await takeThemed(context, 'discord hidden with a note');
+  const left = await eventually(
+    () => servicesOf(context),
+    (services) => services.length === 0,
+  );
+  assert.deepEqual(left, [], 'the hidden source stops its service');
+  assert.equal(world.discord.openSockets, 0);
+  const section = await openSettings(page, 'discordLaunch');
+  await section.getByRole('button', { name: `${SOURCES_PAGE.show} ${SOURCES.discord}` }).waitFor();
+  await closeSettings(page);
+};
+
+const showDiscord = async (context: DiscordLaunchContext): Promise<void> => {
+  const { page, world } = context;
+  await openSourcesPage(page);
+  await showSource(page, SOURCES.discord);
+  const connected = await eventually(
+    () => Promise.resolve(world.discord.openSockets),
+    (count) => count === 1,
+  );
+  assert.equal(connected, 1);
+  await onlyServiceOf(context);
+  await showsState(await openSection(context), 'Beží');
+};
+
 export const runService = (context: DiscordLaunchContext): Promise<boolean> =>
   attemptInOrder(context.check, [
     ['the service starts and asks for a sign-in', () => startService(context)],
@@ -103,6 +140,8 @@ export const runService = (context: DiscordLaunchContext): Promise<boolean> =>
     ['the token is not visible on the child process', () => hideToken(context)],
     ['a crash is followed by a new start', () => recoverFromCrash(context)],
     ['other states are explained', () => showOtherStates(context)],
+    ['hiding Discord stops the service with a note', () => hideDiscord(context)],
+    ['showing Discord brings the service back', () => showDiscord(context)],
   ]);
 
 export const runAfterRestart = async (context: DiscordLaunchContext): Promise<void> => {

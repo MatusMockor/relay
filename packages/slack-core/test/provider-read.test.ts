@@ -251,4 +251,27 @@ describe('SlackChatProvider reading', () => {
       [slackTs(2), slackTs(1)],
     ]);
   });
+
+  it('tells who started a thread and how far the owner read it', async () => {
+    const thread = { thread_ts: slackTs(1) };
+    stub.messages.set('C1', [
+      slackMessage(1, { ...thread, reply_count: 2, subscribed: true, last_read: slackTs(2) }),
+      slackMessage(2, { ...thread, parent_user_id: 'U0OWNER' }),
+      slackMessage(3, { ...thread, parent_user_id: 'U1ALICE', last_read: slackTs(3) }),
+    ]);
+
+    const { messages } = await providerFor(stub).replies(accessOf(stub), {
+      externalId: 'C1',
+      threadTs: slackTs(1),
+      oldest: null,
+      cursor: null,
+      limit: 100,
+    });
+
+    expect(messages.map(({ threadIsOwn, threadReadTs }) => [threadIsOwn, threadReadTs])).toEqual([
+      [false, slackTs(2)],
+      [true, null],
+      [false, null],
+    ]);
+  });
 });

@@ -29,10 +29,12 @@ export const chatMessages = sqliteTable(
     isSystem: integer('is_system', { mode: 'boolean' }).notNull(),
     alsoInChannel: integer('also_in_channel', { mode: 'boolean' }).notNull(),
     mentionsSelf: integer('mentions_self', { mode: 'boolean' }).notNull(),
+    awaitsOwner: integer('awaits_owner', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     index('chat_messages_channel_idx').on(table.conversationId, table.inChannel, table.ts),
     index('chat_messages_thread_idx').on(table.conversationId, table.rootTs, table.ts),
+    index('chat_messages_awaiting_idx').on(table.awaitsOwner, table.ts),
     index('chat_messages_sent_idx').on(table.sentAtTs),
   ],
 );

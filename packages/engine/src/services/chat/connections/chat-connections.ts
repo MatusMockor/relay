@@ -58,6 +58,7 @@ export class ChatConnections implements ChatConnectionService {
     return reachableView(toChatConnection(record), {
       lost: reachability.isLost(record.id),
       liveLost: reachability.isLiveLost(record.id),
+      liveSilent: reachability.silence.has(record.id),
     });
   }
 }

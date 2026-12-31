@@ -1,0 +1,92 @@
+.cm-thread {
+  position: relative;
+  flex: 0 0 410px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line-soft);
+  background: var(--panel);
+  outline: 0;
+}
+.cm-thread-h {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar-h);
+  padding: 0 10px 0 20px;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.cm-thread-h h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  letter-spacing: var(--ls-tight);
+}
+.cm-thread-h .conv-name {
+  flex: 1;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.cm-thread .cm {
+  grid-template-columns: 28px minmax(0, 1fr);
+  margin: 0 12px;
+  padding-right: 8px;
+  padding-left: 8px;
+}
+.cm-thread .cm-side .av,
+.cm-thread .cm-av {
+  width: 28px;
+  height: 28px;
+}
+.cm-thread .cm-h b,
+.cm-thread .cm-body {
+  font-size: var(--fs-base);
+}
+.cm-thread .cm-line {
+  padding: 0 20px;
+}
+.cm-line.replies::before {
+  display: none;
+}
+.cm-thread .cm-cmp {
+  anchor-name: --thread-composer;
+  margin: 12px 14px 18px;
+}
+@container main (max-width: 1030px) {
+  .cm-thread {
+    flex-basis: 350px;
+  }
+}
+@container main (max-width: 860px) {
+  .cm-thread {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-left: 0;
+  }
+  .cm-thread-h {
+    padding: 0 20px 0 14px;
+  }
+}
+@container main (max-width: 540px) {
+  .cm-topic {
+    display: none;
+  }
+  .cm {
+    margin: 0 4px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  .cm-line,
+  .cm-head,
+  .cm-status,
+  .cm-ro {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+  .cm-cmp {
+    margin: 4px 12px 12px;
+  }
+}

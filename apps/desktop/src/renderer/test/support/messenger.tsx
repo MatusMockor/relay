@@ -124,7 +124,7 @@ export const chooseMenuItem = async (
   });
 };
 
-export const composer = (label = 'Napíš správu…'): HTMLTextAreaElement =>
+export const composer = (label: string | RegExp = /^Napísať do/): HTMLTextAreaElement =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: label });
 
 export const typeInto = (area: HTMLTextAreaElement, text: string): void => {

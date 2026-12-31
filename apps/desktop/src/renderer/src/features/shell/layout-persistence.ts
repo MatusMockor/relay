@@ -1,17 +1,30 @@
 import { useEffect } from 'react';
 import { z } from 'zod';
 import { useAppContext } from '../../data/hooks/services-context';
-import { type RightTab, setUi, useUiStore } from '../../state/ui-store';
+import { storedWidths } from './panel-widths';
+import {
+  type RightTab,
+  setUi,
+  type SourceRightPlace,
+  type UiState,
+  useUiStore,
+} from '../../state/ui-store';
 
 const LAYOUT_KEY = 'relay.layout';
 const TABS: readonly RightTab[] = ['contact', 'ai', 'calendar'];
 
-interface StoredLayout {
-  readonly leftUser: boolean | null;
-  readonly rightOpen: boolean;
-  readonly rightTab: RightTab;
-  readonly collapsed: Readonly<Record<string, boolean>>;
-}
+type StoredLayout = Pick<
+  UiState,
+  'leftUser' | 'rightOpen' | 'rightTab' | 'rightOpenIn' | 'collapsed'
+>;
+
+const PLACES: readonly SourceRightPlace[] = ['next', 'agents', 'chat', 'discord', 'sources'];
+const RightOpenInSchema = z.partialRecord(z.enum(PLACES), z.boolean());
+
+const rightOpenInOf = (value: unknown): StoredLayout['rightOpenIn'] => {
+  const parsed = RightOpenInSchema.safeParse(value);
+  return parsed.success ? parsed.data : {};
+};
 
 const CollapsedSchema = z.record(z.string().max(1000), z.literal(true));
 
@@ -31,6 +44,7 @@ const readLayout = (): Partial<StoredLayout> => {
       leftUser: typeof value.leftUser === 'boolean' ? value.leftUser : null,
       rightOpen: typeof value.rightOpen === 'boolean' ? value.rightOpen : true,
       rightTab: TABS.find((tab) => tab === value.rightTab) ?? 'contact',
+      rightOpenIn: rightOpenInOf(value.rightOpenIn),
       collapsed: collapsedOf(value.collapsed),
     };
   } catch {
@@ -56,18 +70,14 @@ export const useLayoutPersistence = (): (() => void) => {
       if (!active || useUiStore.getState().widths !== widthsAtRead) {
         return;
       }
-      setUi({
-        widths: {
-          sidebar: settings.panelWidths.sidebar,
-          rightPanel: settings.panelWidths.rightPanel,
-        },
-      });
+      setUi({ widths: storedWidths(settings.panelWidths) });
     });
     const unsubscribe = useUiStore.subscribe((state, previous) => {
       if (
         state.leftUser === previous.leftUser &&
         state.rightOpen === previous.rightOpen &&
         state.rightTab === previous.rightTab &&
+        state.rightOpenIn === previous.rightOpenIn &&
         state.collapsed === previous.collapsed
       ) {
         return;
@@ -76,6 +86,7 @@ export const useLayoutPersistence = (): (() => void) => {
         leftUser: state.leftUser,
         rightOpen: state.rightOpen,
         rightTab: state.rightTab,
+        rightOpenIn: state.rightOpenIn,
         collapsed: state.collapsed,
       });
     });

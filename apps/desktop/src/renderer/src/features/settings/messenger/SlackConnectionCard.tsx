@@ -3,6 +3,7 @@ import { useUpdateChatConnection } from '@relay/client/react';
 import type { ChatConnection, ChatConnectionStatus } from '@relay/shared';
 import { Button, Segmented, Status, type StatusTone, Switch } from '@relay/ui';
 import { showToast } from '../../../state/toast-store';
+import { CHAT_SILENT_TEXT } from '../../sources/use-chat-outage';
 import { SettingRow } from '../SettingRow';
 import { ConversationPicker } from './ConversationPicker';
 
@@ -11,6 +12,8 @@ const STATUS: Readonly<Record<ChatConnectionStatus, readonly [StatusTone, string
   ok: ['ok', 'Pripojené'],
   error: ['bad', 'Chyba'],
 };
+
+const LATE = ['warn', 'Správy meškajú'] as const;
 
 type Shown = 'all' | 'picked';
 
@@ -31,7 +34,8 @@ export function SlackConnectionCard({
   onDisconnect,
 }: SlackConnectionCardProps) {
   const update = useUpdateChatConnection();
-  const [tone, status] = STATUS[connection.status];
+  const silent = connection.liveSilent === true;
+  const [tone, status] = silent ? LATE : STATUS[connection.status];
   const change = (patch: { readonly agentAccess?: boolean; readonly showAll?: boolean }) => {
     update.mutate(
       { id: connection.id, ...patch },
@@ -53,17 +57,20 @@ export function SlackConnectionCard({
           {connection.status === 'error' && connection.lastError !== null ? (
             <span className="ts-conn-err">{connection.lastError}</span>
           ) : null}
+          {silent ? <span className="ts-conn-err">{CHAT_SILENT_TEXT}</span> : null}
           {connection.canWrite ? null : (
             <span>Len na čítanie. Token nemá oprávnenie chat:write.</span>
           )}
         </div>
         <div className="r">
           <Status tone={tone} label={status} />
-          {connection.status === 'error' ? (
-            <Button variant="primary" onClick={onReconnect}>
-              Znova pripojiť
-            </Button>
-          ) : null}
+          <Button
+            variant={connection.status === 'error' ? 'primary' : 'default'}
+            aria-label={`Znova pripojiť ${connection.workspaceName}`}
+            onClick={onReconnect}
+          >
+            Znova pripojiť
+          </Button>
           <Button
             variant="danger"
             onClick={() => {
@@ -90,7 +97,7 @@ export function SlackConnectionCard({
       {connection.showAll ? null : <ConversationPicker connection={connection} />}
       <SettingRow
         title="Prístup pre agentov"
-        description="Agenti môžu čítať a prehľadávať správy z tohto workspace."
+        description="Agenti môžu čítať a prehľadávať správy z tohto pracovného priestoru."
       >
         <Switch
           label={`Prístup pre agentov k ${connection.workspaceName}`}
