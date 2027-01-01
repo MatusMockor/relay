@@ -17,6 +17,7 @@ import { useLauncherEnabled } from '../launcher/use-launcher-client';
 import { useAccountsModel } from '../mail/use-accounts-model';
 import { conversationCommands } from '../sources/conversation-commands';
 import { useSourceCommands } from '../sources/use-source-commands';
+import { useNewWorkCommands } from '../new-work/use-new-work-commands';
 import { useLayout } from '../shell/use-layout';
 import { useSetTaskPriority } from '../tasks/use-set-task-priority';
 import type { Command } from './command';
@@ -51,6 +52,7 @@ export const useCommands = (): Command[] => {
   const layout = useLayout();
   const unified = useChatEnabled();
   const sourceCommands = useSourceCommands();
+  const newWorkCommands = useNewWorkCommands();
   const { platform } = useAppContext();
   const synced = useServices().mode === 'synced';
   const mail = useSourceVisible('mail');
@@ -123,6 +125,7 @@ export const useCommands = (): Command[] => {
   return [
     ...sourceCommands,
     ...(mail ? [composeCommand] : []),
+    ...newWorkCommands,
     ...contextual,
     {
       id: 'ask',

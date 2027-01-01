@@ -12,6 +12,8 @@ import type { Wishes } from './wishes';
 
 const NO_WISHES: Wishes = [];
 
+export type OptionsLoader = () => Promise<LauncherOptions>;
+
 export interface Machines {
   readonly list: readonly LaunchMachineOption[];
   readonly certainty: LaunchMachineCertainty | null;
@@ -28,14 +30,14 @@ export interface Machines {
 export const useMachines = (
   client: LauncherClient,
   openingId: number,
-  draftId: string | null,
+  loadOptions: OptionsLoader | null,
 ): Machines => {
   const queryClient = useQueryClient();
   const queryKey = ['launcher', 'options', openingId] as const;
   const options = useQuery({
     ...ONCE,
     queryKey,
-    queryFn: draftId === null ? skipToken : () => client.options(draftId),
+    queryFn: loadOptions ?? skipToken,
   });
   const refresh = useMutation({
     networkMode: 'always',

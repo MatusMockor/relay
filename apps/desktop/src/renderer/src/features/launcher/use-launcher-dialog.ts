@@ -24,7 +24,8 @@ export const useLauncherDialog = (client: LauncherClient, opening: LauncherOpeni
   const draft = useLauncherDraft(client, opening, scope);
   const draftId = draft.data?.draftId ?? null;
   const defaultModel = useDefaultModel(client);
-  const picker = usePicker(client, opening.id, draftId, defaultModel.value);
+  const loadOptions = draftId === null ? null : () => client.options(draftId);
+  const picker = usePicker(client, opening.id, loadOptions, defaultModel.value);
   const earlier = useEarlierLaunch(client, draftId);
   const launch = useLaunch(client, earlier.learn);
   const { phase } = launch;
