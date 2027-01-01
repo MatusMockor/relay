@@ -1,4 +1,4 @@
-import type { AgentRun, AgentWorkUpload, LauncherFailure } from '@relay/shared';
+import type { AgentRun, AgentWorkUpload, LauncherFailure, LauncherRepeatRisk } from '@relay/shared';
 import { create } from 'zustand';
 import {
   type Attempt,
@@ -8,15 +8,23 @@ import {
   writeDraft,
 } from './new-work-draft';
 
+export interface WorkFile extends AgentWorkUpload {
+  readonly digest: string;
+}
+
 export type WorkCheck =
   | { readonly kind: 'none' }
   | { readonly kind: 'checking' }
   | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'done'; readonly found: readonly AgentRun[] };
+  | {
+      readonly kind: 'done';
+      readonly found: readonly AgentRun[];
+      readonly repeatRisk?: LauncherRepeatRisk;
+    };
 
 export type WorkPhase =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'sending' }
+  | { readonly kind: 'sending'; readonly again: boolean }
   | {
       readonly kind: 'failed';
       readonly message: string;
@@ -25,14 +33,14 @@ export type WorkPhase =
   | { readonly kind: 'uncertain'; readonly message: string | null; readonly check: WorkCheck };
 
 export interface NewWorkState extends NewWorkDraft {
-  readonly files: readonly AgentWorkUpload[];
+  readonly files: readonly WorkFile[];
   readonly readingFiles: boolean;
   readonly phase: WorkPhase;
 }
 
 const IDLE: WorkPhase = { kind: 'idle' };
 
-const UNCHECKED: WorkCheck = { kind: 'none' };
+export const UNCHECKED: WorkCheck = { kind: 'none' };
 
 const restored = (): NewWorkState => {
   const draft = readDraft();
@@ -68,11 +76,17 @@ export const writeText = (text: string): void => {
   useNewWorkStore.setState({ text, phase: IDLE });
 };
 
-export const setFiles = (files: readonly AgentWorkUpload[]): void => {
+export const setFiles = (files: readonly WorkFile[]): void => {
   if (isLocked(newWork())) {
     return;
   }
   useNewWorkStore.setState({ files });
+};
+
+export const restoreFiles = (files: readonly WorkFile[]): void => {
+  if (newWork().phase.kind === 'uncertain') {
+    useNewWorkStore.setState({ files });
+  }
 };
 
 export const setReadingFiles = (readingFiles: boolean): void => {
@@ -86,7 +100,11 @@ export const isReadyToSend = (state: NewWorkState, maxLength: number): boolean =
   state.text.length <= maxLength;
 
 export const beginAttempt = (attempt: Attempt): void => {
-  useNewWorkStore.setState({ attempt, phase: { kind: 'sending' } });
+  useNewWorkStore.setState({ attempt, phase: { kind: 'sending', again: false } });
+};
+
+export const repeatAttempt = (): void => {
+  useNewWorkStore.setState({ phase: { kind: 'sending', again: true } });
 };
 
 export const failAttempt = (

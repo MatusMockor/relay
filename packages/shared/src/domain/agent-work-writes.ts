@@ -102,7 +102,7 @@ export type PaperclipNewWork = Extract<NewAgentWork, { source: 'paperclip' }>;
 export const AgentWorkStartInputSchema = z.object({
   work: NewAgentWorkSchema,
   requestKey: z.uuid(),
-  sourceKey: AgentWorkStateKeySchema.optional(),
+  sourceKey: AgentWorkStateKeySchema,
 });
 export type AgentWorkStartInput = z.infer<typeof AgentWorkStartInputSchema>;
 

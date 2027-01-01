@@ -25,11 +25,19 @@ export const chosenLabels = (note: WorkNote | null, detail: AgentWorkDetail): re
 export const isTooLong = ({ text }: Pick<WorkComposerState, 'text'>): boolean =>
   text.length > MAX_AGENT_WORK_TEXT;
 
+export const hasDraft = ({ text, files, lostFiles }: WorkComposerState): boolean =>
+  text !== '' || files.length > 0 || lostFiles.length > 0;
+
 const hasContent = ({ text, files, note }: WorkComposerState): boolean =>
   text.trim() !== '' || (note === null && files.length > 0);
 
 const isReachable = ({ note }: WorkComposerState, detail: AgentWorkDetail): boolean =>
   note === null ? detail.reply.allowed : !isNoteStale(note, detail);
+
+export const isReplyChanged = (
+  { note, replyKey }: Pick<WorkComposerState, 'note' | 'replyKey'>,
+  detail: AgentWorkDetail,
+): boolean => note === null && replyKey !== null && replyKey !== detail.replyKey;
 
 export const canDeliver = (
   state: WorkComposerState,
@@ -39,7 +47,8 @@ export const canDeliver = (
   detail !== null &&
   hasContent(state) &&
   !isTooLong(state) &&
-  isReachable(state, detail);
+  isReachable(state, detail) &&
+  !isReplyChanged(state, detail);
 
 export const isUnlocked = ({ send }: WorkComposerState): boolean =>
   send.kind === 'idle' || send.kind === 'failed';

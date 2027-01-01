@@ -6,6 +6,7 @@ import {
   type AgentWorkProblem,
   withAgentWorkEntry,
 } from '@relay/shared';
+import { oldestIn, partsOf } from './assignment';
 
 export interface WorkState {
   readonly detail: AgentWorkDetail | null;
@@ -16,16 +17,18 @@ export interface WorkState {
 export const NOT_READ: WorkState = { detail: null, problem: null, earlier: 'idle' };
 
 const withEarlier = (known: AgentWorkDetail | null, detail: AgentWorkDetail): AgentWorkDetail => {
-  const first = detail.entries[0];
+  const { assignment, history } = partsOf(detail);
+  const first = history[0];
   if (known === null || first === undefined || !detail.hasEarlier) {
     return detail;
   }
-  const joint = known.entries.findIndex(({ id }) => id === first.id);
+  const loaded = partsOf(known).history;
+  const joint = loaded.findIndex(({ id }) => id === first.id);
   return joint <= 0
     ? detail
     : {
         ...detail,
-        entries: [...known.entries.slice(0, joint), ...detail.entries],
+        entries: [...assignment, ...loaded.slice(0, joint), ...history],
         hasEarlier: known.hasEarlier,
       };
 };
@@ -62,15 +65,16 @@ export const applyEarlierPage = (
   page: AgentWorkPage,
 ): WorkState => {
   const { detail } = state;
-  if (detail?.entries[0]?.id !== before) {
+  if (detail === null || oldestIn(detail) !== before) {
     return { ...state, earlier: 'idle' };
   }
+  const { assignment, history } = partsOf(detail);
   return {
     ...state,
     earlier: 'idle',
     detail: {
       ...detail,
-      entries: [...page.entries.filter(unknownIn(detail.entries)), ...detail.entries],
+      entries: [...assignment, ...page.entries.filter(unknownIn(detail.entries)), ...history],
       hasEarlier: page.hasEarlier,
     },
   };

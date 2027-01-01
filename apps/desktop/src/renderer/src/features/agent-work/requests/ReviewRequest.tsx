@@ -9,10 +9,15 @@ export function ReviewRequest({ request, blocked }: RequestProps<'review'>) {
   const actions = useRequestActions(request.id, blocked);
   return (
     <RequestBar
-      requestId={request.id}
+      request={request}
       label="Kontrola úlohy"
       blocked={blocked}
-      text={<p className="fg">{REVIEW_TEXT}</p>}
+      text={
+        <>
+          <p className="fg">{REVIEW_TEXT}</p>
+          {request.note === undefined ? null : <p className="cm-note">{request.note}</p>}
+        </>
+      }
     >
       <ActButton
         disabled={actions.locked}

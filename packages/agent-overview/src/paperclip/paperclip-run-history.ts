@@ -1,29 +1,46 @@
 import { FAILED_WINDOW_MS } from '../core/shown-window';
-import type { PaperclipClient, PaperclipHistory } from './paperclip-client';
+import type { PaperclipClient } from './paperclip-client';
+import type { PaperclipFinishedRun } from './paperclip-schemas';
 
 export const FULL_READ_INTERVAL_MS = 5 * 60_000;
+export const FULL_LIMIT = 1_000;
+export const RECENT_LIMIT = 100;
+
+export interface PaperclipHistory {
+  readonly runs: readonly PaperclipFinishedRun[];
+  readonly isComplete: boolean;
+}
 
 interface KnownHistory extends PaperclipHistory {
   readonly fullyReadAt: number;
 }
+
+const coversWindow = (runs: readonly PaperclipFinishedRun[], limit: number, now: Date): boolean => {
+  const oldest = runs.at(-1);
+  return (
+    oldest === undefined ||
+    runs.length < limit ||
+    Date.parse(oldest.createdAt) < now.getTime() - FAILED_WINDOW_MS
+  );
+};
 
 export class PaperclipRunHistory {
   private readonly known = new Map<string, KnownHistory>();
 
   async read(client: PaperclipClient, companyId: string, now: Date): Promise<PaperclipHistory> {
     const known = this.known.get(companyId);
-    const since = new Date(now.getTime() - FAILED_WINDOW_MS);
     if (known === undefined || now.getTime() - known.fullyReadAt >= FULL_READ_INTERVAL_MS) {
-      const full = await client.finishedRuns(companyId, { since, isFull: true });
-      return this.remember(companyId, { ...full, fullyReadAt: now.getTime() });
+      return this.readFully(client, companyId, now);
     }
-    const recent = await client.finishedRuns(companyId, { since, isFull: false });
-    const byId = new Map([...known.runs, ...recent.runs].map((run) => [run.id, run]));
-    return this.remember(companyId, {
-      runs: [...byId.values()],
-      isComplete: known.isComplete && recent.isComplete,
-      fullyReadAt: known.fullyReadAt,
+    const recent = await client.newestRuns(companyId, RECENT_LIMIT);
+    const byId = new Map(known.runs.map((run) => [run.id, run]));
+    if (!coversWindow(recent, RECENT_LIMIT, now) && !recent.some(({ id }) => byId.has(id))) {
+      return this.readFully(client, companyId, now);
+    }
+    recent.forEach((run) => {
+      byId.set(run.id, run);
     });
+    return this.remember(companyId, { ...known, runs: [...byId.values()] });
   }
 
   keepOnly(companyIds: ReadonlySet<string>): void {
@@ -32,6 +49,19 @@ export class PaperclipRunHistory {
       .forEach((companyId) => {
         this.known.delete(companyId);
       });
+  }
+
+  private async readFully(
+    client: PaperclipClient,
+    companyId: string,
+    now: Date,
+  ): Promise<PaperclipHistory> {
+    const runs = await client.newestRuns(companyId, FULL_LIMIT);
+    return this.remember(companyId, {
+      runs,
+      isComplete: coversWindow(runs, FULL_LIMIT, now),
+      fullyReadAt: now.getTime(),
+    });
   }
 
   private remember(companyId: string, history: KnownHistory): KnownHistory {

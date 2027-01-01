@@ -19,6 +19,14 @@ export const attemptInOrder = async (
   return true;
 };
 
+const LOG_LINES = 14;
+
+const reasonOf = (error: unknown): readonly string[] =>
+  (error instanceof Error ? error.message : String(error))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
 export const stepRecorder = (
   session: AppSession,
   recover: () => Promise<void> = () => Promise.resolve(),
@@ -32,9 +40,9 @@ export const stepRecorder = (
         await work();
         return true;
       } catch (error) {
-        const message = error instanceof Error ? error.message.split('\n')[0] : String(error);
-        failures.push(`${label}: ${message ?? ''}`);
-        session.step(`FAILED ${label}: ${message ?? ''}`);
+        const reason = reasonOf(error);
+        failures.push(`${label}: ${reason[0] ?? ''}`);
+        session.step(`FAILED ${label}: ${reason.slice(0, LOG_LINES).join(' | ')}`);
         await session.screenshot(`${label}-failed`).catch(() => undefined);
         await recover().catch(() => undefined);
         return false;

@@ -9,6 +9,8 @@ export const AGENT_ID = ROBIN_ID;
 export const issueId = (index: number) =>
   `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`;
 
+type StubRun = Readonly<Record<string, unknown>> & { readonly issueId?: string | null };
+
 export class PaperclipStub {
   readonly requests: string[] = [];
   readonly hosts = new Set<string | undefined>();
@@ -21,8 +23,9 @@ export class PaperclipStub {
       issuePrefix: 'OLD',
     },
   ];
-  live: unknown[] = [];
-  finished: unknown[] = [];
+  live: StubRun[] = [];
+  finished: StubRun[] = [];
+  changedIssues: string[] = [];
   cards: unknown[] = [];
   cardPageSize = 100;
   readonly issueStatuses = new Map<string, string>();
@@ -70,7 +73,23 @@ export class PaperclipStub {
       sendJson(response, 400, { error: 'Unsupported query parameter' });
       return;
     }
+    const view = url.searchParams.get('view');
+    if (url.pathname.endsWith('/issues') && view !== null && view !== 'compact') {
+      sendJson(response, 400, { error: "view must be 'compact' when provided" });
+      return;
+    }
     sendJson(response, 200, this.body(url));
+  }
+
+  private issues() {
+    const ids = [...this.live, ...this.finished].flatMap(({ issueId: id }) => (id ? [id] : []));
+    return [...new Set([...this.changedIssues, ...ids])].map((id) => ({
+      id,
+      title: `Úloha ${String(Number(id.slice(-12)))}`,
+      identifier: null,
+      status: this.issueStatuses.get(id) ?? 'in_progress',
+      updatedAt: this.changedIssues.includes(id) ? 'later' : 'earlier',
+    }));
   }
 
   private body(url: URL): unknown {
@@ -79,8 +98,10 @@ export class PaperclipStub {
       return this.live;
     }
     if (resource === 'heartbeat-runs') {
-      const offset = Number(url.searchParams.get('offset') ?? 0);
-      return this.finished.slice(offset, offset + Number(url.searchParams.get('limit')));
+      const limit = Number(url.searchParams.get('limit') ?? Number.POSITIVE_INFINITY);
+      return this.finished
+        .slice(0, Math.min(limit, 1_000))
+        .map(({ issueId, ...run }) => ({ ...run, contextSnapshot: { issueId } }));
     }
     if (resource === 'agents') {
       return this.board.agents.map((agent) => ({
@@ -89,12 +110,8 @@ export class PaperclipStub {
       }));
     }
     if (resource === 'issues') {
-      return (url.searchParams.get('ids') ?? '').split(',').map((id) => ({
-        id,
-        title: `Úloha ${String(Number(id.slice(-12)))}`,
-        identifier: null,
-        status: this.issueStatuses.get(id) ?? 'in_progress',
-      }));
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      return this.issues().slice(offset, offset + Number(url.searchParams.get('limit') ?? 500));
     }
     if (resource === 'attention') {
       const start = Number(url.searchParams.get('cursor') ?? 0);

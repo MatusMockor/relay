@@ -9,7 +9,7 @@ export interface WorkPace {
 
 export const DEFAULT_WORK_PACE: WorkPace = {
   workingMs: 2_500,
-  idleMs: 10_000,
+  idleMs: 8_000,
   retryMs: 1_000,
   longestRetryMs: 30_000,
 };

@@ -168,6 +168,9 @@ importers:
       '@types/react-dom':
         specifier: 19.2.7
         version: 19.2.7(@types/react@19.2.18)
+      '@types/ws':
+        specifier: 8.18.1
+        version: 8.18.1
       '@vitejs/plugin-react':
         specifier: 5.2.0
         version: 5.2.0(vite@7.3.8(@types/node@22.20.5)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -225,6 +228,9 @@ importers:
       vitest:
         specifier: 3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+      ws:
+        specifier: 8.18.3
+        version: 8.18.3
       zustand:
         specifier: 5.0.16
         version: 5.0.16(@types/react@19.2.18)(react@19.2.9)(use-sync-external-store@1.7.0(react@19.2.9))
@@ -546,6 +552,9 @@ importers:
       '@relay/shared':
         specifier: workspace:*
         version: link:../shared
+      marked:
+        specifier: 18.4.1
+        version: 18.4.1
       zod:
         specifier: 4.1.13
         version: 4.1.13

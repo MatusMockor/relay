@@ -65,6 +65,9 @@ export interface BoardFile {
   originalFilename: string;
   contentType: string;
   byteSize: number;
+  sha256: string;
+  createdByAgentId: string | null;
+  createdByUserId: string | null;
   bytes: Buffer;
 }
 

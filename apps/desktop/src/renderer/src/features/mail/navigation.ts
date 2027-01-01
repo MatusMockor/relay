@@ -25,18 +25,20 @@ const narrowPanelIn = (folder: Folder, { rightNarrow }: UiState): UiState['right
 const keepsRun = (from: Folder, to: Folder): boolean =>
   sameFolder(from, to) || from.kind === 'agentRun' || to.kind === 'agentRun';
 
+const folderSelected = (state: UiState, folder: Folder): Partial<UiState> => ({
+  folder,
+  rightNarrow: narrowPanelIn(folder, state),
+  agentRunKey: keepsRun(state.folder, folder) ? state.agentRunKey : null,
+  workDocument: null,
+  ...NOTHING_OPEN,
+  reply: null,
+  searchOpen: false,
+  query: '',
+  searchFilters: null,
+});
+
 export const selectFolder = (folder: Folder): void => {
-  setUi((state) => ({
-    folder,
-    rightNarrow: narrowPanelIn(folder, state),
-    agentRunKey: keepsRun(state.folder, folder) ? state.agentRunKey : null,
-    workDocument: null,
-    ...NOTHING_OPEN,
-    reply: null,
-    searchOpen: false,
-    query: '',
-    searchFilters: null,
-  }));
+  setUi((state) => folderSelected(state, folder));
 };
 
 const keepsFolder = (folder: Folder): boolean =>
@@ -132,14 +134,16 @@ export const closeSearch = (): void => {
 };
 
 export const openAgentWork = (ref: AgentWorkRef, document: string | null = null): void => {
-  const { folder, rightNarrow } = useUiStore.getState();
-  const switching = folder.kind === 'agentRun';
-  selectFolder(agentRunFolder(ref));
-  setUi((state) => ({
-    workDocument: document,
-    workOrigin: switching ? state.workOrigin : originOf(folder, ref),
-    rightNarrow: switching ? rightNarrow : null,
-  }));
+  setUi((state) => {
+    const { folder, rightNarrow, workOrigin } = state;
+    const switching = folder.kind === 'agentRun';
+    return {
+      ...folderSelected(state, agentRunFolder(ref)),
+      workDocument: document,
+      workOrigin: switching ? workOrigin : originOf(folder, ref),
+      rightNarrow: switching ? rightNarrow : null,
+    };
+  });
 };
 
 const leaveAgentWork = (ref: AgentWorkRef): void => {

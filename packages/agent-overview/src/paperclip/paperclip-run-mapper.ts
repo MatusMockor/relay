@@ -123,7 +123,10 @@ export const toPaperclipRuns = (
   ): AgentRun => ({
     source: 'paperclip',
     id: `${company.id}/run/${run.id}`,
-    title: titleOf(issueTitles.get(run.issueId ?? ''), 'Beh bez úlohy'),
+    title: titleOf(
+      issueTitles.get(run.issueId ?? ''),
+      run.issueId ? 'Úloha bez názvu' : 'Beh bez úlohy',
+    ),
     ...outcome,
     project: company.name,
     machine: null,

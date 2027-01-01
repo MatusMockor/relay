@@ -14,7 +14,7 @@ export function PermissionRequest({ request, blocked }: RequestProps<'permission
   const inline = command !== null && fitsInline(command);
   return (
     <RequestBar
-      requestId={request.id}
+      request={request}
       label="Žiadosť o povolenie"
       blocked={blocked}
       text={

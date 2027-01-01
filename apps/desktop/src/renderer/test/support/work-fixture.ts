@@ -71,6 +71,8 @@ export const workDocument = (
   ...input,
 });
 
+export const ASSIGNMENT_ID = '22222222-2222-4222-8222-222222222222';
+
 const ASSIGNMENT = [
   'Porovnaj piatich dodávateľov kávy pre kanceláriu. Zaujíma ma cena, rýchlosť dodania a chuť.',
   'Pri každom napíš, čo je jeho hlavná výhoda a kde má slabinu. Nezabudni na cenu dopravy pri menšej objednávke a na to, či sa dá odber kedykoľvek zrušiť bez poplatku.',
@@ -86,7 +88,7 @@ export const paperclipDetail = (input: Partial<AgentWorkDetail> = {}): AgentWork
     priority: 'Vysoká',
     agent: { id: 'agent-1', name: 'Analytik', state: 'paused', canResume: true },
     entries: [
-      myMessage({ id: 'assignment', at: '2026-12-29T09:00:00.000Z', markdown: ASSIGNMENT }),
+      myMessage({ id: ASSIGNMENT_ID, at: '2026-12-29T09:00:00.000Z', markdown: ASSIGNMENT }),
       workMessage({
         id: 'comment-1',
         markdown:

@@ -23,6 +23,12 @@ const tool = (id: string, state: 'running' | 'done' | 'failed'): WorkItem => ({
 });
 
 describe('the entries of a Hermes conversation', () => {
+  it('name their files without offering to open them', () => {
+    expect(new EntryFeed().read([message('a', 'Prvá')])).toMatchObject([
+      { files: [{ name: 'plán.md', size: null, canOpen: false }] },
+    ]);
+  });
+
   it('stay the same objects until their content changes', () => {
     const feed = new EntryFeed();
     const first = feed.read([message('a', 'Prvá'), tool('t1', 'running'), message('b', 'Dr')]);

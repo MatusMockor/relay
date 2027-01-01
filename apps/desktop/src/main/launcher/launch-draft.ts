@@ -4,8 +4,10 @@ import {
   type EarlierLaunches,
   type FailedLaunch,
   type LaunchChoice,
+  type LaunchContinuer,
   type LaunchOutcome,
   type LaunchReconciler,
+  type LaunchRepeatRisk,
   type LaunchRequest,
 } from '@relay/agent-launch';
 import type { LaunchSource } from './source/launch-source';
@@ -55,6 +57,24 @@ export class LaunchDraft {
     } catch (error) {
       onCrash(error);
       return { started: null, unsettled: UNCONFIRMED };
+    }
+  }
+
+  async continueLaunch(
+    launcher: LaunchContinuer,
+    acceptedRisk: LaunchRepeatRisk,
+    onCrash: CrashListener,
+  ): Promise<LaunchOutcome> {
+    try {
+      return await launcher.continueLaunch({
+        acceptedRisk,
+        container: this.source.container,
+        messages: this.messages,
+        note: omissionNote(this.omitted),
+      });
+    } catch (error) {
+      onCrash(error);
+      return UNCONFIRMED;
     }
   }
 

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   BoardAgent,
   BoardApproval,
@@ -113,6 +113,9 @@ export class PaperclipBoard {
       originalFilename: 'cenník.pdf',
       contentType: 'application/pdf',
       byteSize: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      createdByAgentId: null,
+      createdByUserId: ME,
       bytes,
       ...patch,
     };

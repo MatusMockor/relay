@@ -115,7 +115,7 @@ describe('new work in T3 Code', () => {
     write(dialog, TEXT);
     await start(dialog);
     await within(dialog).findByText(/T3 Code nepotvrdil, či vlákno vzniklo/);
-    expect(button(dialog, 'Spustiť aj tak').disabled).toBe(true);
+    expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
     press(textOf(dialog), { key: 'Enter', metaKey: true });
     press(textOf(dialog), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -128,21 +128,42 @@ describe('new work in T3 Code', () => {
     expect(app.t3.threads).toHaveLength(1);
   });
 
-  it('starts another thread only after a check and a second act', async () => {
+  it('sends the same launch again after a check and never makes a second thread', async () => {
     await app.harness.signIn();
     app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 6 });
+    await app.show();
+    const dialog = await openThreadPane();
+    choose(dialog, 'Čo spraviť', 'Navrhnúť opravu');
+    write(dialog, TEXT);
+    await start(dialog);
+    await within(dialog).findByText(/Najprv to skontroluj/);
+    expect(within(dialog).queryByRole('combobox')).toBeNull();
+    within(dialog).getByText(/^Ukážkový projekt · .* · Navrhnúť opravu$/);
+    act(restartRelay);
+    tap(button(dialog, 'Skontrolovať'));
+    await within(dialog).findByText(/Poslať znova je bezpečné/);
+    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
+    await start(dialog, 'Poslať znova');
+
+    await within(dialog).findByText('Vlákno beží v projekte Ukážkový projekt.');
+    const [first, second] = app.t3.callsTo(LAUNCH);
+    expect(second).toEqual(first);
+    expect(app.t3.threads).toHaveLength(1);
+  });
+
+  it('says plainly that a new sign-in cannot rule out a second thread', async () => {
+    await app.harness.signIn();
+    app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 2 });
     await app.show();
     const dialog = await openThreadPane();
     write(dialog, TEXT);
     await start(dialog);
     await within(dialog).findByText(/Najprv to skontroluj/);
-    tap(button(dialog, 'Overiť znova'));
-    await within(dialog).findByText(/môžu bežať dve/);
-    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
-    await start(dialog, 'Spustiť aj tak');
+    await app.harness.signIn();
+    tap(button(dialog, 'Skontrolovať'));
 
-    await within(dialog).findByText(/Vlákno beží/);
-    expect(app.t3.threads).toHaveLength(2);
+    await within(dialog).findByText(/„Poslať znova“ vytvorí druhé/);
+    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
   it('keeps the text when T3 Code refuses the thread', async () => {
@@ -166,25 +187,29 @@ describe('new work in T3 Code', () => {
 
   it('keeps the first attempt uncertain when the second one is refused', async () => {
     await app.harness.signIn();
-    app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 6 });
+    app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 4 });
     await app.show();
     const dialog = await openThreadPane();
     write(dialog, TEXT);
     await start(dialog);
     await within(dialog).findByText(/Najprv to skontroluj/);
-    tap(button(dialog, 'Overiť znova'));
-    await within(dialog).findByText(/môžu bežať dve/);
+    tap(button(dialog, 'Skontrolovať'));
+    await within(dialog).findByText(/Poslať znova je bezpečné/);
     app.t3.failNext(LAUNCH, {
       type: 'tool-error',
       code: 'provider_unavailable',
       message: 'Provider unavailable',
     });
-    await start(dialog, 'Spustiť aj tak');
+    await start(dialog, 'Poslať znova');
 
     await within(dialog).findByText(/O prvom pokuse stále nevieme/);
     expect(textOf(dialog).readOnly).toBe(true);
     expect(textOf(dialog).value).toBe(TEXT);
-    expect(button(dialog, 'Spustiť aj tak').disabled).toBe(true);
+    act(restartRelay);
+    tap(button(dialog, 'Skontrolovať'));
+
+    await within(dialog).findByText('Vlákno z tohto zadania už beží.');
+    expect(app.t3.threads).toHaveLength(1);
   });
 
   it('offers a way out of an unconfirmed thread without signing in', async () => {

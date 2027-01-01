@@ -115,6 +115,20 @@ describe('reviewing a Paperclip task', () => {
     expect(issue.assigneeAgentId).toBe(ROBIN_ID);
   });
 
+  it('tells the owner which comment an approval adds', async () => {
+    const plain = world.board.addIssue(MINE);
+    const staged = world.board.addIssue({
+      ...MINE,
+      executionState: stage({ type: 'user', agentId: null, userId: ME }),
+    });
+    expect((await world.detail(plain)).requests).toEqual([
+      { kind: 'review', id: expect.any(String) as string },
+    ]);
+    expect((await world.detail(staged)).requests).toMatchObject([
+      { kind: 'review', note: 'Pri schválení sa k úlohe pridá tvoj komentár „Schválené.“' },
+    ]);
+  });
+
   it('never approves over an older message that was rewritten', async () => {
     const issue = world.board.addIssue(MINE);
     world.board.addRun(issue.id);
@@ -123,7 +137,7 @@ describe('reviewing a Paperclip task', () => {
     const requestId = await world.request(issue, 'review');
     Object.assign(older, { body: 'Cena je 900 eur.', updatedAt: world.board.now() });
     await expect(decide(issue, requestId, { kind: 'approve' })).rejects.toMatchObject({
-      reason: 'refused',
+      reason: 'changed',
     });
     expect(world.writes).toEqual([]);
   });
@@ -139,7 +153,7 @@ describe('reviewing a Paperclip task', () => {
     const requestId = await world.request(issue, 'review');
     change(issue);
     await expect(decide(issue, requestId, { kind: 'approve' })).rejects.toMatchObject({
-      reason: 'refused',
+      reason: 'changed',
       message: 'Úloha sa medzitým zmenila a nič sa neodoslalo. Pozri si ju znova.',
     });
     expect(world.writes).toEqual([]);
@@ -163,13 +177,9 @@ describe('reviewing a Paperclip task', () => {
       const issue = world.board.addIssue({ ...MINE, executionState, assigneeUserId });
       world.board.addRun(issue.id);
       expect((await world.detail(issue)).reply).toMatchObject({ allowed: false });
-      const input = {
-        ref: refOf(issue),
-        replyKey: 'open',
-        text: 'Ahoj',
-        files: [],
-        requestKey: randomUUID(),
-      };
+      const replyKey = await world.replyKey(issue);
+      const message = { text: 'Ahoj', files: [], requestKey: randomUUID() };
+      const input = { ref: refOf(issue), replyKey, ...message };
       await expect(world.source.reply(input, world.signal)).rejects.toMatchObject({
         reason: 'refused',
       });

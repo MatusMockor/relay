@@ -49,7 +49,7 @@ describe('trouble in an open run', () => {
     await untilWatching(stub, [HERMES_WORK]);
     expect(inWork().getByText('Načítavam…')).toBeDefined();
     report(stub, HERMES_WORK, { code: 'offline', message: 'Server neodpovedá.' });
-    expect(inWork().getByRole('alert').textContent).toContain('Hermes neodpovedá');
+    expect(inWork().getByRole('alert').textContent).toContain('Rozhovor sa nedá načítať');
 
     stub.setDetail(hermesDetail());
     click(button('Skúsiť znova'));
@@ -79,7 +79,7 @@ describe('trouble in an open run', () => {
     await showWork(stub, HERMES_WORK);
     typeInto(field(), TEXT);
     report(stub, HERMES_WORK, { code: 'signInRequired', message: 'Prihlásenie vypršalo.' });
-    expect(inWork().getByText(/Treba sa znova prihlásiť do Hermesu/)).toBeDefined();
+    expect(inWork().getByText(/Hermes čaká na prihlásenie/)).toBeDefined();
     expect(field().value).toBe(TEXT);
     expect(sendButton().disabled).toBe(true);
     click(button('Prihlásiť'));
@@ -131,13 +131,13 @@ describe('trouble in an open run', () => {
     const { agents, stub } = workStub(hermesDetail());
     await showWork(stub, HERMES_WORK);
     report(stub, HERMES_WORK, { code: 'signInRequired', message: 'Prihlásenie vypršalo.' });
-    expect(inWork().getByText(/Treba sa znova prihlásiť/)).toBeDefined();
+    expect(inWork().getByText(/Hermes čaká na prihlásenie/)).toBeDefined();
     agents.setStatus('hermes', 'signedOut');
     act(() => {
       agents.publish({ type: 'source.removed', source: 't3' });
     });
     await waitFor(() => {
-      expect(inWork().queryByText(/Treba sa znova prihlásiť/)).toBeNull();
+      expect(inWork().queryByText(/Hermes čaká na prihlásenie/)).toBeNull();
     });
     expect(stub.watching).toEqual([HERMES_WORK]);
   });

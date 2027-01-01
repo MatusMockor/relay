@@ -1,3 +1,4 @@
+import { AgentWorkStateKeySchema } from '@relay/shared';
 import { z } from 'zod';
 import { type DraftStorage, localDrafts } from '../../messenger/state/keyed-drafts';
 
@@ -11,11 +12,7 @@ const WorkNoteSchema = z.object({
 });
 export type WorkNote = Readonly<z.infer<typeof WorkNoteSchema>>;
 
-const WorkAttemptSchema = z.object({
-  requestKey: z.uuid(),
-  afterId: z.string().max(512).nullable(),
-  knownCount: z.number().int().nonnegative(),
-});
+const WorkAttemptSchema = z.object({ requestKey: z.uuid() });
 export type WorkAttempt = Readonly<z.infer<typeof WorkAttemptSchema>>;
 
 const WorkDraftSchema = z.object({
@@ -23,6 +20,7 @@ const WorkDraftSchema = z.object({
   fileNames: z.array(z.string().max(255)).max(MAX_NAMES),
   note: WorkNoteSchema.nullable(),
   attempt: WorkAttemptSchema.nullable(),
+  replyKey: AgentWorkStateKeySchema.nullable().default(null),
 });
 export type WorkDraft = Readonly<z.infer<typeof WorkDraftSchema>>;
 

@@ -8,7 +8,7 @@ export function PaperclipSection({ adding }: { readonly adding: boolean }) {
   return (
     <AgentSourceSection
       source="paperclip"
-      lead="Priebeh úloh, schválenia a zlyhania z Paperclipu. Relay ich len číta."
+      lead="Úlohy, schválenia a zlyhania z Paperclipu. Relay ich číta a zapíše do nich len to, čo odošleš alebo potvrdíš ty."
     >
       {(client, { config }) => (
         <AgentSourceSettings

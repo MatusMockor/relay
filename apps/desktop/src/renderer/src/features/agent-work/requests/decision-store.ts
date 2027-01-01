@@ -1,10 +1,6 @@
-import { type AgentWorkDecision, type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
-import { create } from 'zustand';
-
-export interface DecisionAttempt {
-  readonly requestKey: string;
-  readonly decision: AgentWorkDecision;
-}
+import { type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
+import { createDraftStore } from '../../messenger/state/keyed-drafts';
+import { type DecisionAttempt, type DecisionDraft, localDecisions } from './decision-drafts';
 
 export type DecisionState =
   | { readonly kind: 'idle' }
@@ -18,45 +14,78 @@ export type DecisionState =
   | { readonly kind: 'failed'; readonly message: string }
   | { readonly kind: 'done' };
 
-type Decisions = Readonly<Record<string, DecisionState>>;
+export type UncertainDecision = Extract<DecisionState, { readonly kind: 'uncertain' }>;
+export type Decisions = Readonly<Record<string, DecisionState>>;
 
 const IDLE: DecisionState = { kind: 'idle' };
+const NONE: Decisions = {};
 
-const useDecisionStore = create<{ readonly decisions: Decisions }>(() => ({ decisions: {} }));
+const isOpen = ({ kind }: DecisionState): boolean => kind === 'sending' || kind === 'uncertain';
 
-const prefixOf = (work: AgentWorkRef): string => `${agentWorkKeyOf(work)}#`;
-const keyOf = (work: AgentWorkRef, requestId: string): string => `${prefixOf(work)}${requestId}`;
+const toDraft = (decisions: Decisions): DecisionDraft | null => {
+  const attempts = Object.entries(decisions).flatMap(
+    ([requestId, state]): [string, DecisionAttempt][] =>
+      state.kind === 'sending' || state.kind === 'uncertain' ? [[requestId, state.attempt]] : [],
+  );
+  return attempts.length === 0 ? null : Object.fromEntries(attempts);
+};
+
+const fromDraft = (draft: DecisionDraft): Decisions =>
+  Object.fromEntries(
+    Object.entries(draft).map(([requestId, attempt]): [string, UncertainDecision] => [
+      requestId,
+      { kind: 'uncertain', attempt, message: null, check: 'none' },
+    ]),
+  );
+
+const store = createDraftStore<Decisions, DecisionDraft>({
+  empty: NONE,
+  storage: localDecisions,
+  isBlank: (decisions) => Object.values(decisions).every(({ kind }) => kind === 'idle'),
+  toDraft,
+  fromDraft,
+});
 
 export const decisionOf = (work: AgentWorkRef, requestId: string): DecisionState =>
-  useDecisionStore.getState().decisions[keyOf(work, requestId)] ?? IDLE;
+  store.of(agentWorkKeyOf(work))[requestId] ?? IDLE;
+
+export const useDecisions = (work: AgentWorkRef): Decisions => store.use(agentWorkKeyOf(work));
 
 export const useDecision = (work: AgentWorkRef, requestId: string): DecisionState =>
-  useDecisionStore(({ decisions }) => decisions[keyOf(work, requestId)] ?? IDLE);
+  useDecisions(work)[requestId] ?? IDLE;
 
 export const setDecision = (
   work: AgentWorkRef,
   requestId: string,
   decision: DecisionState,
 ): void => {
-  useDecisionStore.setState(({ decisions }) => {
-    const { [keyOf(work, requestId)]: _, ...rest } = decisions;
-    return {
-      decisions: decision.kind === 'idle' ? rest : { ...rest, [keyOf(work, requestId)]: decision },
-    };
-  });
+  store.patch(agentWorkKeyOf(work), { [requestId]: decision });
 };
 
 export const keepDecisionsOn = (work: AgentWorkRef, requestIds: readonly string[]): void => {
-  const kept = new Set(requestIds.map((id) => keyOf(work, id)));
-  const { decisions } = useDecisionStore.getState();
-  const rest = Object.entries(decisions).filter(
-    ([key]) => !key.startsWith(prefixOf(work)) || kept.has(key),
+  const forgotten = Object.entries(store.of(agentWorkKeyOf(work))).filter(
+    ([requestId, state]) =>
+      state.kind !== 'idle' && !isOpen(state) && !requestIds.includes(requestId),
   );
-  if (rest.length !== Object.keys(decisions).length) {
-    useDecisionStore.setState({ decisions: Object.fromEntries(rest) });
+  if (forgotten.length > 0) {
+    store.patch(
+      agentWorkKeyOf(work),
+      Object.fromEntries(forgotten.map(([requestId]) => [requestId, IDLE])),
+    );
   }
 };
 
-export const resetDecisions = (): void => {
-  useDecisionStore.setState({ decisions: {} });
-};
+export interface GoneUncertain {
+  readonly requestId: string;
+  readonly state: UncertainDecision;
+}
+
+export const goneUncertain = (
+  decisions: Decisions,
+  requestIds: readonly string[],
+): readonly GoneUncertain[] =>
+  Object.entries(decisions).flatMap(([requestId, state]) =>
+    state.kind === 'uncertain' && !requestIds.includes(requestId) ? [{ requestId, state }] : [],
+  );
+
+export const resetDecisions = store.reset;

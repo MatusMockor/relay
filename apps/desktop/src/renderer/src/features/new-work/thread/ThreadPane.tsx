@@ -12,7 +12,7 @@ import { UncertainNotice } from '../UncertainNotice';
 import { WorkFooter } from '../WorkFooter';
 import { WorkText } from '../WorkText';
 import type { StartedThread, ThreadDeps } from './start-thread';
-import { THREAD_COPY } from './thread-copy';
+import { REPEAT_RISK, THREAD_COPY } from './thread-copy';
 import { ThreadForm } from './ThreadForm';
 
 const announceProblem = (): void => {
@@ -65,7 +65,7 @@ export function ThreadPane({ client, shortcut, onStarted }: ThreadPaneProps) {
         <UncertainNotice
           phase={phase}
           doubt={THREAD_COPY.signedOut}
-          nothingFound={THREAD_COPY.nothingFound}
+          nothingFound={REPEAT_RISK['new-sign-in']}
           checkable={false}
         />
       ) : null}

@@ -1,6 +1,8 @@
 import { isMe, type PaperclipTask } from './paperclip-task';
 import type { PaperclipPrincipal } from './paperclip-work-schemas';
 
+export const STAGE_APPROVAL = 'Schválené.';
+
 const reviewerOf = ({ issue }: PaperclipTask): PaperclipPrincipal | null => {
   const { executionState } = issue;
   if (issue.status !== 'in_review' || executionState?.status !== 'pending') {

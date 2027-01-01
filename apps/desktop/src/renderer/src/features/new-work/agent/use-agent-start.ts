@@ -5,7 +5,7 @@ import type { AgentWorkClient } from '../../agent-work/agent-work-client';
 import { useAgentOverviewQuery, useVisibleAgentClient } from '../../agents/use-agent-overview';
 import { selectFolder } from '../../mail/navigation';
 import { closeNewWork, isNewWorkOpen } from '../open-new-work';
-import { rememberAgent, rememberChoice } from '../state/last-choice';
+import { rememberAgent, rememberChoice, rememberSourceKey } from '../state/last-choice';
 import { newWork } from '../state/new-work-store';
 import { checkAgentWork, runKeysOf } from './check-agent-work';
 import { type AgentTarget, resendAgentWork, startAgentWork } from './start-agent-work';
@@ -18,6 +18,7 @@ const openRun = (ref: AgentWorkRef): void => {
 
 const remember = (target: AgentTarget): void => {
   rememberChoice({ source: target.source });
+  rememberSourceKey(target.source, target.sourceKey);
   if (target.source === 'hermes') {
     rememberChoice({ profile: target.profile });
     return;

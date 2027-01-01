@@ -8,11 +8,13 @@ import type {
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
+import { replyNoticeOf } from './reply-notice';
 import { planReply } from './reply-plan';
 import { responsibleAgentOf } from './responsible-agent';
-import { stopKeyOf } from './stop-key';
-import { toEntries } from './task-entries';
+import { toAssignment, toEntries } from './task-entries';
 import { toRequests } from './task-requests';
+import { replyKeyOf } from './reply-key';
+import { stopKeyOf } from './stop-key';
 
 const PRIORITIES: Readonly<Record<string, string>> = {
   critical: 'Kritická',
@@ -54,11 +56,7 @@ const replyOf = (task: PaperclipTask): AgentWorkReply => {
   return plan.kind === 'refused' ? { allowed: false, reason: plan.reason } : { allowed: true };
 };
 
-const closedNotice = (
-  task: PaperclipTask,
-  reply: AgentWorkReply,
-  agent: AgentWorkAgent | null,
-): AgentWorkStep[] => {
+const closedNotice = (task: PaperclipTask): AgentWorkStep[] => {
   if (!isClosed(task.issue)) {
     return [];
   }
@@ -68,10 +66,7 @@ const closedNotice = (
       id: `closed:${task.issue.id}`,
       at: null,
       label: task.issue.status === 'done' ? 'Úloha je hotová' : 'Úloha je zrušená',
-      detail:
-        reply.allowed && agent !== null
-          ? `Tvoja správa ju znova otvorí a pošle agentovi ${agent.name}.`
-          : null,
+      detail: null,
       state: 'done',
     },
   ];
@@ -81,7 +76,6 @@ export const toWorkDetail = (task: PaperclipTask): AgentWorkDetail => {
   const { issue } = task;
   const requests = toRequests(task);
   const reply = replyOf(task);
-  const agent = agentOf(task);
   return {
     ref: refOfIssue(issue),
     title: issue.title,
@@ -91,15 +85,15 @@ export const toWorkDetail = (task: PaperclipTask): AgentWorkDetail => {
     priority: PRIORITIES[issue.priority ?? ''] ?? issue.priority ?? null,
     startedAt: toIso(issue.startedAt ?? issue.createdAt),
     updatedAt: toIso(issue.updatedAt),
-    agent,
-    entries: [...toEntries(task), ...closedNotice(task, reply, agent)],
+    agent: agentOf(task),
+    entries: [toAssignment(task), ...toEntries(task), ...closedNotice(task)],
     hasEarlier: task.hasEarlier,
     requests,
     working: task.liveRuns.length > 0,
     stopKey: stopKeyOf(task.liveRuns),
     reply,
-    replyKey: JSON.stringify([isClosed(issue), agent?.id ?? null]),
-    replyNotice: null,
+    replyKey: replyKeyOf(task),
+    replyNotice: replyNoticeOf(task),
     acceptsFiles: reply.allowed,
   };
 };

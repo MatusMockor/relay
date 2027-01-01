@@ -20,13 +20,7 @@ export interface AgentWorkTargetReaderDeps {
 const NOT_CONNECTED = { targets: null };
 
 export class AgentWorkTargetReader {
-  private readonly offered = new Map<AgentWorkSourceKind, string>();
-
   constructor(private readonly deps: AgentWorkTargetReaderDeps) {}
-
-  offeredFrom(kind: AgentWorkSourceKind): string | null {
-    return this.offered.get(kind) ?? null;
-  }
 
   async read(): Promise<AgentWorkTargets> {
     const [hermes, paperclip] = await Promise.all([this.of('hermes'), this.of('paperclip')]);
@@ -50,7 +44,6 @@ export class AgentWorkTargetReader {
       const timeout = AbortSignal.timeout(this.deps.timeoutMs);
       const deadline = AbortSignal.any([signal, timeout]);
       const targets = await untilAborted(deadline, () => source.targets(deadline));
-      this.offered.set(kind, identity);
       return { targets, sourceKey: identity };
     } catch (error) {
       this.deps.access.observe(kind, error);

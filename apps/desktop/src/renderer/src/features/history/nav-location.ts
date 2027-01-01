@@ -15,6 +15,7 @@ export interface NavLocation {
   readonly openThreadId: ThreadId | null;
   readonly openConversationId: ChatConversationId | null;
   readonly workDocument: string | null;
+  readonly workOrigin: Folder | null;
   readonly searchOpen: boolean;
   readonly settings: SettingsLocation | null;
 }
@@ -42,6 +43,7 @@ export const locationOf = (state: UiState): NavLocation => ({
   openThreadId: state.openThreadId,
   openConversationId: state.openConversationId,
   workDocument: state.workDocument,
+  workOrigin: state.workOrigin,
   searchOpen: state.searchOpen,
   settings: settingsOf(state.overlay),
 });

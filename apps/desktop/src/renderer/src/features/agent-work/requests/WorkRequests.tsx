@@ -2,8 +2,9 @@ import type { AgentWorkRequest } from '@relay/shared';
 import { useEffect } from 'react';
 import { useOpenedWork } from '../work-context';
 import { ConfirmationRequest } from './ConfirmationRequest';
-import { keepDecisionsOn } from './decision-store';
+import { goneUncertain, keepDecisionsOn, useDecisions } from './decision-store';
 import { ElsewhereRequest } from './ElsewhereRequest';
+import { GoneDecision } from './GoneDecision';
 import { PermissionRequest } from './PermissionRequest';
 import { QuestionRequest } from './QuestionRequest';
 import { ReviewRequest } from './ReviewRequest';
@@ -35,16 +36,23 @@ export interface WorkRequestsProps {
 
 export function WorkRequests({ requests, blocked }: WorkRequestsProps) {
   const { work } = useOpenedWork();
+  const gone = goneUncertain(
+    useDecisions(work),
+    requests.map(({ id }) => id),
+  );
   useEffect(() => {
     keepDecisionsOn(
       work,
       requests.map(({ id }) => id),
     );
   }, [requests, work]);
-  return requests.length === 0 ? null : (
+  return requests.length + gone.length === 0 ? null : (
     <div className="aw-bars" role="region" aria-label="Čaká na teba">
       {requests.map((request) => (
         <OneRequest key={request.id} request={request} blocked={blocked} />
+      ))}
+      {gone.map(({ requestId, state }) => (
+        <GoneDecision key={requestId} requestId={requestId} state={state} />
       ))}
     </div>
   );

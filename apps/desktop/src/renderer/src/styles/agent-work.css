@@ -228,6 +228,15 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
+.att.aw-file {
+  gap: 8px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.att.aw-file:hover {
+  border-color: var(--line);
+  background: var(--panel);
+}
 .aw-page-in {
   width: 100%;
   max-width: 812px;

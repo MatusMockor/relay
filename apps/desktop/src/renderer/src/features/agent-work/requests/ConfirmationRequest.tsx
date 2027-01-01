@@ -1,17 +1,33 @@
 import { ActButton } from '../ActButton';
-import { Markdown } from '../markdown/Markdown';
+import { quoted } from '../write/quoted';
 import { RequestBar } from './RequestBar';
+import { RequestText } from './RequestText';
 import type { RequestProps } from './request-props';
 import { useRequestActions } from './use-request-actions';
+
+const ACCEPT = 'Potvrdiť';
+const REJECT = 'Odmietnuť';
+
+function AgentWords({ act, words }: { readonly act: string; readonly words: string | null }) {
+  return words === null || words.trim() === '' || words.trim() === act ? null : (
+    <p className="aw-words">{`${act} znamená ${quoted(words)}`}</p>
+  );
+}
 
 export function ConfirmationRequest({ request, blocked }: RequestProps<'confirmation'>) {
   const actions = useRequestActions(request.id, blocked);
   return (
     <RequestBar
-      requestId={request.id}
+      request={request}
       label="Potvrdenie"
       blocked={blocked}
-      text={<Markdown text={request.text} />}
+      text={
+        <>
+          <RequestText text={request.text} />
+          <AgentWords act={ACCEPT} words={request.acceptLabel} />
+          <AgentWords act={REJECT} words={request.rejectLabel} />
+        </>
+      }
     >
       <ActButton
         disabled={actions.locked}
@@ -23,7 +39,7 @@ export function ConfirmationRequest({ request, blocked }: RequestProps<'confirma
           actions.decide({ kind: 'reject' });
         }}
       >
-        {request.rejectLabel ?? 'Odmietnuť'}
+        {REJECT}
       </ActButton>
       <ActButton
         variant="primary"
@@ -32,7 +48,7 @@ export function ConfirmationRequest({ request, blocked }: RequestProps<'confirma
           actions.decide({ kind: 'accept' });
         }}
       >
-        {request.acceptLabel ?? 'Potvrdiť'}
+        {ACCEPT}
       </ActButton>
     </RequestBar>
   );

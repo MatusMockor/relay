@@ -9,7 +9,7 @@ export function HermesSection({ adding }: { readonly adding: boolean }) {
   return (
     <AgentSourceSection
       source="hermes"
-      lead="Relácie z Hermesa a to, či čakajú na teba. Relay ich len číta."
+      lead="Rozhovory z Hermesa a to, či čakajú na teba. Relay ich číta a pošle do nich len to, čo odošleš alebo potvrdíš ty."
     >
       {(client, { config, signIn }) => (
         <AgentSourceSettings

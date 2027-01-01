@@ -3,10 +3,8 @@ import type { AgentWorkRequest } from '@relay/shared/domain';
 import { z } from 'zod';
 import { isClosed, type PaperclipTask } from './paperclip-task';
 import type { PaperclipApproval, PaperclipInteraction } from './paperclip-work-schemas';
-import { isMyReview } from './task-stage';
+import { isMyReview, isMyStage, isStalledReview, STAGE_APPROVAL } from './task-stage';
 import { ToolActionSchema, toolCommand, toolNotes } from './tool-permission';
-
-const ELSEWHERE = 'Toto vyrieš v Paperclipe.';
 
 const LabelSchema = z.string().nullish();
 
@@ -63,7 +61,7 @@ const labelled = (label: string, text: string | null | undefined): string | null
 const elsewhere = (id: string, title: string | null | undefined): AgentWorkRequest => ({
   kind: 'elsewhere',
   id,
-  text: paragraphs(title, ELSEWHERE),
+  text: title?.trim() ?? '',
 });
 
 const confirmation = (id: string, interaction: PaperclipInteraction): AgentWorkRequest => {
@@ -174,6 +172,13 @@ export const reviewRequestId = ({
   return `review:${createHash('sha256').update(seen).digest('hex')}`;
 };
 
+const review = (task: PaperclipTask): AgentWorkRequest => {
+  const request = { kind: 'review' as const, id: reviewRequestId(task) };
+  return isMyStage(task) && !isStalledReview(task)
+    ? { ...request, note: `Pri schválení sa k úlohe pridá tvoj komentár „${STAGE_APPROVAL}“` }
+    : request;
+};
+
 export const toRequests = (task: PaperclipTask): AgentWorkRequest[] => {
   if (isClosed(task.issue)) {
     return [];
@@ -181,6 +186,6 @@ export const toRequests = (task: PaperclipTask): AgentWorkRequest[] => {
   return [
     ...task.interactions.filter(({ status }) => status === 'pending').map(toInteractionRequest),
     ...task.approvals.filter(({ status }) => status === 'pending').map(toApprovalRequest),
-    ...(isMyReview(task) ? [{ kind: 'review' as const, id: reviewRequestId(task) }] : []),
+    ...(isMyReview(task) ? [review(task)] : []),
   ];
 };

@@ -43,6 +43,7 @@ export class PaperclipWorkWorld {
     readonly stub: PaperclipStub,
     readonly source: AgentWorkSource<'paperclip'>,
     private readonly end: AbortController,
+    private readonly reopen: () => AgentWorkSource<'paperclip'>,
   ) {}
 
   static async open(
@@ -54,13 +55,14 @@ export class PaperclipWorkWorld {
   ): Promise<PaperclipWorkWorld> {
     const stub = await new PaperclipStub().start();
     const end = new AbortController();
-    const source = createPaperclipWork({
-      config: { connection: connect(stub), webUrl: null },
-      lifetime: end.signal,
-      sshFile,
-      pace: isSlow ? SLOW_PACE : PACE,
-    });
-    return new PaperclipWorkWorld(stub, source, end);
+    const reopen = () =>
+      createPaperclipWork({
+        config: { connection: connect(stub), webUrl: null },
+        lifetime: end.signal,
+        sshFile,
+        pace: isSlow ? SLOW_PACE : PACE,
+      });
+    return new PaperclipWorkWorld(stub, reopen(), end, reopen);
   }
 
   get board() {
@@ -73,6 +75,10 @@ export class PaperclipWorkWorld {
 
   get writes(): string[] {
     return this.stub.requests.filter((request) => !request.startsWith('GET '));
+  }
+
+  restarted(): AgentWorkSource<'paperclip'> {
+    return this.reopen();
   }
 
   async close(): Promise<void> {
@@ -108,6 +114,10 @@ export class PaperclipWorkWorld {
     });
     await watched.stop();
     return AgentWorkDetailSchema.parse(watched.details()[0]);
+  }
+
+  async replyKey(issue: BoardIssue): Promise<string> {
+    return (await this.detail(issue)).replyKey;
   }
 
   async request(issue: BoardIssue, kind: AgentWorkRequest['kind']): Promise<string> {

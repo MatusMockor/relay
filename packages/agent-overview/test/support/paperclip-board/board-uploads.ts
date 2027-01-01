@@ -36,7 +36,7 @@ export const uploadRoutes = (board: PaperclipBoard): BoardRoute[] => [
         return fail(422, 'Attachment is empty');
       }
       const { bytes: _bytes, ...stored } = board.addFile(issue.id, {
-        originalFilename: file.name,
+        originalFilename: file.name.split(/[\\/]/).at(-1) ?? '',
         contentType: file.type,
         bytes: Buffer.from(await file.arrayBuffer()),
       });

@@ -16,10 +16,13 @@ export interface LostAnswer {
   readonly meanwhile?: () => void;
 }
 
+type Call = Pick<LostAnswer, 'method' | 'path'>;
+
 export class BoardServer {
   readonly bodies: { readonly call: string; readonly json: unknown }[] = [];
   private readonly routes: readonly BoardRoute[];
   private readonly lost: LostAnswer[] = [];
+  private readonly events: { readonly call: Call; readonly happen: () => void }[] = [];
 
   constructor(board: PaperclipBoard) {
     this.routes = [
@@ -32,6 +35,10 @@ export class BoardServer {
 
   loseNext(answer: LostAnswer): void {
     this.lost.push(answer);
+  }
+
+  meanwhile(call: Call, happen: () => void): void {
+    this.events.push({ call, happen });
   }
 
   async serve(
@@ -47,6 +54,7 @@ export class BoardServer {
     if (route === undefined) {
       return false;
     }
+    this.happen(method, url.pathname);
     const lost = this.takeLost(method, url.pathname);
     lost?.meanwhile?.();
     if (lost?.isProcessed === false) {
@@ -72,6 +80,14 @@ export class BoardServer {
     return true;
   }
 
+  private happen(method: string, path: string): void {
+    const index = this.events.findIndex(
+      ({ call }) => call.method === method && call.path.test(path),
+    );
+    const [event] = index === -1 ? [] : this.events.splice(index, 1);
+    event?.happen();
+  }
+
   private takeLost(method: string, path: string): LostAnswer | null {
     const index = this.lost.findIndex((item) => item.method === method && item.path.test(path));
     const [found] = index === -1 ? [] : this.lost.splice(index, 1);
@@ -95,7 +111,8 @@ export class BoardServer {
       response.end(file.bytes);
       return;
     }
-    const isCached = request.method === 'GET' && request.url?.startsWith('/api/issues/') === true;
+    const isCached =
+      request.method === 'GET' && /^\/api\/issues\/(?!.*runs$)/.test(request.url ?? '');
     if (!isCached || status !== 200) {
       sendJson(response, status, body);
       return;

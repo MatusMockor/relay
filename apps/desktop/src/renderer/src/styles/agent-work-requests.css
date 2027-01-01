@@ -56,25 +56,20 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.aw-bar:has(.aw-command) .aw-bar-t {
+.aw-bar:has(pre) .aw-bar-t {
   flex-basis: 100%;
 }
 .aw-bar-f {
   display: flex;
   flex: 0 1 auto;
+  align-self: flex-end;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   max-width: 100%;
   margin-left: auto;
 }
-.aw-bar-f .aw-option {
-  height: auto;
-  min-height: 28px;
-  max-width: 100%;
-  padding-block: 4px;
-  text-align: left;
-  white-space: normal;
+.aw-words {
   overflow-wrap: anywhere;
 }
 .aw-bar:has(.aw-picks) .aw-bar-t,
