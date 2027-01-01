@@ -41,6 +41,7 @@ export interface DraftStore<State> {
   readonly patch: (key: string, patch: Partial<State>) => void;
   readonly keepOnly: (isKept: (key: string) => boolean) => void;
   readonly reset: () => void;
+  readonly reload: () => void;
 }
 
 export const createDraftStore = <State extends object, Draft>({
@@ -50,11 +51,12 @@ export const createDraftStore = <State extends object, Draft>({
   toDraft,
   fromDraft,
 }: DraftStoreOptions<State, Draft>): DraftStore<State> => {
-  const useStore = create<{ readonly states: Keyed<State> }>(() => ({
+  const restored = (): { readonly states: Keyed<State> } => ({
     states: Object.fromEntries(
       Object.entries(storage.read()).map(([key, draft]) => [key, fromDraft(draft)]),
     ),
-  }));
+  });
+  const useStore = create(restored);
   useStore.subscribe(({ states }, previous) => {
     if (states === previous.states) {
       return;
@@ -88,6 +90,9 @@ export const createDraftStore = <State extends object, Draft>({
     },
     reset: () => {
       useStore.setState({ states: {} });
+    },
+    reload: () => {
+      useStore.setState(restored());
     },
   };
 };

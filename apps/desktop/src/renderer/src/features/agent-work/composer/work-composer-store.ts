@@ -1,14 +1,16 @@
 import { type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
 import { createDraftStore } from '../../messenger/state/keyed-drafts';
+import type { WorkFile } from '../../sent-files/sent-files';
 import { localWorkDrafts, type WorkAttempt, type WorkDraft, type WorkNote } from './work-drafts';
 import type { WorkFileDraft } from './work-files';
 
 export type WorkSend =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'sending'; readonly attempt: WorkAttempt }
+  | { readonly kind: 'sending'; readonly attempt: WorkAttempt | null }
   | {
       readonly kind: 'uncertain';
       readonly attempt: WorkAttempt;
+      readonly uploads: readonly WorkFile[];
       readonly message: string | null;
       readonly check: 'none' | 'checking' | 'missing' | 'gone' | 'failed';
     }
@@ -62,7 +64,7 @@ const restored = ({ text, fileNames, note, attempt, replyKey }: WorkDraft): Work
   send:
     attempt === null
       ? { kind: 'idle' }
-      : { kind: 'uncertain', attempt, message: null, check: 'none' },
+      : { kind: 'uncertain', attempt, uploads: [], message: null, check: 'none' },
 });
 
 const composers = createDraftStore<WorkComposerState, WorkDraft>({
@@ -88,3 +90,5 @@ export const useWorkComposer = (ref: AgentWorkRef): WorkComposerState =>
   composers.use(agentWorkKeyOf(ref));
 
 export const resetWorkComposers = composers.reset;
+
+export const reloadWorkComposers = composers.reload;
