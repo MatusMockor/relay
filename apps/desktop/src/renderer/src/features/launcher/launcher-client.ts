@@ -38,6 +38,7 @@ export interface LauncherClient {
   defaultModel(): Promise<LauncherModelReference | null>;
   setDefaultModel(model: LauncherModelReference): Promise<LauncherModelReference>;
   reconcile(draftId: string): Promise<LauncherEarlier>;
+  continueLaunch(draftId: string): Promise<LauncherLaunchResult>;
   launch(input: LauncherLaunchInput): Promise<LauncherLaunchResult>;
 }
 
@@ -69,5 +70,6 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   defaultModel: () => unwrap(bridge.invoke('local.launcher.defaultModel')),
   setDefaultModel: (model) => unwrap(bridge.invoke('local.launcher.setDefaultModel', model)),
   reconcile: (draftId) => unwrap(bridge.invoke('local.launcher.reconcile', { draftId })),
+  continueLaunch: (draftId) => unwrap(bridge.invoke('local.launcher.continueLaunch', { draftId })),
   launch: (input) => unwrap(bridge.invoke('local.launcher.launch', input)),
 });

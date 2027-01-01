@@ -78,9 +78,26 @@ describe('launch of an instruction the owner typed', () => {
     ]);
     expect(t3.callsTo(LAUNCH)).toHaveLength(1);
 
-    const insisted = await harness.launch(reopened, choiceOf(), { repeat: true });
-    expect(insisted.outcome).toMatchObject({ status: 'started' });
-    expect(t3.threads).toHaveLength(2);
+    const continued = await harness.call('local.launcher.continueLaunch', {
+      draftId: reopened.draftId,
+    });
+    expect(continued.outcome).toMatchObject({ status: 'started' });
+    expect(t3.threads).toHaveLength(1);
+  });
+
+  it('keeps an unconfirmed writing uncertain while nobody is signed in', async () => {
+    t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 6 });
+    await harness.launch(await harness.open(ownSource()));
+    await harness.call('local.launcher.signOut');
+    const { draftId } = await harness.open(ownSource());
+
+    expect(await harness.call('local.launcher.reconcile', { draftId })).toMatchObject({
+      started: null,
+      unsettled: { reason: 'sign-in-required' },
+    });
+    expect(await harness.call('local.launcher.continueLaunch', { draftId })).toMatchObject({
+      outcome: { status: 'failed', reason: 'sign-in-required' },
+    });
   });
 
   it('needs a sign-in for the choices and keeps the text off the disk', async () => {

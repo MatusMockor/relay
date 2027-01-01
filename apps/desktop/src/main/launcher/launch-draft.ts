@@ -4,6 +4,7 @@ import {
   type EarlierLaunches,
   type FailedLaunch,
   type LaunchChoice,
+  type LaunchContinuer,
   type LaunchOutcome,
   type LaunchReconciler,
   type LaunchRequest,
@@ -55,6 +56,19 @@ export class LaunchDraft {
     } catch (error) {
       onCrash(error);
       return { started: null, unsettled: UNCONFIRMED };
+    }
+  }
+
+  async continueLaunch(launcher: LaunchContinuer, onCrash: CrashListener): Promise<LaunchOutcome> {
+    try {
+      return await launcher.continueLaunch({
+        container: this.source.container,
+        messages: this.messages,
+        note: omissionNote(this.omitted),
+      });
+    } catch (error) {
+      onCrash(error);
+      return UNCONFIRMED;
     }
   }
 

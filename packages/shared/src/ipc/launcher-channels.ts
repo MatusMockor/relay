@@ -57,5 +57,9 @@ export const launcherInvokeChannels = {
     z.object({ draftId: LauncherDraftIdSchema }),
     LauncherEarlierSchema,
   ),
+  'local.launcher.continueLaunch': invokeChannel(
+    z.object({ draftId: LauncherDraftIdSchema }),
+    LauncherLaunchResultSchema,
+  ),
   'local.launcher.launch': invokeChannel(LauncherLaunchInputSchema, LauncherLaunchResultSchema),
 };

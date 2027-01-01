@@ -42,6 +42,7 @@ export const createLauncherHandlers = (deps: LauncherHandlerDeps): IpcInvokeHand
     'local.launcher.defaultModel': whenEnabled(() => models.defaultModel()),
     'local.launcher.setDefaultModel': whenEnabled((input) => models.setDefaultModel(input)),
     'local.launcher.reconcile': whenEnabled(({ draftId }) => desk.reconcile(draftId)),
+    'local.launcher.continueLaunch': whenEnabled(({ draftId }) => desk.continueLaunch(draftId)),
     'local.launcher.launch': whenEnabled((input) => desk.launch(input)),
   };
 };

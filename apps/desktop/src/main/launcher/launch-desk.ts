@@ -1,6 +1,7 @@
 import {
   type DefaultModelRepository,
   type LaunchChoice,
+  type LaunchOutcome,
   type LaunchPreferenceRepository,
   modelWishes,
   type ModelReference,
@@ -21,7 +22,7 @@ import type { PreferenceContainer } from './source/launch-source';
 import { OWN_PREFERENCE } from './source/own-launch-source';
 import { toLaunchSource } from './source/to-launch-source';
 import { SIGN_IN_REQUIRED, toLauncherFailure } from './t3/t3-failure';
-import type { T3Runtimes } from './t3/t3-runtimes';
+import type { T3Runtime, T3Runtimes } from './t3/t3-runtimes';
 
 export interface LaunchDeskDeps {
   readonly drafts: LaunchDraftStore;
@@ -35,6 +36,8 @@ interface WantedChoice {
   readonly preferred: LaunchChoice | null;
   readonly wishes: ModelReference[];
 }
+
+const isOwn = ({ source }: LaunchDraft): boolean => source.container.kind === 'own';
 
 const toView = (draft: LaunchDraft): LauncherDraft => ({
   draftId: draft.id,
@@ -73,7 +76,7 @@ export class LaunchDesk {
     const draft = this.deps.drafts.require(draftId);
     const runtime = await this.deps.runtimes.current();
     if (runtime === null) {
-      return { started: null, unsettled: null };
+      return { started: null, unsettled: isOwn(draft) ? SIGN_IN_REQUIRED : null };
     }
     const { started, unsettled } = await draft.reconcile(runtime.launcher, this.reportCrash);
     if (started === null) {
@@ -94,24 +97,30 @@ export class LaunchDesk {
     repeat,
   }: LauncherLaunchInput): Promise<LauncherLaunchResult> {
     const draft = this.deps.drafts.require(draftId);
+    return this.finish(draft, ({ launcher }) =>
+      draft.launch(launcher, { choice, remember, repeat }, this.reportCrash),
+    );
+  }
+
+  async continueLaunch(draftId: string): Promise<LauncherLaunchResult> {
+    const draft = this.deps.drafts.require(draftId);
+    return this.finish(draft, ({ launcher }) => draft.continueLaunch(launcher, this.reportCrash));
+  }
+
+  private async finish(
+    { source }: LaunchDraft,
+    send: (runtime: T3Runtime) => Promise<LaunchOutcome>,
+  ): Promise<LauncherLaunchResult> {
     const runtime = await this.deps.runtimes.current();
     if (runtime === null) {
       return { outcome: { status: 'failed', ...SIGN_IN_REQUIRED }, choiceSaved: false };
     }
-    const outcome = await draft.launch(
-      runtime.launcher,
-      { choice, remember, repeat },
-      this.reportCrash,
-    );
+    const outcome = await send(runtime);
     if (outcome.status === 'failed') {
       this.deps.logger.warn('Agent launch failed', { reason: outcome.reason });
       return { outcome, choiceSaved: false };
     }
-    const choiceSaved = await this.followUps.finish(
-      runtime.launcher,
-      draft.source.preference,
-      outcome,
-    );
+    const choiceSaved = await this.followUps.finish(runtime.launcher, source.preference, outcome);
     return { outcome, choiceSaved };
   }
 
