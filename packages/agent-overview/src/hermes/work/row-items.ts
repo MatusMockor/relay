@@ -1,11 +1,11 @@
 import { toIso } from '../../core/timestamp';
 import type { HermesRow } from './hermes-work-schemas';
 import { ownEntry } from './own-entry';
+import { readOwnMessage } from './own-message';
+import { isFailedResult } from './tool-failures';
 import { toolItemId, type WorkItem } from './work-items';
 
 const HIDDEN_KINDS = new Set(['hidden', 'internal_notification']);
-const ATTACHED_CONTEXT = /(?:^|\n)--- Attached Context ---\s*\n[\s\S]*$/;
-const CONTEXT_WARNINGS = /(?:^|\n)--- Context Warnings ---[\s\S]*$/;
 const HEARTBEAT = /^\[Background process \S+ heartbeat #\d+ /;
 const SHORTENED = '\n\n_Táto správa je skrátená, celá je v Hermes._';
 const MAX_TEXT = 1_900_000;
@@ -27,16 +27,17 @@ export const isNamedInput = (id: string): boolean => id.startsWith('input:');
 export const momentOf = (seconds: number | null | undefined): string | null =>
   seconds === null || seconds === undefined ? null : toIso(seconds * 1000);
 
-export const ownerText = (text: string): string =>
-  text
-    .replace(ATTACHED_CONTEXT, '')
-    .replace(CONTEXT_WARNINGS, '')
-    .replaceAll('[image]', '_(obrázok)_')
-    .trim();
+const shortened = (row: HermesRow, text: string): string =>
+  row.truncated === true ? `${text}${SHORTENED}` : text;
 
-const markdownOf = (row: HermesRow): string => {
-  const text = (row.text ?? '').slice(0, MAX_TEXT);
-  return row.truncated === true ? `${text}${SHORTENED}` : text;
+const writtenBy = (row: HermesRow): { text: string; files: readonly string[] } => {
+  const stored = (row.text ?? '').slice(0, MAX_TEXT);
+  if (row.role !== 'user') {
+    return { text: shortened(row, stored).trim(), files: [] };
+  }
+  const shown = row.display_metadata?.display_text;
+  const { text, files, hasContext } = readOwnMessage(shown ?? stored);
+  return { text: hasContext || shown ? text : shortened(row, text), files };
 };
 
 const rowIdOf = (row: HermesRow): string =>
@@ -62,21 +63,27 @@ const noteOf = (row: HermesRow, label: string): WorkItem => {
   };
 };
 
+export const submissionsOf = ({ display_metadata: metadata }: HermesRow): string[] => {
+  const single = metadata?.submission_id;
+  return [...new Set([...(single ? [single] : []), ...(metadata?.submission_ids ?? [])])];
+};
+
 const messageOf = (row: HermesRow): WorkItem | null => {
   const isMine = row.role === 'user';
-  const written = isMine
-    ? ownerText(row.display_metadata?.display_text ?? markdownOf(row))
-    : markdownOf(row).trim();
-  if (written === '') {
+  const { text, files } = writtenBy(row);
+  if (text === '' && files.length === 0) {
     return null;
   }
-  const submission = isMine ? row.display_metadata?.submission_id : null;
+  const keys = isMine ? submissionsOf(row) : [];
+  const [submission] = keys;
   return {
     kind: 'message',
     id: submission ? inputItemId(submission) : rowIdOf(row),
     author: isMine ? 'me' : 'agent',
     at: momentOf(row.timestamp),
-    text: written,
+    text,
+    files,
+    keys,
     streaming: false,
   };
 };
@@ -100,7 +107,7 @@ export const itemOfRow = (row: HermesRow): WorkItem | null => {
       at: momentOf(row.timestamp),
       name: row.name ?? 'nástroj',
       context: row.context?.trim() ?? '',
-      state: 'done',
+      state: isFailedResult(row.content) ? 'failed' : 'done',
     };
   }
   const note = ownEntry(NOTES, row.display_kind);

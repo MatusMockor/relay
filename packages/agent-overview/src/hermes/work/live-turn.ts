@@ -24,6 +24,9 @@ const CompleteSchema = z.object({
   unsaved: TextSchema,
 });
 
+const LONG_TURN = 80;
+const NOTHING: readonly string[] = [];
+
 interface TextPart {
   readonly kind: 'text';
   readonly id: string;
@@ -47,13 +50,31 @@ export class LiveTurn {
   private turnId = '';
   private parts: (TextPart | ToolPart)[] = [];
   private consumed = new Map<number, number>();
+  private limit = LONG_TURN;
+  private tools = 0;
 
   get isEmpty(): boolean {
     return this.parts.length === 0;
   }
 
+  get isLong(): boolean {
+    return this.parts.length >= this.limit;
+  }
+
+  release(stored: readonly WorkItem[]): void {
+    const ids = new Set(stored.map(({ id }) => id));
+    const isRunning = (part: TextPart | ToolPart) =>
+      part.kind === 'tool' && part.item.state === 'running';
+    const running = this.parts.findIndex(isRunning);
+    const settled = running === -1 ? this.parts : this.parts.slice(0, running);
+    const last = settled.findLastIndex((part) => part.kind === 'tool' && ids.has(part.item.id));
+    this.parts = this.parts.slice(last + 1);
+    this.limit = this.parts.length + LONG_TURN;
+  }
+
   clear(): void {
     this.parts = [];
+    this.limit = LONG_TURN;
     this.consumed.clear();
   }
 
@@ -68,8 +89,12 @@ export class LiveTurn {
   }
 
   apply({ type, payload }: HermesEvent, at: string): void {
+    const turnId = PlaceSchema.safeParse(payload).data?.turn_id ?? '';
     if (type === 'message.start') {
-      this.begin(PlaceSchema.safeParse(payload).data?.turn_id ?? '');
+      this.begin(turnId);
+      return;
+    }
+    if (type !== 'message.complete' && this.isOver(turnId)) {
       return;
     }
     if (type === 'message.delta') {
@@ -104,10 +129,16 @@ export class LiveTurn {
               author: 'agent',
               at: part.at,
               text,
+              files: NOTHING,
+              keys: NOTHING,
               streaming: part.isOpen,
             },
           ];
     });
+  }
+
+  private isOver(turnId: string): boolean {
+    return this.outcome !== null && (turnId === '' || turnId === this.turnId);
   }
 
   private delta(payload: HermesEvent['payload'], at: string): void {
@@ -164,7 +195,7 @@ export class LiveTurn {
     const known = this.parts.findLast(
       (part) => part.kind === 'tool' && this.isCall(part.item, named, data.name, isComplete),
     );
-    const id = named ?? toolItemId(`${this.turnId}-${data.name}-${String(this.parts.length)}`);
+    const id = named ?? toolItemId(`${this.turnId}-${data.name}-${String(this.tools)}`);
     const finished = data.is_error === true ? 'failed' : 'done';
     const state = isComplete ? finished : 'running';
     if (known?.kind === 'tool') {
@@ -172,6 +203,7 @@ export class LiveTurn {
       return;
     }
     const context = data.context?.trim() ?? '';
+    this.tools += 1;
     this.parts.push({
       kind: 'tool',
       item: { kind: 'tool', id, at, name: data.name, context, state },

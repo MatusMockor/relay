@@ -23,7 +23,7 @@ const answerOf = (question: QuestionShape, decision: AgentWorkDecision): string 
   if (decision.kind !== 'answer') {
     throw unsupportedWork();
   }
-  const text = decision.text?.trim() ?? '';
+  const text = decision.text?.trim() ? decision.text : '';
   const picked = decision.optionIds.map((id) => question.choices[Number(id)] ?? '');
   const answers = [...picked, text].filter((answer) => answer !== '');
   const [only] = answers;

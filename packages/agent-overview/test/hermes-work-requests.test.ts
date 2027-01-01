@@ -94,6 +94,48 @@ describe('requests of Hermes', () => {
     await watched.leave();
   });
 
+  it('shows a command exactly as it will run', async () => {
+    const command = '  rm -rf cache \n\n';
+    live.ask({ ...APPROVAL, command });
+    const watched = await open();
+    await watched.until(({ requests }) => {
+      expect(requests).toMatchObject([{ kind: 'permission', command }]);
+    });
+    await watched.leave();
+  });
+
+  it('submits a choice exactly as it was shown', async () => {
+    const work = hermesWork(stub);
+    const watched = await open(work);
+    const choices = [' pondelok (Recommended)', 'utorok '];
+    live.ask({ kind: 'clarify', prompt_id: 'q1', question: 'Ktorý deň?', choices });
+    await watched.until(({ requests }) => {
+      expect(requests).toMatchObject([{ options: choices.map((label) => ({ label })) }]);
+    });
+    await work.decide(decide('clarify:q1', { kind: 'answer', optionIds: ['0'] }), signal);
+    expect(live.answers).toMatchObject([{ answer: choices[0] }]);
+    await watched.leave();
+  });
+
+  it.each([
+    ['a long choice', { choices: ['áno', 'n'.repeat(2_001)] }],
+    ['many choices', { choices: Array.from({ length: 201 }, (_, index) => String(index)) }],
+    ['a long text', { question: 'x'.repeat(100_001) }],
+  ])('leaves a question with %s to Hermes', async (_name, patch) => {
+    const work = hermesWork(stub);
+    live.ask({ kind: 'clarify', prompt_id: 'q1', question: 'Ktorý deň?', ...patch });
+    live.call('srq-1', 'clarify', { questions: [{ qid: 'a', question: 'Farba?', ...patch }] });
+    const watched = await open(work);
+    await watched.until(({ requests }) => {
+      expect(requests.map(({ kind }) => kind)).toEqual(['elsewhere', 'elsewhere']);
+    });
+    const answer: AgentWorkDecision = { kind: 'answer', optionIds: ['0'] };
+    const answered = work.decide(decide('clarify:q1', answer), signal);
+    await expect(answered).rejects.toMatchObject({ reason: 'unsupported' });
+    expect(live.answers).toEqual([]);
+    await watched.leave();
+  });
+
   it('shows a request that waited before the conversation was opened', async () => {
     live.ask(APPROVAL);
     const watched = await open();
@@ -187,6 +229,7 @@ describe('requests of Hermes', () => {
       live.call('srq-2', method, { prompt: 'heslo' });
       await watched.until(({ requests }) => {
         expect(requests).toMatchObject([{ kind: 'elsewhere', id: 'ask:srq-2' }]);
+        expect(JSON.stringify(requests)).not.toMatch(/priamo v Hermes/);
       });
       const denied = work.decide(decide('ask:srq-2', { kind: 'deny' }), signal);
       await expect(denied).rejects.toMatchObject({ reason: 'unsupported' });

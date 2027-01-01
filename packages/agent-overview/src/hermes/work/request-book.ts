@@ -10,6 +10,7 @@ import {
 
 const TEXT_LIMIT = 100_000;
 const LABEL_LIMIT = 2_000;
+const MAX_CHOICES = 200;
 
 const WINDOW_ASKS = new Set([
   'terminal.read',
@@ -22,13 +23,14 @@ const WINDOW_ASKS = new Set([
 ]);
 
 const ELSEWHERE: Readonly<Record<string, string>> = {
-  sudo: 'Hermes potrebuje heslo správcu. Zadaj ho priamo v Hermes.',
-  secret: 'Hermes potrebuje tajný údaj. Zadaj ho priamo v Hermes.',
-  'vault.unlock_prompt': 'Hermes potrebuje odomknúť trezor. Urob to priamo v Hermes.',
-  'vault.save_login': 'Hermes chce uložiť prihlásenie. Rozhodni o tom priamo v Hermes.',
-  'vault.code': 'Hermes potrebuje overovací kód. Zadaj ho priamo v Hermes.',
+  sudo: 'Hermes potrebuje heslo správcu.',
+  secret: 'Hermes potrebuje tajný údaj.',
+  'vault.unlock_prompt': 'Hermes potrebuje odomknúť trezor.',
+  'vault.save_login': 'Hermes chce uložiť prihlásenie.',
+  'vault.code': 'Hermes potrebuje overovací kód.',
 };
-const UNKNOWN = 'Hermes na niečo čaká. Vyrieš to priamo v Hermes.';
+const NOT_WHOLE = 'Hermes sa pýta na niečo, čo Relay nevie ukázať celé.';
+const UNKNOWN = 'Hermes na niečo čaká.';
 
 export interface QuestionShape {
   readonly question: string;
@@ -58,13 +60,16 @@ const elsewhere = (id: string, text: string): HermesOpenRequest => ({
   view: { kind: 'elsewhere', id, text },
 });
 
+const isWhole = ({ question, choices }: QuestionShape): boolean =>
+  question.length <= TEXT_LIMIT &&
+  choices.length <= MAX_CHOICES &&
+  choices.every((choice) => choice.trim() !== '' && choice.length <= LABEL_LIMIT);
+
 const questionView = (id: string, { question, choices, isMulti }: QuestionShape) => ({
   kind: 'question' as const,
   id,
-  text: question.slice(0, TEXT_LIMIT),
-  options: choices
-    .slice(0, 200)
-    .map((choice, index) => ({ id: String(index), label: choice.slice(0, LABEL_LIMIT) })),
+  text: question,
+  options: choices.map((choice, index) => ({ id: String(index), label: choice })),
   allowsText: true,
   multiple: isMulti,
 });
@@ -80,12 +85,19 @@ const ofPrompt = (prompt: HermesPrompt): HermesOpenRequest => {
       choices: prompt.choices ?? [],
       isMulti: prompt.multi_select === true,
     };
+    if (!isWhole(question)) {
+      return elsewhere(id, NOT_WHOLE);
+    }
     return { kind: 'clarify', view: questionView(id, question), prompt, question };
   }
   const text = prompt.description?.trim() || 'Hermes žiada o povolenie.';
-  const command = prompt.command?.trim() ?? '';
-  if (!isPlain(prompt) || command === '' || Math.max(text.length, command.length) > TEXT_LIMIT) {
-    return elsewhere(id, 'Hermes žiada o povolenie. Rozhodni o ňom priamo v Hermes.');
+  const command = prompt.command ?? '';
+  if (
+    !isPlain(prompt) ||
+    command.trim() === '' ||
+    Math.max(text.length, command.length) > TEXT_LIMIT
+  ) {
+    return elsewhere(id, 'Hermes žiada o povolenie, ktoré Relay nevie ukázať celé.');
   }
   return {
     kind: 'approval',
@@ -112,9 +124,13 @@ const ofAsk = (ask: HermesAsk): HermesOpenRequest | null => {
     choices: open.choices ?? [],
     isMulti: open.multi_select === true,
   };
+  const id = `ask:${ask.id}:${open.qid}`;
+  if (!isWhole(question)) {
+    return elsewhere(id, NOT_WHOLE);
+  }
   return {
     kind: 'ask',
-    view: questionView(`ask:${ask.id}:${open.qid}`, question),
+    view: questionView(id, question),
     askId: ask.id,
     questionId: open.qid,
     question,
@@ -124,6 +140,7 @@ const ofAsk = (ask: HermesAsk): HermesOpenRequest | null => {
 export class RequestBook {
   private readonly prompts = new Map<string, HermesPrompt>();
   private readonly asks = new Map<string, HermesAsk>();
+  private isUnseen = false;
 
   static of(snapshot: HermesSnapshot): RequestBook {
     const book = new RequestBook();
@@ -133,8 +150,16 @@ export class RequestBook {
 
   replace({ prompts, open_requests }: HermesSnapshot): void {
     this.prompts.clear();
+    this.isUnseen = false;
     prompts.forEach((prompt) => this.prompts.set(prompt.prompt_id, prompt));
     this.reask(open_requests ?? []);
+  }
+
+  observe(status: string | null): void {
+    this.isUnseen = status === 'waiting';
+    if (status === 'idle') {
+      this.prompts.clear();
+    }
   }
 
   reask(asks: readonly HermesAsk[]): void {
@@ -143,6 +168,7 @@ export class RequestBook {
   }
 
   clear(): void {
+    this.isUnseen = false;
     this.prompts.clear();
     this.asks.clear();
   }
@@ -161,6 +187,7 @@ export class RequestBook {
     }
     if (type === 'approval.settled' || type === 'clarify.settled') {
       this.prompts.delete(String(payload.prompt_id));
+      this.isUnseen = false;
       return;
     }
     if (type === 'request.cancel') {
@@ -168,11 +195,15 @@ export class RequestBook {
       return;
     }
     if (type === 'message.complete') {
+      this.isUnseen = false;
       this.prompts.clear();
     }
   }
 
   open(): HermesOpenRequest[] {
+    if (this.isUnseen && this.prompts.size + this.asks.size === 0) {
+      return [elsewhere('unseen', UNKNOWN)];
+    }
     return [
       ...[...this.prompts.values()].map(ofPrompt),
       ...[...this.asks.values()].flatMap((ask) => ofAsk(ask) ?? []),

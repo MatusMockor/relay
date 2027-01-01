@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import type { WebSocket } from 'ws';
 import {
   HermesConversationStub,
@@ -37,11 +38,24 @@ export const refuse = (reason: string): StubAnswer => ({
   error: { code: 4001, message: reason, data: { reason } },
 });
 
+const statusOf = ({ prompts, isRunning }: HermesConversationStub): string => {
+  if (prompts.length > 0) {
+    return 'waiting';
+  }
+  return isRunning ? 'working' : 'idle';
+};
+
+const pathsOf = (attachments: unknown): string[] =>
+  Array.isArray(attachments) ? attachments.map(({ path }: { path: string }) => path) : [];
+
+const quoted = (path: string): string => (path.includes(' ') ? `\`${path}\`` : path);
+
 export class HermesGatewayStub {
   readonly opens: string[] = [];
   readonly detached: string[] = [];
   readonly interrupts: StubPayload[] = [];
   readonly uploads: StubPayload[] = [];
+  onUpload: () => void = () => undefined;
   private readonly conversations = new Map<string, HermesConversationStub>();
   private readonly memories = new WeakMap<WebSocket, ViewerMemory>();
   private readonly lost: string[] = [];
@@ -78,12 +92,12 @@ export class HermesGatewayStub {
       .filter(({ isLive }) => isLive)
       .map((conversation) => ({
         ...conversation.listed(),
-        status: conversation.isRunning ? 'working' : 'idle',
+        status: statusOf(conversation),
       }));
   }
 
   storedRows(profile: string, { scope, query }: StubPayload): StubPayload[] {
-    const rows = this.in(profile).filter(({ isLive }) => scope !== 'live' || isLive);
+    const rows = this.in(profile).filter(({ isLive }) => isLive === (scope === 'live'));
     return rows
       .filter(({ input }) => typeof query !== 'string' || input.id.includes(query))
       .map((conversation) => conversation.listed());
@@ -144,7 +158,7 @@ export class HermesGatewayStub {
       return this.interrupt(conversation, params);
     }
     if (method === 'image.attach_bytes' || method === 'file.attach') {
-      return this.upload(method, params);
+      return this.upload(conversation, method, params);
     }
     return respondToRequest([conversation], method, params);
   }
@@ -214,6 +228,7 @@ export class HermesGatewayStub {
     const admission = `admission-${String(conversation.submitted.size + 1)}`;
     const receipt = { admission_id: admission, status: 'queued', outcome: null };
     conversation.submitted.set(key, { payload, receipt });
+    conversation.images.set(key, pathsOf(params.attachments));
     conversation.pending.push({ ...receipt, input_id: key, text: String(params.text) });
     conversation.isHeld = false;
     conversation.inform();
@@ -226,18 +241,27 @@ export class HermesGatewayStub {
     }
     this.interrupts.push(params);
     conversation.isHeld = params.hold_queue === true;
-    conversation.finishTurn('', 'interrupted');
+    conversation.interrupt();
     return { result: {} };
   }
 
-  private upload(method: string, params: StubPayload): StubAnswer {
+  private upload(
+    conversation: HermesConversationStub,
+    method: string,
+    params: StubPayload,
+  ): StubAnswer {
     this.uploads.push({ method, ...params });
-    const name = String(params.filename ?? params.name);
-    return method === 'image.attach_bytes'
-      ? { result: { attached: true, path: `/uploads/${name}`, mime: 'image/png', name } }
-      : {
-          result: { attached: true, path: `/uploads/${name}`, ref_text: `@file:/uploads/${name}` },
-        };
+    this.onUpload();
+    if (method === 'image.attach_bytes') {
+      const name = `upload_${String(this.uploads.length).padStart(8, '0')}.png`;
+      const path = `/data/hermes/cache/images/${name}`;
+      return { result: { attached: true, path, mime: 'image/png', name } };
+    }
+    const path = `/data/hermes/attachments/${String(params.name)}`;
+    const reference = `@file:${quoted(path)}`;
+    const content = String(params.data_url).split(',').at(-1) ?? '';
+    conversation.stagedFiles.set(reference, Buffer.from(content, 'base64').toString('utf8'));
+    return { result: { attached: true, path, ref_text: reference, uploaded: true } };
   }
 
   private in(profile: string): HermesConversationStub[] {

@@ -1,4 +1,5 @@
-import type { AgentWorkEntry } from '@relay/shared/domain';
+import type { AgentWorkEntry, AgentWorkFile } from '@relay/shared/domain';
+import { z } from 'zod';
 import { stepDetailOf, stepLabelOf } from './step-labels';
 
 export interface MessageItem {
@@ -7,6 +8,8 @@ export interface MessageItem {
   readonly author: 'me' | 'agent';
   readonly at: string | null;
   readonly text: string;
+  readonly files: readonly string[];
+  readonly keys: readonly string[];
   readonly streaming: boolean;
 }
 
@@ -41,7 +44,7 @@ const stateOf = (tools: readonly ToolItem[]): ToolItem['state'] => {
   if (tools.some(({ state }) => state === 'running')) {
     return 'running';
   }
-  return tools.every(({ state }) => state === 'failed') ? 'failed' : 'done';
+  return tools.some(({ state }) => state === 'failed') ? 'failed' : 'done';
 };
 
 const toolStep = (tools: readonly [ToolItem, ...ToolItem[]]): AgentWorkEntry => {
@@ -56,12 +59,22 @@ const toolStep = (tools: readonly [ToolItem, ...ToolItem[]]): AgentWorkEntry => 
   };
 };
 
-const entryOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
+const requestKeyOf = (keys: readonly string[]): string | null =>
+  keys.find((key) => z.uuid().safeParse(key).success) ?? null;
+
+const fileOf = (itemId: string, name: string, index: number): AgentWorkFile => ({
+  id: `${String(index)}:${itemId}`.slice(0, 512),
+  name,
+  size: null,
+  mimeType: null,
+});
+
+const singleOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
   if (item.kind === 'note') {
     const { id, at, label, detail, failed } = item;
     return { kind: 'step', id, at, label, detail, state: failed ? 'failed' : 'done' };
   }
-  const { id, at, text, streaming } = item;
+  const { id, at, text, streaming, files, keys } = item;
   return {
     kind: 'message',
     id,
@@ -69,29 +82,35 @@ const entryOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
     at,
     markdown: text,
     streaming,
-    files: [],
-    requestKey: null,
+    files: files.map((name, index) => fileOf(id, name, index)),
+    requestKey: requestKeyOf(keys),
   };
 };
 
-export const toEntries = (items: readonly WorkItem[]): AgentWorkEntry[] => {
-  const entries: AgentWorkEntry[] = [];
-  let tools: ToolItem[] = [];
-  const flush = () => {
-    const [first, ...rest] = tools;
-    if (first !== undefined) {
-      entries.push(toolStep([first, ...rest]));
-    }
-    tools = [];
-  };
-  items.forEach((item) => {
-    if (item.kind === 'tool') {
-      tools.push(item);
+export type WorkGroup = readonly [WorkItem, ...WorkItem[]];
+
+const isTool = (item: WorkItem): item is ToolItem => item.kind === 'tool';
+
+const continues = (previous: WorkItem | undefined, item: WorkItem): boolean =>
+  previous?.kind === 'tool' &&
+  item.kind === 'tool' &&
+  (previous.state === 'failed') === (item.state === 'failed');
+
+export const groupsOf = (items: readonly WorkItem[]): WorkGroup[] => {
+  const groups: [WorkItem, ...WorkItem[]][] = [];
+  items.forEach((item, index) => {
+    const group = continues(items[index - 1], item) ? groups.at(-1) : undefined;
+    if (group === undefined) {
+      groups.push([item]);
       return;
     }
-    flush();
-    entries.push(entryOf(item));
+    group.push(item);
   });
-  flush();
-  return entries;
+  return groups;
 };
+
+export const entryOf = ([first, ...rest]: WorkGroup): AgentWorkEntry =>
+  first.kind === 'tool' ? toolStep([first, ...rest.filter(isTool)]) : singleOf(first);
+
+export const toEntries = (items: readonly WorkItem[]): AgentWorkEntry[] =>
+  groupsOf(items).map(entryOf);

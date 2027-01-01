@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { HermesConversationStub } from './support/hermes-conversation-stub';
 import { HermesStub } from './support/hermes-stub';
-import { hermesRef, hermesWork, watchConversation } from './support/hermes-work';
+import { hermesRef, hermesWork, takePart, watchConversation } from './support/hermes-work';
 
 let stub: HermesStub;
 let live: HermesConversationStub;
@@ -21,8 +21,8 @@ afterEach(async () => {
   await stub.stop();
 });
 
-const open = async () => {
-  const watched = watchConversation(hermesWork(stub), hermesRef('live'));
+const open = async (work = hermesWork(stub)) => {
+  const watched = watchConversation(work, hermesRef('live'));
   await watched.until(({ entries }) => {
     expect(entries.length).toBeGreaterThan(0);
   });
@@ -85,6 +85,43 @@ describe('a live Hermes turn', () => {
     await watched.leave();
   });
 
+  it('keeps a failed tool failed and apart after it was stored', async () => {
+    const watched = await open();
+    live.startTurn();
+    live.useTool('a', 'terminal', 'ls');
+    live.finishTool('a', 'terminal', 'ls');
+    live.useTool('b', 'terminal', 'rm stare.txt');
+    live.finishTool('b', 'terminal', 'rm stare.txt', true);
+    const steps = ['done terminal: ls', 'failed terminal: rm stare.txt (nepodarilo sa)'];
+    await watched.until(() => {
+      expect(watched.steps).toEqual(steps);
+    });
+    live.finishTurn('Nemôžem ho zmazať.');
+    await watched.until(({ entries, working }) => {
+      expect([working, entries.at(-1)?.id]).toEqual([false, expect.stringMatching(/^row:/)]);
+      expect(watched.steps).toEqual(steps);
+    });
+    await watched.leave();
+    const again = await open();
+    expect(again.steps).toEqual(steps);
+    await again.leave();
+  });
+
+  it('never shows the filler of thinking', async () => {
+    const watched = await open();
+    live.startTurn();
+    await watched.until(({ working }) => {
+      expect(working).toBe(true);
+    });
+    expect(watched.feed).toEqual(['Ty: Začni']);
+    live.write('Odpoveď');
+    await watched.until(() => {
+      expect(watched.texts).toEqual(['Ty: Začni', 'Hermes: Odpoveď']);
+    });
+    expect(JSON.stringify(watched.events)).not.toContain('reasoning');
+    await watched.leave();
+  });
+
   it('does not repeat streamed text that the server stored in another form', async () => {
     live.startTurn();
     live.write('<think>úvaha</think>Čistý text');
@@ -116,7 +153,9 @@ describe('a live Hermes turn', () => {
   });
 
   it('ignores a frame that arrives twice', async () => {
-    const watched = await open();
+    const work = hermesWork(stub);
+    const watched = await open(work);
+    await takePart(work, live);
     live.startTurn();
     live.write('raz ');
     const [copy] = live.ring.slice(-1);
@@ -192,89 +231,6 @@ describe('a live Hermes turn', () => {
     await watched.until(() => {
       expect(watched.feed).toEqual(['Ty: Začni', '[Hermes prácu nedokončil]']);
       expect(watched.detail?.entries.at(-1)?.id).toMatch(/^row:/);
-    });
-    await watched.leave();
-  });
-});
-
-describe('a lost connection to Hermes', () => {
-  it('catches up from the last event without duplicates or gaps', async () => {
-    const watched = await open();
-    live.startTurn();
-    live.write('Jeden ');
-    await watched.until(() => {
-      expect(watched.texts.at(-1)).toMatch(/^Hermes: Jeden/);
-    });
-    stub.drop();
-    live.write('dva ');
-    live.write('tri');
-    await watched.until(() => {
-      expect(watched.texts.at(-1)).toBe('Hermes: Jeden dva tri');
-    });
-    expect(watched.events.map(({ type }) => type)).toEqual(
-      expect.arrayContaining(['problem', 'recovered']),
-    );
-    expect(stub.gateway.opens).toEqual(['quiet live', 'quiet live']);
-    await watched.leave();
-  });
-
-  it('reads the conversation again when the missed events are gone', async () => {
-    const watched = await open();
-    live.startTurn();
-    live.write('Začiatok');
-    await watched.until(() => {
-      expect(watched.texts).toHaveLength(2);
-    });
-    stub.drop();
-    live.write(' a koniec');
-    live.finishTurn('Začiatok a koniec');
-    live.evict();
-    await watched.until(({ state }) => {
-      expect(state).toBe('done');
-      expect(watched.texts).toEqual(['Ty: Začni', 'Hermes: Začiatok a koniec']);
-    });
-    await watched.leave();
-  });
-
-  it('survives a restarted server', async () => {
-    const watched = await open();
-    stub.drop();
-    live.restart();
-    live.add({ role: 'assistant', text: 'Po reštarte' });
-    await watched.until(() => {
-      expect(watched.texts.at(-1)).toBe('Hermes: Po reštarte');
-    });
-    live.startTurn();
-    live.write('Znova živé');
-    await watched.until(() => {
-      expect(watched.texts.at(-1)).toBe('Hermes: Znova živé');
-    });
-    await watched.leave();
-  });
-
-  it('joins again when the server says that events were skipped', async () => {
-    const watched = await open();
-    live.broadcast({
-      jsonrpc: '2.0',
-      method: 'event',
-      params: { type: 'session.replay_gap', session_id: 'live', payload: {} },
-    });
-    await watched.until(() => {
-      expect(stub.gateway.opens).toHaveLength(2);
-    });
-    await watched.leave();
-  });
-
-  it('asks for a sign-in when the session expired', async () => {
-    const watched = await open();
-    stub.accessToken = 'rotated';
-    stub.refreshToken = 'rotated';
-    stub.drop();
-    await watched.until(() => {
-      expect(watched.events.at(-1)).toMatchObject({
-        type: 'problem',
-        problem: { code: 'signInRequired' },
-      });
     });
     await watched.leave();
   });

@@ -3,6 +3,7 @@ import { readTranscript } from './hermes-transcript';
 import { composePrompt } from './hermes-uploads';
 import { HermesLostReply, HermesUnsent } from './hermes-work-errors';
 import { HermesAdmissionSchema, type HermesSnapshot } from './hermes-work-schemas';
+import { submissionsOf } from './row-items';
 import type { HermesCaller } from './hermes-work-socket';
 
 export interface OutgoingPrompt {
@@ -21,7 +22,14 @@ export const isAdmitted = async (
     return true;
   }
   const { rows } = await readTranscript(caller, ref);
-  return rows.some(({ display_metadata }) => display_metadata?.submission_id === key);
+  return rows.some((row) => submissionsOf(row).includes(key));
+};
+
+export const asUnsent = (error: unknown): never => {
+  if (error instanceof HermesLostReply) {
+    throw new HermesUnsent();
+  }
+  throw error;
 };
 
 const composed = (caller: HermesCaller, snapshot: HermesSnapshot, prompt: OutgoingPrompt) =>
@@ -30,12 +38,7 @@ const composed = (caller: HermesCaller, snapshot: HermesSnapshot, prompt: Outgoi
     { session_id: snapshot.session_id, profile: prompt.ref.profile },
     prompt.text,
     prompt.files,
-  ).catch((error: unknown) => {
-    if (error instanceof HermesLostReply) {
-      throw new HermesUnsent();
-    }
-    throw error;
-  });
+  ).catch(asUnsent);
 
 export const preparePrompt = async (
   caller: HermesCaller,

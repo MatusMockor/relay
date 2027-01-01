@@ -8,16 +8,17 @@ import { DetailPublisher } from './detail-publisher';
 import type { EventPosition } from './hermes-attachment';
 import type { HermesConnector } from './hermes-connector';
 import { readProfiles } from './hermes-profiles';
-import { HermesLostReply } from './hermes-work-errors';
 import { WakeUp } from './wake-up';
 
 export interface WatchTiming {
+  readonly followMs: number;
   readonly idleMs: number;
   readonly attachedMs: number;
   readonly retryMs: readonly number[];
 }
 
 export const DEFAULT_WATCH_TIMING: WatchTiming = {
+  followMs: 1_000,
   idleMs: 5_000,
   attachedMs: 30_000,
   retryMs: [500, 1_000, 2_000, 5_000, 10_000, 30_000],
@@ -43,6 +44,8 @@ export class ConversationWatch {
   private problem: AgentWorkProblem['code'] | null = null;
   private failures = 0;
   private isPoked = false;
+  private isEngaged = false;
+  private pulls = 0;
 
   constructor(
     private readonly connector: HermesConnector,
@@ -82,6 +85,11 @@ export class ConversationWatch {
     return this.signal.aborted;
   }
 
+  engage(): void {
+    this.isEngaged = true;
+    this.poke();
+  }
+
   poke(): void {
     this.isPoked = true;
     this.wake.raise();
@@ -98,9 +106,16 @@ export class ConversationWatch {
     void socket.closed.then(() => {
       this.wake.raise();
     });
-    const link = new ConversationLink(socket, this.ref, this.state, this.position, (effect) => {
-      this.onEffect(effect);
-    });
+    const link = new ConversationLink(
+      socket,
+      this.ref,
+      this.state,
+      this.position,
+      () => this.isEngaged,
+      (effect) => {
+        this.onEffect(effect);
+      },
+    );
     const abandon = () => {
       void link.leave();
     };
@@ -111,10 +126,9 @@ export class ConversationWatch {
       this.state.place ??= await this.placeOf(socket);
       this.recover();
       while (!this.isOver()) {
-        const { attachedMs, idleMs } = this.timing;
-        await this.wake.wait(link.snapshot === null ? idleMs : attachedMs);
+        await this.wake.wait(this.restOf(link));
         if (!socket.isOpen) {
-          throw new HermesLostReply();
+          throw socket.closingError();
         }
         if (!this.isOver()) {
           await this.update(link);
@@ -131,16 +145,32 @@ export class ConversationWatch {
     const { effect, isPoked } = this;
     this.effect = 'none';
     this.isPoked = false;
-    if (effect === 'attach') {
+    if (effect === 'attach' || link.mustAttach) {
       await link.rejoin();
     }
     if (effect === 'refresh') {
       await link.refresh();
     }
     if (effect === 'none' || isPoked) {
-      await link.check();
+      await this.compare(link, isPoked);
     }
     this.publisher.publish();
+  }
+
+  private async compare(link: ConversationLink, isPoked: boolean): Promise<void> {
+    const { followMs, idleMs } = this.timing;
+    this.pulls += 1;
+    if (!isPoked && link.pace === 'following' && this.pulls * followMs < idleMs) {
+      await link.pull();
+      return;
+    }
+    this.pulls = 0;
+    await link.check();
+  }
+
+  private restOf({ pace }: ConversationLink): number {
+    const { attachedMs, followMs, idleMs } = this.timing;
+    return { attached: attachedMs, following: followMs, resting: idleMs }[pace];
   }
 
   private onEffect(effect: ConversationEffect): void {
@@ -155,8 +185,8 @@ export class ConversationWatch {
   private placeOf(socket: Parameters<typeof readProfiles>[0]): Promise<string> {
     return readProfiles(socket).then(
       (profiles) =>
-        `Profil ${profiles.find(({ profile }) => profile === this.ref.profile)?.label ?? this.ref.profile}`,
-      () => `Profil ${this.ref.profile}`,
+        profiles.find(({ profile }) => profile === this.ref.profile)?.label ?? this.ref.profile,
+      () => this.ref.profile,
     );
   }
 

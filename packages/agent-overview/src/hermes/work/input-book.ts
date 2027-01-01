@@ -1,5 +1,7 @@
+import { isOwnInput } from './held-queue';
 import type { HermesPending } from './hermes-work-schemas';
-import { inputItemId, ownerText } from './row-items';
+import { readOwnMessage } from './own-message';
+import { inputItemId } from './row-items';
 import type { MessageItem } from './work-items';
 
 interface KnownInput {
@@ -8,17 +10,12 @@ interface KnownInput {
   readonly isListed: boolean;
 }
 
-const isShown = ({ automation, display_kind }: HermesPending): boolean =>
-  automation !== true && display_kind !== 'hidden';
-
-const itemOf = ({ pending, at }: KnownInput): MessageItem => ({
-  kind: 'message',
-  id: inputItemId(pending.input_id),
-  author: 'me',
-  at,
-  text: ownerText(pending.text ?? ''),
-  streaming: false,
-});
+const itemOf = ({ pending, at }: KnownInput): MessageItem => {
+  const { text, files } = readOwnMessage(pending.text ?? '');
+  const id = inputItemId(pending.input_id);
+  const keys = [pending.input_id];
+  return { kind: 'message', id, author: 'me', at, text, files, keys, streaming: false };
+};
 
 export class InputBook {
   private inputs = new Map<string, KnownInput>();
@@ -27,6 +24,10 @@ export class InputBook {
     return [...this.inputs.values()].some(
       ({ isListed, pending }) => isListed && pending.status === 'queued',
     );
+  }
+
+  get listed(): HermesPending[] {
+    return [...this.inputs.values()].flatMap(({ isListed, pending }) => (isListed ? pending : []));
   }
 
   list(pending: readonly HermesPending[], at: string): boolean {
@@ -53,7 +54,7 @@ export class InputBook {
 
   takeUnlisted(): MessageItem[] {
     const left = [...this.inputs.values()].filter(
-      ({ isListed, pending }) => !isListed && isShown(pending),
+      ({ isListed, pending }) => !isListed && isOwnInput(pending),
     );
     this.dropUnlisted();
     return left.map(itemOf);
@@ -61,8 +62,8 @@ export class InputBook {
 
   items(isQueued: boolean): MessageItem[] {
     return [...this.inputs.values()]
-      .filter(({ pending }) => isShown(pending) && (pending.status === 'queued') === isQueued)
+      .filter(({ pending }) => isOwnInput(pending) && (pending.status === 'queued') === isQueued)
       .map(itemOf)
-      .filter(({ text }) => text !== '');
+      .filter(({ text, files }) => text !== '' || files.length > 0);
   }
 }

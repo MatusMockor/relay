@@ -31,6 +31,8 @@ export class HermesStub {
   refreshToken = 'refresh-1';
   authorizationCode = 'code-1';
   isSilent = false;
+  isGatewayDown = false;
+  lossCode: number | null = null;
   private rotations = 1;
   private readonly tickets = new Set<string>();
   private readonly http: Server = createServer((request, response) => {
@@ -123,6 +125,12 @@ export class HermesStub {
   }
 
   private serve(client: WebSocket): void {
+    if (this.isGatewayDown) {
+      client.once('message', () => {
+        client.close(4513, 'gateway_unavailable: not_running');
+      });
+      return;
+    }
     client.send(
       JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'gateway.ready' } }),
     );
@@ -137,11 +145,19 @@ export class HermesStub {
       }
       const answer = this.gateway.answer(client, call) ?? this.result(call);
       if (this.gateway.loses(call.method)) {
-        client.terminate();
+        this.cut(client);
         return;
       }
       client.send(JSON.stringify({ jsonrpc: '2.0', id: call.id, ...answer }));
     });
+  }
+
+  private cut(client: WebSocket): void {
+    if (this.lossCode === null) {
+      client.terminate();
+      return;
+    }
+    client.close(this.lossCode);
   }
 
   private result({ method, params }: RpcCall) {

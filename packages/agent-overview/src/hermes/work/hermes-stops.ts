@@ -3,11 +3,14 @@ import { changedWork } from '../../work/agent-work-error';
 import type { AgentWorkStopOf } from '../../work/agent-work-source';
 import { UnconfirmedWorkError } from '../../work/unconfirmed-work-error';
 import type { HermesSessionWriter } from './hermes-session-writer';
-import { HermesLostReply } from './hermes-work-errors';
+import { HermesLostReply, isRefusal } from './hermes-work-errors';
 
 const unconfirmed = (error: unknown): never => {
   if (error instanceof HermesLostReply) {
     throw new UnconfirmedWorkError('Hermes nepotvrdil zastavenie. Skontroluj, či pracuje.');
+  }
+  if (isRefusal(error, 'stale_generation')) {
+    throw changedWork();
   }
   throw error;
 };

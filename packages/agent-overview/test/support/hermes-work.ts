@@ -3,9 +3,10 @@ import { AgentWorkEventSchema, withAgentWorkEntry } from '@relay/shared/domain';
 import { expect, vi } from 'vitest';
 import { createHermesWork, HermesSession, NodeHttpTransport } from '../../src';
 import { hermesCredentials } from './hermes-source';
+import type { HermesConversationStub } from './hermes-conversation-stub';
 import type { HermesStub } from './hermes-stub';
 
-const TIMING = { idleMs: 60, attachedMs: 60, retryMs: [20] };
+const TIMING = { followMs: 20, idleMs: 60, attachedMs: 60, retryMs: [20] };
 
 export const hermesRef = (sessionId: string, profile = 'work'): HermesWorkRef => ({
   source: 'hermes',
@@ -36,6 +37,18 @@ export class WatchedConversation {
       }
       return entry.kind === 'step' ? `[${entry.label}]` : '';
     });
+  }
+
+  get files(): string[][] {
+    return (this.detail?.entries ?? []).flatMap((entry) =>
+      entry.kind === 'message' ? [entry.files.map(({ name }) => name)] : [],
+    );
+  }
+
+  get steps(): string[] {
+    return (this.detail?.entries ?? []).flatMap((entry) =>
+      entry.kind === 'step' ? [`${entry.state} ${entry.detail ?? ''}`] : [],
+    );
   }
 
   receive(event: AgentWorkEvent): void {
@@ -74,6 +87,16 @@ export const hermesWork = (stub: HermesStub, lifetime = new AbortController().si
     lifetime,
     timing: TIMING,
   });
+
+export const takePart = async (
+  work: ReturnType<typeof hermesWork>,
+  conversation: HermesConversationStub,
+): Promise<void> => {
+  const { id, profile } = conversation.input;
+  const late = { ref: hermesRef(id, profile), stopKey: 'earlier' };
+  await work.stop(late, new AbortController().signal).catch(() => undefined);
+  await expect.poll(() => conversation.viewers.size).toBe(1);
+};
 
 export const watchConversation = (
   work: ReturnType<typeof hermesWork>,

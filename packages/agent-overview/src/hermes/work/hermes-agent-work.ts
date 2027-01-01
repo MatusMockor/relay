@@ -26,6 +26,7 @@ import { HermesStarts } from './hermes-starts';
 import { HermesStops } from './hermes-stops';
 import { isRefusal } from './hermes-work-errors';
 import { OpenConversations } from './open-conversations';
+import { OwnerActs } from './owner-acts';
 
 export interface HermesAgentWorkOptions {
   readonly connector: HermesConnector;
@@ -36,6 +37,7 @@ export interface HermesAgentWorkOptions {
 export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   readonly kind = 'hermes';
   private readonly open = new OpenConversations();
+  private readonly acts = new OwnerActs();
   private readonly writer: HermesSessionWriter;
   private readonly history: HermesHistory;
   private readonly replies: HermesReplies;
@@ -67,6 +69,9 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
       timing,
       now,
     );
+    if (this.acts.take(ref)) {
+      watch.engage();
+    }
     return this.open.keep(ref, watch);
   }
 
@@ -102,11 +107,15 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
     return this.writer.connected(signal, readProfiles);
   }
 
-  start(
+  async start(
     input: AgentWorkStartOf<'hermes'>,
     signal: AbortSignal,
   ): Promise<AgentWorkWrite<HermesWorkRef>> {
-    return this.starts.start(input, signal);
+    const started = await this.starts.start(input, signal);
+    if (started.status === 'done') {
+      this.acts.note(started.value);
+    }
+    return started;
   }
 
   resolveLink(): Promise<null> {
@@ -114,6 +123,9 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   }
 
   private async writing<Value>(ref: HermesWorkRef, write: Promise<Value>): Promise<Value> {
+    this.open.of(ref).forEach((watch) => {
+      watch.engage();
+    });
     try {
       return await write;
     } catch (error) {
