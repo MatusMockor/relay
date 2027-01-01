@@ -1,5 +1,5 @@
 import type { AgentWorkRef, AgentWorkSourceKind } from '@relay/shared';
-import { agentRunFolder } from '../../../state/folders';
+import { agentRunFolder, agentsFolder } from '../../../state/folders';
 import { showFailure, showToast } from '../../../state/toast-store';
 import type { AgentWorkClient } from '../../agent-work/agent-work-client';
 import { useAgentOverviewQuery, useVisibleAgentClient } from '../../agents/use-agent-overview';
@@ -14,6 +14,11 @@ import { WORK_COPY } from './work-copy';
 const openRun = (ref: AgentWorkRef): void => {
   closeNewWork();
   selectFolder(agentRunFolder(ref));
+};
+
+export const openOverview = (source: AgentWorkSourceKind): void => {
+  closeNewWork();
+  selectFolder(agentsFolder(source));
 };
 
 const remember = (target: AgentTarget): void => {
@@ -73,7 +78,7 @@ export const useAgentStart = (client: AgentWorkClient, onProblem: () => void): A
       }
     },
     resend: () => {
-      void resendAgentWork(deps);
+      void resendAgentWork(new Date(), deps);
     },
     open: openRun,
   };

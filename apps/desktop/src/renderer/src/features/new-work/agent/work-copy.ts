@@ -7,6 +7,9 @@ export const REPLACED = {
     `Zadanie išlo ešte do predošlého nastavenia zdroja ${name}. Tu sa už nedá skontrolovať ani poslať znova. Pozri sa naň priamo tam, alebo v Relay vráť pôvodné nastavenie.`,
 } as const;
 
+export const EXPIRED =
+  'Od odoslania prešlo viac ako 6 dní. Relay už nevie zistiť, či úloha vznikla, a opakované odoslanie by mohlo vytvoriť druhú. Pozri sa do prehľadu, úloha mohla už aj skončiť. Potom zadanie zahoď, alebo ho zadaj ako novú úlohu.';
+
 export interface WorkCopy {
   readonly placeholder: string;
   readonly note: string;
