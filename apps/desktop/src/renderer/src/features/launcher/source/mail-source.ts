@@ -3,7 +3,7 @@ import {
   hasMessageBody,
   isBodyLocal,
   type LauncherMailMessage,
-  type LauncherSource,
+  type LauncherMailSource,
   type Message,
   type MessageBodyResult,
   type MessageId,
@@ -58,7 +58,7 @@ export const loadMailSource = async (
   client: MailClient,
   load: MailBodyLoader,
   threadId: ThreadId,
-): Promise<LauncherSource> => {
+): Promise<LauncherMailSource> => {
   const [{ thread, messages }, accounts] = await Promise.all([
     client.getThread(threadId),
     client.listAccounts(),

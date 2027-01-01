@@ -29,6 +29,7 @@ export interface LauncherClient {
   signOut(): Promise<LauncherSignOutResult>;
   open(source: LauncherSource): Promise<LauncherDraft>;
   options(draftId: string): Promise<LauncherOptions>;
+  ownOptions(): Promise<LauncherOptions>;
   refreshMachines(): Promise<LauncherMachines>;
   catalog(input: LauncherCatalogInput): Promise<LauncherCatalog>;
   refreshProjects(environmentId: string): Promise<LauncherProjects>;
@@ -58,6 +59,7 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   signOut: () => unwrap(bridge.invoke('local.launcher.signOut')),
   open: (source) => unwrap(bridge.invoke('local.launcher.open', source)),
   options: (draftId) => unwrap(bridge.invoke('local.launcher.options', { draftId })),
+  ownOptions: () => unwrap(bridge.invoke('local.launcher.ownOptions')),
   refreshMachines: () => unwrap(bridge.invoke('local.launcher.refreshMachines')),
   catalog: (input) => unwrap(bridge.invoke('local.launcher.catalog', input)),
   refreshProjects: (environmentId) =>

@@ -36,6 +36,7 @@ export const launcherInvokeChannels = {
     z.object({ draftId: LauncherDraftIdSchema }),
     LauncherOptionsSchema,
   ),
+  'local.launcher.ownOptions': invokeChannel(z.undefined(), LauncherOptionsSchema),
   'local.launcher.refreshMachines': invokeChannel(z.undefined(), LauncherMachinesSchema),
   'local.launcher.catalog': invokeChannel(LauncherCatalogInputSchema, LauncherCatalogSchema),
   'local.launcher.refreshProjects': invokeChannel(

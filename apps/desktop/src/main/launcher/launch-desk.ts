@@ -17,9 +17,9 @@ import type {
 import type { LaunchDraft } from './launch-draft';
 import type { LaunchDraftStore } from './launch-draft-store';
 import { LaunchFollowUps } from './launch-follow-ups';
-import type { LaunchSource, PreferenceContainer } from './source/launch-source';
-import { mailLaunchSource } from './source/mail-launch-source';
-import { slackLaunchSource } from './source/slack-launch-source';
+import type { PreferenceContainer } from './source/launch-source';
+import { OWN_PREFERENCE } from './source/own-launch-source';
+import { toLaunchSource } from './source/to-launch-source';
 import { SIGN_IN_REQUIRED, toLauncherFailure } from './t3/t3-failure';
 import type { T3Runtimes } from './t3/t3-runtimes';
 
@@ -35,9 +35,6 @@ interface WantedChoice {
   readonly preferred: LaunchChoice | null;
   readonly wishes: ModelReference[];
 }
-
-const toLaunchSource = (source: LauncherSource): LaunchSource =>
-  source.kind === 'slack' ? slackLaunchSource(source) : mailLaunchSource(source);
 
 const toView = (draft: LaunchDraft): LauncherDraft => ({
   draftId: draft.id,
@@ -65,20 +62,11 @@ export class LaunchDesk {
   }
 
   async options(draftId: string): Promise<LauncherOptions> {
-    const { preference } = this.deps.drafts.require(draftId).source;
-    const runtime = await this.deps.runtimes.current();
-    if (runtime === null) {
-      return { status: 'failed', ...SIGN_IN_REQUIRED };
-    }
-    try {
-      const [report, wanted] = await Promise.all([
-        runtime.directory.machineReport(),
-        this.wantedChoice(preference),
-      ]);
-      return { status: 'ready', ...report, ...wanted };
-    } catch (error) {
-      return { status: 'failed', ...toLauncherFailure(error) };
-    }
+    return this.optionsFor(this.deps.drafts.require(draftId).source.preference);
+  }
+
+  ownOptions(): Promise<LauncherOptions> {
+    return this.optionsFor(OWN_PREFERENCE);
   }
 
   async reconcile(draftId: string): Promise<LauncherEarlier> {
@@ -130,6 +118,22 @@ export class LaunchDesk {
   private readonly reportCrash = (error: unknown): void => {
     this.deps.logger.error('Agent launch crashed', { error });
   };
+
+  private async optionsFor(preference: PreferenceContainer | null): Promise<LauncherOptions> {
+    const runtime = await this.deps.runtimes.current();
+    if (runtime === null) {
+      return { status: 'failed', ...SIGN_IN_REQUIRED };
+    }
+    try {
+      const [report, wanted] = await Promise.all([
+        runtime.directory.machineReport(),
+        this.wantedChoice(preference),
+      ]);
+      return { status: 'ready', ...report, ...wanted };
+    } catch (error) {
+      return { status: 'failed', ...toLauncherFailure(error) };
+    }
+  }
 
   private async wantedChoice(container: PreferenceContainer | null): Promise<WantedChoice> {
     const { defaultModels, preferences } = this.deps;
