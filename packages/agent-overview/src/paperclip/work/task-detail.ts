@@ -7,6 +7,7 @@ import type {
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
+import { finishedStateOf } from '../paperclip-run-mapper';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
 import { replyNoticeOf } from './reply-notice';
 import { planReply } from './reply-plan';
@@ -23,7 +24,10 @@ const PRIORITIES: Readonly<Record<string, string>> = {
   low: 'Nízka',
 };
 
-const FAILED_RUNS = new Set(['failed', 'timed_out']);
+const lastRunState = ({ issue, runs }: PaperclipTask): AgentRunState | null => {
+  const last = runs.find(({ contextIssueId = issue.id }) => contextIssueId === issue.id);
+  return last === undefined ? null : finishedStateOf(last.status);
+};
 
 const stateOf = (task: PaperclipTask, requests: readonly AgentWorkRequest[]): AgentRunState => {
   if (requests.length > 0) {
@@ -35,10 +39,11 @@ const stateOf = (task: PaperclipTask, requests: readonly AgentWorkRequest[]): Ag
   if (isClosed(task.issue)) {
     return 'done';
   }
-  if (FAILED_RUNS.has(task.runs.at(0)?.status ?? '')) {
-    return 'failed';
+  const lastState = lastRunState(task);
+  if (lastState !== 'failed' && task.issue.status === 'blocked') {
+    return 'needsMe';
   }
-  return task.issue.status === 'blocked' ? 'needsMe' : 'working';
+  return lastState ?? 'working';
 };
 
 const agentOf = (task: PaperclipTask): AgentWorkAgent | null => {

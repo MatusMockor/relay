@@ -95,6 +95,7 @@ export interface BoardApproval {
 export interface BoardRun {
   id: string;
   issueId: string;
+  contextIssueId?: string | null;
   agentId: string;
   status: string;
   createdAt: string;

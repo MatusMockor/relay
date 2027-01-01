@@ -42,6 +42,9 @@ const FINISHED: Readonly<Record<string, { state: AgentRunState; note: string | n
   scheduled_retry: { state: 'working', note: 'Čaká na ďalší pokus' },
 };
 
+export const finishedStateOf = (status: string): AgentRunState | null =>
+  FINISHED[status]?.state ?? null;
+
 const describe = (...parts: readonly (string | null | undefined)[]): string | null => {
   const present = parts.filter((part) => part !== null && part !== undefined && part !== '');
   return present.length === 0 ? null : present.join(' - ');
