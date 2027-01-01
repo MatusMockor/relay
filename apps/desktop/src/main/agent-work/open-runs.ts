@@ -24,6 +24,14 @@ export class OpenRuns {
     return this.watched.size;
   }
 
+  shownFrom(ref: AgentWorkRef): string | null {
+    return this.watched.get(agentWorkKeyOf(ref))?.run.shownFrom ?? null;
+  }
+
+  refresh(ref: AgentWorkRef): void {
+    this.watched.get(agentWorkKeyOf(ref))?.run.refresh();
+  }
+
   async *watch(ref: AgentWorkRef, signal: AbortSignal): AsyncGenerator<AgentWorkEvent> {
     const period = this.deps.gate.visiblePeriod(ref.source);
     await this.deps.gate.assertVisible(ref.source);

@@ -41,6 +41,10 @@ export class AgentWorkSources {
     return slot.open();
   }
 
+  identity(kind: AgentWorkSourceKind): Promise<string | null> {
+    return this.slots[kind].identity();
+  }
+
   lifetime(kind: AgentWorkSourceKind): AbortSignal {
     return this.slots[kind].lifetime;
   }

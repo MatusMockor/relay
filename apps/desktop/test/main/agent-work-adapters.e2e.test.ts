@@ -125,6 +125,21 @@ describe('work with agents through the real sources', () => {
     expect(await stop(ref, run.id)).toMatchObject(uncertain);
   });
 
+  it('shows the current state after a stop of work that is already over', async () => {
+    const live = conversation();
+    live.startTurn();
+    const open = watch(HERMES_REF);
+    await expect.poll(() => open.events.length).toBeGreaterThan(0);
+    const before = open.events.length;
+    expect(
+      await world.bridge.invoke('local.agentWork.stop', { ref: HERMES_REF, stopKey: 'earlier' }),
+    ).toMatchObject({ ok: false, error: { code: 'conflict' } });
+    expect(world.hermes.gateway.interrupts).toEqual([]);
+    await expect
+      .poll(() => open.events.slice(before))
+      .toMatchObject([{ type: 'detail', detail: { stopKey: String(live.generation) } }]);
+  });
+
   it('offers where new work can start', async () => {
     expect(expectOk(await world.bridge.invoke('local.agentWork.targets'))).toMatchObject({
       hermes: [{ profile: 'work' }],

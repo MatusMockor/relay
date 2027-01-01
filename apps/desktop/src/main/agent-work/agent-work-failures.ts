@@ -49,5 +49,8 @@ export const isLasting = (error: unknown): boolean => {
   return error instanceof AgentSourceError && error.status !== 'offline';
 };
 
+export const isChanged = (error: unknown): boolean =>
+  error instanceof AgentWorkError && error.reason === 'changed';
+
 export const isUnexpected = (error: unknown): boolean =>
   !(error instanceof AgentSourceError) && !(error instanceof WorkInterruptedError);

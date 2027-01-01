@@ -130,6 +130,23 @@ describe('work with agents over IPC', () => {
     },
   );
 
+  it.each([
+    ['a file of an unsafe type', 'navod.command', true],
+    ['a file that cannot be protected', 'ponuka.pdf', false],
+  ])('sends the owner to the source with %s', async (_what, name, canProtect) => {
+    world.canProtectFiles = canProtect;
+    world.paperclip.onFile = () =>
+      Promise.resolve({ name, mimeType: 'application/pdf', bytes: new Uint8Array([1]) });
+    const opened = await world.bridge.invoke('local.agentWork.openFile', {
+      ref: PAPERCLIP_REF,
+      fileId: 'f',
+    });
+    expect(opened).toMatchObject({
+      error: { message: expect.stringContaining('Otvor ho priamo v službe') as string },
+    });
+    expect(JSON.stringify(opened)).not.toContain('Stiahni');
+  });
+
   it('passes the reason of a failed read on', async () => {
     world.paperclip.onEarlier = () =>
       Promise.reject(new AgentWorkError('notFound', 'Úloha už neexistuje.'));

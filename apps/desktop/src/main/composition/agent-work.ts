@@ -21,6 +21,7 @@ import { type AgentWorkFactories, AgentWorkSources } from '../agent-work/agent-w
 import { AgentWorkTargetReader } from '../agent-work/agent-work-targets';
 import { AgentWorkWrites } from '../agent-work/agent-work-writes';
 import { OpenRuns } from '../agent-work/open-runs';
+import { WriteDispatch } from '../agent-work/write-dispatch';
 
 export interface AgentWorkTimeouts {
   readonly read: number;
@@ -72,6 +73,13 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
   const access = new AgentWorkAccess(gate, sources);
   const runs = new OpenRuns({ gate, access, timers, now, logger });
   const timeouts = input.timeouts ?? TIMEOUTS;
+  const targets = new AgentWorkTargetReader({ access, logger, timeoutMs: timeouts.targets });
+  const dispatch = new WriteDispatch({
+    access,
+    refreshOverview,
+    logger,
+    timeoutMs: timeouts.write,
+  });
   let stopListening = (): void => undefined;
   return {
     handlers: {
@@ -81,8 +89,8 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
         timeoutMs: timeouts.read,
         fileTimeoutMs: timeouts.file,
       }),
-      writes: new AgentWorkWrites({ access, refreshOverview, logger, timeoutMs: timeouts.write }),
-      targets: new AgentWorkTargetReader({ access, logger, timeoutMs: timeouts.targets }),
+      writes: new AgentWorkWrites({ dispatch, runs, targets }),
+      targets,
     },
     start: () => {
       stopListening = input.deviceSettings.onChange((settings) => {

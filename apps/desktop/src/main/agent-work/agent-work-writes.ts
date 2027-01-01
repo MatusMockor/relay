@@ -1,10 +1,4 @@
-import {
-  AgentSourceError,
-  type AgentWorkSource,
-  ForbiddenCallError,
-  UnconfirmedWorkError,
-} from '@relay/agent-overview';
-import { DeliveryUncertainError, type Logger } from '@relay/engine';
+import { DeliveryUncertainError } from '@relay/engine';
 import {
   type AgentWorkDecisionInput,
   agentWorkKeyOf,
@@ -16,24 +10,27 @@ import {
   type AgentWorkStopInput,
   type AgentWorkWrite,
 } from '@relay/shared/domain';
-import type { AgentWorkAccess } from './agent-work-access';
-import { isUnexpected, readable } from './agent-work-failures';
-import { untilAborted } from './until-aborted';
+import { isChanged, readable } from './agent-work-failures';
+import type { AgentWorkTargetReader } from './agent-work-targets';
+import type { OpenRuns } from './open-runs';
+import type { Write, WriteDispatch } from './write-dispatch';
 import { writeFingerprint } from './write-fingerprint';
-import { WriteOutcomes } from './write-outcomes';
+import { type KeyedWrite, WriteOutcomes } from './write-outcomes';
 
 const UNCERTAIN_MESSAGE =
   'Spojenie sa prerušilo skôr, než prišla odpoveď. Najprv skontroluj, či sa to odoslalo.';
 const UNCERTAIN_ACTION_MESSAGE =
   'Spojenie sa prerušilo skôr, než prišla odpoveď. Skontroluj, či sa zmena prejavila.';
 
-type Write<Result> = (source: AgentWorkSource, signal: AbortSignal) => Promise<Result>;
-
 export interface AgentWorkWritesDeps {
-  readonly access: AgentWorkAccess;
-  readonly refreshOverview: (source: AgentWorkSourceKind) => void;
-  readonly logger: Logger;
-  readonly timeoutMs: number;
+  readonly dispatch: WriteDispatch;
+  readonly runs: Pick<OpenRuns, 'shownFrom' | 'refresh'>;
+  readonly targets: Pick<AgentWorkTargetReader, 'offeredFrom'>;
+}
+
+interface RememberedWrite<Value> extends Omit<KeyedWrite<Value>, 'identity' | 'write'> {
+  readonly outcomes: WriteOutcomes<Value>;
+  readonly write: Write<AgentWorkWrite<Value>>;
 }
 
 export class AgentWorkWrites {
@@ -45,29 +42,40 @@ export class AgentWorkWrites {
 
   reply(input: AgentWorkReplyInput): Promise<AgentWorkWrite<null>> {
     const { ref, text, files, requestKey } = input;
-    return this.sent.once({
-      requestKey,
-      fingerprint: writeFingerprint(['reply', agentWorkKeyOf(ref), text], files),
-      write: () => this.keyed(ref.source, (source, signal) => source.reply(input, signal)),
-    });
+    return this.toRun(ref, (shownFrom) =>
+      this.keyed(ref.source, shownFrom, {
+        outcomes: this.sent,
+        requestKey,
+        fingerprint: writeFingerprint(['reply', agentWorkKeyOf(ref), text], files),
+        write: (source, signal) => source.reply(input, signal),
+      }),
+    );
   }
 
   decide(input: AgentWorkDecisionInput): Promise<AgentWorkWrite<null>> {
     const { ref, requestId, decision, requestKey } = input;
-    return this.sent.once({
-      requestKey,
-      fingerprint: writeFingerprint(['decide', agentWorkKeyOf(ref), requestId, decision]),
-      write: () => this.keyed(ref.source, (source, signal) => source.decide(input, signal)),
-    });
+    return this.toRun(ref, (shownFrom) =>
+      this.keyed(ref.source, shownFrom, {
+        outcomes: this.sent,
+        requestKey,
+        fingerprint: writeFingerprint(['decide', agentWorkKeyOf(ref), requestId, decision]),
+        write: (source, signal) => source.decide(input, signal),
+      }),
+    );
   }
 
-  start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>> {
+  async start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>> {
     const { files, ...work } = input.work;
-    return this.started.once({
-      requestKey: input.requestKey,
-      fingerprint: writeFingerprint(['start', work], files),
-      write: () => this.keyed(work.source, (source, signal) => source.start(input, signal)),
-    });
+    try {
+      return await this.keyed(work.source, this.deps.targets.offeredFrom(work.source), {
+        outcomes: this.started,
+        requestKey: input.requestKey,
+        fingerprint: writeFingerprint(['start', work], files),
+        write: (source, signal) => source.start(input, signal),
+      });
+    } catch (error) {
+      throw readable(error);
+    }
   }
 
   stop(input: AgentWorkStopInput): Promise<void> {
@@ -82,60 +90,68 @@ export class AgentWorkWrites {
     );
   }
 
-  private keyed<Value>(
+  private async keyed<Value>(
     kind: AgentWorkSourceKind,
-    write: Write<AgentWorkWrite<Value>>,
+    shownFrom: string | null,
+    { outcomes, requestKey, fingerprint, write }: RememberedWrite<Value>,
   ): Promise<AgentWorkWrite<Value>> {
-    return this.send(kind, write, () => ({ status: 'uncertain', message: UNCERTAIN_MESSAGE }));
+    const identity = await this.deps.dispatch.bind(kind, shownFrom);
+    return outcomes.once({
+      identity,
+      requestKey,
+      fingerprint,
+      write: () =>
+        this.deps.dispatch.send({
+          kind,
+          identity,
+          write,
+          uncertain: () => ({ status: 'uncertain', message: UNCERTAIN_MESSAGE }),
+        }),
+    });
   }
 
-  private act(act: readonly string[], ref: AgentWorkRef, write: Write<void>): Promise<void> {
-    const key = JSON.stringify([...act, agentWorkKeyOf(ref)]);
+  private act(name: readonly string[], ref: AgentWorkRef, write: Write<void>): Promise<void> {
+    const key = JSON.stringify([...name, agentWorkKeyOf(ref)]);
     const running = this.acting.get(key);
     if (running !== undefined) {
       return running;
     }
-    const action = this.send(ref.source, write, () => {
-      throw new DeliveryUncertainError(UNCERTAIN_ACTION_MESSAGE);
-    }).finally(() => {
-      this.acting.delete(key);
-    });
+    const action = this.toRun(ref, (shownFrom) => this.once(ref.source, shownFrom, write)).finally(
+      () => {
+        this.acting.delete(key);
+      },
+    );
     this.acting.set(key, action);
     return action;
   }
 
-  private async send<Result>(
+  private async once(
     kind: AgentWorkSourceKind,
-    write: Write<Result>,
-    uncertain: () => Result,
-  ): Promise<Result> {
-    const { source, signal } = await this.deps.access.enter(kind).catch((error: unknown) => {
-      throw readable(error);
+    shownFrom: string | null,
+    write: Write<void>,
+  ): Promise<void> {
+    const identity = await this.deps.dispatch.bind(kind, shownFrom);
+    await this.deps.dispatch.send({
+      kind,
+      identity,
+      write,
+      uncertain: () => {
+        throw new DeliveryUncertainError(UNCERTAIN_ACTION_MESSAGE);
+      },
     });
-    const timeout = AbortSignal.timeout(this.deps.timeoutMs);
-    const deadline = AbortSignal.any([signal, timeout]);
-    try {
-      return await untilAborted(deadline, () => write(source, deadline));
-    } catch (error) {
-      if (this.isKnownFailure(error, deadline)) {
-        throw readable(error);
-      }
-      if (isUnexpected(error)) {
-        this.deps.logger.warn('Agent work write ended unexpectedly', { source: kind, error });
-      }
-      return uncertain();
-    } finally {
-      this.deps.refreshOverview(kind);
-    }
   }
 
-  private isKnownFailure(error: unknown, deadline: AbortSignal): boolean {
-    if (error instanceof ForbiddenCallError) {
-      return true;
+  private async toRun<Result>(
+    ref: AgentWorkRef,
+    write: (shownFrom: string | null) => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      return await write(this.deps.runs.shownFrom(ref));
+    } catch (error) {
+      if (isChanged(error)) {
+        this.deps.runs.refresh(ref);
+      }
+      throw readable(error);
     }
-    if (error instanceof UnconfirmedWorkError) {
-      return false;
-    }
-    return error instanceof AgentSourceError && !deadline.aborted;
   }
 }

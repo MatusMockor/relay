@@ -20,13 +20,14 @@ class RecordingViewer implements FileViewer {
   }
 }
 
-const UNREACHABLE = 'http://127.0.0.1:9';
+export const UNREACHABLE = 'http://127.0.0.1:9';
 
 export class AgentWorkWorld {
   readonly hermes = stubHermesWork();
   readonly paperclip = stubPaperclipWork();
   readonly viewer = new RecordingViewer();
   readonly harness: LocalRuntimeHarness;
+  canProtectFiles = true;
 
   private constructor(private readonly dir: TempDir) {
     this.harness = startLocalRuntime(dir, {
@@ -34,7 +35,7 @@ export class AgentWorkWorld {
       attachmentLauncher: new AttachmentLauncher(
         new AttachmentTempFiles(dir.file('opened')),
         this.viewer,
-        { mark: () => Promise.resolve(true) },
+        { mark: () => Promise.resolve(this.canProtectFiles) },
       ),
     });
   }
@@ -63,6 +64,14 @@ export class AgentWorkWorld {
     expectOk(await this.bridge.invoke('local.agents.configure', { source, config: null }));
   }
 
+  async move(source: 'hermes' | 'paperclip', baseUrl = 'http://127.0.0.1:10'): Promise<void> {
+    const config =
+      source === 'hermes'
+        ? { source, config: { baseUrl, signInProvider: 'sample' } }
+        : { source, config: { connection: { kind: 'direct' as const, baseUrl }, webUrl: null } };
+    expectOk(await this.bridge.invoke('local.agents.configure', config));
+  }
+
   watch(ref: AgentWorkRef) {
     const events: AgentWorkEvent[] = [];
     const ends: string[] = [];
@@ -79,18 +88,7 @@ export class AgentWorkWorld {
   }
 
   private async connect(): Promise<void> {
-    const { bridge } = this;
-    expectOk(
-      await bridge.invoke('local.agents.configure', {
-        source: 'hermes',
-        config: { baseUrl: UNREACHABLE, signInProvider: 'sample' },
-      }),
-    );
-    expectOk(
-      await bridge.invoke('local.agents.configure', {
-        source: 'paperclip',
-        config: { connection: { kind: 'direct', baseUrl: UNREACHABLE }, webUrl: null },
-      }),
-    );
+    await this.move('hermes', UNREACHABLE);
+    await this.move('paperclip', UNREACHABLE);
   }
 }
