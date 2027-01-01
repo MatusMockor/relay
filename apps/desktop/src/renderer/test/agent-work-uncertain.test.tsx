@@ -61,6 +61,7 @@ describe('a reply nobody confirmed', () => {
     await waitFor(() => {
       expect(button('Poslať znova')).toBeDefined();
     });
+    expect(inWork().getByText(/tú istú správu, Paperclip ju nezdvojí/)).toBeDefined();
     expect(stub.writes.reply).toHaveLength(1);
 
     stub.written = { status: 'done', value: null };

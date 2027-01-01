@@ -23,7 +23,7 @@ const SIGN_IN_FROM: Readonly<Record<AgentWorkSourceKind, string>> = {
 
 export const problemTitle = ({ code }: AgentWorkProblem, source: AgentWorkSourceKind): string => {
   const titles: Readonly<Record<AgentWorkProblem['code'], string>> = {
-    offline: `${SOURCE_NAME[source]} neodpovedá`,
+    offline: `${SOURCE_NAME[source]} je nedostupný`,
     signInRequired: `Treba sa znova prihlásiť ${SIGN_IN_FROM[source]}`,
     notFound: source === 'hermes' ? 'Rozhovor sa nenašiel' : 'Úloha sa nenašla',
     notConfigured: `${SOURCE_NAME[source]} nie je pripojený`,

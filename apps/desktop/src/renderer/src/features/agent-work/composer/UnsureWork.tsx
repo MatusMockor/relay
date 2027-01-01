@@ -19,8 +19,12 @@ const CHECK_TEXT: Readonly<Record<Uncertain['check'], string>> = {
   gone: 'Požiadavka už na odpoveď nečaká a v histórii nie je potvrdenie, že tvoj text dorazil.',
   failed: 'Overiť sa to nepodarilo, zdroj neodpovedá.',
 };
-const SAME_MESSAGE = 'Opakovanie pošle tú istú správu, zdroj ju nezdvojí.';
 const NEW_MESSAGE = 'Ako nová správa môže prísť dvakrát.';
+
+const repeatText = ({ note }: WorkComposerState, source: string): string =>
+  note === null
+    ? `Opakovanie pošle tú istú správu, ${source} ju nezdvojí.`
+    : 'Opakovanie pošle to isté rozhodnutie.';
 
 const explanationOf = ({ check, message }: Uncertain, source: string): string =>
   check === 'none'
@@ -46,7 +50,7 @@ export function UnsureWork({ state, send, stale, canResend, onResend }: UnsureWo
       <p>
         <b>Neisté odoslanie.</b> {explanationOf(send, SOURCE_NAME[work.source])}
         {lost ? ` Prílohy sa nezachovali: ${state.lostFiles.join(', ')}.` : null}
-        {repeatable ? ` ${SAME_MESSAGE}` : null}
+        {repeatable ? ` ${repeatText(state, SOURCE_NAME[work.source])}` : null}
         {checked && !repeatable ? ` ${NEW_MESSAGE}` : null}
       </p>
       <div className="cm-unsure-f">

@@ -49,7 +49,7 @@ describe('trouble in an open run', () => {
     await untilWatching(stub, [HERMES_WORK]);
     expect(inWork().getByText('Načítavam…')).toBeDefined();
     report(stub, HERMES_WORK, { code: 'offline', message: 'Server neodpovedá.' });
-    expect(inWork().getByRole('alert').textContent).toContain('Hermes neodpovedá');
+    expect(inWork().getByRole('alert').textContent).toContain('Hermes je nedostupný');
 
     stub.setDetail(hermesDetail());
     click(button('Skúsiť znova'));
