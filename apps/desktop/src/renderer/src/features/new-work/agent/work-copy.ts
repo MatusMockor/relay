@@ -8,7 +8,10 @@ export const REPLACED = {
 } as const;
 
 export const EXPIRED =
-  'Od odoslania prešlo viac ako 6 dní. Relay už nevie zistiť, či úloha vznikla, a opakované odoslanie by mohlo vytvoriť druhú. Pozri sa do prehľadu, úloha mohla už aj skončiť. Potom zadanie zahoď, alebo ho zadaj ako novú úlohu.';
+  'Od odoslania prešlo viac ako 6 dní. Relay už nevie zistiť, či úloha vznikla, a opakované odoslanie by mohlo vytvoriť druhú. Pozri sa do prehľadu. Úlohy hotové viac ako dva dni v ňom už nie sú, tie nájdeš len priamo v Paperclipe. Potom zadanie zahoď, alebo ho zadaj ako novú úlohu.';
+
+export const filesToReturn = (names: readonly string[]): string =>
+  names.length === 0 ? '' : ` Do nového zadania treba znova priložiť súbory: ${names.join(', ')}.`;
 
 export interface WorkCopy {
   readonly placeholder: string;

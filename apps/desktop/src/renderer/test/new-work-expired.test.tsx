@@ -5,6 +5,7 @@ import { agentsFolder } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
 import {
   actionIn,
+  attach,
   newWorkFixture,
   type NewWorkFixture,
   openDialog,
@@ -13,6 +14,7 @@ import {
   tap,
   tapWhenFound,
   tapWhenReady,
+  textFile,
   textOf,
   waitForTargets,
   write,
@@ -81,6 +83,21 @@ describe('unconfirmed work older than Paperclip remembers', () => {
     });
     const keys = app.work.writes.start.map(({ requestKey }) => requestKey);
     expect(new Set(keys).size).toBe(2);
+  });
+
+  it('names the files that a new order needs again after a restart', async () => {
+    const dialog = await openDialog('paperclip');
+    await waitForTargets(dialog, 'Firma');
+    attach(dialog, [textFile('zadanie.txt')]);
+    await within(dialog).findByRole('button', { name: 'Odstrániť prílohu zadanie.txt' });
+    write(dialog, TEXT);
+    await tapWhenReady(dialog, 'Zadať úlohu');
+    await within(dialog).findByText(/Spojenie sa prerušilo/);
+    daysLater(6.1);
+    act(restartRelay);
+
+    await within(dialog).findByText(/treba znova priložiť súbory: zadanie.txt\./);
+    within(dialog).getByText(/nájdeš len priamo v Paperclipe/);
   });
 
   it('leads to the overview and keeps the text until the owner decides', async () => {

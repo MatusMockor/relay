@@ -51,7 +51,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
   };
   useStartShortcut(shortcut, start);
   const { replaced } = choice;
-  const closed = uncertain === null ? null : whyNotRepeat(state.attempt, replaced);
+  const closed = uncertain === null ? null : whyNotRepeat(state.attempt, replaced, lostFiles);
   const paused = source === 'paperclip' && choice.agent?.paused === true;
   return (
     <div ref={content} className="lch-form">
