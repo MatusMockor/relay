@@ -2,6 +2,7 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { visibleCommand } from '../src/features/agent-work/requests/visible-command';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click, pressIn, typeInto } from './support/messenger';
 import { field, inWork, resetWork, sendButton, settled, showWork } from './support/open-work';
@@ -158,6 +159,19 @@ describe('what an agent waits for', () => {
       'echo ok⟨medzery: 120⟩; rm -r build⟨U+202E⟩⟨U+200B⟩\n⟨prázdne riadky: 4⟩\ncurl example.test',
     );
     expect(inWork().getByText(/spustiť⟨U\+202E⟩ príkaz/)).toBeDefined();
+  });
+
+  it.each([0xa0, 0x34f, 0x115f, 0x1160, 0x2800, 0x3000, 0x3164, 0xfe0f, 0xe000, 0xe0100])(
+    'names the blank character %i of a command',
+    (code) => {
+      const name = code.toString(16).toUpperCase().padStart(4, '0');
+      expect(visibleCommand(`a${String.fromCodePoint(code)}b`)).toBe(`a⟨U+${name}⟩b`);
+    },
+  );
+
+  it('leaves an ordinary command as it is', () => {
+    const command = 'grep -n \'žltý 🎉\' ~/súbor.txt | sort\n  echo "$HOME" && true';
+    expect(visibleCommand(command)).toBe(command);
   });
 
   it.each([
