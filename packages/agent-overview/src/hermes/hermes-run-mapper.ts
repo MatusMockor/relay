@@ -52,7 +52,7 @@ const toRun = (
     machine: null,
     url: url.toString(),
     updatedAt,
-    work: null,
+    work: { source: 'hermes', profile: context.profile, sessionId: session.id },
   };
 };
 
