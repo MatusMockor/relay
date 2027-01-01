@@ -1,4 +1,4 @@
-import type { AgentWorkDetail, AgentWorkRef } from '@relay/shared';
+import { type AgentWorkDetail, type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
 import { useEffect, useMemo, useRef } from 'react';
 import { useUiStore } from '../../state/ui-store';
 import { AgentsNotice } from '../agents/AgentsNotice';
@@ -79,11 +79,12 @@ export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
   const documentKey = isGone(state.problem) ? null : wanted;
   const section = useRef<HTMLElement>(null);
   const opened = useMemo(() => ({ work, client, watcher }), [client, watcher, work]);
+  const workKey = agentWorkKeyOf(work);
   useEffect(
     () => () => {
-      forgetFailedDecisions(work);
+      forgetFailedDecisions(workKey);
     },
-    [work],
+    [workKey],
   );
   useRunSelection(work);
   useFocusWhenLost(section);

@@ -113,6 +113,13 @@ describe('a refused decision whose request is gone', () => {
     expect(isBarShown()).toBe(false);
   });
 
+  it('stays when the same run is opened once more', async () => {
+    await refusedApproval();
+    openWork({ ...PAPERCLIP_WORK });
+    await settled();
+    expect(isBarShown()).toBe(true);
+  });
+
   it('keeps the reason next to the text of a refused return', async () => {
     const { stub } = workStub(paperclipDetail({ requests: [REVIEW] }));
     await showWork(stub, PAPERCLIP_WORK);

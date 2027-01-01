@@ -62,26 +62,26 @@ export const setDecision = (
 };
 
 const forgetDecisions = (
-  work: AgentWorkRef,
+  workKey: string,
   isForgotten: (requestId: string, kind: DecisionState['kind']) => boolean,
 ): void => {
-  const forgotten = Object.entries(store.of(agentWorkKeyOf(work))).filter(([requestId, { kind }]) =>
+  const forgotten = Object.entries(store.of(workKey)).filter(([requestId, { kind }]) =>
     isForgotten(requestId, kind),
   );
   if (forgotten.length > 0) {
-    store.patch(
-      agentWorkKeyOf(work),
-      Object.fromEntries(forgotten.map(([requestId]) => [requestId, IDLE])),
-    );
+    store.patch(workKey, Object.fromEntries(forgotten.map(([requestId]) => [requestId, IDLE])));
   }
 };
 
 export const keepDecisionsOn = (work: AgentWorkRef, requestIds: readonly string[]): void => {
-  forgetDecisions(work, (requestId, kind) => kind === 'done' && !requestIds.includes(requestId));
+  forgetDecisions(
+    agentWorkKeyOf(work),
+    (requestId, kind) => kind === 'done' && !requestIds.includes(requestId),
+  );
 };
 
-export const forgetFailedDecisions = (work: AgentWorkRef): void => {
-  forgetDecisions(work, (_requestId, kind) => kind === 'failed');
+export const forgetFailedDecisions = (workKey: string): void => {
+  forgetDecisions(workKey, (_requestId, kind) => kind === 'failed');
 };
 
 export interface UnsettledDecision {
