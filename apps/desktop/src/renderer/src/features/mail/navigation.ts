@@ -20,11 +20,14 @@ const narrowPanelIn = (folder: Folder, { rightNarrow }: UiState): UiState['right
     ? rightNarrow
     : null;
 
+const keepsRun = (from: Folder, to: Folder): boolean =>
+  sameFolder(from, to) || from.kind === 'agentRun' || to.kind === 'agentRun';
+
 export const selectFolder = (folder: Folder): void => {
   setUi((state) => ({
     folder,
     rightNarrow: narrowPanelIn(folder, state),
-    agentRunKey: sameFolder(state.folder, folder) ? state.agentRunKey : null,
+    agentRunKey: keepsRun(state.folder, folder) ? state.agentRunKey : null,
     ...NOTHING_OPEN,
     reply: null,
     searchOpen: false,

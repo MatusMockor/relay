@@ -49,6 +49,9 @@ export const useSourceTitle = (folder: Folder): SourceTitle | null => {
     const shortcut = shortcuts.find((item) => item.id === folder.shortcutId);
     return { label: shortcut?.label ?? 'Discord', icon: 'people' };
   }
+  if (folder.kind === 'agentRun') {
+    return { label: SOURCE_LABEL[folder.ref.source], icon: 'robot' };
+  }
   if (folder.kind !== 'agents') {
     return null;
   }

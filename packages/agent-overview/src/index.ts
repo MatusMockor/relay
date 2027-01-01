@@ -10,3 +10,8 @@ export * from './http/http-transport';
 export * from './http/node-http-transport';
 export * from './t3/t3-credentials';
 export * from './t3/t3-sign-in';
+export * from './hermes/work/create-hermes-work';
+export * from './paperclip/work/create-paperclip-work';
+export * from './work/agent-work-error';
+export * from './work/agent-work-source';
+export * from './work/unsupported-agent-work';

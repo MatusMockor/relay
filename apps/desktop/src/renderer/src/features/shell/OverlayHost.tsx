@@ -8,6 +8,7 @@ import { LauncherHost } from '../launcher/LauncherHost';
 import { MoveHost } from '../mail/MoveHost';
 import { selectScope } from '../mail/navigation';
 import { useAccountsModel } from '../mail/use-accounts-model';
+import { NewWorkDialog } from '../new-work/NewWorkDialog';
 import { CommandPalette } from '../palette/CommandPalette';
 import { ReminderHost } from '../reminders/ReminderHost';
 import { RuleFromMailHost } from '../rule-from-mail/RuleFromMailHost';
@@ -62,6 +63,7 @@ export function OverlayHost() {
       {overlay?.kind === 'labels' ? <LabelHost /> : null}
       {overlay?.kind === 'ruleFromMail' ? <RuleFromMailHost /> : null}
       {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
+      {overlay?.kind === 'newWork' ? <NewWorkDialog source={overlay.source} /> : null}
       <LauncherHost />
       <Toasts />
       <ConfirmRestore />

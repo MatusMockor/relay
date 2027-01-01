@@ -28,6 +28,7 @@ const RUN: AgentRun = {
   url: null,
   updatedAt: '2026-12-29T10:00:00.000Z',
   detail: null,
+  work: null,
 };
 
 class CountingSource implements AgentSource {

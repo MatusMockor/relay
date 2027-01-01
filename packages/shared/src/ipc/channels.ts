@@ -4,6 +4,7 @@ import {
   agentOverviewStreamChannels,
 } from './agent-overview-channels';
 import { agentSetupInvokeChannels, agentSetupStreamChannels } from './agent-setup-channels';
+import { agentWorkInvokeChannels, agentWorkStreamChannels } from './agent-work-channels';
 import { appInvokeChannels, appStreamChannels } from './app-channels';
 import { attachmentInvokeChannels } from './attachment-channels';
 import { attachmentOpenInvokeChannels } from './attachment-open-channels';
@@ -53,6 +54,7 @@ export const ipcInvokeChannels = {
   ...discordLaunchInvokeChannels,
   ...discordCheckInvokeChannels,
   ...agentSetupInvokeChannels,
+  ...agentWorkInvokeChannels,
   ...windowInvokeChannels,
   ...recoveryInvokeChannels,
   ...sourceInvokeChannels,
@@ -67,6 +69,7 @@ export const ipcStreamChannels = {
   ...chatStreamChannels,
   ...agentOverviewStreamChannels,
   ...agentSetupStreamChannels,
+  ...agentWorkStreamChannels,
   ...discordLaunchStreamChannels,
   ...discordCheckStreamChannels,
 };

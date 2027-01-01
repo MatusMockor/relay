@@ -2,6 +2,7 @@ import type { AccountScope } from '@relay/client';
 import type {
   AccountId,
   Address,
+  AgentSourceKind,
   ChatConversationId,
   Draft,
   DraftAttachment,
@@ -64,6 +65,7 @@ export type OverlayState =
   | { readonly kind: 'palette' }
   | { readonly kind: 'search'; readonly query?: string }
   | { readonly kind: 'shortcuts' }
+  | { readonly kind: 'newWork'; readonly source: AgentSourceKind | null }
   | SettingsOverlay
   | { readonly kind: 'compose'; readonly init: ComposeInit; readonly scope: AccountScope }
   | { readonly kind: 'remind'; readonly threadId: ThreadId; readonly anchor: AnchorRect }

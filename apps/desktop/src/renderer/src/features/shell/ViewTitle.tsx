@@ -5,6 +5,7 @@ import { useAppContext } from '../../data/hooks/services-context';
 import { useUiStore } from '../../state/ui-store';
 import { useNow } from '../calendar/use-now';
 import { WorkspaceTitle } from '../messenger/header/WorkspaceTitle';
+import { SOURCE_LABEL } from '../sources/source-names';
 import { NEXT_LABEL, SOURCES_LABEL } from '../sources/use-source-title';
 import { dayTitle } from './day-title';
 import { FolderTitle } from './FolderTitle';
@@ -65,6 +66,9 @@ export function ViewTitle() {
   }
   if (folder.kind === 'agents') {
     return <TitleText label={AGENTS_TITLE} />;
+  }
+  if (folder.kind === 'agentRun') {
+    return <TitleText label={SOURCE_LABEL[folder.ref.source]} />;
   }
   if (folder.kind === 'sources') {
     return <TitleText label={SOURCES_LABEL} />;

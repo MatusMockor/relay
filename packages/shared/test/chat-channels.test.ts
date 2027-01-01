@@ -141,6 +141,7 @@ describe('agent overview channels', () => {
     url: 'https://example.com/threads/1',
     updatedAt: '2026-01-02T08:00:00.000Z',
     detail: null,
+    work: null,
   };
   const snapshot = {
     source: 't3',
