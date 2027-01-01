@@ -18,6 +18,7 @@ export const AgentWorkFileSchema = z.object({
   name: z.string().min(1).max(1_000),
   size: z.number().int().nonnegative().nullable(),
   mimeType: z.string().max(255).nullable(),
+  canOpen: z.boolean().default(true),
 });
 export type AgentWorkFile = z.infer<typeof AgentWorkFileSchema>;
 

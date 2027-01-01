@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AgentRunSchema,
   type AgentWorkEntry,
+  AgentWorkFileSchema,
   agentWorkKeyOf,
   type AgentWorkRef,
   AgentWorkRequestSchema,
@@ -50,6 +51,12 @@ describe('agent work contracts', () => {
   it('reads a question without the number of answers as a question with one answer', () => {
     const question = { kind: 'question', id: 'q', text: 'Farba?', options: [], allowsText: true };
     expect(AgentWorkRequestSchema.parse(question)).toEqual({ ...question, multiple: false });
+  });
+
+  it('reads a file as one that can be opened unless the source says otherwise', () => {
+    const file = { id: 'f', name: 'cenník.pdf', size: 4, mimeType: null };
+    expect(AgentWorkFileSchema.parse(file)).toEqual({ ...file, canOpen: true });
+    expect(AgentWorkFileSchema.parse({ ...file, canOpen: false }).canOpen).toBe(false);
   });
 
   it('needs what was shown to reply, to stop and to resume', () => {

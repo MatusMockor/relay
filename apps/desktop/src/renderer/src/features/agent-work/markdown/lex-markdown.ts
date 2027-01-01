@@ -11,7 +11,7 @@ export const lexMarkdown = (text: string): readonly MarkedToken[] => {
   }
   try {
     const tokens = new BoundedLexer({ gfm: true }).lex(text) as MarkedToken[];
-    return tokens.filter(({ type }) => type !== 'space' && type !== 'def');
+    return tokens.filter(({ type }) => type !== 'space');
   } catch {
     return plain(text);
   }

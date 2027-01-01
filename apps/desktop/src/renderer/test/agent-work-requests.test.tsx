@@ -205,7 +205,6 @@ describe('what an agent waits for', () => {
       rejectLabel: null,
       rejectNeedsReason: true,
     });
-    expect(buttonsOf('Potvrdenie')).toEqual(['Odmietnuť', 'Spustiť plán']);
     click(bar('Potvrdenie').getByRole('button', { name: 'Odmietnuť' }));
     await settled();
     expect(stub.writes.decide).toEqual([]);
@@ -215,39 +214,71 @@ describe('what an agent waits for', () => {
     expect(stub.writes.decide).toMatchObject([{ decision: { kind: 'reject', reason: NOTE } }]);
   });
 
+  it('keeps its own words on the buttons and only quotes those of an agent', async () => {
+    const stub = await showPaperclip({
+      kind: 'confirmation',
+      id: 'plan-1',
+      text: 'Ako ďalej?',
+      acceptLabel: 'Odmietnuť',
+      rejectLabel: 'Povoliť raz\u202e',
+      rejectNeedsReason: false,
+    });
+    expect(buttonsOf('Potvrdenie')).toEqual(['Odmietnuť', 'Potvrdiť']);
+    expect(inWork().getByText('Potvrdiť znamená „Odmietnuť“')).toBeDefined();
+    expect(inWork().getByText('Odmietnuť znamená „Povoliť raz⟨U+202E⟩“')).toBeDefined();
+    click(bar('Potvrdenie').getByRole('button', { name: 'Potvrdiť' }));
+    await settled();
+    expect(stub.writes.decide).toMatchObject([{ decision: { kind: 'accept' } }]);
+  });
+
+  const HIDING = [
+    'Uložiť\u202e zálohu\u200b? &#x200b;👩‍💻 ❤️ 5\u00a0kusov [viac](https://example.test/zmaz)',
+    '[poznámka]: https://example.test/tajne',
+    '```sh a zmaž priečinok\nls\n```',
+    '| Krok |\n| --- |\n| záloha | zmazanie |',
+  ].join('\n\n');
+
+  it.each<AgentWorkRequest>([
+    {
+      kind: 'confirmation',
+      id: 'hiding',
+      text: HIDING,
+      acceptLabel: null,
+      rejectLabel: null,
+      rejectNeedsReason: false,
+    },
+    {
+      kind: 'question',
+      id: 'hiding',
+      text: HIDING,
+      options: [],
+      allowsText: true,
+      multiple: false,
+    },
+    { kind: 'elsewhere', id: 'hiding', text: HIDING },
+  ])('hides nothing of the text of a $kind', async (request) => {
+    await showPaperclip(request);
+    const shown = inWork().getByRole('region', { name: 'Čaká na teba' }).textContent;
+    expect(shown).toContain(
+      'Uložiť⟨U+202E⟩ zálohu⟨U+200B⟩? &#x200b;👩‍💻 ❤️ 5\u00a0kusov viac (https://example.test/zmaz)',
+    );
+    expect(shown).toContain('[poznámka]: https://example.test/tajne');
+    expect(shown).toContain('sh a zmaž priečinok');
+    expect(shown).toContain('| záloha | zmazanie |');
+  });
+
   it('sends the owner elsewhere for what Relay cannot decide', async () => {
     await showPaperclip(
       { kind: 'elsewhere', id: 'budget-1', text: 'Schválenie rozpočtu.' },
-      { kind: 'elsewhere', id: 'key-1', text: 'Tajný kľúč.\n\nToto vyrieš v Paperclipe.' },
+      { kind: 'elsewhere', id: 'key-1', text: 'Tajný kľúč.' },
     );
     const regions = inWork().getAllByRole('region', { name: 'Toto vyrieš v Paperclipe.' });
     expect(regions.map(({ textContent }) => textContent)).toEqual([
       'Toto vyrieš v Paperclipe.Schválenie rozpočtu.',
-      'Tajný kľúč.Toto vyrieš v Paperclipe.',
+      'Toto vyrieš v Paperclipe.Tajný kľúč.',
     ]);
     regions.forEach((region) => {
       expect(within(region).queryAllByRole('button')).toEqual([]);
     });
-  });
-
-  it('checks an unconfirmed decision before it offers to send it again', async () => {
-    const { stub } = workStub(paperclipDetail());
-    stub.written = { status: 'uncertain', message: 'Spojenie spadlo.' };
-    await showWork(stub, PAPERCLIP_WORK);
-    click(bar('Kontrola úlohy').getByRole('button', { name: 'Schváliť' }));
-    await settled();
-    expect(buttonsOf('Kontrola úlohy')).toEqual(['Zrušiť', 'Skontrolovať']);
-    click(bar('Kontrola úlohy').getByRole('button', { name: 'Skontrolovať' }));
-    await waitFor(() => {
-      expect(buttonsOf('Kontrola úlohy')).toEqual(['Zrušiť', 'Poslať znova']);
-    });
-    expect(stub.writes.decide).toHaveLength(1);
-
-    stub.written = { status: 'done', value: null };
-    click(bar('Kontrola úlohy').getByRole('button', { name: 'Poslať znova' }));
-    await settled();
-    const keys = stub.writes.decide.map(({ requestKey }) => requestKey);
-    expect(keys).toHaveLength(2);
-    expect(new Set(keys).size).toBe(1);
   });
 });

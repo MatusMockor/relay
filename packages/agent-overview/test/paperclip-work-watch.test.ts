@@ -54,7 +54,9 @@ describe('watching a Paperclip task', () => {
         id: issue.id,
         author: { kind: 'me', name: 'Ty' },
         markdown: issue.description,
-        files: [{ id: brief.id, name: 'cenník.pdf', size: 4, mimeType: 'application/pdf' }],
+        files: [
+          { id: brief.id, name: 'cenník.pdf', size: 4, mimeType: 'application/pdf', canOpen: true },
+        ],
       },
       { kind: 'step', id: `run:${run.id}`, label: 'Robin: práca dokončená', state: 'done' },
       {

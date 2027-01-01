@@ -1,46 +1,43 @@
 import type { AgentWorkDecision, AgentWorkDetail } from '@relay/shared';
 import type { OpenedWork } from '../work-context';
-import { outcomeOf } from '../write/write-outcome';
-import {
-  type DecisionAttempt,
-  decisionOf,
-  type DecisionState,
-  setDecision,
-} from './decision-store';
+import { outcomeOf, outcomeOfRepeat } from '../write/write-outcome';
+import type { DecisionAttempt } from './decision-drafts';
+import { decisionOf, type DecisionState, setDecision } from './decision-store';
 
 export const DECIDED_REREAD_MS = 3_000;
 
 const isWaiting = (detail: AgentWorkDetail, requestId: string): boolean =>
   detail.requests.some(({ id }) => id === requestId);
 
-const confirmGone = async ({ work, watcher }: OpenedWork, requestId: string): Promise<void> => {
-  const isDone = () => decisionOf(work, requestId).kind === 'done';
-  await new Promise((resolve) => {
-    window.setTimeout(resolve, DECIDED_REREAD_MS);
-  });
-  if (!isDone()) {
-    return;
-  }
-  await watcher.reread();
-  if (isDone()) {
-    setDecision(work, requestId, { kind: 'idle' });
-  }
+export const followDecided = ({ work, watcher }: OpenedWork, requestId: string): (() => void) => {
+  let followed = true;
+  const timer = window.setTimeout(() => {
+    void watcher.reread().then(() => {
+      if (followed && decisionOf(work, requestId).kind === 'done') {
+        setDecision(work, requestId, { kind: 'idle' });
+      }
+    });
+  }, DECIDED_REREAD_MS);
+  return () => {
+    followed = false;
+    window.clearTimeout(timer);
+  };
 };
 
-export const markDecided = (opened: OpenedWork, requestId: string): void => {
-  setDecision(opened.work, requestId, { kind: 'done' });
-  void confirmGone(opened, requestId);
+export const markDecided = ({ work }: OpenedWork, requestId: string): void => {
+  setDecision(work, requestId, { kind: 'done' });
 };
 
 const deliver = async (
   opened: OpenedWork,
   requestId: string,
   attempt: DecisionAttempt,
+  outcomeFrom: typeof outcomeOf,
 ): Promise<void> => {
   const { work, client } = opened;
   const sending: DecisionState = { kind: 'sending', attempt };
   setDecision(work, requestId, sending);
-  const outcome = await outcomeOf(() => client.decide({ ref: work, requestId, ...attempt }));
+  const outcome = await outcomeFrom(() => client.decide({ ref: work, requestId, ...attempt }));
   if (decisionOf(work, requestId) !== sending) {
     return;
   }
@@ -64,7 +61,7 @@ export const decide = async (
   if (kind !== 'idle' && kind !== 'failed') {
     return;
   }
-  await deliver(opened, requestId, { requestKey: crypto.randomUUID(), decision });
+  await deliver(opened, requestId, { requestKey: crypto.randomUUID(), decision }, outcomeOf);
 };
 
 export const decideAgain = async (opened: OpenedWork, requestId: string): Promise<void> => {
@@ -72,7 +69,7 @@ export const decideAgain = async (opened: OpenedWork, requestId: string): Promis
   if (state.kind !== 'uncertain' || state.check !== 'missing') {
     return;
   }
-  await deliver(opened, requestId, state.attempt);
+  await deliver(opened, requestId, state.attempt, outcomeOfRepeat);
 };
 
 export const checkDecision = async (opened: OpenedWork, requestId: string): Promise<void> => {
@@ -94,7 +91,7 @@ export const checkDecision = async (opened: OpenedWork, requestId: string): Prom
   setDecision(
     work,
     requestId,
-    isWaiting(detail, requestId) ? { ...state, check: 'missing' } : { kind: 'idle' },
+    isWaiting(detail, requestId) ? { ...state, check: 'missing' } : state,
   );
 };
 

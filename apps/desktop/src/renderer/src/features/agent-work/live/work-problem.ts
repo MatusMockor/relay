@@ -16,15 +16,10 @@ export const workStatus = ({ detail, problem }: WorkState): StatusMeta | null =>
   return detail === null ? null : RUN_STATE[detail.state];
 };
 
-const SIGN_IN_FROM: Readonly<Record<AgentWorkSourceKind, string>> = {
-  hermes: 'do Hermesu',
-  paperclip: 'do Paperclipu',
-};
-
 export const problemTitle = ({ code }: AgentWorkProblem, source: AgentWorkSourceKind): string => {
   const titles: Readonly<Record<AgentWorkProblem['code'], string>> = {
-    offline: `${SOURCE_NAME[source]} neodpovedá`,
-    signInRequired: `Treba sa znova prihlásiť ${SIGN_IN_FROM[source]}`,
+    offline: source === 'hermes' ? 'Rozhovor sa nedá načítať' : 'Úloha sa nedá načítať',
+    signInRequired: `${SOURCE_NAME[source]} čaká na prihlásenie`,
     notFound: source === 'hermes' ? 'Rozhovor sa nenašiel' : 'Úloha sa nenašla',
     notConfigured: `${SOURCE_NAME[source]} nie je pripojený`,
   };

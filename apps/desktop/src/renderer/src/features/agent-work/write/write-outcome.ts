@@ -20,3 +20,18 @@ export const outcomeOf = async (
       : { kind: 'failed', message: describeError(error) };
   }
 };
+
+export type Uncertain = Extract<WriteOutcome, { readonly kind: 'uncertain' }>;
+export type RepeatOutcome = Exclude<WriteOutcome, { readonly kind: 'failed' }>;
+
+export const stillUncertain = (reason: string): Uncertain => ({
+  kind: 'uncertain',
+  message: `Opakovanie neprešlo: ${reason} O prvom pokuse stále nevedno, či dorazil.`,
+});
+
+export const outcomeOfRepeat = async (
+  write: () => Promise<AgentWorkWrite<null>>,
+): Promise<RepeatOutcome> => {
+  const outcome = await outcomeOf(write);
+  return outcome.kind === 'failed' ? stillUncertain(outcome.message) : outcome;
+};

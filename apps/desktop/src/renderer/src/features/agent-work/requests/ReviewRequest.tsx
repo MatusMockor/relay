@@ -9,7 +9,7 @@ export function ReviewRequest({ request, blocked }: RequestProps<'review'>) {
   const actions = useRequestActions(request.id, blocked);
   return (
     <RequestBar
-      requestId={request.id}
+      request={request}
       label="Kontrola úlohy"
       blocked={blocked}
       text={

@@ -31,7 +31,7 @@ const problemOf = (error: unknown): AgentWorkProblem => {
   if (error instanceof AgentSourceError) {
     return { code: error.status, message: error.message };
   }
-  return { code: 'offline', message: 'Rozhovor sa nepodarilo načítať.' };
+  return { code: 'offline', message: 'Pri čítaní z Hermes nastala neočakávaná chyba.' };
 };
 
 export class ConversationWatch {

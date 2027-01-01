@@ -7,7 +7,34 @@ import { formatSize } from '../../attachments/format-size';
 import { fileBadge } from '../../messenger/files/chat-file-kind';
 import { useOpenedWork } from '../work-context';
 
-function WorkFile({ file }: { readonly file: AgentWorkFile }) {
+interface WorkFileProps {
+  readonly file: AgentWorkFile;
+}
+
+const sizeOf = ({ size }: AgentWorkFile): string | null =>
+  size === null ? null : formatSize(size);
+
+function FileName({ file, note }: WorkFileProps & { readonly note: string | null }) {
+  return (
+    <>
+      <span className="att-ty" aria-hidden="true">
+        {fileBadge(file)}
+      </span>
+      <span className="n">{file.name}</span>
+      {note === null ? null : <span className="z">{note}</span>}
+    </>
+  );
+}
+
+function ListedFile({ file }: WorkFileProps) {
+  return (
+    <li className="att cm-file aw-file" title={file.name}>
+      <FileName file={file} note={sizeOf(file)} />
+    </li>
+  );
+}
+
+function OpenableFile({ file }: WorkFileProps) {
   const { work, client } = useOpenedWork();
   const [busy, setBusy] = useState(false);
   const open = () => {
@@ -21,7 +48,7 @@ function WorkFile({ file }: { readonly file: AgentWorkFile }) {
         setBusy(false);
       });
   };
-  const size = file.size === null ? null : formatSize(file.size);
+  const size = sizeOf(file);
   return (
     <li className="att cm-file">
       <button
@@ -32,11 +59,7 @@ function WorkFile({ file }: { readonly file: AgentWorkFile }) {
         disabled={busy}
         onClick={open}
       >
-        <span className="att-ty" aria-hidden="true">
-          {fileBadge(file)}
-        </span>
-        <span className="n">{file.name}</span>
-        <span className="z">{busy ? 'Otváram…' : size}</span>
+        <FileName file={file} note={busy ? 'Otváram…' : size} />
         <Icon name="external" size={14} />
       </button>
     </li>
@@ -46,9 +69,13 @@ function WorkFile({ file }: { readonly file: AgentWorkFile }) {
 export function WorkFiles({ files }: { readonly files: readonly AgentWorkFile[] }) {
   return files.length === 0 ? null : (
     <ul className="cm-files" aria-label="Prílohy">
-      {files.map((file) => (
-        <WorkFile key={file.id} file={file} />
-      ))}
+      {files.map((file) =>
+        file.canOpen ? (
+          <OpenableFile key={file.id} file={file} />
+        ) : (
+          <ListedFile key={file.id} file={file} />
+        ),
+      )}
     </ul>
   );
 }

@@ -1,20 +1,27 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef } from 'react';
-import { formatSize } from '../../attachments/format-size';
-import { AttachmentChip } from '../../compose/attachments/AttachmentChip';
 import { ComposerArea } from '../../messenger/composer/ComposerArea';
 import { ActButton } from '../ActButton';
 import type { WorkState } from '../live/work-state';
 import { useOpenedWork } from '../work-context';
-import { resendWork, settleIfDelivered, submitWork } from './deliver-work';
+import { canResend, resendWork, settleIfDelivered, submitWork } from './deliver-work';
 import { NoteLine } from './NoteLine';
 import { NOTE_WORDS } from './note-words';
+import { ReplyMeaning } from './ReplyMeaning';
 import { StopButton } from './StopButton';
 import { useWorkFiles } from './use-work-files';
 import { patchWorkComposer, useWorkComposer } from './work-composer-store';
-import { canDeliver, chosenLabels, isNoteStale, isUnlocked } from './work-target';
+import {
+  canDeliver,
+  chosenLabels,
+  hasDraft,
+  isNoteStale,
+  isReplyChanged,
+  isUnlocked,
+} from './work-target';
 import { WorkComposerNotice } from './WorkComposerNotice';
+import { WorkFileChips } from './WorkFileChips';
 
 const placeholderOf = ({ ref, agent }: AgentWorkDetail): string => {
   if (ref.source === 'hermes') {
@@ -33,7 +40,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
   const { work } = opened;
   const state = useWorkComposer(work);
   const area = useRef<HTMLTextAreaElement>(null);
-  const { note, send } = state;
+  const { note, replyKey, send } = state;
   const unlocked = isUnlocked(state);
   const files = useWorkFiles(detail.acceptsFiles && note === null && unlocked);
   const shown = { detail, problem };
@@ -43,6 +50,12 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
   useEffect(() => {
     settleIfDelivered(opened, detail);
   }, [detail, opened, send]);
+  const unseen = note === null && replyKey === null && hasDraft(state);
+  useEffect(() => {
+    if (unseen) {
+      patchWorkComposer(work, { replyKey: detail.replyKey });
+    }
+  }, [detail.replyKey, unseen, work]);
 
   const stop =
     detail.stopKey === null ? null : (
@@ -77,6 +90,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
         state={state}
         stale={isNoteStale(note, detail)}
         closedReason={closedReason}
+        canResend={canResend(state, shown)}
         onResend={() => {
           void resendWork(opened, shown);
         }}
@@ -89,6 +103,16 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
           onCancel={leaveNote}
         />
       )}
+      {note === null && closedReason === null ? (
+        <ReplyMeaning
+          notice={detail.replyNotice}
+          changed={send.kind !== 'sending' && isReplyChanged(state, detail)}
+          onSeen={() => {
+            patchWorkComposer(work, { replyKey: detail.replyKey });
+            area.current?.focus();
+          }}
+        />
+      ) : null}
       <div className="cm-field">
         <ComposerArea
           area={area}
@@ -105,22 +129,9 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
           onCancel={note === null || !unlocked ? undefined : leaveNote}
         />
       </div>
-      {state.files.length === 0 || note !== null ? null : (
-        <ul className="att-chips aw-chips" aria-label="Prílohy">
-          {state.files.map(({ key, name, content }) => (
-            <AttachmentChip
-              key={key}
-              kind="ready"
-              name={name}
-              status={formatSize(content.size)}
-              disabled={!unlocked}
-              onRemove={() => {
-                files.remove(key);
-              }}
-            />
-          ))}
-        </ul>
-      )}
+      {note === null ? (
+        <WorkFileChips files={state.files} disabled={!unlocked} onRemove={files.remove} />
+      ) : null}
       <div className="cm-cmp-f">
         {detail.acceptsFiles && note === null ? (
           <IconButton label="Priložiť súbor" disabled={!unlocked} onClick={files.pick}>

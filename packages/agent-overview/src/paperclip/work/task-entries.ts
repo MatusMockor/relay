@@ -75,6 +75,7 @@ const toFile = (file: PaperclipAttachment): AgentWorkFile => ({
   name: file.originalFilename || UNTITLED_FILE,
   size: file.byteSize ?? null,
   mimeType: file.contentType ?? null,
+  canOpen: true,
 });
 
 const filesOf = (task: TaskTimeline, commentId: string | null): AgentWorkFile[] =>

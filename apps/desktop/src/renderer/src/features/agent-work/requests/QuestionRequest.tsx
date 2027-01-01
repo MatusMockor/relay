@@ -1,19 +1,17 @@
-import { Markdown } from '../markdown/Markdown';
-import { MultipleChoice } from './MultipleChoice';
+import { QuestionChoices } from './QuestionChoices';
 import { RequestBar } from './RequestBar';
+import { RequestText } from './RequestText';
 import type { RequestProps } from './request-props';
-import { SingleChoice } from './SingleChoice';
 
 export function QuestionRequest({ request, blocked }: RequestProps<'question'>) {
-  const Choice = request.multiple && request.options.length > 0 ? MultipleChoice : SingleChoice;
   return (
     <RequestBar
-      requestId={request.id}
+      request={request}
       label="Otázka"
       blocked={blocked}
-      text={<Markdown text={request.text} />}
+      text={<RequestText text={request.text} />}
     >
-      <Choice request={request} blocked={blocked} />
+      <QuestionChoices request={request} blocked={blocked} />
     </RequestBar>
   );
 }
