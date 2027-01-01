@@ -125,6 +125,18 @@ describe('requests of Paperclip agents', () => {
     });
   });
 
+  it.each([
+    ['single', false],
+    ['multi', true],
+  ])('says whether a %s question takes more options', async (selectionMode, multiple) => {
+    world.board.addInteraction(issue.id, 'ask_user_questions', {
+      questions: [question({ selectionMode })],
+    });
+    expect((await world.detail(issue)).requests).toMatchObject([
+      { kind: 'question', text: 'Ktorú farbu?', multiple },
+    ]);
+  });
+
   it('shows what the options of a question mean', async () => {
     const options = [
       { id: 'red', label: 'Červená', description: 'Je skladom.' },
