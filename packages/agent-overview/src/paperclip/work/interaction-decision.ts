@@ -1,4 +1,5 @@
 import type { AgentWorkDecision } from '@relay/shared/domain';
+import { z } from 'zod';
 import { unsupportedWork } from '../../work/agent-work-error';
 import type { DecisionHandler } from './decision-handler';
 import type { PaperclipInteraction } from './paperclip-work-schemas';
@@ -21,6 +22,16 @@ const OUTCOMES: Readonly<Partial<Record<AgentWorkDecision['kind'], string>>> = {
   deny: 'rejected',
   answer: 'answered',
 };
+
+const StoredAnswersSchema = z.object({
+  answers: z.array(
+    z.object({
+      questionId: z.string(),
+      optionIds: z.array(z.string()),
+      otherText: z.string().nullish(),
+    }),
+  ),
+});
 
 const reject = (reason: string | undefined): InteractionAnswer => {
   const given = reason?.trim() ?? '';
@@ -87,6 +98,22 @@ const answerOf = (
   throw unsupportedWork();
 };
 
+const answerKey = (optionIds: readonly string[], otherText: string | null | undefined): string =>
+  JSON.stringify([[...new Set(optionIds)].sort(), otherText ?? '']);
+
+const holdsMyAnswer = (decision: AgentWorkDecision, interaction: PaperclipInteraction): boolean => {
+  if (decision.kind !== 'answer') {
+    return true;
+  }
+  const mine = answerOf(decision, interaction);
+  const stored = StoredAnswersSchema.safeParse(interaction.result).data?.answers.at(0);
+  return (
+    mine.action === 'respond' &&
+    stored !== undefined &&
+    answerKey(stored.optionIds, stored.otherText) === answerKey(mine.optionIds, mine.otherText)
+  );
+};
+
 export const interactionDecision: DecisionHandler = {
   prefix: interactionRequestId(''),
   send: async ({ input, writes }, task) => {
@@ -107,7 +134,9 @@ export const interactionDecision: DecisionHandler = {
   },
   landed: async ({ input, reads }) =>
     (await reads.interactions(input.ref.issueId)).some(
-      ({ id, status }) =>
-        interactionRequestId(id) === input.requestId && status === OUTCOMES[input.decision.kind],
+      (interaction) =>
+        interactionRequestId(interaction.id) === input.requestId &&
+        interaction.status === OUTCOMES[input.decision.kind] &&
+        holdsMyAnswer(input.decision, interaction),
     ),
 };

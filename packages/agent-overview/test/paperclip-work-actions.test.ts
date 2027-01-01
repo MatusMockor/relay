@@ -128,6 +128,23 @@ describe('acting on a Paperclip task', () => {
     });
   });
 
+  it('does not take an agent that is gone for a resumed one', async () => {
+    const agent = { id: ROBIN_ID, name: 'Robin', status: 'paused' };
+    world.board.agents = [agent];
+    const issue = world.board.addIssue();
+    world.stub.tasks.loseNext({
+      method: 'POST',
+      path: /resume$/,
+      isProcessed: false,
+      meanwhile: () => {
+        agent.status = 'terminated';
+      },
+    });
+    await expect(world.source.resumeAgent(refOf(issue), world.signal)).rejects.toMatchObject({
+      name: 'LostAnswerError',
+    });
+  });
+
   it('opens documents and files of the task only', async () => {
     const issue = world.board.addIssue();
     const document = world.board.addDocument(issue.id);

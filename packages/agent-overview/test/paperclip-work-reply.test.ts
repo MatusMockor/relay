@@ -113,6 +113,22 @@ describe('replying to a Paperclip task', () => {
     ]);
   });
 
+  it('attaches only the files of the last attempt', async () => {
+    const issue = world.board.addIssue();
+    const requestKey = randomUUID();
+    const failing = [textFile('a.txt', 'A'), textFile('b.txt', '')];
+    await expect(reply(issue, 'Prílohy', requestKey, failing)).rejects.toMatchObject({
+      reason: 'refused',
+    });
+    await reply(issue, 'Prílohy', requestKey, [textFile('c.txt', 'C')]);
+    const [comment] = world.board.comments;
+    expect(
+      world.board.files
+        .filter(({ issueCommentId }) => issueCommentId === comment?.id)
+        .map(({ originalFilename }) => originalFilename),
+    ).toEqual(['c.txt']);
+  });
+
   it('finds out that a message arrived although the answer was lost', async () => {
     const issue = world.board.addIssue();
     world.stub.tasks.loseNext({ method: 'PATCH', path: /issues/, isProcessed: true });

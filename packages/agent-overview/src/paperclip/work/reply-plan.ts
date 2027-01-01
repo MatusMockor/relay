@@ -1,7 +1,7 @@
 import { isClosed, type PaperclipTask } from './paperclip-task';
 import type { IssueChange } from './paperclip-work-writes';
 import { type ResponsibleAgent, responsibleAgentOf } from './responsible-agent';
-import { isMyStage } from './task-stage';
+import { isHeldBySomeoneElse, isMyStage } from './task-stage';
 
 export type ReplyPlan =
   | { readonly kind: 'refused'; readonly reason: string }
@@ -25,6 +25,12 @@ export const planReply = (task: PaperclipTask): ReplyPlan => {
   }
   if (task.issue.conversationAgentId) {
     return { kind: 'conversation' };
+  }
+  if (isHeldBySomeoneElse(task)) {
+    return {
+      kind: 'refused',
+      reason: 'Úlohu má teraz u seba iný človek. Správa by mu ju vzala, napíš ju v Paperclipe.',
+    };
   }
   if (isMyStage(task)) {
     return {

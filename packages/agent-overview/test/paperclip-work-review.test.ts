@@ -115,6 +115,19 @@ describe('reviewing a Paperclip task', () => {
     expect(issue.assigneeAgentId).toBe(ROBIN_ID);
   });
 
+  it('never approves over an older message that was rewritten', async () => {
+    const issue = world.board.addIssue(MINE);
+    world.board.addRun(issue.id);
+    const older = world.board.addComment(issue.id, 'Cena je 100 eur.');
+    world.board.addComment(issue.id, 'Hotovo.');
+    const requestId = await world.request(issue, 'review');
+    Object.assign(older, { body: 'Cena je 900 eur.', updatedAt: world.board.now() });
+    await expect(decide(issue, requestId, { kind: 'approve' })).rejects.toMatchObject({
+      reason: 'refused',
+    });
+    expect(world.writes).toEqual([]);
+  });
+
   it.each([
     ['a new message', (issue: BoardIssue) => world.board.addComment(issue.id, 'Ešte oprava.')],
     ['a new document', (issue: BoardIssue) => world.board.addDocument(issue.id)],
@@ -140,6 +153,23 @@ describe('reviewing a Paperclip task', () => {
     const issue = world.board.addIssue({ ...MINE, executionState, assigneeUserId });
     expect((await world.detail(issue)).requests).toEqual([]);
   });
+
+  it.each([
+    ['their review', stage({ type: 'user', agentId: null, userId: 'colleague' }), ME],
+    ['their task', null, 'colleague'],
+  ])(
+    'does not take %s from a colleague by a reply',
+    async (_name, executionState, assigneeUserId) => {
+      const issue = world.board.addIssue({ ...MINE, executionState, assigneeUserId });
+      world.board.addRun(issue.id);
+      expect((await world.detail(issue)).reply).toMatchObject({ allowed: false });
+      const input = { ref: refOf(issue), text: 'Ahoj', files: [], requestKey: randomUUID() };
+      await expect(world.source.reply(input, world.signal)).rejects.toMatchObject({
+        reason: 'refused',
+      });
+      expect(world.writes).toEqual([]);
+    },
+  );
 
   it('passes on that the rules of the task forbid the approval', async () => {
     const issue = world.board.addIssue({ ...MINE, reviewPolicy: 'human_denied' });

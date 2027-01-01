@@ -81,7 +81,7 @@ const changeRefusal = (
     return fail(403, 'Review policy does not allow this actor', 'review_policy_denied');
   }
   if (change.attachmentIds !== undefined && change.comment === undefined) {
-    return fail(422, 'attachmentIds require a comment');
+    return fail(400, 'Attachment ids require a comment');
   }
   if (!isMyStage(issue) || change.status === undefined || change.comment !== undefined) {
     return null;
