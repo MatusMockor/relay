@@ -92,7 +92,10 @@ export const LauncherOutcomeSchema = z.discriminatedUnion('status', [
     url: LauncherThreadUrlSchema,
     isEarlier: z.boolean().optional(),
   }),
-  LauncherFailureSchema.extend({ status: z.literal('failed') }),
+  LauncherFailureSchema.extend({
+    status: z.literal('failed'),
+    mayHaveStarted: z.boolean().optional(),
+  }),
 ]);
 export type LauncherOutcome = z.infer<typeof LauncherOutcomeSchema>;
 
