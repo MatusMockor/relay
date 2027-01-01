@@ -6,7 +6,8 @@ import type {
 } from '@relay/shared/domain';
 import { z } from 'zod';
 import { toIso } from '../../core/timestamp';
-import { agentAuthorOf, agentNamed, isMe, type PaperclipTask } from './paperclip-task';
+import { documentExcerpt } from './document-excerpt';
+import { agentAuthorOf, agentNamed, isClosed, isMe, type PaperclipTask } from './paperclip-task';
 import type {
   PaperclipAttachment,
   PaperclipComment,
@@ -14,7 +15,6 @@ import type {
   PaperclipTaskRun,
 } from './paperclip-work-schemas';
 
-const EXCERPT_LENGTH = 320;
 const UNTITLED_FILE = 'Príloha bez názvu';
 
 export type TaskTimeline = Pick<
@@ -35,9 +35,17 @@ interface Placed {
   readonly entry: AgentWorkEntry;
 }
 
-const RUN_STEPS: Readonly<
-  Record<string, { state: AgentWorkStep['state']; label: (agent: string) => string }>
-> = {
+interface RunStep {
+  readonly state: AgentWorkStep['state'];
+  readonly label: (agent: string) => string;
+}
+
+const ABANDONED_RETRY: RunStep = {
+  state: 'done',
+  label: (agent) => `${agent}: ďalší pokus sa už nekoná`,
+};
+
+const RUN_STEPS: Readonly<Record<string, RunStep>> = {
   queued: { state: 'running', label: (agent) => `${agent} čaká v poradí` },
   running: { state: 'running', label: (agent) => `${agent} pracuje` },
   scheduled_retry: { state: 'running', label: (agent) => `${agent} to skúsi znova` },
@@ -75,14 +83,6 @@ const filesOf = (task: TaskTimeline, commentId: string | null): AgentWorkFile[] 
     .map(toFile)
     .reverse();
 
-const excerptOf = (body: string): string => {
-  const text = body
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).trimEnd()}...` : text;
-};
-
 const placed = (at: string, entry: AgentWorkEntry): Placed => ({ moment: Date.parse(at), entry });
 
 export const toAssignment = (task: TaskTimeline): AgentWorkEntry => {
@@ -116,18 +116,23 @@ const message = (task: TaskTimeline, comment: PaperclipComment): Placed =>
     requestKey: requestKeyOf(task, comment),
   });
 
-const documentCard = ({ id, key, title, body, updatedAt }: PaperclipDocument): Placed =>
-  placed(updatedAt, {
+const documentCard = ({ id, key, title, body, updatedAt }: PaperclipDocument): Placed => {
+  const shownTitle = title?.trim() ? title : key;
+  return placed(updatedAt, {
     kind: 'document',
     id: `document:${id}`,
     key,
-    title: title?.trim() ? title : key,
-    excerpt: excerptOf(body),
+    title: shownTitle,
+    excerpt: documentExcerpt(body, shownTitle),
     at: toIso(updatedAt),
   });
+};
+
+const stepOf = ({ issue }: TaskTimeline, status: string): RunStep | undefined =>
+  status === 'scheduled_retry' && isClosed(issue) ? ABANDONED_RETRY : RUN_STEPS[status];
 
 const step = (task: TaskTimeline, run: Omit<PaperclipTaskRun, 'finishedAt'>): Placed[] => {
-  const shown = RUN_STEPS[run.status];
+  const shown = stepOf(task, run.status);
   const at = run.startedAt ?? run.createdAt;
   if (shown === undefined) {
     return [];

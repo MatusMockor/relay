@@ -30,15 +30,20 @@ export const PaperclipLiveRunSchema = z.object({
 export type PaperclipLiveRun = z.infer<typeof PaperclipLiveRunSchema>;
 export const PaperclipLiveRunsSchema = z.array(PaperclipLiveRunSchema);
 
-export const PaperclipFinishedRunSchema = z.object({
-  id: z.string().min(1),
-  agentId: z.string(),
-  status: z.string(),
-  issueId: z.string().nullish(),
-  createdAt: TimestampSchema,
-  startedAt: TimestampSchema.nullish(),
-  finishedAt: TimestampSchema.nullish(),
-});
+export const PaperclipFinishedRunSchema = z
+  .object({
+    id: z.string().min(1),
+    agentId: z.string(),
+    status: z.string(),
+    contextSnapshot: z.object({ issueId: z.string().nullish() }).nullish().catch(null),
+    createdAt: TimestampSchema,
+    startedAt: TimestampSchema.nullish(),
+    finishedAt: TimestampSchema.nullish(),
+  })
+  .transform(({ contextSnapshot, ...run }) => ({
+    ...run,
+    issueId: contextSnapshot?.issueId ?? null,
+  }));
 export type PaperclipFinishedRun = z.infer<typeof PaperclipFinishedRunSchema>;
 export const PaperclipFinishedRunsSchema = z.array(PaperclipFinishedRunSchema);
 

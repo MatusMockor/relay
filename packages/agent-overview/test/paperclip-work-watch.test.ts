@@ -68,7 +68,7 @@ describe('watching a Paperclip task', () => {
         id: `document:${document.id}`,
         key: 'report',
         title: 'Porovnanie dodávateľov',
-        excerpt: 'Porovnanie Najlacnejší je druhý dodávateľ.',
+        excerpt: '# Porovnanie\n\nNajlacnejší je druhý dodávateľ.',
       },
     ]);
   });
@@ -174,6 +174,18 @@ describe('watching a Paperclip task', () => {
       expect(watched.details().at(-1)?.agent).toMatchObject({ state: 'paused', canResume: true });
     });
     await watched.stop();
+  });
+
+  it('ends a planned retry together with the task', async () => {
+    const issue = world.board.addIssue();
+    world.board.addRun(issue.id, { status: 'scheduled_retry' });
+    const retry = async () => (await world.detail(issue)).entries.find(({ id }) => id !== issue.id);
+    expect(await retry()).toMatchObject({ label: 'Robin to skúsi znova', state: 'running' });
+    issue.status = 'done';
+    expect(await retry()).toMatchObject({
+      label: 'Robin: ďalší pokus sa už nekoná',
+      state: 'done',
+    });
   });
 
   it('reports an outage once, then the recovery', async () => {

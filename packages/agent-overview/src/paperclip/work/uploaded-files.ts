@@ -13,6 +13,7 @@ export interface UploadJob {
   readonly isNewTask: boolean;
   readonly files: readonly AgentWorkUpload[];
   readonly consequence?: string;
+  readonly assertWanted?: () => Promise<void>;
 }
 
 export interface UploadDeps {
@@ -27,6 +28,8 @@ interface PreparedFile {
 
 export const fileNames = (files: readonly AgentWorkUpload[]): string =>
   files.map(({ name }) => name).join(', ');
+
+const storedName = (name: string): string => name.split(/[\\/]/).at(-1) ?? name;
 
 const contentKey = (name: string, sha256: string): string => JSON.stringify([name, sha256]);
 
@@ -51,7 +54,7 @@ const matching = (
       !stored.issueCommentId &&
       !stored.createdByAgentId &&
       stored.sha256 === sha256 &&
-      stored.originalFilename === file.name,
+      stored.originalFilename === storedName(file.name),
   )?.id ?? null;
 
 export class UploadedFiles {
@@ -89,10 +92,11 @@ export class UploadedFiles {
 
   private async upload(
     { reads, writes }: UploadDeps,
-    { companyId, issueId, consequence = '' }: UploadJob,
+    { companyId, issueId, consequence = '', assertWanted }: UploadJob,
     file: PreparedFile,
     foreign: ReadonlySet<string>,
   ): Promise<string> {
+    await assertWanted?.();
     try {
       return await writes.upload(companyId, issueId, file.file);
     } catch (error) {

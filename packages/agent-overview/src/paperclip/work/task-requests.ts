@@ -6,8 +6,6 @@ import type { PaperclipApproval, PaperclipInteraction } from './paperclip-work-s
 import { isMyReview, isMyStage, isStalledReview, STAGE_APPROVAL } from './task-stage';
 import { ToolActionSchema, toolCommand, toolNotes } from './tool-permission';
 
-const ELSEWHERE = 'Toto vyrieš v Paperclipe.';
-
 const LabelSchema = z.string().nullish();
 
 const ConfirmationSchema = z.object({
@@ -63,7 +61,7 @@ const labelled = (label: string, text: string | null | undefined): string | null
 const elsewhere = (id: string, title: string | null | undefined): AgentWorkRequest => ({
   kind: 'elsewhere',
   id,
-  text: paragraphs(title, ELSEWHERE),
+  text: title?.trim() ?? '',
 });
 
 const confirmation = (id: string, interaction: PaperclipInteraction): AgentWorkRequest => {

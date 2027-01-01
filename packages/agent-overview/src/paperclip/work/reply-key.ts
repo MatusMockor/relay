@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { PaperclipTask } from './paperclip-task';
 import { planReply } from './reply-plan';
 import { responsibleAgentOf } from './responsible-agent';
+import { questionsEndedByReply } from './superseded-questions';
 
 const keyOf = (meaning: unknown): string =>
   createHash('sha256').update(JSON.stringify(meaning)).digest('hex');
@@ -12,5 +13,6 @@ export const replyKeyOf = (task: PaperclipTask): string => {
     planReply(task),
     responsible.kind === 'known' ? responsible.agent.id : responsible.kind,
     task.issue.status === 'blocked',
+    questionsEndedByReply(task),
   ])}`;
 };

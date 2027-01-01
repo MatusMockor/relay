@@ -546,6 +546,9 @@ importers:
       '@relay/shared':
         specifier: workspace:*
         version: link:../shared
+      marked:
+        specifier: 18.4.1
+        version: 18.4.1
       zod:
         specifier: 4.1.13
         version: 4.1.13

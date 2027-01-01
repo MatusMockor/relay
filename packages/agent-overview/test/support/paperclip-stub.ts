@@ -22,7 +22,7 @@ export class PaperclipStub {
     },
   ];
   live: unknown[] = [];
-  finished: unknown[] = [];
+  finished: { readonly issueId: string }[] = [];
   cards: unknown[] = [];
   cardPageSize = 100;
   readonly issueStatuses = new Map<string, string>();
@@ -80,7 +80,9 @@ export class PaperclipStub {
     }
     if (resource === 'heartbeat-runs') {
       const limit = Number(url.searchParams.get('limit') ?? Number.POSITIVE_INFINITY);
-      return this.finished.slice(0, Math.min(limit, 1_000));
+      return this.finished
+        .slice(0, Math.min(limit, 1_000))
+        .map(({ issueId, ...run }) => ({ ...run, contextSnapshot: { issueId } }));
     }
     if (resource === 'agents') {
       return this.board.agents.map((agent) => ({

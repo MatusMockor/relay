@@ -16,10 +16,13 @@ export interface LostAnswer {
   readonly meanwhile?: () => void;
 }
 
+type Call = Pick<LostAnswer, 'method' | 'path'>;
+
 export class BoardServer {
   readonly bodies: { readonly call: string; readonly json: unknown }[] = [];
   private readonly routes: readonly BoardRoute[];
   private readonly lost: LostAnswer[] = [];
+  private readonly events: { readonly call: Call; readonly happen: () => void }[] = [];
 
   constructor(board: PaperclipBoard) {
     this.routes = [
@@ -32,6 +35,10 @@ export class BoardServer {
 
   loseNext(answer: LostAnswer): void {
     this.lost.push(answer);
+  }
+
+  meanwhile(call: Call, happen: () => void): void {
+    this.events.push({ call, happen });
   }
 
   async serve(
@@ -47,6 +54,7 @@ export class BoardServer {
     if (route === undefined) {
       return false;
     }
+    this.happen(method, url.pathname);
     const lost = this.takeLost(method, url.pathname);
     lost?.meanwhile?.();
     if (lost?.isProcessed === false) {
@@ -70,6 +78,14 @@ export class BoardServer {
     }
     this.send(request, response, reply);
     return true;
+  }
+
+  private happen(method: string, path: string): void {
+    const index = this.events.findIndex(
+      ({ call }) => call.method === method && call.path.test(path),
+    );
+    const [event] = index === -1 ? [] : this.events.splice(index, 1);
+    event?.happen();
   }
 
   private takeLost(method: string, path: string): LostAnswer | null {

@@ -4,7 +4,7 @@ import { AgentSourceError } from '../../core/agent-source-error';
 import { LostAnswerError } from './lost-answer-error';
 import { refOfIssue } from './paperclip-task';
 import { refused } from './paperclip-work-refusal';
-import type { PaperclipStoredIssue } from './paperclip-work-schemas';
+import type { PaperclipStoredIssue, PaperclipTaskIssue } from './paperclip-work-schemas';
 import type { ReplyDeps } from './reply-command';
 import { isAvailable } from './responsible-agent';
 import { UnfinishedStartError } from './unfinished-start-error';
@@ -12,13 +12,25 @@ import type { PaperclipCommand } from './work-delivery';
 
 const WAITING = 'backlog';
 
+const assertReceiver = (
+  { assigneeAgentId }: Pick<PaperclipTaskIssue, 'assigneeAgentId'>,
+  agentId: string,
+): void => {
+  if (assigneeAgentId !== agentId) {
+    throw refused('Medzitým ju dostal niekto iný, než koho si vybral. Vyrieš to v Paperclipe.');
+  }
+};
+
 const release = async (
   { reads, writes }: ReplyDeps,
-  { id, status }: PaperclipStoredIssue,
+  { id }: PaperclipStoredIssue,
+  agentId: string,
 ): Promise<void> => {
-  if (status !== WAITING) {
+  const latest = await reads.issue(id);
+  if (latest.status !== WAITING) {
     return;
   }
+  assertReceiver(latest, agentId);
   try {
     await writes.change(id, { status: 'todo' });
   } catch (error) {
@@ -82,9 +94,12 @@ export const startCommand = (
         issueId: issue.id,
         isNewTask: true,
         files: work.files,
+        assertWanted: async () => {
+          assertReceiver(await reads.issue(issue.id), work.agentId);
+        },
       });
       await assertOnlyChosenFiles(deps, issue, chosen);
-      await release(deps, issue);
+      await release(deps, issue, work.agentId);
     } catch (error) {
       throw unfinished(issue, error);
     }

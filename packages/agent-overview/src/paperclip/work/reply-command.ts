@@ -1,3 +1,4 @@
+import type { PaperclipWorkRef } from '@relay/shared/domain';
 import type { AgentWorkReplyOf } from '../../work/agent-work-source';
 import { hasOwnerComment } from './owner-comment';
 import type { PaperclipTask } from './paperclip-task';
@@ -14,6 +15,14 @@ export interface ReplyDeps extends UploadDeps {
   readonly uploads: UploadedFiles;
 }
 
+const readWithIssueLast = async (
+  { reads }: UploadDeps,
+  ref: PaperclipWorkRef,
+): Promise<PaperclipTask> => {
+  const task = await readTask(reads, ref);
+  return { ...task, issue: await reads.issue(ref.issueId) };
+};
+
 const expectedPlan = (task: PaperclipTask, replyKey: string): SentPlan => {
   if (replyKeyOf(task) !== replyKey) {
     throw changed('Úloha sa medzitým zmenila a správa sa neodoslala. Pozri si ju znova.');
@@ -27,21 +36,20 @@ const expectedPlan = (task: PaperclipTask, replyKey: string): SentPlan => {
 
 export const replyCommand = (
   { ref, text, files, requestKey, replyKey }: AgentWorkReplyOf<'paperclip'>,
-  { reads, writes, uploads }: ReplyDeps,
+  deps: ReplyDeps,
 ): PaperclipCommand<null> => ({
   send: async () => {
-    const first = expectedPlan(await readTask(reads, ref), replyKey);
-    const attachmentIds = await uploads.store(
-      { reads, writes },
-      {
-        companyId: ref.companyId,
-        issueId: ref.issueId,
-        isNewTask: false,
-        files,
-        consequence: 'Správa sa neodoslala.',
-      },
-    );
-    const plan = files.length === 0 ? first : expectedPlan(await readTask(reads, ref), replyKey);
+    const { writes, uploads } = deps;
+    const first = expectedPlan(await readWithIssueLast(deps, ref), replyKey);
+    const attachmentIds = await uploads.store(deps, {
+      companyId: ref.companyId,
+      issueId: ref.issueId,
+      isNewTask: false,
+      files,
+      consequence: 'Správa sa neodoslala.',
+    });
+    const plan =
+      files.length === 0 ? first : expectedPlan(await readWithIssueLast(deps, ref), replyKey);
     const comment = {
       text: text.trim() === '' ? fileNames(files) : text,
       requestKey,
@@ -57,5 +65,5 @@ export const replyCommand = (
     return null;
   },
   landed: async () =>
-    (await hasOwnerComment(reads, ref.issueId, requestKey)) ? { value: null } : null,
+    (await hasOwnerComment(deps.reads, ref.issueId, requestKey)) ? { value: null } : null,
 });
