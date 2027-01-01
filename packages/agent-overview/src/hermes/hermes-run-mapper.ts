@@ -52,6 +52,7 @@ const toRun = (
     machine: null,
     url: url.toString(),
     updatedAt,
+    work: null,
   };
 };
 

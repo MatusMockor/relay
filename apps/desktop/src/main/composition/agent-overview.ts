@@ -1,6 +1,8 @@
 import {
   AgentSourceCollector,
   createAgentSources,
+  createHermesWork,
+  createPaperclipWork,
   HermesSession,
   NodeHttpTransport,
   T3SignIn,
@@ -23,6 +25,9 @@ import { AgentSetupService } from '../agent-overview/agent-setup-service';
 import { AgentSignInFlights } from '../agent-overview/agent-sign-in-flights';
 import { HermesSignIn } from '../agent-overview/hermes-sign-in';
 import { createAgentCredentialStores } from '../agent-overview/secret-store-agent-credentials';
+import type { AgentWorkHandlerDeps } from '../agent-work/agent-work-handlers';
+import { AgentWorkService } from '../agent-work/agent-work-service';
+import { type AgentWorkFactories, AgentWorkSources } from '../agent-work/agent-work-sources';
 import { JsonFile } from '../storage/json-file';
 
 export interface AgentOverviewInput {
@@ -33,13 +38,20 @@ export interface AgentOverviewInput {
   readonly timers: Timers;
   readonly clock: Clock;
   readonly logger: Logger;
+  readonly workFactories?: AgentWorkFactories;
 }
 
 export interface AgentOverviewModule {
   readonly handlers: AgentOverviewHandlerDeps;
+  readonly work: AgentWorkHandlerDeps;
   start(): Promise<void>;
   close(): Promise<void>;
 }
+
+const WORK_FACTORIES: AgentWorkFactories = {
+  hermes: createHermesWork,
+  paperclip: createPaperclipWork,
+};
 
 export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewModule => {
   const now = () => input.clock.now();
@@ -82,8 +94,16 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     flights,
     clock: input.clock,
   });
+  const workSources = new AgentWorkSources({
+    config,
+    factories: input.workFactories ?? WORK_FACTORIES,
+    transport,
+    hermesSession,
+    now,
+  });
   return {
     handlers: { gate, overview, setup },
+    work: { work: new AgentWorkService(workSources) },
     start: () => {
       gate.start();
       return overview.start();

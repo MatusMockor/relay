@@ -165,6 +165,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       oauth: core.oauth,
       calendarOAuth,
       agentOverview: agentOverview.handlers,
+      agentWork: agentOverview.work,
       ai: {
         registry: aiRunners,
         models: aiModels,

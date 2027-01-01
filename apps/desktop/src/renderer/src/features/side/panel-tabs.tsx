@@ -6,6 +6,7 @@ import type { RightPanelContent } from './right-panel-content';
 export const PREVIEW_TITLE: Readonly<Partial<Record<RightPanelContent, string>>> = {
   next: 'Náhľad',
   agentRun: 'Detail úlohy',
+  agentWork: 'Detail úlohy',
 };
 
 const TOOL_TABS: readonly TabItem<RightTab>[] = [

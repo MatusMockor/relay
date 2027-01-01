@@ -31,6 +31,7 @@ export const agentRun = (input: Partial<AgentRun> & Pick<AgentRun, 'source' | 'i
   url: `https://${input.source}.example.test/${input.id}`,
   updatedAt: '2026-12-29T10:00:00.000Z',
   detail: null,
+  work: null,
   ...input,
 });
 

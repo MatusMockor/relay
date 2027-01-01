@@ -35,6 +35,9 @@ export const rightPlaceOf = (state: PlaceState): RightPlace => {
   if (kind === 'discord' || kind === 'discordHome') {
     return 'discord';
   }
+  if (kind === 'agentRun') {
+    return 'agents';
+  }
   return kind === 'next' || kind === 'agents' || kind === 'sources' ? kind : 'mail';
 };
 

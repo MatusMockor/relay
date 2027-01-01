@@ -131,6 +131,7 @@ export const toPaperclipRuns = (
       context.webUrl,
     ),
     updatedAt: toIso(updatedAt),
+    work: null,
   });
 
   const reported = cards.map(
@@ -144,6 +145,7 @@ export const toPaperclipRuns = (
       machine: null,
       url: webLink(card.subject.href, context.webUrl),
       updatedAt: toIso(card.activityAt),
+      work: null,
     }),
   );
 

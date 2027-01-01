@@ -59,5 +59,6 @@ export const toT3Run = (thread: T3Thread, context: T3RunContext): AgentRun | nul
     machine: context.machine,
     url: `${withoutTrailingSlash(context.webUrl)}/threads/${path}`,
     updatedAt: toIso(updatedAt),
+    work: null,
   };
 };

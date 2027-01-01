@@ -1,5 +1,6 @@
-import type { ChatConversationId } from '@relay/shared';
+import { agentWorkKeyOf, type ChatConversationId } from '@relay/shared';
 import { useUiStore } from '../../state/ui-store';
+import { AgentWorkView } from '../agent-work/AgentWorkView';
 import { AgentsView } from '../agents/AgentsView';
 import { SourcesView } from '../connect/SourcesView';
 import { DiscordHome } from '../discord-home/DiscordHome';
@@ -54,6 +55,9 @@ export function MainPanel({ starting = false }: MainPanelProps) {
   }
   if (folder.kind === 'next') {
     return starting ? <div className="a-list" aria-busy="true" /> : <NextView />;
+  }
+  if (folder.kind === 'agentRun') {
+    return <AgentWorkView key={agentWorkKeyOf(folder.ref)} work={folder.ref} />;
   }
   return folder.kind === 'agents' ? <AgentsView source={folder.source} /> : <ThreadList />;
 }
