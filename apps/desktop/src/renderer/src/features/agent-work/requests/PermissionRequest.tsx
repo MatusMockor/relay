@@ -1,6 +1,6 @@
-import { SOURCE_NAME } from '../../agents/source-meta';
 import { ActButton } from '../ActButton';
 import { useOpenedWork } from '../work-context';
+import { permissionWords } from './permission-words';
 import { RequestBar } from './RequestBar';
 import type { RequestProps } from './request-props';
 import { useRequestActions } from './use-request-actions';
@@ -10,6 +10,7 @@ export function PermissionRequest({ request, blocked }: RequestProps<'permission
   const { work } = useOpenedWork();
   const actions = useRequestActions(request.id, blocked);
   const command = request.command === null ? null : visibleCommand(request.command);
+  const { title, ending, explanation } = permissionWords(work.source, request.text);
   const inline = command !== null && fitsInline(command);
   return (
     <RequestBar
@@ -19,11 +20,11 @@ export function PermissionRequest({ request, blocked }: RequestProps<'permission
       text={
         <div className="cm-body">
           <p>
-            <b>{SOURCE_NAME[work.source]} žiada o povolenie</b> {visibleCommand(request.text)}{' '}
-            {inline ? <code>{command}</code> : null}
+            <b>{title}</b> {ending} {inline ? <code>{command}</code> : null}
           </p>
+          {explanation === null ? null : <p>{explanation}</p>}
           {command === null || inline ? null : (
-            <pre tabIndex={0} aria-label="Príkaz">
+            <pre className="aw-command" aria-label="Príkaz">
               <code>{command}</code>
             </pre>
           )}

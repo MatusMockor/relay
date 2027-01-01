@@ -1,4 +1,3 @@
-import { describeError } from '@relay/client';
 import type { AgentWorkAgent, AgentWorkRef } from '@relay/shared';
 import { Avatar, Status } from '@relay/ui';
 import { useState } from 'react';
@@ -6,6 +5,7 @@ import { showToast } from '../../../state/toast-store';
 import type { StatusMeta } from '../../agents/source-meta';
 import { ActButton } from '../ActButton';
 import { useAgentWorkClient } from '../use-agent-work-client';
+import { actFailureText } from '../write/act-failure';
 
 const AGENT_STATE: Readonly<Record<AgentWorkAgent['state'], StatusMeta>> = {
   ready: { tone: 'ok', label: 'Pripravený' },
@@ -23,18 +23,26 @@ export interface WorkAgentProps {
 
 export function WorkAgent({ work, agent, blocked }: WorkAgentProps) {
   const client = useAgentWorkClient();
-  const [asked, setAsked] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [askedFor, setAskedFor] = useState<AgentWorkAgent | null>(null);
   const { tone, label } = AGENT_STATE[agent.state];
   const paused = agent.state === 'paused';
+  const asked = sending || askedFor === agent;
   const resume = () => {
     if (client === null) {
       return;
     }
-    setAsked(true);
-    client.resumeAgent(work).catch((error: unknown) => {
-      setAsked(false);
-      showToast(`Agenta sa nepodarilo spustiť: ${describeError(error)}`);
-    });
+    setSending(true);
+    setAskedFor(agent);
+    client
+      .resumeAgent(work)
+      .catch((error: unknown) => {
+        setAskedFor(null);
+        showToast(actFailureText('Agenta sa nepodarilo spustiť', error));
+      })
+      .finally(() => {
+        setSending(false);
+      });
   };
   return (
     <>

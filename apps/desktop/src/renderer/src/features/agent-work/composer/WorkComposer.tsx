@@ -13,7 +13,7 @@ import { NOTE_WORDS } from './note-words';
 import { StopButton } from './StopButton';
 import { useWorkFiles } from './use-work-files';
 import { patchWorkComposer, useWorkComposer } from './work-composer-store';
-import { canDeliver, isNoteStale, isUnlocked } from './work-target';
+import { canDeliver, chosenLabels, isNoteStale, isUnlocked } from './work-target';
 import { WorkComposerNotice } from './WorkComposerNotice';
 
 const placeholderOf = ({ ref, agent }: AgentWorkDetail): string => {
@@ -77,7 +77,14 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
           void resendWork(opened, shown);
         }}
       />
-      {words === null ? null : <NoteLine words={words} disabled={!unlocked} onCancel={leaveNote} />}
+      {words === null ? null : (
+        <NoteLine
+          words={words}
+          chosen={chosenLabels(note, detail)}
+          disabled={!unlocked}
+          onCancel={leaveNote}
+        />
+      )}
       <div className="cm-field">
         <ComposerArea
           area={area}

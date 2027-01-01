@@ -19,7 +19,7 @@ export function ElsewhereRequest({ request, blocked }: RequestProps<'elsewhere'>
       blocked={blocked}
       text={
         <>
-          <p className="fg">{words.solveThere}</p>
+          {request.text.includes(words.there) ? null : <p className="fg">{words.solveThere}</p>}
           {request.text.trim() === '' ? null : <Markdown text={request.text} />}
         </>
       }

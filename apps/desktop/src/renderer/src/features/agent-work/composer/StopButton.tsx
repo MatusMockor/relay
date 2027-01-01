@@ -1,8 +1,8 @@
-import { describeError } from '@relay/client';
 import { useState } from 'react';
 import { showToast } from '../../../state/toast-store';
 import { ActButton } from '../ActButton';
 import { useOpenedWork } from '../work-context';
+import { actFailureText } from '../write/act-failure';
 
 export function StopButton({ disabled }: { readonly disabled: boolean }) {
   const { work, client } = useOpenedWork();
@@ -12,7 +12,7 @@ export function StopButton({ disabled }: { readonly disabled: boolean }) {
     client
       .stop(work)
       .catch((error: unknown) => {
-        showToast(`Nepodarilo sa zastaviť: ${describeError(error)}`);
+        showToast(actFailureText('Nepodarilo sa zastaviť', error));
       })
       .finally(() => {
         setBusy(false);
