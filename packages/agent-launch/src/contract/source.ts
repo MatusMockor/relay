@@ -1,4 +1,5 @@
-export type SourceKind = 'discord' | 'slack' | 'mail';
+export type MessageSourceKind = 'discord' | 'slack' | 'mail';
+export type SourceKind = MessageSourceKind | 'own';
 
 export interface SourceAttachment {
   name: string;
