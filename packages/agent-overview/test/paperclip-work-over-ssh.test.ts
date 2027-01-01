@@ -42,7 +42,13 @@ describe('work with Paperclip over SSH', () => {
     board.addRun(issue.id);
     const large = textFile('veľký.txt', 'x'.repeat(3 * 1024 * 1024));
     await source.reply(
-      { ref: refOf(issue), text: 'Tu je zdroj.', files: [large], requestKey: randomUUID() },
+      {
+        ref: refOf(issue),
+        replyKey: 'open',
+        text: 'Tu je zdroj.',
+        files: [large],
+        requestKey: randomUUID(),
+      },
       signal,
     );
     expect(board.files[0]?.byteSize).toBe(large.bytes.length);
@@ -82,7 +88,13 @@ describe('work with Paperclip over SSH', () => {
     world = await connect('box.test');
     const issue = world.board.addIssue();
     world.stub.tasks.loseNext({ method: 'PATCH', path: /issues/, isProcessed: true });
-    const input = { ref: refOf(issue), text: 'Ahoj', files: [], requestKey: randomUUID() };
+    const input = {
+      ref: refOf(issue),
+      replyKey: 'open',
+      text: 'Ahoj',
+      files: [],
+      requestKey: randomUUID(),
+    };
     expect(await world.source.reply(input, world.signal)).toMatchObject({ status: 'done' });
     expect(world.board.comments).toHaveLength(1);
   });

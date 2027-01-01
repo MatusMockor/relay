@@ -35,12 +35,12 @@ export const createAgentWorkInvokeHandlers = (
     await opener.open(await reads.file(ref, fileId));
     return DONE;
   },
-  'local.agentWork.stop': async ({ ref }) => {
-    await writes.stop(ref);
+  'local.agentWork.stop': async (input) => {
+    await writes.stop(input);
     return DONE;
   },
-  'local.agentWork.resumeAgent': async ({ ref }) => {
-    await writes.resumeAgent(ref);
+  'local.agentWork.resumeAgent': async (input) => {
+    await writes.resumeAgent(input);
     return DONE;
   },
 });

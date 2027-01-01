@@ -6,7 +6,9 @@ import type {
   AgentWorkPage,
   AgentWorkRef,
   AgentWorkReplyInput,
+  AgentWorkResumeInput,
   AgentWorkStartInput,
+  AgentWorkStopInput,
   AgentWorkTargets,
   AgentWorkWrite,
   ApiErrorBody,
@@ -25,8 +27,8 @@ export interface AgentWorkClient {
   openFile(ref: AgentWorkRef, fileId: string): Promise<OkResponse>;
   reply(input: AgentWorkReplyInput): Promise<AgentWorkWrite<null>>;
   decide(input: AgentWorkDecisionInput): Promise<AgentWorkWrite<null>>;
-  stop(ref: AgentWorkRef): Promise<OkResponse>;
-  resumeAgent(ref: AgentWorkRef): Promise<OkResponse>;
+  stop(input: AgentWorkStopInput): Promise<OkResponse>;
+  resumeAgent(input: AgentWorkResumeInput): Promise<OkResponse>;
   targets(): Promise<AgentWorkTargets>;
   start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>>;
   resolveLink(ref: AgentWorkRef, path: string): Promise<AgentWorkRef | null>;
@@ -50,8 +52,8 @@ export const createAgentWorkClient = (bridge: RelayBridge): AgentWorkClient => (
   openFile: (ref, fileId) => unwrap(bridge.invoke('local.agentWork.openFile', { ref, fileId })),
   reply: (input) => unwrap(bridge.invoke('local.agentWork.reply', input)),
   decide: (input) => unwrap(bridge.invoke('local.agentWork.decide', input)),
-  stop: (ref) => unwrap(bridge.invoke('local.agentWork.stop', { ref })),
-  resumeAgent: (ref) => unwrap(bridge.invoke('local.agentWork.resumeAgent', { ref })),
+  stop: (input) => unwrap(bridge.invoke('local.agentWork.stop', input)),
+  resumeAgent: (input) => unwrap(bridge.invoke('local.agentWork.resumeAgent', input)),
   targets: () => unwrap(bridge.invoke('local.agentWork.targets')),
   start: (input) => unwrap(bridge.invoke('local.agentWork.start', input)),
   resolveLink: (ref, path) => unwrap(bridge.invoke('local.agentWork.resolveLink', { ref, path })),
