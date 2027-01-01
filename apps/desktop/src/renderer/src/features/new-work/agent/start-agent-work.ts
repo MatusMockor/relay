@@ -1,7 +1,8 @@
 import { describeError, isChatDeliveryUncertain } from '@relay/client';
 import { type AgentWorkRef, MAX_AGENT_WORK_TEXT, type NewAgentWork } from '@relay/shared';
 import type { AgentWorkClient } from '../../agent-work/agent-work-client';
-import { filesOfAttempt, missingFiles, sentFileOf } from '../files/sent-files';
+import { sentFileOf } from '../../sent-files/sent-files';
+import { filesOfAttempt, missingFiles } from '../files/sent-files';
 import type { AgentAttempt } from '../state/new-work-draft';
 import {
   beginAttempt,

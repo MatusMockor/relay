@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { ActButton } from '../ActButton';
-import { visibleText } from './visible-command';
+import { visibleChoice } from './visible-command';
 import type { RequestProps } from './request-props';
 import { useRequestActions } from './use-request-actions';
 
@@ -51,7 +51,7 @@ export function QuestionChoices({ request, blocked }: RequestProps<'question'>) 
                   pick(id);
                 }}
               />
-              {visibleText(label)}
+              {visibleChoice(label)}
             </label>
           ))}
         </div>

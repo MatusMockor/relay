@@ -18,6 +18,7 @@ function Warning({ text, children }: { readonly text: string; readonly children:
 export interface WorkComposerNoticeProps {
   readonly state: WorkComposerState;
   readonly stale: boolean;
+  readonly elsewhere: boolean;
   readonly closedReason: string | null;
   readonly canResend: boolean;
   readonly onResend: () => void;
@@ -26,6 +27,7 @@ export interface WorkComposerNoticeProps {
 export function WorkComposerNotice({
   state,
   stale,
+  elsewhere,
   closedReason,
   canResend,
   onResend,
@@ -38,6 +40,7 @@ export function WorkComposerNotice({
         state={state}
         send={send}
         stale={stale}
+        elsewhere={elsewhere}
         canResend={canResend}
         onResend={onResend}
       />

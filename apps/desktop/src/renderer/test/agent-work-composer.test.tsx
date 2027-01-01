@@ -103,6 +103,24 @@ describe('writing to an agent', () => {
     expect(stub.writes.reply).toEqual([]);
   });
 
+  it('refuses an empty file where the source would refuse it', async () => {
+    const { stub } = workStub(paperclipDetail(), hermesDetail());
+    await showWork(stub, PAPERCLIP_WORK);
+    addFiles(fileOf('prazdny.pdf', 0));
+    expect(await screen.findByText('Súbor prazdny.pdf je prázdny, nedá sa poslať.')).toBeDefined();
+    expect(inWork().queryByRole('list', { name: 'Prílohy' })).toBeNull();
+
+    openWork(HERMES_WORK);
+    await waitFor(() => {
+      expect(field().placeholder).toBe('Napísať Hermesovi');
+    });
+    addFiles(fileOf('prazdny.pdf', 0), new File([], 'graf.png', { type: 'image/png' }));
+    const files = within(inWork().getByRole('list', { name: 'Prílohy' }));
+    expect(files.getAllByRole('listitem')).toHaveLength(1);
+    expect(files.getByText('prazdny.pdf')).toBeDefined();
+    expect(await screen.findByText('Súbor graf.png je prázdny, nedá sa poslať.')).toBeDefined();
+  });
+
   it('sends the attached files and refuses those over the limits', async () => {
     const { stub } = workStub(paperclipDetail());
     await showWork(stub, PAPERCLIP_WORK);

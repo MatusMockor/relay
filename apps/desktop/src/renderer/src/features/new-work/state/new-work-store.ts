@@ -1,5 +1,6 @@
-import type { AgentRun, AgentWorkUpload, LauncherFailure, LauncherRepeatRisk } from '@relay/shared';
+import type { AgentRun, LauncherFailure, LauncherRepeatRisk } from '@relay/shared';
 import { create } from 'zustand';
+import type { WorkFile } from '../../sent-files/sent-files';
 import {
   type Attempt,
   emptyDraft,
@@ -7,10 +8,6 @@ import {
   readDraft,
   writeDraft,
 } from './new-work-draft';
-
-export interface WorkFile extends AgentWorkUpload {
-  readonly digest: string;
-}
 
 export type WorkCheck =
   | { readonly kind: 'none' }
