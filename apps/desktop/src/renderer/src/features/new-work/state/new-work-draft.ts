@@ -1,15 +1,9 @@
 import { IsoDateTimeSchema, LaunchActionSchema } from '@relay/shared';
 import { z } from 'zod';
 import { readStored, writeStored } from '../../emoji/stored-value';
+import { SentFileSchema } from '../../sent-files/sent-files';
 
 const DRAFT_KEY = 'relay.new-work.draft';
-
-const SentFileSchema = z.object({
-  name: z.string(),
-  size: z.number().int().nonnegative(),
-  digest: z.string(),
-});
-export type SentFile = Readonly<z.infer<typeof SentFileSchema>>;
 
 const SentSchema = z.object({
   requestKey: z.uuid(),

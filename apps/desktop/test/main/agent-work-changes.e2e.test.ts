@@ -1,6 +1,7 @@
 import { AgentWorkError } from '@relay/agent-overview';
 import type { AgentWorkDetail, AgentWorkEvent, AgentWorkWrite } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { markKey } from '../../src/main/agent-work/source-mark';
 import { expectOk } from './support/agent-overview-world';
 import { AgentWorkWorld, UNREACHABLE } from './support/agent-work-world';
 import {
@@ -26,20 +27,32 @@ describe('writes after a change of what the owner saw', () => {
     await world.close();
   });
 
-  const reply = (replyKey = world.key('paperclip', 'open')) =>
+  const reply = (
+    replyKey = world.key('paperclip', 'open'),
+    sourceKey = world.sourceKey('paperclip'),
+  ) =>
     world.bridge.invoke('local.agentWork.reply', {
       ref: PAPERCLIP_REF,
+      sourceKey,
       replyKey,
       text: 'Pokračuj.',
       files: [],
       requestKey: KEY,
     });
 
-  const resume = () =>
-    world.bridge.invoke('local.agentWork.resumeAgent', { ref: PAPERCLIP_REF, agentId: 'a-1' });
+  const resume = (sourceKey = world.sourceKey('paperclip')) =>
+    world.bridge.invoke('local.agentWork.resumeAgent', {
+      ref: PAPERCLIP_REF,
+      sourceKey,
+      agentId: 'a-1',
+    });
 
-  const actsOn = ({ replyKey, stopKey, requests }: AgentWorkDetail) => [
-    reply(replyKey),
+  const offeredKey = async (source: 'hermes' | 'paperclip') =>
+    expectOk(await world.bridge.invoke('local.agentWork.targets')).sourceKeys?.[source] ?? '';
+
+  const actsOn = ({ sourceKey, replyKey, stopKey, requests }: AgentWorkDetail) => [
+    reply(replyKey, sourceKey),
+    resume(sourceKey),
     world.bridge.invoke('local.agentWork.decide', {
       ref: PAPERCLIP_REF,
       requestId: requests[0]?.id ?? '',
@@ -87,7 +100,7 @@ describe('writes after a change of what the owner saw', () => {
     await expect.poll(() => world.paperclip.live.length).toBe(1);
     world.paperclip.live[0]?.emit({ type: 'detail', detail });
     await expect.poll(() => viewer.events.length).toBe(3);
-    (await Promise.all([...actsOn(shownBy(viewer, 2)), resume()])).forEach((result) => {
+    (await Promise.all(actsOn(shownBy(viewer, 2)))).forEach((result) => {
       expect(result).toMatchObject({ ok: true });
     });
     expect(written()).toEqual([1, 1, 1, 1]);
@@ -101,6 +114,37 @@ describe('writes after a change of what the owner saw', () => {
     expect(written()).toEqual([0, 0, 0, 0]);
   });
 
+  it('names the setup that showed a run as the targets name it', async () => {
+    const viewer = world.watch(PAPERCLIP_REF);
+    (await connected(1)).emit({ type: 'detail', detail: workDetail(PAPERCLIP_REF) });
+    await expect.poll(() => viewer.events.length).toBe(1);
+    expect(shownBy(viewer, 0).sourceKey).toBe(await offeredKey('paperclip'));
+  });
+
+  it('sends nothing to another setup when no run is open', async () => {
+    const previous = world.sourceKey('paperclip');
+    await world.move('paperclip');
+    const current = await offeredKey('paperclip');
+    expect(await resume(previous)).toMatchObject(CHANGED);
+    expect(await reply(markKey(current, 'open'), previous)).toMatchObject(CHANGED);
+    expect(await reply(markKey(previous, 'open'), current)).toMatchObject(CHANGED);
+    expect(written()).toEqual([0, 0, 0, 0]);
+
+    expectOk(await resume(current));
+    expect(expectOk(await reply(markKey(current, 'open'), current))).toEqual(DONE);
+    expect(world.paperclip.resumed).toMatchObject([{ ref: PAPERCLIP_REF, agentId: 'a-1' }]);
+  });
+
+  it('does not join a resume for another setup with the one in progress', async () => {
+    const previous = world.sourceKey('paperclip');
+    await world.move('paperclip');
+    const current = await offeredKey('paperclip');
+    const [refused, resumed] = await Promise.all([resume(previous), resume(current)]);
+    expect(refused).toMatchObject(CHANGED);
+    expectOk(resumed);
+    expect(world.paperclip.resumed).toHaveLength(1);
+  });
+
   it('keeps an uncertain write with the server it was sent to', async () => {
     world.paperclip.onReply = () => Promise.resolve({ status: 'uncertain', message: 'Neprišlo.' });
     expectOk(await reply());
@@ -109,7 +153,8 @@ describe('writes after a change of what the owner saw', () => {
     const viewer = world.watch(PAPERCLIP_REF);
     (await connected(1)).emit({ type: 'detail', detail: workDetail(PAPERCLIP_REF) });
     await expect.poll(() => viewer.events.length).toBe(1);
-    expect(await reply(shownBy(viewer, 0).replyKey)).toMatchObject({
+    const { replyKey, sourceKey } = shownBy(viewer, 0);
+    expect(await reply(replyKey, sourceKey)).toMatchObject({
       error: { message: expect.stringContaining('predošlému nastaveniu') as string },
     });
     expect(written()).toEqual([1, 0, 0, 0]);
@@ -126,11 +171,9 @@ describe('writes after a change of what the owner saw', () => {
         requestKey: KEY,
         sourceKey,
       });
-    const offered = async () =>
-      expectOk(await world.bridge.invoke('local.agentWork.targets')).sourceKeys?.hermes;
-    const previous = await offered();
+    const previous = await offeredKey('hermes');
     await world.move('hermes');
-    const current = await offered();
+    const current = await offeredKey('hermes');
     expect(await start(previous)).toMatchObject(CHANGED);
     expect(world.hermes.starts).toEqual([]);
     expect(expectOk(await start(current))).toEqual({ status: 'done', value: HERMES_REF });

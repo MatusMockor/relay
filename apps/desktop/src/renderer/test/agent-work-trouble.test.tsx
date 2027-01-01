@@ -162,7 +162,9 @@ describe('trouble in an open run', () => {
     click(screen.getByRole('button', { name: 'Spustiť' }));
     await settled();
     expect(screen.getByRole('button', { name: 'Spúšťam…' })).toHaveProperty('disabled', true);
-    expect(stub.writes.resumeAgent).toEqual([{ ref: PAPERCLIP_WORK, agentId: 'agent-1' }]);
+    expect(stub.writes.resumeAgent).toEqual([
+      { ref: PAPERCLIP_WORK, sourceKey: 'paperclip-1', agentId: 'agent-1' },
+    ]);
 
     act(() => {
       stub.setDetail(paperclipDetail());

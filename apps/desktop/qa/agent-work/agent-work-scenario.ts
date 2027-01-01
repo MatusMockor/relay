@@ -7,15 +7,18 @@ import { readQaEnv } from '../config/qa-env';
 import { DISCORD_PAGE } from '../discord/discord-page';
 import { guardLaunch } from '../guard/guard-launch';
 import { GuardedRun } from '../scenarios/guarded-run';
+import { actOnChanged } from './changed-steps';
 import { connectAgents } from './connect-steps';
-import { findTexts, leaveTexts } from './kept-text-steps';
+import { findAssignment, findTexts, leaveTexts } from './kept-text-steps';
 import { openRuns } from './list-steps';
 import { giveNewWork } from './new-work-steps';
 import { surviveOutages } from './outage-steps';
+import { watchHermes } from './passive-steps';
 import { talkToHermes } from './talk-steps';
 import { decideTasks } from './task-decision-steps';
 import { readTasks } from './task-read-steps';
 import { replyToTasks } from './task-reply-steps';
+import { settleUnsureReplies } from './unsure-reply-steps';
 import type { WorkContext, WorkStep } from './work-context';
 import { PRIVATE_TEXTS } from './work-texts';
 import { startWorkWorld } from './work-world';
@@ -27,6 +30,9 @@ const PARTS: Readonly<Record<string, WorkStep>> = {
   list: openRuns,
   read: readTasks,
   reply: replyToTasks,
+  unsure: settleUnsureReplies,
+  changed: actOnChanged,
+  watch: watchHermes,
   talk: talkToHermes,
   outage: surviveOutages,
   'new-work': giveNewWork,
@@ -60,6 +66,7 @@ const runSessions = async (agents: AgentWorld, profileDir: string): Promise<void
   await run.start((session) => firstRun({ ...session, agents, ledger }));
   if (chosen('texts')) {
     await run.start((session) => findTexts({ ...session, agents, ledger }));
+    await run.start((session) => findAssignment({ ...session, agents, ledger }));
   }
   ledger.assertNothingNew();
   const secrets = [...agents.secrets, ...agents.hermes.signIn.secrets];

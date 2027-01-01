@@ -27,6 +27,7 @@ import {
 } from './support/launcher-app';
 
 const LAUNCH = 't3_thread_launch';
+const LOOKUP = 't3_thread_list';
 const TEXT = 'Pridaj export objednávok do CSV.';
 
 let app: LauncherFixture;
@@ -126,6 +127,50 @@ describe('new work in T3 Code', () => {
     await within(reopened).findByText('Vlákno z tohto zadania už beží.');
     expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
     expect(app.t3.threads).toHaveLength(1);
+  });
+
+  it('keeps the instruction locked when the lookup of its thread needs a sign-in', async () => {
+    await app.harness.signIn();
+    app.t3.failNext(LAUNCH, { type: 'drop-after-run' });
+    app.t3.failNext(LOOKUP, { type: 'http-status', status: 401, run: false });
+    await app.show();
+    const dialog = await openThreadPane();
+    write(dialog, TEXT);
+    await start(dialog);
+    await within(dialog).findByText(/Po prihlásení sa to dá skontrolovať/);
+    expect(textOf(dialog).readOnly).toBe(true);
+    press(textOf(dialog), { key: 'Escape' });
+    await app.harness.signIn();
+
+    const reopened = await openDialog();
+    await within(reopened).findByText(/Relay sa odvtedy prihlásil nanovo/);
+    expect(textOf(reopened).readOnly).toBe(true);
+    expect(textOf(reopened).value).toBe(TEXT);
+    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
+  });
+
+  it('never takes the thread of the earlier text for the edited one', async () => {
+    await app.harness.signIn();
+    app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 2 });
+    await app.show();
+    const dialog = await openThreadPane();
+    write(dialog, TEXT);
+    await start(dialog);
+    await within(dialog).findByText(/Najprv to skontroluj/);
+    const { writingId } = newWork();
+    window.localStorage.setItem(
+      'relay.new-work.draft',
+      JSON.stringify({ text: TEXT, writingId, attempt: null }),
+    );
+    press(textOf(dialog), { key: 'Escape' });
+    act(restartRelay);
+    const reopened = await openThreadPane();
+    write(reopened, 'Upravené zadanie.');
+    await start(reopened);
+
+    await within(reopened).findByText('Vlákno beží v projekte Ukážkový projekt.');
+    expect(app.t3.threads).toHaveLength(2);
+    expect(app.t3.threads[1]?.message).toContain('Upravené zadanie.');
   });
 
   it('sends the same launch again after a check and never makes a second thread', async () => {

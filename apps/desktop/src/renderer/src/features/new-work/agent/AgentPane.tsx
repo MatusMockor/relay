@@ -1,4 +1,5 @@
 import { type AgentWorkSourceKind, MAX_AGENT_WORK_TEXT } from '@relay/shared';
+import { Button } from '@relay/ui';
 import { type RefObject, useRef } from 'react';
 import type { AgentWorkClient } from '../../agent-work/agent-work-client';
 import { SOURCE_NAME } from '../../agents/source-meta';
@@ -16,7 +17,8 @@ import { WorkFooter } from '../WorkFooter';
 import { WorkText } from '../WorkText';
 import { StartAction, UncertainActions } from './AgentActions';
 import { AgentTargetFields } from './AgentTargetFields';
-import { useAgentStart } from './use-agent-start';
+import { whyNotRepeat } from './repeat-limit';
+import { openOverview, useAgentStart } from './use-agent-start';
 import { useAgentTarget } from './use-agent-target';
 import { PAUSED_NOTE, REPLACED, WORK_COPY } from './work-copy';
 
@@ -49,6 +51,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
   };
   useStartShortcut(shortcut, start);
   const { replaced } = choice;
+  const closed = uncertain === null ? null : whyNotRepeat(state.attempt, replaced, lostFiles);
   const paused = source === 'paperclip' && choice.agent?.paused === true;
   return (
     <div ref={content} className="lch-form">
@@ -71,15 +74,15 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
           {REPLACED.choose(SOURCE_NAME[source])}
         </p>
       ) : null}
-      {uncertain !== null && replaced ? (
+      {uncertain !== null && closed !== null ? (
         <UncertainNotice
-          phase={{ ...uncertain, message: REPLACED.sent(SOURCE_NAME[source]), check: UNCHECKED }}
+          phase={{ ...uncertain, message: closed, check: UNCHECKED }}
           doubt={copy.uncertain}
           nothingFound={copy.nothingFound}
           checkable={false}
         />
       ) : null}
-      {uncertain === null || replaced ? null : (
+      {uncertain === null || closed !== null ? null : (
         <UncertainNotice
           phase={uncertain}
           doubt={copy.uncertain}
@@ -93,7 +96,17 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
         <p className="lch-note">{paused ? PAUSED_NOTE : copy.note}</p>
       ) : null}
       <WorkFooter cancelLabel={uncertain === null ? 'Zrušiť' : 'Zavrieť'} onCancel={closeNewWork}>
-        {uncertain === null || replaced ? null : (
+        {closed !== null && !replaced ? (
+          <Button
+            variant="primary"
+            onClick={() => {
+              openOverview(source);
+            }}
+          >
+            Pozrieť v prehľade
+          </Button>
+        ) : null}
+        {uncertain === null || closed !== null ? null : (
           <UncertainActions
             phase={uncertain}
             lostFiles={lostFiles.length > 0}

@@ -52,6 +52,7 @@ export type AgentWorkDecision = z.infer<typeof AgentWorkDecisionSchema>;
 export const AgentWorkReplyInputSchema = z
   .object({
     ref: AgentWorkRefSchema,
+    sourceKey: AgentWorkStateKeySchema,
     replyKey: AgentWorkStateKeySchema,
     text: TextSchema,
     files: UploadsSchema,
@@ -76,6 +77,7 @@ export type AgentWorkStopInput = z.infer<typeof AgentWorkStopInputSchema>;
 
 export const AgentWorkResumeInputSchema = z.object({
   ref: AgentWorkRefSchema,
+  sourceKey: AgentWorkStateKeySchema,
   agentId: IdSchema,
 });
 export type AgentWorkResumeInput = z.infer<typeof AgentWorkResumeInputSchema>;

@@ -3,6 +3,7 @@ import { SOURCE_NAME } from '../../agents/source-meta';
 import { ActButton } from '../ActButton';
 import { useOpenedWork } from '../work-context';
 import { checkWork } from './deliver-work';
+import { missingFilesOf } from './sent-work';
 import {
   clearWorkComposer,
   patchWorkComposer,
@@ -20,11 +21,16 @@ const CHECK_TEXT: Readonly<Record<Uncertain['check'], string>> = {
   failed: 'Overiť sa to nepodarilo, zdroj neodpovedá.',
 };
 const NEW_MESSAGE = 'Ako nová správa môže prísť dvakrát.';
+const SENT_ELSEWHERE =
+  'Správa patrí inému nastaveniu zdroja, do tohto ju Relay znova nepošle. Text ostáva tu a dá sa poslať len ako nová správa.';
 
 const repeatText = ({ note }: WorkComposerState, source: string): string =>
   note === null
     ? `Opakovanie pošle tú istú správu, ${source} ju nezdvojí.`
     : 'Opakovanie pošle to isté rozhodnutie.';
+
+const filesText = (names: readonly string[]): string =>
+  `Na opakovanie prilož tie isté súbory: ${names.join(', ')}.`;
 
 const explanationOf = ({ check, message }: Uncertain, source: string): string =>
   check === 'none'
@@ -35,23 +41,36 @@ export interface UnsureWorkProps {
   readonly state: WorkComposerState;
   readonly send: Uncertain;
   readonly stale: boolean;
+  readonly elsewhere: boolean;
   readonly canResend: boolean;
   readonly onResend: () => void;
 }
 
-export function UnsureWork({ state, send, stale, canResend, onResend }: UnsureWorkProps) {
+export function UnsureWork({
+  state,
+  send,
+  stale,
+  elsewhere,
+  canResend,
+  onResend,
+}: UnsureWorkProps) {
   const opened = useOpenedWork();
   const { work } = opened;
-  const checked = send.check === 'missing' || send.check === 'gone';
-  const lost = state.lostFiles.length > 0;
-  const repeatable = send.check === 'missing' && !lost && !stale;
+  const source = SOURCE_NAME[work.source];
+  const missing = missingFilesOf(state).map(({ name }) => name);
+  const checked = elsewhere || send.check === 'missing' || send.check === 'gone';
+  const repeatable = send.check === 'missing' && !elsewhere && !stale;
+  const replaceable = checked && (!repeatable || missing.length > 0);
+  const sentences = [
+    elsewhere ? SENT_ELSEWHERE : explanationOf(send, source),
+    ...(repeatable ? [repeatText(state, source)] : []),
+    ...(repeatable && missing.length > 0 ? [filesText(missing)] : []),
+    ...(replaceable && !elsewhere ? [NEW_MESSAGE] : []),
+  ];
   return (
     <div className="cm-unsure" role="alert">
       <p>
-        <b>Neisté odoslanie.</b> {explanationOf(send, SOURCE_NAME[work.source])}
-        {lost ? ` Prílohy sa nezachovali: ${state.lostFiles.join(', ')}.` : null}
-        {repeatable ? ` ${repeatText(state, SOURCE_NAME[work.source])}` : null}
-        {checked && !repeatable ? ` ${NEW_MESSAGE}` : null}
+        <b>Neisté odoslanie.</b> {sentences.join(' ')}
       </p>
       <div className="cm-unsure-f">
         <Button
@@ -67,7 +86,7 @@ export function UnsureWork({ state, send, stale, canResend, onResend }: UnsureWo
             Poslať znova
           </ActButton>
         ) : null}
-        {checked && !repeatable ? (
+        {replaceable ? (
           <ActButton
             key="anew"
             onClick={() => {

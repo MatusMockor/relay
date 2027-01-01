@@ -10,8 +10,9 @@ import { NoteLine } from './NoteLine';
 import { NOTE_WORDS } from './note-words';
 import { ReplyMeaning } from './ReplyMeaning';
 import { StopButton } from './StopButton';
-import { useWorkFiles } from './use-work-files';
-import { patchWorkComposer, useWorkComposer } from './work-composer-store';
+import { isSentElsewhere, missingFilesOf } from './sent-work';
+import { type FilesMode, useWorkFiles } from './use-work-files';
+import { patchWorkComposer, useWorkComposer, type WorkComposerState } from './work-composer-store';
 import {
   canDeliver,
   chosenLabels,
@@ -30,6 +31,18 @@ const placeholderOf = ({ ref, agent }: AgentWorkDetail): string => {
   return agent === null ? 'Napísať komentár' : `Napísať agentovi ${agent.name}`;
 };
 
+const filesModeOf = (state: WorkComposerState, detail: AgentWorkDetail): FilesMode => {
+  if (!detail.acceptsFiles || state.note !== null) {
+    return 'closed';
+  }
+  if (isUnlocked(state)) {
+    return 'add';
+  }
+  return missingFilesOf(state).length > 0 && !isSentElsewhere(state, detail)
+    ? 'takeBack'
+    : 'closed';
+};
+
 export interface WorkComposerProps {
   readonly detail: AgentWorkDetail;
   readonly problem: WorkState['problem'];
@@ -42,7 +55,9 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   const { note, replyKey, send } = state;
   const unlocked = isUnlocked(state);
-  const files = useWorkFiles(detail.acceptsFiles && note === null && unlocked);
+  const elsewhere = isSentElsewhere(state, detail);
+  const filesMode = filesModeOf(state, detail);
+  const files = useWorkFiles(filesMode);
   const shown = { detail, problem };
   const words = note === null ? null : NOTE_WORDS[note.purpose];
   const label = words?.placeholder ?? placeholderOf(detail);
@@ -89,6 +104,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
       <WorkComposerNotice
         state={state}
         stale={isNoteStale(note, detail)}
+        elsewhere={elsewhere}
         closedReason={closedReason}
         canResend={canResend(state, shown)}
         onResend={() => {
@@ -106,7 +122,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
       {note === null && closedReason === null ? (
         <ReplyMeaning
           notice={detail.replyNotice}
-          changed={send.kind !== 'sending' && isReplyChanged(state, detail)}
+          changed={send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail)}
           onSeen={() => {
             patchWorkComposer(work, { replyKey: detail.replyKey });
             area.current?.focus();
@@ -134,7 +150,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
       ) : null}
       <div className="cm-cmp-f">
         {detail.acceptsFiles && note === null ? (
-          <IconButton label="Priložiť súbor" disabled={!unlocked} onClick={files.pick}>
+          <IconButton label="Priložiť súbor" disabled={filesMode === 'closed'} onClick={files.pick}>
             <Icon name="clip" />
           </IconButton>
         ) : null}

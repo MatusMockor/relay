@@ -63,21 +63,32 @@ describe('agent work contracts', () => {
     const { input: reply } = ipcInvokeChannels['local.agentWork.reply'];
     const { input: stop } = ipcInvokeChannels['local.agentWork.stop'];
     const { input: resume } = ipcInvokeChannels['local.agentWork.resumeAgent'];
-    expect(reply.safeParse({ ref: REF, requestKey: KEY, text: 'a', files: [] }).success).toBe(
-      false,
-    );
-    expect([stop, resume].map((input) => input.safeParse({ ref: REF }).success)).toEqual([
-      false,
-      false,
-    ]);
+    const message = { ref: REF, requestKey: KEY, text: 'a', files: [] };
+    const incomplete = [
+      reply.safeParse({ ...message, replyKey: 'open' }),
+      reply.safeParse({ ...message, sourceKey: 'source-1' }),
+      stop.safeParse({ ref: REF }),
+      resume.safeParse({ ref: REF, sourceKey: 'source-1' }),
+      resume.safeParse({ ref: REF, agentId: 'agent-1' }),
+    ];
+    expect(incomplete.map(({ success }) => success)).toEqual([false, false, false, false, false]);
     expect(stop.safeParse({ ref: REF, stopKey: 'run-1' }).success).toBe(true);
-    expect(resume.safeParse({ ref: REF, agentId: 'agent-1' }).success).toBe(true);
+    expect(resume.safeParse({ ref: REF, sourceKey: 'source-1', agentId: 'agent-1' }).success).toBe(
+      true,
+    );
   });
 
   it('accepts a reply with a text or a file and refuses an empty one', () => {
     const { input } = ipcInvokeChannels['local.agentWork.reply'];
     const file = { name: 'a.txt', mimeType: 'text/plain', bytes: new Uint8Array(1) };
-    const reply = { ref: REF, replyKey: 'open', requestKey: KEY, text: ' ', files: [] };
+    const reply = {
+      ref: REF,
+      sourceKey: 'source-1',
+      replyKey: 'open',
+      requestKey: KEY,
+      text: ' ',
+      files: [],
+    };
 
     expect(input.safeParse(reply).success).toBe(false);
     expect(input.safeParse({ ...reply, text: 'Ahoj' }).success).toBe(true);
@@ -92,7 +103,14 @@ describe('agent work contracts', () => {
       bytes: new Uint8Array(size),
     });
     const withFiles = (files: unknown[]) =>
-      input.safeParse({ ref: REF, replyKey: 'open', requestKey: KEY, text: 'Ahoj', files }).success;
+      input.safeParse({
+        ref: REF,
+        sourceKey: 'source-1',
+        replyKey: 'open',
+        requestKey: KEY,
+        text: 'Ahoj',
+        files,
+      }).success;
 
     expect(withFiles(Array.from({ length: 5 }, () => file(1)))).toBe(true);
     expect(withFiles(Array.from({ length: 6 }, () => file(1)))).toBe(false);

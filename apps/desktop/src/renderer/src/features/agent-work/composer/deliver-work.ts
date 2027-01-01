@@ -1,10 +1,12 @@
-import type { AgentWorkDetail, AgentWorkUpload } from '@relay/shared';
+import type { AgentWorkDetail } from '@relay/shared';
 import { showToast } from '../../../state/toast-store';
+import { sentFileOf, uploadOf, type WorkFile } from '../../sent-files/sent-files';
 import type { WorkState } from '../live/work-state';
 import { markDecided } from '../requests/decide';
 import type { OpenedWork } from '../work-context';
 import { wasDelivered } from '../write/delivered';
-import { outcomeOf, outcomeOfRepeat, stillUncertain } from '../write/write-outcome';
+import { outcomeOf, outcomeOfRepeat } from '../write/write-outcome';
+import { isSentElsewhere, missingFilesOf } from './sent-work';
 import {
   clearWorkComposer,
   patchWorkComposer,
@@ -20,15 +22,15 @@ type Shown = Pick<WorkState, 'detail' | 'problem'>;
 
 interface Delivery {
   readonly attempt: WorkAttempt;
+  readonly uploads: readonly WorkFile[];
   readonly replyKey: string;
   readonly repeated: boolean;
 }
 
 export const DELIVERED_TEXT = 'Správa dorazila.';
 const UNREADABLE_FILE = 'Súbor sa nepodarilo prečítať. Odstráň ho a prilož znova.';
-const UNREADABLE_ON_REPEAT = 'Súbor sa nepodarilo prečítať.';
 
-const readFiles = (state: WorkComposerState): Promise<AgentWorkUpload[] | null> =>
+const readFiles = (state: WorkComposerState): Promise<WorkFile[] | null> =>
   state.note === null ? uploadsOf(state.files).catch(() => null) : Promise.resolve([]);
 
 const settle = (opened: OpenedWork, { note, files }: WorkComposerState): void => {
@@ -40,34 +42,24 @@ const settle = (opened: OpenedWork, { note, files }: WorkComposerState): void =>
   }
 };
 
-const unreadable = (
-  { files }: WorkComposerState,
-  { attempt, repeated }: Delivery,
-): Partial<WorkComposerState> =>
-  repeated
-    ? {
-        files: [],
-        lostFiles: files.map(({ name }) => name),
-        send: { ...stillUncertain(UNREADABLE_ON_REPEAT), attempt, check: 'none' },
-      }
-    : { send: { kind: 'failed', message: UNREADABLE_FILE } };
-
 const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> => {
   const { work, client } = opened;
-  const { attempt, replyKey, repeated } = delivery;
-  const { requestKey } = attempt;
+  const { attempt, uploads, replyKey, repeated } = delivery;
+  const { requestKey, sourceKey } = attempt;
   const state = workComposerOf(work);
   const { text, note } = state;
   const sending: WorkSend = { kind: 'sending', attempt };
   patchWorkComposer(work, { send: sending });
-  const files = await readFiles(state);
-  if (files === null) {
-    patchWorkComposer(work, unreadable(state, delivery));
-    return;
-  }
   const write = () =>
     note === null
-      ? client.reply({ ref: work, replyKey, text, files, requestKey })
+      ? client.reply({
+          ref: work,
+          sourceKey,
+          replyKey,
+          text,
+          files: uploads.map(uploadOf),
+          requestKey,
+        })
       : client.decide({
           ref: work,
           requestId: note.requestId,
@@ -83,19 +75,29 @@ const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> =>
     return;
   }
   patchWorkComposer(work, {
-    send: outcome.kind === 'uncertain' ? { ...outcome, attempt, check: 'none' } : outcome,
+    send: outcome.kind === 'uncertain' ? { ...outcome, attempt, uploads, check: 'none' } : outcome,
   });
 };
 
 export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
-  const state = workComposerOf(opened.work);
+  const { work } = opened;
+  const state = workComposerOf(work);
   const { detail } = shown;
   if (detail === null || !isUnlocked(state) || !canDeliver(state, shown)) {
     return;
   }
+  patchWorkComposer(work, { send: { kind: 'sending', attempt: null } });
+  const uploads = await readFiles(state);
+  if (uploads === null) {
+    patchWorkComposer(work, { send: { kind: 'failed', message: UNREADABLE_FILE } });
+    return;
+  }
+  const { sourceKey, replyKey } = detail;
+  const files = uploads.map(sentFileOf);
   await deliver(opened, {
-    attempt: { requestKey: crypto.randomUUID() },
-    replyKey: detail.replyKey,
+    attempt: { requestKey: crypto.randomUUID(), sourceKey, files },
+    uploads,
+    replyKey,
     repeated: false,
   });
 };
@@ -103,7 +105,9 @@ export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void
 export const canResend = (state: WorkComposerState, shown: Shown): boolean =>
   state.send.kind === 'uncertain' &&
   state.send.check === 'missing' &&
-  state.lostFiles.length === 0 &&
+  missingFilesOf(state).length === 0 &&
+  shown.detail !== null &&
+  !isSentElsewhere(state, shown.detail) &&
   canDeliver(state, shown);
 
 export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
@@ -112,8 +116,8 @@ export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void
   if (detail === null || state.send.kind !== 'uncertain' || !canResend(state, shown)) {
     return;
   }
-  const { attempt } = state.send;
-  await deliver(opened, { attempt, replyKey: detail.replyKey, repeated: true });
+  const { attempt, uploads } = state.send;
+  await deliver(opened, { attempt, uploads, replyKey: detail.replyKey, repeated: true });
 };
 
 export const settleIfDelivered = (opened: OpenedWork, detail: AgentWorkDetail): boolean => {
@@ -133,23 +137,20 @@ export const checkWork = async (opened: OpenedWork): Promise<void> => {
   if (send.kind !== 'uncertain' || send.check === 'checking') {
     return;
   }
-  const checking: WorkSend = { ...send, check: 'checking' };
-  patchWorkComposer(work, { send: checking });
+  patchWorkComposer(work, { send: { ...send, check: 'checking' } });
   const detail = await watcher.reread();
-  if (workComposerOf(work).send !== checking) {
+  const { send: checked, note } = workComposerOf(work);
+  if (checked.kind !== 'uncertain' || checked.attempt !== send.attempt) {
     return;
   }
   if (detail === null) {
-    patchWorkComposer(work, { send: { ...send, check: 'failed' } });
+    patchWorkComposer(work, { send: { ...checked, check: 'failed' } });
     return;
   }
   if (settleIfDelivered(opened, detail)) {
     return;
   }
   patchWorkComposer(work, {
-    send: {
-      ...send,
-      check: isNoteStale(workComposerOf(work).note, detail) ? 'gone' : 'missing',
-    },
+    send: { ...checked, check: isNoteStale(note, detail) ? 'gone' : 'missing' },
   });
 };

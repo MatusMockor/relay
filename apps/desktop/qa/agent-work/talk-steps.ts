@@ -5,7 +5,7 @@ import type { HermesConversation } from '../agents/hermes/hermes-conversation';
 import { assertNoWrites, expectHermes } from './expect-writes';
 import type { WorkContext } from './work-context';
 import { SENT, TALKS } from './work-texts';
-import { composer, main, openWork, waitingBar, WORK, workButton } from './work-view';
+import { choose, composer, main, openWork, waitingBar, WORK, workButton } from './work-view';
 
 const COMMAND = 'rm -rf /tmp/stare-zalohy';
 const SCROLLS = 60;
@@ -71,7 +71,7 @@ const answerAndStop = async (context: WorkContext): Promise<void> => {
   const talk = talkOf(context);
   await sendToHermes(context, `${SENT.hermes} Ešte raz.`);
   talk.asksQuestion('Ktorú zálohu skontrolovať?', ['Dennú', 'Týždennú']);
-  await expectHermes(context, ['clarify.respond'], () => workButton(page, 'Týždennú').dblclick());
+  await expectHermes(context, ['clarify.respond'], () => choose(page, 'Týždennú'));
   assert.deepEqual(talk.answers.at(-1), { answer: 'Týždennú' });
   talk.writes('Začínam kontrolu');
   await expectHermes(context, ['session.interrupt'], () => workButton(page, WORK.stop).dblclick());

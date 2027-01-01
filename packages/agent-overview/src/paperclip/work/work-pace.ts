@@ -1,4 +1,4 @@
-import type { AgentWorkDetail } from '@relay/shared/domain';
+import type { SourceWorkDetail } from '../../work/agent-work-source';
 
 export interface WorkPace {
   readonly workingMs: number;
@@ -14,7 +14,7 @@ export const DEFAULT_WORK_PACE: WorkPace = {
   longestRetryMs: 30_000,
 };
 
-export const paceAfter = ({ working }: AgentWorkDetail, pace: WorkPace): number =>
+export const paceAfter = ({ working }: SourceWorkDetail, pace: WorkPace): number =>
   working ? pace.workingMs : pace.idleMs;
 
 export const paceAfterFailures = (failures: number, pace: WorkPace): number =>

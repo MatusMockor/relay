@@ -1,5 +1,6 @@
-import type { AgentRunState, AgentWorkDetail, HermesWorkRef } from '@relay/shared/domain';
+import type { AgentRunState, HermesWorkRef } from '@relay/shared/domain';
 import { titleOf } from '../../core/text';
+import type { SourceWorkDetail } from '../../work/agent-work-source';
 import { conversationItems, endsInterrupted } from './conversation-items';
 import { EntryFeed } from './entry-feed';
 import { type QueueFacts, replyKeyOf, replyNoticeOf } from './held-queue';
@@ -86,9 +87,15 @@ export class ConversationState {
     this.turn.begin('');
   }
 
+  forgetQueue(): void {
+    this.isHeld = false;
+    this.inputs.clear();
+  }
+
   detach(): void {
     this.isJoined = false;
     this.isRunning = false;
+    this.forgetQueue();
     this.restart();
   }
 
@@ -97,7 +104,7 @@ export class ConversationState {
   }
 
   accept(page: HermesTranscript, mark: number): void {
-    this.window.accept(page);
+    this.window.accept(page, this.inputs.ids);
     if (mark !== this.completions) {
       return;
     }
@@ -155,7 +162,7 @@ export class ConversationState {
     return type === 'message.complete' || this.turn.isLong ? 'refresh' : 'none';
   }
 
-  detail(): AgentWorkDetail {
+  detail(): SourceWorkDetail {
     const requests = this.requests.open().map(({ view }) => view);
     const working = this.isRunning || (this.inputs.hasQueued && !this.isHeld);
     const entries = this.feed.read(this.items());

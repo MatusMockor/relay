@@ -12,6 +12,7 @@ import type { AgentWorkSource } from '../../src';
 import { createPaperclipWork } from '../../src/paperclip/work/create-paperclip-work';
 import type { BoardIssue } from './paperclip-board/board-types';
 import { PaperclipStub } from './paperclip-stub';
+import { shownEvent } from './shown-event';
 
 const PACE = { workingMs: 20, idleMs: 20, retryMs: 10, longestRetryMs: 40 };
 const SLOW_PACE = { workingMs: 60_000, idleMs: 60_000, retryMs: 10, longestRetryMs: 40 };
@@ -103,7 +104,7 @@ export class PaperclipWorkWorld {
     const watching = this.source.watch(
       refOf(issue),
       (event) => {
-        events.push(event);
+        events.push(shownEvent(event));
         requestsBefore.push(this.stub.requests.length);
       },
       controller.signal,

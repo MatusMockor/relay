@@ -19,6 +19,25 @@ describe('a question of an agent', () => {
   beforeEach(resetWork);
   afterEach(resetWork);
 
+  it('tells apart choices that differ only in spaces', async () => {
+    const labels = ['a b', 'a  b', 'a\tb', 'a b '];
+    await showPaperclip({
+      kind: 'question',
+      id: 'question-1',
+      text: 'Ktorý názov?',
+      options: labels.map((label, index) => ({ id: String(index), label })),
+      allowsText: true,
+      multiple: true,
+    });
+    const shown = bar('Otázka')
+      .getAllByRole('checkbox')
+      .map((box) => box.closest('label')?.textContent);
+    expect(shown).toEqual(['a b', 'a⟨medzery: 2⟩b', 'a⟨tab⟩b', 'a b⟨medzery: 1⟩']);
+    click(bar('Otázka').getByRole('checkbox', { name: 'a⟨tab⟩b' }));
+    click(bar('Otázka').getByRole('button', { name: 'Dopísať odpoveď' }));
+    expect(inWork().getByText('Vybrané: „a⟨tab⟩b“')).toBeDefined();
+  });
+
   it('answers a question with a choice or with an own text', async () => {
     const question: AgentWorkRequest = {
       kind: 'question',

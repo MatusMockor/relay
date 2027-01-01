@@ -4,6 +4,7 @@ export class DeskState {
   readonly companies: DeskCompany[] = [];
   readonly issues: DeskIssue[] = [];
   cards: unknown[] = [];
+  hidesRequestIds = false;
 
   issue(reference: string): DeskIssue | undefined {
     return this.issues.find(({ id, identifier }) => id === reference || identifier === reference);
@@ -21,12 +22,14 @@ export class DeskState {
     return this.companies.find(({ id }) => id === companyId);
   }
 
-  runsOf(companyId: string, isLive: boolean): (DeskRun & { readonly issueId: string })[] {
-    return this.issuesOf(companyId).flatMap((issue) =>
-      issue.runs
-        .filter(({ finishedAt }) => (finishedAt === null) === isLive)
-        .map((run) => ({ ...run, issueId: issue.id })),
-    );
+  runsOf(companyId: string): (DeskRun & { readonly issueId: string })[] {
+    return this.issuesOf(companyId)
+      .flatMap((issue) => issue.runs.map((run) => ({ ...run, issueId: issue.id })))
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+
+  run(runId: string): DeskRun | undefined {
+    return this.issues.flatMap(({ runs }) => runs).find(({ id }) => id === runId);
   }
 
   cardsOf(companyId: string): unknown[] {

@@ -45,6 +45,7 @@
   font-size: var(--fs-base);
 }
 .aw-bar .cm-body code {
+  white-space: pre-wrap;
   color: var(--fg);
   font-size: 12px;
 }
@@ -53,7 +54,6 @@
   overflow: visible;
 }
 .aw-bar .cm-body pre code {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .aw-bar:has(pre) .aw-bar-t {
@@ -85,6 +85,7 @@
   gap: 8px;
   align-items: baseline;
   color: var(--fg);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .aw-bar-f:has(.aw-picks) {

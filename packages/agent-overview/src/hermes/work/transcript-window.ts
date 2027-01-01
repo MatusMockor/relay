@@ -15,7 +15,7 @@ export class TranscriptWindow {
   rows: readonly HermesRow[] = [];
   items: readonly WorkItem[] = [];
   cursor: string | null = null;
-  private readonly inputs = new Set<string>();
+  private inputs: ReadonlySet<string> = new Set();
   private isCut = false;
 
   get hasEarlier(): boolean {
@@ -26,9 +26,11 @@ export class TranscriptWindow {
     return this.inputs.has(inputId);
   }
 
-  accept(page: HermesTranscript): void {
-    page.rows.flatMap(submissionsOf).forEach((id) => this.inputs.add(id));
+  accept(page: HermesTranscript, waiting: readonly string[]): void {
+    const stored = new Set(page.rows.flatMap(submissionsOf));
+    const known = waiting.filter((id) => this.inputs.has(id) || stored.has(id));
     this.extend(page);
+    this.inputs = new Set([...known, ...this.rows.flatMap(submissionsOf)]);
     this.items = itemsOfRows(this.rows);
   }
 

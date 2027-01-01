@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 
 const TEXT = 'Doplň aj cenu dopravy.';
-const ATTEMPT = { requestKey: '44444444-4444-4444-8444-444444444444' };
+const KEY = { requestKey: '44444444-4444-4444-8444-444444444444' };
+const ATTEMPT = {
+  ...KEY,
+  sourceKey: 'paperclip-1',
+  files: [{ name: 'cennik.pdf', size: 3, digest: 'abc' }],
+};
 
 const startRelay = () => {
   vi.resetModules();
@@ -24,7 +29,11 @@ describe('unsent work after a restart', () => {
   afterEach(clear);
 
   it('keeps the text and what it was for with its own run', async () => {
-    const note = { requestId: 'review-1', purpose: 'return', optionIds: [] as string[] } as const;
+    const note = {
+      requestId: 'r'.repeat(600),
+      purpose: 'return',
+      optionIds: [] as string[],
+    } as const;
     (await startRelay()).patchWorkComposer(PAPERCLIP_WORK, { text: TEXT, note });
     const { workComposerOf } = await startRelay();
     expect(workComposerOf(PAPERCLIP_WORK)).toMatchObject({ text: TEXT, note });
@@ -59,7 +68,7 @@ describe('unsent work after a restart', () => {
   it.each(['sending', 'uncertain'] as const)(
     'keeps an unconfirmed decision that was %s with its key',
     async (kind) => {
-      const attempt = { ...ATTEMPT, decision: { kind: 'allowOnce' } } as const;
+      const attempt = { ...KEY, decision: { kind: 'allowOnce' } } as const;
       const before = await startDecisions();
       before.setDecision(HERMES_WORK, 'permission-1', {
         kind,

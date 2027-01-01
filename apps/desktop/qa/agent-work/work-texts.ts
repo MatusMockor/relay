@@ -5,11 +5,16 @@ export const TASKS = {
   paused: 'Plán skúšobnej prevádzky',
   asking: 'Farby nového rozhrania',
   elsewhere: 'Prístup k testovaciemu serveru',
+  confirm: 'Zverejnenie novej cenníkovej stránky',
+  stopped: 'Dlhý rozbor konkurencie',
+  closed: 'Preklad pomocníka',
+  withdrawn: 'Návrh uvítacieho e-mailu',
 } as const;
 
 export const ASKED = {
   question: 'Ktorú farbu použiť pre hlavné tlačidlo?',
   choice: 'Modrá',
+  confirm: 'Mám stránku zverejniť?',
   elsewhere: 'Povoľ agentovi prístup k serveru',
 } as const;
 
@@ -23,6 +28,7 @@ export const REVIEW = {
 } as const;
 
 export const TALKS = {
+  running: 'Ranný prehľad správ',
   live: 'Úprava zálohovania',
   long: 'Príprava veľkého vydania',
   firstOfLong: 'Prvá správa dlhého rozhovoru',
@@ -35,13 +41,25 @@ export const SENT = {
   file: 'Posielam podklady v prílohe.',
   returned: 'Chýba porovnanie podpory v slovenčine.',
   unsure: 'Táto odpoveď sa cestou stratí.',
+  noProof: 'Táto správa dorazila, ale zdroj to nevie potvrdiť.',
+  reopened: 'Ešte doplň slovníček pojmov.',
   again: 'Táto správa dorazí až na druhý pokus.',
   hermes: 'Skontroluj, či záloha prebehla.',
   hermesLost: 'Dorazila táto správa do rozhovoru?',
   task: 'Priprav zoznam otázok pre skúšobných zákazníkov.',
   lostTask: 'Navrhni tri názvy pre nový modul.',
+  keptTask: 'Priprav osnovu školenia pre nových kolegov.',
   talk: 'Vysvetli mi rozdiel medzi plnou a prírastkovou zálohou.',
   thread: 'Pridaj test na prázdny export faktúr.',
+} as const;
+
+export const SAID = {
+  running: 'Ranný prehľad začína poštou.',
+  begun: 'Začiatok odpovede.',
+  missed: 'Táto časť prišla počas výpadku.',
+  after: 'Táto časť prišla po obnovení.',
+  elsewhere: 'Otázka položená priamo v Hermese.',
+  signedIn: 'Táto odpoveď prišla po novom prihlásení.',
 } as const;
 
 export const KEPT = {
@@ -53,5 +71,6 @@ export const KEPT = {
 export const PRIVATE_TEXTS: readonly string[] = [
   ...Object.values(REVIEW).filter((text) => text.length > 24),
   ...Object.values(SENT),
+  ...Object.values(SAID),
   ...Object.values(KEPT),
 ];

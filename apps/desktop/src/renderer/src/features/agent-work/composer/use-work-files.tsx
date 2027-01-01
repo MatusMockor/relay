@@ -3,25 +3,36 @@ import { showToast } from '../../../state/toast-store';
 import { filesOf } from '../../compose/attachments/attachment-inputs';
 import { useFileDrop } from '../../compose/attachments/use-file-drop';
 import { useOpenedWork } from '../work-context';
+import { takeBackFiles } from './take-back-files';
 import { patchWorkComposer, workComposerOf } from './work-composer-store';
 import { admitFiles } from './work-files';
 
-export const useWorkFiles = (accepts: boolean) => {
+export type FilesMode = 'add' | 'takeBack' | 'closed';
+
+const tell = (problems: readonly string[]): void => {
+  if (problems.length > 0) {
+    showToast(problems.join(' '));
+  }
+};
+
+export const useWorkFiles = (mode: FilesMode) => {
   const { work } = useOpenedWork();
   const input = useRef<HTMLInputElement>(null);
   const add = (added: readonly File[]) => {
-    if (!accepts || added.length === 0) {
+    if (mode === 'closed' || added.length === 0) {
       return;
     }
-    const { files, problems } = admitFiles(workComposerOf(work).files, added);
-    patchWorkComposer(work, { files });
-    if (problems.length > 0) {
-      showToast(problems.join(' '));
+    if (mode === 'takeBack') {
+      void takeBackFiles(work, added).then(tell);
+      return;
     }
+    const { files, problems } = admitFiles(workComposerOf(work).files, added, work.source);
+    patchWorkComposer(work, { files });
+    tell(problems);
   };
   const drop = useFileDrop(add);
   return {
-    drop: accepts ? drop : null,
+    drop: mode === 'closed' ? null : drop,
     pick: () => {
       input.current?.click();
     },

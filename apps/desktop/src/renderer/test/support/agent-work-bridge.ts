@@ -40,6 +40,7 @@ export const PAPERCLIP_WORK: AgentWorkRef = {
 
 export const agentWorkDetail = (input: Partial<AgentWorkDetail> = {}): AgentWorkDetail => ({
   ref: PAPERCLIP_WORK,
+  sourceKey: 'paperclip-1',
   title: 'Porovnanie dodávateľov',
   state: 'done',
   place: 'Ukážková firma',

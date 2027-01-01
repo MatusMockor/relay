@@ -111,6 +111,20 @@ describe('the feed of a run', () => {
     expect(feed().getByText('Staršia')).toBeDefined();
   });
 
+  it('lets go of rows the source dropped unless older ones were loaded', async () => {
+    const entries = ['Prvá', 'Druhá', 'Tretia'].map((markdown) =>
+      workMessage({ id: markdown, author: HERMES, markdown }),
+    );
+    const { stub } = workStub(hermesDetail({ entries }));
+    await showWork(stub, HERMES_WORK);
+    act(() => {
+      stub.setDetail(hermesDetail({ entries: entries.slice(1), hasEarlier: true }));
+    });
+    await settled();
+    expect(feed().queryByText('Prvá')).toBeNull();
+    expect(feed().getByText('Druhá')).toBeDefined();
+  });
+
   it('shows the current assignment above the loaded history', async () => {
     const { entries } = paperclipDetail();
     const comments = entries.filter(({ id }) => id !== ASSIGNMENT_ID);

@@ -121,6 +121,12 @@ export const deskRun = (agentId: string, status: string, minutes: number): DeskR
   finishedAt: status === 'running' ? null : minutesAgo(minutes - 1),
 });
 
+export const finishRun = (run: DeskRun, status: string): void => {
+  if (run.finishedAt === null) {
+    Object.assign(run, { status, finishedAt: new Date().toISOString() });
+  }
+};
+
 export const agentComment = (agentId: string, body: string, at: string): DeskComment => ({
   id: randomUUID(),
   body,
