@@ -37,7 +37,7 @@ describe('writes to agents over IPC', () => {
   const reply = (text = 'Pokračuj.', requestKey = KEY) =>
     world.bridge.invoke('local.agentWork.reply', {
       ref: PAPERCLIP_REF,
-      replyKey: 'open',
+      replyKey: world.key('paperclip', 'open'),
       text,
       files: [],
       requestKey,
@@ -133,7 +133,7 @@ describe('writes to agents over IPC', () => {
     const send = () =>
       world.bridge.invoke('local.agentWork.reply', {
         ref: HERMES_REF,
-        replyKey: 'open',
+        replyKey: world.key('hermes', 'open'),
         text: 'Ahoj',
         files: [],
         requestKey: KEY,
@@ -149,11 +149,12 @@ describe('writes to agents over IPC', () => {
   it('decides, starts new work and tells apart the files of two starts', async () => {
     const decided = await world.bridge.invoke('local.agentWork.decide', {
       ref: PAPERCLIP_REF,
-      requestId: 'review-1',
+      requestId: world.key('paperclip', 'review-1'),
       decision: { kind: 'return', note: 'Doplň ceny.' },
       requestKey: KEY,
     });
     expect(expectOk(decided)).toEqual(DONE);
+    expect(world.paperclip.decisions).toMatchObject([{ requestId: 'review-1' }]);
 
     const start = (byte: number) =>
       world.bridge.invoke('local.agentWork.start', {
@@ -174,7 +175,7 @@ describe('writes to agents over IPC', () => {
     const send = (files: { name: string; mimeType: string; bytes: Uint8Array<ArrayBuffer> }[]) =>
       world.bridge.invoke('local.agentWork.reply', {
         ref: PAPERCLIP_REF,
-        replyKey: 'open',
+        replyKey: world.key('paperclip', 'open'),
         text: 'Ahoj',
         files,
         requestKey: KEY,
@@ -204,7 +205,10 @@ describe('writes to agents over IPC', () => {
         release = resolve;
       });
     const stop = () =>
-      world.bridge.invoke('local.agentWork.stop', { ref: HERMES_REF, stopKey: 'run-1' });
+      world.bridge.invoke('local.agentWork.stop', {
+        ref: HERMES_REF,
+        stopKey: world.key('hermes', 'run-1'),
+      });
     const clicks = Promise.all([stop(), stop()]);
     await expect.poll(() => world.hermes.stops.length).toBe(1);
     release();

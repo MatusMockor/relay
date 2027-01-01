@@ -54,14 +54,18 @@ describe('work with agents through the real sources', () => {
       (events.reduce(applied, null)?.entries ?? []).flatMap((entry) =>
         entry.kind === 'message' ? [entry.markdown] : [],
       );
-    return { events, ends, texts };
+    const shown = async (): Promise<AgentWorkDetail> => {
+      await expect.poll(() => events.reduce(applied, null)).not.toBeNull();
+      return events.reduce(applied, null) as AgentWorkDetail;
+    };
+    return { events, ends, texts, shown };
   };
 
-  const reply = async (ref: AgentWorkRef, text: string) =>
+  const reply = async ({ ref, replyKey }: AgentWorkDetail, text: string) =>
     expectOk(
       await world.bridge.invoke('local.agentWork.reply', {
         ref,
-        replyKey: 'open',
+        replyKey,
         text,
         files: [],
         requestKey: KEY,
@@ -86,8 +90,8 @@ describe('work with agents through the real sources', () => {
     const live = conversation();
     const open = watch(HERMES_REF);
     await expect.poll(open.texts).toEqual(['Začni']);
-    expect(await reply(HERMES_REF, 'Pokračuj')).toEqual(DONE);
-    expect(await reply(HERMES_REF, 'Pokračuj')).toEqual(DONE);
+    expect(await reply(await open.shown(), 'Pokračuj')).toEqual(DONE);
+    expect(await reply(await open.shown(), 'Pokračuj')).toEqual(DONE);
     await expect.poll(open.texts).toEqual(['Začni', 'Pokračuj']);
     expect(world.hermes.calls.filter(({ method }) => method === 'prompt.submit')).toHaveLength(1);
 
@@ -101,8 +105,8 @@ describe('work with agents through the real sources', () => {
     world.paperclip.board.addComment(issue.id, 'Mám prvý návrh.');
     const open = watch(ref);
     await expect.poll(open.texts).toContain('Mám prvý návrh.');
-    expect(await reply(ref, 'Pokračuj')).toEqual(DONE);
-    expect(await reply(ref, 'Pokračuj')).toEqual(DONE);
+    expect(await reply(await open.shown(), 'Pokračuj')).toEqual(DONE);
+    expect(await reply(await open.shown(), 'Pokračuj')).toEqual(DONE);
     await expect.poll(open.texts).toContain('Pokračuj');
     expect(world.paperclip.board.comments).toHaveLength(2);
 
@@ -111,33 +115,40 @@ describe('work with agents through the real sources', () => {
   });
 
   it('says that a stop without an answer is not certain', async () => {
-    const live = conversation();
-    live.startTurn();
+    conversation().startTurn();
     world.hermes.gateway.loseReplyTo('session.interrupt');
     const { issue, ref } = task();
-    const run = world.paperclip.board.addRun(issue.id, { status: 'running' });
+    world.paperclip.board.addRun(issue.id, { status: 'running' });
     world.paperclip.tasks.loseNext({ method: 'POST', path: /cancel$/, isProcessed: false });
 
     const uncertain = { ok: false, error: { delivery: 'uncertain' } };
-    const stop = (input: AgentWorkRef, stopKey: string) =>
-      world.bridge.invoke('local.agentWork.stop', { ref: input, stopKey });
-    expect(await stop(HERMES_REF, String(live.generation))).toMatchObject(uncertain);
-    expect(await stop(ref, run.id)).toMatchObject(uncertain);
+    const stop = async (input: AgentWorkRef) => {
+      const { stopKey } = await watch(input).shown();
+      return world.bridge.invoke('local.agentWork.stop', { ref: input, stopKey: stopKey ?? '' });
+    };
+    expect(await stop(HERMES_REF)).toMatchObject(uncertain);
+    expect(await stop(ref)).toMatchObject(uncertain);
   });
 
   it('shows the current state after a stop of work that is already over', async () => {
     const live = conversation();
     live.startTurn();
     const open = watch(HERMES_REF);
-    await expect.poll(() => open.events.length).toBeGreaterThan(0);
+    const { stopKey } = await open.shown();
+    live.finishTurn('Hotovo');
+    live.startTurn();
     const before = open.events.length;
     expect(
-      await world.bridge.invoke('local.agentWork.stop', { ref: HERMES_REF, stopKey: 'earlier' }),
+      await world.bridge.invoke('local.agentWork.stop', {
+        ref: HERMES_REF,
+        stopKey: stopKey ?? '',
+      }),
     ).toMatchObject({ ok: false, error: { code: 'conflict' } });
     expect(world.hermes.gateway.interrupts).toEqual([]);
+    await expect.poll(() => open.events.length).toBeGreaterThan(before);
     await expect
-      .poll(() => open.events.slice(before))
-      .toMatchObject([{ type: 'detail', detail: { stopKey: String(live.generation) } }]);
+      .poll(async () => (await open.shown()).stopKey)
+      .toMatch(new RegExp(`\\.${String(live.generation)}$`));
   });
 
   it('offers where new work can start', async () => {

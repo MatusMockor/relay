@@ -9,6 +9,7 @@ import {
   type AgentOverviewConfig,
   type AgentWorkSourceKind,
 } from '@relay/shared/domain';
+import { sourceIdentityOf } from './source-mark';
 import { type OpenedWorkSource, type WorkSourceRecipe, WorkSourceSlot } from './work-source-slot';
 
 export interface AgentWorkFactories {
@@ -67,6 +68,7 @@ export class AgentWorkSources {
     }
     return {
       fingerprint: JSON.stringify(config),
+      identity: sourceIdentityOf(config),
       create: (lifetime) => factories.hermes({ config, transport, session, lifetime, now }),
     };
   }
@@ -79,6 +81,7 @@ export class AgentWorkSources {
     }
     return {
       fingerprint: JSON.stringify(config),
+      identity: sourceIdentityOf(config.connection),
       create: (lifetime) => factories.paperclip({ config, lifetime, now }),
     };
   }

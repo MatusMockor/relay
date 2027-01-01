@@ -84,6 +84,7 @@ describe('work with agents over IPC', () => {
       hermes: [],
       paperclip: [{ companyId: PAPERCLIP_REF.companyId, name: 'Ukážková firma', agents: [] }],
       problems: { hermes: { code: 'offline', message: 'Hermes je nedostupný.' } },
+      sourceKeys: { paperclip: expect.any(String) as string },
     });
   });
 
@@ -95,6 +96,7 @@ describe('work with agents over IPC', () => {
       hermes: null,
       paperclip: null,
       problems: { hermes: { code: 'signInRequired', message: 'Prihlás sa do Hermes.' } },
+      sourceKeys: {},
     });
 
     await world.disconnect('hermes');
@@ -102,6 +104,7 @@ describe('work with agents over IPC', () => {
       hermes: null,
       paperclip: null,
       problems: {},
+      sourceKeys: {},
     });
   });
 

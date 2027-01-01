@@ -8,6 +8,7 @@ import { untilAborted } from './until-aborted';
 interface SourceTargets<Kind extends AgentWorkSourceKind> {
   readonly targets: AgentWorkTargetsOf<Kind> | null;
   readonly problem?: AgentWorkProblem;
+  readonly sourceKey?: string;
 }
 
 export interface AgentWorkTargetReaderDeps {
@@ -36,6 +37,10 @@ export class AgentWorkTargetReader {
         ...(hermes.problem === undefined ? {} : { hermes: hermes.problem }),
         ...(paperclip.problem === undefined ? {} : { paperclip: paperclip.problem }),
       },
+      sourceKeys: {
+        ...(hermes.sourceKey === undefined ? {} : { hermes: hermes.sourceKey }),
+        ...(paperclip.sourceKey === undefined ? {} : { paperclip: paperclip.sourceKey }),
+      },
     };
   }
 
@@ -46,7 +51,7 @@ export class AgentWorkTargetReader {
       const deadline = AbortSignal.any([signal, timeout]);
       const targets = await untilAborted(deadline, () => source.targets(deadline));
       this.offered.set(kind, identity);
-      return { targets };
+      return { targets, sourceKey: identity };
     } catch (error) {
       return this.without(kind, error);
     }

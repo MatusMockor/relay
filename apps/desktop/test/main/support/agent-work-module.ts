@@ -45,10 +45,10 @@ export class AgentWorkModuleWorld {
   readonly work: AgentWorkModule;
   readonly logs: ReturnType<typeof createTestLogger>['sink'];
   created = 0;
-  private readonly gate: AgentOverviewGate;
+  readonly gate: AgentOverviewGate;
 
   private constructor(
-    private readonly dir: TempDir,
+    readonly dir: TempDir,
     timeouts?: AgentWorkTimeouts,
   ) {
     const { logger, sink } = createTestLogger();

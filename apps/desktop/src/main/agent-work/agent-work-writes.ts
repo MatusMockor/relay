@@ -13,6 +13,7 @@ import {
 import { isChanged, readable } from './agent-work-failures';
 import type { AgentWorkTargetReader } from './agent-work-targets';
 import type { OpenRuns } from './open-runs';
+import { readMarkedKey } from './source-mark';
 import type { Write, WriteDispatch } from './write-dispatch';
 import { writeFingerprint } from './write-fingerprint';
 import { type KeyedWrite, WriteOutcomes } from './write-outcomes';
@@ -33,6 +34,13 @@ interface RememberedWrite<Value> extends Omit<KeyedWrite<Value>, 'identity' | 'w
   readonly write: Write<AgentWorkWrite<Value>>;
 }
 
+interface RunAct {
+  readonly key: readonly string[];
+  readonly ref: AgentWorkRef;
+  readonly shownFrom: string | null;
+  readonly write: Write<void>;
+}
+
 export class AgentWorkWrites {
   private readonly sent = new WriteOutcomes<null>();
   private readonly started = new WriteOutcomes<AgentWorkRef>();
@@ -42,32 +50,35 @@ export class AgentWorkWrites {
 
   reply(input: AgentWorkReplyInput): Promise<AgentWorkWrite<null>> {
     const { ref, text, files, requestKey } = input;
-    return this.toRun(ref, (shownFrom) =>
+    const { shownFrom, key: replyKey } = readMarkedKey(input.replyKey);
+    return this.toRun(ref, () =>
       this.keyed(ref.source, shownFrom, {
         outcomes: this.sent,
         requestKey,
         fingerprint: writeFingerprint(['reply', agentWorkKeyOf(ref), text], files),
-        write: (source, signal) => source.reply(input, signal),
+        write: (source, signal) => source.reply({ ...input, replyKey }, signal),
       }),
     );
   }
 
   decide(input: AgentWorkDecisionInput): Promise<AgentWorkWrite<null>> {
-    const { ref, requestId, decision, requestKey } = input;
-    return this.toRun(ref, (shownFrom) =>
+    const { ref, decision, requestKey } = input;
+    const { shownFrom, key: requestId } = readMarkedKey(input.requestId);
+    return this.toRun(ref, () =>
       this.keyed(ref.source, shownFrom, {
         outcomes: this.sent,
         requestKey,
         fingerprint: writeFingerprint(['decide', agentWorkKeyOf(ref), requestId, decision]),
-        write: (source, signal) => source.decide(input, signal),
+        write: (source, signal) => source.decide({ ...input, requestId }, signal),
       }),
     );
   }
 
   async start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>> {
     const { files, ...work } = input.work;
+    const shownFrom = input.sourceKey ?? this.deps.targets.offeredFrom(work.source);
     try {
-      return await this.keyed(work.source, this.deps.targets.offeredFrom(work.source), {
+      return await this.keyed(work.source, shownFrom, {
         outcomes: this.started,
         requestKey: input.requestKey,
         fingerprint: writeFingerprint(['start', work], files),
@@ -79,15 +90,24 @@ export class AgentWorkWrites {
   }
 
   stop(input: AgentWorkStopInput): Promise<void> {
-    const { ref, stopKey } = input;
-    return this.act(['stop', stopKey], ref, (source, signal) => source.stop(input, signal));
+    const { ref } = input;
+    const { shownFrom, key: stopKey } = readMarkedKey(input.stopKey);
+    return this.act({
+      key: ['stop', input.stopKey],
+      ref,
+      shownFrom,
+      write: (source, signal) => source.stop({ ref, stopKey }, signal),
+    });
   }
 
   resumeAgent(input: AgentWorkResumeInput): Promise<void> {
     const { ref, agentId } = input;
-    return this.act(['resume', agentId], ref, (source, signal) =>
-      source.resumeAgent(input, signal),
-    );
+    return this.act({
+      key: ['resume', agentId],
+      ref,
+      shownFrom: this.deps.runs.shownFrom(ref),
+      write: (source, signal) => source.resumeAgent(input, signal),
+    });
   }
 
   private async keyed<Value>(
@@ -110,17 +130,15 @@ export class AgentWorkWrites {
     });
   }
 
-  private act(name: readonly string[], ref: AgentWorkRef, write: Write<void>): Promise<void> {
+  private act({ key: name, ref, shownFrom, write }: RunAct): Promise<void> {
     const key = JSON.stringify([...name, agentWorkKeyOf(ref)]);
     const running = this.acting.get(key);
     if (running !== undefined) {
       return running;
     }
-    const action = this.toRun(ref, (shownFrom) => this.once(ref.source, shownFrom, write)).finally(
-      () => {
-        this.acting.delete(key);
-      },
-    );
+    const action = this.toRun(ref, () => this.once(ref.source, shownFrom, write)).finally(() => {
+      this.acting.delete(key);
+    });
     this.acting.set(key, action);
     return action;
   }
@@ -141,12 +159,9 @@ export class AgentWorkWrites {
     });
   }
 
-  private async toRun<Result>(
-    ref: AgentWorkRef,
-    write: (shownFrom: string | null) => Promise<Result>,
-  ): Promise<Result> {
+  private async toRun<Result>(ref: AgentWorkRef, write: () => Promise<Result>): Promise<Result> {
     try {
-      return await write(this.deps.runs.shownFrom(ref));
+      return await write();
     } catch (error) {
       if (isChanged(error)) {
         this.deps.runs.refresh(ref);

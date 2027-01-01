@@ -11,6 +11,7 @@ import {
 import type { AgentWorkAccess } from './agent-work-access';
 import { isLasting, isUnexpected, problemOf } from './agent-work-failures';
 import { ReconnectDelays } from './reconnect-delays';
+import { markDetail } from './source-mark';
 import { untilAborted, WorkInterruptedError } from './until-aborted';
 import { waitFor } from './wait-for';
 
@@ -131,8 +132,10 @@ export class OpenRun {
       return;
     }
     this.origin = event.type === 'detail' ? identity : this.origin;
-    this.detail = this.changed(event);
-    this.events.publish(event);
+    const shown =
+      event.type === 'detail' ? { ...event, detail: markDetail(identity, event.detail) } : event;
+    this.detail = this.changed(shown);
+    this.events.publish(shown);
   }
 
   private changed(event: Extract<AgentWorkEvent, { type: 'detail' | 'entry' }>) {

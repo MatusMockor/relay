@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { AgentWorkEvent, AgentWorkRef, SourceKey } from '@relay/shared/domain';
+import { markKey, sourceIdentityOf } from '../../../src/main/agent-work/source-mark';
 import { AttachmentLauncher } from '../../../src/main/files/attachment-launcher';
 import { AttachmentTempFiles } from '../../../src/main/files/attachment-temp-files';
 import type { FileViewer } from '../../../src/main/files/file-viewer';
@@ -62,6 +63,17 @@ export class AgentWorkWorld {
 
   async disconnect(source: 'hermes' | 'paperclip'): Promise<void> {
     expectOk(await this.bridge.invoke('local.agents.configure', { source, config: null }));
+  }
+
+  key(source: 'hermes' | 'paperclip', key: string): string {
+    return markKey(
+      sourceIdentityOf(
+        source === 'hermes'
+          ? { baseUrl: UNREACHABLE, signInProvider: 'sample' }
+          : { kind: 'direct', baseUrl: UNREACHABLE },
+      ),
+      key,
+    );
   }
 
   async move(source: 'hermes' | 'paperclip', baseUrl = 'http://127.0.0.1:10'): Promise<void> {

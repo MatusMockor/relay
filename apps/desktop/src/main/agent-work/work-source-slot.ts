@@ -10,6 +10,7 @@ export interface OpenedWorkSource<Kind extends AgentWorkSourceKind = AgentWorkSo
 
 export interface WorkSourceRecipe<Kind extends AgentWorkSourceKind> {
   readonly fingerprint: string;
+  readonly identity: string;
   create(lifetime: AbortSignal): AgentWorkSource<Kind>;
 }
 
@@ -29,7 +30,7 @@ export class WorkSourceSlot<Kind extends AgentWorkSourceKind> {
   }
 
   async identity(): Promise<string | null> {
-    return (await this.recipe())?.fingerprint ?? null;
+    return (await this.recipe())?.identity ?? null;
   }
 
   async open(): Promise<OpenedWorkSource<Kind>> {
@@ -46,7 +47,7 @@ export class WorkSourceSlot<Kind extends AgentWorkSourceKind> {
     }
     const { lifetime } = this;
     this.current ??= { source: recipe.create(lifetime), fingerprint: recipe.fingerprint };
-    return { source: this.current.source, lifetime, identity: recipe.fingerprint };
+    return { source: this.current.source, lifetime, identity: recipe.identity };
   }
 
   end(): void {
