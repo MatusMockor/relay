@@ -14,7 +14,7 @@ export function ElsewhereRequest({ request, blocked }: RequestProps<'elsewhere'>
   const words = SOURCE_WORDS[work.source];
   return (
     <RequestBar
-      requestId={request.id}
+      request={request}
       label={words.solveThere}
       blocked={blocked}
       text={

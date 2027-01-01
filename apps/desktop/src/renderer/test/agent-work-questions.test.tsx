@@ -35,7 +35,16 @@ describe('a question of an agent', () => {
     const [first, second] = inWork().getAllByRole('region', { name: 'Otázka' });
     expect(first).toBeDefined();
     expect(second).toBeDefined();
-    click(within(first ?? document.body).getByRole('button', { name: 'Veľkosklad' }));
+    const choices = within(first ?? document.body);
+    expect(choices.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'Vlastná odpoveď',
+      'Odpovedať',
+    ]);
+    expect(choices.getByRole('button', { name: 'Odpovedať' })).toHaveProperty('disabled', true);
+    click(choices.getByRole('radio', { name: 'Miestna pražiareň' }));
+    click(choices.getByRole('radio', { name: 'Veľkosklad' }));
+    expect(stub.writes.decide).toEqual([]);
+    click(choices.getByRole('button', { name: 'Odpovedať' }));
     click(within(second ?? document.body).getByRole('button', { name: 'Odpovedať' }));
     typeInto(field(), 'Oslov oboch.');
     click(sendButton());
@@ -82,9 +91,9 @@ describe('a question of an agent', () => {
     const stub = await showPaperclip(MANY);
     click(bar('Otázka').getByRole('checkbox', { name: 'Tmavá' }));
     click(bar('Otázka').getByRole('button', { name: 'Dopísať odpoveď' }));
-    expect(inWork().getByText('Vybrané: Tmavá')).toBeDefined();
+    expect(inWork().getByText('Vybrané: „Tmavá“')).toBeDefined();
     click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
-    expect(inWork().getByText('Vybrané: Tmavá, Svetlá')).toBeDefined();
+    expect(inWork().getByText('Vybrané: „Tmavá“, „Svetlá“')).toBeDefined();
     expect(bar('Otázka').queryAllByRole('button')).toEqual([]);
     typeInto(field(), 'Po dve balenia.');
     click(sendButton());
