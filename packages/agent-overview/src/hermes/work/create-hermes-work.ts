@@ -1,8 +1,12 @@
 import type { HermesAgentConfig } from '@relay/shared/domain';
 import type { HttpTransport } from '../../http/http-transport';
 import type { AgentWorkSource } from '../../work/agent-work-source';
-import { unsupportedAgentWork } from '../../work/unsupported-agent-work';
+import { HermesAuthClient } from '../hermes-auth-client';
 import type { HermesSession } from '../hermes-session';
+import { HermesTicketSource } from '../hermes-ticket-source';
+import { DEFAULT_WATCH_TIMING, type WatchTiming } from './conversation-watch';
+import { HermesAgentWork } from './hermes-agent-work';
+import { HermesConnector } from './hermes-connector';
 
 export interface HermesWorkInput {
   readonly config: HermesAgentConfig;
@@ -10,8 +14,21 @@ export interface HermesWorkInput {
   readonly session: HermesSession;
   readonly lifetime: AbortSignal;
   readonly now?: () => Date;
+  readonly timing?: WatchTiming;
 }
 
 export type HermesWorkFactory = (input: HermesWorkInput) => AgentWorkSource<'hermes'>;
 
-export const createHermesWork: HermesWorkFactory = () => unsupportedAgentWork('hermes');
+export const createHermesWork: HermesWorkFactory = (input) => {
+  const { config, transport, session, lifetime } = input;
+  const tickets = new HermesTicketSource(
+    new HermesAuthClient(transport, config),
+    session,
+    config.baseUrl,
+  );
+  return new HermesAgentWork({
+    connector: new HermesConnector(tickets, config.baseUrl, lifetime),
+    timing: input.timing ?? DEFAULT_WATCH_TIMING,
+    now: input.now ?? (() => new Date()),
+  });
+};

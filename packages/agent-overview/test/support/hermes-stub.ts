@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readBody, sendJson } from '@relay/config/test-infra';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { HermesGatewayStub } from './hermes-gateway-stub';
 import { ReplyHolds } from './reply-holds';
 
 export interface HermesStubProfile {
@@ -21,6 +22,7 @@ interface RpcCall {
 
 export class HermesStub {
   readonly holds = new ReplyHolds();
+  readonly gateway = new HermesGatewayStub();
   readonly calls: RpcCall[] = [];
   readonly paths: string[] = [];
   readonly origins: (string | undefined)[] = [];
@@ -75,6 +77,12 @@ export class HermesStub {
     });
   }
 
+  drop(): void {
+    this.sockets.clients.forEach((client) => {
+      client.terminate();
+    });
+  }
+
   private answer(request: IncomingMessage, raw: string): { status: number; body: unknown } {
     if (request.url === '/api/auth/ws-ticket') {
       if (request.headers.authorization !== `Bearer ${this.accessToken}`) {
@@ -115,14 +123,24 @@ export class HermesStub {
   }
 
   private serve(client: WebSocket): void {
-    client.send(JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'hello' } }));
+    client.send(
+      JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'gateway.ready' } }),
+    );
+    client.on('close', () => {
+      this.gateway.forget(client);
+    });
     client.on('message', (data) => {
       const call = JSON.parse((data as Buffer).toString('utf8')) as RpcCall;
       this.calls.push(call);
       if (this.isSilent) {
         return;
       }
-      client.send(JSON.stringify({ jsonrpc: '2.0', id: call.id, ...this.result(call) }));
+      const answer = this.gateway.answer(client, call) ?? this.result(call);
+      if (this.gateway.loses(call.method)) {
+        client.terminate();
+        return;
+      }
+      client.send(JSON.stringify({ jsonrpc: '2.0', id: call.id, ...answer }));
     });
   }
 
@@ -139,10 +157,11 @@ export class HermesStub {
       return { error: { code: 4001, message: 'refused', data: { reason: 'not_found' } } };
     }
     if (method === 'session.active_list') {
-      return { result: { sessions: profile.active ?? [] } };
+      const live = this.gateway.activeRows(String(params.profile));
+      return { result: { sessions: [...(profile.active ?? []), ...live] } };
     }
-    return {
-      result: { sessions: (params.scope === 'live' ? profile.live : profile.stored) ?? [] },
-    };
+    const stored = (params.scope === 'live' ? profile.live : profile.stored) ?? [];
+    const known = this.gateway.storedRows(String(params.profile), params);
+    return { result: { sessions: [...stored, ...known] } };
   }
 }
