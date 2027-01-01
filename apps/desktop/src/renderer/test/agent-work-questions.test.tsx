@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import type { AgentWorkRequest } from '@relay/shared';
+import { within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PAPERCLIP_WORK } from './support/agent-work-bridge';
+import { click, typeInto } from './support/messenger';
+import { field, inWork, resetWork, sendButton, settled, showWork } from './support/open-work';
+import { paperclipDetail, workStub } from './support/work-fixture';
+
+const bar = (name: string) => within(inWork().getByRole('region', { name }));
+
+const showPaperclip = async (...requests: readonly AgentWorkRequest[]) => {
+  const { stub } = workStub(paperclipDetail({ requests: [...requests] }));
+  await showWork(stub, PAPERCLIP_WORK);
+  return stub;
+};
+
+describe('a question of an agent', () => {
+  beforeEach(resetWork);
+  afterEach(resetWork);
+
+  it('answers a question with a choice or with an own text', async () => {
+    const question: AgentWorkRequest = {
+      kind: 'question',
+      id: 'question-1',
+      text: 'Koho osloviť ako **prvého**?',
+      options: [
+        { id: 'local', label: 'Miestna pražiareň' },
+        { id: 'stock', label: 'Veľkosklad' },
+      ],
+      allowsText: true,
+      multiple: false,
+    };
+    const stub = await showPaperclip(question, { ...question, id: 'question-2', options: [] });
+    const [first, second] = inWork().getAllByRole('region', { name: 'Otázka' });
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    click(within(first ?? document.body).getByRole('button', { name: 'Veľkosklad' }));
+    click(within(second ?? document.body).getByRole('button', { name: 'Odpovedať' }));
+    typeInto(field(), 'Oslov oboch.');
+    click(sendButton());
+    await settled();
+    expect(stub.writes.decide).toMatchObject([
+      { requestId: 'question-1', decision: { kind: 'answer', optionIds: ['stock'] } },
+      {
+        requestId: 'question-2',
+        decision: { kind: 'answer', optionIds: [], text: 'Oslov oboch.' },
+      },
+    ]);
+  });
+
+  const MANY: AgentWorkRequest = {
+    kind: 'question',
+    id: 'question-3',
+    text: 'Ktoré vzorky objednať?',
+    options: [
+      { id: 'dark', label: 'Tmavá' },
+      { id: 'light', label: 'Svetlá' },
+      { id: 'decaf', label: 'Bez kofeínu' },
+    ],
+    allowsText: true,
+    multiple: true,
+  };
+
+  it('sends all ticked answers of a question at once', async () => {
+    const stub = await showPaperclip(MANY);
+    const answer = bar('Otázka').getByRole('button', { name: 'Odpovedať' });
+    expect(answer).toHaveProperty('disabled', true);
+    click(bar('Otázka').getByRole('checkbox', { name: 'Bez kofeínu' }));
+    click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
+    click(bar('Otázka').getByRole('checkbox', { name: 'Tmavá' }));
+    click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
+    expect(stub.writes.decide).toEqual([]);
+    click(answer);
+    await settled();
+    expect(stub.writes.decide).toMatchObject([
+      { decision: { kind: 'answer', optionIds: ['dark', 'decaf'] } },
+    ]);
+  });
+
+  it('adds an own text to the ticked answers', async () => {
+    const stub = await showPaperclip(MANY);
+    click(bar('Otázka').getByRole('checkbox', { name: 'Tmavá' }));
+    click(bar('Otázka').getByRole('button', { name: 'Dopísať odpoveď' }));
+    expect(inWork().getByText('Vybrané: Tmavá')).toBeDefined();
+    click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
+    expect(inWork().getByText('Vybrané: Tmavá, Svetlá')).toBeDefined();
+    expect(bar('Otázka').queryAllByRole('button')).toEqual([]);
+    typeInto(field(), 'Po dve balenia.');
+    click(sendButton());
+    await settled();
+    expect(stub.writes.decide).toMatchObject([
+      {
+        decision: { kind: 'answer', optionIds: ['dark', 'light'], text: 'Po dve balenia.' },
+      },
+    ]);
+  });
+});

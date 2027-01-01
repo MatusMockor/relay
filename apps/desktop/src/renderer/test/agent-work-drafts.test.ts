@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
+
+const TEXT = 'Doplň aj cenu dopravy.';
+const ATTEMPT = {
+  requestKey: '44444444-4444-4444-8444-444444444444',
+  afterId: 'comment-1',
+  knownCount: 0,
+};
+
+const startRelay = () => {
+  vi.resetModules();
+  return import('../src/features/agent-work/composer/work-composer-store');
+};
+
+const clear = () => {
+  window.localStorage.clear();
+};
+
+describe('unsent work after a restart', () => {
+  beforeEach(clear);
+  afterEach(clear);
+
+  it('keeps the text and what it was for with its own run', async () => {
+    const note = { requestId: 'review-1', purpose: 'return', optionIds: [] as string[] } as const;
+    (await startRelay()).patchWorkComposer(PAPERCLIP_WORK, { text: TEXT, note });
+    const { workComposerOf } = await startRelay();
+    expect(workComposerOf(PAPERCLIP_WORK)).toMatchObject({ text: TEXT, note });
+    expect(workComposerOf(HERMES_WORK).text).toBe('');
+  });
+
+  it('names the files that have to be added again', async () => {
+    const file = { key: 'a', name: 'cennik.pdf', mimeType: 'application/pdf', content: new Blob() };
+    (await startRelay()).patchWorkComposer(PAPERCLIP_WORK, { files: [file] });
+    expect((await startRelay()).workComposerOf(PAPERCLIP_WORK)).toMatchObject({
+      files: [],
+      lostFiles: ['cennik.pdf'],
+    });
+  });
+
+  it('treats a reply that was on its way as uncertain under the same key', async () => {
+    (await startRelay()).patchWorkComposer(PAPERCLIP_WORK, {
+      text: TEXT,
+      send: { kind: 'sending', attempt: ATTEMPT },
+    });
+    expect((await startRelay()).workComposerOf(PAPERCLIP_WORK)).toMatchObject({
+      text: TEXT,
+      send: { kind: 'uncertain', attempt: ATTEMPT, check: 'none' },
+    });
+  });
+
+  it('forgets what was sent', async () => {
+    const before = await startRelay();
+    before.patchWorkComposer(PAPERCLIP_WORK, { text: TEXT });
+    before.clearWorkComposer(PAPERCLIP_WORK);
+    expect((await startRelay()).workComposerOf(PAPERCLIP_WORK).text).toBe('');
+  });
+});
