@@ -103,12 +103,13 @@ describe('Paperclip run history', () => {
     });
   });
 
+  const others = (count: number) =>
+    Array.from({ length: count }, (_, index) => issueId(10_000 + index));
+
   it('remembers the names of tasks that changed long ago', async () => {
-    const others = Array.from({ length: 150 }, (_, index) => issueId(1_000 + index));
+    stub.changedIssues = others(150);
     stub.finished = [run(2, 'failed')];
     expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, issuePages: 1 });
-
-    stub.changedIssues = others;
     wait(15_000);
     expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, issuePages: 1 });
 
@@ -118,6 +119,22 @@ describe('Paperclip run history', () => {
       states: { 'Úloha 2': 'failed', 'Úloha 3': 'failed' },
       issuePages: 2,
     });
+  });
+
+  it('notices a closed task also when many others changed after it', async () => {
+    stub.finished = [run(2, 'failed')];
+    await read();
+    stub.issueStatuses.set(issueId(2), 'done');
+    stub.changedIssues = others(150);
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: {}, issuePages: 2 });
+  });
+
+  it('finds a closed task behind a thousand newer ones', async () => {
+    stub.finished = [run(2, 'failed')];
+    stub.issueStatuses.set(issueId(2), 'done');
+    stub.changedIssues = others(1_200);
+    expect(await read()).toMatchObject({ states: {}, issuePages: 2 });
   });
 
   it('hides a failure as soon as its task is closed', async () => {

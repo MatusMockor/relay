@@ -10,6 +10,7 @@ const SupersedableSchema = z.object({
 const SUPERSEDABLE_KINDS = new Set([
   'request_confirmation',
   'request_checkbox_confirmation',
+  'request_item_verdicts',
   'ask_user_questions',
 ]);
 

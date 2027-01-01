@@ -4,12 +4,20 @@ import type { PaperclipIssue } from './paperclip-schemas';
 export const ISSUES_FULL_INTERVAL_MS = 5 * 60_000;
 const FULL_LIMIT = 1_000;
 const RECENT_LIMIT = 100;
+const MAX_PAGES = 5;
 
 interface KnownIssues {
   readonly byId: ReadonlyMap<string, PaperclipIssue>;
   readonly absent: ReadonlySet<string>;
   readonly fullyReadAt: number;
 }
+
+const meetsKnown = (
+  recent: readonly PaperclipIssue[],
+  known: ReadonlyMap<string, PaperclipIssue>,
+): boolean =>
+  recent.length < RECENT_LIMIT ||
+  recent.some(({ id, updatedAt }) => known.get(id)?.updatedAt === updatedAt);
 
 export class PaperclipIssueBook {
   private readonly known = new Map<string, KnownIssues>();
@@ -27,10 +35,11 @@ export class PaperclipIssueBook {
     if (known === undefined || now.getTime() - known.fullyReadAt >= ISSUES_FULL_INTERVAL_MS) {
       return this.readFully(client, companyId, wanted, now);
     }
-    const byId = new Map(known.byId);
-    (await client.newestIssues(companyId, RECENT_LIMIT)).forEach((issue) => {
-      byId.set(issue.id, issue);
-    });
+    const recent = await client.newestIssues(companyId, RECENT_LIMIT);
+    const byId = new Map([...known.byId.values(), ...recent].map((issue) => [issue.id, issue]));
+    if (!meetsKnown(recent, known.byId)) {
+      return this.readFully(client, companyId, wanted, now);
+    }
     if (wanted.some((id) => !byId.has(id) && !known.absent.has(id))) {
       return this.readFully(client, companyId, wanted, now);
     }
@@ -52,10 +61,18 @@ export class PaperclipIssueBook {
     wanted: readonly string[],
     now: Date,
   ): Promise<readonly PaperclipIssue[]> {
-    const issues = await client.newestIssues(companyId, FULL_LIMIT);
-    const byId = new Map(issues.map((issue) => [issue.id, issue]));
+    const byId = new Map<string, PaperclipIssue>();
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const issues = await client.newestIssues(companyId, FULL_LIMIT, page * FULL_LIMIT);
+      issues.forEach((issue) => {
+        byId.set(issue.id, issue);
+      });
+      if (issues.length < FULL_LIMIT || wanted.every((id) => byId.has(id))) {
+        break;
+      }
+    }
     const absent = new Set(wanted.filter((id) => !byId.has(id)));
     this.known.set(companyId, { byId, absent, fullyReadAt: now.getTime() });
-    return issues;
+    return [...byId.values()];
   }
 }

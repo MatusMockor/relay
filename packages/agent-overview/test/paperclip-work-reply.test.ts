@@ -91,10 +91,15 @@ describe('replying to a Paperclip task', () => {
     expect((await world.detail(issue)).replyNotice).toMatch(/odovzdá.*Robin.*zablokovaná/);
   });
 
-  it('says which open questions a reply ends and sends nothing over a new one', async () => {
+  it.each([
+    'request_confirmation',
+    'request_checkbox_confirmation',
+    'request_item_verdicts',
+    'ask_user_questions',
+  ])('says that a reply ends an open %s and sends nothing over a new one', async (kind) => {
     const issue = world.board.addIssue();
     const ask = (isEnding: boolean) =>
-      world.board.addInteraction(issue.id, 'request_confirmation', {
+      world.board.addInteraction(issue.id, kind, {
         prompt: 'Áno?',
         supersedeOnUserComment: isEnding,
       });

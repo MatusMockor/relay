@@ -9,6 +9,8 @@ export const AGENT_ID = ROBIN_ID;
 export const issueId = (index: number) =>
   `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`;
 
+type StubRun = Readonly<Record<string, unknown>> & { readonly issueId?: string | null };
+
 export class PaperclipStub {
   readonly requests: string[] = [];
   readonly hosts = new Set<string | undefined>();
@@ -21,8 +23,8 @@ export class PaperclipStub {
       issuePrefix: 'OLD',
     },
   ];
-  live: { readonly issueId: string | null }[] = [];
-  finished: { readonly issueId: string | null }[] = [];
+  live: StubRun[] = [];
+  finished: StubRun[] = [];
   changedIssues: string[] = [];
   cards: unknown[] = [];
   cardPageSize = 100;
@@ -86,6 +88,7 @@ export class PaperclipStub {
       title: `Úloha ${String(Number(id.slice(-12)))}`,
       identifier: null,
       status: this.issueStatuses.get(id) ?? 'in_progress',
+      updatedAt: this.changedIssues.includes(id) ? 'later' : 'earlier',
     }));
   }
 
@@ -107,7 +110,8 @@ export class PaperclipStub {
       }));
     }
     if (resource === 'issues') {
-      return this.issues().slice(0, Number(url.searchParams.get('limit') ?? 500));
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      return this.issues().slice(offset, offset + Number(url.searchParams.get('limit') ?? 500));
     }
     if (resource === 'attention') {
       const start = Number(url.searchParams.get('cursor') ?? 0);

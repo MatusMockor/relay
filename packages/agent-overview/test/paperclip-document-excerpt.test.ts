@@ -44,6 +44,11 @@ describe('the beginning of a Paperclip document', () => {
     expect((excerpt.match(/\*\*/g) ?? []).length % 2).toBe(0);
   });
 
+  it('shows the start of an endless paragraph below the title', () => {
+    const excerpt = documentExcerpt(`# ${TITLE}\n\n${'slovo '.repeat(3_000)}`, TITLE);
+    expect(excerpt).toMatch(/^(slovo )+slovo…$/);
+  });
+
   it('never cuts a link', () => {
     const text = 'slovo '.repeat(62);
     const body = `${text}[dlhý názov odkazu](https://example.test/cesta) ${'slovo '.repeat(90)}`;

@@ -53,6 +53,7 @@ export const PaperclipIssuesSchema = z.array(
     title: z.string(),
     identifier: z.string().nullish(),
     status: z.string().nullish(),
+    updatedAt: z.string().nullish(),
   }),
 );
 export type PaperclipIssue = z.infer<typeof PaperclipIssuesSchema>[number];

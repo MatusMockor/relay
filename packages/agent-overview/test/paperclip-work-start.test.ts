@@ -157,6 +157,21 @@ describe('starting work in Paperclip', () => {
     expect(world.board.files).toHaveLength(1);
   });
 
+  it('needs no further answer once a task without files was created', async () => {
+    world.stub.tasks.loseNext({ method: 'GET', path: /issues\/[^/]+$/, isProcessed: false });
+    expect(await start()).toMatchObject({ status: 'done' });
+  });
+
+  it('stores the same file from two folders once', async () => {
+    const requestKey = randomUUID();
+    const same = [textFile('a.txt', 'A'), textFile('priečinok\\a.txt', 'A')];
+    await start(requestKey, [...same, textFile('b.txt', '')]);
+    expect(await start(requestKey, [...same, textFile('b.txt', 'B')])).toMatchObject({
+      status: 'done',
+    });
+    expect(world.board.files).toHaveLength(2);
+  });
+
   it('recognises an uploaded file whose name the server shortened', async () => {
     const requestKey = randomUUID();
     const named = textFile('ceny\\január.txt', 'A');

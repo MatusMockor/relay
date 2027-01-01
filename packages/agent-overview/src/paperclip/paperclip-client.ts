@@ -48,7 +48,7 @@ export class PaperclipClient {
       {
         method: 'GET',
         path: new RegExp(`${COMPANY}/issues$`),
-        params: ['view', 'limit', 'sortField', 'sortDir', 'includePluginOperations'],
+        params: ['view', 'limit', 'offset', 'sortField', 'sortDir', 'includePluginOperations'],
       },
     ]);
   }
@@ -98,13 +98,14 @@ export class PaperclipClient {
     return cards;
   }
 
-  newestIssues(companyId: string, limit: number): Promise<PaperclipIssue[]> {
+  newestIssues(companyId: string, limit: number, offset = 0): Promise<PaperclipIssue[]> {
     return this.company(
       companyId,
       'issues',
       {
         view: 'compact',
         limit: String(limit),
+        offset: String(offset),
         sortField: 'updated',
         sortDir: 'desc',
         includePluginOperations: 'true',

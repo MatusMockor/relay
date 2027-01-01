@@ -37,7 +37,7 @@ const prepared = (files: readonly AgentWorkUpload[]): PreparedFile[] => {
   const byContent = new Map(
     files.map((file) => {
       const sha256 = createHash('sha256').update(file.bytes).digest('hex');
-      return [contentKey(file.name, sha256), { file, sha256 }];
+      return [contentKey(storedName(file.name), sha256), { file, sha256 }];
     }),
   );
   return [...byContent.values()];

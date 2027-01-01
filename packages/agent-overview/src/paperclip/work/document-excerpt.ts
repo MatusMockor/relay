@@ -13,14 +13,7 @@ const plain = (text: string): string =>
     .trim()
     .toLowerCase();
 
-const startOfBody = (body: string): string => {
-  const text = body.replace(/\r\n?/g, '\n');
-  if (text.length <= READ_LENGTH) {
-    return text;
-  }
-  const start = text.slice(0, READ_LENGTH);
-  return start.slice(0, Math.max(start.lastIndexOf('\n'), 0)) || start;
-};
+const startOfBody = (body: string): string => body.slice(0, READ_LENGTH).replace(/\r\n?/g, '\n');
 
 const startOfWords = (raw: string, room: number): string =>
   raw.slice(0, Math.max(room, 0)).replace(/\s*\S*$/, '');

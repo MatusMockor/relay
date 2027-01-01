@@ -23,9 +23,12 @@ const assertReceiver = (
 
 const release = async (
   { reads, writes }: ReplyDeps,
-  { id }: PaperclipStoredIssue,
+  { id, status }: PaperclipStoredIssue,
   agentId: string,
 ): Promise<void> => {
+  if (status !== WAITING) {
+    return;
+  }
   const latest = await reads.issue(id);
   if (latest.status !== WAITING) {
     return;
