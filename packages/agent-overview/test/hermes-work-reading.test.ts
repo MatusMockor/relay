@@ -38,7 +38,7 @@ describe('opening a Hermes conversation', () => {
       place: 'Profil Práca',
       state: 'done',
       working: false,
-      canStop: false,
+      stopKey: null,
       reply: { allowed: true },
       acceptsFiles: true,
       hasEarlier: false,
@@ -69,8 +69,8 @@ describe('opening a Hermes conversation', () => {
     });
     live.startTurn();
     const watched = watchConversation(hermesWork(stub), hermesRef('live-1'));
-    await watched.until(({ canStop }) => {
-      expect(canStop).toBe(true);
+    await watched.until(({ stopKey }) => {
+      expect(stopKey).toBe(String(live.generation));
     });
     await watched.leave();
     expect(stub.gateway.opens).toEqual(['quiet live-1']);

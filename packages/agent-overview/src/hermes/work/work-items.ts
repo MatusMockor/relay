@@ -78,6 +78,7 @@ const entryOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
     markdown: text,
     streaming,
     files: files.map((name, index) => fileOf(id, name, index)),
+    requestKey: null,
   };
 };
 

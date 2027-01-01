@@ -136,8 +136,8 @@ describe('a turn stopped after an outage', () => {
     live.startTurn();
     const work = hermesWork(stub);
     const watched = watchConversation(work, hermesRef('live'));
-    await watched.until(({ canStop }) => {
-      expect(canStop).toBe(true);
+    await watched.until(({ stopKey }) => {
+      expect(stopKey).not.toBeNull();
     });
     live.write('jeden ');
     await watched.until(() => {
@@ -151,10 +151,10 @@ describe('a turn stopped after an outage', () => {
     });
     await expect.poll(() => live.viewers.size).toBe(1);
     live.write('tri');
-    await watched.until(({ canStop }) => {
-      expect([canStop, watched.texts.at(-1)]).toEqual([true, 'Hermes: jeden dva tri']);
+    await watched.until(({ stopKey }) => {
+      expect([stopKey, watched.texts.at(-1)]).toEqual(['2', 'Hermes: jeden dva tri']);
     });
-    await work.stop(hermesRef('live'), signal);
+    await work.stop({ ref: hermesRef('live'), stopKey: '2' }, signal);
     live.emit('message.delta', { text: ' štyri', turn_id: live.turnId, segment: 0, offset: 13 });
     await watched.until(({ working }) => {
       expect(working).toBe(false);

@@ -42,7 +42,7 @@ describe('watching a Paperclip task', () => {
       hasEarlier: false,
       requests: [{ kind: 'review' }],
       working: false,
-      canStop: false,
+      stopKey: null,
       reply: { allowed: true },
       acceptsFiles: true,
     });
@@ -94,7 +94,7 @@ describe('watching a Paperclip task', () => {
     const run = board.addRun(issue.id, { status: 'running' });
     const watched = world.watch(issue);
     await vi.waitFor(() => {
-      expect(watched.details().at(-1)).toMatchObject({ state: 'working', canStop: true });
+      expect(watched.details().at(-1)).toMatchObject({ state: 'working', stopKey: run.id });
     });
     const polls = () => stub.requests.filter((item) => item.endsWith('/live-runs')).length;
     const seen = polls();
@@ -110,7 +110,7 @@ describe('watching a Paperclip task', () => {
         markdown: 'Prvá časť je hotová.',
       });
     });
-    expect(watched.details().at(-1)?.canStop).toBe(false);
+    expect(watched.details().at(-1)?.stopKey).toBeNull();
     await watched.stop();
     const afterStop = stub.requests.length;
     await new Promise((resolve) => setTimeout(resolve, 80));

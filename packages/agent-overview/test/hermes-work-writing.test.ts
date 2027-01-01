@@ -29,7 +29,13 @@ afterEach(async () => {
 });
 
 const callsOf = (method: string) => stub.calls.filter((call) => call.method === method);
-const reply = (text: string, requestKey = KEY) => ({ ref, text, files: [], requestKey });
+const reply = (text: string, requestKey = KEY) => ({
+  ref,
+  replyKey: 'open',
+  text,
+  files: [],
+  requestKey,
+});
 
 describe('replying in Hermes', () => {
   it('sends the reply once and shows it before the turn starts', async () => {
@@ -218,12 +224,12 @@ describe('stopping Hermes', () => {
     live.startTurn();
     const work = hermesWork(stub);
     const watched = watchConversation(work, ref);
-    await watched.until(({ canStop }) => {
-      expect(canStop).toBe(true);
+    await watched.until(({ stopKey }) => {
+      expect(stopKey).toBe(String(live.generation));
     });
-    await work.stop(ref, signal);
-    await watched.until(({ canStop, working }) => {
-      expect([canStop, working]).toEqual([false, false]);
+    await work.stop({ ref, stopKey: String(live.generation) }, signal);
+    await watched.until(({ stopKey, working }) => {
+      expect([stopKey, working]).toEqual([null, false]);
     });
     expect(stub.gateway.interrupts).toMatchObject([
       { execution_generation: live.generation, hold_queue: true },
@@ -234,11 +240,14 @@ describe('stopping Hermes', () => {
   it('admits that a stop without an answer is not certain', async () => {
     live.startTurn();
     stub.gateway.loseReplyTo('session.interrupt');
-    await expect(hermesWork(stub).stop(ref, signal)).rejects.toBeInstanceOf(UnconfirmedWorkError);
+    const stopKey = String(live.generation);
+    await expect(hermesWork(stub).stop({ ref, stopKey }, signal)).rejects.toBeInstanceOf(
+      UnconfirmedWorkError,
+    );
   });
 
   it('does nothing when nothing runs', async () => {
-    await hermesWork(stub).stop(ref, signal);
+    await hermesWork(stub).stop({ ref, stopKey: '1' }, signal);
     expect(stub.gateway.interrupts).toEqual([]);
   });
 });

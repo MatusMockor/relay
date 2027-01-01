@@ -59,7 +59,13 @@ describe('work with agents through the real sources', () => {
 
   const reply = async (ref: AgentWorkRef, text: string) =>
     expectOk(
-      await world.bridge.invoke('local.agentWork.reply', { ref, text, files: [], requestKey: KEY }),
+      await world.bridge.invoke('local.agentWork.reply', {
+        ref,
+        replyKey: 'open',
+        text,
+        files: [],
+        requestKey: KEY,
+      }),
     );
 
   const conversation = () =>
@@ -105,17 +111,18 @@ describe('work with agents through the real sources', () => {
   });
 
   it('says that a stop without an answer is not certain', async () => {
-    conversation().startTurn();
+    const live = conversation();
+    live.startTurn();
     world.hermes.gateway.loseReplyTo('session.interrupt');
     const { issue, ref } = task();
-    world.paperclip.board.addRun(issue.id, { status: 'running' });
+    const run = world.paperclip.board.addRun(issue.id, { status: 'running' });
     world.paperclip.tasks.loseNext({ method: 'POST', path: /cancel$/, isProcessed: false });
 
     const uncertain = { ok: false, error: { delivery: 'uncertain' } };
-    const stop = (input: AgentWorkRef) =>
-      world.bridge.invoke('local.agentWork.stop', { ref: input });
-    expect(await stop(HERMES_REF)).toMatchObject(uncertain);
-    expect(await stop(ref)).toMatchObject(uncertain);
+    const stop = (input: AgentWorkRef, stopKey: string) =>
+      world.bridge.invoke('local.agentWork.stop', { ref: input, stopKey });
+    expect(await stop(HERMES_REF, String(live.generation))).toMatchObject(uncertain);
+    expect(await stop(ref, run.id)).toMatchObject(uncertain);
   });
 
   it('offers where new work can start', async () => {

@@ -10,8 +10,10 @@ import type {
   AgentWorkPage,
   AgentWorkRef,
   AgentWorkReplyInput,
+  AgentWorkResumeInput,
   AgentWorkSourceKind,
   AgentWorkStartInput,
+  AgentWorkStopInput,
   AgentWorkUpload,
   AgentWorkWrite,
 } from '@relay/shared/domain';
@@ -42,8 +44,10 @@ export const workDetail = (ref: AgentWorkRef, title = 'Porovnanie ponúk'): Agen
   hasEarlier: false,
   requests: [],
   working: true,
-  canStop: true,
+  stopKey: 'run-1',
   reply: { allowed: true },
+  replyKey: 'open',
+  replyNotice: null,
   acceptsFiles: true,
 });
 
@@ -65,8 +69,8 @@ export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWor
   readonly replies: AgentWorkReplyInput[] = [];
   readonly decisions: AgentWorkDecisionInput[] = [];
   readonly starts: AgentWorkStartInput[] = [];
-  readonly stops: AgentWorkRef[] = [];
-  readonly resumed: AgentWorkRef[] = [];
+  readonly stops: AgentWorkStopInput[] = [];
+  readonly resumed: AgentWorkResumeInput[] = [];
   onReply = written;
   onDecide = written;
   onStop: Answer<void> = () => Promise.resolve();
@@ -125,13 +129,13 @@ export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWor
     return this.onDecide(signal);
   }
 
-  stop(ref: AgentWorkRefOf<Kind>, signal: AbortSignal) {
-    this.stops.push(ref);
+  stop(input: AgentWorkStopInput, signal: AbortSignal) {
+    this.stops.push(input);
     return this.onStop(signal);
   }
 
-  resumeAgent(ref: AgentWorkRefOf<Kind>) {
-    this.resumed.push(ref);
+  resumeAgent(input: AgentWorkResumeInput) {
+    this.resumed.push(input);
     return Promise.resolve();
   }
 

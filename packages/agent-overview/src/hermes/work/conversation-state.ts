@@ -164,10 +164,18 @@ export class ConversationState {
       hasEarlier: this.window.cursor !== null && entries.length > 0,
       requests,
       working,
-      canStop: this.isAttached && this.isRunning,
+      stopKey: this.stopKey(),
       reply,
+      replyKey: this.isHeld ? 'held' : 'open',
+      replyNotice: null,
       acceptsFiles: reply.allowed,
     };
+  }
+
+  private stopKey(): string | null {
+    return this.isAttached && this.isRunning && this.generation !== null
+      ? String(this.generation)
+      : null;
   }
 
   private items(): WorkItem[] {

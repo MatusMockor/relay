@@ -44,12 +44,16 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
     settleIfDelivered(opened, detail);
   }, [detail, opened, send]);
 
+  const stop =
+    detail.stopKey === null ? null : (
+      <StopButton stopKey={detail.stopKey} disabled={problem !== null} />
+    );
   if (closedReason !== null && state.text === '' && send.kind === 'idle') {
     return (
       <p className="cm-ro">
         <Icon name="lock" size={14} />
         {closedReason}
-        {detail.canStop ? <StopButton disabled={problem !== null} /> : null}
+        {stop}
       </p>
     );
   }
@@ -130,7 +134,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
             Odosielam…
           </span>
         ) : null}
-        {detail.canStop ? <StopButton disabled={problem !== null} /> : null}
+        {stop}
         <ActButton
           variant="primary"
           className="cm-send"

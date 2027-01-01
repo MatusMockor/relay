@@ -37,6 +37,7 @@ describe('writes to agents over IPC', () => {
   const reply = (text = 'Pokračuj.', requestKey = KEY) =>
     world.bridge.invoke('local.agentWork.reply', {
       ref: PAPERCLIP_REF,
+      replyKey: 'open',
       text,
       files: [],
       requestKey,
@@ -132,6 +133,7 @@ describe('writes to agents over IPC', () => {
     const send = () =>
       world.bridge.invoke('local.agentWork.reply', {
         ref: HERMES_REF,
+        replyKey: 'open',
         text: 'Ahoj',
         files: [],
         requestKey: KEY,
@@ -172,6 +174,7 @@ describe('writes to agents over IPC', () => {
     const send = (files: { name: string; mimeType: string; bytes: Uint8Array<ArrayBuffer> }[]) =>
       world.bridge.invoke('local.agentWork.reply', {
         ref: PAPERCLIP_REF,
+        replyKey: 'open',
         text: 'Ahoj',
         files,
         requestKey: KEY,
@@ -200,7 +203,8 @@ describe('writes to agents over IPC', () => {
       new Promise((resolve) => {
         release = resolve;
       });
-    const stop = () => world.bridge.invoke('local.agentWork.stop', { ref: HERMES_REF });
+    const stop = () =>
+      world.bridge.invoke('local.agentWork.stop', { ref: HERMES_REF, stopKey: 'run-1' });
     const clicks = Promise.all([stop(), stop()]);
     await expect.poll(() => world.hermes.stops.length).toBe(1);
     release();

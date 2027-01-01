@@ -35,7 +35,7 @@ export function WorkAgent({ work, agent, blocked }: WorkAgentProps) {
     setSending(true);
     setAskedFor(agent);
     client
-      .resumeAgent(work)
+      .resumeAgent({ ref: work, agentId: agent.id })
       .catch((error: unknown) => {
         setAskedFor(null);
         showToast(actFailureText('Agenta sa nepodarilo spustiť', error));
