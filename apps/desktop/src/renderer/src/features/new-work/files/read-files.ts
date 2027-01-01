@@ -48,7 +48,9 @@ const returnFiles = async (
   missing: readonly SentFile[],
 ): Promise<readonly string[]> => {
   const isWanted = (file: File): boolean =>
-    missing.some(({ name, size }) => name === file.name && size === file.size);
+    inputsFromFiles([file]).some(({ filename }) =>
+      missing.some(({ name, size }) => name === filename && size === file.size),
+    );
   const wanted = picked.filter(isWanted).slice(0, MAX_AGENT_WORK_FILES);
   const { uploads, unread } = await readAll(wanted);
   const { attempt, files } = newWork();

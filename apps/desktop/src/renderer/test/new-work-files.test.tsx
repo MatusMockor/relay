@@ -63,34 +63,37 @@ describe('files of new work', () => {
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(5);
   });
 
-  it('continues the same work with the files attached again after a restart', async () => {
-    app.work.started = UNCERTAIN;
-    app.show();
-    const dialog = await openDialog('paperclip');
-    await waitForTargets(dialog, 'Firma');
-    attach(dialog, [textFile('zadanie.txt')]);
-    await within(dialog).findByRole('button', { name: 'Odstrániť prílohu zadanie.txt' });
-    write(dialog, TEXT);
-    await tapWhenReady(dialog, 'Zadať úlohu');
-    await within(dialog).findByText(/Neisté zadanie/);
-    act(restartRelay);
-    tap(actionIn(dialog, 'Skontrolovať'));
+  it.each(['zadanie.txt', ' zadanie.txt '])(
+    'continues the same work with the file "%s" attached again after a restart',
+    async (name) => {
+      app.work.started = UNCERTAIN;
+      app.show();
+      const dialog = await openDialog('paperclip');
+      await waitForTargets(dialog, 'Firma');
+      attach(dialog, [textFile(name)]);
+      await within(dialog).findByRole('button', { name: 'Odstrániť prílohu zadanie.txt' });
+      write(dialog, TEXT);
+      await tapWhenReady(dialog, 'Zadať úlohu');
+      await within(dialog).findByText(/Neisté zadanie/);
+      act(restartRelay);
+      tap(actionIn(dialog, 'Skontrolovať'));
 
-    await within(dialog).findByText(/Relay po reštarte nemá prílohy tohto zadania: zadanie.txt/);
-    await within(dialog).findByText(/zatiaľ nie je žiadna nová úloha/);
-    expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
-    for (const strange of [textFile('ine.txt'), textFile('zadanie.txt', 'nove')]) {
-      attach(dialog, [strange]);
-      await within(dialog).findByText(`Súbor ${strange.name} nie je ten, ktorý sa posielal.`);
-    }
-    expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
-    attach(dialog, [textFile('zadanie.txt')]);
-    await tapWhenFound(dialog, 'Poslať znova');
+      await within(dialog).findByText(/Relay po reštarte nemá prílohy tohto zadania: zadanie.txt/);
+      await within(dialog).findByText(/zatiaľ nie je žiadna nová úloha/);
+      expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
+      for (const strange of [textFile('ine.txt'), textFile('zadanie.txt', 'nove')]) {
+        attach(dialog, [strange]);
+        await within(dialog).findByText(`Súbor ${strange.name} nie je ten, ktorý sa posielal.`);
+      }
+      expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
+      attach(dialog, [textFile(name)]);
+      await tapWhenFound(dialog, 'Poslať znova');
 
-    await waitFor(() => {
-      expect(app.work.writes.start).toHaveLength(2);
-    });
-    const [first, second] = app.work.writes.start;
-    expect(second).toEqual(first);
-  });
+      await waitFor(() => {
+        expect(app.work.writes.start).toHaveLength(2);
+      });
+      const [first, second] = app.work.writes.start;
+      expect(second).toEqual(first);
+    },
+  );
 });
