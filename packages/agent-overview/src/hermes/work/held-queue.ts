@@ -1,7 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { HermesPending } from './hermes-work-schemas';
 import type { NoteItem } from './work-items';
-
-const MAX_KEY = 20_000;
 
 export interface QueueFacts {
   readonly pending: readonly HermesPending[];
@@ -16,7 +15,9 @@ const heldIn = ({ pending, isHeld }: QueueFacts): HermesPending[] =>
 
 export const replyKeyOf = (queue: QueueFacts): string => {
   const ids = heldIn(queue).map(({ input_id }) => input_id);
-  return ids.length === 0 ? 'open' : `held:${ids.join(',')}`.slice(0, MAX_KEY);
+  return ids.length === 0
+    ? 'open'
+    : `held:${createHash('sha256').update(JSON.stringify(ids)).digest('hex')}`;
 };
 
 export const heldNote = (count: number): NoteItem => ({

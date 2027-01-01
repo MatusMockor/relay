@@ -113,7 +113,7 @@ describe('a held queue of Hermes', () => {
     hold('Prvá', 'Druhá');
     const watched = await open(work);
     await watched.until(({ replyKey, replyNotice, working }) => {
-      expect([replyKey, working]).toEqual(['held:held-1,held-2', false]);
+      expect([replyKey, working]).toEqual([expect.stringMatching(/^held:/), false]);
       expect(replyNotice).toBe(
         'Odoslaním uvoľníš aj 2 pozastavené správy. Hermes ich spracuje ako prvé.',
       );
@@ -124,7 +124,7 @@ describe('a held queue of Hermes', () => {
       'Ty: Prvá',
       'Ty: Druhá',
     ]);
-    await work.reply(reply('Pokračuj', KEY, 'held:held-1,held-2'), signal);
+    await work.reply(reply('Pokračuj', KEY, watched.detail?.replyKey), signal);
     await watched.until(({ replyKey, replyNotice }) => {
       expect([replyKey, replyNotice]).toEqual(['open', null]);
       expect(watched.feed.slice(1)).toEqual(['Ty: Prvá', 'Ty: Druhá', 'Ty: Pokračuj']);
@@ -146,6 +146,22 @@ describe('a held queue of Hermes', () => {
       );
     });
     await watched.leave();
+  });
+
+  it('sends nothing when other messages are held than the owner saw', async () => {
+    const work = hermesWork(stub);
+    hold('Prvá');
+    const watched = await open(work);
+    await watched.until(({ replyNotice }) => {
+      expect(replyNotice).not.toBeNull();
+    });
+    const seen = watched.detail?.replyKey;
+    await watched.leave();
+    live.queue('held-2', 'Druhá');
+    await expect(work.reply(reply('Pokračuj', KEY, seen), signal)).rejects.toMatchObject({
+      reason: 'changed',
+    });
+    expect([live.submitted.size, live.isHeld]).toEqual([0, true]);
   });
 
   it('sends nothing when the queue was held while the files were sent', async () => {
