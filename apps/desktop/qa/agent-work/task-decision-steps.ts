@@ -8,6 +8,7 @@ import type { WorkContext } from './work-context';
 import { ASKED, SENT, TASKS } from './work-texts';
 import {
   agentField,
+  choose,
   composer,
   main,
   openWork,
@@ -57,15 +58,31 @@ const answerQuestion = async (context: WorkContext): Promise<void> => {
   await openWork(page, SOURCES.paperclip, TASKS.asking);
   await waitingBar(page).getByText(ASKED.question).waitFor();
   await takeThemed(context, 'paperclip question');
-  const [answer] = await expectPaperclip(context, 1, () =>
-    workButton(page, ASKED.choice).dblclick(),
-  );
+  const [answer] = await expectPaperclip(context, 1, () => choose(page, ASKED.choice));
   const { data } = AnswersSchema.safeParse(parseJsonOrNull(answer?.raw ?? ''));
   assert.deepEqual(
     data?.answers.map(({ questionId, optionIds }) => [questionId, optionIds]),
     [['color', ['blue']]],
   );
   assert.equal(agents.paperclip.issue('ACM-5')?.interactions[0]?.status, 'answered');
+  await waitingBar(page).waitFor({ state: 'detached' });
+};
+
+const confirmInFixedWords = async (context: WorkContext): Promise<void> => {
+  const { agents, page } = context;
+  await openWork(page, SOURCES.paperclip, TASKS.confirm);
+  await waitingBar(page).getByText(ASKED.confirm).waitFor();
+  assert.deepEqual(await waitingBar(page).getByRole('button').allInnerTexts(), [
+    WORK.reject,
+    WORK.accept,
+  ]);
+  await waitingBar(page).getByText(`${WORK.accept} znamená`).waitFor();
+  await takeThemed(context, 'paperclip confirmation');
+  const [answer] = await expectPaperclip(context, 1, () =>
+    workButton(page, WORK.accept).dblclick(),
+  );
+  assert.match(answer?.path ?? '', /\/accept$/);
+  assert.equal(agents.paperclip.issue('ACM-8')?.interactions[0]?.status, 'accepted');
   await waitingBar(page).waitFor({ state: 'detached' });
 };
 
@@ -88,5 +105,8 @@ export const decideTasks = async (context: WorkContext): Promise<void> => {
   await check.attempt('a task is returned once and only with a text', () => returnTask(context));
   await check.attempt('a task is approved once', () => approveTask(context));
   await check.attempt('a question is answered once by its choice', () => answerQuestion(context));
+  await check.attempt('a confirmation is given once by a button with fixed words', () =>
+    confirmInFixedWords(context),
+  );
   await check.attempt('a paused agent is started once', () => startAgent(context));
 };

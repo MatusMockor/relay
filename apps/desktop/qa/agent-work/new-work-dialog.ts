@@ -1,6 +1,7 @@
 import type { Locator, Page } from 'playwright';
 import { AGENTS, type SourceName } from '../app/names';
 import { workButton } from './work-view';
+import { COMPANY } from './work-world';
 
 export const NEW_WORK = {
   text: 'Zadanie',
@@ -33,3 +34,8 @@ export const workText = (dialog: Locator): Locator =>
 
 export const startButton = (dialog: Locator, name: string): Locator =>
   dialog.getByRole('button', { name, exact: true, disabled: false });
+
+export const pickAgent = async (dialog: Locator, name: string): Promise<void> => {
+  await dialog.getByLabel(NEW_WORK.company, { exact: true }).selectOption({ label: COMPANY });
+  await dialog.getByLabel(NEW_WORK.agent, { exact: true }).selectOption({ label: name });
+};

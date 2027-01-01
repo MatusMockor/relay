@@ -5,7 +5,7 @@ import { created, type DeskReply, type DeskRoute, ok, refused, route } from './d
 import type { DeskState } from './desk-state';
 import { uploadedFile } from './uploaded-file';
 import { settleInteraction } from './paperclip-interactions';
-import { type DeskIssue, deskIssue, deskRun, ownerComment } from './paperclip-issue';
+import { type DeskIssue, deskIssue, deskRun, finishRun, ownerComment } from './paperclip-issue';
 
 const CommentSchema = z.object({
   body: z.string().min(1),
@@ -149,6 +149,14 @@ export const paperclipWrites = (state: DeskState): DeskRoute[] => {
       state.issue(reference)?.files.push(file);
       const { content: _content, ...stored } = file;
       return created(stored);
+    }),
+    route('POST', 'heartbeat-runs/:id/cancel', (_request, [runId = '']) => {
+      const run = state.run(runId);
+      if (run === undefined) {
+        return refused(404, 'Heartbeat run not found');
+      }
+      finishRun(run, 'cancelled');
+      return ok(run);
     }),
     route('POST', 'agents/:id/resume', (_request, [agentId = '']) => {
       const agent = state.agent(agentId);
