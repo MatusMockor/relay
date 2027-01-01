@@ -18,7 +18,7 @@ const unreachable = (cause: unknown): AgentSourceError =>
 const tooLarge = (): AgentSourceError =>
   new AgentSourceError('offline', 'Služba poslala príliš veľkú odpoveď.');
 
-const readText = async (response: IncomingMessage, maxBytes: number): Promise<string> => {
+const readBytes = async (response: IncomingMessage, maxBytes: number): Promise<Buffer> => {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of response as AsyncIterable<Buffer>) {
@@ -28,7 +28,7 @@ const readText = async (response: IncomingMessage, maxBytes: number): Promise<st
     }
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 };
 
 export class NodeHttpTransport implements HttpTransport {
@@ -37,10 +37,12 @@ export class NodeHttpTransport implements HttpTransport {
   async send(call: HttpCall): Promise<HttpReply> {
     try {
       const response = await this.open(call);
+      const bytes = await readBytes(response, this.options.maxBytes ?? DEFAULT_MAX_BYTES);
       return {
         status: response.statusCode ?? 0,
         headers: response.headers,
-        text: await readText(response, this.options.maxBytes ?? DEFAULT_MAX_BYTES),
+        text: bytes.toString('utf8'),
+        bytes,
       };
     } catch (error) {
       if (error instanceof AgentSourceError) {
