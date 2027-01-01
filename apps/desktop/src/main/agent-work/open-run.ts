@@ -11,6 +11,7 @@ import {
 import type { AgentWorkAccess } from './agent-work-access';
 import { isLasting, isUnexpected, problemOf } from './agent-work-failures';
 import { ReconnectDelays } from './reconnect-delays';
+import { markDetail } from './source-mark';
 import { untilAborted, WorkInterruptedError } from './until-aborted';
 import { waitFor } from './wait-for';
 
@@ -29,12 +30,18 @@ export class OpenRun {
   private readonly delays: ReconnectDelays;
   private detail: AgentWorkDetail | null = null;
   private problem: AgentWorkProblem | null = null;
+  private origin: string | null = null;
+  private renewal = new AbortController();
 
   constructor(
     private readonly ref: AgentWorkRef,
     private readonly deps: OpenRunDeps,
   ) {
     this.delays = new ReconnectDelays(deps.now);
+  }
+
+  get source(): AgentWorkRef['source'] {
+    return this.ref.source;
   }
 
   get known(): AgentWorkEvent[] {
@@ -44,11 +51,28 @@ export class OpenRun {
     ];
   }
 
+  get shownFrom(): string | null {
+    return this.detail === null ? null : this.origin;
+  }
+
+  recheckSignIn(): void {
+    if (this.problem?.code !== 'signInRequired') {
+      this.refresh();
+    }
+  }
+
+  refresh(): void {
+    const ended = this.renewal;
+    this.renewal = new AbortController();
+    ended.abort();
+  }
+
   async keepConnected(): Promise<void> {
     while (!this.closing.signal.aborted) {
       const lifetime = this.deps.access.lifetime(this.ref.source);
-      const pause = await this.connect();
-      await this.rest(pause, lifetime);
+      const current = AbortSignal.any([lifetime, this.renewal.signal]);
+      const pause = await this.connect(this.renewal.signal);
+      await this.rest(pause, current);
     }
   }
 
@@ -56,13 +80,13 @@ export class OpenRun {
     this.closing.abort();
   }
 
-  private async connect(): Promise<Pause> {
+  private async connect(renewal: AbortSignal): Promise<Pause> {
     const attempt = new AbortController();
     try {
-      const { source, signal } = await this.deps.access.enter(this.ref.source);
-      const live = AbortSignal.any([signal, this.closing.signal, attempt.signal]);
+      const { source, signal, identity } = await this.deps.access.enter(this.ref.source);
+      const live = AbortSignal.any([signal, renewal, this.closing.signal, attempt.signal]);
       this.delays.connected();
-      await untilAborted(live, () => this.listen(source, live));
+      await untilAborted(live, () => this.listen(source, identity, live));
       return this.problem === null || this.problem.code === 'offline' ? 'delay' : 'untilRenewed';
     } catch (error) {
       return this.failed(error);
@@ -71,12 +95,12 @@ export class OpenRun {
     }
   }
 
-  private listen(source: AgentWorkSource, live: AbortSignal): Promise<void> {
+  private listen(source: AgentWorkSource, identity: string, live: AbortSignal): Promise<void> {
     return source.watch(
       this.ref,
       (event) => {
         if (!live.aborted) {
-          this.receive(event);
+          this.receive(event, identity);
         }
       },
       live,
@@ -99,16 +123,16 @@ export class OpenRun {
     return isLasting(error) ? 'untilRenewed' : 'delay';
   }
 
-  private async rest(pause: Pause, lifetime: AbortSignal): Promise<void> {
-    if (pause === 'none' || lifetime.aborted) {
+  private async rest(pause: Pause, current: AbortSignal): Promise<void> {
+    if (pause === 'none' || current.aborted) {
       this.delays.reset();
       return;
     }
-    const wake = AbortSignal.any([lifetime, this.closing.signal]);
+    const wake = AbortSignal.any([current, this.closing.signal]);
     await waitFor(wake, pause === 'delay' ? this.delays.next() : null, this.deps.timers);
   }
 
-  private receive(event: AgentWorkEvent): void {
+  private receive(event: AgentWorkEvent, identity: string): void {
     if (event.type === 'problem') {
       this.report(event.problem);
       return;
@@ -117,8 +141,11 @@ export class OpenRun {
     if (event.type === 'recovered') {
       return;
     }
-    this.detail = this.changed(event);
-    this.events.publish(event);
+    this.origin = event.type === 'detail' ? identity : this.origin;
+    const shown =
+      event.type === 'detail' ? { ...event, detail: markDetail(identity, event.detail) } : event;
+    this.detail = this.changed(shown);
+    this.events.publish(shown);
   }
 
   private changed(event: Extract<AgentWorkEvent, { type: 'detail' | 'entry' }>) {
@@ -136,6 +163,9 @@ export class OpenRun {
     }
     this.problem = problem;
     this.events.publish({ type: 'problem', problem });
+    if (problem.code === 'signInRequired') {
+      this.deps.access.refuseSignIn(this.ref.source);
+    }
   }
 
   private recover(): void {
