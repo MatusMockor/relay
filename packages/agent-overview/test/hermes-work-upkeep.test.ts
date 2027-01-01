@@ -1,9 +1,12 @@
-import type { AgentWorkDetail, AgentWorkEntry, AgentWorkEvent } from '@relay/shared/domain';
-import { describe, expect, it } from 'vitest';
+import type { AgentWorkEvent } from '@relay/shared/domain';
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { ConversationState } from '../src/hermes/work/conversation-state';
 import { DetailPublisher } from '../src/hermes/work/detail-publisher';
 import { TranscriptWindow } from '../src/hermes/work/transcript-window';
 import { hermesRef } from './support/hermes-work';
+
+const EntryIdSchema = z.object({ kind: z.literal('message'), id: z.string() });
 
 const rowsOf = (from: number, count: number) =>
   Array.from({ length: count }, (_, index) => ({
@@ -33,41 +36,32 @@ describe('the upkeep of an open Hermes conversation', () => {
   });
 
   it('never serialises an unchanged entry to compare it', () => {
-    let serialised = 0;
-    const entry = (id: string, markdown: string): AgentWorkEntry =>
-      Object.assign(
-        {
-          kind: 'message' as const,
-          id,
-          author: { kind: 'agent' as const, name: 'Hermes' },
-          at: null,
-          markdown,
-          streaming: false,
-          files: [],
-          requestKey: null,
-        },
-        {
-          toJSON: () => {
-            serialised += 1;
-            return { id, markdown };
-          },
-        },
-      );
     const state = new ConversationState(hermesRef('live'), () => new Date(0));
-    const old = Array.from({ length: 50 }, (_, index) => entry(`row:${String(index)}`, 'Staré'));
-    const shown: AgentWorkDetail = { ...state.detail(), entries: [...old, entry('last', 'Za')] };
-    const grown: AgentWorkDetail = { ...shown, entries: [...old, entry('last', 'Začiatok')] };
-    const details = [shown, grown];
+    const write = (text: string, offset: number) =>
+      state.follow({
+        type: 'message.delta',
+        payload: { text, turn_id: 'turn-1', segment: 0, offset },
+      });
+    state.accept(pageOf(1), state.mark());
+    state.follow({ type: 'message.start', payload: { turn_id: 'turn-1' } });
+    write('Začiatok', 0);
     const events: AgentWorkEvent[] = [];
     const publisher = new DetailPublisher(
-      () => details.shift() ?? grown,
+      () => state.detail(),
       (event) => {
         events.push(event);
       },
     );
     publisher.publish();
+    write(' a koniec', 8);
+    const serialise = vi.spyOn(JSON, 'stringify');
     publisher.publish();
-    expect(events).toMatchObject([{ type: 'detail' }, { type: 'entry', entry: { id: 'last' } }]);
-    expect(serialised).toBe(2);
+    const compared = serialise.mock.calls.map(([value]) => EntryIdSchema.safeParse(value).data?.id);
+    serialise.mockRestore();
+    expect(events).toMatchObject([
+      { type: 'detail' },
+      { type: 'entry', entry: { markdown: 'Začiatok a koniec' } },
+    ]);
+    expect(new Set(compared)).toEqual(new Set([undefined, 'turn:turn-1:0:0']));
   });
 });

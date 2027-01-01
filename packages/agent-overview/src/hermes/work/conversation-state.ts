@@ -82,15 +82,19 @@ export class ConversationState {
 
   restart(): void {
     this.generation = null;
-    this.isHeld = false;
-    this.inputs.clear();
     this.requests.clear();
     this.turn.begin('');
+  }
+
+  forgetQueue(): void {
+    this.isHeld = false;
+    this.inputs.clear();
   }
 
   detach(): void {
     this.isJoined = false;
     this.isRunning = false;
+    this.forgetQueue();
     this.restart();
   }
 

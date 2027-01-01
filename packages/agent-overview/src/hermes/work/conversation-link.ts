@@ -164,7 +164,7 @@ export class ConversationLink {
       return;
     }
     const { replay, isContinued } = found;
-    this.begin(isContinued);
+    this.begin(liveId, replay.replay_epoch, isContinued);
     this.state.observe(status);
     replay.events.forEach((event) => this.apply({ kind: 'event', event }));
     this.state.requests.reask(replay.open_requests ?? []);
@@ -173,7 +173,11 @@ export class ConversationLink {
     this.position = { epoch: replay.replay_epoch, sequence: replay.latest_seq };
   }
 
-  private begin(isContinued: boolean): void {
+  private begin(liveId: string, epoch: string, isContinued: boolean): void {
+    const isOther = this.joinedId !== null && this.joinedId !== liveId;
+    if (isOther || this.position?.epoch !== epoch) {
+      this.state.forgetQueue();
+    }
     if (!isContinued) {
       this.state.restart();
       this.position = null;
@@ -188,7 +192,7 @@ export class ConversationLink {
       liveId,
       this.position,
     );
-    this.begin(isContinued);
+    this.begin(liveId, snapshot.replay_epoch, isContinued);
     events
       .filter(({ seq }) => (seq ?? 0) <= snapshot.last_sequence)
       .forEach((event) => this.apply({ kind: 'event', event }));

@@ -205,6 +205,28 @@ describe('a held queue of Hermes', () => {
     await watched.leave();
   });
 
+  it('keeps what is held when only the followed events are gone', async () => {
+    hold('Prvá');
+    const watched = await open();
+    await watched.until(({ replyNotice }) => {
+      expect(replyNotice).not.toBeNull();
+    });
+    const held = watched.detail?.replyKey;
+    const reads = () => stub.calls.filter(({ method }) => method === 'session.events.since').length;
+    const before = reads();
+    live.emit('thinking.delta', { text: '…' });
+    live.evict();
+    await expect.poll(reads).toBeGreaterThan(before + 5);
+    live.emit('session.title', { title: 'Nový názov' });
+    await watched.until(({ title }) => {
+      expect(title).toBe('Nový názov');
+    });
+    expect(watched.detail?.replyKey).toBe(held);
+    expect(watched.detail?.replyNotice).toContain('aj 1 pozastavenú správu');
+    expect(watched.feed.at(-1)).toBe('Ty: Prvá');
+    await watched.leave();
+  });
+
   it('recognises its own delivered reply also after the queue was held', async () => {
     const work = hermesWork(stub);
     stub.gateway.loseReplyTo('prompt.submit');
