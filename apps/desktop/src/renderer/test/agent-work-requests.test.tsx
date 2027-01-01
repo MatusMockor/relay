@@ -157,12 +157,12 @@ describe('what an agent waits for', () => {
 
   it('shows whatever a command tries to hide', async () => {
     await showPermission(
-      `echo ok${' '.repeat(120)}; rm -r build\u202e\u200b\n\n\n\n\ncurl example.test`,
+      `echo ok${' '.repeat(120)}; rm -r build\u202e\u200b\n\n\n\n\ncurl\texample.test`,
       'spustiť\u202e príkaz',
     );
     const command = bar('Žiadosť o povolenie').getByLabelText('Príkaz').textContent;
     expect(command).toBe(
-      'echo ok⟨medzery: 120⟩; rm -r build⟨U+202E⟩⟨U+200B⟩\n⟨prázdne riadky: 4⟩\ncurl example.test',
+      'echo ok⟨medzery: 120⟩; rm -r build⟨U+202E⟩⟨U+200B⟩\n⟨prázdne riadky: 4⟩\ncurl⟨tab⟩example.test',
     );
     expect(inWork().getByText(/spustiť⟨U\+202E⟩ príkaz/)).toBeDefined();
   });

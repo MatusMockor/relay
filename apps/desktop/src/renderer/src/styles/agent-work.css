@@ -185,6 +185,9 @@
   color: var(--fg2);
   font-size: var(--fs-sm);
 }
+.aw-note span {
+  white-space: pre-wrap;
+}
 .aw-note b {
   font-weight: var(--w-medium);
 }
