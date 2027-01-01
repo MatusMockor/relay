@@ -21,7 +21,7 @@ const REFERENCE_LINE = new RegExp(`^@(?:file|folder|image):(${QUOTED}|\\S+)$`);
 const MEDIA_LINE = /^\[(?:Image|Audio|Video) attached(?: at)?: ([^\]|]+?)(?: \|[^\]]*)?\]$/;
 const IMAGE_PLACEHOLDER = /^\[(?:image|screenshot)\]$/;
 const INLINE_REFERENCE = new RegExp(`(?<![\\w/])@(?:file|folder|image):(${QUOTED}|\\S+)`, 'g');
-const CLOSING_MARKS = /[.,;:!?)\]]+$/;
+const CLOSING_MARKS = '.,;:!?)]';
 const SERVER_PATH = /^(?:\/|~\/|[a-z]:[\\/]|\\\\)/i;
 const GENERATED_IMAGE = /^upload_[a-z0-9_]{8}(\.[a-z0-9]+)?$/;
 
@@ -42,13 +42,21 @@ const attachedBy = (line: string): Attached | null => {
   return value === undefined ? null : { name: nameOf(pathOf(value)), isPlaceholder: false };
 };
 
+const closingMarksOf = (path: string): string => {
+  let end = path.length;
+  while (end > 0 && CLOSING_MARKS.includes(path.charAt(end - 1))) {
+    end -= 1;
+  }
+  return path.slice(end);
+};
+
 const withoutInlinePaths = (line: string, attached: Attached[]): string =>
   line.replace(INLINE_REFERENCE, (reference: string, value: string) => {
     const path = pathOf(value);
     if (!SERVER_PATH.test(path)) {
       return reference;
     }
-    const marks = path === value ? (CLOSING_MARKS.exec(path)?.[0] ?? '') : '';
+    const marks = path === value ? closingMarksOf(path) : '';
     const name = nameOf(path.slice(0, path.length - marks.length));
     attached.push({ name, isPlaceholder: false });
     return `${name}${marks}`;

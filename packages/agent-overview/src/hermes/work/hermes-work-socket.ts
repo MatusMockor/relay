@@ -35,6 +35,7 @@ export class HermesWorkSocket implements HermesCaller {
   private markClosed: () => void = () => undefined;
   private listener: (incoming: HermesIncoming) => void = () => undefined;
   private nextId = 1;
+  private hasHeard = false;
   private isGatewayDown = false;
 
   private constructor(
@@ -56,7 +57,7 @@ export class HermesWorkSocket implements HermesCaller {
       this.receive(event.data);
     });
     socket.addEventListener('close', ({ code }) => {
-      this.isGatewayDown ||= code === GATEWAY_UNAVAILABLE;
+      this.isGatewayDown ||= code === GATEWAY_UNAVAILABLE && !this.hasHeard;
       this.close();
     });
     socket.addEventListener('error', close);
@@ -159,6 +160,7 @@ export class HermesWorkSocket implements HermesCaller {
   }
 
   private receive(data: unknown): void {
+    this.hasHeard = true;
     const frame = typeof data === 'string' ? parseJson(data) : null;
     const reply = HermesReplyFrameSchema.safeParse(frame);
     if (reply.success) {
