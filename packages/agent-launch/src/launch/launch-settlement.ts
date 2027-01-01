@@ -12,6 +12,7 @@ import type { SessionSource } from '../ports';
 import { withFollowUps } from './follow-ups';
 import { failedLaunch, toFailedLaunch } from './launch-failure';
 import type { LostLaunchFinder } from './lost-launch-finder';
+import { repeatRiskOf } from './repeat-risk';
 import { createSourceFingerprint } from './source-fingerprint';
 import { threadUrl } from './thread-url';
 
@@ -64,8 +65,7 @@ export class LaunchSettlement implements LaunchReconciler {
   ) {}
 
   async reconcile(source: LaunchSource): Promise<EarlierLaunches> {
-    const records = await this.records.findBySource(createSourceFingerprint(source));
-    const uncertain = newerThan(startsOf(records).at(-1), records.filter(isUncertain));
+    const { records, uncertain } = await this.known(source);
     const checked = await Promise.all(uncertain.map((record) => this.check(record)));
     const starts = startsOf([...records, ...checked]);
     const newest = starts.at(-1);
@@ -75,6 +75,11 @@ export class LaunchSettlement implements LaunchReconciler {
         newest === undefined ? null : withFollowUps({ ...newest.outcome, isEarlier: true }, starts),
       unsettled: unsettled?.outcome ?? null,
     };
+  }
+
+  async firstUncertain(source: LaunchSource): Promise<LaunchRecord | null> {
+    const { uncertain } = await this.known(source);
+    return uncertain.toSorted(oldestFirst)[0] ?? null;
   }
 
   async complete(requestKey: string): Promise<void> {
@@ -92,6 +97,12 @@ export class LaunchSettlement implements LaunchReconciler {
     return outcomeOf(await this.store(record, outcome));
   }
 
+  private async known(source: LaunchSource) {
+    const records = await this.records.findBySource(createSourceFingerprint(source));
+    const uncertain = newerThan(startsOf(records).at(-1), records.filter(isUncertain));
+    return { records, uncertain };
+  }
+
   private async check(record: LaunchRecord): Promise<LaunchRecord> {
     try {
       const session = await this.sessions.current();
@@ -99,7 +110,8 @@ export class LaunchSettlement implements LaunchReconciler {
       const remote = environmentId === session.environmentId ? undefined : environmentId;
       const thread = await this.lostLaunches.find(remote, record.requestKey);
       if (thread === null) {
-        return { ...record, outcome: UNCERTAIN };
+        const repeatRisk = repeatRiskOf(record, session);
+        return { ...record, outcome: { ...UNCERTAIN, repeatRisk } };
       }
       return await this.store(record, startedOutcome(record, thread.threadId));
     } catch (error) {
