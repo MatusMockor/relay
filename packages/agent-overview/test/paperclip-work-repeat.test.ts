@@ -81,9 +81,18 @@ describe('repeating an unconfirmed reply after a restart', () => {
     },
   );
 
-  it.each([0, 100, 199, 230])(
-    'sends a reply that never arrived once over %i comments',
-    async (earlier) => {
+  it.each([
+    [0, true],
+    [100, true],
+    [100, false],
+    [199, true],
+    [200, false],
+    [230, true],
+    [230, false],
+  ])(
+    'sends a reply that never arrived once over %i comments, anchor repeated: %s',
+    async (earlier, repeatsAnchor) => {
+      world.board.repeatsAnchor = repeatsAnchor;
       const issue = world.board.addIssue();
       talk(issue, earlier);
       const sent = message();

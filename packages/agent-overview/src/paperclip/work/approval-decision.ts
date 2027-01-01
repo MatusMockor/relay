@@ -1,8 +1,17 @@
+import type { AgentWorkDecision } from '@relay/shared/domain';
 import { unsupportedWork } from '../../work/agent-work-error';
 import type { DecisionHandler } from './decision-handler';
+import type { PaperclipApproval } from './paperclip-work-schemas';
+import { withStoredLineBreaks } from './stored-text';
 import { approvalRequestId } from './task-requests';
 
 const APPROVAL_PREFIX = 'approval:';
+
+const noteOf = (reason: string | undefined): string | undefined => reason?.trim() || undefined;
+
+const holdsMyNote = (decision: AgentWorkDecision, { decisionNote }: PaperclipApproval): boolean =>
+  decision.kind !== 'reject' ||
+  (decisionNote ?? '') === withStoredLineBreaks(noteOf(decision.reason) ?? '');
 
 export const approvalDecision: DecisionHandler = {
   prefix: APPROVAL_PREFIX,
@@ -17,7 +26,7 @@ export const approvalDecision: DecisionHandler = {
       return;
     }
     if (decision.kind === 'reject') {
-      await writes.resolveApproval(approval.id, 'reject', decision.reason?.trim() || undefined);
+      await writes.resolveApproval(approval.id, 'reject', noteOf(decision.reason));
       return;
     }
     throw unsupportedWork();
@@ -25,8 +34,10 @@ export const approvalDecision: DecisionHandler = {
   landed: async ({ input, reads }) => {
     const expected = input.decision.kind === 'accept' ? 'approved' : 'rejected';
     return (await reads.approvals(input.ref.issueId)).some(
-      ({ id, status }) =>
-        input.requestId.startsWith(`${APPROVAL_PREFIX}${id}:`) && status === expected,
+      (approval) =>
+        input.requestId.startsWith(`${APPROVAL_PREFIX}${approval.id}:`) &&
+        approval.status === expected &&
+        holdsMyNote(input.decision, approval),
     );
   },
 };

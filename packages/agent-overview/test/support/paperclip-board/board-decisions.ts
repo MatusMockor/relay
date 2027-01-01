@@ -7,11 +7,12 @@ import {
   fail,
   invalid,
   ok,
+  storedLines,
 } from './board-types';
 import type { PaperclipBoard } from './paperclip-board';
 
 const AcceptSchema = z.strictObject({ rememberAction: z.boolean().optional() });
-const RejectSchema = z.object({ reason: z.string().max(4_000).optional() });
+const RejectSchema = z.object({ reason: z.string().trim().max(4_000).optional() });
 const RespondSchema = z.object({
   answers: z
     .array(
@@ -32,7 +33,7 @@ const QuestionsSchema = z.object({
     }),
   ),
 });
-const DecisionSchema = z.object({ decisionNote: z.string().nullish() });
+const DecisionSchema = z.object({ decisionNote: z.string().transform(storedLines).nullish() });
 
 const LIVE = new Set(['queued', 'running']);
 
@@ -65,7 +66,7 @@ const reject = (interaction: BoardInteraction, json: unknown): BoardReply => {
     return fail(422, 'A decline reason is required for this confirmation');
   }
   interaction.status = 'rejected';
-  interaction.result = data;
+  interaction.result = { version: 1, outcome: 'rejected', reason: data.reason || null };
   return ok(interaction);
 };
 
@@ -108,11 +109,15 @@ export const decisionRoutes = (board: PaperclipBoard): BoardRoute[] => {
       if (approval === undefined) {
         return fail(404, 'Approval not found');
       }
-      if (approval.status !== 'pending' && approval.status !== status) {
+      if (approval.status === status) {
+        return ok(approval);
+      }
+      if (approval.status !== 'pending') {
         return fail(422, 'Only pending approvals can be resolved');
       }
       approval.status = status;
       approval.decisionNote = data.decisionNote ?? null;
+      approval.updatedAt = board.now();
       return ok(approval);
     };
   const interactionPath = (action: string) =>

@@ -105,6 +105,7 @@ export const PaperclipApprovalSchema = z.object({
   type: z.string(),
   status: z.string(),
   payload: z.unknown(),
+  decisionNote: z.string().nullish(),
   updatedAt: TimestampSchema,
 });
 export type PaperclipApproval = z.infer<typeof PaperclipApprovalSchema>;

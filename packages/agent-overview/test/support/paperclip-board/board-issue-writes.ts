@@ -7,6 +7,7 @@ import {
   fail,
   invalid,
   ok,
+  storedLines,
 } from './board-types';
 import type { PaperclipBoard } from './paperclip-board';
 import { ME } from './paperclip-board';
@@ -26,7 +27,7 @@ const ChangeSchema = z.object({
   status: StatusSchema.optional(),
   assigneeAgentId: z.string().min(1).nullish(),
   assigneeUserId: z.string().min(1).nullish(),
-  comment: z.string().min(1).optional(),
+  comment: z.string().min(1).transform(storedLines).optional(),
   commentClientRequestId: z.uuid().optional(),
   attachmentIds: AttachmentIdsSchema,
 });
@@ -40,7 +41,7 @@ const CommentSchema = z.object({
 
 const StalledDecisionSchema = z.strictObject({
   action: z.enum(['approve', 'request_changes', 'send_back']),
-  note: z.string().min(1).optional(),
+  note: z.string().min(1).transform(storedLines).optional(),
 });
 
 const NewIssueSchema = z.object({

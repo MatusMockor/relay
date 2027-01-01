@@ -1,6 +1,6 @@
 import { unsupportedWork } from '../../work/agent-work-error';
 import type { DecisionContext, DecisionHandler } from './decision-handler';
-import { hasOwnerComment } from './owner-comment';
+import { hasOwnerComment, hasOwnerNote } from './owner-comment';
 import type { PaperclipTask } from './paperclip-task';
 import { refused } from './paperclip-work-refusal';
 import type { OwnerComment } from './paperclip-work-writes';
@@ -70,6 +70,10 @@ export const reviewDecision: DecisionHandler = {
       return true;
     }
     const { status } = await reads.issue(input.ref.issueId);
-    return input.decision.kind === 'approve' && status === 'done';
+    if (input.decision.kind !== 'approve' || status !== 'done') {
+      return false;
+    }
+    const { note } = input.decision;
+    return !note?.trim() || hasOwnerNote(reads, input.ref.issueId, note, search);
   },
 };

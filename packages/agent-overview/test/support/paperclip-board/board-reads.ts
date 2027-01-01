@@ -66,7 +66,7 @@ export const readRoutes = (board: PaperclipBoard): BoardRoute[] => {
       }
       return ok(
         ordered
-          .slice(order === 'asc' ? Math.max(anchor, 0) : anchor + 1)
+          .slice(order === 'asc' && board.repeatsAnchor ? Math.max(anchor, 0) : anchor + 1)
           .slice(0, Math.min(limit, MAX_COMMENTS)),
       );
     }),

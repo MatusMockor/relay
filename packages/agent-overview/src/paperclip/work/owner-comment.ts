@@ -1,20 +1,21 @@
 import { AgentSourceError } from '../../core/agent-source-error';
+import { isMe } from './paperclip-task';
 import { COMMENT_PAGE, type PaperclipWorkReads } from './paperclip-work-reads';
 import type { PaperclipComment } from './paperclip-work-schemas';
+import { withStoredLineBreaks } from './stored-text';
 
 export type CommentSearch = 'newest' | 'all';
 
-const holds = (comments: readonly PaperclipComment[], requestKey: string): boolean =>
-  comments.some(({ clientRequestId }) => clientRequestId === requestKey);
+type CommentMatch = (comment: PaperclipComment) => boolean;
 
 const isAnywhere = async (
   reads: PaperclipWorkReads,
   issueId: string,
-  requestKey: string,
+  matches: CommentMatch,
   after?: string,
 ): Promise<boolean> => {
   const page = await reads.oldestComments(issueId, after);
-  if (holds(page, requestKey)) {
+  if (page.some(matches)) {
     return true;
   }
   const last = page.at(-1)?.id;
@@ -28,15 +29,42 @@ const isAnywhere = async (
   if (last === after) {
     throw new AgentSourceError('offline', 'Paperclip nevrátil celú históriu úlohy.');
   }
-  return isAnywhere(reads, issueId, requestKey, last);
+  return isAnywhere(reads, issueId, matches, last);
 };
 
-export const hasOwnerComment = async (
+const hasComment = async (
+  reads: PaperclipWorkReads,
+  issueId: string,
+  matches: CommentMatch,
+  search: CommentSearch,
+): Promise<boolean> =>
+  search === 'all'
+    ? isAnywhere(reads, issueId, matches)
+    : (await reads.comments(issueId)).some(matches);
+
+export const hasOwnerComment = (
   reads: PaperclipWorkReads,
   issueId: string,
   requestKey: string,
   search: CommentSearch,
 ): Promise<boolean> =>
-  search === 'all'
-    ? isAnywhere(reads, issueId, requestKey)
-    : holds(await reads.comments(issueId), requestKey);
+  hasComment(reads, issueId, ({ clientRequestId }) => clientRequestId === requestKey, search);
+
+export const hasOwnerNote = async (
+  reads: PaperclipWorkReads,
+  issueId: string,
+  note: string,
+  search: CommentSearch,
+): Promise<boolean> => {
+  const myUserId = await reads.myUserId();
+  const body = withStoredLineBreaks(note);
+  return hasComment(
+    reads,
+    issueId,
+    (comment) =>
+      !comment.clientRequestId &&
+      isMe({ myUserId }, comment.authorUserId ?? '') &&
+      comment.body === body,
+    search,
+  );
+};

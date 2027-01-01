@@ -135,6 +135,9 @@ export interface BoardRoute {
   handle(call: BoardCall): BoardReply | Promise<BoardReply>;
 }
 
+export const storedLines = (text: string): string =>
+  text.replaceAll('\\r\\n', '\n').replaceAll('\\n', '\n').replaceAll('\\r', '\n');
+
 export const ok = (body: unknown, status = 200): BoardReply => ({ status, body });
 
 export const fail = (status: number, error: string, code?: string): BoardReply => ({

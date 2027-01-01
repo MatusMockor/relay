@@ -32,6 +32,7 @@ export class PaperclipBoard {
   readonly approvals: BoardApproval[] = [];
   readonly runs: BoardRun[] = [];
   readonly wakes: BoardWake[] = [];
+  repeatsAnchor = true;
   private ticks = 0;
 
   now(): string {

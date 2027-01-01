@@ -33,6 +33,8 @@ const StoredAnswersSchema = z.object({
   ),
 });
 
+const StoredRejectionSchema = z.object({ reason: z.string().nullish() });
+
 const reject = (reason: string | undefined): InteractionAnswer => {
   const given = reason?.trim() ?? '';
   if (given.length > REASON_LIMIT) {
@@ -101,7 +103,15 @@ const answerOf = (
 const answerKey = (optionIds: readonly string[], otherText: string | null | undefined): string =>
   JSON.stringify([[...new Set(optionIds)].sort(), otherText ?? '']);
 
+const holdsMyReason = (reason: string | undefined, { result }: PaperclipInteraction): boolean => {
+  const stored = StoredRejectionSchema.safeParse(result).data?.reason;
+  return (stored || null) === (reason?.trim() || null);
+};
+
 const holdsMyAnswer = (decision: AgentWorkDecision, interaction: PaperclipInteraction): boolean => {
+  if (decision.kind === 'reject') {
+    return holdsMyReason(decision.reason, interaction);
+  }
   if (decision.kind !== 'answer') {
     return true;
   }
