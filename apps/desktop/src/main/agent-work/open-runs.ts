@@ -29,10 +29,6 @@ export class OpenRuns {
     return this.watched.size;
   }
 
-  shownFrom(ref: AgentWorkRef): string | null {
-    return this.watched.get(agentWorkKeyOf(ref))?.run.shownFrom ?? null;
-  }
-
   refresh(ref: AgentWorkRef): void {
     this.watched.get(agentWorkKeyOf(ref))?.run.refresh();
   }

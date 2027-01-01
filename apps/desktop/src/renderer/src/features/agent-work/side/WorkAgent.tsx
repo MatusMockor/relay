@@ -17,11 +17,12 @@ export const PAUSED_TEXT = 'Kým je agent pozastavený, na správu nezareaguje.'
 
 export interface WorkAgentProps {
   readonly work: AgentWorkRef;
+  readonly sourceKey: string;
   readonly agent: AgentWorkAgent;
   readonly blocked: boolean;
 }
 
-export function WorkAgent({ work, agent, blocked }: WorkAgentProps) {
+export function WorkAgent({ work, sourceKey, agent, blocked }: WorkAgentProps) {
   const client = useAgentWorkClient();
   const [sending, setSending] = useState(false);
   const [askedFor, setAskedFor] = useState<AgentWorkAgent | null>(null);
@@ -35,7 +36,7 @@ export function WorkAgent({ work, agent, blocked }: WorkAgentProps) {
     setSending(true);
     setAskedFor(agent);
     client
-      .resumeAgent({ ref: work, agentId: agent.id })
+      .resumeAgent({ ref: work, sourceKey, agentId: agent.id })
       .catch((error: unknown) => {
         setAskedFor(null);
         showToast(actFailureText('Agenta sa nepodarilo spustiť', error));

@@ -1,12 +1,12 @@
-import type { AgentWorkDetail, AgentWorkEntry } from '@relay/shared/domain';
-import type { AgentWorkListener } from '../../work/agent-work-source';
+import type { AgentWorkEntry } from '@relay/shared/domain';
+import type { AgentWorkListener, SourceWorkDetail } from '../../work/agent-work-source';
 
 const COALESCE_MS = 80;
 
 const isEqual = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left) === JSON.stringify(right);
 
-const withoutFeed = ({ entries, updatedAt, ...rest }: AgentWorkDetail) => ({
+const withoutFeed = ({ entries, updatedAt, ...rest }: SourceWorkDetail) => ({
   ...rest,
   hasEntries: entries.length > 0,
   hasMoment: updatedAt !== '',
@@ -21,11 +21,11 @@ const changedEntries = (
 };
 
 export class DetailPublisher {
-  private sent: AgentWorkDetail | null = null;
+  private sent: SourceWorkDetail | null = null;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
-    private readonly read: () => AgentWorkDetail,
+    private readonly read: () => SourceWorkDetail,
     private readonly listener: AgentWorkListener,
   ) {}
 
