@@ -22,6 +22,14 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   ],
   [
+    'Otvorený rozhovor alebo úloha agenta',
+    [
+      ['Odoslať správu', ['↵']],
+      ['Nový riadok', ['⇧', '↵']],
+      ['Späť do zoznamu', ['Esc']],
+    ],
+  ],
+  [
     'Pošta',
     [
       ['Ďalšia / predchádzajúca', ['J', 'K']],
