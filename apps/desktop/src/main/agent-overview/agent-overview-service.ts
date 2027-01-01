@@ -58,6 +58,11 @@ export class AgentOverviewService {
     return this.latest();
   }
 
+  async refreshSource(source: AgentSourceKind): Promise<void> {
+    await this.transition;
+    await this.pollers.find(({ kind }) => kind === source)?.refreshAgain();
+  }
+
   latest(): AgentOverview {
     return this.pollers.map((poller) => poller.snapshot()).filter((snapshot) => snapshot !== null);
   }

@@ -4,13 +4,12 @@ import type {
   HttpTransport,
   PaperclipWorkFactory,
 } from '@relay/agent-overview';
-import type {
-  AgentOverviewConfig,
-  AgentWorkSourceKind,
-  HermesAgentConfig,
-  PaperclipAgentConfig,
+import {
+  AGENT_WORK_SOURCES,
+  type AgentOverviewConfig,
+  type AgentWorkSourceKind,
 } from '@relay/shared/domain';
-import { type OpenedWorkSource, WorkSourceSlot } from './work-source-slot';
+import { type OpenedWorkSource, type WorkSourceRecipe, WorkSourceSlot } from './work-source-slot';
 
 export interface AgentWorkFactories {
   readonly hermes: HermesWorkFactory;
@@ -25,41 +24,58 @@ export interface AgentWorkSourcesDeps {
   readonly now: () => Date;
 }
 
-interface Slots {
-  readonly hermes: WorkSourceSlot<'hermes', HermesAgentConfig>;
-  readonly paperclip: WorkSourceSlot<'paperclip', PaperclipAgentConfig>;
-}
+type Slots = { readonly [Kind in AgentWorkSourceKind]: WorkSourceSlot<Kind> };
 
 export class AgentWorkSources {
   private readonly slots: Slots;
 
-  constructor({ config, factories, transport, hermesSession, now }: AgentWorkSourcesDeps) {
+  constructor(private readonly deps: AgentWorkSourcesDeps) {
     this.slots = {
-      hermes: new WorkSourceSlot({
-        config: async () => (await config.get()).hermes,
-        create: (hermes, lifetime) =>
-          factories.hermes({ config: hermes, transport, session: hermesSession, lifetime, now }),
-      }),
-      paperclip: new WorkSourceSlot({
-        config: async () => (await config.get()).paperclip,
-        create: (paperclip, lifetime) => factories.paperclip({ config: paperclip, lifetime, now }),
-      }),
+      hermes: new WorkSourceSlot(() => this.hermes()),
+      paperclip: new WorkSourceSlot(() => this.paperclip()),
     };
   }
 
-  hermes(): Promise<OpenedWorkSource<'hermes'>> {
-    return this.slots.hermes.open();
+  open<Kind extends AgentWorkSourceKind>(kind: Kind): Promise<OpenedWorkSource<Kind>> {
+    const slot: WorkSourceSlot<Kind> = this.slots[kind];
+    return slot.open();
   }
 
-  paperclip(): Promise<OpenedWorkSource<'paperclip'>> {
-    return this.slots.paperclip.open();
-  }
-
-  open(kind: AgentWorkSourceKind): Promise<OpenedWorkSource> {
-    return kind === 'hermes' ? this.hermes() : this.paperclip();
+  lifetime(kind: AgentWorkSourceKind): AbortSignal {
+    return this.slots[kind].lifetime;
   }
 
   end(kind: AgentWorkSourceKind): void {
     this.slots[kind].end();
+  }
+
+  endAll(): void {
+    AGENT_WORK_SOURCES.forEach((kind) => {
+      this.end(kind);
+    });
+  }
+
+  private async hermes(): Promise<WorkSourceRecipe<'hermes'> | null> {
+    const { factories, transport, hermesSession: session, now } = this.deps;
+    const { hermes: config } = await this.deps.config.get();
+    if (config === null) {
+      return null;
+    }
+    return {
+      fingerprint: JSON.stringify(config),
+      create: (lifetime) => factories.hermes({ config, transport, session, lifetime, now }),
+    };
+  }
+
+  private async paperclip(): Promise<WorkSourceRecipe<'paperclip'> | null> {
+    const { factories, now } = this.deps;
+    const { paperclip: config } = await this.deps.config.get();
+    if (config === null) {
+      return null;
+    }
+    return {
+      fingerprint: JSON.stringify(config),
+      create: (lifetime) => factories.paperclip({ config, lifetime, now }),
+    };
   }
 }
