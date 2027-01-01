@@ -3,6 +3,7 @@ import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { reasonOf } from './paperclip-reasons';
+import { issueIdOfCard, paperclipWorkOf } from './paperclip-work-ref';
 import type {
   PaperclipCard,
   PaperclipCompany,
@@ -131,7 +132,7 @@ export const toPaperclipRuns = (
       context.webUrl,
     ),
     updatedAt: toIso(updatedAt),
-    work: null,
+    work: paperclipWorkOf(company.id, run.issueId),
   });
 
   const reported = cards.map(
@@ -145,7 +146,7 @@ export const toPaperclipRuns = (
       machine: null,
       url: webLink(card.subject.href, context.webUrl),
       updatedAt: toIso(card.activityAt),
-      work: null,
+      work: paperclipWorkOf(company.id, issueIdOfCard(card)),
     }),
   );
 

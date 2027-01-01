@@ -1,7 +1,7 @@
 import type { PaperclipConnection } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PaperclipAgentSource } from '../src/paperclip/paperclip-agent-source';
-import { AGENT_ID, issueId, PaperclipStub } from './support/paperclip-stub';
+import { AGENT_ID, COMPANY_ID, issueId, PaperclipStub } from './support/paperclip-stub';
 import { card, run } from './support/paperclip-work';
 import { EXPIRED, NOW, OLD, readSource, RECENT, statesByTitle } from './support/reading';
 
@@ -54,6 +54,37 @@ describe('PaperclipAgentSource', () => {
     expect(snapshot.runs.find((item) => item.title === 'Úloha 1')).toMatchObject({
       detail: 'Robin',
       url: `http://127.0.0.1:43100/ACM/agents/${AGENT_ID}/runs/run-1`,
+    });
+  });
+
+  it('links every row of a task to the work on it', async () => {
+    const work = (index: number) => ({
+      source: 'paperclip',
+      companyId: COMPANY_ID,
+      issueId: issueId(index),
+    });
+    stub.live = [run(1, 'running'), run(2, 'running', { issueId: null })];
+    stub.finished = [run(3, 'failed', { finishedAt: RECENT })];
+    stub.cards = [
+      card('a', {
+        sourceKind: 'review',
+        subject: { kind: 'issue', id: issueId(4), title: 'Kontrola', href: null },
+      }),
+      card('b', { relatedIssue: { id: issueId(5), title: 'Otázka' } }),
+      card('c', {
+        subject: { kind: 'interaction', id: 'x', title: 'C', metadata: { issueId: issueId(6) } },
+      }),
+      card('d'),
+    ];
+    const { runs } = await readSource(sourceWith());
+    expect(Object.fromEntries(runs.map((item) => [item.title, item.work]))).toEqual({
+      'Úloha 1': work(1),
+      'Beh bez úlohy': null,
+      'Úloha 3': work(3),
+      Kontrola: work(4),
+      'Karta b': work(5),
+      C: work(6),
+      'Karta d': null,
     });
   });
 
