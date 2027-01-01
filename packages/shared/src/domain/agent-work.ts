@@ -61,7 +61,7 @@ export const AgentWorkOptionSchema = z.object({ id: IdSchema, label: LabelSchema
 export type AgentWorkOption = z.infer<typeof AgentWorkOptionSchema>;
 
 export const AgentWorkRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('review'), id: IdSchema }),
+  z.object({ kind: z.literal('review'), id: IdSchema, note: TextSchema.optional() }),
   z.object({
     kind: z.literal('permission'),
     id: IdSchema,

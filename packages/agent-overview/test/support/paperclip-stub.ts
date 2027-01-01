@@ -79,8 +79,8 @@ export class PaperclipStub {
       return this.live;
     }
     if (resource === 'heartbeat-runs') {
-      const offset = Number(url.searchParams.get('offset') ?? 0);
-      return this.finished.slice(offset, offset + Number(url.searchParams.get('limit')));
+      const limit = Number(url.searchParams.get('limit') ?? Number.POSITIVE_INFINITY);
+      return this.finished.slice(0, Math.min(limit, 1_000));
     }
     if (resource === 'agents') {
       return this.board.agents.map((agent) => ({

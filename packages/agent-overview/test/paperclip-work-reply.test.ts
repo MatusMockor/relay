@@ -113,6 +113,37 @@ describe('replying to a Paperclip task', () => {
     ]);
   });
 
+  it('never stores a file twice when the owner sends the message again as new', async () => {
+    const issue = world.board.addIssue();
+    world.board.addFile(issue.id, {
+      originalFilename: 'zadanie.txt',
+      bytes: Buffer.from('Zadanie'),
+    });
+    const brief = textFile('zadanie.txt', 'Zadanie');
+    const failing = [textFile('a.txt', 'A'), brief, textFile('b.txt', '')];
+    await expect(reply(issue, 'Prílohy', randomUUID(), failing)).rejects.toMatchObject({
+      reason: 'refused',
+    });
+    world.stub.tasks.loseNext({ method: 'POST', path: /attachments$/, isProcessed: true });
+    await reply(issue, 'Prílohy', randomUUID(), [
+      textFile('a.txt', 'A'),
+      brief,
+      textFile('b.txt', 'B'),
+    ]);
+    const commentId = world.board.comments[0]?.id;
+    expect(
+      world.board.files.map(({ originalFilename, issueCommentId }) => [
+        originalFilename,
+        issueCommentId,
+      ]),
+    ).toEqual([
+      ['zadanie.txt', null],
+      ['a.txt', commentId],
+      ['zadanie.txt', commentId],
+      ['b.txt', commentId],
+    ]);
+  });
+
   it('attaches only the files of the last attempt', async () => {
     const issue = world.board.addIssue();
     const requestKey = randomUUID();

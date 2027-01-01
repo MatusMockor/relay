@@ -73,6 +73,37 @@ describe('starting work in Paperclip', () => {
     expect(world.board.issues).toHaveLength(1);
   });
 
+  it('creates a new task for the same words ordered again', async () => {
+    world.board.addIssue({ title: 'Nájdi lacnejšiu tlačiareň.' });
+    const [first, second] = [await start(), await start()];
+    expect(world.board.issues).toHaveLength(3);
+    expect(first).not.toEqual(second);
+  });
+
+  it('continues an unfinished task when the owner sends it again as new', async () => {
+    const bad = [textFile('a.txt', 'A'), textFile('b.txt', '')];
+    await expect(start(randomUUID(), bad)).rejects.toMatchObject({ reason: 'refused' });
+    await expect(start(randomUUID(), bad)).rejects.toMatchObject({ reason: 'refused' });
+    const good = [textFile('a.txt', 'A'), textFile('b.txt', 'B')];
+    await start(randomUUID(), good);
+    expect(world.board.issues).toMatchObject([{ status: 'todo' }]);
+    expect(world.board.files.map(({ originalFilename }) => originalFilename)).toEqual([
+      'a.txt',
+      'b.txt',
+    ]);
+    await start(randomUUID(), good);
+    expect(world.board.issues).toHaveLength(2);
+  });
+
+  it('does not continue a task that was cancelled in Paperclip meanwhile', async () => {
+    await expect(start(randomUUID(), [textFile('b.txt', '')])).rejects.toMatchObject({
+      reason: 'refused',
+    });
+    Object.assign(world.board.issues[0] ?? {}, { status: 'cancelled' });
+    await start(randomUUID(), [textFile('b.txt', 'B')]);
+    expect(world.board.issues).toMatchObject([{ status: 'cancelled' }, { status: 'todo' }]);
+  });
+
   it('wakes the agent only when its files are there', async () => {
     const requestKey = randomUUID();
     const first = start(requestKey, [textFile('a.txt', 'A'), textFile('b.txt', '')]);

@@ -18,23 +18,11 @@ import {
 
 const COMPANY = '^/api/companies/[0-9a-fA-F-]{36}';
 const LIVE_LIMIT = 50;
-const FINISHED_LIMIT = 100;
-const MAX_FINISHED_PAGES = 5;
 const CARD_LIMIT = 100;
 const MAX_CARD_PAGES = 5;
 const MAX_ISSUE_IDS = 100;
 
 type Params = Readonly<Record<string, string>>;
-
-export interface PaperclipHistoryRange {
-  readonly since: Date;
-  readonly isFull: boolean;
-}
-
-export interface PaperclipHistory {
-  readonly runs: readonly PaperclipFinishedRun[];
-  readonly isComplete: boolean;
-}
 
 export class PaperclipClient {
   private readonly transport: HttpTransport;
@@ -51,7 +39,7 @@ export class PaperclipClient {
       {
         method: 'GET',
         path: new RegExp(`${COMPANY}/heartbeat-runs$`),
-        params: ['limit', 'offset', 'summary'],
+        params: ['limit', 'summary'],
       },
       {
         method: 'GET',
@@ -79,30 +67,13 @@ export class PaperclipClient {
     );
   }
 
-  async finishedRuns(
-    companyId: string,
-    { since, isFull }: PaperclipHistoryRange,
-  ): Promise<PaperclipHistory> {
-    const runs: PaperclipFinishedRun[] = [];
-    let isPastWindow = false;
-    for (let page = 0; page < MAX_FINISHED_PAGES; page += 1) {
-      const next = await this.company(
-        companyId,
-        'heartbeat-runs',
-        { limit: String(FINISHED_LIMIT), offset: String(runs.length), summary: 'true' },
-        PaperclipFinishedRunsSchema,
-      );
-      runs.push(...next);
-      const oldest = next.at(-1);
-      if (oldest === undefined || next.length < FINISHED_LIMIT) {
-        return { runs, isComplete: true };
-      }
-      isPastWindow = Date.parse(oldest.createdAt) < since.getTime();
-      if (isPastWindow && !isFull) {
-        return { runs, isComplete: true };
-      }
-    }
-    return { runs, isComplete: isPastWindow };
+  newestRuns(companyId: string, limit: number): Promise<PaperclipFinishedRun[]> {
+    return this.company(
+      companyId,
+      'heartbeat-runs',
+      { limit: String(limit), summary: 'true' },
+      PaperclipFinishedRunsSchema,
+    );
   }
 
   async waitingCards(companyId: string): Promise<PaperclipCard[]> {

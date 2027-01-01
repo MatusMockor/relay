@@ -50,9 +50,13 @@ const NewIssueSchema = z.object({
   priority: z.string(),
   workMode: z.string(),
   assigneeAgentId: z.uuid(),
-  allowDuplicate: z.boolean(),
+  allowDuplicate: z.boolean().default(false),
   idempotencyKey: z.string().min(1).max(255),
 });
+
+const DUPLICATE_WINDOW_MS = 48 * 60 * 60_000;
+
+const normalized = (title: string): string => title.trim().replace(/\s+/g, ' ').toLowerCase();
 
 const REOPENED_BY_COMMENT = new Set(['done', 'cancelled', 'blocked']);
 
@@ -236,6 +240,18 @@ export const issueWriteRoutes = (board: PaperclipBoard): BoardRoute[] => {
         );
         if (known !== undefined) {
           return ok({ ...known, deduplicated: true, deduplicationReason: 'idempotency_key' });
+        }
+        const { title, allowDuplicate } = work;
+        const similar = board.issues.find(
+          (issue) =>
+            title !== undefined &&
+            !allowDuplicate &&
+            !['done', 'cancelled'].includes(issue.status) &&
+            Date.parse(board.now()) - Date.parse(issue.createdAt) < DUPLICATE_WINDOW_MS &&
+            normalized(issue.title) === normalized(title),
+        );
+        if (similar !== undefined) {
+          return ok({ ...similar, deduplicated: true, deduplicationReason: 'recent_open_title' });
         }
         const issue = board.addIssue({
           companyId: ids[0] ?? '',

@@ -95,7 +95,8 @@ export class BoardServer {
       response.end(file.bytes);
       return;
     }
-    const isCached = request.method === 'GET' && request.url?.startsWith('/api/issues/') === true;
+    const isCached =
+      request.method === 'GET' && /^\/api\/issues\/(?!.*runs$)/.test(request.url ?? '');
     if (!isCached || status !== 200) {
       sendJson(response, status, body);
       return;

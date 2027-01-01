@@ -35,6 +35,8 @@ export const readFailure = ({ status }: HttpReply): AgentSourceError => {
   return new AgentSourceError('offline', `Paperclip odpovedal chybou ${String(status)}.`);
 };
 
+const asSentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+
 export const writeFailure = (reply: HttpReply): AgentSourceError => {
   const { data } = PaperclipErrorSchema.safeParse(parseJson(reply.text));
   const known =
@@ -52,5 +54,5 @@ export const writeFailure = (reply: HttpReply): AgentSourceError => {
   if (data === undefined) {
     return refused(`Paperclip to odmietol chybou ${String(reply.status)}.`);
   }
-  return refused(`Paperclip to odmietol: ${data.error.slice(0, REASON_LIMIT)}`);
+  return refused(`Paperclip to odmietol: ${asSentence(data.error.slice(0, REASON_LIMIT))}`);
 };

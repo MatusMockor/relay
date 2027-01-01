@@ -115,6 +115,20 @@ describe('reviewing a Paperclip task', () => {
     expect(issue.assigneeAgentId).toBe(ROBIN_ID);
   });
 
+  it('tells the owner which comment an approval adds', async () => {
+    const plain = world.board.addIssue(MINE);
+    const staged = world.board.addIssue({
+      ...MINE,
+      executionState: stage({ type: 'user', agentId: null, userId: ME }),
+    });
+    expect((await world.detail(plain)).requests).toEqual([
+      { kind: 'review', id: expect.any(String) as string },
+    ]);
+    expect((await world.detail(staged)).requests).toMatchObject([
+      { kind: 'review', note: 'Pri schválení sa k úlohe pridá tvoj komentár „Schválené.“' },
+    ]);
+  });
+
   it('never approves over an older message that was rewritten', async () => {
     const issue = world.board.addIssue(MINE);
     world.board.addRun(issue.id);

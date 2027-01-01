@@ -1,3 +1,4 @@
+import type { AgentWorkDetail } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALEX_ID, ME, ROBIN_ID } from './support/paperclip-board/paperclip-board';
 import { PaperclipWorkWorld, refOf } from './support/paperclip-work-world';
@@ -115,6 +116,46 @@ describe('watching a Paperclip task', () => {
     const afterStop = stub.requests.length;
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(stub.requests).toHaveLength(afterStop);
+  });
+
+  it.each([
+    [
+      'an approval',
+      (id: string) => world.board.addApproval(id),
+      (detail: AgentWorkDetail) => detail.requests.some(({ kind }) => kind === 'confirmation'),
+    ],
+    [
+      'a question',
+      (id: string) => world.board.addInteraction(id, 'request_confirmation', { prompt: 'Áno?' }),
+      (detail: AgentWorkDetail) => detail.requests.some(({ kind }) => kind === 'confirmation'),
+    ],
+    [
+      'a document',
+      (id: string) => world.board.addDocument(id),
+      (detail: AgentWorkDetail) => detail.entries.some(({ kind }) => kind === 'document'),
+    ],
+    [
+      'a file',
+      (id: string) => world.board.addFile(id, { originalFilename: 'nový.pdf' }),
+      (detail: AgentWorkDetail) => JSON.stringify(detail.entries).includes('nový.pdf'),
+    ],
+  ])('shows %s created on an idle task with the next look', async (_name, create, isShown) => {
+    const issue = world.board.addIssue();
+    const watched = world.watch(issue);
+    await vi.waitFor(() => {
+      expect(watched.details()).toHaveLength(1);
+    });
+    const looks = () => world.stub.requests.filter((item) => item.endsWith('/live-runs')).length;
+    create(issue.id);
+    const before = looks();
+    await vi.waitFor(
+      () => {
+        expect(watched.details().some(isShown)).toBe(true);
+      },
+      { interval: 2 },
+    );
+    expect(looks() - before).toBeLessThanOrEqual(2);
+    await watched.stop();
   });
 
   it('notices an agent that was paused meanwhile', async () => {

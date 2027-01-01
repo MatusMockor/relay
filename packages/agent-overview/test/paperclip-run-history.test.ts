@@ -64,28 +64,28 @@ describe('Paperclip run history', () => {
   ])('shows a fresh failure of a long run behind many %s', async (_case, createdAt) => {
     stub.finished = [...many(250, createdAt), longRun('failed', RECENT)];
 
-    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 3 });
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 1 });
   });
 
-  it('says the list is cut when five pages do not reach the end of the window', async () => {
-    stub.finished = [...many(500, OLD), run(2, 'failed', { createdAt: OLD })];
+  it('says the list is cut when the longest answer does not reach the end of the window', async () => {
+    stub.finished = [...many(1_000, OLD), run(2, 'failed', { createdAt: OLD })];
 
-    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 5 });
+    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 1 });
     wait(15_000);
-    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 5 });
+    expect(await read()).toMatchObject({ states: {}, detail: CUT, pages: 1 });
   });
 
-  it('does not say the list is cut once five pages reached past the window', async () => {
-    stub.finished = [run(2, 'failed'), ...many(498, OLD), ...many(200, EXPIRED)];
+  it('does not say the list is cut once the answer reached past the window', async () => {
+    stub.finished = [run(2, 'failed'), ...many(900, OLD), ...many(200, EXPIRED)];
 
-    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 5 });
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 1 });
     wait(15_000);
-    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 5 });
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 1 });
   });
 
   it('reads the whole history only every five minutes and remembers it meanwhile', async () => {
     stub.finished = [...many(250, EXPIRED), longRun('failed', RECENT)];
-    expect(await read()).toMatchObject({ pages: 3, issuePages: 1 });
+    expect(await read()).toMatchObject({ pages: 1, issuePages: 1 });
 
     stub.finished = [run(3, 'failed'), ...stub.finished];
     wait(15_000);
@@ -99,7 +99,7 @@ describe('Paperclip run history', () => {
     wait(FULL_READ_INTERVAL_MS);
     expect(await read()).toMatchObject({
       states: { 'Úloha 2': 'done', 'Úloha 3': 'failed' },
-      pages: 3,
+      pages: 1,
     });
   });
 
@@ -110,6 +110,23 @@ describe('Paperclip run history', () => {
     stub.finished = [...many(250, EXPIRED), longRun('failed', RECENT)];
     wait(FULL_READ_INTERVAL_MS);
     expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+  });
+
+  it('reads everything again when more runs came than one short answer shows', async () => {
+    stub.finished = many(250, OLD);
+    await read();
+
+    stub.finished = [
+      ...Array.from({ length: 150 }, (_, index) =>
+        run(3, 'succeeded', { id: `new-${String(index)}`, finishedAt: OLD }),
+      ),
+      run(2, 'failed'),
+      ...stub.finished,
+    ];
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 2 });
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, detail: null, pages: 1 });
   });
 
   it('judges the same work by the run that ended last', async () => {

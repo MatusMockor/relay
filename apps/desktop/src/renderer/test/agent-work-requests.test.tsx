@@ -52,6 +52,12 @@ describe('what an agent waits for', () => {
     expect(inWork().queryByRole('region', { name: 'Kontrola úlohy' })).toBeNull();
   });
 
+  it('says what an approval adds to the task', async () => {
+    const note = 'Pri schválení sa k úlohe pridá tvoj komentár „Schválené.“';
+    await showPaperclip({ kind: 'review', id: 'review-1', note });
+    expect(bar('Kontrola úlohy').getByText(note)).toBeTruthy();
+  });
+
   it('ignores a held key on a decision', async () => {
     const { stub } = workStub(paperclipDetail());
     await showWork(stub, PAPERCLIP_WORK);

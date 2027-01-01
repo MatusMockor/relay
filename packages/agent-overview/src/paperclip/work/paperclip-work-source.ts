@@ -29,6 +29,7 @@ import { resumeTaskAgent, stopTask } from './task-actions';
 import { readDocument, readFile } from './task-contents';
 import { TaskReader } from './task-reader';
 import { TaskWatcher } from './task-watcher';
+import { UnfinishedStarts } from './unfinished-starts';
 import { UploadedFiles } from './uploaded-files';
 import { WorkDelivery } from './work-delivery';
 import type { WorkPace } from './work-pace';
@@ -42,6 +43,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
   private readonly pulse = new WorkPulse();
   private readonly delivery = new WorkDelivery();
   private readonly uploads = new UploadedFiles();
+  private readonly unfinished = new UnfinishedStarts();
 
   constructor(
     private readonly http: PaperclipWorkHttp,
@@ -115,7 +117,10 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     input: AgentWorkStartOf<'paperclip'>,
     signal: AbortSignal,
   ): Promise<AgentWorkWrite<PaperclipWorkRef>> {
-    return this.delivery.run(input.requestKey, startCommand(input, this.deps(signal)));
+    return this.delivery.run(
+      input.requestKey,
+      startCommand(input, { ...this.deps(signal), unfinished: this.unfinished }),
+    );
   }
 
   resolveLink(
