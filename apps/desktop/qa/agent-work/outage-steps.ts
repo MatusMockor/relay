@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { SOURCES } from '../app/names';
+import { closeSettings, openSettings } from '../app/settings';
+import { signInHermes } from '../app/source-forms';
+import { takeThemed } from '../capture/themed-shots';
+import { eventually } from '../greenmail/eventually';
+import { assertNoWrites, expectHermes } from './expect-writes';
+import { sendToHermes, talkOf } from './talk-steps';
+import type { WorkContext } from './work-context';
+import { KEPT, SENT, TALKS, TASKS } from './work-texts';
+import { agentField, composer, main, openWork, settleUnsure, WORK, workButton } from './work-view';
+
+const BACK_MS = 60_000;
+const MISSED = 'Táto časť prišla počas výpadku.';
+const AFTER = 'Táto časť prišla po obnovení.';
+
+const loseHermes = async (context: WorkContext): Promise<void> => {
+  const { agents, page } = context;
+  const talk = talkOf(context);
+  const field = composer(page, WORK.hermesField);
+  await openWork(page, SOURCES.hermes, TALKS.live);
+  await sendToHermes(context, `${SENT.hermes} Po tretíkrát.`);
+  talk.writes('Začiatok odpovede. ');
+  await main(page).getByText('Začiatok odpovede.').first().waitFor();
+  await assertNoWrites(context, async () => {
+    await field.fill(KEPT.hermes);
+    agents.hermes.setReachable(false);
+    talk.writes(`${MISSED} `);
+    await main(page).getByRole('alert').first().waitFor();
+    await takeThemed(context, 'hermes connection lost');
+    assert.equal(await field.inputValue(), KEPT.hermes);
+    agents.hermes.setReachable(true);
+    await main(page).getByText(MISSED).first().waitFor({ timeout: BACK_MS });
+    talk.writes(AFTER);
+    await main(page).getByText(AFTER).first().waitFor();
+  });
+  talk.completes();
+  assert.equal(await main(page).getByText('Začiatok odpovede.').count(), 1, 'no text twice');
+  assert.equal(await field.inputValue(), KEPT.hermes);
+};
+
+const loseAnswer = async (context: WorkContext): Promise<void> => {
+  const { agents, page } = context;
+  const field = composer(page, WORK.hermesField);
+  await field.fill(SENT.hermesLost);
+  agents.hermes.lostWrite = 'prompt.submit';
+  await expectHermes(context, ['prompt.submit'], () => workButton(page, WORK.send).click());
+  agents.hermes.lostWrite = null;
+  await assertNoWrites(context, () => settleUnsure(page));
+  assert.equal(
+    await eventually(
+      () => field.inputValue(),
+      (text) => text === '',
+    ),
+    '',
+  );
+  talkOf(context).completes();
+};
+
+const expireSignIn = async (context: WorkContext): Promise<void> => {
+  const { agents, guard, page } = context;
+  const field = composer(page, WORK.hermesField);
+  await field.fill(KEPT.hermes);
+  agents.hermes.signIn.expire();
+  agents.hermes.dropConnections();
+  await main(page)
+    .getByRole('button', { name: /^Prihlásiť/ })
+    .first()
+    .waitFor({ timeout: BACK_MS });
+  await takeThemed(context, 'hermes sign-in expired');
+  assert.equal(await field.inputValue(), KEPT.hermes);
+  await signInHermes(await openSettings(page, 'hermes'), guard);
+  await closeSettings(page);
+  await main(page)
+    .getByRole('button', { name: /^Prihlásiť/ })
+    .first()
+    .waitFor({ state: 'detached', timeout: BACK_MS });
+  assert.equal(await field.inputValue(), KEPT.hermes);
+};
+
+const losePaperclip = async (context: WorkContext): Promise<void> => {
+  const { agents, page } = context;
+  const field = composer(page, agentField());
+  await openWork(page, SOURCES.paperclip, TASKS.review);
+  await assertNoWrites(context, async () => {
+    await field.fill(KEPT.paperclip);
+    agents.paperclip.status = 503;
+    await main(page).getByRole('alert').first().waitFor({ timeout: BACK_MS });
+    await context.screenshot('paperclip connection lost');
+    agents.paperclip.status = 200;
+    await main(page).getByRole('alert').first().waitFor({ state: 'detached', timeout: BACK_MS });
+  });
+  assert.equal(await field.inputValue(), KEPT.paperclip);
+};
+
+export const surviveOutages = async (context: WorkContext): Promise<void> => {
+  const { agents, check } = context;
+  await check.attempt('a lost Hermes connection keeps the text and catches up', () =>
+    loseHermes(context),
+  );
+  agents.hermes.setReachable(true);
+  await check.attempt('a message with a lost answer is never sent twice', () =>
+    loseAnswer(context),
+  );
+  agents.hermes.lostWrite = null;
+  await check.attempt('an expired sign-in keeps the text', () => expireSignIn(context));
+  await check.attempt('an unreachable Paperclip keeps the text', () => losePaperclip(context));
+  agents.paperclip.status = 200;
+};

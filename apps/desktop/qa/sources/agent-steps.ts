@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright';
-import { AGENTS, SIDEBAR, SOURCES, type SourceName } from '../app/names';
+import { AGENTS, RIGHT_PANEL, SIDEBAR, SOURCES, type SourceName } from '../app/names';
 import { openAllAgents, openSourcesPage } from '../app/places';
 import { closeSettings, openSettings } from '../app/settings';
 import { listedEntries } from '../app/sidebar';
@@ -87,6 +87,21 @@ const loseSource = async (context: SourcesContext): Promise<void> => {
       (urls) => urls.some((url) => url.startsWith(T3_WEB)),
     );
     assert.ok(opened.some((url) => url.startsWith(T3_WEB)));
+  });
+  await check.attempt('Hermes and Paperclip runs open inside Relay', async () => {
+    const before = (await guard.opened()).length;
+    for (const title of ['Ranný prehľad správ', 'Úloha 1']) {
+      await runRow(page, title).click();
+      await page
+        .getByRole('complementary', { name: RIGHT_PANEL })
+        .getByRole('button', { name: AGENTS.open, exact: true })
+        .click();
+      await overview(page).getByRole('heading', { name: title }).first().waitFor();
+      await takeThemed(context, `agents opened ${title}`);
+      await page.keyboard.press('Escape');
+      await runRow(page, title).waitFor();
+    }
+    assert.equal((await guard.opened()).length, before);
   });
   await check.attempt('an unreachable source does not hide the others', async () => {
     agents.paperclip.status = 500;

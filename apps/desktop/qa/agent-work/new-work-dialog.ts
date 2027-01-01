@@ -1,0 +1,34 @@
+import type { Locator, Page } from 'playwright';
+import { AGENTS, type SourceName } from '../app/names';
+import { workButton } from './work-view';
+
+export const NEW_WORK = {
+  text: 'Zadanie',
+  company: 'Firma',
+  agent: 'Agent',
+  profile: 'Profil',
+  task: 'Zadať úlohu',
+  talk: 'Začať rozhovor',
+  thread: 'Spustiť',
+  unsure: 'Neisté zadanie.',
+  paused: /Pustí sa do nej, až keď ho spustíš/,
+} as const;
+
+export const newWorkDialog = (page: Page): Locator =>
+  page.getByRole('dialog', { name: AGENTS.newWork });
+
+export const tile = (dialog: Locator, source: SourceName): Locator =>
+  dialog.getByRole('radio', { name: source, exact: true });
+
+export const openNewWork = async (page: Page): Promise<Locator> => {
+  await workButton(page, AGENTS.newWork).click();
+  const dialog = newWorkDialog(page);
+  await dialog.waitFor();
+  return dialog;
+};
+
+export const workText = (dialog: Locator): Locator =>
+  dialog.getByRole('textbox', { name: NEW_WORK.text, exact: true });
+
+export const startButton = (dialog: Locator, name: string): Locator =>
+  dialog.getByRole('button', { name, exact: true, disabled: false });
