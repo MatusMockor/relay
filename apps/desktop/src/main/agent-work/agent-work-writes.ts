@@ -10,8 +10,10 @@ import {
   agentWorkKeyOf,
   type AgentWorkRef,
   type AgentWorkReplyInput,
+  type AgentWorkResumeInput,
   type AgentWorkSourceKind,
   type AgentWorkStartInput,
+  type AgentWorkStopInput,
   type AgentWorkWrite,
 } from '@relay/shared/domain';
 import type { AgentWorkAccess } from './agent-work-access';
@@ -68,12 +70,16 @@ export class AgentWorkWrites {
     });
   }
 
-  stop(ref: AgentWorkRef): Promise<void> {
-    return this.act('stop', ref, (source, signal) => source.stop(ref, signal));
+  stop(input: AgentWorkStopInput): Promise<void> {
+    const { ref, stopKey } = input;
+    return this.act(['stop', stopKey], ref, (source, signal) => source.stop(input, signal));
   }
 
-  resumeAgent(ref: AgentWorkRef): Promise<void> {
-    return this.act('resumeAgent', ref, (source, signal) => source.resumeAgent(ref, signal));
+  resumeAgent(input: AgentWorkResumeInput): Promise<void> {
+    const { ref, agentId } = input;
+    return this.act(['resume', agentId], ref, (source, signal) =>
+      source.resumeAgent(input, signal),
+    );
   }
 
   private keyed<Value>(
@@ -83,8 +89,8 @@ export class AgentWorkWrites {
     return this.send(kind, write, () => ({ status: 'uncertain', message: UNCERTAIN_MESSAGE }));
   }
 
-  private act(name: string, ref: AgentWorkRef, write: Write<void>): Promise<void> {
-    const key = `${name}:${agentWorkKeyOf(ref)}`;
+  private act(act: readonly string[], ref: AgentWorkRef, write: Write<void>): Promise<void> {
+    const key = JSON.stringify([...act, agentWorkKeyOf(ref)]);
     const running = this.acting.get(key);
     if (running !== undefined) {
       return running;

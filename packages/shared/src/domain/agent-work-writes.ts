@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AgentWorkProblemSchema } from './agent-work';
+import { AgentWorkProblemSchema, AgentWorkStateKeySchema } from './agent-work';
 import { AgentWorkRefSchema } from './agent-work-ref';
 
 export const MAX_AGENT_WORK_TEXT = 100_000;
@@ -48,6 +48,7 @@ export type AgentWorkDecision = z.infer<typeof AgentWorkDecisionSchema>;
 export const AgentWorkReplyInputSchema = z
   .object({
     ref: AgentWorkRefSchema,
+    replyKey: AgentWorkStateKeySchema,
     text: TextSchema,
     files: UploadsSchema,
     requestKey: z.uuid(),
@@ -62,6 +63,18 @@ export const AgentWorkDecisionInputSchema = z.object({
   requestKey: z.uuid(),
 });
 export type AgentWorkDecisionInput = z.infer<typeof AgentWorkDecisionInputSchema>;
+
+export const AgentWorkStopInputSchema = z.object({
+  ref: AgentWorkRefSchema,
+  stopKey: AgentWorkStateKeySchema,
+});
+export type AgentWorkStopInput = z.infer<typeof AgentWorkStopInputSchema>;
+
+export const AgentWorkResumeInputSchema = z.object({
+  ref: AgentWorkRefSchema,
+  agentId: IdSchema,
+});
+export type AgentWorkResumeInput = z.infer<typeof AgentWorkResumeInputSchema>;
 
 export const NewAgentWorkSchema = z.discriminatedUnion('source', [
   z.object({

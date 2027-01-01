@@ -70,6 +70,7 @@ const entryOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
     markdown: text,
     streaming,
     files: [],
+    requestKey: null,
   };
 };
 

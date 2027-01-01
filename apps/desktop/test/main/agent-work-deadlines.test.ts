@@ -36,7 +36,13 @@ describe('silent agent services', () => {
       message: 'Zdroj neodpovedal včas.',
     });
     expect(
-      await writes.reply({ ref: HERMES_REF, text: 'Ahoj', files: [], requestKey: KEY }),
+      await writes.reply({
+        ref: HERMES_REF,
+        replyKey: 'open',
+        text: 'Ahoj',
+        files: [],
+        requestKey: KEY,
+      }),
     ).toMatchObject({ status: 'uncertain' });
     expect(world.hermes.replies).toHaveLength(1);
   });

@@ -13,6 +13,7 @@ import type {
   AgentWorkReplyOf,
   AgentWorkSource,
   AgentWorkStartOf,
+  AgentWorkStopOf,
 } from '../../work/agent-work-source';
 import { ConversationWatch, type WatchTiming } from './conversation-watch';
 import type { HermesConnector } from './hermes-connector';
@@ -89,9 +90,8 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
     return this.writing(input.ref, this.decisions.decide(input, signal));
   }
 
-  stop(ref: HermesWorkRef, signal: AbortSignal): Promise<void> {
-    const seen = this.open.of(ref).find(({ state }) => state.isAttached)?.state.generation ?? null;
-    return this.writing(ref, this.stops.stop(ref, seen, signal));
+  stop(input: AgentWorkStopOf<'hermes'>, signal: AbortSignal): Promise<void> {
+    return this.writing(input.ref, this.stops.stop(input, signal));
   }
 
   resumeAgent(): Promise<void> {

@@ -151,12 +151,12 @@ describe('writing to an agent', () => {
   });
 
   it('stops a working run once', async () => {
-    const { stub } = workStub(hermesDetail({ working: true, canStop: true }));
+    const { stub } = workStub(hermesDetail({ working: true, stopKey: 'run-1' }));
     await showWork(stub, HERMES_WORK);
     const stop = inWork().getByRole('button', { name: 'Zastaviť' });
     fireEvent.click(stop, { detail: 1 });
     fireEvent.click(stop, { detail: 2 });
     await settled();
-    expect(stub.writes.stop).toEqual([HERMES_WORK]);
+    expect(stub.writes.stop).toEqual([{ ref: HERMES_WORK, stopKey: 'run-1' }]);
   });
 });

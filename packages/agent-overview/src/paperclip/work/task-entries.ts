@@ -94,6 +94,7 @@ const assignment = (task: TaskTimeline): Placed => {
     markdown: issue.description?.trim() ? issue.description : issue.title,
     streaming: false,
     files: filesOf(task, null),
+    requestKey: null,
   });
 };
 
@@ -106,6 +107,7 @@ const message = (task: TaskTimeline, comment: PaperclipComment): Placed =>
     markdown: comment.body,
     streaming: false,
     files: filesOf(task, comment.id),
+    requestKey: null,
   });
 
 const documentCard = ({ id, key, title, body, updatedAt }: PaperclipDocument): Placed =>

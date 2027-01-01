@@ -101,29 +101,32 @@ describe('acting on a Paperclip task', () => {
     const issue = world.board.addIssue();
     const run = world.board.addRun(issue.id, { status: 'running' });
     const other = world.board.addRun(world.board.addIssue().id, { status: 'running' });
-    await world.source.stop(refOf(issue), world.signal);
+    const input = { ref: refOf(issue), stopKey: run.id };
+    await world.source.stop(input, world.signal);
     expect([run.status, other.status]).toEqual(['cancelled', 'running']);
-    await expect(world.source.stop(refOf(issue), world.signal)).rejects.toMatchObject({
+    await expect(world.source.stop(input, world.signal)).rejects.toMatchObject({
       message: 'Na úlohe teraz nikto nepracuje.',
     });
   });
 
   it('admits that a stop without an answer is not certain', async () => {
     const issue = world.board.addIssue();
-    world.board.addRun(issue.id, { status: 'running' });
+    const { id } = world.board.addRun(issue.id, { status: 'running' });
     world.stub.tasks.loseNext({ method: 'POST', path: /cancel$/, isProcessed: false });
-    await expect(world.source.stop(refOf(issue), world.signal)).rejects.toBeInstanceOf(
-      UnconfirmedWorkError,
-    );
+    await expect(
+      world.source.stop({ ref: refOf(issue), stopKey: id }, world.signal),
+    ).rejects.toBeInstanceOf(UnconfirmedWorkError);
   });
 
   it('resumes the paused agent on request and survives a lost answer', async () => {
     world.board.agents = [{ id: ROBIN_ID, name: 'Robin', status: 'paused' }];
     const issue = world.board.addIssue();
     world.stub.tasks.loseNext({ method: 'POST', path: /resume$/, isProcessed: true });
-    await world.source.resumeAgent(refOf(issue), world.signal);
+    await world.source.resumeAgent({ ref: refOf(issue), agentId: ROBIN_ID }, world.signal);
     expect(world.board.agents[0]?.status).toBe('idle');
-    await expect(world.source.resumeAgent(refOf(issue), world.signal)).rejects.toMatchObject({
+    await expect(
+      world.source.resumeAgent({ ref: refOf(issue), agentId: ROBIN_ID }, world.signal),
+    ).rejects.toMatchObject({
       message: 'Agent nie je pozastavený.',
     });
   });
@@ -140,7 +143,9 @@ describe('acting on a Paperclip task', () => {
         agent.status = 'terminated';
       },
     });
-    await expect(world.source.resumeAgent(refOf(issue), world.signal)).rejects.toMatchObject({
+    await expect(
+      world.source.resumeAgent({ ref: refOf(issue), agentId: ROBIN_ID }, world.signal),
+    ).rejects.toMatchObject({
       name: 'LostAnswerError',
     });
   });

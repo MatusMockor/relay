@@ -1,9 +1,11 @@
-import type { PaperclipWorkRef } from '@relay/shared/domain';
+import { changedWork } from '../../work/agent-work-error';
+import type { AgentWorkResumeOf, AgentWorkStopOf } from '../../work/agent-work-source';
 import { LostAnswerError } from './lost-answer-error';
 import type { PaperclipWorkReads } from './paperclip-work-reads';
 import { refused } from './paperclip-work-refusal';
 import type { PaperclipWorkWrites } from './paperclip-work-writes';
 import { isAvailable, responsibleAgentOf } from './responsible-agent';
+import { runIdsOf } from './stop-key';
 import { readTask } from './task-reader';
 
 const unlessApplied = async (
@@ -20,7 +22,7 @@ const unlessApplied = async (
 };
 
 export const stopTask = async (
-  { issueId }: PaperclipWorkRef,
+  { ref: { issueId }, stopKey }: AgentWorkStopOf<'paperclip'>,
   reads: PaperclipWorkReads,
   writes: PaperclipWorkWrites,
 ): Promise<void> => {
@@ -28,7 +30,12 @@ export const stopTask = async (
   if (runs.length === 0) {
     throw refused('Na úlohe teraz nikto nepracuje.');
   }
-  for (const { id } of runs) {
+  const asked = runIdsOf(stopKey);
+  const shown = runs.filter(({ id }) => asked.has(id));
+  if (shown.length === 0) {
+    throw changedWork();
+  }
+  for (const { id } of shown) {
     await unlessApplied(
       () => writes.cancelRun(id),
       async () => (await reads.liveRuns(issueId)).every((run) => run.id !== id),
@@ -37,7 +44,7 @@ export const stopTask = async (
 };
 
 export const resumeTaskAgent = async (
-  ref: PaperclipWorkRef,
+  { ref, agentId }: AgentWorkResumeOf<'paperclip'>,
   reads: PaperclipWorkReads,
   writes: PaperclipWorkWrites,
 ): Promise<void> => {
@@ -46,6 +53,9 @@ export const resumeTaskAgent = async (
     throw refused('Nie je jasné, ktorý agent má pokračovať. Spusti ho v Paperclipe.');
   }
   const { id, status } = responsible.agent;
+  if (id !== agentId) {
+    throw changedWork();
+  }
   if (status !== 'paused') {
     throw refused('Agent nie je pozastavený.');
   }

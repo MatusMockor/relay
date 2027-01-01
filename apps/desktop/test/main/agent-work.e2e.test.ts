@@ -45,9 +45,15 @@ describe('work with agents over IPC', () => {
       bridge.invoke('local.agentWork.document', { ref, key: 'plan' }),
       bridge.invoke('local.agentWork.openFile', { ref, fileId: 'f' }),
       bridge.invoke('local.agentWork.resolveLink', { ref, path: '/A/issues/A-1' }),
-      bridge.invoke('local.agentWork.reply', { ref, text: 'a', files: [], requestKey: KEY }),
-      bridge.invoke('local.agentWork.stop', { ref }),
-      bridge.invoke('local.agentWork.resumeAgent', { ref }),
+      bridge.invoke('local.agentWork.reply', {
+        ref,
+        replyKey: 'open',
+        text: 'a',
+        files: [],
+        requestKey: KEY,
+      }),
+      bridge.invoke('local.agentWork.stop', { ref, stopKey: 'run-1' }),
+      bridge.invoke('local.agentWork.resumeAgent', { ref, agentId: 'a' }),
     ]);
     calls.forEach((call) => {
       expect(call).toMatchObject(HIDDEN);
