@@ -28,7 +28,7 @@ export function NewWorkDialog({ source }: NewWorkDialogProps) {
     return handleStartShortcut(event, shortcut.current);
   };
   return (
-    <Sheet label={NEW_WORK_TITLE} className="lch nw" onClose={closeNewWork} onKey={onKey}>
+    <Sheet label={NEW_WORK_TITLE} className="lch new-work" onClose={closeNewWork} onKey={onKey}>
       <header className="lch-head">
         <Icon name="robot" size={16} />
         <h3>{NEW_WORK_TITLE}</h3>

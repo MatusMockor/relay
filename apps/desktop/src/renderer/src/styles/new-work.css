@@ -63,13 +63,13 @@
   display: grid;
   min-width: 0;
   border-radius: var(--radius-md);
-  background: var(--field);
+  background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .nw-field:focus-within {
   box-shadow:
     inset 0 0 0 1px var(--accent),
-    0 0 0 3px var(--sel);
+    0 0 0 3px var(--accent-soft);
 }
 .nw-text {
   display: block;
@@ -142,5 +142,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
+  }
+}
+@media (max-height: 760px) {
+  .nw-text {
+    height: 96px;
   }
 }

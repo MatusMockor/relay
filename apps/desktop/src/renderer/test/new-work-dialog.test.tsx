@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SOURCES } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
-import { agentRunFolder } from '../src/state/folders';
+import { agentRunFolder, SOURCES } from '../src/state/folders';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import {
   actionIn,
@@ -71,6 +70,11 @@ describe('choosing who gets the new work', () => {
     expect(tile(await openDialog('paperclip'), 'Paperclip').getAttribute('aria-checked')).toBe(
       'true',
     );
+  });
+
+  it('does not take the helper class that forbids line breaks', async () => {
+    app.show();
+    expect((await openDialog()).classList.contains('nw')).toBe(false);
   });
 
   it('leaves a hidden source out', async () => {
