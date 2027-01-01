@@ -12,6 +12,11 @@ import {
   tile,
   write,
 } from '../../src/renderer/test/support/new-work';
+import {
+  newWork,
+  startAnew,
+  writeText,
+} from '../../src/renderer/src/features/new-work/state/new-work-store';
 import { PAIRING_CODE } from '../main/support/launcher-harness';
 import {
   button,
@@ -157,5 +162,65 @@ describe('new work in T3 Code', () => {
     await start(dialog);
     await within(dialog).findByText(/Vlákno beží/);
     expect(app.t3.threads).toHaveLength(1);
+  });
+
+  it('keeps the first attempt uncertain when the second one is refused', async () => {
+    await app.harness.signIn();
+    app.t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 6 });
+    await app.show();
+    const dialog = await openThreadPane();
+    write(dialog, TEXT);
+    await start(dialog);
+    await within(dialog).findByText(/Najprv to skontroluj/);
+    tap(button(dialog, 'Overiť znova'));
+    await within(dialog).findByText(/môžu bežať dve/);
+    app.t3.failNext(LAUNCH, {
+      type: 'tool-error',
+      code: 'provider_unavailable',
+      message: 'Provider unavailable',
+    });
+    await start(dialog, 'Spustiť aj tak');
+
+    await within(dialog).findByText(/O prvom pokuse stále nevieme/);
+    expect(textOf(dialog).readOnly).toBe(true);
+    expect(textOf(dialog).value).toBe(TEXT);
+    expect(button(dialog, 'Spustiť aj tak').disabled).toBe(true);
+  });
+
+  it('offers a way out of an unconfirmed thread without signing in', async () => {
+    window.localStorage.setItem(
+      'relay.new-work.draft',
+      JSON.stringify({ text: TEXT, writingId: crypto.randomUUID(), attempt: { source: 't3' } }),
+    );
+    act(restartRelay);
+    await app.show();
+    const dialog = await openDialog();
+    await within(dialog).findByText(/Po prihlásení sa to dá skontrolovať/);
+    tap(button(dialog, 'Upraviť ako nové zadanie'));
+
+    expect(textOf(dialog).readOnly).toBe(false);
+    expect(textOf(dialog).value).toBe(TEXT);
+    expect(tile(dialog, 'Hermes').disabled).toBe(false);
+  });
+
+  it('never lets a late answer clear a newer instruction', async () => {
+    await app.harness.signIn();
+    app.t3.failNext(LAUNCH, { type: 'delay', milliseconds: 100 });
+    await app.show();
+    const dialog = await openThreadPane();
+    write(dialog, TEXT);
+    await start(dialog);
+    await within(dialog).findByText('Zadávam…');
+    act(() => {
+      startAnew();
+      writeText('Novšie zadanie.');
+    });
+
+    await waitFor(() => {
+      expect(app.t3.threads).toHaveLength(1);
+      expect(newWork().text).toBe('Novšie zadanie.');
+    });
+    await within(dialog).findByText(/Vlákno beží/);
+    expect(newWork().text).toBe('Novšie zadanie.');
   });
 });

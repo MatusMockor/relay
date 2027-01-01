@@ -33,7 +33,7 @@ export interface ThreadFormProps {
   readonly client: LauncherClient;
   readonly shortcut: RefObject<(() => void) | null>;
   readonly onStarted: (thread: StartedThread) => void;
-  readonly onProblem: () => void;
+  readonly onProblem: ThreadDeps['onProblem'];
 }
 
 export function ThreadForm({ client, shortcut, onStarted, onProblem }: ThreadFormProps) {

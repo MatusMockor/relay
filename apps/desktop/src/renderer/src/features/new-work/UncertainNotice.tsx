@@ -10,6 +10,7 @@ export interface UncertainNoticeProps {
   readonly doubt: string;
   readonly nothingFound: string;
   readonly lostFiles?: boolean;
+  readonly checkable?: boolean;
   readonly onOpen?: (ref: AgentWorkRef) => void;
 }
 
@@ -48,14 +49,16 @@ export function UncertainNotice({
   doubt,
   nothingFound,
   lostFiles = false,
+  checkable = true,
   onOpen,
 }: UncertainNoticeProps) {
   const checked = check.kind === 'done' || check.kind === 'failed';
+  const decidable = checked || !checkable;
   return (
     <div className="cm-unsure" role="alert">
       <p>
         <b>Neisté zadanie.</b> {message ?? doubt} Text zostáva uložený.
-        {checked ? '' : ' Najprv to skontroluj.'}
+        {decidable ? '' : ' Najprv to skontroluj.'}
       </p>
       {check.kind === 'failed' ? <p>{`Kontrola sa nepodarila. ${check.message}`}</p> : null}
       {check.kind === 'done' && check.found.length === 0 ? <p>{nothingFound}</p> : null}
@@ -63,7 +66,7 @@ export function UncertainNotice({
         <FoundRuns runs={check.found} onOpen={onOpen} />
       ) : null}
       {checked && lostFiles ? <p>{LOST_FILES}</p> : null}
-      {checked ? (
+      {decidable ? (
         <div className="cm-unsure-f">
           <Button onClick={finishWriting}>Vzniklo, zahodiť text</Button>
           <Button onClick={startAnew}>Upraviť ako nové zadanie</Button>
