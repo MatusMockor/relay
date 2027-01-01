@@ -74,6 +74,7 @@ export const AgentWorkRequestSchema = z.discriminatedUnion('kind', [
     text: TextSchema,
     options: z.array(AgentWorkOptionSchema).max(200),
     allowsText: z.boolean(),
+    multiple: z.boolean().default(false),
   }),
   z.object({
     kind: z.literal('confirmation'),

@@ -35,6 +35,11 @@ export class AgentSourcePoller {
     return this.running;
   }
 
+  async refreshAgain(): Promise<AgentSourceSnapshot> {
+    await this.running;
+    return this.refresh();
+  }
+
   reschedule(): void {
     if (this.running === null) {
       this.schedule();

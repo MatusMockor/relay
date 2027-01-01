@@ -4,6 +4,7 @@ import {
   type AgentWorkEntry,
   agentWorkKeyOf,
   type AgentWorkRef,
+  AgentWorkRequestSchema,
   MAX_AGENT_WORK_FILE_BYTES,
   withAgentWorkEntry,
 } from '../src/domain';
@@ -44,6 +45,11 @@ describe('agent work contracts', () => {
     ];
 
     expect(new Set(keys).size).toBe(2);
+  });
+
+  it('reads a question without the number of answers as a question with one answer', () => {
+    const question = { kind: 'question', id: 'q', text: 'Farba?', options: [], allowsText: true };
+    expect(AgentWorkRequestSchema.parse(question)).toEqual({ ...question, multiple: false });
   });
 
   it('accepts a reply with a text or a file and refuses an empty one', () => {

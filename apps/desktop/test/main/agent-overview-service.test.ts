@@ -38,12 +38,15 @@ class CountingSource implements AgentSource {
 
   constructor(readonly kind: AgentSource['kind']) {}
 
-  read() {
+  held: Promise<void> | null = null;
+
+  async read() {
     this.reads += 1;
+    await this.held;
     if (this.error !== null) {
-      return Promise.reject(this.error);
+      throw this.error;
     }
-    return Promise.resolve({ runs: this.runs, detail: null });
+    return { runs: this.runs, detail: null };
   }
 }
 
@@ -114,6 +117,22 @@ describe('AgentOverviewService', () => {
     leave();
     await time.advance(BACKGROUND_REFRESH_MS - 1);
     expect(paperclip.reads).toBe(5);
+  });
+
+  it('reads one source again after a write, also while it is being read', async () => {
+    await hide();
+    let release = (): void => undefined;
+    paperclip.held = new Promise((resolve) => {
+      release = resolve;
+    });
+    const before = service.refresh();
+    const after = service.refreshSource('paperclip');
+    await time.advance(0);
+    expect(paperclip.reads).toBe(2);
+    release();
+    await Promise.all([before, after]);
+
+    expect([paperclip.reads, hermes.reads]).toEqual([3, 2]);
   });
 
   it('stops polling and clears the list once every agent source is hidden', async () => {

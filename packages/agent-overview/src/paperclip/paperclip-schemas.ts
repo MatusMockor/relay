@@ -57,9 +57,11 @@ export const PaperclipCardSchema = z.object({
   sourceKind: z.string(),
   whyNow: z.string().nullish(),
   subject: z.object({
+    kind: z.string().nullish(),
     id: z.string().nullish(),
     title: z.string().nullish(),
     href: z.string().nullish(),
+    metadata: z.object({ issueId: z.string().nullish() }).nullish().catch(null),
   }),
   relatedIssue: z.object({ id: z.string().nullish(), title: z.string().nullish() }).nullish(),
   obligationKey: z.string().nullish(),

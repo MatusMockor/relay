@@ -14,4 +14,5 @@ export * from './hermes/work/create-hermes-work';
 export * from './paperclip/work/create-paperclip-work';
 export * from './work/agent-work-error';
 export * from './work/agent-work-source';
+export * from './work/unconfirmed-work-error';
 export * from './work/unsupported-agent-work';

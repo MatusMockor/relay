@@ -10,6 +10,8 @@ import { SQLITE_MIGRATIONS_FOLDER } from '@relay/store-sqlite';
 import type { RealtimeEvent } from '@relay/shared/realtime';
 import type { RelayBridge } from '@relay/shared/ipc';
 import { composeIpc } from '../../../src/main/composition/compose-ipc';
+import type { AgentWorkFactories } from '../../../src/main/agent-work/agent-work-sources';
+import type { AttachmentLauncher } from '../../../src/main/files/attachment-launcher';
 import type { IpcRouters } from '../../../src/main/ipc/register-ipc';
 import { resolveLocalPaths } from '../../../src/main/composition/local-paths';
 import { createLocalRuntime, type LocalRuntime } from '../../../src/main/composition/local-runtime';
@@ -47,6 +49,8 @@ export interface LocalRuntimeHarnessOptions {
   readonly historyCadence?: Partial<HistoryCadence>;
   readonly historyOptions?: Partial<HistoryOptions>;
   readonly menuCommands?: MenuCommandRequests;
+  readonly agentWork?: AgentWorkFactories;
+  readonly attachmentLauncher?: AttachmentLauncher;
 }
 
 export const startLocalRuntime = (
@@ -75,6 +79,7 @@ export const startLocalRuntime = (
       options.withMailTools === true
         ? { command: process.execPath, args: ['relay-mail-mcp.js'], env: { RELAY_TEST: '1' } }
         : null,
+    ...(options.agentWork === undefined ? {} : { agentWork: options.agentWork }),
     ...(options.historyCadence === undefined ? {} : { historyCadence: options.historyCadence }),
     ...(options.historyOptions === undefined ? {} : { historyOptions: options.historyOptions }),
   });
@@ -88,6 +93,9 @@ export const startLocalRuntime = (
     },
     ...runtime.ipc,
     ...(options.menuCommands === undefined ? {} : { menuCommands: options.menuCommands }),
+    ...(options.attachmentLauncher === undefined
+      ? {}
+      : { attachmentLauncher: options.attachmentLauncher }),
   });
   const bridge = createRelayBridge(new InMemoryIpc(routers), () => {
     streamSequence += 1;

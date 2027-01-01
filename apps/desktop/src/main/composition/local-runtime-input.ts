@@ -15,6 +15,7 @@ import type {
   Timers,
   UrlOpener,
 } from '@relay/local-runtime';
+import type { AgentWorkFactories } from '../agent-work/agent-work-sources';
 import type { FetchLike } from '../ai/remote/server-session';
 import type { McpEntryCommand } from '../ai/local-mail-tools-server';
 import type { SecretCipher } from '../platform/secret-cipher';
@@ -36,6 +37,7 @@ export interface LocalRuntimeInput {
   readonly taskSystems?: TaskSystemAdapterRegistry;
   readonly chatProviders?: ChatProviderRegistry;
   readonly chatCadence?: Partial<ChatCadence>;
+  readonly agentWork?: AgentWorkFactories;
   readonly mcpEntry?: McpEntryCommand | null;
   readonly discordService?: DiscordServiceInput;
   readonly oauthTimeoutMs?: number;

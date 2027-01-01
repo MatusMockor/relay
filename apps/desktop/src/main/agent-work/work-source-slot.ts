@@ -1,50 +1,51 @@
 import { AgentSourceError, type AgentWorkSource } from '@relay/agent-overview';
 import type { AgentWorkSourceKind } from '@relay/shared/domain';
+import { RenewablePeriod } from '../agent-overview/renewable-period';
 
 export interface OpenedWorkSource<Kind extends AgentWorkSourceKind = AgentWorkSourceKind> {
   readonly source: AgentWorkSource<Kind>;
   readonly lifetime: AbortSignal;
 }
 
-interface Current<Kind extends AgentWorkSourceKind> {
-  readonly opened: OpenedWorkSource<Kind>;
+export interface WorkSourceRecipe<Kind extends AgentWorkSourceKind> {
   readonly fingerprint: string;
-  readonly controller: AbortController;
+  create(lifetime: AbortSignal): AgentWorkSource<Kind>;
 }
 
-export interface WorkSourceSlotDeps<Kind extends AgentWorkSourceKind, Config> {
-  readonly config: () => Promise<Config | null>;
-  readonly create: (config: Config, lifetime: AbortSignal) => AgentWorkSource<Kind>;
+interface Current<Kind extends AgentWorkSourceKind> {
+  readonly source: AgentWorkSource<Kind>;
+  readonly fingerprint: string;
 }
 
-export class WorkSourceSlot<Kind extends AgentWorkSourceKind, Config> {
+export class WorkSourceSlot<Kind extends AgentWorkSourceKind> {
+  private readonly period = new RenewablePeriod();
   private current: Current<Kind> | null = null;
 
-  constructor(private readonly deps: WorkSourceSlotDeps<Kind, Config>) {}
+  constructor(private readonly recipe: () => Promise<WorkSourceRecipe<Kind> | null>) {}
+
+  get lifetime(): AbortSignal {
+    return this.period.signal;
+  }
 
   async open(): Promise<OpenedWorkSource<Kind>> {
-    const config = await this.deps.config();
-    if (config === null) {
+    const asked = this.lifetime;
+    const recipe = await this.recipe();
+    if (asked.aborted) {
+      return this.open();
+    }
+    if (this.current !== null && this.current.fingerprint !== recipe?.fingerprint) {
       this.end();
+    }
+    if (recipe === null) {
       throw new AgentSourceError('notConfigured', 'Zdroj nie je nastavený.');
     }
-    const fingerprint = JSON.stringify(config);
-    if (this.current?.fingerprint === fingerprint) {
-      return this.current.opened;
-    }
-    this.end();
-    const controller = new AbortController();
-    const opened = {
-      source: this.deps.create(config, controller.signal),
-      lifetime: controller.signal,
-    };
-    this.current = { opened, fingerprint, controller };
-    return opened;
+    const { lifetime } = this;
+    this.current ??= { source: recipe.create(lifetime), fingerprint: recipe.fingerprint };
+    return { source: this.current.source, lifetime };
   }
 
   end(): void {
-    const ended = this.current;
     this.current = null;
-    ended?.controller.abort();
+    this.period.end();
   }
 }
