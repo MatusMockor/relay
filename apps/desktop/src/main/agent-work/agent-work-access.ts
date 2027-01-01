@@ -1,6 +1,7 @@
 import type { AgentWorkSource } from '@relay/agent-overview';
 import type { AgentWorkSourceKind } from '@relay/shared/domain';
 import type { AgentOverviewGate } from '../agent-overview/agent-overview-gate';
+import { problemOf } from './agent-work-failures';
 import type { AgentWorkSources } from './agent-work-sources';
 
 export interface EnteredSource<Kind extends AgentWorkSourceKind = AgentWorkSourceKind> {
@@ -15,6 +16,7 @@ export class AgentWorkAccess {
   constructor(
     private readonly gate: VisibleGate,
     private readonly sources: Pick<AgentWorkSources, 'open' | 'identity' | 'lifetime'>,
+    private readonly signInRefused: (kind: AgentWorkSourceKind) => void = () => undefined,
   ) {}
 
   async enter<Kind extends AgentWorkSourceKind>(kind: Kind): Promise<EnteredSource<Kind>> {
@@ -27,6 +29,16 @@ export class AgentWorkAccess {
   async identity(kind: AgentWorkSourceKind): Promise<string | null> {
     await this.gate.assertVisible(kind);
     return this.sources.identity(kind);
+  }
+
+  refuseSignIn(kind: AgentWorkSourceKind): void {
+    this.signInRefused(kind);
+  }
+
+  observe(kind: AgentWorkSourceKind, failure: unknown): void {
+    if (problemOf(failure).code === 'signInRequired') {
+      this.refuseSignIn(kind);
+    }
   }
 
   lifetime(kind: AgentWorkSourceKind): AbortSignal {

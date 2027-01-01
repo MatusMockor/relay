@@ -67,6 +67,7 @@ export class WriteDispatch {
     try {
       return await untilAborted(deadline, () => write(entered.source, deadline));
     } catch (error) {
+      this.deps.access.observe(kind, error);
       if (isKnownFailure(error, deadline)) {
         throw error;
       }

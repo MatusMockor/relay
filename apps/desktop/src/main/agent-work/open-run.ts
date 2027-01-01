@@ -40,6 +40,10 @@ export class OpenRun {
     this.delays = new ReconnectDelays(deps.now);
   }
 
+  get source(): AgentWorkRef['source'] {
+    return this.ref.source;
+  }
+
   get known(): AgentWorkEvent[] {
     return [
       ...(this.detail === null ? [] : [{ type: 'detail' as const, detail: this.detail }]),
@@ -49,6 +53,12 @@ export class OpenRun {
 
   get shownFrom(): string | null {
     return this.detail === null ? null : this.origin;
+  }
+
+  recheckSignIn(): void {
+    if (this.problem?.code !== 'signInRequired') {
+      this.refresh();
+    }
   }
 
   refresh(): void {
@@ -153,6 +163,9 @@ export class OpenRun {
     }
     this.problem = problem;
     this.events.publish({ type: 'problem', problem });
+    if (problem.code === 'signInRequired') {
+      this.deps.access.refuseSignIn(this.ref.source);
+    }
   }
 
   private recover(): void {

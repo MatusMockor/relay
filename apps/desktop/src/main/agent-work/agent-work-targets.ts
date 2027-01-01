@@ -53,6 +53,7 @@ export class AgentWorkTargetReader {
       this.offered.set(kind, identity);
       return { targets, sourceKey: identity };
     } catch (error) {
+      this.deps.access.observe(kind, error);
       return this.without(kind, error);
     }
   }

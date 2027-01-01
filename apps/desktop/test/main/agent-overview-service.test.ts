@@ -81,6 +81,7 @@ describe('AgentOverviewService', () => {
       deviceSettings: settings,
       loadSources: () => Promise.resolve([paperclip, hermes]),
       collector: new AgentSourceCollector({ now: () => time.now() }),
+      now: () => time.now(),
       timers: time,
       logger: createTestLogger().logger,
     });

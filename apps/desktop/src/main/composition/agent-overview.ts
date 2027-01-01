@@ -23,6 +23,7 @@ import { AgentSetupService } from '../agent-overview/agent-setup-service';
 import { AgentSignInFlights } from '../agent-overview/agent-sign-in-flights';
 import { HermesSignIn } from '../agent-overview/hermes-sign-in';
 import { createAgentCredentialStores } from '../agent-overview/secret-store-agent-credentials';
+import { onSignInRefused } from '../agent-overview/sign-in-refusals';
 import type { AgentWorkHandlerDeps } from '../agent-work/agent-work-handlers';
 import type { AgentWorkFactories } from '../agent-work/agent-work-sources';
 import { JsonFile } from '../storage/json-file';
@@ -74,6 +75,7 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
       },
     }),
     timers: input.timers,
+    now,
     logger,
   });
   const work = createAgentWork({
@@ -84,6 +86,9 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     hermesSession,
     refreshOverview: (source) => {
       void overview.refreshSource(source);
+    },
+    signInRefused: (source) => {
+      overview.refuseSignIn(source);
     },
     timers: input.timers,
     now,
@@ -107,15 +112,20 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     flights,
     clock: input.clock,
   });
+  let stopListening = (): void => undefined;
   return {
     handlers: { gate, overview, setup },
     work: work.handlers,
     start: () => {
       gate.start();
       work.start();
+      stopListening = onSignInRefused(overview.changes, (source) => {
+        work.recheckSignIn(source);
+      });
       return overview.start();
     },
     close: async () => {
+      stopListening();
       work.close();
       gate.stop();
       await flights.shutdown();

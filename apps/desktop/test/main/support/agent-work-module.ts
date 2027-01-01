@@ -71,6 +71,7 @@ export class AgentWorkModuleWorld {
       transport: new NodeHttpTransport(),
       hermesSession: new HermesSession(credentials.hermes),
       refreshOverview: () => undefined,
+      signInRefused: () => undefined,
       timers: this.time,
       now: () => this.time.now(),
       logger,

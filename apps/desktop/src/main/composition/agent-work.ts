@@ -37,6 +37,7 @@ export interface AgentWorkInput {
   readonly transport: HttpTransport;
   readonly hermesSession: HermesSession;
   readonly refreshOverview: (source: AgentWorkSourceKind) => void;
+  readonly signInRefused: (source: AgentWorkSourceKind) => void;
   readonly timers: Timers;
   readonly now: () => Date;
   readonly logger: Logger;
@@ -48,6 +49,7 @@ export interface AgentWorkModule {
   readonly handlers: AgentWorkHandlerDeps;
   start(): void;
   renew(source: AgentSourceKind): void;
+  recheckSignIn(source: AgentSourceKind): void;
   close(): void;
 }
 
@@ -70,7 +72,7 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
     hermesSession: input.hermesSession,
     now,
   });
-  const access = new AgentWorkAccess(gate, sources);
+  const access = new AgentWorkAccess(gate, sources, input.signInRefused);
   const runs = new OpenRuns({ gate, access, timers, now, logger });
   const timeouts = input.timeouts ?? TIMEOUTS;
   const targets = new AgentWorkTargetReader({ access, logger, timeoutMs: timeouts.targets });
@@ -104,6 +106,11 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
     renew: (source) => {
       if (source !== 't3') {
         sources.end(source);
+      }
+    },
+    recheckSignIn: (source) => {
+      if (source !== 't3') {
+        runs.recheckSignIn(source);
       }
     },
     close: () => {
