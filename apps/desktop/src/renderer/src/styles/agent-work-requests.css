@@ -56,12 +56,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.aw-bar:has(.aw-command) .aw-bar-t {
+.aw-bar:has(pre) .aw-bar-t {
   flex-basis: 100%;
 }
 .aw-bar-f {
   display: flex;
   flex: 0 1 auto;
+  align-self: flex-end;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;

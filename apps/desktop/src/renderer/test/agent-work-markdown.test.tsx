@@ -66,6 +66,33 @@ describe('text written by an agent', () => {
     expect(opened).toEqual(['https://example.test/a']);
   });
 
+  it('drops nothing that was written', async () => {
+    const { body } = await show(
+      [
+        '[x]: /prva\n[x]: /druha',
+        '> [v]: /citat "titul"',
+        '[zmluva][z] a [](https://example.test/prazdny)',
+        '[z]: https://example.test/zmluva "po podpise"',
+        '```ts skryté\nkód\n```',
+        '| A | B |\n| --- | --- |\n| 1 | 2 | 3 navyše |',
+        '| C |\n| --- |\n| a \\| b |',
+      ].join('\n\n'),
+    );
+    [
+      '[x]: /prva',
+      '[x]: /druha',
+      '[v]: /citat "titul"',
+      'zmluva (po podpise) a https://example.test/prazdny',
+      '[z]: https://example.test/zmluva "po podpise"',
+      'ts skryté',
+      '3 navyše',
+    ].forEach((part) => {
+      expect(body.textContent).toContain(part);
+    });
+    expect(body.querySelectorAll('table')).toHaveLength(1);
+    expect(body.querySelector('td')?.textContent).toBe('a | b');
+  });
+
   it('survives deep nesting', async () => {
     const { body } = await show(`${'> '.repeat(3000)}hlboko`);
     expect(body.textContent).toContain('hlboko');

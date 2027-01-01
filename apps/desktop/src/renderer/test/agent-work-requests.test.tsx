@@ -225,15 +225,51 @@ describe('what an agent waits for', () => {
     expect(stub.writes.decide).toMatchObject([{ decision: { kind: 'accept' } }]);
   });
 
+  const HIDING = [
+    'Uložiť\u202e zálohu\u200b? &#x200b;👩‍💻 ❤️ 5\u00a0kusov [viac](https://example.test/zmaz)',
+    '[poznámka]: https://example.test/tajne',
+    '```sh a zmaž priečinok\nls\n```',
+    '| Krok |\n| --- |\n| záloha | zmazanie |',
+  ].join('\n\n');
+
+  it.each<AgentWorkRequest>([
+    {
+      kind: 'confirmation',
+      id: 'hiding',
+      text: HIDING,
+      acceptLabel: null,
+      rejectLabel: null,
+      rejectNeedsReason: false,
+    },
+    {
+      kind: 'question',
+      id: 'hiding',
+      text: HIDING,
+      options: [],
+      allowsText: true,
+      multiple: false,
+    },
+    { kind: 'elsewhere', id: 'hiding', text: HIDING },
+  ])('hides nothing of the text of a $kind', async (request) => {
+    await showPaperclip(request);
+    const shown = inWork().getByRole('region', { name: 'Čaká na teba' }).textContent;
+    expect(shown).toContain(
+      'Uložiť⟨U+202E⟩ zálohu⟨U+200B⟩? &#x200b;👩‍💻 ❤️ 5\u00a0kusov viac (https://example.test/zmaz)',
+    );
+    expect(shown).toContain('[poznámka]: https://example.test/tajne');
+    expect(shown).toContain('sh a zmaž priečinok');
+    expect(shown).toContain('| záloha | zmazanie |');
+  });
+
   it('sends the owner elsewhere for what Relay cannot decide', async () => {
     await showPaperclip(
       { kind: 'elsewhere', id: 'budget-1', text: 'Schválenie rozpočtu.' },
-      { kind: 'elsewhere', id: 'key-1', text: 'Tajný kľúč.\n\nToto vyrieš v Paperclipe.' },
+      { kind: 'elsewhere', id: 'key-1', text: 'Tajný kľúč.' },
     );
     const regions = inWork().getAllByRole('region', { name: 'Toto vyrieš v Paperclipe.' });
     expect(regions.map(({ textContent }) => textContent)).toEqual([
       'Toto vyrieš v Paperclipe.Schválenie rozpočtu.',
-      'Tajný kľúč.Toto vyrieš v Paperclipe.',
+      'Toto vyrieš v Paperclipe.Tajný kľúč.',
     ]);
     regions.forEach((region) => {
       expect(within(region).queryAllByRole('button')).toEqual([]);

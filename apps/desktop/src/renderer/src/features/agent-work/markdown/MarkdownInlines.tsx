@@ -1,6 +1,6 @@
 import type { MarkedToken, Token } from 'marked';
-import { BlockImage } from '../../messenger/content/BlockImage';
 import { decodeEntities } from './html-entities';
+import { MarkdownImage } from './MarkdownImage';
 import { MarkdownLink } from './MarkdownLink';
 
 const MAX_DEPTH = 12;
@@ -42,12 +42,12 @@ function Inline({ token, depth }: { readonly token: MarkedToken; readonly depth:
       return token.text;
     case 'link':
       return (
-        <MarkdownLink href={token.href}>
+        <MarkdownLink link={token}>
           <MarkdownInlines tokens={token.tokens} depth={depth + 1} />
         </MarkdownLink>
       );
     case 'image':
-      return <BlockImage block={{ type: 'image', url: token.href, alt: token.text }} />;
+      return <MarkdownImage image={token} />;
     case 'checkbox':
       return (
         <input
@@ -61,7 +61,7 @@ function Inline({ token, depth }: { readonly token: MarkedToken; readonly depth:
       return LINE_BREAK.test(token.text.trim()) ? <br /> : token.text;
     case 'text':
       return token.tokens === undefined ? (
-        decodeEntities(token.text)
+        decodeEntities(token.raw)
       ) : (
         <MarkdownInlines tokens={token.tokens} depth={depth + 1} />
       );

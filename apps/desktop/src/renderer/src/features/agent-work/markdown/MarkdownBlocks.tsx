@@ -1,6 +1,7 @@
 import type { MarkedToken, Token, Tokens } from 'marked';
 import { MarkdownInlines } from './MarkdownInlines';
 import { MarkdownTable } from './MarkdownTable';
+import { dropsCells } from './table-cells';
 
 const MAX_DEPTH = 12;
 const HEADINGS = ['h3', 'h4', 'h5', 'h6'] as const;
@@ -53,20 +54,30 @@ function Block({ token, depth }: { readonly token: MarkedToken; readonly depth: 
       );
     case 'code':
       return (
-        <pre tabIndex={0} aria-label="Blok kódu">
-          <code>{token.text}</code>
-        </pre>
+        <>
+          {token.lang ? <p className="cm-note">{token.lang}</p> : null}
+          <pre tabIndex={0} aria-label="Blok kódu">
+            <code>{token.text}</code>
+          </pre>
+        </>
       );
     case 'list':
       return <List token={token} depth={depth} />;
     case 'table':
-      return <MarkdownTable table={token} />;
+      return dropsCells(token) ? (
+        <pre tabIndex={0} aria-label="Tabuľka">
+          <code>{token.raw}</code>
+        </pre>
+      ) : (
+        <MarkdownTable table={token} />
+      );
     case 'hr':
       return <hr />;
     case 'html':
       return <p>{token.text}</p>;
-    case 'space':
     case 'def':
+      return <p>{token.raw.trim()}</p>;
+    case 'space':
       return null;
     default:
       return <MarkdownInlines tokens={[token]} depth={depth} />;
