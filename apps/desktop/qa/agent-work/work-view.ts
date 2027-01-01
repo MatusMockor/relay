@@ -17,6 +17,10 @@ export const WORK = {
   giveBackSend: 'Vrátiť',
   giveBackCancel: 'Nevracať',
   giveBackField: 'Čo treba dopracovať?',
+  answer: 'Odpovedať',
+  accept: 'Potvrdiť',
+  reject: 'Odmietnuť',
+  seen: 'Rozumiem',
   allow: 'Povoliť raz',
   deny: 'Zamietnuť',
   resume: 'Spustiť',
@@ -64,10 +68,20 @@ export const openWork = async (
   await openedTitle(page, title).waitFor();
 };
 
-export const lostSource = (page: Page, source: SourceName): Locator =>
-  main(page)
-    .getByRole('status')
-    .filter({ hasText: `${source} neodpovedá.` });
+const notice = (page: Page, text: string): Locator =>
+  main(page).getByRole('status').filter({ hasText: text });
+
+export const lostTalk = (page: Page): Locator => notice(page, 'Rozhovor sa nedá načítať.');
+
+export const lostTask = (page: Page): Locator => notice(page, 'Úloha sa nedá načítať.');
+
+export const signInNotice = (page: Page): Locator => notice(page, 'Hermes čaká na prihlásenie.');
+
+export const choose = async (page: Page, choice: string): Promise<void> => {
+  const radio = waitingBar(page).getByRole('radio', { name: choice, exact: true });
+  await radio.check();
+  await workButton(page, WORK.answer).dblclick();
+};
 
 const SETTLED_MS = 60_000;
 

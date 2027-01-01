@@ -10,6 +10,7 @@ import {
   NEW_WORK,
   newWorkDialog,
   openNewWork,
+  pickAgent,
   startButton,
   tile,
   workText,
@@ -17,14 +18,9 @@ import {
 import type { WorkContext } from './work-context';
 import { SENT } from './work-texts';
 import { composer, main, openRunsOf, WORK } from './work-view';
-import { COMPANY, PAUSED_AGENT, PROFILE, READY_AGENT } from './work-world';
+import { PAUSED_AGENT, PROFILE, READY_AGENT } from './work-world';
 
 const PROJECT = 'Ukážkový projekt';
-
-const pickAgent = async (dialog: Locator, name: string): Promise<void> => {
-  await dialog.getByLabel(NEW_WORK.company, { exact: true }).selectOption({ label: COMPANY });
-  await dialog.getByLabel(NEW_WORK.agent, { exact: true }).selectOption({ label: name });
-};
 
 const giveTask = async (context: WorkContext): Promise<void> => {
   const { agents, page } = context;

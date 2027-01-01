@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { AGENTS, SOURCES } from '../app/names';
+import { SOURCES } from '../app/names';
 import { openAllAgents, openSourcesPage, waitForStart } from '../app/places';
 import { hideSource, showSource } from '../app/source-cards';
 import { sidebarEntry } from '../app/sidebar';
 import { eventually } from '../greenmail/eventually';
 import { assertNoWrites } from './expect-writes';
-import { newWorkDialog } from './new-work-dialog';
+import { continueUnsureTask, leaveUnsureTask } from './kept-task-steps';
+import { openNewWork, workText } from './new-work-dialog';
 import type { WorkContext } from './work-context';
 import { KEPT, TALKS, TASKS } from './work-texts';
-import { agentField, composer, openedTitle, openWork, WORK, workButton } from './work-view';
+import { agentField, composer, openedTitle, openWork, WORK } from './work-view';
 
 const QUIET_MS = 17_000;
 
@@ -33,16 +34,18 @@ export const leaveTexts = async (context: WorkContext): Promise<void> => {
       await assertKept(context);
     }),
   );
-  await check.attempt('an unfinished assignment waits in the dialog', () =>
-    assertNoWrites(context, async () => {
-      await openAllAgents(page);
-      await workButton(page, AGENTS.newWork).click();
-      const dialog = newWorkDialog(page);
-      await dialog.getByRole('textbox', { name: 'Zadanie' }).fill(KEPT.newWork);
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'detached' });
-    }),
+  await check.attempt('a new task without an answer waits in the dialog', () =>
+    leaveUnsureTask(context),
   );
+  context.agents.paperclip.recover();
+};
+
+const leaveAssignment = async ({ page }: WorkContext): Promise<void> => {
+  await openAllAgents(page);
+  const dialog = await openNewWork(page);
+  await workText(dialog).fill(KEPT.newWork);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
 };
 
 const hideOpenRun = async (context: WorkContext): Promise<void> => {
@@ -82,11 +85,20 @@ export const findTexts = async (context: WorkContext): Promise<void> => {
       await context.screenshot('kept text after the restart');
     }),
   );
+  await check.attempt('an uncertain task is sent again after the restart and stays one', () =>
+    continueUnsureTask(context),
+  );
+  await check.attempt('an unfinished assignment waits in the dialog', () =>
+    assertNoWrites(context, () => leaveAssignment(context)),
+  );
+};
+
+export const findAssignment = async (context: WorkContext): Promise<void> => {
+  const { check, page } = context;
+  await waitForStart(page);
   await check.attempt('an unfinished assignment survives the restart', async () => {
     await openAllAgents(page);
-    await workButton(page, AGENTS.newWork).click();
-    const text = newWorkDialog(page).getByRole('textbox', { name: 'Zadanie' });
-    await text.waitFor();
+    const text = workText(await openNewWork(page));
     assert.equal(await text.inputValue(), KEPT.newWork);
     await page.keyboard.press('Escape');
   });

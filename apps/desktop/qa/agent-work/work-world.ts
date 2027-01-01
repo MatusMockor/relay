@@ -70,6 +70,32 @@ const seedTasks = ({ paperclip }: AgentWorld): void => {
     seedTask({ identifier: 'ACM-7', title: TASKS.reply, ...waitingForOwner }),
     seedTask({ identifier: 'ACM-3', title: TASKS.approve, ...waitingForOwner }),
     seedTask({
+      identifier: 'ACM-8',
+      title: TASKS.confirm,
+      interactions: [
+        {
+          id: randomUUID(),
+          kind: 'request_confirmation',
+          title: null,
+          status: 'pending',
+          payload: {
+            version: 1,
+            prompt: ASKED.confirm,
+            acceptLabel: 'Zamietnuť',
+            rejectLabel: 'Povoliť raz',
+          },
+        },
+      ],
+    }),
+    seedTask({
+      identifier: 'ACM-9',
+      title: TASKS.stopped,
+      status: 'in_progress',
+      runs: [deskRun(AGENT_ID, 'running', 3)],
+    }),
+    seedTask({ identifier: 'ACM-10', title: TASKS.closed }),
+    seedTask({ identifier: 'ACM-11', title: TASKS.withdrawn, ...waitingForOwner }),
+    seedTask({
       identifier: 'ACM-4',
       title: TASKS.paused,
       assigneeAgentId: PAUSED_AGENT.id,
