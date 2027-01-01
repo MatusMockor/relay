@@ -83,7 +83,7 @@ export const PaperclipAttachmentSchema = z.object({
   contentType: z.string().nullish(),
   byteSize: z.number().int().nonnegative().nullish(),
   sha256: z.string().nullish(),
-  createdByAgentId: OptionalIdSchema,
+  createdByUserId: OptionalIdSchema,
 });
 export type PaperclipAttachment = z.infer<typeof PaperclipAttachmentSchema>;
 export const PaperclipAttachmentsSchema = z.array(PaperclipAttachmentSchema);
@@ -124,6 +124,7 @@ export type PaperclipTaskLiveRun = z.infer<typeof PaperclipTaskLiveRunsSchema>[n
 export const PaperclipTaskRunsSchema = z.array(
   z.object({
     runId: IdSchema,
+    contextIssueId: OptionalIdSchema,
     agentId: IdSchema,
     status: z.string(),
     createdAt: TimestampSchema,

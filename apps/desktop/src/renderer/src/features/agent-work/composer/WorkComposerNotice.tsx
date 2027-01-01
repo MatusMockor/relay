@@ -6,6 +6,10 @@ import { UnsureWork } from './UnsureWork';
 import { patchWorkComposer, type WorkComposerState } from './work-composer-store';
 import { isTooLong } from './work-target';
 
+const STALE_TEXT = 'Požiadavka sa medzitým zmenila alebo už nečaká. Text ostal tu.';
+
+const unsentText = (reason: string): string => `Správa sa neodoslala: ${reason}`;
+
 function Warning({ text, children }: { readonly text: string; readonly children: ReactNode }) {
   return (
     <div className="cm-unsure" role="alert">
@@ -48,7 +52,9 @@ export function WorkComposerNotice({
   }
   if (stale && send.kind !== 'sending') {
     return (
-      <Warning text="Požiadavka sa medzitým zmenila alebo už nečaká. Text ostal tu.">
+      <Warning
+        text={send.kind === 'failed' ? `${unsentText(send.message)} ${STALE_TEXT}` : STALE_TEXT}
+      >
         <Button
           onClick={() => {
             patchWorkComposer(work, { note: null });
@@ -60,7 +66,11 @@ export function WorkComposerNotice({
     );
   }
   if (send.kind === 'failed') {
-    return <p className="cm-bad" role="alert">{`Správa sa neodoslala: ${send.message}`}</p>;
+    return (
+      <p className="cm-bad" role="alert">
+        {unsentText(send.message)}
+      </p>
+    );
   }
   if (isTooLong(state)) {
     return (

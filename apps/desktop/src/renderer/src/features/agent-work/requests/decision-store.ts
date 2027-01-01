@@ -11,16 +11,15 @@ export type DecisionState =
       readonly message: string | null;
       readonly check: 'none' | 'checking' | 'missing' | 'failed';
     }
-  | { readonly kind: 'failed'; readonly message: string }
+  | { readonly kind: 'failed'; readonly attempt: DecisionAttempt; readonly message: string }
   | { readonly kind: 'done' };
 
 export type UncertainDecision = Extract<DecisionState, { readonly kind: 'uncertain' }>;
+export type FailedDecision = Extract<DecisionState, { readonly kind: 'failed' }>;
 export type Decisions = Readonly<Record<string, DecisionState>>;
 
 const IDLE: DecisionState = { kind: 'idle' };
 const NONE: Decisions = {};
-
-const isOpen = ({ kind }: DecisionState): boolean => kind === 'sending' || kind === 'uncertain';
 
 const toDraft = (decisions: Decisions): DecisionDraft | null => {
   const attempts = Object.entries(decisions).flatMap(
@@ -62,30 +61,42 @@ export const setDecision = (
   store.patch(agentWorkKeyOf(work), { [requestId]: decision });
 };
 
-export const keepDecisionsOn = (work: AgentWorkRef, requestIds: readonly string[]): void => {
-  const forgotten = Object.entries(store.of(agentWorkKeyOf(work))).filter(
-    ([requestId, state]) =>
-      state.kind !== 'idle' && !isOpen(state) && !requestIds.includes(requestId),
+const forgetDecisions = (
+  workKey: string,
+  isForgotten: (requestId: string, kind: DecisionState['kind']) => boolean,
+): void => {
+  const forgotten = Object.entries(store.of(workKey)).filter(([requestId, { kind }]) =>
+    isForgotten(requestId, kind),
   );
   if (forgotten.length > 0) {
-    store.patch(
-      agentWorkKeyOf(work),
-      Object.fromEntries(forgotten.map(([requestId]) => [requestId, IDLE])),
-    );
+    store.patch(workKey, Object.fromEntries(forgotten.map(([requestId]) => [requestId, IDLE])));
   }
 };
 
-export interface GoneUncertain {
+export const keepDecisionsOn = (work: AgentWorkRef, requestIds: readonly string[]): void => {
+  forgetDecisions(
+    agentWorkKeyOf(work),
+    (requestId, kind) => kind === 'done' && !requestIds.includes(requestId),
+  );
+};
+
+export const forgetFailedDecisions = (workKey: string): void => {
+  forgetDecisions(workKey, (_requestId, kind) => kind === 'failed');
+};
+
+export interface UnsettledDecision {
   readonly requestId: string;
-  readonly state: UncertainDecision;
+  readonly state: UncertainDecision | FailedDecision;
 }
 
-export const goneUncertain = (
+export const goneUnsettled = (
   decisions: Decisions,
   requestIds: readonly string[],
-): readonly GoneUncertain[] =>
+): readonly UnsettledDecision[] =>
   Object.entries(decisions).flatMap(([requestId, state]) =>
-    state.kind === 'uncertain' && !requestIds.includes(requestId) ? [{ requestId, state }] : [],
+    (state.kind === 'uncertain' || state.kind === 'failed') && !requestIds.includes(requestId)
+      ? [{ requestId, state }]
+      : [],
   );
 
 export const resetDecisions = store.reset;

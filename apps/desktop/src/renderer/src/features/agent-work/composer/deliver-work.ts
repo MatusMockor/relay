@@ -59,12 +59,14 @@ const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> =>
           text,
           files: uploads.map(uploadOf),
           requestKey,
+          repeated,
         })
       : client.decide({
           ref: work,
           requestId: note.requestId,
           decision: decisionFrom(note, text),
           requestKey,
+          repeated,
         });
   const outcome = await (repeated ? outcomeOfRepeat(write) : outcomeOf(write));
   if (workComposerOf(work).send !== sending) {

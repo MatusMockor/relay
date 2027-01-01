@@ -57,6 +57,7 @@ export const AgentWorkReplyInputSchema = z
     text: TextSchema,
     files: UploadsSchema,
     requestKey: z.uuid(),
+    repeated: z.boolean().optional(),
   })
   .refine(hasContent, 'Chýba text alebo súbor.');
 export type AgentWorkReplyInput = z.infer<typeof AgentWorkReplyInputSchema>;
@@ -66,6 +67,7 @@ export const AgentWorkDecisionInputSchema = z.object({
   requestId: AgentWorkRequestIdSchema,
   decision: AgentWorkDecisionSchema,
   requestKey: z.uuid(),
+  repeated: z.boolean().optional(),
 });
 export type AgentWorkDecisionInput = z.infer<typeof AgentWorkDecisionInputSchema>;
 

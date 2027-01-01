@@ -74,7 +74,8 @@ describe('an unconfirmed reply after a restart', () => {
     });
     const [first, second] = stub.writes.reply;
     expect(stub.writes.reply).toHaveLength(2);
-    expect(second).toEqual(first);
+    expect(first?.repeated).toBe(false);
+    expect(second).toEqual({ ...first, repeated: true });
   });
 
   it('never goes to another setup of the source, only as a new message', async () => {

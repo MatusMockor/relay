@@ -18,6 +18,7 @@ import {
   tap,
   tapWhenFound,
   tapWhenReady,
+  TARGETS,
   textOf,
   tile,
   waitForTargets,
@@ -134,6 +135,29 @@ describe('new work without a clear answer', () => {
     tap(actionIn(dialog, 'Upraviť ako nové zadanie'));
     expect(textOf(dialog).readOnly).toBe(false);
     expect(textOf(dialog).value).toBe(TEXT);
+  });
+
+  it('shows the source as available again after a successful check', async () => {
+    const outage = 'Paperclip odpovedal chybou 503.';
+    app.work.started = UNCERTAIN;
+    app.show();
+    const dialog = await openDialog('paperclip');
+    await waitForTargets(dialog, 'Firma');
+    write(dialog, TEXT);
+    app.work.targets = {
+      ...TARGETS,
+      paperclip: null,
+      problems: { paperclip: { code: 'offline', message: outage } },
+    };
+    tap(actionIn(dialog, 'Zadať úlohu'));
+    await within(dialog).findByText(new RegExp(outage));
+    within(tile(dialog, 'Paperclip')).getByText('Nedostupné');
+
+    app.work.targets = TARGETS;
+    tap(actionIn(dialog, 'Skontrolovať'));
+    await within(tile(dialog, 'Paperclip')).findByText('Úloha pre agenta');
+    expect(within(dialog).queryByText(new RegExp(outage))).toBeNull();
+    expect(app.work.writes.start).toHaveLength(1);
   });
 
   it('keeps the text after a refusal and starts again with a new key', async () => {

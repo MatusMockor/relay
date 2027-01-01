@@ -44,16 +44,11 @@ export class PaperclipWorkReads {
   }
 
   async comments(issueId: string, before?: string): Promise<PaperclipComment[]> {
-    const params = new URLSearchParams({
-      order: 'desc',
-      limit: String(COMMENT_PAGE),
-      ...(before === undefined ? {} : { after: before }),
-    });
-    const newestFirst = await this.read(
-      `/api/issues/${issueId}/comments?${params.toString()}`,
-      PaperclipCommentsSchema,
-    );
-    return newestFirst.reverse();
+    return (await this.commentPage(issueId, 'desc', before)).reverse();
+  }
+
+  oldestComments(issueId: string, after?: string): Promise<PaperclipComment[]> {
+    return this.commentPage(issueId, 'asc', after);
   }
 
   comment(issueId: string, commentId: string) {
@@ -110,6 +105,22 @@ export class PaperclipWorkReads {
       mimeType: file.contentType ?? 'application/octet-stream',
       bytes: new Uint8Array(bytes),
     };
+  }
+
+  private commentPage(
+    issueId: string,
+    order: 'asc' | 'desc',
+    after?: string,
+  ): Promise<PaperclipComment[]> {
+    const params = new URLSearchParams({
+      order,
+      limit: String(COMMENT_PAGE),
+      ...(after === undefined ? {} : { after }),
+    });
+    return this.read(
+      `/api/issues/${issueId}/comments?${params.toString()}`,
+      PaperclipCommentsSchema,
+    );
   }
 
   private read<Schema extends z.ZodType>(path: string, schema: Schema): Promise<z.output<Schema>> {

@@ -61,7 +61,11 @@ describe('work with agents through the real sources', () => {
     return { events, ends, texts, shown };
   };
 
-  const reply = async ({ ref, sourceKey, replyKey }: AgentWorkDetail, text: string) =>
+  const reply = async (
+    { ref, sourceKey, replyKey }: AgentWorkDetail,
+    text: string,
+    repeated = false,
+  ) =>
     expectOk(
       await world.bridge.invoke('local.agentWork.reply', {
         ref,
@@ -70,6 +74,7 @@ describe('work with agents through the real sources', () => {
         text,
         files: [],
         requestKey: KEY,
+        repeated,
       }),
     );
 
@@ -113,6 +118,17 @@ describe('work with agents through the real sources', () => {
 
     await world.hide(['paperclip']);
     await expect.poll(() => open.ends).toEqual(['end']);
+  });
+
+  it('finds a reply of an earlier run of Relay under many newer comments', async () => {
+    const { issue, ref } = task();
+    const { board } = world.paperclip;
+    board.addComment(issue.id, 'Pokračuj', { clientRequestId: KEY });
+    Array.from({ length: 120 }, (_, index) => board.addComment(issue.id, `Krok ${String(index)}`));
+    issue.status = 'done';
+    expect(await reply(await watch(ref).shown(), 'Pokračuj', true)).toEqual(DONE);
+    expect(issue.status).toBe('done');
+    expect(board.wakes).toEqual([]);
   });
 
   it('says that a stop without an answer is not certain', async () => {

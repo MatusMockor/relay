@@ -32,12 +32,13 @@ const deliver = async (
   opened: OpenedWork,
   requestId: string,
   attempt: DecisionAttempt,
-  outcomeFrom: typeof outcomeOf,
+  repeated: boolean,
 ): Promise<void> => {
   const { work, client } = opened;
   const sending: DecisionState = { kind: 'sending', attempt };
   setDecision(work, requestId, sending);
-  const outcome = await outcomeFrom(() => client.decide({ ref: work, requestId, ...attempt }));
+  const write = () => client.decide({ ref: work, requestId, ...attempt, repeated });
+  const outcome = await (repeated ? outcomeOfRepeat(write) : outcomeOf(write));
   if (decisionOf(work, requestId) !== sending) {
     return;
   }
@@ -48,7 +49,7 @@ const deliver = async (
   setDecision(
     work,
     requestId,
-    outcome.kind === 'uncertain' ? { ...outcome, attempt, check: 'none' } : outcome,
+    outcome.kind === 'uncertain' ? { ...outcome, attempt, check: 'none' } : { ...outcome, attempt },
   );
 };
 
@@ -61,7 +62,7 @@ export const decide = async (
   if (kind !== 'idle' && kind !== 'failed') {
     return;
   }
-  await deliver(opened, requestId, { requestKey: crypto.randomUUID(), decision }, outcomeOf);
+  await deliver(opened, requestId, { requestKey: crypto.randomUUID(), decision }, false);
 };
 
 export const decideAgain = async (opened: OpenedWork, requestId: string): Promise<void> => {
@@ -69,7 +70,7 @@ export const decideAgain = async (opened: OpenedWork, requestId: string): Promis
   if (state.kind !== 'uncertain' || state.check !== 'missing') {
     return;
   }
-  await deliver(opened, requestId, state.attempt, outcomeOfRepeat);
+  await deliver(opened, requestId, state.attempt, true);
 };
 
 export const checkDecision = async (opened: OpenedWork, requestId: string): Promise<void> => {

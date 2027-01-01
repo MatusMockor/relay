@@ -54,7 +54,7 @@ const withStoredFiles = (error: unknown, stored: readonly AgentWorkUpload[]): un
 };
 
 export const replyCommand = (
-  { ref, text, files, requestKey, replyKey }: AgentWorkReplyOf<'paperclip'>,
+  { ref, text, files, requestKey, replyKey, repeated = false }: AgentWorkReplyOf<'paperclip'>,
   deps: ReplyDeps,
 ): PaperclipCommand<null> => {
   const { reads, writes, uploads } = deps;
@@ -65,7 +65,7 @@ export const replyCommand = (
     const attachmentIds = await uploads.store(deps, {
       companyId: ref.companyId,
       issueId: ref.issueId,
-      isNewTask: false,
+      isContinued: repeated,
       files,
       consequence: 'Správa sa neodoslala.',
       assertWanted: async () => {
@@ -98,7 +98,7 @@ export const replyCommand = (
       uploads.forget(ref.issueId);
       return null;
     },
-    landed: async () =>
-      (await hasOwnerComment(reads, ref.issueId, requestKey)) ? { value: null } : null,
+    landed: async (search) =>
+      (await hasOwnerComment(reads, ref.issueId, requestKey, search)) ? { value: null } : null,
   };
 };
