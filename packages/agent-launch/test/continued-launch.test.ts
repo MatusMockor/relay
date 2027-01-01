@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LaunchRequest } from '../src';
+import type { LaunchContinuation, LaunchRequest } from '../src';
 import { type FakeT3Server, launchRequest, onMac, sourceMessage } from './support';
 import { LAUNCH, LaunchBench } from './support/launch-bench';
 
@@ -18,6 +18,7 @@ const ownRequest = (): LaunchRequest =>
   });
 
 const request = ownRequest();
+const again: LaunchContinuation = { ...request, acceptedRisk: 'none' };
 
 let bench: LaunchBench;
 let t3: FakeT3Server;
@@ -46,7 +47,7 @@ afterEach(() => bench.stop());
 describe('continuing a launch whose answer was lost', () => {
   it('sends the original key and target again and gets the same thread', async () => {
     await loseLaunch();
-    const outcome = await bench.service().continueLaunch(request);
+    const outcome = await bench.service().continueLaunch(again);
 
     expect(outcome).toMatchObject({ status: 'started', threadId: t3.threads[0]?.threadId });
     expect(t3.threads).toHaveLength(1);
@@ -62,7 +63,7 @@ describe('continuing a launch whose answer was lost', () => {
     await bench.service().launch(request);
 
     expect(t3.threads).toHaveLength(0);
-    expect(await bench.service().continueLaunch(request)).toMatchObject({ status: 'started' });
+    expect(await bench.service().continueLaunch(again)).toMatchObject({ status: 'started' });
     expect(t3.threads).toHaveLength(1);
   });
 
@@ -70,14 +71,14 @@ describe('continuing a launch whose answer was lost', () => {
     await loseLaunch(3);
     t3.failNext(LAUNCH, { type: 'tool-error', code: 'provider_unavailable', message: 'Busy' });
 
-    expect(await bench.service().continueLaunch(request)).toMatchObject({
+    expect(await bench.service().continueLaunch(again)).toMatchObject({
       reason: 'agent-unavailable',
       mayHaveStarted: true,
     });
     expect(await bench.service().reconcile(request)).toMatchObject({
       unsettled: { reason: 'uncertain' },
     });
-    await bench.service().continueLaunch(request);
+    await bench.service().continueLaunch(again);
     expect(sent()).toEqual([ORIGINAL, ORIGINAL, ORIGINAL]);
     expect(t3.threads).toHaveLength(1);
   });
@@ -86,7 +87,7 @@ describe('continuing a launch whose answer was lost', () => {
     await loseLaunch(3);
     const providers = t3.state.local.providers.splice(0);
 
-    expect(await bench.service().continueLaunch(request)).toMatchObject({
+    expect(await bench.service().continueLaunch(again)).toMatchObject({
       reason: 'agent-unavailable',
       mayHaveStarted: true,
     });
@@ -100,8 +101,8 @@ describe('continuing a launch whose answer was lost', () => {
     await loseLaunch();
     const service = bench.service();
     const outcomes = await Promise.all([
-      service.continueLaunch(request),
-      service.continueLaunch(request),
+      service.continueLaunch(again),
+      service.continueLaunch(again),
     ]);
 
     const threadId = t3.threads[0]?.threadId;
@@ -124,7 +125,12 @@ describe('continuing a launch whose answer was lost', () => {
     expect(await bench.service().reconcile(request)).toMatchObject({
       unsettled: { reason: 'uncertain', repeatRisk: 'new-sign-in' },
     });
-    await bench.service().continueLaunch(request);
+    expect(await bench.service().continueLaunch(again)).toMatchObject({
+      reason: 'uncertain',
+      repeatRisk: 'new-sign-in',
+    });
+    expect(t3.callsTo(LAUNCH)).toHaveLength(1);
+    await bench.service().continueLaunch({ ...again, acceptedRisk: 'new-sign-in' });
     expect(t3.threads).toHaveLength(2);
   });
 
@@ -140,7 +146,7 @@ describe('continuing a launch whose answer was lost', () => {
   });
 
   it('has nothing to continue without an earlier launch', async () => {
-    expect(await bench.service().continueLaunch(request)).toMatchObject({
+    expect(await bench.service().continueLaunch(again)).toMatchObject({
       status: 'failed',
       reason: 'unavailable',
     });

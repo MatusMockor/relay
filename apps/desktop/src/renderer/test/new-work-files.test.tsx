@@ -79,8 +79,10 @@ describe('files of new work', () => {
     await within(dialog).findByText(/Relay po reštarte nemá prílohy tohto zadania: zadanie.txt/);
     await within(dialog).findByText(/zatiaľ nie je žiadna nová úloha/);
     expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
-    attach(dialog, [textFile('ine.txt')]);
-    await within(dialog).findByText('Súbor ine.txt nie je ten, ktorý sa posielal.');
+    for (const strange of [textFile('ine.txt'), textFile('zadanie.txt', 'nove')]) {
+      attach(dialog, [strange]);
+      await within(dialog).findByText(`Súbor ${strange.name} nie je ten, ktorý sa posielal.`);
+    }
     expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
     attach(dialog, [textFile('zadanie.txt')]);
     await tapWhenFound(dialog, 'Poslať znova');

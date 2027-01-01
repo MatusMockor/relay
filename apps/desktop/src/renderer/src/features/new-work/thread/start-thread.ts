@@ -149,8 +149,14 @@ export const continueThread = async (deps: ThreadDeps): Promise<void> => {
   if (attempt?.source !== 't3' || phase.kind !== 'uncertain' || phase.check.kind !== 'done') {
     return;
   }
+  const { repeatRisk: acceptedRisk = 'none' } = phase.check;
   repeatAttempt();
-  await send(attempt.target, deps, (draftId) => deps.client.continueLaunch(draftId), REPEATED);
+  await send(
+    attempt.target,
+    deps,
+    (draftId) => deps.client.continueLaunch({ draftId, acceptedRisk }),
+    REPEATED,
+  );
 };
 
 export const checkThread = async ({

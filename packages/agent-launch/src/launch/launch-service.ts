@@ -31,7 +31,7 @@ import { failedLaunch, mayHaveRun, toFailedLaunch } from './launch-failure';
 import { LaunchPreflight, type LaunchTarget } from './launch-preflight';
 import { LaunchSettlement, outcomeOf, startedOutcome, UNCERTAIN } from './launch-settlement';
 import { LostLaunchFinder } from './lost-launch-finder';
-import { signInKeyOf } from './repeat-risk';
+import { repeatRiskOf, signInKeyOf } from './repeat-risk';
 import { createSourceFingerprint } from './source-fingerprint';
 
 export interface LaunchServiceOptions {
@@ -113,15 +113,23 @@ export class LaunchService implements AgentLauncher, LaunchContinuer, LaunchReco
     return unsettled ?? started ?? this.startNew(request);
   }
 
-  private async continueOnce(launch: LaunchContinuation): Promise<LaunchOutcome> {
-    const record = await this.settlement.firstUncertain(launch);
+  private async continueOnce({
+    acceptedRisk,
+    ...launch
+  }: LaunchContinuation): Promise<LaunchOutcome> {
+    const record = await this.settlement.lastUncertain(launch);
     if (record === null) {
       const { started } = await this.reconcile(launch);
       return started ?? NOTHING_TO_CONTINUE;
     }
     const { choice, requestKey } = record;
     try {
-      return await this.send(record, await this.prepare({ ...launch, choice, requestKey }));
+      const input = await this.prepare({ ...launch, choice, requestKey });
+      const repeatRisk = repeatRiskOf(record, await this.options.sessions.current());
+      if (repeatRisk !== 'none' && repeatRisk !== acceptedRisk) {
+        return { ...UNCERTAIN, repeatRisk, mayHaveStarted: true };
+      }
+      return await this.send(record, input);
     } catch (error) {
       const failed = toFailedLaunch(error);
       if (failed === null) {

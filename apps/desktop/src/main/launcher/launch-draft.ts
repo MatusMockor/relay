@@ -7,6 +7,7 @@ import {
   type LaunchContinuer,
   type LaunchOutcome,
   type LaunchReconciler,
+  type LaunchRepeatRisk,
   type LaunchRequest,
 } from '@relay/agent-launch';
 import type { LaunchSource } from './source/launch-source';
@@ -59,9 +60,14 @@ export class LaunchDraft {
     }
   }
 
-  async continueLaunch(launcher: LaunchContinuer, onCrash: CrashListener): Promise<LaunchOutcome> {
+  async continueLaunch(
+    launcher: LaunchContinuer,
+    acceptedRisk: LaunchRepeatRisk,
+    onCrash: CrashListener,
+  ): Promise<LaunchOutcome> {
     try {
       return await launcher.continueLaunch({
+        acceptedRisk,
         container: this.source.container,
         messages: this.messages,
         note: omissionNote(this.omitted),

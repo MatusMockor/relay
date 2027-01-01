@@ -70,7 +70,8 @@ export interface EarlierLaunches {
   unsettled: FailedLaunch | null;
 }
 
-export type LaunchContinuation = LaunchSource & Pick<LaunchRequest, 'messages' | 'note'>;
+export type LaunchContinuation = LaunchSource &
+  Pick<LaunchRequest, 'messages' | 'note'> & { acceptedRisk: LaunchRepeatRisk };
 
 export interface AgentLauncher {
   launch(request: LaunchRequest): Promise<LaunchOutcome>;

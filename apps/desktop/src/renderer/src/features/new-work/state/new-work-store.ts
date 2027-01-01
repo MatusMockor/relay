@@ -8,6 +8,10 @@ import {
   writeDraft,
 } from './new-work-draft';
 
+export interface WorkFile extends AgentWorkUpload {
+  readonly digest: string;
+}
+
 export type WorkCheck =
   | { readonly kind: 'none' }
   | { readonly kind: 'checking' }
@@ -29,7 +33,7 @@ export type WorkPhase =
   | { readonly kind: 'uncertain'; readonly message: string | null; readonly check: WorkCheck };
 
 export interface NewWorkState extends NewWorkDraft {
-  readonly files: readonly AgentWorkUpload[];
+  readonly files: readonly WorkFile[];
   readonly readingFiles: boolean;
   readonly phase: WorkPhase;
 }
@@ -72,14 +76,14 @@ export const writeText = (text: string): void => {
   useNewWorkStore.setState({ text, phase: IDLE });
 };
 
-export const setFiles = (files: readonly AgentWorkUpload[]): void => {
+export const setFiles = (files: readonly WorkFile[]): void => {
   if (isLocked(newWork())) {
     return;
   }
   useNewWorkStore.setState({ files });
 };
 
-export const restoreFiles = (files: readonly AgentWorkUpload[]): void => {
+export const restoreFiles = (files: readonly WorkFile[]): void => {
   if (newWork().phase.kind === 'uncertain') {
     useNewWorkStore.setState({ files });
   }

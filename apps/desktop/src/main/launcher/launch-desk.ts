@@ -8,6 +8,7 @@ import {
 } from '@relay/agent-launch';
 import type { Logger } from '@relay/engine';
 import type {
+  LauncherContinueInput,
   LauncherDraft,
   LauncherEarlier,
   LauncherLaunchInput,
@@ -102,9 +103,14 @@ export class LaunchDesk {
     );
   }
 
-  async continueLaunch(draftId: string): Promise<LauncherLaunchResult> {
+  async continueLaunch({
+    draftId,
+    acceptedRisk,
+  }: LauncherContinueInput): Promise<LauncherLaunchResult> {
     const draft = this.deps.drafts.require(draftId);
-    return this.finish(draft, ({ launcher }) => draft.continueLaunch(launcher, this.reportCrash));
+    return this.finish(draft, ({ launcher }) =>
+      draft.continueLaunch(launcher, acceptedRisk, this.reportCrash),
+    );
   }
 
   private async finish(

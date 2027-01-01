@@ -77,9 +77,9 @@ export class LaunchSettlement implements LaunchReconciler {
     };
   }
 
-  async firstUncertain(source: LaunchSource): Promise<LaunchRecord | null> {
+  async lastUncertain(source: LaunchSource): Promise<LaunchRecord | null> {
     const { uncertain } = await this.known(source);
-    return uncertain.toSorted(oldestFirst)[0] ?? null;
+    return uncertain.toSorted(oldestFirst).at(-1) ?? null;
   }
 
   async complete(requestKey: string): Promise<void> {

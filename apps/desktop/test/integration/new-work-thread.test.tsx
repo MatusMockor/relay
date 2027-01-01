@@ -140,7 +140,6 @@ describe('new work in T3 Code', () => {
     expect(within(dialog).queryByRole('combobox')).toBeNull();
     within(dialog).getByText(/^Ukážkový projekt · .* · Navrhnúť opravu$/);
     act(restartRelay);
-    app.harness.restart();
     tap(button(dialog, 'Skontrolovať'));
     await within(dialog).findByText(/Poslať znova je bezpečné/);
     expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
@@ -207,7 +206,6 @@ describe('new work in T3 Code', () => {
     expect(textOf(dialog).readOnly).toBe(true);
     expect(textOf(dialog).value).toBe(TEXT);
     act(restartRelay);
-    app.harness.restart();
     tap(button(dialog, 'Skontrolovať'));
 
     await within(dialog).findByText('Vlákno z tohto zadania už beží.');

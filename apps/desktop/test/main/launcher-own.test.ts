@@ -65,7 +65,7 @@ describe('launch of an instruction the owner typed', () => {
   });
 
   it('asks before a second start of the same writing, also after a restart', async () => {
-    t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 6 });
+    t3.failNext(LAUNCH, { type: 'drop-after-run', hiddenLookups: 8 });
     const first = await harness.launch(await harness.open(ownSource()));
     harness.clock.advance(1000);
     harness.restart();
@@ -78,8 +78,13 @@ describe('launch of an instruction the owner typed', () => {
     ]);
     expect(t3.callsTo(LAUNCH)).toHaveLength(1);
 
+    const { draftId } = reopened;
+    expect(await harness.call('local.launcher.reconcile', { draftId })).toMatchObject({
+      unsettled: { reason: 'uncertain', repeatRisk: 'none' },
+    });
     const continued = await harness.call('local.launcher.continueLaunch', {
-      draftId: reopened.draftId,
+      draftId,
+      acceptedRisk: 'none',
     });
     expect(continued.outcome).toMatchObject({ status: 'started' });
     expect(t3.threads).toHaveLength(1);
@@ -95,7 +100,9 @@ describe('launch of an instruction the owner typed', () => {
       started: null,
       unsettled: { reason: 'sign-in-required' },
     });
-    expect(await harness.call('local.launcher.continueLaunch', { draftId })).toMatchObject({
+    expect(
+      await harness.call('local.launcher.continueLaunch', { draftId, acceptedRisk: 'none' }),
+    ).toMatchObject({
       outcome: { status: 'failed', reason: 'sign-in-required' },
     });
   });

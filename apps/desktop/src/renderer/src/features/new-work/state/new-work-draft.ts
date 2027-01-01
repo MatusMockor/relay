@@ -4,7 +4,11 @@ import { readStored, writeStored } from '../../emoji/stored-value';
 
 const DRAFT_KEY = 'relay.new-work.draft';
 
-const SentFileSchema = z.object({ name: z.string(), size: z.number().int().nonnegative() });
+const SentFileSchema = z.object({
+  name: z.string(),
+  size: z.number().int().nonnegative(),
+  digest: z.string(),
+});
 export type SentFile = Readonly<z.infer<typeof SentFileSchema>>;
 
 const SentSchema = z.object({

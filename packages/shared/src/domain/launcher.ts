@@ -211,6 +211,12 @@ export const LauncherLaunchInputSchema = z.object({
 });
 export type LauncherLaunchInput = z.infer<typeof LauncherLaunchInputSchema>;
 
+export const LauncherContinueInputSchema = z.object({
+  draftId: LauncherDraftIdSchema,
+  acceptedRisk: LauncherRepeatRiskSchema,
+});
+export type LauncherContinueInput = z.infer<typeof LauncherContinueInputSchema>;
+
 export const LauncherLaunchResultSchema = z.object({
   outcome: LauncherOutcomeSchema,
   choiceSaved: z.boolean(),
