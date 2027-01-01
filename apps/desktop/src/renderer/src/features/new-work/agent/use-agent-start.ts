@@ -55,7 +55,7 @@ export interface AgentStart {
   readonly open: (ref: AgentWorkRef) => void;
 }
 
-export const useAgentStart = (client: AgentWorkClient, onProblem: () => void): AgentStart => {
+export const useAgentStart = (client: AgentWorkClient, rereadSources: () => void): AgentStart => {
   const overviewClient = useVisibleAgentClient();
   const overview = useAgentOverviewQuery(overviewClient);
   const deps = {
@@ -63,7 +63,7 @@ export const useAgentStart = (client: AgentWorkClient, onProblem: () => void): A
     onStarted: announceStarted,
     onProblem: (source: AgentWorkSourceKind) => {
       announceProblem(source);
-      onProblem();
+      rereadSources();
     },
   };
   return {
@@ -74,7 +74,7 @@ export const useAgentStart = (client: AgentWorkClient, onProblem: () => void): A
     },
     check: () => {
       if (overviewClient !== null) {
-        void checkAgentWork(overviewClient);
+        void checkAgentWork(overviewClient).then(rereadSources);
       }
     },
     resend: () => {

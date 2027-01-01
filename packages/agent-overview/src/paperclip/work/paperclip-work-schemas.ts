@@ -124,6 +124,7 @@ export type PaperclipTaskLiveRun = z.infer<typeof PaperclipTaskLiveRunsSchema>[n
 export const PaperclipTaskRunsSchema = z.array(
   z.object({
     runId: IdSchema,
+    contextIssueId: OptionalIdSchema,
     agentId: IdSchema,
     status: z.string(),
     createdAt: TimestampSchema,

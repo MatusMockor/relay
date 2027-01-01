@@ -48,7 +48,7 @@ const deliver = async (
   setDecision(
     work,
     requestId,
-    outcome.kind === 'uncertain' ? { ...outcome, attempt, check: 'none' } : outcome,
+    outcome.kind === 'uncertain' ? { ...outcome, attempt, check: 'none' } : { ...outcome, attempt },
   );
 };
 
