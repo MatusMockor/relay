@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { AgentWorkProblemSchema, AgentWorkStateKeySchema } from './agent-work';
+import {
+  AgentWorkProblemSchema,
+  AgentWorkRequestIdSchema,
+  AgentWorkStateKeySchema,
+} from './agent-work';
 import { AgentWorkRefSchema } from './agent-work-ref';
 
 export const MAX_AGENT_WORK_TEXT = 100_000;
@@ -58,7 +62,7 @@ export type AgentWorkReplyInput = z.infer<typeof AgentWorkReplyInputSchema>;
 
 export const AgentWorkDecisionInputSchema = z.object({
   ref: AgentWorkRefSchema,
-  requestId: IdSchema,
+  requestId: AgentWorkRequestIdSchema,
   decision: AgentWorkDecisionSchema,
   requestKey: z.uuid(),
 });
@@ -98,6 +102,7 @@ export type PaperclipNewWork = Extract<NewAgentWork, { source: 'paperclip' }>;
 export const AgentWorkStartInputSchema = z.object({
   work: NewAgentWorkSchema,
   requestKey: z.uuid(),
+  sourceKey: AgentWorkStateKeySchema.optional(),
 });
 export type AgentWorkStartInput = z.infer<typeof AgentWorkStartInputSchema>;
 
@@ -131,6 +136,12 @@ export const AgentWorkTargetsSchema = z.object({
     .object({
       hermes: AgentWorkProblemSchema.optional(),
       paperclip: AgentWorkProblemSchema.optional(),
+    })
+    .optional(),
+  sourceKeys: z
+    .object({
+      hermes: AgentWorkStateKeySchema.optional(),
+      paperclip: AgentWorkStateKeySchema.optional(),
     })
     .optional(),
 });

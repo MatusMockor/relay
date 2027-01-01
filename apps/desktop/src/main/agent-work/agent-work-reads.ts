@@ -58,6 +58,7 @@ export class AgentWorkReads {
       const deadline = AbortSignal.any([signal, timeout]);
       return await untilAborted(deadline, () => work(source, deadline));
     } catch (error) {
+      this.deps.access.observe(kind, error);
       throw readable(error);
     }
   }

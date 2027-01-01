@@ -1,5 +1,10 @@
 import { streamHub } from '@relay/local-runtime';
-import { type AgentWorkEvent, agentWorkKeyOf, type AgentWorkRef } from '@relay/shared/domain';
+import {
+  type AgentWorkEvent,
+  agentWorkKeyOf,
+  type AgentWorkRef,
+  type AgentWorkSourceKind,
+} from '@relay/shared/domain';
 import type { VisibleGate } from './agent-work-access';
 import { OpenRun, type OpenRunDeps } from './open-run';
 
@@ -22,6 +27,22 @@ export class OpenRuns {
 
   get openCount(): number {
     return this.watched.size;
+  }
+
+  shownFrom(ref: AgentWorkRef): string | null {
+    return this.watched.get(agentWorkKeyOf(ref))?.run.shownFrom ?? null;
+  }
+
+  refresh(ref: AgentWorkRef): void {
+    this.watched.get(agentWorkKeyOf(ref))?.run.refresh();
+  }
+
+  recheckSignIn(source: AgentWorkSourceKind): void {
+    [...this.watched.values()]
+      .filter(({ run }) => run.source === source)
+      .forEach(({ run }) => {
+        run.recheckSignIn();
+      });
   }
 
   async *watch(ref: AgentWorkRef, signal: AbortSignal): AsyncGenerator<AgentWorkEvent> {

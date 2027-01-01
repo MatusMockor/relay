@@ -1,10 +1,10 @@
 import { NotImplementedError } from '@relay/engine';
 import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
-import type { AttachmentLauncher } from '../files/attachment-launcher';
 import type { AgentWorkReads } from './agent-work-reads';
 import type { AgentWorkTargetReader } from './agent-work-targets';
 import type { AgentWorkWrites } from './agent-work-writes';
 import type { OpenRuns } from './open-runs';
+import type { ReceivedFileOpener } from './received-file-opener';
 
 export interface AgentWorkHandlerDeps {
   readonly runs: Pick<OpenRuns, 'watch'>;
@@ -13,13 +13,11 @@ export interface AgentWorkHandlerDeps {
   readonly targets: AgentWorkTargetReader;
 }
 
-export type FileOpener = Pick<AttachmentLauncher, 'open'>;
-
 const DONE = { ok: true } as const;
 
 export const createAgentWorkInvokeHandlers = (
   { reads, writes, targets }: AgentWorkHandlerDeps,
-  opener?: FileOpener,
+  opener?: ReceivedFileOpener,
 ): IpcInvokeHandlers => ({
   'local.agentWork.earlier': ({ ref, before }) => reads.earlier(ref, before),
   'local.agentWork.document': ({ ref, key }) => reads.document(ref, key),
