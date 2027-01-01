@@ -59,7 +59,7 @@ describe('sending a write while the source is being changed', () => {
   it('sends nothing when the address changes between the act and the write', async () => {
     const dispatch = createDispatch();
     const sent: string[] = [];
-    const identity = await dispatch.bind('hermes', null);
+    const identity = await dispatch.bind('hermes');
     await world.config.apply({ source: 'hermes', config: OTHER_SERVER });
     await expect(sendFrom(dispatch, identity, sent)).rejects.toMatchObject({ reason: 'changed' });
     expect(sent).toEqual([]);
@@ -67,7 +67,7 @@ describe('sending a write while the source is being changed', () => {
 
   it('keeps the identity of Paperclip when only its web address changes', async () => {
     const dispatch = createDispatch();
-    const identity = await dispatch.bind('paperclip', null);
+    const identity = await dispatch.bind('paperclip');
     const { paperclip } = await world.config.get();
     expect(paperclip).not.toBeNull();
     await world.config.apply({

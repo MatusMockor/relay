@@ -44,9 +44,9 @@ const isKnownFailure = (error: unknown, deadline: AbortSignal): boolean => {
 export class WriteDispatch {
   constructor(private readonly deps: WriteDispatchDeps) {}
 
-  async bind(kind: AgentWorkSourceKind, shownFrom: string | null): Promise<string> {
+  async bind(kind: AgentWorkSourceKind, ...shownFrom: readonly string[]): Promise<string> {
     const identity = await this.deps.access.identity(kind);
-    if (identity !== null && shownFrom !== null && shownFrom !== identity) {
+    if (identity !== null && shownFrom.some((shown) => shown !== identity)) {
       throw changedWork(SOURCE_CHANGED_MESSAGE);
     }
     return identity ?? NOT_CONFIGURED;

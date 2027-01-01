@@ -47,13 +47,18 @@ describe('work with agents over IPC', () => {
       bridge.invoke('local.agentWork.resolveLink', { ref, path: '/A/issues/A-1' }),
       bridge.invoke('local.agentWork.reply', {
         ref,
+        sourceKey: world.sourceKey('paperclip'),
         replyKey: 'open',
         text: 'a',
         files: [],
         requestKey: KEY,
       }),
       bridge.invoke('local.agentWork.stop', { ref, stopKey: 'run-1' }),
-      bridge.invoke('local.agentWork.resumeAgent', { ref, agentId: 'a' }),
+      bridge.invoke('local.agentWork.resumeAgent', {
+        ref,
+        sourceKey: world.sourceKey('paperclip'),
+        agentId: 'a',
+      }),
     ]);
     calls.forEach((call) => {
       expect(call).toMatchObject(HIDDEN);

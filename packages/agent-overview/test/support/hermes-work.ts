@@ -1,10 +1,16 @@
 import type { AgentWorkDetail, AgentWorkEvent, HermesWorkRef } from '@relay/shared/domain';
 import { AgentWorkEventSchema, withAgentWorkEntry } from '@relay/shared/domain';
 import { expect, vi } from 'vitest';
-import { createHermesWork, HermesSession, NodeHttpTransport } from '../../src';
+import {
+  createHermesWork,
+  HermesSession,
+  NodeHttpTransport,
+  type SourceWorkEvent,
+} from '../../src';
 import { hermesCredentials } from './hermes-source';
 import type { HermesConversationStub } from './hermes-conversation-stub';
 import type { HermesStub } from './hermes-stub';
+import { shownEvent } from './shown-event';
 
 const TIMING = { followMs: 20, idleMs: 60, attachedMs: 60, retryMs: [20] };
 
@@ -51,7 +57,8 @@ export class WatchedConversation {
     );
   }
 
-  receive(event: AgentWorkEvent): void {
+  receive(received: SourceWorkEvent): void {
+    const event = shownEvent(received);
     expect(AgentWorkEventSchema.safeParse(event).error).toBeUndefined();
     this.events.push(event);
     if (event.type === 'detail') {

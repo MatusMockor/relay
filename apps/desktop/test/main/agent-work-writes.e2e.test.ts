@@ -37,6 +37,7 @@ describe('writes to agents over IPC', () => {
   const reply = (text = 'Pokračuj.', requestKey = KEY) =>
     world.bridge.invoke('local.agentWork.reply', {
       ref: PAPERCLIP_REF,
+      sourceKey: world.sourceKey('paperclip'),
       replyKey: world.key('paperclip', 'open'),
       text,
       files: [],
@@ -133,6 +134,7 @@ describe('writes to agents over IPC', () => {
     const send = () =>
       world.bridge.invoke('local.agentWork.reply', {
         ref: HERMES_REF,
+        sourceKey: world.sourceKey('hermes'),
         replyKey: world.key('hermes', 'open'),
         text: 'Ahoj',
         files: [],
@@ -178,6 +180,7 @@ describe('writes to agents over IPC', () => {
     const send = (files: { name: string; mimeType: string; bytes: Uint8Array<ArrayBuffer> }[]) =>
       world.bridge.invoke('local.agentWork.reply', {
         ref: PAPERCLIP_REF,
+        sourceKey: world.sourceKey('paperclip'),
         replyKey: world.key('paperclip', 'open'),
         text: 'Ahoj',
         files,

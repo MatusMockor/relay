@@ -1,12 +1,12 @@
 import type {
   AgentRunState,
   AgentWorkAgent,
-  AgentWorkDetail,
   AgentWorkReply,
   AgentWorkRequest,
   AgentWorkStep,
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
+import type { SourceWorkDetail } from '../../work/agent-work-source';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
 import { replyNoticeOf } from './reply-notice';
 import { planReply } from './reply-plan';
@@ -72,7 +72,7 @@ const closedNotice = (task: PaperclipTask): AgentWorkStep[] => {
   ];
 };
 
-export const toWorkDetail = (task: PaperclipTask): AgentWorkDetail => {
+export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
   const { issue } = task;
   const requests = toRequests(task);
   const reply = replyOf(task);
