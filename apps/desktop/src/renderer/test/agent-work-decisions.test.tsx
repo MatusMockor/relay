@@ -78,6 +78,7 @@ describe('a decision nobody confirmed', () => {
     const sent = stub.writes.decide.map(({ requestKey, decision }) => [requestKey, decision.kind]);
     expect(sent).toHaveLength(3);
     expect(new Set(sent.map((one) => one.join())).size).toBe(1);
+    expect(stub.writes.decide.map(({ repeated }) => repeated)).toEqual([false, true, true]);
   });
 
   it('names the chosen answers of a question', async () => {

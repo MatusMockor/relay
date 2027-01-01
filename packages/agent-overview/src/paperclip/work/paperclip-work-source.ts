@@ -75,7 +75,9 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
 
   reply(input: AgentWorkReplyOf<'paperclip'>, signal: AbortSignal): Promise<AgentWorkWrite<null>> {
     const command = replyCommand(input, this.deps(signal));
-    return this.waking(input.ref, () => this.delivery.run(input.requestKey, command));
+    return this.waking(input.ref, () =>
+      this.delivery.run(input.requestKey, command, input.repeated),
+    );
   }
 
   decide(
@@ -83,7 +85,11 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     signal: AbortSignal,
   ): Promise<AgentWorkWrite<null>> {
     return this.waking(input.ref, () =>
-      this.delivery.run(input.requestKey, decideCommand({ input, ...this.deps(signal) })),
+      this.delivery.run(
+        input.requestKey,
+        decideCommand({ input, ...this.deps(signal) }),
+        input.repeated,
+      ),
     );
   }
 

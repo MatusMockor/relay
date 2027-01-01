@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AgentWorkUpload } from '@relay/shared/domain';
 import { AgentSourceError } from '../../core/agent-source-error';
 import { LostAnswerError } from './lost-answer-error';
+import { isMe } from './paperclip-task';
 import type { PaperclipWorkReads } from './paperclip-work-reads';
 import { refused } from './paperclip-work-refusal';
 import type { PaperclipAttachment } from './paperclip-work-schemas';
@@ -10,7 +11,7 @@ import type { PaperclipWorkWrites } from './paperclip-work-writes';
 export interface UploadJob {
   readonly companyId: string;
   readonly issueId: string;
-  readonly isNewTask: boolean;
+  readonly isContinued: boolean;
   readonly files: readonly AgentWorkUpload[];
   readonly consequence?: string;
   readonly assertWanted: () => Promise<void>;
@@ -21,6 +22,8 @@ export interface UploadDeps {
   readonly reads: PaperclipWorkReads;
   readonly writes: PaperclipWorkWrites;
 }
+
+type IsReusable = (stored: PaperclipAttachment) => boolean;
 
 interface PreparedFile {
   readonly file: AgentWorkUpload;
@@ -54,14 +57,13 @@ const prepared = (files: readonly AgentWorkUpload[]): PreparedFile[] => {
 const matching = (
   attachments: readonly PaperclipAttachment[],
   { file, sha256 }: PreparedFile,
-  foreign: ReadonlySet<string>,
+  isReusable: IsReusable,
 ): string | null =>
   attachments.find(
     (stored) =>
-      !foreign.has(stored.id) &&
-      !stored.issueCommentId &&
-      !stored.createdByAgentId &&
+      isReusable(stored) &&
       stored.sha256 === sha256 &&
+      stored.byteSize === file.bytes.byteLength &&
       stored.originalFilename === storedName(file.name),
   )?.id ?? null;
 
@@ -72,11 +74,18 @@ export class UploadedFiles {
     if (job.files.length === 0) {
       return [];
     }
-    const present = await deps.reads.attachments(job.issueId);
+    const [present, myUserId] = await Promise.all([
+      deps.reads.attachments(job.issueId),
+      deps.reads.myUserId(),
+    ]);
     const foreign = this.foreignOn(job, present);
+    const isReusable: IsReusable = ({ id, issueCommentId, createdByUserId }) =>
+      !foreign.has(id) && !issueCommentId && isMe({ myUserId }, createdByUserId ?? '');
     const ids: string[] = [];
     for (const file of prepared(job.files)) {
-      ids.push(matching(present, file, foreign) ?? (await this.upload(deps, job, file, foreign)));
+      ids.push(
+        matching(present, file, isReusable) ?? (await this.upload(deps, job, file, isReusable)),
+      );
       job.onStored?.(file.file);
     }
     return ids;
@@ -87,14 +96,14 @@ export class UploadedFiles {
   }
 
   private foreignOn(
-    { issueId, isNewTask }: UploadJob,
+    { issueId, isContinued }: UploadJob,
     present: readonly PaperclipAttachment[],
   ): ReadonlySet<string> {
     const known = this.foreign.get(issueId);
     if (known !== undefined) {
       return known;
     }
-    const foreign = new Set(isNewTask ? [] : present.map(({ id }) => id));
+    const foreign = new Set(isContinued ? [] : present.map(({ id }) => id));
     this.foreign.set(issueId, foreign);
     return foreign;
   }
@@ -103,7 +112,7 @@ export class UploadedFiles {
     { reads, writes }: UploadDeps,
     { companyId, issueId, consequence = '', assertWanted }: UploadJob,
     file: PreparedFile,
-    foreign: ReadonlySet<string>,
+    isReusable: IsReusable,
   ): Promise<string> {
     await assertWanted();
     try {
@@ -114,7 +123,7 @@ export class UploadedFiles {
       }
       const landed =
         error instanceof LostAnswerError
-          ? matching(await reads.attachments(issueId).catch(() => []), file, foreign)
+          ? matching(await reads.attachments(issueId).catch(() => []), file, isReusable)
           : null;
       if (landed !== null) {
         return landed;

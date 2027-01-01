@@ -64,7 +64,11 @@ export const readRoutes = (board: PaperclipBoard): BoardRoute[] => {
       if (after !== null && anchor === -1) {
         return ok([]);
       }
-      return ok(ordered.slice(anchor + 1).slice(0, Math.min(limit, MAX_COMMENTS)));
+      return ok(
+        ordered
+          .slice(order === 'asc' ? Math.max(anchor, 0) : anchor + 1)
+          .slice(0, Math.min(limit, MAX_COMMENTS)),
+      );
     }),
     issueRoute('/comments/([^/]+)', (issue, { ids }) => {
       const comment = ofIssue(board.comments, issue).find(({ id }) => id === ids[1]);
