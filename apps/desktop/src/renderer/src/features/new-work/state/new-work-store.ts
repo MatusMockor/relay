@@ -1,4 +1,4 @@
-import type { AgentRun, AgentWorkUpload, LauncherFailure } from '@relay/shared';
+import type { AgentRun, AgentWorkUpload, LauncherFailure, LauncherRepeatRisk } from '@relay/shared';
 import { create } from 'zustand';
 import {
   type Attempt,
@@ -12,11 +12,15 @@ export type WorkCheck =
   | { readonly kind: 'none' }
   | { readonly kind: 'checking' }
   | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'done'; readonly found: readonly AgentRun[] };
+  | {
+      readonly kind: 'done';
+      readonly found: readonly AgentRun[];
+      readonly repeatRisk?: LauncherRepeatRisk;
+    };
 
 export type WorkPhase =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'sending' }
+  | { readonly kind: 'sending'; readonly again: boolean }
   | {
       readonly kind: 'failed';
       readonly message: string;
@@ -75,6 +79,12 @@ export const setFiles = (files: readonly AgentWorkUpload[]): void => {
   useNewWorkStore.setState({ files });
 };
 
+export const restoreFiles = (files: readonly AgentWorkUpload[]): void => {
+  if (newWork().phase.kind === 'uncertain') {
+    useNewWorkStore.setState({ files });
+  }
+};
+
 export const setReadingFiles = (readingFiles: boolean): void => {
   useNewWorkStore.setState({ readingFiles });
 };
@@ -86,7 +96,11 @@ export const isReadyToSend = (state: NewWorkState, maxLength: number): boolean =
   state.text.length <= maxLength;
 
 export const beginAttempt = (attempt: Attempt): void => {
-  useNewWorkStore.setState({ attempt, phase: { kind: 'sending' } });
+  useNewWorkStore.setState({ attempt, phase: { kind: 'sending', again: false } });
+};
+
+export const repeatAttempt = (): void => {
+  useNewWorkStore.setState({ phase: { kind: 'sending', again: true } });
 };
 
 export const failAttempt = (

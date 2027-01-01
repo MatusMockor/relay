@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { agentRunFolder } from '../src/state/folders';
 import { useToastStore } from '../src/state/toast-store';
@@ -16,8 +16,8 @@ import {
   resetNewWork,
   restartRelay,
   tap,
+  tapWhenFound,
   tapWhenReady,
-  textFile,
   textOf,
   tile,
   waitForTargets,
@@ -35,14 +35,6 @@ const sendPaperclip = async (): Promise<HTMLElement> => {
   write(dialog, TEXT);
   tap(actionIn(dialog, 'Zadať úlohu'));
   return dialog;
-};
-
-const attach = (dialog: HTMLElement, files: readonly File[]): void => {
-  const input = dialog.querySelector('input[type="file"]');
-  expect(input).not.toBeNull();
-  act(() => {
-    fireEvent.change(input ?? dialog, { target: { files } });
-  });
 };
 
 beforeEach(() => {
@@ -167,6 +159,50 @@ describe('new work without a clear answer', () => {
     expect(textOf(dialog).value).toBe(TEXT);
   });
 
+  it('keeps the first attempt and its key when a resend is refused, also after a restart', async () => {
+    app.work.started = UNCERTAIN;
+    app.show();
+    const dialog = await sendPaperclip();
+    await within(dialog).findByText(/Spojenie sa prerušilo/);
+    tap(actionIn(dialog, 'Skontrolovať'));
+    app.work.failure = { code: 'unauthorized', message: 'Prihlásenie vypršalo.' };
+    await tapWhenFound(dialog, 'Poslať znova');
+    await within(dialog).findByText(
+      /O prvom odoslaní stále nevieme, či vyšlo. Ďalšie nevyšlo. Prihlásenie vypršalo/,
+    );
+    expect(textOf(dialog).readOnly).toBe(true);
+    act(restartRelay);
+    app.work.failure = null;
+    app.work.started = { status: 'done', value: PAPERCLIP_WORK };
+    tap(actionIn(dialog, 'Skontrolovať'));
+    await tapWhenFound(dialog, 'Poslať znova');
+
+    await waitFor(() => {
+      expect(useUiStore.getState().folder).toEqual(agentRunFolder(PAPERCLIP_WORK));
+    });
+    const [first, ...later] = app.work.writes.start;
+    expect(later.length).toBeGreaterThan(0);
+    expect(later.every((write) => write.requestKey === first?.requestKey)).toBe(true);
+    expect(later.at(-1)).toEqual(first);
+  });
+
+  it('says what the service created and continues it with the same key', async () => {
+    const message = 'Úloha DEMO-7 je založená, ale súbor sa nepodarilo nahrať.';
+    app.work.started = { status: 'uncertain', message };
+    app.show();
+    const dialog = await sendPaperclip();
+    await within(dialog).findByText(/Úloha DEMO-7 je založená/);
+    tap(actionIn(dialog, 'Skontrolovať'));
+    app.work.started = { status: 'done', value: PAPERCLIP_WORK };
+    await tapWhenFound(dialog, 'Poslať znova');
+
+    await waitFor(() => {
+      expect(app.work.writes.start).toHaveLength(2);
+    });
+    const [first, second] = app.work.writes.start;
+    expect(second).toEqual(first);
+  });
+
   it('treats a start interrupted by a restart as uncertain', async () => {
     const answer = gate();
     app.work.started = answer.wait().then(() => UNCERTAIN);
@@ -212,7 +248,7 @@ describe('new work without a clear answer', () => {
           agentId: crypto.randomUUID(),
           requestKey: crypto.randomUUID(),
           sentAt: new Date().toISOString(),
-          fileNames: [],
+          files: [],
           knownRuns: [],
         },
       }),
@@ -223,57 +259,5 @@ describe('new work without a clear answer', () => {
 
     expect(textOf(dialog).value).toBe(TEXT);
     expect(tile(dialog, 'Hermes').getAttribute('aria-checked')).toBe('true');
-  });
-});
-
-describe('files of new work', () => {
-  it('sends the attached files and refuses what does not fit', async () => {
-    app.show();
-    const dialog = await openDialog('paperclip');
-    await waitForTargets(dialog, 'Firma');
-    const big = new File(['x'], 'velky.zip');
-    Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
-    attach(dialog, [textFile('zadanie.txt'), big]);
-    await within(dialog).findByRole('button', { name: 'Odstrániť prílohu zadanie.txt' });
-    within(dialog).getByText('Súbor velky.zip je väčší ako 10 MB.');
-    write(dialog, TEXT);
-    await tapWhenReady(dialog, 'Zadať úlohu');
-
-    await waitFor(() => {
-      expect(app.work.writes.start).toHaveLength(1);
-    });
-    const [file] = app.work.writes.start[0]?.work.files ?? [];
-    expect(file).toMatchObject({ name: 'zadanie.txt', mimeType: 'text/plain' });
-    expect(new TextDecoder().decode(file?.bytes)).toBe('ahoj');
-  });
-
-  it('takes at most five files', async () => {
-    app.show();
-    const dialog = await openDialog('hermes');
-    await waitForTargets(dialog, 'Profil');
-    attach(
-      dialog,
-      Array.from({ length: 6 }, (_item, index) => textFile(`subor-${String(index)}.txt`)),
-    );
-
-    await within(dialog).findByText('Naraz sa dá priložiť najviac 5 súborov.');
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(5);
-  });
-
-  it('does not resend without the files a restart lost', async () => {
-    app.work.started = UNCERTAIN;
-    app.show();
-    const dialog = await openDialog('paperclip');
-    await waitForTargets(dialog, 'Firma');
-    attach(dialog, [textFile('zadanie.txt')]);
-    await within(dialog).findByRole('button', { name: 'Odstrániť prílohu zadanie.txt' });
-    write(dialog, TEXT);
-    await tapWhenReady(dialog, 'Zadať úlohu');
-    await within(dialog).findByText(/Neisté zadanie/);
-    act(restartRelay);
-    tap(actionIn(dialog, 'Skontrolovať'));
-
-    await within(dialog).findByText(/Prílohy po reštarte Relay nie sú k dispozícii/);
-    expect(within(dialog).queryByRole('button', { name: 'Poslať znova' })).toBeNull();
   });
 });

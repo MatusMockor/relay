@@ -1,6 +1,7 @@
 import { describeError, isChatDeliveryUncertain } from '@relay/client';
 import { type AgentWorkRef, MAX_AGENT_WORK_TEXT, type NewAgentWork } from '@relay/shared';
 import type { AgentWorkClient } from '../../agent-work/agent-work-client';
+import { filesOfAttempt, missingFiles, sentFileOf } from '../files/sent-files';
 import type { AgentAttempt } from '../state/new-work-draft';
 import {
   beginAttempt,
@@ -10,6 +11,7 @@ import {
   isReadyToSend,
   newWork,
   type NewWorkState,
+  repeatAttempt,
 } from '../state/new-work-store';
 
 export type AgentTarget =
@@ -28,7 +30,7 @@ export interface SendingMoment {
 }
 
 const workOf = (attempt: AgentAttempt, { text, files }: NewWorkState): NewAgentWork => {
-  const content = { text, files: [...files] };
+  const content = { text, files: filesOfAttempt(attempt, files) };
   if (attempt.source === 'hermes') {
     return { source: 'hermes', profile: attempt.profile, ...content };
   }
@@ -47,12 +49,18 @@ type WorkProblem =
 
 type WorkAnswer = { readonly status: 'done'; readonly value: AgentWorkRef } | WorkProblem;
 
-const settleProblem = (problem: WorkProblem): void => {
-  if (problem.status === 'uncertain') {
-    doubtAttempt(problem.message);
+const REPEAT_REFUSED = 'O prvom odoslaní stále nevieme, či vyšlo. Ďalšie nevyšlo.';
+
+const settleFirst = ({ status, message }: WorkProblem): void => {
+  if (status === 'uncertain') {
+    doubtAttempt(message);
     return;
   }
-  failAttempt(problem.message);
+  failAttempt(message);
+};
+
+const settleRepeated = ({ status, message }: WorkProblem): void => {
+  doubtAttempt(status === 'uncertain' ? message : `${REPEAT_REFUSED} ${message}`);
 };
 
 const answerTo = async (
@@ -72,8 +80,8 @@ const answerTo = async (
 const send = async (
   attempt: AgentAttempt,
   { client, onProblem, onStarted }: StartDeps,
+  settle: (problem: WorkProblem) => void,
 ): Promise<void> => {
-  beginAttempt(attempt);
   const answer = await answerTo(attempt, client);
   if (!isCurrent(attempt)) {
     return;
@@ -83,12 +91,9 @@ const send = async (
     onStarted(answer.value);
     return;
   }
-  settleProblem(answer);
+  settle(answer);
   onProblem(attempt.source);
 };
-
-export const hasLostFiles = ({ attempt, files }: NewWorkState): boolean =>
-  attempt !== null && attempt.source !== 't3' && attempt.fileNames.length !== files.length;
 
 export const startAgentWork = async (
   target: AgentTarget,
@@ -99,16 +104,15 @@ export const startAgentWork = async (
   if (!isReadyToSend(state, MAX_AGENT_WORK_TEXT)) {
     return;
   }
-  await send(
-    {
-      ...target,
-      requestKey: crypto.randomUUID(),
-      sentAt: now.toISOString(),
-      fileNames: state.files.map(({ name }) => name),
-      knownRuns: [...knownRuns],
-    },
-    deps,
-  );
+  const attempt: AgentAttempt = {
+    ...target,
+    requestKey: crypto.randomUUID(),
+    sentAt: now.toISOString(),
+    files: state.files.map(sentFileOf),
+    knownRuns: [...knownRuns],
+  };
+  beginAttempt(attempt);
+  await send(attempt, deps, settleFirst);
 };
 
 export const resendAgentWork = async (deps: StartDeps): Promise<void> => {
@@ -117,8 +121,9 @@ export const resendAgentWork = async (deps: StartDeps): Promise<void> => {
   if (attempt === null || attempt.source === 't3' || phase.kind !== 'uncertain') {
     return;
   }
-  if (phase.check.kind !== 'done' || hasLostFiles(state)) {
+  if (phase.check.kind !== 'done' || missingFiles(state).length > 0) {
     return;
   }
-  await send(attempt, deps);
+  repeatAttempt();
+  await send(attempt, deps, settleRepeated);
 };

@@ -2,12 +2,13 @@ import { isChatDeliveryUncertain } from '@relay/client';
 import {
   type LauncherChoice,
   type LauncherFailure,
+  type LauncherLaunchResult,
   type LauncherOwnSource,
-  type LaunchProjectOption,
   MAX_OWN_INSTRUCTION_LENGTH,
 } from '@relay/shared';
 import { errorText, launchFailureText, startedText } from '../../launcher/launcher-labels';
 import type { LauncherClient } from '../../launcher/launcher-client';
+import type { ThreadTarget } from '../state/new-work-draft';
 import {
   beginAttempt,
   doubtAttempt,
@@ -15,6 +16,7 @@ import {
   finishWriting,
   isReadyToSend,
   newWork,
+  repeatAttempt,
   showCheck,
 } from '../state/new-work-store';
 
@@ -25,7 +27,7 @@ export interface StartedThread {
 }
 
 export interface ThreadDeps {
-  readonly client: Pick<LauncherClient, 'open' | 'launch' | 'reconcile'>;
+  readonly client: Pick<LauncherClient, 'open' | 'launch' | 'continueLaunch' | 'reconcile'>;
   readonly now: Date;
   readonly onStarted: (thread: StartedThread) => void;
   readonly onProblem: (reason: LauncherFailure['reason'] | null) => void;
@@ -33,7 +35,7 @@ export interface ThreadDeps {
 
 export interface ThreadPlan {
   readonly choice: LauncherChoice;
-  readonly project: LaunchProjectOption;
+  readonly target: ThreadTarget;
 }
 
 const EARLIER_TEXT = 'Vlákno z tohto zadania už beží.';
@@ -52,33 +54,47 @@ const isCurrent = (writingId: string): boolean => {
   return attempt?.source === 't3' && current === writingId;
 };
 
-const settleFailure = (failure: LauncherFailure, repeat: boolean): void => {
-  if (failure.reason === 'uncertain') {
-    doubtAttempt(null);
-    return;
-  }
-  if (repeat) {
-    doubtAttempt(`${REPEAT_REFUSED} ${launchFailureText(failure)}`);
-    return;
-  }
-  failAttempt(launchFailureText(failure), failure.reason);
+interface Settlement {
+  readonly refused: (failure: LauncherFailure) => void;
+  readonly broken: (error: unknown) => void;
+}
+
+const FIRST: Settlement = {
+  refused: (failure) => {
+    if (failure.reason === 'uncertain') {
+      doubtAttempt(null);
+      return;
+    }
+    failAttempt(launchFailureText(failure), failure.reason);
+  },
+  broken: (error) => {
+    if (isChatDeliveryUncertain(error)) {
+      doubtAttempt(null);
+      return;
+    }
+    failAttempt(errorText(error));
+  },
 };
 
-const settleError = (error: unknown, repeat: boolean): void => {
-  if (repeat || isChatDeliveryUncertain(error)) {
-    doubtAttempt(null);
-    return;
-  }
-  failAttempt(errorText(error));
+const REPEATED: Settlement = {
+  refused: ({ detail, reason }) => {
+    doubtAttempt(reason === 'uncertain' ? null : `${REPEAT_REFUSED} ${detail}`);
+  },
+  broken: (error) => {
+    doubtAttempt(isChatDeliveryUncertain(error) ? null : `${REPEAT_REFUSED} ${errorText(error)}`);
+  },
 };
 
-const launch = async (
-  { choice, project }: ThreadPlan,
+const earlierOrStarted = (isEarlier: boolean | undefined, target: ThreadTarget | null): string =>
+  isEarlier === true || target === null ? EARLIER_TEXT : startedText(target);
+
+const send = async (
+  target: ThreadTarget | null,
   { client, now, onProblem, onStarted }: ThreadDeps,
-  repeat: boolean,
+  request: (draftId: string) => Promise<LauncherLaunchResult>,
+  settlement: Settlement,
 ): Promise<void> => {
   const source = instruction(now);
-  beginAttempt({ source: 't3' });
   const settle = (finish: () => void, reason: LauncherFailure['reason'] | null = null): void => {
     if (!isCurrent(source.id)) {
       return;
@@ -88,35 +104,39 @@ const launch = async (
   };
   try {
     const { draftId } = await client.open(source);
-    const { outcome, choiceSaved } = await client.launch({
-      draftId,
-      choice,
-      remember: true,
-      repeat,
-    });
+    const { outcome, choiceSaved } = await request(draftId);
     if (outcome.status !== 'started') {
       settle(() => {
-        settleFailure(outcome, repeat);
+        settlement.refused(outcome);
       }, outcome.reason);
       return;
     }
     if (isCurrent(source.id)) {
       finishWriting();
     }
-    const text = outcome.isEarlier === true ? EARLIER_TEXT : startedText(project);
+    const text = earlierOrStarted(outcome.isEarlier, target);
     onStarted({ text, url: outcome.url, choiceSaved });
   } catch (error) {
     settle(() => {
-      settleError(error, repeat);
+      settlement.broken(error);
     });
   }
 };
 
-export const startThread = async (plan: ThreadPlan, deps: ThreadDeps): Promise<void> => {
+export const startThread = async (
+  { choice, target }: ThreadPlan,
+  deps: ThreadDeps,
+): Promise<void> => {
   if (!isReadyToSend(newWork(), MAX_OWN_INSTRUCTION_LENGTH)) {
     return;
   }
-  await launch(plan, deps, false);
+  beginAttempt({ source: 't3', target });
+  await send(
+    target,
+    deps,
+    (draftId) => deps.client.launch({ draftId, choice, remember: true, repeat: false }),
+    FIRST,
+  );
 };
 
 const isThreadUncertain = (): boolean => {
@@ -124,14 +144,21 @@ const isThreadUncertain = (): boolean => {
   return attempt?.source === 't3' && phase.kind === 'uncertain' && phase.check.kind !== 'checking';
 };
 
-export const startThreadAnyway = async (plan: ThreadPlan, deps: ThreadDeps): Promise<void> => {
-  if (!isThreadUncertain()) {
+export const continueThread = async (deps: ThreadDeps): Promise<void> => {
+  const { attempt, phase } = newWork();
+  if (attempt?.source !== 't3' || phase.kind !== 'uncertain' || phase.check.kind !== 'done') {
     return;
   }
-  await launch(plan, deps, true);
+  repeatAttempt();
+  await send(attempt.target, deps, (draftId) => deps.client.continueLaunch(draftId), REPEATED);
 };
 
-export const checkThread = async ({ client, now, onStarted }: ThreadDeps): Promise<void> => {
+export const checkThread = async ({
+  client,
+  now,
+  onProblem,
+  onStarted,
+}: ThreadDeps): Promise<void> => {
   if (!isThreadUncertain()) {
     return;
   }
@@ -143,8 +170,13 @@ export const checkThread = async ({ client, now, onStarted }: ThreadDeps): Promi
     if (!isCurrent(source.id)) {
       return;
     }
+    if (unsettled?.repeatRisk !== undefined) {
+      showCheck({ kind: 'done', found: [], repeatRisk: unsettled.repeatRisk });
+      return;
+    }
     if (unsettled !== null) {
-      showCheck({ kind: 'done', found: [] });
+      showCheck({ kind: 'failed', message: unsettled.detail });
+      onProblem(unsettled.reason);
       return;
     }
     if (started === null) {

@@ -154,3 +154,15 @@ export const textFile = (name: string, text = 'ahoj'): File => {
   const file = new File([bytes], name, { type: 'text/plain' });
   return Object.assign(file, { arrayBuffer: () => Promise.resolve(bytes.slice().buffer) });
 };
+
+export const attach = (dialog: HTMLElement, files: readonly File[]): void => {
+  const input = dialog.querySelector('input[type="file"]');
+  expect(input).not.toBeNull();
+  act(() => {
+    fireEvent.change(input ?? dialog, { target: { files } });
+  });
+};
+
+export const tapWhenFound = async (dialog: HTMLElement, name: string): Promise<void> => {
+  tap(await within(dialog).findByRole('button', { name }));
+};

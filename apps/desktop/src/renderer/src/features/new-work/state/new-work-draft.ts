@@ -1,13 +1,16 @@
-import { IsoDateTimeSchema } from '@relay/shared';
+import { IsoDateTimeSchema, LaunchActionSchema } from '@relay/shared';
 import { z } from 'zod';
 import { readStored, writeStored } from '../../emoji/stored-value';
 
 const DRAFT_KEY = 'relay.new-work.draft';
 
+const SentFileSchema = z.object({ name: z.string(), size: z.number().int().nonnegative() });
+export type SentFile = Readonly<z.infer<typeof SentFileSchema>>;
+
 const SentSchema = z.object({
   requestKey: z.uuid(),
   sentAt: IsoDateTimeSchema,
-  fileNames: z.array(z.string()),
+  files: z.array(SentFileSchema),
   knownRuns: z.array(z.string()),
 });
 
@@ -21,7 +24,18 @@ const AgentAttemptSchema = z.discriminatedUnion('source', [
 ]);
 export type AgentAttempt = Readonly<z.infer<typeof AgentAttemptSchema>>;
 
-const ThreadAttemptSchema = z.object({ source: z.literal('t3') });
+const ThreadTargetSchema = z.object({
+  title: z.string(),
+  isScratch: z.boolean(),
+  agent: z.string(),
+  action: LaunchActionSchema,
+});
+export type ThreadTarget = Readonly<z.infer<typeof ThreadTargetSchema>>;
+
+const ThreadAttemptSchema = z.object({
+  source: z.literal('t3'),
+  target: ThreadTargetSchema.nullable().default(null),
+});
 export type ThreadAttempt = Readonly<z.infer<typeof ThreadAttemptSchema>>;
 
 export type Attempt = AgentAttempt | ThreadAttempt;

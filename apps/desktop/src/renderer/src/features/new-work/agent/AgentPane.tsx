@@ -2,6 +2,7 @@ import { type AgentWorkSourceKind, MAX_AGENT_WORK_TEXT } from '@relay/shared';
 import { type RefObject, useRef } from 'react';
 import type { AgentWorkClient } from '../../agent-work/agent-work-client';
 import { useKeptFocus } from '../../launcher/use-kept-focus';
+import { missingFiles } from '../files/sent-files';
 import { WorkFiles } from '../files/WorkFiles';
 import { closeNewWork } from '../open-new-work';
 import { AvailabilityNote } from '../source/AvailabilityNote';
@@ -14,7 +15,6 @@ import { WorkFooter } from '../WorkFooter';
 import { WorkText } from '../WorkText';
 import { StartAction, UncertainActions } from './AgentActions';
 import { AgentTargetFields } from './AgentTargetFields';
-import { hasLostFiles } from './start-agent-work';
 import { useAgentStart } from './use-agent-start';
 import { useAgentTarget } from './use-agent-target';
 import { PAUSED_NOTE, WORK_COPY } from './work-copy';
@@ -38,7 +38,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
   const reachable = availability.kind === 'ready' || availability.kind === 'loading';
   const sending = phase.kind === 'sending';
   const uncertain = phase.kind === 'uncertain' ? phase : null;
-  const lostFiles = hasLostFiles(state);
+  const lostFiles = missingFiles(state).map(({ name }) => name);
   const target = availability.kind === 'ready' ? choice.target : null;
   const startable = target !== null && isReadyToSend(state, MAX_AGENT_WORK_TEXT);
   const start = () => {
@@ -73,7 +73,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
           onOpen={actions.open}
         />
       )}
-      {uncertain === null ? <AvailabilityNote source={source} availability={availability} /> : null}
+      <AvailabilityNote source={source} availability={availability} />
       {uncertain === null && reachable ? (
         <p className="lch-note">{paused ? PAUSED_NOTE : copy.note}</p>
       ) : null}
@@ -81,19 +81,20 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
         {uncertain === null ? null : (
           <UncertainActions
             phase={uncertain}
-            lostFiles={lostFiles}
+            lostFiles={lostFiles.length > 0}
+            reachable={reachable || availability.kind === 'offline'}
             onCheck={actions.check}
             onResend={actions.resend}
           />
         )}
-        {uncertain === null && !reachable ? (
+        {reachable || (uncertain !== null && availability.kind === 'offline') ? null : (
           <ConnectAction
             source={source}
             availability={availability}
             checking={sources.checking}
             onRetry={sources.retry}
           />
-        ) : null}
+        )}
         {uncertain === null && reachable ? (
           <StartAction label={copy.start} sending={sending} disabled={!startable} onStart={start} />
         ) : null}

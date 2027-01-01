@@ -4,18 +4,20 @@ import { filesOf } from '../../compose/attachments/attachment-inputs';
 import { isLocked, useNewWorkStore } from '../state/new-work-store';
 import { FileList } from './FileList';
 import { addFiles } from './read-files';
+import { missingFiles } from './sent-files';
 
 export function WorkFiles() {
   const files = useNewWorkStore((state) => state.files);
   const reading = useNewWorkStore((state) => state.readingFiles);
   const locked = useNewWorkStore(isLocked);
+  const closed = useNewWorkStore((state) => isLocked(state) && missingFiles(state).length === 0);
   const input = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<readonly string[]>([]);
   return (
     <div className="nw-files">
       <IconButton
         label="Priložiť súbor"
-        disabled={locked || reading}
+        disabled={closed || reading}
         onClick={() => {
           input.current?.click();
         }}
