@@ -12,7 +12,7 @@ export interface UploadJob {
   readonly issueId: string;
   readonly isNewTask: boolean;
   readonly files: readonly AgentWorkUpload[];
-  readonly consequence: string;
+  readonly consequence?: string;
 }
 
 export interface UploadDeps {
@@ -89,7 +89,7 @@ export class UploadedFiles {
 
   private async upload(
     { reads, writes }: UploadDeps,
-    { companyId, issueId, consequence }: UploadJob,
+    { companyId, issueId, consequence = '' }: UploadJob,
     file: PreparedFile,
     foreign: ReadonlySet<string>,
   ): Promise<string> {
@@ -107,7 +107,7 @@ export class UploadedFiles {
         return landed;
       }
       throw refused(
-        `Súbor ${file.file.name} sa nepodarilo nahrať. ${error.message} ${consequence}`,
+        `Súbor ${file.file.name} sa nepodarilo nahrať. ${error.message} ${consequence}`.trim(),
         error,
       );
     }

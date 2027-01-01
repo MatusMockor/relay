@@ -3,7 +3,7 @@ import { unsupportedWork } from '../../work/agent-work-error';
 import { approvalDecision } from './approval-decision';
 import type { DecisionContext, DecisionHandler } from './decision-handler';
 import { interactionDecision } from './interaction-decision';
-import { refused } from './paperclip-work-refusal';
+import { changed, refused } from './paperclip-work-refusal';
 import { reviewDecision } from './review-decision';
 import { readTask } from './task-reader';
 import { toRequests } from './task-requests';
@@ -25,7 +25,7 @@ const ALLOWED: Readonly<Record<AgentWorkRequest['kind'], readonly AgentWorkDecis
 
 const assertFits = (request: AgentWorkRequest | undefined, decision: AgentWorkDecision): void => {
   if (request === undefined) {
-    throw refused('Úloha sa medzitým zmenila a nič sa neodoslalo. Pozri si ju znova.');
+    throw changed('Úloha sa medzitým zmenila a nič sa neodoslalo. Pozri si ju znova.');
   }
   if (!ALLOWED[request.kind].includes(decision.kind)) {
     throw unsupportedWork();

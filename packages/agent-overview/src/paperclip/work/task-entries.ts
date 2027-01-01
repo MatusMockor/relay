@@ -4,6 +4,7 @@ import type {
   AgentWorkFile,
   AgentWorkStep,
 } from '@relay/shared/domain';
+import { z } from 'zod';
 import { toIso } from '../../core/timestamp';
 import { agentAuthorOf, agentNamed, isMe, type PaperclipTask } from './paperclip-task';
 import type {
@@ -84,9 +85,9 @@ const excerptOf = (body: string): string => {
 
 const placed = (at: string, entry: AgentWorkEntry): Placed => ({ moment: Date.parse(at), entry });
 
-const assignment = (task: TaskTimeline): Placed => {
+export const toAssignment = (task: TaskTimeline): AgentWorkEntry => {
   const { issue } = task;
-  return placed(issue.createdAt, {
+  return {
     kind: 'message',
     id: issue.id,
     author: authorOf(task, issue.createdByAgentId, issue.createdByUserId),
@@ -95,8 +96,13 @@ const assignment = (task: TaskTimeline): Placed => {
     streaming: false,
     files: filesOf(task, null),
     requestKey: null,
-  });
+  };
 };
+
+const requestKeyOf = (task: TaskTimeline, comment: PaperclipComment): string | null =>
+  !agentAuthorOf(comment) && comment.authorUserId && isMe(task, comment.authorUserId)
+    ? (z.uuid().safeParse(comment.clientRequestId).data ?? null)
+    : null;
 
 const message = (task: TaskTimeline, comment: PaperclipComment): Placed =>
   placed(comment.createdAt, {
@@ -107,7 +113,7 @@ const message = (task: TaskTimeline, comment: PaperclipComment): Placed =>
     markdown: comment.body,
     streaming: false,
     files: filesOf(task, comment.id),
-    requestKey: null,
+    requestKey: requestKeyOf(task, comment),
   });
 
 const documentCard = ({ id, key, title, body, updatedAt }: PaperclipDocument): Placed =>
@@ -144,7 +150,10 @@ const runsOf = ({ runs, liveRuns }: TaskTimeline): Omit<PaperclipTaskRun, 'finis
   return [...runs.filter(({ runId }) => !liveIds.has(runId)), ...live];
 };
 
-export const toEntries = (task: TaskTimeline, before = Number.POSITIVE_INFINITY) => {
+export const toEntries = (
+  task: TaskTimeline,
+  before = Number.POSITIVE_INFINITY,
+): AgentWorkEntry[] => {
   const [oldest] = task.comments;
   const from = task.hasEarlier && oldest ? Date.parse(oldest.createdAt) : Number.NEGATIVE_INFINITY;
   const around = [
@@ -154,8 +163,7 @@ export const toEntries = (task: TaskTimeline, before = Number.POSITIVE_INFINITY)
   const spoken = task.comments
     .filter(({ deletedAt }) => !deletedAt)
     .map((comment) => message(task, comment));
-  const entries = [...spoken, ...around]
+  return [...spoken, ...around]
     .sort((left, right) => left.moment - right.moment)
     .map(({ entry }) => entry);
-  return task.hasEarlier ? entries : [assignment(task).entry, ...entries];
 };

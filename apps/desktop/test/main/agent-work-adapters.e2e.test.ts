@@ -50,23 +50,23 @@ describe('work with agents through the real sources', () => {
       },
       ref,
     );
+    const shown = () => events.reduce(applied, null);
     const texts = () =>
-      (events.reduce(applied, null)?.entries ?? []).flatMap((entry) =>
+      (shown()?.entries ?? []).flatMap((entry) =>
         entry.kind === 'message' ? [entry.markdown] : [],
       );
-    return { events, ends, texts };
+    const reply = async (text: string) =>
+      expectOk(
+        await world.bridge.invoke('local.agentWork.reply', {
+          ref,
+          replyKey: shown()?.replyKey ?? 'nothing shown',
+          text,
+          files: [],
+          requestKey: KEY,
+        }),
+      );
+    return { events, ends, texts, reply };
   };
-
-  const reply = async (ref: AgentWorkRef, text: string) =>
-    expectOk(
-      await world.bridge.invoke('local.agentWork.reply', {
-        ref,
-        replyKey: 'open',
-        text,
-        files: [],
-        requestKey: KEY,
-      }),
-    );
 
   const conversation = () =>
     world.hermes.gateway.add({
@@ -86,8 +86,8 @@ describe('work with agents through the real sources', () => {
     const live = conversation();
     const open = watch(HERMES_REF);
     await expect.poll(open.texts).toEqual(['Začni']);
-    expect(await reply(HERMES_REF, 'Pokračuj')).toEqual(DONE);
-    expect(await reply(HERMES_REF, 'Pokračuj')).toEqual(DONE);
+    expect(await open.reply('Pokračuj')).toEqual(DONE);
+    expect(await open.reply('Pokračuj')).toEqual(DONE);
     await expect.poll(open.texts).toEqual(['Začni', 'Pokračuj']);
     expect(world.hermes.calls.filter(({ method }) => method === 'prompt.submit')).toHaveLength(1);
 
@@ -101,8 +101,8 @@ describe('work with agents through the real sources', () => {
     world.paperclip.board.addComment(issue.id, 'Mám prvý návrh.');
     const open = watch(ref);
     await expect.poll(open.texts).toContain('Mám prvý návrh.');
-    expect(await reply(ref, 'Pokračuj')).toEqual(DONE);
-    expect(await reply(ref, 'Pokračuj')).toEqual(DONE);
+    expect(await open.reply('Pokračuj')).toEqual(DONE);
+    expect(await open.reply('Pokračuj')).toEqual(DONE);
     await expect.poll(open.texts).toContain('Pokračuj');
     expect(world.paperclip.board.comments).toHaveLength(2);
 

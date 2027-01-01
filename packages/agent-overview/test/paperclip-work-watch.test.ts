@@ -44,6 +44,7 @@ describe('watching a Paperclip task', () => {
       requests: [{ kind: 'review' }],
       working: false,
       stopKey: null,
+      replyNotice: 'Tvoja správa odovzdá úlohu agentovi Robin.',
       reply: { allowed: true },
       acceptsFiles: true,
     });
@@ -95,7 +96,10 @@ describe('watching a Paperclip task', () => {
     const run = board.addRun(issue.id, { status: 'running' });
     const watched = world.watch(issue);
     await vi.waitFor(() => {
-      expect(watched.details().at(-1)).toMatchObject({ state: 'working', stopKey: run.id });
+      expect(watched.details().at(-1)).toMatchObject({
+        state: 'working',
+        stopKey: run.id,
+      });
     });
     const polls = () => stub.requests.filter((item) => item.endsWith('/live-runs')).length;
     const seen = polls();
@@ -228,13 +232,14 @@ describe('watching a Paperclip task', () => {
     );
     const detail = await world.detail(issue);
     expect(detail.hasEarlier).toBe(true);
-    expect(detail.entries.map(({ id }) => id)).toEqual(all.slice(130).map(({ id }) => id));
-    const second = await source.earlier(refOf(issue), detail.entries[0]?.id ?? '', signal);
+    const [assignment, oldest] = detail.entries;
+    expect(assignment).toMatchObject({ id: issue.id, markdown: issue.description });
+    expect(detail.entries.slice(1).map(({ id }) => id)).toEqual(all.slice(130).map(({ id }) => id));
+    const second = await source.earlier(refOf(issue), oldest?.id ?? '', signal);
     expect(second.entries.map(({ id }) => id)).toEqual(all.slice(30, 130).map(({ id }) => id));
     expect(second.hasEarlier).toBe(true);
     const first = await source.earlier(refOf(issue), second.entries[0]?.id ?? '', signal);
     expect(first.entries.map(({ id }) => id)).toEqual([
-      issue.id,
       `run:${early.id}`,
       ...all.slice(0, 30).map(({ id }) => id),
     ]);

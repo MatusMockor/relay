@@ -1,8 +1,7 @@
-import { changedWork } from '../../work/agent-work-error';
 import type { AgentWorkResumeOf, AgentWorkStopOf } from '../../work/agent-work-source';
 import { LostAnswerError } from './lost-answer-error';
 import type { PaperclipWorkReads } from './paperclip-work-reads';
-import { refused } from './paperclip-work-refusal';
+import { changed } from './paperclip-work-refusal';
 import type { PaperclipWorkWrites } from './paperclip-work-writes';
 import { isAvailable, responsibleAgentOf } from './responsible-agent';
 import { runIdsOf } from './stop-key';
@@ -26,16 +25,12 @@ export const stopTask = async (
   reads: PaperclipWorkReads,
   writes: PaperclipWorkWrites,
 ): Promise<void> => {
-  const runs = await reads.liveRuns(issueId);
+  const shown = runIdsOf(stopKey);
+  const runs = (await reads.liveRuns(issueId)).filter(({ id }) => shown.has(id));
   if (runs.length === 0) {
-    throw refused('Na úlohe teraz nikto nepracuje.');
+    throw changed('Práca, ktorú si videl, už nebeží a nič sa nezastavilo. Pozri si úlohu znova.');
   }
-  const asked = runIdsOf(stopKey);
-  const shown = runs.filter(({ id }) => asked.has(id));
-  if (shown.length === 0) {
-    throw changedWork();
-  }
-  for (const { id } of shown) {
+  for (const { id } of runs) {
     await unlessApplied(
       () => writes.cancelRun(id),
       async () => (await reads.liveRuns(issueId)).every((run) => run.id !== id),
@@ -49,21 +44,17 @@ export const resumeTaskAgent = async (
   writes: PaperclipWorkWrites,
 ): Promise<void> => {
   const responsible = responsibleAgentOf(await readTask(reads, ref));
-  if (responsible.kind !== 'known') {
-    throw refused('Nie je jasné, ktorý agent má pokračovať. Spusti ho v Paperclipe.');
+  if (responsible.kind !== 'known' || responsible.agent.id !== agentId) {
+    throw changed('Na úlohe je medzitým iný agent a nikto sa nespustil. Pozri si ju znova.');
   }
-  const { id, status } = responsible.agent;
-  if (id !== agentId) {
-    throw changedWork();
-  }
-  if (status !== 'paused') {
-    throw refused('Agent nie je pozastavený.');
+  if (responsible.agent.status !== 'paused') {
+    throw changed('Agent už nie je pozastavený.');
   }
   await unlessApplied(
-    () => writes.resume(id),
+    () => writes.resume(agentId),
     async () =>
       (await reads.agents(ref.companyId)).some(
-        (agent) => agent.id === id && agent.status !== 'paused' && isAvailable(agent),
+        (agent) => agent.id === agentId && agent.status !== 'paused' && isAvailable(agent),
       ),
   );
 };

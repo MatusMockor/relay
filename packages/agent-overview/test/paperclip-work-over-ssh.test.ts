@@ -41,13 +41,14 @@ describe('work with Paperclip over SSH', () => {
     });
     board.addRun(issue.id);
     const large = textFile('veľký.txt', 'x'.repeat(3 * 1024 * 1024));
+    const replyKey = await world.replyKey(issue);
     await source.reply(
       {
         ref: refOf(issue),
-        replyKey: 'open',
         text: 'Tu je zdroj.',
         files: [large],
         requestKey: randomUUID(),
+        replyKey,
       },
       signal,
     );
@@ -87,14 +88,10 @@ describe('work with Paperclip over SSH', () => {
   it('finds out about a message whose answer was lost', async () => {
     world = await connect('box.test');
     const issue = world.board.addIssue();
+    const replyKey = await world.replyKey(issue);
     world.stub.tasks.loseNext({ method: 'PATCH', path: /issues/, isProcessed: true });
-    const input = {
-      ref: refOf(issue),
-      replyKey: 'open',
-      text: 'Ahoj',
-      files: [],
-      requestKey: randomUUID(),
-    };
+    const message = { text: 'Ahoj', files: [], requestKey: randomUUID() };
+    const input = { ref: refOf(issue), replyKey, ...message };
     expect(await world.source.reply(input, world.signal)).toMatchObject({ status: 'done' });
     expect(world.board.comments).toHaveLength(1);
   });
