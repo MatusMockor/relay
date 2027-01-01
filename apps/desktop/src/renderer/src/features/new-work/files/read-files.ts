@@ -26,7 +26,12 @@ const readUpload = async (file: File): Promise<WorkFile[]> =>
     }),
   );
 
-const fits = (file: File): boolean => file.size <= MAX_AGENT_WORK_FILE_BYTES;
+const problemOf = ({ name, size }: File): string | null => {
+  if (size === 0) {
+    return `Súbor ${name} je prázdny.`;
+  }
+  return size > MAX_AGENT_WORK_FILE_BYTES ? `Súbor ${name} je väčší ako 10 MB.` : null;
+};
 
 const readAll = async (files: readonly File[]) => {
   setReadingFiles(true);
@@ -78,14 +83,12 @@ export const addFiles = async (picked: readonly File[]): Promise<readonly string
   if (isLocked(state)) {
     return [];
   }
-  const small = picked.filter(fits);
-  const accepted = small.slice(0, MAX_AGENT_WORK_FILES - state.files.length);
-  const refused = picked
-    .filter((file) => !fits(file))
-    .map(({ name }) => `Súbor ${name} je väčší ako 10 MB.`);
+  const usable = picked.filter((file) => problemOf(file) === null);
+  const accepted = usable.slice(0, MAX_AGENT_WORK_FILES - state.files.length);
+  const refused = picked.map(problemOf).filter((problem) => problem !== null);
   const { uploads, unread } = await readAll(accepted);
   setFiles([...newWork().files, ...uploads]);
-  return [...refused, ...(accepted.length < small.length ? [TOO_MANY] : []), ...unread];
+  return [...refused, ...(accepted.length < usable.length ? [TOO_MANY] : []), ...unread];
 };
 
 export const removeFile = (index: number): void => {
