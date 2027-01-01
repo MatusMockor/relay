@@ -2,7 +2,7 @@ import type { AgentWorkRequest } from '@relay/shared';
 import { useEffect } from 'react';
 import { useOpenedWork } from '../work-context';
 import { ConfirmationRequest } from './ConfirmationRequest';
-import { goneUncertain, keepDecisionsOn, useDecisions } from './decision-store';
+import { goneUnsettled, keepDecisionsOn, useDecisions } from './decision-store';
 import { ElsewhereRequest } from './ElsewhereRequest';
 import { GoneDecision } from './GoneDecision';
 import { PermissionRequest } from './PermissionRequest';
@@ -36,7 +36,7 @@ export interface WorkRequestsProps {
 
 export function WorkRequests({ requests, blocked }: WorkRequestsProps) {
   const { work } = useOpenedWork();
-  const gone = goneUncertain(
+  const gone = goneUnsettled(
     useDecisions(work),
     requests.map(({ id }) => id),
   );

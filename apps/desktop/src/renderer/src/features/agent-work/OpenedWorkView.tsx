@@ -1,5 +1,5 @@
 import type { AgentWorkDetail, AgentWorkRef } from '@relay/shared';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useUiStore } from '../../state/ui-store';
 import { AgentsNotice } from '../agents/AgentsNotice';
 import { MessengerLoading } from '../messenger/MessengerState';
@@ -13,6 +13,7 @@ import type { WorkState } from './live/work-state';
 import { useWork } from './live/work-store';
 import { useFocusWhenLost } from './open/use-focus-when-lost';
 import { useRunSelection } from './open/use-run-selection';
+import { forgetFailedDecisions } from './requests/decision-store';
 import { WorkRequests } from './requests/WorkRequests';
 import { useWorkRun } from './runs/use-work-runs';
 import { SOURCE_WORDS } from './source-words';
@@ -78,6 +79,12 @@ export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
   const documentKey = isGone(state.problem) ? null : wanted;
   const section = useRef<HTMLElement>(null);
   const opened = useMemo(() => ({ work, client, watcher }), [client, watcher, work]);
+  useEffect(
+    () => () => {
+      forgetFailedDecisions(work);
+    },
+    [work],
+  );
   useRunSelection(work);
   useFocusWhenLost(section);
   return (
