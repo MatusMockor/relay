@@ -27,13 +27,13 @@ const sendUnsure = async (stub: AgentWorkBridgeStub) => {
   expect(await screen.findByText(/Neisté odoslanie/)).toBeDefined();
 };
 
-const delivered = () => {
+const delivered = (requestKey: string | null) => {
   const detail = paperclipDetail();
   return {
     ...detail,
     entries: [
       ...detail.entries,
-      myMessage({ id: 'sent', at: '2026-12-29T11:00:00.000Z', markdown: TEXT }),
+      myMessage({ id: 'sent', at: '2026-12-29T11:00:00.000Z', markdown: TEXT, requestKey }),
     ],
   };
 };
@@ -73,10 +73,10 @@ describe('a reply nobody confirmed', () => {
     expect(new Set(keys).size).toBe(1);
   });
 
-  it('clears the field when the check finds the message', async () => {
+  it('clears the field when the run shows the message under its key', async () => {
     const { stub } = workStub(paperclipDetail());
     await sendUnsure(stub);
-    stub.setDetail(delivered());
+    stub.setDetail(delivered(stub.writes.reply[0]?.requestKey ?? null));
     await waitFor(() => {
       expect(field().value).toBe('');
     });
@@ -84,14 +84,45 @@ describe('a reply nobody confirmed', () => {
     expect(stub.writes.reply).toHaveLength(1);
   });
 
-  it('does not take an older message with the same text for the new one', async () => {
-    const { stub } = workStub(delivered());
+  it('never takes another message with the same text for a delivery', async () => {
+    const { stub } = workStub(paperclipDetail());
     await sendUnsure(stub);
+    act(() => {
+      stub.setDetail(delivered(null));
+    });
     click(button('Skontrolovať'));
     await waitFor(() => {
       expect(button('Poslať znova')).toBeDefined();
     });
+    expect(inWork().getByText(/nie je potvrdenie, že dorazila/)).toBeDefined();
     expect(field().value).toBe(TEXT);
+  });
+
+  it('stays uncertain under the same key when the repeat is refused', async () => {
+    const { stub } = workStub(paperclipDetail());
+    await sendUnsure(stub);
+    const repeat = async () => {
+      click(button('Skontrolovať'));
+      await waitFor(() => {
+        expect(button('Poslať znova')).toBeDefined();
+      });
+      click(button('Poslať znova'));
+      await settled();
+    };
+    stub.failure = { code: 'conflict', message: 'Úloha je zamknutá.' };
+    await repeat();
+    expect(inWork().getByText(/Opakovanie neprešlo: Úloha je zamknutá\./)).toBeDefined();
+    expect(field().value).toBe(TEXT);
+    expect(field().readOnly).toBe(true);
+    expect(sendButton().disabled).toBe(true);
+
+    stub.failure = null;
+    stub.written = { status: 'done', value: null };
+    await repeat();
+    expect(field().value).toBe('');
+    const keys = stub.writes.reply.map(({ requestKey }) => requestKey);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
   });
 
   it('stays uncertain after leaving the run', async () => {

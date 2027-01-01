@@ -3,8 +3,8 @@ import { showToast } from '../../../state/toast-store';
 import type { WorkState } from '../live/work-state';
 import { markDecided } from '../requests/decide';
 import type { OpenedWork } from '../work-context';
-import { feedMarkOf, type SentWork, wasDelivered } from '../write/delivered';
-import { outcomeOf } from '../write/write-outcome';
+import { wasDelivered } from '../write/delivered';
+import { outcomeOf, outcomeOfRepeat, stillUncertain } from '../write/write-outcome';
 import {
   clearWorkComposer,
   patchWorkComposer,
@@ -18,13 +18,15 @@ import { canDeliver, decisionFrom, isNoteStale, isUnlocked } from './work-target
 
 type Shown = Pick<WorkState, 'detail' | 'problem'>;
 
+interface Delivery {
+  readonly attempt: WorkAttempt;
+  readonly replyKey: string;
+  readonly repeated: boolean;
+}
+
 export const DELIVERED_TEXT = 'Správa dorazila.';
 const UNREADABLE_FILE = 'Súbor sa nepodarilo prečítať. Odstráň ho a prilož znova.';
-
-const sentOf = ({ text, files, lostFiles }: WorkComposerState): SentWork => ({
-  text,
-  fileNames: [...lostFiles, ...files.map(({ name }) => name)],
-});
+const UNREADABLE_ON_REPEAT = 'Súbor sa nepodarilo prečítať.';
 
 const readFiles = (state: WorkComposerState): Promise<AgentWorkUpload[] | null> =>
   state.note === null ? uploadsOf(state.files).catch(() => null) : Promise.resolve([]);
@@ -38,23 +40,32 @@ const settle = (opened: OpenedWork, { note, files }: WorkComposerState): void =>
   }
 };
 
-const deliver = async (
-  opened: OpenedWork,
-  attempt: WorkAttempt,
-  { replyKey }: AgentWorkDetail,
-): Promise<void> => {
+const unreadable = (
+  { files }: WorkComposerState,
+  { attempt, repeated }: Delivery,
+): Partial<WorkComposerState> =>
+  repeated
+    ? {
+        files: [],
+        lostFiles: files.map(({ name }) => name),
+        send: { ...stillUncertain(UNREADABLE_ON_REPEAT), attempt, check: 'none' },
+      }
+    : { send: { kind: 'failed', message: UNREADABLE_FILE } };
+
+const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> => {
   const { work, client } = opened;
+  const { attempt, replyKey, repeated } = delivery;
+  const { requestKey } = attempt;
   const state = workComposerOf(work);
   const { text, note } = state;
-  const { requestKey } = attempt;
   const sending: WorkSend = { kind: 'sending', attempt };
   patchWorkComposer(work, { send: sending });
   const files = await readFiles(state);
   if (files === null) {
-    patchWorkComposer(work, { send: { kind: 'failed', message: UNREADABLE_FILE } });
+    patchWorkComposer(work, unreadable(state, delivery));
     return;
   }
-  const outcome = await outcomeOf(() =>
+  const write = () =>
     note === null
       ? client.reply({ ref: work, replyKey, text, files, requestKey })
       : client.decide({
@@ -62,8 +73,8 @@ const deliver = async (
           requestId: note.requestId,
           decision: decisionFrom(note, text),
           requestKey,
-        }),
-  );
+        });
+  const outcome = await (repeated ? outcomeOfRepeat(write) : outcomeOf(write));
   if (workComposerOf(work).send !== sending) {
     return;
   }
@@ -82,35 +93,36 @@ export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void
   if (detail === null || !isUnlocked(state) || !canDeliver(state, shown)) {
     return;
   }
-  const attempt = {
-    requestKey: crypto.randomUUID(),
-    ...feedMarkOf(detail.entries, sentOf(state)),
-  };
-  await deliver(opened, attempt, detail);
+  await deliver(opened, {
+    attempt: { requestKey: crypto.randomUUID() },
+    replyKey: detail.replyKey,
+    repeated: false,
+  });
 };
+
+export const canResend = (state: WorkComposerState, shown: Shown): boolean =>
+  state.send.kind === 'uncertain' &&
+  state.send.check === 'missing' &&
+  state.lostFiles.length === 0 &&
+  canDeliver(state, shown);
 
 export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
   const state = workComposerOf(opened.work);
-  if (state.send.kind !== 'uncertain' || state.send.check !== 'missing') {
-    return;
-  }
   const { detail } = shown;
-  if (detail === null || state.lostFiles.length > 0 || !canDeliver(state, shown)) {
+  if (detail === null || state.send.kind !== 'uncertain' || !canResend(state, shown)) {
     return;
   }
-  await deliver(opened, state.send.attempt, detail);
+  const { attempt } = state.send;
+  await deliver(opened, { attempt, replyKey: detail.replyKey, repeated: true });
 };
 
 export const settleIfDelivered = (opened: OpenedWork, detail: AgentWorkDetail): boolean => {
   const state = workComposerOf(opened.work);
   const { send } = state;
-  if (send.kind !== 'uncertain') {
+  if (send.kind !== 'uncertain' || !wasDelivered(detail.entries, send.attempt.requestKey)) {
     return false;
   }
-  if (!wasDelivered(detail.entries, sentOf(state), send.attempt)) {
-    return false;
-  }
-  clearWorkComposer(opened.work);
+  settle(opened, state);
   showToast(DELIVERED_TEXT);
   return true;
 };

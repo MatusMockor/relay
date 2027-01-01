@@ -19,6 +19,7 @@ export interface WorkComposerState {
   readonly files: readonly WorkFileDraft[];
   readonly lostFiles: readonly string[];
   readonly note: WorkNote | null;
+  readonly replyKey: string | null;
   readonly send: WorkSend;
 }
 
@@ -27,6 +28,7 @@ export const EMPTY_WORK_COMPOSER: WorkComposerState = {
   files: [],
   lostFiles: [],
   note: null,
+  replyKey: null,
   send: { kind: 'idle' },
 };
 
@@ -48,13 +50,15 @@ const draftOf = (state: WorkComposerState): WorkDraft | null =>
         fileNames: [...state.lostFiles, ...state.files.map(({ name }) => name)],
         note: state.note,
         attempt: attemptOf(state),
+        replyKey: state.replyKey,
       };
 
-const restored = ({ text, fileNames, note, attempt }: WorkDraft): WorkComposerState => ({
+const restored = ({ text, fileNames, note, attempt, replyKey }: WorkDraft): WorkComposerState => ({
   text,
   files: [],
   lostFiles: fileNames,
   note,
+  replyKey,
   send:
     attempt === null
       ? { kind: 'idle' }

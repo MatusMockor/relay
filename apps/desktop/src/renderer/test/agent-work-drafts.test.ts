@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 
 const TEXT = 'Doplň aj cenu dopravy.';
-const ATTEMPT = {
-  requestKey: '44444444-4444-4444-8444-444444444444',
-  afterId: 'comment-1',
-  knownCount: 0,
-};
+const ATTEMPT = { requestKey: '44444444-4444-4444-8444-444444444444' };
 
 const startRelay = () => {
   vi.resetModules();
   return import('../src/features/agent-work/composer/work-composer-store');
+};
+
+const startDecisions = () => {
+  vi.resetModules();
+  return import('../src/features/agent-work/requests/decision-store');
 };
 
 const clear = () => {
@@ -49,6 +50,35 @@ describe('unsent work after a restart', () => {
       send: { kind: 'uncertain', attempt: ATTEMPT, check: 'none' },
     });
   });
+
+  it('remembers what a reply meant when its text was written', async () => {
+    (await startRelay()).patchWorkComposer(PAPERCLIP_WORK, { text: TEXT, replyKey: 'open' });
+    expect((await startRelay()).workComposerOf(PAPERCLIP_WORK).replyKey).toBe('open');
+  });
+
+  it.each(['sending', 'uncertain'] as const)(
+    'keeps an unconfirmed decision that was %s with its key',
+    async (kind) => {
+      const attempt = { ...ATTEMPT, decision: { kind: 'allowOnce' } } as const;
+      const before = await startDecisions();
+      before.setDecision(HERMES_WORK, 'permission-1', {
+        kind,
+        attempt,
+        message: null,
+        check: 'missing',
+      });
+      before.setDecision(HERMES_WORK, 'permission-2', { kind: 'done' });
+      const { decisionOf } = await startDecisions();
+      expect(decisionOf(HERMES_WORK, 'permission-1')).toEqual({
+        kind: 'uncertain',
+        attempt,
+        message: null,
+        check: 'none',
+      });
+      expect(decisionOf(HERMES_WORK, 'permission-2')).toEqual({ kind: 'idle' });
+      expect(decisionOf(PAPERCLIP_WORK, 'permission-1')).toEqual({ kind: 'idle' });
+    },
+  );
 
   it('forgets what was sent', async () => {
     const before = await startRelay();
