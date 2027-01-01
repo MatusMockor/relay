@@ -1,6 +1,7 @@
 import { type AgentWorkSourceKind, MAX_AGENT_WORK_TEXT } from '@relay/shared';
 import { type RefObject, useRef } from 'react';
 import type { AgentWorkClient } from '../../agent-work/agent-work-client';
+import { SOURCE_NAME } from '../../agents/source-meta';
 import { useKeptFocus } from '../../launcher/use-kept-focus';
 import { missingFiles } from '../files/sent-files';
 import { WorkFiles } from '../files/WorkFiles';
@@ -8,7 +9,7 @@ import { closeNewWork } from '../open-new-work';
 import { AvailabilityNote } from '../source/AvailabilityNote';
 import { ConnectAction } from '../source/ConnectAction';
 import type { WorkSources } from '../source/use-work-sources';
-import { isReadyToSend, useNewWorkStore } from '../state/new-work-store';
+import { isReadyToSend, UNCHECKED, useNewWorkStore } from '../state/new-work-store';
 import { UncertainNotice } from '../UncertainNotice';
 import { useStartShortcut } from '../use-start-shortcut';
 import { WorkFooter } from '../WorkFooter';
@@ -17,7 +18,7 @@ import { StartAction, UncertainActions } from './AgentActions';
 import { AgentTargetFields } from './AgentTargetFields';
 import { useAgentStart } from './use-agent-start';
 import { useAgentTarget } from './use-agent-target';
-import { PAUSED_NOTE, WORK_COPY } from './work-copy';
+import { PAUSED_NOTE, REPLACED, WORK_COPY } from './work-copy';
 
 export interface AgentPaneProps {
   readonly source: AgentWorkSourceKind;
@@ -47,10 +48,11 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
     }
   };
   useStartShortcut(shortcut, start);
+  const { replaced } = choice;
   const paused = source === 'paperclip' && choice.agent?.paused === true;
   return (
     <div ref={content} className="lch-form">
-      {reachable ? (
+      {reachable && (uncertain === null || !replaced) ? (
         <AgentTargetFields
           source={source}
           choice={choice}
@@ -64,7 +66,20 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
       {phase.kind === 'failed' ? (
         <p className="nw-bad" role="alert">{`${copy.failed} ${phase.message}`}</p>
       ) : null}
-      {uncertain === null ? null : (
+      {uncertain === null && !sending && replaced ? (
+        <p className="nw-bad" role="status">
+          {REPLACED.choose(SOURCE_NAME[source])}
+        </p>
+      ) : null}
+      {uncertain !== null && replaced ? (
+        <UncertainNotice
+          phase={{ ...uncertain, message: REPLACED.sent(SOURCE_NAME[source]), check: UNCHECKED }}
+          doubt={copy.uncertain}
+          nothingFound={copy.nothingFound}
+          checkable={false}
+        />
+      ) : null}
+      {uncertain === null || replaced ? null : (
         <UncertainNotice
           phase={uncertain}
           doubt={copy.uncertain}
@@ -78,7 +93,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
         <p className="lch-note">{paused ? PAUSED_NOTE : copy.note}</p>
       ) : null}
       <WorkFooter cancelLabel={uncertain === null ? 'Zrušiť' : 'Zavrieť'} onCancel={closeNewWork}>
-        {uncertain === null ? null : (
+        {uncertain === null || replaced ? null : (
           <UncertainActions
             phase={uncertain}
             lostFiles={lostFiles.length > 0}

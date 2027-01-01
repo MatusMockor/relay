@@ -1,6 +1,6 @@
 import type { AgentWorkSourceKind } from '@relay/shared';
 import { PickerSelect } from '../../launcher/picker/PickerSelect';
-import { rememberAgent, rememberChoice } from '../state/last-choice';
+import { rememberAgent, rememberChoice, rememberSourceKey } from '../state/last-choice';
 import type { AgentTargetChoice } from './use-agent-target';
 
 const PAUSED_SUFFIX = ' (pozastavený)';
@@ -13,7 +13,13 @@ export interface AgentTargetFieldsProps {
 }
 
 export function AgentTargetFields({ source, choice, loading, disabled }: AgentTargetFieldsProps) {
-  const { profiles, profile, companies, company, agent } = choice;
+  const { profiles, profile, companies, company, agent, sourceKey } = choice;
+  const choose = (remember: () => void): void => {
+    if (sourceKey !== null) {
+      rememberSourceKey(source, sourceKey);
+    }
+    remember();
+  };
   const empty = (text: string): string => (loading ? 'Načítavam…' : text);
   if (source === 'hermes') {
     return (
@@ -25,7 +31,9 @@ export function AgentTargetFields({ source, choice, loading, disabled }: AgentTa
           emptyText={empty('V Hermese nie je žiadny profil')}
           disabled={disabled}
           onChange={(value) => {
-            rememberChoice({ profile: value });
+            choose(() => {
+              rememberChoice({ profile: value });
+            });
           }}
         />
       </div>
@@ -40,7 +48,9 @@ export function AgentTargetFields({ source, choice, loading, disabled }: AgentTa
         emptyText={empty('V Paperclipe nie je žiadna firma')}
         disabled={disabled}
         onChange={(value) => {
-          rememberChoice({ companyId: value });
+          choose(() => {
+            rememberChoice({ companyId: value });
+          });
         }}
       />
       <PickerSelect
@@ -50,7 +60,11 @@ export function AgentTargetFields({ source, choice, loading, disabled }: AgentTa
           label: paused ? `${name}${PAUSED_SUFFIX}` : name,
         }))}
         value={agent?.id ?? null}
-        emptyText={empty('Táto firma nemá žiadneho agenta')}
+        emptyText={empty(
+          company === null && companies.length > 0
+            ? 'Najprv vyber firmu'
+            : 'Táto firma nemá žiadneho agenta',
+        )}
         disabled={disabled}
         onChange={(value) => {
           if (company !== null) {

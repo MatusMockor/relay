@@ -14,9 +14,10 @@ import {
   repeatAttempt,
 } from '../state/new-work-store';
 
-export type AgentTarget =
+export type AgentTarget = { readonly sourceKey: string } & (
   | { readonly source: 'hermes'; readonly profile: string }
-  | { readonly source: 'paperclip'; readonly companyId: string; readonly agentId: string };
+  | { readonly source: 'paperclip'; readonly companyId: string; readonly agentId: string }
+);
 
 export interface StartDeps {
   readonly client: Pick<AgentWorkClient, 'start'>;
@@ -69,7 +70,8 @@ const answerTo = async (
 ): Promise<WorkAnswer> => {
   try {
     const work = workOf(attempt, newWork());
-    return await client.start({ work, requestKey: attempt.requestKey });
+    const { requestKey, sourceKey } = attempt;
+    return await client.start({ work, requestKey, sourceKey });
   } catch (error) {
     return isChatDeliveryUncertain(error)
       ? { status: 'uncertain', message: null }

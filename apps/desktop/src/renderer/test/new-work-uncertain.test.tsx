@@ -247,6 +247,7 @@ describe('new work without a clear answer', () => {
           companyId: crypto.randomUUID(),
           agentId: crypto.randomUUID(),
           requestKey: crypto.randomUUID(),
+          sourceKey: 'paperclip-1',
           sentAt: new Date().toISOString(),
           files: [],
           knownRuns: [],

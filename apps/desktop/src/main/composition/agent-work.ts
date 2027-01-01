@@ -91,7 +91,7 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
         timeoutMs: timeouts.read,
         fileTimeoutMs: timeouts.file,
       }),
-      writes: new AgentWorkWrites({ dispatch, runs, targets }),
+      writes: new AgentWorkWrites({ dispatch, runs }),
       targets,
     },
     start: () => {

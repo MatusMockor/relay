@@ -1,5 +1,12 @@
 import type { AgentWorkSourceKind } from '@relay/shared';
 
+export const REPLACED = {
+  choose: (name: string): string =>
+    `${name} je v Relay odvtedy nastavený inak. Vyber znova, komu má zadanie ísť.`,
+  sent: (name: string): string =>
+    `Zadanie išlo ešte do predošlého nastavenia zdroja ${name}. Tu sa už nedá skontrolovať ani poslať znova. Pozri sa naň priamo tam, alebo v Relay vráť pôvodné nastavenie.`,
+} as const;
+
 export interface WorkCopy {
   readonly placeholder: string;
   readonly note: string;

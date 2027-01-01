@@ -13,6 +13,7 @@ export type SentFile = Readonly<z.infer<typeof SentFileSchema>>;
 
 const SentSchema = z.object({
   requestKey: z.uuid(),
+  sourceKey: z.string().min(1),
   sentAt: IsoDateTimeSchema,
   files: z.array(SentFileSchema),
   knownRuns: z.array(z.string()),

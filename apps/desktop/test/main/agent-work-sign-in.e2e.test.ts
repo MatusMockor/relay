@@ -80,6 +80,13 @@ describe('an expired sign-in to Hermes', () => {
     expect(await world.signInStatus('hermes')).toBe('signedIn');
   });
 
+  let hermesKey = '';
+
+  beforeEach(async () => {
+    const targets = expectOk(await world.bridge.invoke('local.agentWork.targets'));
+    hermesKey = targets.sourceKeys?.hermes ?? '';
+  });
+
   it.each([
     ['a read', () => world.bridge.invoke('local.agentWork.targets')],
     [
@@ -88,6 +95,7 @@ describe('an expired sign-in to Hermes', () => {
         world.bridge.invoke('local.agentWork.start', {
           work: { source: 'hermes', profile: 'work', text: 'Zhrň podklady.', files: [] },
           requestKey: '7d1f0a52-58c2-4a0b-9d3b-0a4f6f0f1a11',
+          sourceKey: hermesKey,
         }),
     ],
   ])('shows in the settings when %s finds it', async (_what, ask) => {

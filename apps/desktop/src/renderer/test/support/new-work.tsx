@@ -17,7 +17,10 @@ export const WRITER = '44444444-4444-4444-8444-444444444444';
 export const TESTER = '55555555-5555-4555-8555-555555555555';
 export const ANALYST = '66666666-6666-4666-8666-666666666666';
 
+export const SOURCE_KEYS = { hermes: 'hermes-1', paperclip: 'paperclip-1' } as const;
+
 export const TARGETS: AgentWorkTargets = {
+  sourceKeys: SOURCE_KEYS,
   hermes: [
     { profile: 'default', label: 'Predvolený' },
     { profile: 'vyskum', label: 'Výskum' },

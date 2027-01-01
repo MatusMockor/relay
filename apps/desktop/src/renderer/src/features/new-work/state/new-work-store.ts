@@ -40,7 +40,7 @@ export interface NewWorkState extends NewWorkDraft {
 
 const IDLE: WorkPhase = { kind: 'idle' };
 
-const UNCHECKED: WorkCheck = { kind: 'none' };
+export const UNCHECKED: WorkCheck = { kind: 'none' };
 
 const restored = (): NewWorkState => {
   const draft = readDraft();
