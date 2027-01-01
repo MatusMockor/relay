@@ -12,9 +12,15 @@ export interface WorkState {
   readonly detail: AgentWorkDetail | null;
   readonly problem: AgentWorkProblem | null;
   readonly earlier: 'idle' | 'loading' | 'failed';
+  readonly extended: boolean;
 }
 
-export const NOT_READ: WorkState = { detail: null, problem: null, earlier: 'idle' };
+export const NOT_READ: WorkState = {
+  detail: null,
+  problem: null,
+  earlier: 'idle',
+  extended: false,
+};
 
 const withEarlier = (known: AgentWorkDetail | null, detail: AgentWorkDetail): AgentWorkDetail => {
   const { assignment, history } = partsOf(detail);
@@ -35,7 +41,8 @@ const withEarlier = (known: AgentWorkDetail | null, detail: AgentWorkDetail): Ag
 
 export const applyWorkEvent = (state: WorkState, event: AgentWorkEvent): WorkState => {
   if (event.type === 'detail') {
-    return { ...state, detail: withEarlier(state.detail, event.detail), problem: null };
+    const detail = state.extended ? withEarlier(state.detail, event.detail) : event.detail;
+    return { ...state, detail, extended: detail !== event.detail, problem: null };
   }
   if (event.type === 'problem') {
     return { ...state, problem: event.problem };
@@ -72,6 +79,7 @@ export const applyEarlierPage = (
   return {
     ...state,
     earlier: 'idle',
+    extended: true,
     detail: {
       ...detail,
       entries: [...assignment, ...page.entries.filter(unknownIn(detail.entries)), ...history],
