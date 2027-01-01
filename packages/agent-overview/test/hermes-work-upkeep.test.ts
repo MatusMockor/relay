@@ -1,9 +1,9 @@
-import type { AgentWorkEvent } from '@relay/shared/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ConversationState } from '../src/hermes/work/conversation-state';
 import { DetailPublisher } from '../src/hermes/work/detail-publisher';
 import { TranscriptWindow } from '../src/hermes/work/transcript-window';
+import type { SourceWorkEvent } from '../src/work/agent-work-source';
 import { hermesRef } from './support/hermes-work';
 
 const EntryIdSchema = z.object({ kind: z.literal('message'), id: z.string() });
@@ -45,7 +45,7 @@ describe('the upkeep of an open Hermes conversation', () => {
     state.accept(pageOf(1), state.mark());
     state.follow({ type: 'message.start', payload: { turn_id: 'turn-1' } });
     write('Začiatok', 0);
-    const events: AgentWorkEvent[] = [];
+    const events: SourceWorkEvent[] = [];
     const publisher = new DetailPublisher(
       () => state.detail(),
       (event) => {
