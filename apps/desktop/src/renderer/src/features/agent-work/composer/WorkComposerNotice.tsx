@@ -23,6 +23,11 @@ const CHECK_TEXT: Readonly<Record<Uncertain['check'], string>> = {
   failed: 'Overiť sa to nepodarilo, zdroj neodpovedá.',
 };
 
+const explanationOf = ({ check, message }: Uncertain, source: string): string =>
+  check === 'none'
+    ? (message ?? `${source} nepotvrdil, či správa odišla. ${CHECK_TEXT.none}`)
+    : CHECK_TEXT[check];
+
 function Unsure({
   state,
   send,
@@ -41,9 +46,7 @@ function Unsure({
   return (
     <div className="cm-unsure" role="alert">
       <p>
-        <b>Neisté odoslanie.</b>{' '}
-        {send.message ?? `${SOURCE_NAME[work.source]} nepotvrdil, či správa odišla.`}{' '}
-        {CHECK_TEXT[send.check]}
+        <b>Neisté odoslanie.</b> {explanationOf(send, SOURCE_NAME[work.source])}
         {lost ? ` Prílohy treba pridať znova: ${state.lostFiles.join(', ')}.` : null}
       </p>
       <div className="cm-unsure-f">
@@ -110,7 +113,7 @@ export function WorkComposerNotice({
   }
   if (stale && send.kind !== 'sending') {
     return (
-      <Warning text="Požiadavka, na ktorú si odpovedal, už nečaká. Text ostal tu.">
+      <Warning text="Požiadavka sa medzitým zmenila alebo už nečaká. Text ostal tu.">
         <Button
           onClick={() => {
             patchWorkComposer(work, { note: null });

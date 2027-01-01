@@ -13,6 +13,9 @@ const CHECK_TEXT: Readonly<Record<Uncertain['check'], string>> = {
   failed: 'Overiť sa to nepodarilo, zdroj neodpovedá.',
 };
 
+const explanationOf = ({ check, message }: Uncertain): string =>
+  check === 'none' ? (message ?? `Zdroj ho nepotvrdil. ${CHECK_TEXT.none}`) : CHECK_TEXT[check];
+
 export function UnsureDecision({
   requestId,
   state,
@@ -26,8 +29,7 @@ export function UnsureDecision({
   return (
     <>
       <p role="alert">
-        <b>Neisté rozhodnutie.</b> {state.message ?? 'Zdroj ho nepotvrdil.'}{' '}
-        {CHECK_TEXT[state.check]}
+        <b>Neisté rozhodnutie.</b> {explanationOf(state)}
       </p>
       <Button
         key="give-up"

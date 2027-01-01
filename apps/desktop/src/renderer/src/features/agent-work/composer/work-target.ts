@@ -3,17 +3,24 @@ import type { WorkState } from '../live/work-state';
 import type { WorkComposerState } from './work-composer-store';
 import type { WorkNote } from './work-drafts';
 
-export const decisionFrom = ({ purpose }: WorkNote, text: string): AgentWorkDecision => {
+export const decisionFrom = ({ purpose, optionIds }: WorkNote, text: string): AgentWorkDecision => {
   if (purpose === 'return') {
     return { kind: 'return', note: text };
   }
   return purpose === 'reject'
     ? { kind: 'reject', reason: text }
-    : { kind: 'answer', optionIds: [], text };
+    : { kind: 'answer', optionIds, text };
 };
 
 export const isNoteStale = (note: WorkNote | null, detail: AgentWorkDetail): boolean =>
   note !== null && !detail.requests.some(({ id }) => id === note.requestId);
+
+export const chosenLabels = (note: WorkNote | null, detail: AgentWorkDetail): readonly string[] => {
+  const request = detail.requests.find(({ id }) => id === note?.requestId);
+  return request?.kind === 'question'
+    ? request.options.filter(({ id }) => note?.optionIds.includes(id)).map(({ label }) => label)
+    : [];
+};
 
 export const isTooLong = ({ text }: Pick<WorkComposerState, 'text'>): boolean =>
   text.length > MAX_AGENT_WORK_TEXT;

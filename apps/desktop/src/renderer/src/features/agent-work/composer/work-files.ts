@@ -3,6 +3,7 @@ import {
   MAX_AGENT_WORK_FILE_BYTES,
   MAX_AGENT_WORK_FILES,
 } from '@relay/shared';
+import { readBlobBytes } from '../../../lib/read-blob';
 import { inputsFromFiles } from '../../compose/attachments/attachment-inputs';
 
 export interface WorkFileDraft {
@@ -49,6 +50,6 @@ export const uploadsOf = (files: readonly WorkFileDraft[]): Promise<AgentWorkUpl
     files.map(async ({ name, mimeType, content }) => ({
       name,
       mimeType,
-      bytes: new Uint8Array(await content.arrayBuffer()),
+      bytes: await readBlobBytes(content),
     })),
   );

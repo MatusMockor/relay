@@ -7,6 +7,7 @@ const MAX_NAMES = 50;
 const WorkNoteSchema = z.object({
   requestId: z.string().min(1).max(512),
   purpose: z.enum(['return', 'reject', 'answer']),
+  optionIds: z.array(z.string().max(512)).max(200),
 });
 export type WorkNote = Readonly<z.infer<typeof WorkNoteSchema>>;
 
