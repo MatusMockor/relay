@@ -53,11 +53,21 @@ export const waitingBar = (page: Page): Locator =>
 export const openRunsOf = (page: Page, source: SourceName): Promise<void> =>
   openSidebarFolder(page, source);
 
-export const openWork = async (page: Page, source: SourceName, title: string): Promise<void> => {
+export const openWork = async (
+  page: Page,
+  source: SourceName,
+  listed: string,
+  title = listed,
+): Promise<void> => {
   await openRunsOf(page, source);
-  await runRow(page, title).dblclick();
+  await runRow(page, listed).dblclick();
   await openedTitle(page, title).waitFor();
 };
+
+export const lostSource = (page: Page, source: SourceName): Locator =>
+  main(page)
+    .getByRole('status')
+    .filter({ hasText: `${source} neodpovedá.` });
 
 const SETTLED_MS = 60_000;
 

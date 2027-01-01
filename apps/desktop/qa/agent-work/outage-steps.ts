@@ -8,7 +8,16 @@ import { assertNoWrites, expectHermes } from './expect-writes';
 import { sendToHermes, talkOf } from './talk-steps';
 import type { WorkContext } from './work-context';
 import { KEPT, SENT, TALKS, TASKS } from './work-texts';
-import { agentField, composer, main, openWork, settleUnsure, WORK, workButton } from './work-view';
+import {
+  agentField,
+  composer,
+  lostSource,
+  main,
+  openWork,
+  settleUnsure,
+  WORK,
+  workButton,
+} from './work-view';
 
 const BACK_MS = 60_000;
 const MISSED = 'Táto časť prišla počas výpadku.';
@@ -26,7 +35,7 @@ const loseHermes = async (context: WorkContext): Promise<void> => {
     await field.fill(KEPT.hermes);
     agents.hermes.setReachable(false);
     talk.writes(`${MISSED} `);
-    await main(page).getByRole('alert').first().waitFor();
+    await lostSource(page, SOURCES.hermes).waitFor();
     await takeThemed(context, 'hermes connection lost');
     assert.equal(await field.inputValue(), KEPT.hermes);
     agents.hermes.setReachable(true);
@@ -85,10 +94,10 @@ const losePaperclip = async (context: WorkContext): Promise<void> => {
   await assertNoWrites(context, async () => {
     await field.fill(KEPT.paperclip);
     agents.paperclip.status = 503;
-    await main(page).getByRole('alert').first().waitFor({ timeout: BACK_MS });
+    await lostSource(page, SOURCES.paperclip).waitFor({ timeout: BACK_MS });
     await context.screenshot('paperclip connection lost');
     agents.paperclip.status = 200;
-    await main(page).getByRole('alert').first().waitFor({ state: 'detached', timeout: BACK_MS });
+    await lostSource(page, SOURCES.paperclip).waitFor({ state: 'detached', timeout: BACK_MS });
   });
   assert.equal(await field.inputValue(), KEPT.paperclip);
 };
