@@ -1,5 +1,5 @@
-import { Icon } from '@relay/ui';
 import { formatSize } from '../../attachments/format-size';
+import { AttachmentChip } from './AttachmentChip';
 import { type ComposeAttachment, nameOf, sizeOf } from './compose-attachment';
 
 const stateOf = (item: ComposeAttachment): string => {
@@ -11,31 +11,6 @@ const stateOf = (item: ComposeAttachment): string => {
   }
   return formatSize(sizeOf(item));
 };
-
-function AttachmentChip({
-  item,
-  onRemove,
-}: {
-  readonly item: ComposeAttachment;
-  readonly onRemove: () => void;
-}) {
-  const name = nameOf(item);
-  return (
-    <li
-      className={`att-chip ${item.kind}`}
-      title={item.kind === 'failed' ? (item.error ?? undefined) : name}
-      aria-busy={item.kind === 'uploading'}
-    >
-      <Icon name={item.kind === 'failed' ? 'x' : 'clip'} size={13} />
-      <span className="n">{name}</span>
-      <span className="z">{stateOf(item)}</span>
-      {item.kind === 'uploading' ? <span className="bar" aria-hidden="true" /> : null}
-      <button type="button" aria-label={`Odstrániť prílohu ${name}`} onClick={onRemove}>
-        <Icon name="x" />
-      </button>
-    </li>
-  );
-}
 
 export function AttachmentChips({
   items,
@@ -52,7 +27,10 @@ export function AttachmentChips({
       {items.map((item) => (
         <AttachmentChip
           key={item.key}
-          item={item}
+          kind={item.kind}
+          name={nameOf(item)}
+          status={stateOf(item)}
+          error={item.kind === 'failed' ? item.error : undefined}
           onRemove={() => {
             onRemove(item.key);
           }}

@@ -1,8 +1,99 @@
+import { capitalize } from '@relay/client';
+import type { AgentWorkDetail, AgentWorkRef } from '@relay/shared';
+import { Button, Icon, Status } from '@relay/ui';
+import { useAppContext } from '../../data/hooks/services-context';
 import { openAgentWorkOf } from '../../state/folders';
-import { useUiStore } from '../../state/ui-store';
-import { SOURCE_LABEL } from '../sources/source-names';
+import { setUi, useUiStore } from '../../state/ui-store';
+import { AgentSourceLogo } from '../agents/AgentSourceLogo';
+import { dayAndTime } from '../agents/run-time';
+import { RUN_STATE, SOURCE_NAME } from '../agents/source-meta';
+import { isGone } from './live/work-problem';
+import { useWork } from './live/work-store';
+import { OtherWork } from './side/OtherWork';
+import { WorkAgent } from './side/WorkAgent';
+
+type Fact = readonly [string, string | null];
+
+const factsOf = (detail: AgentWorkDetail, now: Date): readonly Fact[] => {
+  const moment = (iso: string) => capitalize(dayAndTime(iso, now));
+  return detail.ref.source === 'hermes'
+    ? [
+        ['Profil', detail.place],
+        ['Začiatok', detail.startedAt === null ? null : moment(detail.startedAt)],
+      ]
+    : [
+        ['Firma', detail.place],
+        ['Priorita', detail.priority],
+        ['Aktualizácia', moment(detail.updatedAt)],
+      ];
+};
+
+function NewConversation() {
+  return (
+    <Button
+      className="ag-open"
+      onClick={() => {
+        setUi({ overlay: { kind: 'newWork', source: 'hermes' } });
+      }}
+    >
+      <Icon name="plus" size={14} />
+      Nový rozhovor
+    </Button>
+  );
+}
+
+interface WorkSummaryProps {
+  readonly detail: AgentWorkDetail;
+  readonly blocked: boolean;
+}
+
+function WorkSummary({ detail, blocked }: WorkSummaryProps) {
+  const now = useAppContext().now?.() ?? new Date();
+  const { ref, code, state, agent } = detail;
+  const { tone, label } = RUN_STATE[state];
+  return (
+    <section className="ag-sum" aria-label={detail.title}>
+      <div className="ag-sum-h">
+        <AgentSourceLogo source={ref.source} size={18} />
+        <b>{code ?? SOURCE_NAME[ref.source]}</b>
+        <Status tone={tone} label={label} />
+      </div>
+      <dl className="ag-facts">
+        {factsOf(detail, now).map(([term, value]) =>
+          value === null ? null : (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{value}</dd>
+            </div>
+          ),
+        )}
+      </dl>
+      {ref.source === 'hermes' ? <NewConversation /> : null}
+      {agent === null || ref.source === 'hermes' ? null : (
+        <WorkAgent key={`${agent.id}:${agent.state}`} work={ref} agent={agent} blocked={blocked} />
+      )}
+    </section>
+  );
+}
+
+function OpenWorkSide({ work }: { readonly work: AgentWorkRef }) {
+  const { detail, problem } = useWork(work);
+  return (
+    <div className="ag-detail">
+      {detail === null || isGone(problem) ? (
+        <section className="ag-sum">
+          <p>{problem === null ? 'Detail sa ukáže, keď sa načíta.' : problem.message}</p>
+          {work.source === 'hermes' ? <NewConversation /> : null}
+        </section>
+      ) : (
+        <WorkSummary detail={detail} blocked={problem !== null} />
+      )}
+      <OtherWork work={work} />
+    </div>
+  );
+}
 
 export function AgentWorkSide() {
   const work = useUiStore((state) => openAgentWorkOf(state.folder));
-  return work === null ? null : <div className="aw-side">{SOURCE_LABEL[work.source]}</div>;
+  return work === null ? null : <OpenWorkSide work={work} />;
 }

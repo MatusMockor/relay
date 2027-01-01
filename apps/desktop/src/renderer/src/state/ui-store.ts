@@ -96,6 +96,8 @@ export interface UiState {
   readonly selected: Readonly<Record<string, string>>;
   readonly nextKey: string | null;
   readonly agentRunKey: string | null;
+  readonly workDocument: string | null;
+  readonly workOrigin: Folder | null;
   readonly searchOpen: boolean;
   readonly query: string;
   readonly searchFilters: SearchFilters | null;
@@ -122,6 +124,8 @@ export const INITIAL_UI: UiState = {
   selected: {},
   nextKey: null,
   agentRunKey: null,
+  workDocument: null,
+  workOrigin: null,
   searchOpen: false,
   query: '',
   searchFilters: null,

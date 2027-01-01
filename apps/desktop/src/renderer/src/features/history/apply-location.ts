@@ -21,6 +21,7 @@ export const applyLocation = (location: NavLocation): void => {
     folder: location.folder,
     openThreadId: location.openThreadId,
     openConversationId: location.openConversationId,
+    workDocument: location.workDocument,
     searchOpen: location.searchOpen,
     query: location.searchOpen ? state.query : '',
     searchFilters: location.searchOpen ? state.searchFilters : null,

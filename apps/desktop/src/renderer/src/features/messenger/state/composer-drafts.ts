@@ -1,6 +1,6 @@
 import { ChatReferenceSchema } from '@relay/shared';
 import { z } from 'zod';
-import { readStored, writeStored } from '../../emoji/stored-value';
+import { type DraftStorage, localDrafts } from './keyed-drafts';
 
 const DRAFTS_KEY = 'relay.chat.drafts';
 
@@ -25,24 +25,8 @@ const ComposerDraftSchema = z
   );
 
 export type ComposerDraft = Readonly<z.infer<typeof ComposerDraftSchema>>;
-export type ComposerDrafts = Readonly<Record<string, ComposerDraft>>;
 
-export interface ComposerDraftStorage {
-  read(): ComposerDrafts;
-  write(drafts: ComposerDrafts): void;
-}
-
-const StoredSchema = z.record(z.string(), z.unknown());
-
-export const localComposerDrafts: ComposerDraftStorage = {
-  read: () =>
-    Object.fromEntries(
-      Object.entries(readStored(DRAFTS_KEY, StoredSchema, {})).flatMap(([key, value]) => {
-        const parsed = ComposerDraftSchema.safeParse(value);
-        return parsed.success ? [[key, parsed.data]] : [];
-      }),
-    ),
-  write: (drafts) => {
-    writeStored(DRAFTS_KEY, drafts);
-  },
-};
+export const localComposerDrafts: DraftStorage<ComposerDraft> = localDrafts(
+  DRAFTS_KEY,
+  ComposerDraftSchema,
+);

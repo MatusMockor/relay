@@ -2,7 +2,7 @@ import { isMailFolder } from '../../state/folders';
 import { openKeyOf } from '../../state/open-item';
 import type { UiState } from '../../state/ui-store';
 
-export type KeyPlace = 'mail' | 'conversation' | 'other';
+export type KeyPlace = 'mail' | 'conversation' | 'agentWork' | 'other';
 
 type PlaceState = Pick<UiState, 'folder' | 'openThreadId' | 'openConversationId'>;
 
@@ -13,6 +13,9 @@ export const keyPlaceOf = (state: PlaceState): KeyPlace => {
   }
   if (state.openConversationId !== null || folder.kind === 'chatConversation') {
     return 'conversation';
+  }
+  if (folder.kind === 'agentRun') {
+    return 'agentWork';
   }
   return isMailFolder(folder) || folder.kind === 'unified' || folder.kind === 'chatWorkspace'
     ? 'mail'

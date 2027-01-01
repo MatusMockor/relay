@@ -29,6 +29,12 @@ const goInside = (run: () => void): void => {
 
 export const openRunResult = (run: AgentRun, query: string, { openRun }: RunOpeners): void => {
   leaveSearch(query);
+  if (run.work !== null) {
+    goInside(() => {
+      openRun(run);
+    });
+    return;
+  }
   if (run.url !== null) {
     openRun(run);
     return;

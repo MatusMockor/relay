@@ -1,0 +1,38 @@
+import { type AgentWorkDecision, type AgentWorkDetail, MAX_AGENT_WORK_TEXT } from '@relay/shared';
+import type { WorkState } from '../live/work-state';
+import type { WorkComposerState } from './work-composer-store';
+import type { WorkNote } from './work-drafts';
+
+export const decisionFrom = ({ purpose }: WorkNote, text: string): AgentWorkDecision => {
+  if (purpose === 'return') {
+    return { kind: 'return', note: text };
+  }
+  return purpose === 'reject'
+    ? { kind: 'reject', reason: text }
+    : { kind: 'answer', optionIds: [], text };
+};
+
+export const isNoteStale = (note: WorkNote | null, detail: AgentWorkDetail): boolean =>
+  note !== null && !detail.requests.some(({ id }) => id === note.requestId);
+
+export const isTooLong = ({ text }: Pick<WorkComposerState, 'text'>): boolean =>
+  text.length > MAX_AGENT_WORK_TEXT;
+
+const hasContent = ({ text, files, note }: WorkComposerState): boolean =>
+  text.trim() !== '' || (note === null && files.length > 0);
+
+const isReachable = ({ note }: WorkComposerState, detail: AgentWorkDetail): boolean =>
+  note === null ? detail.reply.allowed : !isNoteStale(note, detail);
+
+export const canDeliver = (
+  state: WorkComposerState,
+  { detail, problem }: Pick<WorkState, 'detail' | 'problem'>,
+): boolean =>
+  problem === null &&
+  detail !== null &&
+  hasContent(state) &&
+  !isTooLong(state) &&
+  isReachable(state, detail);
+
+export const isUnlocked = ({ send }: WorkComposerState): boolean =>
+  send.kind === 'idle' || send.kind === 'failed';
