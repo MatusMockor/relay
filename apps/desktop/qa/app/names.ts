@@ -47,6 +47,8 @@ export const RIGHT_PANEL = 'Pravý panel';
 export const AGENTS = {
   sections: ['Čaká na teba', 'Zlyhalo', 'Pracuje', 'Dokončené'],
   openIn: (source: string) => `Otvoriť v ${source}`,
+  open: 'Otvoriť',
+  newWork: 'Nová práca',
 } as const;
 
 export const HAND_OVER = 'Odovzdať agentovi';

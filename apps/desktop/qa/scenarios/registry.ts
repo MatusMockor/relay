@@ -13,6 +13,7 @@ export const SCENARIOS = [
   'sources',
   'discord-launch',
   'hub',
+  'agent-work',
 ] as const;
 
 export const ScenarioNameSchema = z.enum(SCENARIOS);
