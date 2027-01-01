@@ -47,6 +47,8 @@ const stepsRow = (steps: readonly AgentWorkStep[], author: AgentWorkAuthor): Dra
   return first === undefined ? [] : [{ key: first.id, author, at: first.at, steps, content: null }];
 };
 
+const isPresentNote = ({ at, detail }: AgentWorkStep): boolean => at === null && detail === null;
+
 const contentRow = (
   content: WorkContent,
   steps: readonly AgentWorkStep[],
@@ -55,7 +57,11 @@ const contentRow = (
   const author = content.kind === 'message' ? content.author : agent;
   if (author.kind !== 'agent') {
     return [
-      ...stepsRow(steps, agent),
+      ...stepsRow(
+        steps.filter((step) => !isPresentNote(step)),
+        agent,
+      ),
+      ...stepsRow(steps.filter(isPresentNote), agent),
       { key: content.id, author, at: content.at, steps: [], content },
     ];
   }

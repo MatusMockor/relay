@@ -27,6 +27,15 @@ import {
 
 const HERMES = { kind: 'agent', name: 'Hermes' } as const;
 const REPORT = 'Päť dodávateľov po oboch skúškach';
+const HELD = 'Rad je pozastavený, táto správa v ňom čaká';
+
+const priceList = (canOpen: boolean) => ({
+  id: 'file-1',
+  name: 'cennik.pdf',
+  size: 2048,
+  mimeType: 'application/pdf',
+  canOpen,
+});
 
 const feed = () => within(screen.getByRole('feed'));
 const rows = () => feed().getAllByRole('article');
@@ -136,13 +145,48 @@ describe('the feed of a run', () => {
   });
 
   it('opens a received file only after a click', async () => {
-    const files = [{ id: 'file-1', name: 'cennik.pdf', size: 2048, mimeType: 'application/pdf' }];
+    const files = [priceList(true)];
     const { stub } = workStub(paperclipDetail({ entries: [workMessage({ id: 'a', files })] }));
     await showWork(stub, PAPERCLIP_WORK);
     expect(stub.writes.openFile).toEqual([]);
     click(feed().getByRole('button', { name: /Otvoriť cennik\.pdf/ }));
     await settled();
     expect(stub.writes.openFile).toEqual([{ ref: PAPERCLIP_WORK, fileId: 'file-1' }]);
+  });
+
+  it('only names a file that cannot be opened from Relay', async () => {
+    const files = [
+      priceList(false),
+      { ...priceList(false), id: 'file-2', name: 'graf.png', size: null },
+    ];
+    const { stub } = workStub(hermesDetail({ entries: [workMessage({ id: 'a', files })] }));
+    await showWork(stub, HERMES_WORK);
+    const listed = within(feed().getByRole('list', { name: 'Prílohy' }));
+    expect(listed.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+      expect.stringMatching(/cennik\.pdf2 kB$/),
+      expect.stringMatching(/graf\.png$/),
+    ]);
+    expect(listed.queryByRole('button')).toBeNull();
+    click(listed.getByText('cennik.pdf'));
+    await settled();
+    expect(stub.writes.openFile).toEqual([]);
+  });
+
+  it('says that the queue is held next to the messages, not among the steps', async () => {
+    const entries = [
+      workStep({ id: 'tool-1', detail: 'terminal: ls' }),
+      workStep({ id: 'stopped', label: 'Hermes prácu nedokončil', state: 'failed' }),
+      workStep({ id: 'queue:held', at: null, label: HELD }),
+      myMessage({ id: 'queued', at: null, markdown: 'Ešte toto' }),
+    ];
+    const { stub } = workStub(hermesDetail({ entries }));
+    await showWork(stub, HERMES_WORK);
+    expect(feed().getByText(/2 kroky, 1 zlyhal/)).toBeDefined();
+    expect(
+      rows()
+        .slice(-2)
+        .map(({ textContent }) => textContent),
+    ).toEqual([expect.stringContaining(HELD), expect.stringContaining('Ešte toto')]);
   });
 
   it('opens a whole document inside Relay and returns to the same place', async () => {

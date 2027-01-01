@@ -67,6 +67,7 @@ const fileOf = (itemId: string, name: string, index: number): AgentWorkFile => (
   name,
   size: null,
   mimeType: null,
+  canOpen: false,
 });
 
 const singleOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
