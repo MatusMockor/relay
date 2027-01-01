@@ -87,6 +87,10 @@ const expireSignIn = async (context: WorkContext): Promise<void> => {
     .waitFor({ timeout: BACK_MS });
   await takeThemed(context, 'hermes sign-in expired');
   assert.equal(await field.inputValue(), KEPT.hermes);
+  await main(page)
+    .getByRole('button', { name: /^Prihlásiť/ })
+    .first()
+    .click();
   await signInHermes(await openSettings(page, 'hermes'), guard);
   await closeSettings(page);
   await main(page)
