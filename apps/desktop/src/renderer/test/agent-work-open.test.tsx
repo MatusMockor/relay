@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openAgentWork, selectFolder } from '../src/features/mail/navigation';
 import { AGENTS, NEXT } from '../src/state/folders';
 import { setUi, useUiStore } from '../src/state/ui-store';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
@@ -133,6 +134,36 @@ describe('opening work of an agent inside Relay', () => {
     expect(selected()).toBe(PAPERCLIP_TITLE);
     fireEvent.click(screen.getByRole('button', { name: /^Dopredu/ }));
     await opened(PAPERCLIP_TITLE);
+  });
+
+  it('returns each run of the history to the list it was opened from', async () => {
+    const { stub } = workStub(paperclipDetail(), other());
+    await showList(stub);
+    fireEvent.click(runRow(PAPERCLIP_TITLE));
+    press('Enter');
+    await opened(PAPERCLIP_TITLE);
+    act(() => {
+      selectFolder(NEXT);
+    });
+    await waitFor(() => {
+      expect(rowTitled(OTHER_PAPERCLIP_TITLE)).toBeDefined();
+    });
+    fireEvent.click(rowTitled(OTHER_PAPERCLIP_TITLE) ?? document.body);
+    fireEvent.click(await screen.findByRole('button', { name: 'Otvoriť' }));
+    await opened(OTHER_PAPERCLIP_TITLE);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Späť/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Späť/ }));
+    await opened(PAPERCLIP_TITLE);
+    press('Escape');
+    expect(useUiStore.getState().folder).toEqual(AGENTS);
+
+    act(() => {
+      openAgentWork(OTHER_PAPERCLIP_WORK);
+    });
+    await opened(OTHER_PAPERCLIP_TITLE);
+    press('Escape');
+    expect(useUiStore.getState().folder).toEqual(AGENTS);
   });
 
   it('switches to another waiting task with the keyboard and one Escape leaves both', async () => {
