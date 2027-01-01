@@ -10,6 +10,7 @@ import {
   locate,
 } from './hermes-attachment';
 import { readTranscript } from './hermes-transcript';
+import { isRefusal } from './hermes-work-errors';
 import type { HermesIncoming } from './hermes-work-frames';
 import type { HermesSnapshot } from './hermes-work-schemas';
 import type { HermesWorkSocket } from './hermes-work-socket';
@@ -17,6 +18,13 @@ import type { HermesWorkSocket } from './hermes-work-socket';
 const DETACH_TIMEOUT_MS = 1_500;
 
 export type LinkPace = 'attached' | 'following' | 'resting';
+
+const goneAsNull = (error: unknown): null => {
+  if (isRefusal(error, 'not_found')) {
+    return null;
+  }
+  throw error;
+};
 
 export class ConversationLink {
   snapshot: HermesSnapshot | null = null;
@@ -103,8 +111,8 @@ export class ConversationLink {
     if (joinedId === null || position === null) {
       return;
     }
-    const replay = await eventsSince(this.socket, this.ref, joinedId, position);
-    if (replay.snapshot_required) {
+    const replay = await eventsSince(this.socket, this.ref, joinedId, position).catch(goneAsNull);
+    if (replay === null || replay.snapshot_required) {
       this.onEffect('attach');
       return;
     }
@@ -132,10 +140,7 @@ export class ConversationLink {
     this.state.describe(place.session);
     this.fingerprint = this.printOf(place);
     if (place.liveId === null) {
-      this.snapshot = null;
-      this.joinedId = null;
-      this.position = null;
-      this.state.detach();
+      this.part();
       return;
     }
     if (!this.isEngaged()) {
@@ -145,8 +150,20 @@ export class ConversationLink {
     await this.attach(place.liveId);
   }
 
+  private part(): void {
+    this.snapshot = null;
+    this.joinedId = null;
+    this.position = null;
+    this.state.detach();
+  }
+
   private async follow(liveId: string, status: string | null): Promise<void> {
-    const { replay, isContinued } = await lookBack(this.socket, this.ref, liveId, this.position);
+    const found = await lookBack(this.socket, this.ref, liveId, this.position).catch(goneAsNull);
+    if (found === null) {
+      this.part();
+      return;
+    }
+    const { replay, isContinued } = found;
     this.begin(isContinued);
     this.state.observe(status);
     replay.events.forEach((event) => this.apply({ kind: 'event', event }));

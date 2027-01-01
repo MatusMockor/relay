@@ -121,6 +121,23 @@ describe('following Hermes without joining', () => {
     await watched.leave();
   });
 
+  it('keeps showing a conversation that Hermes put to sleep', async () => {
+    const watched = await open();
+    live.startTurn();
+    live.write('Začiatok');
+    await watched.until(({ working }) => {
+      expect(working).toBe(true);
+    });
+    live.add({ role: 'assistant', text: 'Začiatok a koniec' });
+    live.isLive = false;
+    await watched.until(({ state }) => {
+      expect(state).toBe('done');
+      expect(watched.texts).toEqual(['Ty: Začni', 'Hermes: Začiatok a koniec']);
+    });
+    expect(watched.events.map(({ type }) => type)).not.toContain('problem');
+    await watched.leave();
+  });
+
   it('reads the conversation again when the followed events are gone', async () => {
     const watched = await open();
     live.startTurn();
