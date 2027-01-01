@@ -1,4 +1,9 @@
-import { AgentSourceError, type AgentWorkSource, ForbiddenCallError } from '@relay/agent-overview';
+import {
+  AgentSourceError,
+  type AgentWorkSource,
+  ForbiddenCallError,
+  UnconfirmedWorkError,
+} from '@relay/agent-overview';
 import { DeliveryUncertainError, type Logger } from '@relay/engine';
 import {
   type AgentWorkDecisionInput,
@@ -121,6 +126,9 @@ export class AgentWorkWrites {
   private isKnownFailure(error: unknown, deadline: AbortSignal): boolean {
     if (error instanceof ForbiddenCallError) {
       return true;
+    }
+    if (error instanceof UnconfirmedWorkError) {
+      return false;
     }
     return error instanceof AgentSourceError && !deadline.aborted;
   }

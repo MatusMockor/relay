@@ -10,12 +10,15 @@ describe('work with Paperclip over SSH', () => {
   let world: PaperclipWorkWorld;
   let folder: string;
 
-  const connect = (host: string) =>
-    PaperclipWorkWorld.open(({ port }) => ({
-      kind: 'ssh',
-      target: { host, user: 'demo', port: 2222 },
-      servicePort: port,
-    }));
+  const connect = (host: string, isSlow = false) =>
+    PaperclipWorkWorld.open(
+      ({ port }) => ({
+        kind: 'ssh',
+        target: { host, user: 'demo', port: 2222 },
+        servicePort: port,
+      }),
+      isSlow,
+    );
 
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), 'relay-ssh-'));
@@ -29,7 +32,7 @@ describe('work with Paperclip over SSH', () => {
   });
 
   it('reads, replies with a large file and returns a review', async () => {
-    world = await connect('box.test');
+    world = await connect('box.test', true);
     const { board, source, signal } = world;
     const issue = board.addIssue({
       status: 'in_review',

@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { UnconfirmedWorkError } from '../src';
 import type { HermesConversationStub } from './support/hermes-conversation-stub';
 import { HermesStub } from './support/hermes-stub';
 import { hermesRef, hermesWork, watchConversation } from './support/hermes-work';
@@ -176,6 +177,12 @@ describe('stopping Hermes', () => {
       { execution_generation: live.generation, hold_queue: true },
     ]);
     await watched.leave();
+  });
+
+  it('admits that a stop without an answer is not certain', async () => {
+    live.startTurn();
+    stub.gateway.loseReplyTo('session.interrupt');
+    await expect(hermesWork(stub).stop(ref, signal)).rejects.toBeInstanceOf(UnconfirmedWorkError);
   });
 
   it('does nothing when nothing runs', async () => {

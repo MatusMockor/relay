@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { UnconfirmedWorkError } from '../src';
 import { ALEX_ID, ROBIN_ID } from './support/paperclip-board/paperclip-board';
 import { COMPANY_ID } from './support/paperclip-stub';
 import { PaperclipWorkWorld, refOf, textFile } from './support/paperclip-work-world';
@@ -105,6 +106,15 @@ describe('acting on a Paperclip task', () => {
     await expect(world.source.stop(refOf(issue), world.signal)).rejects.toMatchObject({
       message: 'Na úlohe teraz nikto nepracuje.',
     });
+  });
+
+  it('admits that a stop without an answer is not certain', async () => {
+    const issue = world.board.addIssue();
+    world.board.addRun(issue.id, { status: 'running' });
+    world.stub.tasks.loseNext({ method: 'POST', path: /cancel$/, isProcessed: false });
+    await expect(world.source.stop(refOf(issue), world.signal)).rejects.toBeInstanceOf(
+      UnconfirmedWorkError,
+    );
   });
 
   it('resumes the paused agent on request and survives a lost answer', async () => {
