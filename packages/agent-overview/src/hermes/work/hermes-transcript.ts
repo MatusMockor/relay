@@ -35,7 +35,7 @@ export const readTranscript = async (
       return page;
     }
     const older = await readPage(caller, ref, page.next_cursor);
-    page = { ...older, rows: [...older.rows, ...page.rows], reset: page.reset || older.reset };
+    page = older.reset ? older : { ...older, rows: [...older.rows, ...page.rows] };
   }
   return page;
 };

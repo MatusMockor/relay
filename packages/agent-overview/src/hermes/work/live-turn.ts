@@ -160,8 +160,11 @@ export class LiveTurn {
       return;
     }
     this.closeText();
-    const id = toolItemId(data.tool_id || `${this.turnId}-${data.name}-${at}`);
-    const known = this.parts.find((part) => part.kind === 'tool' && part.item.id === id);
+    const named = data.tool_id ? toolItemId(data.tool_id) : null;
+    const known = this.parts.findLast(
+      (part) => part.kind === 'tool' && this.isCall(part.item, named, data.name, isComplete),
+    );
+    const id = named ?? toolItemId(`${this.turnId}-${data.name}-${String(this.parts.length)}`);
     const finished = data.is_error === true ? 'failed' : 'done';
     const state = isComplete ? finished : 'running';
     if (known?.kind === 'tool') {
@@ -173,6 +176,12 @@ export class LiveTurn {
       kind: 'tool',
       item: { kind: 'tool', id, at, name: data.name, context, state },
     });
+  }
+
+  private isCall(item: ToolItem, id: string | null, name: string, isComplete: boolean): boolean {
+    return id === null
+      ? isComplete && item.name === name && item.state === 'running'
+      : item.id === id;
   }
 
   private complete(payload: HermesEvent['payload'], at: string): void {

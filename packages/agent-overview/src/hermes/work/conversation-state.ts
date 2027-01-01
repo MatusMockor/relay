@@ -26,8 +26,6 @@ const SessionInfoSchema = z.object({
 
 export type ConversationEffect = 'none' | 'refresh' | 'attach';
 
-const DURABLE = new Set(['message.complete', 'session.reclaimed', 'session.updated']);
-
 export class ConversationState {
   generation: number | null = null;
   isRunning = false;
@@ -137,7 +135,7 @@ export class ConversationState {
     if (type.startsWith('message.') || type.startsWith('tool.')) {
       this.touchedAt = this.moment();
     }
-    return DURABLE.has(type) ? 'refresh' : 'none';
+    return type === 'message.complete' ? 'refresh' : 'none';
   }
 
   detail(): AgentWorkDetail {
@@ -176,7 +174,7 @@ export class ConversationState {
       inputs: this.inputs,
       turn: this.turn,
     });
-    return this.error === null ? items : [...items, this.error];
+    return this.error === null || this.hasFailedRow() ? items : [...items, this.error];
   }
 
   private settle(): void {
@@ -216,10 +214,12 @@ export class ConversationState {
     if (working) {
       return 'working';
     }
-    const last = this.window.rows.at(-1);
-    const hasFailed =
-      this.error !== null || this.turn.outcome === 'error' || last?.display_kind === 'failed_turn';
+    const hasFailed = this.error !== null || this.turn.outcome === 'error' || this.hasFailedRow();
     return hasFailed ? 'failed' : 'done';
+  }
+
+  private hasFailedRow(): boolean {
+    return this.window.rows.at(-1)?.display_kind === 'failed_turn';
   }
 
   private updatedAt(): string {

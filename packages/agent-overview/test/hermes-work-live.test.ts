@@ -147,6 +147,34 @@ describe('a live Hermes turn', () => {
     await watched.leave();
   });
 
+  it('does not stay working when the end of the turn never came', async () => {
+    const watched = await open();
+    live.startTurn();
+    await watched.until(({ working }) => {
+      expect(working).toBe(true);
+    });
+    live.isRunning = false;
+    await watched.until(({ working }) => {
+      expect(working).toBe(false);
+    });
+    await watched.leave();
+  });
+
+  it('keeps one step for a tool without an id', async () => {
+    const watched = await open();
+    live.startTurn();
+    live.useTool('', 'constructor', 'vstup');
+    live.emit('tool.complete', { tool_id: '', name: 'constructor', is_error: false });
+    await watched.until(({ entries }) => {
+      expect(entries.at(-1)).toMatchObject({
+        label: 'Použil nástroj',
+        detail: 'constructor: vstup',
+        state: 'done',
+      });
+    });
+    await watched.leave();
+  });
+
   it('tells a failed turn apart', async () => {
     const watched = await open();
     live.startTurn();
@@ -158,6 +186,12 @@ describe('a live Hermes turn', () => {
     expect(watched.detail?.entries.at(-1)).toMatchObject({
       label: 'Hermes prácu nedokončil',
       detail: 'Model neodpovedal',
+    });
+    live.add({ role: 'assistant', text: 'Model neodpovedal', display_kind: 'failed_turn' });
+    live.emit('message.complete', { text: '', status: 'error' });
+    await watched.until(() => {
+      expect(watched.feed).toEqual(['Ty: Začni', '[Hermes prácu nedokončil]']);
+      expect(watched.detail?.entries.at(-1)?.id).toMatch(/^row:/);
     });
     await watched.leave();
   });

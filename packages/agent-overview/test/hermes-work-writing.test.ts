@@ -104,6 +104,13 @@ describe('replying in Hermes', () => {
     expect(callsOf('prompt.submit')).toHaveLength(1);
   });
 
+  it('does not claim that another text with the same key was sent', async () => {
+    await hermesWork(stub).reply(reply('Prvý text'), signal);
+    const other = hermesWork(stub).reply(reply('Druhý text'), signal);
+    await expect(other).rejects.toMatchObject({ reason: 'refused' });
+    expect(live.submitted.size).toBe(1);
+  });
+
   it('keeps two equal replies with different keys apart', async () => {
     const work = hermesWork(stub);
     const watched = watchConversation(work, ref);

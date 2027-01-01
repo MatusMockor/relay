@@ -1,5 +1,6 @@
 import type { AgentWorkRequest } from '@relay/shared/domain';
 import type { HermesAsk } from './hermes-work-frames';
+import { ownEntry } from './own-entry';
 import {
   HermesClarifyAskSchema,
   type HermesPrompt,
@@ -67,6 +68,9 @@ const questionView = (id: string, { question, choices, isMulti }: QuestionShape)
   allowsText: true,
 });
 
+const isPlain = ({ choices, edit }: HermesPrompt): boolean =>
+  !edit && ['once', 'deny'].every((choice) => choices?.includes(choice) === true);
+
 const ofPrompt = (prompt: HermesPrompt): HermesOpenRequest => {
   const id = `${prompt.kind}:${prompt.prompt_id}`;
   if (prompt.kind === 'clarify') {
@@ -77,18 +81,14 @@ const ofPrompt = (prompt: HermesPrompt): HermesOpenRequest => {
     };
     return { kind: 'clarify', view: questionView(id, question), prompt, question };
   }
-  const isPlain = ['once', 'deny'].every((choice) => prompt.choices?.includes(choice) === true);
-  if (!isPlain) {
+  const text = prompt.description?.trim() || 'Hermes žiada o povolenie.';
+  const command = prompt.command?.trim() ?? '';
+  if (!isPlain(prompt) || command === '' || Math.max(text.length, command.length) > TEXT_LIMIT) {
     return elsewhere(id, 'Hermes žiada o povolenie. Rozhodni o ňom priamo v Hermes.');
   }
   return {
     kind: 'approval',
-    view: {
-      kind: 'permission',
-      id,
-      text: (prompt.description?.trim() || 'Hermes žiada o povolenie.').slice(0, TEXT_LIMIT),
-      command: prompt.command?.trim().slice(0, TEXT_LIMIT) || null,
-    },
+    view: { kind: 'permission', id, text, command },
     prompt,
   };
 };
@@ -99,7 +99,7 @@ const ofAsk = (ask: HermesAsk): HermesOpenRequest | null => {
   }
   const clarify = ask.method === 'clarify' ? HermesClarifyAskSchema.safeParse(ask.params) : null;
   if (clarify?.success !== true || clarify.data.owner) {
-    return elsewhere(`ask:${ask.id}`, ELSEWHERE[ask.method] ?? UNKNOWN);
+    return elsewhere(`ask:${ask.id}`, ownEntry(ELSEWHERE, ask.method) ?? UNKNOWN);
   }
   const answers = clarify.data.answers ?? {};
   const open = clarify.data.questions.find(({ qid }) => !Object.hasOwn(answers, qid));
