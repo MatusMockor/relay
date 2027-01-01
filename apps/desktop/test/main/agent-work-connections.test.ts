@@ -118,6 +118,27 @@ describe('live connections of open agent runs', () => {
     await expect.poll(() => viewer.events.length).toBe(3);
   });
 
+  it('does not ask again when the watch ends after a missing run', async () => {
+    const viewer = world.view();
+    const connection = await connected(1);
+    const problem = { code: 'notFound' as const, message: 'Rozhovor už neexistuje.' };
+    connection.emit({ type: 'problem', problem });
+    connection.end();
+    await expect.poll(() => viewer.events).toEqual([{ type: 'problem', problem }]);
+    await world.time.advance(3_600_000);
+
+    expect(world.hermes.connections).toHaveLength(1);
+  });
+
+  it('connects again when the watch ends by itself', async () => {
+    world.view();
+    (await connected(1)).end();
+    await expect.poll(() => world.time.pendingCount).toBe(1);
+    await world.time.advance(1_000);
+
+    await connected(2);
+  });
+
   it('logs an unexpected failure and shows the source as offline', async () => {
     const viewer = world.view();
     (await connected(1)).drop(new TypeError('broken'));

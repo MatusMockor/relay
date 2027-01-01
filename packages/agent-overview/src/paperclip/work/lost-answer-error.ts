@@ -1,8 +1,8 @@
-import { AgentSourceError } from '../../core/agent-source-error';
+import { UnconfirmedWorkError } from '../../work/unconfirmed-work-error';
 
-export class LostAnswerError extends AgentSourceError {
+export class LostAnswerError extends UnconfirmedWorkError {
   constructor(cause?: unknown) {
-    super('offline', 'Paperclip neodpovedal.', { cause });
+    super('Paperclip neodpovedal.', { cause });
     this.name = 'LostAnswerError';
   }
 }

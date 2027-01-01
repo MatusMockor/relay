@@ -3,7 +3,7 @@ import { LostAnswerError } from './lost-answer-error';
 import type { PaperclipWorkReads } from './paperclip-work-reads';
 import { refused } from './paperclip-work-refusal';
 import type { PaperclipWorkWrites } from './paperclip-work-writes';
-import { responsibleAgentOf } from './responsible-agent';
+import { isAvailable, responsibleAgentOf } from './responsible-agent';
 import { readTask } from './task-reader';
 
 const unlessApplied = async (
@@ -53,7 +53,7 @@ export const resumeTaskAgent = async (
     () => writes.resume(id),
     async () =>
       (await reads.agents(ref.companyId)).some(
-        (agent) => agent.id === id && agent.status !== 'paused',
+        (agent) => agent.id === id && agent.status !== 'paused' && isAvailable(agent),
       ),
   );
 };

@@ -15,6 +15,15 @@ const CONFIRMATION = {
   rejectRequiresReason: true,
 };
 
+const TOOL = {
+  toolDisplayName: 'Odoslať objednávku',
+  appDisplayName: 'Obchod',
+  risk: 'destructive',
+  previewMarkdown: 'objednávka 7',
+  argumentsSummaryJson: '{"total":120}',
+  expiresAt: '2027-03-15T12:00:00.000Z',
+};
+
 const question = (patch = {}) => ({
   id: 'q1',
   prompt: 'Ktorú farbu?',
@@ -72,17 +81,20 @@ describe('requests of Paperclip agents', () => {
   it('allows a tool once and never remembers it', async () => {
     const interaction = world.board.addInteraction(issue.id, 'request_confirmation', {
       prompt: 'Povoliť nástroj?',
-      toolAction: { toolDisplayName: 'Odoslať objednávku', previewMarkdown: 'objednávka 7' },
+      detailsMarkdown: 'Objednávka sa nedá stiahnuť späť.',
+      toolAction: TOOL,
     });
-    expect((await world.detail(issue)).requests).toMatchObject([
-      {
-        kind: 'permission',
-        text: 'Povoliť nástroj?\n\nOdoslať objednávku',
-        command: 'objednávka 7',
-      },
-    ]);
+    const [request] = (await world.detail(issue)).requests;
+    expect(request).toMatchObject({
+      kind: 'permission',
+      command: 'objednávka 7\n\n{"total":120}',
+      text: expect.stringMatching(
+        /^Povoliť nástroj\?\n\nObjednávka sa nedá stiahnuť späť\.\n\nNástroj: Odoslať objednávku \(Obchod\)\n\nMôže údaje nenávratne zmeniť alebo zmazať\.\n\nŽiadosť platí do 15\..*2027/,
+      ) as string,
+    });
     await decide(`interaction:${interaction.id}`, { kind: 'allowOnce' });
-    expect(interaction).toMatchObject({ status: 'accepted', result: {} });
+    expect(interaction.status).toBe('accepted');
+    expect(interaction.result).toEqual({});
   });
 
   it.each([
@@ -113,6 +125,42 @@ describe('requests of Paperclip agents', () => {
     });
   });
 
+  it('shows what the options of a question mean', async () => {
+    const options = [
+      { id: 'red', label: 'Červená', description: 'Je skladom.' },
+      { id: 'blue', label: 'Modrá' },
+    ];
+    world.board.addInteraction(issue.id, 'ask_user_questions', {
+      questions: [question({ options })],
+    });
+    expect((await world.detail(issue)).requests).toMatchObject([
+      { kind: 'question', text: 'Ktorú farbu?\n\n- Červená: Je skladom.' },
+    ]);
+  });
+
+  it('shows everything an approval sets off', async () => {
+    world.board.addApproval(issue.id, {
+      payload: {
+        title: 'Kúpiť licenciu',
+        recommendedAction: 'Kúpiť ročnú.',
+        nextActionOnApproval: 'Agent ju hneď zaplatí.',
+        risks: ['Nedá sa vrátiť.'],
+        proposedComment: 'Kupujem.',
+      },
+    });
+    expect((await world.detail(issue)).requests).toMatchObject([
+      {
+        text: [
+          'Kúpiť licenciu',
+          'Odporúčanie: Kúpiť ročnú.',
+          'Po schválení: Agent ju hneď zaplatí.',
+          'Riziká:\n- Nedá sa vrátiť.',
+          'Navrhovaný komentár: Kupujem.',
+        ].join('\n\n'),
+      },
+    ]);
+  });
+
   it.each([
     [{ optionIds: [] }, 'Vyber odpoveď.'],
     [{ optionIds: ['red', 'blue'] }, 'Vyber len jednu možnosť.'],
@@ -130,6 +178,8 @@ describe('requests of Paperclip agents', () => {
     ['suggest_tasks', { tasks: [] }],
     ['ask_user_questions', { questions: [question(), question({ id: 'q2' })] }],
     ['request_confirmation', { ...CONFIRMATION, secretProposal: { proposalId: 'x' } }],
+    ['request_confirmation', { ...CONFIRMATION, toolAction: TOOL }],
+    ['request_confirmation', { prompt: 'Povoliť?', toolAction: { ...TOOL, risk: 'unknown' } }],
     ['something_new', {}],
   ])('sends %s to Paperclip itself', async (kind, payload) => {
     const interaction = world.board.addInteraction(issue.id, kind, payload);
@@ -156,6 +206,27 @@ describe('requests of Paperclip agents', () => {
       status: 'done',
     });
     expect(world.writes).toHaveLength(1);
+  });
+
+  it('never takes the answer of someone else for a lost one', async () => {
+    const asked = { questions: [question()] };
+    const mine = world.board.addInteraction(issue.id, 'ask_user_questions', asked);
+    const theirs = world.board.addInteraction(issue.id, 'ask_user_questions', asked);
+    const answer = { kind: 'answer' as const, optionIds: ['blue'] };
+    const call = { method: 'POST', path: /respond$/ };
+    world.stub.tasks.loseNext({ ...call, isProcessed: true });
+    expect(await decide(`interaction:${mine.id}`, answer)).toMatchObject({ status: 'done' });
+    world.stub.tasks.loseNext({
+      ...call,
+      isProcessed: false,
+      meanwhile: () => {
+        theirs.status = 'answered';
+        theirs.result = { answers: [{ questionId: 'q1', optionIds: ['red'] }] };
+      },
+    });
+    expect(await decide(`interaction:${theirs.id}`, answer)).toMatchObject({
+      status: 'uncertain',
+    });
   });
 
   it('decides an approval and leaves unknown ones to Paperclip', async () => {

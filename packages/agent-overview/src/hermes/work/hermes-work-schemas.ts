@@ -71,6 +71,7 @@ export const HermesPromptSchema = z.object({
   description: TextSchema,
   question: TextSchema,
   multi_select: z.boolean().nullish(),
+  edit: z.unknown(),
 });
 export type HermesPrompt = z.infer<typeof HermesPromptSchema>;
 

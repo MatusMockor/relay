@@ -13,6 +13,7 @@ export interface LostAnswer {
   readonly path: RegExp;
   readonly isProcessed: boolean;
   readonly skip?: number;
+  readonly meanwhile?: () => void;
 }
 
 export class BoardServer {
@@ -47,6 +48,7 @@ export class BoardServer {
       return false;
     }
     const lost = this.takeLost(method, url.pathname);
+    lost?.meanwhile?.();
     if (lost?.isProcessed === false) {
       response.destroy();
       return true;

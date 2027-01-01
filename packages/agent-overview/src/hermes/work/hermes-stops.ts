@@ -1,12 +1,12 @@
 import type { HermesWorkRef } from '@relay/shared/domain';
 import { z } from 'zod';
-import { AgentSourceError } from '../../core/agent-source-error';
+import { UnconfirmedWorkError } from '../../work/unconfirmed-work-error';
 import type { HermesSessionWriter } from './hermes-session-writer';
 import { HermesLostReply, HermesRefusal } from './hermes-work-errors';
 
 const unconfirmed = (error: unknown): never => {
   if (error instanceof HermesLostReply) {
-    throw new AgentSourceError('offline', 'Hermes nepotvrdil zastavenie. Skontroluj, či pracuje.');
+    throw new UnconfirmedWorkError('Hermes nepotvrdil zastavenie. Skontroluj, či pracuje.');
   }
   throw error;
 };

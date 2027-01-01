@@ -1,8 +1,7 @@
 import type { AgentWorkUpload, HermesWorkRef } from '@relay/shared/domain';
-import { AgentSourceError } from '../../core/agent-source-error';
 import { readTranscript } from './hermes-transcript';
 import { composePrompt } from './hermes-uploads';
-import { HermesUnsent, isRefusal } from './hermes-work-errors';
+import { HermesLostReply, HermesUnsent } from './hermes-work-errors';
 import { HermesAdmissionSchema, type HermesSnapshot } from './hermes-work-schemas';
 import type { HermesCaller } from './hermes-work-socket';
 
@@ -32,7 +31,7 @@ const composed = (caller: HermesCaller, snapshot: HermesSnapshot, prompt: Outgoi
     prompt.text,
     prompt.files,
   ).catch((error: unknown) => {
-    if (error instanceof AgentSourceError && error.name === 'HermesLostReply') {
+    if (error instanceof HermesLostReply) {
       throw new HermesUnsent();
     }
     throw error;
@@ -45,23 +44,17 @@ export const preparePrompt = async (
 ): Promise<() => Promise<null>> => {
   const { text, attachments } = await composed(caller, snapshot, prompt);
   return async () => {
-    await caller
-      .call(
-        'prompt.submit',
-        {
-          session_id: snapshot.session_id,
-          profile: prompt.ref.profile,
-          text,
-          submission_id: prompt.key,
-          ...(attachments.length === 0 ? {} : { attachments }),
-        },
-        HermesAdmissionSchema,
-      )
-      .catch((error: unknown) => {
-        if (!isRefusal(error, 'admission_conflict')) {
-          throw error;
-        }
-      });
+    await caller.call(
+      'prompt.submit',
+      {
+        session_id: snapshot.session_id,
+        profile: prompt.ref.profile,
+        text,
+        submission_id: prompt.key,
+        ...(attachments.length === 0 ? {} : { attachments }),
+      },
+      HermesAdmissionSchema,
+    );
     return null;
   };
 };

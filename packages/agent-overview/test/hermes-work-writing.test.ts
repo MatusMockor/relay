@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { UnconfirmedWorkError } from '../src';
 import type { HermesConversationStub } from './support/hermes-conversation-stub';
 import { HermesStub } from './support/hermes-stub';
 import { hermesRef, hermesWork, watchConversation } from './support/hermes-work';
@@ -103,6 +104,13 @@ describe('replying in Hermes', () => {
     expect(callsOf('prompt.submit')).toHaveLength(1);
   });
 
+  it('does not claim that another text with the same key was sent', async () => {
+    await hermesWork(stub).reply(reply('Prvý text'), signal);
+    const other = hermesWork(stub).reply(reply('Druhý text'), signal);
+    await expect(other).rejects.toMatchObject({ reason: 'refused' });
+    expect(live.submitted.size).toBe(1);
+  });
+
   it('keeps two equal replies with different keys apart', async () => {
     const work = hermesWork(stub);
     const watched = watchConversation(work, ref);
@@ -176,6 +184,12 @@ describe('stopping Hermes', () => {
       { execution_generation: live.generation, hold_queue: true },
     ]);
     await watched.leave();
+  });
+
+  it('admits that a stop without an answer is not certain', async () => {
+    live.startTurn();
+    stub.gateway.loseReplyTo('session.interrupt');
+    await expect(hermesWork(stub).stop(ref, signal)).rejects.toBeInstanceOf(UnconfirmedWorkError);
   });
 
   it('does nothing when nothing runs', async () => {

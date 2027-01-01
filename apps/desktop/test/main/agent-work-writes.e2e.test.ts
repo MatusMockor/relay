@@ -1,4 +1,4 @@
-import { AgentSourceError, AgentWorkError } from '@relay/agent-overview';
+import { AgentSourceError, AgentWorkError, UnconfirmedWorkError } from '@relay/agent-overview';
 import type { AgentWorkWrite } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { expectOk } from './support/agent-overview-world';
@@ -208,6 +208,9 @@ describe('writes to agents over IPC', () => {
     expect(world.hermes.stops).toHaveLength(1);
 
     world.hermes.onStop = () => Promise.reject(new TypeError('broken answer'));
+    expect(await stop()).toMatchObject({ ok: false, error: { delivery: 'uncertain' } });
+
+    world.hermes.onStop = () => Promise.reject(new UnconfirmedWorkError('Bez potvrdenia.'));
     expect(await stop()).toMatchObject({ ok: false, error: { delivery: 'uncertain' } });
   });
 

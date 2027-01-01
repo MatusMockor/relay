@@ -63,7 +63,7 @@ export class OpenRun {
       const live = AbortSignal.any([signal, this.closing.signal, attempt.signal]);
       this.delays.connected();
       await untilAborted(live, () => this.listen(source, live));
-      return 'delay';
+      return this.problem === null || this.problem.code === 'offline' ? 'delay' : 'untilRenewed';
     } catch (error) {
       return this.failed(error);
     } finally {

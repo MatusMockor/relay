@@ -79,6 +79,21 @@ describe('requests of Hermes', () => {
     await watched.leave();
   });
 
+  it.each([
+    ['a cut command', { command: 'x'.repeat(100_001) }],
+    ['no command', { command: '' }],
+    ['a change of a file', { edit: { path: 'plan.md' } }],
+  ])('never offers a permission with %s', async (_name, patch) => {
+    const work = hermesWork(stub);
+    live.ask({ ...APPROVAL, ...patch });
+    const watched = await open(work);
+    expect(watched.detail?.requests).toMatchObject([{ kind: 'elsewhere', id: 'approval:p1' }]);
+    const allowed = work.decide(decide('approval:p1', { kind: 'allowOnce' }), signal);
+    await expect(allowed).rejects.toMatchObject({ reason: 'unsupported' });
+    expect(live.answers).toEqual([]);
+    await watched.leave();
+  });
+
   it('shows a request that waited before the conversation was opened', async () => {
     live.ask(APPROVAL);
     const watched = await open();
@@ -163,7 +178,7 @@ describe('requests of Hermes', () => {
     await watched.leave();
   });
 
-  it.each(['sudo', 'secret', 'vault.code', 'something.new'])(
+  it.each(['sudo', 'secret', 'vault.code', 'constructor'])(
     'leaves %s to Hermes and never answers it',
     async (method) => {
       const work = hermesWork(stub);

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { UnconfirmedWorkError } from '../src';
 import { ALEX_ID, ROBIN_ID } from './support/paperclip-board/paperclip-board';
 import { COMPANY_ID } from './support/paperclip-stub';
 import { PaperclipWorkWorld, refOf, textFile } from './support/paperclip-work-world';
@@ -107,6 +108,15 @@ describe('acting on a Paperclip task', () => {
     });
   });
 
+  it('admits that a stop without an answer is not certain', async () => {
+    const issue = world.board.addIssue();
+    world.board.addRun(issue.id, { status: 'running' });
+    world.stub.tasks.loseNext({ method: 'POST', path: /cancel$/, isProcessed: false });
+    await expect(world.source.stop(refOf(issue), world.signal)).rejects.toBeInstanceOf(
+      UnconfirmedWorkError,
+    );
+  });
+
   it('resumes the paused agent on request and survives a lost answer', async () => {
     world.board.agents = [{ id: ROBIN_ID, name: 'Robin', status: 'paused' }];
     const issue = world.board.addIssue();
@@ -115,6 +125,23 @@ describe('acting on a Paperclip task', () => {
     expect(world.board.agents[0]?.status).toBe('idle');
     await expect(world.source.resumeAgent(refOf(issue), world.signal)).rejects.toMatchObject({
       message: 'Agent nie je pozastavený.',
+    });
+  });
+
+  it('does not take an agent that is gone for a resumed one', async () => {
+    const agent = { id: ROBIN_ID, name: 'Robin', status: 'paused' };
+    world.board.agents = [agent];
+    const issue = world.board.addIssue();
+    world.stub.tasks.loseNext({
+      method: 'POST',
+      path: /resume$/,
+      isProcessed: false,
+      meanwhile: () => {
+        agent.status = 'terminated';
+      },
+    });
+    await expect(world.source.resumeAgent(refOf(issue), world.signal)).rejects.toMatchObject({
+      name: 'LostAnswerError',
     });
   });
 
