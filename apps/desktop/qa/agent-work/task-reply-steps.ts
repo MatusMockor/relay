@@ -4,9 +4,10 @@ import { agentComment } from '../agents/paperclip/paperclip-issue';
 import { holdKey } from '../app/held-key';
 import { SOURCES } from '../app/names';
 import { assertNoWrites, expectPaperclip } from './expect-writes';
+import { refuseEmptyFiles } from './empty-file-steps';
 import type { WorkContext } from './work-context';
 import { SENT, TASKS } from './work-texts';
-import { agentField, composer, main, openWork, WORK, workButton } from './work-view';
+import { agentField, composer, fileInput, main, openWork, WORK, workButton } from './work-view';
 
 const ANSWER = 'Cenu za rok som doplnil do porovnania.';
 const LIVE_MS = 30_000;
@@ -46,13 +47,11 @@ const receiveAnswer = async ({ agents, page }: WorkContext): Promise<void> => {
 
 const sendFile = async (context: WorkContext): Promise<void> => {
   const { agents, page } = context;
-  await main(page)
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: 'podklady.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Ukážkové podklady'),
-    });
+  await fileInput(main(page)).setInputFiles({
+    name: 'podklady.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Ukážkové podklady'),
+  });
   await main(page).getByText('podklady.txt').first().waitFor();
   await composer(page, agentField()).fill(SENT.file);
   await expectPaperclip(context, 2, () => workButton(page, WORK.send).click());
@@ -71,4 +70,5 @@ export const replyToTasks = async (context: WorkContext): Promise<void> => {
   await check.attempt('a held Enter in the composer sends once', () => holdEnter(context));
   await check.attempt('an answer of the agent appears by itself', () => receiveAnswer(context));
   await check.attempt('a file leaves with its message', () => sendFile(context));
+  await refuseEmptyFiles(context);
 };

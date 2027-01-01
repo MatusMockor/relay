@@ -26,6 +26,9 @@ const KeyedSchema = z
 const sentBy = (write: DeskWrite | undefined) =>
   KeyedSchema.safeParse(parseJsonOrNull(write?.raw ?? '')).data;
 
+export const sentWith = ({ agents }: WorkContext, text: string) =>
+  agents.paperclip.writes.map(sentBy).filter((sent) => sent?.text === text);
+
 const assertSent = async ({ page }: WorkContext): Promise<void> => {
   const text = await eventually(
     () => composer(page, agentField()).inputValue(),

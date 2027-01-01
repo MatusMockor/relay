@@ -79,6 +79,13 @@ export const setUpPaperclip = async (panel: Locator, { paperclip }: AgentWorld):
   await panel.getByRole('button', { name: 'Upraviť Paperclip' }).waitFor();
 };
 
+export const movePaperclip = async (panel: Locator, url: string): Promise<void> => {
+  const edit = panel.getByRole('button', { name: 'Upraviť Paperclip' });
+  await edit.click();
+  await fillForm(panel, 'Nastaviť Paperclip', { 'Adresa Paperclipu': url }, 'Uložiť');
+  await edit.waitFor();
+};
+
 export const signInLauncher = async (panel: Locator, { launcher }: AgentWorld): Promise<void> => {
   const name = 'Prihlásenie do T3 Code';
   await fillForm(

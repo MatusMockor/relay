@@ -19,33 +19,33 @@ import { READY_AGENT } from './work-world';
 
 const SentTaskSchema = z.object({ description: z.string(), idempotencyKey: z.uuid() });
 
-const sentTasks = ({ agents }: WorkContext) =>
+export const sentTasks = ({ agents }: WorkContext, text: string) =>
   agents.paperclip.writes
     .map(({ raw }) => SentTaskSchema.safeParse(parseJsonOrNull(raw)).data)
-    .filter((sent) => sent?.description === SENT.keptTask);
+    .filter((sent) => sent?.description === text);
 
-const madeTasks = ({ agents }: WorkContext) =>
-  agents.paperclip.issues.filter(({ description }) => description === SENT.keptTask);
+const madeTasks = ({ agents }: WorkContext, text: string) =>
+  agents.paperclip.issues.filter(({ description }) => description === text);
 
-export const leaveUnsureTask = async (context: WorkContext): Promise<void> => {
+export const leaveUnsureTask = async (context: WorkContext, text: string): Promise<void> => {
   const { agents, page } = context;
   await openRunsOf(page, SOURCES.paperclip);
   const dialog = await openNewWork(page);
   await pickAgent(dialog, READY_AGENT.name);
-  await workText(dialog).fill(SENT.keptTask);
+  await workText(dialog).fill(text);
   agents.paperclip.lostWrites = 'done';
   await expectPaperclip(context, 1, () => startButton(dialog, NEW_WORK.task).click());
   await dialog.getByText(NEW_WORK.unsure).waitFor();
   agents.paperclip.recover();
   await page.keyboard.press('Escape');
   await newWorkDialog(page).waitFor({ state: 'detached' });
-  assert.equal(madeTasks(context).length, 1);
+  assert.equal(madeTasks(context, text).length, 1);
 };
 
 export const continueUnsureTask = async (context: WorkContext): Promise<void> => {
   const { page } = context;
   await openRunsOf(page, SOURCES.paperclip);
-  const made = madeTasks(context).map(({ id }) => id);
+  const made = madeTasks(context, SENT.keptTask).map(({ id }) => id);
   const dialog = await openNewWork(page);
   const again = dialog.getByRole('button', { name: WORK.again, exact: true });
   await assertNoWrites(context, async () => {
@@ -59,13 +59,13 @@ export const continueUnsureTask = async (context: WorkContext): Promise<void> =>
   await expectPaperclip(context, 1, () => again.dblclick());
   await dialog.waitFor({ state: 'detached' });
   await main(page).getByText(SENT.keptTask).first().waitFor();
-  const [first, second, ...others] = sentTasks(context);
+  const [first, second, ...others] = sentTasks(context, SENT.keptTask);
   assert.deepEqual(others, []);
   assert.ok(first !== undefined, 'the task was sent before the restart');
   assert.deepEqual(second, first, 'the repeat carries the same key');
   assert.equal(made.length, 1);
   assert.deepEqual(
-    madeTasks(context).map(({ id }) => id),
+    madeTasks(context, SENT.keptTask).map(({ id }) => id),
     made,
     'no second task',
   );

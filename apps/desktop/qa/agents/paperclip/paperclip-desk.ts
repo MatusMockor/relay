@@ -26,7 +26,7 @@ export class PaperclipDesk extends DeskState {
   readonly requests: string[] = [];
   readonly writes: DeskWrite[] = [];
   status = 200;
-  lostWrites: 'none' | 'undone' | 'done' = 'none';
+  lostWrites: 'none' | 'undone' | 'done' | 'allButFiles' = 'none';
   writeDelayMs = 0;
   private server: StubServer | null = null;
   private readonly routes: readonly DeskRoute[] = [
@@ -64,7 +64,7 @@ export class PaperclipDesk extends DeskState {
       sendJson(response, this.status, { error: 'refused' });
       return;
     }
-    if (method !== 'GET' && this.lostWrites === 'undone') {
+    if (method !== 'GET' && this.loses(path)) {
       response.destroy();
       return;
     }
@@ -81,6 +81,11 @@ export class PaperclipDesk extends DeskState {
     setTimeout(() => {
       sendJson(response, status, body);
     }, this.writeDelayMs);
+  }
+
+  private loses(path: string): boolean {
+    const isFile = path.endsWith('/attachments');
+    return this.lostWrites === 'undone' || (this.lostWrites === 'allButFiles' && !isFile);
   }
 
   private answer(request: DeskRequest): DeskReply {

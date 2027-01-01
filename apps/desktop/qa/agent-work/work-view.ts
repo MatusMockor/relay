@@ -21,6 +21,7 @@ export const WORK = {
   accept: 'Potvrdiť',
   reject: 'Odmietnuť',
   seen: 'Rozumiem',
+  anew: 'Napísať ako novú',
   allow: 'Povoliť raz',
   deny: 'Zamietnuť',
   resume: 'Spustiť',
@@ -47,6 +48,8 @@ export const openedTitle = (page: Page, title: string): Locator =>
 
 export const composer = (page: Page, label: string): Locator =>
   main(page).getByRole('textbox', { name: label, exact: true });
+
+export const fileInput = (area: Locator): Locator => area.locator('input[type="file"]');
 
 export const workButton = (page: Page, name: string): Locator =>
   main(page).getByRole('button', { name, exact: true });

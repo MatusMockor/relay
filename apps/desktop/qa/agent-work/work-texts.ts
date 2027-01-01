@@ -51,6 +51,9 @@ export const SENT = {
   keptTask: 'Priprav osnovu školenia pre nových kolegov.',
   talk: 'Vysvetli mi rozdiel medzi plnou a prírastkovou zálohou.',
   thread: 'Pridaj test na prázdny export faktúr.',
+  lostFile: 'Podklady k cenám sú v prílohe.',
+  otherSetup: 'Táto správa patrí pôvodnému nastaveniu zdroja.',
+  expiredTask: 'Priprav zoznam dodávateľov na budúci rok.',
 } as const;
 
 export const SAID = {

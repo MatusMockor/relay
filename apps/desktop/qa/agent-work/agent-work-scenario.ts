@@ -10,6 +10,7 @@ import { GuardedRun } from '../scenarios/guarded-run';
 import { actOnChanged } from './changed-steps';
 import { connectAgents } from './connect-steps';
 import { findAssignment, findTexts, leaveTexts } from './kept-text-steps';
+import { findOldDoubts, leaveOldDoubts } from './old-doubt-steps';
 import { openRuns } from './list-steps';
 import { giveNewWork } from './new-work-steps';
 import { surviveOutages } from './outage-steps';
@@ -66,7 +67,11 @@ const runSessions = async (agents: AgentWorld, profileDir: string): Promise<void
   await run.start((session) => firstRun({ ...session, agents, ledger }));
   if (chosen('texts')) {
     await run.start((session) => findTexts({ ...session, agents, ledger }));
-    await run.start((session) => findAssignment({ ...session, agents, ledger }));
+    await run.start(async (session) => {
+      await findAssignment({ ...session, agents, ledger });
+      await leaveOldDoubts({ ...session, agents, ledger });
+    });
+    await run.start((session) => findOldDoubts({ ...session, agents, ledger }));
   }
   ledger.assertNothingNew();
   const secrets = [...agents.secrets, ...agents.hermes.signIn.secrets];
