@@ -164,7 +164,6 @@ export const reviewRequestId = ({
   documents,
   attachments,
 }: PaperclipTask): string => {
-  const newest = comments.at(-1);
   const seen = JSON.stringify([
     issue.status,
     issue.title,
@@ -172,8 +171,7 @@ export const reviewRequestId = ({
     issue.assigneeAgentId,
     issue.assigneeUserId,
     issue.executionState?.currentStageId,
-    newest?.id,
-    newest?.updatedAt,
+    comments.map(({ id, updatedAt, deletedAt }) => [id, updatedAt, deletedAt]),
     documents.map(({ id, latestRevisionId, updatedAt }) => [id, latestRevisionId, updatedAt]),
     attachments.map(({ id }) => id),
   ]);

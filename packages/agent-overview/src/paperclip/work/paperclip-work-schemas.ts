@@ -89,6 +89,7 @@ export const PaperclipInteractionSchema = z.object({
   status: z.string(),
   title: z.string().nullish(),
   payload: z.unknown(),
+  result: z.unknown(),
   acceptanceBlocker: z.string().nullish(),
 });
 export type PaperclipInteraction = z.infer<typeof PaperclipInteractionSchema>;

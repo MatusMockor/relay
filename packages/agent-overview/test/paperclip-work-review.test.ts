@@ -115,6 +115,19 @@ describe('reviewing a Paperclip task', () => {
     expect(issue.assigneeAgentId).toBe(ROBIN_ID);
   });
 
+  it('never approves over an older message that was rewritten', async () => {
+    const issue = world.board.addIssue(MINE);
+    world.board.addRun(issue.id);
+    const older = world.board.addComment(issue.id, 'Cena je 100 eur.');
+    world.board.addComment(issue.id, 'Hotovo.');
+    const requestId = await world.request(issue, 'review');
+    Object.assign(older, { body: 'Cena je 900 eur.', updatedAt: world.board.now() });
+    await expect(decide(issue, requestId, { kind: 'approve' })).rejects.toMatchObject({
+      reason: 'refused',
+    });
+    expect(world.writes).toEqual([]);
+  });
+
   it.each([
     ['a new message', (issue: BoardIssue) => world.board.addComment(issue.id, 'Ešte oprava.')],
     ['a new document', (issue: BoardIssue) => world.board.addDocument(issue.id)],

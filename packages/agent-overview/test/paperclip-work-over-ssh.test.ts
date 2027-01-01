@@ -45,6 +45,8 @@ describe('work with Paperclip over SSH', () => {
     expect(board.files[0]?.byteSize).toBe(large.bytes.length);
     const opened = await source.file(refOf(issue), board.files[0]?.id ?? '', signal);
     expect(opened.bytes.length).toBe(large.bytes.length);
+    const connections = (await readFile(join(folder, 'calls.log'), 'utf8')).trim().split('\n');
+    expect(connections.length).toBeLessThanOrEqual(2);
     const requestId = await world.request(issue, 'review');
     await source.decide(
       {
@@ -56,8 +58,6 @@ describe('work with Paperclip over SSH', () => {
       signal,
     );
     expect(issue).toMatchObject({ status: 'todo', assigneeAgentId: ROBIN_ID });
-    const connections = (await readFile(join(folder, 'calls.log'), 'utf8')).trim().split('\n');
-    expect(connections.length).toBeLessThanOrEqual(3);
   });
 
   it('keeps one connection tidy over many reads', async () => {

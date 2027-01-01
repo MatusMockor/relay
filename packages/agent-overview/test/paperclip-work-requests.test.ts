@@ -93,7 +93,8 @@ describe('requests of Paperclip agents', () => {
       ) as string,
     });
     await decide(`interaction:${interaction.id}`, { kind: 'allowOnce' });
-    expect(interaction).toMatchObject({ status: 'accepted', result: {} });
+    expect(interaction.status).toBe('accepted');
+    expect(interaction.result).toEqual({});
   });
 
   it.each([
@@ -205,6 +206,27 @@ describe('requests of Paperclip agents', () => {
       status: 'done',
     });
     expect(world.writes).toHaveLength(1);
+  });
+
+  it('never takes the answer of someone else for a lost one', async () => {
+    const asked = { questions: [question()] };
+    const mine = world.board.addInteraction(issue.id, 'ask_user_questions', asked);
+    const theirs = world.board.addInteraction(issue.id, 'ask_user_questions', asked);
+    const answer = { kind: 'answer' as const, optionIds: ['blue'] };
+    const call = { method: 'POST', path: /respond$/ };
+    world.stub.tasks.loseNext({ ...call, isProcessed: true });
+    expect(await decide(`interaction:${mine.id}`, answer)).toMatchObject({ status: 'done' });
+    world.stub.tasks.loseNext({
+      ...call,
+      isProcessed: false,
+      meanwhile: () => {
+        theirs.status = 'answered';
+        theirs.result = { answers: [{ questionId: 'q1', optionIds: ['red'] }] };
+      },
+    });
+    expect(await decide(`interaction:${theirs.id}`, answer)).toMatchObject({
+      status: 'uncertain',
+    });
   });
 
   it('decides an approval and leaves unknown ones to Paperclip', async () => {
