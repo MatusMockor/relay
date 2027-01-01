@@ -160,13 +160,13 @@ describe('PaperclipAgentSource', () => {
     const found = await readSource(sourceWith());
     expect(statesByTitle(found.runs)).toEqual({ 'Úloha 2': 'failed' });
     expect(found.detail).toBeNull();
-    expect(pages()).toBe(5);
+    expect(pages()).toBe(1);
 
-    stub.finished = [...many(600, RECENT), failure];
+    stub.finished = [...many(1_000, RECENT), failure];
     const cut = await readSource(sourceWith());
     expect(cut.runs).toEqual([]);
     expect(cut.detail).toBe('Zoznam je skrátený.');
-    expect(pages()).toBe(10);
+    expect(pages()).toBe(2);
   });
 
   it.each([

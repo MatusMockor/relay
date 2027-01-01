@@ -1,3 +1,4 @@
+import type { AgentWorkDetail } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALEX_ID, ME, ROBIN_ID } from './support/paperclip-board/paperclip-board';
 import { PaperclipWorkWorld, refOf } from './support/paperclip-work-world';
@@ -43,6 +44,7 @@ describe('watching a Paperclip task', () => {
       requests: [{ kind: 'review' }],
       working: false,
       stopKey: null,
+      replyNotice: 'Tvoja správa odovzdá úlohu agentovi Robin.',
       reply: { allowed: true },
       acceptsFiles: true,
     });
@@ -66,7 +68,7 @@ describe('watching a Paperclip task', () => {
         id: `document:${document.id}`,
         key: 'report',
         title: 'Porovnanie dodávateľov',
-        excerpt: 'Porovnanie Najlacnejší je druhý dodávateľ.',
+        excerpt: '# Porovnanie\n\nNajlacnejší je druhý dodávateľ.',
       },
     ]);
   });
@@ -94,7 +96,10 @@ describe('watching a Paperclip task', () => {
     const run = board.addRun(issue.id, { status: 'running' });
     const watched = world.watch(issue);
     await vi.waitFor(() => {
-      expect(watched.details().at(-1)).toMatchObject({ state: 'working', stopKey: run.id });
+      expect(watched.details().at(-1)).toMatchObject({
+        state: 'working',
+        stopKey: run.id,
+      });
     });
     const polls = () => stub.requests.filter((item) => item.endsWith('/live-runs')).length;
     const seen = polls();
@@ -117,6 +122,46 @@ describe('watching a Paperclip task', () => {
     expect(stub.requests).toHaveLength(afterStop);
   });
 
+  it.each([
+    [
+      'an approval',
+      (id: string) => world.board.addApproval(id),
+      (detail: AgentWorkDetail) => detail.requests.some(({ kind }) => kind === 'confirmation'),
+    ],
+    [
+      'a question',
+      (id: string) => world.board.addInteraction(id, 'request_confirmation', { prompt: 'Áno?' }),
+      (detail: AgentWorkDetail) => detail.requests.some(({ kind }) => kind === 'confirmation'),
+    ],
+    [
+      'a document',
+      (id: string) => world.board.addDocument(id),
+      (detail: AgentWorkDetail) => detail.entries.some(({ kind }) => kind === 'document'),
+    ],
+    [
+      'a file',
+      (id: string) => world.board.addFile(id, { originalFilename: 'nový.pdf' }),
+      (detail: AgentWorkDetail) => JSON.stringify(detail.entries).includes('nový.pdf'),
+    ],
+  ])('shows %s created on an idle task with the next look', async (_name, create, isShown) => {
+    const issue = world.board.addIssue();
+    const watched = world.watch(issue);
+    await vi.waitFor(() => {
+      expect(watched.details()).toHaveLength(1);
+    });
+    const looks = () => world.stub.requests.filter((item) => item.endsWith('/live-runs')).length;
+    create(issue.id);
+    const before = looks();
+    await vi.waitFor(
+      () => {
+        expect(watched.details().some(isShown)).toBe(true);
+      },
+      { interval: 2 },
+    );
+    expect(looks() - before).toBeLessThanOrEqual(2);
+    await watched.stop();
+  });
+
   it('notices an agent that was paused meanwhile', async () => {
     const { board } = world;
     const issue = board.addIssue();
@@ -129,6 +174,18 @@ describe('watching a Paperclip task', () => {
       expect(watched.details().at(-1)?.agent).toMatchObject({ state: 'paused', canResume: true });
     });
     await watched.stop();
+  });
+
+  it('ends a planned retry together with the task', async () => {
+    const issue = world.board.addIssue();
+    world.board.addRun(issue.id, { status: 'scheduled_retry' });
+    const retry = async () => (await world.detail(issue)).entries.find(({ id }) => id !== issue.id);
+    expect(await retry()).toMatchObject({ label: 'Robin to skúsi znova', state: 'running' });
+    issue.status = 'done';
+    expect(await retry()).toMatchObject({
+      label: 'Robin: ďalší pokus sa už nekoná',
+      state: 'done',
+    });
   });
 
   it('reports an outage once, then the recovery', async () => {
@@ -187,13 +244,14 @@ describe('watching a Paperclip task', () => {
     );
     const detail = await world.detail(issue);
     expect(detail.hasEarlier).toBe(true);
-    expect(detail.entries.map(({ id }) => id)).toEqual(all.slice(130).map(({ id }) => id));
-    const second = await source.earlier(refOf(issue), detail.entries[0]?.id ?? '', signal);
+    const [assignment, oldest] = detail.entries;
+    expect(assignment).toMatchObject({ id: issue.id, markdown: issue.description });
+    expect(detail.entries.slice(1).map(({ id }) => id)).toEqual(all.slice(130).map(({ id }) => id));
+    const second = await source.earlier(refOf(issue), oldest?.id ?? '', signal);
     expect(second.entries.map(({ id }) => id)).toEqual(all.slice(30, 130).map(({ id }) => id));
     expect(second.hasEarlier).toBe(true);
     const first = await source.earlier(refOf(issue), second.entries[0]?.id ?? '', signal);
     expect(first.entries.map(({ id }) => id)).toEqual([
-      issue.id,
       `run:${early.id}`,
       ...all.slice(0, 30).map(({ id }) => id),
     ]);

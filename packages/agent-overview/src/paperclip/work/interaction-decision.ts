@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { unsupportedWork } from '../../work/agent-work-error';
 import type { DecisionHandler } from './decision-handler';
 import type { PaperclipInteraction } from './paperclip-work-schemas';
-import { refused } from './paperclip-work-refusal';
+import { changed, refused } from './paperclip-work-refusal';
 import type { InteractionAnswer } from './paperclip-work-writes';
 import {
   interactionRequestId,
@@ -129,7 +129,7 @@ export const interactionDecision: DecisionHandler = {
       answerOf(input.decision, interaction),
     );
     if (GONE.has(status)) {
-      throw refused('Otázka už neplatí, agent ju medzitým nahradil.');
+      throw changed('Otázka už neplatí, agent ju medzitým nahradil.');
     }
   },
   landed: async ({ input, reads }) =>

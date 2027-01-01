@@ -3,6 +3,8 @@ import type { PaperclipTask } from './paperclip-task';
 import { notFound } from './paperclip-work-refusal';
 import { COMMENT_PAGE, type PaperclipWorkReads } from './paperclip-work-reads';
 import type {
+  PaperclipApproval,
+  PaperclipAttachment,
   PaperclipComment,
   PaperclipDocument,
   PaperclipInteraction,
@@ -16,6 +18,8 @@ interface Pulse {
   readonly issue: PaperclipTaskIssue;
   readonly comments: readonly PaperclipComment[];
   readonly interactions: readonly PaperclipInteraction[];
+  readonly approvals: readonly PaperclipApproval[];
+  readonly attachments: readonly PaperclipAttachment[];
   readonly liveRuns: readonly PaperclipTaskLiveRun[];
 }
 
@@ -53,33 +57,30 @@ export class TaskReader {
   }
 
   private async pulse(): Promise<Pulse> {
-    const [issue, comments, interactions, liveRuns] = await Promise.all([
+    const [issue, comments, interactions, approvals, attachments, liveRuns] = await Promise.all([
       this.reads.issue(this.issueId),
       this.reads.comments(this.issueId),
       this.reads.interactions(this.issueId),
+      this.reads.approvals(this.issueId),
+      this.reads.attachments(this.issueId),
       this.reads.liveRuns(this.issueId),
     ]);
-    return { issue, comments, interactions, liveRuns };
+    return { issue, comments, interactions, approvals, attachments, liveRuns };
   }
 
   private async complete(pulse: Pulse): Promise<PaperclipTask> {
     const { issue } = pulse;
-    const [documents, attachments, approvals, runs, agents, companyName, myUserId] =
-      await Promise.all([
-        this.documents(issue),
-        this.reads.attachments(issue.id),
-        this.reads.approvals(issue.id),
-        this.reads.runs(issue.id),
-        this.reads.agents(issue.companyId),
-        this.companyName(issue.companyId),
-        this.known?.task.myUserId ?? this.reads.myUserId(),
-      ]);
+    const [documents, runs, agents, companyName, myUserId] = await Promise.all([
+      this.documents(issue),
+      this.reads.runs(issue.id),
+      this.reads.agents(issue.companyId),
+      this.companyName(issue.companyId),
+      this.known?.task.myUserId ?? this.reads.myUserId(),
+    ]);
     return {
       ...pulse,
       hasEarlier: pulse.comments.length >= COMMENT_PAGE,
       documents,
-      attachments,
-      approvals,
       runs,
       agents,
       companyName,

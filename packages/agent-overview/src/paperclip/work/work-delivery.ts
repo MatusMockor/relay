@@ -1,5 +1,6 @@
 import type { AgentWorkWrite } from '@relay/shared/domain';
 import { LostAnswerError } from './lost-answer-error';
+import { UnfinishedStartError } from './unfinished-start-error';
 
 const UNCERTAIN =
   'Paperclip neodpovedal a nie je isté, či to prijal. Pozri si úlohu, kým to skúsiš znova.';
@@ -28,6 +29,9 @@ export class WorkDelivery {
       this.unconfirmed.delete(requestKey);
       return done(value);
     } catch (error) {
+      if (error instanceof UnfinishedStartError) {
+        return { status: 'uncertain', message: error.message };
+      }
       if (!(error instanceof LostAnswerError)) {
         throw error;
       }

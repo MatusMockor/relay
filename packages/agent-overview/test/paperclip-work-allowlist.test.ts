@@ -54,7 +54,7 @@ describe('routes of work with Paperclip', () => {
       signal,
     );
     await client.companies();
-    await expect(client.issues('../../issues', [issueId(1)])).rejects.toMatchObject({
+    await expect(client.newestIssues('../../issues', 100)).rejects.toMatchObject({
       name: 'ForbiddenCallError',
     });
     expect(sent).toEqual(['GET /api/companies']);

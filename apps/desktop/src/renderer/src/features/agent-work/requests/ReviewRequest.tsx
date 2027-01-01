@@ -12,7 +12,12 @@ export function ReviewRequest({ request, blocked }: RequestProps<'review'>) {
       requestId={request.id}
       label="Kontrola úlohy"
       blocked={blocked}
-      text={<p className="fg">{REVIEW_TEXT}</p>}
+      text={
+        <>
+          <p className="fg">{REVIEW_TEXT}</p>
+          {request.note === undefined ? null : <p className="cm-note">{request.note}</p>}
+        </>
+      }
     >
       <ActButton
         disabled={actions.locked}

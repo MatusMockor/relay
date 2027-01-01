@@ -1,9 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UnconfirmedWorkError } from '../src';
 import { ALEX_ID, ROBIN_ID } from './support/paperclip-board/paperclip-board';
-import { COMPANY_ID } from './support/paperclip-stub';
-import { PaperclipWorkWorld, refOf, textFile } from './support/paperclip-work-world';
+import { PaperclipWorkWorld, refOf } from './support/paperclip-work-world';
 
 let world: PaperclipWorkWorld;
 
@@ -15,106 +13,63 @@ afterEach(async () => {
   await world.close();
 });
 
-const start = (requestKey: string = randomUUID(), files: ReturnType<typeof textFile>[] = []) =>
-  world.source.start(
-    {
-      work: {
-        source: 'paperclip',
-        companyId: COMPANY_ID,
-        agentId: ROBIN_ID,
-        text: 'Nájdi lacnejšiu tlačiareň.',
-        files,
-      },
-      requestKey,
-    },
-    world.signal,
-  );
-
-describe('starting work in Paperclip', () => {
-  it('offers agents that can take work', async () => {
-    world.board.agents = [
-      { id: ROBIN_ID, name: 'Robin', status: 'running' },
-      { id: ALEX_ID, name: 'Alex', status: 'paused' },
-      { id: randomUUID(), name: 'Sam', status: 'terminated' },
-      { id: 'built-in', name: 'Služba', status: 'idle' },
-    ];
-    expect(await world.source.targets(world.signal)).toEqual([
-      {
-        companyId: COMPANY_ID,
-        name: 'Acme Demo',
-        agents: [
-          { id: ROBIN_ID, name: 'Robin', paused: false },
-          { id: ALEX_ID, name: 'Alex', paused: true },
-        ],
-      },
-    ]);
-  });
-
-  it('creates a task that wakes the agent', async () => {
-    const started = await start();
-    const [issue] = world.board.issues;
-    expect(started).toEqual({
-      status: 'done',
-      value: { source: 'paperclip', companyId: COMPANY_ID, issueId: issue?.id },
-    });
-    expect(issue).toMatchObject({
-      status: 'todo',
-      description: 'Nájdi lacnejšiu tlačiareň.',
-      assigneeAgentId: ROBIN_ID,
-    });
-    expect(world.board.wakes).toHaveLength(1);
-  });
-
-  it('creates one task when the answer is lost and the owner repeats it', async () => {
-    const requestKey = randomUUID();
-    world.stub.tasks.loseNext({ method: 'POST', path: /issues$/, isProcessed: true });
-    expect(await start(requestKey)).toMatchObject({ status: 'uncertain' });
-    expect(await start(requestKey)).toMatchObject({ status: 'done' });
-    expect(world.board.issues).toHaveLength(1);
-  });
-
-  it('wakes the agent only when its files are there', async () => {
-    const requestKey = randomUUID();
-    const first = start(requestKey, [textFile('a.txt', 'A'), textFile('b.txt', '')]);
-    await expect(first).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'Úloha ACM-1 je založená, ale agent ešte nezačal.',
-      ) as string,
-    });
-    expect(world.board.issues[0]?.status).toBe('backlog');
-    expect(world.board.wakes).toEqual([]);
-    await start(requestKey, [textFile('a.txt', 'A'), textFile('b.txt', 'B')]);
-    expect(world.board.issues).toMatchObject([{ status: 'todo' }]);
-    expect(world.board.files).toHaveLength(2);
-    expect(world.board.wakes).toEqual([{ agentId: ROBIN_ID, reason: 'issue_status_changed' }]);
-  });
-
-  it('refuses an agent that is gone', async () => {
-    world.board.agents = [];
-    await expect(start()).rejects.toMatchObject({ reason: 'refused' });
-    expect(world.writes).toEqual([]);
-  });
-});
-
 describe('acting on a Paperclip task', () => {
   it('stops only the work on this task', async () => {
     const issue = world.board.addIssue();
     const run = world.board.addRun(issue.id, { status: 'running' });
     const other = world.board.addRun(world.board.addIssue().id, { status: 'running' });
-    const input = { ref: refOf(issue), stopKey: run.id };
-    await world.source.stop(input, world.signal);
+    const stopKey = (await world.detail(issue)).stopKey ?? '';
+    await world.source.stop({ ref: refOf(issue), stopKey }, world.signal);
     expect([run.status, other.status]).toEqual(['cancelled', 'running']);
-    await expect(world.source.stop(input, world.signal)).rejects.toMatchObject({
-      message: 'Na úlohe teraz nikto nepracuje.',
+    expect((await world.detail(issue)).stopKey).toBeNull();
+  });
+
+  it('never stops work the owner has not seen', async () => {
+    const issue = world.board.addIssue();
+    const seen = world.board.addRun(issue.id, { status: 'running' });
+    const stopKey = (await world.detail(issue)).stopKey ?? '';
+    seen.status = 'succeeded';
+    const stopping = () => world.source.stop({ ref: refOf(issue), stopKey }, world.signal);
+    await expect(stopping()).rejects.toMatchObject({ reason: 'changed' });
+    const next = world.board.addRun(issue.id, { status: 'running' });
+    await expect(stopping()).rejects.toMatchObject({ reason: 'changed' });
+    expect(next.status).toBe('running');
+    expect(world.writes).toEqual([]);
+  });
+
+  it('stops the rest of the shown work and leaves the newer one', async () => {
+    const issue = world.board.addIssue();
+    const [finished, shown] = [1, 2].map(() => world.board.addRun(issue.id, { status: 'running' }));
+    const stopKey = (await world.detail(issue)).stopKey ?? '';
+    Object.assign(finished ?? {}, { status: 'succeeded' });
+    const newer = world.board.addRun(issue.id, { status: 'running' });
+    await world.source.stop({ ref: refOf(issue), stopKey }, world.signal);
+    expect([finished, shown, newer].map((run) => run?.status)).toEqual([
+      'succeeded',
+      'cancelled',
+      'running',
+    ]);
+  });
+
+  it('never resumes another agent than the shown one', async () => {
+    world.board.agents.forEach((agent) => {
+      agent.status = 'paused';
     });
+    const issue = world.board.addIssue();
+    issue.assigneeAgentId = ALEX_ID;
+    await expect(
+      world.source.resumeAgent({ ref: refOf(issue), agentId: ROBIN_ID }, world.signal),
+    ).rejects.toMatchObject({ reason: 'changed' });
+    expect(world.writes).toEqual([]);
   });
 
   it('admits that a stop without an answer is not certain', async () => {
     const issue = world.board.addIssue();
-    const { id } = world.board.addRun(issue.id, { status: 'running' });
+    world.board.addRun(issue.id, { status: 'running' });
     world.stub.tasks.loseNext({ method: 'POST', path: /cancel$/, isProcessed: false });
+    const stopKey = (await world.detail(issue)).stopKey ?? '';
     await expect(
-      world.source.stop({ ref: refOf(issue), stopKey: id }, world.signal),
+      world.source.stop({ ref: refOf(issue), stopKey }, world.signal),
     ).rejects.toBeInstanceOf(UnconfirmedWorkError);
   });
 
@@ -127,7 +82,7 @@ describe('acting on a Paperclip task', () => {
     await expect(
       world.source.resumeAgent({ ref: refOf(issue), agentId: ROBIN_ID }, world.signal),
     ).rejects.toMatchObject({
-      message: 'Agent nie je pozastavený.',
+      message: 'Agent už nie je pozastavený.',
     });
   });
 

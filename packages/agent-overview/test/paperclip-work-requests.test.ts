@@ -196,9 +196,8 @@ describe('requests of Paperclip agents', () => {
   ])('sends %s to Paperclip itself', async (kind, payload) => {
     const interaction = world.board.addInteraction(issue.id, kind, payload);
     const { requests } = await world.detail(issue);
-    expect(requests).toMatchObject([
-      { kind: 'elsewhere', text: expect.stringContaining('Toto vyrieš v Paperclipe.') as string },
-    ]);
+    expect(requests).toMatchObject([{ kind: 'elsewhere' }]);
+    expect(JSON.stringify(requests)).not.toContain('Paperclipe');
     const deciding = decide(`interaction:${interaction.id}`, { kind: 'accept' });
     await expect(deciding).rejects.toMatchObject({ reason: 'unsupported' });
     expect(world.writes).toEqual([]);
@@ -208,7 +207,7 @@ describe('requests of Paperclip agents', () => {
     const interaction = world.board.addInteraction(issue.id, 'request_confirmation', CONFIRMATION);
     interaction.status = 'accepted';
     const deciding = decide(`interaction:${interaction.id}`, { kind: 'accept' });
-    await expect(deciding).rejects.toMatchObject({ reason: 'refused' });
+    await expect(deciding).rejects.toMatchObject({ reason: 'changed' });
   });
 
   it('confirms a lost decision by its outcome', async () => {
@@ -258,7 +257,7 @@ describe('requests of Paperclip agents', () => {
     const requestId = await world.request(issue, 'confirmation');
     approval.updatedAt = world.board.now();
     await expect(decide(requestId, { kind: 'accept' })).rejects.toMatchObject({
-      reason: 'refused',
+      reason: 'changed',
     });
     expect(approval.status).toBe('pending');
   });

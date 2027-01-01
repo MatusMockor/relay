@@ -5,9 +5,8 @@ import type { PaperclipTask } from './paperclip-task';
 import { refused } from './paperclip-work-refusal';
 import type { OwnerComment } from './paperclip-work-writes';
 import { planReturn } from './reply-plan';
-import { isMyStage, isStalledReview } from './task-stage';
+import { isMyStage, isStalledReview, STAGE_APPROVAL } from './task-stage';
 
-const APPROVED = 'Schválené.';
 const ACCEPTED_STATUSES = new Set(['done', 'in_review']);
 
 const commentOf = (text: string, requestKey: string): OwnerComment => ({
@@ -26,7 +25,7 @@ const approve = async (
     await writes.approveStalled(issueId, note);
     return;
   }
-  const text = note ?? (isMyStage(task) ? APPROVED : null);
+  const text = note ?? (isMyStage(task) ? STAGE_APPROVAL : null);
   const { status } = await writes.change(
     issueId,
     { status: 'done' },
