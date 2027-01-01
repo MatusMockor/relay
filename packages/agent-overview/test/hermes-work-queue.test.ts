@@ -173,6 +173,60 @@ describe('a held queue of Hermes', () => {
     expect([live.submitted.size, live.isHeld]).toEqual([0, true]);
   });
 
+  it.each([
+    ['the conversation is no longer live', false],
+    ['the server starts anew', true],
+  ])('forgets what was held when %s', async (_name, isLive) => {
+    hold('Prvá');
+    const watched = await open();
+    await watched.until(({ replyNotice }) => {
+      expect(replyNotice).not.toBeNull();
+    });
+    live.pending.length = 0;
+    live.isHeld = false;
+    live.restart();
+    live.isLive = isLive;
+    await watched.until(({ replyKey, replyNotice, working }) => {
+      expect([replyKey, replyNotice, working]).toEqual(['open', null, false]);
+      expect(watched.feed).toEqual(['Ty: Začni']);
+    });
+    live.isLive = true;
+    live.queue('new-1', 'Nová');
+    live.emit('session.info', { pending: live.pending, running: false });
+    await watched.until(({ replyKey, replyNotice }) => {
+      expect(watched.feed).toEqual(['Ty: Začni', 'Ty: Nová']);
+      expect([replyKey, replyNotice]).toEqual(['open', null]);
+    });
+    live.hold();
+    await watched.until(({ replyNotice }) => {
+      expect(replyNotice).toContain('aj 1 pozastavenú správu');
+      expect(watched.feed.slice(2)).toEqual(['Ty: Nová']);
+    });
+    await watched.leave();
+  });
+
+  it('keeps what is held when only the followed events are gone', async () => {
+    hold('Prvá');
+    const watched = await open();
+    await watched.until(({ replyNotice }) => {
+      expect(replyNotice).not.toBeNull();
+    });
+    const held = watched.detail?.replyKey;
+    const reads = () => stub.calls.filter(({ method }) => method === 'session.events.since').length;
+    const before = reads();
+    live.emit('thinking.delta', { text: '…' });
+    live.evict();
+    await expect.poll(reads).toBeGreaterThan(before + 5);
+    live.emit('session.title', { title: 'Nový názov' });
+    await watched.until(({ title }) => {
+      expect(title).toBe('Nový názov');
+    });
+    expect(watched.detail?.replyKey).toBe(held);
+    expect(watched.detail?.replyNotice).toContain('aj 1 pozastavenú správu');
+    expect(watched.feed.at(-1)).toBe('Ty: Prvá');
+    await watched.leave();
+  });
+
   it('recognises its own delivered reply also after the queue was held', async () => {
     const work = hermesWork(stub);
     stub.gateway.loseReplyTo('prompt.submit');

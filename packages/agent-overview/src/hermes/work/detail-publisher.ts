@@ -4,7 +4,7 @@ import type { AgentWorkListener, SourceWorkDetail } from '../../work/agent-work-
 const COALESCE_MS = 80;
 
 const isEqual = (left: unknown, right: unknown): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
+  left === right || JSON.stringify(left) === JSON.stringify(right);
 
 const withoutFeed = ({ entries, updatedAt, ...rest }: SourceWorkDetail) => ({
   ...rest,

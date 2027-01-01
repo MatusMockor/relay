@@ -87,9 +87,15 @@ export class ConversationState {
     this.turn.begin('');
   }
 
+  forgetQueue(): void {
+    this.isHeld = false;
+    this.inputs.clear();
+  }
+
   detach(): void {
     this.isJoined = false;
     this.isRunning = false;
+    this.forgetQueue();
     this.restart();
   }
 
@@ -98,7 +104,7 @@ export class ConversationState {
   }
 
   accept(page: HermesTranscript, mark: number): void {
-    this.window.accept(page);
+    this.window.accept(page, this.inputs.ids);
     if (mark !== this.completions) {
       return;
     }
