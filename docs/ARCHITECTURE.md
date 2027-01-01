@@ -50,7 +50,7 @@ packages/
   mcp-mail/       MCP server exposing mail tools backed by engine ports (stdio + streamable HTTP)
   task-systems/   TaskSystemAdapter implementations for external task systems (Jira Cloud today)
   agent-launch/   contract and T3 Code client port for starting agent threads from Discord, Slack or mail messages; Node only except the pure `@relay/agent-launch/choice`, `@relay/agent-launch/testing` has the in-memory adapters
-  agent-overview/ read-only AgentSource adapters (T3 Code, Hermes, Paperclip) for the agents page and "Na rade"; Node only, `@relay/agent-overview/testing` has the test servers
+  agent-overview/ read-only AgentSource adapters (T3 Code, Hermes, Paperclip) for the agents page and "Na rade", and AgentWorkSource adapters (Hermes, Paperclip) that read one opened run and write what the owner sends; Node only, `@relay/agent-overview/testing` has the test servers
   discord-bridge/ Node service that starts T3 Code threads from Discord messages (personal, one owner): Discord gateway and picker, its SQLite repositories, setup and checks; Node only except the pure `@relay/discord-bridge/notices`
   slack-core/     ChatProvider implementation for Slack (Web API client, Socket Mode session, message parsing, file download)
   local-runtime/  platform-neutral local mode pieces shared by desktop and mobile (background workers, device settings, secret store contracts, event hub, Google OAuth coordinator with both OAuth handler sets, `createOAuthHandlers` for desktop (synced grant, Calendar, loopback flow) and `createMobileOAuthHandlers` for the phone (local Gmail sign-in only), `createLocalCore` that wires engine services, background work, sync trigger and history from platform ports, the IPC routers `IpcInvokeRouter` / `IpcStreamRouter` and the `local.*` handlers); no Node or Electron imports
@@ -371,7 +371,7 @@ Slack conversations next to the mail, on desktop in local mode only. Slack is on
 
 ## Agent overview (`@relay/agent-overview`)
 
-Read-only list of agent runs. It runs while at least one agent source is visible (`isAgentOverviewEnabled`), and a hidden source is neither read nor listed. Each `AgentSource` (`t3`, `hermes`, `paperclip`) reads its runs, and `AgentSourceCollector` turns every result or failure into an `AgentSourceSnapshot` within 30 seconds, so one unreachable source never hides the others. T3 Code is read through its MCP endpoint, Hermes over a WebSocket and Paperclip over HTTP, directly or through SSH.
+The overview is a read-only list of agent runs, only an opened run writes (see Agent work). It runs while at least one agent source is visible (`isAgentOverviewEnabled`), and a hidden source is neither read nor listed. Each `AgentSource` (`t3`, `hermes`, `paperclip`) reads its runs, and `AgentSourceCollector` turns every result or failure into an `AgentSourceSnapshot` within 30 seconds, so one unreachable source never hides the others. T3 Code is read through its MCP endpoint, Hermes over a WebSocket and Paperclip over HTTP, directly or through SSH.
 
 `isWithinWindow` (`core/shown-window.ts`) decides how long a run stays in the list: a failed one 14 days, a finished one 48 hours, a waiting or working one without a limit. An archived or settled T3 Code thread, a closed Paperclip task and newer work on the same task end a failure earlier. Na rade shows a finished run only for 24 hours.
 
@@ -380,6 +380,17 @@ A source that stops answering or asks for a new sign-in keeps its last known run
 The renderer reads a snapshot and follows changes: `source.changed` replaces one source, `source.removed` drops a source that was hidden or disconnected (`agent-overview-cache.ts`).
 
 `apps/desktop/src/main/agent-overview` owns the polling (every 15 seconds while the view is open, otherwise every 5 minutes), the source addresses in `agent-overview.json` in the user data directory, the sign-ins in the `agent-overview` secret namespace and the `local.agents.*` channels.
+
+## Agent work (`AgentWorkSource`, `local.agentWork.*`)
+
+An opened run of Hermes or Paperclip is read and written inside Relay, T3 Code runs are not. `AgentWorkSource` (`packages/agent-overview/src/work`) has one adapter for each of the two sources. `watch` follows the run, `earlier`, `document`, `file` and `resolveLink` read more of it, and `reply`, `decide`, `stop`, `resumeAgent` and `start` write. Relay writes only when the owner sends, confirms, stops or resumes something, never by itself.
+
+- Shown state: a detail carries `replyKey`, `stopKey` and the ids of its requests, and a write sends back the ones the owner saw. A reply whose meaning changed in the meantime is refused and nothing is sent. `replyNotice` says what else a reply does, for example that it releases the held queue of Hermes, and the view shows it above the composer. The main process marks these keys with the source setup they came from (`source-mark.ts`), so nothing goes to another server after the setup changed.
+- Uncertain writes: every reply, decision and start has a `requestKey`. A write without a confirmed result ends as `uncertain`, the view keeps the text and the owner checks the run, and sending the same message again uses the same key.
+- Requests: what Relay cannot show whole or answer is an `elsewhere` request, and only the view says where to solve it. The view makes invisible and control characters of a request visible and drops no part of its text.
+- Files: `AgentWorkFile.canOpen` (true when missing) says whether the source can hand the file over. Hermes names its files but does not return them, so the view shows only the name and the size when it is known.
+
+`apps/desktop/src/main/agent-work` owns the opened runs, the writes and their deadlines. The renderer part is `features/agent-work`, new work starts in `features/new-work`.
 
 ## Agent launch and bridge (`@relay/agent-launch`, `@relay/discord-bridge`, `apps/agent-bridge`)
 
