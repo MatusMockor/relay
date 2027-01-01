@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { isClosed, type PaperclipTask } from './paperclip-task';
 import type { PaperclipApproval, PaperclipInteraction } from './paperclip-work-schemas';
 import { isMyReview } from './task-stage';
+import { ToolActionSchema, toolCommand, toolNotes } from './tool-permission';
 
 const ELSEWHERE = 'Toto vyrieš v Paperclipe.';
 
@@ -15,7 +16,7 @@ const ConfirmationSchema = z.object({
   acceptLabel: LabelSchema,
   rejectLabel: LabelSchema,
   rejectRequiresReason: z.boolean().optional(),
-  toolAction: z.object({ toolDisplayName: z.string(), previewMarkdown: z.string() }).optional(),
+  toolAction: ToolActionSchema.optional(),
   secretProposal: z.unknown().optional(),
 });
 
@@ -33,6 +34,7 @@ export const QuestionsSchema = z.object({
             z.object({
               id: z.string().min(1),
               label: z.string(),
+              description: z.string().nullish(),
               freeText: z.boolean().nullish(),
             }),
           )
@@ -47,11 +49,16 @@ const BoardApprovalSchema = z.object({
   title: z.string(),
   summary: z.string().nullish(),
   recommendedAction: z.string().nullish(),
+  nextActionOnApproval: z.string().nullish(),
+  proposedComment: z.string().nullish(),
   risks: z.array(z.string()).nullish(),
 });
 
 const paragraphs = (...parts: readonly (string | null | undefined)[]): string =>
   parts.filter((part) => part?.trim()).join('\n\n');
+
+const labelled = (label: string, text: string | null | undefined): string | null =>
+  text?.trim() ? `${label}: ${text}` : null;
 
 const elsewhere = (id: string, title: string | null | undefined): AgentWorkRequest => ({
   kind: 'elsewhere',
@@ -64,13 +71,15 @@ const confirmation = (id: string, interaction: PaperclipInteraction): AgentWorkR
   if (data === undefined || data.secretProposal !== undefined || interaction.acceptanceBlocker) {
     return elsewhere(id, data?.prompt ?? interaction.title);
   }
+  if (data.toolAction !== undefined && data.rejectRequiresReason === true) {
+    return elsewhere(id, data.prompt);
+  }
   if (data.toolAction !== undefined) {
-    const { toolDisplayName, previewMarkdown } = data.toolAction;
     return {
       kind: 'permission',
       id,
-      text: paragraphs(data.prompt, toolDisplayName),
-      command: previewMarkdown,
+      text: paragraphs(data.prompt, data.detailsMarkdown, ...toolNotes(data.toolAction)),
+      command: toolCommand(data.toolAction),
     };
   }
   return {
@@ -82,6 +91,12 @@ const confirmation = (id: string, interaction: PaperclipInteraction): AgentWorkR
     rejectNeedsReason: data.rejectRequiresReason === true,
   };
 };
+
+const optionNotes = ({ options }: PaperclipQuestion): string =>
+  options
+    .filter(({ description }) => description?.trim())
+    .map(({ label, description }) => `- ${label}: ${description ?? ''}`)
+    .join('\n');
 
 export const takesText = ({ allowOther, options }: PaperclipQuestion): boolean =>
   allowOther === true || options.length === 0 || options.some(({ freeText }) => freeText === true);
@@ -97,6 +112,7 @@ const question = (id: string, interaction: PaperclipInteraction): AgentWorkReque
     text: paragraphs(
       only.prompt,
       only.helpText,
+      optionNotes(only),
       only.selectionMode === 'multi' ? 'Môžeš vybrať viac možností.' : null,
     ),
     options: only.options.map((option) => ({ id: option.id, label: option.label })),
@@ -131,8 +147,10 @@ const toApprovalRequest = (approval: PaperclipApproval): AgentWorkRequest => {
     text: paragraphs(
       data.title,
       data.summary,
-      data.recommendedAction,
-      data.risks?.map((risk) => `- ${risk}`).join('\n'),
+      labelled('Odporúčanie', data.recommendedAction),
+      labelled('Po schválení', data.nextActionOnApproval),
+      data.risks?.length ? `Riziká:\n${data.risks.map((risk) => `- ${risk}`).join('\n')}` : null,
+      labelled('Navrhovaný komentár', data.proposedComment),
     ),
     acceptLabel: null,
     rejectLabel: null,
