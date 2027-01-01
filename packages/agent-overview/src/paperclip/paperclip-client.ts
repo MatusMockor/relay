@@ -20,7 +20,6 @@ const COMPANY = '^/api/companies/[0-9a-fA-F-]{36}';
 const LIVE_LIMIT = 50;
 const CARD_LIMIT = 100;
 const MAX_CARD_PAGES = 5;
-const MAX_ISSUE_IDS = 100;
 
 type Params = Readonly<Record<string, string>>;
 
@@ -46,7 +45,11 @@ export class PaperclipClient {
         path: new RegExp(`${COMPANY}/attention$`),
         params: ['view', 'limit', 'cursor'],
       },
-      { method: 'GET', path: new RegExp(`${COMPANY}/issues$`), params: ['view', 'ids'] },
+      {
+        method: 'GET',
+        path: new RegExp(`${COMPANY}/issues$`),
+        params: ['view', 'limit', 'sortField', 'sortDir', 'includePluginOperations'],
+      },
     ]);
   }
 
@@ -95,21 +98,19 @@ export class PaperclipClient {
     return cards;
   }
 
-  async issues(companyId: string, ids: readonly string[]): Promise<PaperclipIssue[]> {
-    const pages = Array.from({ length: Math.ceil(ids.length / MAX_ISSUE_IDS) }, (_, page) =>
-      ids.slice(page * MAX_ISSUE_IDS, (page + 1) * MAX_ISSUE_IDS),
+  newestIssues(companyId: string, limit: number): Promise<PaperclipIssue[]> {
+    return this.company(
+      companyId,
+      'issues',
+      {
+        view: 'compact',
+        limit: String(limit),
+        sortField: 'updated',
+        sortDir: 'desc',
+        includePluginOperations: 'true',
+      },
+      PaperclipIssuesSchema,
     );
-    const issues = await Promise.all(
-      pages.map((page) =>
-        this.company(
-          companyId,
-          'issues',
-          { view: 'index', ids: page.join(',') },
-          PaperclipIssuesSchema,
-        ),
-      ),
-    );
-    return issues.flat();
   }
 
   private company<Schema extends z.ZodType>(

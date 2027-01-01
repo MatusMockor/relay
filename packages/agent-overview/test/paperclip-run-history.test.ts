@@ -103,6 +103,31 @@ describe('Paperclip run history', () => {
     });
   });
 
+  it('remembers the names of tasks that changed long ago', async () => {
+    const others = Array.from({ length: 150 }, (_, index) => issueId(1_000 + index));
+    stub.finished = [run(2, 'failed')];
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, issuePages: 1 });
+
+    stub.changedIssues = others;
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': 'failed' }, issuePages: 1 });
+
+    stub.finished = [run(3, 'failed'), ...stub.finished];
+    wait(15_000);
+    expect(await read()).toMatchObject({
+      states: { 'Úloha 2': 'failed', 'Úloha 3': 'failed' },
+      issuePages: 2,
+    });
+  });
+
+  it('hides a failure as soon as its task is closed', async () => {
+    stub.finished = [run(2, 'failed')];
+    await read();
+    stub.issueStatuses.set(issueId(2), 'done');
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: {}, issuePages: 1 });
+  });
+
   it('notices a long run that fails between two full reads', async () => {
     stub.finished = [...many(250, EXPIRED), longRun('running', null)];
     expect((await read()).states).toEqual({});

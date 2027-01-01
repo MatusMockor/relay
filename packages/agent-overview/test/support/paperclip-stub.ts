@@ -21,8 +21,9 @@ export class PaperclipStub {
       issuePrefix: 'OLD',
     },
   ];
-  live: unknown[] = [];
-  finished: { readonly issueId: string }[] = [];
+  live: { readonly issueId: string | null }[] = [];
+  finished: { readonly issueId: string | null }[] = [];
+  changedIssues: string[] = [];
   cards: unknown[] = [];
   cardPageSize = 100;
   readonly issueStatuses = new Map<string, string>();
@@ -70,7 +71,22 @@ export class PaperclipStub {
       sendJson(response, 400, { error: 'Unsupported query parameter' });
       return;
     }
+    const view = url.searchParams.get('view');
+    if (url.pathname.endsWith('/issues') && view !== null && view !== 'compact') {
+      sendJson(response, 400, { error: "view must be 'compact' when provided" });
+      return;
+    }
     sendJson(response, 200, this.body(url));
+  }
+
+  private issues() {
+    const ids = [...this.live, ...this.finished].flatMap(({ issueId: id }) => (id ? [id] : []));
+    return [...new Set([...this.changedIssues, ...ids])].map((id) => ({
+      id,
+      title: `Úloha ${String(Number(id.slice(-12)))}`,
+      identifier: null,
+      status: this.issueStatuses.get(id) ?? 'in_progress',
+    }));
   }
 
   private body(url: URL): unknown {
@@ -91,12 +107,7 @@ export class PaperclipStub {
       }));
     }
     if (resource === 'issues') {
-      return (url.searchParams.get('ids') ?? '').split(',').map((id) => ({
-        id,
-        title: `Úloha ${String(Number(id.slice(-12)))}`,
-        identifier: null,
-        status: this.issueStatuses.get(id) ?? 'in_progress',
-      }));
+      return this.issues().slice(0, Number(url.searchParams.get('limit') ?? 500));
     }
     if (resource === 'attention') {
       const start = Number(url.searchParams.get('cursor') ?? 0);
