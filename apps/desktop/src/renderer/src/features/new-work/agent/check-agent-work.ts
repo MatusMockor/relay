@@ -19,12 +19,7 @@ export const runsSince = (
   return overview
     .filter((snapshot) => snapshot.source === source)
     .flatMap(({ runs }) => runs)
-    .filter(
-      (run) =>
-        run.work !== null &&
-        Date.parse(run.updatedAt) >= since &&
-        !knownRuns.includes(runKeyOf(run)),
-    );
+    .filter((run) => Date.parse(run.updatedAt) >= since && !knownRuns.includes(runKeyOf(run)));
 };
 
 export const checkAgentWork = async (

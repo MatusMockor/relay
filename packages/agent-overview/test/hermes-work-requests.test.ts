@@ -143,6 +143,7 @@ describe('requests of Hermes', () => {
           { id: '1', label: 'utorok' },
         ],
         allowsText: true,
+        multiple: false,
       });
     });
     await work.decide(decide('clarify:q1', { kind: 'answer', optionIds: ['1'] }), signal);
@@ -162,12 +163,12 @@ describe('requests of Hermes', () => {
       ],
     });
     await watched.until(({ requests }) => {
-      expect(requests.map(({ id }) => id)).toEqual(['ask:srq-1:a']);
+      expect(requests).toMatchObject([{ id: 'ask:srq-1:a', text: 'Farba?', multiple: true }]);
     });
     const both: AgentWorkDecision = { kind: 'answer', optionIds: ['0', '1'] };
     await work.decide(decide('ask:srq-1:a', both), signal);
     await watched.until(({ requests }) => {
-      expect(requests.map(({ id }) => id)).toEqual(['ask:srq-1:b']);
+      expect(requests).toMatchObject([{ id: 'ask:srq-1:b', text: 'Meno?', multiple: false }]);
     });
     const name: AgentWorkDecision = { kind: 'answer', optionIds: [], text: 'Nora' };
     await work.decide(decide('ask:srq-1:b', name), signal);

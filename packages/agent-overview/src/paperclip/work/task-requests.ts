@@ -109,14 +109,10 @@ const question = (id: string, interaction: PaperclipInteraction): AgentWorkReque
   return {
     kind: 'question',
     id,
-    text: paragraphs(
-      only.prompt,
-      only.helpText,
-      optionNotes(only),
-      only.selectionMode === 'multi' ? 'Môžeš vybrať viac možností.' : null,
-    ),
+    text: paragraphs(only.prompt, only.helpText, optionNotes(only)),
     options: only.options.map((option) => ({ id: option.id, label: option.label })),
     allowsText: takesText(only),
+    multiple: only.selectionMode === 'multi',
   };
 };
 

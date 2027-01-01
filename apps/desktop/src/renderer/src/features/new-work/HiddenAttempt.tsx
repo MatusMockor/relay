@@ -4,7 +4,7 @@ import { SOURCES } from '../../state/folders';
 import { SOURCE_NAME } from '../agents/source-meta';
 import { selectFolder } from '../mail/navigation';
 import { closeNewWork } from './open-new-work';
-import { finishWriting, startAnew } from './state/new-work-store';
+import { finishWriting, startAnew, useNewWorkStore } from './state/new-work-store';
 import { WorkFooter } from './WorkFooter';
 
 export const manageSources = (): void => {
@@ -18,6 +18,17 @@ export interface HiddenAttemptProps {
 
 export function HiddenAttempt({ source }: HiddenAttemptProps) {
   const name = SOURCE_NAME[source];
+  const sending = useNewWorkStore((state) => state.phase.kind === 'sending');
+  if (sending) {
+    return (
+      <div className="lch-form">
+        <p className="lch-lead" role="status">
+          {`Zadanie sa práve posiela do ${name}. Výsledok sa ukáže, keď odpovie.`}
+        </p>
+        <WorkFooter cancelLabel="Zavrieť" onCancel={closeNewWork} />
+      </div>
+    );
+  }
   return (
     <div className="lch-form">
       <div className="cm-unsure" role="alert">

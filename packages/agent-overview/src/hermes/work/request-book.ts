@@ -61,11 +61,12 @@ const elsewhere = (id: string, text: string): HermesOpenRequest => ({
 const questionView = (id: string, { question, choices, isMulti }: QuestionShape) => ({
   kind: 'question' as const,
   id,
-  text: `${question}${isMulti ? '\n\nMôžeš vybrať aj viac možností.' : ''}`.slice(0, TEXT_LIMIT),
+  text: question.slice(0, TEXT_LIMIT),
   options: choices
     .slice(0, 200)
     .map((choice, index) => ({ id: String(index), label: choice.slice(0, LABEL_LIMIT) })),
   allowsText: true,
+  multiple: isMulti,
 });
 
 const isPlain = ({ choices, edit }: HermesPrompt): boolean =>

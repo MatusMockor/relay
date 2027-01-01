@@ -6,11 +6,12 @@ import { LauncherSignIn } from '../../launcher/sign-in/LauncherSignIn';
 import { SignInRequestContext } from '../../launcher/sign-in/sign-in-request';
 import { useSignInGate } from '../../launcher/sign-in/use-sign-in-gate';
 import { closeNewWork, isNewWorkOpen } from '../open-new-work';
-import { newWork } from '../state/new-work-store';
+import { newWork, useNewWorkStore } from '../state/new-work-store';
 import { useMounted } from '../use-mounted';
+import { UncertainNotice } from '../UncertainNotice';
 import { WorkFooter } from '../WorkFooter';
 import { WorkText } from '../WorkText';
-import type { StartedThread } from './start-thread';
+import type { StartedThread, ThreadDeps } from './start-thread';
 import { THREAD_COPY } from './thread-copy';
 import { ThreadForm } from './ThreadForm';
 
@@ -32,13 +33,20 @@ export interface ThreadPaneProps {
 export function ThreadPane({ client, shortcut, onStarted }: ThreadPaneProps) {
   const { ready, asked, signIn, requestSignIn } = useSignInGate(client);
   const mounted = useMounted();
+  const phase = useNewWorkStore((state) => state.phase);
+  const onProblem: ThreadDeps['onProblem'] = (reason) => {
+    announceProblem();
+    if (reason === 'sign-in-required' && newWork().phase.kind === 'uncertain') {
+      requestSignIn();
+    }
+  };
   if (ready) {
     return (
       <SignInRequestContext value={requestSignIn}>
         <ThreadForm
           client={client}
           shortcut={shortcut}
-          onProblem={announceProblem}
+          onProblem={onProblem}
           onStarted={(thread) => {
             if (mounted.current) {
               onStarted(thread);
@@ -53,6 +61,14 @@ export function ThreadPane({ client, shortcut, onStarted }: ThreadPaneProps) {
   return (
     <div className="lch-form">
       <WorkText placeholder={THREAD_COPY.placeholder} maxLength={MAX_OWN_INSTRUCTION_LENGTH} />
+      {phase.kind === 'uncertain' && asked !== null ? (
+        <UncertainNotice
+          phase={phase}
+          doubt={THREAD_COPY.signedOut}
+          nothingFound={THREAD_COPY.nothingFound}
+          checkable={false}
+        />
+      ) : null}
       {asked === null ? (
         <WorkFooter onCancel={closeNewWork} />
       ) : (

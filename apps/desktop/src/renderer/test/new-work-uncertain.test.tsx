@@ -109,6 +109,24 @@ describe('new work without a clear answer', () => {
     expect(app.work.writes.start).toHaveLength(1);
   });
 
+  it('reports a new run that Relay cannot open yet', async () => {
+    app.work.started = UNCERTAIN;
+    app.show();
+    const dialog = await sendPaperclip();
+    await within(dialog).findByText(/Neisté zadanie/);
+    const run = agentRun({
+      source: 'paperclip',
+      id: 'bez-detailu',
+      title: 'Skontroluj preklady',
+      updatedAt: new Date().toISOString(),
+    });
+    app.agents.overview = [agentSnapshot({ source: 'paperclip', runs: [run] })];
+    tap(actionIn(dialog, 'Skontrolovať'));
+
+    await within(dialog).findByText('Skontroluj preklady');
+    expect(within(dialog).queryByText(/zatiaľ nie je žiadna nová úloha/)).toBeNull();
+  });
+
   it('does not resend when the check itself failed', async () => {
     app.work.started = UNCERTAIN;
     app.agents.overview = [

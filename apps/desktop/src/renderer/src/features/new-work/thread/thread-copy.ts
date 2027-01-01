@@ -5,5 +5,6 @@ export const THREAD_COPY = {
   uncertain: 'T3 Code nepotvrdil, či vlákno vzniklo.',
   nothingFound:
     'T3 Code stále nepotvrdil, či vlákno vzniklo. Ak ho spustíš aj tak, môžu bežať dve.',
+  signedOut: 'T3 Code nepotvrdil, či vlákno vzniklo. Po prihlásení sa to dá skontrolovať.',
   failed: 'Vlákno v T3 Code nevzniklo.',
 } as const;

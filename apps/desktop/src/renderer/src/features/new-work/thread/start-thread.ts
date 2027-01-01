@@ -28,7 +28,7 @@ export interface ThreadDeps {
   readonly client: Pick<LauncherClient, 'open' | 'launch' | 'reconcile'>;
   readonly now: Date;
   readonly onStarted: (thread: StartedThread) => void;
-  readonly onProblem: () => void;
+  readonly onProblem: (reason: LauncherFailure['reason'] | null) => void;
 }
 
 export interface ThreadPlan {
@@ -38,6 +38,8 @@ export interface ThreadPlan {
 
 const EARLIER_TEXT = 'Vlákno z tohto zadania už beží.';
 
+const REPEAT_REFUSED = 'O prvom pokuse stále nevieme, či vlákno vzniklo. Ďalší nevyšiel.';
+
 const NOT_STARTED_TEXT = 'Vlákno sa v T3 Code nenašlo. Môžeš ho spustiť znova.';
 
 const instruction = (now: Date): LauncherOwnSource => {
@@ -45,16 +47,25 @@ const instruction = (now: Date): LauncherOwnSource => {
   return { kind: 'own', id: writingId, text, writtenAt: now.toISOString() };
 };
 
-const settleFailure = (failure: LauncherFailure): void => {
+const isCurrent = (writingId: string): boolean => {
+  const { attempt, writingId: current } = newWork();
+  return attempt?.source === 't3' && current === writingId;
+};
+
+const settleFailure = (failure: LauncherFailure, repeat: boolean): void => {
   if (failure.reason === 'uncertain') {
     doubtAttempt(null);
+    return;
+  }
+  if (repeat) {
+    doubtAttempt(`${REPEAT_REFUSED} ${launchFailureText(failure)}`);
     return;
   }
   failAttempt(launchFailureText(failure), failure.reason);
 };
 
-const settleError = (error: unknown): void => {
-  if (isChatDeliveryUncertain(error)) {
+const settleError = (error: unknown, repeat: boolean): void => {
+  if (repeat || isChatDeliveryUncertain(error)) {
     doubtAttempt(null);
     return;
   }
@@ -68,6 +79,13 @@ const launch = async (
 ): Promise<void> => {
   const source = instruction(now);
   beginAttempt({ source: 't3' });
+  const settle = (finish: () => void, reason: LauncherFailure['reason'] | null = null): void => {
+    if (!isCurrent(source.id)) {
+      return;
+    }
+    finish();
+    onProblem(reason);
+  };
   try {
     const { draftId } = await client.open(source);
     const { outcome, choiceSaved } = await client.launch({
@@ -76,17 +94,22 @@ const launch = async (
       remember: true,
       repeat,
     });
-    if (outcome.status === 'started') {
-      const text = outcome.isEarlier === true ? EARLIER_TEXT : startedText(project);
-      finishWriting();
-      onStarted({ text, url: outcome.url, choiceSaved });
+    if (outcome.status !== 'started') {
+      settle(() => {
+        settleFailure(outcome, repeat);
+      }, outcome.reason);
       return;
     }
-    settleFailure(outcome);
+    if (isCurrent(source.id)) {
+      finishWriting();
+    }
+    const text = outcome.isEarlier === true ? EARLIER_TEXT : startedText(project);
+    onStarted({ text, url: outcome.url, choiceSaved });
   } catch (error) {
-    settleError(error);
+    settle(() => {
+      settleError(error, repeat);
+    });
   }
-  onProblem();
 };
 
 export const startThread = async (plan: ThreadPlan, deps: ThreadDeps): Promise<void> => {
@@ -112,21 +135,27 @@ export const checkThread = async ({ client, now, onStarted }: ThreadDeps): Promi
   if (!isThreadUncertain()) {
     return;
   }
+  const source = instruction(now);
   showCheck({ kind: 'checking' });
   try {
-    const { draftId } = await client.open(instruction(now));
+    const { draftId } = await client.open(source);
     const { started, unsettled } = await client.reconcile(draftId);
-    if (started !== null) {
-      finishWriting();
-      onStarted({ text: EARLIER_TEXT, ...started });
+    if (!isCurrent(source.id)) {
       return;
     }
     if (unsettled !== null) {
       showCheck({ kind: 'done', found: [] });
       return;
     }
-    failAttempt(NOT_STARTED_TEXT);
+    if (started === null) {
+      failAttempt(NOT_STARTED_TEXT);
+      return;
+    }
+    finishWriting();
+    onStarted({ text: EARLIER_TEXT, ...started });
   } catch (error) {
-    showCheck({ kind: 'failed', message: errorText(error) });
+    if (isCurrent(source.id)) {
+      showCheck({ kind: 'failed', message: errorText(error) });
+    }
   }
 };
