@@ -7,6 +7,7 @@ import { refused } from './paperclip-work-refusal';
 import type { PaperclipStoredIssue, PaperclipTaskIssue } from './paperclip-work-schemas';
 import type { ReplyDeps } from './reply-command';
 import { isAvailable } from './responsible-agent';
+import { assertNoEmptyFile } from './uploaded-files';
 import { UnfinishedStartError } from './unfinished-start-error';
 import type { PaperclipCommand } from './work-delivery';
 
@@ -69,7 +70,7 @@ const unfinished = ({ identifier }: PaperclipStoredIssue, error: unknown): unkno
     return error;
   }
   return new UnfinishedStartError(
-    `Úloha ${identifier ?? ''} je založená, ale nie je isté, či agent začal. ${error.message} Opakované odoslanie bude pokračovať v nej.`,
+    `Úloha ${identifier ?? ''} je založená, ale nie je isté, či agent začal. ${error.message} Opakované odoslanie v najbližších dňoch bude pokračovať v nej.`,
     error,
   );
 };
@@ -80,6 +81,7 @@ export const startCommand = (
 ): PaperclipCommand<PaperclipWorkRef> => ({
   send: async () => {
     const { reads, writes, uploads } = deps;
+    assertNoEmptyFile(work.files);
     const agent = (await reads.agents(work.companyId)).find(({ id }) => id === work.agentId);
     if (agent === undefined || !isAvailable(agent)) {
       throw refused('Tento agent už nie je dostupný. Vyber iného.');

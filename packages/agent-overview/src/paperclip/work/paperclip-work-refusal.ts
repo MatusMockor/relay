@@ -15,7 +15,6 @@ const KNOWN_REASONS: readonly (readonly [RegExp, string])[] = [
   [/^task is paused/i, 'Úloha je v Paperclipe pozastavená. Najprv ju tam spusti.'],
   [/issue is closed/i, 'Úloha je už uzavretá.'],
   [/only the (?:escalated|active) review/i, 'O tejto úlohe teraz rozhoduje niekto iný.'],
-  [/^attachment is empty/i, 'Súbor je prázdny.'],
   [/unresolved blockers/i, 'Úloha čaká na inú úlohu, ktorá ju blokuje.'],
 ];
 

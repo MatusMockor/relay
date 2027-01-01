@@ -1,10 +1,12 @@
+import { AgentSourceError } from '../core/agent-source-error';
 import { FAILED_WINDOW_MS } from '../core/shown-window';
 import type { PaperclipClient } from './paperclip-client';
-import type { PaperclipFinishedRun } from './paperclip-schemas';
+import { LIVE_STATUSES, type PaperclipFinishedRun } from './paperclip-schemas';
 
 export const FULL_READ_INTERVAL_MS = 5 * 60_000;
 export const FULL_LIMIT = 1_000;
 export const RECENT_LIMIT = 100;
+const MAX_SINGLE_READS = 20;
 
 export interface PaperclipHistory {
   readonly runs: readonly PaperclipFinishedRun[];
@@ -13,6 +15,7 @@ export interface PaperclipHistory {
 
 interface KnownHistory extends PaperclipHistory {
   readonly fullyReadAt: number;
+  readonly followed: ReadonlySet<string>;
 }
 
 const coversWindow = (runs: readonly PaperclipFinishedRun[], limit: number, now: Date): boolean => {
@@ -22,6 +25,20 @@ const coversWindow = (runs: readonly PaperclipFinishedRun[], limit: number, now:
     runs.length < limit ||
     Date.parse(oldest.createdAt) < now.getTime() - FAILED_WINDOW_MS
   );
+};
+
+const currentRun = async (
+  client: PaperclipClient,
+  runId: string,
+): Promise<PaperclipFinishedRun | null> => {
+  try {
+    return await client.run(runId);
+  } catch (error) {
+    if (error instanceof AgentSourceError) {
+      return null;
+    }
+    throw error;
+  }
 };
 
 export class PaperclipRunHistory {
@@ -43,6 +60,42 @@ export class PaperclipRunHistory {
     return this.remember(companyId, { ...known, runs: [...byId.values()] });
   }
 
+  async follow(
+    client: PaperclipClient,
+    companyId: string,
+    live: readonly { readonly id: string }[],
+  ): Promise<readonly PaperclipFinishedRun[]> {
+    const known = this.known.get(companyId);
+    if (known === undefined) {
+      return [];
+    }
+    const liveIds = new Set(live.map(({ id }) => id));
+    const byId = new Map(known.runs.map((run) => [run.id, run]));
+    const gone = [...known.followed].filter((id) => {
+      const status = byId.get(id)?.status;
+      return !liveIds.has(id) && (status === undefined || LIVE_STATUSES.has(status));
+    });
+    const answers = await Promise.all(
+      gone.slice(0, MAX_SINGLE_READS).map((id) => currentRun(client, id)),
+    );
+    const current = answers.filter((run) => run !== null);
+    current.forEach((run) => {
+      byId.set(run.id, run);
+    });
+    const unfinished = current.filter(({ status }) => LIVE_STATUSES.has(status));
+    const runs = [...byId.values()];
+    this.known.set(companyId, {
+      ...known,
+      runs,
+      followed: new Set([
+        ...liveIds,
+        ...gone.slice(MAX_SINGLE_READS),
+        ...unfinished.map(({ id }) => id),
+      ]),
+    });
+    return runs;
+  }
+
   keepOnly(companyIds: ReadonlySet<string>): void {
     [...this.known.keys()]
       .filter((companyId) => !companyIds.has(companyId))
@@ -61,6 +114,7 @@ export class PaperclipRunHistory {
       runs,
       isComplete: coversWindow(runs, FULL_LIMIT, now),
       fullyReadAt: now.getTime(),
+      followed: this.known.get(companyId)?.followed ?? new Set(),
     });
   }
 

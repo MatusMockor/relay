@@ -1,11 +1,19 @@
-import type { PaperclipWorkRef } from '@relay/shared/domain';
+import type { AgentWorkUpload, PaperclipWorkRef } from '@relay/shared/domain';
+import { AgentSourceError } from '../../core/agent-source-error';
+import { AgentWorkError } from '../../work/agent-work-error';
 import type { AgentWorkReplyOf } from '../../work/agent-work-source';
 import { hasOwnerComment } from './owner-comment';
 import type { PaperclipTask } from './paperclip-task';
 import { changed, refused } from './paperclip-work-refusal';
 import { planReply, type ReplyPlan } from './reply-plan';
 import { readTask } from './task-reader';
-import { fileNames, type UploadDeps, type UploadedFiles } from './uploaded-files';
+import { LostAnswerError } from './lost-answer-error';
+import {
+  assertNoEmptyFile,
+  fileNames,
+  type UploadDeps,
+  type UploadedFiles,
+} from './uploaded-files';
 import type { PaperclipCommand } from './work-delivery';
 import { replyKeyOf } from './reply-key';
 
@@ -34,22 +42,38 @@ const expectedPlan = (task: PaperclipTask, replyKey: string): SentPlan => {
   return plan;
 };
 
+const withStoredFiles = (error: unknown, stored: readonly AgentWorkUpload[]): unknown => {
+  const isPlain = error instanceof AgentSourceError && !(error instanceof LostAnswerError);
+  if (!isPlain || stored.length === 0) {
+    return error;
+  }
+  const message = `${error.message} Na úlohe už zostalo: ${fileNames(stored)}.`;
+  return error instanceof AgentWorkError
+    ? new AgentWorkError(error.reason, message, { cause: error })
+    : new AgentSourceError(error.status, message, { cause: error });
+};
+
 export const replyCommand = (
   { ref, text, files, requestKey, replyKey }: AgentWorkReplyOf<'paperclip'>,
   deps: ReplyDeps,
-): PaperclipCommand<null> => ({
-  send: async () => {
-    const { writes, uploads } = deps;
-    const first = expectedPlan(await readWithIssueLast(deps, ref), replyKey);
+): PaperclipCommand<null> => {
+  const { reads, writes, uploads } = deps;
+  const currentPlan = async () => expectedPlan(await readWithIssueLast(deps, ref), replyKey);
+
+  const deliver = async (onStored: (file: AgentWorkUpload) => void): Promise<void> => {
+    const first = await currentPlan();
     const attachmentIds = await uploads.store(deps, {
       companyId: ref.companyId,
       issueId: ref.issueId,
       isNewTask: false,
       files,
       consequence: 'Správa sa neodoslala.',
+      assertWanted: async () => {
+        await currentPlan();
+      },
+      onStored,
     });
-    const plan =
-      files.length === 0 ? first : expectedPlan(await readWithIssueLast(deps, ref), replyKey);
+    const plan = files.length === 0 ? first : await currentPlan();
     const comment = {
       text: text.trim() === '' ? fileNames(files) : text,
       requestKey,
@@ -57,13 +81,24 @@ export const replyCommand = (
     };
     if (plan.kind === 'conversation') {
       await writes.say(ref.issueId, comment);
-      uploads.forget(ref.issueId);
-      return null;
+      return;
     }
     await writes.change(ref.issueId, plan.change, comment);
-    uploads.forget(ref.issueId);
-    return null;
-  },
-  landed: async () =>
-    (await hasOwnerComment(deps.reads, ref.issueId, requestKey)) ? { value: null } : null,
-});
+  };
+
+  return {
+    send: async () => {
+      const stored: AgentWorkUpload[] = [];
+      assertNoEmptyFile(files);
+      try {
+        await deliver((file) => stored.push(file));
+      } catch (error) {
+        throw withStoredFiles(error, stored);
+      }
+      uploads.forget(ref.issueId);
+      return null;
+    },
+    landed: async () =>
+      (await hasOwnerComment(reads, ref.issueId, requestKey)) ? { value: null } : null,
+  };
+};

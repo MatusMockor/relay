@@ -4,6 +4,7 @@ import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { reasonOf } from './paperclip-reasons';
 import { issueIdOfCard, paperclipWorkOf } from './paperclip-work-ref';
+import { LIVE_STATUSES } from './paperclip-schemas';
 import type {
   PaperclipCard,
   PaperclipCompany,
@@ -29,7 +30,6 @@ export interface PaperclipRunContext {
 type Outcome = Pick<AgentRun, 'state' | 'detail'>;
 
 const WAITING_PHASES = new Set(['waiting_for_answer', 'waiting_for_access']);
-const LIVE_STATUSES = new Set(['queued', 'running']);
 const CLOSED_ISSUES = new Set(['done', 'cancelled']);
 const FAILURE_CARDS = new Set(['failed_run', 'agent_error_alert', 'recovery_action']);
 

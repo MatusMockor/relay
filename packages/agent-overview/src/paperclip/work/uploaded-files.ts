@@ -13,7 +13,8 @@ export interface UploadJob {
   readonly isNewTask: boolean;
   readonly files: readonly AgentWorkUpload[];
   readonly consequence?: string;
-  readonly assertWanted?: () => Promise<void>;
+  readonly assertWanted: () => Promise<void>;
+  readonly onStored?: (file: AgentWorkUpload) => void;
 }
 
 export interface UploadDeps {
@@ -25,6 +26,13 @@ interface PreparedFile {
   readonly file: AgentWorkUpload;
   readonly sha256: string;
 }
+
+export const assertNoEmptyFile = (files: readonly AgentWorkUpload[]): void => {
+  const empty = files.find(({ bytes }) => bytes.byteLength === 0);
+  if (empty !== undefined) {
+    throw refused(`Súbor ${empty.name} je prázdny, Paperclip ho neprijme. Nič sa neodoslalo.`);
+  }
+};
 
 export const fileNames = (files: readonly AgentWorkUpload[]): string =>
   files.map(({ name }) => name).join(', ');
@@ -69,6 +77,7 @@ export class UploadedFiles {
     const ids: string[] = [];
     for (const file of prepared(job.files)) {
       ids.push(matching(present, file, foreign) ?? (await this.upload(deps, job, file, foreign)));
+      job.onStored?.(file.file);
     }
     return ids;
   }
@@ -96,7 +105,7 @@ export class UploadedFiles {
     file: PreparedFile,
     foreign: ReadonlySet<string>,
   ): Promise<string> {
-    await assertWanted?.();
+    await assertWanted();
     try {
       return await writes.upload(companyId, issueId, file.file);
     } catch (error) {

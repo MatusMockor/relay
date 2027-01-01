@@ -77,6 +77,10 @@ export class PaperclipWorkWorld {
     return this.stub.requests.filter((request) => !request.startsWith('GET '));
   }
 
+  failUpload(skip: number): void {
+    this.stub.tasks.loseNext({ method: 'POST', path: /attachments$/, isProcessed: false, skip });
+  }
+
   restarted(): AgentWorkSource<'paperclip'> {
     return this.reopen();
   }

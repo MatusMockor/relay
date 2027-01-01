@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { AgentSourceError } from '../core/agent-source-error';
+import { encodeSegment } from '../core/url-segment';
 import { AllowlistTransport } from '../http/allowlist-transport';
 import type { HttpTransport } from '../http/http-transport';
 import { parseJson, parseReply } from '../http/parse-reply';
@@ -10,6 +11,7 @@ import {
   PaperclipCompaniesSchema,
   type PaperclipCompany,
   type PaperclipFinishedRun,
+  PaperclipFinishedRunSchema,
   PaperclipFinishedRunsSchema,
   PaperclipIssuesSchema,
   type PaperclipIssue,
@@ -40,6 +42,7 @@ export class PaperclipClient {
         path: new RegExp(`${COMPANY}/heartbeat-runs$`),
         params: ['limit', 'summary'],
       },
+      { method: 'GET', path: /^\/api\/heartbeat-runs\/[\w-]+$/ },
       {
         method: 'GET',
         path: new RegExp(`${COMPANY}/attention$`),
@@ -77,6 +80,10 @@ export class PaperclipClient {
       { limit: String(limit), summary: 'true' },
       PaperclipFinishedRunsSchema,
     );
+  }
+
+  run(runId: string): Promise<PaperclipFinishedRun> {
+    return this.get(`/api/heartbeat-runs/${encodeSegment(runId)}`, {}, PaperclipFinishedRunSchema);
   }
 
   async waitingCards(companyId: string): Promise<PaperclipCard[]> {

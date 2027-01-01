@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardIssue } from './support/paperclip-board/board-types';
+import { ALEX_ID } from './support/paperclip-board/paperclip-board';
 import { PaperclipWorkWorld, refOf, textFile } from './support/paperclip-work-world';
 
 let world: PaperclipWorkWorld;
@@ -47,13 +48,16 @@ describe('replying to a Paperclip task with files', () => {
 
   it('sends nothing when a file fails and continues where it stopped', async () => {
     const issue = world.board.addIssue();
-    const files = [textFile('a.txt', 'A'), textFile('b.txt', '')];
+    const files = [textFile('a.txt', 'A'), textFile('b.txt', 'B')];
     const requestKey = randomUUID();
+    world.failUpload(1);
     await expect(reply(issue, 'Prílohy', requestKey, files)).rejects.toMatchObject({
-      message: expect.stringMatching(/b\.txt .*Správa sa neodoslala\./) as string,
+      message: expect.stringMatching(
+        /b\.txt .*Správa sa neodoslala\. Na úlohe už zostalo: a\.txt\.$/,
+      ) as string,
     });
     expect(world.board.comments).toEqual([]);
-    await reply(issue, 'Prílohy', requestKey, [textFile('a.txt', 'A'), textFile('b.txt', 'B')]);
+    await reply(issue, 'Prílohy', requestKey, files);
     expect(world.board.files.map(({ originalFilename }) => originalFilename)).toEqual([
       'a.txt',
       'b.txt',
@@ -67,7 +71,8 @@ describe('replying to a Paperclip task with files', () => {
       bytes: Buffer.from('Zadanie'),
     });
     const brief = textFile('zadanie.txt', 'Zadanie');
-    const failing = [textFile('a.txt', 'A'), brief, textFile('b.txt', '')];
+    const failing = [textFile('a.txt', 'A'), brief, textFile('b.txt', 'B')];
+    world.failUpload(2);
     await expect(reply(issue, 'Prílohy', randomUUID(), failing)).rejects.toMatchObject({
       reason: 'refused',
     });
@@ -94,7 +99,8 @@ describe('replying to a Paperclip task with files', () => {
   it('attaches only the files of the last attempt', async () => {
     const issue = world.board.addIssue();
     const requestKey = randomUUID();
-    const failing = [textFile('a.txt', 'A'), textFile('b.txt', '')];
+    const failing = [textFile('a.txt', 'A'), textFile('b.txt', 'B')];
+    world.failUpload(1);
     await expect(reply(issue, 'Prílohy', requestKey, failing)).rejects.toMatchObject({
       reason: 'refused',
     });
@@ -125,5 +131,32 @@ describe('replying to a Paperclip task with files', () => {
     expect(world.board.comments).toEqual([]);
     await reply(issue, 'Ahoj', randomUUID(), files);
     expect(world.board.files).toHaveLength(1);
+  });
+
+  it.each([
+    ['another agent', { assigneeAgentId: ALEX_ID }],
+    ['a closed state', { status: 'done' }],
+  ])('uploads no further file once the task got %s', async (_name, change) => {
+    const issue = world.board.addIssue();
+    world.stub.tasks.meanwhile({ method: 'POST', path: /attachments$/ }, () => {
+      Object.assign(issue, change);
+    });
+    const files = ['a.txt', 'b.txt', 'c.txt'].map((name) => textFile(name, name));
+    await expect(reply(issue, 'Prílohy', randomUUID(), files)).rejects.toMatchObject({
+      reason: 'changed',
+      message: expect.stringMatching(/neodoslala.* Na úlohe už zostalo: a\.txt\.$/) as string,
+    });
+    expect(world.board.files).toHaveLength(1);
+    expect(world.board.comments).toEqual([]);
+  });
+
+  it('sends nothing when a file is empty', async () => {
+    const issue = world.board.addIssue();
+    const files = [textFile('a.txt', 'A'), textFile('prázdny.txt', '')];
+    await expect(reply(issue, 'Prílohy', randomUUID(), files)).rejects.toMatchObject({
+      reason: 'refused',
+      message: expect.stringContaining('prázdny.txt') as string,
+    });
+    expect(world.writes).toEqual([]);
   });
 });

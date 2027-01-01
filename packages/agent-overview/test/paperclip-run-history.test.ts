@@ -154,6 +154,33 @@ describe('Paperclip run history', () => {
     expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
   });
 
+  it.each([
+    ['failed', 'failed'],
+    ['succeeded', 'done'],
+  ])('shows with the next reading that a long live run %s', async (status, state) => {
+    stub.live = [run(2, 'running')];
+    stub.finished = [...many(250, EXPIRED), longRun('running', null)];
+    expect((await read()).states).toEqual({ 'Úloha 2': 'working' });
+
+    stub.live = [];
+    stub.finished = [...many(250, EXPIRED), longRun(status, RECENT)];
+    wait(15_000);
+    expect(await read()).toMatchObject({ states: { 'Úloha 2': state }, pages: 1 });
+    const reads = () => stub.requests.filter((path) => path.endsWith('/heartbeat-runs/run-2'));
+    wait(15_000);
+    expect((await read()).states).toEqual({ 'Úloha 2': state });
+    expect(reads()).toHaveLength(1);
+  });
+
+  it('stays readable when a run that was live is gone', async () => {
+    stub.live = [run(2, 'running')];
+    stub.finished = many(250, EXPIRED);
+    await read();
+    stub.live = [];
+    wait(15_000);
+    expect((await read()).states).toEqual({});
+  });
+
   it('reads everything again when more runs came than one short answer shows', async () => {
     stub.finished = many(250, OLD);
     await read();

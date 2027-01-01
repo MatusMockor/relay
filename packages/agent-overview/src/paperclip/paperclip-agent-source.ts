@@ -51,7 +51,8 @@ export class PaperclipAgentSource implements AgentSource {
       this.history.read(client, company.id, now),
       client.agents(company.id),
     ]);
-    const shown = history.runs.filter((run) =>
+    const finished = await this.history.follow(client, company.id, live);
+    const shown = finished.filter((run) =>
       isWithinWindow({ state: 'failed', updatedAt: finishedAt(run) }, now),
     );
     const issueIds = [...live, ...shown].flatMap(({ issueId }) => (issueId ? [issueId] : []));
@@ -61,7 +62,7 @@ export class PaperclipAgentSource implements AgentSource {
         company,
         cards,
         live,
-        finished: history.runs,
+        finished,
         issues,
         agentNames: new Map(agents.map((agent) => [agent.id, agent.name])),
       },

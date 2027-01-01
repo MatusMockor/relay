@@ -105,6 +105,39 @@ describe('reviewing a Paperclip task', () => {
     expect(issue.status).toBe('in_review');
   });
 
+  it('never returns a task to another agent than the one the review was shown with', async () => {
+    const issue = world.board.addIssue(MINE);
+    world.board.addRun(issue.id);
+    const requestId = await world.request(issue, 'review');
+    world.board.addRun(issue.id, { agentId: ALEX_ID });
+    const returning = decide(issue, requestId, { kind: 'return', note: 'Chýbajú ceny.' });
+    await expect(returning).rejects.toMatchObject({ reason: 'changed' });
+    expect(world.writes).toEqual([]);
+  });
+
+  it('never decides a review that became one of another kind', async () => {
+    const issue = world.board.addIssue(MINE);
+    const requestId = await world.request(issue, 'review');
+    issue.executionState = {
+      ...stage({ type: 'user', agentId: null, userId: ME }),
+      currentStageId: null,
+      returnAssignee: null,
+    };
+    await expect(decide(issue, requestId, { kind: 'approve' })).rejects.toMatchObject({
+      reason: 'changed',
+    });
+    expect(world.writes).toEqual([]);
+  });
+
+  it('keeps the review while its agent goes on working', async () => {
+    const issue = world.board.addIssue(MINE);
+    const run = world.board.addRun(issue.id, { status: 'running' });
+    const requestId = await world.request(issue, 'review');
+    run.status = 'succeeded';
+    world.board.addRun(issue.id, { status: 'running' });
+    expect(await world.request(issue, 'review')).toBe(requestId);
+  });
+
   it('does not resume a paused agent when returning', async () => {
     world.board.agents = [{ id: ROBIN_ID, name: 'Robin', status: 'paused' }];
     const issue = world.board.addIssue(MINE);

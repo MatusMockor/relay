@@ -11,6 +11,8 @@ export const issueId = (index: number) =>
 
 type StubRun = Readonly<Record<string, unknown>> & { readonly issueId?: string | null };
 
+const withContext = ({ issueId, ...run }: StubRun) => ({ ...run, contextSnapshot: { issueId } });
+
 export class PaperclipStub {
   readonly requests: string[] = [];
   readonly hosts = new Set<string | undefined>();
@@ -73,6 +75,12 @@ export class PaperclipStub {
       sendJson(response, 400, { error: 'Unsupported query parameter' });
       return;
     }
+    const runId = /^\/api\/heartbeat-runs\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (runId !== undefined) {
+      const run = this.finished.find(({ id }) => id === runId);
+      sendJson(response, run ? 200 : 404, run ? withContext(run) : { error: 'Not found' });
+      return;
+    }
     const view = url.searchParams.get('view');
     if (url.pathname.endsWith('/issues') && view !== null && view !== 'compact') {
       sendJson(response, 400, { error: "view must be 'compact' when provided" });
@@ -99,9 +107,7 @@ export class PaperclipStub {
     }
     if (resource === 'heartbeat-runs') {
       const limit = Number(url.searchParams.get('limit') ?? Number.POSITIVE_INFINITY);
-      return this.finished
-        .slice(0, Math.min(limit, 1_000))
-        .map(({ issueId, ...run }) => ({ ...run, contextSnapshot: { issueId } }));
+      return this.finished.slice(0, Math.min(limit, 1_000)).map(withContext);
     }
     if (resource === 'agents') {
       return this.board.agents.map((agent) => ({

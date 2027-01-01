@@ -86,8 +86,9 @@ describe('starting work in Paperclip', () => {
 
   it('continues the unfinished task with the same key, also after a restart', async () => {
     const requestKey = randomUUID();
-    const bad = [textFile('a.txt', 'A'), textFile('b.txt', '')];
-    expect(await start(requestKey, bad)).toMatchObject({
+    const files = [textFile('a.txt', 'A'), textFile('b.txt', 'B')];
+    world.failUpload(1);
+    expect(await start(requestKey, files)).toMatchObject({
       status: 'uncertain',
       message: expect.stringMatching(
         /^Úloha ACM-1 je založená, .*b\.txt.*pokračovať v nej\.$/,
@@ -95,8 +96,7 @@ describe('starting work in Paperclip', () => {
     });
     expect(world.board.issues[0]?.status).toBe('backlog');
     expect(world.board.wakes).toEqual([]);
-    const good = [textFile('a.txt', 'A'), textFile('b.txt', 'B')];
-    expect(await start(requestKey, good, world.restarted())).toMatchObject({ status: 'done' });
+    expect(await start(requestKey, files, world.restarted())).toMatchObject({ status: 'done' });
     expect(world.board.issues).toMatchObject([{ status: 'todo' }]);
     expect(world.board.files.map(({ originalFilename }) => originalFilename)).toEqual([
       'a.txt',
@@ -107,7 +107,8 @@ describe('starting work in Paperclip', () => {
 
   it('never shows the agent a file the owner took back', async () => {
     const requestKey = randomUUID();
-    await start(requestKey, [textFile('súkromné.txt', 'A'), textFile('b.txt', '')]);
+    world.failUpload(1);
+    await start(requestKey, [textFile('súkromné.txt', 'A'), textFile('b.txt', 'B')]);
     const again = await start(requestKey, [textFile('b.txt', 'B')]);
     expect(again).toMatchObject({
       status: 'uncertain',
@@ -119,7 +120,8 @@ describe('starting work in Paperclip', () => {
 
   it('continues only for the agent the owner chose', async () => {
     const requestKey = randomUUID();
-    await start(requestKey, [textFile('a.txt', 'A'), textFile('b.txt', '')]);
+    world.failUpload(1);
+    await start(requestKey, [textFile('a.txt', 'A'), textFile('b.txt', 'B')]);
     const [issue] = world.board.issues;
     Object.assign(issue ?? {}, { assigneeAgentId: ALEX_ID });
     const again = await start(requestKey, [textFile('a.txt', 'A'), textFile('b.txt', 'B')]);
@@ -166,7 +168,8 @@ describe('starting work in Paperclip', () => {
   it('stores the same file from two folders once', async () => {
     const requestKey = randomUUID();
     const same = [textFile('a.txt', 'A'), textFile('priečinok\\a.txt', 'A')];
-    await start(requestKey, [...same, textFile('b.txt', '')]);
+    world.failUpload(1);
+    await start(requestKey, [...same, textFile('b.txt', 'B')]);
     expect(await start(requestKey, [...same, textFile('b.txt', 'B')])).toMatchObject({
       status: 'done',
     });
@@ -175,13 +178,10 @@ describe('starting work in Paperclip', () => {
 
   it('recognises an uploaded file whose name the server shortened', async () => {
     const requestKey = randomUUID();
-    const named = textFile('ceny\\január.txt', 'A');
-    expect(await start(requestKey, [named, textFile('b.txt', '')])).toMatchObject({
-      status: 'uncertain',
-      message: expect.stringContaining('Súbor je prázdny.') as string,
-    });
-    const good = [named, textFile('b.txt', 'B')];
-    expect(await start(requestKey, good)).toMatchObject({ status: 'done' });
+    const files = [textFile('ceny\\január.txt', 'A'), textFile('b.txt', 'B')];
+    world.failUpload(1);
+    expect(await start(requestKey, files)).toMatchObject({ status: 'uncertain' });
+    expect(await start(requestKey, files)).toMatchObject({ status: 'done' });
     expect(world.board.files).toHaveLength(2);
   });
 
@@ -193,6 +193,15 @@ describe('starting work in Paperclip', () => {
     expect(await start(requestKey, files)).toMatchObject({ status: 'done' });
     expect(world.board.issues).toMatchObject([{ status: 'todo' }]);
     expect(world.board.files).toHaveLength(1);
+  });
+
+  it('creates nothing when a file is empty', async () => {
+    const files = [textFile('a.txt', 'A'), textFile('prázdny.txt', '')];
+    await expect(start(randomUUID(), files)).rejects.toMatchObject({
+      reason: 'refused',
+      message: expect.stringContaining('prázdny.txt') as string,
+    });
+    expect(world.writes).toEqual([]);
   });
 
   it('refuses an agent that is gone', async () => {

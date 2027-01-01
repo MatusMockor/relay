@@ -3,6 +3,7 @@ import type { AgentWorkRequest } from '@relay/shared/domain';
 import { z } from 'zod';
 import { isClosed, type PaperclipTask } from './paperclip-task';
 import type { PaperclipApproval, PaperclipInteraction } from './paperclip-work-schemas';
+import { responsibleAgentOf } from './responsible-agent';
 import { isMyReview, isMyStage, isStalledReview, STAGE_APPROVAL } from './task-stage';
 import { ToolActionSchema, toolCommand, toolNotes } from './tool-permission';
 
@@ -152,13 +153,20 @@ const toApprovalRequest = (approval: PaperclipApproval): AgentWorkRequest => {
   };
 };
 
-export const reviewRequestId = ({
-  issue,
-  comments,
-  documents,
-  attachments,
-}: PaperclipTask): string => {
+const returnRecipient = (task: PaperclipTask): string | null => {
+  if (isMyStage(task)) {
+    return task.issue.executionState?.returnAssignee?.agentId ?? null;
+  }
+  const responsible = responsibleAgentOf(task);
+  return responsible.kind === 'known' ? responsible.agent.id : responsible.kind;
+};
+
+export const reviewRequestId = (task: PaperclipTask): string => {
+  const { issue, comments, documents, attachments } = task;
   const seen = JSON.stringify([
+    isStalledReview(task),
+    isMyStage(task),
+    returnRecipient(task),
     issue.status,
     issue.title,
     issue.description,

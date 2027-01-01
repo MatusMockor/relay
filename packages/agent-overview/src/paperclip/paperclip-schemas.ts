@@ -30,6 +30,8 @@ export const PaperclipLiveRunSchema = z.object({
 export type PaperclipLiveRun = z.infer<typeof PaperclipLiveRunSchema>;
 export const PaperclipLiveRunsSchema = z.array(PaperclipLiveRunSchema);
 
+export const LIVE_STATUSES: ReadonlySet<string> = new Set(['queued', 'running']);
+
 export const PaperclipFinishedRunSchema = z
   .object({
     id: z.string().min(1),
