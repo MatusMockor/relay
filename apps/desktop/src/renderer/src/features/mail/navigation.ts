@@ -1,6 +1,8 @@
 import type { AccountScope } from '@relay/client';
-import type { ChatConversationId, ThreadId } from '@relay/shared';
+import type { AgentWorkRef, ChatConversationId, ThreadId } from '@relay/shared';
 import {
+  agentRunFolder,
+  agentsFolder,
   type Folder,
   folderKey,
   INBOX,
@@ -28,6 +30,7 @@ export const selectFolder = (folder: Folder): void => {
     folder,
     rightNarrow: narrowPanelIn(folder, state),
     agentRunKey: keepsRun(state.folder, folder) ? state.agentRunKey : null,
+    workDocument: null,
     ...NOTHING_OPEN,
     reply: null,
     searchOpen: false,
@@ -117,6 +120,9 @@ export const showRowDetail = (): void => {
   openRight('contact');
 };
 
+const originOf = (folder: Folder, ref: AgentWorkRef): Folder =>
+  folder.kind === 'next' || folder.kind === 'agents' ? folder : agentsFolder(ref.source);
+
 export const openSearch = (): void => {
   setUi({ searchOpen: true, ...NOTHING_OPEN, reply: null });
 };
@@ -125,15 +131,39 @@ export const closeSearch = (): void => {
   setUi({ searchOpen: false, query: '', searchFilters: null });
 };
 
+export const openAgentWork = (ref: AgentWorkRef, document: string | null = null): void => {
+  const { folder, rightNarrow } = useUiStore.getState();
+  const switching = folder.kind === 'agentRun';
+  selectFolder(agentRunFolder(ref));
+  setUi((state) => ({
+    workDocument: document,
+    workOrigin: switching ? state.workOrigin : originOf(folder, ref),
+    rightNarrow: switching ? rightNarrow : null,
+  }));
+};
+
+const leaveAgentWork = (ref: AgentWorkRef): void => {
+  const { workDocument, workOrigin } = useUiStore.getState();
+  if (workDocument !== null) {
+    setUi({ workDocument: null });
+    return;
+  }
+  selectFolder(workOrigin ?? agentsFolder(ref.source));
+};
+
 export const goBack = (): void => {
   const { rightNarrow, searchOpen, ...open } = useUiStore.getState();
   if (openKeyOf(open) !== null) {
     backToList();
     return;
   }
-  if (searchOpen || rightNarrow === null) {
-    closeSearch();
+  if (!searchOpen && rightNarrow !== null) {
+    setUi({ rightNarrow: null });
     return;
   }
-  setUi({ rightNarrow: null });
+  if (!searchOpen && open.folder.kind === 'agentRun') {
+    leaveAgentWork(open.folder.ref);
+    return;
+  }
+  closeSearch();
 };

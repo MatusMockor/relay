@@ -41,6 +41,8 @@
 @import './discord-web.css';
 @import './discord-home.css';
 @import './agents.css';
+@import './agent-work.css';
+@import './agent-work-side.css';
 @import './next.css';
 @import './next-preview.css';
 @import './side-narrow.css';

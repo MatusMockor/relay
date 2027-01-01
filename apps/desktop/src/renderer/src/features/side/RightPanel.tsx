@@ -17,6 +17,7 @@ const OWN_PANE: Readonly<Record<Exclude<RightPanelContent, 'none'>, ComponentTyp
   next: NextPane,
   agentRun: AgentRunDetail,
   agentWork: AgentWorkSide,
+  agentTalk: AgentWorkSide,
   mail: ContactPane,
 };
 

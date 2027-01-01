@@ -1,5 +1,6 @@
 import { capitalize } from '@relay/client';
-import { Button, Icon } from '@relay/ui';
+import { Button } from '@relay/ui';
+import { OpenRunLabel } from '../agents/OpenRunLabel';
 import { dayAndTime } from '../agents/run-time';
 import { PROJECT_LABEL, SOURCE_NAME } from '../agents/source-meta';
 import { SourceLogo } from '../connect/SourceLogo';
@@ -51,13 +52,12 @@ export function RunPreview({ item, now, onOpen }: RunPreviewProps) {
           </div>
         ))}
       </dl>
-      {run.url === null ? (
+      {run.work === null && run.url === null ? (
         <p className="nx-quiet">{`Úloha nemá odkaz. Nájdeš ju v aplikácii ${name}.`}</p>
       ) : (
         <div className="nx-acts">
           <Button variant="primary" onClick={onOpen}>
-            <Icon name="external" size={14} />
-            {`Otvoriť v ${name}`}
+            <OpenRunLabel run={run} />
           </Button>
         </div>
       )}

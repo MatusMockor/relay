@@ -1,0 +1,28 @@
+import { z } from 'zod';
+import { type DraftStorage, localDrafts } from '../../messenger/state/keyed-drafts';
+
+const DRAFTS_KEY = 'relay.agent-work.drafts';
+const MAX_NAMES = 50;
+
+const WorkNoteSchema = z.object({
+  requestId: z.string().min(1).max(512),
+  purpose: z.enum(['return', 'reject', 'answer']),
+});
+export type WorkNote = Readonly<z.infer<typeof WorkNoteSchema>>;
+
+const WorkAttemptSchema = z.object({
+  requestKey: z.uuid(),
+  afterId: z.string().max(512).nullable(),
+  knownCount: z.number().int().nonnegative(),
+});
+export type WorkAttempt = Readonly<z.infer<typeof WorkAttemptSchema>>;
+
+const WorkDraftSchema = z.object({
+  text: z.string(),
+  fileNames: z.array(z.string().max(255)).max(MAX_NAMES),
+  note: WorkNoteSchema.nullable(),
+  attempt: WorkAttemptSchema.nullable(),
+});
+export type WorkDraft = Readonly<z.infer<typeof WorkDraftSchema>>;
+
+export const localWorkDrafts: DraftStorage<WorkDraft> = localDrafts(DRAFTS_KEY, WorkDraftSchema);
