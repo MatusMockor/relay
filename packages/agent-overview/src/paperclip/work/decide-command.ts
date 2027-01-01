@@ -54,6 +54,6 @@ export const decideCommand = (context: DecisionContext): PaperclipCommand<null> 
       await handler.send(context, task);
       return null;
     },
-    landed: async () => ((await handler.landed(context)) ? { value: null } : null),
+    landed: async (search) => ((await handler.landed(context, search)) ? { value: null } : null),
   };
 };

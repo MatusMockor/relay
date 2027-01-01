@@ -65,8 +65,8 @@ export const reviewDecision: DecisionHandler = {
     }
     throw unsupportedWork();
   },
-  landed: async ({ input, reads }) => {
-    if (await hasOwnerComment(reads, input.ref.issueId, input.requestKey)) {
+  landed: async ({ input, reads }, search) => {
+    if (await hasOwnerComment(reads, input.ref.issueId, input.requestKey, search)) {
       return true;
     }
     const { status } = await reads.issue(input.ref.issueId);

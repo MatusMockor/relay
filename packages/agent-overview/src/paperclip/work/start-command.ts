@@ -97,7 +97,7 @@ export const startCommand = (
       const chosen = await uploads.store(deps, {
         companyId: issue.companyId,
         issueId: issue.id,
-        isNewTask: true,
+        isContinued: true,
         files: work.files,
         assertWanted: async () => {
           assertReceiver(await reads.issue(issue.id), work.agentId);

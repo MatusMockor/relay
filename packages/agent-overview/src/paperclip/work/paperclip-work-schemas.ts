@@ -83,7 +83,7 @@ export const PaperclipAttachmentSchema = z.object({
   contentType: z.string().nullish(),
   byteSize: z.number().int().nonnegative().nullish(),
   sha256: z.string().nullish(),
-  createdByAgentId: OptionalIdSchema,
+  createdByUserId: OptionalIdSchema,
 });
 export type PaperclipAttachment = z.infer<typeof PaperclipAttachmentSchema>;
 export const PaperclipAttachmentsSchema = z.array(PaperclipAttachmentSchema);
