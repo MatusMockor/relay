@@ -17,6 +17,7 @@ import type { MentionOption } from '../mentions/mention-options';
 import { type MentionText, typedText } from '../mentions/mention-text';
 import { MentionCompletionList } from '../mentions/MentionCompletionList';
 import { useMessenger } from '../state/messenger-context';
+import { ComposerArea } from './ComposerArea';
 import { useCompletion } from './use-completion';
 
 export interface ComposerFieldProps {
@@ -28,7 +29,7 @@ export interface ComposerFieldProps {
   readonly onValue: (value: MentionText) => void;
   readonly onComplete: (value: MentionText, caret: number) => void;
   readonly onSubmit: () => void;
-  readonly onCancel?: () => void;
+  readonly onCancel?: (() => void) | undefined;
 }
 
 export function ComposerField({
@@ -80,10 +81,9 @@ export function ComposerField({
           onPick={mention.pick}
         />
       )}
-      <textarea
-        ref={area}
-        rows={1}
-        aria-label={label}
+      <ComposerArea
+        area={area}
+        label={label}
         aria-autocomplete="list"
         aria-controls={open === undefined ? undefined : listId}
         aria-activedescendant={
@@ -92,38 +92,18 @@ export function ComposerField({
         placeholder={placeholder}
         value={value.text}
         readOnly={readOnly}
+        intercept={(event) => offers.some((offer) => offer.onKey(event))}
+        onSubmit={onSubmit}
+        onCancel={onCancel}
         onBlur={() => {
           offers.forEach((offer) => {
             offer.close();
           });
         }}
-        onChange={(event) => {
-          const { value: text, selectionStart: caret } = event.target;
+        onText={(text, caret) => {
           const next = typedText(value, text, caret);
           onValue(next);
           follow(next, caret);
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || offers.some((offer) => offer.onKey(event))) {
-            return;
-          }
-          if (event.key === 'Escape' && onCancel !== undefined) {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-            return;
-          }
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.currentTarget.blur();
-            return;
-          }
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            if (!event.repeat) {
-              onSubmit();
-            }
-          }
         }}
       />
     </div>

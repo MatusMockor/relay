@@ -1,5 +1,6 @@
 import { dayDiff, hm, messageTimeLabel } from '@relay/client';
 import type { ChatMessage } from '@relay/shared';
+import { AuthorLine } from './AuthorLine';
 
 export interface MessageHeadProps {
   readonly message: ChatMessage;
@@ -15,14 +16,14 @@ const timeOf = ({ message: { sentAt }, inThread, now }: MessageHeadProps): strin
 export function MessageHead(props: MessageHeadProps) {
   const { message, now } = props;
   return (
-    <header className="cm-h">
-      <b title={message.isOwn ? message.authorName : undefined}>
-        {message.isOwn ? 'Ty' : message.authorName}
-      </b>
-      <time dateTime={message.sentAt} title={messageTimeLabel(message.sentAt, now)}>
-        {timeOf(props)}
-      </time>
+    <AuthorLine
+      name={message.authorName}
+      isOwn={message.isOwn}
+      at={message.sentAt}
+      time={timeOf(props)}
+      now={now}
+    >
       {message.alsoInChannel ? <span className="cm-note">odpoveď vo vlákne</span> : null}
-    </header>
+    </AuthorLine>
   );
 }
