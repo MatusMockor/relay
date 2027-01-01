@@ -129,6 +129,20 @@ describe('reviewing a Paperclip task', () => {
     expect(world.writes).toEqual([]);
   });
 
+  it('never approves a stage that turned from a review into an approval', async () => {
+    const issue = world.board.addIssue({
+      ...MINE,
+      executionPolicy: { stages: [{ id: 'stage-1', type: 'review' }] },
+      executionState: stage({ type: 'user', agentId: null, userId: ME }),
+    });
+    const requestId = await world.request(issue, 'review');
+    issue.executionPolicy = { stages: [{ id: 'stage-1', type: 'approval' }] };
+    await expect(decide(issue, requestId, { kind: 'approve' })).rejects.toMatchObject({
+      reason: 'changed',
+    });
+    expect(world.writes).toEqual([]);
+  });
+
   it('keeps the review while its agent goes on working', async () => {
     const issue = world.board.addIssue(MINE);
     const run = world.board.addRun(issue.id, { status: 'running' });

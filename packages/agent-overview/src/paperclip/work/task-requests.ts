@@ -161,6 +161,12 @@ const returnRecipient = (task: PaperclipTask): string | null => {
   return responsible.kind === 'known' ? responsible.agent.id : responsible.kind;
 };
 
+const stageType = ({ executionPolicy, executionState }: PaperclipTask['issue']): string | null => {
+  const stageId = executionState?.currentStageId ?? null;
+  const stage = executionPolicy?.stages?.find(({ id }) => id === stageId);
+  return stageId === null ? null : (stage?.type ?? null);
+};
+
 export const reviewRequestId = (task: PaperclipTask): string => {
   const { issue, comments, documents, attachments } = task;
   const seen = JSON.stringify([
@@ -173,6 +179,7 @@ export const reviewRequestId = (task: PaperclipTask): string => {
     issue.assigneeAgentId,
     issue.assigneeUserId,
     issue.executionState?.currentStageId,
+    stageType(issue),
     comments.map(({ id, updatedAt, deletedAt }) => [id, updatedAt, deletedAt]),
     documents.map(({ id, latestRevisionId, updatedAt }) => [id, latestRevisionId, updatedAt]),
     attachments.map(({ id }) => id),

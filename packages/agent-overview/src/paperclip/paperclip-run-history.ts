@@ -1,12 +1,11 @@
-import { AgentSourceError } from '../core/agent-source-error';
 import { FAILED_WINDOW_MS } from '../core/shown-window';
 import type { PaperclipClient } from './paperclip-client';
-import { LIVE_STATUSES, type PaperclipFinishedRun } from './paperclip-schemas';
+import { isOpenStatus, lookUpRuns } from './paperclip-run-lookup';
+import type { PaperclipFinishedRun } from './paperclip-schemas';
 
 export const FULL_READ_INTERVAL_MS = 5 * 60_000;
 export const FULL_LIMIT = 1_000;
 export const RECENT_LIMIT = 100;
-const MAX_SINGLE_READS = 20;
 
 export interface PaperclipHistory {
   readonly runs: readonly PaperclipFinishedRun[];
@@ -16,6 +15,7 @@ export interface PaperclipHistory {
 interface KnownHistory extends PaperclipHistory {
   readonly fullyReadAt: number;
   readonly followed: ReadonlySet<string>;
+  readonly outcomes: readonly PaperclipFinishedRun[];
 }
 
 const coversWindow = (runs: readonly PaperclipFinishedRun[], limit: number, now: Date): boolean => {
@@ -27,19 +27,8 @@ const coversWindow = (runs: readonly PaperclipFinishedRun[], limit: number, now:
   );
 };
 
-const currentRun = async (
-  client: PaperclipClient,
-  runId: string,
-): Promise<PaperclipFinishedRun | null> => {
-  try {
-    return await client.run(runId);
-  } catch (error) {
-    if (error instanceof AgentSourceError) {
-      return null;
-    }
-    throw error;
-  }
-};
+const isVisible = ({ finishedAt, createdAt }: PaperclipFinishedRun, now: Date): boolean =>
+  now.getTime() - Date.parse(finishedAt ?? createdAt) <= FAILED_WINDOW_MS;
 
 export class PaperclipRunHistory {
   private readonly known = new Map<string, KnownHistory>();
@@ -73,27 +62,20 @@ export class PaperclipRunHistory {
     const byId = new Map(known.runs.map((run) => [run.id, run]));
     const gone = [...known.followed].filter((id) => {
       const status = byId.get(id)?.status;
-      return !liveIds.has(id) && (status === undefined || LIVE_STATUSES.has(status));
+      return !liveIds.has(id) && (status === undefined || isOpenStatus(status));
     });
-    const answers = await Promise.all(
-      gone.slice(0, MAX_SINGLE_READS).map((id) => currentRun(client, id)),
-    );
-    const current = answers.filter((run) => run !== null);
-    current.forEach((run) => {
+    const lookups = await lookUpRuns(client, gone);
+    const found = lookups.flatMap(({ run }) => (run === null ? [] : [run]));
+    found.forEach((run) => {
       byId.set(run.id, run);
     });
-    const unfinished = current.filter(({ status }) => LIVE_STATUSES.has(status));
-    const runs = [...byId.values()];
-    this.known.set(companyId, {
+    const open = lookups.filter(({ isOpen }) => isOpen).map(({ id }) => id);
+    return this.remember(companyId, {
       ...known,
-      runs,
-      followed: new Set([
-        ...liveIds,
-        ...gone.slice(MAX_SINGLE_READS),
-        ...unfinished.map(({ id }) => id),
-      ]),
-    });
-    return runs;
+      runs: [...byId.values()],
+      followed: new Set([...liveIds, ...open]),
+      outcomes: [...known.outcomes, ...found.filter(({ status }) => !isOpenStatus(status))],
+    }).runs;
   }
 
   keepOnly(companyIds: ReadonlySet<string>): void {
@@ -110,11 +92,17 @@ export class PaperclipRunHistory {
     now: Date,
   ): Promise<PaperclipHistory> {
     const runs = await client.newestRuns(companyId, FULL_LIMIT);
+    const known = this.known.get(companyId);
+    const listed = new Set(runs.map(({ id }) => id));
+    const outcomes = (known?.outcomes ?? []).filter(
+      (run) => !listed.has(run.id) && isVisible(run, now),
+    );
     return this.remember(companyId, {
-      runs,
+      runs: [...runs, ...outcomes],
       isComplete: coversWindow(runs, FULL_LIMIT, now),
       fullyReadAt: now.getTime(),
-      followed: this.known.get(companyId)?.followed ?? new Set(),
+      followed: known?.followed ?? new Set(),
+      outcomes,
     });
   }
 

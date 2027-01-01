@@ -54,6 +54,7 @@ export class PaperclipBoard {
       createdByAgentId: null,
       createdByUserId: ME,
       conversationAgentId: null,
+      executionPolicy: null,
       executionState: null,
       idempotencyKey: null,
       isHeld: false,

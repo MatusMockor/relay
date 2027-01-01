@@ -24,6 +24,7 @@ export interface BoardIssue {
   createdByAgentId: string | null;
   createdByUserId: string | null;
   conversationAgentId: string | null;
+  executionPolicy: { stages: { id: string; type: 'review' | 'approval' }[] } | null;
   executionState: BoardStage | null;
   idempotencyKey: string | null;
   isHeld: boolean;

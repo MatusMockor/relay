@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { AgentSourceError } from '../core/agent-source-error';
 import { encodeSegment } from '../core/url-segment';
 import { AllowlistTransport } from '../http/allowlist-transport';
-import type { HttpTransport } from '../http/http-transport';
+import type { HttpReply, HttpTransport } from '../http/http-transport';
 import { parseJson, parseReply } from '../http/parse-reply';
 import {
   PaperclipAgentsSchema,
@@ -82,8 +82,9 @@ export class PaperclipClient {
     );
   }
 
-  run(runId: string): Promise<PaperclipFinishedRun> {
-    return this.get(`/api/heartbeat-runs/${encodeSegment(runId)}`, {}, PaperclipFinishedRunSchema);
+  async run(runId: string): Promise<PaperclipFinishedRun | null> {
+    const reply = await this.send(`/api/heartbeat-runs/${encodeSegment(runId)}`, {});
+    return reply.status === 404 ? null : this.parse(reply, PaperclipFinishedRunSchema);
   }
 
   async waitingCards(companyId: string): Promise<PaperclipCard[]> {
@@ -135,9 +136,16 @@ export class PaperclipClient {
     params: Params,
     schema: Schema,
   ): Promise<z.output<Schema>> {
+    return this.parse(await this.send(path, params), schema);
+  }
+
+  private send(path: string, params: Params): Promise<HttpReply> {
     const url = new URL(path, this.origin);
     url.search = new URLSearchParams(params).toString();
-    const reply = await this.transport.send({ method: 'GET', url, signal: this.signal });
+    return this.transport.send({ method: 'GET', url, signal: this.signal });
+  }
+
+  private parse<Schema extends z.ZodType>(reply: HttpReply, schema: Schema): z.output<Schema> {
     if (reply.status === 401 || reply.status === 403) {
       throw new AgentSourceError('signInRequired', 'Paperclip toto spojenie nepovolil.');
     }

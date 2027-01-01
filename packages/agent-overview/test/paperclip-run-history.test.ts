@@ -172,6 +172,64 @@ describe('Paperclip run history', () => {
     expect(reads()).toHaveLength(1);
   });
 
+  const singleReads = () =>
+    stub.requests.filter((path) => path.includes('/api/heartbeat-runs/')).length;
+
+  it('shows at once how all of many long live runs ended', async () => {
+    const ended = Array.from({ length: 45 }, (_, index) => index + 2);
+    stub.live = ended.map((index) => run(index, 'running'));
+    stub.finished = many(250, EXPIRED);
+    await read();
+
+    stub.live = [];
+    stub.finished.push(...ended.map((index) => run(index, 'failed', { createdAt: EXPIRED })));
+    wait(15_000);
+    expect(Object.values((await read()).states)).toEqual(ended.map(() => 'failed'));
+  });
+
+  it('asks again about an ended run when its first reading failed', async () => {
+    stub.live = [run(2, 'running')];
+    stub.finished = [...many(250, EXPIRED), longRun('running', null)];
+    await read();
+
+    stub.live = [];
+    stub.finished = [...many(250, EXPIRED), longRun('failed', RECENT)];
+    stub.runStatus = 503;
+    wait(15_000);
+    await read();
+    stub.runStatus = 200;
+    wait(15_000);
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+  });
+
+  it('shows the end of a run that first waited for another attempt', async () => {
+    stub.finished = [...many(250, EXPIRED), longRun('scheduled_retry', null)];
+    await read();
+    stub.live = [run(2, 'running')];
+    wait(15_000);
+    await read();
+
+    stub.live = [];
+    stub.finished = [...many(250, EXPIRED), longRun('failed', RECENT)];
+    wait(15_000);
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+  });
+
+  it('remembers how a run ended also when the full history no longer reaches it', async () => {
+    stub.live = [run(2, 'running')];
+    stub.finished = [...many(1_000, EXPIRED), longRun('running', null)];
+    await read();
+
+    stub.live = [];
+    stub.finished = [...many(1_000, EXPIRED), longRun('failed', RECENT)];
+    wait(15_000);
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+    wait(FULL_READ_INTERVAL_MS);
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+    wait(FULL_READ_INTERVAL_MS);
+    expect((await read()).states).toEqual({ 'Úloha 2': 'failed' });
+  });
+
   it('stays readable when a run that was live is gone', async () => {
     stub.live = [run(2, 'running')];
     stub.finished = many(250, EXPIRED);
@@ -179,6 +237,9 @@ describe('Paperclip run history', () => {
     stub.live = [];
     wait(15_000);
     expect((await read()).states).toEqual({});
+    wait(15_000);
+    await read();
+    expect(singleReads()).toBe(1);
   });
 
   it('reads everything again when more runs came than one short answer shows', async () => {

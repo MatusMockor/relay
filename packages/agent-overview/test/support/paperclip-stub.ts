@@ -32,6 +32,7 @@ export class PaperclipStub {
   cardPageSize = 100;
   readonly issueStatuses = new Map<string, string>();
   status = 200;
+  runStatus = 200;
   readonly board = new PaperclipBoard();
   readonly tasks = new BoardServer(this.board);
   private server: StubServer | null = null;
@@ -76,6 +77,10 @@ export class PaperclipStub {
       return;
     }
     const runId = /^\/api\/heartbeat-runs\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (runId !== undefined && this.runStatus !== 200) {
+      sendJson(response, this.runStatus, { error: 'refused' });
+      return;
+    }
     if (runId !== undefined) {
       const run = this.finished.find(({ id }) => id === runId);
       sendJson(response, run ? 200 : 404, run ? withContext(run) : { error: 'Not found' });

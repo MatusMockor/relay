@@ -33,6 +33,9 @@ export const PaperclipTaskIssueSchema = z.object({
   startedAt: TimestampSchema.nullish(),
   updatedAt: TimestampSchema,
   reviewAttention: z.object({ state: z.string() }).nullish(),
+  executionPolicy: z
+    .object({ stages: z.array(z.object({ id: OptionalIdSchema, type: z.string() })).nullish() })
+    .nullish(),
   executionState: z
     .object({
       status: z.string().nullish(),
