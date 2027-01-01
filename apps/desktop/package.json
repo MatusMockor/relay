@@ -1,7 +1,7 @@
 {
   "name": "@relay/desktop",
   "productName": "Relay",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Messages, AI agents, mail and calendar in one desktop app",
   "author": {
     "name": "Matúš Močkor",
@@ -60,6 +60,7 @@
     "@types/pg": "8.15.6",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
+    "@types/ws": "8.18.1",
     "@vitejs/plugin-react": "5.2.0",
     "electron": "45.3.2",
     "electron-builder": "26.0.12",
@@ -78,6 +79,7 @@
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vitest": "3.2.7",
+    "ws": "8.18.3",
     "zustand": "5.0.16"
   }
 }
