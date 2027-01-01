@@ -45,6 +45,7 @@ export const leaveUnsureTask = async (context: WorkContext): Promise<void> => {
 export const continueUnsureTask = async (context: WorkContext): Promise<void> => {
   const { page } = context;
   await openRunsOf(page, SOURCES.paperclip);
+  const made = madeTasks(context).map(({ id }) => id);
   const dialog = await openNewWork(page);
   const again = dialog.getByRole('button', { name: WORK.again, exact: true });
   await assertNoWrites(context, async () => {
@@ -62,5 +63,10 @@ export const continueUnsureTask = async (context: WorkContext): Promise<void> =>
   assert.deepEqual(others, []);
   assert.ok(first !== undefined, 'the task was sent before the restart');
   assert.deepEqual(second, first, 'the repeat carries the same key');
-  assert.equal(madeTasks(context).length, 1, 'no second task');
+  assert.equal(made.length, 1);
+  assert.deepEqual(
+    madeTasks(context).map(({ id }) => id),
+    made,
+    'no second task',
+  );
 };

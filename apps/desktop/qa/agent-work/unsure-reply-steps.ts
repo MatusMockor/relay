@@ -73,6 +73,9 @@ const repeatUnproven = async (context: WorkContext): Promise<void> => {
   agents.paperclip.lostWrites = 'done';
   await field.fill(SENT.noProof);
   const [first] = await expectPaperclip(context, 1, () => workButton(page, WORK.send).click());
+  const [stored, ...others] = commentsWith(context, SENT.noProof);
+  assert.ok(stored !== undefined, 'the first message arrived');
+  assert.deepEqual(others, []);
   agents.paperclip.hidesRequestIds = true;
   agents.paperclip.recover();
   await assertNoWrites(context, async () => {
@@ -83,7 +86,11 @@ const repeatUnproven = async (context: WorkContext): Promise<void> => {
   const [second] = await expectPaperclip(context, 1, () => workButton(page, WORK.again).dblclick());
   assert.ok(sentBy(first)?.key !== undefined);
   assert.deepEqual(sentBy(second), sentBy(first));
-  assert.equal(commentsWith(context, SENT.noProof).length, 1, 'the message exists once');
+  assert.deepEqual(
+    commentsWith(context, SENT.noProof).map(({ id }) => id),
+    [stored.id],
+    'the message exists once',
+  );
   await assertSent(context);
 };
 

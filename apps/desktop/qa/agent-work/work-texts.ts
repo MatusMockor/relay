@@ -53,6 +53,15 @@ export const SENT = {
   thread: 'Pridaj test na prázdny export faktúr.',
 } as const;
 
+export const SAID = {
+  running: 'Ranný prehľad začína poštou.',
+  begun: 'Začiatok odpovede.',
+  missed: 'Táto časť prišla počas výpadku.',
+  after: 'Táto časť prišla po obnovení.',
+  elsewhere: 'Otázka položená priamo v Hermese.',
+  signedIn: 'Táto odpoveď prišla po novom prihlásení.',
+} as const;
+
 export const KEPT = {
   paperclip: 'Rozpísaná správa pre agenta zostáva tu.',
   hermes: 'Rozpísaná otázka pre Hermes zostáva tu.',
@@ -62,5 +71,6 @@ export const KEPT = {
 export const PRIVATE_TEXTS: readonly string[] = [
   ...Object.values(REVIEW).filter((text) => text.length > 24),
   ...Object.values(SENT),
+  ...Object.values(SAID),
   ...Object.values(KEPT),
 ];

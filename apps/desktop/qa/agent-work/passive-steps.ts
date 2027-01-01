@@ -4,11 +4,11 @@ import { openAllAgents } from '../app/places';
 import { assertNoWrites } from './expect-writes';
 import { talkOf } from './talk-steps';
 import type { WorkContext } from './work-context';
-import { TALKS } from './work-texts';
+import { SAID, TALKS } from './work-texts';
 import { main, openWork, waitingBar, WORK, workButton } from './work-view';
 
-const LEFT_MS = 3_000;
-const WRITTEN = 'Ranný prehľad začína poštou.';
+const LEAVING_MS = 1_000;
+const QUIET_MS = 4_000;
 const COMMAND = 'cat /var/log/prehlad.log';
 
 const READS: readonly string[] = [
@@ -26,12 +26,17 @@ const watchOnly = async (context: WorkContext): Promise<void> => {
   const before = calls.length;
   await openWork(page, SOURCES.hermes, TALKS.running);
   await workButton(page, WORK.stop).waitFor();
-  talk.writes(WRITTEN);
-  await main(page).getByText(WRITTEN).first().waitFor();
+  talk.writes(SAID.running);
+  await main(page).getByText(SAID.running).first().waitFor();
   talk.asksPermission(COMMAND, 'Prečíta záznam.');
   await waitingBar(page).getByText(COMMAND).waitFor();
   await openAllAgents(page);
-  await page.waitForTimeout(LEFT_MS);
+  await page.waitForTimeout(LEAVING_MS);
+  const readsOfTalk = (): number =>
+    calls.filter(({ params }) => params.session_id === talk.id).length;
+  const left = readsOfTalk();
+  await page.waitForTimeout(QUIET_MS);
+  assert.equal(readsOfTalk(), left, 'a conversation that was left is not read any more');
   const made = new Set(calls.slice(before).map(({ method }) => method));
   assert.ok(made.has('session.events.since'), 'the running conversation is followed');
   assert.deepEqual(

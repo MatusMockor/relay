@@ -8,7 +8,7 @@ import { eventually } from '../greenmail/eventually';
 import { assertNoWrites, expectHermes } from './expect-writes';
 import { sendToHermes, talkOf } from './talk-steps';
 import type { WorkContext } from './work-context';
-import { KEPT, SENT, TALKS, TASKS } from './work-texts';
+import { KEPT, SAID, SENT, TALKS, TASKS } from './work-texts';
 import {
   agentField,
   composer,
@@ -23,11 +23,6 @@ import {
 } from './work-view';
 
 const BACK_MS = 60_000;
-const BEGUN = 'Začiatok odpovede.';
-const MISSED = 'Táto časť prišla počas výpadku.';
-const ELSEWHERE = 'Otázka položená priamo v Hermese.';
-const SIGNED_IN = 'Táto odpoveď prišla po novom prihlásení.';
-const AFTER = 'Táto časť prišla po obnovení.';
 
 const shownTimes = async ({ page }: WorkContext, text: string): Promise<number> =>
   (await main(page).innerText()).split(text).length - 1;
@@ -38,24 +33,26 @@ const loseHermes = async (context: WorkContext): Promise<void> => {
   const field = composer(page, WORK.hermesField);
   await openWork(page, SOURCES.hermes, TALKS.live);
   await sendToHermes(context, `${SENT.hermes} Po tretíkrát.`);
-  talk.writes(`${BEGUN} `);
-  await main(page).getByText(BEGUN).first().waitFor();
+  talk.writes(`${SAID.begun} `);
+  await main(page).getByText(SAID.begun).first().waitFor();
   await assertNoWrites(context, async () => {
     await field.fill(KEPT.hermes);
     agents.hermes.setReachable(false);
-    talk.writes(`${MISSED} `);
+    talk.writes(`${SAID.missed} `);
     await lostTalk(page).waitFor({ timeout: BACK_MS });
     await takeThemed(context, 'hermes connection lost');
     assert.equal(await field.inputValue(), KEPT.hermes);
     agents.hermes.setReachable(true);
-    await main(page).getByText(MISSED).first().waitFor({ timeout: BACK_MS });
-    talk.writes(AFTER);
-    await main(page).getByText(AFTER).first().waitFor();
+    await main(page).getByText(SAID.missed).first().waitFor({ timeout: BACK_MS });
+    talk.writes(SAID.after);
+    await main(page).getByText(SAID.after).first().waitFor();
   });
   talk.completes();
   await workButton(page, WORK.stop).waitFor({ state: 'detached' });
-  await main(page).getByText(`${BEGUN} ${MISSED} ${AFTER}`, { exact: true }).waitFor();
-  assert.equal(await shownTimes(context, BEGUN), 1, 'no text twice');
+  await main(page)
+    .getByText(`${SAID.begun} ${SAID.missed} ${SAID.after}`, { exact: true })
+    .waitFor();
+  assert.equal(await shownTimes(context, SAID.begun), 1, 'no text twice');
   assert.equal(await field.inputValue(), KEPT.hermes);
 };
 
@@ -95,10 +92,10 @@ const expireSignIn = async (context: WorkContext): Promise<void> => {
   await closeSettings(page);
   await expired.waitFor({ state: 'detached', timeout: BACK_MS });
   const talk = talkOf(context);
-  talk.submit(randomUUID(), ELSEWHERE);
-  talk.writes(SIGNED_IN);
-  await main(page).getByText(SIGNED_IN).first().waitFor();
-  await main(page).getByText(ELSEWHERE).first().waitFor();
+  talk.submit(randomUUID(), SAID.elsewhere);
+  talk.writes(SAID.signedIn);
+  await main(page).getByText(SAID.signedIn).first().waitFor();
+  await main(page).getByText(SAID.elsewhere).first().waitFor();
   talk.completes();
   await workButton(page, WORK.stop).waitFor({ state: 'detached' });
   assert.equal(await field.inputValue(), KEPT.hermes);
