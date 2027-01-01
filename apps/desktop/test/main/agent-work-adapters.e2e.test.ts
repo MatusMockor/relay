@@ -61,10 +61,11 @@ describe('work with agents through the real sources', () => {
     return { events, ends, texts, shown };
   };
 
-  const reply = async ({ ref, replyKey }: AgentWorkDetail, text: string) =>
+  const reply = async ({ ref, sourceKey, replyKey }: AgentWorkDetail, text: string) =>
     expectOk(
       await world.bridge.invoke('local.agentWork.reply', {
         ref,
+        sourceKey,
         replyKey,
         text,
         files: [],

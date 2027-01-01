@@ -20,6 +20,7 @@ type Shown = Pick<WorkState, 'detail' | 'problem'>;
 
 interface Delivery {
   readonly attempt: WorkAttempt;
+  readonly sourceKey: string;
   readonly replyKey: string;
   readonly repeated: boolean;
 }
@@ -54,7 +55,7 @@ const unreadable = (
 
 const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> => {
   const { work, client } = opened;
-  const { attempt, replyKey, repeated } = delivery;
+  const { attempt, sourceKey, replyKey, repeated } = delivery;
   const { requestKey } = attempt;
   const state = workComposerOf(work);
   const { text, note } = state;
@@ -67,7 +68,7 @@ const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> =>
   }
   const write = () =>
     note === null
-      ? client.reply({ ref: work, replyKey, text, files, requestKey })
+      ? client.reply({ ref: work, sourceKey, replyKey, text, files, requestKey })
       : client.decide({
           ref: work,
           requestId: note.requestId,
@@ -95,6 +96,7 @@ export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void
   }
   await deliver(opened, {
     attempt: { requestKey: crypto.randomUUID() },
+    sourceKey: detail.sourceKey,
     replyKey: detail.replyKey,
     repeated: false,
   });
@@ -113,7 +115,12 @@ export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void
     return;
   }
   const { attempt } = state.send;
-  await deliver(opened, { attempt, replyKey: detail.replyKey, repeated: true });
+  await deliver(opened, {
+    attempt,
+    sourceKey: detail.sourceKey,
+    replyKey: detail.replyKey,
+    repeated: true,
+  });
 };
 
 export const settleIfDelivered = (opened: OpenedWork, detail: AgentWorkDetail): boolean => {

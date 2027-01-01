@@ -65,15 +65,16 @@ export class AgentWorkWorld {
     expectOk(await this.bridge.invoke('local.agents.configure', { source, config: null }));
   }
 
-  key(source: 'hermes' | 'paperclip', key: string): string {
-    return markKey(
-      sourceIdentityOf(
-        source === 'hermes'
-          ? { baseUrl: UNREACHABLE, signInProvider: 'sample' }
-          : { kind: 'direct', baseUrl: UNREACHABLE },
-      ),
-      key,
+  sourceKey(source: 'hermes' | 'paperclip'): string {
+    return sourceIdentityOf(
+      source === 'hermes'
+        ? { baseUrl: UNREACHABLE, signInProvider: 'sample' }
+        : { kind: 'direct', baseUrl: UNREACHABLE },
     );
+  }
+
+  key(source: 'hermes' | 'paperclip', key: string): string {
+    return markKey(this.sourceKey(source), key);
   }
 
   async move(source: 'hermes' | 'paperclip', baseUrl = 'http://127.0.0.1:10'): Promise<void> {

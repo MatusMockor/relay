@@ -46,7 +46,9 @@ describe('what a reply means', () => {
     typeInto(field(), TEXT);
     pressIn(field(), 'Enter');
     await settled();
-    expect(stub.writes.reply).toMatchObject([{ text: TEXT, replyKey: 'closed' }]);
+    expect(stub.writes.reply).toMatchObject([
+      { text: TEXT, sourceKey: 'paperclip-1', replyKey: 'closed' },
+    ]);
   });
 
   it('holds a written text until the new meaning is seen', async () => {

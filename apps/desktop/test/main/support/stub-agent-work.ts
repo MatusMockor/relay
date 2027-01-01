@@ -1,16 +1,16 @@
 import type {
   AgentWorkListener,
   AgentWorkRefOf,
+  AgentWorkReplyOf,
+  AgentWorkResumeOf,
   AgentWorkSource,
   AgentWorkTargetsOf,
+  SourceWorkDetail,
 } from '@relay/agent-overview';
 import type {
   AgentWorkDecisionInput,
-  AgentWorkDetail,
   AgentWorkPage,
   AgentWorkRef,
-  AgentWorkReplyInput,
-  AgentWorkResumeInput,
   AgentWorkSourceKind,
   AgentWorkStartInput,
   AgentWorkStopInput,
@@ -30,7 +30,7 @@ export const PAPERCLIP_REF = {
   issueId: '22222222-2222-4222-8222-222222222222',
 } as const;
 
-export const workDetail = (ref: AgentWorkRef, title = 'Porovnanie ponúk'): AgentWorkDetail => ({
+export const workDetail = (ref: AgentWorkRef, title = 'Porovnanie ponúk'): SourceWorkDetail => ({
   ref,
   title,
   state: 'working',
@@ -66,11 +66,11 @@ const written: Answer<AgentWorkWrite<null>> = () =>
 
 export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWorkSource<Kind> {
   readonly connections: StubConnection[] = [];
-  readonly replies: AgentWorkReplyInput[] = [];
+  readonly replies: AgentWorkReplyOf<Kind>[] = [];
   readonly decisions: AgentWorkDecisionInput[] = [];
   readonly starts: AgentWorkStartInput[] = [];
   readonly stops: AgentWorkStopInput[] = [];
-  readonly resumed: AgentWorkResumeInput[] = [];
+  readonly resumed: AgentWorkResumeOf<Kind>[] = [];
   onReply = written;
   onDecide = written;
   onStop: Answer<void> = () => Promise.resolve();
@@ -119,7 +119,7 @@ export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWor
     return this.onFile(signal);
   }
 
-  reply(input: AgentWorkReplyInput, signal: AbortSignal) {
+  reply(input: AgentWorkReplyOf<Kind>, signal: AbortSignal) {
     this.replies.push(input);
     return this.onReply(signal);
   }
@@ -134,7 +134,7 @@ export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWor
     return this.onStop(signal);
   }
 
-  resumeAgent(input: AgentWorkResumeInput) {
+  resumeAgent(input: AgentWorkResumeOf<Kind>) {
     this.resumed.push(input);
     return Promise.resolve();
   }

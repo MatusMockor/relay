@@ -39,6 +39,7 @@ describe('silent agent services', () => {
     expect(
       await writes.reply({
         ref: HERMES_REF,
+        sourceKey: sourceIdentityOf(HERMES_SERVER),
         replyKey: markKey(sourceIdentityOf(HERMES_SERVER), 'open'),
         text: 'Ahoj',
         files: [],

@@ -1,4 +1,4 @@
-import type { AgentWorkSource } from '@relay/agent-overview';
+import type { AgentWorkSource, SourceWorkEvent } from '@relay/agent-overview';
 import { ForbiddenError, type Logger } from '@relay/engine';
 import { EventHub, type Timers } from '@relay/local-runtime';
 import {
@@ -30,7 +30,6 @@ export class OpenRun {
   private readonly delays: ReconnectDelays;
   private detail: AgentWorkDetail | null = null;
   private problem: AgentWorkProblem | null = null;
-  private origin: string | null = null;
   private renewal = new AbortController();
 
   constructor(
@@ -49,10 +48,6 @@ export class OpenRun {
       ...(this.detail === null ? [] : [{ type: 'detail' as const, detail: this.detail }]),
       ...(this.problem === null ? [] : [{ type: 'problem' as const, problem: this.problem }]),
     ];
-  }
-
-  get shownFrom(): string | null {
-    return this.detail === null ? null : this.origin;
   }
 
   recheckSignIn(): void {
@@ -132,7 +127,7 @@ export class OpenRun {
     await waitFor(wake, pause === 'delay' ? this.delays.next() : null, this.deps.timers);
   }
 
-  private receive(event: AgentWorkEvent, identity: string): void {
+  private receive(event: SourceWorkEvent, identity: string): void {
     if (event.type === 'problem') {
       this.report(event.problem);
       return;
@@ -141,7 +136,6 @@ export class OpenRun {
     if (event.type === 'recovered') {
       return;
     }
-    this.origin = event.type === 'detail' ? identity : this.origin;
     const shown =
       event.type === 'detail' ? { ...event, detail: markDetail(identity, event.detail) } : event;
     this.detail = this.changed(shown);

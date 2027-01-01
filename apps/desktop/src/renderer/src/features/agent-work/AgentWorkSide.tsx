@@ -49,7 +49,7 @@ interface WorkSummaryProps {
 
 function WorkSummary({ detail, blocked }: WorkSummaryProps) {
   const now = useAppContext().now?.() ?? new Date();
-  const { ref, code, state, agent } = detail;
+  const { ref, sourceKey, code, state, agent } = detail;
   const { tone, label } = RUN_STATE[state];
   return (
     <section className="ag-sum" aria-label={detail.title}>
@@ -70,7 +70,13 @@ function WorkSummary({ detail, blocked }: WorkSummaryProps) {
       </dl>
       {ref.source === 'hermes' ? <NewConversation /> : null}
       {agent === null || ref.source === 'hermes' ? null : (
-        <WorkAgent key={`${agent.id}:${agent.state}`} work={ref} agent={agent} blocked={blocked} />
+        <WorkAgent
+          key={`${agent.id}:${agent.state}`}
+          work={ref}
+          sourceKey={sourceKey}
+          agent={agent}
+          blocked={blocked}
+        />
       )}
     </section>
   );

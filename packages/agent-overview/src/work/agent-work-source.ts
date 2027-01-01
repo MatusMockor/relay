@@ -1,5 +1,6 @@
 import type {
   AgentWorkDecisionInput,
+  AgentWorkDetail,
   AgentWorkDocument,
   AgentWorkEvent,
   AgentWorkPage,
@@ -18,7 +19,13 @@ import type {
   PaperclipWorkTarget,
 } from '@relay/shared/domain';
 
-export type AgentWorkListener = (event: AgentWorkEvent) => void;
+export type SourceWorkDetail = Omit<AgentWorkDetail, 'sourceKey'>;
+
+export type SourceWorkEvent =
+  | Exclude<AgentWorkEvent, { type: 'detail' }>
+  | { readonly type: 'detail'; readonly detail: SourceWorkDetail };
+
+export type AgentWorkListener = (event: SourceWorkEvent) => void;
 
 interface AgentWorkShapes {
   readonly hermes: {
@@ -37,7 +44,10 @@ export type AgentWorkRefOf<Kind extends AgentWorkSourceKind> = AgentWorkShapes[K
 
 export type AgentWorkTargetsOf<Kind extends AgentWorkSourceKind> = AgentWorkShapes[Kind]['targets'];
 
-export type AgentWorkReplyOf<Kind extends AgentWorkSourceKind> = AgentWorkReplyInput & {
+export type AgentWorkReplyOf<Kind extends AgentWorkSourceKind> = Omit<
+  AgentWorkReplyInput,
+  'sourceKey'
+> & {
   readonly ref: AgentWorkRefOf<Kind>;
 };
 
@@ -49,7 +59,10 @@ export type AgentWorkStopOf<Kind extends AgentWorkSourceKind> = AgentWorkStopInp
   readonly ref: AgentWorkRefOf<Kind>;
 };
 
-export type AgentWorkResumeOf<Kind extends AgentWorkSourceKind> = AgentWorkResumeInput & {
+export type AgentWorkResumeOf<Kind extends AgentWorkSourceKind> = Omit<
+  AgentWorkResumeInput,
+  'sourceKey'
+> & {
   readonly ref: AgentWorkRefOf<Kind>;
 };
 

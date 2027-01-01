@@ -112,6 +112,7 @@ export type AgentWorkReply = z.infer<typeof AgentWorkReplySchema>;
 
 export const AgentWorkDetailSchema = z.object({
   ref: AgentWorkRefSchema,
+  sourceKey: AgentWorkStateKeySchema,
   title: LabelSchema,
   state: AgentRunStateSchema,
   place: LabelSchema.nullable(),

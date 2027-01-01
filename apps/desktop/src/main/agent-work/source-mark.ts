@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { SourceWorkDetail } from '@relay/agent-overview';
 import type { AgentWorkDetail } from '@relay/shared/domain';
 
 const MARK_LENGTH = 16;
@@ -22,8 +23,9 @@ export const readMarkedKey = (marked: string): ShownKey => {
     : { shownFrom, key };
 };
 
-export const markDetail = (identity: string, detail: AgentWorkDetail): AgentWorkDetail => ({
+export const markDetail = (identity: string, detail: SourceWorkDetail): AgentWorkDetail => ({
   ...detail,
+  sourceKey: identity,
   replyKey: markKey(identity, detail.replyKey),
   stopKey: detail.stopKey === null ? null : markKey(identity, detail.stopKey),
   requests: detail.requests.map((request) => ({ ...request, id: markKey(identity, request.id) })),
