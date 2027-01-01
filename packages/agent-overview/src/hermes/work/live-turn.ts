@@ -1,0 +1,239 @@
+import { z } from 'zod';
+import type { HermesEvent } from './hermes-work-frames';
+import { toolItemId, type ToolItem, type WorkItem } from './work-items';
+
+const TextSchema = z.string().nullish();
+const PlaceSchema = z.object({
+  text: TextSchema,
+  turn_id: TextSchema,
+  segment: z.number().nullish(),
+  offset: z.number().nullish(),
+  already_streamed: z.boolean().nullish(),
+});
+const ToolSchema = z.object({
+  tool_id: TextSchema,
+  name: z.string(),
+  context: TextSchema,
+  is_error: z.boolean().nullish(),
+});
+const CompleteSchema = z.object({
+  text: z.string().nullish().catch(null),
+  status: TextSchema,
+  response_previewed: z.boolean().nullish(),
+  response_reused: z.boolean().nullish(),
+  unsaved: TextSchema,
+});
+
+interface TextPart {
+  readonly kind: 'text';
+  readonly id: string;
+  readonly segment: number;
+  readonly at: string;
+  text: string;
+  isOpen: boolean;
+  isPartial: boolean;
+}
+
+interface ToolPart {
+  readonly kind: 'tool';
+  item: ToolItem;
+}
+
+export type TurnOutcome = 'complete' | 'interrupted' | 'error';
+
+export class LiveTurn {
+  outcome: TurnOutcome | null = null;
+  isSaved = true;
+  private turnId = '';
+  private parts: (TextPart | ToolPart)[] = [];
+  private consumed = new Map<number, number>();
+
+  get isEmpty(): boolean {
+    return this.parts.length === 0;
+  }
+
+  clear(): void {
+    this.parts = [];
+    this.consumed.clear();
+  }
+
+  begin(turnId: string): void {
+    if (turnId !== '' && turnId === this.turnId) {
+      return;
+    }
+    this.clear();
+    this.turnId = turnId;
+    this.outcome = null;
+    this.isSaved = true;
+  }
+
+  apply({ type, payload }: HermesEvent, at: string): void {
+    if (type === 'message.start') {
+      this.begin(PlaceSchema.safeParse(payload).data?.turn_id ?? '');
+      return;
+    }
+    if (type === 'message.delta') {
+      this.delta(payload, at);
+      return;
+    }
+    if (type === 'message.interim') {
+      this.seal(payload, at);
+      return;
+    }
+    if (type === 'tool.start' || type === 'tool.complete') {
+      this.tool(payload, at, type === 'tool.complete');
+      return;
+    }
+    if (type === 'message.complete') {
+      this.complete(payload, at);
+    }
+  }
+
+  items(): WorkItem[] {
+    return this.parts.flatMap((part): WorkItem[] => {
+      if (part.kind === 'tool') {
+        return [part.item];
+      }
+      const text = part.isPartial ? `… ${part.text}` : part.text;
+      return text.trim() === ''
+        ? []
+        : [
+            {
+              kind: 'message',
+              id: part.id,
+              author: 'agent',
+              at: part.at,
+              text,
+              streaming: part.isOpen,
+            },
+          ];
+    });
+  }
+
+  private delta(payload: HermesEvent['payload'], at: string): void {
+    const { data } = PlaceSchema.safeParse(payload);
+    if (data === undefined) {
+      return;
+    }
+    this.follow(data.turn_id);
+    if (data.text === null || data.text === undefined) {
+      this.closeText();
+      return;
+    }
+    const segment = data.segment ?? 0;
+    const end = this.consumed.get(segment) ?? 0;
+    const offset = data.offset ?? end;
+    const fresh = data.text.slice(Math.max(0, end - offset));
+    if (fresh === '') {
+      return;
+    }
+    const part = this.openPart(segment, Math.max(end, offset), at);
+    part.isPartial ||= offset > end;
+    part.text += fresh;
+    this.consumed.set(segment, offset + data.text.length);
+  }
+
+  private seal(payload: HermesEvent['payload'], at: string): void {
+    const { data } = PlaceSchema.safeParse(payload);
+    if (data === undefined) {
+      return;
+    }
+    this.follow(data.turn_id);
+    const segment = data.segment ?? 0;
+    const text = data.text ?? '';
+    const known = this.parts.filter((part) => part.kind === 'text' && part.segment === segment);
+    const [only] = known;
+    if (known.length === 0 && text !== '') {
+      this.openPart(segment, 0, at).text = text;
+      this.consumed.set(segment, text.length);
+    }
+    if (known.length === 1 && only?.kind === 'text' && only.isPartial && text !== '') {
+      only.text = text;
+      only.isPartial = false;
+    }
+    this.closeText();
+  }
+
+  private tool(payload: HermesEvent['payload'], at: string, isComplete: boolean): void {
+    const { data } = ToolSchema.safeParse(payload);
+    if (data === undefined) {
+      return;
+    }
+    this.closeText();
+    const id = toolItemId(data.tool_id || `${this.turnId}-${data.name}-${at}`);
+    const known = this.parts.find((part) => part.kind === 'tool' && part.item.id === id);
+    const finished = data.is_error === true ? 'failed' : 'done';
+    const state = isComplete ? finished : 'running';
+    if (known?.kind === 'tool') {
+      known.item = isComplete ? { ...known.item, state } : known.item;
+      return;
+    }
+    const context = data.context?.trim() ?? '';
+    this.parts.push({
+      kind: 'tool',
+      item: { kind: 'tool', id, at, name: data.name, context, state },
+    });
+  }
+
+  private complete(payload: HermesEvent['payload'], at: string): void {
+    const { data } = CompleteSchema.safeParse(payload);
+    this.closeText();
+    this.parts.forEach((part) => {
+      if (part.kind === 'tool' && part.item.state === 'running') {
+        part.item = { ...part.item, state: 'done' };
+      }
+    });
+    const status = data?.status ?? 'complete';
+    this.outcome = status === 'interrupted' || status === 'error' ? status : 'complete';
+    this.isSaved = !data?.unsaved;
+    const text = data?.text ?? '';
+    const isRepeated = data?.response_previewed === true || data?.response_reused === true;
+    if (this.outcome === 'complete' && text !== '' && !isRepeated && !this.endsWithText()) {
+      const part = this.openPart(Number.MAX_SAFE_INTEGER, 0, at);
+      part.text = text;
+      part.isOpen = false;
+    }
+  }
+
+  private endsWithText(): boolean {
+    return this.parts.at(-1)?.kind === 'text';
+  }
+
+  private follow(turnId: string | null | undefined): void {
+    if (turnId && turnId !== this.turnId) {
+      const isUnnamed = this.turnId === '' && this.outcome === null;
+      if (isUnnamed) {
+        this.turnId = turnId;
+        return;
+      }
+      this.begin(turnId);
+    }
+  }
+
+  private openPart(segment: number, start: number, at: string): TextPart {
+    const last = this.parts.at(-1);
+    if (last?.kind === 'text' && last.isOpen && last.segment === segment) {
+      return last;
+    }
+    this.closeText();
+    const part: TextPart = {
+      kind: 'text',
+      id: `turn:${this.turnId}:${String(segment)}:${String(start)}`,
+      segment,
+      at,
+      text: '',
+      isOpen: true,
+      isPartial: false,
+    };
+    this.parts.push(part);
+    return part;
+  }
+
+  private closeText(): void {
+    this.parts.forEach((part) => {
+      if (part.kind === 'text') {
+        part.isOpen = false;
+      }
+    });
+  }
+}

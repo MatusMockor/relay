@@ -1,8 +1,6 @@
 import {
   AgentSourceCollector,
   createAgentSources,
-  createHermesWork,
-  createPaperclipWork,
   HermesSession,
   NodeHttpTransport,
   T3SignIn,
@@ -26,9 +24,9 @@ import { AgentSignInFlights } from '../agent-overview/agent-sign-in-flights';
 import { HermesSignIn } from '../agent-overview/hermes-sign-in';
 import { createAgentCredentialStores } from '../agent-overview/secret-store-agent-credentials';
 import type { AgentWorkHandlerDeps } from '../agent-work/agent-work-handlers';
-import { AgentWorkService } from '../agent-work/agent-work-service';
-import { type AgentWorkFactories, AgentWorkSources } from '../agent-work/agent-work-sources';
+import type { AgentWorkFactories } from '../agent-work/agent-work-sources';
 import { JsonFile } from '../storage/json-file';
+import { createAgentWork } from './agent-work';
 
 export interface AgentOverviewInput {
   readonly configFile: string;
@@ -47,11 +45,6 @@ export interface AgentOverviewModule {
   start(): Promise<void>;
   close(): Promise<void>;
 }
-
-const WORK_FACTORIES: AgentWorkFactories = {
-  hermes: createHermesWork,
-  paperclip: createPaperclipWork,
-};
 
 export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewModule => {
   const now = () => input.clock.now();
@@ -83,10 +76,30 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     timers: input.timers,
     logger,
   });
+  const work = createAgentWork({
+    config,
+    gate,
+    deviceSettings: input.deviceSettings,
+    transport,
+    hermesSession,
+    refreshOverview: (source) => {
+      void overview.refreshSource(source);
+    },
+    timers: input.timers,
+    now,
+    logger: input.logger,
+    ...(input.workFactories === undefined ? {} : { factories: input.workFactories }),
+  });
   const setup = new AgentSetupService({
     config,
     credentials,
-    overview,
+    overview: {
+      latest: () => overview.latest(),
+      reload: (source) => {
+        work.renew(source);
+        return overview.reload(source);
+      },
+    },
     gate,
     t3SignIn: new T3SignIn(transport, now),
     hermesSignIn: new HermesSignIn(transport, input.opener),
@@ -94,21 +107,16 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     flights,
     clock: input.clock,
   });
-  const workSources = new AgentWorkSources({
-    config,
-    factories: input.workFactories ?? WORK_FACTORIES,
-    transport,
-    hermesSession,
-    now,
-  });
   return {
     handlers: { gate, overview, setup },
-    work: { work: new AgentWorkService(workSources) },
+    work: work.handlers,
     start: () => {
       gate.start();
+      work.start();
       return overview.start();
     },
     close: async () => {
+      work.close();
       gate.stop();
       await flights.shutdown();
       await overview.stop();

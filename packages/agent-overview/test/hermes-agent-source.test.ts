@@ -74,6 +74,7 @@ describe('HermesAgentSource', () => {
       project: 'Práca',
       updatedAt: RECENT,
       url: `${stub.url}/#/pracuje?profile=work`,
+      work: { source: 'hermes', profile: 'work', sessionId: 'pracuje' },
     });
     expect(snapshot.runs.find((run) => run.title === 'novinka')?.detail).toBe(
       'Neznámy stav: dreaming',

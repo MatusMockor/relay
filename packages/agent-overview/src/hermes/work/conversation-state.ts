@@ -1,0 +1,242 @@
+import type { AgentRunState, AgentWorkDetail, HermesWorkRef } from '@relay/shared/domain';
+import { z } from 'zod';
+import { titleOf } from '../../core/text';
+import { conversationItems } from './conversation-items';
+import type { HermesEvent, HermesIncoming } from './hermes-work-frames';
+import {
+  HermesPendingSchema,
+  type HermesSnapshot,
+  type HermesTranscript,
+  type HermesWorkSession,
+} from './hermes-work-schemas';
+import { InputBook } from './input-book';
+import { LiveTurn } from './live-turn';
+import { replyOf } from './reply-rule';
+import { RequestBook } from './request-book';
+import { momentOf } from './row-items';
+import { TranscriptWindow } from './transcript-window';
+import { toEntries, type WorkItem } from './work-items';
+
+const SessionInfoSchema = z.object({
+  pending: z.array(HermesPendingSchema).nullish(),
+  queue_held: z.boolean().nullish(),
+  running: z.boolean().nullish(),
+  title: z.string().nullish(),
+});
+
+export type ConversationEffect = 'none' | 'refresh' | 'attach';
+
+const DURABLE = new Set(['message.complete', 'session.reclaimed', 'session.updated']);
+
+export class ConversationState {
+  generation: number | null = null;
+  isRunning = false;
+  isAttached = false;
+  isReadOnly = false;
+  place: string | null = null;
+  readonly window = new TranscriptWindow();
+  readonly turn = new LiveTurn();
+  readonly requests = new RequestBook();
+  private readonly inputs = new InputBook();
+  private session: HermesWorkSession | null = null;
+  private title: string | null = null;
+  private source: string | null = null;
+  private startedAt: string | null = null;
+  private touchedAt: string | null = null;
+  private isHeld = false;
+  private error: WorkItem | null = null;
+  private settling: readonly WorkItem[] = [];
+  private completions = 0;
+
+  constructor(
+    private readonly ref: HermesWorkRef,
+    private readonly now: () => Date,
+  ) {}
+
+  describe(session: HermesWorkSession | null): void {
+    this.session = session ?? this.session;
+    this.title = session?.title?.trim() || this.title;
+    this.source = session?.source ?? this.source;
+    this.startedAt = momentOf(session?.started_at) ?? this.startedAt;
+  }
+
+  attach(snapshot: HermesSnapshot): void {
+    this.isAttached = true;
+    this.isRunning = snapshot.running;
+    this.generation = snapshot.execution_generation;
+    this.isHeld = snapshot.queue_held === true;
+    this.title = snapshot.info?.title?.trim() || this.title;
+    this.source = snapshot.info?.source ?? this.source;
+    this.startedAt = momentOf(snapshot.info?.started_at) ?? this.startedAt;
+    this.inputs.list(snapshot.pending, this.moment());
+    this.requests.replace(snapshot);
+  }
+
+  detach(): void {
+    this.isAttached = false;
+    this.isRunning = false;
+    this.requests.clear();
+    this.turn.begin('');
+  }
+
+  mark(): number {
+    return this.completions;
+  }
+
+  accept(page: HermesTranscript, mark: number): void {
+    this.window.accept(page);
+    if (mark !== this.completions) {
+      return;
+    }
+    this.settling = [];
+    this.inputs.dropUnlisted();
+    const isSettled = this.turn.outcome === 'complete' && this.turn.isSaved;
+    if (isSettled || (!this.isRunning && this.turn.outcome === null)) {
+      this.turn.clear();
+    }
+  }
+
+  receive(incoming: HermesIncoming): ConversationEffect {
+    if (incoming.kind === 'ask') {
+      this.requests.add(incoming.ask);
+      return 'none';
+    }
+    return this.follow(incoming.event);
+  }
+
+  follow(event: HermesEvent): ConversationEffect {
+    const { type } = event;
+    if (type === 'session.replay_gap') {
+      return 'attach';
+    }
+    const payload = event.payload ?? {};
+    this.generation = event.execution_generation ?? this.generation;
+    if (type === 'message.start') {
+      this.settle();
+    }
+    this.turn.apply(event, this.moment());
+    this.requests.apply(type, payload);
+    if (type === 'session.info') {
+      return this.inform(payload);
+    }
+    if (type === 'session.title' && typeof payload.title === 'string') {
+      this.title = payload.title.trim() || this.title;
+      return 'none';
+    }
+    if (type === 'message.start') {
+      this.isRunning = true;
+      this.error = null;
+    }
+    if (type === 'message.complete') {
+      this.completions += 1;
+      this.isRunning = false;
+    }
+    if (type === 'error') {
+      this.fail(payload);
+    }
+    if (type.startsWith('message.') || type.startsWith('tool.')) {
+      this.touchedAt = this.moment();
+    }
+    return DURABLE.has(type) ? 'refresh' : 'none';
+  }
+
+  detail(): AgentWorkDetail {
+    const requests = this.requests.open().map(({ view }) => view);
+    const working = this.isRunning || (this.inputs.hasQueued && !this.isHeld);
+    const entries = toEntries(this.items());
+    const reply = replyOf({
+      isReadOnly: this.isReadOnly,
+      source: this.source,
+      isRunning: this.isRunning,
+    });
+    return {
+      ref: this.ref,
+      title: titleOf(this.title, this.session?.preview),
+      state: this.stateOf(requests.length > 0, working),
+      place: this.place,
+      code: null,
+      priority: null,
+      startedAt: this.startedAt ?? this.firstRowAt(),
+      updatedAt: this.updatedAt(),
+      agent: null,
+      entries,
+      hasEarlier: this.window.cursor !== null && entries.length > 0,
+      requests,
+      working,
+      canStop: this.isAttached && this.isRunning,
+      reply,
+      acceptsFiles: reply.allowed,
+    };
+  }
+
+  private items(): WorkItem[] {
+    const items = conversationItems({
+      rows: this.window.rows,
+      settling: this.settling,
+      inputs: this.inputs,
+      turn: this.turn,
+    });
+    return this.error === null ? items : [...items, this.error];
+  }
+
+  private settle(): void {
+    if (this.turn.outcome === null || this.turn.isEmpty) {
+      return;
+    }
+    this.settling = [...this.settling, ...this.inputs.takeUnlisted(), ...this.turn.items()];
+  }
+
+  private inform(payload: Readonly<Record<string, unknown>>): ConversationEffect {
+    const { data } = SessionInfoSchema.safeParse(payload);
+    if (data === undefined) {
+      return 'none';
+    }
+    this.isRunning = data.running ?? this.isRunning;
+    this.isHeld = data.queue_held ?? this.isHeld;
+    this.title = data.title?.trim() || this.title;
+    const hasLost = data.pending ? this.inputs.list(data.pending, this.moment()) : false;
+    return hasLost ? 'refresh' : 'none';
+  }
+
+  private fail(payload: Readonly<Record<string, unknown>>): void {
+    this.error = {
+      kind: 'note',
+      id: `error:${this.moment()}`,
+      at: this.moment(),
+      label: 'Hermes prácu nedokončil',
+      detail: typeof payload.message === 'string' ? payload.message.slice(0, 20_000) : null,
+      failed: true,
+    };
+  }
+
+  private stateOf(needsMe: boolean, working: boolean): AgentRunState {
+    if (needsMe) {
+      return 'needsMe';
+    }
+    if (working) {
+      return 'working';
+    }
+    const last = this.window.rows.at(-1);
+    const hasFailed =
+      this.error !== null || this.turn.outcome === 'error' || last?.display_kind === 'failed_turn';
+    return hasFailed ? 'failed' : 'done';
+  }
+
+  private updatedAt(): string {
+    const moments = [
+      this.touchedAt,
+      momentOf(this.window.rows.findLast(({ timestamp }) => timestamp)?.timestamp),
+      momentOf(this.session?.last_active_at),
+      this.startedAt,
+    ].filter((moment) => moment !== null);
+    return moments.sort().at(-1) ?? this.moment();
+  }
+
+  private firstRowAt(): string | null {
+    return this.window.cursor === null ? momentOf(this.window.rows[0]?.timestamp) : null;
+  }
+
+  private moment(): string {
+    return this.now().toISOString();
+  }
+}

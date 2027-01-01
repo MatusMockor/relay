@@ -1,42 +1,52 @@
 import { NotImplementedError } from '@relay/engine';
 import type { IpcInvokeHandlers, IpcStreamHandlers } from '@relay/local-runtime/ipc';
-import type { AgentWorkService } from './agent-work-service';
+import type { AttachmentLauncher } from '../files/attachment-launcher';
+import type { AgentWorkReads } from './agent-work-reads';
+import type { AgentWorkTargetReader } from './agent-work-targets';
+import type { AgentWorkWrites } from './agent-work-writes';
+import type { OpenRuns } from './open-runs';
 
 export interface AgentWorkHandlerDeps {
-  readonly work: AgentWorkService;
+  readonly runs: Pick<OpenRuns, 'watch'>;
+  readonly reads: AgentWorkReads;
+  readonly writes: AgentWorkWrites;
+  readonly targets: AgentWorkTargetReader;
 }
+
+export type FileOpener = Pick<AttachmentLauncher, 'open'>;
 
 const DONE = { ok: true } as const;
 
-export const createAgentWorkInvokeHandlers = ({
-  work,
-}: AgentWorkHandlerDeps): IpcInvokeHandlers => ({
-  'local.agentWork.earlier': ({ ref, before }) =>
-    work.use(ref.source, (source, signal) => source.earlier(ref, before, signal)),
-  'local.agentWork.document': ({ ref, key }) =>
-    work.use(ref.source, (source, signal) => source.document(ref, key, signal)),
-  'local.agentWork.openFile': () => Promise.reject(new NotImplementedError('openFile')),
-  'local.agentWork.reply': (input) =>
-    work.use(input.ref.source, (source, signal) => source.reply(input, signal)),
-  'local.agentWork.decide': (input) =>
-    work.use(input.ref.source, (source, signal) => source.decide(input, signal)),
+export const createAgentWorkInvokeHandlers = (
+  { reads, writes, targets }: AgentWorkHandlerDeps,
+  opener?: FileOpener,
+): IpcInvokeHandlers => ({
+  'local.agentWork.earlier': ({ ref, before }) => reads.earlier(ref, before),
+  'local.agentWork.document': ({ ref, key }) => reads.document(ref, key),
+  'local.agentWork.resolveLink': ({ ref, path }) => reads.resolveLink(ref, path),
+  'local.agentWork.targets': () => targets.read(),
+  'local.agentWork.reply': (input) => writes.reply(input),
+  'local.agentWork.decide': (input) => writes.decide(input),
+  'local.agentWork.start': (input) => writes.start(input),
+  'local.agentWork.openFile': async ({ ref, fileId }) => {
+    if (opener === undefined) {
+      throw new NotImplementedError('Opening files of agents');
+    }
+    await opener.open(await reads.file(ref, fileId));
+    return DONE;
+  },
   'local.agentWork.stop': async ({ ref }) => {
-    await work.use(ref.source, (source, signal) => source.stop(ref, signal));
+    await writes.stop(ref);
     return DONE;
   },
   'local.agentWork.resumeAgent': async ({ ref }) => {
-    await work.use(ref.source, (source, signal) => source.resumeAgent(ref, signal));
+    await writes.resumeAgent(ref);
     return DONE;
   },
-  'local.agentWork.targets': () => work.targets(),
-  'local.agentWork.start': (input) =>
-    work.use(input.work.source, (source, signal) => source.start(input, signal)),
-  'local.agentWork.resolveLink': ({ ref, path }) =>
-    work.use(ref.source, (source, signal) => source.resolveLink(ref, path, signal)),
 });
 
 export const createAgentWorkStreamHandlers = ({
-  work,
+  runs,
 }: AgentWorkHandlerDeps): IpcStreamHandlers => ({
-  'local.agentWork.watch': (ref, signal) => work.watch(ref, signal),
+  'local.agentWork.watch': (ref, signal) => runs.watch(ref, signal),
 });

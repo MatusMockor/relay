@@ -1,0 +1,91 @@
+import type { AgentWorkDetail, AgentWorkEvent, HermesWorkRef } from '@relay/shared/domain';
+import { AgentWorkEventSchema, withAgentWorkEntry } from '@relay/shared/domain';
+import { expect, vi } from 'vitest';
+import { createHermesWork, HermesSession, NodeHttpTransport } from '../../src';
+import { hermesCredentials } from './hermes-source';
+import type { HermesStub } from './hermes-stub';
+
+const TIMING = { idleMs: 60, attachedMs: 60, retryMs: [20] };
+
+export const hermesRef = (sessionId: string, profile = 'work'): HermesWorkRef => ({
+  source: 'hermes',
+  profile,
+  sessionId,
+});
+
+export class WatchedConversation {
+  readonly events: AgentWorkEvent[] = [];
+  detail: AgentWorkDetail | null = null;
+  finished: Promise<void> = Promise.resolve();
+  private readonly controller = new AbortController();
+
+  get signal(): AbortSignal {
+    return this.controller.signal;
+  }
+
+  get texts(): string[] {
+    return (this.detail?.entries ?? []).map((entry) =>
+      entry.kind === 'message' ? `${entry.author.name}: ${entry.markdown}` : '',
+    );
+  }
+
+  get feed(): string[] {
+    return (this.detail?.entries ?? []).map((entry) => {
+      if (entry.kind === 'message') {
+        return `${entry.author.name}: ${entry.markdown}`;
+      }
+      return entry.kind === 'step' ? `[${entry.label}]` : '';
+    });
+  }
+
+  receive(event: AgentWorkEvent): void {
+    expect(AgentWorkEventSchema.safeParse(event).error).toBeUndefined();
+    this.events.push(event);
+    if (event.type === 'detail') {
+      this.detail = event.detail;
+    }
+    if (event.type === 'entry' && this.detail !== null) {
+      const entries = withAgentWorkEntry(this.detail.entries, event.entry);
+      this.detail = { ...this.detail, entries };
+    }
+  }
+
+  async until(check: (detail: AgentWorkDetail) => void): Promise<void> {
+    await vi.waitFor(
+      () => {
+        expect(this.detail).not.toBeNull();
+        check(this.detail as AgentWorkDetail);
+      },
+      { timeout: 4_000, interval: 10 },
+    );
+  }
+
+  async leave(): Promise<void> {
+    this.controller.abort();
+    await this.finished;
+  }
+}
+
+export const hermesWork = (stub: HermesStub, lifetime = new AbortController().signal) =>
+  createHermesWork({
+    config: { baseUrl: stub.url, signInProvider: 'sample' },
+    transport: new NodeHttpTransport(),
+    session: new HermesSession(hermesCredentials({ baseUrl: stub.url })),
+    lifetime,
+    timing: TIMING,
+  });
+
+export const watchConversation = (
+  work: ReturnType<typeof hermesWork>,
+  ref: HermesWorkRef,
+): WatchedConversation => {
+  const watched = new WatchedConversation();
+  watched.finished = work.watch(
+    ref,
+    (event) => {
+      watched.receive(event);
+    },
+    watched.signal,
+  );
+  return watched;
+};

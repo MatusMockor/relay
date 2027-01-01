@@ -138,7 +138,9 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.calendarOAuth, createGoogleCalendarOAuthHandlers),
       optional(context.ai, createAiInvokeHandlers),
       optional(context.agentOverview, createAgentOverviewInvokeHandlers),
-      optional(context.agentWork, createAgentWorkInvokeHandlers),
+      optional(context.agentWork, (work) =>
+        createAgentWorkInvokeHandlers(work, context.attachmentLauncher),
+      ),
       optional(context.local, createLocalInvokeHandlers),
       optional(context.chat, createChatHandlers),
       optional(context.attachmentPicker, createAttachmentPickerHandlers),
