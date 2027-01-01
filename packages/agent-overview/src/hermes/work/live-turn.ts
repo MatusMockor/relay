@@ -51,6 +51,7 @@ export class LiveTurn {
   private parts: (TextPart | ToolPart)[] = [];
   private consumed = new Map<number, number>();
   private limit = LONG_TURN;
+  private tools = 0;
 
   get isEmpty(): boolean {
     return this.parts.length === 0;
@@ -194,7 +195,7 @@ export class LiveTurn {
     const known = this.parts.findLast(
       (part) => part.kind === 'tool' && this.isCall(part.item, named, data.name, isComplete),
     );
-    const id = named ?? toolItemId(`${this.turnId}-${data.name}-${String(this.parts.length)}`);
+    const id = named ?? toolItemId(`${this.turnId}-${data.name}-${String(this.tools)}`);
     const finished = data.is_error === true ? 'failed' : 'done';
     const state = isComplete ? finished : 'running';
     if (known?.kind === 'tool') {
@@ -202,6 +203,7 @@ export class LiveTurn {
       return;
     }
     const context = data.context?.trim() ?? '';
+    this.tools += 1;
     this.parts.push({
       kind: 'tool',
       item: { kind: 'tool', id, at, name: data.name, context, state },

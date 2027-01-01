@@ -71,8 +71,37 @@ describe('a Hermes conversation that stays open', () => {
       expect(entries.length).toBeLessThanOrEqual(400);
     });
     const steps = watched.texts.filter((text) => text.startsWith('Hermes: Krok'));
+    expect(steps.at(-1)).toBe(`Hermes: Krok ${String(count)}`);
     const from = count - steps.length + 1;
     expect(steps).toEqual(steps.map((_, index) => `Hermes: Krok ${String(from + index)}`));
+    await watched.leave();
+  });
+
+  it('keeps calls of a tool without an id apart in a long turn', async () => {
+    const long = stub.gateway.add({ id: 'long', profile: 'work', isLive: true, rows: talk(1) });
+    const watched = await open();
+    long.startTurn();
+    const call = (index: number) => {
+      const named = { tool_id: '', name: 'search', context: `hľadanie ${String(index)}` };
+      long.emit('tool.start', named);
+      long.emit('tool.complete', { ...named, is_error: false });
+      long.emit('message.interim', { text: `Medzitext ${String(index)}`, segment: index });
+    };
+    for (let index = 1; index <= 78; index += 1) {
+      long.useTool(`t${String(index)}`, 'terminal', 'ls');
+      long.finishTool(`t${String(index)}`, 'terminal', 'ls');
+    }
+    call(1);
+    call(2);
+    await watched.until(() => {
+      expect(watched.texts.at(-1)).toBe('Hermes: Medzitext 2');
+    });
+    Array.from({ length: 60 }, (_, index) => index + 3).forEach(call);
+    await watched.until(({ entries }) => {
+      expect(watched.texts.at(-1)).toBe('Hermes: Medzitext 62');
+      expect(new Set(entries.map(({ id }) => id)).size).toBe(entries.length);
+      expect(watched.steps.filter((step) => step.includes('hľadanie'))).toHaveLength(62);
+    });
     await watched.leave();
   });
 

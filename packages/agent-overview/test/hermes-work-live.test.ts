@@ -113,6 +113,7 @@ describe('a live Hermes turn', () => {
     await watched.until(({ working }) => {
       expect(working).toBe(true);
     });
+    expect(watched.feed).toEqual(['Ty: Začni']);
     live.write('Odpoveď');
     await watched.until(() => {
       expect(watched.texts).toEqual(['Ty: Začni', 'Hermes: Odpoveď']);
