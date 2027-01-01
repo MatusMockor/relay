@@ -2,6 +2,7 @@ import type { InputBook } from './input-book';
 import type { LiveTurn } from './live-turn';
 import type { HermesRow } from './hermes-work-schemas';
 import { isNamedInput, itemsOfRows } from './row-items';
+import type { ToolFailures } from './tool-failures';
 import type { WorkItem } from './work-items';
 
 interface ConversationParts {
@@ -9,7 +10,11 @@ interface ConversationParts {
   readonly settling: readonly WorkItem[];
   readonly inputs: InputBook;
   readonly turn: LiveTurn;
+  readonly failures: ToolFailures;
 }
+
+const withFailure = (item: WorkItem, failures: ToolFailures): WorkItem =>
+  item.kind === 'tool' && failures.has(item.id) ? { ...item, state: 'failed' } : item;
 
 const isTurnStart = (item: WorkItem): boolean => item.kind === 'message' && item.author === 'me';
 
@@ -23,7 +28,11 @@ const isSame = (stored: WorkItem, live: WorkItem): boolean => {
   if (live.author === 'agent') {
     return stored.text.trim().endsWith(live.text.replace(/^… /, '').trim());
   }
-  return !isNamedInput(stored.id) && stored.text === live.text;
+  return (
+    !isNamedInput(stored.id) &&
+    stored.text === live.text &&
+    stored.files.join('\n') === live.files.join('\n')
+  );
 };
 
 const unstored = (stored: readonly WorkItem[], live: readonly WorkItem[]): WorkItem[] => {
@@ -36,13 +45,19 @@ const unstored = (stored: readonly WorkItem[], live: readonly WorkItem[]): WorkI
   );
 };
 
+export const endsInterrupted = (rows: readonly HermesRow[]): boolean =>
+  rows
+    .slice(rows.findLastIndex(({ role }) => role === 'user') + 1)
+    .some(({ display_metadata: metadata }) => metadata?.interrupted === true);
+
 export const conversationItems = ({
   rows,
   settling,
   inputs,
   turn,
+  failures,
 }: ConversationParts): WorkItem[] => {
-  const stored = itemsOfRows(rows);
+  const stored = itemsOfRows(rows).map((item) => withFailure(item, failures));
   const current = stored.slice(Math.max(0, stored.findLastIndex(isTurnStart)));
   const settled = unstored(current, settling);
   const started = unstored(settled.length === 0 ? current : [], inputs.items(false));

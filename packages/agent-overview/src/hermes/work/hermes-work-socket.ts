@@ -1,13 +1,19 @@
 import type { z } from 'zod';
 import { AgentSourceError, ForbiddenCallError } from '../../core/agent-source-error';
 import { parseJson, parseReply } from '../../http/parse-reply';
-import { HermesLostReply, HermesRefusal, HermesUnsent } from './hermes-work-errors';
+import {
+  HermesGatewayDown,
+  HermesLostReply,
+  HermesRefusal,
+  HermesUnsent,
+} from './hermes-work-errors';
 import { HermesReplyFrameSchema, incomingOf, type HermesIncoming } from './hermes-work-frames';
 import { type HermesWorkMethod, isHermesWorkMethod } from './hermes-work-methods';
 
 const PROTOCOL = 'hermes-gateway-v1';
 const TICKET_PREFIX = 'hermes-gateway-ticket.';
 const CALL_TIMEOUT_MS = 30_000;
+const GATEWAY_UNAVAILABLE = 4513;
 
 interface PendingCall {
   resolve(result: unknown): void;
@@ -29,6 +35,7 @@ export class HermesWorkSocket implements HermesCaller {
   private markClosed: () => void = () => undefined;
   private listener: (incoming: HermesIncoming) => void = () => undefined;
   private nextId = 1;
+  private isGatewayDown = false;
 
   private constructor(
     private readonly socket: WebSocket,
@@ -48,7 +55,10 @@ export class HermesWorkSocket implements HermesCaller {
     socket.addEventListener('message', (event: MessageEvent<unknown>) => {
       this.receive(event.data);
     });
-    socket.addEventListener('close', close);
+    socket.addEventListener('close', ({ code }) => {
+      this.isGatewayDown ||= code === GATEWAY_UNAVAILABLE;
+      this.close();
+    });
     socket.addEventListener('error', close);
   }
 
@@ -91,6 +101,10 @@ export class HermesWorkSocket implements HermesCaller {
     return this.socket.readyState === WebSocket.OPEN;
   }
 
+  closingError(): AgentSourceError {
+    return this.isGatewayDown ? new HermesGatewayDown() : new HermesLostReply();
+  }
+
   listen(listener: (incoming: HermesIncoming) => void): void {
     this.listener = listener;
   }
@@ -111,7 +125,7 @@ export class HermesWorkSocket implements HermesCaller {
     const calls = [...this.pending.values()];
     this.pending.clear();
     calls.forEach((call) => {
-      call.reject(new HermesLostReply());
+      call.reject(this.closingError());
     });
     this.socket.close();
     this.markClosed();
@@ -122,7 +136,7 @@ export class HermesWorkSocket implements HermesCaller {
     params: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
     if (!this.isOpen) {
-      return Promise.reject(new HermesUnsent());
+      return Promise.reject(this.isGatewayDown ? new HermesGatewayDown() : new HermesUnsent());
     }
     const id = this.nextId;
     this.nextId += 1;

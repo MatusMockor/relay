@@ -1,4 +1,4 @@
-import type { AgentWorkEntry } from '@relay/shared/domain';
+import type { AgentWorkEntry, AgentWorkFile } from '@relay/shared/domain';
 import { stepDetailOf, stepLabelOf } from './step-labels';
 
 export interface MessageItem {
@@ -7,6 +7,7 @@ export interface MessageItem {
   readonly author: 'me' | 'agent';
   readonly at: string | null;
   readonly text: string;
+  readonly files: readonly string[];
   readonly streaming: boolean;
 }
 
@@ -41,7 +42,7 @@ const stateOf = (tools: readonly ToolItem[]): ToolItem['state'] => {
   if (tools.some(({ state }) => state === 'running')) {
     return 'running';
   }
-  return tools.every(({ state }) => state === 'failed') ? 'failed' : 'done';
+  return tools.some(({ state }) => state === 'failed') ? 'failed' : 'done';
 };
 
 const toolStep = (tools: readonly [ToolItem, ...ToolItem[]]): AgentWorkEntry => {
@@ -56,12 +57,19 @@ const toolStep = (tools: readonly [ToolItem, ...ToolItem[]]): AgentWorkEntry => 
   };
 };
 
+const fileOf = (itemId: string, name: string, index: number): AgentWorkFile => ({
+  id: `${String(index)}:${itemId}`.slice(0, 512),
+  name,
+  size: null,
+  mimeType: null,
+});
+
 const entryOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
   if (item.kind === 'note') {
     const { id, at, label, detail, failed } = item;
     return { kind: 'step', id, at, label, detail, state: failed ? 'failed' : 'done' };
   }
-  const { id, at, text, streaming } = item;
+  const { id, at, text, streaming, files } = item;
   return {
     kind: 'message',
     id,
@@ -69,7 +77,7 @@ const entryOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
     at,
     markdown: text,
     streaming,
-    files: [],
+    files: files.map((name, index) => fileOf(id, name, index)),
   };
 };
 
@@ -85,6 +93,9 @@ export const toEntries = (items: readonly WorkItem[]): AgentWorkEntry[] => {
   };
   items.forEach((item) => {
     if (item.kind === 'tool') {
+      if (tools.some(({ state }) => (state === 'failed') !== (item.state === 'failed'))) {
+        flush();
+      }
       tools.push(item);
       return;
     }

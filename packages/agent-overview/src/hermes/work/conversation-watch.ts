@@ -8,7 +8,6 @@ import { DetailPublisher } from './detail-publisher';
 import type { EventPosition } from './hermes-attachment';
 import type { HermesConnector } from './hermes-connector';
 import { readProfiles } from './hermes-profiles';
-import { HermesLostReply } from './hermes-work-errors';
 import { WakeUp } from './wake-up';
 
 export interface WatchTiming {
@@ -114,7 +113,7 @@ export class ConversationWatch {
         const { attachedMs, idleMs } = this.timing;
         await this.wake.wait(link.snapshot === null ? idleMs : attachedMs);
         if (!socket.isOpen) {
-          throw new HermesLostReply();
+          throw socket.closingError();
         }
         if (!this.isOver()) {
           await this.update(link);

@@ -1,7 +1,7 @@
 import type { AgentRunState, AgentWorkDetail, HermesWorkRef } from '@relay/shared/domain';
 import { z } from 'zod';
 import { titleOf } from '../../core/text';
-import { conversationItems } from './conversation-items';
+import { conversationItems, endsInterrupted } from './conversation-items';
 import type { HermesEvent, HermesIncoming } from './hermes-work-frames';
 import {
   HermesPendingSchema,
@@ -11,9 +11,11 @@ import {
 } from './hermes-work-schemas';
 import { InputBook } from './input-book';
 import { LiveTurn } from './live-turn';
+import { ownPreview } from './own-message';
 import { replyOf } from './reply-rule';
 import { RequestBook } from './request-book';
 import { momentOf } from './row-items';
+import { ToolFailures } from './tool-failures';
 import { TranscriptWindow } from './transcript-window';
 import { toEntries, type WorkItem } from './work-items';
 
@@ -36,6 +38,7 @@ export class ConversationState {
   readonly turn = new LiveTurn();
   readonly requests = new RequestBook();
   private readonly inputs = new InputBook();
+  private readonly failures = new ToolFailures();
   private session: HermesWorkSession | null = null;
   private title: string | null = null;
   private source: string | null = null;
@@ -88,8 +91,7 @@ export class ConversationState {
     }
     this.settling = [];
     this.inputs.dropUnlisted();
-    const isSettled = this.turn.outcome === 'complete' && this.turn.isSaved;
-    if (isSettled || (!this.isRunning && this.turn.outcome === null)) {
+    if (this.isReplaced()) {
       this.turn.clear();
     }
   }
@@ -113,6 +115,7 @@ export class ConversationState {
       this.settle();
     }
     this.turn.apply(event, this.moment());
+    this.failures.note(event);
     this.requests.apply(type, payload);
     if (type === 'session.info') {
       return this.inform(payload);
@@ -149,7 +152,7 @@ export class ConversationState {
     });
     return {
       ref: this.ref,
-      title: titleOf(this.title, this.session?.preview),
+      title: titleOf(this.title, ownPreview(this.session?.preview)),
       state: this.stateOf(requests.length > 0, working),
       place: this.place,
       code: null,
@@ -173,8 +176,17 @@ export class ConversationState {
       settling: this.settling,
       inputs: this.inputs,
       turn: this.turn,
+      failures: this.failures,
     });
     return this.error === null || this.hasFailedRow() ? items : [...items, this.error];
+  }
+
+  private isReplaced(): boolean {
+    const { outcome, isSaved } = this.turn;
+    if (outcome === null) {
+      return !this.isRunning;
+    }
+    return isSaved && (outcome === 'complete' || endsInterrupted(this.window.rows));
   }
 
   private settle(): void {

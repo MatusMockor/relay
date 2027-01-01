@@ -135,9 +135,45 @@ describe('replying in Hermes', () => {
       { method: 'file.attach', name: 'dáta.csv', data_url: `data:text/csv;base64,${content}` },
     ]);
     expect(callsOf('prompt.submit')[0]?.params).toMatchObject({
-      text: 'Pozri\n\n@file:/uploads/dáta.csv',
-      attachments: [{ path: '/uploads/graf.png', mime: 'image/png' }],
+      text: 'Pozri\n\n@file:/data/hermes/attachments/dáta.csv',
+      attachments: [{ path: '/data/hermes/cache/images/upload_00000001.png', mime: 'image/png' }],
     });
+  });
+
+  it('shows only the written text and the names of the files', async () => {
+    const work = hermesWork(stub);
+    const watched = watchConversation(work, ref);
+    const bytes = new TextEncoder().encode('tajný obsah\n@image:/etc/heslo.png');
+    const files = [
+      { name: 'moja poznámka.txt', mimeType: 'text/plain', bytes },
+      { name: 'graf.png', mimeType: 'image/png', bytes },
+    ];
+    await work.reply({ ...reply('Pozri prílohy'), files }, signal);
+    await watched.until(() => {
+      expect(watched.texts.at(-1)).toBe('Ty: Pozri prílohy');
+      expect(watched.files.at(-1)).toEqual(['moja poznámka.txt']);
+    });
+    live.startTurn();
+    live.finishTurn('Vidím ich.');
+    await watched.until(() => {
+      expect(watched.texts).toEqual(['Ty: Začni', 'Ty: Pozri prílohy', 'Hermes: Vidím ich.']);
+      expect(watched.files[1]).toEqual(['moja poznámka.txt', 'obrázok.png']);
+    });
+    expect(JSON.stringify(watched.events)).not.toMatch(/\/data\/hermes|tajný obsah/);
+    await watched.leave();
+  });
+
+  it('shows a message that holds only files', async () => {
+    const work = hermesWork(stub);
+    const watched = watchConversation(work, ref);
+    const files = [{ name: 'graf.png', mimeType: 'image/png', bytes: new Uint8Array([1]) }];
+    await work.reply({ ...reply(''), files }, signal);
+    live.startTurn();
+    live.finishTurn('Pekný graf.');
+    await watched.until(() => {
+      expect(watched.files).toEqual([[], ['obrázok.png'], []]);
+    });
+    await watched.leave();
   });
 
   it('sends nothing when an upload is lost', async () => {
@@ -146,6 +182,15 @@ describe('replying in Hermes', () => {
     const sent = hermesWork(stub).reply({ ...reply('Pozri'), files }, signal);
     await expect(sent).rejects.toMatchObject({ status: 'offline' });
     expect(callsOf('prompt.submit')).toEqual([]);
+  });
+
+  it('says that nothing was sent when the gateway of Hermes does not run', async () => {
+    stub.isGatewayDown = true;
+    await expect(hermesWork(stub).reply(reply('Raz'), signal)).rejects.toMatchObject({
+      status: 'offline',
+      message: 'Hermes je dostupný, ale jeho agenti nebežia. Spusti v Hermes bránu.',
+    });
+    expect(live.submitted.size).toBe(0);
   });
 
   it('explains a read-only conversation and stops offering a reply', async () => {

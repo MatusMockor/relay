@@ -1,5 +1,6 @@
 import type { HermesPending } from './hermes-work-schemas';
-import { inputItemId, ownerText } from './row-items';
+import { readOwnMessage } from './own-message';
+import { inputItemId } from './row-items';
 import type { MessageItem } from './work-items';
 
 interface KnownInput {
@@ -11,14 +12,11 @@ interface KnownInput {
 const isShown = ({ automation, display_kind }: HermesPending): boolean =>
   automation !== true && display_kind !== 'hidden';
 
-const itemOf = ({ pending, at }: KnownInput): MessageItem => ({
-  kind: 'message',
-  id: inputItemId(pending.input_id),
-  author: 'me',
-  at,
-  text: ownerText(pending.text ?? ''),
-  streaming: false,
-});
+const itemOf = ({ pending, at }: KnownInput): MessageItem => {
+  const { text, files } = readOwnMessage(pending.text ?? '');
+  const id = inputItemId(pending.input_id);
+  return { kind: 'message', id, author: 'me', at, text, files, streaming: false };
+};
 
 export class InputBook {
   private inputs = new Map<string, KnownInput>();
@@ -63,6 +61,6 @@ export class InputBook {
     return [...this.inputs.values()]
       .filter(({ pending }) => isShown(pending) && (pending.status === 'queued') === isQueued)
       .map(itemOf)
-      .filter(({ text }) => text !== '');
+      .filter(({ text, files }) => text !== '' || files.length > 0);
   }
 }

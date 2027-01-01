@@ -68,8 +68,12 @@ export class LiveTurn {
   }
 
   apply({ type, payload }: HermesEvent, at: string): void {
+    const turnId = PlaceSchema.safeParse(payload).data?.turn_id ?? '';
     if (type === 'message.start') {
-      this.begin(PlaceSchema.safeParse(payload).data?.turn_id ?? '');
+      this.begin(turnId);
+      return;
+    }
+    if (type !== 'message.complete' && this.isOver(turnId)) {
       return;
     }
     if (type === 'message.delta') {
@@ -104,10 +108,15 @@ export class LiveTurn {
               author: 'agent',
               at: part.at,
               text,
+              files: [],
               streaming: part.isOpen,
             },
           ];
     });
+  }
+
+  private isOver(turnId: string): boolean {
+    return this.outcome !== null && (turnId === '' || turnId === this.turnId);
   }
 
   private delta(payload: HermesEvent['payload'], at: string): void {

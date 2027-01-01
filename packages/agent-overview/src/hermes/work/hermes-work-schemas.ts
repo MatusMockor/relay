@@ -25,6 +25,7 @@ const MetadataSchema = z
     submission_id: TextSchema,
     display_text: TextSchema,
     model_only: z.boolean().nullish(),
+    interrupted: z.boolean().nullish(),
     error: TextSchema,
   })
   .nullish()
@@ -39,6 +40,7 @@ export const HermesRowSchema = z.object({
   tool_call_id: TextSchema,
   name: TextSchema,
   context: TextSchema,
+  content: z.unknown(),
   display_kind: TextSchema,
   display_metadata: MetadataSchema,
   truncated: z.boolean().nullish(),

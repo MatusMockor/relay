@@ -38,6 +38,18 @@ export class WatchedConversation {
     });
   }
 
+  get files(): string[][] {
+    return (this.detail?.entries ?? []).flatMap((entry) =>
+      entry.kind === 'message' ? [entry.files.map(({ name }) => name)] : [],
+    );
+  }
+
+  get steps(): string[] {
+    return (this.detail?.entries ?? []).flatMap((entry) =>
+      entry.kind === 'step' ? [`${entry.state} ${entry.detail ?? ''}`] : [],
+    );
+  }
+
   receive(event: AgentWorkEvent): void {
     expect(AgentWorkEventSchema.safeParse(event).error).toBeUndefined();
     this.events.push(event);

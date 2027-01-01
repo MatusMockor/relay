@@ -30,6 +30,8 @@ export class HermesConversationStub {
   readonly answers: StubPayload[] = [];
   readonly viewers = new Map<WebSocket, string>();
   readonly submitted = new Map<string, { payload: string; receipt: StubPayload }>();
+  readonly stagedFiles = new Map<string, string>();
+  readonly images = new Map<string, readonly string[]>();
   isLive: boolean;
   isRunning = false;
   isHeld = false;
@@ -41,6 +43,7 @@ export class HermesConversationStub {
   private turns = 0;
   private nextRow = 1;
   private place = { segment: 0, offset: 0 };
+  private kept = '';
 
   constructor(readonly input: StubConversationInput) {
     this.isLive = input.isLive ?? false;
@@ -110,28 +113,32 @@ export class HermesConversationStub {
     this.generation += 1;
     this.isRunning = true;
     this.place = { segment: 0, offset: 0 };
+    this.kept = '';
     const next = this.pending.find(({ status }) => status === 'queued');
     if (next !== undefined) {
       next.status = 'started';
       this.add({
         role: 'user',
-        text: next.text,
+        text: this.expanded(next),
         display_metadata: { submission_id: next.input_id, submission_ids: [next.input_id] },
       });
     }
     this.emit('message.start', { turn_id: this.turnId });
+    this.emit('thinking.delta', { text: '( ͡° ͜ʖ ͡°) reasoning...' });
     this.inform();
   }
 
   write(text: string): void {
     const { segment, offset } = this.place;
     this.place = { segment, offset: offset + text.length };
+    this.kept += this.viewers.size === 0 ? '' : text;
     this.emit('message.delta', { text, turn_id: this.turnId, segment, offset });
   }
 
   seal(text: string): void {
     const { segment } = this.place;
     this.place = { segment: segment + 1, offset: 0 };
+    this.kept = '';
     this.add({ role: 'assistant', text });
     const sealed = { text, already_streamed: true, turn_id: this.turnId, segment };
     this.emit('message.interim', sealed);
@@ -148,16 +155,23 @@ export class HermesConversationStub {
 
   finishTurn(text: string, status = 'complete'): void {
     this.isRunning = false;
+    const isStopped = status === 'interrupted';
     if (text !== '') {
-      this.add({ role: 'assistant', text });
+      const mark = isStopped ? { display_metadata: { interrupted: true } } : {};
+      this.add({ role: 'assistant', text, ...mark });
     }
     this.pending.splice(
       0,
       this.pending.length,
       ...this.pending.filter((input) => input.status !== 'started'),
     );
-    this.emit('message.complete', { text, status, turn_id: this.turnId });
+    const outcome = isStopped ? 'cancelled' : 'completed';
+    this.emit('message.complete', { text, status, outcome, turn_id: this.turnId });
     this.inform();
+  }
+
+  interrupt(): void {
+    this.finishTurn(this.kept.trim(), 'interrupted');
   }
 
   inform(): void {
@@ -231,6 +245,15 @@ export class HermesConversationStub {
       message_count: this.rows.length,
       running: this.isRunning,
     };
+  }
+
+  private expanded({ text, input_id: key }: StubPending): string {
+    const blocks = [...this.stagedFiles]
+      .filter(([reference]) => text.includes(reference))
+      .map(([reference, content]) => `📄 ${reference} (3 tokens)\n\`\`\`\n${content}\n\`\`\``);
+    const context = blocks.length === 0 ? [] : ['', '--- Attached Context ---', '', ...blocks];
+    const images = (this.images.get(key) ?? []).map((path) => `@image:${path}`);
+    return [text, ...context, ...images].filter((line, at) => at > 0 || line !== '').join('\n');
   }
 
   private stored(row: StubRow): StubRow {

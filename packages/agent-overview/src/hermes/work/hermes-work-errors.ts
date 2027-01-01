@@ -43,9 +43,16 @@ export class HermesLostReply extends AgentSourceError {
 }
 
 export class HermesUnsent extends AgentSourceError {
-  constructor() {
-    super('offline', 'Hermes nie je dostupný.');
+  constructor(message = 'Hermes nie je dostupný.') {
+    super('offline', message);
     this.name = 'HermesUnsent';
+  }
+}
+
+export class HermesGatewayDown extends HermesUnsent {
+  constructor() {
+    super('Hermes je dostupný, ale jeho agenti nebežia. Spusti v Hermes bránu.');
+    this.name = 'HermesGatewayDown';
   }
 }
 

@@ -4,6 +4,7 @@ import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { hermesUrl } from './hermes-url';
 import type { HermesActiveSession, HermesListedSession } from './hermes-schemas';
+import { ownPreview } from './work/own-message';
 
 const WORKING = new Set(['working', 'starting', 'streaming', 'resuming']);
 
@@ -46,7 +47,7 @@ const toRun = (
   return {
     source: 'hermes',
     id: `${context.profile}/${session.id}`,
-    title: titleOf(session.title, session.preview),
+    title: titleOf(session.title, ownPreview(session.preview)),
     ...outcome,
     project: context.profileName,
     machine: null,

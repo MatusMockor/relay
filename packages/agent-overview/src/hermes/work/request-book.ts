@@ -28,6 +28,7 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
   'vault.save_login': 'Hermes chce uložiť prihlásenie. Rozhodni o tom priamo v Hermes.',
   'vault.code': 'Hermes potrebuje overovací kód. Zadaj ho priamo v Hermes.',
 };
+const RECOMMENDED = / \(Recommended\)$/;
 const UNKNOWN = 'Hermes na niečo čaká. Vyrieš to priamo v Hermes.';
 
 export interface QuestionShape {
@@ -58,13 +59,16 @@ const elsewhere = (id: string, text: string): HermesOpenRequest => ({
   view: { kind: 'elsewhere', id, text },
 });
 
+const labelOf = (choice: string): string =>
+  choice.replace(RECOMMENDED, ' (odporúčané)').slice(0, LABEL_LIMIT);
+
 const questionView = (id: string, { question, choices, isMulti }: QuestionShape) => ({
   kind: 'question' as const,
   id,
   text: question.slice(0, TEXT_LIMIT),
   options: choices
     .slice(0, 200)
-    .map((choice, index) => ({ id: String(index), label: choice.slice(0, LABEL_LIMIT) })),
+    .map((choice, index) => ({ id: String(index), label: labelOf(choice) })),
   allowsText: true,
   multiple: isMulti,
 });

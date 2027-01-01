@@ -118,6 +118,47 @@ describe('opening a Hermes conversation', () => {
     await watched.leave();
   });
 
+  it.each([
+    ['Pozri @file:/data/a/plán.md, prosím', 'Pozri plán.md, prosím', ['plán.md']],
+    ['Pozri @file:src/main.ts prosím', 'Pozri @file:src/main.ts prosím', []],
+    ['@image:`/data/a b/graf.png`\n\nČo to je?', 'Čo to je?', ['graf.png']],
+    ['Čo to je?\n[image]', 'Čo to je?', ['obrázok']],
+    ['Čo to je?\n@image:/data/graf.png\n[image]', 'Čo to je?', ['graf.png']],
+    ['[Audio attached at: /data/hlas.ogg]', '', ['hlas.ogg']],
+    ['```\n@image:/x.png\n```', '```\n@image:/x.png\n```', []],
+  ])('separates the files from the own message %j', async (text, markdown, names) => {
+    stub.gateway.add({ id: 'files', profile: 'work', rows: [{ role: 'user', text }] });
+    const watched = watchConversation(hermesWork(stub), hermesRef('files'));
+    await watched.until(({ entries }) => {
+      expect(entries).toMatchObject([{ markdown, files: names.map((name) => ({ name })) }]);
+    });
+    await watched.leave();
+  });
+
+  it('recognises a stored tool that reports its failure', async () => {
+    const tool = (id: string, content: unknown) => ({
+      role: 'tool',
+      tool_call_id: id,
+      name: 'patch',
+      context: `${id}.md`,
+      content: JSON.stringify(content),
+    });
+    const rows = [
+      tool('a', { success: true, error: null }),
+      tool('b', { success: false, error: 'Nenašiel sa text' }),
+      tool('c', { error: 'Zakázaná cesta' }),
+    ];
+    stub.gateway.add({ id: 'tools', profile: 'work', rows });
+    const watched = watchConversation(hermesWork(stub), hermesRef('tools'));
+    await watched.until(() => {
+      expect(watched.steps).toEqual([
+        'done patch: a.md',
+        'failed patch: b.md (nepodarilo sa)\npatch: c.md (nepodarilo sa)',
+      ]);
+    });
+    await watched.leave();
+  });
+
   it('shows a message that came from elsewhere', async () => {
     const stored = stub.gateway.add({
       id: 'chat',
