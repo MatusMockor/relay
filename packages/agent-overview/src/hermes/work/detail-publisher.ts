@@ -47,7 +47,8 @@ export class DetailPublisher {
       sent !== null && isEqual(withoutFeed(sent), withoutFeed(detail))
         ? changedEntries(sent.entries, detail.entries)
         : null;
-    if (changed === null) {
+    const isOnlyNewer = changed?.length === 0 && sent?.updatedAt !== detail.updatedAt;
+    if (changed === null || isOnlyNewer) {
       this.listener({ type: 'detail', detail });
       return;
     }

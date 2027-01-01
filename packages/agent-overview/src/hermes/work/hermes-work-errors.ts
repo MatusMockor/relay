@@ -1,4 +1,5 @@
 import { AgentSourceError } from '../../core/agent-source-error';
+import { ownEntry } from './own-entry';
 import { AgentWorkError } from '../../work/agent-work-error';
 
 const NOT_FOUND = 'Rozhovor sa v Hermes nenašiel.';
@@ -7,6 +8,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   not_found: NOT_FOUND,
   permission_denied: 'Hermes túto akciu tvojmu účtu nedovolil.',
   profile_mismatch: 'Rozhovor patrí inému profilu Hermes.',
+  admission_conflict:
+    'Hermes už správu s týmto označením má, no s iným obsahom. Skontroluj rozhovor.',
   session_read_only: 'Tento rozhovor sa dá v Hermes iba čítať.',
   cron_session_read_only: 'Rozhovor naplánovanej úlohy sa dá iba čítať.',
   session_busy: 'Hermes je práve zaneprázdnený. Skús to znova o chvíľu.',
@@ -25,7 +28,7 @@ export class HermesRefusal extends AgentWorkError {
   constructor(readonly code: string | null) {
     super(
       code === 'not_found' ? 'notFound' : 'refused',
-      MESSAGES[code ?? ''] ?? 'Hermes túto požiadavku odmietol.',
+      ownEntry(MESSAGES, code) ?? 'Hermes túto požiadavku odmietol.',
     );
     this.name = 'HermesRefusal';
     this.isUnexplained = code === null;

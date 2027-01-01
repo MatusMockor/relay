@@ -1,5 +1,6 @@
 import { toIso } from '../../core/timestamp';
 import type { HermesRow } from './hermes-work-schemas';
+import { ownEntry } from './own-entry';
 import { toolItemId, type WorkItem } from './work-items';
 
 const HIDDEN_KINDS = new Set(['hidden', 'internal_notification']);
@@ -102,7 +103,7 @@ export const itemOfRow = (row: HermesRow): WorkItem | null => {
       state: 'done',
     };
   }
-  const note = NOTES[row.display_kind ?? ''];
+  const note = ownEntry(NOTES, row.display_kind);
   if (note !== undefined) {
     return noteOf(row, note);
   }

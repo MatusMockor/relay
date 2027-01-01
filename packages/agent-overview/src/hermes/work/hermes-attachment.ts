@@ -30,6 +30,7 @@ export interface EventPosition {
 export interface HermesPlace {
   readonly session: HermesWorkSession | null;
   readonly liveId: string | null;
+  readonly isIdle: boolean;
 }
 
 export interface HermesAttached {
@@ -67,7 +68,7 @@ export const locate = async (caller: HermesCaller, ref: HermesWorkRef): Promise<
   const listed = withId(stored.sessions, sessionId);
   const known = [sessionId, ...(listed === null ? [] : idsOf(listed))];
   const live = active.sessions.find(({ id }) => known.includes(id)) ?? null;
-  return { session: listed ?? live, liveId: live?.id ?? null };
+  return { session: listed ?? live, liveId: live?.id ?? null, isIdle: live?.status === 'idle' };
 };
 
 export const eventsSince = (
@@ -135,7 +136,9 @@ export const attachQuietly = async (
     epoch: replay.replay_epoch,
     sequence: replay.latest_seq,
   });
-  return { snapshot, events: [...replay.events, ...missed.events], isContinued };
+  return missed.snapshot_required
+    ? { snapshot, events: [], isContinued: false }
+    : { snapshot, events: [...replay.events, ...missed.events], isContinued };
 };
 
 export const attachForWrite = async (

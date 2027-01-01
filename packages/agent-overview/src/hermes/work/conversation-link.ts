@@ -18,6 +18,7 @@ const DETACH_TIMEOUT_MS = 1_500;
 export class ConversationLink {
   snapshot: HermesSnapshot | null = null;
   private held: HermesIncoming[] | null = null;
+  private joinedId: string | null = null;
   private fingerprint = '';
 
   constructor(
@@ -44,7 +45,7 @@ export class ConversationLink {
   async check(): Promise<void> {
     const place = await locate(this.socket, this.ref);
     const isLost = this.snapshot !== null && place.liveId === null;
-    const isNew = this.snapshot === null && place.liveId !== null;
+    const isNew = place.liveId !== null && place.liveId !== this.joinedId;
     const print = this.printOf(place);
     const hasMoved = print !== this.fingerprint;
     if (isLost || isNew) {
@@ -53,6 +54,9 @@ export class ConversationLink {
     this.state.describe(place.session);
     if (!isLost && !isNew) {
       await this.reconcile();
+    }
+    if (place.isIdle && this.state.isRunning) {
+      this.onEffect('attach');
     }
     if (isLost || isNew || (this.snapshot === null && hasMoved)) {
       await this.refresh();
@@ -103,6 +107,7 @@ export class ConversationLink {
     this.fingerprint = this.printOf(place);
     if (place.liveId === null) {
       this.snapshot = null;
+      this.joinedId = null;
       this.position = null;
       this.state.detach();
       return;
@@ -122,6 +127,7 @@ export class ConversationLink {
       .filter(({ seq }) => (seq ?? 0) <= snapshot.last_sequence)
       .forEach((event) => this.apply({ kind: 'event', event }));
     this.snapshot = snapshot;
+    this.joinedId = place.liveId;
     this.position = { epoch: snapshot.replay_epoch, sequence: snapshot.last_sequence };
     this.state.attach(snapshot);
     const held = this.held;

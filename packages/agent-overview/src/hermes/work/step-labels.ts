@@ -1,3 +1,4 @@
+import { ownEntry } from './own-entry';
 import type { ToolItem } from './work-items';
 
 const DETAIL_LIMIT = 20_000;
@@ -34,7 +35,7 @@ export const stepLabelOf = (tools: readonly ToolItem[], state: ToolItem['state']
   }
   const names = new Set(tools.map(({ name }) => name));
   const [only] = names;
-  const action = names.size === 1 && only !== undefined ? ACTIONS[only] : undefined;
+  const action = names.size === 1 ? ownEntry(ACTIONS, only) : undefined;
   return action === undefined
     ? counted('Použil', TOOL_FORMS, tools.length)
     : counted(action.verb, action.forms, tools.length);
