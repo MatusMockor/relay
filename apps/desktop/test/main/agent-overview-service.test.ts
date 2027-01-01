@@ -1,4 +1,9 @@
-import { type AgentSource, AgentSourceCollector, AgentSourceError } from '@relay/agent-overview';
+import {
+  type AgentSource,
+  AgentSourceCollector,
+  AgentSourceError,
+  type AgentSourceReading,
+} from '@relay/agent-overview';
 import { DeviceSettingsStore } from '@relay/local-runtime';
 import {
   AGENT_SOURCE_KEYS,
@@ -43,10 +48,9 @@ class CountingSource implements AgentSource {
   async read() {
     this.reads += 1;
     await this.held;
-    if (this.error !== null) {
-      throw this.error;
-    }
-    return { runs: this.runs, detail: null };
+    return this.error === null
+      ? { runs: this.runs, detail: null }
+      : Promise.reject<AgentSourceReading>(this.error);
   }
 }
 
@@ -77,6 +81,7 @@ describe('AgentOverviewService', () => {
       deviceSettings: settings,
       loadSources: () => Promise.resolve([paperclip, hermes]),
       collector: new AgentSourceCollector({ now: () => time.now() }),
+      now: () => time.now(),
       timers: time,
       logger: createTestLogger().logger,
     });

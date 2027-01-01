@@ -5,10 +5,12 @@ import { RenewablePeriod } from '../agent-overview/renewable-period';
 export interface OpenedWorkSource<Kind extends AgentWorkSourceKind = AgentWorkSourceKind> {
   readonly source: AgentWorkSource<Kind>;
   readonly lifetime: AbortSignal;
+  readonly identity: string;
 }
 
 export interface WorkSourceRecipe<Kind extends AgentWorkSourceKind> {
   readonly fingerprint: string;
+  readonly identity: string;
   create(lifetime: AbortSignal): AgentWorkSource<Kind>;
 }
 
@@ -27,6 +29,10 @@ export class WorkSourceSlot<Kind extends AgentWorkSourceKind> {
     return this.period.signal;
   }
 
+  async identity(): Promise<string | null> {
+    return (await this.recipe())?.identity ?? null;
+  }
+
   async open(): Promise<OpenedWorkSource<Kind>> {
     const asked = this.lifetime;
     const recipe = await this.recipe();
@@ -41,7 +47,7 @@ export class WorkSourceSlot<Kind extends AgentWorkSourceKind> {
     }
     const { lifetime } = this;
     this.current ??= { source: recipe.create(lifetime), fingerprint: recipe.fingerprint };
-    return { source: this.current.source, lifetime };
+    return { source: this.current.source, lifetime, identity: recipe.identity };
   }
 
   end(): void {

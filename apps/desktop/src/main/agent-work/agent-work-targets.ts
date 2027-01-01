@@ -8,6 +8,7 @@ import { untilAborted } from './until-aborted';
 interface SourceTargets<Kind extends AgentWorkSourceKind> {
   readonly targets: AgentWorkTargetsOf<Kind> | null;
   readonly problem?: AgentWorkProblem;
+  readonly sourceKey?: string;
 }
 
 export interface AgentWorkTargetReaderDeps {
@@ -19,7 +20,13 @@ export interface AgentWorkTargetReaderDeps {
 const NOT_CONNECTED = { targets: null };
 
 export class AgentWorkTargetReader {
+  private readonly offered = new Map<AgentWorkSourceKind, string>();
+
   constructor(private readonly deps: AgentWorkTargetReaderDeps) {}
+
+  offeredFrom(kind: AgentWorkSourceKind): string | null {
+    return this.offered.get(kind) ?? null;
+  }
 
   async read(): Promise<AgentWorkTargets> {
     const [hermes, paperclip] = await Promise.all([this.of('hermes'), this.of('paperclip')]);
@@ -30,16 +37,23 @@ export class AgentWorkTargetReader {
         ...(hermes.problem === undefined ? {} : { hermes: hermes.problem }),
         ...(paperclip.problem === undefined ? {} : { paperclip: paperclip.problem }),
       },
+      sourceKeys: {
+        ...(hermes.sourceKey === undefined ? {} : { hermes: hermes.sourceKey }),
+        ...(paperclip.sourceKey === undefined ? {} : { paperclip: paperclip.sourceKey }),
+      },
     };
   }
 
   private async of<Kind extends AgentWorkSourceKind>(kind: Kind): Promise<SourceTargets<Kind>> {
     try {
-      const { source, signal } = await this.deps.access.enter(kind);
+      const { source, signal, identity } = await this.deps.access.enter(kind);
       const timeout = AbortSignal.timeout(this.deps.timeoutMs);
       const deadline = AbortSignal.any([signal, timeout]);
-      return { targets: await untilAborted(deadline, () => source.targets(deadline)) };
+      const targets = await untilAborted(deadline, () => source.targets(deadline));
+      this.offered.set(kind, identity);
+      return { targets, sourceKey: identity };
     } catch (error) {
+      this.deps.access.observe(kind, error);
       return this.without(kind, error);
     }
   }

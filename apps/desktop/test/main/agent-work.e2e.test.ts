@@ -84,6 +84,7 @@ describe('work with agents over IPC', () => {
       hermes: [],
       paperclip: [{ companyId: PAPERCLIP_REF.companyId, name: 'Ukážková firma', agents: [] }],
       problems: { hermes: { code: 'offline', message: 'Hermes je nedostupný.' } },
+      sourceKeys: { paperclip: expect.any(String) as string },
     });
   });
 
@@ -95,6 +96,7 @@ describe('work with agents over IPC', () => {
       hermes: null,
       paperclip: null,
       problems: { hermes: { code: 'signInRequired', message: 'Prihlás sa do Hermes.' } },
+      sourceKeys: {},
     });
 
     await world.disconnect('hermes');
@@ -102,6 +104,7 @@ describe('work with agents over IPC', () => {
       hermes: null,
       paperclip: null,
       problems: {},
+      sourceKeys: {},
     });
   });
 
@@ -129,6 +132,23 @@ describe('work with agents over IPC', () => {
       expect(world.viewer.opened).toEqual([]);
     },
   );
+
+  it.each([
+    ['a file of an unsafe type', 'navod.command', true],
+    ['a file that cannot be protected', 'ponuka.pdf', false],
+  ])('sends the owner to the source with %s', async (_what, name, canProtect) => {
+    world.canProtectFiles = canProtect;
+    world.paperclip.onFile = () =>
+      Promise.resolve({ name, mimeType: 'application/pdf', bytes: new Uint8Array([1]) });
+    const opened = await world.bridge.invoke('local.agentWork.openFile', {
+      ref: PAPERCLIP_REF,
+      fileId: 'f',
+    });
+    expect(opened).toMatchObject({
+      error: { message: expect.stringContaining('Otvor ho priamo v službe') as string },
+    });
+    expect(JSON.stringify(opened)).not.toContain('Stiahni');
+  });
 
   it('passes the reason of a failed read on', async () => {
     world.paperclip.onEarlier = () =>

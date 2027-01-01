@@ -6,6 +6,7 @@ import { IsoDateTimeSchema } from './primitives';
 export const MAX_AGENT_WORK_MARKDOWN = 2_000_000;
 
 const IdSchema = z.string().min(1).max(512);
+export const AgentWorkRequestIdSchema = z.string().min(1).max(600);
 export const AgentWorkStateKeySchema = z.string().min(1).max(20_000);
 const LabelSchema = z.string().max(2_000);
 const TextSchema = z.string().max(100_000);
@@ -63,16 +64,16 @@ export const AgentWorkOptionSchema = z.object({ id: IdSchema, label: LabelSchema
 export type AgentWorkOption = z.infer<typeof AgentWorkOptionSchema>;
 
 export const AgentWorkRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('review'), id: IdSchema }),
+  z.object({ kind: z.literal('review'), id: AgentWorkRequestIdSchema }),
   z.object({
     kind: z.literal('permission'),
-    id: IdSchema,
+    id: AgentWorkRequestIdSchema,
     text: TextSchema,
     command: TextSchema.nullable(),
   }),
   z.object({
     kind: z.literal('question'),
-    id: IdSchema,
+    id: AgentWorkRequestIdSchema,
     text: TextSchema,
     options: z.array(AgentWorkOptionSchema).max(200),
     allowsText: z.boolean(),
@@ -80,13 +81,13 @@ export const AgentWorkRequestSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('confirmation'),
-    id: IdSchema,
+    id: AgentWorkRequestIdSchema,
     text: TextSchema,
     acceptLabel: LabelSchema.nullable(),
     rejectLabel: LabelSchema.nullable(),
     rejectNeedsReason: z.boolean(),
   }),
-  z.object({ kind: z.literal('elsewhere'), id: IdSchema, text: TextSchema }),
+  z.object({ kind: z.literal('elsewhere'), id: AgentWorkRequestIdSchema, text: TextSchema }),
 ]);
 export type AgentWorkRequest = z.infer<typeof AgentWorkRequestSchema>;
 

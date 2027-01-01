@@ -30,6 +30,7 @@ import {
   createAgentWorkInvokeHandlers,
   createAgentWorkStreamHandlers,
 } from '../agent-work/agent-work-handlers';
+import { ReceivedFileOpener } from '../agent-work/received-file-opener';
 import {
   type AiHandlerDeps,
   createAiInvokeHandlers,
@@ -139,7 +140,10 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.ai, createAiInvokeHandlers),
       optional(context.agentOverview, createAgentOverviewInvokeHandlers),
       optional(context.agentWork, (work) =>
-        createAgentWorkInvokeHandlers(work, context.attachmentLauncher),
+        createAgentWorkInvokeHandlers(
+          work,
+          context.attachmentLauncher && new ReceivedFileOpener(context.attachmentLauncher),
+        ),
       ),
       optional(context.local, createLocalInvokeHandlers),
       optional(context.chat, createChatHandlers),
