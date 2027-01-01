@@ -1,0 +1,38 @@
+import type { AgentWorkSourceKind } from '@relay/shared';
+
+export interface WorkCopy {
+  readonly placeholder: string;
+  readonly note: string;
+  readonly start: string;
+  readonly started: string;
+  readonly failed: string;
+  readonly uncertain: string;
+  readonly nothingFound: string;
+  readonly loading: string;
+}
+
+export const PAUSED_NOTE =
+  'V Paperclipe vznikne úloha, ale agent je pozastavený. Pustí sa do nej, až keď ho spustíš.';
+
+export const WORK_COPY: Readonly<Record<AgentWorkSourceKind, WorkCopy>> = {
+  hermes: {
+    placeholder: 'Napíš, čo má Hermes spraviť.',
+    note: 'V Hermese vznikne nový rozhovor a otvorí sa v Relay. Odpoveď uvidíš priamo v ňom.',
+    start: 'Začať rozhovor',
+    started: 'Rozhovor v Hermese sa začal.',
+    failed: 'Rozhovor nevznikol.',
+    uncertain: 'Hermes nepotvrdil, či rozhovor vznikol.',
+    nothingFound: 'V Hermese zatiaľ nie je žiadny nový rozhovor.',
+    loading: 'Načítavam profily z Hermesu…',
+  },
+  paperclip: {
+    placeholder: 'Opíš úlohu pre agenta.',
+    note: 'V Paperclipe vznikne úloha a agent sa do nej hneď pustí. Odpoveď uvidíš v Relay v časti Na rade.',
+    start: 'Zadať úlohu',
+    started: 'Úloha v Paperclipe vznikla.',
+    failed: 'Úloha nevznikla.',
+    uncertain: 'Paperclip nepotvrdil, či úloha vznikla.',
+    nothingFound: 'V Paperclipe zatiaľ nie je žiadna nová úloha.',
+    loading: 'Načítavam firmy a agentov z Paperclipu…',
+  },
+};
