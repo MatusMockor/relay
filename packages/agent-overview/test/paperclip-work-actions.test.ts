@@ -26,6 +26,7 @@ const start = (requestKey: string = randomUUID(), files: ReturnType<typeof textF
         files,
       },
       requestKey,
+      sourceKey: 'paperclip-1',
     },
     world.signal,
   );

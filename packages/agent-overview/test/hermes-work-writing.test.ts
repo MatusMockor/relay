@@ -211,6 +211,7 @@ describe('starting a Hermes conversation', () => {
   const start = (requestKey = KEY) => ({
     work: { source: 'hermes' as const, profile: 'work', text: 'Nová úloha', files: [] },
     requestKey,
+    sourceKey: 'hermes-1',
   });
 
   it('offers the profiles', async () => {
