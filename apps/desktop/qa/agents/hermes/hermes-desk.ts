@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readBody, sendJson } from '@relay/config/test-infra';
+import { parseJsonOrNull } from '@relay/local-runtime';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { HermesDeskState } from './hermes-desk-state';
@@ -20,6 +21,7 @@ const WRITES: readonly string[] = [
   'prompt.submit',
   'approval.respond',
   'clarify.respond',
+  'clarify.lock',
   'file.attach',
   'image.attach_bytes',
 ];
@@ -105,7 +107,13 @@ export class HermesDesk extends HermesDeskState {
     };
     client.send({ type: 'gateway.ready', payload: {} });
     socket.on('message', (data) => {
-      const call = CallSchema.parse(JSON.parse((data as Buffer).toString('utf8')));
+      const { data: call } = CallSchema.safeParse(
+        parseJsonOrNull((data as Buffer).toString('utf8')),
+      );
+      if (call === undefined) {
+        socket.close(1002, 'invalid_frame');
+        return;
+      }
       this.calls.push(call);
       const reply = callHermes(this.methods, call.method, call.params, client);
       if (call.method === this.lostWrite) {

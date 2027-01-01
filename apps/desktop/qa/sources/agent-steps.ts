@@ -97,6 +97,9 @@ const loseSource = async (context: SourcesContext): Promise<void> => {
         .getByRole('button', { name: AGENTS.open, exact: true })
         .click();
       await overview(page).getByRole('heading', { name: title }).first().waitFor();
+      await overview(page)
+        .getByRole('textbox', { name: /^Napísať / })
+        .waitFor();
       await takeThemed(context, `agents opened ${title}`);
       await page.keyboard.press('Escape');
       await runRow(page, title).waitFor();

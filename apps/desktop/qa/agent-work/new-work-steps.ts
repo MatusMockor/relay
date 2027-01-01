@@ -5,7 +5,7 @@ import { openAllAgents } from '../app/places';
 import { closeLayers } from '../app/layers';
 import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
-import { assertNoWrites, expectHermes, expectPaperclip, writesOf } from './expect-writes';
+import { assertNoWrites, expectHermes, expectPaperclip, expectThread } from './expect-writes';
 import {
   NEW_WORK,
   newWorkDialog,
@@ -20,7 +20,6 @@ import { composer, main, openRunsOf, WORK } from './work-view';
 import { COMPANY, PAUSED_AGENT, PROFILE, READY_AGENT } from './work-world';
 
 const PROJECT = 'Ukážkový projekt';
-const SETTLE_MS = 2_000;
 
 const pickAgent = async (dialog: Locator, name: string): Promise<void> => {
   await dialog.getByLabel(NEW_WORK.company, { exact: true }).selectOption({ label: COMPANY });
@@ -66,7 +65,8 @@ const loseTask = async (context: WorkContext): Promise<void> => {
   await takeThemed(context, 'new task uncertain');
   await assertNoWrites(context, async () => {
     await dialog.getByRole('button', { name: WORK.check, exact: true }).click();
-    await dialog.getByRole('button', { name: WORK.check, exact: true, disabled: false }).waitFor();
+    await dialog.getByText(NEW_WORK.found).waitFor();
+    await dialog.getByRole('listitem').filter({ hasText: SENT.lostTask }).waitFor();
   });
   const made = agents.paperclip.issues.filter(({ description }) => description === SENT.lostTask);
   assert.equal(made.length, 1);
@@ -87,7 +87,9 @@ const startTalk = async (context: WorkContext): Promise<void> => {
   await dialog.waitFor({ state: 'detached' });
   await composer(page, WORK.hermesField).waitFor();
   const talk = agents.hermes.conversations.at(-1);
-  assert.equal(talk?.rows.filter(({ role }) => role === 'user').length, 1);
+  const asked = talk?.rows.filter(({ role }) => role === 'user').map(({ text }) => text);
+  assert.deepEqual(asked, [SENT.talk]);
+  assert.equal(talk?.profile, PROFILE.id);
   talk.writes('Plná záloha obsahuje všetko.');
   await main(page).getByText('Plná záloha obsahuje všetko.').waitFor();
   talk.completes();
@@ -112,12 +114,13 @@ const startThread = async (context: WorkContext): Promise<void> => {
   await tile(dialog, SOURCES.t3).click();
   await pickProject(dialog);
   await workText(dialog).fill(SENT.thread);
-  const before = writesOf(context);
   await takeThemed(context, 'new t3 code thread');
-  await startButton(dialog, NEW_WORK.thread).dblclick();
-  await dialog.getByRole('button', { name: 'Otvoriť vlákno' }).waitFor();
-  await page.waitForTimeout(SETTLE_MS);
-  assert.deepEqual(writesOf(context), { ...before, t3: before.t3 + 1 });
+  const count = agents.launcher.threads.length;
+  await expectThread(context, async () => {
+    await startButton(dialog, NEW_WORK.thread).dblclick();
+    await dialog.getByRole('button', { name: 'Otvoriť vlákno' }).waitFor();
+  });
+  assert.equal(agents.launcher.threads.length, count + 1);
   assert.ok(agents.launcher.threads.at(-1)?.message?.includes(SENT.thread));
   await closeLayers(page);
 };

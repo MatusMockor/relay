@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { parseJsonOrNull } from '@relay/local-runtime';
+import { AnswersSchema } from '../agents/paperclip/paperclip-interactions';
 import { SOURCES } from '../app/names';
 import { takeThemed } from '../capture/themed-shots';
 import { assertNoWrites, expectPaperclip } from './expect-writes';
@@ -28,6 +30,9 @@ const returnTask = async (context: WorkContext): Promise<void> => {
     await workButton(page, WORK.giveBackCancel).click();
     await composer(page, agentField()).waitFor();
     await workButton(page, WORK.giveBack).click();
+    await field.fill('   ');
+    await field.press('Enter');
+    assert.ok(await workButton(page, WORK.giveBackSend).isDisabled(), 'a return needs a text');
   });
   await field.fill(SENT.returned);
   await expectPaperclip(context, 1, () => workButton(page, WORK.giveBackSend).dblclick());
@@ -55,7 +60,11 @@ const answerQuestion = async (context: WorkContext): Promise<void> => {
   const [answer] = await expectPaperclip(context, 1, () =>
     workButton(page, ASKED.choice).dblclick(),
   );
-  assert.ok(answer?.raw.includes('"blue"'));
+  const { data } = AnswersSchema.safeParse(parseJsonOrNull(answer?.raw ?? ''));
+  assert.deepEqual(
+    data?.answers.map(({ questionId, optionIds }) => [questionId, optionIds]),
+    [['color', ['blue']]],
+  );
   assert.equal(agents.paperclip.issue('ACM-5')?.interactions[0]?.status, 'answered');
   await waitingBar(page).waitFor({ state: 'detached' });
 };

@@ -6,7 +6,6 @@ import { closeSettings, openSettings } from '../app/settings';
 import { signInLauncher } from '../app/source-forms';
 import { setUpHermes, setUpPaperclip, setUpT3, signInHermes, signInT3 } from '../app/source-forms';
 import { followSystemTheme } from '../app/system-theme';
-import { writesOf } from './expect-writes';
 import type { WorkContext } from './work-context';
 import { TALKS, TASKS } from './work-texts';
 import { runRow } from './work-view';
@@ -35,6 +34,6 @@ export const connectAgents = async (context: WorkContext): Promise<void> => {
     for (const title of [TASKS.review, TALKS.live]) {
       await runRow(page, title).waitFor({ timeout: FIRST_READ_MS });
     }
-    assert.deepEqual(writesOf(context), { paperclip: 0, hermes: 0, t3: 0 });
+    assert.deepEqual(context.ledger.counts, { paperclip: 0, hermes: 0, t3: 0 });
   });
 };

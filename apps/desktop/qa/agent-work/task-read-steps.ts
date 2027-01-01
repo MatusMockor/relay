@@ -35,7 +35,7 @@ const readDocument = async (context: WorkContext): Promise<void> => {
 };
 
 const followLink = async ({ page }: WorkContext): Promise<void> => {
-  await main(page).getByText(REVIEW.linked, { exact: true }).first().click();
+  await main(page).getByRole('button', { name: REVIEW.linked }).first().click();
   await openedTitle(page, TASKS.approve).waitFor();
   await page.getByRole('button', { name: 'Späť', exact: true }).first().click();
   await openedTitle(page, TASKS.review).waitFor();

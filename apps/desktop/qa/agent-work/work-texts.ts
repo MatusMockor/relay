@@ -1,5 +1,6 @@
 export const TASKS = {
   review: 'Prehľad nástrojov na fakturáciu',
+  reply: 'Porovnanie predplatného',
   approve: 'Návrh textu na úvodnú stránku',
   paused: 'Plán skúšobnej prevádzky',
   asking: 'Farby nového rozhrania',

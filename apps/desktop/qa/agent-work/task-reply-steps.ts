@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { AGENT_ID } from '@relay/agent-overview/testing';
+import { parseJsonOrNull } from '@relay/local-runtime';
+import { z } from 'zod';
+import type { DeskWrite } from '../agents/paperclip/paperclip-desk';
 import { agentComment } from '../agents/paperclip/paperclip-issue';
 import { holdKey } from '../app/held-key';
 import { SOURCES } from '../app/names';
@@ -13,13 +16,28 @@ import { agentField, composer, main, openWork, settleUnsure, WORK, workButton } 
 const ANSWER = 'Cenu za rok som doplnil do porovnania.';
 const LIVE_MS = 30_000;
 
+const KeyedSchema = z
+  .object({
+    body: z.string().optional(),
+    comment: z.string().optional(),
+    clientRequestId: z.uuid().optional(),
+    commentClientRequestId: z.uuid().optional(),
+  })
+  .transform((sent) => ({
+    text: sent.comment ?? sent.body,
+    key: sent.commentClientRequestId ?? sent.clientRequestId,
+  }));
+
+const sentBy = (write: DeskWrite | undefined) =>
+  KeyedSchema.safeParse(parseJsonOrNull(write?.raw ?? '')).data;
+
 const commentsWith = ({ agents }: WorkContext, text: string) =>
-  agents.paperclip.issue('ACM-2')?.comments.filter(({ body }) => body === text) ?? [];
+  agents.paperclip.issue('ACM-7')?.comments.filter(({ body }) => body === text) ?? [];
 
 const replyTwice = async (context: WorkContext): Promise<void> => {
   const { page } = context;
   const field = composer(page, agentField());
-  await openWork(page, SOURCES.paperclip, TASKS.review);
+  await openWork(page, SOURCES.paperclip, TASKS.reply);
   await assertNoWrites(context, async () => {
     await field.fill(SENT.reply);
     await field.press('Shift+Enter');
@@ -39,7 +57,7 @@ const holdEnter = async (context: WorkContext): Promise<void> => {
 };
 
 const receiveAnswer = async ({ agents, page }: WorkContext): Promise<void> => {
-  const issue = agents.paperclip.issue('ACM-2');
+  const issue = agents.paperclip.issue('ACM-7');
   const now = new Date().toISOString();
   issue?.comments.push(agentComment(AGENT_ID, ANSWER, now));
   Object.assign(issue ?? {}, { updatedAt: now });
@@ -59,7 +77,7 @@ const sendFile = async (context: WorkContext): Promise<void> => {
   await composer(page, agentField()).fill(SENT.file);
   await expectPaperclip(context, 2, () => workButton(page, WORK.send).click());
   const [comment] = commentsWith(context, SENT.file);
-  const file = agents.paperclip.issue('ACM-2')?.files[0];
+  const file = agents.paperclip.issue('ACM-7')?.files[0];
   assert.equal(file?.originalFilename, 'podklady.txt');
   assert.equal(file.issueCommentId, comment?.id);
   await main(page)
@@ -99,7 +117,10 @@ const sendAgain = async (context: WorkContext): Promise<void> => {
     await workButton(page, WORK.again).waitFor();
   });
   const [second] = await expectPaperclip(context, 1, () => workButton(page, WORK.again).dblclick());
-  assert.equal(second?.raw, first?.raw, 'the second act repeats the same request with its key');
+  const sent = sentBy(first);
+  assert.equal(sent?.text, SENT.again);
+  assert.ok(sent.key !== undefined, 'the message carries a request key');
+  assert.deepEqual(sentBy(second), sent, 'the second act repeats the message with its key');
   assert.equal(commentsWith(context, SENT.again).length, 1);
 };
 

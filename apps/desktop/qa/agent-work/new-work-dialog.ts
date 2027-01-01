@@ -10,6 +10,7 @@ export const NEW_WORK = {
   task: 'Zadať úlohu',
   talk: 'Začať rozhovor',
   thread: 'Spustiť',
+  found: 'Od odoslania pribudlo:',
   unsure: 'Neisté zadanie.',
   paused: /Pustí sa do nej, až keď ho spustíš/,
 } as const;

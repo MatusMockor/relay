@@ -57,12 +57,12 @@ export class PaperclipDesk extends DeskState {
   private serve(request: DeskRequest, response: ServerResponse): void {
     const { method, path, raw } = request;
     this.requests.push(`${method} ${path}`);
+    if (method !== 'GET') {
+      this.writes.push({ method, path, raw });
+    }
     if (this.status !== 200) {
       sendJson(response, this.status, { error: 'refused' });
       return;
-    }
-    if (method !== 'GET') {
-      this.writes.push({ method, path, raw });
     }
     if (method !== 'GET' && this.lostWrites === 'undone') {
       response.destroy();

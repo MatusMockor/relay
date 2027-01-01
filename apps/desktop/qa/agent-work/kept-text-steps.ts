@@ -10,7 +10,7 @@ import type { WorkContext } from './work-context';
 import { KEPT, TALKS, TASKS } from './work-texts';
 import { agentField, composer, openedTitle, openWork, WORK, workButton } from './work-view';
 
-const QUIET_MS = 12_000;
+const QUIET_MS = 17_000;
 
 const assertKept = async ({ page }: WorkContext): Promise<void> => {
   await openWork(page, SOURCES.paperclip, TASKS.review);

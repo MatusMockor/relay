@@ -20,8 +20,12 @@ import {
 } from './work-view';
 
 const BACK_MS = 60_000;
+const BEGUN = 'Začiatok odpovede.';
 const MISSED = 'Táto časť prišla počas výpadku.';
 const AFTER = 'Táto časť prišla po obnovení.';
+
+const shownTimes = async ({ page }: WorkContext, text: string): Promise<number> =>
+  (await main(page).innerText()).split(text).length - 1;
 
 const loseHermes = async (context: WorkContext): Promise<void> => {
   const { agents, page } = context;
@@ -29,8 +33,8 @@ const loseHermes = async (context: WorkContext): Promise<void> => {
   const field = composer(page, WORK.hermesField);
   await openWork(page, SOURCES.hermes, TALKS.live);
   await sendToHermes(context, `${SENT.hermes} Po tretíkrát.`);
-  talk.writes('Začiatok odpovede. ');
-  await main(page).getByText('Začiatok odpovede.').first().waitFor();
+  talk.writes(`${BEGUN} `);
+  await main(page).getByText(BEGUN).first().waitFor();
   await assertNoWrites(context, async () => {
     await field.fill(KEPT.hermes);
     agents.hermes.setReachable(false);
@@ -44,7 +48,9 @@ const loseHermes = async (context: WorkContext): Promise<void> => {
     await main(page).getByText(AFTER).first().waitFor();
   });
   talk.completes();
-  assert.equal(await main(page).getByText('Začiatok odpovede.').count(), 1, 'no text twice');
+  await workButton(page, WORK.stop).waitFor({ state: 'detached' });
+  await main(page).getByText(`${BEGUN} ${MISSED} ${AFTER}`, { exact: true }).waitFor();
+  assert.equal(await shownTimes(context, BEGUN), 1, 'no text twice');
   assert.equal(await field.inputValue(), KEPT.hermes);
 };
 
@@ -63,6 +69,9 @@ const loseAnswer = async (context: WorkContext): Promise<void> => {
     ),
     '',
   );
+  const arrived = talkOf(context).rows.filter(({ text }) => text === SENT.hermesLost);
+  assert.equal(arrived.length, 1, 'the message is in the conversation once');
+  await main(page).getByText(SENT.hermesLost, { exact: true }).waitFor();
   talkOf(context).completes();
 };
 

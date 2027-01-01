@@ -81,16 +81,23 @@ const answerAndStop = async (context: WorkContext): Promise<void> => {
 };
 
 const readOlder = async (context: WorkContext): Promise<void> => {
-  const { page } = context;
+  const { agents, page } = context;
+  const olderReads = (): number =>
+    agents.hermes.calls.filter(
+      ({ method, params }) => method === 'session.transcript' && params.cursor !== undefined,
+    ).length;
+  const before = olderReads();
   await openWork(page, SOURCES.hermes, TALKS.long);
   await main(page).getByText(TALKS.lastOfLong).waitFor();
   await main(page).getByText(TALKS.lastOfLong).hover();
   const first = main(page).getByText(TALKS.firstOfLong);
+  assert.equal(await first.count(), 0, 'the oldest message is not loaded yet');
   for (let turn = 0; turn < SCROLLS && (await first.count()) === 0; turn += 1) {
     await page.mouse.wheel(0, -4_000);
     await page.waitForTimeout(250);
   }
   await first.waitFor();
+  assert.ok(olderReads() > before, 'older pages are read by a cursor');
 };
 
 export const talkToHermes = async (context: WorkContext): Promise<void> => {

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +19,7 @@ import { replyToTasks } from './task-reply-steps';
 import type { WorkContext, WorkStep } from './work-context';
 import { PRIVATE_TEXTS } from './work-texts';
 import { startWorkWorld } from './work-world';
+import { WriteLedger } from './write-ledger';
 
 const NAME = 'agent-work';
 
@@ -46,18 +48,27 @@ const firstRun = async (context: WorkContext): Promise<void> => {
   }
 };
 
+const assertKnownParts = (): void => {
+  const unknown = readQaEnv().QA_PARTS.filter((name) => !Object.hasOwn(PARTS, name));
+  assert.deepEqual(unknown, [], `known parts: ${Object.keys(PARTS).join(', ')}`);
+};
+
 const runSessions = async (agents: AgentWorld, profileDir: string): Promise<void> => {
   const guarded = await guardLaunch(profileDir, { routes: [], discordPage: DISCORD_PAGE });
+  const ledger = new WriteLedger(agents);
   const run = new GuardedRun(NAME, { ...guarded, profileDir });
-  await run.start((session) => firstRun({ ...session, agents }));
+  await run.start((session) => firstRun({ ...session, agents, ledger }));
   if (chosen('texts')) {
-    await run.start((session) => findTexts({ ...session, agents }));
+    await run.start((session) => findTexts({ ...session, agents, ledger }));
   }
-  await run.assertClean({ secrets: agents.secrets, texts: PRIVATE_TEXTS });
+  ledger.assertNothingNew();
+  const secrets = [...agents.secrets, ...agents.hermes.signIn.secrets];
+  await run.assertClean({ secrets, texts: PRIVATE_TEXTS });
   run.assertNothingBlocked();
 };
 
 export const runAgentWorkScenario = async (): Promise<void> => {
+  assertKnownParts();
   const agents = await startWorkWorld();
   const profileDir = await mkdtemp(join(tmpdir(), 'relay-qa-agent-work-'));
   try {

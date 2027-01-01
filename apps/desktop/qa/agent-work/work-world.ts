@@ -67,6 +67,7 @@ const seedTasks = ({ paperclip }: AgentWorld): void => {
         }),
       ],
     }),
+    seedTask({ identifier: 'ACM-7', title: TASKS.reply, ...waitingForOwner }),
     seedTask({ identifier: 'ACM-3', title: TASKS.approve, ...waitingForOwner }),
     seedTask({
       identifier: 'ACM-4',
