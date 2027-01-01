@@ -8,6 +8,7 @@ import type {
 } from '@relay/shared';
 import { SOURCE_NAME } from '../../agents/source-meta';
 import { dayLabel } from '../../messenger/entries/day-label';
+import { assignmentIdOf, partsOf } from '../live/assignment';
 
 export type WorkContent = AgentWorkMessage | AgentWorkDocumentCard;
 
@@ -97,8 +98,12 @@ const workingRow = (detail: AgentWorkDetail, last: Draft | undefined): Draft[] =
     ? [{ key: WORKING_KEY, author: agentOf(detail), at: null, steps: [], content: null }]
     : [];
 
+const shownEntries = (detail: AgentWorkDetail): readonly AgentWorkEntry[] =>
+  detail.hasEarlier ? partsOf(detail).history : detail.entries;
+
 export const workRowsOf = (detail: AgentWorkDetail, now: Date): readonly WorkRow[] => {
-  const drafts = draftsOf(detail.entries, agentOf(detail));
+  const assignmentId = assignmentIdOf(detail.ref);
+  const drafts = draftsOf(shownEntries(detail), agentOf(detail));
   const all = [...drafts, ...workingRow(detail, drafts.at(-1))];
   let day: string | null = null;
   return all.flatMap((row, index): WorkRow[] => {
@@ -109,7 +114,7 @@ export const workRowsOf = (detail: AgentWorkDetail, now: Date): readonly WorkRow
       ...row,
       kind: 'item',
       grouped: !startsDay && isGrouped(row, all[index - 1]),
-      assignment: index === 0 && detail.ref.source === 'paperclip' && !detail.hasEarlier,
+      assignment: row.content?.id === assignmentId,
       waiting: row.key === WORKING_KEY && row.content === null && row.steps.length === 0,
     };
     return startsDay ? [{ kind: 'day', key: `day:${row.key}`, label }, item] : [item];

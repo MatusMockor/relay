@@ -5,6 +5,7 @@ import {
   type ApiErrorBody,
 } from '@relay/shared';
 import type { AgentWorkClient } from '../agent-work-client';
+import { oldestIn } from './assignment';
 import { applyEarlierPage, applyWorkEvent } from './work-state';
 import { type WorkSlot, workSlot } from './work-store';
 
@@ -18,6 +19,7 @@ export class WorkWatcher {
   private readonly slot: WorkSlot;
   private readonly waiters = new Set<Waiter>();
   private unsubscribe: (() => void) | null = null;
+  private started = false;
 
   constructor(
     private readonly client: Reader,
@@ -27,22 +29,30 @@ export class WorkWatcher {
   }
 
   start(): void {
+    this.started = true;
     this.slot.open();
     this.subscribe();
   }
 
   stop(): void {
+    this.started = false;
     this.drop();
     this.settle(null);
     this.slot.close();
   }
 
   restart(): void {
+    if (!this.started) {
+      return;
+    }
     this.drop();
     this.subscribe();
   }
 
   reread(): Promise<AgentWorkDetail | null> {
+    if (!this.started) {
+      return Promise.resolve(null);
+    }
     return new Promise((resolve) => {
       const waiter: Waiter = (detail) => {
         window.clearTimeout(timer);
@@ -59,7 +69,7 @@ export class WorkWatcher {
 
   readonly loadEarlier = (): void => {
     const { detail, earlier } = this.slot.read();
-    const before = detail?.entries[0]?.id;
+    const before = detail === null ? undefined : oldestIn(detail);
     if (before === undefined || detail?.hasEarlier !== true || earlier === 'loading') {
       return;
     }

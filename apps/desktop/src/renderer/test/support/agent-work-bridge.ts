@@ -103,6 +103,7 @@ export class AgentWorkBridgeStub {
     openFile: [],
   };
   readonly asked: string[] = [];
+  readonly before: string[] = [];
   private readonly details = new Map<string, AgentWorkDetail>();
   private readonly watchers = new Set<Watcher>();
 
@@ -197,7 +198,10 @@ export class AgentWorkBridgeStub {
   }
 
   private readonly answers: Answers = {
-    earlier: () => this.page,
+    earlier: ({ before }) => {
+      this.before.push(before);
+      return this.page;
+    },
     document: ({ key }) => this.documents[key],
     targets: () => this.targets,
     resolveLink: ({ path }) => this.links[path] ?? null,

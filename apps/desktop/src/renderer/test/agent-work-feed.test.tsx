@@ -16,6 +16,7 @@ import {
 } from './support/open-work';
 import { press } from './support/render-next';
 import {
+  ASSIGNMENT_ID,
   hermesDetail,
   myMessage,
   paperclipDetail,
@@ -99,6 +100,39 @@ describe('the feed of a run', () => {
       stub.setDetail(hermesDetail({ hasEarlier: true, state: 'done' }));
     });
     expect(feed().getByText('Staršia')).toBeDefined();
+  });
+
+  it('shows the current assignment above the loaded history', async () => {
+    const { entries } = paperclipDetail();
+    const comments = entries.filter(({ id }) => id !== ASSIGNMENT_ID);
+    const latest = (markdown: string) =>
+      paperclipDetail({
+        entries: [myMessage({ id: ASSIGNMENT_ID, markdown }), ...comments],
+        hasEarlier: true,
+      });
+    const { stub } = workStub(latest('Prvé zadanie'));
+    stub.page = {
+      entries: [
+        myMessage({ id: ASSIGNMENT_ID, markdown: 'Dávne zadanie' }),
+        workMessage({ id: 'older', markdown: 'Staršia správa' }),
+      ],
+      hasEarlier: false,
+    };
+    await showWork(stub, PAPERCLIP_WORK);
+    await waitFor(() => {
+      expect(feed().getByText('Staršia správa')).toBeDefined();
+    });
+    const texts = () => rows().map(({ textContent }) => textContent);
+    expect(stub.before).toEqual(['comment-1']);
+    expect(texts()[0]).toContain('Prvé zadanie');
+    expect(texts()[1]).toContain('Staršia správa');
+
+    act(() => {
+      stub.setDetail(latest('Zmenené zadanie'));
+    });
+    expect(texts()[0]).toContain('Zmenené zadanie');
+    expect(texts()[1]).toContain('Staršia správa');
+    expect(texts().join(' ')).not.toMatch(/Prvé zadanie|Dávne zadanie/);
   });
 
   it('opens a received file only after a click', async () => {
