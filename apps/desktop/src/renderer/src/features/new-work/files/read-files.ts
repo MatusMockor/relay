@@ -1,4 +1,5 @@
 import { MAX_AGENT_WORK_FILE_BYTES, MAX_AGENT_WORK_FILES } from '@relay/shared';
+import { emptyFile } from '../../sent-files/empty-files';
 import { readUploads } from '../../sent-files/read-uploads';
 import { returnFiles } from '../../sent-files/return-files';
 import {
@@ -12,7 +13,12 @@ import { missingFiles } from './sent-files';
 
 const TOO_MANY = `Naraz sa dá priložiť najviac ${String(MAX_AGENT_WORK_FILES)} súborov.`;
 
-const fits = (file: File): boolean => file.size <= MAX_AGENT_WORK_FILE_BYTES;
+const problemOf = ({ name, size }: File): string | null => {
+  if (size === 0) {
+    return emptyFile(name);
+  }
+  return size > MAX_AGENT_WORK_FILE_BYTES ? `Súbor ${name} je väčší ako 10 MB.` : null;
+};
 
 const whileReading = async <Result>(read: () => Promise<Result>): Promise<Result> => {
   setReadingFiles(true);
@@ -46,14 +52,12 @@ export const addFiles = async (picked: readonly File[]): Promise<readonly string
   if (isLocked(state)) {
     return [];
   }
-  const small = picked.filter(fits);
-  const accepted = small.slice(0, MAX_AGENT_WORK_FILES - state.files.length);
-  const refused = picked
-    .filter((file) => !fits(file))
-    .map(({ name }) => `Súbor ${name} je väčší ako 10 MB.`);
+  const usable = picked.filter((file) => problemOf(file) === null);
+  const accepted = usable.slice(0, MAX_AGENT_WORK_FILES - state.files.length);
+  const refused = picked.map(problemOf).filter((problem) => problem !== null);
   const { uploads, unread } = await whileReading(() => readUploads(accepted));
   setFiles([...newWork().files, ...uploads]);
-  return [...refused, ...(accepted.length < small.length ? [TOO_MANY] : []), ...unread];
+  return [...refused, ...(accepted.length < usable.length ? [TOO_MANY] : []), ...unread];
 };
 
 export const removeFile = (index: number): void => {

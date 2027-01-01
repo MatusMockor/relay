@@ -3,6 +3,7 @@ import {
   type LauncherChoice,
   type LauncherFailure,
   type LauncherLaunchResult,
+  type LauncherOutcome,
   type LauncherOwnSource,
   MAX_OWN_INSTRUCTION_LENGTH,
 } from '@relay/shared';
@@ -54,14 +55,16 @@ const isCurrent = (writingId: string): boolean => {
   return attempt?.source === 't3' && current === writingId;
 };
 
+type FailedLaunch = Extract<LauncherOutcome, { readonly status: 'failed' }>;
+
 interface Settlement {
-  readonly refused: (failure: LauncherFailure) => void;
+  readonly refused: (failure: FailedLaunch) => void;
   readonly broken: (error: unknown) => void;
 }
 
 const FIRST: Settlement = {
   refused: (failure) => {
-    if (failure.reason === 'uncertain') {
+    if (failure.reason === 'uncertain' || failure.mayHaveStarted === true) {
       doubtAttempt(null);
       return;
     }

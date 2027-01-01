@@ -70,7 +70,7 @@ export const writeText = (text: string): void => {
   if (isLocked(newWork())) {
     return;
   }
-  useNewWorkStore.setState({ text, phase: IDLE });
+  useNewWorkStore.setState({ text, writingId: crypto.randomUUID(), phase: IDLE });
 };
 
 export const setFiles = (files: readonly WorkFile[]): void => {

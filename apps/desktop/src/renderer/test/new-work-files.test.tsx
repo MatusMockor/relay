@@ -36,9 +36,11 @@ describe('files of new work', () => {
     await waitForTargets(dialog, 'Firma');
     const big = new File(['x'], 'velky.zip');
     Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
-    attach(dialog, [textFile('zadanie.txt'), big]);
+    attach(dialog, [textFile('zadanie.txt'), textFile('prazdny.txt', ''), big]);
     await within(dialog).findByRole('button', { name: 'Odstrániť prílohu zadanie.txt' });
-    within(dialog).getByText('Súbor velky.zip je väčší ako 10 MB.');
+    within(dialog).getByText(/Súbor velky.zip je väčší ako 10 MB./);
+    within(dialog).getByText(/Súbor prazdny.txt je prázdny./);
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
     write(dialog, TEXT);
     await tapWhenReady(dialog, 'Zadať úlohu');
 

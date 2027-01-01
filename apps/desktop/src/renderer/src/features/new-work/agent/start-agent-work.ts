@@ -4,6 +4,7 @@ import type { AgentWorkClient } from '../../agent-work/agent-work-client';
 import { sentFileOf } from '../../sent-files/sent-files';
 import { filesOfAttempt, missingFiles } from '../files/sent-files';
 import type { AgentAttempt } from '../state/new-work-draft';
+import { isRepeatExpired } from './repeat-limit';
 import {
   beginAttempt,
   doubtAttempt,
@@ -118,13 +119,17 @@ export const startAgentWork = async (
   await send(attempt, deps, settleFirst);
 };
 
-export const resendAgentWork = async (deps: StartDeps): Promise<void> => {
+export const resendAgentWork = async (now: Date, deps: StartDeps): Promise<void> => {
   const state = newWork();
   const { attempt, phase } = state;
   if (attempt === null || attempt.source === 't3' || phase.kind !== 'uncertain') {
     return;
   }
   if (phase.check.kind !== 'done' || missingFiles(state).length > 0) {
+    return;
+  }
+  if (isRepeatExpired(attempt, now)) {
+    doubtAttempt(null);
     return;
   }
   repeatAttempt();
