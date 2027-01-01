@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardIssue } from './support/paperclip-board/board-types';
 import { ALEX_ID, ME, ROBIN_ID } from './support/paperclip-board/paperclip-board';
-import { PaperclipWorkWorld, refOf, type textFile } from './support/paperclip-work-world';
+import {
+  eventually,
+  PaperclipWorkWorld,
+  refOf,
+  type textFile,
+} from './support/paperclip-work-world';
 
 let world: PaperclipWorkWorld;
 
@@ -232,7 +237,7 @@ describe('replying to a Paperclip task', () => {
     const issue = slow.board.addIssue();
     const closed = slow.watch(issue);
     const watched = slow.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect([...closed.details(), ...watched.details()]).toHaveLength(2);
     });
     await closed.stop();
@@ -242,7 +247,7 @@ describe('replying to a Paperclip task', () => {
       { ref: refOf(issue), text: 'Ahoj', files: [], requestKey, replyKey },
       slow.signal,
     );
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details().at(-1)?.entries.at(-1)).toMatchObject({
         markdown: 'Ahoj',
         requestKey,

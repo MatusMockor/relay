@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ME, ROBIN_ID } from './support/paperclip-board/paperclip-board';
-import { PaperclipWorkWorld, refOf, textFile } from './support/paperclip-work-world';
+import { eventually, PaperclipWorkWorld, refOf, textFile } from './support/paperclip-work-world';
 
 describe('work with Paperclip over SSH', () => {
   let world: PaperclipWorkWorld;
@@ -76,7 +76,7 @@ describe('work with Paperclip over SSH', () => {
     const note = ({ name }: Error) => warnings.push(name);
     process.on('warning', note);
     const watched = world.watch(world.board.addIssue());
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(world.stub.requests.length).toBeGreaterThan(80);
     });
     await watched.stop();
@@ -99,7 +99,7 @@ describe('work with Paperclip over SSH', () => {
   it('explains that the server refused the key', async () => {
     world = await connect('locked.test');
     const watched = world.watch(world.board.addIssue());
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.events).toMatchObject([
         { type: 'problem', problem: { code: 'signInRequired' } },
       ]);

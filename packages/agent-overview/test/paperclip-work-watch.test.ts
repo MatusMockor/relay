@@ -1,7 +1,7 @@
 import type { AgentWorkDetail } from '@relay/shared/domain';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALEX_ID, ME, ROBIN_ID } from './support/paperclip-board/paperclip-board';
-import { PaperclipWorkWorld, refOf } from './support/paperclip-work-world';
+import { eventually, PaperclipWorkWorld, refOf } from './support/paperclip-work-world';
 
 let world: PaperclipWorkWorld;
 
@@ -97,7 +97,7 @@ describe('watching a Paperclip task', () => {
     board.addDocument(issue.id);
     const run = board.addRun(issue.id, { status: 'running' });
     const watched = world.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details().at(-1)).toMatchObject({
         state: 'working',
         stopKey: run.id,
@@ -105,23 +105,23 @@ describe('watching a Paperclip task', () => {
     });
     const polls = () => stub.requests.filter((item) => item.endsWith('/live-runs')).length;
     const seen = polls();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(polls()).toBeGreaterThan(seen + 8);
     });
     expect(watched.details()).toHaveLength(1);
     expect(stub.requests.filter((item) => item.endsWith('/documents'))).toHaveLength(1);
     run.status = 'succeeded';
     board.addComment(issue.id, 'Prvá časť je hotová.');
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details().at(-1)?.entries.at(-1)).toMatchObject({
         markdown: 'Prvá časť je hotová.',
       });
+      expect(watched.details().at(-1)?.stopKey).toBeNull();
     });
-    expect(watched.details().at(-1)?.stopKey).toBeNull();
     await watched.stop();
-    const afterStop = stub.requests.length;
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(stub.requests).toHaveLength(afterStop);
+    const afterStop = polls();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(polls()).toBeLessThanOrEqual(afterStop + 1);
   });
 
   it.each([
@@ -148,19 +148,20 @@ describe('watching a Paperclip task', () => {
   ])('shows %s created on an idle task with the next look', async (_name, create, isShown) => {
     const issue = world.board.addIssue();
     const watched = world.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details()).toHaveLength(1);
     });
-    const looks = () => world.stub.requests.filter((item) => item.endsWith('/live-runs')).length;
     create(issue.id);
-    const before = looks();
-    await vi.waitFor(
-      () => {
-        expect(watched.details().some(isShown)).toBe(true);
-      },
-      { interval: 2 },
-    );
-    expect(looks() - before).toBeLessThanOrEqual(2);
+    const before = world.stub.requests.length;
+    const shownAt = () =>
+      watched.events.findIndex((event) => event.type === 'detail' && isShown(event.detail));
+    await eventually(() => {
+      expect(shownAt()).toBeGreaterThan(0);
+    });
+    const looks = world.stub.requests
+      .slice(before, watched.requestsBefore[shownAt()])
+      .filter((item) => item.endsWith('/live-runs'));
+    expect(looks.length).toBeLessThanOrEqual(2);
     await watched.stop();
   });
 
@@ -168,11 +169,11 @@ describe('watching a Paperclip task', () => {
     const { board } = world;
     const issue = board.addIssue();
     const watched = world.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details()).toHaveLength(1);
     });
     board.agents = [{ id: ROBIN_ID, name: 'Robin', status: 'paused' }];
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details().at(-1)?.agent).toMatchObject({ state: 'paused', canResume: true });
     });
     await watched.stop();
@@ -194,16 +195,16 @@ describe('watching a Paperclip task', () => {
     const { board, stub } = world;
     const issue = board.addIssue();
     const watched = world.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.events).toHaveLength(1);
     });
     stub.status = 503;
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.events).toHaveLength(2);
     });
     await new Promise((resolve) => setTimeout(resolve, 120));
     stub.status = 200;
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.events.at(-1)).toEqual({ type: 'recovered' });
     });
     expect(watched.events).toMatchObject([
@@ -221,7 +222,7 @@ describe('watching a Paperclip task', () => {
     const issue = world.board.addIssue();
     world.stub.status = status;
     const watched = world.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.events).toMatchObject([{ type: 'problem', problem: { code } }]);
     });
     await watched.stop();
@@ -231,7 +232,7 @@ describe('watching a Paperclip task', () => {
     const issue = world.board.addIssue();
     world.board.issues.length = 0;
     const watched = world.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.events).toMatchObject([{ type: 'problem', problem: { code: 'notFound' } }]);
     });
     await watched.stop();

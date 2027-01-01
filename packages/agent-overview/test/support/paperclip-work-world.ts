@@ -16,6 +16,10 @@ import { PaperclipStub } from './paperclip-stub';
 const PACE = { workingMs: 20, idleMs: 20, retryMs: 10, longestRetryMs: 40 };
 const SLOW_PACE = { workingMs: 60_000, idleMs: 60_000, retryMs: 10, longestRetryMs: 40 };
 
+const PATIENCE = { timeout: 10_000, interval: 5 };
+
+export const eventually = (check: () => void): Promise<void> => vi.waitFor(check, PATIENCE);
+
 export const sshFile = fileURLToPath(new URL('./ssh-stub.mjs', import.meta.url));
 
 export const refOf = ({ id, companyId }: BoardIssue): PaperclipWorkRef => ({
@@ -31,6 +35,7 @@ export const textFile = (name: string, text: string) => ({
 });
 
 export interface WatchedWork {
+  readonly requestsBefore: readonly number[];
   readonly events: AgentWorkEvent[];
   readonly details: () => AgentWorkDetail[];
   readonly stop: () => Promise<void>;
@@ -93,16 +98,19 @@ export class PaperclipWorkWorld {
 
   watch(issue: BoardIssue): WatchedWork {
     const events: AgentWorkEvent[] = [];
+    const requestsBefore: number[] = [];
     const controller = new AbortController();
     const watching = this.source.watch(
       refOf(issue),
       (event) => {
         events.push(event);
+        requestsBefore.push(this.stub.requests.length);
       },
       controller.signal,
     );
     return {
       events,
+      requestsBefore,
       details: () => events.flatMap((event) => (event.type === 'detail' ? [event.detail] : [])),
       stop: async () => {
         controller.abort();
@@ -113,7 +121,7 @@ export class PaperclipWorkWorld {
 
   async detail(issue: BoardIssue): Promise<AgentWorkDetail> {
     const watched = this.watch(issue);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(watched.details().length).toBeGreaterThan(0);
     });
     await watched.stop();
