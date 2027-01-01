@@ -5,6 +5,7 @@ import {
   detachConversation,
   type EventPosition,
   eventsSince,
+  lookBack,
   type HermesPlace,
   locate,
 } from './hermes-attachment';
@@ -14,6 +15,8 @@ import type { HermesSnapshot } from './hermes-work-schemas';
 import type { HermesWorkSocket } from './hermes-work-socket';
 
 const DETACH_TIMEOUT_MS = 1_500;
+
+export type LinkPace = 'attached' | 'following' | 'resting';
 
 export class ConversationLink {
   snapshot: HermesSnapshot | null = null;
@@ -26,6 +29,7 @@ export class ConversationLink {
     private readonly ref: HermesWorkRef,
     private readonly state: ConversationState,
     private position: EventPosition | null,
+    private readonly isEngaged: () => boolean,
     private readonly onEffect: (effect: ConversationEffect) => void,
   ) {
     socket.listen((incoming) => {
@@ -37,6 +41,17 @@ export class ConversationLink {
     return this.position;
   }
 
+  get pace(): LinkPace {
+    if (this.snapshot !== null) {
+      return 'attached';
+    }
+    return this.joinedId !== null && this.state.isRunning ? 'following' : 'resting';
+  }
+
+  get mustAttach(): boolean {
+    return this.isEngaged() && this.joinedId !== null && this.snapshot === null;
+  }
+
   async open(): Promise<void> {
     await this.join(await locate(this.socket, this.ref));
     await this.refresh();
@@ -44,7 +59,7 @@ export class ConversationLink {
 
   async check(): Promise<void> {
     const place = await locate(this.socket, this.ref);
-    const isLost = this.snapshot !== null && place.liveId === null;
+    const isLost = this.joinedId !== null && place.liveId === null;
     const isNew = place.liveId !== null && place.liveId !== this.joinedId;
     const print = this.printOf(place);
     const hasMoved = print !== this.fingerprint;
@@ -53,12 +68,9 @@ export class ConversationLink {
     }
     this.state.describe(place.session);
     if (!isLost && !isNew) {
-      await this.reconcile();
+      await this.compare(place);
     }
-    if (place.isIdle && this.state.isRunning) {
-      this.onEffect('attach');
-    }
-    if (isLost || isNew || (this.snapshot === null && hasMoved)) {
+    if (isLost || isNew || (this.joinedId === null && hasMoved)) {
       await this.refresh();
     }
     this.fingerprint = print;
@@ -86,12 +98,12 @@ export class ConversationLink {
     this.socket.close();
   }
 
-  private async reconcile(): Promise<void> {
-    const { snapshot, position } = this;
-    if (snapshot === null || position === null) {
+  async pull(): Promise<void> {
+    const { joinedId, position } = this;
+    if (joinedId === null || position === null) {
       return;
     }
-    const replay = await eventsSince(this.socket, this.ref, snapshot.session_id, position);
+    const replay = await eventsSince(this.socket, this.ref, joinedId, position);
     if (replay.snapshot_required) {
       this.onEffect('attach');
       return;
@@ -100,6 +112,20 @@ export class ConversationLink {
       this.onEffect(this.apply({ kind: 'event', event }));
     });
     this.state.requests.reask(replay.open_requests ?? []);
+  }
+
+  private async compare({ status }: HermesPlace): Promise<void> {
+    const wasRunning = this.state.isRunning;
+    if (this.snapshot === null && this.joinedId !== null) {
+      this.state.observe(status);
+    }
+    await this.pull();
+    if (status === 'idle' && this.state.isRunning) {
+      this.onEffect('attach');
+    }
+    if (wasRunning && !this.state.isRunning) {
+      this.onEffect('refresh');
+    }
   }
 
   private async join(place: HermesPlace): Promise<void> {
@@ -112,22 +138,45 @@ export class ConversationLink {
       this.state.detach();
       return;
     }
+    if (!this.isEngaged()) {
+      await this.follow(place.liveId, place.status);
+      return;
+    }
+    await this.attach(place.liveId);
+  }
+
+  private async follow(liveId: string, status: string | null): Promise<void> {
+    const { replay, isContinued } = await lookBack(this.socket, this.ref, liveId, this.position);
+    this.begin(isContinued);
+    this.state.observe(status);
+    replay.events.forEach((event) => this.apply({ kind: 'event', event }));
+    this.state.requests.reask(replay.open_requests ?? []);
+    this.snapshot = null;
+    this.joinedId = liveId;
+    this.position = { epoch: replay.replay_epoch, sequence: replay.latest_seq };
+  }
+
+  private begin(isContinued: boolean): void {
+    if (!isContinued) {
+      this.state.restart();
+      this.position = null;
+    }
+  }
+
+  private async attach(liveId: string): Promise<void> {
     this.held = [];
     const { snapshot, events, isContinued } = await attachQuietly(
       this.socket,
       this.ref,
-      place.liveId,
+      liveId,
       this.position,
     );
-    if (!isContinued) {
-      this.state.turn.begin('');
-      this.position = null;
-    }
+    this.begin(isContinued);
     events
       .filter(({ seq }) => (seq ?? 0) <= snapshot.last_sequence)
       .forEach((event) => this.apply({ kind: 'event', event }));
     this.snapshot = snapshot;
-    this.joinedId = place.liveId;
+    this.joinedId = liveId;
     this.position = { epoch: snapshot.replay_epoch, sequence: snapshot.last_sequence };
     this.state.attach(snapshot);
     const held = this.held;

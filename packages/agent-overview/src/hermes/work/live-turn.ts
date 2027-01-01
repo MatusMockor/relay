@@ -24,6 +24,9 @@ const CompleteSchema = z.object({
   unsaved: TextSchema,
 });
 
+const LONG_TURN = 80;
+const NOTHING: readonly string[] = [];
+
 interface TextPart {
   readonly kind: 'text';
   readonly id: string;
@@ -47,13 +50,30 @@ export class LiveTurn {
   private turnId = '';
   private parts: (TextPart | ToolPart)[] = [];
   private consumed = new Map<number, number>();
+  private limit = LONG_TURN;
 
   get isEmpty(): boolean {
     return this.parts.length === 0;
   }
 
+  get isLong(): boolean {
+    return this.parts.length >= this.limit;
+  }
+
+  release(stored: readonly WorkItem[]): void {
+    const ids = new Set(stored.map(({ id }) => id));
+    const isRunning = (part: TextPart | ToolPart) =>
+      part.kind === 'tool' && part.item.state === 'running';
+    const running = this.parts.findIndex(isRunning);
+    const settled = running === -1 ? this.parts : this.parts.slice(0, running);
+    const last = settled.findLastIndex((part) => part.kind === 'tool' && ids.has(part.item.id));
+    this.parts = this.parts.slice(last + 1);
+    this.limit = this.parts.length + LONG_TURN;
+  }
+
   clear(): void {
     this.parts = [];
+    this.limit = LONG_TURN;
     this.consumed.clear();
   }
 
@@ -108,7 +128,8 @@ export class LiveTurn {
               author: 'agent',
               at: part.at,
               text,
-              files: [],
+              files: NOTHING,
+              keys: NOTHING,
               streaming: part.isOpen,
             },
           ];

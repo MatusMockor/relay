@@ -1,10 +1,11 @@
 import type { AgentRunState, AgentWorkDetail, HermesWorkRef } from '@relay/shared/domain';
-import { z } from 'zod';
 import { titleOf } from '../../core/text';
 import { conversationItems, endsInterrupted } from './conversation-items';
+import { EntryFeed } from './entry-feed';
+import { type QueueFacts, replyKeyOf, replyNoticeOf } from './held-queue';
 import type { HermesEvent, HermesIncoming } from './hermes-work-frames';
 import {
-  HermesPendingSchema,
+  HermesSessionInfoSchema,
   type HermesSnapshot,
   type HermesTranscript,
   type HermesWorkSession,
@@ -17,21 +18,20 @@ import { RequestBook } from './request-book';
 import { momentOf } from './row-items';
 import { ToolFailures } from './tool-failures';
 import { TranscriptWindow } from './transcript-window';
-import { toEntries, type WorkItem } from './work-items';
+import type { WorkItem } from './work-items';
 
-const SessionInfoSchema = z.object({
-  pending: z.array(HermesPendingSchema).nullish(),
-  queue_held: z.boolean().nullish(),
-  running: z.boolean().nullish(),
-  title: z.string().nullish(),
-});
+const RUNNING: ReadonlyMap<string, boolean> = new Map([
+  ['working', true],
+  ['waiting', true],
+  ['idle', false],
+]);
 
 export type ConversationEffect = 'none' | 'refresh' | 'attach';
 
 export class ConversationState {
   generation: number | null = null;
   isRunning = false;
-  isAttached = false;
+  isJoined = false;
   isReadOnly = false;
   place: string | null = null;
   readonly window = new TranscriptWindow();
@@ -39,6 +39,7 @@ export class ConversationState {
   readonly requests = new RequestBook();
   private readonly inputs = new InputBook();
   private readonly failures = new ToolFailures();
+  private readonly feed = new EntryFeed();
   private session: HermesWorkSession | null = null;
   private title: string | null = null;
   private source: string | null = null;
@@ -62,7 +63,7 @@ export class ConversationState {
   }
 
   attach(snapshot: HermesSnapshot): void {
-    this.isAttached = true;
+    this.isJoined = true;
     this.isRunning = snapshot.running;
     this.generation = snapshot.execution_generation;
     this.isHeld = snapshot.queue_held === true;
@@ -73,11 +74,22 @@ export class ConversationState {
     this.requests.replace(snapshot);
   }
 
-  detach(): void {
-    this.isAttached = false;
-    this.isRunning = false;
+  observe(status: string | null): void {
+    this.isJoined = true;
+    this.isRunning = RUNNING.get(status ?? '') ?? this.isRunning;
+    this.requests.observe(status);
+  }
+
+  restart(): void {
+    this.generation = null;
     this.requests.clear();
     this.turn.begin('');
+  }
+
+  detach(): void {
+    this.isJoined = false;
+    this.isRunning = false;
+    this.restart();
   }
 
   mark(): number {
@@ -93,7 +105,9 @@ export class ConversationState {
     this.inputs.dropUnlisted();
     if (this.isReplaced()) {
       this.turn.clear();
+      return;
     }
+    this.turn.release(this.window.items);
   }
 
   receive(incoming: HermesIncoming): ConversationEffect {
@@ -138,13 +152,14 @@ export class ConversationState {
     if (type.startsWith('message.') || type.startsWith('tool.')) {
       this.touchedAt = this.moment();
     }
-    return type === 'message.complete' ? 'refresh' : 'none';
+    return type === 'message.complete' || this.turn.isLong ? 'refresh' : 'none';
   }
 
   detail(): AgentWorkDetail {
     const requests = this.requests.open().map(({ view }) => view);
     const working = this.isRunning || (this.inputs.hasQueued && !this.isHeld);
-    const entries = toEntries(this.items());
+    const entries = this.feed.read(this.items());
+    const queue: QueueFacts = { pending: this.inputs.listed, isHeld: this.isHeld };
     const reply = replyOf({
       isReadOnly: this.isReadOnly,
       source: this.source,
@@ -161,26 +176,27 @@ export class ConversationState {
       updatedAt: this.updatedAt(),
       agent: null,
       entries,
-      hasEarlier: this.window.cursor !== null && entries.length > 0,
+      hasEarlier: this.window.hasEarlier && entries.length > 0,
       requests,
       working,
       stopKey: this.stopKey(),
       reply,
-      replyKey: this.isHeld ? 'held' : 'open',
-      replyNotice: null,
+      replyKey: replyKeyOf(queue),
+      replyNotice: replyNoticeOf(queue),
       acceptsFiles: reply.allowed,
     };
   }
 
   private stopKey(): string | null {
-    return this.isAttached && this.isRunning && this.generation !== null
+    return this.isJoined && this.isRunning && this.generation !== null
       ? String(this.generation)
       : null;
   }
 
   private items(): WorkItem[] {
     const items = conversationItems({
-      rows: this.window.rows,
+      window: this.window,
+      isHeld: this.isHeld,
       settling: this.settling,
       inputs: this.inputs,
       turn: this.turn,
@@ -205,7 +221,7 @@ export class ConversationState {
   }
 
   private inform(payload: Readonly<Record<string, unknown>>): ConversationEffect {
-    const { data } = SessionInfoSchema.safeParse(payload);
+    const { data } = HermesSessionInfoSchema.safeParse(payload);
     if (data === undefined) {
       return 'none';
     }
@@ -253,7 +269,7 @@ export class ConversationState {
   }
 
   private firstRowAt(): string | null {
-    return this.window.cursor === null ? momentOf(this.window.rows[0]?.timestamp) : null;
+    return !this.window.hasEarlier ? momentOf(this.window.rows[0]?.timestamp) : null;
   }
 
   private moment(): string {

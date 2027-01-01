@@ -55,6 +55,7 @@ export class HermesGatewayStub {
   readonly detached: string[] = [];
   readonly interrupts: StubPayload[] = [];
   readonly uploads: StubPayload[] = [];
+  onUpload: () => void = () => undefined;
   private readonly conversations = new Map<string, HermesConversationStub>();
   private readonly memories = new WeakMap<WebSocket, ViewerMemory>();
   private readonly lost: string[] = [];
@@ -250,6 +251,7 @@ export class HermesGatewayStub {
     params: StubPayload,
   ): StubAnswer {
     this.uploads.push({ method, ...params });
+    this.onUpload();
     if (method === 'image.attach_bytes') {
       const name = `upload_${String(this.uploads.length).padStart(8, '0')}.png`;
       const path = `/data/hermes/cache/images/${name}`;

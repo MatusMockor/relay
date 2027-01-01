@@ -108,19 +108,22 @@ export class HermesConversationStub {
     };
   }
 
-  startTurn(): void {
+  startTurn(batch = 1): void {
     this.turns += 1;
     this.generation += 1;
     this.isRunning = true;
     this.place = { segment: 0, offset: 0 };
     this.kept = '';
-    const next = this.pending.find(({ status }) => status === 'queued');
-    if (next !== undefined) {
-      next.status = 'started';
+    const taken = this.pending.filter(({ status }) => status === 'queued').slice(0, batch);
+    const ids = taken.map((input) => input.input_id);
+    taken.forEach((input) => {
+      input.status = 'started';
+    });
+    if (taken.length > 0) {
       this.add({
         role: 'user',
-        text: this.expanded(next),
-        display_metadata: { submission_id: next.input_id, submission_ids: [next.input_id] },
+        text: taken.map((input) => this.expanded(input)).join('\n\n'),
+        display_metadata: { submission_id: ids[0], submission_ids: ids },
       });
     }
     this.emit('message.start', { turn_id: this.turnId });
@@ -197,6 +200,16 @@ export class HermesConversationStub {
     }
     this.emit(`${String(prompt.kind)}.settled`, { prompt_id: promptId });
     return true;
+  }
+
+  queue(key: string, text: string): void {
+    const admission = `admission-${key}`;
+    this.pending.push({ admission_id: admission, input_id: key, text, status: 'queued' });
+  }
+
+  hold(): void {
+    this.isHeld = true;
+    this.inform();
   }
 
   call(id: string, method: string, params: StubPayload = {}): void {

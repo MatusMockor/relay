@@ -35,7 +35,7 @@ describe('opening a Hermes conversation', () => {
     });
     expect(watched.detail).toMatchObject({
       title: 'Plán týždňa',
-      place: 'Profil Práca',
+      place: 'Práca',
       state: 'done',
       working: false,
       stopKey: null,
@@ -60,7 +60,7 @@ describe('opening a Hermes conversation', () => {
     );
   });
 
-  it('joins a live conversation as a reconnect and leaves it running', async () => {
+  it('follows a live conversation without joining it', async () => {
     const live = stub.gateway.add({
       id: 'live-1',
       profile: 'work',
@@ -73,8 +73,7 @@ describe('opening a Hermes conversation', () => {
       expect(stopKey).toBe(String(live.generation));
     });
     await watched.leave();
-    expect(stub.gateway.opens).toEqual(['quiet live-1']);
-    expect(stub.gateway.detached).toEqual(['live-1']);
+    expect([stub.gateway.opens, stub.gateway.detached]).toEqual([[], []]);
     expect(live.isRunning).toBe(true);
     expect(stub.calls.filter(({ params }) => 'end_reason' in params)).toEqual([]);
     expect(methods()).not.toContain('session.interrupt');
@@ -135,6 +134,18 @@ describe('opening a Hermes conversation', () => {
     await watched.leave();
   });
 
+  it('reads a long run of closing marks without slowing down', async () => {
+    const text = `Pozri @file:/data/a${'.'.repeat(300_000)}x`;
+    stub.gateway.add({ id: 'marks', profile: 'work', rows: [{ role: 'user', text }] });
+    const startedAt = performance.now();
+    const watched = watchConversation(hermesWork(stub), hermesRef('marks'));
+    await watched.until(({ entries }) => {
+      expect(entries).toHaveLength(1);
+    });
+    expect(performance.now() - startedAt).toBeLessThan(3_000);
+    await watched.leave();
+  });
+
   it('recognises a stored tool that reports its failure', async () => {
     const tool = (id: string, content: unknown) => ({
       role: 'tool',
@@ -177,7 +188,7 @@ describe('opening a Hermes conversation', () => {
     await watched.leave();
   });
 
-  it('joins a stored conversation once somebody starts it', async () => {
+  it('follows a stored conversation once somebody starts it', async () => {
     const stored = stub.gateway.add({
       id: 'quiet',
       profile: 'work',
@@ -197,7 +208,7 @@ describe('opening a Hermes conversation', () => {
     await watched.until(() => {
       expect(watched.texts.at(-1)).toBe('Hermes: Už to robím');
     });
-    expect(stub.gateway.opens).toEqual(['quiet quiet']);
+    expect(stub.gateway.opens).toEqual([]);
     await watched.leave();
   });
 
@@ -230,7 +241,7 @@ describe('opening a Hermes conversation', () => {
     stub.gateway.add({ id: 'mine', profile: 'home', isLive: true, rows: [] });
     const watched = watchConversation(hermesWork(stub), hermesRef('mine', 'home'));
     await watched.until(({ place }) => {
-      expect(place).toBe('Profil Doma');
+      expect(place).toBe('Doma');
     });
     await watched.leave();
     const scoped = stub.calls.filter(({ method }) => method !== 'profiles.list');

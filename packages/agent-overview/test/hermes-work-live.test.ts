@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { HermesConversationStub } from './support/hermes-conversation-stub';
 import { HermesStub } from './support/hermes-stub';
-import { hermesRef, hermesWork, watchConversation } from './support/hermes-work';
+import { hermesRef, hermesWork, takePart, watchConversation } from './support/hermes-work';
 
 let stub: HermesStub;
 let live: HermesConversationStub;
@@ -21,8 +21,8 @@ afterEach(async () => {
   await stub.stop();
 });
 
-const open = async () => {
-  const watched = watchConversation(hermesWork(stub), hermesRef('live'));
+const open = async (work = hermesWork(stub)) => {
+  const watched = watchConversation(work, hermesRef('live'));
   await watched.until(({ entries }) => {
     expect(entries.length).toBeGreaterThan(0);
   });
@@ -152,7 +152,9 @@ describe('a live Hermes turn', () => {
   });
 
   it('ignores a frame that arrives twice', async () => {
-    const watched = await open();
+    const work = hermesWork(stub);
+    const watched = await open(work);
+    await takePart(work, live);
     live.startTurn();
     live.write('raz ');
     const [copy] = live.ring.slice(-1);

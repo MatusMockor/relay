@@ -1,3 +1,4 @@
+import { isOwnInput } from './held-queue';
 import type { HermesPending } from './hermes-work-schemas';
 import { readOwnMessage } from './own-message';
 import { inputItemId } from './row-items';
@@ -9,13 +10,11 @@ interface KnownInput {
   readonly isListed: boolean;
 }
 
-const isShown = ({ automation, display_kind }: HermesPending): boolean =>
-  automation !== true && display_kind !== 'hidden';
-
 const itemOf = ({ pending, at }: KnownInput): MessageItem => {
   const { text, files } = readOwnMessage(pending.text ?? '');
   const id = inputItemId(pending.input_id);
-  return { kind: 'message', id, author: 'me', at, text, files, streaming: false };
+  const keys = [pending.input_id];
+  return { kind: 'message', id, author: 'me', at, text, files, keys, streaming: false };
 };
 
 export class InputBook {
@@ -25,6 +24,10 @@ export class InputBook {
     return [...this.inputs.values()].some(
       ({ isListed, pending }) => isListed && pending.status === 'queued',
     );
+  }
+
+  get listed(): HermesPending[] {
+    return [...this.inputs.values()].flatMap(({ isListed, pending }) => (isListed ? pending : []));
   }
 
   list(pending: readonly HermesPending[], at: string): boolean {
@@ -51,7 +54,7 @@ export class InputBook {
 
   takeUnlisted(): MessageItem[] {
     const left = [...this.inputs.values()].filter(
-      ({ isListed, pending }) => !isListed && isShown(pending),
+      ({ isListed, pending }) => !isListed && isOwnInput(pending),
     );
     this.dropUnlisted();
     return left.map(itemOf);
@@ -59,7 +62,7 @@ export class InputBook {
 
   items(isQueued: boolean): MessageItem[] {
     return [...this.inputs.values()]
-      .filter(({ pending }) => isShown(pending) && (pending.status === 'queued') === isQueued)
+      .filter(({ pending }) => isOwnInput(pending) && (pending.status === 'queued') === isQueued)
       .map(itemOf)
       .filter(({ text, files }) => text !== '' || files.length > 0);
   }

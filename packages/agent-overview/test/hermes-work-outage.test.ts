@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { HermesConversationStub } from './support/hermes-conversation-stub';
 import { HermesStub } from './support/hermes-stub';
-import { hermesRef, hermesWork, watchConversation } from './support/hermes-work';
+import { hermesRef, hermesWork, takePart, watchConversation } from './support/hermes-work';
 
 let stub: HermesStub;
 let live: HermesConversationStub;
@@ -23,8 +23,8 @@ afterEach(async () => {
 
 const { signal } = new AbortController();
 
-const open = async () => {
-  const watched = watchConversation(hermesWork(stub), hermesRef('live'));
+const open = async (work = hermesWork(stub)) => {
+  const watched = watchConversation(work, hermesRef('live'));
   await watched.until(({ entries }) => {
     expect(entries.length).toBeGreaterThan(0);
   });
@@ -33,7 +33,10 @@ const open = async () => {
 
 describe('a lost connection to Hermes', () => {
   it('catches up from the last event without duplicates or gaps', async () => {
-    const watched = await open();
+    const work = hermesWork(stub);
+    const watched = await open(work);
+    await takePart(work, live);
+    stub.gateway.opens.length = 0;
     live.startTurn();
     live.write('Jeden ');
     await watched.until(() => {
@@ -48,7 +51,7 @@ describe('a lost connection to Hermes', () => {
     expect(watched.events.map(({ type }) => type)).toEqual(
       expect.arrayContaining(['problem', 'recovered']),
     );
-    expect(stub.gateway.opens).toEqual(['quiet live', 'quiet live']);
+    expect(stub.gateway.opens).toEqual(['quiet live']);
     await watched.leave();
   });
 
@@ -87,14 +90,17 @@ describe('a lost connection to Hermes', () => {
   });
 
   it('joins again when the server says that events were skipped', async () => {
-    const watched = await open();
+    const work = hermesWork(stub);
+    const watched = await open(work);
+    await takePart(work, live);
+    stub.gateway.opens.length = 0;
     live.broadcast({
       jsonrpc: '2.0',
       method: 'event',
       params: { type: 'session.replay_gap', session_id: 'live', payload: {} },
     });
     await watched.until(() => {
-      expect(stub.gateway.opens).toHaveLength(2);
+      expect(stub.gateway.opens).toHaveLength(1);
     });
     await watched.leave();
   });
@@ -131,6 +137,24 @@ describe('a lost connection to Hermes', () => {
   });
 });
 
+describe('a gateway lost after it took a message', () => {
+  it('never claims that the message was not sent', async () => {
+    stub.lossCode = 4513;
+    stub.gateway.loseReplyTo('prompt.submit');
+    const requestKey = '7d1f0a52-58c2-4a0b-9d3b-0a4f6f0f1a11';
+    const message = {
+      ref: hermesRef('live'),
+      replyKey: 'open',
+      text: 'Raz',
+      files: [],
+      requestKey,
+    };
+    const sent = hermesWork(stub).reply(message, signal);
+    await expect(sent).resolves.toMatchObject({ status: 'uncertain' });
+    expect(live.submitted.size).toBe(1);
+  });
+});
+
 describe('a turn stopped after an outage', () => {
   it('replaces the streamed text with the stored answer', async () => {
     live.startTurn();
@@ -139,6 +163,7 @@ describe('a turn stopped after an outage', () => {
     await watched.until(({ stopKey }) => {
       expect(stopKey).not.toBeNull();
     });
+    await takePart(work, live);
     live.write('jeden ');
     await watched.until(() => {
       expect(watched.texts.at(-1)).toMatch(/jeden/);

@@ -23,6 +23,7 @@ export const HermesWorkSessionsSchema = z.object({ sessions: z.array(HermesWorkS
 const MetadataSchema = z
   .object({
     submission_id: TextSchema,
+    submission_ids: z.array(z.string()).nullish().catch(null),
     display_text: TextSchema,
     model_only: z.boolean().nullish(),
     interrupted: z.boolean().nullish(),
@@ -63,6 +64,13 @@ export const HermesPendingSchema = z.object({
   display_kind: TextSchema,
 });
 export type HermesPending = z.infer<typeof HermesPendingSchema>;
+
+export const HermesSessionInfoSchema = z.object({
+  pending: z.array(HermesPendingSchema).nullish(),
+  queue_held: z.boolean().nullish(),
+  running: z.boolean().nullish(),
+  title: z.string().nullish(),
+});
 
 export const HermesPromptSchema = z.object({
   kind: z.enum(['approval', 'clarify']),

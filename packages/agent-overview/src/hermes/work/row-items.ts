@@ -63,13 +63,19 @@ const noteOf = (row: HermesRow, label: string): WorkItem => {
   };
 };
 
+export const submissionsOf = ({ display_metadata: metadata }: HermesRow): string[] => {
+  const single = metadata?.submission_id;
+  return [...new Set([...(single ? [single] : []), ...(metadata?.submission_ids ?? [])])];
+};
+
 const messageOf = (row: HermesRow): WorkItem | null => {
   const isMine = row.role === 'user';
   const { text, files } = writtenBy(row);
   if (text === '' && files.length === 0) {
     return null;
   }
-  const submission = isMine ? row.display_metadata?.submission_id : null;
+  const keys = isMine ? submissionsOf(row) : [];
+  const [submission] = keys;
   return {
     kind: 'message',
     id: submission ? inputItemId(submission) : rowIdOf(row),
@@ -77,6 +83,7 @@ const messageOf = (row: HermesRow): WorkItem | null => {
     at: momentOf(row.timestamp),
     text,
     files,
+    keys,
     streaming: false,
   };
 };

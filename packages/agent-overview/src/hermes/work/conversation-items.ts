@@ -1,12 +1,15 @@
 import type { InputBook } from './input-book';
 import type { LiveTurn } from './live-turn';
+import { heldNote } from './held-queue';
 import type { HermesRow } from './hermes-work-schemas';
-import { isNamedInput, itemsOfRows } from './row-items';
+import { isNamedInput } from './row-items';
 import type { ToolFailures } from './tool-failures';
-import type { WorkItem } from './work-items';
+import type { TranscriptWindow } from './transcript-window';
+import type { MessageItem, WorkItem } from './work-items';
 
 interface ConversationParts {
-  readonly rows: readonly HermesRow[];
+  readonly window: TranscriptWindow;
+  readonly isHeld: boolean;
   readonly settling: readonly WorkItem[];
   readonly inputs: InputBook;
   readonly turn: LiveTurn;
@@ -51,17 +54,20 @@ export const endsInterrupted = (rows: readonly HermesRow[]): boolean =>
     .some(({ display_metadata: metadata }) => metadata?.interrupted === true);
 
 export const conversationItems = ({
-  rows,
+  window,
+  isHeld,
   settling,
   inputs,
   turn,
   failures,
 }: ConversationParts): WorkItem[] => {
-  const stored = itemsOfRows(rows).map((item) => withFailure(item, failures));
+  const stored = window.items.map((item) => withFailure(item, failures));
   const current = stored.slice(Math.max(0, stored.findLastIndex(isTurnStart)));
   const settled = unstored(current, settling);
-  const started = unstored(settled.length === 0 ? current : [], inputs.items(false));
+  const isNew = ({ keys }: MessageItem) => !keys.some((key) => window.holds(key));
+  const started = unstored(settled.length === 0 ? current : [], inputs.items(false).filter(isNew));
   const live = unstored(started.length + settled.length === 0 ? current : [], turn.items());
-  const queued = inputs.items(true).filter((input) => !stored.some(({ id }) => id === input.id));
-  return [...stored, ...settled, ...started, ...live, ...queued];
+  const queued = inputs.items(true).filter(isNew);
+  const held = isHeld && queued.length > 0 ? [heldNote(queued.length)] : [];
+  return [...stored, ...settled, ...started, ...live, ...held, ...queued];
 };
