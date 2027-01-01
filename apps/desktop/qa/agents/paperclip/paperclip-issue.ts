@@ -47,6 +47,8 @@ export interface DeskFile {
   readonly contentType: string;
   readonly byteSize: number;
   readonly content: string;
+  readonly sha256: string;
+  readonly createdByUserId: string;
 }
 
 export interface DeskInteraction {

@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { DeskRequest } from './desk-reply';
-import type { DeskFile } from './paperclip-issue';
+import { BOARD, type DeskFile } from './paperclip-issue';
 
 const NAME = /filename="([^"]*)"/;
 const TYPE = /content-type:\s*([^\r\n]+)/i;
@@ -22,6 +23,8 @@ export const uploadedFile = (
     originalFilename: NAME.exec(head)?.[1] ?? 'file',
     contentType: TYPE.exec(head)?.[1] ?? 'application/octet-stream',
     byteSize: Buffer.byteLength(content),
+    sha256: createHash('sha256').update(content).digest('hex'),
+    createdByUserId: BOARD,
     content,
   };
 };

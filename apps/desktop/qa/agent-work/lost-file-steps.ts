@@ -52,7 +52,7 @@ export const continueUnsureFile = async (context: WorkContext): Promise<void> =>
     await fileInput(main(page)).setInputFiles(FILE);
     await main(page).getByRole('button', { name: WORK.again, disabled: false }).waitFor();
   });
-  await expectPaperclip(context, 2, () => again.dblclick());
+  await expectPaperclip(context, 1, () => again.dblclick());
   await main(page).getByText(WORK.unsure).waitFor({ state: 'detached' });
   const [first, second, ...others] = sentWith(context, SENT.lostFile);
   assert.deepEqual(others, []);
@@ -61,6 +61,9 @@ export const continueUnsureFile = async (context: WorkContext): Promise<void> =>
   const [comment, ...doubled] = commentsWith(context, SENT.lostFile);
   assert.ok(comment !== undefined, 'the message arrived');
   assert.deepEqual(doubled, []);
-  const bound = storedFiles(context).filter(({ issueCommentId }) => issueCommentId === comment.id);
-  assert.equal(bound.length, 1, 'the message has its file once');
+  assert.deepEqual(
+    storedFiles(context).map(({ issueCommentId }) => issueCommentId),
+    [comment.id],
+    'the task has the file once, with its message',
+  );
 };

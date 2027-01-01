@@ -57,6 +57,9 @@ export const workButton = (page: Page, name: string): Locator =>
 export const waitingBar = (page: Page): Locator =>
   main(page).getByRole('region', { name: WORK.waiting, exact: true });
 
+export const refusedDecision = (page: Page): Locator =>
+  main(page).getByRole('region', { name: 'Neodoslané rozhodnutie', exact: true });
+
 export const openRunsOf = (page: Page, source: SourceName): Promise<void> =>
   openSidebarFolder(page, source);
 

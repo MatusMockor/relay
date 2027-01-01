@@ -2,11 +2,21 @@ import assert from 'node:assert/strict';
 import { type DeskIssue, deskRun, finishRun } from '../agents/paperclip/paperclip-issue';
 import { SOURCES } from '../app/names';
 import { toast } from '../app/toasts';
+import { takeThemed } from '../capture/themed-shots';
 import { eventually } from '../greenmail/eventually';
 import { assertNoWrites, expectPaperclip } from './expect-writes';
 import type { WorkContext } from './work-context';
 import { SENT, TASKS } from './work-texts';
-import { agentField, composer, main, openWork, waitingBar, WORK, workButton } from './work-view';
+import {
+  agentField,
+  composer,
+  main,
+  openWork,
+  refusedDecision,
+  waitingBar,
+  WORK,
+  workButton,
+} from './work-view';
 import { READY_AGENT } from './work-world';
 
 const READ_MS = 15_000;
@@ -93,9 +103,19 @@ const approveWithdrawn = async (context: WorkContext): Promise<void> => {
       });
     });
     await workButton(page, WORK.approve).dblclick();
-    await waitingBar(page).waitFor({ state: 'detached' });
+    const refused = refusedDecision(page);
+    await refused.waitFor();
+    assert.match(
+      await refused.getByRole('alert').innerText(),
+      /^Neodoslané rozhodnutie: Schváliť\. Úloha sa medzitým zmenila/,
+    );
     await composer(page, agentField()).waitFor();
-    await context.screenshot('paperclip approval withdrawn');
+    assert.equal(await workButton(page, WORK.approve).count(), 0);
+    await takeThemed(context, 'paperclip approval refused');
+    await changeAfterRead(context, 'ACM-11', () => undefined);
+    assert.ok(await refused.isVisible(), 'the refusal stays until the owner confirms it');
+    await refused.getByRole('button', { name: WORK.seen, exact: true }).click();
+    await waitingBar(page).waitFor({ state: 'detached' });
     assert.equal(issue.status, 'todo', 'the returned task is not closed');
   });
 };
