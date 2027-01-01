@@ -2,14 +2,14 @@ import type { AgentRun, AgentWorkRef } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { finishWriting, startAnew, type WorkPhase } from './state/new-work-store';
 
-const LOST_FILES =
-  'Prílohy po reštarte Relay nie sú k dispozícii, preto sa to isté zadanie nedá poslať znova. Uprav ho a prilož ich ešte raz.';
+const lostFilesText = (names: readonly string[]): string =>
+  `Relay po reštarte nemá prílohy tohto zadania: ${names.join(', ')}. Prilož ich znova a to isté zadanie sa bude dať poslať.`;
 
 export interface UncertainNoticeProps {
   readonly phase: Extract<WorkPhase, { readonly kind: 'uncertain' }>;
   readonly doubt: string;
   readonly nothingFound: string;
-  readonly lostFiles?: boolean;
+  readonly lostFiles?: readonly string[];
   readonly checkable?: boolean;
   readonly onOpen?: (ref: AgentWorkRef) => void;
 }
@@ -48,7 +48,7 @@ export function UncertainNotice({
   phase: { check, message },
   doubt,
   nothingFound,
-  lostFiles = false,
+  lostFiles = [],
   checkable = true,
   onOpen,
 }: UncertainNoticeProps) {
@@ -65,7 +65,7 @@ export function UncertainNotice({
       {check.kind === 'done' && check.found.length > 0 ? (
         <FoundRuns runs={check.found} onOpen={onOpen} />
       ) : null}
-      {checked && lostFiles ? <p>{LOST_FILES}</p> : null}
+      {lostFiles.length > 0 ? <p>{lostFilesText(lostFiles)}</p> : null}
       {decidable ? (
         <div className="cm-unsure-f">
           <Button onClick={finishWriting}>Vzniklo, zahodiť text</Button>

@@ -156,6 +156,8 @@ describe('writes to agents over IPC', () => {
     expect(expectOk(decided)).toEqual(DONE);
     expect(world.paperclip.decisions).toMatchObject([{ requestId: 'review-1' }]);
 
+    const targets = expectOk(await world.bridge.invoke('local.agentWork.targets'));
+    const sourceKey = targets.sourceKeys?.hermes ?? '';
     const start = (byte: number) =>
       world.bridge.invoke('local.agentWork.start', {
         work: {
@@ -165,6 +167,7 @@ describe('writes to agents over IPC', () => {
           files: [{ name: 'a.txt', mimeType: 'text/plain', bytes: new Uint8Array([byte]) }],
         },
         requestKey: OTHER_KEY,
+        sourceKey,
       });
     expect(expectOk(await start(1))).toEqual({ status: 'done', value: HERMES_REF });
     expect(await start(2)).toMatchObject({ ok: false, error: { code: 'conflict' } });

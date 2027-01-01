@@ -18,6 +18,8 @@ export interface AgentTargetChoice {
   readonly company: PaperclipWorkTarget | null;
   readonly agent: WorkAgentOption | null;
   readonly target: AgentTarget | null;
+  readonly sourceKey: string | null;
+  readonly replaced: boolean;
 }
 
 interface Wanted {
@@ -31,16 +33,27 @@ const sentTo = (attempt: AgentAttempt): Wanted =>
     ? { profile: attempt.profile, companyId: null, agentId: null }
     : { profile: null, companyId: attempt.companyId, agentId: attempt.agentId };
 
+const firstOf = <Item>(...groups: readonly (readonly Item[])[]): Item | null =>
+  groups.flat()[0] ?? null;
+
 const targetOf = (
   source: AgentWorkSourceKind,
-  { profile, company, agent }: Pick<AgentTargetChoice, 'profile' | 'company' | 'agent'>,
+  {
+    profile,
+    company,
+    agent,
+    sourceKey,
+  }: Pick<AgentTargetChoice, 'profile' | 'company' | 'agent' | 'sourceKey'>,
 ): AgentTarget | null => {
+  if (sourceKey === null) {
+    return null;
+  }
   if (source === 'hermes') {
-    return profile === null ? null : { source, profile: profile.profile };
+    return profile === null ? null : { source, sourceKey, profile: profile.profile };
   }
   return company === null || agent === null
     ? null
-    : { source, companyId: company.companyId, agentId: agent.id };
+    : { source, sourceKey, companyId: company.companyId, agentId: agent.id };
 };
 
 export const useAgentTarget = (
@@ -50,26 +63,37 @@ export const useAgentTarget = (
   const last = useLastChoice();
   const attempt = useNewWorkStore((state) => state.attempt);
   const sent = attempt === null || attempt.source === 't3' ? null : sentTo(attempt);
+  const sourceKey = targets?.sourceKeys?.[source] ?? null;
+  const shownFrom = attempt === null || attempt.source === 't3' ? null : attempt.sourceKey;
+  const knownKey = shownFrom ?? last.sourceKeys[source] ?? null;
+  const replaced = sourceKey !== null && knownKey !== null && sourceKey !== knownKey;
+  const preselects = sent === null && !replaced;
   const profiles = targets?.hermes ?? [];
   const companies = targets?.paperclip ?? [];
   const wantedProfile = sent?.profile ?? last.profile;
   const wantedCompany = sent?.companyId ?? last.companyId;
-  const profile = profiles.find((item) => item.profile === wantedProfile) ?? profiles[0] ?? null;
-  const company =
-    companies.find(({ companyId }) => companyId === wantedCompany) ?? companies[0] ?? null;
+  const profile = firstOf(
+    replaced ? [] : profiles.filter((item) => item.profile === wantedProfile),
+    preselects ? profiles : [],
+  );
+  const company = firstOf(
+    replaced ? [] : companies.filter(({ companyId }) => companyId === wantedCompany),
+    preselects ? companies : [],
+  );
   const wantedAgent = sent?.agentId ?? last.agents[company?.companyId ?? ''];
   const agents = company?.agents ?? [];
-  const agent =
-    agents.find(({ id }) => id === wantedAgent) ??
-    agents.find(({ paused }) => !paused) ??
-    agents[0] ??
-    null;
+  const agent = firstOf(
+    agents.filter(({ id }) => id === wantedAgent),
+    preselects ? [...agents.filter(({ paused }) => !paused), ...agents] : [],
+  );
   return {
     profiles,
     profile,
     companies,
     company,
     agent,
-    target: targetOf(source, { profile, company, agent }),
+    target: targetOf(source, { profile, company, agent, sourceKey }),
+    sourceKey,
+    replaced,
   };
 };

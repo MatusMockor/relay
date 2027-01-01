@@ -29,6 +29,7 @@ const start = (
         files,
       },
       requestKey,
+      sourceKey: 'paperclip-1',
     },
     world.signal,
   );

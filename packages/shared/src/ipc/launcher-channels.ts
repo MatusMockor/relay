@@ -4,6 +4,7 @@ import {
   LauncherCatalogInputSchema,
   LauncherCatalogSchema,
   LauncherConnectionSchema,
+  LauncherContinueInputSchema,
   LauncherDraftIdSchema,
   LauncherDraftSchema,
   LauncherEarlierSchema,
@@ -56,6 +57,10 @@ export const launcherInvokeChannels = {
   'local.launcher.reconcile': invokeChannel(
     z.object({ draftId: LauncherDraftIdSchema }),
     LauncherEarlierSchema,
+  ),
+  'local.launcher.continueLaunch': invokeChannel(
+    LauncherContinueInputSchema,
+    LauncherLaunchResultSchema,
   ),
   'local.launcher.launch': invokeChannel(LauncherLaunchInputSchema, LauncherLaunchResultSchema),
 };

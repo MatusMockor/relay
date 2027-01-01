@@ -11,7 +11,6 @@ import {
   type AgentWorkWrite,
 } from '@relay/shared/domain';
 import { isChanged, readable } from './agent-work-failures';
-import type { AgentWorkTargetReader } from './agent-work-targets';
 import type { OpenRuns } from './open-runs';
 import { readMarkedKey } from './source-mark';
 import type { Write, WriteDispatch } from './write-dispatch';
@@ -26,7 +25,6 @@ const UNCERTAIN_ACTION_MESSAGE =
 export interface AgentWorkWritesDeps {
   readonly dispatch: WriteDispatch;
   readonly runs: Pick<OpenRuns, 'shownFrom' | 'refresh'>;
-  readonly targets: Pick<AgentWorkTargetReader, 'offeredFrom'>;
 }
 
 interface RememberedWrite<Value> extends Omit<KeyedWrite<Value>, 'identity' | 'write'> {
@@ -76,9 +74,8 @@ export class AgentWorkWrites {
 
   async start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>> {
     const { files, ...work } = input.work;
-    const shownFrom = input.sourceKey ?? this.deps.targets.offeredFrom(work.source);
     try {
-      return await this.keyed(work.source, shownFrom, {
+      return await this.keyed(work.source, input.sourceKey, {
         outcomes: this.started,
         requestKey: input.requestKey,
         fingerprint: writeFingerprint(['start', work], files),

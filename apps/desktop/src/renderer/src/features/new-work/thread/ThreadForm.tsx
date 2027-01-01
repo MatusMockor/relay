@@ -7,9 +7,8 @@ import type { LauncherClient } from '../../launcher/launcher-client';
 import { nextOpeningId } from '../../launcher/launcher-store';
 import { LauncherProblem } from '../../launcher/LauncherProblem';
 import { type Picker, usePicker } from '../../launcher/picker/use-picker';
-import { UnsettledFooter } from '../../launcher/UnsettledFooter';
 import { useKeptFocus } from '../../launcher/use-kept-focus';
-import { StartAction } from '../agent/AgentActions';
+import { StartAction, UncertainActions } from '../agent/AgentActions';
 import { closeNewWork } from '../open-new-work';
 import { rememberChoice } from '../state/last-choice';
 import { isReadyToSend, useNewWorkStore } from '../state/new-work-store';
@@ -18,15 +17,20 @@ import { useStartShortcut } from '../use-start-shortcut';
 import { WorkFooter } from '../WorkFooter';
 import { WorkText } from '../WorkText';
 import type { StartedThread, ThreadDeps, ThreadPlan } from './start-thread';
-import { checkThread, startThread, startThreadAnyway } from './start-thread';
-import { THREAD_COPY } from './thread-copy';
+import { checkThread, continueThread, startThread } from './start-thread';
+import { REPEAT_RISK, THREAD_COPY } from './thread-copy';
+import { ThreadTargetLine } from './ThreadTargetLine';
 
 const planOf = ({ busy, choice, projects }: Picker): ThreadPlan | null => {
-  const project = choice?.project ?? null;
   const launchChoice = choice === null ? null : toLaunchChoice(choice);
-  return busy || projects.formOpen || launchChoice === null || project === null
-    ? null
-    : { choice: launchChoice, project };
+  const project = choice?.project ?? null;
+  const agent = choice?.agent ?? null;
+  if (busy || projects.formOpen || launchChoice === null || project === null || agent === null) {
+    return null;
+  }
+  const { title, isScratch } = project;
+  const { action } = launchChoice;
+  return { choice: launchChoice, target: { title, isScratch, agent: agent.label, action } };
 };
 
 export interface ThreadFormProps {
@@ -43,9 +47,12 @@ export function ThreadForm({ client, shortcut, onStarted, onProblem }: ThreadFor
   const defaultModel = useDefaultModel(client);
   const picker = usePicker(client, openingId, () => client.ownOptions(), defaultModel.value);
   const state = useNewWorkStore();
-  const { phase, files } = state;
+  const { attempt, phase, files } = state;
   const sending = phase.kind === 'sending';
   const uncertain = phase.kind === 'uncertain' ? phase : null;
+  const repeating = uncertain !== null || (phase.kind === 'sending' && phase.again);
+  const target = attempt?.source === 't3' ? attempt.target : null;
+  const risk = uncertain?.check.kind === 'done' ? (uncertain.check.repeatRisk ?? null) : null;
   const plan = planOf(picker);
   const deps = (): ThreadDeps => ({ client, now: new Date(), onStarted, onProblem });
   const startable = plan !== null && isReadyToSend(state, MAX_OWN_INSTRUCTION_LENGTH);
@@ -68,7 +75,10 @@ export function ThreadForm({ client, shortcut, onStarted, onProblem }: ThreadFor
   });
   return (
     <div ref={content} className="lch-form">
-      <LauncherChoice picker={picker} defaultModel={defaultModel} disabled={sending} />
+      {repeating ? null : (
+        <LauncherChoice picker={picker} defaultModel={defaultModel} disabled={sending} />
+      )}
+      {repeating && target !== null ? <ThreadTargetLine target={target} /> : null}
       <WorkText placeholder={THREAD_COPY.placeholder} maxLength={MAX_OWN_INSTRUCTION_LENGTH} />
       {phase.kind === 'failed' ? (
         <LauncherProblem text={phase.message} reason={phase.reason} onRetry={null} />
@@ -79,7 +89,7 @@ export function ThreadForm({ client, shortcut, onStarted, onProblem }: ThreadFor
         <UncertainNotice
           phase={uncertain}
           doubt={THREAD_COPY.uncertain}
-          nothingFound={THREAD_COPY.nothingFound}
+          nothingFound={REPEAT_RISK[risk ?? 'new-sign-in']}
         />
       )}
       {files.length > 0 ? <p className="lch-note">{THREAD_COPY.withoutFiles}</p> : null}
@@ -88,18 +98,16 @@ export function ThreadForm({ client, shortcut, onStarted, onProblem }: ThreadFor
           <StartAction label="Spustiť" sending={sending} disabled={!startable} onStart={start} />
         </WorkFooter>
       ) : (
-        <UnsettledFooter
-          launching={false}
-          checking={uncertain.check.kind === 'checking'}
-          disabled={plan === null || uncertain.check.kind !== 'done'}
-          onVerify={verify}
-          onStartAnyway={() => {
-            if (plan !== null) {
-              void startThreadAnyway(plan, deps());
-            }
-          }}
-          onCancel={closeNewWork}
-        />
+        <WorkFooter cancelLabel="Zavrieť" onCancel={closeNewWork}>
+          <UncertainActions
+            phase={uncertain}
+            lostFiles={false}
+            onCheck={verify}
+            onResend={() => {
+              void continueThread(deps());
+            }}
+          />
+        </WorkFooter>
       )}
     </div>
   );

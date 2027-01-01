@@ -120,18 +120,16 @@ describe('writes after a change of what the owner saw', () => {
   });
 
   it('starts new work only where its target was offered', async () => {
-    const start = (sourceKey?: string) =>
+    const start = (sourceKey = '') =>
       world.bridge.invoke('local.agentWork.start', {
         work: { source: 'hermes', profile: 'default', text: 'Zhrň podklady.', files: [] },
         requestKey: KEY,
-        ...(sourceKey === undefined ? {} : { sourceKey }),
+        sourceKey,
       });
     const offered = async () =>
       expectOk(await world.bridge.invoke('local.agentWork.targets')).sourceKeys?.hermes;
     const previous = await offered();
     await world.move('hermes');
-    expect(await start()).toMatchObject(CHANGED);
-
     const current = await offered();
     expect(await start(previous)).toMatchObject(CHANGED);
     expect(world.hermes.starts).toEqual([]);

@@ -79,6 +79,9 @@ export const LauncherFailureSchema = z.object({
 });
 export type LauncherFailure = z.infer<typeof LauncherFailureSchema>;
 
+export const LauncherRepeatRiskSchema = z.enum(['none', 'new-sign-in', 'linked-machine']);
+export type LauncherRepeatRisk = z.infer<typeof LauncherRepeatRiskSchema>;
+
 const LauncherThreadUrlSchema = z.url({ protocol: /^https$/ });
 
 export const LauncherOutcomeSchema = z.discriminatedUnion('status', [
@@ -208,6 +211,12 @@ export const LauncherLaunchInputSchema = z.object({
 });
 export type LauncherLaunchInput = z.infer<typeof LauncherLaunchInputSchema>;
 
+export const LauncherContinueInputSchema = z.object({
+  draftId: LauncherDraftIdSchema,
+  acceptedRisk: LauncherRepeatRiskSchema,
+});
+export type LauncherContinueInput = z.infer<typeof LauncherContinueInputSchema>;
+
 export const LauncherLaunchResultSchema = z.object({
   outcome: LauncherOutcomeSchema,
   choiceSaved: z.boolean(),
@@ -216,7 +225,9 @@ export type LauncherLaunchResult = z.infer<typeof LauncherLaunchResultSchema>;
 
 export const LauncherEarlierSchema = z.object({
   started: z.object({ url: LauncherThreadUrlSchema, choiceSaved: z.boolean() }).nullable(),
-  unsettled: LauncherFailureSchema.nullable(),
+  unsettled: LauncherFailureSchema.extend({
+    repeatRisk: LauncherRepeatRiskSchema.optional(),
+  }).nullable(),
 });
 export type LauncherEarlier = z.infer<typeof LauncherEarlierSchema>;
 

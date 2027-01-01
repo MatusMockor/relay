@@ -3,6 +3,7 @@ import {
   type AgentLauncher,
   type Clock,
   ImageAttacher,
+  type LaunchContinuer,
   type LaunchReconciler,
   type LaunchRecordRepository,
   LaunchService,
@@ -23,7 +24,7 @@ export interface T3Runtime {
   readonly mcpUrl: string;
   readonly directory: AgentDirectory & MachineReporter & ProjectLists & ProjectAccess;
   readonly projects: ProjectRegistry;
-  readonly launcher: AgentLauncher & LaunchReconciler;
+  readonly launcher: AgentLauncher & LaunchContinuer & LaunchReconciler;
 }
 
 export interface T3RuntimeSource {

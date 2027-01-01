@@ -4,16 +4,27 @@ import type { WorkPhase } from '../state/new-work-store';
 export interface UncertainActionsProps {
   readonly phase: Extract<WorkPhase, { readonly kind: 'uncertain' }>;
   readonly lostFiles: boolean;
+  readonly reachable?: boolean;
   readonly onCheck: () => void;
   readonly onResend: () => void;
 }
 
-export function UncertainActions({ phase, lostFiles, onCheck, onResend }: UncertainActionsProps) {
+export function UncertainActions({
+  phase,
+  lostFiles,
+  reachable = true,
+  onCheck,
+  onResend,
+}: UncertainActionsProps) {
   const { kind } = phase.check;
   return (
     <>
       {kind === 'done' && !lostFiles ? <Button onClick={onResend}>Poslať znova</Button> : null}
-      <Button variant="primary" disabled={kind === 'checking'} onClick={onCheck}>
+      <Button
+        variant={reachable ? 'primary' : 'default'}
+        disabled={kind === 'checking'}
+        onClick={onCheck}
+      >
         {kind === 'checking' ? 'Kontrolujem…' : 'Skontrolovať'}
       </Button>
     </>

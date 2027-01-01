@@ -5,6 +5,8 @@ import { workspaceFor } from '../access/action-plan';
 import type {
   AgentLauncher,
   EarlierLaunches,
+  LaunchContinuation,
+  LaunchContinuer,
   LaunchOutcome,
   LaunchReconciler,
   LaunchRecord,
@@ -25,10 +27,11 @@ import { buildLaunchPrompt } from '../prompt/launch-prompt';
 import { buildLaunchTitle } from '../prompt/launch-title';
 import { DEFAULT_REPLY_STYLES } from '../prompt/reply-styles';
 import { visibleMessages } from '../prompt/source-block';
-import { mayHaveRun, toFailedLaunch } from './launch-failure';
+import { failedLaunch, mayHaveRun, toFailedLaunch } from './launch-failure';
 import { LaunchPreflight, type LaunchTarget } from './launch-preflight';
 import { LaunchSettlement, outcomeOf, startedOutcome, UNCERTAIN } from './launch-settlement';
 import { LostLaunchFinder } from './lost-launch-finder';
+import { repeatRiskOf, signInKeyOf } from './repeat-risk';
 import { createSourceFingerprint } from './source-fingerprint';
 
 export interface LaunchServiceOptions {
@@ -44,11 +47,13 @@ export interface LaunchServiceOptions {
 
 const DEFAULT_LOOKUP_WAITS_MS = [0, 1000, 2000, 4000];
 
+const NOTHING_TO_CONTINUE = failedLaunch('unavailable', 'Predchádzajúce spustenie sa nenašlo.');
+
 const defaultDelay: Delay = async (milliseconds) => {
   await wait(milliseconds);
 };
 
-export class LaunchService implements AgentLauncher, LaunchReconciler {
+export class LaunchService implements AgentLauncher, LaunchContinuer, LaunchReconciler {
   private readonly preflight: LaunchPreflight;
   private readonly settlement: LaunchSettlement;
   private readonly running = new Map<string, Promise<LaunchOutcome>>();
@@ -81,6 +86,10 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
     return launching;
   }
 
+  continueLaunch(launch: LaunchContinuation): Promise<LaunchOutcome> {
+    return this.sources.take(createSourceFingerprint(launch), () => this.continueOnce(launch));
+  }
+
   reconcile(source: LaunchSource): Promise<EarlierLaunches> {
     return this.settlement.reconcile(source);
   }
@@ -104,8 +113,34 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
     return unsettled ?? started ?? this.startNew(request);
   }
 
+  private async continueOnce({
+    acceptedRisk,
+    ...launch
+  }: LaunchContinuation): Promise<LaunchOutcome> {
+    const record = await this.settlement.lastUncertain(launch);
+    if (record === null) {
+      const { started } = await this.reconcile(launch);
+      return started ?? NOTHING_TO_CONTINUE;
+    }
+    const { choice, requestKey } = record;
+    try {
+      const input = await this.prepare({ ...launch, choice, requestKey });
+      const repeatRisk = repeatRiskOf(record, await this.options.sessions.current());
+      if (repeatRisk !== 'none' && repeatRisk !== acceptedRisk) {
+        return { ...UNCERTAIN, repeatRisk, mayHaveStarted: true };
+      }
+      return await this.send(record, input);
+    } catch (error) {
+      const failed = toFailedLaunch(error);
+      if (failed === null) {
+        throw error;
+      }
+      return { ...failed, mayHaveStarted: true };
+    }
+  }
+
   private async startNew(request: LaunchRequest): Promise<LaunchOutcome> {
-    const record: LaunchRecord = {
+    const draft: LaunchRecord = {
       requestKey: request.requestKey,
       sourceFingerprint: createSourceFingerprint(request),
       container: request.container,
@@ -117,6 +152,8 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
     };
     try {
       const input = await this.prepare(request);
+      const signInKey = signInKeyOf(await this.options.sessions.current());
+      const record = { ...draft, signInKey };
       await this.options.records.save(record);
       return await this.send(record, input);
     } catch (error) {
@@ -124,7 +161,7 @@ export class LaunchService implements AgentLauncher, LaunchReconciler {
       if (failed === null) {
         throw error;
       }
-      return this.settlement.finish(record, failed);
+      return this.settlement.finish(draft, failed);
     }
   }
 
