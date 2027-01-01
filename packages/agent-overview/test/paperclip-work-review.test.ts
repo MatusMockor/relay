@@ -141,6 +141,23 @@ describe('reviewing a Paperclip task', () => {
     expect((await world.detail(issue)).requests).toEqual([]);
   });
 
+  it.each([
+    ['their review', stage({ type: 'user', agentId: null, userId: 'colleague' }), ME],
+    ['their task', null, 'colleague'],
+  ])(
+    'does not take %s from a colleague by a reply',
+    async (_name, executionState, assigneeUserId) => {
+      const issue = world.board.addIssue({ ...MINE, executionState, assigneeUserId });
+      world.board.addRun(issue.id);
+      expect((await world.detail(issue)).reply).toMatchObject({ allowed: false });
+      const input = { ref: refOf(issue), text: 'Ahoj', files: [], requestKey: randomUUID() };
+      await expect(world.source.reply(input, world.signal)).rejects.toMatchObject({
+        reason: 'refused',
+      });
+      expect(world.writes).toEqual([]);
+    },
+  );
+
   it('passes on that the rules of the task forbid the approval', async () => {
     const issue = world.board.addIssue({ ...MINE, reviewPolicy: 'human_denied' });
     const requestId = await world.request(issue, 'review');
