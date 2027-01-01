@@ -82,6 +82,8 @@ export class ConversationState {
 
   restart(): void {
     this.generation = null;
+    this.isHeld = false;
+    this.inputs.clear();
     this.requests.clear();
     this.turn.begin('');
   }
@@ -97,7 +99,7 @@ export class ConversationState {
   }
 
   accept(page: HermesTranscript, mark: number): void {
-    this.window.accept(page);
+    this.window.accept(page, this.inputs.ids);
     if (mark !== this.completions) {
       return;
     }

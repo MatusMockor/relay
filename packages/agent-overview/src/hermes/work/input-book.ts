@@ -30,6 +30,14 @@ export class InputBook {
     return [...this.inputs.values()].flatMap(({ isListed, pending }) => (isListed ? pending : []));
   }
 
+  get ids(): string[] {
+    return [...this.inputs.values()].map(({ pending }) => pending.input_id);
+  }
+
+  clear(): void {
+    this.inputs.clear();
+  }
+
   list(pending: readonly HermesPending[], at: string): boolean {
     const listed = new Set(pending.map(({ admission_id }) => admission_id));
     const left = [...this.inputs.values()].filter(
