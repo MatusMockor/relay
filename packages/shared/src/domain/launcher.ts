@@ -17,6 +17,7 @@ import { IsoDateTimeSchema } from './primitives';
 
 export const MAX_LAUNCHER_MESSAGES = 1000;
 export const MAX_WANTED_MODELS = 20;
+export const MAX_OWN_INSTRUCTION_LENGTH = 50_000;
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -104,7 +105,19 @@ export const LauncherMailMessageSchema = z.object({
 });
 export type LauncherMailMessage = z.infer<typeof LauncherMailMessageSchema>;
 
+export const LauncherOwnSourceSchema = z.object({
+  kind: z.literal('own'),
+  id: z.uuid(),
+  text: z
+    .string()
+    .max(MAX_OWN_INSTRUCTION_LENGTH)
+    .refine((text) => text.trim() !== '', 'Napíš zadanie.'),
+  writtenAt: IsoDateTimeSchema,
+});
+export type LauncherOwnSource = z.infer<typeof LauncherOwnSourceSchema>;
+
 export const LauncherSourceSchema = z.discriminatedUnion('kind', [
+  LauncherOwnSourceSchema,
   z.object({
     kind: z.literal('slack'),
     connection: ChatConnectionSchema.pick({ id: true, workspaceName: true }),
