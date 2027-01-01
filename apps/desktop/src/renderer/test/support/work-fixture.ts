@@ -40,6 +40,7 @@ export const workMessage = (
   markdown: input.id,
   streaming: false,
   files: [],
+  requestKey: null,
   ...input,
 });
 

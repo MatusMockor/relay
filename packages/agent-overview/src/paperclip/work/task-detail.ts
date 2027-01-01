@@ -10,6 +10,7 @@ import { toIso } from '../../core/timestamp';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
 import { planReply } from './reply-plan';
 import { responsibleAgentOf } from './responsible-agent';
+import { stopKeyOf } from './stop-key';
 import { toEntries } from './task-entries';
 import { toRequests } from './task-requests';
 
@@ -95,8 +96,10 @@ export const toWorkDetail = (task: PaperclipTask): AgentWorkDetail => {
     hasEarlier: task.hasEarlier,
     requests,
     working: task.liveRuns.length > 0,
-    canStop: task.liveRuns.length > 0,
+    stopKey: stopKeyOf(task.liveRuns),
     reply,
+    replyKey: JSON.stringify([isClosed(issue), agent?.id ?? null]),
+    replyNotice: null,
     acceptsFiles: reply.allowed,
   };
 };

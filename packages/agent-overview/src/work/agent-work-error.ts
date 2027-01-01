@@ -1,6 +1,6 @@
 import { AgentSourceError } from '../core/agent-source-error';
 
-export type AgentWorkRefusal = 'notFound' | 'refused' | 'unsupported';
+export type AgentWorkRefusal = 'notFound' | 'refused' | 'changed' | 'unsupported';
 
 export class AgentWorkError extends AgentSourceError {
   constructor(
@@ -12,6 +12,10 @@ export class AgentWorkError extends AgentSourceError {
     this.name = 'AgentWorkError';
   }
 }
+
+export const changedWork = (
+  message = 'Stav sa medzitým zmenil, nič sa neodoslalo. Skontroluj ho a skús to znova.',
+): AgentWorkError => new AgentWorkError('changed', message);
 
 export const unsupportedWork = (): AgentWorkError =>
   new AgentWorkError('unsupported', 'Túto akciu tento zdroj v Relay nepodporuje.');

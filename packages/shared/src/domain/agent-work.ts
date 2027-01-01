@@ -6,6 +6,7 @@ import { IsoDateTimeSchema } from './primitives';
 export const MAX_AGENT_WORK_MARKDOWN = 2_000_000;
 
 const IdSchema = z.string().min(1).max(512);
+export const AgentWorkStateKeySchema = z.string().min(1).max(20_000);
 const LabelSchema = z.string().max(2_000);
 const TextSchema = z.string().max(100_000);
 const MarkdownSchema = z.string().max(MAX_AGENT_WORK_MARKDOWN);
@@ -34,6 +35,7 @@ export const AgentWorkEntrySchema = z.discriminatedUnion('kind', [
     markdown: MarkdownSchema,
     streaming: z.boolean(),
     files: z.array(AgentWorkFileSchema).max(500),
+    requestKey: z.uuid().nullable().default(null),
   }),
   z.object({
     kind: z.literal('document'),
@@ -116,8 +118,10 @@ export const AgentWorkDetailSchema = z.object({
   hasEarlier: z.boolean(),
   requests: z.array(AgentWorkRequestSchema).max(500),
   working: z.boolean(),
-  canStop: z.boolean(),
+  stopKey: AgentWorkStateKeySchema.nullable(),
   reply: AgentWorkReplySchema,
+  replyKey: AgentWorkStateKeySchema,
+  replyNotice: LabelSchema.nullable(),
   acceptsFiles: z.boolean(),
 });
 export type AgentWorkDetail = z.infer<typeof AgentWorkDetailSchema>;

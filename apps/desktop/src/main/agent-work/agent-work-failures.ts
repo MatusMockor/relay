@@ -16,6 +16,7 @@ const STATUS_CODES: Readonly<Record<AgentSourceError['status'], ApiErrorCode>> =
 const REFUSAL_CODES: Readonly<Record<AgentWorkRefusal, ApiErrorCode>> = {
   notFound: 'not_found',
   refused: 'conflict',
+  changed: 'conflict',
   unsupported: 'not_implemented',
 };
 
@@ -43,7 +44,7 @@ export const problemOf = (error: unknown): AgentWorkProblem => {
 
 export const isLasting = (error: unknown): boolean => {
   if (error instanceof AgentWorkError) {
-    return error.reason !== 'refused';
+    return error.reason === 'notFound' || error.reason === 'unsupported';
   }
   return error instanceof AgentSourceError && error.status !== 'offline';
 };

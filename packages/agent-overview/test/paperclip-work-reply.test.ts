@@ -19,7 +19,11 @@ const reply = (
   text: string,
   requestKey: string = randomUUID(),
   files: ReturnType<typeof textFile>[] = [],
-) => world.source.reply({ ref: refOf(issue), text, files, requestKey }, world.signal);
+) =>
+  world.source.reply(
+    { ref: refOf(issue), replyKey: 'open', text, files, requestKey },
+    world.signal,
+  );
 
 describe('replying to a Paperclip task', () => {
   it('sends one comment to the assigned agent and leaves the status alone', async () => {
@@ -220,7 +224,7 @@ describe('replying to a Paperclip task', () => {
     });
     await closed.stop();
     await slow.source.reply(
-      { ref: refOf(issue), text: 'Ahoj', files: [], requestKey: randomUUID() },
+      { ref: refOf(issue), replyKey: 'open', text: 'Ahoj', files: [], requestKey: randomUUID() },
       slow.signal,
     );
     await vi.waitFor(() => {

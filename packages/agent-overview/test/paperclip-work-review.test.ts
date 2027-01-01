@@ -177,7 +177,13 @@ describe('reviewing a Paperclip task', () => {
       const issue = world.board.addIssue({ ...MINE, executionState, assigneeUserId });
       world.board.addRun(issue.id);
       expect((await world.detail(issue)).reply).toMatchObject({ allowed: false });
-      const input = { ref: refOf(issue), text: 'Ahoj', files: [], requestKey: randomUUID() };
+      const input = {
+        ref: refOf(issue),
+        replyKey: 'open',
+        text: 'Ahoj',
+        files: [],
+        requestKey: randomUUID(),
+      };
       await expect(world.source.reply(input, world.signal)).rejects.toMatchObject({
         reason: 'refused',
       });

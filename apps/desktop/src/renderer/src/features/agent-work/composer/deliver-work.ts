@@ -38,7 +38,11 @@ const settle = (opened: OpenedWork, { note, files }: WorkComposerState): void =>
   }
 };
 
-const deliver = async (opened: OpenedWork, attempt: WorkAttempt): Promise<void> => {
+const deliver = async (
+  opened: OpenedWork,
+  attempt: WorkAttempt,
+  { replyKey }: AgentWorkDetail,
+): Promise<void> => {
   const { work, client } = opened;
   const state = workComposerOf(work);
   const { text, note } = state;
@@ -52,7 +56,7 @@ const deliver = async (opened: OpenedWork, attempt: WorkAttempt): Promise<void> 
   }
   const outcome = await outcomeOf(() =>
     note === null
-      ? client.reply({ ref: work, text, files, requestKey })
+      ? client.reply({ ref: work, replyKey, text, files, requestKey })
       : client.decide({
           ref: work,
           requestId: note.requestId,
@@ -74,13 +78,15 @@ const deliver = async (opened: OpenedWork, attempt: WorkAttempt): Promise<void> 
 
 export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
   const state = workComposerOf(opened.work);
-  if (!isUnlocked(state) || !canDeliver(state, shown)) {
+  const { detail } = shown;
+  if (detail === null || !isUnlocked(state) || !canDeliver(state, shown)) {
     return;
   }
-  await deliver(opened, {
+  const attempt = {
     requestKey: crypto.randomUUID(),
-    ...feedMarkOf(shown.detail?.entries ?? [], sentOf(state)),
-  });
+    ...feedMarkOf(detail.entries, sentOf(state)),
+  };
+  await deliver(opened, attempt, detail);
 };
 
 export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
@@ -88,10 +94,11 @@ export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void
   if (state.send.kind !== 'uncertain' || state.send.check !== 'missing') {
     return;
   }
-  if (state.lostFiles.length > 0 || !canDeliver(state, shown)) {
+  const { detail } = shown;
+  if (detail === null || state.lostFiles.length > 0 || !canDeliver(state, shown)) {
     return;
   }
-  await deliver(opened, state.send.attempt);
+  await deliver(opened, state.send.attempt, detail);
 };
 
 export const settleIfDelivered = (opened: OpenedWork, detail: AgentWorkDetail): boolean => {

@@ -11,8 +11,10 @@ import type {
   AgentWorkDecisionOf,
   AgentWorkListener,
   AgentWorkReplyOf,
+  AgentWorkResumeOf,
   AgentWorkSource,
   AgentWorkStartOf,
+  AgentWorkStopOf,
 } from '../../work/agent-work-source';
 import { decideCommand } from './decide-command';
 import { readEarlier } from './earlier-entries';
@@ -87,14 +89,14 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     );
   }
 
-  stop(ref: PaperclipWorkRef, signal: AbortSignal): Promise<void> {
+  stop(input: AgentWorkStopOf<'paperclip'>, signal: AbortSignal): Promise<void> {
     const { reads, writes } = this.deps(signal);
-    return this.waking(ref, () => stopTask(ref, reads, writes));
+    return this.waking(input.ref, () => stopTask(input, reads, writes));
   }
 
-  resumeAgent(ref: PaperclipWorkRef, signal: AbortSignal): Promise<void> {
+  resumeAgent(input: AgentWorkResumeOf<'paperclip'>, signal: AbortSignal): Promise<void> {
     const { reads, writes } = this.deps(signal);
-    return this.waking(ref, () => resumeTaskAgent(ref, reads, writes));
+    return this.waking(input.ref, () => resumeTaskAgent(input, reads, writes));
   }
 
   async targets(signal: AbortSignal): Promise<PaperclipWorkTarget[]> {

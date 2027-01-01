@@ -9,7 +9,9 @@ import {
   type AgentWorkRef,
   AgentWorkRefSchema,
   type AgentWorkReplyInput,
+  type AgentWorkResumeInput,
   type AgentWorkStartInput,
+  type AgentWorkStopInput,
   type AgentWorkTargets,
   type AgentWorkWrite,
   type ApiErrorBody,
@@ -50,8 +52,10 @@ export const agentWorkDetail = (input: Partial<AgentWorkDetail> = {}): AgentWork
   hasEarlier: false,
   requests: [],
   working: false,
-  canStop: false,
+  stopKey: null,
   reply: { allowed: true },
+  replyKey: 'open',
+  replyNotice: null,
   acceptsFiles: true,
   ...input,
 });
@@ -65,8 +69,8 @@ interface RecordedWrites {
   readonly reply: AgentWorkReplyInput[];
   readonly decide: AgentWorkDecisionInput[];
   readonly start: AgentWorkStartInput[];
-  readonly stop: AgentWorkRef[];
-  readonly resumeAgent: AgentWorkRef[];
+  readonly stop: AgentWorkStopInput[];
+  readonly resumeAgent: AgentWorkResumeInput[];
   readonly openFile: { readonly ref: AgentWorkRef; readonly fileId: string }[];
 }
 
@@ -187,10 +191,6 @@ export class AgentWorkBridgeStub {
   }
 
   private record(name: keyof Answers, input: unknown): void {
-    if (name === 'stop' || name === 'resumeAgent') {
-      this.writes[name].push((input as { readonly ref: AgentWorkRef }).ref);
-      return;
-    }
     if (Object.hasOwn(this.writes, name)) {
       (this.writes[name as keyof RecordedWrites] as unknown[]).push(input);
     }

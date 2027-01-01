@@ -4,8 +4,10 @@ import type {
   AgentWorkEvent,
   AgentWorkPage,
   AgentWorkReplyInput,
+  AgentWorkResumeInput,
   AgentWorkSourceKind,
   AgentWorkStartInput,
+  AgentWorkStopInput,
   AgentWorkUpload,
   AgentWorkWrite,
   HermesNewWork,
@@ -43,6 +45,14 @@ export type AgentWorkDecisionOf<Kind extends AgentWorkSourceKind> = AgentWorkDec
   readonly ref: AgentWorkRefOf<Kind>;
 };
 
+export type AgentWorkStopOf<Kind extends AgentWorkSourceKind> = AgentWorkStopInput & {
+  readonly ref: AgentWorkRefOf<Kind>;
+};
+
+export type AgentWorkResumeOf<Kind extends AgentWorkSourceKind> = AgentWorkResumeInput & {
+  readonly ref: AgentWorkRefOf<Kind>;
+};
+
 export type AgentWorkStartOf<Kind extends AgentWorkSourceKind> = AgentWorkStartInput & {
   readonly work: AgentWorkShapes[Kind]['work'];
 };
@@ -55,8 +65,8 @@ export interface AgentWorkSource<Kind extends AgentWorkSourceKind = AgentWorkSou
   file(ref: AgentWorkRefOf<Kind>, fileId: string, signal: AbortSignal): Promise<AgentWorkUpload>;
   reply(input: AgentWorkReplyOf<Kind>, signal: AbortSignal): Promise<AgentWorkWrite<null>>;
   decide(input: AgentWorkDecisionOf<Kind>, signal: AbortSignal): Promise<AgentWorkWrite<null>>;
-  stop(ref: AgentWorkRefOf<Kind>, signal: AbortSignal): Promise<void>;
-  resumeAgent(ref: AgentWorkRefOf<Kind>, signal: AbortSignal): Promise<void>;
+  stop(input: AgentWorkStopOf<Kind>, signal: AbortSignal): Promise<void>;
+  resumeAgent(input: AgentWorkResumeOf<Kind>, signal: AbortSignal): Promise<void>;
   targets(signal: AbortSignal): Promise<AgentWorkTargetsOf<Kind>>;
   start(
     input: AgentWorkStartOf<Kind>,

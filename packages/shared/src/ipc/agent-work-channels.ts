@@ -9,7 +9,9 @@ import { AgentWorkRefSchema } from '../domain/agent-work-ref';
 import {
   AgentWorkDecisionInputSchema,
   AgentWorkReplyInputSchema,
+  AgentWorkResumeInputSchema,
   AgentWorkStartInputSchema,
+  AgentWorkStopInputSchema,
   AgentWorkTargetsSchema,
   agentWorkWriteSchema,
 } from '../domain/agent-work-writes';
@@ -36,8 +38,8 @@ export const agentWorkInvokeChannels = {
     AgentWorkDecisionInputSchema,
     agentWorkWriteSchema(z.null()),
   ),
-  'local.agentWork.stop': invokeChannel(RefInputSchema, OkResponseSchema),
-  'local.agentWork.resumeAgent': invokeChannel(RefInputSchema, OkResponseSchema),
+  'local.agentWork.stop': invokeChannel(AgentWorkStopInputSchema, OkResponseSchema),
+  'local.agentWork.resumeAgent': invokeChannel(AgentWorkResumeInputSchema, OkResponseSchema),
   'local.agentWork.targets': invokeChannel(z.undefined(), AgentWorkTargetsSchema),
   'local.agentWork.start': invokeChannel(
     AgentWorkStartInputSchema,
