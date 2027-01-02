@@ -8,9 +8,15 @@ const RECENT_LIMIT = 100;
 
 type IssuesById = ReadonlyMap<string, PaperclipIssue>;
 
+export interface IssueReading {
+  readonly issues: readonly PaperclipIssue[];
+  readonly unresolved: ReadonlySet<string>;
+}
+
 interface KnownIssues {
   readonly byId: IssuesById;
   readonly absent: ReadonlySet<string>;
+  readonly unreached: ReadonlySet<string>;
   readonly fullyReadAt: number;
 }
 
@@ -23,6 +29,7 @@ interface Wanted {
 interface Settled {
   readonly byId: IssuesById;
   readonly unknown: readonly string[];
+  readonly unresolved: readonly string[];
   readonly coverage: ClosedIssues['coverage'];
 }
 
@@ -33,6 +40,9 @@ const meetsKnown = (recent: readonly PaperclipIssue[], known: IssuesById): boole
   recent.length < RECENT_LIMIT ||
   recent.some(({ id, updatedAt }) => known.get(id)?.updatedAt === updatedAt);
 
+const isSettled = (id: string, open: ReadonlySet<string>, byId: IssuesById): boolean =>
+  open.has(id) || isClosedIssue(byId.get(id)?.status);
+
 const settle = async (
   { client, companyId, ids }: Wanted,
   open: readonly PaperclipIssue[],
@@ -41,11 +51,9 @@ const settle = async (
 ): Promise<Settled> => {
   const seen = new Set(open.map(({ id }) => id));
   const byId = byIdOf(known.values(), open);
-  const unsure = ids.filter(
-    (id) => !seen.has(id) && !absent.has(id) && !isClosedIssue(byId.get(id)?.status),
-  );
+  const unsure = ids.filter((id) => !absent.has(id) && !isSettled(id, seen, byId));
   if (unsure.length === 0) {
-    return { byId, unknown: [], coverage: 'full' };
+    return { byId, unknown: [], unresolved: [], coverage: 'full' };
   }
   const isDeep = unsure.some((id) => !byId.has(id));
   const { issues, coverage } = await findClosedIssues(client, companyId, unsure, isDeep);
@@ -53,6 +61,7 @@ const settle = async (
   return {
     byId: settled,
     unknown: unsure.filter((id) => !settled.has(id)),
+    unresolved: coverage === 'full' ? [] : unsure.filter((id) => !isSettled(id, seen, settled)),
     coverage,
   };
 };
@@ -65,9 +74,9 @@ export class PaperclipIssueBook {
     companyId: string,
     ids: readonly string[],
     now: Date,
-  ): Promise<readonly PaperclipIssue[]> {
+  ): Promise<IssueReading> {
     if (ids.length === 0) {
-      return [];
+      return { issues: [], unresolved: new Set() };
     }
     const wanted: Wanted = { client, companyId, ids: [...new Set(ids)] };
     const known = this.known.get(companyId);
@@ -78,14 +87,26 @@ export class PaperclipIssueBook {
     if (!meetsKnown(recent, known.byId)) {
       return this.readFully(wanted, now);
     }
-    const { byId, unknown, coverage } = await settle(wanted, recent, known.byId, known.absent);
+    const { byId, unknown, unresolved, coverage } = await settle(
+      wanted,
+      recent,
+      known.byId,
+      known.absent,
+    );
     const isCertain = coverage !== 'failed';
-    if (unknown.length > 0 && isCertain && recent.length >= RECENT_LIMIT) {
+    const isEveryOpenRead = recent.length < RECENT_LIMIT;
+    if (unknown.length > 0 && isCertain && !isEveryOpenRead) {
       return this.readFully(wanted, now);
     }
     const absent = isCertain ? new Set([...known.absent, ...unknown]) : known.absent;
-    this.known.set(companyId, { ...known, byId, absent });
-    return [...byId.values()];
+    const unreached = new Set([...known.unreached, ...(coverage === 'partial' ? unknown : [])]);
+    this.known.set(companyId, { ...known, byId, absent, unreached });
+    const open = new Set(recent.map(({ id }) => id));
+    const unsure = [...unreached, ...(isEveryOpenRead ? unresolved : unknown)];
+    return {
+      issues: [...byId.values()],
+      unresolved: new Set(unsure.filter((id) => !isSettled(id, open, byId))),
+    };
   }
 
   keepOnly(companyIds: ReadonlySet<string>): void {
@@ -96,7 +117,7 @@ export class PaperclipIssueBook {
       });
   }
 
-  private async readFully(wanted: Wanted, now: Date): Promise<readonly PaperclipIssue[]> {
+  private async readFully(wanted: Wanted, now: Date): Promise<IssueReading> {
     const { client, companyId, ids } = wanted;
     const before = this.known.get(companyId)?.byId ?? new Map<string, PaperclipIssue>();
     const open = await readOpenIssues(client, companyId, ids);
@@ -104,7 +125,11 @@ export class PaperclipIssueBook {
     const remembered = unknown.flatMap((id) => before.get(id) ?? []);
     const result = coverage === 'full' ? byId : byIdOf(byId.values(), remembered);
     const absent = new Set(coverage === 'failed' ? [] : unknown);
-    this.known.set(companyId, { byId: result, absent, fullyReadAt: now.getTime() });
-    return [...result.values()];
+    const unresolved = new Set(
+      unknown.filter((id) => coverage !== 'full' && !isClosedIssue(result.get(id)?.status)),
+    );
+    const unreached = coverage === 'partial' ? unresolved : new Set<string>();
+    this.known.set(companyId, { byId: result, absent, unreached, fullyReadAt: now.getTime() });
+    return { issues: [...result.values()], unresolved };
   }
 }

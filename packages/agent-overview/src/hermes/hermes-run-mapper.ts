@@ -1,6 +1,6 @@
 import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
-import { runEventOf } from '../core/run-event';
+import { eventListOf, runEventOf } from '../core/run-event';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { HermesConversation } from './hermes-conversations';
@@ -21,7 +21,7 @@ export interface HermesRunContext {
 }
 
 type Outcome = Pick<AgentRun, 'state' | 'detail'> &
-  Partial<Pick<AgentRun, 'need' | 'event' | 'ending'>>;
+  Partial<Pick<AgentRun, 'need' | 'events' | 'ending'>>;
 
 const outcomeOf = (
   { session, status }: HermesConversation,
@@ -39,7 +39,7 @@ const outcomeOf = (
   }
   const ending = endings.get(session.id) ?? UNVERIFIED;
   return ending.state === 'failed'
-    ? { state: 'failed', detail: ending.reason, event: runEventOf('turn', ending.at) }
+    ? { state: 'failed', detail: ending.reason, events: eventListOf(runEventOf('turn', ending.at)) }
     : { state: 'done', detail: null, ending: ending.ending };
 };
 

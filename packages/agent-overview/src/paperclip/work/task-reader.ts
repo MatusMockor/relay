@@ -2,6 +2,8 @@ import type { PaperclipWorkRef } from '@relay/shared/domain';
 import type { PaperclipTask } from './paperclip-task';
 import { notFound } from './paperclip-work-refusal';
 import { COMMENT_PAGE, type PaperclipWorkReads } from './paperclip-work-reads';
+import { decisionsOf, type TaskDecisions } from './task-decisions';
+import { retryableRunOf } from './task-run';
 import type {
   PaperclipApproval,
   PaperclipDocument,
@@ -14,6 +16,7 @@ interface Look {
   readonly issue: PaperclipTaskIssue;
   readonly interactions: readonly PaperclipInteraction[];
   readonly approvals: readonly PaperclipApproval[];
+  readonly decisions: TaskDecisions;
   readonly liveRuns: readonly PaperclipTaskLiveRun[];
 }
 
@@ -29,16 +32,18 @@ export interface TaskReaderOptions {
   readonly now: () => number;
 }
 
+const DECISIONS_MS = 30_000;
 const DEFAULT_OPTIONS: TaskReaderOptions = { completeMs: 60_000, now: Date.now };
 
 const revisionsOf = ({ documentSummaries }: PaperclipTaskIssue): string | null =>
   documentSummaries ? JSON.stringify(documentSummaries) : null;
 
-const fingerprintOf = ({ issue, interactions, approvals, liveRuns }: Look): string =>
-  JSON.stringify([issue, interactions, approvals, liveRuns]);
+const fingerprintOf = ({ issue, interactions, approvals, decisions, liveRuns }: Look): string =>
+  JSON.stringify([issue, interactions, approvals, decisions, liveRuns]);
 
 export class TaskReader {
   private known: Known | null = null;
+  private decisionsReadAt = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly reads: PaperclipWorkReads,
@@ -47,7 +52,7 @@ export class TaskReader {
   ) {}
 
   async read(isFull = false): Promise<PaperclipTask> {
-    const look = await this.look();
+    const look = await this.look(isFull);
     const { known } = this;
     const isSame = !isFull && known?.fingerprint === fingerprintOf(look);
     if (known !== null && isSame && !this.isDue(known)) {
@@ -67,15 +72,32 @@ export class TaskReader {
     return this.options.now() - completedAt >= this.options.completeMs;
   }
 
-  private async look(): Promise<Look> {
+  private async look(isFull: boolean): Promise<Look> {
     const { reads, issueId } = this;
-    const [issue, interactions, approvals, liveRuns] = await Promise.all([
-      reads.issue(issueId),
+    const issueRead = reads.issue(issueId);
+    const [issue, interactions, approvals, liveRuns, decisions] = await Promise.all([
+      issueRead,
       reads.interactions(issueId),
       reads.approvals(issueId),
       reads.liveRuns(issueId),
+      this.decisions(issueRead, isFull),
     ]);
-    return { issue, interactions, approvals, liveRuns };
+    return { issue, interactions, approvals, liveRuns, decisions };
+  }
+
+  private async decisions(
+    issueRead: Promise<PaperclipTaskIssue>,
+    isFull: boolean,
+  ): Promise<TaskDecisions> {
+    const { known, options } = this;
+    const now = options.now();
+    if (known !== null && !isFull && now - this.decisionsReadAt < DECISIONS_MS) {
+      return known.task.decisions;
+    }
+    const issue = known?.task.issue ?? (await issueRead);
+    const decisions = decisionsOf(issue, await this.reads.openDecisions(issue.companyId));
+    this.decisionsReadAt = now;
+    return decisions;
   }
 
   private async complete(look: Look): Promise<PaperclipTask> {
@@ -91,8 +113,9 @@ export class TaskReader {
         this.companyName(issue.companyId),
         this.known?.task.myUserId ?? reads.myUserId(),
       ]);
-    return {
+    const task = {
       ...look,
+      isPaused: false,
       comments,
       hasEarlier: comments.length >= COMMENT_PAGE,
       attachments,
@@ -102,6 +125,8 @@ export class TaskReader {
       companyName,
       myUserId,
     };
+    const isPaused = retryableRunOf(task) !== null && (await reads.isTreePaused(issue.id));
+    return { ...task, isPaused };
   }
 
   private async documents(issue: PaperclipTaskIssue): Promise<readonly PaperclipDocument[]> {

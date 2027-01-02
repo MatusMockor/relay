@@ -105,6 +105,16 @@ export interface BoardApproval {
   updatedAt: string;
 }
 
+export interface BoardDecision {
+  id: string;
+  companyId: string;
+  originIssueId: string | null;
+  title: string;
+  body: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface BoardRun {
   id: string;
   issueId: string;

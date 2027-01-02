@@ -55,6 +55,9 @@ export const retryRoutes = (board: PaperclipBoard): BoardRoute[] => [
       if (board.issue(failed.issueId)?.executionBlocker) {
         return skipped('execution_reconciliation_required');
       }
+      if (board.pausedTrees.has(failed.issueId)) {
+        return skipped('issue_tree_hold_active');
+      }
       if (board.skipsWakes !== null) {
         return skipped(board.skipsWakes);
       }

@@ -1,5 +1,4 @@
 import type { PaperclipWorkRef } from '@relay/shared/domain';
-import { AgentWorkError } from '../../work/agent-work-error';
 import { refOfIssue } from './paperclip-task';
 import type { PaperclipWorkReads } from './paperclip-work-reads';
 
@@ -40,22 +39,6 @@ const byIdentifier = async (
   return issue ? refOfIssue({ id: issue.id, companyId: company.id }) : null;
 };
 
-const byId = async (
-  issueId: string,
-  { companyId }: PaperclipWorkRef,
-  reads: PaperclipWorkReads,
-): Promise<PaperclipWorkRef | null> => {
-  try {
-    await reads.liveRuns(issueId);
-    return refOfIssue({ id: issueId, companyId });
-  } catch (error) {
-    if (error instanceof AgentWorkError && error.reason === 'notFound') {
-      return null;
-    }
-    throw error;
-  }
-};
-
 export const resolveTaskLink = async (
   path: string,
   opened: PaperclipWorkRef,
@@ -65,5 +48,8 @@ export const resolveTaskLink = async (
   if (reference === null) {
     return null;
   }
-  return UUID.test(reference) ? byId(reference, opened, reads) : byIdentifier(reference, reads);
+  if (UUID.test(reference)) {
+    return reference.toLowerCase() === opened.issueId.toLowerCase() ? opened : null;
+  }
+  return byIdentifier(reference, reads);
 };

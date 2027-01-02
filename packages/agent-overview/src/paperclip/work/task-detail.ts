@@ -91,6 +91,23 @@ const holdNotice = (task: PaperclipTask): AgentWorkStep[] => {
   ];
 };
 
+const pauseNotice = (task: PaperclipTask): AgentWorkStep[] => {
+  if (!task.isPaused) {
+    return [];
+  }
+  return [
+    {
+      kind: 'step',
+      id: `paused:${task.issue.id}`,
+      at: null,
+      label: 'Pozastavené v Paperclipe',
+      detail:
+        'Úloha alebo jej nadradená úloha je pozastavená, preto nový pokus nezačne. Spusti ju znova v Paperclipe.',
+      state: 'failed',
+    },
+  ];
+};
+
 export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
   const { issue } = task;
   const requests = toRequests(task);
@@ -106,7 +123,13 @@ export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
     startedAt: toIso(issue.startedAt ?? issue.createdAt),
     updatedAt: toIso(issue.updatedAt),
     agent: agentOf(task),
-    entries: [toAssignment(task), ...toEntries(task), ...closedNotice(task), ...holdNotice(task)],
+    entries: [
+      toAssignment(task),
+      ...toEntries(task),
+      ...closedNotice(task),
+      ...holdNotice(task),
+      ...pauseNotice(task),
+    ],
     hasEarlier: task.hasEarlier,
     requests,
     working: task.liveRuns.length > 0,

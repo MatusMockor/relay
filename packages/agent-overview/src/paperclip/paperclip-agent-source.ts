@@ -4,6 +4,7 @@ import { isWithinWindow } from '../core/shown-window';
 import { LIVE_LIMIT, PaperclipClient } from './paperclip-client';
 import { connectPaperclip, type PaperclipConnectorOptions } from './paperclip-connector';
 import { PaperclipIssueBook } from './paperclip-issue-book';
+import { PaperclipReviewRounds } from './paperclip-review-rounds';
 import { PaperclipRunHistory } from './paperclip-run-history';
 import { toPaperclipRuns } from './paperclip-run-mapper';
 import type { PaperclipCompany } from './paperclip-schemas';
@@ -18,6 +19,7 @@ export class PaperclipAgentSource implements AgentSource {
   readonly kind = 'paperclip';
   private readonly history = new PaperclipRunHistory();
   private readonly issues = new PaperclipIssueBook();
+  private readonly reviews = new PaperclipReviewRounds();
 
   constructor(private readonly options: PaperclipAgentSourceOptions) {}
 
@@ -29,6 +31,7 @@ export class PaperclipAgentSource implements AgentSource {
       const companyIds = new Set(companies.map(({ id }) => id));
       this.history.keepOnly(companyIds);
       this.issues.keepOnly(companyIds);
+      this.reviews.keepOnly(companyIds);
       const readings = await Promise.all(
         companies.map((company) => this.readCompany(client, company)),
       );
@@ -59,7 +62,7 @@ export class PaperclipAgentSource implements AgentSource {
       isWithinWindow({ state: 'failed', updatedAt: endedAt(run) }, now),
     );
     const issueIds = [...live, ...shown].flatMap(({ issueId }) => (issueId ? [issueId] : []));
-    const issues = await this.issues.read(client, company.id, issueIds, now);
+    const { issues, unresolved } = await this.issues.read(client, company.id, issueIds, now);
     const runs = toPaperclipRuns(
       {
         company,
@@ -67,11 +70,15 @@ export class PaperclipAgentSource implements AgentSource {
         live,
         finished,
         issues,
+        unresolvedIssues: unresolved,
+        reviews: this.reviews.follow(company.id, waiting),
         agentNames: new Map(agents.map((agent) => [agent.id, agent.name])),
       },
       { webUrl: this.options.config.webUrl, now },
     );
-    const isComplete = waiting.isComplete && history.isComplete && live.length < LIVE_LIMIT;
+    const isUnsure = issueIds.some((id) => unresolved.has(id));
+    const isComplete =
+      waiting.isComplete && history.isComplete && live.length < LIVE_LIMIT && !isUnsure;
     return { runs, isComplete };
   }
 }

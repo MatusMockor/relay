@@ -10,6 +10,7 @@ import {
 } from './board-types';
 
 const MAX_COMMENTS = 500;
+const MAX_DECISIONS = 100;
 const LIVE = new Set(['queued', 'running']);
 
 export const readRoutes = (board: PaperclipBoard): BoardRoute[] => {
@@ -97,10 +98,33 @@ export const readRoutes = (board: PaperclipBoard): BoardRoute[] => {
     issueRoute('/runs', (issue) =>
       ok(
         ofIssue(board.runs, issue)
-          .map(({ id, ...run }) => ({ ...run, runId: id }))
+          .map(({ id, ...run }) => ({ contextIssueId: run.issueId, ...run, runId: id }))
           .reverse(),
       ),
     ),
+    issueRoute('/tree-control/state', ({ id }) =>
+      ok({
+        activePauseHold: board.pausedTrees.has(id)
+          ? { holdId: `hold-${id}`, rootIssueId: id, issueId: id, isRoot: true, mode: 'pause' }
+          : null,
+      }),
+    ),
+    {
+      method: 'GET',
+      path: /^\/api\/companies\/([^/]+)\/decisions$/,
+      handle: ({ ids, params }) => {
+        const limit = Number(params.get('limit') ?? 50);
+        const status = params.get('status');
+        return limit > MAX_DECISIONS
+          ? fail(400, 'Invalid decision filters')
+          : ok(
+              board.decisions
+                .filter((item) => item.companyId === ids[0] && (!status || item.status === status))
+                .reverse()
+                .slice(0, limit),
+            );
+      },
+    },
     {
       method: 'GET',
       path: /^\/api\/attachments\/([^/]+)\/content$/,

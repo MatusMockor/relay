@@ -12,6 +12,8 @@ export interface PaperclipActivity {
   readonly live: readonly PaperclipLiveRun[];
   readonly finished: readonly PaperclipFinishedRun[];
   readonly issues: readonly PaperclipIssue[];
+  readonly unresolvedIssues: ReadonlySet<string>;
+  readonly reviews: ReadonlyMap<string, string>;
   readonly agentNames: ReadonlyMap<string, string>;
 }
 

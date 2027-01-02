@@ -117,6 +117,15 @@ export const PaperclipApprovalSchema = z.object({
 export type PaperclipApproval = z.infer<typeof PaperclipApprovalSchema>;
 export const PaperclipApprovalsSchema = z.array(PaperclipApprovalSchema);
 
+export const PaperclipDecisionsSchema = z.array(
+  z.object({ id: IdSchema, title: z.string(), originIssueId: OptionalIdSchema }),
+);
+export type PaperclipDecision = z.infer<typeof PaperclipDecisionsSchema>[number];
+
+export const PaperclipTreeStateSchema = z.object({
+  activePauseHold: z.object({ holdId: IdSchema }).nullable(),
+});
+
 export const PaperclipTaskLiveRunsSchema = z.array(
   z.object({
     id: IdSchema,

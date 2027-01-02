@@ -40,7 +40,8 @@ describe('what is new about agents', () => {
   });
 
   it('tells a second request from the same one and from one it did not know', async () => {
-    const asks = (event: string | null) => world.run({ state: 'needsMe', event });
+    const asks = (event: string | null) =>
+      world.run({ state: 'needsMe', events: event === null ? null : [event] });
     await world.read([world.run()]);
     await world.read([asks(null)]);
     await world.read([asks('request:1')]);
@@ -53,7 +54,7 @@ describe('what is new about agents', () => {
   });
 
   it('notices a retry that failed between two readings, each failure once', async () => {
-    const fails = (id: string) => world.run({ id, state: 'failed', event: `run:${id}` });
+    const fails = (id: string) => world.run({ id, state: 'failed', events: [`run:${id}`] });
     await world.read([world.run({ id: 'a' })]);
     await world.read([fails('a')]);
     await world.read([fails('a')]);
@@ -78,7 +79,7 @@ describe('what is new about agents', () => {
         id,
         work: PAPERCLIP_REF,
         state: 'needsMe',
-        event: `interaction:${id}`,
+        events: [`interaction:${id}`],
         updatedAt,
       });
     const older = asks('karta-1', '2026-11-15T07:00:00.000Z');
@@ -88,8 +89,20 @@ describe('what is new about agents', () => {
     expect(world.shown).toMatchObject([{ agentRun: { run: 'paperclip:karta-2' } }]);
   });
 
+  it('tells a request that came while another one is being prepared, not an old one', async () => {
+    const asks = (...events: string[]) => world.run({ state: 'needsMe', events });
+    await world.read([asks('request:1')]);
+    world.publish([asks('request:1', 'request:2')]);
+    world.publish([asks('request:3', 'request:2', 'request:1')]);
+    await world.read([asks('request:3')]);
+    expect(world.shown).toMatchObject([{ title: 'Hermes · Čaká na teba' }]);
+
+    await world.read([asks('request:1', 'request:3')]);
+    expect(world.shown).toHaveLength(1);
+  });
+
   it('says a request that came back after it was dropped unseen', async () => {
-    const asking = world.run({ state: 'needsMe', event: 'request:1' });
+    const asking = world.run({ state: 'needsMe', events: ['request:1'] });
     await world.read([world.run()]);
     world.publish([asking]);
     await world.read([world.run()]);
@@ -124,7 +137,7 @@ describe('what is new about agents', () => {
 
     await world.read([world.run()]);
     await world.read([ended('unverified')]);
-    await world.read([world.run({ state: 'failed', event: 'turn:1' })]);
+    await world.read([world.run({ state: 'failed', events: ['turn:1'] })]);
     expect(world.shown.map(({ title }) => title)).toEqual(['Hermes · Hotové', 'Hermes · Zlyhalo']);
   });
 
@@ -132,7 +145,8 @@ describe('what is new about agents', () => {
     const MINUTE_MS = 60_000;
     const unverified = () => world.run({ state: 'done', ending: 'unverified' });
     const finished = () => world.run({ state: 'done', ending: 'idle' });
-    const failed = (event: string | null = null) => world.run({ state: 'failed', event });
+    const failed = (event?: string) =>
+      world.run({ state: 'failed', events: event === undefined ? null : [event] });
 
     beforeEach(() => {
       world.settings.agentNotifications = { ...defaultAgentNotifications(), done: true };

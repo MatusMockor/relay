@@ -74,6 +74,25 @@ describe('the number of reads of an opened Paperclip task', () => {
     expect(asked('/interactions')).toBeGreaterThanOrEqual(240);
   });
 
+  it('asks about a paused tree only for a task that could be tried again', async () => {
+    const issue = world.board.addIssue();
+    world.board.addRun(issue.id);
+    await readFor(readerOf(issue), MINUTE_MS, DEFAULT_WORK_PACE.idleMs);
+    expect(asked('/tree-control/state')).toBe(0);
+    world.board.addRun(issue.id, { status: 'failed' });
+    await readFor(readerOf(issue), MINUTE_MS, DEFAULT_WORK_PACE.idleMs);
+    expect(asked('/tree-control/state')).toBeLessThanOrEqual(2);
+  });
+
+  it('notices a new decision of a quiet task within half a minute', async () => {
+    const issue = world.board.addIssue();
+    const reader = readerOf(issue);
+    await reader.read();
+    world.board.addDecision(issue.id);
+    await readFor(reader, 32_000, DEFAULT_WORK_PACE.idleMs);
+    expect((await reader.read()).decisions.open).toHaveLength(1);
+  });
+
   it('notices a loose file of the owner within a minute', async () => {
     const issue = world.board.addIssue();
     const reader = readerOf(issue);

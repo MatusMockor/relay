@@ -3,6 +3,7 @@ import type {
   BoardAgent,
   BoardApproval,
   BoardComment,
+  BoardDecision,
   BoardDocument,
   BoardFile,
   BoardHold,
@@ -31,6 +32,8 @@ export class PaperclipBoard {
   readonly files: BoardFile[] = [];
   readonly interactions: BoardInteraction[] = [];
   readonly approvals: BoardApproval[] = [];
+  readonly decisions: BoardDecision[] = [];
+  readonly pausedTrees = new Set<string>();
   readonly runs: BoardRun[] = [];
   readonly wakes: BoardWake[] = [];
   repeatsAnchor = true;
@@ -161,6 +164,21 @@ export class PaperclipBoard {
     };
     this.approvals.push(approval);
     return approval;
+  }
+
+  addDecision(issueId: string, patch: Partial<BoardDecision> = {}): BoardDecision {
+    const decision: BoardDecision = {
+      id: randomUUID(),
+      companyId: BOARD_COMPANY_ID,
+      originIssueId: issueId,
+      title: 'Ktorého dodávateľa vybrať?',
+      body: 'Obaja majú rovnakú cenu.',
+      status: 'open',
+      createdAt: this.now(),
+      ...patch,
+    };
+    this.decisions.push(decision);
+    return decision;
   }
 
   addRun(issueId: string, patch: Partial<BoardRun> = {}): BoardRun {

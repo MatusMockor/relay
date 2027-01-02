@@ -143,6 +143,8 @@ describe('acting on a Paperclip task', () => {
     expect(await resolve('/ACM/issues/ACM-99')).toBeNull();
     expect(await resolve('/OTH/issues/OTH-1')).toBeNull();
     expect(await resolve(`/ACM/issues/${randomUUID()}`)).toBeNull();
+    const foreign = world.board.addIssue({ companyId: randomUUID(), identifier: 'OTH-1' });
+    expect(await resolve(`/issues/${foreign.id}`)).toBeNull();
     const touching = /^GET \/api\/issues\/[^/]+$/;
     expect(world.stub.requests.filter((request) => touching.test(request))).toEqual([]);
   });

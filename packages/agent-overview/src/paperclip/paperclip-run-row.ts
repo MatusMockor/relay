@@ -1,5 +1,5 @@
 import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
-import { runEventOf } from '../core/run-event';
+import { eventListOf, runEventOf } from '../core/run-event';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
@@ -74,7 +74,12 @@ export const toFinishedRun = (
     startedAt: run.startedAt ? toIso(run.startedAt) : null,
   };
   if (state === 'needsMe') {
-    return { ...row, detail: BLOCKED, need: { kind: 'other', text: BLOCKED, expiresAt: null } };
+    return {
+      ...row,
+      events: [],
+      detail: BLOCKED,
+      need: { kind: 'other', text: BLOCKED, expiresAt: null },
+    };
   }
   if (state === 'done') {
     return { ...row, detail: null, ending: endingOf(issueStatus, run.status) };
@@ -82,6 +87,6 @@ export const toFinishedRun = (
   return {
     ...row,
     detail: noteOf(run),
-    event: state === 'failed' ? runEventOf('run', run.id) : null,
+    events: state === 'failed' ? eventListOf(runEventOf('run', run.id)) : null,
   };
 };

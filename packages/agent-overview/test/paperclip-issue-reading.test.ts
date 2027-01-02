@@ -90,4 +90,53 @@ describe('the tasks behind the listed Paperclip runs', () => {
     expect(await read()).toEqual(before);
     expect(asked('/search')).toBe(searches);
   });
+
+  const crowd = () => {
+    Array.from({ length: 300 }, (_, index) => issueId(1_000 + index)).forEach((id) => {
+      stub.changedIssues.push(id);
+      stub.issueStatuses.set(id, 'done');
+    });
+  };
+
+  it('are not called failed while the search did not reach them', async () => {
+    crowd();
+    stub.finished = [run(2, 'failed'), run(3, 'succeeded')];
+    stub.issueStatuses.set(issueId(2), 'done').set(issueId(3), 'done');
+    const unsure = { limited: true, detail: 'Zoznam je skrátený.', runs: [{ state: 'done' }] };
+    expect(await readSource(source)).toMatchObject(unsure);
+    const searches = asked('/search');
+    wait(15_000);
+    expect(await readSource(source)).toMatchObject(unsure);
+    expect(asked('/search')).toBe(searches);
+
+    stub.issueStatuses.set(issueId(2), 'todo').set(issueId(3), 'todo');
+    wait(15_000);
+    expect(await readSource(source)).toMatchObject({
+      limited: false,
+      runs: [{ state: 'failed' }, { state: 'done' }],
+    });
+  });
+
+  it('are not called failed by what was known before they left the open ones', async () => {
+    stub.finished = [run(2, 'failed')];
+    expect(await read()).toEqual({ 'Úloha 2': 'failed' });
+    crowd();
+    stub.issueStatuses.set(issueId(2), 'done');
+    wait(15_000);
+    expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+    wait(ISSUES_FULL_INTERVAL_MS);
+    expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+    wait(15_000);
+    expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+  });
+
+  it('are not called failed while the search of Paperclip is busy', async () => {
+    stub.finished = [run(2, 'failed')];
+    stub.issueStatuses.set(issueId(2), 'done');
+    stub.searchStatus = 429;
+    expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+    stub.searchStatus = 200;
+    wait(15_000);
+    expect(await readSource(source)).toMatchObject({ limited: false, runs: [] });
+  });
 });

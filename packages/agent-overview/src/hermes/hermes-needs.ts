@@ -1,6 +1,6 @@
 import type { AgentRun, AgentRunNeed, AgentWorkRequest, HermesWorkRef } from '@relay/shared/domain';
 import { AgentSourceError } from '../core/agent-source-error';
-import { runEventOf } from '../core/run-event';
+import { eventListOf, runEventOf } from '../core/run-event';
 import type { HermesSocket } from './hermes-socket';
 import { type EventPosition, lookBack } from './work/hermes-attachment';
 import { RequestBook } from './work/request-book';
@@ -14,11 +14,11 @@ interface Followed {
   readonly book: RequestBook;
 }
 
-export type HermesAsked = Pick<AgentRun, 'event'> & { readonly need: AgentRunNeed };
+export type HermesAsked = Pick<AgentRun, 'events'> & { readonly need: AgentRunNeed };
 
 export const UNKNOWN_ASK: HermesAsked = {
   need: { kind: 'other', text: null, expiresAt: null },
-  event: null,
+  events: null,
 };
 
 const kindOf = ({ id, kind }: AgentWorkRequest): AgentRunNeed['kind'] => {
@@ -36,7 +36,7 @@ const askedIn = (book: RequestBook): HermesAsked => {
   const text = request.text.trim().slice(0, TEXT_LIMIT) || null;
   return {
     need: { kind: kindOf(request), text, expiresAt: null },
-    event: runEventOf('request', request.id),
+    events: eventListOf(runEventOf('request', request.id)),
   };
 };
 

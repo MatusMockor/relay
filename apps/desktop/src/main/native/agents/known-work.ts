@@ -1,5 +1,5 @@
 import type { AgentRun, AgentRunState } from '@relay/shared/domain';
-import { eventKeyOf, type WorkReading } from './work-reading';
+import { eventKeysOf, type WorkReading } from './work-reading';
 
 const CLOCK_TOLERANCE_MS = 5 * 60_000;
 const VERIFICATION_LIMIT_MS = 10 * 60_000;
@@ -11,6 +11,8 @@ export interface KnownWork {
   readonly verifiedState: AgentRunState | null;
   readonly unverifiedSince: number | null;
   readonly events: ReadonlySet<string>;
+  readonly open: ReadonlySet<string>;
+  readonly isNamed: boolean;
   readonly isCurrent: boolean;
   readonly owesEnding: boolean;
 }
@@ -30,8 +32,17 @@ const isUnverified = ({ state, runs: [lead] }: WorkReading): boolean =>
 
 const isSettled = (state: AgentRunState | null): boolean => state === 'failed' || state === 'done';
 
-const eventsOf = ({ runs }: WorkReading, before: KnownWork | undefined): ReadonlySet<string> =>
-  new Set([...(before?.events ?? []), ...runs.map(eventKeyOf).filter((key) => key !== null)]);
+const eventsOf = (
+  { runs }: WorkReading,
+  before: KnownWork | undefined,
+): Pick<KnownWork, 'events' | 'open' | 'isNamed'> => {
+  const open = new Set(runs.flatMap(eventKeysOf));
+  return {
+    events: new Set([...(before?.events ?? []), ...open]),
+    open,
+    isNamed: runs.every(({ events }) => events !== null),
+  };
+};
 
 const unverifiedWork = (
   now: WorkReading,
@@ -41,7 +52,7 @@ const unverifiedWork = (
 ): KnownWork => {
   const common = {
     unverifiedSince: before?.unverifiedSince ?? readAt,
-    events: eventsOf(now, before),
+    ...eventsOf(now, before),
     isCurrent: now.isCurrent,
   };
   if (before === undefined) {
@@ -64,7 +75,7 @@ export const knownWorkOf = (
   return {
     verifiedState: now.state,
     unverifiedSince: null,
-    events: eventsOf(now, before),
+    ...eventsOf(now, before),
     isCurrent: now.isCurrent,
     owesEnding: !isSettled(now.state),
   };

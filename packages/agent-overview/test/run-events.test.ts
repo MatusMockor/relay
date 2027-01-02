@@ -9,7 +9,7 @@ import { NOW, readSource, RECENT } from './support/reading';
 import { startT3Stub, t3SourceOf, thread } from './support/t3-source';
 
 const eventsOf = async (source: AgentSource) =>
-  (await readSource(source)).runs.map(({ event }) => event);
+  (await readSource(source)).runs.map(({ events }) => events);
 
 describe('the identity of what a run waits for or how it failed', () => {
   let close: () => Promise<void> = () => Promise.resolve();
@@ -42,7 +42,7 @@ describe('the identity of what a run waits for or how it failed', () => {
   it('is the same for a failed Paperclip run and for its card', async () => {
     const { stub, source } = await openPaperclip();
     stub.finished = [run(1, 'failed', { finishedAt: RECENT })];
-    expect(await eventsOf(source)).toEqual(['run:run-1']);
+    expect(await eventsOf(source)).toEqual([['run:run-1']]);
 
     stub.cards = [
       card('a', {
@@ -51,7 +51,7 @@ describe('the identity of what a run waits for or how it failed', () => {
         relatedIssue: { id: issueId(1), title: 'Cenník' },
       }),
     ];
-    expect(await eventsOf(source)).toEqual(['run:run-1']);
+    expect(await eventsOf(source)).toEqual([['run:run-1']]);
   });
 
   it('tells requests of Paperclip apart, also an approval asked again', async () => {
@@ -65,11 +65,14 @@ describe('the identity of what a run waits for or how it failed', () => {
     const first = await asks('approval', 'approval');
     const again = await asks('approval', 'approval', '2026-01-02T08:30:00.000Z');
 
-    expect(first).toEqual([`approval:x1:${RECENT}`]);
+    expect(first).toEqual([[`approval:x1:${RECENT}`]]);
     expect(again).not.toEqual(first);
-    expect(await asks('issue_thread_interaction', 'interaction')).toEqual(['interaction:x1']);
-    expect(await asks('decision', 'decision')).toEqual(['decision:x1']);
-    expect(await asks('review', 'issue')).toEqual([null]);
+    expect(await asks('issue_thread_interaction', 'interaction')).toEqual([['interaction:x1']]);
+    expect(await asks('decision', 'decision')).toEqual([['decision:x1']]);
+    expect(await asks('review', 'issue')).toEqual([[`review:x1:${RECENT}`]]);
+    expect(await asks('review', 'issue', '2026-01-02T08:40:00.000Z')).toEqual([
+      [`review:x1:${RECENT}`],
+    ]);
   });
 
   it('is the id of the Hermes request', async () => {
@@ -84,11 +87,11 @@ describe('the identity of what a run waits for or how it failed', () => {
       });
     };
     ask('p1');
-    expect(await eventsOf(source)).toEqual(['request:approval:p1']);
+    expect(await eventsOf(source)).toEqual([['request:approval:p1']]);
 
     live.settle('p1');
     ask('p2');
-    expect(await eventsOf(source)).toEqual(['request:approval:p2']);
+    expect(await eventsOf(source)).toEqual([['request:approval:p2']]);
   });
 
   it('is the moment of the failed Hermes turn', async () => {
@@ -97,7 +100,7 @@ describe('the identity of what a run waits for or how it failed', () => {
       { role: 'user', text: 'Uprac' },
       { ...failure, timestamp: 1_767_340_000, display_metadata: { error: 'Model spadol' } },
     ]);
-    expect(await eventsOf(source)).toEqual(['turn:1767340000']);
+    expect(await eventsOf(source)).toEqual([['turn:1767340000']]);
   });
 
   it('is the failed T3 Code run, but nothing for a request it does not name', async () => {
@@ -111,6 +114,6 @@ describe('the identity of what a run waits for or how it failed', () => {
         thread('čaká', 'waiting', { latestRunId: 'r8', waitingForInput: true }),
       ],
     });
-    expect(await eventsOf(t3SourceOf(stub))).toEqual(['run:r7', null]);
+    expect(await eventsOf(t3SourceOf(stub))).toEqual([['run:r7'], null]);
   });
 });

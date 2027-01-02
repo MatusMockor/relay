@@ -7,15 +7,17 @@ import {
   knownWorkOf,
   withExpiredWait,
 } from './known-work';
-import { eventKeyOf, workIdentityOf, type WorkReading, worksOf } from './work-reading';
+import { withNewEvents } from './new-events';
+import { eventKeysOf, workIdentityOf, type WorkReading, worksOf } from './work-reading';
 
 const unheardOf = ({ state, runs }: WorkReading, before: KnownWork): AgentRun | null => {
-  const isUnheard = (run: AgentRun): boolean => !before.events.has(eventKeyOf(run) ?? '');
+  const news = runs.map((run) => withNewEvents(run, before.events)).find((run) => run !== null);
   if (before.verifiedState !== state) {
-    return runs.find(isUnheard) ?? null;
+    return news ?? runs.find(({ events }) => !events?.length) ?? null;
   }
-  const isComparable = [...before.events].some((key) => key.startsWith(`${state}:`));
-  return isComparable ? (runs.find((run) => run.event !== null && isUnheard(run)) ?? null) : null;
+  const isComparable =
+    before.isNamed || [...before.events].some((key) => key.startsWith(`${state}:`));
+  return isComparable ? (news ?? null) : null;
 };
 
 const newsOf = (
@@ -32,7 +34,7 @@ const newsOf = (
     return null;
   }
   if (before === undefined) {
-    return isRecent(lead, source) ? lead : null;
+    return isRecent(lead, source) ? (withNewEvents(lead, new Set()) ?? lead) : null;
   }
   if (!before.isCurrent) {
     return null;
@@ -80,8 +82,14 @@ export class RunNews {
 
   isStill(run: AgentRun): boolean {
     const source = this.known.get(run.source);
+    if (source === undefined) {
+      return true;
+    }
+    const work = source.works.get(workIdentityOf(run));
+    const keys = eventKeysOf(run);
     return (
-      source === undefined || source.works.get(workIdentityOf(run))?.verifiedState === run.state
+      work?.verifiedState === run.state &&
+      (keys.length === 0 || !work.isNamed || keys.some((key) => work.open.has(key)))
     );
   }
 
@@ -92,7 +100,8 @@ export class RunNews {
     if (source === undefined || work === undefined) {
       return;
     }
-    const events = new Set([...work.events].filter((key) => key !== eventKeyOf(run)));
+    const dropped = new Set(eventKeysOf(run));
+    const events = new Set([...work.events].filter((key) => !dropped.has(key)));
     this.known.set(run.source, {
       ...source,
       works: new Map([...source.works, [identity, { ...work, events }]]),

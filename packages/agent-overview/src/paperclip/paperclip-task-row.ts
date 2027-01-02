@@ -1,6 +1,7 @@
 import type { AgentRun } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
+import { eventOfCard } from './paperclip-card-event';
 import { isUrgent } from './paperclip-card-need';
 import { isFailureCard, toCardRun } from './paperclip-card-run';
 import { endedAt, finishedStateOf, isClosedIssue } from './paperclip-endings';
@@ -76,6 +77,7 @@ const endedRow = (
   }
   const isHidden =
     LIVE_STATUSES.has(last.status) ||
+    (state === 'failed' && activity.unresolvedIssues.has(last.issueId ?? '')) ||
     (isClosedIssue(issueStatus) && finishedStateOf(last.status) === 'failed') ||
     !isWithinWindow(
       { state: state === 'working' ? 'done' : state, updatedAt: endedAt(last) },
@@ -105,7 +107,10 @@ export const toTaskRow = (
     return null;
   }
   if (request !== undefined) {
-    return toCardRun(request, state, activity, context);
+    return {
+      ...toCardRun(request, state, activity, context),
+      events: cards.filter(isRequest).flatMap((card) => eventOfCard(card, activity) ?? []),
+    };
   }
   if (live.length > 0) {
     const rows = live.map((run) => toLiveRun(run, activity, context));

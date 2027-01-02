@@ -11,6 +11,7 @@ import {
 } from '@relay/shared/domain';
 import type { NotificationPresenter } from '../new-mail-notifier';
 import { agentNotification } from './agent-notification-copy';
+import { joinedNews } from './new-events';
 import { RunNews } from './run-news';
 import { workIdentityOf } from './work-reading';
 
@@ -82,7 +83,8 @@ export class AgentNotifier {
     }
     const news = this.news.take(event.snapshot);
     news.forEach((run) => {
-      this.pending.set(workIdentityOf(run), run);
+      const identity = workIdentityOf(run);
+      this.pending.set(identity, joinedNews(this.pending.get(identity), run));
     });
     if (news.length > 0) {
       this.schedule();

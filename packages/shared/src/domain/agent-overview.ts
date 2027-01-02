@@ -54,13 +54,13 @@ export const AgentRunSchema = z.object({
   attempt: z.number().int().positive().nullable().default(null),
   ending: AgentRunEndingSchema.nullable().default(null),
   code: z.string().max(200).nullable().default(null),
-  event: z.string().max(600).nullable().default(null),
+  events: z.array(z.string().max(600)).nullable().default(null),
 });
 export type AgentRun = z.infer<typeof AgentRunSchema>;
 
 export const NO_RUN_FACTS: Pick<
   AgentRun,
-  'agent' | 'need' | 'urgent' | 'quiet' | 'startedAt' | 'attempt' | 'ending' | 'code' | 'event'
+  'agent' | 'need' | 'urgent' | 'quiet' | 'startedAt' | 'attempt' | 'ending' | 'code' | 'events'
 > = {
   agent: null,
   need: null,
@@ -70,7 +70,7 @@ export const NO_RUN_FACTS: Pick<
   attempt: null,
   ending: null,
   code: null,
-  event: null,
+  events: null,
 };
 
 export const agentRunKeyOf = ({ source, id }: Pick<AgentRun, 'source' | 'id'>): string =>

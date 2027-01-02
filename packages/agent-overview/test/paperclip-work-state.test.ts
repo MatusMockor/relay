@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PaperclipAgentSource } from '../src/paperclip/paperclip-agent-source';
 import type { BoardIssue, BoardRun } from './support/paperclip-board/board-types';
 import { card, run } from './support/paperclip-work';
-import { PaperclipWorkWorld } from './support/paperclip-work-world';
+import { PaperclipWorkWorld, refOf } from './support/paperclip-work-world';
 import { NOW, readSource, RECENT } from './support/reading';
 
 let world: PaperclipWorkWorld;
@@ -130,5 +131,21 @@ describe('a task Paperclip holds', () => {
     const { entries, replyNotice } = await world.detail(issue);
     expect(entries.at(-1)).not.toMatchObject(recovery);
     expect(replyNotice).toBeNull();
+  });
+
+  it('does not send a message written under a warning that no longer holds', async () => {
+    const issue = world.board.addIssue();
+    world.board.hold(world.board.addRun(issue.id, { status: 'failed' }));
+    const { replyKey, replyNotice } = await world.detail(issue);
+    expect(replyNotice).toMatch(/obnovíš v Paperclipe/);
+
+    issue.executionBlocker = null;
+    const after = await world.detail(issue);
+    expect(after.replyNotice).toBeNull();
+    const reply = { ref: refOf(issue), text: 'Pokračuj', files: [], requestKey: randomUUID() };
+    await expect(world.source.reply({ ...reply, replyKey }, world.signal)).rejects.toMatchObject({
+      reason: 'changed',
+    });
+    expect(world.writes).toEqual([]);
   });
 });

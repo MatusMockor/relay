@@ -10,7 +10,7 @@ const RETRY_LABEL = 'Skúsiť znova';
 
 export const lastRunOf = ({ issue, runs }: PaperclipTask): PaperclipTaskRun | null =>
   runs
-    .filter((run) => (run.contextIssueId ?? issue.id) === issue.id && !isRefusedRun(run))
+    .filter((run) => run.contextIssueId === issue.id && !isRefusedRun(run))
     .sort(byLastEnded)
     .at(0) ?? null;
 
@@ -22,12 +22,14 @@ export const needsRecovery = ({ issue, liveRuns }: PaperclipTask): boolean =>
 
 const waitsForDecision = (task: PaperclipTask): boolean =>
   toRequests(task).length > 0 ||
+  !task.decisions.isComplete ||
   task.approvals.some(({ status }) => status === 'revision_requested');
 
 const canStart = (task: PaperclipTask): boolean =>
   !isClosed(task.issue) &&
   task.issue.status !== 'blocked' &&
   !task.issue.executionBlocker &&
+  !task.isPaused &&
   !waitsForDecision(task) &&
   task.liveRuns.length === 0;
 

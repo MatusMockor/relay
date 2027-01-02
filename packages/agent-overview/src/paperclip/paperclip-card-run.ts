@@ -67,6 +67,18 @@ export const shownCards = (
     ),
   );
 
+const eventsOf = (
+  card: PaperclipCard,
+  state: AgentRunState,
+  activity: PaperclipActivity,
+): AgentRun['events'] => {
+  const event = state === 'failed' || state === 'needsMe' ? eventOfCard(card, activity) : null;
+  if (event !== null) {
+    return [event];
+  }
+  return state === 'needsMe' ? [] : null;
+};
+
 export const toCardRun = (
   card: PaperclipCard,
   state: AgentRunState,
@@ -85,7 +97,7 @@ export const toCardRun = (
     id: `${company.id}/card/${card.id}`,
     title: cardTitle(card, issueTitle),
     code: codeOf(issue?.identifier ?? known?.identifier),
-    event: eventOfCard(card),
+    events: eventsOf(card, state, activity),
     state,
     detail: card.detail?.failureReasonExcerpt ?? reasonOf(card),
     project: company.name,

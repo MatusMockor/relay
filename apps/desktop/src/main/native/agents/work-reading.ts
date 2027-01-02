@@ -16,8 +16,10 @@ export interface WorkReading {
 export const workIdentityOf = (run: AgentRun): string =>
   run.work === null ? agentRunKeyOf(run) : agentWorkKeyOf(run.work);
 
-export const eventKeyOf = ({ state, event }: AgentRun): string | null =>
-  event === null ? null : `${state}:${event}`;
+export const eventKeyOf = (state: AgentRunState, event: string): string => `${state}:${event}`;
+
+export const eventKeysOf = ({ state, events }: AgentRun): string[] =>
+  (events ?? []).map((event) => eventKeyOf(state, event));
 
 const readingOf = (runs: readonly AgentRun[]): WorkReading[] => {
   const state = PRECEDENCE.find((each) => runs.some((run) => run.state === each));
