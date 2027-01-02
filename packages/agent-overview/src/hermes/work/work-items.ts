@@ -19,6 +19,7 @@ export interface ToolItem {
   readonly at: string | null;
   readonly name: string;
   readonly context: string;
+  readonly path: string | null;
   readonly state: 'running' | 'done' | 'failed';
 }
 
@@ -70,12 +71,15 @@ const fileOf = (itemId: string, name: string, index: number): AgentWorkFile => (
   canOpen: false,
 });
 
+export const filesOf = ({ id, files }: MessageItem): AgentWorkFile[] =>
+  files.map((name, index) => fileOf(id, name, index));
+
 const singleOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
   if (item.kind === 'note') {
     const { id, at, label, detail, failed } = item;
     return { kind: 'step', id, at, label, detail, state: failed ? 'failed' : 'done' };
   }
-  const { id, at, text, streaming, files, keys } = item;
+  const { id, at, text, streaming, keys } = item;
   return {
     kind: 'message',
     id,
@@ -83,7 +87,7 @@ const singleOf = (item: MessageItem | NoteItem): AgentWorkEntry => {
     at,
     markdown: text,
     streaming,
-    files: files.map((name, index) => fileOf(id, name, index)),
+    files: filesOf(item),
     requestKey: requestKeyOf(keys),
   };
 };

@@ -19,6 +19,7 @@ const tool = (id: string, state: 'running' | 'done' | 'failed'): WorkItem => ({
   at: null,
   name: 'terminal',
   context: id,
+  path: null,
   state,
 });
 

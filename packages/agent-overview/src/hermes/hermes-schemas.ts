@@ -41,4 +41,7 @@ export const HermesListedSessionSchema = z.object({
 });
 export type HermesListedSession = z.infer<typeof HermesListedSessionSchema>;
 
-export const HermesSessionListSchema = z.object({ sessions: z.array(HermesListedSessionSchema) });
+export const HermesSessionListSchema = z.object({
+  sessions: z.array(HermesListedSessionSchema),
+  next_cursor: z.string().nullish(),
+});

@@ -226,7 +226,12 @@ describe('a live Hermes turn', () => {
       label: 'Hermes prácu nedokončil',
       detail: 'Model neodpovedal',
     });
-    live.add({ role: 'assistant', text: 'Model neodpovedal', display_kind: 'failed_turn' });
+    live.add({
+      role: 'assistant',
+      text: 'Skús to znova.',
+      display_kind: 'failed_turn',
+      display_metadata: { error: 'Model neodpovedal' },
+    });
     live.emit('message.complete', { text: '', status: 'error' });
     await watched.until(() => {
       expect(watched.feed).toEqual(['Ty: Začni', '[Hermes prácu nedokončil]']);
