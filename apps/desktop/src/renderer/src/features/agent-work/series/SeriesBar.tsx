@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { selectFolder } from '../../mail/navigation';
 import { ActButton } from '../ActButton';
 import { meaningOf } from '../press/meaning';
-import { addedTo, nextWaiting, type SeriesItem, summaryOf } from './series-model';
+import { addedTo, nextWaiting, passUnavailable, type SeriesItem, summaryOf } from './series-model';
 import { endSeries, nextInSeries, type Series, useSeriesStore } from './series-store';
 import { addedText, placeText, summaryText } from './series-words';
 
@@ -41,12 +41,13 @@ export interface SeriesBarProps {
 }
 
 export function SeriesBar({ series, item, waiting, children }: SeriesBarProps) {
-  const runs = useSeriesStore(({ known }) => known?.waiting);
+  const known = useSeriesStore((state) => state.known);
   if (series.finished) {
     return <SeriesSummaryBar series={series} />;
   }
-  const added = addedTo(series.items, runs ?? []).length;
-  const last = added === 0 && nextWaiting(series.items, item.key) === null;
+  const added = addedTo(series.items, known?.waiting ?? []).length;
+  const ahead = nextWaiting(passUnavailable(series.items, item.key, known), item.key);
+  const last = added === 0 && ahead === null;
   const label = leaveLabel(waiting, last);
   return (
     <div className="aw-series" role="group" aria-label={LABEL}>
