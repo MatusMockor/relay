@@ -99,7 +99,7 @@ export class PaperclipStub {
     return [...new Set([...this.changedIssues, ...ids])].map((id) => ({
       id,
       title: `Úloha ${String(Number(id.slice(-12)))}`,
-      identifier: null,
+      identifier: `ACM-${String(Number(id.slice(-12)))}`,
       status: this.issueStatuses.get(id) ?? 'in_progress',
       updatedAt: this.changedIssues.includes(id) ? 'later' : 'earlier',
     }));
