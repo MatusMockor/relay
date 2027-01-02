@@ -72,7 +72,14 @@ export function WorkFeed({ detail, earlier, fresh }: WorkFeedProps) {
       );
     },
   });
-  const back = useFeedTravel({ rows, feed, toggles, opensAt, focus: focus.focus });
+  const back = useFeedTravel({
+    sourceKey: detail.sourceKey,
+    rows,
+    feed,
+    toggles,
+    opensAt,
+    focus: focus.focus,
+  });
   const older = {
     hasMore: detail.hasEarlier && fresh,
     loading: earlier === 'loading',

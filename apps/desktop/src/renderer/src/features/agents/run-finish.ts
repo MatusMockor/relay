@@ -20,3 +20,6 @@ export const endedAgain = (known: KnownFinish, run: AgentRun): boolean => {
     (HAS_EXACT_FINISH[run.source] || finishedAt > Date.parse(known.checkedAt) + FINISH_DRIFT_MS)
   );
 };
+
+export const isOutcomePending = (known: KnownFinish, run: AgentRun): boolean =>
+  run.state === 'done' && run.ending === 'idle' && !endedAgain(known, run);

@@ -1,11 +1,11 @@
 import { type AgentWorkDetail, type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useUiStore } from '../../state/ui-store';
 import { AgentsNotice } from '../agents/AgentsNotice';
 import { MessengerLoading } from '../messenger/MessengerState';
 import type { AgentWorkClient } from './agent-work-client';
 import { useWorkComposer } from './composer/work-composer-store';
 import { WorkComposer } from './composer/WorkComposer';
+import { useWorkDocument } from './document/use-work-document';
 import { WorkDocumentPane } from './document/WorkDocumentPane';
 import { WorkFeed } from './feed/WorkFeed';
 import { CheckingState } from './live/CheckingState';
@@ -72,7 +72,7 @@ function WorkContent(state: WorkState) {
       {detail.entries.length === 0 && !detail.working ? (
         <p className="aw-empty">Zatiaľ tu nie je žiadna správa.</p>
       ) : (
-        <WorkFeed detail={detail} earlier={earlier} fresh={fresh} />
+        <WorkFeed key={detail.sourceKey} detail={detail} earlier={earlier} fresh={fresh} />
       )}
     </>
   );
@@ -116,8 +116,7 @@ export interface OpenedWorkViewProps {
 export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
   const watcher = useWorkWatcher(client, work);
   const state = useWork(work);
-  const wanted = useUiStore(({ workDocument }) => workDocument);
-  const documentKey = isGone(state.problem) ? null : wanted;
+  const documentKey = useWorkDocument(isGone(state.problem) ? null : state.detail);
   const section = useRef<HTMLElement>(null);
   const opened = useMemo(() => ({ work, client, watcher }), [client, watcher, work]);
   const workKey = agentWorkKeyOf(work);

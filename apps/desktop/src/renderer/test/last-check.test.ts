@@ -112,4 +112,18 @@ describe('what came since the last check', () => {
       `Od poslednej kontroly pribudlo: ${words}`,
     );
   });
+
+  it('counts a failure that is known later once', () => {
+    const idle = { ...run('talk', 'done', EVENING, 'hermes'), ending: 'idle' as const };
+    const broken = run('talk', 'failed', EVENING, 'hermes');
+    const talk = (at: Date, item: AgentRun): AgentOverview => [
+      agentSnapshot({ source: 'hermes', runs: [item], checkedAt: at.toISOString() }),
+    ];
+    look(talk(EVENING, idle), EVENING);
+
+    expect(look(talk(MORNING, broken), MORNING)).toEqual(['hermes:talk']);
+    const noon = new Date(MORNING.getTime() + 5 * 60 * 60_000);
+    expect(look(talk(noon, idle), noon)).toEqual([]);
+    expect(look(talk(noon, broken), noon)).toEqual([]);
+  });
 });

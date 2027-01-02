@@ -1,13 +1,19 @@
 import { AGENT_WORK_SOURCES, type AgentWorkSourceKind } from '@relay/shared';
 import { useEffect, useRef } from 'react';
+import { openAgentWorkOf } from '../../../state/folders';
+import { setUi, useUiStore } from '../../../state/ui-store';
 import { useVisibleAgentSources } from '../../agents/use-visible-overview';
 import { forgetRetriesOf } from '../retry/retry-store';
-import { type SetupMark, useSetupOf } from './use-setup-mark';
+import { isOtherSetup, type SetupMark, useLoadedSetupOf } from './use-setup-mark';
 import { forgetWorkOf, resetWorkMemory } from './work-store';
 
-const isOtherSetup = (known: SetupMark, current: SetupMark): boolean =>
-  known.connection !== current.connection ||
-  (known.signIn !== current.signIn && current.signIn !== 'expired');
+const forgetSource = (source: AgentWorkSourceKind): void => {
+  forgetWorkOf(source);
+  const { folder, workDocument } = useUiStore.getState();
+  if (workDocument !== null && openAgentWorkOf(folder)?.source === source) {
+    setUi({ workDocument: null });
+  }
+};
 
 function SourceKeeper({
   source,
@@ -21,14 +27,14 @@ function SourceKeeper({
   const known = useRef(mark);
   useEffect(() => {
     if (!visible) {
-      forgetWorkOf(source);
+      forgetSource(source);
     }
   }, [source, visible]);
   useEffect(() => {
     const before = known.current;
     known.current = mark ?? before;
     if (before !== null && mark !== null && isOtherSetup(before, mark)) {
-      forgetWorkOf(source);
+      forgetSource(source);
       forgetRetriesOf(source);
     }
   }, [mark, source]);
@@ -37,7 +43,7 @@ function SourceKeeper({
 
 export function WorkMemoryKeeper() {
   const sources = useVisibleAgentSources();
-  const setupOf = useSetupOf();
+  const setupOf = useLoadedSetupOf();
   useEffect(() => resetWorkMemory, []);
   return AGENT_WORK_SOURCES.map((source) => (
     <SourceKeeper
