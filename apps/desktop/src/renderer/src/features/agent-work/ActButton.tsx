@@ -10,6 +10,11 @@ export function ActButton({ onClick, ...props }: ButtonProps) {
     <Button
       {...props}
       aria-disabled={settling ? true : undefined}
+      onMouseDown={(event) => {
+        if (settling || event.detail > 1) {
+          event.preventDefault();
+        }
+      }}
       onKeyDown={(event) => {
         if (event.repeat && isActKey(event.key)) {
           event.preventDefault();

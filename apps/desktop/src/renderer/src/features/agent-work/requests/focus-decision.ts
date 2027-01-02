@@ -9,9 +9,7 @@ export const focusDecision = (): void => {
   const bars = [...document.querySelectorAll(BAR)].filter((bar) => controlIn(bar) !== null);
   const current = bars.findIndex((bar) => bar.contains(document.activeElement));
   const bar = bars[(current + 1) % bars.length];
-  if (bar === undefined) {
-    return;
+  if (bar !== undefined) {
+    controlIn(bar)?.focus();
   }
-  bar.scrollIntoView({ block: 'nearest' });
-  controlIn(bar)?.focus();
 };

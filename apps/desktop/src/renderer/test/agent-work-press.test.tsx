@@ -50,9 +50,12 @@ describe('a press that began before the next run was shown', () => {
     fireEvent.click(actButton('Schváliť'), { detail: 1 });
     await isOpened(ROOM);
     const approve = await inWork().findByRole('button', { name: 'Schváliť' });
+    expect(fireEvent.mouseDown(approve, { detail: 2 })).toBe(false);
     fireEvent.click(approve, { detail: 2 });
+    expect(fireEvent.mouseDown(approve, { detail: 1 })).toBe(false);
     fireEvent.click(approve, { detail: 1 });
     await afterSettling();
+    expect(fireEvent.mouseDown(actButton('Schváliť'), { detail: 2 })).toBe(false);
     fireEvent.click(actButton('Schváliť'), { detail: 2 });
     await settled();
     expect(stub.writes.decide).toMatchObject([{ ref: PAPERCLIP_WORK }]);
