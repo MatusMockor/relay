@@ -1,30 +1,9 @@
 import { dayDiff, hm } from '@relay/client';
-import type { AgentRun } from '@relay/shared';
+import type { AgentRun, AgentRunEnding, AgentRunNeed, AgentRunQuiet } from '@relay/shared';
 import { dayAndTime } from './run-time';
 import { RUN_STATE, type StatusMeta } from './source-meta';
 
-export type RunNeedKind =
-  | 'review'
-  | 'approval'
-  | 'question'
-  | 'confirmation'
-  | 'permission'
-  | 'other';
-
-export interface RunNeed {
-  readonly kind: RunNeedKind;
-  readonly text: string | null;
-  readonly expiresAt: string | null;
-}
-
-export interface RunQuiet {
-  readonly since: string;
-  readonly level: 'suspicious' | 'critical';
-}
-
-export type RunEnding = 'finished' | 'stopped' | 'cancelled' | 'interrupted' | 'idle';
-
-const NEED: Readonly<Record<RunNeedKind, string>> = {
+const NEED: Readonly<Record<AgentRunNeed['kind'], string>> = {
   review: 'Kontrola výsledku',
   approval: 'Schválenie',
   question: 'Otázka',
@@ -33,7 +12,7 @@ const NEED: Readonly<Record<RunNeedKind, string>> = {
   other: 'Čaká na odpoveď alebo schválenie',
 };
 
-const ENDING: Readonly<Record<RunEnding, StatusMeta>> = {
+const ENDING: Readonly<Record<AgentRunEnding, StatusMeta>> = {
   finished: RUN_STATE.done,
   stopped: { tone: 'off', label: 'Zastavené' },
   cancelled: { tone: 'off', label: 'Zrušené' },
@@ -45,12 +24,10 @@ const MINUTE_MS = 60_000;
 const HOUR_MINUTES = 60;
 const DAY_MINUTES = 24 * HOUR_MINUTES;
 
-export const runStatus = (
-  state: AgentRun['state'],
-  ending: RunEnding | null | undefined,
-): StatusMeta => (state === 'done' ? ENDING[ending ?? 'finished'] : RUN_STATE[state]);
+export const runStatus = (state: AgentRun['state'], ending: AgentRunEnding | null): StatusMeta =>
+  state === 'done' ? ENDING[ending ?? 'finished'] : RUN_STATE[state];
 
-export const needWords = ({ kind, text }: Pick<RunNeed, 'kind' | 'text'>): string => {
+export const needWords = ({ kind, text }: Pick<AgentRunNeed, 'kind' | 'text'>): string => {
   const said = text?.replace(/\s+/g, ' ').trim() ?? '';
   if (said === '') {
     return NEED[kind];
@@ -87,7 +64,7 @@ export const elapsedWords = (since: string, now: Date): string => {
     : daysWords(Math.floor(minutes / DAY_MINUTES));
 };
 
-export const quietWords = ({ since }: Pick<RunQuiet, 'since'>, now: Date): string =>
+export const quietWords = ({ since }: Pick<AgentRunQuiet, 'since'>, now: Date): string =>
   `Ticho ${elapsedWords(since, now)}`;
 
 export const attemptWords = (attempt: number | null): string | null =>

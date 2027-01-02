@@ -51,7 +51,18 @@ describe('selection in the agents view', () => {
         type: 'source.changed',
         snapshot: agentSnapshot({
           source: 'hermes',
-          runs: [agentRun({ source: 'hermes', id: 'fresh', state: 'needsMe' })],
+          runs: [
+            agentRun({
+              source: 'hermes',
+              id: 'fresh',
+              state: 'needsMe',
+              need: {
+                kind: 'question',
+                text: 'Ktorú farbu použiť?',
+                expiresAt: '2026-12-29T10:05:00.000Z',
+              },
+            }),
+          ],
         }),
       });
     });
@@ -73,7 +84,8 @@ describe('selection in the agents view', () => {
                 source: 'paperclip',
                 id,
                 state: 'needsMe',
-                updatedAt: `2026-12-29T1${String(index)}:00:00.000Z`,
+                urgent: true,
+                updatedAt: `2026-12-29T1${String(ids.length - index)}:00:00.000Z`,
               }),
             ),
           }),
@@ -100,8 +112,8 @@ describe('selection in the agents view', () => {
     expect(screen.getByRole('region', { name: 'fresh' })).toBeDefined();
 
     publish('newest');
-    await screen.findByRole('region', { name: 'newest' });
-    expect(selected()).toBe('newest');
+    await screen.findByRole('region', { name: 'older-question' });
+    expect(selected()).toBe('older-question');
   });
 
   it('follows the first run until every source was read once', async () => {
@@ -130,12 +142,12 @@ describe('selection in the agents view', () => {
     await screen.findByRole('listbox');
     expect(selected()).toBe('paperclip-question');
 
-    await publish('hermes', '08');
+    await publish('hermes', '06');
     expect(selected()).toBe('hermes-question');
-    await publish('t3', '09');
+    await publish('t3', '05');
     expect(selected()).toBe('t3-question');
 
-    await publish('paperclip', '10');
+    await publish('paperclip', '04');
     expect(selected()).toBe('t3-question');
   });
 

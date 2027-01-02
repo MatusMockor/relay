@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
 import { useSourceReports } from '../connect/source-reports';
 import { useDiscordChecks } from '../discord-checks/use-discord-checks';
+import { usePostponedStore } from '../agents/postponed/postponed-store';
+import { usePostponedKeys } from '../agents/postponed/use-postponed';
 import { discordRunKeys } from './discord-runs';
+import { type NextNews, useNews } from './news/use-news';
 import type { NextFilter, NextItem, NextSection, NextSectionId } from './next-item';
 import { useNextListStore } from './next-list-store';
 import { filteredSections, itemsOf, nextCountOf, nextSections } from './next-model';
 import { useSeenRuns } from './seen-runs-store';
 import { useFirstLoadDone } from './use-first-load';
-import { useMinute } from './use-minute';
+import { useMinute } from '../agents/use-minute';
 import {
   type NextAgents,
   type NextMail,
@@ -22,6 +25,8 @@ export interface NextList {
   readonly sections: readonly NextSection[];
   readonly items: readonly NextItem[];
   readonly count: number;
+  readonly postponed: number;
+  readonly news: NextNews;
   readonly loading: ReadonlySet<NextSectionId>;
   readonly firstLoadDone: boolean;
   readonly messages: NextMessages;
@@ -61,18 +66,37 @@ export const useNextList = (): NextList => {
   const { attention, entries } = messages;
   const { overview } = agents;
   const { threads } = mail;
+  const postponed = usePostponedKeys(overview);
+  const postponedListed = usePostponedStore((state) => state.listed);
   const discordRuns = useMemo(() => discordRunKeys(checks), [checks]);
   const all = useMemo(
-    () => nextSections({ attention, entries, overview, discordRuns, threads, seen, now }),
-    [attention, entries, overview, discordRuns, threads, seen, now],
+    () =>
+      nextSections({
+        attention,
+        entries,
+        overview,
+        discordRuns,
+        threads,
+        seen,
+        postponed,
+        postponedListed,
+        now,
+      }),
+    [attention, entries, overview, discordRuns, threads, seen, postponed, postponedListed, now],
   );
-  const sections = useMemo(() => filteredSections(all, filter), [all, filter]);
+  const news = useNews(all, overview);
+  const sections = useMemo(
+    () => (news.only ? news.sections : filteredSections(all, filter)),
+    [all, filter, news],
+  );
   const items = useMemo(() => itemsOf(sections), [sections]);
   return {
     filter,
     sections,
     items,
     count: nextCountOf(all),
+    postponed: postponed.size,
+    news,
     loading,
     firstLoadDone,
     messages,

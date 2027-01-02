@@ -1,11 +1,13 @@
-import { capitalize } from '@relay/client';
 import { Button } from '@relay/ui';
 import { OpenRunLabel } from '../agents/OpenRunLabel';
 import { dayAndTime } from '../agents/run-time';
-import { PROJECT_LABEL, SOURCE_NAME } from '../agents/source-meta';
+import { PostponeActions } from '../agents/postponed/PostponeActions';
+import { type RunFact, runFacts, runStory } from '../agents/run-facts';
+import { runStatus } from '../agents/run-words';
+import { SOURCE_NAME } from '../agents/source-meta';
 import { SourceLogo } from '../connect/SourceLogo';
 import type { RunItem } from './next-item';
-import { OUTDATED_LABEL, RUN_STATE } from './next-labels';
+import { OUTDATED_LABEL } from './next-labels';
 
 export interface RunPreviewProps {
   readonly item: RunItem;
@@ -13,20 +15,15 @@ export interface RunPreviewProps {
   readonly onOpen: () => void;
 }
 
-const factsOf = (
-  { run, fromDiscord }: RunItem,
-  now: Date,
-): readonly (readonly [string, string])[] => [
-  ...(run.project === null ? [] : [[PROJECT_LABEL[run.source], run.project] as const]),
-  ...(run.machine === null ? [] : [['Stroj', run.machine] as const]),
+const factsOf = ({ run, fromDiscord }: RunItem, now: Date): readonly RunFact[] => [
   ...(fromDiscord ? [['Pôvod', 'Kontrola z Discordu'] as const] : []),
-  ['Aktualizácia', capitalize(dayAndTime(run.updatedAt, now))],
+  ...runFacts(run, now),
 ];
 
 export function RunPreview({ item, now, onOpen }: RunPreviewProps) {
   const { run } = item;
   const name = SOURCE_NAME[run.source];
-  const { tone, label } = RUN_STATE[run.state];
+  const { tone, label } = runStatus(run.state, run.ending);
   return (
     <>
       <div className="nx-origin">
@@ -38,7 +35,11 @@ export function RunPreview({ item, now, onOpen }: RunPreviewProps) {
         </span>
       </div>
       <h2>{run.title}</h2>
-      {run.detail === null ? null : <p className="nx-detail">{run.detail}</p>}
+      {runStory(run, now).map((text) => (
+        <p key={text} className="nx-detail">
+          {text}
+        </p>
+      ))}
       {run.outdatedSince === undefined ? null : (
         <p className="nx-quiet">
           {`${OUTDATED_LABEL} z posledného čítania, ${dayAndTime(run.outdatedSince, now)}.`}
@@ -61,6 +62,7 @@ export function RunPreview({ item, now, onOpen }: RunPreviewProps) {
           </Button>
         </div>
       )}
+      <PostponeActions run={run} />
     </>
   );
 }
