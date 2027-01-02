@@ -7,7 +7,7 @@ import { PaperclipIssueBook } from './paperclip-issue-book';
 import { PaperclipRunHistory } from './paperclip-run-history';
 import { toPaperclipRuns } from './paperclip-run-mapper';
 import type { PaperclipCompany } from './paperclip-schemas';
-import { finishedAt } from './paperclip-task-groups';
+import { endedAt } from './paperclip-endings';
 
 export interface PaperclipAgentSourceOptions extends PaperclipConnectorOptions {
   readonly config: PaperclipAgentConfig;
@@ -56,7 +56,7 @@ export class PaperclipAgentSource implements AgentSource {
     ]);
     const finished = await this.history.follow(client, company.id, live);
     const shown = finished.filter((run) =>
-      isWithinWindow({ state: 'failed', updatedAt: finishedAt(run) }, now),
+      isWithinWindow({ state: 'failed', updatedAt: endedAt(run) }, now),
     );
     const issueIds = [...live, ...shown].flatMap(({ issueId }) => (issueId ? [issueId] : []));
     const issues = await this.issues.read(client, company.id, issueIds, now);

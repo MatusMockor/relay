@@ -1,5 +1,5 @@
 import type { PaperclipActivity } from './paperclip-activity';
-import { isRefusedRun } from './paperclip-endings';
+import { byLastEnded, isRefusedRun } from './paperclip-endings';
 import type { PaperclipCard, PaperclipFinishedRun, PaperclipLiveRun } from './paperclip-schemas';
 import { issueIdOfCard } from './paperclip-work-ref';
 
@@ -15,24 +15,17 @@ interface RunKey {
   readonly issueId?: string | null | undefined;
 }
 
-export const finishedAt = (run: PaperclipFinishedRun): string =>
-  run.finishedAt ?? run.startedAt ?? run.createdAt;
-
 const keyOf = ({ id, issueId }: RunKey): string => (issueId ? `issue/${issueId}` : `single/${id}`);
 
 const newestPerWork = (runs: readonly PaperclipFinishedRun[]): PaperclipFinishedRun[] => {
-  const newestFirst = runs
-    .filter((run) => !isRefusedRun(run))
-    .sort(
-      (left, right) =>
-        Date.parse(right.createdAt) - Date.parse(left.createdAt) ||
-        Date.parse(finishedAt(right)) - Date.parse(finishedAt(left)),
-    );
   const byWork = new Map<string, PaperclipFinishedRun>();
-  newestFirst.forEach((run) => {
-    const work = run.issueId ?? `agent/${run.agentId}`;
-    byWork.set(work, byWork.get(work) ?? run);
-  });
+  runs
+    .filter((run) => !isRefusedRun(run))
+    .sort(byLastEnded)
+    .forEach((run) => {
+      const work = run.issueId ?? `agent/${run.agentId}`;
+      byWork.set(work, byWork.get(work) ?? run);
+    });
   return [...byWork.values()];
 };
 

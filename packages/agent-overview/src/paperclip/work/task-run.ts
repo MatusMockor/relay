@@ -1,5 +1,5 @@
 import type { AgentWorkRetry } from '@relay/shared/domain';
-import { finishedStateOf, isRefusedRun } from '../paperclip-endings';
+import { byLastEnded, finishedStateOf, isRefusedRun } from '../paperclip-endings';
 import { isClosed, type PaperclipTask } from './paperclip-task';
 import type { PaperclipTaskRun } from './paperclip-work-schemas';
 import { isAvailable } from './responsible-agent';
@@ -9,7 +9,10 @@ const UNSAFE_FAILURES = new Set(['native_session_cleanup_quarantined']);
 const RETRY_LABEL = 'Skúsiť znova';
 
 export const lastRunOf = ({ issue, runs }: PaperclipTask): PaperclipTaskRun | null =>
-  runs.find((run) => (run.contextIssueId ?? issue.id) === issue.id && !isRefusedRun(run)) ?? null;
+  runs
+    .filter((run) => (run.contextIssueId ?? issue.id) === issue.id && !isRefusedRun(run))
+    .sort(byLastEnded)
+    .at(0) ?? null;
 
 export const needsRecovery = ({ issue, liveRuns }: PaperclipTask): boolean =>
   Boolean(issue.executionBlocker) &&

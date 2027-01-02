@@ -90,6 +90,14 @@ describe('the state of an opened Paperclip task', () => {
     expect((await world.detail(issue)).state).toBe('failed');
   });
 
+  it('follows the run that ended last when two overlapped', async () => {
+    const { board } = world;
+    const issue = board.addIssue();
+    board.addRun(issue.id, { status: 'failed', finishedAt: '2026-01-02T12:00:00.000Z' });
+    board.addRun(issue.id, { status: 'succeeded', finishedAt: '2026-01-02T11:00:00.000Z' });
+    expect((await world.detail(issue)).state).toBe('failed');
+  });
+
   it('ignores a run Paperclip refused before it started', async () => {
     const { board } = world;
     const issue = board.addIssue();

@@ -3,11 +3,11 @@ import { isWithinWindow } from '../core/shown-window';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
 import { isUrgent } from './paperclip-card-need';
 import { isFailureCard, toCardRun } from './paperclip-card-run';
-import { finishedStateOf, isClosedIssue } from './paperclip-endings';
+import { endedAt, finishedStateOf, isClosedIssue } from './paperclip-endings';
 import { liveStateOf } from './paperclip-live-facts';
 import { toFinishedRun, toLiveRun } from './paperclip-run-row';
 import { LIVE_STATUSES, type PaperclipCard } from './paperclip-schemas';
-import { finishedAt, type PaperclipTaskGroup } from './paperclip-task-groups';
+import type { PaperclipTaskGroup } from './paperclip-task-groups';
 import { isBlockedOnOwner, taskStateOf } from './paperclip-task-state';
 
 const HOLDS = new Set(['blocker_attention', 'recovery_action']);
@@ -78,7 +78,7 @@ const endedRow = (
     LIVE_STATUSES.has(last.status) ||
     (isClosedIssue(issueStatus) && finishedStateOf(last.status) === 'failed') ||
     !isWithinWindow(
-      { state: state === 'working' ? 'done' : state, updatedAt: finishedAt(last) },
+      { state: state === 'working' ? 'done' : state, updatedAt: endedAt(last) },
       context.now,
     );
   return isHidden ? null : toFinishedRun(last, { state, issueStatus }, activity, context);

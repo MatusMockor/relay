@@ -3,10 +3,9 @@ import { nameOf, titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
 import { codeOf } from './paperclip-code';
-import { endingOf } from './paperclip-endings';
+import { endedAt, endingOf } from './paperclip-endings';
 import { liveFactsOf } from './paperclip-live-facts';
 import type { PaperclipFinishedRun, PaperclipLiveRun } from './paperclip-schemas';
-import { finishedAt } from './paperclip-task-groups';
 import { webLink } from './paperclip-web-link';
 import { paperclipWorkOf } from './paperclip-work-ref';
 
@@ -71,7 +70,7 @@ export const toFinishedRun = (
   const row = {
     ...baseRow(run, activity, context),
     state,
-    updatedAt: toIso(finishedAt(run)),
+    updatedAt: toIso(endedAt(run)),
     startedAt: run.startedAt ? toIso(run.startedAt) : null,
   };
   if (state === 'needsMe') {

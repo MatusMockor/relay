@@ -22,6 +22,18 @@ const CLOSED: Readonly<Record<string, AgentRunEnding>> = {
 export const finishedStateOf = (runStatus: string): AgentRunState | null =>
   FINISHED[runStatus]?.state ?? null;
 
+interface Ended {
+  readonly createdAt: string;
+  readonly startedAt?: string | null | undefined;
+  readonly finishedAt?: string | null | undefined;
+}
+
+export const endedAt = (run: Ended): string => run.finishedAt ?? run.startedAt ?? run.createdAt;
+
+export const byLastEnded = (left: Ended, right: Ended): number =>
+  Date.parse(endedAt(right)) - Date.parse(endedAt(left)) ||
+  Date.parse(right.createdAt) - Date.parse(left.createdAt);
+
 const REFUSED_ADMISSION = 'execution_reconciliation_required';
 
 export const isRefusedRun = ({

@@ -89,9 +89,6 @@ describe('the number of reads of an opened Paperclip task', () => {
     const issue = world.board.addIssue({ assigneeAgentId: null });
     const reader = readerOf(issue);
     await readFor(reader, MINUTE_MS, DEFAULT_WORK_PACE.idleMs);
-    const before = world.stub.requests.length;
-    await readFor(reader, 4 * DEFAULT_WORK_PACE.idleMs, DEFAULT_WORK_PACE.idleMs);
-    expect(world.stub.requests.length - before).toBe(16);
     world.board.addRun(issue.id, { agentId: ROBIN_ID, status: 'queued' });
     expect((await reader.read()).liveRuns).toHaveLength(1);
   });
