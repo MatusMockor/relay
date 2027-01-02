@@ -54,8 +54,7 @@ export const useFound = (
   const older = useOlderWork(workQuery, sources.agents, runs.items);
   const discord = useDiscordResults(query, beyondMail && sources.discord);
   const settled = results.localStatus !== 'pending' && chat.storedStatus !== 'pending';
-  const offersOlder =
-    settled && runs.status !== 'pending' && !older.asked && older.offered.length > 0;
+  const offersOlder = settled && runs.status !== 'pending' && older.offered.length > 0;
   const wider = settled ? widerPlace(place, places) : null;
   const order = sectionOrder(fromMail);
   const sections = {

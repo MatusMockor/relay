@@ -10,6 +10,8 @@ import { agentRunFolder } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
 import { PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { gate } from './support/gate';
+import { hideSources, rereadSetup } from './support/live-settings';
+import { CONNECTED } from './support/new-work';
 import { resetStores } from './support/render-app';
 import { findOption, openHubSearch, pressEnter } from './support/search-hub';
 import {
@@ -165,5 +167,46 @@ describe('older work of agents', () => {
 
     expect(within(dialog).queryByText(ASK)).toBeNull();
     expect(app.work.searches).toEqual([]);
+  });
+
+  it('asks a source that returned only after another click', async () => {
+    app.show();
+    const dialog = await openScope('cennik');
+    tapOption(dialog, ASK);
+    await within(await older(dialog)).findByText('2 výsledky');
+    await hideSources('paperclip');
+    await within(dialog).findByText('1 výsledok');
+    await hideSources();
+    await within(dialog).findByText('Hľadať staršie v Paperclipe');
+
+    expect(app.work.searches).toHaveLength(2);
+    expect(dialog.textContent).not.toContain(TASK_HIT.title);
+    tapOption(dialog, 'Hľadať staršie v Paperclipe');
+    await within(dialog).findByText('2 výsledky');
+    expect(app.work.searches.map(({ source }) => source)).toEqual([
+      'hermes',
+      'paperclip',
+      'paperclip',
+    ]);
+  });
+
+  it('drops the results of a source that was set up again', async () => {
+    app.show();
+    const dialog = await openScope('cennik');
+    tapOption(dialog, ASK);
+    await within(await older(dialog)).findByText('2 výsledky');
+    app.agents.setup = {
+      ...CONNECTED,
+      config: {
+        ...CONNECTED.config,
+        hermes: { baseUrl: 'https://iny.example.test', signInProvider: 'github' },
+      },
+    };
+    await rereadSetup();
+    await within(dialog).findByText('Hľadať staršie v Hermese');
+
+    expect(dialog.textContent).not.toContain(TALK_HIT.title);
+    expect(dialog.textContent).toContain(TASK_HIT.title);
+    expect(app.work.searches).toHaveLength(2);
   });
 });

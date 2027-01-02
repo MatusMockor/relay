@@ -25,6 +25,7 @@ import { type Folder, NEXT } from '../../src/state/folders';
 import { setUi, useUiStore } from '../../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot } from './agent-bridge';
 import type { AgentWorkBridgeStub } from './agent-work-bridge';
+import { LiveSettings } from './live-settings';
 import { storageWith, testQueryClient } from './render-app';
 
 export const T3_URL = 'https://t3.example.test/threads/platby';
@@ -190,6 +191,7 @@ export const renderSearchHub = ({
             <MailActionsProvider>
               {withAgentsView ? <AgentsView source={null} /> : null}
               <Palettes />
+              <LiveSettings />
               {withKeys ? <Keys /> : null}
             </MailActionsProvider>
           </ChatGate>

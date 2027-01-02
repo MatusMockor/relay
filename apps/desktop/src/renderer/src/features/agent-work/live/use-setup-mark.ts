@@ -7,6 +7,10 @@ export interface SetupMark {
   readonly signIn: AgentOverviewSetup['signIn']['hermes']['status'] | null;
 }
 
+export const isOtherSetup = (known: SetupMark, current: SetupMark): boolean =>
+  known.connection !== current.connection ||
+  (known.signIn !== current.signIn && current.signIn !== 'expired');
+
 const markOf = (setup: AgentOverviewSetup, source: AgentWorkSourceKind): SetupMark => ({
   connection: JSON.stringify(setup.config[source]),
   signIn: source === 'hermes' ? setup.signIn.hermes.status : null,

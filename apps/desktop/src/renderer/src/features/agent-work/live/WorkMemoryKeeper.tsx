@@ -1,12 +1,8 @@
 import { AGENT_WORK_SOURCES, type AgentWorkSourceKind } from '@relay/shared';
 import { useEffect, useRef } from 'react';
 import { useVisibleAgentSources } from '../../agents/use-visible-overview';
-import { type SetupMark, useSetupOf } from './use-setup-mark';
+import { isOtherSetup, type SetupMark, useSetupOf } from './use-setup-mark';
 import { forgetWorkOf, resetWorkMemory } from './work-store';
-
-const isOtherSetup = (known: SetupMark, current: SetupMark): boolean =>
-  known.connection !== current.connection ||
-  (known.signIn !== current.signIn && current.signIn !== 'expired');
 
 function SourceKeeper({
   source,
