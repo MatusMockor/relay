@@ -1,4 +1,11 @@
-export type SearchSection = 'chat' | 'agents' | 'discord' | 'mail' | 'olderChat' | 'olderMail';
+export type SearchSection =
+  | 'chat'
+  | 'agents'
+  | 'discord'
+  | 'mail'
+  | 'olderChat'
+  | 'olderMail'
+  | 'olderAgents';
 
 const SOURCES_FIRST: readonly SearchSection[] = [
   'chat',
@@ -7,6 +14,7 @@ const SOURCES_FIRST: readonly SearchSection[] = [
   'mail',
   'olderChat',
   'olderMail',
+  'olderAgents',
 ];
 
 const MAIL_FIRST: readonly SearchSection[] = [
@@ -16,6 +24,7 @@ const MAIL_FIRST: readonly SearchSection[] = [
   'discord',
   'olderMail',
   'olderChat',
+  'olderAgents',
 ];
 
 export const sectionOrder = (fromMail: boolean): readonly SearchSection[] =>
