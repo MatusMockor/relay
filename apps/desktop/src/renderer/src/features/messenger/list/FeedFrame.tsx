@@ -3,16 +3,31 @@ import { ListEdge } from './ListEdge';
 import { END_THRESHOLD, type FeedView } from './use-feed-virtualizer';
 import type { OlderMessages } from './use-older-messages';
 
+export interface FeedReturn {
+  readonly label: string;
+  readonly toEnd: boolean;
+  readonly onReturn: () => void;
+}
+
 export interface FeedFrameProps {
   readonly label: string;
   readonly feed: FeedView;
   readonly older: OlderMessages;
   readonly onNewest?: (() => void) | undefined;
+  readonly back?: FeedReturn | null;
   readonly renderRow: (index: number) => ReactNode;
 }
 
-export function FeedFrame({ label, feed, older, onNewest, renderRow }: FeedFrameProps) {
+export function FeedFrame({
+  label,
+  feed,
+  older,
+  onNewest,
+  back = null,
+  renderRow,
+}: FeedFrameProps) {
   const { scrollRef, virtualizer, items } = feed;
+  const isNewest = virtualizer.isAtEnd(END_THRESHOLD) && onNewest === undefined;
   return (
     <div className="cm-wrap">
       <ListEdge older={older} />
@@ -40,20 +55,27 @@ export function FeedFrame({ label, feed, older, onNewest, renderRow }: FeedFrame
           })}
         </div>
       </div>
-      {virtualizer.isAtEnd(END_THRESHOLD) && onNewest === undefined ? null : (
-        <button
-          type="button"
-          className="btn cm-jump"
-          onClick={
-            onNewest ??
-            (() => {
-              virtualizer.scrollToEnd();
-            })
-          }
-        >
-          Na najnovšie
-        </button>
-      )}
+      <div className="cm-jumps">
+        {back === null ? null : (
+          <button type="button" className="btn" onClick={back.onReturn}>
+            {back.label}
+          </button>
+        )}
+        {isNewest || back?.toEnd === true ? null : (
+          <button
+            type="button"
+            className="btn"
+            onClick={
+              onNewest ??
+              (() => {
+                virtualizer.scrollToEnd();
+              })
+            }
+          >
+            Na najnovšie
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   type AgentWorkProblem,
   withAgentWorkEntry,
 } from '@relay/shared';
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { oldestIn, partsOf } from './assignment';
 import { isGone } from './work-problem';
 
@@ -43,6 +44,16 @@ export const leftWork = (state: WorkState, at: string): WorkState | null =>
         knownAt: state.knownAt ?? at,
       };
 
+const keepingSame = (known: AgentWorkDetail | null, detail: AgentWorkDetail): AgentWorkDetail => {
+  const entries = new Map(known?.entries.map((entry) => [entry.id, entry]));
+  return {
+    ...detail,
+    entries: detail.entries.map((entry) =>
+      replaceEqualDeep<AgentWorkEntry>(entries.get(entry.id), entry),
+    ),
+  };
+};
+
 const withEarlier = (known: AgentWorkDetail | null, detail: AgentWorkDetail): AgentWorkDetail => {
   const { assignment, history } = partsOf(detail);
   const first = history[0];
@@ -68,11 +79,12 @@ export const withProblem = (
 
 export const applyWorkEvent = (state: WorkState, event: AgentWorkEvent, at: string): WorkState => {
   if (event.type === 'detail') {
-    const detail = state.extended ? withEarlier(state.detail, event.detail) : event.detail;
+    const latest = keepingSame(state.detail, event.detail);
+    const detail = state.extended ? withEarlier(state.detail, latest) : latest;
     return {
       ...state,
       detail,
-      extended: detail !== event.detail,
+      extended: detail !== latest,
       problem: null,
       fresh: true,
       knownAt: null,
