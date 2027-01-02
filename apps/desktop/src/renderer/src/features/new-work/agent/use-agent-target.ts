@@ -4,46 +4,73 @@ import type {
   HermesWorkTarget,
   PaperclipWorkTarget,
 } from '@relay/shared';
-import { useLastChoice } from '../state/last-choice';
+import { useEffect } from 'react';
+import type { NewWorkRequest } from '../open-new-work';
+import { type LastChoice, useLastChoice } from '../state/last-choice';
 import type { AgentAttempt } from '../state/new-work-draft';
 import { useNewWorkStore } from '../state/new-work-store';
+import { rememberRecipient } from './remember-recipient';
 import type { AgentTarget } from './start-agent-work';
+import {
+  askedFor,
+  lastWanted,
+  namesRecipient,
+  sentTo,
+  type WantedRecipient,
+} from './wanted-recipient';
 
-type WorkAgentOption = PaperclipWorkTarget['agents'][number];
+export type WorkAgentOption = PaperclipWorkTarget['agents'][number];
 
-export interface AgentTargetChoice {
-  readonly profiles: readonly HermesWorkTarget[];
+interface Recipient {
   readonly profile: HermesWorkTarget | null;
-  readonly companies: readonly PaperclipWorkTarget[];
   readonly company: PaperclipWorkTarget | null;
   readonly agent: WorkAgentOption | null;
+  readonly gone: boolean;
+}
+
+export interface AgentTargetChoice extends Recipient {
+  readonly profiles: readonly HermesWorkTarget[];
+  readonly companies: readonly PaperclipWorkTarget[];
   readonly target: AgentTarget | null;
   readonly sourceKey: string | null;
   readonly replaced: boolean;
 }
 
-interface Wanted {
-  readonly profile: string | null;
-  readonly companyId: string | null;
-  readonly agentId: string | null;
-}
+const NOBODY: Recipient = { profile: null, company: null, agent: null, gone: false };
 
-const sentTo = (attempt: AgentAttempt): Wanted =>
-  attempt.source === 'hermes'
-    ? { profile: attempt.profile, companyId: null, agentId: null }
-    : { profile: null, companyId: attempt.companyId, agentId: attempt.agentId };
+const knownOrFirst = <Item>(
+  items: readonly Item[],
+  wanted: string | null,
+  idOf: (item: Item) => string,
+  first: Item | undefined = items[0],
+): Item | null => (wanted === null ? first : items.find((item) => idOf(item) === wanted)) ?? null;
 
-const firstOf = <Item>(...groups: readonly (readonly Item[])[]): Item | null =>
-  groups.flat()[0] ?? null;
+const hermesRecipient = (
+  profiles: readonly HermesWorkTarget[],
+  wanted: WantedRecipient,
+): Recipient => {
+  const profile = knownOrFirst(profiles, wanted.profile, (item) => item.profile);
+  return { ...NOBODY, profile, gone: profile === null && profiles.length > 0 };
+};
+
+const paperclipRecipient = (
+  companies: readonly PaperclipWorkTarget[],
+  wanted: WantedRecipient,
+): Recipient => {
+  const company = knownOrFirst(companies, wanted.companyId, ({ companyId }) => companyId);
+  if (company === null) {
+    return { ...NOBODY, gone: companies.length > 0 };
+  }
+  const { agents, companyId } = company;
+  const ready = agents.find(({ paused }) => !paused) ?? agents[0];
+  const agent = knownOrFirst(agents, wanted.agentIn(companyId), ({ id }) => id, ready);
+  return { ...NOBODY, company, agent, gone: agent === null && agents.length > 0 };
+};
 
 const targetOf = (
   source: AgentWorkSourceKind,
-  {
-    profile,
-    company,
-    agent,
-    sourceKey,
-  }: Pick<AgentTargetChoice, 'profile' | 'company' | 'agent' | 'sourceKey'>,
+  sourceKey: string | null,
+  { profile, company, agent }: Recipient,
 ): AgentTarget | null => {
   if (sourceKey === null) {
     return null;
@@ -56,44 +83,49 @@ const targetOf = (
     : { source, sourceKey, companyId: company.companyId, agentId: agent.id };
 };
 
+const agentAttempt = (
+  attempt: ReturnType<typeof useNewWorkStore.getState>['attempt'],
+): AgentAttempt | null => (attempt === null || attempt.source === 't3' ? null : attempt);
+
+interface Known {
+  readonly sent: AgentAttempt | null;
+  readonly asked: NewWorkRequest | null;
+  readonly last: LastChoice;
+}
+
+const wantedBy = (
+  source: AgentWorkSourceKind,
+  { sent, asked, last }: Known,
+  companies: readonly PaperclipWorkTarget[],
+): WantedRecipient => {
+  if (sent !== null) {
+    return sentTo(sent);
+  }
+  return namesRecipient(source, asked) ? askedFor(asked, last, companies) : lastWanted(last);
+};
+
 export const useAgentTarget = (
   source: AgentWorkSourceKind,
   targets: AgentWorkTargets | undefined,
+  asked: NewWorkRequest | null,
 ): AgentTargetChoice => {
   const last = useLastChoice();
-  const attempt = useNewWorkStore((state) => state.attempt);
-  const sent = attempt === null || attempt.source === 't3' ? null : sentTo(attempt);
+  const sent = agentAttempt(useNewWorkStore((state) => state.attempt));
   const sourceKey = targets?.sourceKeys?.[source] ?? null;
-  const shownFrom = attempt === null || attempt.source === 't3' ? null : attempt.sourceKey;
-  const knownKey = shownFrom ?? last.sourceKeys[source] ?? null;
+  const trusted = sent === null && namesRecipient(source, asked);
+  const knownKey = trusted ? null : (sent?.sourceKey ?? last.sourceKeys[source] ?? null);
   const replaced = sourceKey !== null && knownKey !== null && sourceKey !== knownKey;
-  const preselects = sent === null && !replaced;
   const profiles = targets?.hermes ?? [];
   const companies = targets?.paperclip ?? [];
-  const wantedProfile = sent?.profile ?? last.profile;
-  const wantedCompany = sent?.companyId ?? last.companyId;
-  const profile = firstOf(
-    replaced ? [] : profiles.filter((item) => item.profile === wantedProfile),
-    preselects ? profiles : [],
-  );
-  const company = firstOf(
-    replaced ? [] : companies.filter(({ companyId }) => companyId === wantedCompany),
-    preselects ? companies : [],
-  );
-  const wantedAgent = sent?.agentId ?? last.agents[company?.companyId ?? ''];
-  const agents = company?.agents ?? [];
-  const agent = firstOf(
-    agents.filter(({ id }) => id === wantedAgent),
-    preselects ? [...agents.filter(({ paused }) => !paused), ...agents] : [],
-  );
-  return {
-    profiles,
-    profile,
-    companies,
-    company,
-    agent,
-    target: targetOf(source, { profile, company, agent, sourceKey }),
-    sourceKey,
-    replaced,
-  };
+  const wanted = wantedBy(source, { sent, asked, last }, companies);
+  const found =
+    source === 'hermes' ? hermesRecipient(profiles, wanted) : paperclipRecipient(companies, wanted);
+  const recipient = replaced ? NOBODY : found;
+  const target = targetOf(source, sourceKey, recipient);
+  useEffect(() => {
+    if (sent === null && target !== null) {
+      rememberRecipient(target);
+    }
+  });
+  return { ...recipient, profiles, companies, target, sourceKey, replaced };
 };

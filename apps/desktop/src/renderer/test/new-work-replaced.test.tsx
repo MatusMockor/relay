@@ -62,7 +62,7 @@ describe('new work for a source that was replaced', () => {
 
     expect(textOf(dialog).value).toBe(TEXT);
     expect(pickedIn(dialog, 'Firma')).toBe('Vyber');
-    within(dialog).getByText('Najprv vyber firmu');
+    expect(pickedIn(dialog, 'Agent')).toBe('Najprv vyber firmu');
     expect(actionIn(dialog, 'Zadať úlohu').disabled).toBe(true);
     pick(dialog, 'Firma', 'Druhá firma');
     expect(within(dialog).queryByText(/nastavený inak/)).toBeNull();

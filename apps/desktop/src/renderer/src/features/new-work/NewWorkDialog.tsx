@@ -1,11 +1,10 @@
-import type { AgentSourceKind } from '@relay/shared';
 import { Icon, IconButton, Sheet } from '@relay/ui';
 import { useRef, useState } from 'react';
 import { useAgentWorkClient } from '../agent-work/use-agent-work-client';
 import { LaunchStarted } from '../launcher/launch/LaunchStarted';
 import { handleStartShortcut } from '../launcher/start-shortcut';
 import { NewWorkPanes } from './NewWorkPanes';
-import { closeNewWork, NEW_WORK_TITLE } from './open-new-work';
+import { closeNewWork, NEW_WORK_TITLE, type NewWorkRequest } from './open-new-work';
 import type { StartedThread } from './thread/start-thread';
 import { WorkFooter } from './WorkFooter';
 
@@ -13,10 +12,10 @@ const isHeldOnButton = (event: KeyboardEvent): boolean =>
   event.repeat && event.key === 'Enter' && event.target instanceof HTMLButtonElement;
 
 export interface NewWorkDialogProps {
-  readonly source: AgentSourceKind | null;
+  readonly request: NewWorkRequest;
 }
 
-export function NewWorkDialog({ source }: NewWorkDialogProps) {
+export function NewWorkDialog({ request }: NewWorkDialogProps) {
   const client = useAgentWorkClient();
   const shortcut = useRef<(() => void) | null>(null);
   const [started, setStarted] = useState<StartedThread | null>(null);
@@ -45,7 +44,12 @@ export function NewWorkDialog({ source }: NewWorkDialogProps) {
         </>
       ) : null}
       {client !== null && started === null ? (
-        <NewWorkPanes client={client} from={source} shortcut={shortcut} onStarted={setStarted} />
+        <NewWorkPanes
+          client={client}
+          request={request}
+          shortcut={shortcut}
+          onStarted={setStarted}
+        />
       ) : null}
       {started === null ? null : <LaunchStarted {...started} onClose={closeNewWork} />}
     </Sheet>

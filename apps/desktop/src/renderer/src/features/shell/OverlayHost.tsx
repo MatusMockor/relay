@@ -63,7 +63,7 @@ export function OverlayHost() {
       {overlay?.kind === 'labels' ? <LabelHost /> : null}
       {overlay?.kind === 'ruleFromMail' ? <RuleFromMailHost /> : null}
       {overlay?.kind === 'accounts' ? <AccountsPopover anchor={overlay.anchor} /> : null}
-      {overlay?.kind === 'newWork' ? <NewWorkDialog source={overlay.source} /> : null}
+      {overlay?.kind === 'newWork' ? <NewWorkDialog request={overlay} /> : null}
       <LauncherHost />
       <Toasts />
       <ConfirmRestore />
