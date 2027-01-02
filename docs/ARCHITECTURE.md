@@ -379,7 +379,7 @@ A source that stops answering or asks for a new sign-in keeps its last known run
 
 The renderer reads a snapshot and follows changes: `source.changed` replaces one source, `source.removed` drops a source that was hidden or disconnected (`agent-overview-cache.ts`).
 
-`apps/desktop/src/main/agent-overview` owns the polling (`refresh-pace.ts`, see Many agents at once), the source addresses in `agent-overview.json` in the user data directory, the sign-ins in the `agent-overview` secret namespace and the `local.agents.*` channels.
+`apps/desktop/src/main/agent-overview` owns the polling (`refresh-pace.ts`: every 15 seconds in a visible window, every 2 minutes in a hidden one, and Hermes with active work every 25 seconds), the source addresses in `agent-overview.json` in the user data directory, the sign-ins in the `agent-overview` secret namespace and the `local.agents.*` channels.
 
 ## Work with agents (`@relay/agent-overview/src/work`, `main/agent-work`, `features/agent-work`, `features/new-work`)
 
