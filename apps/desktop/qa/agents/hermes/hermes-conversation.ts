@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 const EPOCH_LIMIT = 5_000;
+const FAILURE = 'Model neodpovedal včas.';
 const CHOICES = ['once', 'deny', 'session', 'always'];
 
 type Payload = Readonly<Record<string, unknown>>;
@@ -28,6 +29,14 @@ export interface ConversationSeed {
   readonly isLive?: boolean;
   readonly requestId?: string;
 }
+
+export type HermesEnding = 'complete' | 'interrupted' | 'error';
+
+const OUTCOMES: Readonly<Record<HermesEnding, string>> = {
+  complete: 'completed',
+  interrupted: 'cancelled',
+  error: 'failed',
+};
 
 const nowSeconds = (): number => Date.now() / 1_000;
 
@@ -131,16 +140,24 @@ export class HermesConversation {
     this.written += text;
   }
 
-  usesTool(name: string, context: string): void {
+  get lastReply(): string | null {
+    const reply = this.rows.findLast(
+      ({ role, display_kind: kind }) => role === 'assistant' && kind === undefined,
+    );
+    return typeof reply?.text === 'string' ? reply.text.slice(0, 120) : null;
+  }
+
+  usesTool(name: string, context: string, result = '{}'): void {
     this.seal();
     const call = { tool_id: randomUUID(), name, context };
     this.emit('tool.start', call);
-    this.emit('tool.complete', { ...call, is_error: false, result: '{}' });
+    this.emit('tool.complete', { ...call, is_error: false, result });
     this.rows.push({
       row_kind: 'message',
       role: 'tool',
       name,
       context,
+      result,
       tool_call_id: call.tool_id,
       timestamp: nowSeconds(),
     });
@@ -165,18 +182,33 @@ export class HermesConversation {
     return true;
   }
 
-  completes(status: 'complete' | 'interrupted' = 'complete'): void {
+  completes(status: HermesEnding = 'complete'): void {
     const text = this.written;
     this.seal();
+    if (status === 'error') {
+      this.noteFailure();
+    }
     this.isRunning = false;
     this.prompts = [];
     this.admissions
       .filter((admission) => admission.status === 'started')
       .forEach(({ input_id }) => this.waiting.delete(input_id));
-    const outcome = status === 'complete' ? 'completed' : 'cancelled';
-    this.emit('message.complete', { text, status, outcome });
+    this.emit('message.complete', { text, status, outcome: OUTCOMES[status] });
     this.inform();
     this.startNext();
+  }
+
+  private noteFailure(): void {
+    this.rows.push({
+      row_kind: 'message',
+      role: 'assistant',
+      text: FAILURE,
+      display_kind: 'failed_turn',
+      display_metadata: { error: FAILURE },
+      timestamp: nowSeconds(),
+      row_id: this.rows.length + 1,
+    });
+    this.lastActiveAt = nowSeconds();
   }
 
   private startNext(): void {

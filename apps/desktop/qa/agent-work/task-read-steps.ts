@@ -51,7 +51,7 @@ export const readTasks = async (context: WorkContext): Promise<void> => {
   );
   await check.attempt('a link to another task opens it in Relay', () => followLink(context));
   await check.attempt('an unknown request says where to solve it', async () => {
-    await openWork(page, SOURCES.paperclip, ASKED.elsewhere, TASKS.elsewhere);
+    await openWork(page, SOURCES.paperclip, TASKS.elsewhere);
     await main(page).getByText(ASKED.elsewhere).first().waitFor();
     await main(page).getByText(WORK.solveThere).first().waitFor();
     await context.screenshot('paperclip unknown request');

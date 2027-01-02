@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readBody, sendJson } from '@relay/config/test-infra';
 import { parseJsonOrNull } from '@relay/local-runtime';
@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { HermesDeskState } from './hermes-desk-state';
 import { callHermes, type HermesClient, hermesMethods } from './hermes-rpc';
 import { HermesSignIn } from './hermes-sign-in';
+import { isStoredRead, storedRows } from './hermes-stored-rows';
+import type { DeskReply } from '../paperclip/desk-reply';
 
 const CallSchema = z.object({
   id: z.number(),
@@ -44,7 +46,7 @@ export class HermesDesk extends HermesDeskState {
         response.destroy();
         return;
       }
-      const { status, body } = this.signIn.answer(request, raw);
+      const { status, body } = this.answer(request, raw);
       sendJson(response, status, body);
     });
   });
@@ -96,6 +98,14 @@ export class HermesDesk extends HermesDeskState {
         resolve();
       });
     });
+  }
+
+  private answer(request: IncomingMessage, raw: string): DeskReply {
+    const url = request.url ?? '';
+    if (!isStoredRead(request.method, url)) {
+      return this.signIn.answer(request, raw);
+    }
+    return this.signIn.knows(request) ? storedRows(this, url) : { status: 401, body: {} };
   }
 
   private serve(socket: WebSocket): void {

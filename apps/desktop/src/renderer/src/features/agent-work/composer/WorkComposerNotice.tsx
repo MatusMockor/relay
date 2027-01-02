@@ -2,13 +2,18 @@ import { MAX_AGENT_WORK_TEXT } from '@relay/shared';
 import { Button } from '@relay/ui';
 import type { ReactNode } from 'react';
 import { useOpenedWork } from '../work-context';
+import { unsentText } from '../write/unsent-text';
+import { finishReason, keepReasonAsMessage } from './reason-draft';
 import { UnsureWork } from './UnsureWork';
 import { patchWorkComposer, type WorkComposerState } from './work-composer-store';
 import { isTooLong } from './work-target';
 
-const STALE_TEXT = 'Požiadavka sa medzitým zmenila alebo už nečaká. Text ostal tu.';
+const UNSENT_TITLE = 'Správa sa neodoslala';
+const KEPT_TEXT = 'Text ostal tu.';
+const STALE_TEXT = 'Požiadavka sa medzitým zmenila alebo už nečaká.';
 
-const unsentText = (reason: string): string => `Správa sa neodoslala: ${reason}`;
+const staleText = ({ send }: WorkComposerState): string =>
+  `${send.kind === 'failed' ? unsentText(UNSENT_TITLE, send.message) : STALE_TEXT} ${KEPT_TEXT}`;
 
 function Warning({ text, children }: { readonly text: string; readonly children: ReactNode }) {
   return (
@@ -22,6 +27,7 @@ function Warning({ text, children }: { readonly text: string; readonly children:
 export interface WorkComposerNoticeProps {
   readonly state: WorkComposerState;
   readonly stale: boolean;
+  readonly changed: boolean;
   readonly elsewhere: boolean;
   readonly closedReason: string | null;
   readonly canResend: boolean;
@@ -31,6 +37,7 @@ export interface WorkComposerNoticeProps {
 export function WorkComposerNotice({
   state,
   stale,
+  changed,
   elsewhere,
   closedReason,
   canResend,
@@ -52,12 +59,17 @@ export function WorkComposerNotice({
   }
   if (stale && send.kind !== 'sending') {
     return (
-      <Warning
-        text={send.kind === 'failed' ? `${unsentText(send.message)} ${STALE_TEXT}` : STALE_TEXT}
-      >
+      <Warning text={staleText(state)}>
         <Button
           onClick={() => {
-            patchWorkComposer(work, { note: null });
+            finishReason(work);
+          }}
+        >
+          Zahodiť
+        </Button>
+        <Button
+          onClick={() => {
+            keepReasonAsMessage(work);
           }}
         >
           Nechať ako správu
@@ -66,9 +78,9 @@ export function WorkComposerNotice({
     );
   }
   if (send.kind === 'failed') {
-    return (
+    return changed ? null : (
       <p className="cm-bad" role="alert">
-        {unsentText(send.message)}
+        {unsentText(UNSENT_TITLE, send.message)}
       </p>
     );
   }

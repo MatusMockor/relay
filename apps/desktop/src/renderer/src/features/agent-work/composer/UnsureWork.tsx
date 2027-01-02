@@ -1,8 +1,10 @@
+import type { AgentWorkRef } from '@relay/shared';
 import { Button } from '@relay/ui';
 import { SOURCE_NAME } from '../../agents/source-meta';
 import { ActButton } from '../ActButton';
 import { useOpenedWork } from '../work-context';
 import { checkWork } from './deliver-work';
+import { finishReason, keepReasonAsMessage } from './reason-draft';
 import { missingFilesOf } from './sent-work';
 import {
   clearWorkComposer,
@@ -36,6 +38,22 @@ const explanationOf = ({ check, message }: Uncertain, source: string): string =>
   check === 'none'
     ? (message ?? `${source} nepotvrdil, či správa odišla. ${CHECK_TEXT.none}`)
     : CHECK_TEXT[check];
+
+const discard = ({ note }: WorkComposerState, work: AgentWorkRef): void => {
+  if (note === null) {
+    clearWorkComposer(work);
+    return;
+  }
+  finishReason(work);
+};
+
+const writeAnew = ({ note }: WorkComposerState, work: AgentWorkRef): void => {
+  if (note === null) {
+    patchWorkComposer(work, { send: { kind: 'idle' } });
+    return;
+  }
+  keepReasonAsMessage(work);
+};
 
 export interface UnsureWorkProps {
   readonly state: WorkComposerState;
@@ -76,7 +94,7 @@ export function UnsureWork({
         <Button
           key="discard"
           onClick={() => {
-            clearWorkComposer(work);
+            discard(state, work);
           }}
         >
           Odišla, zahodiť text
@@ -90,7 +108,7 @@ export function UnsureWork({
           <ActButton
             key="anew"
             onClick={() => {
-              patchWorkComposer(work, { send: { kind: 'idle' }, note: null });
+              writeAnew(state, work);
             }}
           >
             Napísať ako novú

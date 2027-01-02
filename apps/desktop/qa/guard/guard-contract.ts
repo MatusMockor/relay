@@ -14,10 +14,17 @@ export interface GuardMenu {
   dismiss(): void;
 }
 
+export interface GuardNotice {
+  readonly title: string;
+  readonly body: string;
+  click(): void;
+}
+
 export interface GuardState {
   readonly opened: string[];
   readonly blocked: string[];
   readonly discordRequests: string[];
+  readonly notices: GuardNotice[];
   discordOnline: boolean;
   showMenus: boolean;
   menu: GuardMenu | null;

@@ -1,3 +1,4 @@
+import type { AgentWorkRequest } from '@relay/shared';
 import { ActButton } from '../ActButton';
 import { quoted } from '../write/quoted';
 import { RequestBar } from './RequestBar';
@@ -5,12 +6,22 @@ import { RequestText } from './RequestText';
 import type { RequestProps } from './request-props';
 import { useRequestActions } from './use-request-actions';
 
-const ACCEPT = 'Potvrdiť';
-const REJECT = 'Odmietnuť';
+type Confirmation = Extract<AgentWorkRequest, { readonly kind: 'confirmation' }>;
 
-function AgentWords({ act, words }: { readonly act: string; readonly words: string | null }) {
-  return words === null || words.trim() === '' || words.trim() === act ? null : (
-    <p className="aw-words">{`${act} znamená ${quoted(words)}`}</p>
+const quotesOf = ({ acceptLabel, rejectLabel }: Confirmation): readonly string[] =>
+  (
+    [
+      ['prijatie', acceptLabel],
+      ['odmietnutie', rejectLabel],
+    ] as const
+  ).flatMap(([act, words]) =>
+    words === null || words.trim() === '' ? [] : [`${act} = ${quoted(words)}`],
+  );
+
+function AgentWords({ request }: { readonly request: Confirmation }) {
+  const quotes = quotesOf(request);
+  return quotes.length === 0 ? null : (
+    <p className="aw-words">{`Agent k tomu píše: ${quotes.join(', ')}`}</p>
   );
 }
 
@@ -24,32 +35,35 @@ export function ConfirmationRequest({ request, blocked }: RequestProps<'confirma
       text={
         <>
           <RequestText text={request.text} />
-          <AgentWords act={ACCEPT} words={request.acceptLabel} />
-          <AgentWords act={REJECT} words={request.rejectLabel} />
+          <AgentWords request={request} />
         </>
       }
     >
-      <ActButton
-        disabled={actions.locked}
-        onClick={() => {
-          if (request.rejectNeedsReason) {
-            actions.write('reject');
-            return;
-          }
-          actions.decide({ kind: 'reject' });
-        }}
-      >
-        {REJECT}
-      </ActButton>
-      <ActButton
-        variant="primary"
-        disabled={actions.locked}
-        onClick={() => {
-          actions.decide({ kind: 'accept' });
-        }}
-      >
-        {ACCEPT}
-      </ActButton>
+      {actions.note === null ? (
+        <>
+          <ActButton
+            disabled={actions.locked}
+            onClick={() => {
+              if (request.rejectNeedsReason) {
+                actions.write('reject');
+                return;
+              }
+              actions.decide({ kind: 'reject' });
+            }}
+          >
+            Odmietnuť návrh
+          </ActButton>
+          <ActButton
+            variant="primary"
+            disabled={actions.locked}
+            onClick={() => {
+              actions.decide({ kind: 'accept' });
+            }}
+          >
+            Prijať návrh
+          </ActButton>
+        </>
+      ) : null}
     </RequestBar>
   );
 }

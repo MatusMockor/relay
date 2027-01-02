@@ -5,7 +5,6 @@ import { setUi, useUiStore } from '../src/state/ui-store';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click } from './support/messenger';
 import {
-  conversation,
   field,
   openWork,
   renderWith,
@@ -215,7 +214,7 @@ describe('the feed of a run', () => {
     const page = (await screen.findByText('správy')).closest('section');
     expect(page?.getAttribute('aria-label')).toBe(REPORT);
     expect(document.activeElement).toBe(page);
-    expect(conversation().hasAttribute('inert')).toBe(true);
+    expect(screen.getByRole('feed').closest('[inert]')).not.toBeNull();
 
     press('Escape');
     expect(screen.queryByText('správy')).toBeNull();

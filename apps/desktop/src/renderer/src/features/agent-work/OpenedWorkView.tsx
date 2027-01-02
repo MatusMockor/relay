@@ -1,9 +1,10 @@
 import { type AgentWorkDetail, type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '../../state/ui-store';
 import { AgentsNotice } from '../agents/AgentsNotice';
 import { MessengerLoading } from '../messenger/MessengerState';
 import type { AgentWorkClient } from './agent-work-client';
+import { useWorkComposer } from './composer/work-composer-store';
 import { WorkComposer } from './composer/WorkComposer';
 import { WorkDocumentPane } from './document/WorkDocumentPane';
 import { WorkFeed } from './feed/WorkFeed';
@@ -14,9 +15,14 @@ import { isCurrent, type WorkState } from './live/work-state';
 import { useWork } from './live/work-store';
 import { useFocusWhenLost } from './open/use-focus-when-lost';
 import { useRunSelection } from './open/use-run-selection';
+import { watchPresses } from './press/press-clock';
+import { SettledPresses } from './press/SettledPresses';
 import { forgetFailedDecisions } from './requests/decision-store';
 import { WorkRequests } from './requests/WorkRequests';
+import { RetryBar } from './retry/RetryBar';
 import { useWorkRun } from './runs/use-work-runs';
+import { hasArrived } from './series/show-run';
+import { WorkSeriesBar } from './series/WorkSeriesBar';
 import { WorkOverviewLine } from './side/WorkOverviewLine';
 import { SOURCE_WORDS } from './source-words';
 import { OpenedWorkContext, useOpenedWork } from './work-context';
@@ -40,7 +46,7 @@ function WorkHead({ state }: { readonly state: WorkState }) {
   );
 }
 
-function WorkBody(state: WorkState) {
+function WorkContent(state: WorkState) {
   const { detail, problem, earlier, fresh } = state;
   const { work, watcher } = useOpenedWork();
   const retry = () => {
@@ -67,8 +73,35 @@ function WorkBody(state: WorkState) {
       ) : (
         <WorkFeed detail={detail} earlier={earlier} fresh={fresh} />
       )}
-      <WorkRequests requests={detail.requests} blocked={!isCurrent(state)} />
-      <WorkComposer detail={detail} problem={problem} fresh={fresh} />
+    </>
+  );
+}
+
+interface WorkActsProps {
+  readonly state: WorkState;
+  readonly reading: boolean;
+}
+
+function WorkActs({ state, reading }: WorkActsProps) {
+  const { detail, problem, fresh } = state;
+  const { work } = useOpenedWork();
+  const writing = useWorkComposer(work).note !== null;
+  if (detail === null || isGone(problem)) {
+    return null;
+  }
+  const blocked = !isCurrent(state);
+  const { requests, retry, sourceKey } = detail;
+  return (
+    <>
+      <WorkRequests requests={requests} blocked={blocked} />
+      {retry === null || problem !== null ? null : (
+        <div className="aw-bars">
+          <RetryBar key={retry.key} sourceKey={sourceKey} retry={retry} blocked={blocked} />
+        </div>
+      )}
+      <div className="aw-write" hidden={reading && !writing}>
+        <WorkComposer detail={detail} problem={problem} fresh={fresh} />
+      </div>
     </>
   );
 }
@@ -86,6 +119,8 @@ export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
   const section = useRef<HTMLElement>(null);
   const opened = useMemo(() => ({ work, client, watcher }), [client, watcher, work]);
   const workKey = agentWorkKeyOf(work);
+  const [arrived] = useState(() => hasArrived(work));
+  useEffect(watchPresses, []);
   useEffect(
     () => () => {
       forgetFailedDecisions(workKey);
@@ -93,7 +128,8 @@ export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
     [workKey],
   );
   useRunSelection(work);
-  useFocusWhenLost(section);
+  const requestMark = state.detail?.requests.map(({ id }) => id).join('\n') ?? null;
+  useFocusWhenLost(section, requestMark);
   return (
     <OpenedWorkContext value={opened}>
       <div className="cm-view">
@@ -102,14 +138,21 @@ export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
           className="cm-conv aw-conv"
           tabIndex={-1}
           aria-label={SOURCE_WORDS[work.source].work}
-          inert={documentKey !== null}
         >
-          <WorkHead state={state} />
-          <WorkBody {...state} />
+          <WorkSeriesBar />
+          <div className="aw-stage">
+            <div className="aw-read" inert={documentKey !== null}>
+              <WorkHead state={state} />
+              <WorkContent {...state} />
+            </div>
+            {documentKey === null ? null : (
+              <WorkDocumentPane key={documentKey} documentKey={documentKey} />
+            )}
+          </div>
+          <SettledPresses mark={isCurrent(state) ? workKey : null} arrived={arrived}>
+            <WorkActs state={state} reading={documentKey !== null} />
+          </SettledPresses>
         </section>
-        {documentKey === null ? null : (
-          <WorkDocumentPane key={documentKey} documentKey={documentKey} />
-        )}
       </div>
     </OpenedWorkContext>
   );

@@ -1,23 +1,28 @@
-import { type AgentRun, type AgentWorkRef, agentWorkKeyOf, sameAgentWork } from '@relay/shared';
+import {
+  type AgentRun,
+  type AgentSourceKind,
+  type AgentWorkRef,
+  agentWorkKeyOf,
+  sameAgentWork,
+} from '@relay/shared';
 import { useMemo } from 'react';
 import { useAgentOverviewQuery, useVisibleAgentClient } from '../../agents/use-agent-overview';
 import { runListOf } from '../../agents/run-groups';
+import { useVisibleAgentSources } from '../../agents/use-visible-overview';
 
 const NO_RUNS: readonly AgentRun[] = [];
 
-export const useWorkRuns = (source: AgentWorkRef['source']): readonly AgentRun[] => {
+const useOpenableRuns = (sources: readonly AgentSourceKind[] | null): readonly AgentRun[] => {
   const { data } = useAgentOverviewQuery(useVisibleAgentClient());
-  return useMemo(
-    () =>
-      data === undefined
-        ? NO_RUNS
-        : runListOf(data, [source]).runs.filter(({ work }) => work !== null),
-    [data, source],
-  );
+  const runs = data === undefined || sources === null ? NO_RUNS : runListOf(data, sources).runs;
+  return useMemo(() => runs.filter(({ work }) => work !== null), [runs]);
 };
 
+const useSourceRuns = (source: AgentWorkRef['source']): readonly AgentRun[] =>
+  useOpenableRuns([source]);
+
 export const useWorkRun = (ref: AgentWorkRef): AgentRun | null => {
-  const runs = useWorkRuns(ref.source);
+  const runs = useSourceRuns(ref.source);
   const key = agentWorkKeyOf(ref);
   return runs.find(({ work }) => work !== null && agentWorkKeyOf(work) === key) ?? null;
 };
@@ -27,10 +32,15 @@ export interface OtherRuns {
   readonly runs: readonly AgentRun[];
 }
 
-export const otherRunsOf = (ref: AgentWorkRef, runs: readonly AgentRun[]): OtherRuns => {
-  const others = runs.filter(({ work }) => work !== null && !sameAgentWork(work, ref));
-  const waiting = others.filter(({ state }) => state === 'needsMe');
+const othersOf = (ref: AgentWorkRef, runs: readonly AgentRun[]): readonly AgentRun[] =>
+  runs.filter(({ work }) => work !== null && !sameAgentWork(work, ref));
+
+export const useOtherRuns = (ref: AgentWorkRef): OtherRuns => {
+  const ofSource = othersOf(ref, useSourceRuns(ref.source));
+  const waiting = othersOf(ref, useOpenableRuns(useVisibleAgentSources())).filter(
+    ({ state }) => state === 'needsMe',
+  );
   return ref.source === 'paperclip' && waiting.length > 0
     ? { waiting: true, runs: waiting }
-    : { waiting: false, runs: others };
+    : { waiting: false, runs: ofSource };
 };

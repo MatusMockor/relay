@@ -3,13 +3,15 @@ import { showToast } from '../../../state/toast-store';
 import { ActButton } from '../ActButton';
 import { useOpenedWork } from '../work-context';
 import { actFailureText } from '../write/act-failure';
+import { stopLabel } from './stop-label';
 
 export interface StopButtonProps {
   readonly stopKey: string;
+  readonly runs: number;
   readonly disabled: boolean;
 }
 
-export function StopButton({ stopKey, disabled }: StopButtonProps) {
+export function StopButton({ stopKey, runs, disabled }: StopButtonProps) {
   const { work, client } = useOpenedWork();
   const [busy, setBusy] = useState(false);
   const stop = () => {
@@ -25,7 +27,7 @@ export function StopButton({ stopKey, disabled }: StopButtonProps) {
   };
   return (
     <ActButton disabled={busy || disabled} onClick={stop}>
-      {busy ? 'Zastavujem…' : 'Zastaviť'}
+      {busy ? 'Zastavujem…' : stopLabel(runs)}
     </ActButton>
   );
 }

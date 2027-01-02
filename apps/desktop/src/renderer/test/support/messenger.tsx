@@ -136,6 +136,7 @@ export const typeInto = (area: HTMLTextAreaElement, text: string): void => {
 export const pressIn = (element: Element, key: string, init: KeyboardEventInit = {}): void => {
   act(() => {
     fireEvent.keyDown(element, { key, ...init });
+    fireEvent.keyUp(element, { key, ...init });
   });
 };
 

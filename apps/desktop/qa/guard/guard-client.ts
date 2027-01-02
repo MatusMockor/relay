@@ -1,6 +1,8 @@
 import type { ElectronApplication } from 'playwright';
 import { eventually } from '../greenmail/eventually';
-import type { GuardedGlobal } from './guard-contract';
+import type { GuardedGlobal, GuardNotice } from './guard-contract';
+
+export type ShownNotice = Pick<GuardNotice, 'title' | 'body'>;
 
 export class GuardClient {
   constructor(private readonly electron: ElectronApplication) {}
@@ -15,6 +17,18 @@ export class GuardClient {
 
   discordRequests(): Promise<string[]> {
     return this.electron.evaluate(() => [...(globalThis as GuardedGlobal).relayQa.discordRequests]);
+  }
+
+  notices(): Promise<readonly ShownNotice[]> {
+    return this.electron.evaluate(() =>
+      (globalThis as GuardedGlobal).relayQa.notices.map(({ title, body }) => ({ title, body })),
+    );
+  }
+
+  async clickLastNotice(): Promise<void> {
+    await this.electron.evaluate(() => {
+      (globalThis as GuardedGlobal).relayQa.notices.at(-1)?.click();
+    });
   }
 
   async setDiscordOnline(online: boolean): Promise<void> {

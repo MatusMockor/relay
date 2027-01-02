@@ -91,9 +91,6 @@
 .aw-bar-f:has(.aw-picks) {
   flex: 1 1 100%;
 }
-.aw-bars + .cm-cmp {
-  margin-top: 12px;
-}
 @container main (max-width: 600px) {
   .aw-bar {
     margin-inline: 12px;
