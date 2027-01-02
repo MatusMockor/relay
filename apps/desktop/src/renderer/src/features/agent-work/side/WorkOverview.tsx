@@ -7,11 +7,17 @@ import { ASSIGNMENT_TITLE, assignmentOf, lastAnswerOf } from './work-blocks';
 import { WorkMessageBlock } from './WorkMessageBlock';
 import { WorkOutputsBlock } from './WorkOutputsBlock';
 
-export function WorkOverview({ detail }: { readonly detail: AgentWorkDetail }) {
+export interface WorkOverviewProps {
+  readonly detail: AgentWorkDetail;
+  readonly onMoved?: () => void;
+}
+
+export function WorkOverview({ detail, onMoved }: WorkOverviewProps) {
   const { ref } = detail;
   const assignment = assignmentOf(detail);
   const answer = lastAnswerOf(detail);
-  const showAssignment = ({ id }: AgentWorkMessage) => {
+  const show = ({ id }: AgentWorkMessage) => {
+    onMoved?.();
     if (isInFeed(detail, id)) {
       jumpToEntry(ref, id);
       return;
@@ -25,7 +31,7 @@ export function WorkOverview({ detail }: { readonly detail: AgentWorkDetail }) {
           title={ASSIGNMENT_TITLE[ref.source]}
           message={assignment}
           onOpen={() => {
-            showAssignment(assignment);
+            show(assignment);
           }}
         />
       )}
@@ -34,11 +40,11 @@ export function WorkOverview({ detail }: { readonly detail: AgentWorkDetail }) {
           title="Posledná správa"
           message={answer}
           onOpen={() => {
-            jumpToEntry(ref, answer.id);
+            show(answer);
           }}
         />
       )}
-      <WorkOutputsBlock detail={detail} />
+      <WorkOutputsBlock detail={detail} onMoved={onMoved} />
     </>
   );
 }

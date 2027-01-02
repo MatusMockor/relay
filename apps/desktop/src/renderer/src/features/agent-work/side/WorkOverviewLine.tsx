@@ -1,8 +1,7 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { cx, Icon } from '@relay/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useLayout } from '../../shell/use-layout';
-import { useFeedJump } from '../feed/feed-jump';
 import { ASSIGNMENT_TITLE, assignmentOf, lastAnswerOf, outputsOf } from './work-blocks';
 import { WorkOverview } from './WorkOverview';
 
@@ -18,15 +17,7 @@ const partsOf = (detail: AgentWorkDetail): readonly string[] => {
 export function WorkOverviewLine({ detail }: { readonly detail: AgentWorkDetail }) {
   const { narrow } = useLayout();
   const [open, setOpen] = useState(false);
-  const jump = useFeedJump(detail.ref)?.serial ?? null;
-  const known = useRef(jump);
   const contentId = useId();
-  useEffect(() => {
-    if (jump !== null && jump !== known.current) {
-      known.current = jump;
-      setOpen(false);
-    }
-  }, [jump]);
   const parts = partsOf(detail);
   if (!narrow || parts.length === 0) {
     return null;
@@ -47,7 +38,12 @@ export function WorkOverviewLine({ detail }: { readonly detail: AgentWorkDetail 
       </button>
       {open ? (
         <div id={contentId} className="aw-line-c">
-          <WorkOverview detail={detail} />
+          <WorkOverview
+            detail={detail}
+            onMoved={() => {
+              setOpen(false);
+            }}
+          />
         </div>
       ) : null}
     </div>
