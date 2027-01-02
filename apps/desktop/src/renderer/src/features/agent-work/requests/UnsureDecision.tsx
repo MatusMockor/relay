@@ -1,5 +1,4 @@
 import type { AgentWorkRequest } from '@relay/shared';
-import { Button } from '@relay/ui';
 import { ActButton } from '../ActButton';
 import { useOpenedWork } from '../work-context';
 import { checkDecision, decideAgain, giveUpDecision } from './decide';
@@ -40,14 +39,15 @@ export function UnsureDecisionActs({ state, requestId, blocked }: UnsureDecision
   const opened = useOpenedWork();
   return (
     <>
-      <Button
+      <ActButton
         key="give-up"
+        disabled={blocked}
         onClick={() => {
           giveUpDecision(opened, requestId);
         }}
       >
         Rozhodnúť nanovo
-      </Button>
+      </ActButton>
       {state.check === 'missing' ? (
         <ActButton
           key="again"

@@ -2,7 +2,7 @@ import { MAX_AGENT_WORK_TEXT } from '@relay/shared';
 import { Button } from '@relay/ui';
 import type { ReactNode } from 'react';
 import { useOpenedWork } from '../work-context';
-import { unsentText } from '../write/unsent-text';
+import { type UnsentText, useUnsentText } from '../write/use-unsent-text';
 import { finishReason, keepReasonAsMessage } from './reason-draft';
 import { UnsureWork } from './UnsureWork';
 import { patchWorkComposer, type WorkComposerState } from './work-composer-store';
@@ -12,7 +12,7 @@ const UNSENT_TITLE = 'Správa sa neodoslala';
 const KEPT_TEXT = 'Text ostal tu.';
 const STALE_TEXT = 'Požiadavka sa medzitým zmenila alebo už nečaká.';
 
-const staleText = ({ send }: WorkComposerState): string =>
+const staleText = ({ send }: WorkComposerState, unsentText: UnsentText): string =>
   `${send.kind === 'failed' ? unsentText(UNSENT_TITLE, send.message) : STALE_TEXT} ${KEPT_TEXT}`;
 
 function Warning({ text, children }: { readonly text: string; readonly children: ReactNode }) {
@@ -44,6 +44,7 @@ export function WorkComposerNotice({
   onResend,
 }: WorkComposerNoticeProps) {
   const { work } = useOpenedWork();
+  const unsentText = useUnsentText();
   const { send, lostFiles } = state;
   if (send.kind === 'uncertain') {
     return (
@@ -59,7 +60,7 @@ export function WorkComposerNotice({
   }
   if (stale && send.kind !== 'sending') {
     return (
-      <Warning text={staleText(state)}>
+      <Warning text={staleText(state, unsentText)}>
         <Button
           onClick={() => {
             finishReason(work);

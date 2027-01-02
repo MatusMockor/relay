@@ -81,6 +81,31 @@ describe('a decision nobody confirmed', () => {
     expect(stub.writes.decide.map(({ repeated }) => repeated)).toEqual([false, true, true]);
   });
 
+  it('offers no new decision before the source answers again', async () => {
+    const { stub } = workStub(waiting());
+    await decideUnsure(stub, 'Povoliť raz');
+    expect(button('Rozhodnúť nanovo')).toHaveProperty('disabled', false);
+    act(() => {
+      stub.publish(HERMES_WORK, {
+        type: 'problem',
+        problem: { code: 'offline', message: 'Hermes neodpovedá.' },
+      });
+    });
+    expect(button('Rozhodnúť nanovo')).toHaveProperty('disabled', true);
+    click(button('Rozhodnúť nanovo'));
+    await settled();
+    expect(buttons()).toEqual(['Rozhodnúť nanovo', 'Skontrolovať']);
+    expect(stub.writes.decide).toHaveLength(1);
+
+    act(() => {
+      stub.setDetail(waiting());
+    });
+    click(button('Rozhodnúť nanovo'));
+    expect(buttons()).toEqual(['Zamietnuť', 'Povoliť raz']);
+    await settled();
+    expect(stub.writes.decide).toHaveLength(1);
+  });
+
   it('names the chosen answers of a question', async () => {
     const { stub } = workStub(
       hermesDetail({

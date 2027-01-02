@@ -1,7 +1,7 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { type ReactNode, useEffect } from 'react';
 import { useOpenedWork } from '../work-context';
-import { unsentText } from '../write/unsent-text';
+import { useUnsentText } from '../write/use-unsent-text';
 import { followDecided } from './decide';
 import { type DecisionState, useDecision } from './decision-store';
 import { CancelReason, ReasonTitle } from './ReasonBar';
@@ -23,6 +23,7 @@ export interface RequestBarProps {
 
 export function RequestBar({ request, label, blocked, text, children }: RequestBarProps) {
   const opened = useOpenedWork();
+  const unsentText = useUnsentText();
   const { id } = request;
   const state = useDecision(opened.work, id);
   const { note, busy, cancel } = useRequestActions(id, blocked);
