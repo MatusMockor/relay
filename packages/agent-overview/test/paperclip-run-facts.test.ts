@@ -233,3 +233,37 @@ describe('what an ended Paperclip row says', () => {
     expect(quota?.detail).toHaveLength(500);
   });
 });
+
+describe('the code of a Paperclip row', () => {
+  it('comes from the task and never from the address', async () => {
+    stub.live = [run(1, 'running'), run(9, 'running', { issueId: null })];
+    stub.finished = [run(2, 'succeeded', { finishedAt: RECENT })];
+    stub.cards = [
+      card('review', {
+        sourceKind: 'review',
+        subject: {
+          kind: 'issue',
+          id: issueId(3),
+          identifier: 'ACM-3',
+          title: 'Ponuka',
+          href: '/ACM/issues/ACM-99',
+        },
+      }),
+      card('question', {
+        sourceKind: 'issue_thread_interaction',
+        subject: { kind: 'interaction', id: 'question', title: 'Otázka', identifier: null },
+        relatedIssue: { id: issueId(4), title: 'Web', identifier: 'ACM-4' },
+      }),
+      card('budget', { sourceKind: 'budget_alert', subject: { href: '/ACM/issues/ACM-98' } }),
+    ];
+    const { runs } = await read();
+    expect(Object.fromEntries(runs.map(({ id, code }) => [id.split('/').at(-1), code]))).toEqual({
+      review: 'ACM-3',
+      question: 'ACM-4',
+      budget: null,
+      'run-1': 'ACM-1',
+      'run-9': null,
+      'run-2': 'ACM-2',
+    });
+  });
+});
