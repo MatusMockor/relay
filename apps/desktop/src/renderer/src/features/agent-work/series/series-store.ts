@@ -140,7 +140,7 @@ export const nextInSeries = (): void => {
   const ahead = nextWaiting(left, item.key);
   const items =
     ahead === null && known !== null ? withAdded(left, addedTo(left, known.waiting)) : left;
-  const next = ahead ?? nextWaiting(items, item.key);
+  const next = ahead ?? items.find(({ outcome }) => outcome === 'waiting') ?? null;
   changeSeries(() => ({ items, finished: next === null }));
   if (next !== null) {
     show(next);
