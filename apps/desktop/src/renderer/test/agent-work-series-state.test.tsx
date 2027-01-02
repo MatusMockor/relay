@@ -12,6 +12,7 @@ import { press } from './support/render-next';
 import {
   actButton,
   changeRuns,
+  CHAT,
   CHAT_RUN,
   CODE_RUN,
   COFFEE,
@@ -110,6 +111,34 @@ describe('what the series knows of its runs', () => {
     await settled();
     click(actButton('Preskočiť'));
     expect(await screen.findByText('Vybavené 0, preskočené 4')).toBeDefined();
+  });
+
+  it('returns to a run that was outdated only for a while', async () => {
+    const { agents } = await inSeries(THREE);
+    await isReady(COFFEE);
+    const outdated = { ...ROOM_RUN, outdatedSince: '2026-12-29T11:00:00.000Z' };
+    changeRuns(agents, [COFFEE_RUN, CHAT_RUN, outdated]);
+    await settled();
+    click(actButton('Preskočiť'));
+    await isReady(CHAT);
+    changeRuns(agents, THREE);
+    await settled();
+    click(actButton('Preskočiť'));
+    await isReady(ROOM);
+    click(actButton('Schváliť'));
+    expect(await screen.findByText('Vybavené 1, preskočené 2')).toBeDefined();
+  });
+
+  it('counts as skipped only what still waits at the end', async () => {
+    const { agents } = await inSeries(THREE);
+    await isReady(COFFEE);
+    click(actButton('Preskočiť'));
+    await isReady(CHAT);
+    const outdated = { ...ROOM_RUN, outdatedSince: '2026-12-29T11:00:00.000Z' };
+    changeRuns(agents, [isDone(COFFEE_RUN), CHAT_RUN, outdated]);
+    await settled();
+    click(actButton('Preskočiť'));
+    expect(await screen.findByText('Vybavené 0, preskočené 2, medzitým vyriešené 1')).toBeDefined();
   });
 
   it('counts a decision only when a fresh state confirms it', async () => {
