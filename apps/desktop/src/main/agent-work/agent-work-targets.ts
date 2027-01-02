@@ -22,8 +22,11 @@ const NOT_CONNECTED = { targets: null };
 export class AgentWorkTargetReader {
   constructor(private readonly deps: AgentWorkTargetReaderDeps) {}
 
-  async read(): Promise<AgentWorkTargets> {
-    const [hermes, paperclip] = await Promise.all([this.of('hermes'), this.of('paperclip')]);
+  async read(only?: AgentWorkSourceKind): Promise<AgentWorkTargets> {
+    const [hermes, paperclip] = await Promise.all([
+      this.asked('hermes', only),
+      this.asked('paperclip', only),
+    ]);
     return {
       hermes: hermes.targets,
       paperclip: paperclip.targets,
@@ -36,6 +39,13 @@ export class AgentWorkTargetReader {
         ...(paperclip.sourceKey === undefined ? {} : { paperclip: paperclip.sourceKey }),
       },
     };
+  }
+
+  private asked<Kind extends AgentWorkSourceKind>(
+    kind: Kind,
+    only: AgentWorkSourceKind | undefined,
+  ): Promise<SourceTargets<Kind>> {
+    return only === undefined || only === kind ? this.of(kind) : Promise.resolve(NOT_CONNECTED);
   }
 
   private async of<Kind extends AgentWorkSourceKind>(kind: Kind): Promise<SourceTargets<Kind>> {

@@ -93,7 +93,9 @@ export type IpcStreamEvent<C extends IpcStreamChannel> = z.output<IpcStreamChann
 
 export type IpcInvokeArgs<C extends IpcInvokeChannel> = [IpcInvokeInput<C>] extends [undefined]
   ? []
-  : [input: IpcInvokeInput<C>];
+  : [undefined] extends [IpcInvokeInput<C>]
+    ? [input?: IpcInvokeInput<C>]
+    : [input: IpcInvokeInput<C>];
 
 export type IpcStreamArgs<C extends IpcStreamChannel> = [IpcStreamInput<C>] extends [undefined]
   ? []
