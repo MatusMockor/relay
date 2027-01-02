@@ -22,7 +22,7 @@ import { openRunsOf } from '../agent-work/work-view';
 import { stockWaiting } from './farm-waiting';
 
 const ENDINGS: readonly (readonly [title: string, label: string])[] = [
-  [ENDED.cancelled, 'Zrušené'],
+  [ENDED.cancelled, 'Zastavené'],
   [ENDED.interrupted, 'Prerušené'],
   [ENDED.idle, 'Bez práce'],
   [ENDED.t3Cancelled, 'Zrušené'],
