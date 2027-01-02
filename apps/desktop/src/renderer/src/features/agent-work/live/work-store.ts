@@ -18,7 +18,7 @@ import {
 import { leftWork, NOT_READ, type WorkState } from './work-state';
 
 interface OpenWork extends RememberedWork {
-  readonly kept: boolean;
+  readonly forgotten: number;
 }
 
 interface WorkStore {
@@ -34,7 +34,7 @@ const knownWork = ({ open, memory }: WorkStore, key: string): RememberedWork | n
   open?.key === key ? open : recalled(memory, key);
 
 const afterLeaving = ({ open, memory }: WorkStore, at: string): WorkMemory => {
-  const work = open?.kept === true ? leftWork(open.work, at) : null;
+  const work = open === null ? null : leftWork(open.work, at);
   if (open === null || work === null) {
     return memory;
   }
@@ -62,20 +62,16 @@ export const workSlot = (ref: AgentWorkRef): WorkSlot => {
         const memory = afterLeaving(state, at);
         const { work, place } = recalled(memory, key) ?? { work: NOT_READ, place: null };
         return {
-          open: { key, source, work, place, kept: true },
+          open: { key, source, work, place, forgotten: 0 },
           memory: withoutWork(memory, key),
         };
       });
     },
     read: () => (isOpen() ? (useWorkStore.getState().open?.work ?? NOT_READ) : NOT_READ),
     update: (change) => {
-      useWorkStore.setState(({ open }) => {
-        if (open?.key !== key) {
-          return {};
-        }
-        const work = change(open.work);
-        return { open: { ...open, work, kept: open.kept || work.fresh } };
-      });
+      useWorkStore.setState(({ open }) =>
+        open?.key === key ? { open: { ...open, work: change(open.work) } } : {},
+      );
     },
     close: (at) => {
       if (isOpen()) {
@@ -90,19 +86,35 @@ export const useWork = (ref: AgentWorkRef): WorkState => {
   return useWorkStore((state) => knownWork(state, key)?.work ?? NOT_READ);
 };
 
+export const useSourceKeyOf = (ref: AgentWorkRef): string | null =>
+  useWork(ref).detail?.sourceKey ?? null;
+
+export const useTimesForgotten = (ref: AgentWorkRef): number => {
+  const key = agentWorkKeyOf(ref);
+  return useWorkStore(({ open }) => (open?.key === key ? open.forgotten : 0));
+};
+
 export const readingPlaceOf = (ref: AgentWorkRef): ReadingPlace | null =>
   knownWork(useWorkStore.getState(), agentWorkKeyOf(ref))?.place ?? null;
 
-export const keepReadingPlace = (ref: AgentWorkRef, place: ReadingPlace): void => {
+export const keepReadingPlace = (
+  ref: AgentWorkRef,
+  sourceKey: string,
+  place: ReadingPlace,
+): void => {
   const key = agentWorkKeyOf(ref);
-  useWorkStore.setState(({ open }) => (open?.key === key ? { open: { ...open, place } } : {}));
+  useWorkStore.setState(({ open }) =>
+    open?.key === key && open.work.detail?.sourceKey === sourceKey
+      ? { open: { ...open, place } }
+      : {},
+  );
 };
 
 export const forgetWorkOf = (source: AgentWorkSourceKind): void => {
   useWorkStore.setState(({ open, memory }) => ({
     open:
       open?.source === source
-        ? { ...open, kept: false, work: { ...open.work, fresh: false } }
+        ? { ...open, work: NOT_READ, place: null, forgotten: open.forgotten + 1 }
         : open,
     memory: withoutSource(memory, source),
   }));

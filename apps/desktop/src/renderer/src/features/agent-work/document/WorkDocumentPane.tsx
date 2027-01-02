@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { dayAndTime } from '../../agents/run-time';
 import { MessengerLoading, MessengerState } from '../../messenger/MessengerState';
+import { useSourceKeyOf } from '../live/work-store';
 import { Markdown } from '../markdown/Markdown';
 import { useOpenedWork } from '../work-context';
 import { ASSIGNMENT_DOCUMENT } from './assignment-key';
@@ -17,8 +18,9 @@ interface DocumentProps {
 
 const useDocument = (documentKey: string) => {
   const { work, client } = useOpenedWork();
+  const sourceKey = useSourceKeyOf(work);
   return useQuery({
-    queryKey: ['agent-work', 'document', agentWorkKeyOf(work), documentKey],
+    queryKey: ['agent-work', 'document', sourceKey, agentWorkKeyOf(work), documentKey],
     queryFn: () => client.document(work, documentKey),
     staleTime: 0,
     gcTime: 0,
