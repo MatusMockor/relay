@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { AgentWorkRequest } from '@relay/shared';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type AgentWorkBridgeStub, HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { hold, releaseOn } from './support/hold';
@@ -117,6 +117,24 @@ describe('a press held while its button got another meaning', () => {
     releaseOn(button('Skúsiť znova'));
     await settled();
     expect(written(stub)).toEqual([]);
+  });
+
+  it('never starts an agent of another server', async () => {
+    const { stub } = workStub(paperclipDetail());
+    await showWork(stub, PAPERCLIP_WORK);
+    const resume = () => screen.getByRole('button', { name: 'Spustiť' });
+    hold(resume());
+    act(() => {
+      stub.setDetail(paperclipDetail({ sourceKey: 'paperclip-2' }));
+    });
+    releaseOn(resume());
+    await settled();
+    expect(stub.writes.resumeAgent).toEqual([]);
+
+    hold(resume());
+    releaseOn(resume());
+    await settled();
+    expect(stub.writes.resumeAgent).toMatchObject([{ sourceKey: 'paperclip-2' }]);
   });
 
   it('never repeats a decision the owner has just given up', async () => {

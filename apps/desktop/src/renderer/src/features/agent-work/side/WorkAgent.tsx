@@ -58,7 +58,7 @@ export function WorkAgent({ work, sourceKey, agent, blocked }: WorkAgentProps) {
         <span className="sp" />
         {paused && agent.canResume ? (
           <ActButton
-            meaning={meaningOf('resume', work, agent.id)}
+            meaning={meaningOf('resume', sourceKey, work, agent.id)}
             disabled={asked || blocked}
             onClick={resume}
           >
