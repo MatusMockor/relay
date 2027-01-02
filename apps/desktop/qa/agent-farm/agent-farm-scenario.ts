@@ -14,16 +14,26 @@ import { connectFarm } from './farm-connect';
 import type { FarmContext, FarmStep } from './farm-context';
 import { PRIVATE_TEXTS } from './farm-texts';
 import { startFarmWorld } from './farm-world';
+import { useKeyboard } from './keyboard-steps';
+import { postponeForNight, sayNothingFirst, wakeUp, workOvernight } from './morning-steps';
+import { giveWorkAnywhere } from './new-task-steps';
 import { offerNextWaiting } from './next-waiting-steps';
+import { notify } from './notice-steps';
 import { keepHiddenActivePace, keepHiddenIdlePace, keepPace } from './pace-steps';
+import { readOverview } from './panel-steps';
+import { putRunsAside } from './put-aside-steps';
+import { returnFast } from './return-steps';
 import { readRows } from './row-steps';
+import { findOlderWork } from './search-steps';
 import { guardSeries } from './series-guard-steps';
 import { solveSeries } from './series-steps';
 import { readSilence } from './silence-steps';
+import { fixSmallThings } from './small-steps';
 
 const NAME = 'agent-farm';
 
 const PARTS: Readonly<Record<string, FarmStep>> = {
+  first: sayNothingFirst,
   rows: readRows,
   silence: readSilence,
   endings: readEndings,
@@ -31,6 +41,15 @@ const PARTS: Readonly<Record<string, FarmStep>> = {
   'series-guards': guardSeries,
   'next-waiting': offerNextWaiting,
   decisions: decideClearly,
+  overview: readOverview,
+  return: returnFast,
+  notices: notify,
+  'put-aside': putRunsAside,
+  search: findOlderWork,
+  'new-work': giveWorkAnywhere,
+  keyboard: useKeyboard,
+  small: fixSmallThings,
+  morning: postponeForNight,
   pace: keepPace,
   'pace-hidden': keepHiddenIdlePace,
   'pace-hidden-active': keepHiddenActivePace,
@@ -60,6 +79,10 @@ const runSessions = async (agents: AgentWorld, profileDir: string): Promise<void
   const ledger = new WriteLedger(agents);
   const run = new GuardedRun(NAME, { ...guarded, profileDir });
   await run.start((session) => firstRun({ ...session, agents, ledger }));
+  if (chosen('morning')) {
+    workOvernight(agents);
+    await run.start((session) => wakeUp({ ...session, agents, ledger }));
+  }
   ledger.assertNothingNew();
   const secrets = [...agents.secrets, ...agents.hermes.signIn.secrets];
   await run.assertClean({ secrets, texts: PRIVATE_TEXTS });

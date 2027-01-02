@@ -81,6 +81,21 @@ export const TYPED = {
   vanished: 'Zadanie pre agenta, ktorý medzitým zmizol.',
 } as const;
 
+export const NOTICED = {
+  waiting: 'Návrh pozvánky na stretnutie',
+  failed: 'Súhrn mesačných meraní',
+  several: ['Prvý návrh plagátu', 'Druhý návrh plagátu', 'Tretí návrh plagátu'],
+  opened: 'Zoznam kníh na objednanie',
+  outage: 'Úprava kontaktného formulára',
+  off: 'Kontrola starých odkazov',
+} as const;
+
+export const MORNING = {
+  waiting: ['Nočný návrh letáka', 'Nočný návrh rozpočtu', 'Nočný návrh harmonogramu'],
+  failed: 'Nočný prepis nahrávky',
+  done: ['Nočné triedenie fotografií', 'Nočná kontrola odkazov'],
+} as const;
+
 export const PRIVATE_TEXTS: readonly string[] = [
   ...Object.values(TYPED),
   CONTENTS.assignment,
