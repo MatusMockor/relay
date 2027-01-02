@@ -2,7 +2,7 @@
 import type { AgentWorkTargets } from '@relay/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GONE } from '../src/features/new-work/agent/work-copy';
+import { GONE, WORK_COPY } from '../src/features/new-work/agent/work-copy';
 import { gate } from './support/gate';
 import {
   actionIn,
@@ -105,6 +105,19 @@ describe('opening new work for a known recipient', () => {
     pick(dialog, 'Profil', 'Predvolený');
     expect(within(dialog).queryByText(GONE.hermes)).toBeNull();
     expect(actionIn(dialog, 'Začať rozhovor').disabled).toBe(false);
+  });
+
+  it('says it next to the choice, above the text, until the owner chooses', async () => {
+    app.show();
+    const dialog = await openDialog('hermes', { profile: 'zmazany' });
+    await waitForTargets(dialog, 'Profil');
+    const message = await within(dialog).findByText(GONE.hermes);
+    const text = within(dialog).getByRole('textbox', { name: 'Zadanie' });
+
+    expect(message.compareDocumentPosition(text)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(dialog).queryByText(WORK_COPY.hermes.note)).toBeNull();
+    pick(dialog, 'Profil', 'Výskum');
+    within(dialog).getByText(WORK_COPY.hermes.note);
   });
 
   it('keeps that recipient for the text when the dialog opens again', async () => {

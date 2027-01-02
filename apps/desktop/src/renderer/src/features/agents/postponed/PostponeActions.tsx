@@ -2,6 +2,7 @@ import type { AgentRun } from '@relay/shared';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
 import { ActButton } from '../../agent-work/ActButton';
+import { meaningOf } from '../../agent-work/press/meaning';
 import { runKeyOf } from '../run-key';
 import { useMinute } from '../use-minute';
 import { HIDE, POSTPONE, postponedWords, RESTORE } from './postpone-words';
@@ -27,6 +28,7 @@ export function PostponeActions({ run }: { readonly run: AgentRun }) {
       <div className="run-aside">
         <p>{postponedWords(record, minute)}.</p>
         <ActButton
+          meaning={meaningOf('restore', key)}
           onClick={() => {
             restoreRun(key);
           }}
@@ -42,6 +44,7 @@ export function PostponeActions({ run }: { readonly run: AgentRun }) {
   return (
     <div className="run-aside">
       <ActButton
+        meaning={meaningOf('postpone', key, run.state, run.need, run.detail)}
         onClick={() => {
           const at = now?.() ?? new Date();
           setAside(tomorrowMorning(at), at);
@@ -51,6 +54,7 @@ export function PostponeActions({ run }: { readonly run: AgentRun }) {
       </ActButton>
       {canHide(run) ? (
         <ActButton
+          meaning={meaningOf('hide', key, run.state, run.need, run.detail)}
           onClick={() => {
             setAside(null, now?.() ?? new Date());
           }}

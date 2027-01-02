@@ -150,6 +150,7 @@ describe('the shortcut that starts a thread', () => {
   const pressStart = (target: Element, init: KeyboardEventInit = {}): void => {
     act(() => {
       fireEvent.keyDown(target, { key: 'Enter', metaKey: true, ...init });
+      fireEvent.keyUp(target, { key: 'Enter', metaKey: true, ...init });
     });
   };
 

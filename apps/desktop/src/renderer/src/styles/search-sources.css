@@ -18,3 +18,24 @@
 .pal .pi {
   cursor: pointer;
 }
+.spal-run .l {
+  display: flex;
+  gap: 8px;
+}
+.spal-run .s,
+.spal-run .n {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spal-run .s {
+  flex: 0 1 auto;
+}
+.spal-run .n {
+  flex: 0 4 auto;
+  margin-left: 0;
+}
+.spal-run .spal-code {
+  flex: none;
+  color: var(--fg4);
+}

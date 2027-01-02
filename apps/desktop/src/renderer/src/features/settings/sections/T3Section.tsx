@@ -2,9 +2,8 @@ import { T3AddressGuide } from '../../connect/guides/AgentGuides';
 import { LauncherSettings } from '../../launcher/settings/LauncherSettings';
 import { AgentSourceSection } from '../agents/AgentSourceSection';
 import { AgentSourceSettings } from '../agents/AgentSourceSettings';
-import { SignedInRow } from '../agents/SignedInRow';
 import { T3ConfigForm } from '../agents/T3ConfigForm';
-import { T3SignInForm } from '../agents/T3SignInForm';
+import { T3SignInSettings } from '../agents/T3SignInSettings';
 
 export function T3Section({ adding }: { readonly adding: boolean }) {
   return (
@@ -23,15 +22,7 @@ export function T3Section({ adding }: { readonly adding: boolean }) {
             guide={<T3AddressGuide />}
             focusFirst={adding}
           >
-            {signIn.t3.status === 'signedIn' ? (
-              <SignedInRow client={client} source="t3" state={signIn.t3} />
-            ) : (
-              <T3SignInForm
-                client={client}
-                expired={signIn.t3.status === 'expired'}
-                focusFirst={adding}
-              />
-            )}
+            <T3SignInSettings client={client} state={signIn.t3} adding={adding} />
           </AgentSourceSettings>
         )}
       </AgentSourceSection>

@@ -1,5 +1,5 @@
 import type { AgentSourceKind } from '@relay/shared';
-import { cx, moveRovingFocus } from '@relay/ui';
+import { cx, moveRovingFocus, rovingTabIndex } from '@relay/ui';
 import { type KeyboardEvent, useId } from 'react';
 import { SOURCE_NAME } from '../../agents/source-meta';
 import { SourceLogo } from '../../connect/SourceLogo';
@@ -8,7 +8,7 @@ import { type Availability, tileText } from './source-availability';
 export interface SourceTilesProps {
   readonly sources: readonly AgentSourceKind[];
   readonly availability: Readonly<Record<AgentSourceKind, Availability>>;
-  readonly value: AgentSourceKind;
+  readonly value: AgentSourceKind | null;
   readonly disabled: boolean;
   readonly onChange: (source: AgentSourceKind) => void;
 }
@@ -21,10 +21,11 @@ export function SourceTiles({
   onChange,
 }: SourceTilesProps) {
   const id = useId();
+  const current = value === null ? -1 : sources.indexOf(value);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = moveRovingFocus(event, {
       selector: '[role="radio"]:not(:disabled)',
-      current: sources.indexOf(value),
+      current,
       count: disabled ? 0 : sources.length,
       vertical: true,
     });
@@ -41,7 +42,7 @@ export function SourceTiles({
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
     >
-      {sources.map((source) => {
+      {sources.map((source, index) => {
         const selected = source === value;
         const state = availability[source];
         return (
@@ -53,7 +54,7 @@ export function SourceTiles({
             aria-checked={selected}
             aria-labelledby={`${id}-${source}-name`}
             aria-describedby={`${id}-${source}-use`}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={rovingTabIndex(index, current)}
             disabled={disabled}
             onClick={() => {
               onChange(source);

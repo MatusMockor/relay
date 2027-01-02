@@ -9,7 +9,9 @@ export const useLeaveFinishedReason = (
   useLayoutEffect(() => {
     const before = known.current;
     known.current = note;
-    if (before !== null && note === null && document.activeElement === area.current) {
+    const { activeElement } = document;
+    const isLeft = activeElement === area.current || activeElement === document.body;
+    if (before !== null && note === null && isLeft) {
       area.current?.closest<HTMLElement>('.aw-conv')?.focus({ preventScroll: true });
     }
   }, [area, note]);

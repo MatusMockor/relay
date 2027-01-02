@@ -1,4 +1,5 @@
 import { type AgentOverview, type AgentSourceKind, visibleAgentSources } from '@relay/shared';
+import { useMemo } from 'react';
 import { useDeviceSettings } from '../../data/hooks/use-device-settings';
 
 export const snapshotsOf = (
@@ -13,5 +14,5 @@ export const isFirstReadDone = (
 
 export const useVisibleAgentSources = (): readonly AgentSourceKind[] | null => {
   const { data } = useDeviceSettings();
-  return data === undefined ? null : visibleAgentSources(data);
+  return useMemo(() => (data === undefined ? null : visibleAgentSources(data)), [data]);
 };

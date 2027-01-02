@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetStores } from '../../src/renderer/test/support/render-app';
 import {
@@ -9,6 +9,7 @@ import {
   click,
   type LauncherFixture,
   launchFromMail,
+  press,
   start,
   startLauncherFixture,
 } from './support/launcher-app';
@@ -39,12 +40,7 @@ describe('Odovzdať agentovi after an uncertain, refused or earlier launch', () 
       'Toto zadanie možno už beží',
     );
     expect(within(dialog).queryByRole('button', { name: 'Spustiť' })).toBeNull();
-    act(() => {
-      fireEvent.keyDown(within(dialog).getByLabelText('Čo spraviť'), {
-        key: 'Enter',
-        metaKey: true,
-      });
-    });
+    press(within(dialog).getByLabelText('Čo spraviť'), 'Enter', { metaKey: true });
     click(button(dialog, 'Overiť znova'));
 
     await within(dialog).findByText('Z tejto správy už vzniklo vlákno.');
@@ -80,12 +76,7 @@ describe('Odovzdať agentovi after an uncertain, refused or earlier launch', () 
 
     const second = await launchFromMail();
     await within(second).findByText('Z tejto správy už vzniklo vlákno.');
-    act(() => {
-      fireEvent.keyDown(within(second).getByLabelText('Čo spraviť'), {
-        key: 'Enter',
-        metaKey: true,
-      });
-    });
+    press(within(second).getByLabelText('Čo spraviť'), 'Enter', { metaKey: true });
     click(button(second, 'Otvoriť vlákno'));
     expect(app.opened[0]).toContain(encodeURIComponent(app.t3.threads[0]?.threadId ?? '-'));
     expect(within(second).queryByRole('button', { name: 'Spustiť' })).toBeNull();
@@ -94,6 +85,22 @@ describe('Odovzdať agentovi after an uncertain, refused or earlier launch', () 
     await start(second, 'Spustiť ďalšie');
     await within(second).findByText(/Vlákno beží/);
     expect(app.t3.threads).toHaveLength(2);
+  });
+
+  it('does not launch again from the second half of a double click', async () => {
+    app.t3.failNext(LAUNCH, {
+      type: 'tool-error',
+      code: 'provider_unavailable',
+      message: 'Provider unavailable',
+    });
+    await app.show();
+    const dialog = await launchFromMail();
+    fireEvent.click(button(dialog, 'Spustiť'), { detail: 1 });
+    await within(dialog).findByRole('alert');
+    fireEvent.click(button(dialog, 'Spustiť'), { detail: 2 });
+
+    expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
   it('keeps the form after a refused launch so that the choice can change', async () => {

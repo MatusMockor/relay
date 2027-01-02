@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TimestampSchema } from '../../core/timestamp';
+import { BlockerAttentionSchema, ExecutionSchema } from '../paperclip-schemas';
 
 const IdSchema = z.string().min(1);
 const OptionalIdSchema = IdSchema.nullish();
@@ -32,6 +33,9 @@ export const PaperclipTaskIssueSchema = z.object({
   createdAt: TimestampSchema,
   startedAt: TimestampSchema.nullish(),
   updatedAt: TimestampSchema,
+  blockerAttention: BlockerAttentionSchema,
+  executionBlocker: z.object({ canContinue: z.boolean().nullish() }).nullish(),
+  activeRecoveryAction: z.object({ ownerType: z.string().nullish() }).nullish(),
   reviewAttention: z.object({ state: z.string() }).nullish(),
   executionPolicy: z
     .object({ stages: z.array(z.object({ id: OptionalIdSchema, type: z.string() })).nullish() })
@@ -120,6 +124,7 @@ export const PaperclipTaskLiveRunsSchema = z.array(
     status: z.string(),
     createdAt: TimestampSchema,
     startedAt: TimestampSchema.nullish(),
+    execution: ExecutionSchema,
   }),
 );
 export type PaperclipTaskLiveRun = z.infer<typeof PaperclipTaskLiveRunsSchema>[number];
@@ -164,6 +169,7 @@ export const PaperclipStoredFileSchema = z.object({ id: IdSchema });
 export const PaperclipResolutionSchema = z.object({ status: z.string() });
 export const PaperclipWakeReceiptSchema = z.object({
   status: z.string(),
+  retryOfRunId: OptionalIdSchema,
   reason: z.string().nullish(),
 });
 export type PaperclipWakeReceipt = z.infer<typeof PaperclipWakeReceiptSchema>;

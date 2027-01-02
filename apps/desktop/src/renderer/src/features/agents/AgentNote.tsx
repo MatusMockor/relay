@@ -1,8 +1,8 @@
 import type { AgentSourceSnapshot } from '@relay/shared';
-import { Button } from '@relay/ui';
 import { openSourceSetup } from '../connect/source-connection';
 import type { AgentOverviewClient } from './agent-overview-client';
 import { hasOutdatedRuns } from './outdated-runs';
+import { RenewSignInButton } from './RenewSignInButton';
 import { SOURCE_NAME } from './source-meta';
 import { useSignInEndsSoon } from './use-sign-in-ends-soon';
 
@@ -33,14 +33,12 @@ export function AgentNote({ snapshot, now, client }: AgentNoteProps) {
       <b>{name}</b>
       <span className="ag-trouble-t">{wordsOf(snapshot)}</span>
       {endsSoon ? (
-        <Button
-          aria-label={`Obnoviť prihlásenie ${name}`}
+        <RenewSignInButton
+          source={source}
           onClick={() => {
             openSourceSetup(source);
           }}
-        >
-          Obnoviť prihlásenie
-        </Button>
+        />
       ) : null}
     </div>
   );

@@ -24,20 +24,46 @@ const referenceOf = (path: string): string | null => {
   return IDENTIFIER.test(identifier) ? identifier : null;
 };
 
-export const resolveTaskLink = async (
-  path: string,
+const byIdentifier = async (
+  identifier: string,
   reads: PaperclipWorkReads,
 ): Promise<PaperclipWorkRef | null> => {
-  const reference = referenceOf(path);
-  if (reference === null) {
+  const prefix = identifier.split('-')[0];
+  const company = (await reads.companies()).find(
+    ({ issuePrefix }) => issuePrefix?.toUpperCase() === prefix,
+  );
+  if (company === undefined) {
     return null;
   }
+  const { results } = await reads.search(company.id, identifier);
+  const issue = results.find((result) => result.issue?.identifier === identifier)?.issue;
+  return issue ? refOfIssue({ id: issue.id, companyId: company.id }) : null;
+};
+
+const byId = async (
+  issueId: string,
+  { companyId }: PaperclipWorkRef,
+  reads: PaperclipWorkReads,
+): Promise<PaperclipWorkRef | null> => {
   try {
-    return refOfIssue(await reads.issue(reference));
+    await reads.liveRuns(issueId);
+    return refOfIssue({ id: issueId, companyId });
   } catch (error) {
     if (error instanceof AgentWorkError && error.reason === 'notFound') {
       return null;
     }
     throw error;
   }
+};
+
+export const resolveTaskLink = async (
+  path: string,
+  opened: PaperclipWorkRef,
+  reads: PaperclipWorkReads,
+): Promise<PaperclipWorkRef | null> => {
+  const reference = referenceOf(path);
+  if (reference === null) {
+    return null;
+  }
+  return UUID.test(reference) ? byId(reference, opened, reads) : byIdentifier(reference, reads);
 };

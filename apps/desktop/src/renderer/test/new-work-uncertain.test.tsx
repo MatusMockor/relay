@@ -283,6 +283,7 @@ describe('new work without a clear answer', () => {
     tap(await within(dialog).findByRole('button', { name: 'Upraviť ako nové zadanie' }));
 
     expect(textOf(dialog).value).toBe(TEXT);
-    expect(tile(dialog, 'Hermes').getAttribute('aria-checked')).toBe('true');
+    within(dialog).getByText('Paperclip je skrytý. Vyber, komu má zadanie ísť.');
+    expect(tile(dialog, 'Hermes').getAttribute('aria-checked')).toBe('false');
   });
 });

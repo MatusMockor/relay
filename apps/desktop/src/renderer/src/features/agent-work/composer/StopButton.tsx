@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { showToast } from '../../../state/toast-store';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { actFailureText } from '../write/act-failure';
 import { stopLabel } from './stop-label';
@@ -26,7 +27,7 @@ export function StopButton({ stopKey, runs, disabled }: StopButtonProps) {
       });
   };
   return (
-    <ActButton disabled={busy || disabled} onClick={stop}>
+    <ActButton meaning={meaningOf('stop', stopKey)} disabled={busy || disabled} onClick={stop}>
       {busy ? 'Zastavujem…' : stopLabel(runs)}
     </ActButton>
   );

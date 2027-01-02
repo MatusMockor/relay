@@ -3,7 +3,11 @@ import { useState } from 'react';
 import { isActKey, pressStartedAt } from './press/press-clock';
 import { usePressGuard } from './press/press-guard';
 
-export function ActButton({ onClick, ...props }: ButtonProps) {
+export interface ActButtonProps extends ButtonProps {
+  readonly meaning: string;
+}
+
+function GuardedButton({ onClick, ...props }: ButtonProps) {
   const { settling, since } = usePressGuard();
   const [shownAt] = useState(() => performance.now());
   return (
@@ -32,4 +36,8 @@ export function ActButton({ onClick, ...props }: ButtonProps) {
       }}
     />
   );
+}
+
+export function ActButton({ meaning, ...props }: ActButtonProps) {
+  return <GuardedButton key={meaning} {...props} />;
 }

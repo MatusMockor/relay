@@ -52,6 +52,9 @@ export const retryRoutes = (board: PaperclipBoard): BoardRoute[] => [
       if (agent.status === 'paused') {
         return fail(409, 'Agent is not invokable in its current state');
       }
+      if (board.issue(failed.issueId)?.executionBlocker) {
+        return skipped('execution_reconciliation_required');
+      }
       if (board.skipsWakes !== null) {
         return skipped(board.skipsWakes);
       }
@@ -59,10 +62,11 @@ export const retryRoutes = (board: PaperclipBoard): BoardRoute[] => [
       if (known !== undefined) {
         return ok(known, 202);
       }
-      if (
-        board.runs.some(({ issueId, status }) => issueId === failed.issueId && LIVE.has(status))
-      ) {
-        return skipped('issue_execution_deferred');
+      const active = board.runs.find(
+        ({ issueId, status }) => issueId === failed.issueId && LIVE.has(status),
+      );
+      if (active !== undefined) {
+        return active.agentId === agent.id ? ok(active, 202) : skipped('issue_execution_deferred');
       }
       const retry = board.addRun(failed.issueId, {
         agentId: agent.id,

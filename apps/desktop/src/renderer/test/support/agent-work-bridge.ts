@@ -110,6 +110,8 @@ export class AgentWorkBridgeStub {
     value: PAPERCLIP_WORK,
   };
   failure: ApiErrorBody | null = null;
+  refusedStart: ApiErrorBody | null = null;
+  reading: 'answers' | 'fails' = 'answers';
   holdDetails = false;
   readonly writes: RecordedWrites = {
     reply: [],
@@ -180,8 +182,16 @@ export class AgentWorkBridgeStub {
 
   private watch(watcher: Watcher): () => void {
     this.watchers.add(watcher);
+    if (this.reading === 'fails') {
+      queueMicrotask(() => {
+        watcher.handlers.onEvent({
+          type: 'problem',
+          problem: { code: 'offline', message: 'Zdroj neodpovedá.' },
+        });
+      });
+    }
     const detail = this.details.get(agentWorkKeyOf(watcher.ref));
-    if (detail !== undefined && !this.holdDetails) {
+    if (detail !== undefined && this.reading === 'answers' && !this.holdDetails) {
       queueMicrotask(() => {
         if (this.watchers.has(watcher)) {
           watcher.handlers.onEvent({ type: 'detail', detail });
@@ -202,8 +212,9 @@ export class AgentWorkBridgeStub {
     const name = channel.slice(PREFIX.length) as keyof Answers;
     this.asked.push(name);
     this.record(name, parsed.data);
-    if (this.failure !== null) {
-      return { ok: false, error: this.failure };
+    const failure = (name === 'start' ? this.refusedStart : null) ?? this.failure;
+    if (failure !== null) {
+      return { ok: false, error: failure };
     }
     const answer = this.answers[name] as (value: unknown) => unknown;
     return { ok: true, data: contract.output.parse(await answer(parsed.data)) };

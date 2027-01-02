@@ -1,7 +1,6 @@
 import type { AgentWorkSourceKind, PaperclipWorkTarget } from '@relay/shared';
-import type { NewWorkRequest } from '../open-new-work';
 import type { LastChoice } from '../state/last-choice';
-import type { AgentAttempt } from '../state/new-work-draft';
+import type { AgentAttempt, AskedRecipient } from '../state/new-work-draft';
 
 export interface WantedRecipient {
   readonly profile: string | null;
@@ -16,8 +15,8 @@ export const sentTo = (attempt: AgentAttempt): WantedRecipient =>
 
 export const namesRecipient = (
   source: AgentWorkSourceKind,
-  asked: NewWorkRequest | null,
-): asked is NewWorkRequest => {
+  asked: AskedRecipient | null,
+): asked is AskedRecipient => {
   if (asked?.source !== source) {
     return false;
   }
@@ -27,7 +26,7 @@ export const namesRecipient = (
 };
 
 export const askedFor = (
-  asked: NewWorkRequest,
+  asked: AskedRecipient,
   last: LastChoice,
   companies: readonly PaperclipWorkTarget[],
 ): WantedRecipient => {

@@ -1,4 +1,4 @@
-import { Button } from '@relay/ui';
+import { ActButton } from '../agent-work/ActButton';
 import { CancelButton } from './CancelButton';
 
 export interface UnsettledFooterProps {
@@ -21,12 +21,17 @@ export function UnsettledFooter({
   return (
     <div className="lch-foot">
       <CancelButton disabled={launching} onCancel={onCancel} />
-      <Button disabled={disabled} onClick={onStartAnyway}>
+      <ActButton meaning="start-anyway" disabled={disabled} onClick={onStartAnyway}>
         {launching ? 'Spúšťam…' : 'Spustiť aj tak'}
-      </Button>
-      <Button variant="primary" disabled={launching || checking} onClick={onVerify}>
+      </ActButton>
+      <ActButton
+        meaning="verify"
+        variant="primary"
+        disabled={launching || checking}
+        onClick={onVerify}
+      >
         {checking ? 'Overujem…' : 'Overiť znova'}
-      </Button>
+      </ActButton>
     </div>
   );
 }

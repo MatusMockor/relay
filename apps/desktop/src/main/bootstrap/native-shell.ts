@@ -132,6 +132,9 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     settings: () => runtime.infrastructure.deviceSettings.get(),
     isRead: (run) => deps.isWindowFocused() && runtime.agents.isOpen(run),
     presenter,
+    withdraw: (source) => {
+      system.withdraw(source);
+    },
     timers: systemTimers,
     logger,
   });

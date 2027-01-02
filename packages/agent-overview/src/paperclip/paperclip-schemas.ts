@@ -3,6 +3,17 @@ import { excerptOf } from '../core/text';
 import { TimestampSchema } from '../core/timestamp';
 
 const OptionalTextSchema = z.string().nullish().catch(null);
+export const ExecutionSchema = z
+  .object({ phase: z.string().nullish(), recoveryOwner: z.string().nullish() })
+  .nullish();
+export type PaperclipExecution = z.infer<typeof ExecutionSchema>;
+
+export const BlockerAttentionSchema = z
+  .object({ state: z.string(), blockingTreeLive: z.boolean().nullish() })
+  .nullish()
+  .catch(null);
+export type PaperclipBlockerAttention = z.infer<typeof BlockerAttentionSchema>;
+
 const OptionalMomentSchema = TimestampSchema.nullish().catch(null);
 
 export const PaperclipCompaniesSchema = z.array(
@@ -27,9 +38,7 @@ export const PaperclipLiveRunSchema = z.object({
   startedAt: TimestampSchema.nullish(),
   lastOutputAt: TimestampSchema.nullish(),
   lastEventAt: TimestampSchema.nullish(),
-  execution: z
-    .object({ phase: z.string().nullish(), recoveryOwner: z.string().nullish() })
-    .nullish(),
+  execution: ExecutionSchema,
   continuationAttempt: z.number().int().nullish().catch(null),
   outputSilence: z
     .object({ level: z.string(), silenceStartedAt: TimestampSchema.nullish() })
@@ -50,6 +59,7 @@ export const PaperclipFinishedRunSchema = z
     createdAt: TimestampSchema,
     startedAt: TimestampSchema.nullish(),
     finishedAt: TimestampSchema.nullish(),
+    errorCode: OptionalTextSchema,
     error: OptionalTextSchema,
   })
   .transform(({ contextSnapshot, error, ...run }) => ({
@@ -60,16 +70,27 @@ export const PaperclipFinishedRunSchema = z
 export type PaperclipFinishedRun = z.infer<typeof PaperclipFinishedRunSchema>;
 export const PaperclipFinishedRunsSchema = z.array(PaperclipFinishedRunSchema);
 
-export const PaperclipIssuesSchema = z.array(
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    identifier: z.string().nullish(),
-    status: z.string().nullish(),
-    updatedAt: z.string().nullish(),
-  }),
-);
-export type PaperclipIssue = z.infer<typeof PaperclipIssuesSchema>[number];
+const PaperclipIssueSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  identifier: z.string().nullish(),
+  status: z.string().nullish(),
+  updatedAt: z.string().nullish(),
+  blockerAttention: BlockerAttentionSchema,
+});
+export type PaperclipIssue = z.infer<typeof PaperclipIssueSchema>;
+export const PaperclipIssuesSchema = z.array(PaperclipIssueSchema);
+
+export const PaperclipClosedPageSchema = z
+  .object({
+    results: z.array(z.object({ issue: PaperclipIssueSchema.nullish() })),
+    hasMore: z.boolean(),
+  })
+  .transform(({ results, hasMore }) => ({
+    issues: results.flatMap(({ issue }) => (issue ? [issue] : [])),
+    hasMore,
+  }));
+export type PaperclipClosedPage = z.infer<typeof PaperclipClosedPageSchema>;
 
 const CardMetadataSchema = z
   .object({ issueId: z.string().nullish(), assigneeAgentId: OptionalTextSchema })
@@ -97,6 +118,8 @@ export const PaperclipCardSchema = z.object({
     kind: z.string().nullish(),
     id: z.string().nullish(),
     title: z.string().nullish(),
+    identifier: OptionalTextSchema,
+    status: OptionalTextSchema,
     href: z.string().nullish(),
     metadata: CardMetadataSchema,
   }),
@@ -104,6 +127,8 @@ export const PaperclipCardSchema = z.object({
     .object({
       id: z.string().nullish(),
       title: z.string().nullish(),
+      identifier: OptionalTextSchema,
+      status: OptionalTextSchema,
       metadata: CardMetadataSchema,
     })
     .nullish(),

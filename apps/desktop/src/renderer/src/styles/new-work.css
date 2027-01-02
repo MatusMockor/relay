@@ -149,3 +149,9 @@
     height: 96px;
   }
 }
+@media (max-height: 620px) {
+  .nw-text {
+    height: 60px;
+    min-height: 60px;
+  }
+}

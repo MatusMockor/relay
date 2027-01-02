@@ -66,10 +66,12 @@ const blockerReason = (text: string): string | null => {
   if (count === undefined) {
     return null;
   }
+  const isAlone = Number(count) === 0;
+  const subject = isAlone ? 'Úloha je zablokovaná' : `Blokuje ${blockedTasks(Number(count))}`;
   const next = text.endsWith(NEEDS_ATTENTION)
     ? 'vyžaduje pozornosť človeka'
     : 'treba určiť, kto alebo čo bude ďalej';
-  return `Blokuje ${blockedTasks(Number(count))}, ${next}.`;
+  return `${subject}, ${next}.`;
 };
 
 export const reasonOf = ({

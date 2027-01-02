@@ -2,6 +2,7 @@ import type { AgentRun, LauncherFailure, LauncherRepeatRisk } from '@relay/share
 import { create } from 'zustand';
 import type { WorkFile } from '../../sent-files/sent-files';
 import {
+  type AskedRecipient,
   type Attempt,
   emptyDraft,
   type NewWorkDraft,
@@ -55,7 +56,8 @@ useNewWorkStore.subscribe((state, previous) => {
   const isSame =
     state.text === previous.text &&
     state.writingId === previous.writingId &&
-    state.attempt === previous.attempt;
+    state.attempt === previous.attempt &&
+    state.asked === previous.asked;
   if (!isSame) {
     writeDraft(state);
   }
@@ -65,6 +67,13 @@ export const newWork = (): NewWorkState => useNewWorkStore.getState();
 
 export const isLocked = ({ phase }: Pick<NewWorkState, 'phase'>): boolean =>
   phase.kind === 'sending' || phase.kind === 'uncertain';
+
+export const hasDraft = ({ text, files }: Pick<NewWorkState, 'text' | 'files'>): boolean =>
+  text.trim() !== '' || files.length > 0;
+
+export const askFor = (asked: AskedRecipient | null): void => {
+  useNewWorkStore.setState({ asked });
+};
 
 export const writeText = (text: string): void => {
   if (isLocked(newWork())) {
@@ -129,11 +138,27 @@ export const showCheck = (check: WorkCheck): void => {
 };
 
 export const finishWriting = (): void => {
-  useNewWorkStore.setState({ ...emptyDraft(), files: [], phase: IDLE });
+  const { asked } = newWork();
+  useNewWorkStore.setState({ ...emptyDraft(), asked, files: [], phase: IDLE });
+};
+
+const recipientOf = ({ attempt, asked }: NewWorkState): AskedRecipient | null => {
+  if (attempt === null || attempt.source === 't3') {
+    return asked;
+  }
+  const { source, sourceKey } = attempt;
+  return source === 'hermes'
+    ? { source, sourceKey, profile: attempt.profile }
+    : { source, sourceKey, companyId: attempt.companyId, agentId: attempt.agentId };
 };
 
 export const startAnew = (): void => {
-  useNewWorkStore.setState({ writingId: crypto.randomUUID(), attempt: null, phase: IDLE });
+  useNewWorkStore.setState({
+    asked: recipientOf(newWork()),
+    writingId: crypto.randomUUID(),
+    attempt: null,
+    phase: IDLE,
+  });
 };
 
 export const reloadNewWork = (): void => {

@@ -8,6 +8,7 @@ import { reloadNewWork } from '../../src/features/new-work/state/new-work-store'
 import { useUiStore } from '../../src/state/ui-store';
 import { AgentBridgeStub, agentSnapshot } from './agent-bridge';
 import { AgentWorkBridgeStub } from './agent-work-bridge';
+import { LiveSettings } from './live-settings';
 import { renderAgents } from './render-agents';
 import { resetStores } from './render-app';
 
@@ -83,7 +84,13 @@ export const newWorkFixture = () => {
     agents,
     work,
     show: (hiddenSources: DeviceSettings['hiddenSources'] = []) => {
-      renderAgents(<Host />, { bridge: work.bridge, hiddenSources });
+      renderAgents(
+        <>
+          <Host />
+          <LiveSettings />
+        </>,
+        { bridge: work.bridge, hiddenSources },
+      );
     },
   };
 };
@@ -117,6 +124,7 @@ export const actionIn = (dialog: HTMLElement, name: string) =>
 export const press = (element: Element, init: KeyboardEventInit): void => {
   act(() => {
     fireEvent.keyDown(element, init);
+    fireEvent.keyUp(element, init);
   });
 };
 

@@ -9,9 +9,10 @@ export interface T3SignInFormProps {
   readonly client: AgentOverviewClient;
   readonly expired: boolean;
   readonly focusFirst: boolean;
+  readonly onSignedIn?: () => void;
 }
 
-export function T3SignInForm({ client, expired, focusFirst }: T3SignInFormProps) {
+export function T3SignInForm({ client, expired, focusFirst, onSignedIn }: T3SignInFormProps) {
   const action = useSetupAction();
   const [code, setCode] = useState('');
   const [error, setError] = useState<{ readonly text: string } | null>(null);
@@ -23,7 +24,13 @@ export function T3SignInForm({ client, expired, focusFirst }: T3SignInFormProps)
     }
     setError(null);
     setCode('');
-    void action.run(() => client.signIn({ source: 't3', pairingCode }));
+    void action
+      .run(() => client.signIn({ source: 't3', pairingCode }))
+      .then((isSignedIn) => {
+        if (isSignedIn) {
+          onSignedIn?.();
+        }
+      });
   };
   return (
     <>

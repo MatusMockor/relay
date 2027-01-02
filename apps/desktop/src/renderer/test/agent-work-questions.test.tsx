@@ -92,14 +92,14 @@ describe('a question of an agent', () => {
 
   it('sends all ticked answers of a question at once', async () => {
     const stub = await showPaperclip(MANY);
-    const answer = bar('Otázka').getByRole('button', { name: 'Odpovedať' });
-    expect(answer).toHaveProperty('disabled', true);
+    const answer = () => bar('Otázka').getByRole('button', { name: 'Odpovedať' });
+    expect(answer()).toHaveProperty('disabled', true);
     click(bar('Otázka').getByRole('checkbox', { name: 'Bez kofeínu' }));
     click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
     click(bar('Otázka').getByRole('checkbox', { name: 'Tmavá' }));
     click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
     expect(stub.writes.decide).toEqual([]);
-    click(answer);
+    click(answer());
     await settled();
     expect(stub.writes.decide).toMatchObject([
       { decision: { kind: 'answer', optionIds: ['dark', 'decaf'] } },

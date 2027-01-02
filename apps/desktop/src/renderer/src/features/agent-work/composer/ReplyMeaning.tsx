@@ -1,4 +1,5 @@
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 
 const PLAIN_REPLY = 'Správa sa už len pridá, nič iné neurobí.';
 const NEW_ADDRESS = 'Správa pôjde na tú novú.';
@@ -17,19 +18,22 @@ const sayChanged = (notice: string | null) => (
 );
 
 export interface ReplyMeaningProps {
+  readonly replyKey: string;
   readonly notice: string | null;
   readonly changed: boolean;
   readonly moved: boolean;
   readonly onSeen: () => void;
 }
 
-export function ReplyMeaning({ notice, changed, moved, onSeen }: ReplyMeaningProps) {
+export function ReplyMeaning({ replyKey, notice, changed, moved, onSeen }: ReplyMeaningProps) {
   if (changed) {
     return (
       <div className="cm-unsure" role="alert">
         <p>{moved ? sayMoved(notice) : sayChanged(notice)}</p>
         <div className="cm-unsure-f">
-          <ActButton onClick={onSeen}>Rozumiem</ActButton>
+          <ActButton meaning={meaningOf('seen', replyKey)} onClick={onSeen}>
+            Rozumiem
+          </ActButton>
         </div>
       </div>
     );

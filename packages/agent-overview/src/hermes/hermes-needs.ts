@@ -1,5 +1,6 @@
-import type { AgentRunNeed, AgentWorkRequest, HermesWorkRef } from '@relay/shared/domain';
+import type { AgentRun, AgentRunNeed, AgentWorkRequest, HermesWorkRef } from '@relay/shared/domain';
 import { AgentSourceError } from '../core/agent-source-error';
+import { runEventOf } from '../core/run-event';
 import type { HermesSocket } from './hermes-socket';
 import { type EventPosition, lookBack } from './work/hermes-attachment';
 import { RequestBook } from './work/request-book';
@@ -13,7 +14,12 @@ interface Followed {
   readonly book: RequestBook;
 }
 
-export const UNKNOWN_NEED: AgentRunNeed = { kind: 'other', text: null, expiresAt: null };
+export type HermesAsked = Pick<AgentRun, 'event'> & { readonly need: AgentRunNeed };
+
+export const UNKNOWN_ASK: HermesAsked = {
+  need: { kind: 'other', text: null, expiresAt: null },
+  event: null,
+};
 
 const kindOf = ({ id, kind }: AgentWorkRequest): AgentRunNeed['kind'] => {
   if (kind === 'permission' || id.startsWith('approval:')) {
@@ -22,13 +28,16 @@ const kindOf = ({ id, kind }: AgentWorkRequest): AgentRunNeed['kind'] => {
   return kind === 'question' || id.startsWith('clarify:') ? 'question' : 'other';
 };
 
-const needOf = (book: RequestBook): AgentRunNeed => {
+const askedIn = (book: RequestBook): HermesAsked => {
   const request = book.open()[0]?.view;
   if (request === undefined || request.id === UNSEEN || request.kind === 'review') {
-    return UNKNOWN_NEED;
+    return UNKNOWN_ASK;
   }
   const text = request.text.trim().slice(0, TEXT_LIMIT) || null;
-  return { kind: kindOf(request), text, expiresAt: null };
+  return {
+    need: { kind: kindOf(request), text, expiresAt: null },
+    event: runEventOf('request', request.id),
+  };
 };
 
 export class HermesNeeds {
@@ -38,7 +47,7 @@ export class HermesNeeds {
     socket: HermesSocket,
     profile: string,
     waiting: readonly string[],
-  ): Promise<ReadonlyMap<string, AgentRunNeed>> {
+  ): Promise<ReadonlyMap<string, HermesAsked>> {
     const before = this.followed.get(profile);
     const current = new Map<string, Followed>();
     const needs = await Promise.all(
@@ -46,10 +55,10 @@ export class HermesNeeds {
         const ref: HermesWorkRef = { source: 'hermes', profile, sessionId };
         const followed = await this.follow(socket, ref, before?.get(sessionId));
         if (followed === null) {
-          return [sessionId, UNKNOWN_NEED] as const;
+          return [sessionId, UNKNOWN_ASK] as const;
         }
         current.set(sessionId, followed);
-        return [sessionId, needOf(followed.book)] as const;
+        return [sessionId, askedIn(followed.book)] as const;
       }),
     );
     this.followed.set(profile, current);

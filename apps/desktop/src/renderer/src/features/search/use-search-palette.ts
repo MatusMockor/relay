@@ -43,11 +43,12 @@ const activeEntry = (
   cursorKey: string | null,
   { older }: Found,
 ): PaletteEntry | undefined => {
-  if (cursorKey === OLDER_ENTRY.key && older.asked) {
+  const pointed = entries.find(({ key }) => key === cursorKey);
+  if (pointed === undefined && cursorKey === OLDER_ENTRY.key && older.asked) {
     const [first] = older.items;
     return first && entries.find(({ key }) => key === matchKey(first));
   }
-  return entries.find(({ key }) => key === cursorKey) ?? entries[0];
+  return pointed ?? entries[0];
 };
 
 export const useSearchPalette = (): SearchPaletteModel => {

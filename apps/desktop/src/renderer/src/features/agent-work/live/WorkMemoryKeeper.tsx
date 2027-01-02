@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { openAgentWorkOf } from '../../../state/folders';
 import { setUi, useUiStore } from '../../../state/ui-store';
 import { useVisibleAgentSources } from '../../agents/use-visible-overview';
+import { forgetRetriesOf } from '../retry/retry-store';
 import { isOtherSetup, type SetupMark, useLoadedSetupOf } from './use-setup-mark';
 import { forgetWorkOf, resetWorkMemory } from './work-store';
 
@@ -34,6 +35,7 @@ function SourceKeeper({
     known.current = mark ?? before;
     if (before !== null && mark !== null && isOtherSetup(before, mark)) {
       forgetSource(source);
+      forgetRetriesOf(source);
     }
   }, [mark, source]);
   return null;

@@ -10,6 +10,7 @@ export function SeriesButton({ runs }: { readonly runs: readonly AgentRun[] }) {
   }
   return (
     <ActButton
+      meaning="series"
       variant="ghost"
       className="run-series"
       onClick={() => {

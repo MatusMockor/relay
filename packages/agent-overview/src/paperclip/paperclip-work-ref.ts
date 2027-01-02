@@ -7,8 +7,10 @@ export const paperclipWorkOf = (
 ): PaperclipWorkRef | null =>
   PaperclipWorkRefSchema.safeParse({ source: 'paperclip', companyId, issueId }).data ?? null;
 
-export const issueIdOfCard = ({ subject, relatedIssue }: PaperclipCard): string | null =>
-  (subject.kind === 'issue' ? subject.id : null) ??
-  relatedIssue?.id ??
-  subject.metadata?.issueId ??
-  null;
+type CardIssue = Pick<PaperclipCard['subject'], 'id' | 'title' | 'identifier'>;
+
+export const issueOfCard = ({ subject, relatedIssue }: PaperclipCard): CardIssue | null =>
+  subject.kind === 'issue' && subject.id ? subject : (relatedIssue ?? null);
+
+export const issueIdOfCard = (card: PaperclipCard): string | null =>
+  issueOfCard(card)?.id ?? card.subject.metadata?.issueId ?? null;

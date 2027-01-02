@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Button } from '@relay/ui';
 import { selectFolder } from '../../mail/navigation';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { addedTo, nextWaiting, type SeriesItem, summaryOf } from './series-model';
 import { endSeries, nextInSeries, type Series, useSeriesStore } from './series-store';
 import { addedText, placeText, summaryText } from './series-words';
@@ -13,14 +13,15 @@ function SeriesSummaryBar({ series }: { readonly series: Series }) {
     <div className="aw-series" role="group" aria-label={LABEL}>
       <b role="status">{summaryText(summaryOf(series.items))}</b>
       <span className="sp" />
-      <Button
+      <ActButton
+        meaning="leave"
         onClick={() => {
           endSeries();
           selectFolder(series.origin);
         }}
       >
         Späť na zoznam
-      </Button>
+      </ActButton>
     </div>
   );
 }
@@ -46,6 +47,7 @@ export function SeriesBar({ series, item, waiting, children }: SeriesBarProps) {
   }
   const added = addedTo(series.items, runs ?? []).length;
   const last = added === 0 && nextWaiting(series.items, item.key) === null;
+  const label = leaveLabel(waiting, last);
   return (
     <div className="aw-series" role="group" aria-label={LABEL}>
       <b>{placeText(series)}</b>
@@ -54,10 +56,12 @@ export function SeriesBar({ series, item, waiting, children }: SeriesBarProps) {
       </span>
       <span className="sp" />
       {children}
-      <ActButton onClick={nextInSeries}>{leaveLabel(waiting, last)}</ActButton>
-      <Button variant="ghost" onClick={endSeries}>
+      <ActButton meaning={meaningOf(label, item.key)} onClick={nextInSeries}>
+        {label}
+      </ActButton>
+      <ActButton meaning="end" variant="ghost" onClick={endSeries}>
         Ukončiť
-      </Button>
+      </ActButton>
     </div>
   );
 }

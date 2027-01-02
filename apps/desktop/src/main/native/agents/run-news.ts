@@ -1,90 +1,49 @@
+import type { AgentRun, AgentSourceKind, AgentSourceSnapshot } from '@relay/shared/domain';
 import {
-  type AgentRun,
-  agentRunKeyOf,
-  type AgentRunState,
-  type AgentSourceKind,
-  type AgentSourceSnapshot,
-  agentWorkKeyOf,
-} from '@relay/shared/domain';
+  isDoneByAgent,
+  isRecent,
+  type KnownSource,
+  type KnownWork,
+  knownWorkOf,
+  withExpiredWait,
+} from './known-work';
+import { eventKeyOf, workIdentityOf, type WorkReading, worksOf } from './work-reading';
 
-const CLOCK_TOLERANCE_MS = 5 * 60_000;
-
-const PRECEDENCE: readonly AgentRunState[] = ['needsMe', 'working', 'failed', 'done'];
-const UNFINISHED: readonly AgentRunState[] = ['needsMe', 'working'];
-const ENDED_BY_OWNER: readonly AgentRun['ending'][] = ['stopped', 'cancelled', 'interrupted'];
-
-interface KnownWork {
-  readonly run: AgentRun;
-  readonly needs: ReadonlySet<string | null>;
-  readonly isCurrent: boolean;
-}
-
-interface KnownSource {
-  readonly readAt: number;
-  readonly works: ReadonlyMap<string, KnownWork>;
-}
-
-export const workIdentityOf = (run: AgentRun): string =>
-  run.work === null ? agentRunKeyOf(run) : agentWorkKeyOf(run.work);
-
-const leadOf = (runs: readonly AgentRun[]): AgentRun | undefined =>
-  PRECEDENCE.flatMap((state) =>
-    runs
-      .filter((run) => run.state === state)
-      .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt)),
-  )[0];
-
-const knownWorkOf = (runs: readonly AgentRun[]): KnownWork[] => {
-  const run = leadOf(runs);
-  if (run === undefined) {
-    return [];
+const unheardOf = ({ state, runs }: WorkReading, before: KnownWork): AgentRun | null => {
+  const isUnheard = (run: AgentRun): boolean => !before.events.has(eventKeyOf(run) ?? '');
+  if (before.verifiedState !== state) {
+    return runs.find(isUnheard) ?? null;
   }
-  const needs = runs
-    .filter(({ state }) => state === 'needsMe')
-    .map(({ need }) => need?.text ?? null);
-  return [
-    {
-      run,
-      needs: new Set(needs),
-      isCurrent: runs.every((each) => each.outdatedSince === undefined),
-    },
-  ];
+  const isComparable = [...before.events].some((key) => key.startsWith(`${state}:`));
+  return isComparable ? (runs.find((run) => run.event !== null && isUnheard(run)) ?? null) : null;
 };
 
-const worksOf = (runs: readonly AgentRun[]): ReadonlyMap<string, KnownWork> => {
-  const grouped = new Map<string, AgentRun[]>();
-  runs.forEach((run) => {
-    const identity = workIdentityOf(run);
-    grouped.set(identity, [...(grouped.get(identity) ?? []), run]);
-  });
-  return new Map(
-    [...grouped].flatMap(([identity, together]) =>
-      knownWorkOf(together).map((work): [string, KnownWork] => [identity, work]),
-    ),
-  );
-};
-
-const asksSomethingElse = (before: KnownWork, now: KnownWork): boolean =>
-  now.run.state === 'needsMe' &&
-  !before.needs.has(null) &&
-  [...now.needs].some((need) => need !== null && !before.needs.has(need));
-
-const isNews = (source: KnownSource, identity: string, now: KnownWork): boolean => {
-  const { run } = now;
-  const before = source.works.get(identity);
-  if (!now.isCurrent || run.state === 'working' || ENDED_BY_OWNER.includes(run.ending)) {
-    return false;
+const newsOf = (
+  now: WorkReading,
+  before: KnownWork | undefined,
+  source: KnownSource,
+): AgentRun | null => {
+  const [lead] = now.runs;
+  const isDone = now.state === 'done';
+  if (!now.isCurrent || now.state === 'working') {
+    return null;
+  }
+  if (isDone && !isDoneByAgent(lead)) {
+    return null;
   }
   if (before === undefined) {
-    return Date.parse(run.updatedAt) > source.readAt - CLOCK_TOLERANCE_MS;
+    return isRecent(lead, source) ? lead : null;
   }
   if (!before.isCurrent) {
-    return false;
+    return null;
   }
-  if (before.run.state === run.state) {
-    return asksSomethingElse(before, now);
+  if (isDone) {
+    return before.owesEnding ? lead : null;
   }
-  return run.state !== 'done' || UNFINISHED.includes(before.run.state);
+  if (now.state === 'failed' && before.verifiedState === null && !before.owesEnding) {
+    return null;
+  }
+  return unheardOf(now, before);
 };
 
 export class RunNews {
@@ -96,19 +55,48 @@ export class RunNews {
       return [];
     }
     const before = this.known.get(source);
-    const works = worksOf(runs);
-    this.known.set(source, { readAt: Date.parse(checkedAt), works });
+    const readAt = Date.parse(checkedAt);
+    const readings = [...worksOf(runs)].map(([identity, now]) => ({
+      identity,
+      now,
+      earlier: withExpiredWait(before?.works.get(identity), readAt),
+    }));
+    this.known.set(source, {
+      readAt,
+      works: new Map(
+        readings.map(({ identity, now, earlier }) => [
+          identity,
+          knownWorkOf(now, earlier, before, readAt),
+        ]),
+      ),
+    });
     if (before === undefined) {
       return [];
     }
-    return [...works]
-      .filter(([identity, work]) => isNews(before, identity, work))
-      .map(([, { run }]) => run);
+    return readings
+      .map(({ now, earlier }) => newsOf(now, earlier, before))
+      .filter((run) => run !== null);
   }
 
   isStill(run: AgentRun): boolean {
     const source = this.known.get(run.source);
-    return source === undefined || source.works.get(workIdentityOf(run))?.run.state === run.state;
+    return (
+      source === undefined || source.works.get(workIdentityOf(run))?.verifiedState === run.state
+    );
+  }
+
+  unhear(run: AgentRun): void {
+    const source = this.known.get(run.source);
+    const identity = workIdentityOf(run);
+    const work = source?.works.get(identity);
+    if (source === undefined || work === undefined) {
+      return;
+    }
+    const events = new Set([...work.events].filter((key) => key !== eventKeyOf(run)));
+    this.known.set(run.source, {
+      ...source,
+      works: new Map([...source.works, [identity, { ...work, events }]]),
+    });
   }
 
   forget(source: AgentSourceKind): void {

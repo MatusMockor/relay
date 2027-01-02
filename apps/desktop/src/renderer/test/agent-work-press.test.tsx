@@ -17,6 +17,7 @@ import {
   coffee,
   heldAnswer,
   inSeries,
+  isDone,
   isOpened,
   isReady,
   ROOM,
@@ -171,6 +172,8 @@ describe('what stops the series', () => {
     click(actButton('Preskočiť'));
     await isReady(ROOM);
     click(actButton('Preskočiť'));
+    expect(await screen.findByText('Vybavené 0, preskočené 3')).toBeDefined();
+    changeRuns(shown.agents, [isDone(COFFEE_RUN), CHAT_RUN, ROOM_RUN]);
     expect(await screen.findByText('Vybavené 1, preskočené 2')).toBeDefined();
   });
 

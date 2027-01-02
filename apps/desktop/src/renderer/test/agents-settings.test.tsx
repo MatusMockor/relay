@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { hm } from '@relay/client';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HermesSection } from '../src/features/settings/sections/HermesSection';
 import { PaperclipSection } from '../src/features/settings/sections/PaperclipSection';
 import { T3Section } from '../src/features/settings/sections/T3Section';
 import { AgentBridgeStub, agentSnapshot } from './support/agent-bridge';
-import { renderAgents } from './support/render-agents';
+import { NOW, renderAgents } from './support/render-agents';
 import { resetStores } from './support/render-app';
 
 const T3_CONFIG = {
@@ -171,6 +172,57 @@ describe('agents settings', () => {
     expect(
       screen.getByText('Prihlásenie už neplatí. Prihlás sa znova v prehliadači.'),
     ).toBeDefined();
+  });
+
+  describe('while signed in to T3 Code', () => {
+    const signedInUntil = (expiresAt: string) => {
+      agents.setup = { ...agents.setup, config: { ...agents.setup.config, t3: T3_CONFIG } };
+      agents.setStatus('t3', 'signedIn', expiresAt);
+    };
+    const inHours = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+
+    it('says when the sign-in ends and renews it without signing out', async () => {
+      const end = inHours(1);
+      signedInUntil(end.toISOString());
+      renderAgents(<T3Section adding={false} />, agents);
+      await screen.findByText(`Prihlásené, vyprší dnes o ${hm(end)}`);
+      expect(screen.queryByRole('form', { name: 'Prihlásiť T3 Code' })).toBeNull();
+
+      click(document.body, 'button', 'Obnoviť prihlásenie T3 Code');
+      const signIn = await form('Prihlásiť T3 Code');
+      expect(document.activeElement).toBe(within(signIn).getByLabelText('Párovací kód'));
+      expect(screen.getByRole('button', { name: 'Odhlásiť T3 Code' })).toBeDefined();
+      agents.failure = 'Kód neplatí.';
+      fill(signIn, 'Párovací kód', 'READ-1234');
+      click(signIn, 'button', 'Prihlásiť');
+      await within(signIn).findByText('Kód neplatí.');
+
+      agents.failure = null;
+      fill(signIn, 'Párovací kód', 'READ-5678');
+      click(signIn, 'button', 'Prihlásiť');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('form', { name: 'Prihlásiť T3 Code' })).toBeNull();
+      });
+      expect(agents.signIns).toEqual([{ source: 't3', pairingCode: 'READ-5678' }]);
+    });
+
+    it('asks for the code at once when the overview leads here to renew', async () => {
+      signedInUntil(inHours(1).toISOString());
+      renderAgents(<T3Section adding />, agents);
+
+      const signIn = await form('Prihlásiť T3 Code');
+      expect(document.activeElement).toBe(within(signIn).getByLabelText('Párovací kód'));
+    });
+
+    it('offers no renewal long before the end', async () => {
+      signedInUntil(inHours(20 * 24).toISOString());
+      renderAgents(<T3Section adding />, agents);
+      await screen.findByText(/^Prihlásené, vyprší .+ 18\. 1\. o /);
+
+      expect(screen.queryByRole('button', { name: 'Obnoviť prihlásenie T3 Code' })).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Prihlásiť T3 Code' })).toBeNull();
+    });
   });
 
   it('refuses a Paperclip address with a path', async () => {

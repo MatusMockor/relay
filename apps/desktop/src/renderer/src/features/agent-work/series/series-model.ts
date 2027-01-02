@@ -11,7 +11,6 @@ export interface SeriesItem {
   readonly decided: boolean;
   readonly solved: number;
   readonly left: boolean;
-  readonly sending: string | null;
 }
 
 export type SeriesItems = readonly SeriesItem[];
@@ -33,13 +32,15 @@ const itemOf = (run: AgentRun): SeriesItem => ({
   decided: false,
   solved: 0,
   left: false,
-  sending: null,
 });
 
 export const itemsOf = (runs: readonly AgentRun[]): SeriesItems =>
   runs
     .filter((run, index) => runs.findIndex((other) => isSameRun(other, run)) === index)
     .map(itemOf);
+
+export const currentRunOf = (known: KnownWork | null, run: AgentRun): AgentRun =>
+  known?.overview.flatMap(({ runs }) => runs).find((other) => isSameRun(other, run)) ?? run;
 
 export const isStillWaiting = ({ overview, sources }: KnownWork, run: AgentRun): boolean => {
   if (!sources.includes(run.source)) {
@@ -60,12 +61,10 @@ export const changeItem = (
 ): SeriesItems => items.map((item) => (item.key === key ? change(item) : item));
 
 export const solvedItem = (item: SeriesItem): SeriesItem =>
-  item.outcome === 'solved'
-    ? item
-    : { ...item, outcome: 'solved', solved: item.solved + 1, sending: null };
+  item.outcome === 'solved' ? item : { ...item, outcome: 'solved', solved: item.solved + 1 };
 
 export const closedItem = (item: SeriesItem): SeriesItem =>
-  item.decided ? solvedItem(item) : { ...item, outcome: 'gone', sending: null };
+  item.decided ? solvedItem(item) : { ...item, outcome: 'gone' };
 
 export const passGone = (items: SeriesItems, current: string, known: KnownWork): SeriesItems =>
   items.map((item) =>
@@ -74,10 +73,15 @@ export const passGone = (items: SeriesItems, current: string, known: KnownWork):
       : closedItem(item),
   );
 
+const leftBehind = (item: SeriesItem): SeriesItem => ({
+  ...(item.decided && item.outcome === 'skipped' ? solvedItem(item) : item),
+  left: true,
+});
+
 export const observeItems = (items: SeriesItems, known: KnownWork): SeriesItems => {
   const hasLeft = ({ left, run }: SeriesItem) => !left && !isStillWaiting(known, run);
   return items.some(hasLeft)
-    ? items.map((item) => (hasLeft(item) ? { ...item, left: true } : item))
+    ? items.map((item) => (hasLeft(item) ? leftBehind(item) : item))
     : items;
 };
 
