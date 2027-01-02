@@ -35,6 +35,7 @@ export class HermesStub {
   isSilent = false;
   isGatewayDown = false;
   hidesResults = false;
+  readonly brokenResults = new Set<string>();
   lossCode: number | null = null;
   private rotations = 1;
   private readonly tickets = new Set<string>();
@@ -114,6 +115,9 @@ export class HermesStub {
   }
 
   private stored(target: string): { status: number; body: unknown } {
+    if ([...this.brokenResults].some((id) => target.startsWith(`/api/sessions/${id}/`))) {
+      return { status: 503, body: {} };
+    }
     return this.hidesResults ? { status: 404, body: {} } : storedResults(this.gateway.all, target);
   }
 

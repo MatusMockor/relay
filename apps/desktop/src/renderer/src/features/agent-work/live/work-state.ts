@@ -79,10 +79,11 @@ export const withProblem = (
 
 export const applyWorkEvent = (state: WorkState, event: AgentWorkEvent, at: string): WorkState => {
   if (event.type === 'detail') {
-    const latest = keepingSame(state.detail, event.detail);
-    const detail = state.extended ? withEarlier(state.detail, latest) : latest;
+    const known = state.detail?.sourceKey === event.detail.sourceKey ? state : NOT_READ;
+    const latest = keepingSame(known.detail, event.detail);
+    const detail = known.extended ? withEarlier(known.detail, latest) : latest;
     return {
-      ...state,
+      ...known,
       detail,
       extended: detail !== latest,
       problem: null,
@@ -112,13 +113,18 @@ const unknownIn =
   ({ id }: AgentWorkEntry): boolean =>
     !known.some((entry) => entry.id === id);
 
+export interface EarlierAsked {
+  readonly before: string;
+  readonly sourceKey: string;
+}
+
 export const applyEarlierPage = (
   state: WorkState,
-  before: string,
+  { before, sourceKey }: EarlierAsked,
   page: AgentWorkPage,
 ): WorkState => {
   const { detail } = state;
-  if (detail === null || oldestIn(detail) !== before) {
+  if (detail?.sourceKey !== sourceKey || oldestIn(detail) !== before) {
     return { ...state, earlier: 'idle' };
   }
   const { assignment, history } = partsOf(detail);

@@ -8,7 +8,7 @@ import { parseJson, parseReply } from '../../http/parse-reply';
 import { escapePath, type HermesAuthClient } from '../hermes-auth-client';
 import type { HermesSession } from '../hermes-session';
 import { hermesUrl } from '../hermes-url';
-import type { TurnRow } from '../turn-ending';
+import { isTurnRow, type TurnRow } from '../turn-ending';
 import { HermesRowMetadataSchema } from './hermes-work-schemas';
 
 const PAGE = {
@@ -18,7 +18,8 @@ const PAGE = {
   inline_images: 'false',
   tool_preview_chars: '8192',
 };
-const LATEST = { ...PAGE, limit: '10', tool_preview_chars: '1' };
+const TAIL = { ...PAGE, tool_preview_chars: '1' };
+const TAIL_LIMITS = ['10', '50', '200'];
 const PARAMS = [...Object.keys(PAGE), 'profile', 'before_cursor'];
 
 const StoredMessageSchema = z.object({
@@ -43,8 +44,13 @@ export interface StoredMessages {
   page(ref: HermesWorkRef, before: string | null, signal: AbortSignal): Promise<StoredPage>;
 }
 
+export interface StoredTail {
+  readonly rows: readonly TurnRow[];
+  readonly isWhole: boolean;
+}
+
 export interface StoredTurns {
-  latest(ref: HermesWorkRef, signal: AbortSignal): Promise<readonly TurnRow[] | null>;
+  latest(ref: HermesWorkRef, signal: AbortSignal): Promise<StoredTail | null>;
 }
 
 const isShown = ({ role, content, display_kind: kind }: StoredMessage): boolean =>
@@ -71,9 +77,22 @@ export class HermesStoredMessages implements StoredMessages, StoredTurns {
     return this.pageOf(await this.ask(ref, params, signal));
   }
 
-  async latest(ref: HermesWorkRef, signal: AbortSignal): Promise<readonly TurnRow[] | null> {
-    const reply = await this.ask(ref, LATEST, signal);
-    return reply.status === 404 ? null : this.pageOf(reply).messages.filter(isShown);
+  async latest(ref: HermesWorkRef, signal: AbortSignal): Promise<StoredTail | null> {
+    let before: string | null = null;
+    for (const limit of TAIL_LIMITS) {
+      const params = { ...TAIL, limit, ...(before === null ? {} : { before_cursor: before }) };
+      const reply = await this.ask(ref, params, signal);
+      if (reply.status === 404) {
+        return null;
+      }
+      const { messages, pagination } = this.pageOf(reply);
+      const rows = messages.filter(isShown);
+      before = pagination.next_cursor ?? null;
+      if (before === null || rows.some(isTurnRow)) {
+        return { rows, isWhole: before === null };
+      }
+    }
+    return { rows: [], isWhole: false };
   }
 
   private async ask(

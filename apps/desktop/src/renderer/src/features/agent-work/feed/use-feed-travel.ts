@@ -22,6 +22,7 @@ const focusableKey = (rows: readonly WorkRow[], key: string): string | null => {
 };
 
 export interface FeedTravelOptions {
+  readonly sourceKey: string;
   readonly rows: readonly WorkRow[];
   readonly feed: FeedView;
   readonly toggles: FeedToggles;
@@ -40,7 +41,7 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
   const landed = useRef<FeedPlace | null>(null);
 
   useLayoutEffect(() => {
-    const { opensAt } = latest.current;
+    const { opensAt, sourceKey } = latest.current;
     if (opensAt !== null) {
       places.show(opensAt);
     }
@@ -48,7 +49,7 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
       places.stop();
       const place = places.current();
       if (place !== null) {
-        keepReadingPlace(work, { ...place, open: latest.current.toggles.open });
+        keepReadingPlace(work, sourceKey, { ...place, open: latest.current.toggles.open });
       }
     };
   }, [places, work]);

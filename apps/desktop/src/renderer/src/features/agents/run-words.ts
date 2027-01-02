@@ -18,6 +18,7 @@ const ENDING: Readonly<Record<AgentRunEnding, StatusMeta>> = {
   cancelled: { tone: 'off', label: 'Zrušené' },
   interrupted: { tone: 'off', label: 'Prerušené' },
   idle: { tone: 'off', label: 'Bez práce' },
+  unverified: { tone: 'off', label: 'Výsledok neoverený' },
 };
 
 const MINUTE_MS = 60_000;
