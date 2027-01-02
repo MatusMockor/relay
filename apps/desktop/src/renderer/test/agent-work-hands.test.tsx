@@ -46,12 +46,12 @@ describe('the keyboard in an opened run', () => {
   it('steps through waiting runs and never lands on a decision', async () => {
     const stub = await showCoffee();
     press('j');
-    await isReady(CHAT);
+    await isReady(ROOM);
     expect(document.activeElement).toBe(conversation());
     press('j');
-    await isReady(ROOM);
-    press('k');
     await isReady(CHAT);
+    press('k');
+    await isReady(ROOM);
     press('k');
     await isReady(COFFEE);
     expect(document.activeElement).toBe(conversation());
@@ -125,7 +125,7 @@ describe('a remembered run', () => {
   it('offers no decision before its state is confirmed', async () => {
     const stub = await showCoffee();
     press('j');
-    await isReady(CHAT);
+    await isReady(ROOM);
     openWork(PAPERCLIP_WORK);
     expect(actButton('Schváliť').hasAttribute('disabled')).toBe(true);
     click(actButton('Schváliť'));

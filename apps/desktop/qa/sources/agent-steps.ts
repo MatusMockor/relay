@@ -31,7 +31,7 @@ const runRow = (page: Page, title: string): Locator =>
 const REFRESH_MS = 40_000;
 
 const refresh = (page: Page): Promise<void> =>
-  overview(page).getByRole('button', { name: 'Obnoviť' }).click();
+  overview(page).getByRole('button', { name: 'Obnoviť', exact: true }).click();
 
 const showUnconfigured = async (context: SourcesContext): Promise<void> => {
   const { check, page } = context;
