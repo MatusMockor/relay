@@ -24,7 +24,8 @@ const option = (context: FarmContext, text: string): Locator =>
 const searchCalls = ({ agents }: FarmContext): number =>
   agents.paperclip.requests.filter((path) => path.endsWith('/search')).length +
   agents.hermes.calls.filter(
-    ({ method, params }) => method === 'session.list' && params.query !== undefined,
+    ({ method, params }) =>
+      method === 'session.list' && params.query !== undefined && params.include_hidden !== true,
   ).length;
 
 const searchAgents = async (context: FarmContext, query: string): Promise<void> => {

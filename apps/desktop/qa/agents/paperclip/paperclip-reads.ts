@@ -70,6 +70,7 @@ const companyReads = (state: DeskState): DeskRoute[] => [
   route('GET', 'companies/:id/attention', (_request, [companyId = '']) =>
     ok({ items: state.cardsOf(companyId), nextCursor: null }),
   ),
+  route('GET', 'companies/:id/decisions', () => ok([])),
   route('GET', 'companies/:id/issues', ({ params }, [companyId = '']) => {
     const wanted = (params.get('q') ?? '').toLowerCase();
     const newestFirst = state
@@ -108,14 +109,15 @@ const issueReads = (state: DeskState): DeskRoute[] => {
     read('issues/:id/documents', ({ documents }) => ok(documents)),
     read('issues/:id/interactions', ({ interactions }) => ok(interactions)),
     read('issues/:id/approvals', () => ok([])),
+    read('issues/:id/tree-control/state', () => ok({ activePauseHold: null })),
     read('issues/:id/attachments', ({ files }) =>
       ok(files.map(({ content: _content, ...file }) => file)),
     ),
     read('issues/:id/live-runs', ({ runs }) =>
       ok(runs.filter(({ finishedAt }) => finishedAt === null)),
     ),
-    read('issues/:id/runs', ({ runs }) =>
-      ok(runs.map(({ id, ...run }) => ({ runId: id, ...run }))),
+    read('issues/:id/runs', ({ id: contextIssueId, runs }) =>
+      ok(runs.map(({ id, ...run }) => ({ runId: id, contextIssueId, ...run }))),
     ),
     route('GET', 'issues/:id/comments/:id', (_request, [reference = '', commentId]) => {
       const comment = state.issue(reference)?.comments.find(({ id }) => id === commentId);

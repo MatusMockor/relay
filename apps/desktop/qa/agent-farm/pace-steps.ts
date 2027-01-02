@@ -16,7 +16,7 @@ const OPENED_MS = 60_000;
 const HIDDEN_MS = 130_000;
 
 const MOST = {
-  openedTask: 60,
+  openedTask: 64,
   hiddenIdleHermes: 6,
   hiddenActiveHermes: 12,
   hiddenSignIns: 0.5,

@@ -22,6 +22,8 @@ import { notify } from './notice-steps';
 import { keepHiddenActivePace, keepHiddenIdlePace, keepPace } from './pace-steps';
 import { readOverview } from './panel-steps';
 import { putRunsAside } from './put-aside-steps';
+import { keepReadingPlaces } from './reading-place-steps';
+import { keepSmallGapsClosed } from './small-gap-steps';
 import { returnFast } from './return-steps';
 import { readRows } from './row-steps';
 import { findOlderWork } from './search-steps';
@@ -30,6 +32,7 @@ import { solveSeries } from './series-steps';
 import { showcase } from './showcase-steps';
 import { readSilence } from './silence-steps';
 import { fixSmallThings } from './small-steps';
+import { keepFilesOfThread } from './thread-files-steps';
 
 const NAME = 'agent-farm';
 
@@ -44,10 +47,13 @@ const PARTS: Readonly<Record<string, FarmStep>> = {
   decisions: decideClearly,
   overview: readOverview,
   return: returnFast,
+  'reading-place': keepReadingPlaces,
+  'small-gap': keepSmallGapsClosed,
   notices: notify,
   'put-aside': putRunsAside,
   search: findOlderWork,
   'new-work': giveWorkAnywhere,
+  'thread-files': keepFilesOfThread,
   keyboard: useKeyboard,
   small: fixSmallThings,
   morning: postponeForNight,
