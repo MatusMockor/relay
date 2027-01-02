@@ -1,7 +1,7 @@
 import { AGENT_WORK_SOURCES, type AgentWorkSourceKind } from '@relay/shared';
 import { useEffect, useRef } from 'react';
 import { useVisibleAgentSources } from '../../agents/use-visible-overview';
-import { type SetupMark, useSetupOf } from './use-setup-mark';
+import { type SetupMark, useLoadedSetupOf } from './use-setup-mark';
 import { forgetWorkOf, resetWorkMemory } from './work-store';
 
 const isOtherSetup = (known: SetupMark, current: SetupMark): boolean =>
@@ -35,7 +35,7 @@ function SourceKeeper({
 
 export function WorkMemoryKeeper() {
   const sources = useVisibleAgentSources();
-  const setupOf = useSetupOf();
+  const setupOf = useLoadedSetupOf();
   useEffect(() => resetWorkMemory, []);
   return AGENT_WORK_SOURCES.map((source) => (
     <SourceKeeper

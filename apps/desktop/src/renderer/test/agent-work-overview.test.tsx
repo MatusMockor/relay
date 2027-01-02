@@ -83,7 +83,7 @@ describe('the overview of an opened run', () => {
 
   it('says when only a loaded part of the outputs is known', async () => {
     const { stub } = workStub(paperclipDetail({ hasEarlier: true }));
-    stub.failure = { code: 'network', message: 'Spojenie zlyhalo.' };
+    stub.failure = { code: 'provider_error', message: 'Spojenie zlyhalo.' };
     await showWork(stub, PAPERCLIP_WORK);
     expect(block('Dokumenty a súbory').getByText('Z načítanej časti')).toBeDefined();
   });
@@ -157,7 +157,7 @@ describe('the overview of an opened run', () => {
 
   it('shows an assignment above an unread history without loading it', async () => {
     const { stub } = workStub(paperclipDetail({ hasEarlier: true }));
-    stub.failure = { code: 'network', message: 'Spojenie zlyhalo.' };
+    stub.failure = { code: 'provider_error', message: 'Spojenie zlyhalo.' };
     await showWork(stub, PAPERCLIP_WORK);
     const asked = stub.before.length;
     expect(conversation().querySelector(`[data-message="${ASSIGNMENT_ID}"]`)).toBeNull();
