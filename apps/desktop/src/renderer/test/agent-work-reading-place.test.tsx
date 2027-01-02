@@ -6,7 +6,7 @@ import { setUi } from '../src/state/ui-store';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { DEFAULT_LIST_VIEWPORT, setListViewport } from './support/list-geometry';
 import { inWork, openWork, resetWork, showWork } from './support/open-work';
-import { frames, lineInView, scrollFeedTo } from './support/work-places';
+import { frames, lineInView, list, missingToEnd, scrollFeedTo } from './support/work-places';
 import {
   HERMES_TITLE,
   hermesDetail,
@@ -121,5 +121,65 @@ describe('the place of reading in an opened run', () => {
     await frames();
     expect(lineInView()).not.toBe(line);
     expect(newest()).toBeNull();
+  });
+
+  const returnToRun = async (count: number) => {
+    const { stub } = workStub(finishedOf(count));
+    await showWork(stub, HERMES_WORK);
+    await frames();
+    leave();
+    stub.holdDetails = true;
+    openWork(HERMES_WORK);
+    await screen.findByRole('feed', { name: HERMES_TITLE });
+    await frames();
+    return stub;
+  };
+
+  it.each([
+    ['nothing new and a lower feed', 80, 25],
+    ['one short message', 81, 0],
+    ['one short message and a lower feed', 81, 25],
+  ])('goes to the end and follows it after a return with %s', async (_, count, lower) => {
+    const stub = await returnToRun(80);
+    act(() => {
+      setListViewport(VIEWPORT - lower);
+      stub.setDetail(finishedOf(count));
+    });
+    await frames();
+    expect(missingToEnd()).toBe(0);
+    expect(newest()).toBeNull();
+    act(() => {
+      stub.setDetail(finishedOf(count + 5));
+    });
+    await frames();
+    expect(missingToEnd()).toBe(0);
+    expect(newest()).toBeNull();
+  });
+
+  it('goes to the end when the fresh detail comes right after the return', async () => {
+    const { stub } = workStub(finishedOf(80));
+    await showWork(stub, HERMES_WORK);
+    await frames();
+    leave();
+    stub.holdDetails = true;
+    openWork(HERMES_WORK);
+    act(() => {
+      stub.setDetail(finishedOf(81));
+    });
+    await frames();
+    expect(missingToEnd()).toBe(0);
+    expect(newest()).toBeNull();
+  });
+
+  it('offers the newest message wherever the end is not seen', async () => {
+    const { stub } = workStub(finishedOf(80));
+    await showWork(stub, HERMES_WORK);
+    await frames();
+    const end = list().scrollHeight - list().clientHeight;
+    for (const missing of [0, 14, 15, 40, 60, 61]) {
+      scrollFeedTo(end - missing);
+      await frames();
+      expect({ missing, offered: newest() !== null }).toEqual({ missing, offered: missing > 14 });
+    }
   });
 });

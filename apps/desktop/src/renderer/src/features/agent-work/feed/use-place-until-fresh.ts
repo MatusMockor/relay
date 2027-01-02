@@ -16,6 +16,11 @@ export const usePlaceUntilFresh = ({
 }: PlaceUntilFreshOptions): ((place: FeedPlace) => void) => {
   const kept = useRef(opensAt);
   useLayoutEffect(() => {
+    if (!fresh && kept.current?.atEnd === true) {
+      kept.current = places.seenEnd() ?? kept.current;
+    }
+  });
+  useLayoutEffect(() => {
     const element = scrollRef.current;
     if (kept.current === null || element === null) {
       return undefined;

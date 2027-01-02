@@ -8,11 +8,14 @@ import type { ReadingPlace } from '../live/reading-place';
 
 type Virtualizer = FeedView['virtualizer'];
 
-export type FeedPlace = Pick<ReadingPlace, 'rowKey' | 'offset'>;
+export type FeedPlace = Omit<ReadingPlace, 'open'>;
 
 const STABLE_FRAMES = 3;
 const MAX_FRAMES = 40;
 export const LEAVING_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+const missingOf = ({ scrollHeight, scrollTop, clientHeight }: HTMLElement): number =>
+  scrollHeight - scrollTop - clientHeight;
 
 export class FeedPlaces {
   private cancel: (() => void) | null = null;
@@ -31,17 +34,25 @@ export class FeedPlaces {
     if (element === null || item === undefined) {
       return null;
     }
-    return { rowKey: String(item.key), offset: element.scrollTop - item.start };
+    const height = element.clientHeight;
+    return {
+      rowKey: String(item.key),
+      offset: element.scrollTop - item.start,
+      atEnd: this.virtualizer().getTotalSize() - element.scrollTop - height <= END_THRESHOLD,
+      height,
+    };
   }
 
-  isAtEnd(place: FeedPlace, tolerance = END_THRESHOLD): boolean {
-    const element = this.scroller.current;
-    const size = this.virtualizer().getTotalSize();
-    const top = this.topOf(place);
-    if (element === null || top === null) {
-      return true;
+  seenEnd(): FeedPlace | null {
+    const place = this.showsEnd() ? this.current() : null;
+    if (place === null || this.below(place) > PADDING_END) {
+      return null;
     }
-    return size - top - element.clientHeight <= tolerance;
+    return this.isMeasuredFrom(place) ? place : null;
+  }
+
+  leadsToEnd(place: FeedPlace): boolean {
+    return this.topOf(place) === null || (place.atEnd && this.below(place) <= END_THRESHOLD);
   }
 
   showsEnd(): boolean {
@@ -50,9 +61,11 @@ export class FeedPlaces {
       return false;
     }
     if (this.held !== null) {
-      return this.isAtEnd(this.held, PADDING_END) && this.isMeasuredFrom(this.held);
+      const isEnd =
+        this.leadsToEnd(this.held) || this.below(this.held, element.clientHeight) <= PADDING_END;
+      return isEnd && this.isMeasuredFrom(this.held);
     }
-    return element.scrollHeight - element.scrollTop - element.clientHeight <= PADDING_END;
+    return missingOf(element) <= PADDING_END;
   }
 
   onSettled(listener: () => void): () => void {
@@ -125,12 +138,27 @@ export class FeedPlaces {
     if (element === null || top === null) {
       return true;
     }
+    if (this.leadsToEnd(place)) {
+      return this.putEnd(element);
+    }
     const reachable = Math.max(0, Math.min(top, element.scrollHeight - element.clientHeight));
     if (Math.abs(element.scrollTop - reachable) <= 1) {
       return true;
     }
     this.virtualizer().scrollToOffset(top);
     return false;
+  }
+
+  private putEnd(element: HTMLElement): boolean {
+    if (missingOf(element) <= 1) {
+      return true;
+    }
+    this.virtualizer().scrollToEnd();
+    return false;
+  }
+
+  private below(place: FeedPlace, height = place.height): number {
+    return this.virtualizer().getTotalSize() - (this.topOf(place) ?? 0) - height;
   }
 
   private isMeasuredFrom({ rowKey }: FeedPlace): boolean {

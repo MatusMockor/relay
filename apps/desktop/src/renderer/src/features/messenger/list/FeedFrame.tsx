@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ListEdge } from './ListEdge';
-import { END_THRESHOLD, type FeedView } from './use-feed-virtualizer';
+import type { FeedView } from './use-feed-virtualizer';
+import { useIsNewest } from './use-is-newest';
 import type { OlderMessages } from './use-older-messages';
 
 export interface FeedReturn {
@@ -27,7 +28,7 @@ export function FeedFrame({
   renderRow,
 }: FeedFrameProps) {
   const { scrollRef, virtualizer, items } = feed;
-  const isNewest = virtualizer.isAtEnd(END_THRESHOLD) && onNewest === undefined;
+  const isNewest = useIsNewest(virtualizer) && onNewest === undefined;
   return (
     <div className="cm-wrap">
       <ListEdge older={older} />

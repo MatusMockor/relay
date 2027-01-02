@@ -56,7 +56,7 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
       const place = places.current();
       if (place !== null) {
         const { open } = latest.current.toggles;
-        keepReadingPlace(work, sourceKey, { ...place, atEnd: places.isAtEnd(place), open });
+        keepReadingPlace(work, sourceKey, { ...place, open });
       }
     };
   }, [places, work]);
@@ -80,7 +80,7 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
     if (row.kind === 'item' && row.assignment) {
       toggles.show(assignmentToggleOf(jump.entryId));
     }
-    landed.current = { rowKey: row.key, offset: -SPACE_ABOVE };
+    landed.current = { rowKey: row.key, offset: -SPACE_ABOVE, atEnd: false, height: 0 };
     go(landed.current);
     focus(row.key);
   }, [go, jump, places]);
@@ -90,7 +90,7 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
   }
   return {
     label: BACK_LABEL,
-    toEnd: places.isAtEnd(read),
+    toEnd: places.leadsToEnd(read),
     onReturn: () => {
       landed.current = null;
       setRead(null);

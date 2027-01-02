@@ -91,7 +91,7 @@ const finishedDetail = (patch: Partial<AgentWorkDetail> = {}): AgentWorkDetail =
 const messages = (count: number) =>
   Array.from({ length: count }, (_, index) => workMessage({ id: `message-${String(index)}` }));
 
-const returnAfterEnd = async (before: number, after: number) => {
+const returnAfterEnd = async (before: number, after: number, height = 600) => {
   const older = finishedDetail({
     updatedAt: '2026-12-29T10:30:00.000Z',
     entries: messages(before),
@@ -106,6 +106,7 @@ const returnAfterEnd = async (before: number, after: number) => {
   await frames();
   act(() => {
     stub.holdDetails = false;
+    setListViewport(height);
     stub.setDetail(finishedDetail({ entries: messages(after) }));
   });
   await frames();
@@ -191,7 +192,7 @@ describe('a finished result', () => {
     ],
     [
       'scrolling',
-      81,
+      82,
       () => {
         scrollFeedTo(list().scrollHeight - list().clientHeight);
       },
@@ -207,6 +208,23 @@ describe('a finished result', () => {
     await frames();
     go();
     await frames();
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeUndefined();
+  });
+
+  it.each([
+    ['nothing new', 80],
+    ['one short message', 81],
+  ])('leaves after a return to the end with %s', async (_, count) => {
+    setListViewport(600);
+    await returnAfterEnd(80, count);
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeUndefined();
+  });
+
+  it('leaves after a return to the end in a lower feed', async () => {
+    setListViewport(600);
+    await returnAfterEnd(80, 80, 575);
     await backToNext();
     expect(rowTitled(HERMES_TITLE)).toBeUndefined();
   });

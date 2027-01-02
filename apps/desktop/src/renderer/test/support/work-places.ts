@@ -17,6 +17,9 @@ export const scrollFeedTo = (top: number): void => {
   });
 };
 
+export const missingToEnd = (): number =>
+  list().scrollHeight - list().scrollTop - list().clientHeight;
+
 export const lineInView = (): string | undefined => {
   const { scrollTop } = list();
   const slots = [...list().querySelectorAll<HTMLElement>('.cm-slot')].map((slot) => ({
