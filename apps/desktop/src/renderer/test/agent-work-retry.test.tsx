@@ -1,19 +1,27 @@
 // @vitest-environment jsdom
+import type { AgentWorkDetail, AgentWorkRef } from '@relay/shared';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { retriesKept } from '../src/features/agent-work/retry/retry-store';
+import { MAX_FINISHED_RETRIES, retriesKept } from '../src/features/agent-work/retry/retry-store';
 import { PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click } from './support/messenger';
-import { inWork, resetWork, settled, showWork } from './support/open-work';
+import { inWork, openWork, resetWork, settled, showWork } from './support/open-work';
 import { heldAnswer } from './support/series-work';
 import { paperclipDetail, workStub } from './support/work-fixture';
 
-const failed = () =>
+const failed = (input: Partial<AgentWorkDetail> = {}) =>
   paperclipDetail({
     state: 'failed',
     requests: [],
     retry: { key: 'retry-1', label: 'Skúsiť znova' },
+    ...input,
   });
+
+const taskOf = (number: number): AgentWorkRef => ({
+  source: 'paperclip',
+  companyId: '11111111-1111-4111-8111-111111111111',
+  issueId: `55555555-5555-4555-8555-${String(number).padStart(12, '0')}`,
+});
 
 const showFailed = async () => {
   const { stub } = workStub(failed());
@@ -116,5 +124,27 @@ describe('trying a failed run again', () => {
     held.open();
     await settled();
     expect(retriesKept()).toBe(0);
+  });
+
+  it('remembers only the last refusals but every uncertain try', async () => {
+    const tasks = Array.from({ length: MAX_FINISHED_RETRIES + 3 }, (_, index) => taskOf(index));
+    const { stub } = workStub(failed(), ...tasks.map((ref) => failed({ ref })));
+    stub.written = { status: 'uncertain', message: 'Spojenie spadlo.' };
+    await showWork(stub, PAPERCLIP_WORK);
+    click(retry());
+    await settled();
+    stub.failure = { code: 'conflict', message: 'Agent je pozastavený.' };
+    for (const ref of tasks) {
+      openWork(ref);
+      await settled();
+      click(retry());
+      await settled();
+      expect(inWork().getByText(/Agent je pozastavený\./)).toBeDefined();
+    }
+    expect(stub.writes.retry).toHaveLength(tasks.length + 1);
+    expect(retriesKept()).toBe(MAX_FINISHED_RETRIES + 1);
+    openWork(PAPERCLIP_WORK);
+    await settled();
+    expect(inWork().getByText('Neisté opakovanie.')).toBeDefined();
   });
 });
