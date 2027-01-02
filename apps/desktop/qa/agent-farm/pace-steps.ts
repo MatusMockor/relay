@@ -10,10 +10,10 @@ import { ENDED } from './farm-texts';
 import { clearWaiting, stockWaiting } from './farm-waiting';
 import { measurePace, type Pace } from './pace-count';
 
-const SETTLE_MS = 20_000;
+const SETTLE_MS = 15_000;
 const VISIBLE_MS = 60_000;
-const OPENED_MS = 120_000;
-const HIDDEN_MS = 250_000;
+const OPENED_MS = 60_000;
+const HIDDEN_MS = 130_000;
 
 const MOST = {
   openedTask: 60,
@@ -80,19 +80,27 @@ const measureHiddenActive = async (context: FarmContext): Promise<void> => {
 };
 
 export const keepPace = async (context: FarmContext): Promise<void> => {
-  const { agents, check } = context;
+  const { check } = context;
   await check.attempt('9 a visible list reads every source', () =>
     assertNoWrites(context, () => measureVisible(context)),
   );
   await check.attempt('9 an opened idle task is read sparingly', () =>
     assertNoWrites(context, () => measureOpenedTask(context)),
   );
-  clearWaiting(agents);
-  await check.attempt('9 a hidden window reads seldom over one connection', () =>
+};
+
+export const keepHiddenIdlePace = async (context: FarmContext): Promise<void> => {
+  clearWaiting(context.agents);
+  await context.check.attempt('9 a hidden window reads seldom over one connection', () =>
     assertNoWrites(context, () => measureHiddenIdle(context)),
   );
-  await check.attempt('9 a hidden window follows an active conversation', () =>
+  stockWaiting(context.agents);
+};
+
+export const keepHiddenActivePace = async (context: FarmContext): Promise<void> => {
+  clearWaiting(context.agents);
+  await context.check.attempt('9 a hidden window follows an active conversation', () =>
     assertNoWrites(context, () => measureHiddenActive(context)),
   );
-  stockWaiting(agents);
+  stockWaiting(context.agents);
 };

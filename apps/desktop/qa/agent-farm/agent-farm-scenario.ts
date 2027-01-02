@@ -15,7 +15,7 @@ import type { FarmContext, FarmStep } from './farm-context';
 import { PRIVATE_TEXTS } from './farm-texts';
 import { startFarmWorld } from './farm-world';
 import { offerNextWaiting } from './next-waiting-steps';
-import { keepPace } from './pace-steps';
+import { keepHiddenActivePace, keepHiddenIdlePace, keepPace } from './pace-steps';
 import { readRows } from './row-steps';
 import { guardSeries } from './series-guard-steps';
 import { solveSeries } from './series-steps';
@@ -32,6 +32,8 @@ const PARTS: Readonly<Record<string, FarmStep>> = {
   'next-waiting': offerNextWaiting,
   decisions: decideClearly,
   pace: keepPace,
+  'pace-hidden': keepHiddenIdlePace,
+  'pace-hidden-active': keepHiddenActivePace,
 };
 
 const chosen = (name: string): boolean => {
