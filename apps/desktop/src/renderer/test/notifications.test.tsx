@@ -38,7 +38,9 @@ describe('notification settings', () => {
       within(sheet).getByText('Relay ťa vyruší, len keď o to stojíš. Predvolene je ticho.'),
     ).toBeTruthy();
     expect(
-      await within(sheet).findByText('Žiadne notifikácie. Poštu otvoríš, keď sa rozhodneš ty.'),
+      await within(sheet).findByText(
+        'Žiadne notifikácie o pošte. Otvoríš ju, keď sa rozhodneš ty.',
+      ),
     ).toBeTruthy();
     act(() => {
       fireEvent.click(within(sheet).getByRole('radio', { name: 'Hneď pri dôležitých' }));

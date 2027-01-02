@@ -2,13 +2,14 @@ import { useChatEnabled, useUserSettings } from '@relay/client/react';
 import { Segmented } from '@relay/ui';
 import type { NotificationMode } from '@relay/shared';
 import { setUi } from '../../../state/ui-store';
+import { AgentNotificationSettings } from '../notifications/AgentNotificationSettings';
 import { NotificationExceptions } from '../notifications/NotificationExceptions';
 import { SettingsGroup } from '../SettingsGroup';
 import { useUpdateSettings } from '../use-update-settings';
 import { SectionHeader } from '../SectionHeader';
 
 const MODES: readonly (readonly [NotificationMode, string, string])[] = [
-  ['off', 'Vypnuté', 'Žiadne notifikácie. Poštu otvoríš, keď sa rozhodneš ty.'],
+  ['off', 'Vypnuté', 'Žiadne notifikácie o pošte. Otvoríš ju, keď sa rozhodneš ty.'],
   [
     'digest',
     'Súhrn každých 15 min',
@@ -65,6 +66,7 @@ export function NotificationsSection() {
         .
       </p>
       <ChatNotificationsNote />
+      <AgentNotificationSettings />
       <NotificationExceptions />
     </>
   );

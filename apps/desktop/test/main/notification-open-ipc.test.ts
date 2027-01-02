@@ -1,7 +1,8 @@
-import { ThreadIdSchema } from '@relay/shared/domain';
+import { type AgentRunOpenRequest, ThreadIdSchema } from '@relay/shared/domain';
 import type { NotificationOpened } from '@relay/shared/ipc';
 import { describe, expect, it } from 'vitest';
 import { composeIpc } from '../../src/main/composition/compose-ipc';
+import { AgentOpenRequests } from '../../src/main/native/agents/agent-open-requests';
 import { ThreadOpenRequests } from '../../src/main/native/thread-open-requests';
 import { createRelayBridge } from '../../src/preload/create-bridge';
 import { InMemoryIpc } from './in-memory-ipc';
@@ -40,6 +41,28 @@ const settle = () =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
   });
+
+describe('opening an agent run from a notification over IPC', () => {
+  it('keeps the last click until the window listens', async () => {
+    const agentOpens = new AgentOpenRequests();
+    const bridge = createRelayBridge(
+      new InMemoryIpc(composeIpc({ app: appMetadata, agentOpens })),
+      nextStreamId,
+    );
+    const received: AgentRunOpenRequest[] = [];
+    agentOpens.request({ run: 't3:stroj/prve', work: null });
+    agentOpens.request({ run: 't3:stroj/druhe', work: null });
+    bridge.subscribe('local.agents.openRequested', { onEvent: (event) => received.push(event) });
+    await settle();
+    agentOpens.request({ run: null, work: null });
+    await settle();
+
+    expect(received).toEqual([
+      { run: 't3:stroj/druhe', work: null },
+      { run: null, work: null },
+    ]);
+  });
+});
 
 describe('opening a thread from a notification over IPC', () => {
   it('forwards a clicked notification to the subscribed renderer', async () => {
