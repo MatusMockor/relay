@@ -23,6 +23,8 @@ import {
   isReady,
   isSeriesShown,
   chat,
+  late,
+  LATE_RUN,
   ROOM,
   room,
   ROOM_RUN,
@@ -32,35 +34,82 @@ import {
 import { workStub } from './support/work-fixture';
 
 const THREE = [COFFEE_RUN, CHAT_RUN, ROOM_RUN];
+const OTHER_CODE_RUN = agentRun({
+  source: 't3',
+  id: 'thread-2',
+  title: 'Oprava pätičky',
+  state: 'needsMe',
+  updatedAt: '2026-12-29T09:10:00.000Z',
+});
 
 describe('what the series knows of its runs', () => {
   beforeEach(resetWork);
   afterEach(resetWork);
 
   it('shows its bar on the list only for the run it is at', async () => {
-    const other = agentRun({
-      source: 't3',
-      id: 'thread-2',
-      title: 'Oprava pätičky',
-      state: 'needsMe',
-      updatedAt: '2026-12-29T09:10:00.000Z',
-    });
     const { agents, opened } = await inSeries([CODE_RUN, ROOM_RUN]);
-    changeRuns(agents, [CODE_RUN, other, ROOM_RUN]);
+    await settled();
+    changeRuns(agents, [CODE_RUN, OTHER_CODE_RUN, ROOM_RUN]);
     await waitFor(() => {
       expect(isSeriesShown()).toBe(true);
     });
     act(() => {
-      setUi({ agentRunKey: runKeyOf(other) });
+      setUi({ agentRunKey: runKeyOf(OTHER_CODE_RUN) });
     });
     expect(isSeriesShown()).toBe(false);
     act(() => {
       setUi({ agentRunKey: runKeyOf(CODE_RUN) });
     });
-    changeRuns(agents, [{ ...CODE_RUN, url: 'https://t3.example.test/nova' }, other, ROOM_RUN]);
+    changeRuns(agents, [
+      { ...CODE_RUN, url: 'https://t3.example.test/nova' },
+      OTHER_CODE_RUN,
+      ROOM_RUN,
+    ]);
     await settled();
     click(seriesBar().getByRole('button', { name: /Otvoriť/ }));
     expect(opened).toEqual(['https://t3.example.test/nova']);
+  });
+
+  it('hides its bar when the run it is at was put aside and the list shows another', async () => {
+    const { agents } = await inSeries([CODE_RUN, ROOM_RUN]);
+    await settled();
+    changeRuns(agents, [CODE_RUN, OTHER_CODE_RUN, ROOM_RUN]);
+    await waitFor(() => {
+      expect(isSeriesShown()).toBe(true);
+    });
+    act(() => {
+      postponeRun(CODE_RUN, null, new Date('2026-12-29T12:00:00.000Z'));
+    });
+    await settled();
+    expect(screen.getAllByText(OTHER_CODE_RUN.title).length).toBeGreaterThan(0);
+    expect(isSeriesShown()).toBe(false);
+  });
+
+  it('passes runs that were put aside or got outdated meanwhile', async () => {
+    const { agents } = await inSeries(
+      [COFFEE_RUN, CHAT_RUN, LATE_RUN, ROOM_RUN],
+      [coffee(), chat(), late(), room()],
+    );
+    await isReady(COFFEE);
+    act(() => {
+      postponeRun(CHAT_RUN, null, new Date('2026-12-29T12:00:00.000Z'));
+    });
+    const outdatedSince = '2026-12-29T11:00:00.000Z';
+    changeRuns(agents, [COFFEE_RUN, CHAT_RUN, { ...LATE_RUN, outdatedSince }, ROOM_RUN]);
+    await settled();
+    click(actButton('Preskočiť'));
+    await isReady(ROOM);
+    press('k');
+    await isReady(COFFEE);
+    press('j');
+    await isReady(ROOM);
+    changeRuns(
+      agents,
+      [COFFEE_RUN, CHAT_RUN, LATE_RUN, ROOM_RUN].map((run) => ({ ...run, outdatedSince })),
+    );
+    await settled();
+    click(actButton('Preskočiť'));
+    expect(await screen.findByText('Vybavené 0, preskočené 4')).toBeDefined();
   });
 
   it('counts a decision only when a fresh state confirms it', async () => {

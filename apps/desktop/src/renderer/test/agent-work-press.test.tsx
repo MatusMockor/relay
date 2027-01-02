@@ -5,7 +5,7 @@ import { SOURCES } from '../src/state/folders';
 import { setUi } from '../src/state/ui-store';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click } from './support/messenger';
-import { inWork, openWork, resetWork, settled } from './support/open-work';
+import { inWork, openWork, resetWork, settled, showWork } from './support/open-work';
 import {
   actButton,
   afterSettling,
@@ -24,6 +24,7 @@ import {
   ROOM_RUN,
   seriesBar,
 } from './support/series-work';
+import { workStub } from './support/work-fixture';
 
 const TWO = [COFFEE_RUN, ROOM_RUN];
 const THREE = [COFFEE_RUN, CHAT_RUN, ROOM_RUN];
@@ -87,6 +88,25 @@ describe('a press that began before the next run was shown', () => {
     await settled();
     fireEvent.keyDown(second, { key: 'Enter' });
     fireEvent.click(second, { detail: 0 });
+    await settled();
+    expect(stub.writes.decide).toHaveLength(2);
+  });
+
+  it('never decides the next request after the last one was gone for a moment', async () => {
+    const { stub } = workStub(coffee());
+    await showWork(stub, PAPERCLIP_WORK);
+    click(actButton('Schváliť'));
+    act(() => {
+      stub.setDetail(coffee({ requests: [] }));
+    });
+    act(() => {
+      stub.setDetail(coffee({ requests: [{ kind: 'review', id: 'review-2' }] }));
+    });
+    click(actButton('Schváliť'));
+    await settled();
+    expect(stub.writes.decide).toMatchObject([{ requestId: 'review-1' }]);
+    await afterSettling();
+    click(actButton('Schváliť'));
     await settled();
     expect(stub.writes.decide).toHaveLength(2);
   });

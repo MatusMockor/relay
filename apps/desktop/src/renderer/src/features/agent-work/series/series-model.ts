@@ -54,6 +54,11 @@ export const isStillWaiting = ({ overview, sources }: KnownWork, run: AgentRun):
   return current === undefined ? snapshot.limited : current.state === 'needsMe';
 };
 
+export const isPutOff = ({ overview, waiting }: KnownWork, run: AgentRun): boolean => {
+  const current = overview.flatMap(({ runs }) => runs).find((other) => isSameRun(other, run));
+  return current?.state === 'needsMe' && !waiting.some((other) => isSameRun(other, run));
+};
+
 export const changeItem = (
   items: SeriesItems,
   key: string,
@@ -66,12 +71,23 @@ export const solvedItem = (item: SeriesItem): SeriesItem =>
 export const closedItem = (item: SeriesItem): SeriesItem =>
   item.decided ? solvedItem(item) : { ...item, outcome: 'gone' };
 
-export const passGone = (items: SeriesItems, current: string, known: KnownWork): SeriesItems =>
-  items.map((item) =>
-    item.key === current || item.outcome !== 'waiting' || isStillWaiting(known, item.run)
-      ? item
-      : closedItem(item),
-  );
+const passedItem = (item: SeriesItem, known: KnownWork): SeriesItem => {
+  if (!isStillWaiting(known, item.run)) {
+    return closedItem(item);
+  }
+  return isPutOff(known, item.run) ? { ...item, outcome: 'skipped' } : item;
+};
+
+export const passUnavailable = (
+  items: SeriesItems,
+  current: string,
+  known: KnownWork | null,
+): SeriesItems =>
+  known === null
+    ? items
+    : items.map((item) =>
+        item.key === current || item.outcome !== 'waiting' ? item : passedItem(item, known),
+      );
 
 const leftBehind = (item: SeriesItem): SeriesItem => ({
   ...(item.decided && item.outcome === 'skipped' ? solvedItem(item) : item),
@@ -105,7 +121,11 @@ export const nextWaiting = (items: SeriesItems, key: string): SeriesItem | null 
   return ahead.find(({ outcome }) => outcome === 'waiting') ?? null;
 };
 
-export const previousUnsolved = (items: SeriesItems, key: string): SeriesItem | null =>
+export const previousUnsolved = (
+  items: SeriesItems,
+  key: string,
+  known: KnownWork | null,
+): SeriesItem | null =>
   items
     .slice(
       0,
@@ -114,6 +134,7 @@ export const previousUnsolved = (items: SeriesItems, key: string): SeriesItem | 
         items.findIndex((item) => item.key === key),
       ),
     )
+    .filter(({ run }) => known === null || !isPutOff(known, run))
     .findLast(({ outcome }) => outcome === 'waiting' || outcome === 'skipped') ?? null;
 
 const countOf = (items: SeriesItems, wanted: SeriesOutcome): number =>

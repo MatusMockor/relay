@@ -1,7 +1,8 @@
 import type { AgentSourceKind } from '@relay/shared';
 import { useAppContext } from '../../../data/hooks/services-context';
-import { useUiStore } from '../../../state/ui-store';
 import { OpenRunLabel } from '../../agents/OpenRunLabel';
+import { runKeyOf } from '../../agents/run-key';
+import { useAgentsScreen } from '../../agents/use-agents-screen';
 import { ActButton } from '../ActButton';
 import { meaningOf } from '../press/meaning';
 import { SeriesBar } from './SeriesBar';
@@ -12,14 +13,15 @@ import { useKnownWork } from './use-known-work';
 export function ListSeriesBar({ source }: { readonly source: AgentSourceKind | null }) {
   const { platform } = useAppContext();
   const known = useKnownWork();
-  const selected = useUiStore(({ agentRunKey }) => agentRunKey);
+  const { selected } = useAgentsScreen(known?.overview, known?.sources ?? [], source);
   const series = useSeriesStore((state) => state.series);
   const item = series?.items.find(({ key }) => key === series.current);
   if (
     series === null ||
     item?.run.work !== null ||
     item.run.source !== source ||
-    item.key !== selected
+    selected === null ||
+    item.key !== runKeyOf(selected)
   ) {
     return null;
   }
