@@ -18,12 +18,13 @@ let live: HermesConversationStub;
 let store: MemoryCredentials<HermesCredentials>;
 let source: ReturnType<typeof hermesSource>;
 
-const sourceWith = (idleMs?: number) =>
-  hermesSource({
-    baseUrl: stub.url,
-    session: new HermesSession(store),
-    ...(idleMs === undefined ? {} : { idleMs }),
-  });
+const sourceWith = (timing: { readonly idleMs?: number; readonly maxAgeMs?: number } = {}) =>
+  hermesSource({ baseUrl: stub.url, session: new HermesSession(store), ...timing });
+
+const revoke = () => {
+  stub.accessToken = 'renewed-elsewhere';
+  stub.refreshToken = 'renewed-elsewhere';
+};
 
 beforeEach(async () => {
   stub = await new HermesStub().start();
@@ -88,8 +89,24 @@ describe('the kept connection of the Hermes overview', () => {
   });
 
   it('closes by itself when nobody reads', async () => {
-    const quiet = sourceWith(30);
+    const quiet = sourceWith({ idleMs: 30 });
     await readSource(quiet);
+    await expect.poll(() => stub.openSockets).toBe(0);
+  });
+
+  it('notices a revoked sign-in at the next stored reading and closes', async () => {
+    await readSource(source);
+    revoke();
+    live.add({ role: 'assistant', text: 'Ešte niečo.' });
+    expect((await readSource(source)).status).toBe('signInRequired');
+    await expect.poll(() => stub.openSockets).toBe(0);
+  });
+
+  it('notices a revoked sign-in once the connection is old, also without news', async () => {
+    const aged = sourceWith({ maxAgeMs: 0 });
+    await readSource(aged);
+    revoke();
+    expect((await readSource(aged)).status).toBe('signInRequired');
     await expect.poll(() => stub.openSockets).toBe(0);
   });
 

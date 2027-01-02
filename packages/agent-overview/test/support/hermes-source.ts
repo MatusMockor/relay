@@ -26,6 +26,7 @@ export const hermesSource = (input: {
   readonly signInProvider?: string;
   readonly now?: () => Date;
   readonly idleMs?: number;
+  readonly maxAgeMs?: number;
 }) => {
   const config = { baseUrl: input.baseUrl, signInProvider: input.signInProvider ?? 'sample' };
   const transport = new NodeHttpTransport();
@@ -36,5 +37,6 @@ export const hermesSource = (input: {
     turns: new HermesStoredMessages(transport, auth, input.session, config),
     now: input.now ?? (() => NOW),
     ...(input.idleMs === undefined ? {} : { idleMs: input.idleMs }),
+    ...(input.maxAgeMs === undefined ? {} : { maxAgeMs: input.maxAgeMs }),
   });
 };

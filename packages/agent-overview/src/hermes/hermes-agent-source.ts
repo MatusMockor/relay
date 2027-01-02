@@ -1,6 +1,6 @@
 import type { AgentRun, HermesAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
-import { AgentSourceError } from '../core/agent-source-error';
+import { AgentSourceError, isSignInRequired } from '../core/agent-source-error';
 import { LastKnownRuns } from '../core/last-known-runs';
 import { HermesConnection } from './hermes-connection';
 import { HermesEndings } from './hermes-endings';
@@ -22,6 +22,7 @@ export interface HermesAgentSourceOptions {
   readonly turns: StoredTurns;
   readonly now?: () => Date;
   readonly idleMs?: number;
+  readonly maxAgeMs?: number;
 }
 
 interface HermesProfileReading {
@@ -41,11 +42,12 @@ export class HermesAgentSource implements AgentSource {
   private profiles: readonly HermesProfile[] | null = null;
 
   constructor(private readonly options: HermesAgentSourceOptions) {
-    const { config, tickets, turns, idleMs } = options;
+    const { config, tickets, turns, idleMs, maxAgeMs } = options;
     this.connection = new HermesConnection({
       baseUrl: config.baseUrl,
       tickets,
       ...(idleMs === undefined ? {} : { idleMs }),
+      ...(maxAgeMs === undefined ? {} : { maxAgeMs }),
     });
     this.reader = new HermesProfileReader({
       baseUrl: config.baseUrl,
@@ -124,7 +126,7 @@ export class HermesAgentSource implements AgentSource {
         return { label, runs, limited, isMissing: false };
       },
       (error: unknown) => {
-        if (!(error instanceof AgentSourceError)) {
+        if (!(error instanceof AgentSourceError) || isSignInRequired(error)) {
           throw error;
         }
         const runs = this.lastKnown.recall(name, input.now);
