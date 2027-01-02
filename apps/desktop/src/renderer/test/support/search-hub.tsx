@@ -24,6 +24,7 @@ import { SessionController } from '../../src/session/SessionController';
 import { type Folder, NEXT } from '../../src/state/folders';
 import { setUi, useUiStore } from '../../src/state/ui-store';
 import { AgentBridgeStub, agentRun, agentSnapshot } from './agent-bridge';
+import type { AgentWorkBridgeStub } from './agent-work-bridge';
 import { storageWith, testQueryClient } from './render-app';
 
 export const T3_URL = 'https://t3.example.test/threads/platby';
@@ -89,6 +90,7 @@ export const connectedAgents = (): AgentBridgeStub => {
 
 export interface SearchHubOptions {
   readonly agents?: AgentBridgeStub;
+  readonly work?: AgentWorkBridgeStub;
   readonly checks?: readonly DiscordCheck[];
   readonly failing?: IpcInvokeChannel;
   readonly shortcuts?: readonly DiscordShortcut[];
@@ -120,9 +122,10 @@ function Palettes() {
 const hubBridge = (
   {
     agents = connectedAgents(),
+    work,
     checks = [],
     failing,
-  }: Pick<SearchHubOptions, 'agents' | 'checks' | 'failing'>,
+  }: Pick<SearchHubOptions, 'agents' | 'work' | 'checks' | 'failing'>,
   calls: string[],
 ): RelayBridge => ({
   invoke: (channel, ...args) => {
@@ -136,6 +139,9 @@ const hubBridge = (
     if (channel === 'local.discordChecks.list') {
       return Promise.resolve({ ok: true, data: checks } as never);
     }
+    if (work !== undefined && channel.startsWith('local.agentWork.')) {
+      return work.bridge.invoke(channel, ...args);
+    }
     return agents.bridge.invoke(channel, ...args);
   },
   subscribe: (channel, handlers, ...args) => agents.bridge.subscribe(channel, handlers, ...args),
@@ -143,6 +149,7 @@ const hubBridge = (
 
 export const renderSearchHub = ({
   agents,
+  work,
   checks,
   failing,
   shortcuts = [SHORTCUT],
@@ -161,7 +168,7 @@ export const renderSearchHub = ({
   };
   const platform = {
     ...createBrowserPlatform(storageWith(settings), openContextMenu),
-    bridge: hubBridge({ agents, checks, failing }, calls),
+    bridge: hubBridge({ agents, work, checks, failing }, calls),
     openExternal: (url: string) => {
       opened.push(url);
     },
