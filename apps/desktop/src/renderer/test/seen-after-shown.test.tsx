@@ -6,6 +6,8 @@ import { setUi } from '../src/state/ui-store';
 import { agentRun, agentSnapshot } from './support/agent-bridge';
 import type { AgentRun, AgentWorkDetail, AgentWorkRef } from '@relay/shared';
 import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
+import { DEFAULT_LIST_VIEWPORT, setListViewport } from './support/list-geometry';
+import { click } from './support/messenger';
 import {
   inWork,
   openWork,
@@ -15,11 +17,13 @@ import {
   untilWatching,
 } from './support/open-work';
 import { nextRows, rowTitled } from './support/render-next';
+import { frames, list, scrollFeedTo } from './support/work-places';
 import {
   HERMES_TITLE,
   hermesDetail,
   PAPERCLIP_TITLE,
   paperclipDetail,
+  workMessage,
   workStep,
   workStub,
 } from './support/work-fixture';
@@ -84,6 +88,29 @@ const shown = async (run: AgentRun, detail: AgentWorkDetail) => {
 const finishedDetail = (patch: Partial<AgentWorkDetail> = {}): AgentWorkDetail =>
   hermesDetail({ state: 'done', ending: 'finished', updatedAt: FINISHED_AT, ...patch });
 
+const messages = (count: number) =>
+  Array.from({ length: count }, (_, index) => workMessage({ id: `message-${String(index)}` }));
+
+const returnAfterEnd = async (before: number, after: number) => {
+  const older = finishedDetail({
+    updatedAt: '2026-12-29T10:30:00.000Z',
+    entries: messages(before),
+  });
+  const { stub } = await shown(RESULT, older);
+  await frames();
+  await backToNext();
+  expect(rowTitled(HERMES_TITLE)).toBeDefined();
+  stub.holdDetails = true;
+  openWork(HERMES_WORK);
+  await screen.findByRole('feed');
+  await frames();
+  act(() => {
+    stub.holdDetails = false;
+    stub.setDetail(finishedDetail({ entries: messages(after) }));
+  });
+  await frames();
+};
+
 const backToNext = async () => {
   act(() => {
     setUi({ folder: NEXT });
@@ -96,7 +123,10 @@ const backToNext = async () => {
 
 describe('a finished result', () => {
   beforeEach(resetWork);
-  afterEach(resetWork);
+  afterEach(() => {
+    setListViewport(DEFAULT_LIST_VIEWPORT);
+    resetWork();
+  });
 
   it('stays in Na rade when it could not be opened', async () => {
     const stub = await showResults();
@@ -147,6 +177,43 @@ describe('a finished result', () => {
       setUi({ workDocument: null });
     });
     await settled();
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'a button',
+      90,
+      () => {
+        click(inWork().getByRole('button', { name: 'Na najnovšie' }));
+      },
+    ],
+    [
+      'scrolling',
+      81,
+      () => {
+        scrollFeedTo(list().scrollHeight - list().clientHeight);
+      },
+    ],
+  ])('stays below the old place of reading until its end is shown by %s', async (_, count, go) => {
+    setListViewport(600);
+    await returnAfterEnd(80, count);
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeDefined();
+
+    openWork(HERMES_WORK);
+    await screen.findByRole('feed');
+    await frames();
+    go();
+    await frames();
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeUndefined();
+  });
+
+  it('leaves after a return when the whole feed fits the window', async () => {
+    setListViewport(600);
+    await returnAfterEnd(3, 4);
     await backToNext();
     expect(rowTitled(HERMES_TITLE)).toBeUndefined();
   });

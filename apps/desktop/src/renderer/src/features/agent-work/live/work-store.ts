@@ -19,6 +19,7 @@ import { leftWork, NOT_READ, type WorkState } from './work-state';
 
 interface OpenWork extends RememberedWork {
   readonly forgotten: number;
+  readonly endShown: boolean;
 }
 
 interface WorkStore {
@@ -62,7 +63,14 @@ export const workSlot = (ref: AgentWorkRef): WorkSlot => {
         const known = recalled(state.memory, key) ?? { work: NOT_READ, place: null };
         const others = { open: state.open, memory: withoutWork(state.memory, key) };
         return {
-          open: { key, source, work: known.work, place: known.place, forgotten: 0 },
+          open: {
+            key,
+            source,
+            work: known.work,
+            place: known.place,
+            forgotten: 0,
+            endShown: known.place === null,
+          },
           memory: afterLeaving(others, at),
         };
       });
@@ -96,6 +104,20 @@ export const useTimesForgotten = (ref: AgentWorkRef): number => {
   return useWorkStore(({ open }) => (open?.key === key ? open.forgotten : 0));
 };
 
+export const useEndWasShown = (ref: AgentWorkRef): boolean => {
+  const key = agentWorkKeyOf(ref);
+  return useWorkStore(({ open }) => open?.key === key && open.endShown);
+};
+
+export const noteEndShown = (ref: AgentWorkRef): void => {
+  const key = agentWorkKeyOf(ref);
+  useWorkStore.setState((state) =>
+    state.open?.key === key && !state.open.endShown
+      ? { open: { ...state.open, endShown: true } }
+      : state,
+  );
+};
+
 export const readingPlaceOf = (ref: AgentWorkRef): ReadingPlace | null =>
   knownWork(useWorkStore.getState(), agentWorkKeyOf(ref))?.place ?? null;
 
@@ -116,7 +138,7 @@ export const forgetWorkOf = (source: AgentWorkSourceKind): void => {
   useWorkStore.setState(({ open, memory }) => ({
     open:
       open?.source === source
-        ? { ...open, work: NOT_READ, place: null, forgotten: open.forgotten + 1 }
+        ? { ...open, work: NOT_READ, place: null, forgotten: open.forgotten + 1, endShown: true }
         : open,
     memory: withoutSource(memory, source),
   }));

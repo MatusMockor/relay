@@ -7,6 +7,7 @@ import { useOpenedWork } from '../work-context';
 import { endFeedJump, useFeedJump } from './feed-jump';
 import { type FeedPlace, FeedPlaces } from './feed-places';
 import type { WorkRow } from './feed-rows';
+import { useEndShown } from './use-end-shown';
 import { usePlaceUntilFresh } from './use-place-until-fresh';
 import { assignmentToggleOf, type FeedToggles } from './use-item-toggles';
 
@@ -61,6 +62,7 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
   }, [places, work]);
   const { opensAt, fresh } = options;
   const go = usePlaceUntilFresh({ places, scrollRef, opensAt, fresh });
+  useEndShown({ places, scrollRef, fresh });
 
   useLayoutEffect(() => {
     if (jump === null) {

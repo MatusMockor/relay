@@ -1,5 +1,9 @@
 import type { RefObject } from 'react';
-import { END_THRESHOLD, type FeedView } from '../../messenger/list/use-feed-virtualizer';
+import {
+  END_THRESHOLD,
+  type FeedView,
+  PADDING_END,
+} from '../../messenger/list/use-feed-virtualizer';
 import type { ReadingPlace } from '../live/reading-place';
 
 type Virtualizer = FeedView['virtualizer'];
@@ -12,6 +16,8 @@ export const LEAVING_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] 
 
 export class FeedPlaces {
   private cancel: (() => void) | null = null;
+  private held: FeedPlace | null = null;
+  private settled: (() => void) | null = null;
 
   constructor(
     private readonly scroller: RefObject<HTMLElement | null>,
@@ -28,13 +34,32 @@ export class FeedPlaces {
     return { rowKey: String(item.key), offset: element.scrollTop - item.start };
   }
 
-  isAtEnd(place: FeedPlace): boolean {
+  isAtEnd(place: FeedPlace, tolerance = END_THRESHOLD): boolean {
     const element = this.scroller.current;
+    const size = this.virtualizer().getTotalSize();
     const top = this.topOf(place);
     if (element === null || top === null) {
       return true;
     }
-    return this.virtualizer().getTotalSize() - top - element.clientHeight <= END_THRESHOLD;
+    return size - top - element.clientHeight <= tolerance;
+  }
+
+  showsEnd(): boolean {
+    const element = this.scroller.current;
+    if (element === null) {
+      return false;
+    }
+    if (this.held !== null) {
+      return this.isAtEnd(this.held, PADDING_END) && this.isMeasuredFrom(this.held);
+    }
+    return element.scrollHeight - element.scrollTop - element.clientHeight <= PADDING_END;
+  }
+
+  onSettled(listener: () => void): () => void {
+    this.settled = listener;
+    return () => {
+      this.settled = null;
+    };
   }
 
   isNear(place: FeedPlace): boolean {
@@ -64,12 +89,15 @@ export class FeedPlaces {
   stop(): void {
     this.cancel?.();
     this.cancel = null;
+    this.held = null;
   }
 
   private hold(place: FeedPlace): void {
+    this.held = place;
     const element = this.scroller.current;
     const leave = () => {
       this.stop();
+      this.settled?.();
     };
     LEAVING_EVENTS.forEach((name) => element?.addEventListener(name, leave, { passive: true }));
     let frame = 0;
@@ -77,7 +105,7 @@ export class FeedPlaces {
     const settle = (left: number) => {
       stable = this.put(place) ? stable + 1 : 0;
       if (stable >= STABLE_FRAMES || left === 0) {
-        this.stop();
+        leave();
         return;
       }
       frame = window.requestAnimationFrame(() => {
@@ -105,14 +133,26 @@ export class FeedPlaces {
     return false;
   }
 
+  private isMeasuredFrom({ rowKey }: FeedPlace): boolean {
+    const { measurementsCache, elementsCache } = this.virtualizer();
+    return measurementsCache.slice(Math.max(0, this.indexOf(rowKey))).every(({ key, size }) => {
+      const height = elementsCache.get(key)?.offsetHeight;
+      return height !== undefined && Math.abs(height - size) <= 1;
+    });
+  }
+
   private topOf({ rowKey, offset }: FeedPlace): number | null {
-    const { options, measurementsCache } = this.virtualizer();
-    for (let index = 0; index < options.count; index += 1) {
-      if (options.getItemKey(index) === rowKey) {
-        const item = measurementsCache[index];
-        return item === undefined ? null : item.start + offset;
+    const item = this.virtualizer().measurementsCache[this.indexOf(rowKey)];
+    return item === undefined ? null : item.start + offset;
+  }
+
+  private indexOf(rowKey: string): number {
+    const { count, getItemKey } = this.virtualizer().options;
+    for (let index = 0; index < count; index += 1) {
+      if (getItemKey(index) === rowKey) {
+        return index;
       }
     }
-    return null;
+    return -1;
   }
 }
