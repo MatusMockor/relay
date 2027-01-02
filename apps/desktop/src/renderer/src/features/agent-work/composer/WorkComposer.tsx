@@ -21,6 +21,7 @@ import {
   canDeliver,
   chosenLabels,
   hasDraft,
+  holdsGoneReason,
   isNoteStale,
   isOnlySourceChanged,
   isReplyChanged,
@@ -107,6 +108,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
     void submitWork(opened, shown);
   };
   const changed = send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail);
+  const leavable = note !== null && unlocked && !holdsGoneReason(state, detail);
   const leaveNote = () => {
     flushSync(() => {
       leaveReason(work);
@@ -164,7 +166,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
             });
           }}
           onSubmit={submit}
-          onCancel={note === null || !unlocked ? undefined : leaveNote}
+          onCancel={leavable ? leaveNote : undefined}
         />
       </div>
       {note === null ? (

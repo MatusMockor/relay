@@ -17,6 +17,7 @@ import {
   settled,
   showWork,
 } from './support/open-work';
+import { afterSettling } from './support/series-work';
 import { hermesDetail, paperclipDetail, workStub } from './support/work-fixture';
 
 const MESSAGE = 'Pošli aj kontakt na predajcu.';
@@ -158,5 +159,54 @@ describe('a reason is not the ordinary message', () => {
     expect(field().value).toBe(REASON);
     expect(stub.writes.decide).toHaveLength(1);
     expect(workComposerOf(PAPERCLIP_WORK).aside?.text).toBe(MESSAGE);
+  });
+});
+
+describe('an own answer to a question that is gone', () => {
+  beforeEach(resetWork);
+  afterEach(resetWork);
+
+  const expired = async (...requests: readonly AgentWorkRequest[]) => {
+    const stub = await withMessage(QUESTION);
+    click(button('Vlastná odpoveď'));
+    typeInto(field(), REASON);
+    const show = () => {
+      act(() => {
+        stub.setDetail(paperclipDetail({ requests: [...requests] }));
+      });
+    };
+    show();
+    return { stub, show };
+  };
+
+  it('stays after Escape until the owner keeps it as a message', async () => {
+    const { stub, show } = await expired();
+    pressIn(field(), 'Escape');
+    show();
+    act(reloadWorkComposers);
+    expect(field().value).toBe(REASON);
+    click(button('Nechať ako správu'));
+    expect(field().value).toBe(`${MESSAGE}\n\n${REASON}`);
+    expect([...stub.writes.decide, ...stub.writes.reply]).toEqual([]);
+  });
+
+  it('stays after Escape until the owner drops it', async () => {
+    await expired();
+    pressIn(field(), 'Escape');
+    click(button('Zahodiť'));
+    expect(field().value).toBe(MESSAGE);
+  });
+
+  it('is not pushed away by a reason for another request', async () => {
+    const { show } = await expired(REVIEW);
+    await afterSettling();
+    click(button('Vrátiť na dopracovanie'));
+    show();
+    expect(field().value).toBe(REASON);
+    expect(document.activeElement).toBe(field());
+    click(button('Zahodiť'));
+    click(button('Vrátiť na dopracovanie'));
+    expect(field().value).toBe('');
+    expect(inWork().getByText('Vraciaš úlohu')).toBeDefined();
   });
 });

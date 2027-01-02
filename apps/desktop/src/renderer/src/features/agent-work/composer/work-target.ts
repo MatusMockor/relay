@@ -17,6 +17,11 @@ export const decisionFrom = ({ purpose, optionIds }: WorkNote, text: string): Ag
 export const isNoteStale = (note: WorkNote | null, detail: AgentWorkDetail): boolean =>
   note !== null && !detail.requests.some(({ id }) => id === note.requestId);
 
+export const holdsGoneReason = (
+  { note, text }: Pick<WorkComposerState, 'note' | 'text'>,
+  detail: AgentWorkDetail,
+): boolean => isNoteStale(note, detail) && text.trim() !== '';
+
 export const chosenLabels = (note: WorkNote | null, detail: AgentWorkDetail): readonly string[] => {
   const request = detail.requests.find(({ id }) => id === note?.requestId);
   return request?.kind === 'question'

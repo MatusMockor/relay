@@ -4,7 +4,8 @@ import { focusComposer } from '../../messenger/composer/focus-composer';
 import { beginReason, leaveReason } from '../composer/reason-draft';
 import { useWorkComposer } from '../composer/work-composer-store';
 import type { WorkNote } from '../composer/work-drafts';
-import { isUnlocked } from '../composer/work-target';
+import { holdsGoneReason, isUnlocked } from '../composer/work-target';
+import { useWork } from '../live/work-store';
 import { useOpenedWork } from '../work-context';
 import { decide } from './decide';
 import { useDecision } from './decision-store';
@@ -23,6 +24,8 @@ export const useRequestActions = (requestId: string, blocked: boolean): RequestA
   const { work } = opened;
   const state = useDecision(work, requestId);
   const composer = useWorkComposer(work);
+  const { detail } = useWork(work);
+  const isHeld = detail !== null && holdsGoneReason(composer, detail);
   const note = composer.note?.requestId === requestId ? composer.note : null;
   const writing = note !== null && !isUnlocked(composer);
   return {
@@ -39,7 +42,7 @@ export const useRequestActions = (requestId: string, blocked: boolean): RequestA
       focusComposer();
     },
     write: (purpose, optionIds = []) => {
-      if (isUnlocked(composer)) {
+      if (isUnlocked(composer) && !isHeld) {
         flushSync(() => {
           beginReason(work, { requestId, purpose, optionIds: [...optionIds] });
         });
