@@ -8,7 +8,7 @@ import { DetailPublisher } from './detail-publisher';
 import type { EventPosition } from './hermes-attachment';
 import type { HermesConnector } from './hermes-connector';
 import { readProfiles } from './hermes-profiles';
-import type { CommandFailures } from './command-failures';
+import { TranscriptReader, type TranscriptSources } from './transcript-reader';
 import { WakeUp } from './wake-up';
 
 export interface WatchTiming {
@@ -37,6 +37,7 @@ const problemOf = (error: unknown): AgentWorkProblem => {
 
 export class ConversationWatch {
   readonly state: ConversationState;
+  private readonly reader: TranscriptReader;
   private readonly wake = new WakeUp();
   private readonly publisher: DetailPublisher;
   private readonly listener: AgentWorkListener;
@@ -54,10 +55,10 @@ export class ConversationWatch {
     listener: AgentWorkListener,
     private readonly signal: AbortSignal,
     private readonly timing: WatchTiming,
-    now: () => Date,
-    private readonly commands: CommandFailures,
+    sources: TranscriptSources,
   ) {
-    this.state = new ConversationState(ref, now);
+    this.state = new ConversationState(ref, sources.now);
+    this.reader = new TranscriptReader(ref, sources, signal);
     this.listener = (event) => {
       if (!signal.aborted) {
         listener(event);
@@ -117,8 +118,7 @@ export class ConversationWatch {
       (effect) => {
         this.onEffect(effect);
       },
-      this.commands,
-      signal,
+      this.reader,
     );
     const abandon = () => {
       void link.leave();

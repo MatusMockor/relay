@@ -31,5 +31,6 @@ export const createHermesWork: HermesWorkFactory = (input) => {
     timing: input.timing ?? DEFAULT_WATCH_TIMING,
     now: input.now ?? (() => new Date()),
     commands: new CommandFailures(messages, lifetime),
+    turns: messages,
   });
 };
