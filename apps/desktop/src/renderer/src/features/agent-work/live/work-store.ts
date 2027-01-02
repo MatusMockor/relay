@@ -86,8 +86,10 @@ export const useWork = (ref: AgentWorkRef): WorkState => {
   return useWorkStore((state) => knownWork(state, key)?.work ?? NOT_READ);
 };
 
-export const useSourceKeyOf = (ref: AgentWorkRef): string | null =>
-  useWork(ref).detail?.sourceKey ?? null;
+export const useSourceKeyOf = (ref: AgentWorkRef): string | null => {
+  const key = agentWorkKeyOf(ref);
+  return useWorkStore((state) => knownWork(state, key)?.work.detail?.sourceKey ?? null);
+};
 
 export const useTimesForgotten = (ref: AgentWorkRef): number => {
   const key = agentWorkKeyOf(ref);
