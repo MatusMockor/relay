@@ -1,8 +1,9 @@
 import type { AgentWorkAgent, AgentWorkRef } from '@relay/shared';
-import { Avatar, Status } from '@relay/ui';
+import { Avatar, Button, Icon, Status } from '@relay/ui';
 import { useState } from 'react';
 import { showToast } from '../../../state/toast-store';
 import type { StatusMeta } from '../../agents/source-meta';
+import { openNewWork } from '../../new-work/open-new-work';
 import { ActButton } from '../ActButton';
 import { useAgentWorkClient } from '../use-agent-work-client';
 import { actFailureText } from '../write/act-failure';
@@ -61,6 +62,17 @@ export function WorkAgent({ work, sourceKey, agent, blocked }: WorkAgentProps) {
         ) : null}
       </div>
       {paused ? <p>{PAUSED_TEXT}</p> : null}
+      {work.source === 'paperclip' && agent.state !== 'unavailable' ? (
+        <Button
+          className="ag-open"
+          onClick={() => {
+            openNewWork({ source: 'paperclip', companyId: work.companyId, agentId: agent.id });
+          }}
+        >
+          <Icon name="plus" size={14} />
+          Ďalšia úloha pre tohto agenta
+        </Button>
+      ) : null}
     </>
   );
 }
