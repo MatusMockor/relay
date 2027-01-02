@@ -2,7 +2,7 @@ import type { AgentOverviewSetup, AgentWorkTargets, DeviceSettings } from '@rela
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { NewWorkDialog } from '../../src/features/new-work/NewWorkDialog';
-import { openNewWork } from '../../src/features/new-work/open-new-work';
+import { type NewWorkRequest, openNewWork } from '../../src/features/new-work/open-new-work';
 import { reloadLastChoice } from '../../src/features/new-work/state/last-choice';
 import { reloadNewWork } from '../../src/features/new-work/state/new-work-store';
 import { useUiStore } from '../../src/state/ui-store';
@@ -70,7 +70,7 @@ export const restartRelay = (): void => {
 
 function Host() {
   const overlay = useUiStore((state) => state.overlay);
-  return overlay?.kind === 'newWork' ? <NewWorkDialog source={overlay.source} /> : null;
+  return overlay?.kind === 'newWork' ? <NewWorkDialog request={overlay} /> : null;
 }
 
 export const newWorkFixture = () => {
@@ -90,10 +90,11 @@ export const newWorkFixture = () => {
 export type NewWorkFixture = ReturnType<typeof newWorkFixture>;
 
 export const openDialog = async (
-  source: Parameters<typeof openNewWork>[0] = null,
+  source: NewWorkRequest['source'] = null,
+  recipient: Omit<NewWorkRequest, 'source'> = {},
 ): Promise<HTMLElement> => {
   act(() => {
-    openNewWork(source);
+    openNewWork({ source, ...recipient });
   });
   return screen.findByRole('dialog', { name: 'Nová práca' });
 };
@@ -132,17 +133,31 @@ export const tapWhenReady = async (dialog: HTMLElement, name: string): Promise<v
   tap(actionIn(dialog, name));
 };
 
+const fieldOf = (dialog: HTMLElement, label: string) =>
+  within(dialog).getByRole<HTMLSelectElement | HTMLInputElement>('combobox', { name: label });
+
 export const pick = (dialog: HTMLElement, label: string, option: string): void => {
-  const field = within(dialog).getByRole<HTMLSelectElement>('combobox', { name: label });
+  const field = fieldOf(dialog, label);
+  if (field instanceof HTMLInputElement) {
+    act(() => {
+      fireEvent.change(field, { target: { value: option } });
+    });
+    tap(screen.getByRole('option', { name: new RegExp(`^${option}`) }));
+    return;
+  }
   const { value } = within(field).getByRole<HTMLOptionElement>('option', { name: option });
   act(() => {
     fireEvent.change(field, { target: { value } });
   });
 };
 
-export const pickedIn = (dialog: HTMLElement, label: string): string | undefined =>
-  within(dialog).getByRole<HTMLSelectElement>('combobox', { name: label }).selectedOptions[0]
-    ?.textContent;
+const shownIn = (field: HTMLSelectElement | HTMLInputElement): string =>
+  field instanceof HTMLInputElement
+    ? field.value || field.placeholder
+    : (field.selectedOptions[0]?.textContent ?? '');
+
+export const pickedIn = (dialog: HTMLElement, label: string): string =>
+  shownIn(fieldOf(dialog, label));
 
 export const waitForTargets = async (dialog: HTMLElement, label: string): Promise<void> => {
   await waitFor(() => {

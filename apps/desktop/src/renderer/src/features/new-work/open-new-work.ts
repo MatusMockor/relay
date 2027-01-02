@@ -5,12 +5,19 @@ import { ignoreHeldEnter } from '../search/held-enter';
 
 export const NEW_WORK_TITLE = 'Nová práca';
 
+export interface NewWorkRequest {
+  readonly source: AgentSourceKind | null;
+  readonly profile?: string;
+  readonly companyId?: string;
+  readonly agentId?: string;
+}
+
 export const workSourceOf = (folder: Folder): AgentSourceKind | null =>
   folder.kind === 'agents' ? folder.source : (openAgentWorkOf(folder)?.source ?? null);
 
-export const openNewWork = (source: AgentSourceKind | null): void => {
+export const openNewWork = (request: NewWorkRequest): void => {
   ignoreHeldEnter();
-  setUi({ overlay: { kind: 'newWork', source } });
+  setUi({ overlay: { kind: 'newWork', ...request } });
 };
 
 export const closeNewWork = (): void => {
