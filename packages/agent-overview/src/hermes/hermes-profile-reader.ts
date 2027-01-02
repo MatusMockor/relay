@@ -1,6 +1,7 @@
 import type { AgentRun } from '@relay/shared/domain';
 import { FAILED_WINDOW_MS, isWithinWindow } from '../core/shown-window';
 import { toIso } from '../core/timestamp';
+import { needsNewListing } from './active-changes';
 import { conversationsOf, finishedIn, waitingIn } from './hermes-conversations';
 import type { HermesEndings } from './hermes-endings';
 import type { HermesNeeds } from './hermes-needs';
@@ -39,18 +40,17 @@ export interface HermesProfileReaderOptions {
 }
 
 interface Listing {
+  readonly active: readonly HermesActiveSession[];
   readonly sessions: readonly HermesListedSession[];
   readonly limited: boolean;
 }
-
-const NOTHING: Listing = { sessions: [], limited: false };
 
 const isCut = (stored: readonly HermesListedSession[], now: Date): boolean => {
   const last = stored.at(-1);
   const activity = last?.last_active_at ?? last?.started_at;
   return (
     activity !== undefined &&
-    isWithinWindow({ state: 'done', updatedAt: toIso(activity * 1000) }, now)
+    isWithinWindow({ state: 'failed', updatedAt: toIso(activity * 1000) }, now)
   );
 };
 
@@ -70,38 +70,52 @@ export class HermesProfileReader {
   }
 
   async read(profile: HermesProfile, input: ProfileRead): Promise<ProfileRuns> {
-    const { socket, now } = input;
-    const [active, live, stored] = await Promise.all([
+    const { socket } = input;
+    const [active, listing] = await Promise.all([
       this.active(profile, socket),
-      this.list(profile, socket, 'live', LIVE_LIMIT),
-      this.list(profile, socket, 'stored', STORED_LIMIT),
+      this.listing(profile, input),
     ]);
-    const hasMore = stored.next_cursor !== null && stored.sessions.length >= STORED_LIMIT;
-    const listing = {
-      sessions: [...stored.sessions, ...live.sessions],
-      limited: live.sessions.length >= LIVE_LIMIT || (hasMore && isCut(stored.sessions, now)),
-    };
-    this.listings.set(profile.name, listing);
     return this.runsOf(profile, active, listing, input);
   }
 
   async readActive(profile: HermesProfile, input: ProfileRead): Promise<ProfileRuns> {
     const active = await this.active(profile, input.socket);
-    return this.runsOf(profile, active, this.listings.get(profile.name) ?? NOTHING, input);
+    const known = this.listings.get(profile.name);
+    const listing =
+      known === undefined || needsNewListing(known.active, active, known.sessions)
+        ? await this.listing(profile, input)
+        : known;
+    return this.runsOf(profile, active, listing, input);
+  }
+
+  private async listing(
+    profile: HermesProfile,
+    { socket, now }: ProfileRead,
+  ): Promise<Omit<Listing, 'active'>> {
+    const [live, stored] = await Promise.all([
+      this.list(profile, socket, 'live', LIVE_LIMIT),
+      this.list(profile, socket, 'stored', STORED_LIMIT),
+    ]);
+    const hasMore = stored.next_cursor !== null && stored.sessions.length >= STORED_LIMIT;
+    return {
+      sessions: [...stored.sessions, ...live.sessions],
+      limited: live.sessions.length >= LIVE_LIMIT || (hasMore && isCut(stored.sessions, now)),
+    };
   }
 
   private async runsOf(
     { name, label }: HermesProfile,
     active: readonly HermesActiveSession[],
-    { sessions, limited }: Listing,
+    { sessions, limited }: Omit<Listing, 'active'>,
     { socket, now, signal }: ProfileRead,
   ): Promise<ProfileRuns> {
+    this.listings.set(name, { active, sessions, limited });
     const { baseUrl, endings, needs } = this.options;
     const conversations = conversationsOf(active, sessions);
     const since = (now.getTime() - FAILED_WINDOW_MS) / 1000;
     const [asked, ended] = await Promise.all([
       needs.read(socket, name, waitingIn(conversations)),
-      endings.read(name, finishedIn(conversations, since), signal),
+      endings.read(name, finishedIn(conversations, since), { signal, now }),
     ]);
     const context = { profile: name, profileName: label, baseUrl, now };
     return {

@@ -94,7 +94,7 @@ type Answers = {
 };
 
 export class AgentWorkBridgeStub {
-  page: AgentWorkPage = { entries: [], hasEarlier: false };
+  page: AgentWorkPage | Promise<AgentWorkPage> = { entries: [], hasEarlier: false };
   documents: Readonly<Record<string, AgentWorkDocument>> = {};
   links: Readonly<Record<string, AgentWorkRef>> = {};
   targets: AgentWorkTargets = { hermes: null, paperclip: null };

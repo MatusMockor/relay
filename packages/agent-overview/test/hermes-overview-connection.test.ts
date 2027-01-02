@@ -153,6 +153,52 @@ describe('the light reading of Hermes', () => {
     expect(states((await source.readActive(signal)).runs)).toMatchObject({ Živý: 'failed' });
   });
 
+  it('moves a just finished conversation to the time of its last activity', async () => {
+    const old = { timestamp: Date.parse('2025-12-28T08:00:00.000Z') / 1000 };
+    const quiet = stub.gateway.add({
+      id: 'quiet',
+      profile: 'work',
+      title: 'Tichý',
+      isLive: true,
+      rows: ANSWERED.map((row) => ({ ...row, ...old })),
+    });
+    expect(states((await readSource(source)).runs)).not.toHaveProperty('Tichý');
+    quiet.startTurn();
+    expect(states((await source.readActive(signal)).runs)).toMatchObject({ Tichý: 'working' });
+    quiet.finishTurn('Hotovo.');
+    const { runs } = await source.readActive(signal);
+    expect(runs.find(({ title }) => title === 'Tichý')).toMatchObject({
+      state: 'done',
+      ending: 'idle',
+      updatedAt: expect.stringMatching(/^2026-01-02T07:/) as unknown,
+    });
+  });
+
+  it('does not keep a conversation working after it left the active ones', async () => {
+    live.startTurn();
+    expect(states((await readSource(source)).runs)).toMatchObject({ Živý: 'working' });
+    live.finishTurn('Hotovo.');
+    live.isLive = false;
+    expect(states((await source.readActive(signal)).runs)).toMatchObject({ Živý: 'done' });
+  });
+
+  it('lists again only the profile where work ended, and only once', async () => {
+    live.startTurn();
+    await readSource(source);
+    live.finishTurn('Hotovo.');
+    const methodsOf = async () => {
+      const before = stub.calls.length;
+      await source.readActive(signal);
+      return stub.calls
+        .slice(before)
+        .map(({ method }) => method)
+        .sort();
+    };
+    const actives = ['session.active_list', 'session.active_list'];
+    expect(await methodsOf()).toEqual([...actives, 'session.list', 'session.list']);
+    expect(await methodsOf()).toEqual(actives);
+  });
+
   it('costs less than the reading over a new connection', async () => {
     await readSource(source);
     source.release();
@@ -175,7 +221,8 @@ describe('a Hermes list cut by the server', () => {
   it.each([
     ['says so when newer work is missing', 51, '2026-01-02T08:00:00.000Z', true],
     ['is complete with everything', 50, '2026-01-02T08:00:00.000Z', false],
-    ['is complete when only old work is missing', 51, '2025-12-20T08:00:00.000Z', false],
+    ['is complete when only old work is missing', 51, '2025-12-10T08:00:00.000Z', false],
+    ['says so when older failures may be missing', 51, '2025-12-20T08:00:00.000Z', true],
   ])('%s', async (_what, count, at, limited) => {
     stub.profiles.set('home', { stored: stored(count, at) });
     expect((await readSource(source)).limited).toBe(limited);

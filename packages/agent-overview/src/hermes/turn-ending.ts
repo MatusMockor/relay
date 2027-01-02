@@ -20,10 +20,15 @@ export interface TurnRow {
 
 export type TurnEnding =
   | { readonly state: 'failed'; readonly reason: string | null }
-  | { readonly state: 'done'; readonly ending: Extract<AgentRunEnding, 'interrupted' | 'idle'> };
+  | {
+      readonly state: 'done';
+      readonly ending: Extract<AgentRunEnding, 'interrupted' | 'idle' | 'unverified'>;
+    };
 
 export const IDLE: TurnEnding = { state: 'done', ending: 'idle' };
 export const INTERRUPTED: TurnEnding = { state: 'done', ending: 'interrupted' };
+
+export const UNVERIFIED: TurnEnding = { state: 'done', ending: 'unverified' };
 
 export const isFailedTurn = ({
   display_kind: kind,
@@ -32,13 +37,13 @@ export const isFailedTurn = ({
   kind === REFUSED_MESSAGE ||
   (kind === 'failed_turn' && Boolean(metadata?.error?.trim() || metadata?.error_surface));
 
-const isTurnRow = ({ role, display_kind: kind }: TurnRow): boolean =>
+export const isTurnRow = ({ role, display_kind: kind }: TurnRow): boolean =>
   TURN_ROLES.has(role) && (!kind || TYPED_MESSAGES.has(kind));
 
-export const turnEndingOf = (rows: readonly TurnRow[]): TurnEnding => {
+export const turnEndingOf = (rows: readonly TurnRow[], isWhole: boolean): TurnEnding => {
   const last = rows.findLast(isTurnRow);
   if (last === undefined) {
-    return IDLE;
+    return isWhole ? IDLE : UNVERIFIED;
   }
   const { role, display_kind: kind, display_metadata: metadata } = last;
   if (isFailedTurn(last)) {

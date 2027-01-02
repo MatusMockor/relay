@@ -22,6 +22,7 @@ export class WorkWatcher {
   private readonly waiters = new Set<Waiter>();
   private unsubscribe: (() => void) | null = null;
   private started = false;
+  private reading = 0;
 
   constructor(
     private readonly client: Reader,
@@ -57,6 +58,12 @@ export class WorkWatcher {
     this.restart();
   }
 
+  startOver(): void {
+    this.reading += 1;
+    this.settle(null);
+    this.restart();
+  }
+
   reread(): Promise<AgentWorkDetail | null> {
     if (!this.started) {
       return Promise.resolve(null);
@@ -77,20 +84,36 @@ export class WorkWatcher {
 
   readonly loadEarlier = (): void => {
     const { detail, earlier, fresh } = this.slot.read();
-    const before = detail === null || !fresh ? undefined : oldestIn(detail);
-    if (before === undefined || detail?.hasEarlier !== true || earlier === 'loading') {
+    if (detail?.hasEarlier !== true || !fresh || earlier === 'loading') {
       return;
     }
-    this.slot.update((work) => ({ ...work, earlier: 'loading' }));
+    const before = oldestIn(detail);
+    if (before === undefined) {
+      return;
+    }
+    const { sourceKey } = detail;
+    const update = this.updateOfThisReading();
+    update((work) => ({ ...work, earlier: 'loading' }));
     this.client.earlier(this.ref, before).then(
       (page) => {
-        this.slot.update((work) => applyEarlierPage(work, before, page));
+        update((work) => applyEarlierPage(work, { before, sourceKey }, page));
       },
       () => {
-        this.slot.update((work) => ({ ...work, earlier: 'failed' }));
+        update((work) =>
+          work.detail?.sourceKey === sourceKey ? { ...work, earlier: 'failed' } : work,
+        );
       },
     );
   };
+
+  private updateOfThisReading(): WorkSlot['update'] {
+    const { reading } = this;
+    return (change) => {
+      if (reading === this.reading) {
+        this.slot.update(change);
+      }
+    };
+  }
 
   private subscribe(): void {
     let live = true;

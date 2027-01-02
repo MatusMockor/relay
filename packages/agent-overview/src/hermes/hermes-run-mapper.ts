@@ -5,7 +5,7 @@ import { toIso } from '../core/timestamp';
 import type { HermesConversation } from './hermes-conversations';
 import { UNKNOWN_NEED } from './hermes-needs';
 import { hermesUrl } from './hermes-url';
-import { IDLE, type TurnEnding } from './turn-ending';
+import { type TurnEnding, UNVERIFIED } from './turn-ending';
 import { ownPreview } from './work/own-message';
 
 const WORKING = new Set(['working', 'starting', 'streaming', 'resuming']);
@@ -35,7 +35,7 @@ const outcomeOf = (
   if (status !== 'idle') {
     return { state: 'working', detail: WORKING.has(status) ? null : `Neznámy stav: ${status}` };
   }
-  const ending = endings.get(session.id) ?? IDLE;
+  const ending = endings.get(session.id) ?? UNVERIFIED;
   return ending.state === 'failed'
     ? { state: 'failed', detail: ending.reason }
     : { state: 'done', detail: null, ending: ending.ending };

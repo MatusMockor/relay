@@ -65,11 +65,14 @@ describe('words of a run', () => {
     expect(runStatus('done', null)).toEqual({ tone: 'ok', label: 'Hotové' });
     expect(runStatus('done', 'finished')).toEqual({ tone: 'ok', label: 'Hotové' });
     expect(
-      (['stopped', 'cancelled', 'interrupted', 'idle'] as const).map((ending) =>
+      (['stopped', 'cancelled', 'interrupted', 'idle', 'unverified'] as const).map((ending) =>
         runStatus('done', ending),
       ),
     ).toEqual(
-      ['Zastavené', 'Zrušené', 'Prerušené', 'Bez práce'].map((label) => ({ tone: 'off', label })),
+      ['Zastavené', 'Zrušené', 'Prerušené', 'Bez práce', 'Výsledok neoverený'].map((label) => ({
+        tone: 'off',
+        label,
+      })),
     );
     expect(runStatus('needsMe', null).label).toBe('Čaká na teba');
     expect(runStatus('working', 'stopped').label).toBe('Pracuje');

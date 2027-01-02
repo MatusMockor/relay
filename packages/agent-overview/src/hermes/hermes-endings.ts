@@ -1,6 +1,7 @@
 import type { HermesWorkRef } from '@relay/shared/domain';
 import { AgentSourceError, isSignInRequired } from '../core/agent-source-error';
-import { IDLE, type TurnEnding, turnEndingOf } from './turn-ending';
+import { RetryQueue } from './retry-queue';
+import { type TurnEnding, turnEndingOf, UNVERIFIED } from './turn-ending';
 import type { StoredTurns } from './work/hermes-stored-messages';
 
 const MAX_PARALLEL = 4;
@@ -13,13 +14,33 @@ export interface FinishedConversation {
   readonly activity: number;
 }
 
+export interface EndingsRead {
+  readonly signal: AbortSignal;
+  readonly now: Date;
+}
+
 interface Verdict {
   readonly mark: string;
   readonly ending: TurnEnding;
 }
 
+interface ProfileEndings {
+  readonly verdicts: Map<string, Verdict>;
+  readonly retries: RetryQueue;
+}
+
+interface Pass {
+  readonly profile: string;
+  readonly endings: ProfileEndings;
+  readonly queue: FinishedConversation[];
+  readonly stop: AbortController;
+  readonly signal: AbortSignal;
+  readonly now: Date;
+  failures: number;
+}
+
 export class HermesEndings {
-  private readonly verdicts = new Map<string, Map<string, Verdict>>();
+  private readonly profiles = new Map<string, ProfileEndings>();
 
   constructor(
     private readonly turns: StoredTurns,
@@ -29,68 +50,82 @@ export class HermesEndings {
   async read(
     profile: string,
     finished: readonly FinishedConversation[],
-    signal: AbortSignal,
+    input: EndingsRead,
   ): Promise<ReadonlyMap<string, TurnEnding>> {
-    const before = this.verdicts.get(profile);
-    const known = new Map(
-      finished.flatMap(({ sessionId, mark }) => {
-        const verdict = before?.get(sessionId);
-        return verdict?.mark === mark ? [[sessionId, verdict] as const] : [];
-      }),
-    );
-    this.verdicts.set(profile, known);
-    const unread = finished
-      .filter(({ sessionId }) => !known.has(sessionId))
-      .sort((left, right) => right.activity - left.activity);
-    await this.learn(profile, unread, known, signal);
-    return new Map([...known].map(([sessionId, { ending }]) => [sessionId, ending]));
+    const endings = this.current(profile, finished);
+    const unread = finished.filter(({ sessionId }) => !endings.verdicts.has(sessionId));
+    const queue = endings.retries.due(unread, input.now);
+    await this.learn(profile, endings, queue, input);
+    return new Map([...endings.verdicts].map(([sessionId, { ending }]) => [sessionId, ending]));
   }
 
   keepOnly(profiles: ReadonlySet<string>): void {
-    [...this.verdicts.keys()]
+    [...this.profiles.keys()]
       .filter((profile) => !profiles.has(profile))
       .forEach((profile) => {
-        this.verdicts.delete(profile);
+        this.profiles.delete(profile);
       });
+  }
+
+  private current(profile: string, finished: readonly FinishedConversation[]): ProfileEndings {
+    const before = this.profiles.get(profile);
+    const marks = new Map(finished.map(({ sessionId, mark }) => [sessionId, mark]));
+    const verdicts = new Map(
+      [...(before?.verdicts ?? [])].filter(([id, { mark }]) => marks.get(id) === mark),
+    );
+    const retries = before?.retries ?? new RetryQueue();
+    retries.keepOnly(marks);
+    const endings = { verdicts, retries };
+    this.profiles.set(profile, endings);
+    return endings;
   }
 
   private async learn(
     profile: string,
-    unread: readonly FinishedConversation[],
-    known: Map<string, Verdict>,
-    signal: AbortSignal,
+    endings: ProfileEndings,
+    queue: FinishedConversation[],
+    { signal, now }: EndingsRead,
   ): Promise<void> {
-    const pass = new AbortController();
-    const limit = AbortSignal.any([signal, pass.signal, AbortSignal.timeout(this.budgetMs)]);
-    const queue = [...unread];
-    let failures = 0;
-    const work = async (): Promise<void> => {
-      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-        if (limit.aborted) {
-          return;
-        }
-        const { sessionId, mark } = next;
-        const ending = await this.endingOf({ source: 'hermes', profile, sessionId }, limit);
-        if (ending !== null) {
-          known.set(sessionId, { mark, ending });
-          continue;
-        }
-        failures += 1;
-        if (failures >= MAX_FAILURES) {
-          pass.abort();
-        }
-      }
-    };
+    const stop = new AbortController();
+    const limit = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(this.budgetMs)]);
+    const pass: Pass = { profile, endings, queue, stop, signal: limit, now, failures: 0 };
+    const workers = Array.from({ length: Math.min(MAX_PARALLEL, queue.length) }, () =>
+      this.work(pass, signal),
+    );
     try {
-      await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL, queue.length) }, work));
+      await Promise.all(workers);
     } finally {
-      pass.abort();
+      stop.abort();
+    }
+  }
+
+  private async work(pass: Pass, caller: AbortSignal): Promise<void> {
+    const { profile, endings, queue, stop, signal, now } = pass;
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      if (signal.aborted) {
+        return;
+      }
+      const { sessionId, mark } = next;
+      const ending = await this.endingOf({ source: 'hermes', profile, sessionId }, signal);
+      if (ending !== null) {
+        endings.verdicts.set(sessionId, { mark, ending });
+        endings.retries.succeed(sessionId);
+        continue;
+      }
+      if (stop.signal.aborted || caller.aborted) {
+        return;
+      }
+      endings.retries.fail(next, now);
+      pass.failures += 1;
+      if (pass.failures >= MAX_FAILURES) {
+        stop.abort();
+      }
     }
   }
 
   private endingOf(ref: HermesWorkRef, signal: AbortSignal): Promise<TurnEnding | null> {
     return this.turns.latest(ref, signal).then(
-      (rows) => (rows === null ? IDLE : turnEndingOf(rows)),
+      (tail) => (tail === null ? UNVERIFIED : turnEndingOf(tail.rows, tail.isWhole)),
       (error: unknown) => {
         if (error instanceof AgentSourceError && !isSignInRequired(error)) {
           return null;

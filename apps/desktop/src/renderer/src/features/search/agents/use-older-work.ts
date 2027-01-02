@@ -8,7 +8,11 @@ import {
 } from '@relay/shared';
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { isOtherSetup, type SetupMark, useSetupOf } from '../../agent-work/live/use-setup-mark';
+import {
+  isOtherSetup,
+  type SetupMark,
+  useLoadedSetupOf,
+} from '../../agent-work/live/use-setup-mark';
 import { useAgentWorkClient } from '../../agent-work/use-agent-work-client';
 import { SOURCE_NAME } from '../../agents/source-meta';
 import type { SearchProblem } from '../ProblemNote';
@@ -77,7 +81,7 @@ export const useOlderWork = (
   shown: readonly WorkMatch[],
 ): OlderWork => {
   const client = useAgentWorkClient();
-  const setupOf = useSetupOf();
+  const setupOf = useLoadedSetupOf();
   const [question, setQuestion] = useState<Question | null>(null);
   const query = text.trim();
   const searchable = query !== '' && query.length <= MAX_AGENT_WORK_QUERY && client !== null;

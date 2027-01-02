@@ -2,7 +2,7 @@ import type { AgentOverview, AgentRun, AgentSourceSnapshot } from '@relay/shared
 import { AgentRunStateSchema, AgentSourceKindSchema } from '@relay/shared';
 import { z } from 'zod';
 import { isOutdated } from '../../agents/outdated-runs';
-import { endedAgain } from '../../agents/run-finish';
+import { endedAgain, isOutcomePending } from '../../agents/run-finish';
 import { runKeyOf } from '../../agents/run-key';
 
 export const CHECK_GAP_MS = 60 * 60_000;
@@ -44,8 +44,12 @@ export const withPresence = (check: LastCheck | null, now: Date): LastCheck => {
   return { ...check, presentAt, round: isNext ? check.round + 1 : check.round };
 };
 
-const isChanged = (known: KnownRun, run: AgentRun): boolean =>
-  known.state !== run.state || (run.state !== 'needsMe' && endedAgain(known, run));
+const isChanged = (known: KnownRun, run: AgentRun): boolean => {
+  if (known.state === 'failed' && isOutcomePending(known, run)) {
+    return false;
+  }
+  return known.state !== run.state || (run.state !== 'needsMe' && endedAgain(known, run));
+};
 
 const isTooOld = ({ checkedAt }: KnownRun, now: Date): boolean =>
   now.getTime() - Date.parse(checkedAt) > KEPT_MS;
