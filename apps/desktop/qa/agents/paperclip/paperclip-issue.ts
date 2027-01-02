@@ -7,6 +7,7 @@ export type PaperclipAgentStatus = 'idle' | 'running' | 'paused';
 export interface DeskAgent {
   readonly id: string;
   readonly name: string;
+  readonly role?: string;
   status: PaperclipAgentStatus;
 }
 
@@ -56,13 +57,28 @@ export interface DeskInteraction {
   readonly kind: string;
   readonly title: string | null;
   readonly payload: unknown;
+  readonly createdByAgentId?: string | null;
   status: string;
+}
+
+export type SilenceLevel = 'ok' | 'suspicious' | 'critical' | 'snoozed';
+
+export interface DeskSilence {
+  readonly level: SilenceLevel;
+  readonly silenceStartedAt: string;
+  readonly silenceAgeMs: number;
+  readonly lastOutputAt: string;
+  readonly snoozedUntil: string | null;
 }
 
 export interface DeskRun {
   readonly id: string;
   readonly agentId: string;
   status: string;
+  readonly error?: string | null;
+  readonly retryOfRunId?: string | null;
+  readonly continuationAttempt?: number;
+  outputSilence?: DeskSilence | null;
   readonly createdAt: string;
   readonly startedAt: string | null;
   finishedAt: string | null;
@@ -121,6 +137,14 @@ export const deskRun = (agentId: string, status: string, minutes: number): DeskR
   createdAt: minutesAgo(minutes),
   startedAt: minutesAgo(minutes),
   finishedAt: status === 'running' ? null : minutesAgo(minutes - 1),
+});
+
+export const silentFor = (level: SilenceLevel, minutes: number): DeskSilence => ({
+  level,
+  silenceStartedAt: minutesAgo(minutes),
+  silenceAgeMs: minutes * 60_000,
+  lastOutputAt: minutesAgo(minutes),
+  snoozedUntil: level === 'snoozed' ? minutesAgo(-60) : null,
 });
 
 export const finishRun = (run: DeskRun, status: string): void => {

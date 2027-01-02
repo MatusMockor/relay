@@ -23,7 +23,7 @@ export class HermesSignIn {
       return { status: 405, body: {} };
     }
     if (url === '/api/auth/ws-ticket') {
-      return this.ticket(headers.authorization);
+      return this.ticket(headers);
     }
     const body = parseJsonOrNull(raw);
     if (url === '/auth/native/token') {
@@ -52,8 +52,12 @@ export class HermesSignIn {
     this.refreshToken = 'expired';
   }
 
-  private ticket(authorization: string | undefined): DeskReply {
-    if (authorization !== `Bearer ${this.accessToken}`) {
+  knows({ headers }: Pick<IncomingMessage, 'headers'>): boolean {
+    return headers.authorization === `Bearer ${this.accessToken}`;
+  }
+
+  private ticket(headers: IncomingMessage['headers']): DeskReply {
+    if (!this.knows({ headers })) {
       return { status: 401, body: { error: 'session_expired' } };
     }
     this.issued += 1;
