@@ -8,7 +8,6 @@ import { AgentSourceLogo } from '../agents/AgentSourceLogo';
 import { dayAndTime } from '../agents/run-time';
 import { RUN_STATE, SOURCE_NAME } from '../agents/source-meta';
 import { openNewWork } from '../new-work/open-new-work';
-import { CHECKING_TEXT, isChecking } from './live/CheckingState';
 import { isGone } from './live/work-problem';
 import { isCurrent, type WorkState } from './live/work-state';
 import { useWork } from './live/work-store';
@@ -46,11 +45,10 @@ function NewConversation({ profile }: { readonly profile: string }) {
   );
 }
 
-function OldData({ state }: { readonly state: WorkState }) {
+function OldData({ problem, knownAt }: Pick<WorkState, 'problem' | 'knownAt'>) {
   const now = useAppContext().now?.() ?? new Date();
-  const { problem, knownAt } = state;
   if (problem === null || knownAt === null) {
-    return isChecking(state) ? <p className="ag-sum-old">{CHECKING_TEXT}</p> : null;
+    return null;
   }
   return (
     <p className="ag-sum-old">
@@ -76,7 +74,7 @@ function WorkSummary({ detail, work }: WorkSummaryProps) {
         <b>{code ?? SOURCE_NAME[ref.source]}</b>
         <Status tone={current ? tone : 'off'} label={label} />
       </div>
-      <OldData state={work} />
+      <OldData problem={work.problem} knownAt={work.knownAt} />
       <dl className="ag-facts">
         {factsOf(detail, now).map(([term, value]) =>
           value === null ? null : (
