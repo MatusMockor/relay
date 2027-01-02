@@ -41,8 +41,8 @@ const COUNTED: readonly (readonly [AgentRunState, (count: number) => string])[] 
 ];
 
 const single = (run: AgentRun): MailNotification => ({
-  title: `${SOURCE_NAME[run.source]}: ${kindOf(run)}`,
-  body: run.name ?? run.project ?? '',
+  title: `${SOURCE_NAME[run.source]} · ${kindOf(run)}`,
+  body: run.name ?? run.project ?? run.machine ?? '',
   threadId: null,
   agentRun: { run: agentRunKeyOf(run), work: run.work },
 });

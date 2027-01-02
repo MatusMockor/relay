@@ -1,6 +1,6 @@
 import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
-import { nameOf, titleOf } from '../core/text';
+import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { encodeSegment, withoutTrailingSlash } from '../core/url-segment';
 import type { T3Thread } from './t3-schemas';
@@ -61,7 +61,6 @@ export const toT3Run = (thread: T3Thread, context: T3RunContext): AgentRun | nul
     source: 't3',
     id: `${context.environmentId}/${thread.threadId}`,
     title: titleOf(thread.title),
-    name: nameOf(thread.title),
     ...outcome,
     project: context.projects.get(thread.projectId ?? '') ?? null,
     machine: context.machine,

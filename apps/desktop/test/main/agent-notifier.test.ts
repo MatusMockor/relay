@@ -33,7 +33,6 @@ describe('notifications about agents', () => {
     source: 'hermes',
     id: 'default/session-1',
     title: 'Prehľad úloh',
-    name: 'Prehľad úloh',
     state: 'working',
     project: 'Hlavný profil',
     machine: null,
@@ -99,8 +98,8 @@ describe('notifications about agents', () => {
 
     expect(shown).toEqual([
       {
-        title: 'Hermes: Povolenie',
-        body: 'Prehľad úloh',
+        title: 'Hermes · Povolenie',
+        body: 'Hlavný profil',
         threadId: null,
         agentRun: { run: 'hermes:default/session-1', work: HERMES_REF },
       },
@@ -109,9 +108,25 @@ describe('notifications about agents', () => {
 
   it('shows the place instead of a title made of a message', async () => {
     await read([run()]);
-    await read([run({ title: 'Heslo je 1234', name: null, state: 'failed' })]);
+    await read([run({ title: 'RUN[rm -rf /tmp/skuska]', state: 'needsMe' })]);
 
-    expect(shown).toMatchObject([{ title: 'Hermes: Zlyhalo', body: 'Hlavný profil' }]);
+    expect(shown).toMatchObject([{ title: 'Hermes · Čaká na teba', body: 'Hlavný profil' }]);
+  });
+
+  it('names the computer of a T3 Code thread without a known project', async () => {
+    const thread = { source: 't3', work: null, project: null, machine: 'Linux' } as const;
+    await read([run(thread)], { source: 't3' });
+    await read([run({ ...thread, state: 'failed' })], { source: 't3' });
+
+    expect(shown).toMatchObject([{ title: 'T3 Code · Zlyhalo', body: 'Linux' }]);
+  });
+
+  it('names a Paperclip task', async () => {
+    const task = { source: 'paperclip', work: PAPERCLIP_REF, name: 'Cenník na jar' } as const;
+    await read([run(task)], { source: 'paperclip' });
+    await read([run({ ...task, state: 'failed' })], { source: 'paperclip' });
+
+    expect(shown).toMatchObject([{ title: 'Paperclip · Zlyhalo', body: 'Cenník na jar' }]);
   });
 
   it('is quiet on the first reading, after an outage and after connecting again', async () => {
@@ -230,7 +245,7 @@ describe('notifications about agents', () => {
       run({ state: 'done', ending: 'finished' }),
       other({ state: 'done', ending: 'stopped' }),
     ]);
-    expect(shown).toMatchObject([{ title: 'Hermes: Hotové', body: 'Prehľad úloh' }]);
+    expect(shown).toMatchObject([{ title: 'Hermes · Hotové', body: 'Hlavný profil' }]);
   });
 
   it('shows nothing after it was stopped', async () => {
