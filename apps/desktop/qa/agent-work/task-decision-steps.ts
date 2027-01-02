@@ -76,7 +76,7 @@ const confirmInFixedWords = async (context: WorkContext): Promise<void> => {
     WORK.reject,
     WORK.accept,
   ]);
-  await waitingBar(page).getByText(`${WORK.accept} znamená`).waitFor();
+  await waitingBar(page).getByText('Agent k tomu píše:').waitFor();
   await takeThemed(context, 'paperclip confirmation');
   const [answer] = await expectPaperclip(context, 1, () =>
     workButton(page, WORK.accept).dblclick(),

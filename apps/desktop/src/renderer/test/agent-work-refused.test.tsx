@@ -74,8 +74,8 @@ describe('a refused decision whose request is gone', () => {
     ['Schváliť', REVIEW],
     ['Povoliť raz', PERMISSION],
     ['Zamietnuť', PERMISSION],
-    ['Potvrdiť', CONFIRMATION],
-    ['Odmietnuť', CONFIRMATION],
+    ['Prijať návrh', CONFIRMATION],
+    ['Odmietnuť návrh', CONFIRMATION],
     ['Odpovedať', QUESTION],
   ])('says that %s was not sent and why until the owner confirms it', async (name, request) => {
     const { stub } = workStub(paperclipDetail({ requests: [request] }));
@@ -131,7 +131,7 @@ describe('a refused decision whose request is gone', () => {
     moveOn(stub);
     await settled();
     expect(stub.writes.decide).toHaveLength(1);
-    expect(inWork().getByText(new RegExp(`Správa sa neodoslala: ${REASON}`))).toBeDefined();
+    expect(inWork().getByText(`${REASON} Text ostal tu.`)).toBeDefined();
     expect(field().value).toBe('Doplň cenu dopravy.');
   });
 });

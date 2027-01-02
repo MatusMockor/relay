@@ -118,7 +118,10 @@ describe('runs in the agents view', () => {
     ]);
     click('Vybaviť čakajúce (2)');
 
-    expect(useSeriesStore.getState().series?.runs.map(({ id }) => id)).toEqual(['prvý', 'druhý']);
+    expect(useSeriesStore.getState().series?.items.map(({ run }) => run.id)).toEqual([
+      'prvý',
+      'druhý',
+    ]);
   });
 
   it('puts a run aside, selects its neighbour and gives the run back', async () => {

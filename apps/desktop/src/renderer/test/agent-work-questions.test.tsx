@@ -113,7 +113,11 @@ describe('a question of an agent', () => {
     expect(inWork().getByText('Vybrané: „Tmavá“')).toBeDefined();
     click(bar('Otázka').getByRole('checkbox', { name: 'Svetlá' }));
     expect(inWork().getByText('Vybrané: „Tmavá“, „Svetlá“')).toBeDefined();
-    expect(bar('Otázka').queryAllByRole('button')).toEqual([]);
+    expect(
+      bar('Otázka')
+        .getAllByRole('button')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['Zrušiť odpoveď']);
     typeInto(field(), 'Po dve balenia.');
     click(sendButton());
     await settled();

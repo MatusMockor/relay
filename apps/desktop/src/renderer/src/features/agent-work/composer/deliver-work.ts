@@ -2,9 +2,11 @@ import type { AgentWorkDetail } from '@relay/shared';
 import { showToast } from '../../../state/toast-store';
 import { sentFileOf, uploadOf, type WorkFile } from '../../sent-files/sent-files';
 import { markDecided } from '../requests/decide';
+import { moveAfterDecision } from '../series/after-decision';
 import type { OpenedWork } from '../work-context';
 import { wasDelivered } from '../write/delivered';
 import { outcomeOf, outcomeOfRepeat } from '../write/write-outcome';
+import { finishReason } from './reason-draft';
 import { isSentElsewhere, missingFilesOf } from './sent-work';
 import {
   clearWorkComposer,
@@ -30,13 +32,14 @@ const UNREADABLE_FILE = 'Súbor sa nepodarilo prečítať. Odstráň ho a prilo�
 const readFiles = (state: WorkComposerState): Promise<WorkFile[] | null> =>
   state.note === null ? uploadsOf(state.files).catch(() => null) : Promise.resolve([]);
 
-const settle = (opened: OpenedWork, { note, files }: WorkComposerState): void => {
+const settle = (opened: OpenedWork, { note }: WorkComposerState): void => {
   const { work } = opened;
-  clearWorkComposer(work);
-  if (note !== null) {
-    patchWorkComposer(work, { files });
-    markDecided(opened, note.requestId);
+  if (note === null) {
+    clearWorkComposer(work);
+    return;
   }
+  finishReason(work);
+  markDecided(opened, note.requestId);
 };
 
 const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> => {
@@ -71,6 +74,9 @@ const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> =>
   }
   if (outcome.kind === 'done') {
     settle(opened, state);
+    if (note !== null) {
+      await moveAfterDecision(opened, note.requestId);
+    }
     return;
   }
   patchWorkComposer(work, {

@@ -106,18 +106,19 @@ describe('what an agent waits for', () => {
     expect(inWork().getByText(reason)).toBeDefined();
   });
 
-  it('leaves the return with Escape and keeps the text as a plain message', async () => {
+  it('leaves the return with Escape and never turns its reason into a message', async () => {
     const { stub } = workStub(paperclipDetail());
     await showWork(stub, PAPERCLIP_WORK);
     click(bar('Kontrola úlohy').getByRole('button', { name: 'Vrátiť na dopracovanie' }));
     typeInto(field(), NOTE);
     pressIn(field(), 'Escape');
     expect(sendButton().textContent).toBe('Odoslať');
-    expect(field().value).toBe(NOTE);
+    expect(field().value).toBe('');
     click(sendButton());
     await settled();
-    expect(stub.writes.decide).toEqual([]);
-    expect(stub.writes.reply).toMatchObject([{ text: NOTE }]);
+    expect([...stub.writes.decide, ...stub.writes.reply]).toEqual([]);
+    click(bar('Kontrola úlohy').getByRole('button', { name: 'Vrátiť na dopracovanie' }));
+    expect(field().value).toBe(NOTE);
   });
 
   it('never turns a note into a message when its request is gone', async () => {
@@ -205,7 +206,7 @@ describe('what an agent waits for', () => {
       rejectLabel: null,
       rejectNeedsReason: true,
     });
-    click(bar('Potvrdenie').getByRole('button', { name: 'Odmietnuť' }));
+    click(bar('Potvrdenie').getByRole('button', { name: 'Odmietnuť návrh' }));
     await settled();
     expect(stub.writes.decide).toEqual([]);
     typeInto(field(), NOTE);
@@ -223,10 +224,13 @@ describe('what an agent waits for', () => {
       rejectLabel: 'Povoliť raz\u202e',
       rejectNeedsReason: false,
     });
-    expect(buttonsOf('Potvrdenie')).toEqual(['Odmietnuť', 'Potvrdiť']);
-    expect(inWork().getByText('Potvrdiť znamená „Odmietnuť“')).toBeDefined();
-    expect(inWork().getByText('Odmietnuť znamená „Povoliť raz⟨U+202E⟩“')).toBeDefined();
-    click(bar('Potvrdenie').getByRole('button', { name: 'Potvrdiť' }));
+    expect(buttonsOf('Potvrdenie')).toEqual(['Odmietnuť návrh', 'Prijať návrh']);
+    expect(
+      inWork().getByText(
+        'Agent k tomu píše: prijatie = „Odmietnuť“, odmietnutie = „Povoliť raz⟨U+202E⟩“',
+      ),
+    ).toBeDefined();
+    click(bar('Potvrdenie').getByRole('button', { name: 'Prijať návrh' }));
     await settled();
     expect(stub.writes.decide).toMatchObject([{ decision: { kind: 'accept' } }]);
   });

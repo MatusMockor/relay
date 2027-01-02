@@ -27,7 +27,7 @@ export const NEXT = {
     chat: 'Zmienky a priame správy',
     attention: 'Agenti vyžadujú pozornosť',
     threads: 'Odpovede vo vláknach',
-    finished: 'Dokončené',
+    finished: 'Hotové',
     mail: 'Dôležitá pošta',
   },
   openThread: /^Otvoriť (?:vlákno|konverzáciu)$/,
@@ -45,7 +45,7 @@ export const SOURCES_PAGE = {
 export const RIGHT_PANEL = 'Pravý panel';
 
 export const AGENTS = {
-  sections: ['Čaká na teba', 'Zlyhalo', 'Pracuje', 'Dokončené'],
+  sections: ['Čaká na teba', 'Zlyhalo', 'Pracuje', 'Hotové'],
   openIn: (source: string) => `Otvoriť v ${source}`,
   open: 'Otvoriť',
   newWork: 'Nová práca',

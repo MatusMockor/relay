@@ -1,7 +1,7 @@
 {
   "name": "@relay/desktop",
   "productName": "Relay",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Messages, AI agents, mail and calendar in one desktop app",
   "author": {
     "name": "Matúš Močkor",
