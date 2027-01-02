@@ -33,7 +33,7 @@ const beginKey = (event: KeyboardEvent): void => {
 };
 
 const endKey = (event: KeyboardEvent): void => {
-  if (isActKey(event.key)) {
+  if (isActKey(event.key) || event.key === 'Meta') {
     end('key');
   }
 };

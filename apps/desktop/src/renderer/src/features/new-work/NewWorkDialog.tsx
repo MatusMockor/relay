@@ -1,5 +1,6 @@
 import { Icon, IconButton, Sheet } from '@relay/ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { watchPresses } from '../agent-work/press/press-clock';
 import { useAgentWorkClient } from '../agent-work/use-agent-work-client';
 import { LaunchStarted } from '../launcher/launch/LaunchStarted';
 import { handleStartShortcut } from '../launcher/start-shortcut';
@@ -19,6 +20,7 @@ export function NewWorkDialog({ request }: NewWorkDialogProps) {
   const client = useAgentWorkClient();
   const shortcut = useRef<(() => void) | null>(null);
   const [started, setStarted] = useState<StartedThread | null>(null);
+  useEffect(watchPresses, []);
   const onKey = (event: KeyboardEvent): boolean => {
     if (isHeldOnButton(event)) {
       event.preventDefault();

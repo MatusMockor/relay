@@ -1,4 +1,4 @@
-import { Button } from '@relay/ui';
+import { ActButton } from '../../agent-work/ActButton';
 import type { WorkPhase } from '../state/new-work-store';
 
 export interface UncertainActionsProps {
@@ -19,14 +19,16 @@ export function UncertainActions({
   const { kind } = phase.check;
   return (
     <>
-      {kind === 'done' && !lostFiles ? <Button onClick={onResend}>Poslať znova</Button> : null}
-      <Button
+      {kind === 'done' && !lostFiles ? (
+        <ActButton onClick={onResend}>Poslať znova</ActButton>
+      ) : null}
+      <ActButton
         variant={reachable ? 'primary' : 'default'}
         disabled={kind === 'checking'}
         onClick={onCheck}
       >
         {kind === 'checking' ? 'Kontrolujem…' : 'Skontrolovať'}
-      </Button>
+      </ActButton>
     </>
   );
 }
@@ -40,8 +42,8 @@ export interface StartActionProps {
 
 export function StartAction({ label, sending, disabled, onStart }: StartActionProps) {
   return (
-    <Button variant="primary" data-launch-start="" disabled={disabled} onClick={onStart}>
+    <ActButton variant="primary" data-launch-start="" disabled={disabled} onClick={onStart}>
       {sending ? 'Zadávam…' : label}
-    </Button>
+    </ActButton>
   );
 }
