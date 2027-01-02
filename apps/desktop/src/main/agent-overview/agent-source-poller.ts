@@ -52,6 +52,7 @@ export class AgentSourcePoller {
       status: 'signInRequired',
       detail: SIGN_IN_MESSAGE,
       runs: [],
+      limited: false,
       checkedAt: this.deps.now().toISOString(),
     });
     void this.refreshAgain();

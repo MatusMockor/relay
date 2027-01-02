@@ -30,14 +30,14 @@ export const TARGETS: AgentWorkTargets = {
       companyId: COMPANY,
       name: 'Ukážková firma',
       agents: [
-        { id: WRITER, name: 'Redaktor', paused: false },
-        { id: TESTER, name: 'Tester', paused: true },
+        { id: WRITER, name: 'Redaktor', paused: false, role: null },
+        { id: TESTER, name: 'Tester', paused: true, role: null },
       ],
     },
     {
       companyId: OTHER_COMPANY,
       name: 'Druhá firma',
-      agents: [{ id: ANALYST, name: 'Analytik', paused: false }],
+      agents: [{ id: ANALYST, name: 'Analytik', paused: false, role: null }],
     },
   ],
 };

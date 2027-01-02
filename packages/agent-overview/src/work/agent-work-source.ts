@@ -6,6 +6,8 @@ import type {
   AgentWorkPage,
   AgentWorkReplyInput,
   AgentWorkResumeInput,
+  AgentWorkRetryInput,
+  AgentWorkSearch,
   AgentWorkSourceKind,
   AgentWorkStartInput,
   AgentWorkStopInput,
@@ -66,6 +68,13 @@ export type AgentWorkResumeOf<Kind extends AgentWorkSourceKind> = Omit<
   readonly ref: AgentWorkRefOf<Kind>;
 };
 
+export type AgentWorkRetryOf<Kind extends AgentWorkSourceKind> = Omit<
+  AgentWorkRetryInput,
+  'sourceKey'
+> & {
+  readonly ref: AgentWorkRefOf<Kind>;
+};
+
 export type AgentWorkStartOf<Kind extends AgentWorkSourceKind> = AgentWorkStartInput & {
   readonly work: AgentWorkShapes[Kind]['work'];
 };
@@ -80,6 +89,8 @@ export interface AgentWorkSource<Kind extends AgentWorkSourceKind = AgentWorkSou
   decide(input: AgentWorkDecisionOf<Kind>, signal: AbortSignal): Promise<AgentWorkWrite<null>>;
   stop(input: AgentWorkStopOf<Kind>, signal: AbortSignal): Promise<void>;
   resumeAgent(input: AgentWorkResumeOf<Kind>, signal: AbortSignal): Promise<void>;
+  retry(input: AgentWorkRetryOf<Kind>, signal: AbortSignal): Promise<AgentWorkWrite<null>>;
+  search(query: string, signal: AbortSignal): Promise<AgentWorkSearch>;
   targets(signal: AbortSignal): Promise<AgentWorkTargetsOf<Kind>>;
   start(
     input: AgentWorkStartOf<Kind>,

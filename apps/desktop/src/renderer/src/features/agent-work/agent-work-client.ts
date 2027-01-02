@@ -7,6 +7,10 @@ import type {
   AgentWorkRef,
   AgentWorkReplyInput,
   AgentWorkResumeInput,
+  AgentWorkRetryInput,
+  AgentWorkSearch,
+  AgentWorkSearchInput,
+  AgentWorkSourceKind,
   AgentWorkStartInput,
   AgentWorkStopInput,
   AgentWorkTargets,
@@ -29,7 +33,9 @@ export interface AgentWorkClient {
   decide(input: AgentWorkDecisionInput): Promise<AgentWorkWrite<null>>;
   stop(input: AgentWorkStopInput): Promise<OkResponse>;
   resumeAgent(input: AgentWorkResumeInput): Promise<OkResponse>;
-  targets(): Promise<AgentWorkTargets>;
+  retry(input: AgentWorkRetryInput): Promise<AgentWorkWrite<null>>;
+  search(input: AgentWorkSearchInput): Promise<AgentWorkSearch>;
+  targets(source?: AgentWorkSourceKind): Promise<AgentWorkTargets>;
   start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>>;
   resolveLink(ref: AgentWorkRef, path: string): Promise<AgentWorkRef | null>;
 }
@@ -54,7 +60,10 @@ export const createAgentWorkClient = (bridge: RelayBridge): AgentWorkClient => (
   decide: (input) => unwrap(bridge.invoke('local.agentWork.decide', input)),
   stop: (input) => unwrap(bridge.invoke('local.agentWork.stop', input)),
   resumeAgent: (input) => unwrap(bridge.invoke('local.agentWork.resumeAgent', input)),
-  targets: () => unwrap(bridge.invoke('local.agentWork.targets')),
+  retry: (input) => unwrap(bridge.invoke('local.agentWork.retry', input)),
+  search: (input) => unwrap(bridge.invoke('local.agentWork.search', input)),
+  targets: (source) =>
+    unwrap(bridge.invoke('local.agentWork.targets', source === undefined ? undefined : { source })),
   start: (input) => unwrap(bridge.invoke('local.agentWork.start', input)),
   resolveLink: (ref, path) => unwrap(bridge.invoke('local.agentWork.resolveLink', { ref, path })),
 });

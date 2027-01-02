@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunState } from '@relay/shared/domain';
+import { type AgentRun, type AgentRunState, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
@@ -51,6 +51,7 @@ export const toT3Run = (thread: T3Thread, context: T3RunContext): AgentRun | nul
   }
   const path = [context.environmentId, thread.threadId].map(encodeSegment).join('/');
   return {
+    ...NO_RUN_FACTS,
     source: 't3',
     id: `${context.environmentId}/${thread.threadId}`,
     title: titleOf(thread.title),

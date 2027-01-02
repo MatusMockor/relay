@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  AgentNotificationsPatchSchema,
+  AgentNotificationsSchema,
+  defaultAgentNotifications,
+} from './agent-notifications';
 import { AiSettingsPatchSchema, AiSettingsSchema, DEFAULT_AI_SETTINGS } from './ai-settings';
 import {
   defaultDiscordSettings,
@@ -80,6 +85,7 @@ export const DeviceSettingsSchema = z.object({
   offlineWindow: OfflineWindowSchema.default(DEFAULT_OFFLINE_WINDOW),
   hiddenSources: HiddenSourcesSchema.default(() => []),
   discord: DiscordSettingsSchema.default(defaultDiscordSettings),
+  agentNotifications: AgentNotificationsSchema.default(defaultAgentNotifications),
 });
 export type DeviceSettings = z.infer<typeof DeviceSettingsSchema>;
 
@@ -96,6 +102,7 @@ export const DeviceSettingsPatchSchema = z.object({
   offlineWindow: OfflineWindowSchema.optional(),
   hiddenSources: HiddenSourcesSchema.optional(),
   discord: DiscordSettingsPatchSchema.optional(),
+  agentNotifications: AgentNotificationsPatchSchema.optional(),
 });
 export type DeviceSettingsPatch = z.infer<typeof DeviceSettingsPatchSchema>;
 
@@ -109,6 +116,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   offlineWindow: DEFAULT_OFFLINE_WINDOW,
   hiddenSources: [],
   discord: defaultDiscordSettings(),
+  agentNotifications: defaultAgentNotifications(),
 };
 
 export const isChatEnabled = (settings: Pick<DeviceSettings, 'mode' | 'hiddenSources'>): boolean =>

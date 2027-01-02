@@ -3,19 +3,22 @@ import type {
   AgentWorkRefOf,
   AgentWorkReplyOf,
   AgentWorkResumeOf,
+  AgentWorkRetryOf,
   AgentWorkSource,
   AgentWorkTargetsOf,
   SourceWorkDetail,
 } from '@relay/agent-overview';
-import type {
-  AgentWorkDecisionInput,
-  AgentWorkPage,
-  AgentWorkRef,
-  AgentWorkSourceKind,
-  AgentWorkStartInput,
-  AgentWorkStopInput,
-  AgentWorkUpload,
-  AgentWorkWrite,
+import {
+  type AgentWorkDecisionInput,
+  type AgentWorkPage,
+  type AgentWorkRef,
+  type AgentWorkSearch,
+  type AgentWorkSourceKind,
+  type AgentWorkStartInput,
+  type AgentWorkStopInput,
+  type AgentWorkUpload,
+  type AgentWorkWrite,
+  NO_WORK_FACTS,
 } from '@relay/shared/domain';
 
 export const HERMES_REF = {
@@ -49,6 +52,7 @@ export const workDetail = (ref: AgentWorkRef, title = 'Porovnanie ponúk'): Sour
   replyKey: 'open',
   replyNotice: null,
   acceptsFiles: true,
+  ...NO_WORK_FACTS,
 });
 
 export interface StubConnection {
@@ -71,6 +75,10 @@ export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWor
   readonly starts: AgentWorkStartInput[] = [];
   readonly stops: AgentWorkStopInput[] = [];
   readonly resumed: AgentWorkResumeOf<Kind>[] = [];
+  readonly retries: AgentWorkRetryOf<Kind>[] = [];
+  readonly searches: string[] = [];
+  onRetry = written;
+  onSearch: Answer<AgentWorkSearch> = () => Promise.resolve({ hits: [], complete: true });
   onReply = written;
   onDecide = written;
   onStop: Answer<void> = () => Promise.resolve();
@@ -137,6 +145,16 @@ export class StubAgentWork<Kind extends AgentWorkSourceKind> implements AgentWor
   resumeAgent(input: AgentWorkResumeOf<Kind>) {
     this.resumed.push(input);
     return Promise.resolve();
+  }
+
+  retry(input: AgentWorkRetryOf<Kind>, signal: AbortSignal) {
+    this.retries.push(input);
+    return this.onRetry(signal);
+  }
+
+  search(query: string, signal: AbortSignal) {
+    this.searches.push(query);
+    return this.onSearch(signal);
   }
 
   targets(signal: AbortSignal) {

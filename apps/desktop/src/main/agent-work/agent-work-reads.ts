@@ -4,6 +4,8 @@ import type {
   AgentWorkDocument,
   AgentWorkPage,
   AgentWorkRef,
+  AgentWorkSearch,
+  AgentWorkSearchInput,
   AgentWorkSourceKind,
 } from '@relay/shared/domain';
 import { type OpenAttachmentInput, OpenAttachmentInputSchema } from '@relay/shared/ipc';
@@ -32,6 +34,10 @@ export class AgentWorkReads {
 
   resolveLink(ref: AgentWorkRef, path: string): Promise<AgentWorkRef | null> {
     return this.read(ref.source, (source, signal) => source.resolveLink(ref, path, signal));
+  }
+
+  search({ source: kind, query }: AgentWorkSearchInput): Promise<AgentWorkSearch> {
+    return this.read(kind, (source, signal) => source.search(query, signal));
   }
 
   async file(ref: AgentWorkRef, fileId: string): Promise<OpenAttachmentInput> {
