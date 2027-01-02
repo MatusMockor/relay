@@ -26,13 +26,12 @@ export function FilterSelect(props: FilterSelectProps) {
   const { label, options, value, placeholder, emptyText, disabled, onChange } = props;
   const id = useId();
   const listId = `${id}-list`;
-  const { field, input, list, shown, show, close, pick, setActive, onKey } = useFilterList(
+  const { field, input, list, active, shown, show, close, pick, setActive, onKey } = useFilterList(
     options,
     value,
     onChange,
   );
-  const activeId =
-    list === null || shown.length === 0 ? undefined : completionOptionId(listId, list.active);
+  const activeId = list === null || active < 0 ? undefined : completionOptionId(listId, active);
   useActiveOptionScroll(activeId);
   const empty = options.length === 0;
   const open = () => {
@@ -94,7 +93,7 @@ export function FilterSelect(props: FilterSelectProps) {
               id={listId}
               label={label}
               options={shown}
-              active={list.active}
+              active={active}
               keyOf={(option) => option.value}
               onActive={setActive}
               onPick={pick}
