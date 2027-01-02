@@ -8,7 +8,7 @@ import {
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
-import { finishedStateOf } from '../paperclip-run-mapper';
+import { finishedStateOf } from '../paperclip-endings';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
 import { replyNoticeOf } from './reply-notice';
 import { planReply } from './reply-plan';
