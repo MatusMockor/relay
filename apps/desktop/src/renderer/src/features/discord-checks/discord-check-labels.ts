@@ -16,7 +16,7 @@ const CHECK_STATUS: Readonly<Record<DiscordCheckState, DiscordCheckStatus>> = {
   working: { tone: 'busy', label: 'Pracuje' },
   needsMe: { tone: 'warn', label: 'Čaká na teba' },
   failed: { tone: 'bad', label: 'Zlyhalo' },
-  done: { tone: 'ok', label: 'Hotovo' },
+  done: { tone: 'ok', label: 'Hotové' },
   unknown: { tone: 'off', label: 'Stav nezistený' },
 };
 

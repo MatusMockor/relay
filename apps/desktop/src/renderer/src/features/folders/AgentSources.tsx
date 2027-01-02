@@ -2,6 +2,7 @@ import { AGENT_SOURCE_KEYS, type AgentOverview, type AgentSourceKind } from '@re
 import { Icon } from '@relay/ui';
 import { AGENTS, agentsFolder } from '../../state/folders';
 import type { AgentOverviewClient } from '../agents/agent-overview-client';
+import { useWithoutPostponed } from '../agents/postponed/use-postponed';
 import { useAgentOverview, useVisibleAgentClient } from '../agents/use-agent-overview';
 import { SourceLogo } from '../connect/SourceLogo';
 import { selectFolder } from '../mail/navigation';
@@ -95,7 +96,8 @@ function LiveAgentRows({
   client,
   ...rows
 }: AgentSourcesProps & { readonly client: AgentOverviewClient }) {
-  return <AgentRows {...rows} overview={useAgentOverview(client).data ?? NO_RUNS} />;
+  const { data = NO_RUNS } = useAgentOverview(client);
+  return <AgentRows {...rows} overview={useWithoutPostponed(data)} />;
 }
 
 export function AgentSources(props: AgentSourcesProps) {

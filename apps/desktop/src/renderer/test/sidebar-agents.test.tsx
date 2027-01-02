@@ -55,7 +55,7 @@ describe('agents in the left panel', () => {
     renderSidebar({ agents });
     await waitFor(() => {
       expect(['T3 Code', 'Hermes', 'Paperclip'].map(statusText)).toEqual([
-        'Čaká',
+        'Čaká na teba',
         'Pracuje',
         'Zlyhalo',
       ]);
@@ -72,7 +72,7 @@ describe('agents in the left panel', () => {
       agents.publish({ type: 'source.changed', snapshot: runs('hermes', 'needsMe') });
     });
     await waitFor(() => {
-      expect(statusText('Hermes')).toBe('Čaká');
+      expect(statusText('Hermes')).toBe('Čaká na teba');
     });
   });
 
@@ -92,7 +92,7 @@ describe('agents in the left panel', () => {
     await waitFor(() => {
       expect(row('Paperclip')?.textContent).toBe('PaperclipPripojiť');
     });
-    expect(statusText('T3 Code')).toBe('Čaká');
+    expect(statusText('T3 Code')).toBe('Čaká na teba');
     expect(row('Hermes')).toBeNull();
     expect(row('Všetci agenti')).not.toBeNull();
   });

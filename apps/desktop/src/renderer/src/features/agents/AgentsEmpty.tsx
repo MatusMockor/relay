@@ -61,7 +61,7 @@ export function AgentsEmpty({ source, expected, overview, onRetry }: AgentsEmpty
     return (
       <AgentsNotice
         title="Nič nebeží a nič na teba nečaká"
-        text="Dokončené úlohy tu ostávajú dva dni, zlyhané najviac dva týždne."
+        text="Hotové úlohy tu ostávajú dva dni, zlyhané najviac dva týždne."
       />
     );
   }

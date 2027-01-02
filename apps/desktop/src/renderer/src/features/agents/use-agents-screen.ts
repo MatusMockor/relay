@@ -33,7 +33,9 @@ export const useKeepShownRun = (
   source: AgentSourceKind | null,
   settled: boolean,
 ): void => {
-  const key = selected === null || !settled ? null : runKeyOf(selected);
+  const chosenKey = useUiStore((state) => state.agentRunKey);
+  const selectedKey = selected === null ? null : runKeyOf(selected);
+  const key = settled || selectedKey === chosenKey ? selectedKey : null;
   const listed = runs.map(runKeyOf).join('\n');
   const order = useMemo(() => listed.split('\n'), [listed]);
   useLayoutEffect(() => {
