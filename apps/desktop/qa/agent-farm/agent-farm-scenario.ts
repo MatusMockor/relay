@@ -9,6 +9,7 @@ import { DISCORD_PAGE } from '../discord/discord-page';
 import { guardLaunch } from '../guard/guard-launch';
 import { GuardedRun } from '../scenarios/guarded-run';
 import { decideClearly } from './decision-steps';
+import { followEnds } from './end-follow-steps';
 import { readEndings } from './ending-steps';
 import { connectFarm } from './farm-connect';
 import type { FarmContext, FarmStep } from './farm-context';
@@ -49,6 +50,7 @@ const PARTS: Readonly<Record<string, FarmStep>> = {
   return: returnFast,
   'reading-place': keepReadingPlaces,
   'small-gap': keepSmallGapsClosed,
+  'end-follow': followEnds,
   notices: notify,
   'put-aside': putRunsAside,
   search: findOlderWork,
