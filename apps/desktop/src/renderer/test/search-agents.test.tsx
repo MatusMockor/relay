@@ -202,6 +202,17 @@ describe('older work of agents', () => {
     expect(useUiStore.getState().folder).toEqual(agentRunFolder(PAPERCLIP_WORK));
   });
 
+  it('keeps the code apart from the title, so that only the title gets shorter', async () => {
+    show();
+    const dialog = await openScope('cennik');
+    tapOption(dialog, ASK);
+    const section = await older(dialog);
+    const code = await within(section).findByText('UKA-41');
+
+    expect(code.className).toBe('spal-code');
+    expect(code.previousElementSibling?.textContent).toBe(TASK_HIT.title);
+  });
+
   it('asks with Enter once and opens the first result with the next Enter', async () => {
     const held = gate();
     work.found = {

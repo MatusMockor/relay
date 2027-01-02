@@ -18,16 +18,16 @@ const factsOf = (match: WorkMatch) => {
   if (match.kind === 'run') {
     const { run, code, file } = match;
     const { source, title, project, updatedAt, state, ending, agent, detail } = run;
-    const note = joined(code, file ?? detail, agent);
-    return { source, title, note, place: project, at: updatedAt, state, ending };
+    const note = joined(file ?? detail, agent);
+    return { source, title, code, note, place: project, at: updatedAt, state, ending };
   }
   const { hit, file } = match;
   const { ref, title, code, place, at, state } = hit;
-  return { source: ref.source, title, note: joined(code, file), place, at, state, ending: null };
+  return { source: ref.source, title, code, note: file, place, at, state, ending: null };
 };
 
 export function WorkResultRow({ match, query, now, ...option }: WorkResultRowProps) {
-  const { source, title, note, place, at, state, ending } = factsOf(match);
+  const { source, title, code, note, place, at, state, ending } = factsOf(match);
   return (
     <PaletteOption className="spal-row spal-run" {...option}>
       <span className="w spal-from">
@@ -38,6 +38,11 @@ export function WorkResultRow({ match, query, now, ...option }: WorkResultRowPro
         <span className="s">
           <MatchedText text={title} query={query} />
         </span>
+        {code === null ? null : (
+          <span className="spal-code">
+            <MatchedText text={code} query={query} />
+          </span>
+        )}
         {note === null ? null : (
           <span className="n">
             <MatchedText text={note} query={query} />
