@@ -43,7 +43,7 @@ const findLocally = async (context: FarmContext): Promise<void> => {
   const { page } = context;
   for (const [query, title] of [
     ['cenník', WAITING.prices],
-    [READY_AGENT.name, WAITING.colors],
+    [`${READY_AGENT.name} farby`, WAITING.colors],
   ] as const) {
     await searchAgents(context, query);
     await option(context, title).waitFor();

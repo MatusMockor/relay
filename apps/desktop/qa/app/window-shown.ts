@@ -5,7 +5,7 @@ const tellPage = (page: Page, state: DocumentVisibilityState): Promise<void> =>
   page.evaluate((visibility) => {
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
-      get: () => visibility,
+      value: visibility,
     });
     document.dispatchEvent(new Event('visibilitychange'));
   }, state);
