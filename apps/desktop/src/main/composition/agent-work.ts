@@ -8,6 +8,8 @@ import type { Logger } from '@relay/engine';
 import type { DeviceSettingsStore, Timers } from '@relay/local-runtime';
 import {
   AGENT_WORK_SOURCES,
+  type AgentWorkRef,
+  type AgentOverview,
   type AgentSourceKind,
   type AgentWorkSourceKind,
   isSourceVisible,
@@ -20,6 +22,7 @@ import { AgentWorkReads } from '../agent-work/agent-work-reads';
 import { type AgentWorkFactories, AgentWorkSources } from '../agent-work/agent-work-sources';
 import { AgentWorkTargetReader } from '../agent-work/agent-work-targets';
 import { AgentWorkWrites } from '../agent-work/agent-work-writes';
+import { ListedRuns } from '../agent-work/listed-runs';
 import { OpenRuns } from '../agent-work/open-runs';
 import { WriteDispatch } from '../agent-work/write-dispatch';
 
@@ -36,7 +39,10 @@ export interface AgentWorkInput {
   readonly deviceSettings: Pick<DeviceSettingsStore, 'onChange'>;
   readonly transport: HttpTransport;
   readonly hermesSession: HermesSession;
-  readonly refreshOverview: (source: AgentWorkSourceKind) => void;
+  readonly overview: {
+    latest(): AgentOverview;
+    refreshSource(source: AgentWorkSourceKind): Promise<void>;
+  };
   readonly signInRefused: (source: AgentWorkSourceKind) => void;
   readonly timers: Timers;
   readonly now: () => Date;
@@ -47,6 +53,7 @@ export interface AgentWorkInput {
 
 export interface AgentWorkModule {
   readonly handlers: AgentWorkHandlerDeps;
+  isOpen(ref: AgentWorkRef): boolean;
   start(): void;
   renew(source: AgentSourceKind): void;
   recheckSignIn(source: AgentSourceKind): void;
@@ -63,7 +70,7 @@ const TIMEOUTS: AgentWorkTimeouts = {
 };
 
 export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
-  const { gate, refreshOverview, timers, now } = input;
+  const { gate, overview, timers, now } = input;
   const logger = input.logger.child({ component: 'agent-work' });
   const sources = new AgentWorkSources({
     config: input.config,
@@ -73,12 +80,19 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
     now,
   });
   const access = new AgentWorkAccess(gate, sources, input.signInRefused);
-  const runs = new OpenRuns({ gate, access, timers, now, logger });
+  const listed = new ListedRuns({
+    latest: () => overview.latest(),
+    refresh: (source) => overview.refreshSource(source),
+    timers,
+  });
+  const runs = new OpenRuns({ gate, access, timers, now, logger, listed });
   const timeouts = input.timeouts ?? TIMEOUTS;
   const targets = new AgentWorkTargetReader({ access, logger, timeoutMs: timeouts.targets });
   const dispatch = new WriteDispatch({
     access,
-    refreshOverview,
+    refreshOverview: (source) => {
+      void overview.refreshSource(source);
+    },
     logger,
     timeoutMs: timeouts.write,
   });
@@ -94,6 +108,7 @@ export const createAgentWork = (input: AgentWorkInput): AgentWorkModule => {
       writes: new AgentWorkWrites({ dispatch, runs }),
       targets,
     },
+    isOpen: (ref) => runs.isOpen(ref),
     start: () => {
       stopListening = input.deviceSettings.onChange((settings) => {
         AGENT_WORK_SOURCES.filter((source) => !isSourceVisible(settings, source)).forEach(
