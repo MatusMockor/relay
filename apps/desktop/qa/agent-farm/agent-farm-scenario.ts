@@ -27,6 +27,7 @@ import { readRows } from './row-steps';
 import { findOlderWork } from './search-steps';
 import { guardSeries } from './series-guard-steps';
 import { solveSeries } from './series-steps';
+import { showcase } from './showcase-steps';
 import { readSilence } from './silence-steps';
 import { fixSmallThings } from './small-steps';
 
@@ -50,6 +51,7 @@ const PARTS: Readonly<Record<string, FarmStep>> = {
   keyboard: useKeyboard,
   small: fixSmallThings,
   morning: postponeForNight,
+  showcase,
   pace: keepPace,
   'pace-hidden': keepHiddenIdlePace,
   'pace-hidden-active': keepHiddenActivePace,
