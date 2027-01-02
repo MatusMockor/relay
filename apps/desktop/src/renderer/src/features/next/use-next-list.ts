@@ -7,7 +7,7 @@ import { useNextListStore } from './next-list-store';
 import { filteredSections, itemsOf, nextCountOf, nextSections } from './next-model';
 import { useSeenRuns } from './seen-runs-store';
 import { useFirstLoadDone } from './use-first-load';
-import { useMinute } from './use-minute';
+import { useMinute } from '../agents/use-minute';
 import {
   type NextAgents,
   type NextMail,
