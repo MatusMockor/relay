@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPERCLIP_WORK } from './support/agent-work-bridge';
+import { SOURCES } from '../src/state/folders';
+import { setUi } from '../src/state/ui-store';
+import { HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click } from './support/messenger';
-import { inWork, resetWork, settled } from './support/open-work';
+import { inWork, openWork, resetWork, settled } from './support/open-work';
 import {
   actButton,
   afterSettling,
@@ -182,5 +184,40 @@ describe('what stops the series', () => {
     await settled();
     await isOpened(COFFEE);
     expect(stub.writes.decide).toEqual([]);
+  });
+
+  it('passes the runs of a source hidden meanwhile and reads nothing from it', async () => {
+    const { stub } = await inSeries(THREE);
+    await isReady(COFFEE);
+    act(() => {
+      setUi({ folder: SOURCES });
+    });
+    click(await screen.findByRole('button', { name: 'Skryť Hermes' }));
+    await screen.findByRole('button', { name: 'Zobraziť Hermes' });
+    openWork(PAPERCLIP_WORK);
+    await isReady(COFFEE);
+    click(actButton('Schváliť'));
+    await isReady(ROOM);
+    expect(stub.watching.filter(({ source }) => source === 'hermes')).toEqual([]);
+    click(actButton('Schváliť'));
+    expect(await screen.findByText('Vybavené 2, preskočené 0, medzitým vyriešené 1')).toBeDefined();
+  });
+
+  it('offers no decision of a source hidden while its run was open', async () => {
+    const { stub } = await inSeries(THREE);
+    await isReady(COFFEE);
+    act(() => {
+      setUi({ folder: SOURCES });
+    });
+    click(await screen.findByRole('button', { name: 'Skryť Paperclip' }));
+    await screen.findByRole('button', { name: 'Zobraziť Paperclip' });
+    openWork(PAPERCLIP_WORK);
+    await settled();
+    expect(screen.queryByRole('button', { name: 'Schváliť' })).toBeNull();
+    openWork(HERMES_WORK);
+    await isReady(CHAT);
+    click(actButton('Povoliť raz'));
+    expect(await screen.findByText('Vybavené 1, preskočené 0, medzitým vyriešené 2')).toBeDefined();
+    expect(stub.writes.decide).toMatchObject([{ ref: HERMES_WORK }]);
   });
 });
