@@ -9,21 +9,21 @@ export interface NoteWords {
 
 export const NOTE_WORDS: Readonly<Record<WorkNote['purpose'], NoteWords>> = {
   return: {
-    title: 'Vraciaš úlohu na dopracovanie',
+    title: 'Vraciaš úlohu',
     placeholder: 'Čo treba dopracovať?',
     submit: 'Vrátiť',
-    cancel: 'Nevracať',
+    cancel: 'Zrušiť vrátenie',
   },
   reject: {
-    title: 'Odmietaš požiadavku',
+    title: 'Odmietaš návrh',
     placeholder: 'Prečo to odmietaš?',
-    submit: 'Odmietnuť',
-    cancel: 'Neodmietať',
+    submit: 'Odmietnuť návrh',
+    cancel: 'Zrušiť odmietnutie',
   },
   answer: {
-    title: 'Odpovedáš na otázku',
+    title: 'Píšeš vlastnú odpoveď',
     placeholder: 'Tvoja odpoveď',
     submit: 'Odpovedať',
-    cancel: 'Neodpovedať',
+    cancel: 'Zrušiť odpoveď',
   },
 };

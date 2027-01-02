@@ -1,16 +1,19 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { ComposerArea } from '../../messenger/composer/ComposerArea';
 import { ActButton } from '../ActButton';
 import { isCurrent, type WorkState } from '../live/work-state';
 import { useOpenedWork } from '../work-context';
 import { canResend, resendWork, settleIfDelivered, submitWork } from './deliver-work';
-import { NoteLine } from './NoteLine';
+import { ChosenAnswers } from './ChosenAnswers';
 import { NOTE_WORDS } from './note-words';
+import { keepReasonsOf, leaveReason } from './reason-draft';
 import { ReplyMeaning } from './ReplyMeaning';
 import { StopButton } from './StopButton';
 import { isSentElsewhere, missingFilesOf } from './sent-work';
+import { useLeaveFinishedReason } from './use-leave-finished-reason';
 import { type FilesMode, useWorkFiles } from './use-work-files';
 import { patchWorkComposer, useWorkComposer, type WorkComposerState } from './work-composer-store';
 import {
@@ -44,6 +47,9 @@ const filesModeOf = (state: WorkComposerState, detail: AgentWorkDetail): FilesMo
     : 'closed';
 };
 
+const isEmpty = (state: WorkComposerState): boolean =>
+  state.note === null && state.send.kind === 'idle' && !hasDraft(state);
+
 export interface WorkComposerProps {
   readonly detail: AgentWorkDetail;
   readonly problem: WorkState['problem'];
@@ -67,6 +73,15 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
   useEffect(() => {
     settleIfDelivered(opened, detail);
   }, [detail, opened, send]);
+  useEffect(() => {
+    if (fresh && problem === null) {
+      keepReasonsOf(
+        work,
+        detail.requests.map(({ id }) => id),
+      );
+    }
+  }, [detail.requests, fresh, problem, work]);
+  useLeaveFinishedReason(area, note);
   const unseen = fresh && note === null && replyKey === null && hasDraft(state);
   useEffect(() => {
     if (unseen) {
@@ -76,7 +91,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
 
   const stop =
     detail.stopKey === null ? null : (
-      <StopButton stopKey={detail.stopKey} disabled={!isCurrent(shown)} />
+      <StopButton stopKey={detail.stopKey} runs={detail.workingRuns} disabled={!isCurrent(shown)} />
     );
   if (closedReason !== null && state.text === '' && send.kind === 'idle') {
     return (
@@ -90,8 +105,11 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
   const submit = () => {
     void submitWork(opened, shown);
   };
+  const changed = send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail);
   const leaveNote = () => {
-    patchWorkComposer(work, { note: null });
+    flushSync(() => {
+      leaveReason(work);
+    });
     area.current?.focus();
   };
   return (
@@ -99,6 +117,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
       className={cx(
         'cm-cmp',
         send.kind === 'uncertain' && 'unsure',
+        isEmpty(state) && 'aw-idle',
         files.drop?.active === true && 'aw-drop',
       )}
       {...files.drop?.handlers}
@@ -106,6 +125,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
       <WorkComposerNotice
         state={state}
         stale={isNoteStale(note, detail)}
+        changed={changed}
         elsewhere={elsewhere}
         closedReason={closedReason}
         canResend={canResend(state, shown)}
@@ -113,18 +133,11 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
           void resendWork(opened, shown);
         }}
       />
-      {words === null ? null : (
-        <NoteLine
-          words={words}
-          chosen={chosenLabels(note, detail)}
-          disabled={!unlocked}
-          onCancel={leaveNote}
-        />
-      )}
+      <ChosenAnswers labels={chosenLabels(note, detail)} />
       {note === null && closedReason === null ? (
         <ReplyMeaning
           notice={detail.replyNotice}
-          changed={send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail)}
+          changed={changed}
           moved={isOnlySourceChanged(state, detail)}
           onSeen={() => {
             patchWorkComposer(work, { replyKey: detail.replyKey });

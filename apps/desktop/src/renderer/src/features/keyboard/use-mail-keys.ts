@@ -1,8 +1,10 @@
 import { queryKeys } from '@relay/client/react';
 import type { SplitEntry, ThreadDetail } from '@relay/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import { openAgentWorkOf } from '../../state/folders';
 import { openKeyOf } from '../../state/open-item';
 import { setUi, useUiStore } from '../../state/ui-store';
+import { workKeyRuns } from '../agent-work/open/work-key-runs';
 import { centerRect, rectOf } from '../folders/rect';
 import { useMailActions } from '../mail/MailActionsProvider';
 import { moveSelection, selectFolder } from '../mail/navigation';
@@ -127,7 +129,8 @@ export const useMailKeys = (splits: readonly SplitEntry[]): RunOfKey => {
       return null;
     }
     if (place === 'agentWork') {
-      return runOfKey({ r: focusComposer }, event.key);
+      const work = openAgentWorkOf(state.folder);
+      return work === null || event.repeat ? null : runOfKey(workKeyRuns(work), event.key);
     }
     if (event.key === 'Tab') {
       return cyclesSplits(state)

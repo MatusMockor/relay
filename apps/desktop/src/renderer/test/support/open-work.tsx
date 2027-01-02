@@ -3,7 +3,11 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { resetWorkComposers } from '../../src/features/agent-work/composer/work-composer-store';
 import { resetWorkMemory } from '../../src/features/agent-work/live/work-store';
+import { resetPresses } from '../../src/features/agent-work/press/press-clock';
 import { resetDecisions } from '../../src/features/agent-work/requests/decision-store';
+import { resetRetries } from '../../src/features/agent-work/retry/retry-store';
+import { resetSeries } from '../../src/features/agent-work/series/series-store';
+import { forgetArrival } from '../../src/features/agent-work/series/show-run';
 import { agentRunFolder } from '../../src/state/folders';
 import { setUi } from '../../src/state/ui-store';
 import type { AgentWorkBridgeStub } from './agent-work-bridge';
@@ -16,6 +20,10 @@ export const resetWork = (): void => {
   resetWorkComposers();
   resetDecisions();
   resetWorkMemory();
+  resetPresses();
+  resetRetries();
+  resetSeries();
+  forgetArrival();
 };
 
 export const renderWith = (

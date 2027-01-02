@@ -20,12 +20,23 @@ const WorkAttemptSchema = z.object({
 });
 export type WorkAttempt = Readonly<z.infer<typeof WorkAttemptSchema>>;
 
+const FileNamesSchema = z.array(z.string().max(255)).max(MAX_NAMES);
+
 const WorkDraftSchema = z.object({
   text: z.string(),
-  fileNames: z.array(z.string().max(255)).max(MAX_NAMES),
+  fileNames: FileNamesSchema,
   note: WorkNoteSchema.nullable(),
   attempt: WorkAttemptSchema.nullable(),
   replyKey: AgentWorkStateKeySchema.nullable().default(null),
+  aside: z
+    .object({
+      text: z.string(),
+      fileNames: FileNamesSchema,
+      replyKey: AgentWorkStateKeySchema.nullable(),
+    })
+    .nullable()
+    .default(null),
+  reasons: z.record(AgentWorkRequestIdSchema, z.string()).default({}),
 });
 export type WorkDraft = Readonly<z.infer<typeof WorkDraftSchema>>;
 
