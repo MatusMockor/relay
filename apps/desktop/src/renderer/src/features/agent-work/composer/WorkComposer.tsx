@@ -18,6 +18,7 @@ import {
   chosenLabels,
   hasDraft,
   isNoteStale,
+  isOnlySourceChanged,
   isReplyChanged,
   isUnlocked,
 } from './work-target';
@@ -123,6 +124,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
         <ReplyMeaning
           notice={detail.replyNotice}
           changed={send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail)}
+          moved={isOnlySourceChanged(state, detail)}
           onSeen={() => {
             patchWorkComposer(work, { replyKey: detail.replyKey });
             area.current?.focus();

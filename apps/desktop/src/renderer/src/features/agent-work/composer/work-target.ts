@@ -39,6 +39,17 @@ export const isReplyChanged = (
   detail: AgentWorkDetail,
 ): boolean => note === null && replyKey !== null && replyKey !== detail.replyKey;
 
+const withoutSource = (key: string): string => key.slice(key.indexOf('.') + 1);
+
+export const isOnlySourceChanged = (
+  { replyKey }: Pick<WorkComposerState, 'replyKey'>,
+  { sourceKey, replyKey: current }: Pick<AgentWorkDetail, 'sourceKey' | 'replyKey'>,
+): boolean =>
+  replyKey !== null &&
+  current.startsWith(`${sourceKey}.`) &&
+  !replyKey.startsWith(`${sourceKey}.`) &&
+  withoutSource(replyKey) === withoutSource(current);
+
 export const canDeliver = (
   state: WorkComposerState,
   { detail, problem }: Pick<WorkState, 'detail' | 'problem'>,

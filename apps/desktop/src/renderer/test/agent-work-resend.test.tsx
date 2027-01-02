@@ -111,6 +111,41 @@ describe('an unconfirmed reply after a restart', () => {
     expect(second?.requestKey).not.toBe(first?.requestKey);
   });
 
+  it('says that only the address changed when the new message does the same', async () => {
+    const detail = (sourceKey: string, key: string) =>
+      paperclipDetail({ sourceKey, replyKey: `${sourceKey}.${key}` });
+    const { stub } = workStub(detail('paperclip-1', 'open'));
+    await sendUnsure(stub);
+    act(() => {
+      stub.setDetail(detail('paperclip-2', 'open'));
+    });
+    click(button('Napísať ako novú'));
+    const notice = inWork()
+      .getByText(/Zdroj má medzitým inú adresu\./)
+      .closest('[role="alert"]');
+    expect(notice?.textContent).toContain('Zdroj má medzitým inú adresu. Správa pôjde na tú novú.');
+    expect(inWork().queryByText(/zmenilo, čo správa urobí/)).toBeNull();
+    expect(sendButton().disabled).toBe(true);
+
+    act(() => {
+      stub.setDetail(detail('paperclip-2', 'closed'));
+    });
+    expect(inWork().getByText(/Medzitým sa zmenilo, čo správa urobí\./)).toBeDefined();
+    act(() => {
+      stub.setDetail(detail('paperclip-2', 'open'));
+    });
+    stub.written = { status: 'done', value: null };
+    click(button('Rozumiem'));
+    click(sendButton());
+    await waitFor(() => {
+      expect(stub.writes.reply.at(-1)).toMatchObject({
+        sourceKey: 'paperclip-2',
+        replyKey: 'paperclip-2.open',
+        repeated: false,
+      });
+    });
+  });
+
   it('keeps its setup when the check was done before the setup changed', async () => {
     const { stub } = workStub(paperclipDetail());
     await sendUnsure(stub);
