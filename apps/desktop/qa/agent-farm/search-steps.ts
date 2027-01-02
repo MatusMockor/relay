@@ -61,6 +61,7 @@ const findByCode = async (context: FarmContext): Promise<void> => {
 };
 
 const findDocument = async (context: FarmContext): Promise<void> => {
+  await closeLayers(context.page);
   await openRow(context.page, SOURCES.paperclip, WAITING.prices);
   await openedTitle(context.page, WAITING.prices).waitFor();
   await searchAgents(context, CONTENTS.oldReport);

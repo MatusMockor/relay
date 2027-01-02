@@ -81,7 +81,8 @@ const announce = async (context: FarmContext, issue: DeskIssue, kind: RegExp): P
   );
   assert.ok(notice !== undefined);
   const text = textOf(notice);
-  assert.ok(text.includes(SOURCES.paperclip) && text.includes(issue.title), text);
+  assert.ok(text.includes(SOURCES.paperclip) && text.includes(issue.identifier), text);
+  assert.ok(!text.includes(issue.title), 'a notice has no title of the work');
   assert.match(text, kind);
   assertPrivate([notice]);
 };
