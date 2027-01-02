@@ -127,4 +127,69 @@ describe('what is new about agents', () => {
     await world.read([world.run({ state: 'failed', event: 'turn:1' })]);
     expect(world.shown.map(({ title }) => title)).toEqual(['Hermes · Hotové', 'Hermes · Zlyhalo']);
   });
+
+  describe('with an ending that is not verified yet', () => {
+    const MINUTE_MS = 60_000;
+    const unverified = () => world.run({ state: 'done', ending: 'unverified' });
+    const finished = () => world.run({ state: 'done', ending: 'idle' });
+    const failed = (event: string | null = null) => world.run({ state: 'failed', event });
+
+    beforeEach(() => {
+      world.settings.agentNotifications = { ...defaultAgentNotifications(), done: true };
+    });
+
+    it.each([
+      ['finished', () => finished(), 'Hermes · Hotové'],
+      ['failed', () => failed('turn:1'), 'Hermes · Zlyhalo'],
+    ])('tells within ten minutes that the work %s', async (_name, result, title) => {
+      await world.read([world.run()]);
+      await world.read([unverified()]);
+      await world.time.advance(9 * MINUTE_MS);
+      await world.read([unverified()]);
+      await world.read([result()]);
+
+      expect(world.shown).toMatchObject([{ title }]);
+    });
+
+    it.each([
+      ['finished', () => finished()],
+      ['failed', () => failed('turn:1')],
+    ])('stays quiet about work that %s and was verified too late', async (_name, result) => {
+      await world.read([world.run()]);
+      await world.read([unverified()]);
+      await world.time.advance(10 * MINUTE_MS);
+      await world.read([result()]);
+      expect(world.shown).toEqual([]);
+
+      await world.read([world.run()]);
+      await world.read([failed('turn:2')]);
+      expect(world.shown).toMatchObject([{ title: 'Hermes · Zlyhalo' }]);
+    });
+
+    it('stays quiet about an old failure verified only after the first reading', async () => {
+      await world.read([unverified()]);
+      await world.read([failed('turn:1')]);
+
+      expect(world.shown).toEqual([]);
+    });
+
+    it('says a failure once when its ending could not be read for a moment', async () => {
+      await world.read([world.run()]);
+      await world.read([failed()]);
+      await world.read([unverified()]);
+      await world.read([failed()]);
+
+      expect(world.shown).toHaveLength(1);
+    });
+
+    it('says a new request after it', async () => {
+      const asking = () => world.run({ state: 'needsMe' });
+      await world.read([world.run()]);
+      await world.read([asking()]);
+      await world.read([unverified()]);
+      await world.read([asking()]);
+
+      expect(world.shown).toHaveLength(2);
+    });
+  });
 });
