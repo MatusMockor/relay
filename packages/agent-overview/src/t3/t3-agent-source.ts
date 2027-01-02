@@ -38,7 +38,7 @@ const expiryWarning = (expiresAt: string, now: Date): string | null => {
   }
   const expiry = new Date(expiresAt);
   const date = expiry.toLocaleDateString('sk-SK');
-  const time = expiry.toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' });
+  const time = expiry.toLocaleTimeString('sk-SK', { hour: 'numeric', minute: '2-digit' });
   const moment = date === now.toLocaleDateString('sk-SK') ? `dnes o ${time}` : date;
   return `Prihlásenie do T3 Code vyprší ${moment}.`;
 };

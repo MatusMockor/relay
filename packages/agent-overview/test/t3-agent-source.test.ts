@@ -142,7 +142,7 @@ describe('T3AgentSource', () => {
     const expiresAt = '2026-01-02T10:05:00.000Z';
     const { detail } = await readSource(sourceWith(credentials({ expiresAt })));
     const time = new Date(expiresAt).toLocaleTimeString('sk-SK', {
-      hour: '2-digit',
+      hour: 'numeric',
       minute: '2-digit',
     });
     expect(detail).toBe(`Prihlásenie do T3 Code vyprší dnes o ${time}.`);

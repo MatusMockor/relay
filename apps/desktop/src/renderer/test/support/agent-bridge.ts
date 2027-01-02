@@ -176,10 +176,14 @@ export class AgentBridgeStub {
     return this.setup;
   }
 
-  setStatus(source: SignInAgentSource, status: AgentSignInStatus): void {
+  setStatus(
+    source: SignInAgentSource,
+    status: AgentSignInStatus,
+    expiresAt: string | null = null,
+  ): void {
     this.setup = {
       ...this.setup,
-      signIn: { ...this.setup.signIn, [source]: { status, expiresAt: null } },
+      signIn: { ...this.setup.signIn, [source]: { status, expiresAt } },
     };
   }
 }
