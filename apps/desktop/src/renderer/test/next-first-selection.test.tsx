@@ -43,8 +43,8 @@ const waitingRun = (source: 't3' | 'hermes', title: string, minutes: number) =>
   });
 
 const OLDER = waitingRun('t3', 'Staršia otázka', 30);
-const NEWER = waitingRun('hermes', 'Novšia otázka', 20);
-const NEWEST = waitingRun('hermes', 'Najnovšia otázka', 1);
+const NEWER = { ...waitingRun('hermes', 'Novšia otázka', 20), urgent: true };
+const FIRST = { ...waitingRun('hermes', 'Najdlhšie čaká', 25), urgent: true };
 
 const firstTitle = () => nextRows()[0]?.querySelector('b')?.textContent;
 
@@ -127,9 +127,9 @@ describe('the first selection of the next view', () => {
     await waitFor(() => {
       expect(selectedTitle()).toBe(NEWER.title);
     });
-    await publish(NEWEST, NEWER);
+    await publish(FIRST, NEWER);
     await waitFor(() => {
-      expect(firstTitle()).toBe(NEWEST.title);
+      expect(firstTitle()).toBe(FIRST.title);
     });
 
     expect(selectedTitle()).toBe(NEWER.title);

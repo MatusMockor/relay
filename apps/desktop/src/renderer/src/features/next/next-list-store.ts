@@ -8,16 +8,21 @@ export interface ShownItem {
 
 interface NextListState {
   readonly filter: NextFilter;
+  readonly newsOnly: boolean;
   readonly order: readonly string[];
   readonly shown: ShownItem | null;
 }
 
-const INITIAL: NextListState = { filter: 'all', order: [], shown: null };
+const INITIAL: NextListState = { filter: 'all', newsOnly: false, order: [], shown: null };
 
 export const useNextListStore = create<NextListState>(() => INITIAL);
 
 export const selectNextFilter = (filter: NextFilter): void => {
-  useNextListStore.setState({ filter });
+  useNextListStore.setState({ filter, newsOnly: false });
+};
+
+export const toggleNewsOnly = (): void => {
+  useNextListStore.setState(({ newsOnly }) => ({ newsOnly: !newsOnly }));
 };
 
 export const rememberNextOrder = (order: readonly string[]): void => {
