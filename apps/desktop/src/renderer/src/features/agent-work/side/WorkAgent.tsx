@@ -5,6 +5,7 @@ import { showToast } from '../../../state/toast-store';
 import type { StatusMeta } from '../../agents/source-meta';
 import { openNewWork } from '../../new-work/open-new-work';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useAgentWorkClient } from '../use-agent-work-client';
 import { actFailureText } from '../write/act-failure';
 
@@ -56,7 +57,11 @@ export function WorkAgent({ work, sourceKey, agent, blocked }: WorkAgentProps) {
         <Status tone={tone} label={label} />
         <span className="sp" />
         {paused && agent.canResume ? (
-          <ActButton disabled={asked || blocked} onClick={resume}>
+          <ActButton
+            meaning={meaningOf('resume', work, agent.id)}
+            disabled={asked || blocked}
+            onClick={resume}
+          >
             {asked ? 'Spúšťam…' : 'Spustiť'}
           </ActButton>
         ) : null}

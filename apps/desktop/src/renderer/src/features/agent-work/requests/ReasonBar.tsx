@@ -1,6 +1,7 @@
 import type { WorkNote } from '../composer/work-drafts';
 import { NOTE_WORDS } from '../composer/note-words';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 
 export function ReasonTitle({ note }: { readonly note: WorkNote }) {
   return (
@@ -18,7 +19,11 @@ export interface CancelReasonProps {
 
 export function CancelReason({ note, disabled, onCancel }: CancelReasonProps) {
   return (
-    <ActButton key="cancel" disabled={disabled} onClick={onCancel}>
+    <ActButton
+      meaning={meaningOf('cancel', note.purpose, note.requestId)}
+      disabled={disabled}
+      onClick={onCancel}
+    >
       {NOTE_WORDS[note.purpose].cancel}
     </ActButton>
   );

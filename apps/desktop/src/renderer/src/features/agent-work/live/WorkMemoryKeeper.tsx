@@ -1,6 +1,7 @@
 import { AGENT_WORK_SOURCES, type AgentWorkSourceKind } from '@relay/shared';
 import { useEffect, useRef } from 'react';
 import { useVisibleAgentSources } from '../../agents/use-visible-overview';
+import { forgetRetriesOf } from '../retry/retry-store';
 import { type SetupMark, useSetupOf } from './use-setup-mark';
 import { forgetWorkOf, resetWorkMemory } from './work-store';
 
@@ -28,6 +29,7 @@ function SourceKeeper({
     known.current = mark ?? before;
     if (before !== null && mark !== null && isOtherSetup(before, mark)) {
       forgetWorkOf(source);
+      forgetRetriesOf(source);
     }
   }, [mark, source]);
   return null;

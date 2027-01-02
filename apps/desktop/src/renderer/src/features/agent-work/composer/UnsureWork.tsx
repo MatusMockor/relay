@@ -1,7 +1,7 @@
 import type { AgentWorkRef } from '@relay/shared';
-import { Button } from '@relay/ui';
 import { SOURCE_NAME } from '../../agents/source-meta';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { checkWork } from './deliver-work';
 import { finishReason, keepReasonAsMessage } from './reason-draft';
@@ -74,6 +74,7 @@ export function UnsureWork({
 }: UnsureWorkProps) {
   const opened = useOpenedWork();
   const { work } = opened;
+  const { requestKey } = send.attempt;
   const source = SOURCE_NAME[work.source];
   const missing = missingFilesOf(state).map(({ name }) => name);
   const checked = elsewhere || send.check === 'missing' || send.check === 'gone';
@@ -91,22 +92,26 @@ export function UnsureWork({
         <b>Neisté odoslanie.</b> {sentences.join(' ')}
       </p>
       <div className="cm-unsure-f">
-        <Button
-          key="discard"
+        <ActButton
+          meaning={meaningOf('discard', requestKey)}
           onClick={() => {
             discard(state, work);
           }}
         >
           Odišla, zahodiť text
-        </Button>
+        </ActButton>
         {repeatable ? (
-          <ActButton key="resend" disabled={!canResend} onClick={onResend}>
+          <ActButton
+            meaning={meaningOf('resend', requestKey)}
+            disabled={!canResend}
+            onClick={onResend}
+          >
             Poslať znova
           </ActButton>
         ) : null}
         {replaceable ? (
           <ActButton
-            key="anew"
+            meaning={meaningOf('anew', requestKey)}
             onClick={() => {
               writeAnew(state, work);
             }}
@@ -116,7 +121,7 @@ export function UnsureWork({
         ) : null}
         {checked ? null : (
           <ActButton
-            key="check"
+            meaning={meaningOf('check', requestKey)}
             disabled={send.check === 'checking'}
             onClick={() => {
               void checkWork(opened);

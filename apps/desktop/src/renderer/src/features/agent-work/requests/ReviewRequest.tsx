@@ -1,4 +1,5 @@
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { RequestBar } from './RequestBar';
 import type { RequestProps } from './request-props';
 import { useRequestActions } from './use-request-actions';
@@ -25,6 +26,7 @@ export function ReviewRequest({ request, blocked }: RequestProps<'review'>) {
       {deciding ? (
         <>
           <ActButton
+            meaning={meaningOf('return', request)}
             disabled={actions.locked}
             onClick={() => {
               actions.write('return');
@@ -33,6 +35,7 @@ export function ReviewRequest({ request, blocked }: RequestProps<'review'>) {
             Vrátiť na dopracovanie
           </ActButton>
           <ActButton
+            meaning={meaningOf('approve', request)}
             variant="primary"
             disabled={actions.locked}
             onClick={() => {

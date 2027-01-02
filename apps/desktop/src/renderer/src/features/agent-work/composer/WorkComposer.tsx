@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { ComposerArea } from '../../messenger/composer/ComposerArea';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { isCurrent, type WorkState } from '../live/work-state';
 import { useOpenedWork } from '../work-context';
 import { canResend, resendWork, settleIfDelivered, submitWork } from './deliver-work';
@@ -82,7 +83,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
     }
   }, [detail.requests, fresh, problem, work]);
   useLeaveFinishedReason(area, note);
-  const unseen = fresh && note === null && replyKey === null && hasDraft(state);
+  const unseen = note === null && replyKey === null && hasDraft(state);
   useEffect(() => {
     if (unseen) {
       patchWorkComposer(work, { replyKey: detail.replyKey });
@@ -136,6 +137,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
       <ChosenAnswers labels={chosenLabels(note, detail)} />
       {note === null && closedReason === null ? (
         <ReplyMeaning
+          replyKey={detail.replyKey}
           notice={detail.replyNotice}
           changed={changed}
           moved={isOnlySourceChanged(state, detail)}
@@ -155,7 +157,11 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
           readOnly={!unlocked}
           onPaste={files.onPaste}
           onText={(text) => {
-            patchWorkComposer(work, { text, send: { kind: 'idle' } });
+            patchWorkComposer(work, {
+              text,
+              replyKey: note === null ? (replyKey ?? detail.replyKey) : replyKey,
+              send: { kind: 'idle' },
+            });
           }}
           onSubmit={submit}
           onCancel={note === null || !unlocked ? undefined : leaveNote}
@@ -179,6 +185,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
         ) : null}
         {stop}
         <ActButton
+          meaning={meaningOf('send', note?.purpose, note?.requestId, detail.replyKey)}
           variant="primary"
           className="cm-send"
           title="Odoslať (Enter)"

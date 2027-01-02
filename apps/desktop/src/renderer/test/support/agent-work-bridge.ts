@@ -110,6 +110,7 @@ export class AgentWorkBridgeStub {
     value: PAPERCLIP_WORK,
   };
   failure: ApiErrorBody | null = null;
+  reading: 'answers' | 'fails' = 'answers';
   holdDetails = false;
   readonly writes: RecordedWrites = {
     reply: [],
@@ -180,8 +181,16 @@ export class AgentWorkBridgeStub {
 
   private watch(watcher: Watcher): () => void {
     this.watchers.add(watcher);
+    if (this.reading === 'fails') {
+      queueMicrotask(() => {
+        watcher.handlers.onEvent({
+          type: 'problem',
+          problem: { code: 'offline', message: 'Zdroj neodpovedá.' },
+        });
+      });
+    }
     const detail = this.details.get(agentWorkKeyOf(watcher.ref));
-    if (detail !== undefined && !this.holdDetails) {
+    if (detail !== undefined && this.reading === 'answers' && !this.holdDetails) {
       queueMicrotask(() => {
         if (this.watchers.has(watcher)) {
           watcher.handlers.onEvent({ type: 'detail', detail });

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { retriesKept } from '../src/features/agent-work/retry/retry-store';
 import { PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click } from './support/messenger';
 import { inWork, resetWork, settled, showWork } from './support/open-work';
+import { heldAnswer } from './support/series-work';
 import { paperclipDetail, workStub } from './support/work-fixture';
 
 const failed = () =>
@@ -74,5 +76,45 @@ describe('trying a failed run again', () => {
     });
     await screen.findAllByText(/Spojenie so zdrojom/);
     expect(inWork().queryByRole('region', { name: 'Neúspešný beh' })).toBeNull();
+  });
+
+  it('forgets what belonged to an offer that is gone', async () => {
+    const stub = await showFailed();
+    stub.failure = { code: 'conflict', message: 'Agent je pozastavený.' };
+    click(retry());
+    await settled();
+    act(() => {
+      stub.setDetail(paperclipDetail({ state: 'working', working: true, requests: [] }));
+    });
+    expect(retriesKept()).toBe(0);
+    act(() => {
+      stub.setDetail(failed());
+    });
+    expect(inWork().queryByText(/Agent je pozastavený\./)).toBeNull();
+  });
+
+  it('forgets what belonged to another setup of the source', async () => {
+    const stub = await showFailed();
+    stub.failure = { code: 'conflict', message: 'Agent je pozastavený.' };
+    click(retry());
+    await settled();
+    act(() => {
+      stub.setDetail({ ...failed(), sourceKey: 'paperclip-2' });
+    });
+    expect(inWork().queryByText(/Agent je pozastavený\./)).toBeNull();
+    expect(retriesKept()).toBe(0);
+  });
+
+  it('puts nothing back when the answer comes after the offer is gone', async () => {
+    const stub = await showFailed();
+    const held = heldAnswer();
+    stub.written = held.answer;
+    click(retry());
+    act(() => {
+      stub.setDetail(paperclipDetail({ state: 'working', working: true, requests: [] }));
+    });
+    held.open();
+    await settled();
+    expect(retriesKept()).toBe(0);
   });
 });

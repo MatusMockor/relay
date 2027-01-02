@@ -1,5 +1,6 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { checkDecision, decideAgain, giveUpDecision } from './decide';
 import type { UncertainDecision } from './decision-store';
@@ -37,10 +38,11 @@ export interface UnsureDecisionActsProps {
 
 export function UnsureDecisionActs({ state, requestId, blocked }: UnsureDecisionActsProps) {
   const opened = useOpenedWork();
+  const { requestKey } = state.attempt;
   return (
     <>
       <ActButton
-        key="give-up"
+        meaning={meaningOf('give-up', requestKey)}
         disabled={blocked}
         onClick={() => {
           giveUpDecision(opened, requestId);
@@ -50,7 +52,7 @@ export function UnsureDecisionActs({ state, requestId, blocked }: UnsureDecision
       </ActButton>
       {state.check === 'missing' ? (
         <ActButton
-          key="again"
+          meaning={meaningOf('again', requestKey)}
           disabled={blocked}
           onClick={() => {
             void decideAgain(opened, requestId);
@@ -60,7 +62,7 @@ export function UnsureDecisionActs({ state, requestId, blocked }: UnsureDecision
         </ActButton>
       ) : (
         <ActButton
-          key="check"
+          meaning={meaningOf('check', requestKey)}
           disabled={state.check === 'checking'}
           onClick={() => {
             void checkDecision(opened, requestId);

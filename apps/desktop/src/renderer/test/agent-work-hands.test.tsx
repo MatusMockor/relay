@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { stopLabel } from '../src/features/agent-work/composer/stop-label';
 import { PAPERCLIP_WORK } from './support/agent-work-bridge';
-import { click } from './support/messenger';
+import { click, pressIn, typeInto } from './support/messenger';
 import {
   conversation,
   field,
@@ -133,6 +133,28 @@ describe('a remembered run', () => {
       expect(actButton('Schváliť').hasAttribute('disabled')).toBe(false);
     });
     expect(stub.writes.decide).toEqual([]);
+  });
+});
+
+describe('a message written into a remembered run', () => {
+  beforeEach(resetWork);
+  afterEach(resetWork);
+
+  it('asks again when the confirmed state gives it another meaning', async () => {
+    const stub = await showCoffee({ replyKey: 'first' });
+    press('j');
+    await isReady(ROOM);
+    stub.holdDetails = true;
+    openWork(PAPERCLIP_WORK);
+    typeInto(field(), 'Doplň cenu dopravy.');
+    act(() => {
+      stub.setDetail(coffee({ replyKey: 'second', replyNotice: 'Spustí agenta.' }));
+    });
+    await settled();
+    expect(inWork().getByText('Medzitým sa zmenilo, čo správa urobí.')).toBeDefined();
+    pressIn(field(), 'Enter');
+    await settled();
+    expect(stub.writes.reply).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
-import { Button } from '@relay/ui';
+import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { useSaidAbove } from '../write/use-unsent-text';
 import { giveUpDecision } from './decide';
@@ -22,13 +23,14 @@ export function GoneDecision({ requestId, state }: UnsettledDecision) {
         </p>
       </div>
       <div className="aw-bar-f">
-        <Button
+        <ActButton
+          meaning={meaningOf('seen', state.kind, state.attempt.requestKey)}
           onClick={() => {
             giveUpDecision(opened, requestId);
           }}
         >
           Rozumiem
-        </Button>
+        </ActButton>
       </div>
     </section>
   );

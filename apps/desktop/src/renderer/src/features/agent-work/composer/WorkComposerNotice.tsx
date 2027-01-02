@@ -1,6 +1,7 @@
 import { MAX_AGENT_WORK_TEXT } from '@relay/shared';
-import { Button } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { type UnsentText, useUnsentText } from '../write/use-unsent-text';
 import { finishReason, keepReasonAsMessage } from './reason-draft';
@@ -61,20 +62,22 @@ export function WorkComposerNotice({
   if (stale && send.kind !== 'sending') {
     return (
       <Warning text={staleText(state, unsentText)}>
-        <Button
+        <ActButton
+          meaning={meaningOf('discard', state.note)}
           onClick={() => {
             finishReason(work);
           }}
         >
           Zahodiť
-        </Button>
-        <Button
+        </ActButton>
+        <ActButton
+          meaning={meaningOf('keep', state.note)}
           onClick={() => {
             keepReasonAsMessage(work);
           }}
         >
           Nechať ako správu
-        </Button>
+        </ActButton>
       </Warning>
     );
   }
@@ -97,13 +100,14 @@ export function WorkComposerNotice({
       <Warning
         text={`Prílohy sa po reštarte nezachovali, pridaj ich znova: ${lostFiles.join(', ')}.`}
       >
-        <Button
+        <ActButton
+          meaning={meaningOf('lost', lostFiles)}
           onClick={() => {
             patchWorkComposer(work, { lostFiles: [] });
           }}
         >
           Rozumiem
-        </Button>
+        </ActButton>
       </Warning>
     );
   }

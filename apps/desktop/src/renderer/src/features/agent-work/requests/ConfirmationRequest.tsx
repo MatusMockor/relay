@@ -1,5 +1,6 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { quoted } from '../write/quoted';
 import { RequestBar } from './RequestBar';
 import { RequestText } from './RequestText';
@@ -42,6 +43,7 @@ export function ConfirmationRequest({ request, blocked }: RequestProps<'confirma
       {actions.note === null ? (
         <>
           <ActButton
+            meaning={meaningOf('reject', request)}
             disabled={actions.locked}
             onClick={() => {
               if (request.rejectNeedsReason) {
@@ -54,6 +56,7 @@ export function ConfirmationRequest({ request, blocked }: RequestProps<'confirma
             Odmietnuť návrh
           </ActButton>
           <ActButton
+            meaning={meaningOf('accept', request)}
             variant="primary"
             disabled={actions.locked}
             onClick={() => {

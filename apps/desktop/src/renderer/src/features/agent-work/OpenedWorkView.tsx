@@ -20,6 +20,7 @@ import { SettledPresses } from './press/SettledPresses';
 import { forgetFailedDecisions } from './requests/decision-store';
 import { WorkRequests } from './requests/WorkRequests';
 import { RetryBar } from './retry/RetryBar';
+import { useKeptRetry } from './retry/use-kept-retry';
 import { useWorkRun } from './runs/use-work-runs';
 import { hasArrived } from './series/show-run';
 import { WorkSeriesBar } from './series/WorkSeriesBar';
@@ -86,6 +87,7 @@ function WorkActs({ state, reading }: WorkActsProps) {
   const { detail, problem, fresh } = state;
   const { work } = useOpenedWork();
   const writing = useWorkComposer(work).note !== null;
+  useKeptRetry(state);
   if (detail === null || isGone(problem)) {
     return null;
   }

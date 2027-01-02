@@ -22,24 +22,18 @@ export const moveAfterDecision = async (
   if (item === null) {
     return;
   }
-  const { key, sending } = item;
-  if (!isShown(work)) {
-    if (sending === requestId) {
-      solveItem(key);
-    }
-    return;
-  }
-  if (hasMore(work, workSlot(work).read().detail, requestId)) {
+  const { key } = item;
+  if (!isShown(work) || hasMore(work, workSlot(work).read().detail, requestId)) {
     return;
   }
   const confirmedAt = performance.now();
   const detail = await watcher.reread();
-  if (hasMore(work, detail, requestId)) {
+  if (detail === null || hasMore(work, detail, requestId)) {
     return;
   }
   solveItem(key);
   const inTime = performance.now() - confirmedAt < MOVE_WITHIN_MS;
-  if (detail !== null && inTime && isCurrent(key) && canLeaveByItself(work)) {
+  if (inTime && isCurrent(key) && canLeaveByItself(work)) {
     nextInSeries();
   }
 };
