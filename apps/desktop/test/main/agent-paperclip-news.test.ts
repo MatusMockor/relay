@@ -127,6 +127,17 @@ describe('notifications about requests of Paperclip', () => {
     expect(world.shown).toHaveLength(2);
   });
 
+  it('knows the task of an approval also from its related issue', async () => {
+    const related = {
+      ...approval(),
+      subject: { kind: 'approval', id: 'a1', title: 'Nákup' },
+      relatedIssue: { id: issueId(1), title: 'Ponuka' },
+    };
+    await show(related);
+    await show(related, review(FOR_APPROVAL, 1));
+    expect(world.shown).toHaveLength(1);
+  });
+
   it('tells a real review also beside a linked approval', async () => {
     await show(approval());
     await show(approval(), review(FOR_APPROVAL, 1, 'owner'));

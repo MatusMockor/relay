@@ -103,9 +103,10 @@ export class PaperclipIssueBook {
       return this.readFully(wanted, now);
     }
     const absent = isCertain ? new Set([...known.absent, ...unknown]) : known.absent;
+    const missing = new Set(coverage === 'full' ? unknown : []);
     const unreached = new Set(
-      [...known.unreached, ...(coverage === 'full' ? [] : unknown)].filter(
-        (id) => !isClosedIssue(byId.get(id)?.status),
+      [...known.unreached, ...unknown].filter(
+        (id) => !missing.has(id) && !isClosedIssue(byId.get(id)?.status),
       ),
     );
     this.known.set(companyId, { ...known, byId, absent, unreached });

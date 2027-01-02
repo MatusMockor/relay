@@ -1,15 +1,18 @@
 import { toIso } from '../core/timestamp';
 import type { PaperclipCards } from './paperclip-client';
 import type { PaperclipCard } from './paperclip-schemas';
+import { issueIdOfCard } from './paperclip-work-ref';
 
 const REVIEW = 'review';
 const FOR_APPROVAL = 'Issue is in review with a linked pending approval.';
 
 const isOnlyForApproval = (
   { subject, whyNow }: PaperclipCard,
-  approved: ReadonlySet<string | null | undefined>,
+  approved: ReadonlySet<string | null>,
 ): boolean =>
-  whyNow?.trim() === FOR_APPROVAL && !subject.metadata?.assigneeUserId && approved.has(subject.id);
+  whyNow?.trim() === FOR_APPROVAL &&
+  !subject.metadata?.assigneeUserId &&
+  approved.has(subject.id ?? null);
 
 export class PaperclipReviewRounds {
   private readonly companies = new Map<string, ReadonlyMap<string, string>>();
@@ -17,9 +20,7 @@ export class PaperclipReviewRounds {
   follow(companyId: string, { cards, isComplete }: PaperclipCards): ReadonlyMap<string, string> {
     const before = this.companies.get(companyId) ?? new Map<string, string>();
     const approved = new Set(
-      cards
-        .filter(({ sourceKind }) => sourceKind === 'approval')
-        .map(({ subject }) => subject.metadata?.issueId),
+      cards.filter(({ sourceKind }) => sourceKind === 'approval').map(issueIdOfCard),
     );
     const open = cards.flatMap((card): [string, string][] => {
       const { id } = card.subject;

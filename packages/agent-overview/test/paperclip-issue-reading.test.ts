@@ -154,6 +154,21 @@ describe('the tasks behind the listed Paperclip runs', () => {
     }
   });
 
+  it('are certain again once a complete search does not know them', async () => {
+    stub.finished = [run(2, 'failed')];
+    stub.issueStatuses.set(issueId(2), 'hidden');
+    stub.searchStatus = 429;
+    expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+    stub.searchStatus = 200;
+    for (let turn = 0; turn < 2; turn += 1) {
+      wait(15_000);
+      expect(await readSource(source)).toMatchObject({
+        limited: false,
+        runs: [{ state: 'failed' }],
+      });
+    }
+  });
+
   it('are not called failed while the search of Paperclip is busy', async () => {
     stub.finished = [run(2, 'failed')];
     stub.issueStatuses.set(issueId(2), 'done');
