@@ -21,10 +21,15 @@ export interface TurnRow {
 
 export type TurnEnding =
   | { readonly state: 'failed'; readonly reason: string | null; readonly at?: number | null }
-  | { readonly state: 'done'; readonly ending: Extract<AgentRunEnding, 'interrupted' | 'idle'> };
+  | {
+      readonly state: 'done';
+      readonly ending: Extract<AgentRunEnding, 'interrupted' | 'idle' | 'unverified'>;
+    };
 
 export const IDLE: TurnEnding = { state: 'done', ending: 'idle' };
 export const INTERRUPTED: TurnEnding = { state: 'done', ending: 'interrupted' };
+
+export const UNVERIFIED: TurnEnding = { state: 'done', ending: 'unverified' };
 
 export const isFailedTurn = ({
   display_kind: kind,

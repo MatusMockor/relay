@@ -118,11 +118,13 @@ describe('how a Hermes conversation ended', () => {
     expect(stub.calls.map(({ method }) => method)).not.toContain('session.transcript');
   });
 
-  it('is unknown, not failed, when the stored messages cannot be read', async () => {
+  it('is not verified while the stored messages cannot be read, never done without work', async () => {
     stub.hidesResults = true;
     stub.gateway.add({ id: 'a', profile: 'work', rows: [failedTurn({ error: 'x' })] });
     const source = sourceOf();
-    expect((await readSource(source)).runs).toMatchObject([{ state: 'done', ending: 'idle' }]);
+    expect((await readSource(source)).runs).toMatchObject([
+      { state: 'done', ending: 'unverified' },
+    ]);
     source.release();
   });
 });

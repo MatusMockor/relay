@@ -27,6 +27,7 @@ export const AgentRunEndingSchema = z.enum([
   'cancelled',
   'interrupted',
   'idle',
+  'unverified',
 ]);
 export type AgentRunEnding = z.infer<typeof AgentRunEndingSchema>;
 

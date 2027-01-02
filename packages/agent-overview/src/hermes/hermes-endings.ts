@@ -1,6 +1,6 @@
 import type { HermesWorkRef } from '@relay/shared/domain';
 import { AgentSourceError, isSignInRequired } from '../core/agent-source-error';
-import { IDLE, type TurnEnding, turnEndingOf } from './turn-ending';
+import { type TurnEnding, turnEndingOf, UNVERIFIED } from './turn-ending';
 import type { StoredTurns } from './work/hermes-stored-messages';
 
 const MAX_PARALLEL = 4;
@@ -90,7 +90,7 @@ export class HermesEndings {
 
   private endingOf(ref: HermesWorkRef, signal: AbortSignal): Promise<TurnEnding | null> {
     return this.turns.latest(ref, signal).then(
-      (rows) => (rows === null ? IDLE : turnEndingOf(rows)),
+      (rows) => (rows === null ? UNVERIFIED : turnEndingOf(rows)),
       (error: unknown) => {
         if (error instanceof AgentSourceError && !isSignInRequired(error)) {
           return null;

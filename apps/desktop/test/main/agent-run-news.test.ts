@@ -115,7 +115,7 @@ describe('what is new about agents', () => {
     const ended = (ending: AgentRun['ending']) => world.run({ state: 'done', ending });
     await world.read([world.run()]);
     await world.read([ended(null)]);
-    await world.read([ended(null)]);
+    await world.read([ended('unverified')]);
     expect(world.shown).toEqual([]);
 
     await world.read([ended('idle')]);
@@ -123,7 +123,7 @@ describe('what is new about agents', () => {
     expect(world.shown).toMatchObject([{ title: 'Hermes · Hotové' }]);
 
     await world.read([world.run()]);
-    await world.read([ended(null)]);
+    await world.read([ended('unverified')]);
     await world.read([world.run({ state: 'failed', event: 'turn:1' })]);
     expect(world.shown.map(({ title }) => title)).toEqual(['Hermes · Hotové', 'Hermes · Zlyhalo']);
   });
