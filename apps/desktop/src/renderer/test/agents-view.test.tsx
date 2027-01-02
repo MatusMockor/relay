@@ -59,7 +59,7 @@ describe('agents view', () => {
       'Čaká na teba',
       'Zlyhalo',
       'Pracuje',
-      'Dokončené',
+      'Hotové',
     ]);
     expect(titles()).toEqual(['newer-question', 'older-question', 'broken', 'busy', 'done']);
   });
