@@ -1,5 +1,5 @@
 import { describeError } from '@relay/client';
-import type { AgentWorkFile, AgentWorkRef } from '@relay/shared';
+import type { AgentWorkFile, AgentWorkOutput, AgentWorkRef } from '@relay/shared';
 import { useState } from 'react';
 import { useAppContext } from '../../../data/hooks/services-context';
 import { showToast } from '../../../state/toast-store';
@@ -8,7 +8,7 @@ import { dayAndTime } from '../../agents/run-time';
 import { fileBadge } from '../../messenger/files/chat-file-kind';
 import { jumpToEntry } from '../feed/feed-jump';
 import { useAgentWorkClient } from '../use-agent-work-client';
-import type { WorkFileOutput, WorkOutput } from './work-blocks';
+import type { WorkFileOutput } from './work-blocks';
 
 interface RowTextProps {
   readonly name: string;
@@ -49,7 +49,7 @@ const useFileOpening = (work: AgentWorkRef, { id, name }: AgentWorkFile) => {
 interface FileRowProps {
   readonly work: AgentWorkRef;
   readonly output: WorkFileOutput;
-  readonly reachable: boolean;
+  readonly reachable: ReadonlySet<string>;
 }
 
 const NAME_ONLY = 'Služba poskytla iba názov súboru';
@@ -68,7 +68,7 @@ function FileRow({ work, output, reachable }: FileRowProps) {
     );
   }
   const title = `${file.name} - ${NAME_ONLY}`;
-  return entryId !== null && reachable ? (
+  return entryId !== null && reachable.has(entryId) ? (
     <button
       type="button"
       title={title}
@@ -87,8 +87,8 @@ function FileRow({ work, output, reachable }: FileRowProps) {
 
 export interface WorkOutputRowProps {
   readonly work: AgentWorkRef;
-  readonly output: WorkOutput;
-  readonly reachable: boolean;
+  readonly output: AgentWorkOutput;
+  readonly reachable: ReadonlySet<string>;
 }
 
 export function WorkOutputRow({ work, output, reachable }: WorkOutputRowProps) {
