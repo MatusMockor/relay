@@ -32,12 +32,6 @@ export const isWorkWaiting = (work: AgentWorkRef): boolean | null => {
 const isStuck = ({ state, requests }: AgentWorkDetail): boolean =>
   state === 'needsMe' && requests.length === 0;
 
-export const onlyRequestOf = (work: AgentWorkRef): string | null => {
-  const { detail } = workSlot(work).read();
-  const [only, ...others] = detail === null ? [] : openRequestsOf(work, detail);
-  return only === undefined || others.length > 0 ? null : only;
-};
-
 const hasUnsent = (work: AgentWorkRef): boolean => {
   const { text, files, lostFiles, note, send } = workComposerOf(work);
   return (

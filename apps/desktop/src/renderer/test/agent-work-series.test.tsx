@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
 import { PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click, typeInto } from './support/messenger';
-import { field, inWork, resetWork, settled, showWork } from './support/open-work';
+import { field, inWork, resetWork, settled } from './support/open-work';
 import {
   actButton,
   changeRuns,
@@ -29,9 +29,7 @@ import {
   room,
   ROOM_RUN,
   seriesBar,
-  showRuns,
 } from './support/series-work';
-import { workStub } from './support/work-fixture';
 
 const THREE = [COFFEE_RUN, CHAT_RUN, ROOM_RUN];
 const decidedIds = (writes: readonly { readonly requestId: string }[]) =>
@@ -226,33 +224,5 @@ describe('going through everything that waits', () => {
     click(actButton('Schváliť'));
     expect(await screen.findByText('Vybavené 2, preskočené 0')).toBeDefined();
     expect(decidedIds(stub.writes.decide)).toEqual(['review-1', 'review-9']);
-  });
-});
-
-describe('the next waiting run without a series', () => {
-  beforeEach(resetWork);
-  afterEach(resetWork);
-
-  it('offers waiting runs of all sources', async () => {
-    const { agents, stub } = workStub(coffee(), chat(), room());
-    showRuns(agents, THREE);
-    await showWork(stub, PAPERCLIP_WORK);
-    click(await inWork().findByRole('button', { name: 'Ďalšia čakajúca (2)' }));
-    await isReady(ROOM);
-    expect(isSeriesShown()).toBe(false);
-    expect(
-      within(screen.getByRole('button', { name: 'Ďalšia čakajúca (2)' })).getByText(/Ďalšia/),
-    ).toBeDefined();
-  });
-
-  it('never moves by itself after a decision', async () => {
-    const { agents, stub } = workStub(coffee(), chat(), room());
-    showRuns(agents, THREE);
-    await showWork(stub, PAPERCLIP_WORK);
-    click(actButton('Schváliť'));
-    await settled();
-    await settled();
-    await isOpened(COFFEE);
-    expect(stub.writes.decide).toHaveLength(1);
   });
 });

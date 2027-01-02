@@ -1,6 +1,8 @@
 import { sameAgentWork } from '@relay/shared';
 import { useEffect } from 'react';
+import { runKeyOf } from '../../agents/run-key';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useWork } from '../live/work-store';
 import { useDecisions } from '../requests/decision-store';
 import { useOpenedWork } from '../work-context';
@@ -27,10 +29,12 @@ export function WorkSeriesBar() {
     return <SeriesBar series={series} item={item} waiting={isItemWaiting(item)} />;
   }
   const others = othersWaiting(waiting, work);
-  return others.length === 0 ? null : (
+  const [next] = others;
+  return next === undefined ? null : (
     <div className="aw-series">
       <span className="sp" />
       <ActButton
+        meaning={meaningOf('next', runKeyOf(next))}
         onClick={() => {
           stepWaiting(work, 1);
         }}

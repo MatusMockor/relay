@@ -1,5 +1,6 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { unsentText } from '../write/unsent-text';
 import { checkRetry, type RetryState, retryRun, useRetry } from './retry-store';
@@ -36,7 +37,7 @@ export interface RetryBarProps {
 export function RetryBar({ sourceKey, retry, blocked }: RetryBarProps) {
   const opened = useOpenedWork();
   const offer = { sourceKey, retryKey: retry.key };
-  const state = useRetry(opened.work, retry.key);
+  const state = useRetry(opened.work, offer);
   const progress = PROGRESS[state.kind];
   return (
     <section className="aw-bar" aria-label="Neúspešný beh">
@@ -52,7 +53,7 @@ export function RetryBar({ sourceKey, retry, blocked }: RetryBarProps) {
       <div className="aw-bar-f">
         {state.kind === 'uncertain' ? (
           <ActButton
-            key="check"
+            meaning={meaningOf('check', sourceKey, retry.key)}
             onClick={() => {
               void checkRetry(opened, offer);
             }}
@@ -61,7 +62,7 @@ export function RetryBar({ sourceKey, retry, blocked }: RetryBarProps) {
           </ActButton>
         ) : (
           <ActButton
-            key="retry"
+            meaning={meaningOf('retry', sourceKey, retry.key)}
             disabled={blocked || progress !== undefined}
             onClick={() => {
               void retryRun(opened, offer);

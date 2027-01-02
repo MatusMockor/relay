@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { visibleChoice } from './visible-command';
 import type { RequestProps } from './request-props';
 import { useRequestActions } from './use-request-actions';
@@ -58,6 +59,7 @@ export function QuestionChoices({ request, blocked }: RequestProps<'question'>) 
       )}
       {allowsText && note === null ? (
         <ActButton
+          meaning={meaningOf('write', request)}
           disabled={locked}
           onClick={() => {
             actions.write('answer', joined);
@@ -68,6 +70,7 @@ export function QuestionChoices({ request, blocked }: RequestProps<'question'>) 
       ) : null}
       {options.length > 0 && note === null ? (
         <ActButton
+          meaning={meaningOf('answer', request, picked)}
           variant="primary"
           disabled={locked || picked.length === 0}
           onClick={() => {

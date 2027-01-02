@@ -1,4 +1,4 @@
-import { type AgentWorkRef, agentWorkKeyOf } from '@relay/shared';
+import { type AgentWorkRef, agentWorkKeyOf, type AgentWorkSourceKind } from '@relay/shared';
 import { create } from 'zustand';
 import type { OpenedWork } from '../work-context';
 import { outcomeOf } from '../write/write-outcome';
@@ -11,30 +11,66 @@ export type RetryState =
   | { readonly kind: 'uncertain'; readonly message: string | null; readonly silent: boolean }
   | { readonly kind: 'failed'; readonly message: string };
 
-interface RetryStore {
-  readonly retries: Readonly<Record<string, RetryState>>;
-}
-
 export interface RetryOffer {
   readonly sourceKey: string;
   readonly retryKey: string;
+}
+
+interface KeptRetry extends RetryOffer {
+  readonly source: AgentWorkSourceKind;
+  readonly state: RetryState;
+}
+
+interface RetryStore {
+  readonly retries: Readonly<Record<string, KeptRetry>>;
 }
 
 const IDLE: RetryState = { kind: 'idle' };
 
 const useRetryStore = create<RetryStore>(() => ({ retries: {} }));
 
-const keyOf = (work: AgentWorkRef, retryKey: string): string =>
-  JSON.stringify([agentWorkKeyOf(work), retryKey]);
+const isOf = (kept: KeptRetry, offer: RetryOffer | null): boolean =>
+  kept.sourceKey === offer?.sourceKey && kept.retryKey === offer.retryKey;
 
-const retryOf = (key: string): RetryState => useRetryStore.getState().retries[key] ?? IDLE;
-
-const setRetry = (key: string, state: RetryState): void => {
-  useRetryStore.setState(({ retries }) => ({ retries: { ...retries, [key]: state } }));
+const stateIn = ({ retries }: RetryStore, work: AgentWorkRef, offer: RetryOffer): RetryState => {
+  const kept = retries[agentWorkKeyOf(work)];
+  return kept !== undefined && isOf(kept, offer) ? kept.state : IDLE;
 };
 
-export const useRetry = (work: AgentWorkRef, retryKey: string): RetryState =>
-  useRetryStore(({ retries }) => retries[keyOf(work, retryKey)] ?? IDLE);
+const retryOf = (work: AgentWorkRef, offer: RetryOffer): RetryState =>
+  stateIn(useRetryStore.getState(), work, offer);
+
+const setRetry = (
+  work: AgentWorkRef,
+  { sourceKey, retryKey }: RetryOffer,
+  state: RetryState,
+): void => {
+  const kept: KeptRetry = { sourceKey, retryKey, source: work.source, state };
+  useRetryStore.setState(({ retries }) => ({
+    retries: { ...retries, [agentWorkKeyOf(work)]: kept },
+  }));
+};
+
+const forget = (isForgotten: (workKey: string, kept: KeptRetry) => boolean): void => {
+  const known = Object.entries(useRetryStore.getState().retries);
+  const kept = known.filter(([workKey, retry]) => !isForgotten(workKey, retry));
+  if (kept.length < known.length) {
+    useRetryStore.setState({ retries: Object.fromEntries(kept) });
+  }
+};
+
+export const useRetry = (work: AgentWorkRef, offer: RetryOffer): RetryState =>
+  useRetryStore((store) => stateIn(store, work, offer));
+
+export const retriesKept = (): number => Object.keys(useRetryStore.getState().retries).length;
+
+export const keepRetryOf = (work: AgentWorkRef, offer: RetryOffer | null): void => {
+  forget((workKey, kept) => workKey === agentWorkKeyOf(work) && !isOf(kept, offer));
+};
+
+export const forgetRetriesOf = (source: AgentWorkSourceKind): void => {
+  forget((_workKey, kept) => kept.source === source);
+};
 
 export const resetRetries = (): void => {
   useRetryStore.setState({ retries: {} });
@@ -42,18 +78,22 @@ export const resetRetries = (): void => {
 
 export const retryRun = async (
   { work, client, watcher }: OpenedWork,
-  { sourceKey, retryKey }: RetryOffer,
+  offer: RetryOffer,
 ): Promise<void> => {
-  const key = keyOf(work, retryKey);
-  const { kind } = retryOf(key);
+  const { kind } = retryOf(work, offer);
   if (kind !== 'idle' && kind !== 'failed') {
     return;
   }
-  setRetry(key, { kind: 'sending' });
+  const sending: RetryState = { kind: 'sending' };
+  setRetry(work, offer, sending);
+  const { sourceKey, retryKey } = offer;
   const outcome = await outcomeOf(() =>
     client.retry({ ref: work, sourceKey, retryKey, requestKey: crypto.randomUUID() }),
   );
-  setRetry(key, outcome.kind === 'uncertain' ? { ...outcome, silent: false } : outcome);
+  if (retryOf(work, offer) !== sending) {
+    return;
+  }
+  setRetry(work, offer, outcome.kind === 'uncertain' ? { ...outcome, silent: false } : outcome);
   if (outcome.kind === 'done') {
     await watcher.reread();
   }
@@ -61,14 +101,16 @@ export const retryRun = async (
 
 export const checkRetry = async (
   { work, watcher }: OpenedWork,
-  { retryKey }: RetryOffer,
+  offer: RetryOffer,
 ): Promise<void> => {
-  const key = keyOf(work, retryKey);
-  const state = retryOf(key);
+  const state = retryOf(work, offer);
   if (state.kind !== 'uncertain') {
     return;
   }
-  setRetry(key, { kind: 'checking' });
+  const checking: RetryState = { kind: 'checking' };
+  setRetry(work, offer, checking);
   const detail = await watcher.reread();
-  setRetry(key, detail === null ? { ...state, silent: true } : IDLE);
+  if (retryOf(work, offer) === checking) {
+    setRetry(work, offer, detail === null ? { ...state, silent: true } : IDLE);
+  }
 };

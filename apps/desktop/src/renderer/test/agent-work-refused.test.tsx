@@ -17,6 +17,7 @@ import { hermesDetail, paperclipDetail, workStub } from './support/work-fixture'
 
 const REASON = 'Úloha sa medzitým zmenila a nič sa neodoslalo.';
 const BAR = 'Neodoslané rozhodnutie';
+const DENIED = 'Paperclip toto spojenie nepovolil.';
 
 const REVIEW: AgentWorkRequest = { kind: 'review', id: 'review-1' };
 const PERMISSION: AgentWorkRequest = {
@@ -45,6 +46,11 @@ const QUESTION: AgentWorkRequest = {
 const button = (name: string) => inWork().getByRole('button', { name });
 const refusedBar = () => within(inWork().getByRole('region', { name: BAR }));
 const isBarShown = () => inWork().queryByRole('region', { name: BAR }) !== null;
+
+const writeAndSend = (): void => {
+  typeInto(field(), 'Doplň cenu dopravy.');
+  click(sendButton());
+};
 
 const refuse = (stub: AgentWorkBridgeStub): void => {
   stub.failure = { code: 'conflict', message: REASON };
@@ -118,6 +124,40 @@ describe('a refused decision whose request is gone', () => {
     openWork({ ...PAPERCLIP_WORK });
     await settled();
     expect(isBarShown()).toBe(true);
+  });
+
+  it.each([
+    ['a reply', 'Správa sa neodoslala.', writeAndSend],
+    [
+      'a return',
+      'Správa sa neodoslala.',
+      () => {
+        click(button('Vrátiť na dopracovanie'));
+        writeAndSend();
+      },
+    ],
+    [
+      'an approval',
+      'Nepodarilo sa odoslať.',
+      () => {
+        click(button('Schváliť'));
+      },
+    ],
+  ])('says once why the source let nothing through: %s', async (_name, title, send) => {
+    const { stub } = workStub(paperclipDetail({ requests: [REVIEW] }));
+    await showWork(stub, PAPERCLIP_WORK);
+    stub.failure = { code: 'unauthorized', message: DENIED };
+    send();
+    await settled();
+    expect(inWork().getAllByText(new RegExp(DENIED))).toHaveLength(1);
+    act(() => {
+      stub.publish(PAPERCLIP_WORK, {
+        type: 'problem',
+        problem: { code: 'signInRequired', message: DENIED },
+      });
+    });
+    expect(inWork().getAllByText(new RegExp(DENIED))).toHaveLength(1);
+    expect(inWork().getByText(title)).toBeDefined();
   });
 
   it('keeps the reason next to the text of a refused return', async () => {

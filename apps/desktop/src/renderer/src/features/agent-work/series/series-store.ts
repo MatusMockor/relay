@@ -7,7 +7,7 @@ import {
   addedTo,
   changeItem,
   closedItem,
-  isSameRun,
+  currentRunOf,
   isStillWaiting,
   itemsOf,
   nextWaiting,
@@ -20,7 +20,7 @@ import {
   withAdded,
 } from './series-model';
 import { listOrigin, showRun } from './show-run';
-import { isWorkWaiting, onlyRequestOf } from './work-waiting';
+import { isWorkWaiting } from './work-waiting';
 
 export interface Series {
   readonly items: SeriesItems;
@@ -70,7 +70,7 @@ const show = ({ key, run }: SeriesItem): void => {
     return;
   }
   changeSeries(() => ({ current: key }));
-  showRun(known?.waiting.find((other) => isSameRun(other, run)) ?? run, series.origin);
+  showRun(currentRunOf(known, run), series.origin);
 };
 
 export const startSeries = (runs: readonly AgentRun[]): void => {
@@ -120,13 +120,10 @@ export const isItemWaiting = ({ run, outcome }: SeriesItem): boolean => {
 };
 
 const leftItem = (item: SeriesItem): SeriesItem => {
-  const { outcome, run } = item;
-  if (outcome === 'solved') {
+  if (item.outcome === 'solved') {
     return item;
   }
-  return isItemWaiting(item)
-    ? { ...item, outcome: 'skipped', sending: run.work === null ? null : onlyRequestOf(run.work) }
-    : closedItem(item);
+  return isItemWaiting(item) ? { ...item, outcome: 'skipped' } : closedItem(item);
 };
 
 export const nextInSeries = (): void => {
