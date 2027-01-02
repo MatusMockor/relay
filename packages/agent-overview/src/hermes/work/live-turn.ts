@@ -15,6 +15,7 @@ const ToolSchema = z.object({
   tool_id: TextSchema,
   name: z.string(),
   context: TextSchema,
+  args: z.object({ path: TextSchema }).nullish().catch(null),
   is_error: z.boolean().nullish(),
   result: z.unknown(),
 });
@@ -205,10 +206,11 @@ export class LiveTurn {
       return;
     }
     const context = data.context?.trim() ?? '';
+    const path = data.args?.path?.trim() || null;
     this.tools += 1;
     this.parts.push({
       kind: 'tool',
-      item: { kind: 'tool', id, at, name: data.name, context, state },
+      item: { kind: 'tool', id, at, name: data.name, context, path, state },
     });
   }
 

@@ -37,6 +37,8 @@ export const storedResults = (
     tool_call_id: row.tool_call_id ?? null,
     timestamp: row.timestamp,
     effect_disposition: conversation.skipped.has(String(row.tool_call_id)) ? 'none' : null,
+    display_kind: row.display_kind ?? null,
+    display_metadata: row.display_metadata ?? null,
     content: conversation.results.get(String(row.tool_call_id)) ?? row.text ?? '',
   }));
   const pagination = { has_more: start > 0, next_cursor: start > 0 ? String(start) : null };

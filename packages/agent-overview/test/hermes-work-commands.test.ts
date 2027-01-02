@@ -37,8 +37,9 @@ const NOT_RUN: readonly (readonly [string, string, unknown])[] = [
   ],
 ];
 
-const RAN: readonly (readonly [string, string, unknown])[] = [
-  ['a success', 'terminal', { output: 'ok', exit_code: 0, error: null }],
+const SUCCESS = { output: 'ok', exit_code: 0, error: null };
+
+const RAN_BADLY: readonly (readonly [string, string, unknown])[] = [
   ['a non-zero exit code', 'terminal', { output: '', exit_code: 3, error: null }],
   ['a printed refusal', 'terminal', { output: 'BLOCKED: x', exit_code: 1, error: null }],
   [
@@ -164,29 +165,42 @@ describe('a Hermes command that never ran', () => {
 });
 
 describe('a Hermes command that ran', () => {
-  it.each(RAN)('keeps its stored display after %s', async (_why, name, result) => {
-    live.storeTool('t1', name, COMMAND, result);
-    live.storeTool('t2', 'terminal', 'touch x', UNANSWERED);
-    const watched = await open();
+  it('is done live and after reopening when it succeeded', async () => {
+    const work = hermesWork(stub);
+    const watched = await open(work);
+    await takePart(work, live);
+    live.startTurn();
+    live.finishTool('t1', 'terminal', COMMAND, false, SUCCESS);
+    live.finishTool('t2', 'terminal', 'touch x', false, UNANSWERED);
+    const steps = [DONE, 'failed terminal: touch x (nepodarilo sa)'];
     await watched.until(() => {
-      expect(watched.steps).toEqual([
-        `done ${name}: ${COMMAND}`,
-        'failed terminal: touch x (nepodarilo sa)',
-      ]);
+      expect(watched.steps).toEqual(steps);
     });
     await watched.leave();
+    const reopened = await open();
+    await reopened.until(() => {
+      expect(reopened.steps).toEqual(steps);
+    });
+    await reopened.leave();
   });
 
-  it.each(RAN)('keeps its live display after %s', async (_why, name, result) => {
+  it.each(RAN_BADLY)('is failed live and after reopening after %s', async (_why, name, result) => {
     const work = hermesWork(stub);
     const watched = await open(work);
     await takePart(work, live);
     live.startTurn();
     live.finishTool('t1', name, COMMAND, false, result);
+    const steps = [`failed ${name}: ${COMMAND} (nepodarilo sa)`];
     await watched.until(() => {
-      expect(watched.steps).toEqual([`done ${name}: ${COMMAND}`]);
+      expect(watched.steps).toEqual(steps);
     });
+    live.finishTurn('Hotovo.');
     await watched.leave();
+    const reopened = await open();
+    await reopened.until(({ state }) => {
+      expect([state, reopened.steps]).toEqual(['done', steps]);
+    });
+    await reopened.leave();
   });
 
   it('is not mistaken for an older one with the same id', async () => {

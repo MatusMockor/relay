@@ -1,0 +1,96 @@
+import type { AgentRunNeed, AgentWorkRequest, HermesWorkRef } from '@relay/shared/domain';
+import { AgentSourceError } from '../core/agent-source-error';
+import type { HermesSocket } from './hermes-socket';
+import { type EventPosition, lookBack } from './work/hermes-attachment';
+import { RequestBook } from './work/request-book';
+
+const TEXT_LIMIT = 500;
+const LOOKBACKS = [50, 0];
+const UNSEEN = 'unseen';
+
+interface Followed {
+  readonly position: EventPosition;
+  readonly book: RequestBook;
+}
+
+export const UNKNOWN_NEED: AgentRunNeed = { kind: 'other', text: null, expiresAt: null };
+
+const kindOf = ({ id, kind }: AgentWorkRequest): AgentRunNeed['kind'] => {
+  if (kind === 'permission' || id.startsWith('approval:')) {
+    return 'permission';
+  }
+  return kind === 'question' || id.startsWith('clarify:') ? 'question' : 'other';
+};
+
+const needOf = (book: RequestBook): AgentRunNeed => {
+  const request = book.open()[0]?.view;
+  if (request === undefined || request.id === UNSEEN || request.kind === 'review') {
+    return UNKNOWN_NEED;
+  }
+  const text = request.text.trim().slice(0, TEXT_LIMIT) || null;
+  return { kind: kindOf(request), text, expiresAt: null };
+};
+
+export class HermesNeeds {
+  private readonly followed = new Map<string, Map<string, Followed>>();
+
+  async read(
+    socket: HermesSocket,
+    profile: string,
+    waiting: readonly string[],
+  ): Promise<ReadonlyMap<string, AgentRunNeed>> {
+    const before = this.followed.get(profile);
+    const current = new Map<string, Followed>();
+    const needs = await Promise.all(
+      waiting.map(async (sessionId) => {
+        const ref: HermesWorkRef = { source: 'hermes', profile, sessionId };
+        const followed = await this.follow(socket, ref, before?.get(sessionId));
+        if (followed === null) {
+          return [sessionId, UNKNOWN_NEED] as const;
+        }
+        current.set(sessionId, followed);
+        return [sessionId, needOf(followed.book)] as const;
+      }),
+    );
+    this.followed.set(profile, current);
+    return new Map(needs);
+  }
+
+  keepOnly(profiles: ReadonlySet<string>): void {
+    [...this.followed.keys()]
+      .filter((profile) => !profiles.has(profile))
+      .forEach((profile) => {
+        this.followed.delete(profile);
+      });
+  }
+
+  private async follow(
+    socket: HermesSocket,
+    ref: HermesWorkRef,
+    before: Followed | undefined,
+  ): Promise<Followed | null> {
+    const found = await lookBack(
+      socket,
+      ref,
+      ref.sessionId,
+      before?.position ?? null,
+      LOOKBACKS,
+    ).catch((error: unknown) => {
+      if (error instanceof AgentSourceError) {
+        return null;
+      }
+      throw error;
+    });
+    if (found === null) {
+      return null;
+    }
+    const { replay, isContinued } = found;
+    const book = isContinued && before !== undefined ? before.book : new RequestBook();
+    book.observe('waiting');
+    replay.events.forEach(({ type, payload }) => {
+      book.apply(type, payload ?? {});
+    });
+    book.reask(replay.open_requests ?? []);
+    return { book, position: { epoch: replay.replay_epoch, sequence: replay.latest_seq } };
+  }
+}

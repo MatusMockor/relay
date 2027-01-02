@@ -20,7 +20,7 @@ export type HermesWorkSession = z.infer<typeof HermesWorkSessionSchema>;
 
 export const HermesWorkSessionsSchema = z.object({ sessions: z.array(HermesWorkSessionSchema) });
 
-const MetadataSchema = z
+export const HermesRowMetadataSchema = z
   .object({
     submission_id: TextSchema,
     submission_ids: z.array(z.string()).nullish().catch(null),
@@ -28,6 +28,7 @@ const MetadataSchema = z
     model_only: z.boolean().nullish(),
     interrupted: z.boolean().nullish(),
     error: TextSchema,
+    error_surface: z.unknown().optional(),
   })
   .nullish()
   .catch(null);
@@ -42,11 +43,12 @@ export const HermesRowSchema = z.object({
   name: TextSchema,
   context: TextSchema,
   content: z.unknown(),
+  args: z.object({ path: TextSchema }).nullish().catch(null),
   display_kind: TextSchema,
-  display_metadata: MetadataSchema,
+  display_metadata: HermesRowMetadataSchema,
   truncated: z.boolean().nullish(),
 });
-export type HermesRow = z.infer<typeof HermesRowSchema> & { readonly has_not_run?: boolean };
+export type HermesRow = z.infer<typeof HermesRowSchema> & { readonly has_failed?: boolean };
 
 export const HermesTranscriptSchema = z.object({
   rows: z.array(HermesRowSchema),
