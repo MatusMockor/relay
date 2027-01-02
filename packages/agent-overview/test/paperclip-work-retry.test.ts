@@ -101,6 +101,15 @@ describe('another attempt at a failed Paperclip run', () => {
     expect(world.board.runs).toHaveLength(2);
   });
 
+  it('joins an attempt that another request started a moment earlier', async () => {
+    const { issue, failed } = failedTask();
+    world.stub.tasks.meanwhile(wake, () => {
+      world.board.addRun(issue.id, { status: 'queued', retryOfRunId: failed.id });
+    });
+    expect(await retry(issue, failed.id)).toEqual({ status: 'done', value: null });
+    expect(world.board.runs).toHaveLength(2);
+  });
+
   it('stays uncertain without an answer and never repeats by itself', async () => {
     const { issue, failed } = failedTask();
     const requestKey = randomUUID();
