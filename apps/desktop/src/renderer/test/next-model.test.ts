@@ -32,6 +32,8 @@ const EMPTY: NextInput = {
   discordRuns: new Set(),
   threads: [],
   seen: [],
+  postponed: new Set(),
+  postponedListed: false,
   now: NOW,
 };
 
@@ -90,6 +92,7 @@ describe('what is next', () => {
     expect(sections.map(({ id, items }) => [id, items.length])).toEqual([
       ['messages', 1],
       ['attention', 1],
+      ['postponed', 0],
       ['threads', 0],
       ['done', 1],
       ['mail', 1],
@@ -98,10 +101,11 @@ describe('what is next', () => {
     expect(filteredSections(sections, 'todo').map(({ id }) => id)).toEqual([
       'messages',
       'attention',
+      'postponed',
     ]);
   });
 
-  it('puts waiting runs before failed ones and the newest first', () => {
+  it('puts waiting runs from the oldest before failed ones from the newest', () => {
     expect(
       keysOf({
         overview: reading([
@@ -111,7 +115,7 @@ describe('what is next', () => {
           run('waiting-new', 'needsMe', 10),
         ]),
       }).attention,
-    ).toEqual(['t3:waiting-new', 't3:waiting-old', 't3:failed-new', 't3:failed-old']);
+    ).toEqual(['t3:waiting-old', 't3:waiting-new', 't3:failed-new', 't3:failed-old']);
   });
 
   it('drops a message once its conversation is read, hidden or gone', () => {

@@ -40,5 +40,8 @@ export const startButton = (dialog: Locator, name: string): Locator =>
 
 export const pickAgent = async (dialog: Locator, name: string): Promise<void> => {
   await dialog.getByLabel(NEW_WORK.company, { exact: true }).selectOption({ label: COMPANY });
-  await dialog.getByLabel(NEW_WORK.agent, { exact: true }).selectOption({ label: name });
+  const field = dialog.getByRole('combobox', { name: NEW_WORK.agent, exact: true });
+  await field.click();
+  await field.fill(name);
+  await dialog.getByRole('option', { name }).click();
 };

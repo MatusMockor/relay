@@ -6,7 +6,7 @@ import {
 } from '@relay/shared';
 import type { AgentWorkClient } from '../agent-work-client';
 import { oldestIn } from './assignment';
-import { applyEarlierPage, applyWorkEvent } from './work-state';
+import { applyEarlierPage, applyWorkEvent, inDoubt, withProblem } from './work-state';
 import { type WorkSlot, workSlot } from './work-store';
 
 export const REREAD_TIMEOUT_MS = 20_000;
@@ -14,6 +14,8 @@ const CLOSED_TEXT = 'Spojenie so zdrojom sa skončilo.';
 
 type Waiter = (detail: AgentWorkDetail | null) => void;
 type Reader = Pick<AgentWorkClient, 'watch' | 'earlier'>;
+
+const clock = (): Date => new Date();
 
 export class WorkWatcher {
   private readonly slot: WorkSlot;
@@ -24,13 +26,14 @@ export class WorkWatcher {
   constructor(
     private readonly client: Reader,
     private readonly ref: AgentWorkRef,
+    private readonly now: () => Date = clock,
   ) {
     this.slot = workSlot(ref);
   }
 
   start(): void {
     this.started = true;
-    this.slot.open();
+    this.slot.open(this.moment());
     this.subscribe();
   }
 
@@ -38,7 +41,7 @@ export class WorkWatcher {
     this.started = false;
     this.drop();
     this.settle(null);
-    this.slot.close();
+    this.slot.close(this.moment());
   }
 
   restart(): void {
@@ -47,6 +50,11 @@ export class WorkWatcher {
     }
     this.drop();
     this.subscribe();
+  }
+
+  renew(): void {
+    this.slot.update(inDoubt);
+    this.restart();
   }
 
   reread(): Promise<AgentWorkDetail | null> {
@@ -68,8 +76,8 @@ export class WorkWatcher {
   }
 
   readonly loadEarlier = (): void => {
-    const { detail, earlier } = this.slot.read();
-    const before = detail === null ? undefined : oldestIn(detail);
+    const { detail, earlier, fresh } = this.slot.read();
+    const before = detail === null || !fresh ? undefined : oldestIn(detail);
     if (before === undefined || detail?.hasEarlier !== true || earlier === 'loading') {
       return;
     }
@@ -112,7 +120,7 @@ export class WorkWatcher {
   }
 
   private receive(event: AgentWorkEvent): void {
-    this.slot.update((work) => applyWorkEvent(work, event));
+    this.slot.update((work) => applyWorkEvent(work, event, this.moment()));
     if (event.type === 'detail') {
       this.settle(event.detail);
     }
@@ -122,11 +130,13 @@ export class WorkWatcher {
   }
 
   private ended(error: ApiErrorBody | null): void {
-    this.slot.update((work) => ({
-      ...work,
-      problem: work.problem ?? { code: 'offline', message: error?.message ?? CLOSED_TEXT },
-    }));
+    const problem = { code: 'offline', message: error?.message ?? CLOSED_TEXT } as const;
+    this.slot.update((work) => withProblem(work, work.problem ?? problem, this.moment()));
     this.settle(null);
+  }
+
+  private moment(): string {
+    return this.now().toISOString();
   }
 
   private settle(detail: AgentWorkDetail | null): void {

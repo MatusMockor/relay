@@ -12,20 +12,7 @@ export const troubledSources = (overview: AgentOverview): AgentOverview =>
   overview.filter(isTroubled);
 
 export const notedSources = (overview: AgentOverview): AgentOverview =>
-  overview.filter(({ status, detail }) => status === 'ok' && detail !== null);
-
-export function AgentNote({ snapshot }: Pick<AgentTroubleProps, 'snapshot'>) {
-  const name = SOURCE_NAME[snapshot.source];
-  return (
-    <div className="ag-trouble" role="status" aria-label={`${name}: upozornenie`}>
-      <b>{name}</b>
-      <span className="ag-trouble-t">
-        {snapshot.detail}
-        {hasOutdatedRuns(snapshot) ? ' Posledné známe úlohy sú označené ako staršie.' : null}
-      </span>
-    </div>
-  );
-}
+  overview.filter(({ status, detail, limited }) => status === 'ok' && (detail !== null || limited));
 
 export interface AgentTroubleProps {
   readonly snapshot: AgentSourceSnapshot;

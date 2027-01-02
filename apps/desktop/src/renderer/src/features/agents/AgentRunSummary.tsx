@@ -1,10 +1,13 @@
-import { capitalize } from '@relay/client';
 import type { AgentRun } from '@relay/shared';
 import { Button, Status } from '@relay/ui';
 import { AgentSourceLogo } from './AgentSourceLogo';
 import { OpenRunLabel } from './OpenRunLabel';
 import { dayAndTime } from './run-time';
-import { PROJECT_LABEL, RUN_STATE, SOURCE_NAME } from './source-meta';
+import { PostponeActions } from './postponed/PostponeActions';
+import { runFacts, runStory } from './run-facts';
+import { runKeyOf } from './run-key';
+import { runStatus } from './run-words';
+import { SOURCE_NAME } from './source-meta';
 import { NO_LINK_TEXT } from './use-open-run';
 
 export interface AgentRunSummaryProps {
@@ -13,18 +16,9 @@ export interface AgentRunSummaryProps {
   readonly onOpen: (run: AgentRun) => void;
 }
 
-const factsOf = (run: AgentRun, now: Date): readonly (readonly [string, string])[] =>
-  (
-    [
-      [PROJECT_LABEL[run.source], run.project],
-      ['Stroj', run.machine],
-      ['Aktualizácia', capitalize(dayAndTime(run.updatedAt, now))],
-    ] as const
-  ).flatMap(([label, value]) => (value === null ? [] : [[label, value] as const]));
-
 export function AgentRunSummary({ run, now, onOpen }: AgentRunSummaryProps) {
   const name = SOURCE_NAME[run.source];
-  const { tone, label } = RUN_STATE[run.state];
+  const { tone, label } = runStatus(run.state, run.ending);
   return (
     <section className="ag-sum" aria-label={run.title}>
       <div className="ag-sum-h">
@@ -33,14 +27,18 @@ export function AgentRunSummary({ run, now, onOpen }: AgentRunSummaryProps) {
         <Status tone={tone} label={label} />
       </div>
       <h2>{run.title}</h2>
-      {run.detail === null ? null : <p className="ag-sum-d">{run.detail}</p>}
+      {runStory(run, now).map((text) => (
+        <p key={text} className="ag-sum-d">
+          {text}
+        </p>
+      ))}
       {run.outdatedSince === undefined ? null : (
         <p className="ag-sum-old">
           {`Staršie údaje z posledného čítania, ${dayAndTime(run.outdatedSince, now)}.`}
         </p>
       )}
       <dl className="ag-facts">
-        {factsOf(run, now).map(([term, value]) => (
+        {runFacts(run, now).map(([term, value]) => (
           <div key={term}>
             <dt>{term}</dt>
             <dd>{value}</dd>
@@ -60,6 +58,7 @@ export function AgentRunSummary({ run, now, onOpen }: AgentRunSummaryProps) {
           <OpenRunLabel run={run} />
         </Button>
       )}
+      <PostponeActions key={runKeyOf(run)} run={run} />
     </section>
   );
 }

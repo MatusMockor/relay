@@ -28,7 +28,7 @@ const giveTask = async (context: WorkContext): Promise<void> => {
   const dialog = await openNewWork(page);
   assert.ok(await tile(dialog, SOURCES.paperclip).isChecked(), 'the current source is chosen');
   await assertNoWrites(context, async () => {
-    await pickAgent(dialog, `${PAUSED_AGENT.name} (pozastavený)`);
+    await pickAgent(dialog, PAUSED_AGENT.name);
     await dialog.getByText(NEW_WORK.paused).waitFor();
     await pickAgent(dialog, READY_AGENT.name);
     await workText(dialog).fill(SENT.task);

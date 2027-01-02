@@ -1,0 +1,121 @@
+.run-note {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.run-note-t {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.run-note-r {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.run-note-t + .run-note-r {
+  flex-shrink: 0;
+}
+.run-quiet-suspicious,
+.run-quiet-critical {
+  color: var(--warn);
+}
+.run-quiet-critical {
+  font-weight: var(--w-semibold);
+}
+.run-note-t[class*='run-quiet-'] {
+  flex-shrink: 0;
+}
+.run-note-t[class*='run-quiet-'] + .run-note-r {
+  flex-shrink: 1;
+}
+.ag-row .line:has(.run-note) .subj {
+  max-width: 62%;
+}
+.nx-second > .run-note {
+  color: inherit;
+}
+.run-series,
+.run-postponed {
+  flex: none;
+  color: var(--accent);
+}
+.nx-head .run-series {
+  order: 1;
+  height: 28px;
+  font-size: var(--fs-sm);
+}
+.nx-head .run-postponed {
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+}
+.nx-head span > small {
+  margin-left: 9px;
+}
+.run-aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nx-acts + .run-aside {
+  margin-top: 10px;
+}
+.run-aside p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.run-aside .btn {
+  flex: 1;
+  justify-content: center;
+}
+.nx-state-off {
+  color: var(--muted);
+}
+.nx-news {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 36px;
+  padding: 4px 20px 4px 13px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--fg3);
+  font-size: var(--fs-sm);
+}
+.nx-news button {
+  min-width: 0;
+}
+@container main (max-width: 600px) {
+  .nx-news {
+    padding: 4px 12px 4px 5px;
+  }
+  .ag-bar .nw-open span {
+    display: none;
+  }
+  .ag-row .line:has(.run-note) .subj {
+    max-width: 54%;
+  }
+  .ag-row .run-note-t {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+  .ag-row .run-note-t + .run-note-r {
+    flex-shrink: 1;
+  }
+}
+.run-postponed svg {
+  transform: rotate(-90deg);
+}
+.run-postponed[aria-expanded='true'] svg {
+  transform: none;
+}

@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect } from 'react';
 import { useRemoteAutomationNotifications } from '../../data/hooks/use-remote-automation-notifications';
 import { useAppContext } from '../../data/hooks/services-context';
 import { setUi, useUiStore } from '../../state/ui-store';
+import { WorkMemoryKeeper } from '../agent-work/live/WorkMemoryKeeper';
 import { useVisibleAgentClient } from '../agents/use-agent-overview';
 import { useAgentStream } from '../agents/use-agent-stream';
 import { useStartFolder } from '../connect/use-start-folder';
@@ -117,6 +118,7 @@ function Shell() {
         </>
       ) : null}
       <SeenRunsKeeper />
+      <WorkMemoryKeeper />
       <AskAboutSelection />
       <OverlayHost />
       <ContextMenuHost />
