@@ -125,6 +125,8 @@
   animation: spal-spin 0.9s linear infinite;
 }
 .aw-line {
+  position: relative;
+  z-index: 3;
   flex: none;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -159,8 +161,14 @@
   white-space: nowrap;
 }
 .aw-line-c {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
   max-height: 44vh;
   padding: 0 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -168,6 +176,17 @@
 .aw-line-c .aw-over {
   border-top: 0;
   padding-block: 6px;
+}
+@container main (max-width: 600px) {
+  .aw-line-b {
+    padding-inline: 16px;
+  }
+  .aw-line-c {
+    padding-inline: 0;
+  }
+  .aw-line-c .aw-over {
+    padding-inline: 8px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .aw-checking svg {
