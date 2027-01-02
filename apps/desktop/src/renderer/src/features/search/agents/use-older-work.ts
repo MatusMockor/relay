@@ -1,0 +1,108 @@
+import { describeError } from '@relay/client';
+import {
+  AGENT_WORK_SOURCES,
+  type AgentSourceKind,
+  type AgentWorkSearch,
+  type AgentWorkSourceKind,
+  MAX_AGENT_WORK_QUERY,
+} from '@relay/shared';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useAgentWorkClient } from '../../agent-work/use-agent-work-client';
+import { SOURCE_NAME } from '../../agents/source-meta';
+import type { SearchProblem } from '../ProblemNote';
+import { type ShownMatches, shownMatches } from '../shown-matches';
+import { newestFirst, type WorkMatch, workKeyOfMatch } from './work-matches';
+
+const OLDER_LIMIT = 50;
+
+const ONCE = {
+  retry: false,
+  networkMode: 'always',
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+} as const;
+
+interface Question {
+  readonly query: string;
+  readonly sources: readonly AgentWorkSourceKind[];
+  readonly id: string;
+}
+
+export interface OlderWork extends ShownMatches<WorkMatch> {
+  readonly offered: readonly AgentWorkSourceKind[];
+  readonly asked: boolean;
+  readonly pending: boolean;
+  readonly problems: readonly SearchProblem[];
+  readonly ask: () => void;
+}
+
+const problemOf = (
+  source: AgentWorkSourceKind,
+  { data, error, isFetching, refetch }: UseQueryResult<AgentWorkSearch>,
+): SearchProblem[] => {
+  const name = SOURCE_NAME[source];
+  if (isFetching) {
+    return [];
+  }
+  if (error !== null) {
+    return [
+      {
+        text: `${name} staršie práce neprehľadal. ${describeError(error)}`,
+        retry: () => {
+          void refetch();
+        },
+      },
+    ];
+  }
+  return data?.complete === false
+    ? [{ text: `${name} vrátil len časť výsledkov. Skús presnejšie slová.`, retry: null }]
+    : [];
+};
+
+export const useOlderWork = (
+  text: string,
+  visible: readonly AgentSourceKind[],
+  shown: readonly WorkMatch[],
+): OlderWork => {
+  const client = useAgentWorkClient();
+  const [question, setQuestion] = useState<Question | null>(null);
+  const query = text.trim();
+  const searchable = query !== '' && query.length <= MAX_AGENT_WORK_QUERY && client !== null;
+  const offered = searchable ? AGENT_WORK_SOURCES.filter((source) => visible.includes(source)) : [];
+  const asked = question !== null && question.query === query;
+  const sources = asked ? question.sources.filter((source) => offered.includes(source)) : [];
+  useEffect(() => {
+    setQuestion(null);
+  }, [query]);
+  const answers = useQueries({
+    queries: sources.map((source) => ({
+      ...ONCE,
+      queryKey: ['agentWork', 'search', source, question?.id],
+      queryFn: () => client?.search({ source, query }) ?? { hits: [], complete: false },
+    })),
+  });
+  const known = new Set(shown.map(workKeyOfMatch));
+  const matches = answers
+    .flatMap(({ data }) => data?.hits ?? [])
+    .map((hit): WorkMatch => ({ kind: 'work', hit, file: null }))
+    .filter((match) => !known.has(workKeyOfMatch(match)))
+    .sort(newestFirst);
+  return {
+    ...shownMatches(matches, OLDER_LIMIT),
+    offered,
+    asked,
+    pending: answers.some(({ isFetching }) => isFetching),
+    problems: answers.flatMap((answer, index) => {
+      const source = sources[index];
+      return source === undefined ? [] : problemOf(source, answer);
+    }),
+    ask: () => {
+      if (!asked && offered.length > 0) {
+        setQuestion({ query, sources: offered, id: crypto.randomUUID() });
+      }
+    },
+  };
+};

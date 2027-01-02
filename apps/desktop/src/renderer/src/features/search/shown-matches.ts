@@ -1,6 +1,7 @@
 import { resultCount } from '@relay/client';
 
 export const SECTION_LIMIT = 8;
+export const SCOPE_LIMIT = 30;
 
 export interface ShownMatches<Item> {
   readonly items: readonly Item[];
@@ -9,8 +10,11 @@ export interface ShownMatches<Item> {
 
 export const NO_MATCHES: ShownMatches<never> = { items: [], total: 0 };
 
-export const shownMatches = <Item>(matches: readonly Item[]): ShownMatches<Item> => ({
-  items: matches.slice(0, SECTION_LIMIT),
+export const shownMatches = <Item>(
+  matches: readonly Item[],
+  limit: number = SECTION_LIMIT,
+): ShownMatches<Item> => ({
+  items: matches.slice(0, limit),
   total: matches.length,
 });
 
