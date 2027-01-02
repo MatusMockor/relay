@@ -3,7 +3,7 @@ import { cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef } from 'react';
 import { ComposerArea } from '../../messenger/composer/ComposerArea';
 import { ActButton } from '../ActButton';
-import type { WorkState } from '../live/work-state';
+import { isCurrent, type WorkState } from '../live/work-state';
 import { useOpenedWork } from '../work-context';
 import { canResend, resendWork, settleIfDelivered, submitWork } from './deliver-work';
 import { NoteLine } from './NoteLine';
@@ -47,9 +47,10 @@ const filesModeOf = (state: WorkComposerState, detail: AgentWorkDetail): FilesMo
 export interface WorkComposerProps {
   readonly detail: AgentWorkDetail;
   readonly problem: WorkState['problem'];
+  readonly fresh: WorkState['fresh'];
 }
 
-export function WorkComposer({ detail, problem }: WorkComposerProps) {
+export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
   const opened = useOpenedWork();
   const { work } = opened;
   const state = useWorkComposer(work);
@@ -59,14 +60,14 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
   const elsewhere = isSentElsewhere(state, detail);
   const filesMode = filesModeOf(state, detail);
   const files = useWorkFiles(filesMode);
-  const shown = { detail, problem };
+  const shown = { detail, problem, fresh };
   const words = note === null ? null : NOTE_WORDS[note.purpose];
   const label = words?.placeholder ?? placeholderOf(detail);
   const closedReason = note === null && !detail.reply.allowed ? detail.reply.reason : null;
   useEffect(() => {
     settleIfDelivered(opened, detail);
   }, [detail, opened, send]);
-  const unseen = note === null && replyKey === null && hasDraft(state);
+  const unseen = fresh && note === null && replyKey === null && hasDraft(state);
   useEffect(() => {
     if (unseen) {
       patchWorkComposer(work, { replyKey: detail.replyKey });
@@ -75,7 +76,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
 
   const stop =
     detail.stopKey === null ? null : (
-      <StopButton stopKey={detail.stopKey} disabled={problem !== null} />
+      <StopButton stopKey={detail.stopKey} disabled={!isCurrent(shown)} />
     );
   if (closedReason !== null && state.text === '' && send.kind === 'idle') {
     return (

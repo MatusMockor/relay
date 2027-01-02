@@ -1,7 +1,9 @@
 import { type AgentWorkDecision, type AgentWorkDetail, MAX_AGENT_WORK_TEXT } from '@relay/shared';
-import type { WorkState } from '../live/work-state';
+import { isCurrent, type WorkState } from '../live/work-state';
 import type { WorkComposerState } from './work-composer-store';
 import type { WorkNote } from './work-drafts';
+
+export type ShownWork = Pick<WorkState, 'detail' | 'problem' | 'fresh'>;
 
 export const decisionFrom = ({ purpose, optionIds }: WorkNote, text: string): AgentWorkDecision => {
   if (purpose === 'return') {
@@ -52,9 +54,9 @@ export const isOnlySourceChanged = (
 
 export const canDeliver = (
   state: WorkComposerState,
-  { detail, problem }: Pick<WorkState, 'detail' | 'problem'>,
+  { detail, problem, fresh }: ShownWork,
 ): boolean =>
-  problem === null &&
+  isCurrent({ problem, fresh }) &&
   detail !== null &&
   hasContent(state) &&
   !isTooLong(state) &&
