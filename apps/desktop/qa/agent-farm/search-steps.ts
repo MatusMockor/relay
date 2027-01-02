@@ -41,6 +41,7 @@ const searchAgents = async (context: FarmContext, query: string): Promise<void> 
 
 const findLocally = async (context: FarmContext): Promise<void> => {
   const { page } = context;
+  const before = searchCalls(context);
   for (const [query, title] of [
     ['cenník', WAITING.prices],
     [`${READY_AGENT.name} farby`, WAITING.colors],
@@ -49,13 +50,14 @@ const findLocally = async (context: FarmContext): Promise<void> => {
     await option(context, title).waitFor();
   }
   await page.waitForTimeout(TYPING_MS);
-  assert.equal(searchCalls(context), 0, 'typing asks no service');
+  assert.equal(searchCalls(context), before, 'typing asks no service');
 };
 
 const findByCode = async (context: FarmContext): Promise<void> => {
+  const before = searchCalls(context);
   await searchAgents(context, 'ACM-22');
   await option(context, WAITING.colors).waitFor();
-  assert.equal(searchCalls(context), 0, 'typing asks no service');
+  assert.equal(searchCalls(context), before, 'typing asks no service');
 };
 
 const findDocument = async (context: FarmContext): Promise<void> => {
