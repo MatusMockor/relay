@@ -5,10 +5,9 @@ import type {
   PaperclipWorkTarget,
 } from '@relay/shared';
 import { useEffect } from 'react';
-import type { NewWorkRequest } from '../open-new-work';
 import { type LastChoice, useLastChoice } from '../state/last-choice';
-import type { AgentAttempt } from '../state/new-work-draft';
-import { useNewWorkStore } from '../state/new-work-store';
+import type { AgentAttempt, AskedRecipient } from '../state/new-work-draft';
+import { askFor, useNewWorkStore } from '../state/new-work-store';
 import { rememberRecipient } from './remember-recipient';
 import type { AgentTarget } from './start-agent-work';
 import {
@@ -89,7 +88,7 @@ const agentAttempt = (
 
 interface Known {
   readonly sent: AgentAttempt | null;
-  readonly asked: NewWorkRequest | null;
+  readonly asked: AskedRecipient | null;
   readonly last: LastChoice;
 }
 
@@ -107,13 +106,14 @@ const wantedBy = (
 export const useAgentTarget = (
   source: AgentWorkSourceKind,
   targets: AgentWorkTargets | undefined,
-  asked: NewWorkRequest | null,
 ): AgentTargetChoice => {
   const last = useLastChoice();
   const sent = agentAttempt(useNewWorkStore((state) => state.attempt));
+  const asked = useNewWorkStore((state) => state.asked);
+  const named = namesRecipient(source, asked) ? asked : null;
   const sourceKey = targets?.sourceKeys?.[source] ?? null;
-  const trusted = sent === null && namesRecipient(source, asked);
-  const knownKey = trusted ? null : (sent?.sourceKey ?? last.sourceKeys[source] ?? null);
+  const rememberedKey = named === null ? last.sourceKeys[source] : named.sourceKey;
+  const knownKey = sent?.sourceKey ?? rememberedKey ?? null;
   const replaced = sourceKey !== null && knownKey !== null && sourceKey !== knownKey;
   const profiles = targets?.hermes ?? [];
   const companies = targets?.paperclip ?? [];
@@ -127,5 +127,10 @@ export const useAgentTarget = (
       rememberRecipient(target);
     }
   });
+  useEffect(() => {
+    if (sent === null && named !== null && named.sourceKey === undefined && sourceKey !== null) {
+      askFor({ ...named, sourceKey });
+    }
+  }, [sent, named, sourceKey]);
   return { ...recipient, profiles, companies, target, sourceKey, replaced };
 };

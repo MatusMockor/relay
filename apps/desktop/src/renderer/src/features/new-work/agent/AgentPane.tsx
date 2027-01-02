@@ -6,11 +6,11 @@ import { SOURCE_NAME } from '../../agents/source-meta';
 import { useKeptFocus } from '../../launcher/use-kept-focus';
 import { missingFiles } from '../files/sent-files';
 import { WorkFiles } from '../files/WorkFiles';
-import { closeNewWork, type NewWorkRequest } from '../open-new-work';
+import { closeNewWork } from '../open-new-work';
 import { AvailabilityNote } from '../source/AvailabilityNote';
 import { ConnectAction } from '../source/ConnectAction';
 import type { WorkSources } from '../source/use-work-sources';
-import { isReadyToSend, UNCHECKED, useNewWorkStore } from '../state/new-work-store';
+import { askFor, isReadyToSend, UNCHECKED, useNewWorkStore } from '../state/new-work-store';
 import { UncertainNotice } from '../UncertainNotice';
 import { useStartShortcut } from '../use-start-shortcut';
 import { WorkFooter } from '../WorkFooter';
@@ -26,18 +26,16 @@ export interface AgentPaneProps {
   readonly source: AgentWorkSourceKind;
   readonly client: AgentWorkClient;
   readonly sources: WorkSources;
-  readonly asked: NewWorkRequest | null;
-  readonly onChosen: () => void;
   readonly shortcut: RefObject<(() => void) | null>;
 }
 
-export function AgentPane({ source, client, sources, asked, shortcut, onChosen }: AgentPaneProps) {
+export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps) {
   const content = useRef<HTMLDivElement>(null);
   useKeptFocus(content);
   const state = useNewWorkStore();
   const { phase } = state;
   const availability = sources.availability[source];
-  const choice = useAgentTarget(source, sources.targets[source].data, asked);
+  const choice = useAgentTarget(source, sources.targets[source].data);
   const reread = () => {
     sources.retry(source);
   };
@@ -67,7 +65,11 @@ export function AgentPane({ source, client, sources, asked, shortcut, onChosen }
           choice={choice}
           loading={availability.kind === 'loading'}
           disabled={sending || uncertain !== null}
-          onChosen={onChosen}
+          onChosen={() => {
+            if (state.asked?.source === source) {
+              askFor(null);
+            }
+          }}
         />
       ) : null}
       {asking ? (
