@@ -32,6 +32,17 @@ export interface BoardIssue {
   createdAt: string;
   startedAt: string | null;
   updatedAt: string;
+  blockerAttention?: { state: string; blockingTreeLive: boolean };
+  executionBlocker?: BoardHold | null;
+  activeRecoveryAction?: { ownerType: string; status: string } | null;
+}
+
+export interface BoardHold {
+  recoveryActionId: string | null;
+  runId: string | null;
+  cause: string;
+  canRetry: boolean;
+  canContinue: boolean;
 }
 
 export interface BoardComment {
@@ -104,6 +115,7 @@ export interface BoardRun {
   startedAt: string | null;
   finishedAt: string | null;
   errorCode?: string;
+  execution?: { phase: string; recoveryOwner: string | null };
   retryOfRunId?: string | null;
 }
 

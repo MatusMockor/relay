@@ -49,8 +49,8 @@ export class PaperclipWorkReads {
     );
   }
 
-  issue(reference: string) {
-    return this.read(`/api/issues/${encodeSegment(reference)}`, PaperclipTaskIssueSchema);
+  issue(issueId: string) {
+    return this.read(`/api/issues/${issueId}`, PaperclipTaskIssueSchema);
   }
 
   async comments(issueId: string, before?: string): Promise<PaperclipComment[]> {

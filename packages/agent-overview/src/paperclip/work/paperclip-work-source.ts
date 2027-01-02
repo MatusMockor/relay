@@ -142,11 +142,11 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
   }
 
   resolveLink(
-    _ref: PaperclipWorkRef,
+    ref: PaperclipWorkRef,
     path: string,
     signal: AbortSignal,
   ): Promise<PaperclipWorkRef | null> {
-    return resolveTaskLink(path, this.reads(signal));
+    return resolveTaskLink(path, ref, this.reads(signal));
   }
 
   private reads(signal: AbortSignal): PaperclipWorkReads {

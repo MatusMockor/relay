@@ -8,6 +8,8 @@ import {
   PaperclipAgentsSchema,
   PaperclipAttentionSchema,
   type PaperclipCard,
+  type PaperclipClosedPage,
+  PaperclipClosedPageSchema,
   PaperclipCompaniesSchema,
   type PaperclipCompany,
   type PaperclipFinishedRun,
@@ -22,6 +24,8 @@ const COMPANY = '^/api/companies/[0-9a-fA-F-]{36}';
 export const LIVE_LIMIT = 50;
 const CARD_LIMIT = 100;
 const MAX_CARD_PAGES = 5;
+const OPEN_STATUSES = 'backlog,todo,in_progress,in_review,blocked';
+const CLOSED_STATUSES = 'done,cancelled';
 
 export interface PaperclipCards {
   readonly cards: readonly PaperclipCard[];
@@ -56,7 +60,20 @@ export class PaperclipClient {
       {
         method: 'GET',
         path: new RegExp(`${COMPANY}/issues$`),
-        params: ['view', 'limit', 'offset', 'sortField', 'sortDir', 'includePluginOperations'],
+        params: [
+          'view',
+          'status',
+          'limit',
+          'offset',
+          'sortField',
+          'sortDir',
+          'includePluginOperations',
+        ],
+      },
+      {
+        method: 'GET',
+        path: new RegExp(`${COMPANY}/search$`),
+        params: ['scope', 'status', 'sort', 'limit', 'offset'],
       },
     ]);
   }
@@ -111,12 +128,13 @@ export class PaperclipClient {
     return { cards, isComplete: false };
   }
 
-  newestIssues(companyId: string, limit: number, offset = 0): Promise<PaperclipIssue[]> {
+  openIssues(companyId: string, limit: number, offset = 0): Promise<PaperclipIssue[]> {
     return this.company(
       companyId,
       'issues',
       {
         view: 'compact',
+        status: OPEN_STATUSES,
         limit: String(limit),
         offset: String(offset),
         sortField: 'updated',
@@ -124,6 +142,21 @@ export class PaperclipClient {
         includePluginOperations: 'true',
       },
       PaperclipIssuesSchema,
+    );
+  }
+
+  closedIssues(companyId: string, limit: number, offset: number): Promise<PaperclipClosedPage> {
+    return this.company(
+      companyId,
+      'search',
+      {
+        scope: 'issues',
+        status: CLOSED_STATUSES,
+        sort: 'updated',
+        limit: String(limit),
+        offset: String(offset),
+      },
+      PaperclipClosedPageSchema,
     );
   }
 

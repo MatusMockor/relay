@@ -74,6 +74,22 @@ describe('another attempt at a failed Paperclip run', () => {
       ({ id }) => world.board.addInteraction(id, 'request_confirmation', { prompt: 'Áno?' }),
     ],
     [
+      'a request to change an approval is open',
+      ({ id }) => world.board.addApproval(id, { status: 'revision_requested' }),
+    ],
+    [
+      'Paperclip holds the task',
+      ({ id }) => {
+        world.board.hold(world.board.addRun(id, { status: 'failed' }));
+      },
+    ],
+    [
+      'the task is blocked',
+      (issue) => {
+        issue.status = 'blocked';
+      },
+    ],
+    [
       'the server still cleans up',
       ({ id }) =>
         world.board.addRun(id, {
@@ -91,6 +107,20 @@ describe('another attempt at a failed Paperclip run', () => {
     const { issue, failed } = failedTask();
     world.board.addRun(issue.id, { status: 'timed_out' });
     await expect(retry(issue, failed.id)).rejects.toMatchObject({ reason: 'changed' });
+    expect(world.writes).toEqual([]);
+  });
+
+  it.each<[string, (issue: BoardIssue) => void]>([
+    ['an approval', ({ id }) => world.board.addApproval(id)],
+    [
+      'a question',
+      ({ id }) => world.board.addInteraction(id, 'request_confirmation', { prompt: 'Áno?' }),
+    ],
+  ])('sends nothing when %s appeared after the offer', async (_request, change) => {
+    const { issue } = failedTask();
+    const { retry: offered } = await world.detail(issue);
+    change(issue);
+    await expect(retry(issue, offered?.key ?? '')).rejects.toMatchObject({ reason: 'changed' });
     expect(world.writes).toEqual([]);
   });
 
@@ -121,17 +151,73 @@ describe('another attempt at a failed Paperclip run', () => {
     expect(world.writes).toHaveLength(1);
   });
 
-  it.each([
-    ['issue_execution_deferred', /pracuje iný beh/],
-    ['execution_reconciliation_required', /over v Paperclipe/],
-    ['wakeup_skipped', /nespustil/],
-  ])('explains an attempt the server skipped as %s', async (reason, message) => {
+  it('says that Paperclip holds the task when it refuses the attempt', async () => {
     const { issue, failed } = failedTask();
-    world.board.skipsWakes = reason;
+    world.stub.tasks.meanwhile(wake, () => {
+      world.board.hold(failed);
+    });
     await expect(retry(issue, failed.id)).rejects.toMatchObject({
       reason: 'refused',
-      message: expect.stringMatching(message) as string,
+      message: expect.stringMatching(/over v Paperclipe/) as string,
     });
+  });
+
+  it('stays uncertain when the server skips the attempt without a reason', async () => {
+    const { issue, failed } = failedTask();
+    world.board.skipsWakes = 'wakeup_skipped';
+    expect(await retry(issue, failed.id)).toMatchObject({
+      status: 'uncertain',
+      message: expect.stringMatching(/nie je isté/) as string,
+    });
+  });
+
+  it('does not take an unrelated run for the new attempt', async () => {
+    const { issue, failed } = failedTask();
+    world.stub.tasks.meanwhile(wake, () => {
+      world.board.addRun(issue.id, { status: 'queued' });
+    });
+    expect(await retry(issue, failed.id)).toMatchObject({
+      status: 'uncertain',
+      message: expect.stringMatching(/inému behu/) as string,
+    });
+  });
+
+  it('offers nothing more after the server put the attempt off', async () => {
+    const { issue, failed } = failedTask();
+    const other = { agentId: ALEX_ID, status: 'running' };
+    world.stub.tasks.meanwhile(wake, () => {
+      world.board.addRun(issue.id, other);
+    });
+    const requestKey = randomUUID();
+    expect(await retry(issue, failed.id, requestKey)).toMatchObject({
+      status: 'uncertain',
+      message: expect.stringMatching(/odložil/) as string,
+    });
+    expect((await world.detail(issue)).retry).toBeNull();
+    world.board.runs
+      .filter(({ status }) => status === 'running')
+      .forEach((run) => {
+        world.board.endRun(run, 'succeeded');
+      });
+    expect((await world.detail(issue)).retry).toBeNull();
+    await expect(retry(issue, failed.id, requestKey)).rejects.toMatchObject({ reason: 'changed' });
+    expect(world.writes).toHaveLength(1);
+  });
+
+  it.each(['failed', 'cancelled'])('does not call a lost attempt that %s done', async (status) => {
+    const { issue, failed } = failedTask();
+    world.stub.tasks.loseNext({
+      ...wake,
+      isProcessed: false,
+      meanwhile: () => {
+        world.board.addRun(issue.id, { status, retryOfRunId: failed.id });
+      },
+    });
+    const requestKey = randomUUID();
+    const ended = { reason: 'changed', message: expect.stringMatching(/skončil/) as string };
+    await expect(retry(issue, failed.id, requestKey)).rejects.toMatchObject(ended);
+    await expect(retry(issue, failed.id, requestKey)).rejects.toMatchObject(ended);
+    expect(world.writes).toHaveLength(1);
   });
 
   it('explains a refusal in plain words', async () => {

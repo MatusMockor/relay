@@ -10,13 +10,11 @@ import type {
   PaperclipTaskLiveRun,
 } from './paperclip-work-schemas';
 
-const SETTLING_LOOKS = 3;
-
 interface Look {
   readonly issue: PaperclipTaskIssue;
   readonly interactions: readonly PaperclipInteraction[];
   readonly approvals: readonly PaperclipApproval[];
-  readonly liveRuns: readonly PaperclipTaskLiveRun[] | null;
+  readonly liveRuns: readonly PaperclipTaskLiveRun[];
 }
 
 interface Known {
@@ -36,14 +34,11 @@ const DEFAULT_OPTIONS: TaskReaderOptions = { completeMs: 60_000, now: Date.now }
 const revisionsOf = ({ documentSummaries }: PaperclipTaskIssue): string | null =>
   documentSummaries ? JSON.stringify(documentSummaries) : null;
 
-const fingerprintOf = (
-  { issue, interactions, approvals }: Omit<Look, 'liveRuns'>,
-  liveRuns: readonly PaperclipTaskLiveRun[],
-): string => JSON.stringify([issue, interactions, approvals, liveRuns]);
+const fingerprintOf = ({ issue, interactions, approvals, liveRuns }: Look): string =>
+  JSON.stringify([issue, interactions, approvals, liveRuns]);
 
 export class TaskReader {
   private known: Known | null = null;
-  private quietLooks = 0;
 
   constructor(
     private readonly reads: PaperclipWorkReads,
@@ -54,18 +49,14 @@ export class TaskReader {
   async read(isFull = false): Promise<PaperclipTask> {
     const look = await this.look();
     const { known } = this;
-    const hasChanged =
-      known === null ||
-      isFull ||
-      known.fingerprint !== fingerprintOf(look, look.liveRuns ?? known.task.liveRuns);
-    this.quietLooks = hasChanged ? 0 : this.quietLooks + 1;
-    if (known !== null && !hasChanged && !this.isDue(known)) {
+    const isSame = !isFull && known?.fingerprint === fingerprintOf(look);
+    if (known !== null && isSame && !this.isDue(known)) {
       return known.task;
     }
     const task = await this.complete(look);
     this.known = {
       task,
-      fingerprint: fingerprintOf(task, task.liveRuns),
+      fingerprint: fingerprintOf(task),
       revisions: revisionsOf(task.issue) ?? '',
       completedAt: this.options.now(),
     };
@@ -82,26 +73,18 @@ export class TaskReader {
       reads.issue(issueId),
       reads.interactions(issueId),
       reads.approvals(issueId),
-      this.followsRuns() ? reads.liveRuns(issueId) : null,
+      reads.liveRuns(issueId),
     ]);
     return { issue, interactions, approvals, liveRuns };
   }
 
-  private followsRuns(): boolean {
-    if (this.known === null) {
-      return false;
-    }
-    return this.known.task.liveRuns.length > 0 || this.quietLooks < SETTLING_LOOKS;
-  }
-
-  private async complete({ liveRuns: seenRuns, ...look }: Look): Promise<PaperclipTask> {
+  private async complete(look: Look): Promise<PaperclipTask> {
     const { issue } = look;
     const { reads } = this;
-    const [comments, attachments, liveRuns, documents, runs, agents, companyName, myUserId] =
+    const [comments, attachments, documents, runs, agents, companyName, myUserId] =
       await Promise.all([
         reads.comments(issue.id),
         reads.attachments(issue.id),
-        seenRuns ?? reads.liveRuns(issue.id),
         this.documents(issue),
         reads.runs(issue.id),
         reads.agents(issue.companyId),
@@ -113,7 +96,6 @@ export class TaskReader {
       comments,
       hasEarlier: comments.length >= COMMENT_PAGE,
       attachments,
-      liveRuns,
       documents,
       runs,
       agents,

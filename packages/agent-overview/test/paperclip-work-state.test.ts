@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PaperclipAgentSource } from '../src/paperclip/paperclip-agent-source';
-import type { BoardIssue } from './support/paperclip-board/board-types';
-import { run } from './support/paperclip-work';
+import type { BoardIssue, BoardRun } from './support/paperclip-board/board-types';
+import { card, run } from './support/paperclip-work';
 import { PaperclipWorkWorld } from './support/paperclip-work-world';
 import { NOW, readSource, RECENT } from './support/reading';
 
 let world: PaperclipWorkWorld;
 
-const listedState = async (issue: BoardIssue, status: string) => {
+const listed = async (issue: BoardIssue, { status }: BoardRun, cards: readonly unknown[] = []) => {
   const { stub } = world;
   stub.finished = [run(1, status, { issueId: issue.id, finishedAt: RECENT })];
   stub.issueStatuses.set(issue.id, issue.status);
+  stub.blockerAttention = issue.blockerAttention;
+  stub.cards = [...cards];
   const connection = { kind: 'direct', baseUrl: stub.url } as const;
   const source = new PaperclipAgentSource({
     config: { connection, webUrl: null },
@@ -18,6 +20,9 @@ const listedState = async (issue: BoardIssue, status: string) => {
   });
   return (await readSource(source)).runs.map(({ state, ending }) => ({ state, ending }));
 };
+
+const cardOf = (sourceKind: string, { id, title }: BoardIssue) =>
+  card(sourceKind, { sourceKind, relatedIssue: { id, title } });
 
 beforeEach(async () => {
   world = await PaperclipWorkWorld.open();
@@ -37,9 +42,43 @@ describe('the state of an opened Paperclip task', () => {
     ['scheduled_retry', 'working', null],
   ])('matches the list after a run that ended as %s', async (status, state, ending) => {
     const issue = world.board.addIssue({ status: 'in_progress' });
-    world.board.addRun(issue.id, { status });
-    expect(await listedState(issue, status)).toEqual([{ state, ending }]);
+    const last = world.board.addRun(issue.id, { status });
+    expect(await listed(issue, last)).toEqual([{ state, ending }]);
     expect(await world.detail(issue)).toMatchObject({ state, ending, working: false });
+  });
+
+  it.each([
+    ['cancelled', 'done', 'stopped'],
+    ['failed', 'failed', null],
+    ['succeeded', 'needsMe', null],
+  ])('matches the list while Paperclip holds a %s run', async (status, state, ending) => {
+    const issue = world.board.addIssue({ status: 'in_progress' });
+    const last = world.board.addRun(issue.id, { status });
+    world.board.hold(last);
+    const expected = { state, ending };
+    expect(await listed(issue, last, [cardOf('recovery_action', issue)])).toEqual([expected]);
+    expect(await world.detail(issue)).toMatchObject(expected);
+
+    world.board.settleHold(issue);
+    expect(await listed(issue, last, [cardOf('blocker_attention', issue)])).toEqual([expected]);
+    expect(await world.detail(issue)).toMatchObject(expected);
+  });
+
+  it.each([
+    ['nobody moves it on', undefined, { state: 'needsMe', ending: null }],
+    [
+      'another task moves it on',
+      { state: 'covered', blockingTreeLive: true },
+      { state: 'done', ending: 'finished' },
+    ],
+  ])('matches the list of a blocked task when %s', async (_case, blockerAttention, expected) => {
+    const issue = world.board.addIssue({
+      status: 'blocked',
+      ...(blockerAttention ? { blockerAttention } : {}),
+    });
+    const last = world.board.addRun(issue.id);
+    expect(await listed(issue, last)).toEqual([expected]);
+    expect(await world.detail(issue)).toMatchObject(expected);
   });
 
   it('ignores a run of another task that only touched this one', async () => {
@@ -49,5 +88,39 @@ describe('the state of an opened Paperclip task', () => {
     board.addRun(issue.id, { status: 'failed', contextIssueId: issue.id });
     board.addRun(issue.id, { status: 'succeeded', contextIssueId: other.id });
     expect((await world.detail(issue)).state).toBe('failed');
+  });
+
+  it('ignores a run Paperclip refused before it started', async () => {
+    const { board } = world;
+    const issue = board.addIssue();
+    board.addRun(issue.id, { status: 'failed' });
+    board.addRun(issue.id, {
+      status: 'cancelled',
+      startedAt: null,
+      errorCode: 'execution_reconciliation_required',
+    });
+    expect((await world.detail(issue)).state).toBe('failed');
+  });
+});
+
+describe('a task Paperclip holds', () => {
+  const recovery = { kind: 'step', label: 'Obnov v Paperclipe', state: 'failed' };
+
+  it('says where to recover it and that a message alone may not start it', async () => {
+    const issue = world.board.addIssue();
+    world.board.hold(world.board.addRun(issue.id, { status: 'failed' }));
+    const { entries, retry, reply, replyNotice } = await world.detail(issue);
+    expect(entries.at(-1)).toMatchObject(recovery);
+    expect(retry).toBeNull();
+    expect(reply).toEqual({ allowed: true });
+    expect(replyNotice).toMatch(/uloží.*obnovíš v Paperclipe/);
+  });
+
+  it('does not send the owner away when a message continues the work', async () => {
+    const issue = world.board.addIssue();
+    world.board.hold(world.board.addRun(issue.id, { status: 'cancelled' }), { canContinue: true });
+    const { entries, replyNotice } = await world.detail(issue);
+    expect(entries.at(-1)).not.toMatchObject(recovery);
+    expect(replyNotice).toBeNull();
   });
 });

@@ -8,13 +8,16 @@ import { codeOf } from './paperclip-code';
 import { reasonOf } from './paperclip-reasons';
 import type { PaperclipCard } from './paperclip-schemas';
 import { webLink } from './paperclip-web-link';
-import { issueIdOfCard, paperclipWorkOf } from './paperclip-work-ref';
+import { issueIdOfCard, issueOfCard, paperclipWorkOf } from './paperclip-work-ref';
 
 const FAILURE_CARDS = new Set(['failed_run', 'agent_error_alert', 'recovery_action']);
 const TASK_SUBJECTS = new Set(['interaction', 'run']);
 
-const cardState = ({ sourceKind }: PaperclipCard): AgentRunState =>
-  FAILURE_CARDS.has(sourceKind) ? 'failed' : 'needsMe';
+export const isFailureCard = ({ sourceKind }: PaperclipCard): boolean =>
+  FAILURE_CARDS.has(sourceKind);
+
+const cardState = (card: PaperclipCard): AgentRunState =>
+  isFailureCard(card) ? 'failed' : 'needsMe';
 
 const leadCards = (cards: readonly PaperclipCard[]): PaperclipCard[] => {
   const ids = new Set(cards.map((card) => card.id));
@@ -48,10 +51,10 @@ const agentOf = (card: PaperclipCard, activity: PaperclipActivity): string | nul
   );
 };
 
-const cardTitle = ({ subject, relatedIssue }: PaperclipCard): string =>
+const cardTitle = ({ subject }: PaperclipCard, issueTitle: string | null | undefined): string =>
   TASK_SUBJECTS.has(subject.kind ?? '')
-    ? titleOf(relatedIssue?.title, subject.title)
-    : titleOf(subject.title, relatedIssue?.title);
+    ? titleOf(issueTitle, subject.title)
+    : titleOf(subject.title, issueTitle);
 
 export const shownCards = (
   cards: readonly PaperclipCard[],
@@ -65,27 +68,23 @@ export const shownCards = (
 
 export const toCardRun = (
   card: PaperclipCard,
+  state: AgentRunState,
   activity: PaperclipActivity,
   { webUrl, now }: PaperclipRunContext,
 ): AgentRun => {
   const { company } = activity;
   const issueId = issueIdOfCard(card);
-  const state = cardState(card);
+  const issue = issueOfCard(card);
+  const known = activity.issues.find(({ id }) => id === issueId);
+  const issueTitle = issue?.title ?? known?.title;
   const isWaiting = state === 'needsMe';
   return {
     ...NO_RUN_FACTS,
     source: 'paperclip',
     id: `${company.id}/card/${card.id}`,
-    title: cardTitle(card),
-    name: nameOf(
-      card.relatedIssue?.title,
-      card.subject.kind === 'issue' ? card.subject.title : null,
-    ),
-    code: codeOf(
-      card.subject.identifier ??
-        card.relatedIssue?.identifier ??
-        activity.issues.find(({ id }) => id === issueId)?.identifier,
-    ),
+    title: cardTitle(card, issueTitle),
+    name: nameOf(issueTitle),
+    code: codeOf(issue?.identifier ?? known?.identifier),
     state,
     detail: card.detail?.failureReasonExcerpt ?? reasonOf(card),
     project: company.name,

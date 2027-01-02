@@ -5,8 +5,9 @@ import { LIVE_LIMIT, PaperclipClient } from './paperclip-client';
 import { connectPaperclip, type PaperclipConnectorOptions } from './paperclip-connector';
 import { PaperclipIssueBook } from './paperclip-issue-book';
 import { PaperclipRunHistory } from './paperclip-run-history';
-import { finishedAt, toPaperclipRuns } from './paperclip-run-mapper';
+import { toPaperclipRuns } from './paperclip-run-mapper';
 import type { PaperclipCompany } from './paperclip-schemas';
+import { finishedAt } from './paperclip-task-groups';
 
 export interface PaperclipAgentSourceOptions extends PaperclipConnectorOptions {
   readonly config: PaperclipAgentConfig;

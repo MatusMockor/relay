@@ -22,6 +22,16 @@ const CLOSED: Readonly<Record<string, AgentRunEnding>> = {
 export const finishedStateOf = (runStatus: string): AgentRunState | null =>
   FINISHED[runStatus]?.state ?? null;
 
+const REFUSED_ADMISSION = 'execution_reconciliation_required';
+
+export const isRefusedRun = ({
+  status,
+  errorCode,
+}: {
+  readonly status: string;
+  readonly errorCode?: string | null | undefined;
+}): boolean => status === 'cancelled' && errorCode === REFUSED_ADMISSION;
+
 export const isClosedIssue = (issueStatus: string | null | undefined): boolean =>
   CLOSED[issueStatus ?? ''] !== undefined;
 
