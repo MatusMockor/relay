@@ -20,3 +20,17 @@ export const usePostponedKeys = (overview: AgentOverview): RunKeys => {
     return keys.length === 0 ? NONE : new Set(keys);
   }, [now, overview, records]);
 };
+
+export const useWithoutPostponed = (overview: AgentOverview): AgentOverview => {
+  const keys = usePostponedKeys(overview);
+  return useMemo(
+    () =>
+      keys.size === 0
+        ? overview
+        : overview.map((snapshot) => ({
+            ...snapshot,
+            runs: snapshot.runs.filter((run) => !keys.has(runKeyOf(run))),
+          })),
+    [keys, overview],
+  );
+};

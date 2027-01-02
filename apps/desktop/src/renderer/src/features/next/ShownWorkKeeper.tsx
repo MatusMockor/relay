@@ -1,6 +1,7 @@
 import { type AgentOverview, type AgentWorkRef, sameAgentWork } from '@relay/shared';
 import { useEffect } from 'react';
 import { useAppContext } from '../../data/hooks/services-context';
+import { isCurrent } from '../agent-work/live/work-state';
 import { useWork } from '../agent-work/live/work-store';
 import { usePageVisible } from '../agents/use-page-visible';
 import { isSeen } from './seen-runs';
@@ -13,9 +14,9 @@ export interface ShownWorkKeeperProps {
 
 export function ShownWorkKeeper({ work, overview }: ShownWorkKeeperProps) {
   const { now } = useAppContext();
-  const { detail, problem } = useWork(work);
+  const state = useWork(work);
   const seen = useSeenRuns();
-  const isShown = usePageVisible() && detail !== null && problem === null;
+  const isShown = usePageVisible() && state.detail !== null && isCurrent(state);
   useEffect(() => {
     if (!isShown) {
       return;
