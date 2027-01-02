@@ -5,6 +5,7 @@ import type { PaperclipWakeReceipt } from './paperclip-work-schemas';
 import type { PaperclipWorkWrites } from './paperclip-work-writes';
 import { readTask } from './task-reader';
 import { retryableRunOf } from './task-run';
+import type { UnsettledAttempts } from './unsettled-attempts';
 import { UnsettledWriteError } from './unsettled-write-error';
 import type { PaperclipCommand } from './work-delivery';
 
@@ -20,6 +21,7 @@ const MERGED_TEXT =
 export interface RetryDeps {
   readonly reads: PaperclipWorkReads;
   readonly writes: PaperclipWorkWrites;
+  readonly attempts: UnsettledAttempts;
 }
 
 const assertGoing = (status: string): void => {
@@ -28,34 +30,45 @@ const assertGoing = (status: string): void => {
   }
 };
 
-const assertStarted = (
+const unsettledTextOf = (
   { status, reason, retryOfRunId }: PaperclipWakeReceipt,
   failedRunId: string,
-): void => {
+): string | null => {
+  if (status === 'skipped') {
+    return reason === DEFERRED ? DEFERRED_TEXT : SKIPPED_TEXT;
+  }
+  return retryOfRunId === failedRunId ? null : MERGED_TEXT;
+};
+
+const assertNotHeld = ({ status, reason }: PaperclipWakeReceipt): void => {
   if (status === 'skipped' && reason === HELD) {
     throw refused(
       'Nie je isté, čo všetko zlyhaný beh stihol vykonať. Najprv to over v Paperclipe.',
     );
   }
-  if (status === 'skipped') {
-    throw new UnsettledWriteError(reason === DEFERRED ? DEFERRED_TEXT : SKIPPED_TEXT);
-  }
-  if (retryOfRunId !== failedRunId) {
-    throw new UnsettledWriteError(MERGED_TEXT);
-  }
-  assertGoing(status);
 };
 
 export const retryCommand = (
   { ref, retryKey }: AgentWorkRetryOf<'paperclip'>,
-  { reads, writes }: RetryDeps,
+  { reads, writes, attempts }: RetryDeps,
 ): PaperclipCommand<null> => ({
   send: async () => {
     const run = retryableRunOf(await readTask(reads, ref));
     if (run?.runId !== retryKey) {
       throw changed('Úloha sa medzitým zmenila a nový pokus sa nespustil. Pozri si ju znova.');
     }
-    assertStarted(await writes.retryRun(run.agentId, run.runId), run.runId);
+    const earlier = attempts.messageOf(retryKey);
+    if (earlier !== null) {
+      throw new UnsettledWriteError(earlier);
+    }
+    const receipt = await writes.retryRun(run.agentId, run.runId);
+    assertNotHeld(receipt);
+    const unsettled = unsettledTextOf(receipt, run.runId);
+    if (unsettled !== null) {
+      attempts.add(run.runId, unsettled);
+      throw new UnsettledWriteError(unsettled);
+    }
+    assertGoing(receipt.status);
     return null;
   },
   landed: async () => {

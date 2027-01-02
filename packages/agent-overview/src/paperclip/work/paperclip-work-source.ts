@@ -36,6 +36,7 @@ import { readDocument, readFile } from './task-contents';
 import { TaskReader } from './task-reader';
 import { searchTasks } from './task-search';
 import { TaskWatcher } from './task-watcher';
+import { UnsettledAttempts } from './unsettled-attempts';
 import { UploadedFiles } from './uploaded-files';
 import { WorkDelivery } from './work-delivery';
 import type { WorkPace } from './work-pace';
@@ -49,6 +50,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
   private readonly pulse = new WorkPulse();
   private readonly delivery = new WorkDelivery();
   private readonly uploads = new UploadedFiles();
+  private readonly attempts = new UnsettledAttempts();
 
   constructor(
     private readonly http: PaperclipWorkHttp,
@@ -61,9 +63,9 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     signal: AbortSignal,
   ): Promise<void> {
     const reads = new PaperclipWorkReads(this.http, signal, new ReplyCache());
-    const { pulse, pace } = this;
+    const { pulse, pace, attempts } = this;
     const reader = new TaskReader(reads, issueId, { completeMs: pace.completeMs, now: Date.now });
-    return new TaskWatcher({ reader, issueId, pulse, pace, listener }).run(signal);
+    return new TaskWatcher({ reader, issueId, pulse, pace, attempts, listener }).run(signal);
   }
 
   earlier(ref: PaperclipWorkRef, before: string, signal: AbortSignal): Promise<AgentWorkPage> {
@@ -158,6 +160,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
       reads: this.reads(signal),
       writes: new PaperclipWorkWrites(this.http, signal),
       uploads: this.uploads,
+      attempts: this.attempts,
     };
   }
 

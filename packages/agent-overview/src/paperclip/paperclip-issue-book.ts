@@ -1,6 +1,6 @@
 import type { PaperclipClient } from './paperclip-client';
 import { isClosedIssue } from './paperclip-endings';
-import { findClosedIssues, readOpenIssues } from './paperclip-issue-lookup';
+import { type ClosedIssues, findClosedIssues, readOpenIssues } from './paperclip-issue-lookup';
 import type { PaperclipIssue } from './paperclip-schemas';
 
 export const ISSUES_FULL_INTERVAL_MS = 5 * 60_000;
@@ -23,7 +23,7 @@ interface Wanted {
 interface Settled {
   readonly byId: IssuesById;
   readonly unknown: readonly string[];
-  readonly isCertain: boolean;
+  readonly coverage: ClosedIssues['coverage'];
 }
 
 const byIdOf = (...lists: readonly Iterable<PaperclipIssue>[]): IssuesById =>
@@ -45,15 +45,15 @@ const settle = async (
     (id) => !seen.has(id) && !absent.has(id) && !isClosedIssue(byId.get(id)?.status),
   );
   if (unsure.length === 0) {
-    return { byId, unknown: [], isCertain: true };
+    return { byId, unknown: [], coverage: 'full' };
   }
   const isDeep = unsure.some((id) => !byId.has(id));
-  const closed = await findClosedIssues(client, companyId, unsure, isDeep);
-  const settled = byIdOf(byId.values(), closed ?? []);
+  const { issues, coverage } = await findClosedIssues(client, companyId, unsure, isDeep);
+  const settled = byIdOf(byId.values(), issues);
   return {
     byId: settled,
     unknown: unsure.filter((id) => !settled.has(id)),
-    isCertain: closed !== null,
+    coverage,
   };
 };
 
@@ -78,7 +78,8 @@ export class PaperclipIssueBook {
     if (!meetsKnown(recent, known.byId)) {
       return this.readFully(wanted, now);
     }
-    const { byId, unknown, isCertain } = await settle(wanted, recent, known.byId, known.absent);
+    const { byId, unknown, coverage } = await settle(wanted, recent, known.byId, known.absent);
+    const isCertain = coverage !== 'failed';
     if (unknown.length > 0 && isCertain && recent.length >= RECENT_LIMIT) {
       return this.readFully(wanted, now);
     }
@@ -99,10 +100,10 @@ export class PaperclipIssueBook {
     const { client, companyId, ids } = wanted;
     const before = this.known.get(companyId)?.byId ?? new Map<string, PaperclipIssue>();
     const open = await readOpenIssues(client, companyId, ids);
-    const { byId, unknown, isCertain } = await settle(wanted, open, new Map(), new Set());
+    const { byId, unknown, coverage } = await settle(wanted, open, new Map(), new Set());
     const remembered = unknown.flatMap((id) => before.get(id) ?? []);
-    const result = isCertain ? byId : byIdOf(byId.values(), remembered);
-    const absent = new Set(isCertain ? unknown : []);
+    const result = coverage === 'full' ? byId : byIdOf(byId.values(), remembered);
+    const absent = new Set(coverage === 'failed' ? [] : unknown);
     this.known.set(companyId, { byId: result, absent, fullyReadAt: now.getTime() });
     return [...result.values()];
   }

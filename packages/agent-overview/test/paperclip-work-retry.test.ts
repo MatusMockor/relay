@@ -171,6 +171,24 @@ describe('another attempt at a failed Paperclip run', () => {
     });
   });
 
+  it('sends and offers nothing more while the fate of the attempt is unknown', async () => {
+    const { issue, failed } = failedTask();
+    world.board.skipsWakes = 'wakeup_skipped';
+    const requestKey = randomUUID();
+    const unknown = {
+      status: 'uncertain',
+      message: expect.stringMatching(/nie je isté/) as string,
+    };
+    expect(await retry(issue, failed.id, requestKey)).toMatchObject(unknown);
+    world.board.skipsWakes = null;
+    expect((await world.detail(issue)).retry).toBeNull();
+    expect(await retry(issue, failed.id, requestKey)).toMatchObject(unknown);
+    expect(await retry(issue, failed.id)).toMatchObject(unknown);
+    expect(world.writes).toHaveLength(1);
+    const late = world.board.addRun(issue.id, { status: 'failed', retryOfRunId: failed.id });
+    expect((await world.detail(issue)).retry?.key).toBe(late.id);
+  });
+
   it('does not take an unrelated run for the new attempt', async () => {
     const { issue, failed } = failedTask();
     world.stub.tasks.meanwhile(wake, () => {

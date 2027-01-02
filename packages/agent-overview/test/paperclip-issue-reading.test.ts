@@ -74,4 +74,20 @@ describe('the tasks behind the listed Paperclip runs', () => {
     wait(ISSUES_FULL_INTERVAL_MS);
     expect(await read()).toEqual({ 'Úloha 3': 'done' });
   });
+
+  it('keep a known closed task that many newer ones pushed out of the search', async () => {
+    stub.finished = [run(3, 'succeeded')];
+    stub.issueStatuses.set(issueId(3), 'cancelled');
+    const before = await read();
+    Array.from({ length: 300 }, (_, index) => issueId(1_000 + index)).forEach((id) => {
+      stub.changedIssues.push(id);
+      stub.issueStatuses.set(id, 'done');
+    });
+    wait(ISSUES_FULL_INTERVAL_MS);
+    expect(await read()).toEqual(before);
+    const searches = asked('/search');
+    wait(15_000);
+    expect(await read()).toEqual(before);
+    expect(asked('/search')).toBe(searches);
+  });
 });

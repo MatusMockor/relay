@@ -7,6 +7,11 @@ const MAX_OPEN_PAGES = 5;
 const CLOSED_PAGE = 50;
 const MAX_CLOSED_PAGES = 5;
 
+export interface ClosedIssues {
+  readonly issues: readonly PaperclipIssue[];
+  readonly coverage: 'full' | 'partial' | 'failed';
+}
+
 export const readOpenIssues = async (
   client: PaperclipClient,
   companyId: string,
@@ -30,7 +35,7 @@ export const findClosedIssues = async (
   companyId: string,
   wanted: readonly string[],
   isDeep: boolean,
-): Promise<PaperclipIssue[] | null> => {
+): Promise<ClosedIssues> => {
   const found = new Map<string, PaperclipIssue>();
   const pages = isDeep ? MAX_CLOSED_PAGES : 1;
   try {
@@ -44,14 +49,14 @@ export const findClosedIssues = async (
         found.set(issue.id, issue);
       });
       if (!hasMore || wanted.every((id) => found.has(id))) {
-        break;
+        return { issues: [...found.values()], coverage: 'full' };
       }
     }
-    return [...found.values()];
+    return { issues: [...found.values()], coverage: 'partial' };
   } catch (error) {
     if (!(error instanceof AgentSourceError)) {
       throw error;
     }
-    return null;
+    return { issues: [...found.values()], coverage: 'failed' };
   }
 };
