@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import './support/node-abort-globals';
-import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   attach,
@@ -20,24 +20,11 @@ import {
   start,
   startLauncherFixture,
 } from './support/launcher-app';
+import { LAUNCH, TEXT } from './support/new-work-thread';
 
-const LAUNCH = 't3_thread_launch';
-const REFUSED = {
-  type: 'tool-error',
-  code: 'provider_unavailable',
-  message: 'Provider unavailable',
-} as const;
-const TEXT = 'Pridaj export objednávok do CSV.';
 const FILE = 'ponuka.txt';
 
 let app: LauncherFixture;
-
-const openThreadPane = async (): Promise<HTMLElement> => {
-  const dialog = await openDialog('t3');
-  await within(dialog).findByRole('option', { name: 'Iba skontrolovať' });
-  choose(dialog, 'Projekt', 'Ukážkový projekt');
-  return dialog;
-};
 
 const openWithFile = async (): Promise<HTMLElement> => {
   const agents = await openDialog('hermes');
@@ -93,22 +80,5 @@ describe('what stays after work for T3 Code', () => {
     await within(dialog).findByText('Vlákno z tohto zadania už beží.');
 
     await expectOnlyFileKept(dialog);
-  });
-
-  it('does not start again from the second half of a double click', async () => {
-    await app.harness.signIn();
-    app.t3.failNext(LAUNCH, REFUSED);
-    await app.show();
-    const dialog = await openThreadPane();
-    write(dialog, TEXT);
-    await waitFor(() => {
-      expect(button(dialog, 'Spustiť').disabled).toBe(false);
-    });
-    fireEvent.click(button(dialog, 'Spustiť'), { detail: 1 });
-    await within(dialog).findByRole('alert');
-    fireEvent.click(button(dialog, 'Spustiť'), { detail: 2 });
-
-    expect(button(dialog, 'Spustiť').disabled).toBe(false);
-    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 });

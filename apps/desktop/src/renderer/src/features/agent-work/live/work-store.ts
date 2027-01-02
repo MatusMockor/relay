@@ -59,11 +59,11 @@ export const workSlot = (ref: AgentWorkRef): WorkSlot => {
         return;
       }
       useWorkStore.setState((state) => {
-        const memory = afterLeaving(state, at);
-        const { work, place } = recalled(memory, key) ?? { work: NOT_READ, place: null };
+        const known = recalled(state.memory, key) ?? { work: NOT_READ, place: null };
+        const others = { open: state.open, memory: withoutWork(state.memory, key) };
         return {
-          open: { key, source, work, place, forgotten: 0 },
-          memory: withoutWork(memory, key),
+          open: { key, source, work: known.work, place: known.place, forgotten: 0 },
+          memory: afterLeaving(others, at),
         };
       });
     },

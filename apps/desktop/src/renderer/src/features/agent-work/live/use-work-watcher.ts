@@ -12,6 +12,9 @@ export const useWorkWatcher = (client: AgentWorkClient, ref: AgentWorkRef): Work
   const mark = useSetupMark(ref.source);
   const known = useRef(mark);
   const forgotten = useTimesForgotten(ref);
+  useLayoutEffect(() => {
+    watcher.open();
+  }, [watcher]);
   useEffect(() => {
     watcher.start();
     return () => {

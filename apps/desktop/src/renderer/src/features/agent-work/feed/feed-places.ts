@@ -4,11 +4,11 @@ import type { ReadingPlace } from '../live/reading-place';
 
 type Virtualizer = FeedView['virtualizer'];
 
-export type FeedPlace = Omit<ReadingPlace, 'open'>;
+export type FeedPlace = Pick<ReadingPlace, 'rowKey' | 'offset'>;
 
 const STABLE_FRAMES = 3;
 const MAX_FRAMES = 40;
-const LEAVING_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+export const LEAVING_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 export class FeedPlaces {
   private cancel: (() => void) | null = null;
@@ -25,12 +25,16 @@ export class FeedPlaces {
     if (element === null || item === undefined) {
       return null;
     }
-    const { scrollTop, scrollHeight, clientHeight } = element;
-    return {
-      rowKey: String(item.key),
-      offset: scrollTop - item.start,
-      atEnd: scrollHeight - scrollTop - clientHeight <= END_THRESHOLD,
-    };
+    return { rowKey: String(item.key), offset: element.scrollTop - item.start };
+  }
+
+  isAtEnd(place: FeedPlace): boolean {
+    const element = this.scroller.current;
+    const top = this.topOf(place);
+    if (element === null || top === null) {
+      return true;
+    }
+    return this.virtualizer().getTotalSize() - top - element.clientHeight <= END_THRESHOLD;
   }
 
   isNear(place: FeedPlace): boolean {
@@ -44,12 +48,17 @@ export class FeedPlaces {
   }
 
   show(place: FeedPlace): void {
-    this.stop();
-    if (place.atEnd || this.topOf(place) === null) {
-      this.virtualizer().scrollToEnd();
+    if (this.topOf(place) === null) {
+      this.showEnd();
       return;
     }
+    this.stop();
     this.hold(place);
+  }
+
+  showEnd(): void {
+    this.stop();
+    this.virtualizer().scrollToEnd();
   }
 
   stop(): void {
