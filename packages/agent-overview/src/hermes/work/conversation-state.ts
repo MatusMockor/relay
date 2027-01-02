@@ -1,4 +1,4 @@
-import type { AgentRunState, HermesWorkRef } from '@relay/shared/domain';
+import { type AgentRunState, type HermesWorkRef, NO_WORK_FACTS } from '@relay/shared/domain';
 import { titleOf } from '../../core/text';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
 import { conversationItems, endsInterrupted } from './conversation-items';
@@ -173,6 +173,7 @@ export class ConversationState {
       isRunning: this.isRunning,
     });
     return {
+      ...NO_WORK_FACTS,
       ref: this.ref,
       title: titleOf(this.title, ownPreview(this.session?.preview)),
       state: this.stateOf(requests.length > 0, working),

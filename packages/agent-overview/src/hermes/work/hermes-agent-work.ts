@@ -1,6 +1,7 @@
 import type {
   AgentWorkDocument,
   AgentWorkPage,
+  AgentWorkSearch,
   AgentWorkUpload,
   AgentWorkWrite,
   HermesWorkRef,
@@ -103,6 +104,14 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   }
 
   resumeAgent(): Promise<void> {
+    return Promise.reject(unsupportedWork());
+  }
+
+  retry(): Promise<AgentWorkWrite<null>> {
+    return Promise.reject(unsupportedWork());
+  }
+
+  search(): Promise<AgentWorkSearch> {
     return Promise.reject(unsupportedWork());
   }
 

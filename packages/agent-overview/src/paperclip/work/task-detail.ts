@@ -1,9 +1,10 @@
-import type {
-  AgentRunState,
-  AgentWorkAgent,
-  AgentWorkReply,
-  AgentWorkRequest,
-  AgentWorkStep,
+import {
+  type AgentRunState,
+  type AgentWorkAgent,
+  type AgentWorkReply,
+  type AgentWorkRequest,
+  type AgentWorkStep,
+  NO_WORK_FACTS,
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
@@ -82,6 +83,7 @@ export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
   const requests = toRequests(task);
   const reply = replyOf(task);
   return {
+    ...NO_WORK_FACTS,
     ref: refOfIssue(issue),
     title: issue.title,
     state: stateOf(task, requests),
