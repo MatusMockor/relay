@@ -14,6 +14,7 @@ import {
   PaperclipDocumentSchema,
   PaperclipDocumentsSchema,
   PaperclipInteractionsSchema,
+  PaperclipSearchSchema,
   PaperclipSessionSchema,
   PaperclipTaskAgentsSchema,
   PaperclipTaskIssueSchema,
@@ -23,6 +24,7 @@ import {
 import type { ReplyCache } from './reply-cache';
 
 export const COMMENT_PAGE = 100;
+const SEARCH_LIMIT = 50;
 
 export class PaperclipWorkReads {
   constructor(
@@ -37,6 +39,14 @@ export class PaperclipWorkReads {
 
   agents(companyId: string) {
     return this.read(`/api/companies/${companyId}/agents`, PaperclipTaskAgentsSchema);
+  }
+
+  search(companyId: string, query: string) {
+    const params = new URLSearchParams({ q: query, limit: String(SEARCH_LIMIT) });
+    return this.read(
+      `/api/companies/${companyId}/search?${params.toString()}`,
+      PaperclipSearchSchema,
+    );
   }
 
   issue(reference: string) {
