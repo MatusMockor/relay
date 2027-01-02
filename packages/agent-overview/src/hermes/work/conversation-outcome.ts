@@ -8,16 +8,17 @@ export interface OutcomeFacts {
   readonly hasError: boolean;
   readonly turn: Pick<LiveTurn, 'outcome' | 'isEmpty'>;
   readonly rows: readonly TurnRow[];
+  readonly hasEarlier: boolean;
 }
 
-const endingOf = ({ hasError, turn, rows }: OutcomeFacts): TurnEnding => {
+const endingOf = ({ hasError, turn, rows, hasEarlier }: OutcomeFacts): TurnEnding => {
   if (hasError || turn.outcome === 'error') {
     return { state: 'failed', reason: null };
   }
   if (turn.outcome === 'interrupted') {
     return INTERRUPTED;
   }
-  return turn.outcome === 'complete' && !turn.isEmpty ? IDLE : turnEndingOf(rows);
+  return turn.outcome === 'complete' && !turn.isEmpty ? IDLE : turnEndingOf(rows, !hasEarlier);
 };
 
 export const outcomeOf = (facts: OutcomeFacts): Pick<AgentWorkDetail, 'state' | 'ending'> => {

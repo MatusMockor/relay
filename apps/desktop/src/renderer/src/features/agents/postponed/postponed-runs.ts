@@ -1,8 +1,8 @@
-import type { AgentOverview, AgentRun } from '@relay/shared';
+import { type AgentOverview, type AgentRun, AgentRunStateSchema } from '@relay/shared';
 import { z } from 'zod';
 import { isOutdated } from '../outdated-runs';
 import { runKeyOf } from '../run-key';
-import { endedAgain } from '../run-finish';
+import { endedAgain, isOutcomePending } from '../run-finish';
 
 const CHECK_STEP_MS = 60_000;
 const KEPT_MS = 30 * 24 * 60 * 60_000;
@@ -12,6 +12,7 @@ const TimestampSchema = z.iso.datetime({ offset: true });
 
 const PostponedRunSchema = z.object({
   key: z.string().min(1).max(600),
+  state: AgentRunStateSchema,
   mark: z.string().max(40),
   until: TimestampSchema.nullable(),
   finishedAt: TimestampSchema,
@@ -36,6 +37,9 @@ const markOf = ({ state, need, detail }: AgentRun): string =>
   hashOf(JSON.stringify([state, need, state === 'failed' ? detail : null]));
 
 const isChanged = (record: PostponedRun, run: AgentRun): boolean => {
+  if (record.state === 'failed' && isOutcomePending(record, run)) {
+    return false;
+  }
   if (record.mark !== markOf(run)) {
     return true;
   }
@@ -63,6 +67,7 @@ export const withPostponedRun = (
     ...records.filter((record) => record.key !== key),
     {
       key,
+      state: run.state,
       mark: markOf(run),
       until: until?.toISOString() ?? null,
       finishedAt: run.updatedAt,
