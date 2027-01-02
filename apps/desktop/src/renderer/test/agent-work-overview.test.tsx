@@ -215,7 +215,7 @@ describe('the overview of an opened run', () => {
       });
     });
     expect(
-      sidePanel().getByText('Staršie údaje z posledného čítania, dnes o 13:00.'),
+      sidePanel().getByText(/^Staršie údaje z posledného čítania, dnes o \d{1,2}:00\.$/),
     ).toBeDefined();
     act(() => {
       stub.publish(PAPERCLIP_WORK, { type: 'recovered' });

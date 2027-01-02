@@ -71,23 +71,35 @@ export const solvedItem = (item: SeriesItem): SeriesItem =>
 export const closedItem = (item: SeriesItem): SeriesItem =>
   item.decided ? solvedItem(item) : { ...item, outcome: 'gone' };
 
-const passedItem = (item: SeriesItem, known: KnownWork): SeriesItem => {
-  if (!isStillWaiting(known, item.run)) {
-    return closedItem(item);
-  }
-  return isPutOff(known, item.run) ? { ...item, outcome: 'skipped' } : item;
-};
-
-export const passUnavailable = (
+export const passGone = (
   items: SeriesItems,
   current: string,
   known: KnownWork | null,
 ): SeriesItems =>
-  known === null
-    ? items
-    : items.map((item) =>
-        item.key === current || item.outcome !== 'waiting' ? item : passedItem(item, known),
-      );
+  items.map((item) =>
+    known === null ||
+    item.key === current ||
+    item.outcome !== 'waiting' ||
+    isStillWaiting(known, item.run)
+      ? item
+      : closedItem(item),
+  );
+
+const remainingItem = (item: SeriesItem, known: KnownWork | null): SeriesItem =>
+  known === null || isStillWaiting(known, item.run)
+    ? { ...item, outcome: 'skipped' }
+    : closedItem(item);
+
+export const finishedItems = (
+  items: SeriesItems,
+  current: string,
+  known: KnownWork | null,
+): SeriesItems =>
+  items.map((item) =>
+    item.key !== current && (item.outcome === 'waiting' || item.outcome === 'skipped')
+      ? remainingItem(item, known)
+      : item,
+  );
 
 const leftBehind = (item: SeriesItem): SeriesItem => ({
   ...(item.decided && item.outcome === 'skipped' ? solvedItem(item) : item),
@@ -115,10 +127,18 @@ export const withAdded = (items: SeriesItems, added: readonly AgentRun[]): Serie
   return [...items.filter(({ run }) => !added.some((other) => isSameRun(other, run))), ...taken];
 };
 
-export const nextWaiting = (items: SeriesItems, key: string): SeriesItem | null => {
+export const firstAvailable = (items: SeriesItems, known: KnownWork | null): SeriesItem | null =>
+  items.find(
+    ({ outcome, run }) => outcome === 'waiting' && (known === null || !isPutOff(known, run)),
+  ) ?? null;
+
+export const nextWaiting = (
+  items: SeriesItems,
+  key: string,
+  known: KnownWork | null,
+): SeriesItem | null => {
   const index = items.findIndex((item) => item.key === key);
-  const ahead = [...items.slice(index + 1), ...items.slice(0, Math.max(0, index))];
-  return ahead.find(({ outcome }) => outcome === 'waiting') ?? null;
+  return firstAvailable([...items.slice(index + 1), ...items.slice(0, Math.max(0, index))], known);
 };
 
 export const previousUnsolved = (

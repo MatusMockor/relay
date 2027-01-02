@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { selectFolder } from '../../mail/navigation';
 import { ActButton } from '../ActButton';
 import { meaningOf } from '../press/meaning';
-import { addedTo, nextWaiting, passUnavailable, type SeriesItem, summaryOf } from './series-model';
+import { addedTo, nextWaiting, passGone, type SeriesItem, summaryOf } from './series-model';
 import { endSeries, nextInSeries, type Series, useSeriesStore } from './series-store';
 import { addedText, placeText, summaryText } from './series-words';
 
@@ -46,7 +46,7 @@ export function SeriesBar({ series, item, waiting, children }: SeriesBarProps) {
     return <SeriesSummaryBar series={series} />;
   }
   const added = addedTo(series.items, known?.waiting ?? []).length;
-  const ahead = nextWaiting(passUnavailable(series.items, item.key, known), item.key);
+  const ahead = nextWaiting(passGone(series.items, item.key, known), item.key, known);
   const last = added === 0 && ahead === null;
   const label = leaveLabel(waiting, last);
   return (

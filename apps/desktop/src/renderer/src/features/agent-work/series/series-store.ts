@@ -8,11 +8,13 @@ import {
   changeItem,
   closedItem,
   currentRunOf,
+  finishedItems,
+  firstAvailable,
   isStillWaiting,
   itemsOf,
   nextWaiting,
   observeItems,
-  passUnavailable,
+  passGone,
   previousUnsolved,
   type SeriesItem,
   type SeriesItems,
@@ -133,12 +135,15 @@ export const nextInSeries = (): void => {
     return;
   }
   const closed = changeItem(series.items, item.key, leftItem);
-  const left = passUnavailable(closed, item.key, known);
-  const ahead = nextWaiting(left, item.key);
+  const left = passGone(closed, item.key, known);
+  const ahead = nextWaiting(left, item.key, known);
   const items =
     ahead === null && known !== null ? withAdded(left, addedTo(left, known.waiting)) : left;
-  const next = ahead ?? items.find(({ outcome }) => outcome === 'waiting') ?? null;
-  changeSeries(() => ({ items, finished: next === null }));
+  const next = ahead ?? firstAvailable(items, known);
+  changeSeries(() => ({
+    items: next === null ? finishedItems(items, item.key, known) : items,
+    finished: next === null,
+  }));
   if (next !== null) {
     show(next);
   }
