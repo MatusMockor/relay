@@ -1,10 +1,10 @@
-import type { AgentOverview, AgentRun, AgentSourceKind } from '@relay/shared';
+import type { AgentOverview, AgentRun } from '@relay/shared';
 import { z } from 'zod';
 import { isOutdated } from '../agents/outdated-runs';
+import { endedAgain, FINISH_DRIFT_MS } from '../agents/run-finish';
 import { runKeyOf } from '../agents/run-key';
 
 export const DONE_VISIBLE_MS = 24 * 60 * 60_000;
-export const FINISH_DRIFT_MS = 5 * 60_000;
 
 const CHECK_STEP_MS = 60_000;
 
@@ -30,12 +30,6 @@ interface RunReading {
   readonly run: AgentRun;
   readonly checkedAt: string;
 }
-
-const HAS_EXACT_FINISH: Readonly<Record<AgentSourceKind, boolean>> = {
-  t3: false,
-  hermes: false,
-  paperclip: true,
-};
 
 export const isSeen = (seen: SeenRuns, run: AgentRun): boolean =>
   seen.some(({ key }) => key === runKeyOf(run));
@@ -64,17 +58,9 @@ export const withOpenedUnread = (seen: SeenRuns, key: string, now: Date): SeenRu
     now,
   );
 
-const finishedAgain = (record: SeenRun, run: AgentRun, isFollowed: boolean): boolean => {
-  const finishedAt = Date.parse(run.updatedAt);
-  if (finishedAt <= Date.parse(record.finishedAt)) {
-    return false;
-  }
-  return (
-    isFollowed ||
-    HAS_EXACT_FINISH[run.source] ||
-    finishedAt > Date.parse(record.checkedAt) + FINISH_DRIFT_MS
-  );
-};
+const finishedAgain = (record: SeenRun, run: AgentRun, isFollowed: boolean): boolean =>
+  (isFollowed && Date.parse(run.updatedAt) > Date.parse(record.finishedAt)) ||
+  endedAgain(record, run);
 
 const isOlderThan = ({ run, checkedAt }: RunReading, { finishedAt }: SeenRun): boolean =>
   [run.updatedAt, checkedAt].every((time) => Date.parse(time) < Date.parse(finishedAt));

@@ -14,11 +14,11 @@ import {
   type SourceKey,
 } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AgentOverviewService } from '../../src/main/agent-overview/agent-overview-service';
 import {
-  AgentOverviewService,
   BACKGROUND_REFRESH_MS,
   VISIBLE_REFRESH_MS,
-} from '../../src/main/agent-overview/agent-overview-service';
+} from '../../src/main/agent-overview/refresh-pace';
 import { JsonFile } from '../../src/main/storage/json-file';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';

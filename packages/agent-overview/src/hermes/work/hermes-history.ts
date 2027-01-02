@@ -5,7 +5,7 @@ import { HermesRefusal } from './hermes-work-errors';
 import type { HermesTranscript } from './hermes-work-schemas';
 import type { HermesWorkSocket } from './hermes-work-socket';
 import { itemsOfRows } from './row-items';
-import type { UnrunCommands } from './unrun-commands';
+import type { CommandFailures } from './command-failures';
 import { toEntries } from './work-items';
 
 const MAX_PAGES = 100;
@@ -16,7 +16,7 @@ export class HermesHistory {
 
   constructor(
     private readonly writer: HermesSessionWriter,
-    private readonly unrun: UnrunCommands,
+    private readonly commands: CommandFailures,
   ) {}
 
   remember(ref: HermesWorkRef, oldest: string | undefined, cursor: string | null): void {
@@ -76,7 +76,7 @@ export class HermesHistory {
     signal: AbortSignal,
     end?: number,
   ): Promise<AgentWorkPage> {
-    const { rows, next_cursor: cursor } = await this.unrun.mark(ref, page, signal);
+    const { rows, next_cursor: cursor } = await this.commands.mark(ref, page, signal);
     const entries = toEntries(itemsOfRows(rows).slice(0, end));
     this.remember(ref, entries[0]?.id, cursor);
     return { entries, hasEarlier: cursor !== null && entries.length > 0 };

@@ -1,10 +1,11 @@
-import type { AgentOverviewConfig } from '@relay/shared/domain';
+import type { AgentOverviewConfig, HermesAgentConfig } from '@relay/shared/domain';
 import type { AgentSource } from './core/agent-source';
 import { UnconfiguredAgentSource } from './core/unconfigured-agent-source';
 import { HermesAgentSource } from './hermes/hermes-agent-source';
 import { HermesAuthClient } from './hermes/hermes-auth-client';
 import type { HermesSession } from './hermes/hermes-session';
 import { HermesTicketSource } from './hermes/hermes-ticket-source';
+import { HermesStoredMessages } from './hermes/work/hermes-stored-messages';
 import type { HttpTransport } from './http/http-transport';
 import { PaperclipAgentSource } from './paperclip/paperclip-agent-source';
 import { T3AgentSource } from './t3/t3-agent-source';
@@ -18,6 +19,17 @@ export interface AgentSourcesInput {
   readonly sshFile?: string;
   readonly now?: () => Date;
 }
+
+const createHermesSource = (config: HermesAgentConfig, input: AgentSourcesInput): AgentSource => {
+  const { transport, hermesSession: session, now } = input;
+  const auth = new HermesAuthClient(transport, config);
+  return new HermesAgentSource({
+    config,
+    tickets: new HermesTicketSource(auth, session, config.baseUrl),
+    turns: new HermesStoredMessages(transport, auth, session, config),
+    ...(now === undefined ? {} : { now }),
+  });
+};
 
 export const createAgentSources = (input: AgentSourcesInput): AgentSource[] => {
   const { config, transport } = input;
@@ -34,15 +46,7 @@ export const createAgentSources = (input: AgentSourcesInput): AgentSource[] => {
         }),
     config.hermes === null
       ? new UnconfiguredAgentSource('hermes')
-      : new HermesAgentSource({
-          config: config.hermes,
-          tickets: new HermesTicketSource(
-            new HermesAuthClient(transport, config.hermes),
-            input.hermesSession,
-            config.hermes.baseUrl,
-          ),
-          ...clock,
-        }),
+      : createHermesSource(config.hermes, input),
     config.paperclip === null
       ? new UnconfiguredAgentSource('paperclip')
       : new PaperclipAgentSource({ config: config.paperclip, ...ssh, ...clock }),

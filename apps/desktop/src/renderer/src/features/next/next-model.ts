@@ -2,11 +2,12 @@ import type { ChatConversationEntry } from '@relay/client';
 import {
   type AgentOverview,
   type AgentRun,
-  type AgentRunState,
   type ChatAttentionItem,
   type ThreadSummary,
 } from '@relay/shared';
+import type { RunKeys } from '../agents/postponed/use-postponed';
 import { runKeyOf } from '../agents/run-key';
+import { runsInState } from '../agents/run-order';
 import type {
   MailItem,
   NextFilter,
@@ -26,17 +27,13 @@ export interface NextInput {
   readonly discordRuns: ReadonlySet<string>;
   readonly threads: readonly ThreadSummary[];
   readonly seen: SeenRuns;
+  readonly postponed: RunKeys;
+  readonly postponedListed: boolean;
   readonly now: Date;
 }
 
-const TODO_SECTIONS: readonly NextSectionId[] = ['messages', 'attention'];
-
-const URGENCY: Readonly<Partial<Record<AgentRunState, number>>> = { needsMe: 0, failed: 1 };
-
-const urgencyOf = ({ run }: RunItem): number => URGENCY[run.state] ?? Infinity;
-
-const mostUrgentFirst = (left: RunItem, right: RunItem): number =>
-  urgencyOf(left) - urgencyOf(right) || newestFirst(left, right);
+const COUNTED_SECTIONS: readonly NextSectionId[] = ['messages', 'attention'];
+const TODO_SECTIONS: readonly NextSectionId[] = [...COUNTED_SECTIONS, 'postponed'];
 
 const runItem = (run: AgentRun, { discordRuns }: NextInput): RunItem => {
   const key = runKeyOf(run);
@@ -53,13 +50,11 @@ const uniqueRuns = (runs: readonly AgentRun[]): AgentRun[] => [
   ...new Map(runs.map((run) => [runKeyOf(run), run])).values(),
 ];
 
-export const attentionRuns = (runs: readonly AgentRun[]): AgentRun[] =>
-  uniqueRuns(runs).filter(({ state }) => URGENCY[state] !== undefined);
+export const attentionRuns = (overview: AgentOverview): AgentRun[] =>
+  uniqueRuns([...runsInState(overview, 'needsMe'), ...runsInState(overview, 'failed')]);
 
 const isFreshlyDone = (run: AgentRun, seen: SeenRuns, now: Date): boolean =>
-  run.state === 'done' &&
-  now.getTime() - Date.parse(run.updatedAt) < DONE_VISIBLE_MS &&
-  !isSeen(seen, run);
+  now.getTime() - Date.parse(run.updatedAt) < DONE_VISIBLE_MS && !isSeen(seen, run);
 
 const mailItem = (thread: ThreadSummary): MailItem => ({
   kind: 'mail',
@@ -69,20 +64,23 @@ const mailItem = (thread: ThreadSummary): MailItem => ({
 });
 
 export const nextSections = (input: NextInput): readonly NextSection[] => {
-  const { attention, entries, overview, threads, seen, now } = input;
-  const runs = overview.flatMap((snapshot) => snapshot.runs);
-  const messages = waitingMessages(attention, entries);
+  const { entries, overview, threads, seen, postponed, now } = input;
+  const messages = waitingMessages(input.attention, entries);
   const asItem = (run: AgentRun): RunItem => runItem(run, input);
+  const attention = attentionRuns(overview).map(asItem);
   return [
     { id: 'messages', items: messages.personal },
-    { id: 'attention', items: attentionRuns(runs).map(asItem).sort(mostUrgentFirst) },
+    { id: 'attention', items: attention.filter(({ key }) => !postponed.has(key)) },
+    {
+      id: 'postponed',
+      items: input.postponedListed ? attention.filter(({ key }) => postponed.has(key)) : [],
+    },
     { id: 'threads', items: messages.channelReplies },
     {
       id: 'done',
-      items: uniqueRuns(runs)
+      items: uniqueRuns(runsInState(overview, 'done'))
         .filter((run) => isFreshlyDone(run, seen, now))
-        .map(asItem)
-        .sort(newestFirst),
+        .map(asItem),
     },
     {
       id: 'mail',
@@ -104,4 +102,4 @@ export const itemsOf = (sections: readonly NextSection[]): readonly NextItem[] =
   sections.flatMap(({ items }) => items);
 
 export const nextCountOf = (sections: readonly NextSection[]): number =>
-  itemsOf(filteredSections(sections, 'todo')).length;
+  itemsOf(sections.filter(({ id }) => COUNTED_SECTIONS.includes(id))).length;

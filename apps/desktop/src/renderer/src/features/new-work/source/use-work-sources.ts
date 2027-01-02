@@ -1,8 +1,6 @@
 import {
   type AgentSourceKind,
-  AGENT_WORK_SOURCES,
   type AgentWorkSourceKind,
-  type AgentWorkTargets,
   isAgentSourceConnected,
   type LauncherConnection,
 } from '@relay/shared';
@@ -20,10 +18,9 @@ import {
   MISSING,
   READY,
 } from './source-availability';
+import { LIVE, type SourceTargets, useSourceTargets } from './use-source-targets';
 
 const TILE_ORDER: readonly AgentSourceKind[] = ['hermes', 'paperclip', 't3'];
-
-const LIVE = { staleTime: 0, retry: false, networkMode: 'always' } as const;
 
 const EXPIRED: Availability = { kind: 'signIn', message: 'Prihlásenie do T3 Code vypršalo.' };
 
@@ -40,9 +37,9 @@ const threadAvailability = (connection: LauncherConnection | undefined): Availab
 export interface WorkSources {
   readonly sources: readonly AgentSourceKind[] | null;
   readonly availability: Readonly<Record<AgentSourceKind, Availability>>;
-  readonly targets: AgentWorkTargets | undefined;
-  readonly checking: boolean;
-  readonly retry: () => void;
+  readonly targets: Readonly<Record<AgentWorkSourceKind, SourceTargets>>;
+  readonly checking: (source: AgentWorkSourceKind) => boolean;
+  readonly retry: (source: AgentWorkSourceKind) => void;
 }
 
 export const useWorkSources = (): WorkSources => {
@@ -50,18 +47,14 @@ export const useWorkSources = (): WorkSources => {
   const workClient = useAgentWorkClient();
   const launcher = useLauncherClient();
   const setup = useAgentSetupQuery(useVisibleAgentClient());
-  const connected = AGENT_WORK_SOURCES.filter(
-    (source) =>
-      visible?.includes(source) === true &&
-      setup.data !== undefined &&
-      isAgentSourceConnected(setup.data, source),
-  );
-  const listsTargets = workClient !== null && connected.length > 0;
-  const targets = useQuery({
-    ...LIVE,
-    queryKey: ['agentWork', 'targets', connected.join()],
-    queryFn: listsTargets ? () => workClient.targets() : skipToken,
-  });
+  const isListed = (source: AgentWorkSourceKind): boolean =>
+    visible?.includes(source) === true &&
+    setup.data !== undefined &&
+    isAgentSourceConnected(setup.data, source);
+  const targets = {
+    hermes: useSourceTargets('hermes', workClient, isListed('hermes')),
+    paperclip: useSourceTargets('paperclip', workClient, isListed('paperclip')),
+  };
   const connection = useQuery({
     ...LIVE,
     queryKey: ['launcher', 'connection'],
@@ -71,7 +64,7 @@ export const useWorkSources = (): WorkSources => {
     agentAvailability(
       source,
       reportOf(setup, (data) => isAgentSourceConnected(data, source)),
-      targets,
+      targets[source],
     );
   return {
     sources: visible === null ? null : TILE_ORDER.filter((source) => visible.includes(source)),
@@ -80,13 +73,11 @@ export const useWorkSources = (): WorkSources => {
       paperclip: agent('paperclip'),
       t3: threadAvailability(connection.data),
     },
-    targets: targets.data,
-    checking: targets.isFetching || setup.isFetching,
-    retry: () => {
+    targets,
+    checking: (source) => targets[source].isFetching || setup.isFetching,
+    retry: (source) => {
       void setup.refetch();
-      if (listsTargets) {
-        void targets.refetch();
-      }
+      targets[source].reread();
     },
   };
 };

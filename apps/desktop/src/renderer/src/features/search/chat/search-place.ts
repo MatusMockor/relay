@@ -12,6 +12,7 @@ import { type SearchSources, searchesBeyondMail } from '../search-sources';
 export type SearchPlace =
   | { readonly kind: 'mail' }
   | { readonly kind: 'everything' }
+  | { readonly kind: 'agents' }
   | { readonly kind: 'workspace'; readonly connectionId: ChatConnectionId }
   | {
       readonly kind: 'conversation';
@@ -19,7 +20,7 @@ export type SearchPlace =
       readonly conversationId: ChatConversationId;
     };
 
-type ChatPlace = Exclude<SearchPlace, { readonly kind: 'mail' | 'everything' }>;
+type ChatPlace = Exclude<SearchPlace, { readonly kind: 'mail' | 'everything' | 'agents' }>;
 
 export interface PlaceNames {
   readonly connections: readonly ChatConnection[];
@@ -30,6 +31,7 @@ type OpenPlace = Pick<UiState, 'folder' | 'openThreadId' | 'openConversationId'>
 
 export const MAIL_PLACE: SearchPlace = { kind: 'mail' };
 const EVERYTHING: SearchPlace = { kind: 'everything' };
+const AGENTS_PLACE: SearchPlace = { kind: 'agents' };
 
 const conversationPlace = (conversationId: ChatConversationId): ChatPlace => {
   const { connectionId } = parseChatConversationId(conversationId);
@@ -71,6 +73,9 @@ const chatPlaces = (ui: OpenPlace, names: PlaceNames): readonly SearchPlace[] =>
   return places.filter((place) => known(place, names));
 };
 
+const searchesMoreThanAgents = ({ mail, chat, discord, agents }: SearchSources): boolean =>
+  agents.length > 0 && (mail || chat || discord);
+
 export const placesFrom = (
   ui: OpenPlace,
   names: PlaceNames,
@@ -80,10 +85,11 @@ export const placesFrom = (
     return [sources.mail ? MAIL_PLACE : EVERYTHING];
   }
   const chat = chatPlaces(ui, names);
+  const agents = searchesMoreThanAgents(sources) ? [AGENTS_PLACE] : [];
   if (chat.length > 0) {
-    return [...chat, EVERYTHING];
+    return [...chat, EVERYTHING, ...agents];
   }
-  return sources.mail ? [EVERYTHING, MAIL_PLACE] : [EVERYTHING];
+  return [EVERYTHING, ...agents, ...(sources.mail ? [MAIL_PLACE] : [])];
 };
 
 export const placeKey = (place: SearchPlace): string => {
@@ -96,6 +102,7 @@ export const placeKey = (place: SearchPlace): string => {
 const RANKS: Readonly<Record<SearchPlace['kind'], number>> = {
   conversation: 0,
   mail: 1,
+  agents: 1,
   workspace: 1,
   everything: 2,
 };
@@ -112,6 +119,9 @@ export const placeLabel = (place: SearchPlace, { connections, entries }: PlaceNa
   if (place.kind === 'everything') {
     return 'Všade';
   }
+  if (place.kind === 'agents') {
+    return 'Agenti';
+  }
   if (place.kind === 'workspace') {
     return connections.find(({ id }) => id === place.connectionId)?.workspaceName ?? 'Slack';
   }
@@ -122,7 +132,11 @@ export const placeLabel = (place: SearchPlace, { connections, entries }: PlaceNa
 export const searchesMail = ({ kind }: SearchPlace): boolean =>
   kind === 'mail' || kind === 'everything';
 
-export const searchesChat = ({ kind }: SearchPlace): boolean => kind !== 'mail';
+export const searchesChat = ({ kind }: SearchPlace): boolean =>
+  kind !== 'mail' && kind !== 'agents';
+
+export const searchesAgents = ({ kind }: SearchPlace): boolean =>
+  kind === 'agents' || kind === 'everything';
 
 export const hasMailFilters = ({ scope, field, hasAttachment, unread }: SearchFilters): boolean =>
   scope === 'folder' || field !== null || hasAttachment || unread;

@@ -6,7 +6,7 @@ import { SOURCE_NAME } from '../../agents/source-meta';
 import { useKeptFocus } from '../../launcher/use-kept-focus';
 import { missingFiles } from '../files/sent-files';
 import { WorkFiles } from '../files/WorkFiles';
-import { closeNewWork } from '../open-new-work';
+import { closeNewWork, type NewWorkRequest } from '../open-new-work';
 import { AvailabilityNote } from '../source/AvailabilityNote';
 import { ConnectAction } from '../source/ConnectAction';
 import type { WorkSources } from '../source/use-work-sources';
@@ -20,23 +20,28 @@ import { AgentTargetFields } from './AgentTargetFields';
 import { whyNotRepeat } from './repeat-limit';
 import { openOverview, useAgentStart } from './use-agent-start';
 import { useAgentTarget } from './use-agent-target';
-import { PAUSED_NOTE, REPLACED, WORK_COPY } from './work-copy';
+import { GONE, PAUSED_NOTE, REPLACED, WORK_COPY } from './work-copy';
 
 export interface AgentPaneProps {
   readonly source: AgentWorkSourceKind;
   readonly client: AgentWorkClient;
   readonly sources: WorkSources;
+  readonly asked: NewWorkRequest | null;
+  readonly onChosen: () => void;
   readonly shortcut: RefObject<(() => void) | null>;
 }
 
-export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps) {
+export function AgentPane({ source, client, sources, asked, shortcut, onChosen }: AgentPaneProps) {
   const content = useRef<HTMLDivElement>(null);
   useKeptFocus(content);
   const state = useNewWorkStore();
   const { phase } = state;
   const availability = sources.availability[source];
-  const choice = useAgentTarget(source, sources.targets);
-  const actions = useAgentStart(client, sources.retry);
+  const choice = useAgentTarget(source, sources.targets[source].data, asked);
+  const reread = () => {
+    sources.retry(source);
+  };
+  const actions = useAgentStart(client, reread);
   const copy = WORK_COPY[source];
   const reachable = availability.kind === 'ready' || availability.kind === 'loading';
   const sending = phase.kind === 'sending';
@@ -50,7 +55,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
     }
   };
   useStartShortcut(shortcut, start);
-  const { replaced } = choice;
+  const { replaced, gone } = choice;
   const closed = uncertain === null ? null : whyNotRepeat(state.attempt, replaced, lostFiles);
   const paused = source === 'paperclip' && choice.agent?.paused === true;
   return (
@@ -61,6 +66,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
           choice={choice}
           loading={availability.kind === 'loading'}
           disabled={sending || uncertain !== null}
+          onChosen={onChosen}
         />
       ) : null}
       <WorkText placeholder={copy.placeholder} maxLength={MAX_AGENT_WORK_TEXT}>
@@ -69,9 +75,9 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
       {phase.kind === 'failed' ? (
         <p className="nw-bad" role="alert">{`${copy.failed} ${phase.message}`}</p>
       ) : null}
-      {uncertain === null && !sending && replaced ? (
+      {uncertain === null && !sending && (replaced || gone) ? (
         <p className="nw-bad" role="status">
-          {REPLACED.choose(SOURCE_NAME[source])}
+          {replaced ? REPLACED.choose(SOURCE_NAME[source]) : GONE[source]}
         </p>
       ) : null}
       {uncertain !== null && closed !== null ? (
@@ -119,8 +125,8 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
           <ConnectAction
             source={source}
             availability={availability}
-            checking={sources.checking}
-            onRetry={sources.retry}
+            checking={sources.checking(source)}
+            onRetry={reread}
           />
         )}
         {uncertain === null && reachable ? (

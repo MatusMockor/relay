@@ -52,7 +52,8 @@ describe('PaperclipAgentSource', () => {
       url: 'http://127.0.0.1:43100/ACM/approvals/a',
     });
     expect(snapshot.runs.find((item) => item.title === 'Úloha 1')).toMatchObject({
-      detail: 'Robin',
+      agent: 'Robin',
+      detail: null,
       url: `http://127.0.0.1:43100/ACM/agents/${AGENT_ID}/runs/run-1`,
     });
   });
@@ -118,6 +119,16 @@ describe('PaperclipAgentSource', () => {
     expect(runs).toHaveLength(3);
   });
 
+  it('keeps a waiting request whose leading card is too old to show', async () => {
+    const duty = { obligationKey: 'k', obligationLeadId: 'lead' };
+    stub.cards = [
+      card('lead', { ...duty, sourceKind: 'failed_run', activityAt: '2025-01-01T00:00:00.000Z' }),
+      card('request', duty),
+    ];
+    const { runs } = await readSource(sourceWith());
+    expect(statesByTitle(runs)).toEqual({ 'Karta request': 'needsMe' });
+  });
+
   it('keeps a failure for 14 days unless newer work or a closed task replaced it', async () => {
     stub.finished = [
       run(1, 'failed', { createdAt: OLD, finishedAt: OLD }),
@@ -159,13 +170,13 @@ describe('PaperclipAgentSource', () => {
     stub.finished = [...many(150, RECENT), failure, ...many(300, EXPIRED)];
     const found = await readSource(sourceWith());
     expect(statesByTitle(found.runs)).toEqual({ 'Úloha 2': 'failed' });
-    expect(found.detail).toBeNull();
+    expect(found).toMatchObject({ detail: null, limited: false });
     expect(pages()).toBe(1);
 
     stub.finished = [...many(1_000, RECENT), failure];
     const cut = await readSource(sourceWith());
     expect(cut.runs).toEqual([]);
-    expect(cut.detail).toBe('Zoznam je skrátený.');
+    expect(cut).toMatchObject({ detail: 'Zoznam je skrátený.', limited: true });
     expect(pages()).toBe(2);
   });
 
@@ -213,7 +224,7 @@ describe('PaperclipAgentSource', () => {
     stub.finished = [run(1, 'succeeded', { agentName: undefined, finishedAt: RECENT })];
     const snapshot = await readSource(sourceWith());
     expect(stub.requests.every((request) => request.startsWith('GET /api/companies'))).toBe(true);
-    expect(snapshot.runs[0]?.detail).toBe('Robin');
+    expect(snapshot.runs[0]?.agent).toBe('Robin');
     expect(JSON.stringify(snapshot)).not.toContain('hidden');
   });
 

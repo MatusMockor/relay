@@ -1,8 +1,8 @@
 import type { AgentSourceKind } from '@relay/shared';
-import { Button, cx, Icon, IconButton, Tabs } from '@relay/ui';
+import { cx, Icon, IconButton, Tabs } from '@relay/ui';
 import { agentsFolder } from '../../state/folders';
 import { selectFolder } from '../mail/navigation';
-import { NEW_WORK_TITLE, openNewWork } from '../new-work/open-new-work';
+import { NewWorkButton } from './NewWorkButton';
 import { SOURCE_NAME } from './source-meta';
 
 const ALL = 'all';
@@ -30,15 +30,7 @@ export function AgentsBar({ source, sources, lastRead, refreshing, onRefresh }: 
           selectFolder(agentsFolder(key === ALL ? null : key));
         }}
       />
-      <Button
-        className="nw-open"
-        onClick={() => {
-          openNewWork(source);
-        }}
-      >
-        <Icon name="plus" size={14} />
-        {NEW_WORK_TITLE}
-      </Button>
+      <NewWorkButton source={source} />
       {lastRead === null ? null : <span className="ag-read">{lastRead}</span>}
       <IconButton
         label={refreshing ? 'Obnovujem' : 'Obnoviť'}

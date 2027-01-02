@@ -197,7 +197,7 @@ describe('starting work with an agent', () => {
     await waitForTargets(dialog, 'Agent');
     expect(pickedIn(dialog, 'Agent')).toBe('Redaktor');
     within(dialog).getByText(/agent sa do nej hneď pustí/);
-    pick(dialog, 'Agent', 'Tester (pozastavený)');
+    pick(dialog, 'Agent', 'Tester');
 
     within(dialog).getByText(/agent je pozastavený/);
     expect(within(dialog).queryByText(/hneď pustí/)).toBeNull();

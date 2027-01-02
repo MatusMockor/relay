@@ -124,4 +124,20 @@ describe('SystemNotificationPresenter', () => {
     center.created[0]?.click();
     expect(activity).toEqual(['focus', conversation]);
   });
+
+  it('focuses the app and opens the agent run when its notification is clicked', () => {
+    const center = new OsNotificationCenter();
+    const activity: unknown[] = [];
+    const presenter = new SystemNotificationPresenter(
+      center,
+      () => activity.push('focus'),
+      () => undefined,
+      () => undefined,
+      (request) => activity.push(request),
+    );
+    const agentRun = { run: 't3:stroj/vlakno', work: null };
+    presenter.show({ title: 'T3 Code: Zlyhalo', body: 'Oprava', threadId: null, agentRun });
+    center.created[0]?.click();
+    expect(activity).toEqual(['focus', agentRun]);
+  });
 });

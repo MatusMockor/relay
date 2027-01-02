@@ -29,6 +29,10 @@ export class OpenRuns {
     return this.watched.size;
   }
 
+  isOpen(ref: AgentWorkRef): boolean {
+    return this.watched.has(agentWorkKeyOf(ref));
+  }
+
   refresh(ref: AgentWorkRef): void {
     this.watched.get(agentWorkKeyOf(ref))?.run.refresh();
   }

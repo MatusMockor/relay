@@ -6,8 +6,10 @@ import {
   T3SignIn,
 } from '@relay/agent-overview';
 import type { Clock, Logger } from '@relay/engine';
+import type { AgentOverviewEvent, AgentRun } from '@relay/shared/domain';
 import {
   type DeviceSettingsStore,
+  type EventHub,
   type SecretStore,
   type Timers,
   type UrlOpener,
@@ -43,6 +45,8 @@ export interface AgentOverviewInput {
 export interface AgentOverviewModule {
   readonly handlers: AgentOverviewHandlerDeps;
   readonly work: AgentWorkHandlerDeps;
+  readonly changes: EventHub<AgentOverviewEvent>;
+  isOpen(run: AgentRun): boolean;
   start(): Promise<void>;
   close(): Promise<void>;
 }
@@ -84,9 +88,7 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     deviceSettings: input.deviceSettings,
     transport,
     hermesSession,
-    refreshOverview: (source) => {
-      void overview.refreshSource(source);
-    },
+    overview,
     signInRefused: (source) => {
       overview.refuseSignIn(source);
     },
@@ -116,6 +118,8 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
   return {
     handlers: { gate, overview, setup },
     work: work.handlers,
+    changes: overview.changes,
+    isOpen: (run) => run.work !== null && work.isOpen(run.work),
     start: () => {
       gate.start();
       work.start();

@@ -8,7 +8,8 @@ import { AgentRunList } from './AgentRunList';
 import { AgentsBar } from './AgentsBar';
 import { AgentsEmpty } from './AgentsEmpty';
 import { AgentsFailure, AgentsHidden, AgentsLoading, AgentsNotice } from './AgentsNotice';
-import { AgentNote, AgentTrouble, notedSources, troubledSources } from './AgentTrouble';
+import { AgentNote } from './AgentNote';
+import { AgentTrouble, notedSources, troubledSources } from './AgentTrouble';
 import { runKeyOf } from './run-key';
 import { lastReadLabel } from './run-time';
 import { useAgentKeys } from './use-agent-keys';
@@ -36,8 +37,9 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
   const refresh = useRefreshAgents(client);
   const openRun = useOpenRun();
   const expected = sources.filter((kind) => source === null || kind === source);
-  const { overview, groups, runs, selected } = useAgentsScreen(data, sources, source);
-  useKeepShownRun(selected, source, isFirstReadDone(overview, expected));
+  const screen = useAgentsScreen(data, sources, source);
+  const { overview, groups, runs, selected, postponed } = screen;
+  useKeepShownRun(screen, source, isFirstReadDone(overview, expected));
   useAgentKeys({ runs, selected, onOpen: openRun });
 
   const refreshAll = () => {
@@ -61,7 +63,7 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
     if (expected.length === 0) {
       return <AgentsHidden source={source} />;
     }
-    if (runs.length === 0) {
+    if (runs.length === 0 && postponed.length === 0) {
       return (
         <AgentsEmpty source={source} expected={expected} overview={overview} onRetry={refreshAll} />
       );
@@ -70,6 +72,7 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
       <AgentRunList
         groups={groups}
         selected={selected}
+        postponed={postponed.length}
         now={now}
         onSelect={selectRun}
         onOpen={openRun}
@@ -90,7 +93,7 @@ function AgentOverviewPane({ client, source, sources }: AgentOverviewPaneProps) 
         <AgentTrouble key={snapshot.source} snapshot={snapshot} now={now} />
       ))}
       {notedSources(overview).map((snapshot) => (
-        <AgentNote key={snapshot.source} snapshot={snapshot} />
+        <AgentNote key={snapshot.source} snapshot={snapshot} now={now} client={client} />
       ))}
       {body()}
     </>

@@ -16,7 +16,7 @@ const listedState = async (issue: BoardIssue, status: string) => {
     config: { connection, webUrl: null },
     now: () => NOW,
   });
-  return (await readSource(source)).runs.map(({ state }) => state);
+  return (await readSource(source)).runs.map(({ state, ending }) => ({ state, ending }));
 };
 
 beforeEach(async () => {
@@ -29,17 +29,17 @@ afterEach(async () => {
 
 describe('the state of an opened Paperclip task', () => {
   it.each([
-    ['succeeded', 'done'],
-    ['cancelled', 'done'],
-    ['interrupted', 'done'],
-    ['failed', 'failed'],
-    ['timed_out', 'failed'],
-    ['scheduled_retry', 'working'],
-  ])('matches the list after a run that ended as %s', async (status, state) => {
+    ['succeeded', 'done', 'finished'],
+    ['cancelled', 'done', 'stopped'],
+    ['interrupted', 'done', 'interrupted'],
+    ['failed', 'failed', null],
+    ['timed_out', 'failed', null],
+    ['scheduled_retry', 'working', null],
+  ])('matches the list after a run that ended as %s', async (status, state, ending) => {
     const issue = world.board.addIssue({ status: 'in_progress' });
     world.board.addRun(issue.id, { status });
-    expect(await listedState(issue, status)).toEqual([state]);
-    expect(await world.detail(issue)).toMatchObject({ state, working: false });
+    expect(await listedState(issue, status)).toEqual([{ state, ending }]);
+    expect(await world.detail(issue)).toMatchObject({ state, ending, working: false });
   });
 
   it('ignores a run of another task that only touched this one', async () => {
