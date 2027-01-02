@@ -238,7 +238,7 @@ describe('the next waiting run without a series', () => {
     showRuns(agents, THREE);
     await showWork(stub, PAPERCLIP_WORK);
     click(await inWork().findByRole('button', { name: 'Ďalšia čakajúca (2)' }));
-    await isReady(CHAT);
+    await isReady(ROOM);
     expect(isSeriesShown()).toBe(false);
     expect(
       within(screen.getByRole('button', { name: 'Ďalšia čakajúca (2)' })).getByText(/Ďalšia/),
