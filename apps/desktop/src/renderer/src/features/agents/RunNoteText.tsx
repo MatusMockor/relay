@@ -19,9 +19,7 @@ export function RunNoteText({ note, place = null, shownPlace = false }: RunNoteT
       {text === '' ? null : (
         <span className={cx('run-note-t', quiet !== null && `run-quiet-${quiet}`)}>{text}</span>
       )}
-      {tail === '' ? null : (
-        <span className="run-note-r">{text === '' ? tail : ` · ${tail}`}</span>
-      )}
+      {tail === '' ? null : <span className="run-note-r">{text === '' ? tail : ` · ${tail}`}</span>}
     </span>
   );
 }

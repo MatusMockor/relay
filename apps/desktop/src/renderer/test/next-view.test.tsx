@@ -90,20 +90,20 @@ describe('next view', () => {
 
   it('joins every source in sections and counts what waits for the owner', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
 
     expect(rowTitled('Beží')).toBeUndefined();
     expect(rowOf(GENERAL)?.textContent).toMatch(/Acme Digital · # vseobecne.*@ty.*Zmienka/);
     expect(rowOf(ZUZANA)?.textContent).toContain('Priama správa');
-    expect(rowTitled('Nočné testy')?.textContent).toContain('Paperclip · Hrebeň · Vypršal čas');
-    expect(rowTitled('Zhrnúť zmeny')?.textContent).toContain('Hotovo');
+    expect(rowTitled('Nočné testy')?.textContent).toContain('Zlyhalo: vypršal čas · Hrebeň');
+    expect(rowTitled('Zhrnúť zmeny')?.textContent).toContain('Hotové');
     expect(nextFolder().textContent).toBe('Na rade4');
     expect(nextRegion().getByRole('tab', { name: 'Na riešenie 4' })).toBeDefined();
   });
 
   it('narrows the list to what needs an answer', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     fireEvent.click(nextRegion().getByRole('tab', { name: 'Na riešenie 4' }));
 
     expect(sectionNames()).toEqual([MESSAGES, ATTENTION]);
@@ -112,7 +112,7 @@ describe('next view', () => {
 
   it('moves with the keyboard and leaves the G shortcuts alone', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     const titles = nextRows().map((row) => row.querySelector('b')?.textContent);
 
     expect(selectedTitle()).toBe(titles[0]);
@@ -131,7 +131,7 @@ describe('next view', () => {
   it('opens the conversation of a message and drops the row once it is read', async () => {
     const chat = createDemoChatClient();
     renderNext({ bridge: agents.bridge, chat });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     fireEvent.click(rowOf(ZUZANA) ?? document.body);
     press('Enter');
 
@@ -144,7 +144,7 @@ describe('next view', () => {
   it('follows a conversation read somewhere else', async () => {
     const chat = createDemoChatClient();
     renderNext({ bridge: agents.bridge, chat });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     const item = (await chat.listAttention()).find(
       ({ message }) => message.conversationId === demoChatIds.general,
     );
@@ -161,7 +161,7 @@ describe('next view', () => {
 
   it('opens a finished run in its app, forgets it and shows it when it finishes again', async () => {
     const { opened } = renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     fireEvent.click(rowTitled('Zhrnúť zmeny') ?? document.body);
     press('Enter');
 
@@ -178,7 +178,7 @@ describe('next view', () => {
 
   it('drops a finished run opened from the list of agents', async () => {
     const { opened } = renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     act(() => {
       useUiStore.setState({ folder: AGENTS });
     });
@@ -195,7 +195,7 @@ describe('next view', () => {
 
   it('keeps an opened run away after a restart that moved its finish time', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     fireEvent.doubleClick(rowTitled('Zhrnúť zmeny') ?? document.body);
     cleanup();
     reloadSeenRuns();
@@ -212,9 +212,9 @@ describe('next view', () => {
 
   it('keeps the chosen row while the list changes around it', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
     fireEvent.click(rowTitled('Opraviť prepočet ceny') ?? document.body);
-    const newer = { ...WAITING, id: 'env/new', title: 'Novšia otázka', updatedAt: minutesAgo(0) };
+    const newer = { ...WAITING, id: 'env/new', title: 'Novšia otázka', urgent: true };
     await showRuns('t3', [newer, WAITING]);
 
     await waitFor(() => {
@@ -246,7 +246,7 @@ describe('next view', () => {
 
   it('shares one agent subscription with the left panel and keeps it when it closes', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
 
     expect([agents.watching, agents.following]).toEqual([1, 0]);
     press('g');
@@ -260,7 +260,7 @@ describe('next view', () => {
 
   it('follows the agents quietly while the window is hidden', async () => {
     renderNext({ bridge: agents.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
 
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     act(() => {
@@ -279,7 +279,7 @@ describe('next view', () => {
     const home = new DiscordHomeBridgeStub();
     home.agents.overview = agents.overview;
     renderNext({ bridge: home.bridge });
-    await loaded(MESSAGES, ATTENTION, 'Dokončené', 'Dôležitá pošta');
+    await loaded(MESSAGES, ATTENTION, 'Hotové', 'Dôležitá pošta');
 
     expect(home.following).toBe(1);
     press('g');

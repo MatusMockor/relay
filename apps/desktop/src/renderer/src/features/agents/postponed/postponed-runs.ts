@@ -27,11 +27,9 @@ const HASH_START = 0xcbf29ce484222325n;
 const HASH_STEP = 0x100000001b3n;
 
 const hashOf = (text: string): string =>
-  [...text]
-    .reduce(
-      (hash, char) => BigInt.asUintN(64, (hash ^ BigInt(char.codePointAt(0) ?? 0)) * HASH_STEP),
-      HASH_START,
-    )
+  new TextEncoder()
+    .encode(text)
+    .reduce((hash, byte) => BigInt.asUintN(64, (hash ^ BigInt(byte)) * HASH_STEP), HASH_START)
     .toString(36);
 
 const markOf = ({ state, need, detail }: AgentRun): string =>

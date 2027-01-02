@@ -51,7 +51,7 @@ describe('agents view', () => {
     resetStores();
   });
 
-  it('puts what waits for the owner first and the newest on top', async () => {
+  it('puts what waits for the owner first and the urgent on top', async () => {
     renderAgents(<AgentsView source={null} />, agents);
     await screen.findByRole('listbox', { name: 'Úlohy agentov' });
 
