@@ -19,7 +19,7 @@ export const useNewWorkCommands = (): Command[] => {
       icon: <Icon name="robot" />,
       alias: 'nova praca zadat ulohu rozhovor agent hermes paperclip t3 vlakno new work task',
       run: () => {
-        openNewWork(source);
+        openNewWork({ source });
       },
     },
   ];
