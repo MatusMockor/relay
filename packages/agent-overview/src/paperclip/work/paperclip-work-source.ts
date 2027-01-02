@@ -1,12 +1,14 @@
 import type {
   AgentWorkDocument,
   AgentWorkPage,
+  AgentWorkSearch,
   AgentWorkUpload,
   AgentWorkWrite,
   PaperclipWorkRef,
   PaperclipWorkTarget,
 } from '@relay/shared/domain';
 import { z } from 'zod';
+import { unsupportedWork } from '../../work/agent-work-error';
 import type {
   AgentWorkDecisionOf,
   AgentWorkListener,
@@ -103,6 +105,14 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     return this.waking(input.ref, () => resumeTaskAgent(input, reads, writes));
   }
 
+  retry(): Promise<AgentWorkWrite<null>> {
+    return Promise.reject(unsupportedWork());
+  }
+
+  search(): Promise<AgentWorkSearch> {
+    return Promise.reject(unsupportedWork());
+  }
+
   async targets(signal: AbortSignal): Promise<PaperclipWorkTarget[]> {
     const reads = this.reads(signal);
     const companies = (await reads.companies()).filter(({ status }) => status !== 'archived');
@@ -114,6 +124,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
           id: agent.id,
           name: agent.name,
           paused: agent.status === 'paused',
+          role: null,
         })),
       })),
     );

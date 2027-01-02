@@ -28,6 +28,7 @@ const refused = (source: 't3' | 'hermes') => ({
   status: 'signInRequired' as const,
   detail: null,
   runs: [],
+  limited: false,
   checkedAt: NOW.toISOString(),
 });
 
