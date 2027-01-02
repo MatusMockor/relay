@@ -9,7 +9,16 @@ import { openNext, waitForStart } from '../app/places';
 import { takeInEverySize } from '../capture/small-window-shots';
 import type { FarmContext } from './farm-context';
 import { MORNING, WAITING } from './farm-texts';
-import { button, FARM, reread, rowIn, rowsIn, showNext, attention } from './farm-view';
+import {
+  button,
+  FARM,
+  reread,
+  rowIn,
+  rowsIn,
+  showAgentsList,
+  showNext,
+  attention,
+} from './farm-view';
 
 const summary = ({ page }: FarmContext): Locator =>
   page.getByRole('main').getByText(new RegExp(`^${FARM.sinceCheck}`));
@@ -21,6 +30,18 @@ export const sayNothingFirst = async (context: FarmContext): Promise<void> => {
       assert.equal(await summary(context).count(), 0);
     }),
   );
+};
+
+const NIGHT_MS = 8 * 60 * 60_000;
+
+const sleepOverNight = async ({ page }: FarmContext): Promise<void> => {
+  await showAgentsList(page);
+  await page.evaluate((night) => {
+    const key = 'relay.next.last-check';
+    const check = JSON.parse(localStorage.getItem(key) ?? '{}') as { presentAt?: string };
+    const presentAt = new Date(Date.parse(check.presentAt ?? '') - night).toISOString();
+    localStorage.setItem(key, JSON.stringify({ ...check, presentAt }));
+  }, NIGHT_MS);
 };
 
 export const postponeForNight = async (context: FarmContext): Promise<void> => {
@@ -36,6 +57,7 @@ export const postponeForNight = async (context: FarmContext): Promise<void> => {
       await rowIn(attention(page), WAITING.manual).waitFor({ state: 'detached' });
     }),
   );
+  await sleepOverNight(context);
 };
 
 const task = (code: number, title: string, more: object) =>

@@ -46,7 +46,7 @@ const sumUp = async (context: FarmContext): Promise<void> => {
 };
 
 const scrollUp = async (page: Page): Promise<number> => {
-  await main(page).getByText(CONTENTS.lastWords).first().hover();
+  await main(page).locator('.cm-list').first().hover();
   await page.mouse.wheel(0, -2_500);
   await page.waitForTimeout(SETTLE_MS);
   return feedOffset(page);

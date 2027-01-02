@@ -24,6 +24,7 @@ export const FARM = {
   sinceCheck: 'Od poslednej kontroly pribudlo:',
   postpone: 'Odložiť do zajtra',
   hide: 'Skryť',
+  restore: 'Vrátiť do zoznamu',
   retry: 'Skúsiť znova',
   older: 'Hľadať staršie v Hermese a Paperclipe',
   nextTask: 'Ďalšia úloha pre tohto agenta',

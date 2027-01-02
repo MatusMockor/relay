@@ -39,10 +39,18 @@ const putAside = async (context: FarmContext): Promise<void> => {
 
 const restore = async (context: FarmContext): Promise<void> => {
   const { page } = context;
-  const names = /^(Vrátiť|Obnoviť|Vrátiť do zoznamu)/;
-  const count = await page.getByRole('main').getByRole('button', { name: names }).count();
-  assert.ok(count > 0, 'a postponed run can be restored');
-  await page.getByRole('main').getByRole('button', { name: names }).first().click();
+  for (const title of [WAITING.letter, FAILED.timedOut]) {
+    await rowIn(page.getByRole('main'), title).click();
+    await button(page.locator('body'), FARM.restore).click();
+    await rowIn(attention(page), title).waitFor();
+  }
+  await shelf(context).waitFor({ state: 'detached' });
+};
+
+const undoAtOnce = async (context: FarmContext): Promise<void> => {
+  const { page } = context;
+  await act(context, WAITING.letter, FARM.postpone);
+  await button(page.locator('body'), /^Späť/).last().click();
   await rowIn(attention(page), WAITING.letter).waitFor();
 };
 
@@ -101,6 +109,9 @@ export const putRunsAside = async (context: FarmContext): Promise<void> => {
   );
   await check.attempt('11 a postponed run can be shown and restored', () =>
     assertNoWrites(context, () => restore(context)),
+  );
+  await check.attempt('11 the notice takes a postponed run back at once', () =>
+    assertNoWrites(context, () => undoAtOnce(context)),
   );
   await check.attempt('11 a postponed run comes back when it changes', () =>
     assertNoWrites(context, () => comeBackChanged(context)),

@@ -3,11 +3,13 @@ import type { Locator } from 'playwright';
 import { assertNoWrites } from '../agent-work/expect-writes';
 import { openedTitle } from '../agent-work/work-view';
 import { COMPANY, PROFILE, READY_AGENT } from '../agent-work/work-world';
+import { SOURCES } from '../app/names';
 import { closeLayers } from '../app/layers';
 import { openNext } from '../app/places';
 import { openSearch, searchField, searchPlace } from '../app/search';
 import { takeInEverySize } from '../capture/small-window-shots';
 import type { FarmContext } from './farm-context';
+import { openRow } from './farm-acts';
 import { CONTENTS, OLDER, WAITING } from './farm-texts';
 import { FARM } from './farm-view';
 import { stockWaiting } from './farm-waiting';
@@ -41,7 +43,6 @@ const findLocally = async (context: FarmContext): Promise<void> => {
   const { page } = context;
   for (const [query, title] of [
     ['cenník', WAITING.prices],
-    ['ACM-22', WAITING.colors],
     [READY_AGENT.name, WAITING.colors],
   ] as const) {
     await searchAgents(context, query);
@@ -51,7 +52,15 @@ const findLocally = async (context: FarmContext): Promise<void> => {
   assert.equal(searchCalls(context), 0, 'typing asks no service');
 };
 
+const findByCode = async (context: FarmContext): Promise<void> => {
+  await searchAgents(context, 'ACM-22');
+  await option(context, WAITING.colors).waitFor();
+  assert.equal(searchCalls(context), 0, 'typing asks no service');
+};
+
 const findDocument = async (context: FarmContext): Promise<void> => {
+  await openRow(context.page, SOURCES.paperclip, WAITING.prices);
+  await openedTitle(context.page, WAITING.prices).waitFor();
   await searchAgents(context, CONTENTS.oldReport);
   await option(context, CONTENTS.oldReport).or(option(context, WAITING.prices)).first().waitFor();
 };
@@ -116,6 +125,7 @@ export const findOlderWork = async (context: FarmContext): Promise<void> => {
   stockWaiting(agents);
   const steps: readonly (readonly [string, (step: FarmContext) => Promise<void>])[] = [
     ['12 local matches come at once without asking a service', findLocally],
+    ['12 a run that was not opened is found by its code', findByCode],
     ['12 a document of an opened run is found by its name', findDocument],
     ['12 older work is asked for by one click and opens in Relay', findOlder],
     ['12 an old conversation opens without waking it', openOldTalk],

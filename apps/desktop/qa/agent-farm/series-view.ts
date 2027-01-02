@@ -19,7 +19,9 @@ export const seriesPlace = (page: Page, place: number, total: number): Locator =
   main(page).getByText(`${String(place)} z ${String(total)}`, { exact: true });
 
 export const openedNow = async (page: Page, titles: readonly string[]): Promise<string | null> => {
-  const text = (await main(page).getByRole('heading').allInnerTexts()).slice(0, 2).join('\n');
+  const opened = await main(page).getByRole('heading').allInnerTexts();
+  const previewed = await page.getByRole('complementary').getByRole('heading').allInnerTexts();
+  const text = [...opened.slice(0, 2), ...previewed].join('\n');
   return titles.find((title) => text.includes(title)) ?? null;
 };
 

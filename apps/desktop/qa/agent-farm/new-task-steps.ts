@@ -31,7 +31,9 @@ const chooseCompany = (dialog: Locator): Promise<readonly string[]> =>
 const filterAgents = async (context: FarmContext, text: string): Promise<Locator> => {
   const { page } = context;
   const picker = agentPicker(newWorkDialog(page));
-  await picker.click();
+  if ((await picker.getAttribute('aria-expanded')) !== 'true') {
+    await picker.click();
+  }
   await picker.fill(text);
   return page.getByRole('option').filter({ hasText: new RegExp(text, 'i') });
 };

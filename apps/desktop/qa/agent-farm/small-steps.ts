@@ -3,7 +3,6 @@ import { assertNoWrites, expectPaperclip } from '../agent-work/expect-writes';
 import { agentField, composer, main, side, WORK, workButton } from '../agent-work/work-view';
 import { SOURCES } from '../app/names';
 import { openAllAgents } from '../app/places';
-import { closeSettings, openSettings } from '../app/settings';
 import { resizeWindow, SMALLEST } from '../app/window-size';
 import { takeInEverySize } from '../capture/small-window-shots';
 import { takeThemed } from '../capture/themed-shots';
@@ -15,6 +14,7 @@ import { button, reread } from './farm-view';
 import { stockWaiting } from './farm-waiting';
 
 const ONE_LINE_PX = 60;
+const NOT_SENT = /^Správa sa neodoslala/;
 const REASON = /Paperclip[^.]*\./g;
 
 const stopTwo = async (context: FarmContext): Promise<void> => {
@@ -52,7 +52,10 @@ const sayFailureOnce = async (context: FarmContext): Promise<void> => {
   await composer(page, agentField()).fill(TYPED.unsent);
   agents.paperclip.status = 403;
   try {
-    await expectPaperclip(context, 1, () => workButton(page, WORK.send).click());
+    await assertNoWrites(context, async () => {
+      await workButton(page, WORK.send).click();
+      await main(page).getByText(NOT_SENT).first().waitFor();
+    });
     const text = await main(page).innerText();
     const reasons = text.match(REASON) ?? [];
     assert.equal(new Set(reasons).size, reasons.length, `said twice: ${reasons.join(' | ')}`);
@@ -66,17 +69,13 @@ const sayFailureOnce = async (context: FarmContext): Promise<void> => {
 
 const expireToday = async (context: FarmContext): Promise<void> => {
   const { page } = context;
-  const settings = await openSettings(page, 't3');
-  await settings
-    .getByText(/dnes o \d{1,2}:\d{2}/)
+  await openAllAgents(page);
+  await main(page)
+    .getByText(/vyprší dnes o \d{1,2}:\d{2}/)
     .first()
     .waitFor();
-  await settings
-    .getByRole('button', { name: /Obnoviť prihlásenie|Prihlásiť znova/ })
-    .first()
-    .waitFor();
+  await button(main(page), 'Obnoviť prihlásenie').first().waitFor();
   await takeThemed(context, '15 sign-in expires today');
-  await closeSettings(page);
 };
 
 const keepComposerLow = async (context: FarmContext): Promise<void> => {
