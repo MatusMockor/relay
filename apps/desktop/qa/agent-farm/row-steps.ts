@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertNoWrites } from '../agent-work/expect-writes';
 import { COMPANY, PROFILE, READY_AGENT } from '../agent-work/work-world';
-import { nextList } from '../app/places';
 import { SOURCES } from '../app/names';
 import { takeInEverySize } from '../capture/small-window-shots';
 import type { FarmContext } from './farm-context';
@@ -17,6 +16,7 @@ import {
   rowsIn,
   showAgentsList,
   showNext,
+  attention,
 } from './farm-view';
 import { stockWaiting } from './farm-waiting';
 import type { Locator } from 'playwright';
@@ -58,7 +58,7 @@ const assertFirst = async (area: Locator, expiresAt: string): Promise<void> => {
 };
 
 const keepSelected = async ({ agents, page }: FarmContext): Promise<void> => {
-  const list = nextList(page);
+  const list = attention(page);
   await rowIn(list, WAITING.manual).click();
   const selected = list.getByRole('option', { selected: true });
   await selected.filter({ hasText: WAITING.manual }).waitFor();
@@ -78,14 +78,14 @@ export const readRows = async (context: FarmContext): Promise<void> => {
   await check.attempt('1 Na rade says what each run needs', () =>
     assertNoWrites(context, async () => {
       await showNext(page);
-      await assertNeeds(nextList(page));
-      await assertOneLine(nextList(page));
+      await assertNeeds(attention(page));
+      await assertOneLine(attention(page));
       await takeInEverySize(context, '1 next rows');
     }),
   );
   await check.attempt('1 Na rade puts the expiring, the urgent and the oldest first', async () => {
-    await assertFirst(nextList(page), expiresAt);
-    await assertTitles(nextList(page), [
+    await assertFirst(attention(page), expiresAt);
+    await assertTitles(attention(page), [
       WAITING.testing,
       ENDED.hermesFailed,
       FAILED.timedOut,

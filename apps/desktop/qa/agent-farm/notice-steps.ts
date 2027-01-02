@@ -94,7 +94,10 @@ const openFromNotice = async ({ guard, page }: FarmContext): Promise<void> => {
 
 const staySilentWhenOpen = async (context: FarmContext): Promise<void> => {
   const { agents, page } = context;
-  const issue = announced(NOTICED.opened, { assigneeAgentId: READY_AGENT.id });
+  const issue = announced(NOTICED.opened, {
+    assigneeAgentId: READY_AGENT.id,
+    runs: [deskRun(READY_AGENT.id, 'succeeded', 1)],
+  });
   agents.paperclip.issues.push(issue);
   await openRow(page, SOURCES.paperclip, NOTICED.opened);
   await page.bringToFront();
@@ -163,7 +166,7 @@ export const notify = async (context: FarmContext): Promise<void> => {
     ],
     [
       '8 a newly waiting run notifies once',
-      () => announce(context, waits(NOTICED.waiting), /čak/i),
+      () => announce(context, waits(NOTICED.waiting), /Kontrola výsledku/),
     ],
     ['8 a click on the notice opens the run', () => openFromNotice(context)],
     ['8 a newly failed run notifies once', () => announce(context, fails(NOTICED.failed), /zlyh/i)],

@@ -89,7 +89,7 @@ const decideOverDocument = async (context: FarmContext): Promise<void> => {
     .getByRole('button', { name: new RegExp(CONTENTS.report) })
     .last()
     .click();
-  const document = page.getByRole('region', { name: CONTENTS.report });
+  const document = page.locator('.aw-page');
   await document.getByText('Opis služby.').first().waitFor();
   await takeInEverySize(context, '5 decision over a document');
   await expectPaperclip(context, 1, () => workButton(page, WORK.approve).click());

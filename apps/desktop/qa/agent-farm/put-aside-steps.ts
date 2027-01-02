@@ -3,19 +3,18 @@ import type { Locator } from 'playwright';
 import { assertNoWrites, expectPaperclip } from '../agent-work/expect-writes';
 import { main } from '../agent-work/work-view';
 import { SOURCES } from '../app/names';
-import { nextList } from '../app/places';
 import { takeInEverySize } from '../capture/small-window-shots';
 import { eventually } from '../greenmail/eventually';
 import type { FarmContext } from './farm-context';
 import { openRow, taskCalled } from './farm-acts';
 import { FAILED, WAITING } from './farm-texts';
-import { button, FARM, reread, rowIn, showNext } from './farm-view';
+import { button, FARM, reread, rowIn, showNext, attention } from './farm-view';
 import { stockWaiting } from './farm-waiting';
 
 const SHELVED = /^Odložené \(\d+\)/;
 
 const act = async ({ page }: FarmContext, title: string, name: string): Promise<void> => {
-  const row = rowIn(nextList(page), title);
+  const row = rowIn(attention(page), title);
   await row.click();
   await button(page.getByRole('main'), name)
     .or(button(page.getByRole('complementary'), name))
@@ -44,7 +43,7 @@ const restore = async (context: FarmContext): Promise<void> => {
   const count = await page.getByRole('main').getByRole('button', { name: names }).count();
   assert.ok(count > 0, 'a postponed run can be restored');
   await page.getByRole('main').getByRole('button', { name: names }).first().click();
-  await rowIn(nextList(page), WAITING.letter).waitFor();
+  await rowIn(attention(page), WAITING.letter).waitFor();
 };
 
 const comeBackChanged = async (context: FarmContext): Promise<void> => {
@@ -52,10 +51,10 @@ const comeBackChanged = async (context: FarmContext): Promise<void> => {
   await showNext(page);
   await act(context, WAITING.manual, FARM.postpone);
   await reread(page);
-  assert.equal(await rowIn(nextList(page), WAITING.manual).count(), 0);
+  assert.equal(await rowIn(attention(page), WAITING.manual).count(), 0);
   taskCalled(agents, WAITING.manual).updatedAt = new Date().toISOString();
   await reread(page);
-  await rowIn(nextList(page), WAITING.manual).waitFor();
+  await rowIn(attention(page), WAITING.manual).waitFor();
 };
 
 const retry = async (context: FarmContext): Promise<void> => {

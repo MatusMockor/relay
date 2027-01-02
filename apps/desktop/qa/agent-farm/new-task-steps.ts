@@ -56,7 +56,7 @@ const pickAgentByTyping = async (context: FarmContext): Promise<void> => {
   await paused.first().waitFor();
   assert.equal(await paused.count(), 1, 'typing filters the agents');
   const text = await paused.first().innerText();
-  assert.ok(text.includes(TEAM.paused.role) && /pozastaven/i.test(text), text);
+  assert.ok(text.includes('Vývoj') && /pozastaven/i.test(text), text);
   await takeInEverySize(context, '13 agent picker');
   const designer = await filterAgents(context, TEAM.designer.name);
   await designer.first().click();

@@ -9,6 +9,8 @@ const storedRow = (row: HermesConversation['rows'][number]) => ({
   tool_name: row.name ?? null,
   tool_call_id: row.tool_call_id ?? null,
   timestamp: row.timestamp,
+  display_kind: row.display_kind ?? null,
+  display_metadata: row.display_metadata ?? null,
   effect_disposition: null,
   content: row.result ?? row.text ?? '',
 });

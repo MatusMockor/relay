@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { assertNoWrites } from '../agent-work/expect-writes';
-import { main, openedTitle, side, workButton, WORK } from '../agent-work/work-view';
+import { main, openedTitle, waitingBar, workButton, WORK } from '../agent-work/work-view';
 import { SOURCES } from '../app/names';
 import { takeInEverySize } from '../capture/small-window-shots';
 import { eventually } from '../greenmail/eventually';
@@ -9,6 +9,7 @@ import type { FarmContext } from './farm-context';
 import { ENDED, WAITING } from './farm-texts';
 import {
   agentGroup,
+  assertRowHides,
   assertRowSays,
   FARM,
   rowIn,
@@ -21,7 +22,6 @@ import { openRunsOf } from '../agent-work/work-view';
 import { stockWaiting } from './farm-waiting';
 
 const ENDINGS: readonly (readonly [title: string, label: string])[] = [
-  [ENDED.finished, 'Hotové'],
   [ENDED.cancelled, 'Zrušené'],
   [ENDED.interrupted, 'Prerušené'],
   [ENDED.idle, 'Bez práce'],
@@ -40,6 +40,7 @@ const splitEndings = async (context: FarmContext): Promise<void> => {
   for (const [title, label] of ENDINGS) {
     await assertRowSays(rowIn(done, title), label);
   }
+  await assertRowHides(rowIn(done, ENDED.finished), /Zrušené|Prerušené|Zastavené|Bez práce/);
   const finished = await dotOf(context, ENDED.finished);
   for (const title of [ENDED.cancelled, ENDED.interrupted, ENDED.idle]) {
     assert.notEqual(await dotOf(context, title), finished, `${title} has a neutral dot`);
@@ -81,8 +82,7 @@ const agreeWithList = async (context: FarmContext): Promise<void> => {
   await openRow(page, SOURCES.hermes, ENDED.idle);
   talk.submit(randomUUID(), 'Vyčisti dočasné súbory.');
   talk.asksPermission('rm -rf /tmp/docasne', 'Zmaže dočasné súbory.');
-  const state = side(page).getByText(FARM.groups.waiting).first();
-  await state.waitFor();
+  await waitingBar(page).getByText('rm -rf /tmp/docasne').waitFor();
   const changedAt = Date.now();
   await page.keyboard.press('Escape');
   const row = rowIn(agentGroup(page, FARM.groups.waiting), ENDED.idle);

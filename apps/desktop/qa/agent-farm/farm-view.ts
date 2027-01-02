@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright';
 import { main } from '../agent-work/work-view';
 import { invokeRelay } from '../app/relay-bridge';
-import { openAllAgents, openNext } from '../app/places';
+import { nextList, openAllAgents, openNext } from '../app/places';
 import { eventually } from '../greenmail/eventually';
 
 export const FARM = {
@@ -38,6 +38,9 @@ export const reread = async (page: Page): Promise<void> => {
 
 export const agentGroup = (page: Page, name: string): Locator =>
   main(page).getByRole('group', { name });
+
+export const attention = (page: Page): Locator =>
+  nextList(page).getByRole('group', { name: /^Agenti vyžadujú pozornosť/ });
 
 export const rowsIn = (area: Locator): Locator => area.getByRole('option');
 

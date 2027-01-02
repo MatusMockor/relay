@@ -5,11 +5,11 @@ import { assertNoWrites } from '../agent-work/expect-writes';
 import { READY_AGENT } from '../agent-work/work-world';
 import type { AgentWorld } from '../agents/agent-world';
 import { BOARD, deskIssue, deskRun } from '../agents/paperclip/paperclip-issue';
-import { nextList, openNext, waitForStart } from '../app/places';
+import { openNext, waitForStart } from '../app/places';
 import { takeInEverySize } from '../capture/small-window-shots';
 import type { FarmContext } from './farm-context';
 import { MORNING, WAITING } from './farm-texts';
-import { button, FARM, reread, rowIn, rowsIn, showNext } from './farm-view';
+import { button, FARM, reread, rowIn, rowsIn, showNext, attention } from './farm-view';
 
 const summary = ({ page }: FarmContext): Locator =>
   page.getByRole('main').getByText(new RegExp(`^${FARM.sinceCheck}`));
@@ -28,12 +28,12 @@ export const postponeForNight = async (context: FarmContext): Promise<void> => {
   await check.attempt('11 a run is postponed before Relay is closed', () =>
     assertNoWrites(context, async () => {
       await showNext(page);
-      await rowIn(nextList(page), WAITING.manual).click();
+      await rowIn(attention(page), WAITING.manual).click();
       await button(page.getByRole('main'), FARM.postpone)
         .or(button(page.getByRole('complementary'), FARM.postpone))
         .first()
         .click();
-      await rowIn(nextList(page), WAITING.manual).waitFor({ state: 'detached' });
+      await rowIn(attention(page), WAITING.manual).waitFor({ state: 'detached' });
     }),
   );
 };
@@ -82,8 +82,8 @@ const filterNight = async ({ page }: FarmContext): Promise<void> => {
     .getByRole('button', { name: /zlyhalo/ })
     .first()
     .click();
-  await rowIn(nextList(page), MORNING.failed).waitFor();
-  assert.equal(await rowsIn(nextList(page)).count(), 1, 'a click filters the list');
+  await rowIn(attention(page), MORNING.failed).waitFor();
+  assert.equal(await rowsIn(attention(page)).count(), 1, 'a click filters the list');
 };
 
 const surviveOutage = async (context: FarmContext): Promise<void> => {
@@ -100,7 +100,7 @@ export const wakeUp = async (context: FarmContext): Promise<void> => {
     assertNoWrites(context, () => sumUpNight(context)),
   );
   await check.attempt('11 a postponed run stays postponed after a restart', async () => {
-    assert.equal(await rowIn(nextList(page), WAITING.manual).count(), 0);
+    assert.equal(await rowIn(attention(page), WAITING.manual).count(), 0);
     await page
       .getByRole('main')
       .getByText(/Odložené \(1\)/)

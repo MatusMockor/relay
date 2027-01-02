@@ -47,7 +47,7 @@ const sumUp = async (context: FarmContext): Promise<void> => {
 
 const scrollUp = async (page: Page): Promise<number> => {
   await main(page).getByText(CONTENTS.lastWords).first().hover();
-  await page.mouse.wheel(0, -500);
+  await page.mouse.wheel(0, -2_500);
   await page.waitForTimeout(SETTLE_MS);
   return feedOffset(page);
 };
@@ -77,7 +77,7 @@ const closeDocument = async ({ page }: FarmContext): Promise<void> => {
   await block(side(page), FARM.outputs)
     .getByRole('button', { name: new RegExp(CONTENTS.report) })
     .click();
-  const document = page.getByRole('region', { name: CONTENTS.report });
+  const document = page.locator('.aw-page');
   await document.waitFor();
   await page.keyboard.press('Escape');
   await document.waitFor({ state: 'detached' });
