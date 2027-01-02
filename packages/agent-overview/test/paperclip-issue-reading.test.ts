@@ -130,6 +130,45 @@ describe('the tasks behind the listed Paperclip runs', () => {
     expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
   });
 
+  it('stay unknown in a long list until the busy search answers', async () => {
+    Array.from({ length: 150 }, (_, index) => issueId(2_000 + index)).forEach((id) => {
+      stub.changedIssues.push(id);
+    });
+    stub.finished = [run(2, 'failed'), run(3, 'failed')];
+    expect(await read()).toEqual({ 'Úloha 2': 'failed', 'Úloha 3': 'failed' });
+    stub.issueStatuses.set(issueId(2), 'done').set(issueId(3), 'done');
+    stub.searchStatus = 429;
+    wait(ISSUES_FULL_INTERVAL_MS);
+    for (let turn = 0; turn < 3; turn += 1) {
+      expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+      wait(15_000);
+    }
+    stub.searchStatus = 200;
+    stub.issueStatuses.set(issueId(3), 'todo');
+    for (let turn = 0; turn < 2; turn += 1) {
+      expect(await readSource(source)).toMatchObject({
+        limited: false,
+        runs: [{ title: 'Úloha 3', state: 'failed' }],
+      });
+      wait(15_000);
+    }
+  });
+
+  it('are certain again once a complete search does not know them', async () => {
+    stub.finished = [run(2, 'failed')];
+    stub.issueStatuses.set(issueId(2), 'hidden');
+    stub.searchStatus = 429;
+    expect(await readSource(source)).toMatchObject({ limited: true, runs: [] });
+    stub.searchStatus = 200;
+    for (let turn = 0; turn < 2; turn += 1) {
+      wait(15_000);
+      expect(await readSource(source)).toMatchObject({
+        limited: false,
+        runs: [{ state: 'failed' }],
+      });
+    }
+  });
+
   it('are not called failed while the search of Paperclip is busy', async () => {
     stub.finished = [run(2, 'failed')];
     stub.issueStatuses.set(issueId(2), 'done');

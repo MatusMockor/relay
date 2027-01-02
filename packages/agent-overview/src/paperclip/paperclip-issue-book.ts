@@ -43,6 +43,9 @@ const meetsKnown = (recent: readonly PaperclipIssue[], known: IssuesById): boole
 const isSettled = (id: string, open: ReadonlySet<string>, byId: IssuesById): boolean =>
   open.has(id) || isClosedIssue(byId.get(id)?.status);
 
+const withoutUnreached = ({ byId, unreached }: KnownIssues): IssuesById =>
+  new Map([...byId].filter(([id]) => !unreached.has(id)));
+
 const settle = async (
   { client, companyId, ids }: Wanted,
   open: readonly PaperclipIssue[],
@@ -87,19 +90,25 @@ export class PaperclipIssueBook {
     if (!meetsKnown(recent, known.byId)) {
       return this.readFully(wanted, now);
     }
-    const { byId, unknown, unresolved, coverage } = await settle(
+    const { unknown, unresolved, coverage, ...settled } = await settle(
       wanted,
       recent,
-      known.byId,
+      withoutUnreached(known),
       known.absent,
     );
+    const byId = byIdOf(known.byId.values(), settled.byId.values());
     const isCertain = coverage !== 'failed';
     const isEveryOpenRead = recent.length < RECENT_LIMIT;
     if (unknown.length > 0 && isCertain && !isEveryOpenRead) {
       return this.readFully(wanted, now);
     }
     const absent = isCertain ? new Set([...known.absent, ...unknown]) : known.absent;
-    const unreached = new Set([...known.unreached, ...(coverage === 'partial' ? unknown : [])]);
+    const missing = new Set(coverage === 'full' ? unknown : []);
+    const unreached = new Set(
+      [...known.unreached, ...unknown].filter(
+        (id) => !missing.has(id) && !isClosedIssue(byId.get(id)?.status),
+      ),
+    );
     this.known.set(companyId, { ...known, byId, absent, unreached });
     const open = new Set(recent.map(({ id }) => id));
     const unsure = [...unreached, ...(isEveryOpenRead ? unresolved : unknown)];
@@ -128,8 +137,12 @@ export class PaperclipIssueBook {
     const unresolved = new Set(
       unknown.filter((id) => coverage !== 'full' && !isClosedIssue(result.get(id)?.status)),
     );
-    const unreached = coverage === 'partial' ? unresolved : new Set<string>();
-    this.known.set(companyId, { byId: result, absent, unreached, fullyReadAt: now.getTime() });
+    this.known.set(companyId, {
+      byId: result,
+      absent,
+      unreached: unresolved,
+      fullyReadAt: now.getTime(),
+    });
     return { issues: [...result.values()], unresolved };
   }
 }

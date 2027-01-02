@@ -98,6 +98,59 @@ describe('notifications about requests of Paperclip', () => {
     expect(world.shown).toHaveLength(2);
   });
 
+  const approval = () => ({
+    ...card('a1', 'approval'),
+    activityAt: '2026-01-02T08:00:00.000Z',
+    subject: {
+      kind: 'approval',
+      id: 'a1',
+      title: 'Nákup',
+      metadata: { type: 'hire_agent', issueId: issueId(1) },
+    },
+    relatedIssue: null,
+  });
+  const review = (whyNow: string, minute: number, assigneeUserId: string | null = null) => {
+    const plain = card('r', 'review', minute);
+    return { ...plain, whyNow, subject: { ...plain.subject, metadata: { assigneeUserId } } };
+  };
+  const FOR_APPROVAL = 'Issue is in review with a linked pending approval.';
+  const FOR_OWNER = 'Issue is in review and assigned to a user.';
+
+  it('does not tell an approval again when its task goes to review only because of it', async () => {
+    await show(approval());
+    await show(approval(), review(FOR_APPROVAL, 1));
+    await show(approval(), review(FOR_APPROVAL, 2));
+    expect(world.shown).toHaveLength(1);
+
+    await show(review(FOR_OWNER, 3, 'owner'));
+    await show(review(FOR_OWNER, 4, 'owner'));
+    expect(world.shown).toHaveLength(2);
+  });
+
+  it('knows the task of an approval also from its related issue', async () => {
+    const related = {
+      ...approval(),
+      subject: { kind: 'approval', id: 'a1', title: 'Nákup' },
+      relatedIssue: { id: issueId(1), title: 'Ponuka' },
+    };
+    await show(related);
+    await show(related, review(FOR_APPROVAL, 1));
+    expect(world.shown).toHaveLength(1);
+  });
+
+  it('tells a real review also beside a linked approval', async () => {
+    await show(approval());
+    await show(approval(), review(FOR_APPROVAL, 1, 'owner'));
+    expect(world.shown).toHaveLength(2);
+  });
+
+  it('does not tell a known review again when an approval was linked for a while', async () => {
+    await show(review(FOR_OWNER, 0));
+    await show(approval(), review(FOR_APPROVAL, 1));
+    await show(review(FOR_OWNER, 2));
+    expect(world.shown).toHaveLength(2);
+  });
+
   it('drops a second request settled before it could be shown', async () => {
     await show(question('q1'));
     stub.cards = [question('q1'), question('q2')];
