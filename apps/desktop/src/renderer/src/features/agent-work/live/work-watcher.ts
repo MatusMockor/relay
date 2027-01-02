@@ -44,6 +44,7 @@ export class WorkWatcher {
 
   stop(): void {
     this.started = false;
+    this.reading += 1;
     this.drop();
     this.settle(null);
     this.slot.close(this.moment());

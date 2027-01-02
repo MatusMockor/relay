@@ -6,6 +6,7 @@ import { MAX_REMEMBERED } from '../src/features/agent-work/live/work-memory';
 import { AGENTS, SOURCES } from '../src/state/folders';
 import { setUi } from '../src/state/ui-store';
 import { type AgentWorkBridgeStub, HERMES_WORK, PAPERCLIP_WORK } from './support/agent-work-bridge';
+import { gate } from './support/gate';
 import { DEFAULT_LIST_VIEWPORT, setListViewport } from './support/list-geometry';
 import { click } from './support/messenger';
 import { inWork, openWork, resetWork, sendButton, settled, showWork } from './support/open-work';
@@ -104,6 +105,38 @@ describe('returning to an opened run', () => {
     expect(inWork().getByRole<HTMLButtonElement>('button', { name: 'Povoliť raz' }).disabled).toBe(
       true,
     );
+  });
+
+  it('ignores an older page of the previous visit that fails after the return', async () => {
+    const { stub } = workStub({ ...conversationOf(3), hasEarlier: true });
+    const previous = gate();
+    const current = gate();
+    const empty = { entries: [], hasEarlier: false };
+    stub.page = previous.wait().then(() => Promise.reject(new Error('Spojenie zlyhalo.')));
+    await showWork(stub, HERMES_WORK);
+    await waitFor(() => {
+      expect(stub.before).toHaveLength(1);
+    });
+    leave();
+    stub.page = current.wait().then(() => empty);
+    openWork(HERMES_WORK);
+    await waitFor(() => {
+      expect(stub.before).toHaveLength(2);
+    });
+    await act(async () => {
+      previous.open();
+      await previous.wait();
+    });
+    await settled();
+    expect(inWork().queryByRole('button', { name: 'Skúsiť znova' })).toBeNull();
+    expect(screen.getByRole('feed').getAttribute('aria-busy')).toBe('true');
+    await act(async () => {
+      current.open();
+      await current.wait();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('feed').getAttribute('aria-busy')).toBe('false');
+    });
   });
 
   it('forgets a run that no longer exists', async () => {
