@@ -1,19 +1,17 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { useId, useMemo, useState } from 'react';
-import { isInFeed } from '../feed/feed-rows';
-import { outputKeyOf, outputsOf, type WorkOutput } from './work-blocks';
+import { entriesInFeed } from '../feed/feed-rows';
+import { outputKeyOf, outputsOf } from './work-blocks';
 import { WorkOutputRow } from './WorkOutputRow';
 
 const SHOWN_FIRST = 5;
 const PARTIAL_TEXT = 'Z načítanej časti';
 
-const isReachable = (detail: AgentWorkDetail, output: WorkOutput): boolean =>
-  output.kind === 'file' && output.entryId !== null && isInFeed(detail, output.entryId);
-
 export function WorkOutputsBlock({ detail }: { readonly detail: AgentWorkDetail }) {
   const titleId = useId();
   const [all, setAll] = useState(false);
   const { items, complete } = useMemo(() => outputsOf(detail), [detail]);
+  const reachable = useMemo(() => new Set(entriesInFeed(detail).map(({ id }) => id)), [detail]);
   if (items.length === 0) {
     return null;
   }
@@ -27,11 +25,7 @@ export function WorkOutputsBlock({ detail }: { readonly detail: AgentWorkDetail 
       <ul>
         {shown.map((output) => (
           <li key={outputKeyOf(output)}>
-            <WorkOutputRow
-              work={detail.ref}
-              output={output}
-              reachable={isReachable(detail, output)}
-            />
+            <WorkOutputRow work={detail.ref} output={output} reachable={reachable} />
           </li>
         ))}
       </ul>

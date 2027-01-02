@@ -142,7 +142,9 @@
   color: var(--accent);
   font-weight: var(--w-medium);
 }
-.cm-jump {
+.cm-jumps {
+  display: flex;
+  gap: 8px;
   position: absolute;
   right: 22px;
   bottom: 10px;
