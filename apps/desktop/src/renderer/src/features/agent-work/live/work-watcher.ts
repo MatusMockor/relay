@@ -32,9 +32,13 @@ export class WorkWatcher {
     this.slot = workSlot(ref);
   }
 
+  open(): void {
+    this.slot.open(this.moment());
+  }
+
   start(): void {
     this.started = true;
-    this.slot.open(this.moment());
+    this.open();
     this.subscribe();
   }
 

@@ -19,6 +19,7 @@ import {
 const VIEWPORT = 600;
 const WIDE = window.innerWidth;
 const BACK = 'Späť na miesto';
+const NEWEST = 'Na najnovšie';
 
 const file = (id: string, canOpen = true) => ({
   id,
@@ -33,9 +34,9 @@ const manyMessages = (count: number) =>
     workMessage({ id: `message-${String(index)}`, markdown: `Správa ${String(index)}` }),
   );
 
-const longTask = () => {
+const longTask = (count = 80) => {
   const { entries } = paperclipDetail();
-  return paperclipDetail({ entries: [...entries.slice(0, 1), ...manyMessages(80)] });
+  return paperclipDetail({ entries: [...entries.slice(0, 1), ...manyMessages(count)] });
 };
 
 const narrowWindow = (width: number) => {
@@ -136,6 +137,25 @@ describe('the overview of an opened run', () => {
     await frames();
     expect(lineInView()).toBe(line);
     expect(inWork().queryByRole('button', { name: BACK })).toBeNull();
+  });
+
+  it('returns to where reading ended, not to what came to the end since', async () => {
+    const { stub } = workStub(longTask());
+    await showWork(stub, PAPERCLIP_WORK);
+    await frames();
+    const line = lineInView();
+    click(block('Zadanie').getByRole('button'));
+    await frames();
+    expect(inWork().queryByRole('button', { name: NEWEST })).toBeNull();
+    act(() => {
+      stub.setDetail(longTask(100));
+    });
+    await frames();
+    expect(inWork().getByRole('button', { name: NEWEST })).toBeDefined();
+    click(inWork().getByRole('button', { name: BACK }));
+    await frames();
+    expect(lineInView()).toBe(line);
+    expect(inWork().getByRole('button', { name: NEWEST })).toBeDefined();
   });
 
   it('keeps the first place through more jumps', async () => {

@@ -7,6 +7,7 @@ import { useOpenedWork } from '../work-context';
 import { endFeedJump, useFeedJump } from './feed-jump';
 import { type FeedPlace, FeedPlaces } from './feed-places';
 import type { WorkRow } from './feed-rows';
+import { usePlaceUntilFresh } from './use-place-until-fresh';
 import { assignmentToggleOf, type FeedToggles } from './use-item-toggles';
 
 const BACK_LABEL = 'Späť na miesto';
@@ -27,6 +28,7 @@ export interface FeedTravelOptions {
   readonly feed: FeedView;
   readonly toggles: FeedToggles;
   readonly opensAt: ReadingPlace | null;
+  readonly fresh: boolean;
   readonly focus: (key: string) => void;
 }
 
@@ -42,17 +44,23 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
 
   useLayoutEffect(() => {
     const { opensAt, sourceKey } = latest.current;
-    if (opensAt !== null) {
+    if (opensAt?.atEnd === true) {
+      places.showEnd();
+    }
+    if (opensAt?.atEnd === false) {
       places.show(opensAt);
     }
     return () => {
       places.stop();
       const place = places.current();
       if (place !== null) {
-        keepReadingPlace(work, sourceKey, { ...place, open: latest.current.toggles.open });
+        const { open } = latest.current.toggles;
+        keepReadingPlace(work, sourceKey, { ...place, atEnd: places.isAtEnd(place), open });
       }
     };
   }, [places, work]);
+  const { opensAt, fresh } = options;
+  const go = usePlaceUntilFresh({ places, scrollRef, opensAt, fresh });
 
   useLayoutEffect(() => {
     if (jump === null) {
@@ -70,21 +78,21 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
     if (row.kind === 'item' && row.assignment) {
       toggles.show(assignmentToggleOf(jump.entryId));
     }
-    landed.current = { rowKey: row.key, offset: -SPACE_ABOVE, atEnd: false };
-    places.show(landed.current);
+    landed.current = { rowKey: row.key, offset: -SPACE_ABOVE };
+    go(landed.current);
     focus(row.key);
-  }, [jump, places]);
+  }, [go, jump, places]);
 
   if (read === null || places.isNear(read)) {
     return null;
   }
   return {
     label: BACK_LABEL,
-    toEnd: read.atEnd,
+    toEnd: places.isAtEnd(read),
     onReturn: () => {
       landed.current = null;
       setRead(null);
-      places.show(read);
+      go(read);
       const key = focusableKey(options.rows, read.rowKey);
       if (key !== null) {
         options.focus(key);

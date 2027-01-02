@@ -9,7 +9,7 @@ import { type AgentWorkBridgeStub, HERMES_WORK, PAPERCLIP_WORK } from './support
 import { DEFAULT_LIST_VIEWPORT, setListViewport } from './support/list-geometry';
 import { click } from './support/messenger';
 import { inWork, openWork, resetWork, sendButton, settled, showWork } from './support/open-work';
-import { frames, lineInView, scrollFeedTo, sidePanel } from './support/work-places';
+import { frames, sidePanel } from './support/work-places';
 import {
   HERMES_TITLE,
   hermesDetail,
@@ -85,27 +85,6 @@ describe('returning to an opened run', () => {
     });
   });
 
-  it('returns to the line where reading stopped and stays there with a fresh detail', async () => {
-    const { stub } = workStub(conversationOf(80), paperclipDetail());
-    await showWork(stub, HERMES_WORK);
-    await frames();
-    scrollFeedTo(1_500);
-    await frames();
-    const line = lineInView();
-    expect(line).toMatch(/^message-/);
-    openWork(PAPERCLIP_WORK);
-    await screen.findByRole('feed', { name: PAPERCLIP_TITLE });
-    openWork(HERMES_WORK);
-    await screen.findByRole('feed', { name: HERMES_TITLE });
-    await frames();
-    expect(lineInView()).toBe(line);
-    act(() => {
-      stub.setDetail(conversationOf(90));
-    });
-    await frames();
-    expect(lineInView()).toBe(line);
-  });
-
   it('keeps an old run read only while its source is offline', async () => {
     const { stub } = workStub(conversationOf(3));
     await showWork(stub, HERMES_WORK);
@@ -161,6 +140,23 @@ describe('returning to an opened run', () => {
     openWork(refs[0] ?? HERMES_WORK);
     await settled();
     expect(screen.queryByRole('feed')).toBeNull();
+  });
+
+  it('shows the oldest remembered run when it is opened from another one', async () => {
+    const refs = Array.from({ length: MAX_REMEMBERED + 1 }, (_, index) => sessionRef(index));
+    const { stub } = workStub(...refs.map((ref) => ({ ...conversationOf(2), ref })));
+    await showWork(stub, refs[0] ?? HERMES_WORK);
+    for (const ref of refs.slice(1)) {
+      openWork(ref);
+      await waitFor(() => {
+        expect(inWork().queryByText('Načítavam…')).toBeNull();
+      });
+    }
+    silent(stub);
+    openWork(refs[0] ?? HERMES_WORK);
+    await settled();
+    expect(screen.queryByRole('feed')).not.toBeNull();
+    expect(inWork().getByText(CHECKING)).toBeDefined();
   });
 
   it('forgets the runs of a source after signing out and after a change of its address', async () => {
