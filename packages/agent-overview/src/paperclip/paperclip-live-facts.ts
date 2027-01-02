@@ -1,6 +1,6 @@
 import type { AgentRun, AgentRunNeed, AgentRunState } from '@relay/shared/domain';
 import { toIso } from '../core/timestamp';
-import type { PaperclipLiveRun } from './paperclip-schemas';
+import type { PaperclipExecution, PaperclipLiveRun } from './paperclip-schemas';
 
 type LiveFacts = Pick<AgentRun, 'state' | 'detail' | 'need' | 'quiet' | 'startedAt' | 'attempt'>;
 
@@ -9,10 +9,14 @@ const WAITING: Readonly<Record<string, AgentRunNeed['kind']>> = {
   waiting_for_access: 'permission',
 };
 
-const needKindOf = ({ execution }: PaperclipLiveRun): AgentRunNeed['kind'] | null =>
+interface Executing {
+  readonly execution?: PaperclipExecution;
+}
+
+const needKindOf = ({ execution }: Executing): AgentRunNeed['kind'] | null =>
   WAITING[execution?.phase ?? ''] ?? null;
 
-const stateOf = (run: PaperclipLiveRun): AgentRunState => {
+export const liveStateOf = (run: Executing): AgentRunState => {
   if (needKindOf(run) !== null) {
     return 'needsMe';
   }
@@ -39,7 +43,7 @@ const detailOf = ({ status }: PaperclipLiveRun, state: AgentRunState): string | 
 };
 
 export const liveFactsOf = (run: PaperclipLiveRun): LiveFacts => {
-  const state = stateOf(run);
+  const state = liveStateOf(run);
   const kind = needKindOf(run);
   return {
     state,

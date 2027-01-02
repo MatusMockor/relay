@@ -3,7 +3,6 @@ import type { AllowedCall } from '../../http/allowlist-transport';
 const UUID = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}';
 const COMPANY = `/api/companies/${UUID}`;
 const ISSUE = `/api/issues/${UUID}`;
-const IDENTIFIER = '[A-Z][A-Z0-9]*-[0-9]{1,12}';
 
 const route = (
   method: AllowedCall['method'],
@@ -17,7 +16,6 @@ export const PAPERCLIP_WORK_ROUTES: readonly AllowedCall[] = [
   route('GET', `${COMPANY}/agents`),
   route('GET', `${COMPANY}/search`, ['q', 'limit']),
   route('GET', ISSUE),
-  route('GET', `/api/issues/${IDENTIFIER}`),
   route('GET', `${ISSUE}/comments`, ['order', 'limit', 'after']),
   route('GET', `${ISSUE}/comments/${UUID}`),
   route('GET', `${ISSUE}/documents`),

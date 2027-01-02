@@ -23,6 +23,7 @@ describe('routes of work with Paperclip', () => {
     ['PATCH', `/api/companies/${COMPANY_ID}`],
     ['PATCH', `/api/agents/${issueId(1)}`],
     ['PATCH', '/api/issues/ACM-1'],
+    ['GET', '/api/issues/ACM-1'],
     ['POST', `/api/agents/${issueId(1)}/pause`],
     ['POST', `/api/agents/${issueId(1)}/heartbeat/invoke`],
     ['POST', `/api/agents/${issueId(1)}/wakeup?force=true`],
@@ -60,7 +61,7 @@ describe('routes of work with Paperclip', () => {
       signal,
     );
     await client.companies();
-    await expect(client.newestIssues('../../issues', 100)).rejects.toMatchObject({
+    await expect(client.openIssues('../../issues', 100)).rejects.toMatchObject({
       name: 'ForbiddenCallError',
     });
     expect(sent).toEqual(['GET /api/companies']);

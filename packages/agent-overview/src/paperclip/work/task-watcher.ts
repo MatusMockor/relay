@@ -4,6 +4,7 @@ import { AgentWorkError } from '../../work/agent-work-error';
 import type { AgentWorkListener } from '../../work/agent-work-source';
 import { toWorkDetail } from './task-detail';
 import type { TaskReader } from './task-reader';
+import type { UnsettledAttempts } from './unsettled-attempts';
 import { paceAfter, paceAfterFailures, type WorkPace } from './work-pace';
 import type { WorkPulse } from './work-pulse';
 
@@ -19,6 +20,7 @@ export interface TaskWatcherDeps {
   readonly issueId: string;
   readonly pulse: WorkPulse;
   readonly pace: WorkPace;
+  readonly attempts: UnsettledAttempts;
   readonly listener: AgentWorkListener;
 }
 
@@ -55,8 +57,8 @@ export class TaskWatcher {
   }
 
   private async show(isFull: boolean, signal: AbortSignal): Promise<number> {
-    const { reader, pace, listener } = this.deps;
-    const detail = toWorkDetail(await reader.read(isFull));
+    const { reader, pace, listener, attempts } = this.deps;
+    const detail = attempts.withoutOffer(toWorkDetail(await reader.read(isFull)));
     if (signal.aborted) {
       return 0;
     }

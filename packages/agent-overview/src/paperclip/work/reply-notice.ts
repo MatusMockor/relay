@@ -2,6 +2,7 @@ import { isClosed, type PaperclipTask } from './paperclip-task';
 import { planReply, type ReplyPlan } from './reply-plan';
 import { responsibleAgentOf } from './responsible-agent';
 import { questionsEndedByReply } from './superseded-questions';
+import { needsRecovery } from './task-run';
 
 const recipientNotice = (task: PaperclipTask, plan: ReplyPlan, name: string): string | null => {
   if (isClosed(task.issue)) {
@@ -12,10 +13,14 @@ const recipientNotice = (task: PaperclipTask, plan: ReplyPlan, name: string): st
     : null;
 };
 
-const blockedNotice = ({ issue }: PaperclipTask): string | null =>
-  issue.status === 'blocked'
+const blockedNotice = (task: PaperclipTask): string | null => {
+  if (needsRecovery(task)) {
+    return 'Tvoja správa sa uloží, ale agent možno začne, až keď úlohu obnovíš v Paperclipe.';
+  }
+  return task.issue.status === 'blocked'
     ? 'Úloha je zablokovaná. Ak už nečaká na inú úlohu, tvoja správa ju znova spustí.'
     : null;
+};
 
 const questionsNotice = (task: PaperclipTask): string | null => {
   const { length } = questionsEndedByReply(task);

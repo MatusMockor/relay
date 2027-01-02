@@ -5,6 +5,7 @@ import type {
   BoardComment,
   BoardDocument,
   BoardFile,
+  BoardHold,
   BoardInteraction,
   BoardIssue,
   BoardRun,
@@ -177,6 +178,29 @@ export class PaperclipBoard {
     this.runs.push(run);
     this.touchOwned(run);
     return run;
+  }
+
+  hold(run: BoardRun, patch: Partial<BoardHold> = {}): void {
+    const issue = this.issue(run.issueId);
+    if (issue === undefined) {
+      return;
+    }
+    issue.executionBlocker = {
+      recoveryActionId: randomUUID(),
+      runId: run.id,
+      cause: 'legacy_execution_requires_reconciliation',
+      canRetry: run.status !== 'cancelled',
+      canContinue: false,
+      ...patch,
+    };
+    issue.activeRecoveryAction = { ownerType: 'board', status: 'active' };
+    this.touch(issue.id);
+  }
+
+  settleHold(issue: BoardIssue): void {
+    issue.status = 'blocked';
+    issue.activeRecoveryAction = null;
+    this.touch(issue.id);
   }
 
   issue(reference: string): BoardIssue | undefined {

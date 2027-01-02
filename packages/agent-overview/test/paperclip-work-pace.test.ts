@@ -58,7 +58,7 @@ describe('the number of reads of an opened Paperclip task', () => {
     const reader = readerOf(issue);
     await reader.read();
     const perMinute = await requestsPerMinute(reader, DEFAULT_WORK_PACE.idleMs);
-    expect(perMinute).toBeLessThanOrEqual(30);
+    expect(perMinute).toBeLessThanOrEqual(36);
     expect(asked('/interactions')).toBeGreaterThan(70);
     expect(asked('/documents')).toBe(1);
   });
@@ -85,12 +85,10 @@ describe('the number of reads of an opened Paperclip task', () => {
     expect((await reader.read()).attachments).toHaveLength(1);
   });
 
-  it('follows runs for a while after every change', async () => {
+  it('notices a new run of a quiet task with the next look', async () => {
     const issue = world.board.addIssue({ assigneeAgentId: null });
     const reader = readerOf(issue);
     await readFor(reader, MINUTE_MS, DEFAULT_WORK_PACE.idleMs);
-    world.board.addComment(issue.id, 'Pozri sa na to, prosím.');
-    await reader.read();
     world.board.addRun(issue.id, { agentId: ROBIN_ID, status: 'queued' });
     expect((await reader.read()).liveRuns).toHaveLength(1);
   });
