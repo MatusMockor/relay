@@ -203,6 +203,30 @@ describe('going through everything that waits', () => {
     expect(field().value).toBe('Ešte sa pozri na dopravu.');
     expect(stub.writes.decide).toHaveLength(1);
   });
+
+  it('takes the shown run once more when it asks for something new', async () => {
+    const { agents, stub } = await inSeries([COFFEE_RUN], [coffee()]);
+    await isReady(COFFEE);
+    typeInto(field(), 'Ešte sa pozri na dopravu.');
+    click(actButton('Schváliť'));
+    await settled();
+    act(() => {
+      stub.setDetail(coffee({ requests: [], state: 'working' }));
+    });
+    changeRuns(agents, [{ ...COFFEE_RUN, state: 'working' }]);
+    await settled();
+    act(() => {
+      stub.setDetail(coffee({ requests: [{ kind: 'review', id: 'review-9' }] }));
+    });
+    changeRuns(agents, [COFFEE_RUN]);
+    expect(await seriesBar().findByText('Pribudla 1')).toBeDefined();
+    click(actButton('Ďalšia'));
+    await isReady(COFFEE);
+    typeInto(field(), '');
+    click(actButton('Schváliť'));
+    expect(await screen.findByText('Vybavené 2, preskočené 0')).toBeDefined();
+    expect(decidedIds(stub.writes.decide)).toEqual(['review-1', 'review-9']);
+  });
 });
 
 describe('the next waiting run without a series', () => {
